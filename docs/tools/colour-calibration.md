@@ -174,7 +174,7 @@ Decision 27, planned over the processing of darktable's master at 19b8bd7bcd, ah
 - **A change of the target** or of its sliders picks the last area again toward it, through `Settings`, as darktable's `_spot_settings_changed_callback` does in correction mode.
 - **Kept in settings, never in an edit,** each `owner = "tool:colour_calibration"`, named by decision 136's rule: `tools.colour_calibration.picker_target` (`neutral`, the default, `colour`, `reference`); `target_lightness`, `target_hue`, `target_chroma`; `include_the_mixer` (on by default); `reference_lightness`, `reference_hue`, `reference_chroma` and `reference_photo`, set and cleared together, none until set. `area_mode` goes; an old key in a settings file stays an unknown key.
 - **Calibrate with a colour checker** stays last, closed and drawn disabled, until the colour checker is built.
-- **What went:** `Row::Patches` and `pick::AreaMode`, which no other tool used; `Row::Reference` names the reference's settings, L alone for Exposure, L, h and c here. The design system's `Patches` component stays in the gallery, drawn by no tool.
+- **What went:** `Row::Patches`, the design system's `Patches` and `pick::AreaMode`, which no other tool used; `Row::Reference` names the reference's settings, L alone for Exposure, L, h and c here.
 
 The page's order on the Adaptation tab: Light and its rows, the readout row with ◎, Method, Gamut compression, Clip out-of-range colours, the Picker group, then Calibrate with a colour checker.
 

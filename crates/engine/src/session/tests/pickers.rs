@@ -653,11 +653,7 @@ fn a_tool_picker_applies_its_first_reading_and_each_move_never_an_edit_upstream(
     assert!(same(first.region, DEFAULT_AREA), "{first:?}");
     let output = part.output.expect("its output read");
     assert!(part.input.is_some());
-    assert!(
-        part.picked
-            .as_ref()
-            .is_some_and(|shown| shown.patch.is_some())
-    );
+    assert!(part.picked.is_some());
     let brightness = number(applied, "sample", "brightness");
     let expected = (0.18 / grey(&output)).log2();
     assert!(
@@ -1745,8 +1741,7 @@ fn a_release_whose_reading_misses_completes_the_drag_s_change() {
 
 /// A tool with one area picker on exposure's input, which reads the setting `gain`:
 /// its pick sets `level` to the gain times the mean's first channel, and with no gain
-/// writes `other`, which its picker does not write, as a tool's bug would; it shows a
-/// patch of the gain. It owns
+/// writes `other`, which its picker does not write, as a tool's bug would. It owns
 /// exposure's exposure and binds nothing.
 struct Configured;
 
@@ -1871,16 +1866,10 @@ impl ProcessingTool for Configured {
         let mut writes = Controls::new();
         let control = if gain == 0.0 { "other" } else { "level" };
         writes.set(control, ControlValue::Number(gain * reading.input.mean[0]));
-        // A patch of the gain, so each gain shows something of its own.
-        let patch = apertrust_tools::pick::Patch {
-            srgb: [gain / 4.0; 3],
-            lch: [25.0 * gain, 0.0, 0.0],
-        };
         Some(apertrust_tools::pick::Picked {
             writes,
             // The gain it measured, as a measure mode gives its settings back.
             shown: apertrust_tools::pick::Shown {
-                patch: Some(patch),
                 settings: vec![("gain", ControlValue::Number(gain + 1.0))],
                 ..Default::default()
             },
@@ -1930,10 +1919,7 @@ fn settings_apply_the_latest_reading_measured_and_a_refused_pick_turns_the_picke
     assert!(matches!(readings(&events)[..], [Some(_)]), "{events:?}");
     // The settings the client has just sent are never handed back.
     let shown = shown(&events).unwrap();
-    assert!(
-        shown.patch.is_some() && shown.settings.is_empty(),
-        "{shown:?}"
-    );
+    assert!(shown.settings.is_empty(), "{shown:?}");
     assert_eq!(
         driven.engine.pickers.readings_of("configured").0,
         Some(latest)
@@ -2278,8 +2264,8 @@ fn mapping(lightness: f32) -> Vec<(&'static str, ControlValue)> {
 }
 
 /// A pick that gives a value that is not finite, Exposure's at a target lightness of 0 %:
-/// that write is left out, Exposure as it was, and what the pick shows, its patch and L,
-/// still sent, as darktable shows them before it sets anything (`exposure.c:885-897`).
+/// that write is left out, Exposure as it was, and the pick still sent, as darktable reads
+/// the area before it sets anything (`exposure.c:885-897`).
 /// The same reading at 50 % writes Exposure.
 #[test]
 fn a_value_a_pick_gives_that_is_not_finite_is_left_out_and_what_it_shows_kept() {
@@ -2300,13 +2286,12 @@ fn a_value_a_pick_gives_that_is_not_finite_is_left_out_and_what_it_shows_kept() 
     })]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
-    let shown = readings(&events)
-        .into_iter()
-        .rev()
-        .find_map(|reading| reading.as_ref()?.tool.as_ref()?.picked.clone())
-        .unwrap_or_else(|| panic!("a pick shown in {events:?}"));
-    let patch = shown.patch.expect("the input patch");
-    assert!(patch.lch[0] > 0.0, "{patch:?}");
+    assert!(
+        (readings(&events).into_iter()).any(|reading| reading
+            .as_ref()
+            .is_some_and(|r| r.tool.as_ref().is_some_and(|t| t.picked.is_some()))),
+        "a pick shown in {events:?}"
+    );
     for event in &events {
         if let Event::Values(values) = event {
             assert_eq!(number(values, "exposure", "exposure"), before);
@@ -2388,7 +2373,7 @@ fn exposure_s_picker_waits_for_a_reference_and_turns_off_when_it_goes() {
 }
 
 /// A tool picker's reading carries its operation's input's maximum, each channel's, which
-/// Exposure's pick reads clipped pixels by (decision 88), and the pick shows its patch.
+/// Exposure's pick reads clipped pixels by (decision 88).
 #[test]
 fn a_reading_carries_its_operation_s_input_maximum() {
     use apertrust_tools::processing::exposure::Exposure;
@@ -2412,12 +2397,6 @@ fn a_reading_carries_its_operation_s_input_maximum() {
     let reading = driven.engine.pickers.latest_reading("exposure").unwrap();
     assert_eq!(reading.input_maximum, expected);
     assert!(expected.iter().all(|channel| *channel > 0.0));
-    let shown = readings(&events)
-        .into_iter()
-        .rev()
-        .find_map(|reading| reading.as_ref()?.tool.as_ref()?.picked.clone())
-        .unwrap_or_else(|| panic!("a pick shown in {events:?}"));
-    assert!(shown.patch.is_some(), "{shown:?}");
     remove(&path);
 }
 
@@ -3131,11 +3110,7 @@ fn a_one_shot_pick_is_one_step_of_auto_and_leaves_nothing_on() {
     assert!(same(reading.region, pressed), "{reading:?}");
     assert!(reading.frame.is_none(), "{reading:?}");
     let part = reading.tool.as_ref().expect("its tool part");
-    assert!(
-        part.picked
-            .as_ref()
-            .is_some_and(|shown| shown.patch.is_some())
-    );
+    assert!(part.picked.is_some());
     let output = part.output.expect("its output read");
     let brightness = number(values(&picked), "sample", "brightness");
     let expected = (0.18 / grey(&output)).log2();

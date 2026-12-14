@@ -22,8 +22,8 @@ use egui::{Align2, Color32, FontId, RichText, Sense, Ui, pos2, vec2};
 
 use crate::Icon;
 use crate::components::{
-    ButtonState, ColourSwatch, Patch, Patches, PickerButton, PickerMarks, PickerPlace, Reference,
-    ReferenceRow, ViewMarks, WarningRow,
+    ButtonState, ColourSwatch, PickerButton, PickerMarks, PickerPlace, Reference, ReferenceRow,
+    ViewMarks, WarningRow,
 };
 use crate::i18n::Args;
 use crate::overlay::Overlay;
@@ -227,10 +227,6 @@ fn over_photos(ui: &mut Ui, t: &Theme, rows: &[(&str, bool, OverPhoto)]) {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one gallery demo, a sample of each state"
-)]
 pub(super) fn pickers(ui: &mut Ui, t: &Theme) {
     const COLUMN: f32 = 84.0;
     let opening = {
@@ -268,42 +264,6 @@ pub(super) fn pickers(ui: &mut Ui, t: &Theme) {
         RichText::new(
             "18 by 18, as in a slider's quad, with no plate: the filled pipette while on, \
              dimmed while disabled with its tooltip saying why.",
-        )
-        .color(t.colors.text_secondary),
-    );
-    // A picker's patches before a pick, and after one at L 45.2 %.
-    ui.push_id("patches", |ui| {
-        let target = Patch {
-            heading: "Target",
-            colour: Some(Color32::from_gray(119)),
-            tip: "The desired target exposure after mapping.",
-            readout: None,
-        };
-        let lch = "These LCh coordinates are computed from CIE Lab 1976 coordinates.";
-        for (colour, readout) in [
-            (None, "L: N/A"),
-            (Some(Color32::from_gray(108)), "L: 45.2%"),
-            (
-                Some(Color32::from_rgb(132, 104, 82)),
-                "L: 45.2%\nh: 62.0 °\nc: 18.4",
-            ),
-        ] {
-            Patches::new(
-                Patch {
-                    heading: "Input",
-                    colour,
-                    tip: "The input colour that should be mapped to the target.",
-                    readout: Some((readout, lch)),
-                },
-                target,
-            )
-            .show(ui);
-        }
-    });
-    ui.label(
-        RichText::new(
-            "Patches: the input before a pick, outlined, and after one, beside the target; \
-             with an L, h and c a line each, as Colour calibration's.",
         )
         .color(t.colors.text_secondary),
     );

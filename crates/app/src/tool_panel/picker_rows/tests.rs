@@ -1309,7 +1309,7 @@ fn exposure_s_pick_shows_its_warnings() {
         clipped.accesskit_node().description().as_deref(),
         Some("Its lightness reads low: pick an area with no clipped highlights")
     );
-    // Taken away as its patch is, by an undo.
+    // Taken away by an undo, as darktable's `gui_update` zeroes what a pick showed.
     let mut picked = a_pick(true, true, false);
     picked.sent(9, Picked::clears(&apertrust_engine::session::Command::Undo));
     assert!(picked.warnings("exposure").is_none());
@@ -1336,7 +1336,6 @@ fn a_pick_with_no_warnings_takes_the_shown_ones_away() {
     none.through = 5;
     let shown = none.tool.as_mut().unwrap().picked.as_mut().unwrap();
     shown.settings.clear();
-    shown.patch = Some(apertrust_tools::pick::Patch::of_lch([30.0, 0.0, 0.0]));
     picked.apply(Some(&none));
     assert!(picked.warnings("exposure").is_none());
 }

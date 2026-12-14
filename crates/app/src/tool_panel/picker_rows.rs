@@ -16,8 +16,7 @@
 
 //! The colour pickers' rows (decision 79; `docs/pickers.md`, The picker button): which
 //! tools' pickers the panel draws ([`PICKING`], [`Pickers`]), a picker's button, a line of
-//! pickers with its readout, a reference row and the last pick's warnings, and a picker's input
-//! and target patches.
+//! pickers with its readout, a reference row and the last pick's warnings.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -42,9 +41,9 @@ use crate::settings::ToolSettings;
 /// The tools whose pickers the panel draws: those whose pick is built, each joining with
 /// it (`docs/pickers.md`, The plan): Exposure's, White balance's, at the end of Light,
 /// Colour calibration's, on its readout row, Colour balance's six quads, and Tone
-/// mapping's AgX's four quads and Fit to photo's row. Until then a tool's quad, its picker rows'
-/// buttons and its patches' input are not drawn, as a quad with nothing behind it is not,
-/// and a preset option that turns its picker on is drawn disabled.
+/// mapping's AgX's four quads and Fit to photo's row. Until then a tool's quad and its
+/// picker rows' buttons are not drawn, as a quad with nothing behind it is not, and a
+/// preset option that turns its picker on is drawn disabled.
 pub const PICKING: &[&str] = &[
     "exposure",
     "white_balance",
@@ -77,7 +76,7 @@ pub struct Pickers<'a> {
     /// The tools' settings as the app keeps them: a setting kept there is drawn live,
     /// any other disabled at its default until what uses it is built.
     pub settings: &'a ToolSettings,
-    /// What the tools' picks showed on the photo, for their patches.
+    /// What the tools' picks showed on the photo, for their warnings.
     pub picked: &'a Picked,
     /// The photo open or opening, which a reference measured on it names as this photo.
     pub photo: Option<&'a std::path::Path>,

@@ -50,7 +50,7 @@ use apertrust_engine::picker::{DEFAULT_AREA, DEFAULT_POINT};
 use apertrust_engine::session::{
     Command, ControlValue, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region, Values,
 };
-use apertrust_tools::pick::{CurveMark, PRESSED, Patch, PickWarnings, Shown};
+use apertrust_tools::pick::{CurveMark, PRESSED, PickWarnings, Shown};
 use apertrust_tools::{
     ControlKind, PickerKind, ProcessingDefinition, ProcessingTool, Row, Space, messages,
 };
@@ -203,24 +203,21 @@ impl Mirror {
     }
 }
 
-/// What the tools' picks showed on the photo, darktable's `spot_RGB` and L readout: each
-/// tool's last input patch, no row shows it now, kept after its
-/// picker turns off until the tool's values change from outside a pick ([`Picked::sent`])
-/// or the photo closes, as darktable's `gui_update` zeroes `spot_RGB`; its last pick's
-/// warnings, kept and taken away with it (decision 88); and the tool's settings
-/// a pick measured, as a measure mode's target, handed to the app's settings once.
+/// What the tools' picks showed on the photo: each tool's last pick's warnings, kept after
+/// its picker turns off until the tool's values change from outside a pick
+/// ([`Picked::sent`]) or the photo closes, as darktable's `gui_update` zeroes what a pick
+/// showed (decision 88); and the tool's settings a pick measured, as a measure mode's
+/// target, handed to the app's settings once.
 #[derive(Debug, Default)]
 pub struct Picked {
-    patches: BTreeMap<&'static str, Patch>,
-    /// Each tool's last pick's warnings, with the picker that gave them, kept and taken away
-    /// as its patch is (decision 88).
+    /// Each tool's last pick's warnings, with the picker that gave them (decision 88).
     warnings: BTreeMap<&'static str, (&'static str, PickWarnings)>,
     /// The latest pick shown of the tool whose picker is on: every reading after it
-    /// carries it again, so its patch and the settings it measured are taken once.
+    /// carries it again, so its warnings and the settings it measured are taken once.
     seen: Option<(&'static str, Shown)>,
-    /// The last command that took every tool's patch away, by its number.
+    /// The last command that took every tool's warnings away, by its number.
     cleared: u64,
-    /// The last command that took one tool's patch away, by its number, by tool.
+    /// The last command that took one tool's warnings away, by its number, by tool.
     cleared_tool: BTreeMap<String, u64>,
     /// The last command that cleared a tool's measured settings, its reference, by its
     /// number, by tool (decision 88).
@@ -230,7 +227,6 @@ pub struct Picked {
 impl Picked {
     pub const fn new() -> Picked {
         Picked {
-            patches: BTreeMap::new(),
             warnings: BTreeMap::new(),
             seen: None,
             cleared: 0,
@@ -239,10 +235,10 @@ impl Picked {
         }
     }
 
-    /// The session's `Event::Picker`: the tool's patch kept, and the tool with the
+    /// The session's `Event::Picker`: the tool's warnings kept, and the tool with the
     /// settings its pick measured, where the pick comes for the first time. A pick measured
-    /// before a command that took the tool's patch away, still on its way as that command
-    /// was sent, shows no patch, as darktable's `gui_update` leaves it zeroed until the next
+    /// before a command that took the tool's warnings away, still on its way as that command
+    /// was sent, shows none, as darktable's `gui_update` leaves them zeroed until the next
     /// pick; one measured before a command that cleared the settings it measures hands
     /// none of them back ([`Picked::settings_cleared`]).
     pub fn apply(
@@ -271,11 +267,6 @@ impl Picked {
         }
         let cleared =
             (self.cleared_tool.get(tool).copied()).map_or(self.cleared, |n| n.max(self.cleared));
-        if let Some(patch) = shown.patch
-            && reading.through >= cleared
-        {
-            self.patches.insert(tool, patch);
-        }
         // A pick of the picker that gave the warnings shown, with none of its own, takes
         // them away rather than leave older ones.
         if reading.through >= cleared {
@@ -295,13 +286,6 @@ impl Picked {
         self.cleared_settings.insert(tool.to_owned(), number);
     }
 
-    /// The input patch `tool`'s last pick showed on the photo; no row draws it, so only
-    /// the tests read it.
-    #[cfg(test)]
-    pub fn patch(&self, tool: &str) -> Option<&Patch> {
-        self.patches.get(tool)
-    }
-
     /// Where the latest pick of `tool`, its picker on, put the tone it read on one of its
     /// curves (`Shown::curve`), as Curves' Point and Area mark it on their tab's curve.
     pub fn curve(&self, tool: &str) -> Option<CurveMark> {
@@ -314,13 +298,13 @@ impl Picked {
         self.warnings.get(tool).map(|(_, warnings)| warnings)
     }
 
-    /// The photo is left: its patches with it.
+    /// The photo is left: its warnings with it.
     pub fn forget(&mut self) {
         *self = Picked::new();
     }
 
-    /// The patches `command` takes away as it changes tools' values from outside a pick,
-    /// as darktable's `gui_update` zeroes `spot_RGB` and so the L shown with it
+    /// The warnings `command` takes away as it changes tools' values from outside a pick,
+    /// as darktable's `gui_update` zeroes `spot_RGB` and what a pick showed with it
     /// (`exposure.c:707-710`): `Some(None)` every tool's, for undo, redo, a move through
     /// history, the edit's reset, and Compress, Truncate and Discard History, after which
     /// darktable reloads the history and so its modules' `gui_update` too
@@ -350,17 +334,15 @@ impl Picked {
         }
     }
 
-    /// The command numbered `number` was sent, taking away the patches `clears` says
+    /// The command numbered `number` was sent, taking away the warnings `clears` says
     /// ([`Picked::clears`]): a pick measured before it shows none ([`Picked::apply`]).
     pub fn sent(&mut self, number: u64, clears: Option<Option<String>>) {
         match clears {
             Some(None) => {
-                self.patches.clear();
                 self.warnings.clear();
                 self.cleared = number;
             }
             Some(Some(tool)) => {
-                self.patches.remove(tool.as_str());
                 self.warnings.remove(tool.as_str());
                 self.cleared_tool.insert(tool, number);
             }

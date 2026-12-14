@@ -639,11 +639,10 @@ pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
     harness
 }
 
-/// The reading of Exposure's picker whose pick showed an input of L 45.2 and gave a
-/// lightness of 61 back, as a picker that measures a setting does: the reference
+/// The reading of Exposure's picker whose pick gave a lightness of 61 back, as a picker that measures a setting does: the reference
 /// picker's, to come (decision 88).
 pub(crate) fn exposure_reading() -> apertrust_engine::session::PickerReading {
-    use apertrust_tools::pick::{Patch, Shown, Stats};
+    use apertrust_tools::pick::{Shown, Stats};
     let stats = Stats {
         mean: [0.15; 4],
         min: [0.15; 4],
@@ -660,10 +659,6 @@ pub(crate) fn exposure_reading() -> apertrust_engine::session::PickerReading {
             input: Some(stats),
             output: None,
             picked: Some(Shown {
-                patch: Some(Patch {
-                    srgb: [0.42; 3],
-                    lch: [45.2, 0.0, 0.0],
-                }),
                 settings: vec![("lightness", ControlValue::Number(61.0))],
                 ..Shown::default()
             }),
