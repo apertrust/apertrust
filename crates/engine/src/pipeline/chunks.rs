@@ -22,13 +22,30 @@ use std::collections::VecDeque;
 use std::ops::Range;
 
 use super::*;
-use crate::compute::{ComputeError, Done};
+use crate::compute::{ComputeError, Done, WORKGROUP};
 use crate::gpu::GpuContext;
 
 /// The GPU time a live render's submission takes at most, in milliseconds, by the
 /// timestamps of the last render of the same plan (decision 112): about one chunk per
 /// window frame while the submit gate holds through the window's acquire.
 pub const CHUNK_BOUND: f64 = 12.0;
+
+/// What a pass with no measured time yet is taken to cost, in milliseconds per million
+/// invocations (decision 112): about what a slow GPU takes for a pass that does a little
+/// work at each pixel, so a new plan's first render groups its passes by their size,
+/// where a pass a chunk of its own would make a plan of thousands of small tiles thousands
+/// of submissions. The estimate only places the chunks' boundaries, which a render fixes
+/// before it submits any pass, so a pass that runs longer than it does not end its chunk
+/// early and the chunk can pass the bound. The render after has the pass's measured time
+/// where the device has timestamp queries, and the estimate again where it has none.
+pub const UNTIMED_MS_PER_MPIXEL: f64 = 4.0;
+
+/// The time [`UNTIMED_MS_PER_MPIXEL`] gives a pass that dispatches `workgroups`
+/// workgroups of 16 × 16 invocations.
+pub fn untimed_ms(workgroups: u64) -> f64 {
+    let invocations = workgroups * u64::from(WORKGROUP) * u64::from(WORKGROUP);
+    invocations as f64 / 1e6 * UNTIMED_MS_PER_MPIXEL
+}
 
 /// How [`Pipeline::render`] submits a render's passes (decision 112).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,10 +75,10 @@ impl Chunking {
 
 /// The chunks a render of passes whose last GPU times are `times`, in milliseconds and in
 /// the order they run, takes as submissions, as ranges over them (decision 112): each
-/// takes passes in order while the sum of their times stays within `bound`. A pass with
-/// no time yet, in a new plan's first render, a pass not run before or on a device
-/// without timestamp queries, is a chunk of its own, and so is a pass longer than
-/// `bound`. Every pass is in exactly one chunk, in order; no passes, no chunks.
+/// takes passes in order while the sum of their times stays within `bound`. A pass longer
+/// than `bound` is a chunk of its own, and so is a `None` one, though [`Pipeline::render`]
+/// passes none: it gives each pass with no time one by [`untimed_ms`] first. Every pass is
+/// in exactly one chunk, in order; no passes, no chunks.
 pub fn chunks(times: &[Option<f64>], bound: f64) -> Vec<Range<usize>> {
     let mut chunks = Vec::new();
     // The chunk being filled: its first pass and its passes' summed time.

@@ -36,7 +36,7 @@ use common::{CAMERA_REFERENCE, X_TRANS};
 use apertrust_engine::compute::{GpuImage, Timings};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{
-    self, Chunking, Instance, Limits, Pipe, Pipeline, Plan, PlannedOperation,
+    self, CHUNK_BOUND, Chunking, Instance, Limits, Pipe, Pipeline, Plan, PlannedOperation,
 };
 use apertrust_plugin::{Format, ImageContext, ImageDesc, Pattern, Resource};
 
@@ -1089,6 +1089,39 @@ fn a_bayer_render_at_fit_in_chunks_equals_one_submission() {
 fn an_x_trans_render_at_fit_in_chunks_equals_one_submission() {
     let gpu = default_gpu();
     equalized_drag(&Scene::large(x_trans()), &gpu, SMALL_VIEWPORT, false);
+}
+
+/// A new plan's first render has no pass times: a plan of many small tiles groups its
+/// passes by their size, so its first frame is a few submissions, where a chunk for every
+/// pass made it thousands (decision 112), and the frame is the same.
+#[test]
+fn a_new_tiled_plan_s_first_render_groups_its_untimed_passes() {
+    let gpu = small_gpu();
+    let scene = Scene::large(bayer());
+    let first = |chunking| {
+        let plan = scene.plan(&gpu, &[("exposure", "exposure", 0.4)], SMALL_VIEWPORT);
+        assert!(plan.tiled.is_some());
+        let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, scene.upload(&gpu)))
+            .expect("the pipeline builds");
+        pipeline.set_chunking(chunking);
+        pipeline.render(&gpu).expect("the first render");
+        let output = pipeline.output().download(&gpu).expect("the frame");
+        (pipeline.chunks(), output)
+    };
+    // The bound at nothing is a chunk for every pass, the count of them.
+    let (passes, alone) = first(Chunking::Bounded(0.0));
+    let (grouped, frame) = first(Chunking::Bounded(CHUNK_BOUND));
+    assert!(passes > 8, "{passes} passes");
+    assert!(
+        grouped >= 1 && grouped * 4 <= passes,
+        "{grouped} of {passes}"
+    );
+    assert!(
+        frame
+            .iter()
+            .zip(&alone)
+            .all(|(a, b)| a.map(f32::to_bits) == b.map(f32::to_bits))
+    );
 }
 
 #[test]
