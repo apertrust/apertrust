@@ -605,7 +605,7 @@ pub struct Sizes {
     pub switch_height: f32,
     pub switch_knob: f32,
     /// A row of the Settings dialog, its label at the start and its control in a column
-    /// at the end (`docs/gui.md`, The Settings dialog); a line of its page list too.
+    /// at the end (`docs/gui.md`, The Settings dialog).
     pub setting_row: f32,
     /// The height of every box in a settings row: a combo, a segmented well, a field, a
     /// slider's line, a number's box, a button.

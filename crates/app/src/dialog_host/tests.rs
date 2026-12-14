@@ -401,7 +401,8 @@ fn the_host_draws_a_close_and_a_strip_to_move_by_on_windows_and_linux() {
             .last()
             .expect("the frame's close")
             .rect();
-        let at = egui::pos2(close.left() - 24.0, close.center().y);
+        // Where Find a setting is not, at the strip's start.
+        let at = egui::pos2(strip(&harness).0.left() + 24.0, close.center().y);
         harness.drag_at(at);
         harness.hover_at(at + egui::vec2(30.0, 0.0));
         harness.run();
@@ -472,11 +473,12 @@ fn strip<T>(harness: &Harness<'_, T>) -> (egui::Rect, Vec<(String, egui::Rect)>)
 #[test]
 fn on_windows_and_linux_the_strip_shows_the_window_s_title_centred_and_clear_of_close() {
     let mut harness = settings_on(OperatingSystem::Nix, &[]);
-    let (strip, titles_in_strip) = strip(&harness);
-    let [(title, at)] = &titles_in_strip[..] else {
-        panic!("one title: {titles_in_strip:?}");
+    let (strip, texts_in_strip) = strip(&harness);
+    // Settings' Find a setting stands in the strip too, at its end, its placeholder
+    // painted there: the title is the one that is the window's name.
+    let [(_, at)] = &titles_in(&texts_in_strip)[..] else {
+        panic!("one title: {texts_in_strip:?}");
     };
-    assert_eq!(title, "Settings");
     // Centred on the strip, both ways, and clear of the close by a gap.
     let close = harness
         .query_all_by_role_and_label(Role::Button, "Close")
@@ -493,8 +495,9 @@ fn on_windows_and_linux_the_strip_shows_the_window_s_title_centred_and_clear_of_
     );
     let gap = Theme::default().spacing.l;
     assert!(at.right() + gap <= close.left(), "{at:?} {close:?}");
-    // No node of its own: the window is named by its title once, the nodes so named
-    // those the Mac's system frame has, and the close is still the last button.
+    // No node of its own: the window is named by its title once, a dialog, besides what
+    // the page holds named so, and the close is still the last button. The Mac's window
+    // is named for its page instead.
     let named = |harness: &Harness<'_, Bench>| -> Vec<Role> {
         harness
             .query_all_by_label("Settings")
@@ -502,8 +505,8 @@ fn on_windows_and_linux_the_strip_shows_the_window_s_title_centred_and_clear_of_
             .collect()
     };
     let mac = settings_on(OperatingSystem::Mac, &[]);
-    assert_eq!(named(&harness), named(&mac));
     assert_eq!(named(&harness)[0], Role::Dialog);
+    assert_eq!(named(&harness)[1..], named(&mac)[..]);
     let last = harness
         .query_all_by_role(Role::Button)
         .last()
@@ -530,7 +533,19 @@ fn on_windows_and_linux_the_strip_shows_the_window_s_title_centred_and_clear_of_
     assert_eq!(titles(&mac) + 1, titles(&harness));
     let windows = settings_on(OperatingSystem::Windows, &[]);
     assert_eq!(titles(&windows), titles(&harness));
-    assert_eq!(self::strip(&windows).1, titles_in_strip);
+    // The title is where Linux's is; Find a setting stands by the close, Windows' wider.
+    assert_eq!(
+        titles_in(&self::strip(&windows).1),
+        titles_in(&texts_in_strip)
+    );
+}
+
+/// The strip's texts that name the window, with where they are.
+fn titles_in(texts: &[(String, egui::Rect)]) -> Vec<&(String, egui::Rect)> {
+    texts
+        .iter()
+        .filter(|(text, _)| text == "Settings")
+        .collect()
 }
 
 #[test]
@@ -762,13 +777,15 @@ fn settings_set_by_conf_are_drawn_disabled_saying_why() {
 #[test]
 fn settings_in_its_window_is_a_dialog_named_settings_and_measures_itself() {
     let harness = settings_window();
-    harness.get_by_role_and_label(Role::Dialog, "Settings");
+    // The Mac names its window for the page shown; Windows and Linux, Settings.
+    harness.get_by_role_and_label(Role::Dialog, "General");
     harness.get_by_role_and_label(Role::ComboBox, "Theme");
     harness.get_by_role_and_label(Role::ComboBox, "Language");
     let size = harness.state().asked.last().expect("drawn").size;
-    // Its width, with no margin, and a height of its own.
+    // Its width, with no margin, and the height of the page's group shown, within the
+    // tallest.
     assert_eq!(size.x, settings_dialog::WIDTH);
-    assert!(size.y > 600.0 && size.y < 760.0, "{size:?}");
+    assert!(size.y > 250.0 && size.y <= 640.0, "{size:?}");
 }
 
 #[test]

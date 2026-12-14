@@ -1270,8 +1270,9 @@ start-failed-overridden = { $flag } sets the graphics card or API for this run, 
 ## Settings
 
 settings-close = Close
-# The field at the top of the Settings dialog's page list, its placeholder and its name for
-# screen readers: it finds a setting by its label or its help.
+# The field at the end of the Settings dialog's title bar row, where the app draws that row,
+# else in a row of its own above the toolbar: its placeholder and its name for screen readers;
+# it finds a setting by its label or its help.
 settings-find = Find a setting
 # Why a row is dimmed, its tooltip: the command line set it for this run (decision 43).
 # $flag is the flag, --conf, never translated.
@@ -1329,6 +1330,7 @@ settings-page-shortcuts = Shortcuts
 settings-page-presets = Presets
 settings-page-ai = AI
 settings-page-later = Coming in a later version
+settings-pages = Pages
 # The titled groups of a page's rows.
 settings-group-interface = Interface
 settings-group-start = Start

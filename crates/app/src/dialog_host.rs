@@ -289,6 +289,15 @@ pub trait Dialog: Any + std::fmt::Debug {
     fn keys(&self, os: OperatingSystem) -> Keys;
     /// Draws one frame of its content in `ui` and says what it asked for.
     fn show(&mut self, ui: &mut egui::Ui) -> Asks;
+    /// Draws what it keeps at the end of its window's frame strip, where the host draws one
+    /// ([`framed`]): in `room`, the strip left of the close button, a [`FRAME`] high, after
+    /// the content in the focus order. Returns how much of the room's end it took, so the
+    /// title keeps clear of it; nothing for a dialog with no part there, or `0.0` for one
+    /// that drew none.
+    fn in_frame(&mut self, ui: &mut egui::Ui, room: egui::Rect) -> f32 {
+        let _ = (ui, room);
+        0.0
+    }
     /// What the app is to keep of where its modeless window was left, `at`, as it closed,
     /// for it to open there next time; nothing for a dialog whose place is not kept.
     fn placed(&self, at: Position) -> Option<Output> {
@@ -494,6 +503,20 @@ pub(crate) fn card_shadow(t: &theme::Theme) -> egui::Shadow {
     }
 }
 
+/// Where a dialog's context keeps whether the host draws its frame strip.
+fn framed_id() -> egui::Id {
+    egui::Id::unique("dialog host framed")
+}
+
+/// Whether the host draws the frame strip of the dialog drawn in `ctx`, a [`FRAME`] high at
+/// the top of its window with its title and its close ([`platform::draws_frame`]; inside the
+/// main window on every platform), as it decided as it drew the frame; none where nothing
+/// set it, as in a test that draws a dialog's content alone. A dialog that keeps a part in
+/// the strip ([`Dialog::in_frame`]) draws it elsewhere where there is none.
+pub(crate) fn framed(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp(framed_id())).unwrap_or(false)
+}
+
 /// Where a dialog's context keeps whether its window is shadowed.
 fn shadow_id() -> egui::Id {
     egui::Id::unique("dialog host shadowed")
@@ -590,6 +613,7 @@ pub fn draw(ui: &mut egui::Ui, dialog: &mut dyn Dialog) -> Drawn {
 /// the main window on every platform (`inside`).
 fn draw_in(ui: &mut egui::Ui, dialog: &mut dyn Dialog, framed: bool) -> Drawn {
     let ctx = ui.ctx().clone();
+    ctx.data_mut(|d| d.insert_temp(framed_id(), framed));
     let title = dialog.title(&ctx);
     let role = dialog.role();
     let t = theme(&ctx);
@@ -630,7 +654,7 @@ fn draw_in(ui: &mut egui::Ui, dialog: &mut dyn Dialog, framed: bool) -> Drawn {
                 // A dialog's title is its window's frame's; an alert's body starts with its
                 // own, as every platform's alerts do.
                 let shown = (role != Role::AlertDialog).then_some(title.as_str());
-                (gesture, closed) = frame(ui, strip, shown);
+                (gesture, closed) = frame(ui, strip, shown, &mut *dialog);
             }
         });
     });
@@ -703,11 +727,16 @@ pub fn settle(ctx: &egui::Context, dialog: &mut dyn Dialog, queued: egui::RawInp
 
 /// The frame the host draws at the top of a dialog's window (`platform::draws_frame`),
 /// in `strip`: the close button at its end, in the main window's caption style
-/// ([`platform::caption_style`]), which closes the dialog as its Cancel, and `title`, if
-/// given, centred ([`frame_title`]); a drag on the rest, the title included, moves the
-/// window, and a right-click opens the window's menu. The button comes after the content
-/// in the focus order.
-fn frame(ui: &mut egui::Ui, strip: egui::Rect, title: Option<&str>) -> (Option<Gesture>, bool) {
+/// ([`platform::caption_style`]), which closes the dialog as its Cancel, what the dialog
+/// keeps before it ([`Dialog::in_frame`]) and `title`, if given, centred ([`frame_title`]);
+/// a drag on the rest, the title included, moves the window, and a right-click opens the
+/// window's menu. The button comes after the content in the focus order.
+fn frame(
+    ui: &mut egui::Ui,
+    strip: egui::Rect,
+    title: Option<&str>,
+    dialog: &mut dyn Dialog,
+) -> (Option<Gesture>, bool) {
     let ctx = ui.ctx().clone();
     let t = theme(&ctx);
     // First, so the button over it takes its own presses.
@@ -725,8 +754,17 @@ fn frame(ui: &mut egui::Ui, strip: egui::Rect, title: Option<&str>) -> (Option<G
     end.add_space(style.end_margin());
     let name = apertrust_ui::tr(&ctx, "window-close");
     let close = caption_button(&mut end, Icon::Close, &name, true, style, &t);
+    // Over the empty strip too, so its own presses are its own.
+    let room = egui::Rect::from_min_max(strip.min, egui::pos2(close.rect.left(), strip.max.y));
+    let mut inside = ui.new_child(UiBuilder::new().max_rect(room));
+    let taken = dialog.in_frame(&mut inside, room);
     if let Some(title) = title {
-        frame_title(ui, strip, close.rect, title);
+        frame_title(
+            ui,
+            strip,
+            close.rect.with_min_x(close.rect.left() - taken),
+            title,
+        );
     }
     let gesture = if empty.drag_started_by(egui::PointerButton::Primary) {
         Some(Gesture::Move)
@@ -2378,14 +2416,15 @@ impl Open {
     }
 
     /// Gives the window its content's size at the interface's scale, in whole points, as
-    /// its last frame measured it; a window the person resizes keeps its own. Returns
-    /// whether it changed, for the frame to be drawn
+    /// its last frame measured it, its top edge staying where it is; a window the person
+    /// resizes keeps its own. Returns whether it changed, for the frame to be drawn
     /// again.
     fn fit(&mut self) -> bool {
         let size = self.size.ceil();
         if self.resizable || self.fitted == Some(size) || size.min_elem() <= 0.0 {
             return false;
         }
+        let shown_before = self.fitted.is_some();
         self.fitted = Some(size);
         let logical = size * self.ctx.zoom_factor();
         let logical = LogicalSize::new(f64::from(logical.x), f64::from(logical.y));
@@ -2393,6 +2432,13 @@ impl Open {
         // surface follows now, so a hidden window is drawn again at its size before it
         // shows. Where the platform resizes it later, its resize event brings the surface.
         let before = self.window.inner_size();
+        // A window already shown keeps its top edge where it is as its height follows its
+        // content: where the platform moves it with the resize, it is put back. Not a
+        // sheet, which hangs from its parent's title bar, nor where the platform tells no
+        // position, as Wayland.
+        let top = (self.form != Form::Sheet && shown_before)
+            .then(|| self.window.outer_position().ok())
+            .flatten();
         // A window the person cannot resize is held at its size by its minimum and its
         // maximum, which Wayland's winit sets to the first guess as the window is made: they
         // move with it, or the compositor keeps the guess.
@@ -2401,6 +2447,11 @@ impl Open {
         let _ = self.window.request_inner_size(logical);
         self.window.set_min_inner_size(Some(logical));
         self.window.set_max_inner_size(Some(logical));
+        if let Some(top) = top
+            && self.window.outer_position().is_ok_and(|now| now != top)
+        {
+            self.window.set_outer_position(top);
+        }
         let now = self.window.inner_size();
         if now != before
             && let (Some(width), Some(height)) =

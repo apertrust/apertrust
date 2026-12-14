@@ -272,7 +272,7 @@ pub enum Icon {
     AppIcon,
     /// The small ▾ after the app's icon on the menu button.
     Caret,
-    /// The Settings dialog's page list (`docs/gui.md`, Settings): Processing's chip,
+    /// The Settings dialog's page tabs (`docs/gui.md`, Settings): Processing's chip,
     /// Storage's drive, Shortcuts' keyboard and AI's chip.
     Cpu,
     HardDrive,

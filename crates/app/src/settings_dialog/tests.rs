@@ -64,6 +64,8 @@ struct Bench {
     closed_with: Option<Vec<Change>>,
     /// What lets the dialog's listings answer, which [`listed`] gives.
     permits: Option<hardware::Permits>,
+    /// The size the last frame took, which the host gives the window.
+    size: egui::Vec2,
 }
 
 /// The dialog over `keeper`'s settings, without Close as on the Mac, in `which` theme;
@@ -110,7 +112,7 @@ fn dialog_with(
         }
     }
     let mut harness = harness()
-        .with_size(vec2(WIDTH, BODY) + vec2(16.0, 104.0))
+        .with_size(vec2(WIDTH, TALLEST) + vec2(16.0, 104.0))
         .with_os(os)
         // Each event is a frame of its own: a 60th of a second apart, two clicks are one
         // double-click.
@@ -124,6 +126,7 @@ fn dialog_with(
             |ui, bench: &mut Bench| {
                 let drawn = dialog_host::draw(ui, &mut bench.content);
                 bench.closes += usize::from(drawn.close);
+                bench.size = drawn.size;
                 let mut frame = Vec::new();
                 for output in drawn.outputs {
                     match output {
@@ -148,6 +151,7 @@ fn dialog_with(
                 closes: 0,
                 closed_with: None,
                 permits,
+                size: vec2(0.0, 0.0),
             },
         );
     harness.run();
@@ -464,6 +468,12 @@ fn dotted(harness: &Harness<'_, Bench>, label: &str) -> bool {
     node.accesskit_node().description().as_deref() == Some("Changed from its default")
 }
 
+/// `harness` resized to what the dialog takes, as its window is, for a snapshot.
+fn fitted<'a, 'h>(harness: &'a mut Harness<'h, Bench>) -> &'a mut Harness<'h, Bench> {
+    harness.fit_contents();
+    harness
+}
+
 #[test]
 fn every_page_is_listed_and_those_with_nothing_yet_are_dimmed() {
     let mut harness = dialog();
@@ -528,10 +538,10 @@ fn a_page_shows_its_groups_and_rows_and_the_page_chosen_is_kept() {
     );
     harness.get_by_role_and_label(Role::Switch, "Square thumbnails");
     harness.get_by_role_and_label(Role::Label, "Thumbnails");
-    // ↓ moves to the next page that holds rows: Editing.
-    harness.get_by_label("Photos").focus();
+    // → moves to the next page that holds rows: Editing.
+    harness.get_by_role_and_label(Role::Tab, "Photos").focus();
     harness.run();
-    harness.key_press(Key::ArrowDown);
+    harness.key_press(Key::ArrowRight);
     harness.run();
     assert_eq!(harness.state().content.page, Page::Editing);
     harness.get_by_role_and_label(Role::Switch, "Show tab names");
@@ -862,7 +872,11 @@ fn the_log_categories_are_chips() {
         ("Events", true),
         ("Verbose", false),
     ];
-    harness.get_by_role_and_label(Role::Group, "Log");
+    // General's last row is under the fold of the tallest window: scrolled to.
+    harness
+        .get_by_role_and_label(Role::Group, "Log")
+        .scroll_to_me();
+    harness.run_steps(30);
     let label = harness.get_by_role_and_label(Role::Label, "Log").rect();
     let mut before: Option<egui::Rect> = None;
     for (name, ticked) in options {
@@ -1512,7 +1526,8 @@ fn escape_goes_by_what_has_the_focus() {
                     harness.run();
                     let (role, name) = match focus {
                         Focus::Slider => (Role::Slider, "Interface size"),
-                        _ => (Role::Tab, "Photos"),
+                        // The page shown, the toolbar's one Tab stop.
+                        _ => (Role::Tab, "General"),
                     };
                     harness.get_by_role_and_label(role, name).focus();
                     harness.run();
@@ -2301,7 +2316,7 @@ fn the_waiting_line_in_the_dark_theme() {
     let mut harness = started_with(&keeper_with("engine.adapter", RADEON), &started);
     harness.event(Event::PointerGone);
     harness.run();
-    harness.snapshot("settings-restart-waiting-dark");
+    fitted(&mut harness).snapshot("settings-restart-waiting-dark");
 }
 
 /// Photos' Ratings and labels, two notes given: each row's glyph, star or dot, before
@@ -2317,7 +2332,7 @@ fn the_photos_page_in_both_themes() {
         harness.get_by_label("Photos").click();
         harness.event(Event::PointerGone);
         harness.run();
-        harness.snapshot(name);
+        fitted(&mut harness).snapshot(name);
         results.extend_harness(&mut harness);
     }
     results.unwrap();
@@ -2339,7 +2354,7 @@ fn the_import_page_in_both_themes_and_the_pseudo_locale() {
         harness.state_mut().content.page = Page::Import;
         harness.event(Event::PointerGone);
         harness.run();
-        harness.snapshot(name);
+        fitted(&mut harness).snapshot(name);
         results.extend_harness(&mut harness);
     }
     results.unwrap();
@@ -2352,7 +2367,7 @@ fn the_general_page_in_the_dark_theme() {
     harness.get_by_role_and_label(Role::Switch, ask).click();
     harness.event(Event::PointerGone);
     harness.run();
-    harness.snapshot("settings-general-dark");
+    fitted(&mut harness).snapshot("settings-general-dark");
 }
 
 #[test]
@@ -2361,7 +2376,7 @@ fn the_processing_page_in_the_dark_theme() {
     processing(&mut harness);
     harness.event(Event::PointerGone);
     harness.run();
-    harness.snapshot("settings-processing-dark");
+    fitted(&mut harness).snapshot("settings-processing-dark");
 }
 
 /// The graphics card's list open on Windows: Automatic with what it picks, the cards,
@@ -2375,7 +2390,7 @@ fn the_graphics_card_list_open_on_windows_in_the_dark_theme() {
     harness.run();
     harness.event(Event::PointerGone);
     harness.run();
-    harness.snapshot("settings-graphics-card-list-dark");
+    fitted(&mut harness).snapshot("settings-graphics-card-list-dark");
 }
 
 /// A card the computer does not have, and the processor in use, each in the warning
@@ -2390,7 +2405,7 @@ fn a_card_not_found_and_the_processor_in_use_in_the_dark_theme() {
     processing(&mut harness);
     harness.event(Event::PointerGone);
     harness.run();
-    harness.snapshot("settings-graphics-card-warnings-dark");
+    fitted(&mut harness).snapshot("settings-graphics-card-warnings-dark");
 }
 
 /// Storage: its folders, the cache's three rows from the schema at their defaults, and
@@ -2402,7 +2417,7 @@ fn the_storage_page_in_the_dark_theme() {
     harness.get_by_label("Storage").click();
     harness.event(Event::PointerGone);
     harness.run();
-    harness.snapshot("settings-storage-dark");
+    fitted(&mut harness).snapshot("settings-storage-dark");
 }
 
 /// Interface's Touch chosen shows in the dialog's own window at once, as a theme does
@@ -2423,4 +2438,572 @@ fn touch_chosen_sets_the_dialog_s_own_mode() {
         Some(&Change::Set("interface.mode", "touch".into()))
     );
     assert_eq!(apertrust_ui::mode(&harness.ctx), apertrust_ui::Mode::Touch);
+}
+
+/// The colour the text `text` is drawn in, where it is drawn once.
+fn colour_of(harness: &Harness<'_, Bench>, text: &str) -> egui::Color32 {
+    let colours: Vec<egui::Color32> = (harness.output().shapes.iter())
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape) if shape.galley.job.text == text => {
+                let colour = shape.galley.job.sections.first().map(|s| s.format.color);
+                // A name laid out with no colour is painted in the shape's fallback.
+                colour.map(|colour| match colour == egui::Color32::PLACEHOLDER {
+                    true => shape.fallback_color,
+                    false => colour,
+                })
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(colours.len(), 1, "{text} drawn once: {colours:?}");
+    colours[0]
+}
+
+/// Whether a plate in `fill` is drawn under `point`.
+fn plate_under(harness: &Harness<'_, Bench>, fill: egui::Color32, point: egui::Pos2) -> bool {
+    (harness.output().shapes.iter()).any(|clipped| {
+        matches!(&clipped.shape, egui::Shape::Rect(plate)
+            if plate.fill == fill && plate.rect.contains(point))
+    })
+}
+
+/// The rectangle of the node `role` named `name`.
+fn rect_of(harness: &Harness<'_, Bench>, role: Role, name: &str) -> egui::Rect {
+    harness.get_by_role_and_label(role, name).rect()
+}
+
+/// The labels of the rows drawn, the group titles too, among `words`.
+fn labels_among(harness: &Harness<'_, Bench>, words: &[&str]) -> Vec<String> {
+    (harness.get_all_by_role(Role::Label))
+        .filter_map(|node| node.accesskit_node().value())
+        .filter(|name| words.contains(&name.as_str()))
+        .collect()
+}
+
+/// The role of the node with the keyboard focus, if any.
+fn focus_role(harness: &Harness<'_, Bench>) -> Option<Role> {
+    let nodes = harness.query_all(egui_kittest::kittest::By::new().predicate(|_| true));
+    nodes
+        .map(|node| node.accesskit_node())
+        .find(|node| node.is_focused())
+        .map(|node| node.role())
+}
+
+/// Whether the node `role` named `name` has the keyboard focus.
+fn focused(harness: &Harness<'_, Bench>, role: Role, name: &str) -> bool {
+    let node = harness.get_by_role_and_label(role, name);
+    node.accesskit_node().is_focused()
+}
+
+/// The toolbar: a tab a page across the top, its icon above its name, the one shown in
+/// the accent on a `raised` plate and the others in the text colour, the pages with
+/// nothing yet dimmed; choosing another moves them.
+#[test]
+fn the_toolbar_marks_the_page_shown_in_the_accent_on_a_plate() {
+    let mut harness = dialog();
+    let t = theme(&harness.ctx);
+    let (general, import) = (
+        rect_of(&harness, Role::Tab, "General"),
+        rect_of(&harness, Role::Tab, "Import"),
+    );
+    assert_eq!(colour_of(&harness, "General"), t.colors.accent_text);
+    assert_eq!(colour_of(&harness, "Import"), t.colors.text);
+    assert_eq!(colour_of(&harness, "Shortcuts"), t.colors.text_disabled);
+    assert!(plate_under(&harness, t.colors.raised, general.center()));
+    assert!(!plate_under(&harness, t.colors.raised, import.center()));
+    // One after another across the top, level, above the first group's title.
+    assert_eq!(general.top(), import.top());
+    assert!(general.right() <= import.left());
+    let titles = harness.query_all_by_role_and_label(Role::Label, "Interface");
+    let title = (titles.map(|node| node.rect().min.y)).fold(f32::MAX, f32::min);
+    assert!(general.bottom() <= title);
+    // The icon above the name: the name is drawn in the tab's lower half.
+    let name = (harness.output().shapes.iter())
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.job.text == "General" => Some(text.pos),
+            _ => None,
+        })
+        .expect("the name drawn");
+    assert!(name.y > general.center().y, "{name:?} in {general:?}");
+    harness.get_by_role_and_label(Role::Tab, "Import").click();
+    harness.run();
+    assert_eq!(colour_of(&harness, "Import"), t.colors.accent_text);
+    assert_eq!(colour_of(&harness, "General"), t.colors.text);
+    assert!(plate_under(&harness, t.colors.raised, import.center()));
+    assert!(!plate_under(&harness, t.colors.raised, general.center()));
+}
+
+/// The tabs take the toolbar's whole width, as wide as their names and 60 points at least,
+/// every one as high as the tallest, in English and in Polish, whose "Skróty klawiszowe"
+/// wraps onto a second line, making the toolbar a line higher, and whose "Przechowywanie"
+/// widens its tab; the last tab ends inside the dialog.
+#[test]
+fn the_tabs_are_as_wide_as_their_names_and_as_high_as_the_tallest() {
+    let keeper = Keeper::nowhere().0;
+    let en = dialog_in(&keeper, Builtin::Dark, Locale::EnGb);
+    let pl = dialog_in(&keeper, Builtin::Dark, Locale::Pl);
+    let tabs = |harness: &Harness<'_, Bench>| -> Vec<egui::Rect> {
+        harness
+            .query_all_by_role(Role::Tab)
+            .map(|tab| tab.rect())
+            .collect()
+    };
+    let (en_tabs, pl_tabs) = (tabs(&en), tabs(&pl));
+    assert_eq!(en_tabs.len(), Page::ALL.len());
+    assert_eq!(pl_tabs.len(), Page::ALL.len());
+    for (name, tabs) in [("English", &en_tabs), ("Polish", &pl_tabs)] {
+        assert!(
+            tabs.iter()
+                .all(|t| t.width() >= apertrust_ui::components::settings::LEAST)
+        );
+        assert!(
+            tabs.iter().all(|t| t.height() == tabs[0].height()),
+            "{name}"
+        );
+        let last = tabs.last().expect("a tab");
+        assert!(last.right() <= WIDTH, "{name}: {last:?}");
+    }
+    // Two lines in Polish, one in English.
+    let line = Theme::default().text.small;
+    assert!(pl_tabs[0].height() > en_tabs[0].height() + line);
+    let shortcuts = rect_of(&pl, Role::Tab, "Skróty klawiszowe");
+    let storage = rect_of(&pl, Role::Tab, "Przechowywanie");
+    let wrap = apertrust_ui::components::settings::WRAP;
+    assert!(shortcuts.width() <= wrap + 20.0, "{shortcuts:?}");
+    assert!(storage.width() > wrap + 20.0, "{storage:?}");
+    // The toolbar is the dialog's whole width, none of it Find a setting's.
+    let list = rect_of(&en, Role::TabList, "Pages");
+    assert!(
+        list.width() >= WIDTH - 2.0 * Theme::default().spacing.m,
+        "{list:?}"
+    );
+}
+
+/// A page's groups are stacked under their titles in the schema's order, the rows of each
+/// under its own: General's four, with no tabs of groups.
+#[test]
+fn a_page_shows_its_groups_stacked_under_their_titles() {
+    let harness = dialog();
+    let words = [
+        "Interface",
+        "Theme",
+        "Language",
+        "Toolbar labels",
+        "Start",
+        "Reopen what was open last",
+        "Confirmations",
+        "Ask before overwriting an exported file",
+        "Ask before discarding a photo’s history",
+        "Diagnostics",
+        "Keep a log of this session",
+    ];
+    let shown = labels_among(&harness, &words);
+    let first = ["Interface", "Theme", "Language"];
+    assert_eq!(shown[..3], first);
+    let titles: Vec<&String> = shown
+        .iter()
+        .filter(|w| ["Interface", "Start", "Confirmations", "Diagnostics"].contains(&w.as_str()))
+        .collect();
+    // "Interface" is also the interface mode row's label; the other titles are once each.
+    assert_eq!(
+        titles,
+        [
+            "Interface",
+            "Interface",
+            "Start",
+            "Confirmations",
+            "Diagnostics"
+        ]
+    );
+    // Each title above its rows: Start's above Reopen's row, below Toolbar labels'.
+    let y = |name| rect_of(&harness, Role::Label, name).top();
+    assert!(y("Toolbar labels") < y("Start"));
+    assert!(y("Start") < y("Reopen what was open last"));
+    assert!(y("Reopen what was open last") < y("Confirmations"));
+    assert!(y("Confirmations") < y("Ask before overwriting an exported file"));
+    assert!(y("Ask before discarding a photo’s history") < y("Diagnostics"));
+    assert!(
+        harness
+            .query_by_role_and_label(Role::RadioGroup, "Groups")
+            .is_none()
+    );
+    assert!(
+        harness.query_all_by_role(Role::RadioButton).count() > 0,
+        "the rows' own segments"
+    );
+}
+
+/// Find a setting dims the pages with no match, which are chosen still, and the others
+/// stay as they were.
+#[test]
+fn find_a_setting_dims_the_pages_with_no_match() {
+    let mut harness = dialog();
+    let t = theme(&harness.ctx);
+    // Nothing is dimmed while Find a setting is empty.
+    assert_eq!(colour_of(&harness, "Photos"), t.colors.text);
+    harness.state_mut().content.query = "keep a log".to_owned();
+    harness.run();
+    // General holds the match, Photos none; the page shown is dimmed too where it holds
+    // none, and a page that holds nothing yet keeps its own colour.
+    assert_eq!(colour_of(&harness, "General"), t.colors.accent_text);
+    assert_eq!(colour_of(&harness, "Photos"), t.colors.text_secondary);
+    assert_eq!(colour_of(&harness, "Shortcuts"), t.colors.text_disabled);
+    // Dimmed, a tab is chosen as any other.
+    harness.get_by_role_and_label(Role::Tab, "Photos").click();
+    harness.run();
+    assert_eq!(harness.state().content.page, Page::Photos);
+    // The matches gone, the tabs are as they were.
+    harness.state_mut().content.query.clear();
+    harness.run();
+    assert_eq!(colour_of(&harness, "Import"), t.colors.text);
+}
+
+/// Where Find a setting sits: in the window's frame strip, the title bar's row, left of
+/// its close, where the host draws one (Windows and Linux), so the toolbar has the whole
+/// width under it; on a row of its own at the end above the toolbar where the window's
+/// frame is the system's (the Mac), and where Touch mode's field is too tall for the strip.
+#[test]
+fn find_a_setting_is_in_the_title_bar_where_the_app_draws_it_and_above_the_toolbar_elsewhere() {
+    let keeper = Keeper::nowhere().0;
+    let strip = dialog_host::FRAME;
+    let find_in =
+        |harness: &Harness<'_, Bench>| rect_of(harness, Role::TextInput, "Find a setting");
+    // The Mac names its window for the page shown.
+    let window_of = |harness: &Harness<'_, Bench>, name| rect_of(harness, Role::Dialog, name);
+    for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
+        let harness = dialog_on(&keeper, Builtin::Dark, Locale::EnGb, os);
+        let (find, dialog) = (find_in(&harness), window_of(&harness, "Settings"));
+        let close = harness
+            .query_all_by_role(Role::Button)
+            .last()
+            .expect("the close")
+            .rect();
+        assert!(
+            find.bottom() <= dialog.top() + strip,
+            "{os:?}: in the strip: {find:?}"
+        );
+        assert!(
+            find.right() < close.left(),
+            "{os:?}: left of its close: {find:?} {close:?}"
+        );
+        assert_eq!(find.width(), FIND_WIDTH);
+        // The toolbar starts right under the strip, and is wider than the room Find leaves.
+        let list = rect_of(&harness, Role::TabList, "Pages");
+        assert!(list.top() >= dialog.top() + strip, "{os:?}: {list:?}");
+        assert!(
+            list.right() > find.left(),
+            "{os:?}: the toolbar runs under it: {list:?}"
+        );
+    }
+    // The Mac: a row of its own at the end, above the toolbar.
+    let harness = dialog_of(&keeper, Builtin::Dark);
+    let (find, dialog) = (find_in(&harness), window_of(&harness, "General"));
+    let list = rect_of(&harness, Role::TabList, "Pages");
+    assert!(
+        find.bottom() <= list.top(),
+        "above the toolbar: {find:?} {list:?}"
+    );
+    let gap = dialog.right() - find.right();
+    assert!((0.0..=24.0).contains(&gap), "at the end: {gap}");
+    // Touch mode's 44-point field is taller than the strip: a row of its own on Windows too.
+    let mut touch = dialog_on(
+        &keeper,
+        Builtin::Dark,
+        Locale::EnGb,
+        OperatingSystem::Windows,
+    );
+    apertrust_ui::set_mode(&touch.ctx, Mode::Touch);
+    touch.run();
+    let (find, dialog) = (find_in(&touch), window_of(&touch, "Settings"));
+    let list = rect_of(&touch, Role::TabList, "Pages");
+    assert!(
+        find.top() >= dialog.top() + strip,
+        "below the strip: {find:?}"
+    );
+    assert!(
+        find.bottom() <= list.top(),
+        "above the toolbar: {find:?} {list:?}"
+    );
+}
+
+/// Typed in the frame strip, Find a setting finds as it does anywhere: the pages with no
+/// match are dimmed and the matching labels underlined, though the strip is drawn after
+/// the rows; Ctrl+F gives it the focus there.
+#[test]
+fn find_a_setting_in_the_strip_finds_and_takes_ctrl_f() {
+    let keeper = Keeper::nowhere().0;
+    let mut harness = dialog_on(
+        &keeper,
+        Builtin::Dark,
+        Locale::EnGb,
+        OperatingSystem::Windows,
+    );
+    let t = theme(&harness.ctx);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::F);
+    harness.run();
+    assert!(focused(&harness, Role::TextInput, "Find a setting"));
+    harness
+        .get_by_role_and_label(Role::TextInput, "Find a setting")
+        .type_text("theme");
+    harness.run();
+    assert_eq!(harness.state().content.query, "theme");
+    assert_eq!(colour_of(&harness, "Photos"), t.colors.text_secondary);
+    assert_eq!(colour_of(&harness, "General"), t.colors.accent_text);
+    assert!(underlined(&harness, "Theme"));
+}
+
+/// The toolbar is one Tab stop, the page shown: Tab reaches it and the next Tab goes on to
+/// the rows; Shift+Tab comes back. ← and → move between the pages that can be chosen,
+/// the focus going with the choice, Home and End to the first and the last of them.
+#[test]
+fn the_toolbar_is_one_tab_stop_and_the_arrows_home_and_end_move_within_it() {
+    let keeper = Keeper::nowhere().0;
+    // Windows: Find a setting is in the strip, after the rows; the Mac has it first.
+    let mut harness = dialog_on(
+        &keeper,
+        Builtin::Dark,
+        Locale::EnGb,
+        OperatingSystem::Windows,
+    );
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(focused(&harness, Role::Tab, "General"));
+    // Find a setting is the last stop: back from the first, the focus wraps to it.
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert_eq!(focus_role(&harness), Some(Role::TextInput));
+    assert!(focused(&harness, Role::TextInput, "Find a setting"));
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(focused(&harness, Role::Tab, "General"));
+    harness.key_press(Key::Tab);
+    harness.run();
+    // Past the other tabs, in the rows.
+    assert_ne!(focus_role(&harness), Some(Role::Tab));
+    assert!(focus_role(&harness).is_some());
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(focused(&harness, Role::Tab, "General"));
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    assert_eq!(harness.state().content.page, Page::Import);
+    assert!(focused(&harness, Role::Tab, "Import"));
+    // Now Import is the stop.
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(focused(&harness, Role::Tab, "Import"));
+    harness.key_press(Key::End);
+    harness.run();
+    // Storage is the last page that holds rows, past it Shortcuts, Presets and AI.
+    assert_eq!(harness.state().content.page, Page::Storage);
+    assert!(focused(&harness, Role::Tab, "Storage"));
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    assert_eq!(
+        harness.state().content.page,
+        Page::Storage,
+        "stops at the end"
+    );
+    harness.key_press(Key::Home);
+    harness.run();
+    assert_eq!(harness.state().content.page, Page::General);
+    harness.key_press(Key::ArrowLeft);
+    harness.run();
+    assert_eq!(
+        harness.state().content.page,
+        Page::General,
+        "stops at the start"
+    );
+    // The Mac: Find a setting is first, then the toolbar.
+    let mut mac = dialog();
+    mac.key_press(Key::Tab);
+    mac.run();
+    assert!(focused(&mac, Role::TextInput, "Find a setting"));
+    mac.key_press(Key::Tab);
+    mac.run();
+    assert!(focused(&mac, Role::Tab, "General"));
+}
+
+/// Ctrl+Tab shows the next page and Ctrl+Shift+Tab the previous one, from anywhere in the
+/// window: a control of the rows, Find a setting; skipping the pages that hold nothing yet
+/// and wrapping at the ends.
+#[test]
+fn ctrl_tab_changes_the_page_from_anywhere_skipping_later_pages_and_wrapping() {
+    let mut harness = dialog();
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Theme")
+        .focus();
+    harness.run();
+    let page = |harness: &Harness<'_, Bench>| harness.state().content.page;
+    let ctrl = |harness: &mut Harness<'_, Bench>, shift: bool| {
+        let modifiers = if shift {
+            Modifiers::CTRL | Modifiers::SHIFT
+        } else {
+            Modifiers::CTRL
+        };
+        harness.key_press_modifiers(modifiers, Key::Tab);
+        harness.run();
+    };
+    for next in [
+        Page::Import,
+        Page::Photos,
+        Page::Editing,
+        Page::Processing,
+        Page::Storage,
+        // Shortcuts, Presets and AI hold nothing yet.
+        Page::General,
+    ] {
+        ctrl(&mut harness, false);
+        assert_eq!(page(&harness), next);
+    }
+    ctrl(&mut harness, true);
+    assert_eq!(
+        page(&harness),
+        Page::Storage,
+        "backwards wraps to the last that holds rows"
+    );
+    ctrl(&mut harness, true);
+    assert_eq!(page(&harness), Page::Processing);
+    // From Find a setting too; the page is kept as when it is clicked.
+    harness.state_mut().changes.clear();
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::F);
+    harness.run();
+    assert!(focused(&harness, Role::TextInput, "Find a setting"));
+    ctrl(&mut harness, false);
+    assert_eq!(page(&harness), Page::Storage);
+    assert_eq!(
+        harness.state().changes,
+        [Change::Set("settings_window.page", "storage".into())]
+    );
+    // From the toolbar, the focus goes with the page to its tab, the one stop.
+    harness.get_by_role_and_label(Role::Tab, "Storage").focus();
+    harness.run();
+    ctrl(&mut harness, false);
+    harness.run();
+    assert_eq!(page(&harness), Page::General);
+    assert!(focused(&harness, Role::Tab, "General"));
+}
+
+/// The window is as high as the page shown needs: the room under a page's last row is the
+/// same on every page, so a page of fewer rows is shorter and none leaves empty space.
+#[test]
+fn the_window_is_as_high_as_the_page_shown_needs() {
+    let mut harness = dialog();
+    let under = |harness: &Harness<'_, Bench>, role, name: &str| {
+        let row = harness.get_by_role_and_label(role, name).rect();
+        harness.state().size.y - row.bottom()
+    };
+    harness.get_by_role_and_label(Role::Tab, "Editing").click();
+    harness.run_steps(12);
+    let editing = (
+        harness.state().size.y,
+        under(&harness, Role::RadioGroup, "Tools with two views open in"),
+    );
+    harness.get_by_role_and_label(Role::Tab, "Import").click();
+    harness.run_steps(12);
+    let import = (
+        harness.state().size.y,
+        under(&harness, Role::ComboBox, "Open Import"),
+    );
+    harness.get_by_role_and_label(Role::Tab, "Photos").click();
+    harness.run_steps(12);
+    let photos = harness.state().size.y;
+    assert!(
+        editing.0 < import.0 && import.0 < photos,
+        "{} {} {photos}",
+        editing.0,
+        import.0
+    );
+    assert!(photos <= TALLEST, "{photos}");
+    assert!((editing.1 - import.1).abs() < 1.0, "{editing:?} {import:?}");
+    // Its width never changes.
+    assert_eq!(harness.state().size.x, WIDTH);
+}
+
+/// Past the tallest, the screen's height less its margins or 640 points, the rows scroll
+/// under the toolbar, which stays where it is.
+#[test]
+fn past_the_tallest_the_rows_scroll_under_the_toolbar() {
+    let mut harness = dialog();
+    harness
+        .input_mut()
+        .viewports
+        .entry(egui::ViewportId::ROOT)
+        .or_default()
+        .monitor_size = Some(vec2(1440.0, SCREEN_MARGIN + 300.0));
+    harness.run();
+    let height = |harness: &Harness<'_, Bench>| harness.state().size.y;
+    assert!(
+        (height(&harness) - 300.0).abs() < 1.0,
+        "{}",
+        height(&harness)
+    );
+    let before = (
+        rect_of(&harness, Role::Tab, "General"),
+        rect_of(&harness, Role::Label, "Theme"),
+    );
+    harness.hover_at(before.1.center());
+    harness.event(Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0.0, -80.0),
+        modifiers: Modifiers::NONE,
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+    });
+    harness.run_steps(30);
+    assert!((height(&harness) - 300.0).abs() < 1.0, "still as high");
+    assert_eq!(rect_of(&harness, Role::Tab, "General"), before.0);
+    let theme = harness.query_by_role_and_label(Role::Label, "Theme");
+    assert!(
+        theme.is_none_or(|theme| theme.rect().top() < before.1.top() - 20.0),
+        "the rows scrolled"
+    );
+    // A screen with room, or none known, leaves it as high as its rows.
+    let mut roomy = dialog_of(&Keeper::nowhere().0, Builtin::Dark);
+    roomy
+        .input_mut()
+        .viewports
+        .entry(egui::ViewportId::ROOT)
+        .or_default()
+        .monitor_size = Some(vec2(2560.0, 1440.0));
+    roomy.run();
+    assert!(height(&roomy) > 300.0 && height(&roomy) <= TALLEST);
+}
+
+/// With no screen known, 640 points is the tallest: Touch mode's rows on Photos, thirteen
+/// of them, fill it, and scroll; with the frame strip the host draws, the whole window,
+/// strip included, is as high.
+#[test]
+fn the_tallest_window_is_640_points() {
+    for os in [OperatingSystem::Mac, OperatingSystem::Windows] {
+        let mut harness = dialog_on(&Keeper::nowhere().0, Builtin::Dark, Locale::EnGb, os);
+        apertrust_ui::set_mode(&harness.ctx, Mode::Touch);
+        harness.get_by_role_and_label(Role::Tab, "Photos").click();
+        harness.run_steps(12);
+        assert!(
+            (harness.state().size.y - 640.0).abs() < 1.0,
+            "{os:?}: {}",
+            harness.state().size.y
+        );
+    }
+}
+
+/// The title is the page's name on the Mac, as a settings window of panes has it, and
+/// Settings on Windows and Linux, whatever the page.
+#[test]
+fn the_title_is_the_page_s_name_on_the_mac_and_settings_elsewhere() {
+    for (os, general, photos) in [
+        (OperatingSystem::Mac, "General", "Photos"),
+        (OperatingSystem::Windows, "Settings", "Settings"),
+        (OperatingSystem::Nix, "Settings", "Settings"),
+    ] {
+        let mut harness = dialog_on(&Keeper::nowhere().0, Builtin::Dark, Locale::EnGb, os);
+        let title = |harness: &Harness<'_, Bench>| harness.state().content.title(&harness.ctx);
+        assert_eq!(title(&harness), general, "{os:?}");
+        harness.get_by_role_and_label(Role::Tab, "Photos").click();
+        harness.run();
+        assert_eq!(title(&harness), photos, "{os:?}");
+    }
 }

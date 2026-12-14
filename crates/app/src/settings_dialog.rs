@@ -15,11 +15,12 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The Settings dialog's content (`docs/gui.md`, The Settings dialog), drawn from the
-//! settings registry (decision 43), as darktable's preferences are: the pages listed at
-//! the start, the chosen one marked, and the chosen page's groups, each under its title,
-//! with a row per setting the schema puts there, in the schema's order. A row is the
-//! design system's [`SettingRow`]: its label at the start and its control at the end, in
-//! the column, by its kind and the schema's `control`:
+//! settings registry (decision 43), as darktable's preferences are, in a Mac settings
+//! window's form: the pages a toolbar of tabs across the top, the chosen one marked, and
+//! the chosen page's groups, each under its title, in the schema's order, a row per
+//! setting the schema puts there. A row is the design system's [`SettingRow`]: its label
+//! at the start and its control at the end, in the column, by its kind and the schema's
+//! `control`:
 //!
 //! - a choice a [`Combo`], or [`Segmented`] where the schema says so;
 //! - a boolean a [`Switch`], the whole row its target;
@@ -53,16 +54,31 @@
 //! - A setting the main window changes while the dialog is open, as View › Touch Mode
 //!   does beside the Mac's modeless window, shows in its row at once, the app handing it
 //!   over ([`Handed::Settings`]); the other rows stay as they are.
-//! - A page that holds nothing yet is listed dimmed and cannot be chosen. The page last
-//!   shown is kept, `settings_window.page`.
-//! - Find a setting, at the page list's top, finds the rows whose label or help holds what
-//!   it holds, case and accents aside: the pages with none are dimmed, still chosen, and
-//!   the shown page's rows that match have their labels underlined. Ctrl+F (Cmd+F) gives it
-//!   the focus, and Escape clears it while it holds anything: in it, which keeps the
-//!   focus, or from a control that is not a field, a field being typed in keeping its own.
+//! - A page that holds nothing yet is dimmed and cannot be chosen. The page last shown is
+//!   kept, `settings_window.page`.
+//! - Find a setting finds the rows whose label or help holds what it holds, case and
+//!   accents aside: the pages with none are dimmed, still chosen, and the shown page's
+//!   rows that match have their labels underlined. It sits at the end of the window's
+//!   frame strip, its title bar's row, where the host draws one (Windows and Linux, and
+//!   inside the main window: [`Dialog::in_frame`]); where it does not, on the Mac, whose
+//!   system title bar the content does not run under, or where the field is taller than
+//!   the strip, in Touch mode, on a row of its own at the end, above the toolbar.
+//!   Ctrl+F (Cmd+F) gives it the focus, and Escape clears it while it holds anything: in
+//!   it, which keeps the focus, or from a control that is not a field, a field being typed
+//!   in keeping its own.
+//! - The toolbar is one Tab stop, the chosen tab; ← and →, Home and End move between its
+//!   tabs; Ctrl+Tab and Ctrl+Shift+Tab show the next and the previous page from anywhere in
+//!   the window, skipping a page that holds nothing yet and wrapping at the ends. Tab then
+//!   walks the rows, Help and Close, and at the strip's end, after the strip's close,
+//!   Find a setting.
+//! - The window is as high as the page needs, at most [`tallest`]; past it the rows scroll
+//!   under the toolbar, which stays put. Its width is fixed, and as its height follows the
+//!   page the host keeps its top edge where it is.
 //! - The footer, where the window has Close, on Windows and Linux, has Help at its start
-//!   and Close at its end; the Mac's window, with no footer, has Help at the page list's
-//!   bottom left. Help opens the Apertrust Guide's page of the page shown (decision 97).
+//!   and Close at its end; the Mac's window, with no footer, has Help at the page's bottom
+//!   start. Help opens the Apertrust Guide's page of the page shown (decision 97).
+//! - Its title is the page's name on the Mac, as a settings window of panes has it, and
+//!   Settings on Windows and Linux.
 //!
 //! It is a [`Dialog`] (decision 41), which the dialog host draws in a window of its own:
 //! modeless on the Mac and modal on Windows and Linux.
@@ -73,18 +89,17 @@ use apertrust_base::settings::{
     Applies, CONF_FLAG, Choice as _, Control, Declared, Kind, Page, Platform,
 };
 use apertrust_export::variables;
-use apertrust_ui::Tip as _;
 use apertrust_ui::components::settings::{
-    Chips, Combo, Folder, Note, Number, RowGlyph, Search, Segmented, SettingRow, Slider, Switch,
-    Text, TextArea,
+    Chips, Combo, Folder, Note, Number, PageTab, PageTabs, RowGlyph, Search, Segmented, SettingRow,
+    Slider, Switch, Text, TextArea,
 };
 use apertrust_ui::components::{ColourLabel, HelpButton, Variable, group_label_text};
 use apertrust_ui::popup;
-use apertrust_ui::{Builtin, Icon, Locale, Mode, Theme, Translator, fonts, theme, tr, translator};
+use apertrust_ui::{Builtin, Icon, Locale, Mode, Theme, Translator, theme, tr, translator};
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{
-    self, Align, FontFamily, FontId, Key, Layout, Modifiers, Rect, Role, ScrollArea, Sense, Stroke,
-    Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    self, Key, Modifiers, Rect, Role, ScrollArea, Sense, Stroke, Ui, UiBuilder, WidgetInfo, pos2,
+    vec2,
 };
 use toml::Value;
 
@@ -100,24 +115,17 @@ use crate::settings::registry::{
 use crate::settings::{self, Keeper, Position};
 use crate::{help, storage, task};
 
-/// The dialog's width, in points, as its design has it.
+/// The dialog's width, in points, as its design has it, fixed.
 pub const WIDTH: f32 = 960.0;
-/// The page list's width.
-const PAGES: f32 = 200.0;
-/// The height of the page list and of the page beside it.
-const BODY: f32 = 640.0;
+/// The tallest the dialog is, in points, where the screen leaves room ([`tallest`]).
+const TALLEST: f32 = 640.0;
+/// What the screen leaves out of the dialog's height: the system's bars and the window's
+/// frame.
+const SCREEN_MARGIN: f32 = 100.0;
 /// The room between one group's last row and the next group's title, the artboard's.
 const GROUP_GAP: f32 = 14.0;
-/// The page list's padding above Find a setting and between it and the pages, the
-/// artboard's.
-const LIST_PADDING: f32 = 10.0;
-/// What a page's line in the list has above and below a row's height (`sizes.row`), so
-/// the icons and names breathe.
-const PAGE_BREATH: f32 = 5.0;
-/// How far a page's icon sits in from its line's start, the artboard's.
-const PAGE_INSET: f32 = 10.0;
-/// Between a page's icon and its name.
-const PAGE_ICON_GAP: f32 = 8.0;
+/// How wide Find a setting is.
+const FIND_WIDTH: f32 = 180.0;
 /// Find a setting's id, as Ctrl+F (Cmd+F) gives it the focus.
 const FIND: &str = "settings find";
 
@@ -196,8 +204,8 @@ impl Row {
     }
 }
 
-/// What the dialog shows: every row of every page, the page shown, and whether it ends in
-/// a Close button.
+/// What the dialog shows: every row of every page, the page shown, and whether it ends in a
+/// Close button.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub rows: Vec<Row>,
@@ -276,8 +284,14 @@ impl Dialog for Settings {
         "settings"
     }
 
+    /// The page's name on the Mac, whose settings windows name their pane; Settings
+    /// elsewhere.
     fn title(&self, ctx: &egui::Context) -> String {
-        tr(ctx, "action-settings")
+        if ctx.os() == OperatingSystem::Mac {
+            tr(ctx, &format!("settings-page-{}", self.page.id()))
+        } else {
+            tr(ctx, "action-settings")
+        }
     }
 
     fn form(&self, os: OperatingSystem) -> Form {
@@ -288,7 +302,7 @@ impl Dialog for Settings {
         }
     }
 
-    /// The panel's colour to its edges: the page list and the page draw their own margins.
+    /// The panel's colour to its edges: the toolbar and the rows draw their own margins.
     fn look(&self, t: &Theme) -> Look {
         Look {
             background: t.colors.panel,
@@ -336,6 +350,21 @@ impl Dialog for Settings {
             keeps_escape: open || repeat,
             gives_escape,
         }
+    }
+
+    /// Find a setting, at the strip's end, where the strip has the room for the field.
+    fn in_frame(&mut self, ui: &mut egui::Ui, room: Rect) -> f32 {
+        let t = theme(ui.ctx());
+        if !find_in_frame(ui.ctx(), &t) {
+            return 0.0;
+        }
+        let gap = t.spacing.l;
+        let field = Rect::from_center_size(
+            pos2(room.right() - gap - FIND_WIDTH / 2.0, room.center().y),
+            vec2(FIND_WIDTH, t.sizes.setting_control),
+        );
+        self.find(ui, field);
+        FIND_WIDTH + gap
     }
 
     fn placed(&self, at: Position) -> Option<Output> {
@@ -543,8 +572,9 @@ impl Settings {
         ));
     }
 
-    /// Draws the dialog in `ui`: the page list, the page, and Help, with Close where it has
-    /// one.
+    /// Draws the dialog in `ui`: Find a setting on a row of its own where the window's frame
+    /// strip has none for it, the toolbar of pages, the page's groups each under its title,
+    /// and Help, with Close where it has one.
     fn frame(&mut self, ui: &mut Ui) -> Asked {
         let ctx = ui.ctx().clone();
         let t = theme(&ctx);
@@ -570,64 +600,55 @@ impl Settings {
         }
         ui.set_width(WIDTH);
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        // The page list's column, at the dialog's start, where Help sits with no footer.
-        let list = Rect::from_min_size(ui.cursor().min, vec2(PAGES, BODY));
-        ui.horizontal_top(|ui| {
-            // A page chosen shows at once, but while a field is typed in: the page shown is
-            // drawn once more then, so the field the choice took the focus from commits what
-            // it holds, and the new page shows from the next frame. Every route takes the
-            // focus from the field here, a screen reader's click too, which moves none.
-            let chosen = self.pages(ui, &t);
-            let (now, after) = match chosen {
-                Some(page) if typing => {
-                    ctx.memory_mut(|m| {
-                        let tab = |id| Page::ALL.into_iter().any(|page| page_id(page) == id);
-                        if let Some(field) = m.focused().filter(|id| !tab(*id)) {
-                            m.surrender_focus(field);
+        let top = ui.cursor().min.y;
+        if !find_in_frame(&ctx, &t) {
+            self.find_row(ui, &t);
+        }
+        // A page chosen shows at once, but while a field is typed in: the page shown is
+        // drawn once more then, so the field the choice took the focus from commits what it
+        // holds, and the new page shows from the next frame. Every route takes the focus
+        // from the field here, a screen reader's click too, which moves none.
+        let keyed = self.cycled(&ctx);
+        let chosen = self.toolbar(ui, &t).or(keyed);
+        let after = self.navigate(&ctx, chosen, typing, &mut asked.changes);
+        // The page's own parts, once the page shown this frame is known.
+        let gpu = self.hardware_frame(&ctx);
+        // The rows scroll under the toolbar, which stays put, past the tallest the window
+        // may be less what the frame strip, the toolbar and the footer take; below that the
+        // window is as high as the rows.
+        let strip = if crate::dialog_host::framed(&ctx) {
+            crate::dialog_host::FRAME
+        } else {
+            0.0
+        };
+        let room = tallest(&ctx) - strip - (ui.cursor().min.y - top) - self.bottom(&ctx, &t);
+        apertrust_ui::components::quiet_scroll(
+            ui,
+            ScrollArea::vertical()
+                .id_salt(("settings page", self.page.id()))
+                .max_height(room.max(t.sizes.row))
+                .auto_shrink([false, true]),
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(egui::Margin::symmetric(
+                        t.spacing.xxl as i8,
+                        t.spacing.l as i8,
+                    ))
+                    .show(ui, |ui| {
+                        let shown = self.page_rows(ui, &t, gpu.as_ref());
+                        asked.restart = shown.restart;
+                        asked.changes.extend(shown.changes);
+                        if let Some(storage::Asked::Clear(kind)) = &shown.storage {
+                            self.pressed.push(*kind);
                         }
+                        asked.storage.extend(shown.storage);
                     });
-                    (None, Some(page))
-                }
-                chosen => (chosen, None),
-            };
-            if let Some(page) = now {
-                self.show_page(page, &mut asked.changes);
-            }
-            // The page's own parts, once the page shown this frame is known.
-            let gpu = self.hardware_frame(&ctx);
-            let width = WIDTH - PAGES;
-            ui.allocate_ui_with_layout(vec2(width, BODY), Layout::top_down(Align::Min), |ui| {
-                ui.set_min_size(vec2(width, BODY));
-                apertrust_ui::components::quiet_scroll(
-                    ui,
-                    ScrollArea::vertical()
-                        .id_salt("settings page")
-                        .max_height(BODY)
-                        .auto_shrink([false, false]),
-                    |ui| {
-                        egui::Frame::NONE
-                            .inner_margin(egui::Margin::symmetric(
-                                t.spacing.xxl as i8,
-                                t.spacing.l as i8,
-                            ))
-                            .show(ui, |ui| {
-                                let (changes, storage, restart) =
-                                    self.page_rows(ui, &t, gpu.as_ref());
-                                asked.restart = restart;
-                                asked.changes.extend(changes);
-                                if let Some(storage::Asked::Clear(kind)) = &storage {
-                                    self.pressed.push(*kind);
-                                }
-                                asked.storage.extend(storage);
-                            });
-                    },
-                );
-            });
-            if let Some(page) = after {
-                self.show_page(page, &mut asked.changes);
-                ctx.request_repaint();
-            }
-        });
+            },
+        );
+        if let Some(page) = after {
+            self.show_page(page, &mut asked.changes);
+            ctx.request_repaint();
+        }
         // A card `--conf` holds for this run is never the API change's to reset.
         let held = self
             .rows
@@ -665,44 +686,107 @@ impl Settings {
         } else if !std::mem::replace(&mut self.sizes_asked, true) || back {
             asked.storage.push(storage::Asked::Sizes);
         }
-        (asked.help, asked.close) = self.help_and_close(ui, &t, list);
+        (asked.help, asked.close) = self.help_and_close(ui, &t);
         asked
+    }
+
+    /// Makes `page` the page shown, or, while a field is typed in (`typing`), takes the
+    /// focus from the field and hands `page` back, for the frame's end. Returns the choice
+    /// deferred, if any.
+    fn navigate(
+        &mut self,
+        ctx: &egui::Context,
+        page: Option<Page>,
+        typing: bool,
+        changes: &mut Vec<Change>,
+    ) -> Option<Page> {
+        let page = page?;
+        if !typing {
+            self.show_page(page, changes);
+            return None;
+        }
+        ctx.memory_mut(|m| {
+            let tab = |id| Page::ALL.into_iter().any(|page| page_id(page) == id);
+            if let Some(field) = m.focused().filter(|id| !tab(*id)) {
+                m.surrender_focus(field);
+            }
+        });
+        Some(page)
+    }
+
+    /// The page Ctrl+Tab or Ctrl+Shift+Tab asks for, if either was pressed: the next one
+    /// after the page shown, or before it, that holds something, wrapping at the ends.
+    /// The key is taken from wherever the focus is.
+    fn cycled(&self, ctx: &egui::Context) -> Option<Page> {
+        let press = |modifiers| ctx.input_mut(|i| i.consume_key(modifiers, Key::Tab));
+        // Shift's first: a pattern without it takes a press with it too.
+        let by = if press(Modifiers::CTRL | Modifiers::SHIFT) {
+            -1
+        } else if press(Modifiers::CTRL) {
+            1
+        } else {
+            return None;
+        };
+        self.cycle(by, ctx.os())
+    }
+
+    /// The page `by` 1 after the page shown, or −1 before it, that can be chosen on `os`,
+    /// wrapping at the ends; none where no other can.
+    fn cycle(&self, by: isize, os: OperatingSystem) -> Option<Page> {
+        let at = Page::ALL.iter().position(|page| *page == self.page)? as isize;
+        let count = Page::ALL.len() as isize;
+        (1..count)
+            .map(|step| Page::ALL[(at + by * step).rem_euclid(count) as usize])
+            .find(|page| self.holds(*page, os))
+    }
+
+    /// The room under the toolbar and the tabs the footer, or the Mac's Help, takes: what
+    /// it took last frame, or what it takes at its smallest before it has been drawn.
+    fn bottom(&self, ctx: &egui::Context, t: &Theme) -> f32 {
+        let high = t.sizes.target_of(t.sizes.control) + 2.0 * t.spacing.l;
+        ctx.data(|d| d.get_temp(bottom_id()))
+            .unwrap_or(high + t.shape.hairline)
     }
 
     /// Help and Close: the footer, where the window has Close, on Windows and Linux, a
     /// hairline above it, Help at its start and Close at its end; with no footer, on the
-    /// Mac, Help at the bottom left of the page list, `list`, inside the list's padding,
-    /// below its last page. Help is drawn after the page's rows either way, so Tab reaches
-    /// it after them, and Close after it in the footer. Returns whether Help was pressed,
-    /// and whether Close was.
-    fn help_and_close(&self, ui: &mut Ui, t: &Theme, list: Rect) -> (bool, bool) {
+    /// Mac, Help alone at the page's bottom start. Help is drawn after the page's rows
+    /// either way, so Tab reaches it after them, and Close after it in the footer. Returns
+    /// whether Help was pressed, and whether Close was.
+    fn help_and_close(&self, ui: &mut Ui, t: &Theme) -> (bool, bool) {
+        let from = ui.cursor().min.y;
         let help = HelpButton::new(self.help_why_not.as_deref());
-        if !self.close_button {
-            let inside = Rect::from_min_max(
-                pos2(list.left() + t.spacing.m, list.top()),
-                pos2(list.right() - t.spacing.m, list.bottom() - LIST_PADDING),
-            );
-            let layout = Layout::bottom_up(Align::Min);
-            let mut corner = ui.new_child(UiBuilder::new().max_rect(inside).layout(layout));
-            return (help.show(&mut corner), false);
-        }
-        let (line, _) = ui.allocate_exact_size(vec2(WIDTH, 1.0), Sense::hover());
-        ui.painter().rect_filled(line, 0.0, t.colors.separator);
         let close = tr(ui.ctx(), "settings-close");
-        egui::Frame::NONE
+        let hairline = |ui: &mut Ui| {
+            let (line, _) = ui.allocate_exact_size(vec2(WIDTH, t.shape.hairline), Sense::hover());
+            ui.painter().rect_filled(line, 0.0, t.colors.separator);
+        };
+        if self.close_button {
+            hairline(ui);
+        }
+        let pressed = egui::Frame::NONE
             .inner_margin(egui::Margin::same(t.spacing.l as i8))
             .show(ui, |ui| {
                 ui.set_width(WIDTH - 2.0 * t.spacing.l);
                 ui.horizontal(|ui| {
-                    // Close's row, a row of its own, starts a target high, so Help and
-                    // Close centre on one line.
+                    // The row starts a target high, so Help and Close centre on one line.
                     ui.spacing_mut().interact_size.y = t.sizes.target_of(t.sizes.control);
                     let help = help.show(ui);
-                    (help, crate::dialog_host::buttons(ui, &[&close]).is_some())
+                    let close =
+                        self.close_button && crate::dialog_host::buttons(ui, &[&close]).is_some();
+                    (help, close)
                 })
                 .inner
             })
-            .inner
+            .inner;
+        // What it took is what the rows leave it, next frame.
+        let took = ui.cursor().min.y - from;
+        let id = bottom_id();
+        if ui.data(|d| d.get_temp::<f32>(id)) != Some(took) {
+            ui.data_mut(|d| d.insert_temp(id, took));
+            ui.request_repaint();
+        }
+        pressed
     }
 
     /// Takes in `change`: its row shows it, and a theme, an accent, a language or the
@@ -737,114 +821,68 @@ impl Settings {
         }
     }
 
-    /// The page list: Find a setting at its top, then each page a line, its icon and its
-    /// name in a tool title's type, the shown one on a `raised` plate with its icon in the
-    /// accent, those that hold nothing yet dimmed, saying they come later, and never chosen; while
-    /// Find a setting holds something, those with no row that matches it dimmed too, but
-    /// chosen still. A click, or ↑ and ↓ while a line has the focus, chooses one. Returns
-    /// the page chosen.
-    fn pages(&mut self, ui: &mut Ui, t: &Theme) -> Option<Page> {
+    /// The toolbar: each page a tab, its icon above its name, the shown one's in the accent
+    /// on a plate, those that hold nothing yet dimmed, saying they come later, and never
+    /// chosen, a hairline under it. While Find a setting holds something, the pages with no
+    /// row that matches it are dimmed too, but chosen still. A click, or ← and →, Home and
+    /// End while a tab has the focus, chooses one. Returns the page chosen.
+    fn toolbar(&mut self, ui: &mut Ui, t: &Theme) -> Option<Page> {
         let ctx = ui.ctx().clone();
-        let (column, _) = ui.allocate_exact_size(vec2(PAGES, BODY), Sense::hover());
-        let painter = ui.painter_at(column);
-        painter.rect_filled(column, 0.0, t.colors.sunken);
-        // A hairline in `separator` at its end, as the footer's above it.
-        let line = t.shape.hairline;
-        painter.rect_filled(
-            Rect::from_x_y_ranges(column.right() - line..=column.right(), column.y_range()),
-            0.0,
-            t.colors.separator,
-        );
-        // The list's own padding, the artboard's.
-        let inner = Rect::from_min_max(
-            column.min + vec2(t.spacing.m, LIST_PADDING),
-            pos2(column.right() - line - t.spacing.m, column.bottom()),
-        );
-        let find = tr(&ctx, "settings-find");
-        let search = Rect::from_min_size(inner.min, vec2(inner.width(), t.sizes.setting_control));
-        let mut field = ui.new_child(UiBuilder::new().max_rect(search));
-        if let Some(typed) = Search::new(FIND, &find, &self.query).show(&mut field) {
-            self.query = typed;
-        }
+        let os = ctx.os();
         let words = translator(&ctx);
+        let names: Vec<String> = Page::ALL
+            .into_iter()
+            .map(|page| tr(&ctx, &format!("settings-page-{}", page.id())))
+            .collect();
+        let searching = !self.query.trim().is_empty();
+        let tabs: Vec<PageTab> = Page::ALL
+            .into_iter()
+            .zip(&names)
+            .map(|(page, name)| PageTab {
+                id: page_id(page),
+                name,
+                icon: page_icon(page),
+                enabled: self.holds(page, os),
+                dimmed: searching && !self.finds(page, &words, os),
+            })
+            .collect();
+        let at = Page::ALL.iter().position(|page| *page == self.page);
+        let pages = tr(&ctx, "settings-pages");
         let later = tr(&ctx, "settings-page-later");
-        // A tool title's type: its size in the Medium face.
-        let font = FontId::new(t.text.section_title, FontFamily::Name(fonts::MEDIUM.into()));
-        let mut chosen = None;
-        let mut moved = None;
-        let top = search.bottom() + LIST_PADDING;
-        let page_line = page_line(t);
-        // A page's icon, before its name.
-        let icon_side = t.sizes.icon_large;
-        for (i, page) in Page::ALL.into_iter().enumerate() {
-            let rect = Rect::from_min_size(
-                pos2(inner.left(), top + i as f32 * page_line),
-                vec2(inner.width(), page_line),
-            );
-            let enabled = self.holds(page, ctx.os());
-            let found = self.query.trim().is_empty() || self.finds(page, &words, ctx.os());
-            let shown = page == self.page;
-            let id = page_id(page);
-            let sense = if enabled {
-                Sense::click()
-            } else {
-                Sense::hover()
-            };
-            let response = ui.interact(rect, id, sense);
-            let name = tr(&ctx, &format!("settings-page-{}", page.id()));
-            response.widget_info(|| WidgetInfo::selected(Role::Tab, enabled, shown, &name));
-            let colour = if !enabled {
-                t.colors.text_disabled
-            } else if !found {
-                t.colors.text_secondary
-            } else if shown {
-                // The page shown, its icon and name in the accent, as the Tools panel's
-                // chosen tab; a dimmed one keeps its dimmed colour.
-                t.colors.accent_text
-            } else {
-                t.colors.text
-            };
-            if shown {
-                painter.rect_filled(rect, t.shape.radius_small, t.colors.raised);
-            }
-            let at = pos2(rect.left() + PAGE_INSET, rect.center().y - icon_side / 2.0);
-            page_icon(page).paint(
-                &painter,
-                Rect::from_min_size(at, vec2(icon_side, icon_side)),
-                colour,
-            );
-            let text = painter.layout_no_wrap(name, font.clone(), colour);
-            painter.galley(
-                pos2(
-                    rect.left() + PAGE_INSET + icon_side + PAGE_ICON_GAP,
-                    rect.center().y - text.size().y / 2.0,
-                ),
-                text,
-                colour,
-            );
-            if response.has_focus() {
-                apertrust_ui::components::focus_ring_centred(&painter, rect, t);
-                let step = |key| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, key));
-                if step(Key::ArrowDown) {
-                    moved = self.next(page, 1, ctx.os());
-                } else if step(Key::ArrowUp) {
-                    moved = self.next(page, -1, ctx.os());
-                }
-            }
-            let response = if enabled {
-                response
-            } else {
-                response.tip(&later)
-            };
-            if response.clicked() && !shown {
-                chosen = Some(page);
-            }
+        let side = egui::Margin::symmetric(t.spacing.m as i8, 0);
+        let chosen = egui::Frame::NONE
+            .inner_margin(side)
+            .show(ui, |ui| {
+                PageTabs::new(&pages, &tabs, at.unwrap_or_default(), &later).show(ui)
+            })
+            .inner;
+        // A `separator` hairline under it, as the footer's above it.
+        let (line, _) = ui.allocate_exact_size(vec2(WIDTH, t.shape.hairline), Sense::hover());
+        ui.painter().rect_filled(line, 0.0, t.colors.separator);
+        chosen.map(|i| Page::ALL[i])
+    }
+
+    /// Find a setting on a row of its own at the dialog's end, above the toolbar, where the
+    /// window's frame strip has none for it ([`find_in_frame`]).
+    fn find_row(&mut self, ui: &mut Ui, t: &Theme) {
+        let high = t.sizes.setting_control + 2.0 * t.spacing.m;
+        let (row, _) = ui.allocate_exact_size(vec2(WIDTH, high), Sense::hover());
+        let field = Rect::from_center_size(
+            pos2(row.right() - t.spacing.l - FIND_WIDTH / 2.0, row.center().y),
+            vec2(FIND_WIDTH, t.sizes.setting_control),
+        );
+        self.find(ui, field);
+    }
+
+    /// Find a setting, in `field`: what is typed is what the pages and rows follow, from
+    /// the next frame where the field is drawn after them, in the frame strip.
+    fn find(&mut self, ui: &mut Ui, field: Rect) {
+        let name = tr(ui.ctx(), "settings-find");
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(field));
+        if let Some(typed) = Search::new(FIND, &name, &self.query).show(&mut inside) {
+            self.query = typed;
+            ui.request_repaint();
         }
-        if let Some(page) = moved {
-            ctx.memory_mut(|m| m.request_focus(page_id(page)));
-            chosen = Some(page).filter(|page| *page != self.page);
-        }
-        chosen
     }
 
     /// Whether `row` matches what Find a setting holds: its label or its help, in `words`,
@@ -869,20 +907,6 @@ impl Settings {
             .any(|row| self.matches(row, words))
     }
 
-    /// The page that can be chosen on `os` next to `from`, `by` 1 after it or −1 before it.
-    fn next(&self, from: Page, by: isize, os: OperatingSystem) -> Option<Page> {
-        let at = Page::ALL.iter().position(|page| *page == from)? as isize;
-        let mut i = at + by;
-        while (0..Page::ALL.len() as isize).contains(&i) {
-            let page = Page::ALL[i as usize];
-            if self.holds(page, os) {
-                return Some(page);
-            }
-            i += by;
-        }
-        None
-    }
-
     /// Whether a setting that applies after a restart has a value other than the one this
     /// run started with, which the waiting line says (decision 82).
     fn waiting(&self) -> bool {
@@ -899,22 +923,17 @@ impl Settings {
     /// changed, every row's change in the rows' order, as a switch's click and a field's
     /// commit as it loses the focus can come in one frame; what Storage asked; and whether
     /// Restart now was pressed.
-    fn page_rows(
-        &self,
-        ui: &mut Ui,
-        t: &Theme,
-        gpu: Option<&hardware::Frame>,
-    ) -> (Vec<Change>, Option<storage::Asked>, bool) {
+    fn page_rows(&self, ui: &mut Ui, t: &Theme, gpu: Option<&hardware::Frame>) -> Shown {
         let ctx = ui.ctx().clone();
         // The page's rows drawn on this platform.
         let os = ctx.os();
-        let shown = || {
+        let rows = || {
             self.rows
                 .iter()
                 .filter(move |row| row.page == self.page && row.drawn_on(os))
         };
         let mut groups: Vec<&str> = Vec::new();
-        for row in shown() {
+        for row in rows() {
             if !groups.contains(&row.group) {
                 groups.push(row.group);
             }
@@ -923,25 +942,22 @@ impl Settings {
         let words = translator(&ctx);
         let storage = self.page == Page::Storage;
         let in_use = gpu.and(self.hardware.running().in_use.as_ref());
-        let mut changes = Vec::new();
-        let mut asked = None;
-        let mut restart = false;
+        let mut shown = Shown::default();
         if storage {
-            group_title(ui, t, &tr(&ctx, "settings-group-folders"), content);
-            asked = storage::folders(ui, t, &self.storage);
+            group_title(ui, t, &group_name(&ctx, STORAGE_FOLDERS), content);
+            shown.storage = storage::folders(ui, t, &self.storage);
         }
         for (i, group) in groups.into_iter().enumerate() {
             if i > 0 || storage {
                 ui.add_space(GROUP_GAP);
             }
-            let name = tr(&ctx, &format!("settings-group-{}", group.replace('_', "-")));
-            group_title(ui, t, &name, content);
-            for row in shown().filter(|row| row.group == group) {
+            group_title(ui, t, &group_name(&ctx, group), content);
+            for row in rows().filter(|row| row.group == group) {
                 let extra = Extra::of(row, gpu, (self.palette, self.opened));
                 let disabled = self.disabled(row, &words);
                 let matched = self.matches(row, &words);
                 if let Some(changed) = draw_row(ui, row, disabled.as_deref(), matched, extra) {
-                    changes.push(changed);
+                    shown.changes.push(changed);
                 }
             }
             // What runs now, under the rows that choose what runs after a restart.
@@ -954,26 +970,27 @@ impl Settings {
             let failed = self.hardware.running().restart_failed.as_deref();
             if gpu.is_some() && group == HARDWARE_GROUP && (self.waiting() || failed.is_some()) {
                 ui.add_space(t.spacing.m);
-                restart = hardware::waiting(ui, t, content, failed);
+                shown.restart = hardware::waiting(ui, t, content, failed);
             }
         }
         if storage {
             ui.add_space(GROUP_GAP);
-            let name = tr(&ctx, "settings-group-cache-contents");
-            group_title(ui, t, &name, content);
+            group_title(ui, t, &group_name(&ctx, STORAGE_CONTENTS), content);
             let pressed = &self.pressed;
             if let Some(contents) = storage::contents(ui, t, &self.storage, pressed) {
-                asked = Some(contents);
+                shown.storage = Some(contents);
             }
         }
-        (changes, asked, restart)
+        shown
     }
 }
 
-/// A page's line in the list: a row's height (`sizes.row`) and [`PAGE_BREATH`] above and
-/// below, and a list's line (`sizes.menu_line`) at least, 44 in Touch mode.
-fn page_line(t: &Theme) -> f32 {
-    (t.sizes.row + 2.0 * PAGE_BREATH).max(t.sizes.menu_line)
+/// What a group's rows drew in a frame, and asked.
+#[derive(Default)]
+struct Shown {
+    changes: Vec<Change>,
+    storage: Option<storage::Asked>,
+    restart: bool,
 }
 
 /// A group's title, `name`, on a line of its own across `content`, drawn as a tool's group
@@ -999,10 +1016,41 @@ fn group_title(ui: &mut Ui, t: &Theme, name: &str, content: f32) {
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
 }
 
-/// The id of `page`'s line in the list.
+/// The id of `page`'s tab in the toolbar.
 fn page_id(page: Page) -> egui::Id {
     egui::Id::unique(("settings page", page.id()))
 }
+
+/// Where the height of what the rows leave below them, Help and Close, is kept.
+fn bottom_id() -> egui::Id {
+    egui::Id::unique("settings bottom")
+}
+
+/// Whether Find a setting sits in the window's frame strip, in the title bar's row, as the
+/// host draws one ([`crate::dialog_host::framed`]) and the field fits in it: not on the
+/// Mac, whose system frame the content does not run under, nor where Touch mode makes the
+/// field taller than the strip, which gives it a row of its own above the toolbar.
+fn find_in_frame(ctx: &egui::Context, t: &Theme) -> bool {
+    crate::dialog_host::framed(ctx) && t.sizes.setting_control <= crate::dialog_host::FRAME
+}
+
+/// The tallest the dialog's window is: [`TALLEST`], or the screen's height less
+/// [`SCREEN_MARGIN`] where that is less and the window's screen is known.
+fn tallest(ctx: &egui::Context) -> f32 {
+    let screen = ctx.input(|i| i.viewport().monitor_size);
+    TALLEST.min(screen.map_or(f32::INFINITY, |size| size.y - SCREEN_MARGIN))
+}
+
+/// A group's title: its words, `settings-group-<group>`; Storage's two built by hand are in
+/// the same form.
+fn group_name(ctx: &egui::Context, group: &str) -> String {
+    tr(ctx, &format!("settings-group-{}", group.replace('_', "-")))
+}
+
+/// Storage's Folders group, built by hand, its first.
+const STORAGE_FOLDERS: &str = "folders";
+/// Storage's In the cache group, built by hand, its last.
+const STORAGE_CONTENTS: &str = "cache_contents";
 
 /// The icon before a page's name.
 fn page_icon(page: Page) -> Icon {
@@ -1474,5 +1522,6 @@ fn options(ctx: &egui::Context, row: &Row) -> (Vec<&'static str>, Vec<String>) {
 }
 
 mod accent;
+
 #[cfg(test)]
 mod tests;

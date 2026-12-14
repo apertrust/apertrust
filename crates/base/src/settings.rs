@@ -285,9 +285,9 @@ pub fn written(n: f32) -> f64 {
     n.to_string().parse().unwrap_or(f64::from(n))
 }
 
-/// The Settings dialog's pages, in its list's order (`docs/gui.md`, The Settings dialog):
+/// The Settings dialog's pages, in its toolbar's order (`docs/gui.md`, The Settings dialog):
 /// a setting's `page` in the schema is one of their ids, and the generator refuses any
-/// other. A page that holds nothing yet is listed dimmed and cannot be chosen.
+/// other. A page that holds nothing yet is shown dimmed and cannot be chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Page {
     General,

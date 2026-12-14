@@ -915,7 +915,7 @@ pub(super) fn settings_controls(ui: &mut Ui, t: &Theme, demo: &mut SettingsDemo)
             }
         }
     });
-    // The page list's Find a setting, empty and holding a word.
+    // The toolbar's Find a setting, empty and holding a word.
     ui.add_space(t.spacing.m);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = t.spacing.m;

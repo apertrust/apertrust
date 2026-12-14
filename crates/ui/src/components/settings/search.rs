@@ -14,12 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Find a setting, at the top of the Settings dialog's page list: a field
-//! `sizes.setting_control` high, `sunken` with no frame, a magnifier at its
-//! start in `text_secondary` and its name as its placeholder. Every edit is reported with
-//! the whole text, so the list and the rows follow each letter. Escape in it clears it while
-//! it holds anything, keeping the focus; once it is empty, Escape in it is the dialog's. To
-//! screen readers a text input named by its name.
+//! Find a setting, at the end of the Settings dialog's title bar row, or of a row of its own
+//! above the toolbar: a field `sizes.setting_control` high, `sunken` with no frame, a
+//! magnifier at its start in `text_secondary` and its name as its placeholder. Every edit is
+//! reported with the whole text, so the list and the rows follow each letter. Escape in it
+//! clears it while it holds anything, keeping the focus; once it is empty, Escape in it is
+//! the dialog's. To screen readers a text input named by its name.
 
 use std::hash::Hash;
 
