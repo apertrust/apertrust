@@ -167,6 +167,16 @@ preset-colour_balance-standard-colour = Standardowe kolory
 preset-colour_balance-natural-colour = Naturalne kolory
 preset-colour_balance-vibrant-colour = Żywe kolory
 preset-colour_balance-legacy-colour = Kolory starszej wersji
+preset-colour_calibration-monochrome-luminance = B/W · w oparciu o luminancję
+preset-colour_calibration-ilford-hp5 = B&W · ILFORD HP5+
+preset-colour_calibration-ilford-delta-100 = B&W · ILFORD DELTA 100
+preset-colour_calibration-ilford-delta-400-3200 = B&W · ILFORD DELTA 400 - 3200
+preset-colour_calibration-ilford-fp4 = B&W · ILFORD FP4+
+preset-colour_calibration-fuji-acros-100 = B&W · Fuji Acros 100
+preset-colour_calibration-basic-channel-mixer = Prosty mikser kanałów
+preset-colour_calibration-swap-g-and-b = Zamiana kanałów · zamień G na B
+preset-colour_calibration-swap-g-and-r = Zamiana kanałów · zamień G na R
+preset-colour_calibration-swap-r-and-b = Zamiana kanałów · zamień R na B
 
 ## Tworzenie stylu
 

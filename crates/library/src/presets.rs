@@ -131,6 +131,16 @@ const PRESETS: &[(&str, Builtin)] = &[
     preset!("colour_balance", "natural-colour"),
     preset!("colour_balance", "vibrant-colour"),
     preset!("colour_balance", "legacy-colour"),
+    preset!("colour_calibration", "monochrome-luminance"),
+    preset!("colour_calibration", "ilford-hp5"),
+    preset!("colour_calibration", "ilford-delta-100"),
+    preset!("colour_calibration", "ilford-delta-400-3200"),
+    preset!("colour_calibration", "ilford-fp4"),
+    preset!("colour_calibration", "fuji-acros-100"),
+    preset!("colour_calibration", "basic-channel-mixer"),
+    preset!("colour_calibration", "swap-g-and-b"),
+    preset!("colour_calibration", "swap-g-and-r"),
+    preset!("colour_calibration", "swap-r-and-b"),
 ];
 
 /// A style built in, `data/styles/<id>.apstyle`.

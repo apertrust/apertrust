@@ -613,7 +613,7 @@ fn the_metadata_tool_s_built_in_presets_are_its_three_views() {
 /// The app's tests hold their values to darktable's.
 #[test]
 fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
-    let expected: [(&str, &[(&str, &str)]); 3] = [
+    let expected: &[(&str, &[(&str, &str)])] = &[
         (
             "exposure",
             &[("magic-lantern-defaults", "Magic Lantern defaults")],
@@ -628,9 +628,27 @@ fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
                 ("legacy-colour", "Legacy colour"),
             ],
         ),
+        (
+            "colour_calibration",
+            &[
+                ("monochrome-luminance", "Monochrome · luminance-based"),
+                ("ilford-hp5", "Monochrome · ILFORD HP5+"),
+                ("ilford-delta-100", "Monochrome · ILFORD DELTA 100"),
+                (
+                    "ilford-delta-400-3200",
+                    "Monochrome · ILFORD DELTA 400 - 3200",
+                ),
+                ("ilford-fp4", "Monochrome · ILFORD FP4+"),
+                ("fuji-acros-100", "Monochrome · Fuji Acros 100"),
+                ("basic-channel-mixer", "Basic channel mixer"),
+                ("swap-g-and-b", "Channel swap · G and B"),
+                ("swap-g-and-r", "Channel swap · G and R"),
+                ("swap-r-and-b", "Channel swap · R and B"),
+            ],
+        ),
     ];
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/presets");
-    for (tool, presets) in expected {
+    for &(tool, presets) in expected {
         let builtins = presets::builtins(tool);
         let read: Vec<(&str, &str)> = (builtins.iter())
             .map(|(id, stored)| (*id, stored.name.as_str()))

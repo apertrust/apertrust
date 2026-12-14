@@ -22,6 +22,11 @@
 //! turned into the tool's controls by the tool's own tables, so a test holds every built-in
 //! style and every built-in preset to its darktable preset control by control.
 
+#![allow(
+    clippy::excessive_precision,
+    reason = "darktable's presets are copied digit for digit"
+)]
+
 use apertrust_tools::processing::{colour_balance, tone_mapping};
 use apertrust_tools::{ControlValue, ProcessingTool, TOOLS};
 
@@ -235,9 +240,103 @@ fn colourfulness_preset(
     }
 }
 
+/// `params` with each of `set` in place of its earlier value, as darktable's
+/// `init_presets` changes a field between two presets and keeps the rest.
+fn with(
+    mut params: Vec<(&'static str, Dt)>,
+    set: &[(&'static str, Dt)],
+) -> Vec<(&'static str, Dt)> {
+    for (name, value) in set {
+        let slot = (params.iter_mut()).find(|(param, _)| param == name);
+        slot.expect("a parameter the preset sets").1 = *value;
+    }
+    params
+}
+
+/// Colour calibration's presets' common fields (`channelmixerrgb.c`, `init_presets`): the
+/// light bypassed, the pipeline's D50 under XYZ, no gamut compression and no clipping, the
+/// identity mixer and the grey weights normalised.
+fn mixer() -> Vec<(&'static str, Dt)> {
+    use Dt::{Choice, Flag, Number};
+    use apertrust_tools::processing::colour_calibration::PARAMS;
+    let mut params = vec![
+        ("adaptation", Choice("simple")),
+        ("illuminant", Choice("no_correction")),
+        ("illum_fluo", Choice("f3")),
+        ("illum_led", Choice("b5")),
+        ("temperature", Number(5003.0)),
+        // `illuminant_to_xy(DT_ILLUMINANT_PIPE, …)`: `D50xyY`.
+        ("x", Number(0.34567)),
+        ("y", Number(0.35850)),
+        ("gamut", Number(0.0)),
+        ("clip", Flag(false)),
+    ];
+    params.extend(PARAMS.iter().map(|(_, param)| {
+        let value = match *param {
+            "normalize_grey" => Flag(true),
+            param if param.starts_with("normalize") => Flag(false),
+            "red_0" | "green_1" | "blue_2" => Number(1.0),
+            _ => Number(0.0),
+        };
+        (*param, value)
+    }));
+    params
+}
+
+/// Colour calibration's monochrome preset `id`, clipped, with the grey weights `grey`.
+fn monochrome_preset(id: &'static str, grey: [f32; 3]) -> Preset {
+    use Dt::{Flag, Number};
+    let set = [
+        ("clip", Flag(true)),
+        ("grey_0", Number(grey[0])),
+        ("grey_1", Number(grey[1])),
+        ("grey_2", Number(grey[2])),
+    ];
+    Preset {
+        id,
+        tool: "colour_calibration",
+        params: with(mixer(), &set),
+    }
+}
+
+/// Colour calibration's basic channel mixer: no adaptation, the three rows normalised and
+/// no grey, unclipped.
+fn basic_channel_mixer() -> Vec<(&'static str, Dt)> {
+    use Dt::{Choice, Flag};
+    let set = [
+        ("adaptation", Choice("none")),
+        ("normalize_R", Flag(true)),
+        ("normalize_G", Flag(true)),
+        ("normalize_B", Flag(true)),
+        ("normalize_grey", Flag(false)),
+    ];
+    with(mixer(), &set)
+}
+
+/// Colour calibration's channel swap `id`, the basic channel mixer whose output rows take
+/// the inputs `[red, green, blue]`, each the index of its one input at 1.
+fn channel_swap(id: &'static str, rows: [usize; 3]) -> Preset {
+    use Dt::Number;
+    const ROWS: [[&str; 3]; 3] = [
+        ["red_0", "red_1", "red_2"],
+        ["green_0", "green_1", "green_2"],
+        ["blue_0", "blue_1", "blue_2"],
+    ];
+    let set: Vec<(&'static str, Dt)> = (ROWS.iter().zip(rows))
+        .flat_map(|(row, one)| {
+            (row.iter().enumerate()).map(move |(i, p)| (*p, Number(f32::from(u8::from(i == one)))))
+        })
+        .collect();
+    Preset {
+        id,
+        tool: "colour_calibration",
+        params: with(basic_channel_mixer(), &set),
+    }
+}
+
 /// Every built-in preset's darktable preset, by tool in the library's order and each
-/// tool's in its list's: Exposure's, Vignetting's, then Colour balance's, gentle to
-/// strong, the legacy one last.
+/// tool's in its list's: Exposure's, Vignetting's, Colour balance's, gentle to strong, the
+/// legacy one last, then Colour calibration's, as darktable lists them.
 pub fn builtins() -> Vec<Preset> {
     vec![
         magic_lantern_defaults(),
@@ -246,6 +345,23 @@ pub fn builtins() -> Vec<Preset> {
         colourfulness_preset("natural-colour", "ucs_22", 0.0, [0.2, 0.30, 0.0, -0.5]),
         colourfulness_preset("vibrant-colour", "ucs_22", 0.0, [0.2, 0.5, 0.0, -0.25]),
         colourfulness_preset("legacy-colour", "jzazbz", 0.2, [0.0, 0.1, 0.05, -0.05]),
+        monochrome_preset("monochrome-luminance", [0.0, 1.0, 0.0]),
+        monochrome_preset("ilford-hp5", [0.25304098, 0.25958747, 0.48737156]),
+        monochrome_preset("ilford-delta-100", [0.24552374, 0.25366007, 0.50081619]),
+        monochrome_preset(
+            "ilford-delta-400-3200",
+            [0.24376712, 0.23613559, 0.52009729],
+        ),
+        monochrome_preset("ilford-fp4", [0.24149085, 0.22149272, 0.53701643]),
+        monochrome_preset("fuji-acros-100", [0.333, 0.313, 0.353]),
+        Preset {
+            id: "basic-channel-mixer",
+            tool: "colour_calibration",
+            params: basic_channel_mixer(),
+        },
+        channel_swap("swap-g-and-b", [0, 2, 1]),
+        channel_swap("swap-g-and-r", [1, 0, 2]),
+        channel_swap("swap-r-and-b", [2, 1, 0]),
     ]
 }
 

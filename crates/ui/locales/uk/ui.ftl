@@ -167,6 +167,16 @@ preset-colour_balance-standard-colour = Стандартні кольори
 preset-colour_balance-natural-colour = Природні кольори
 preset-colour_balance-vibrant-colour = Яскраві кольори
 preset-colour_balance-legacy-colour = Кольори попередньої версії
+preset-colour_calibration-monochrome-luminance = Монохром · на основі яскравості
+preset-colour_calibration-ilford-hp5 = Монохром · ILFORD HP5+
+preset-colour_calibration-ilford-delta-100 = Монохром · ILFORD DELTA 100
+preset-colour_calibration-ilford-delta-400-3200 = Монохром · ILFORD DELTA 400 - 3200
+preset-colour_calibration-ilford-fp4 = Монохром · ILFORD FP4+
+preset-colour_calibration-fuji-acros-100 = Монохром · Fuji Acros 100
+preset-colour_calibration-basic-channel-mixer = Спрощений змішувач каналів
+preset-colour_calibration-swap-g-and-b = Обмін каналами · поміняти G і B
+preset-colour_calibration-swap-g-and-r = Обмін каналами · поміняти G і R
+preset-colour_calibration-swap-r-and-b = Обмін каналами · поміняти R і B
 
 ## Створення стилю
 

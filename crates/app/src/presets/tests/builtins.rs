@@ -26,7 +26,12 @@ use super::*;
 use crate::testing::darktable::{self, Preset};
 
 /// The processing tools that have presets built in, in the library's order.
-const TOOLS_WITH_BUILTINS: [&str; 3] = ["exposure", "vignette", "colour_balance"];
+const TOOLS_WITH_BUILTINS: &[&str] = &[
+    "exposure",
+    "vignette",
+    "colour_balance",
+    "colour_calibration",
+];
 
 /// Every processing tool's built-in preset, each by its tool's id and its own, with its file
 /// read, in the library's order.

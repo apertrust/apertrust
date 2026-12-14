@@ -242,6 +242,16 @@ preset-colour_balance-standard-colour = Standard colour
 preset-colour_balance-natural-colour = Natural colour
 preset-colour_balance-vibrant-colour = Vibrant colour
 preset-colour_balance-legacy-colour = Legacy colour
+preset-colour_calibration-monochrome-luminance = Monochrome · luminance-based
+preset-colour_calibration-ilford-hp5 = Monochrome · ILFORD HP5+
+preset-colour_calibration-ilford-delta-100 = Monochrome · ILFORD DELTA 100
+preset-colour_calibration-ilford-delta-400-3200 = Monochrome · ILFORD DELTA 400 - 3200
+preset-colour_calibration-ilford-fp4 = Monochrome · ILFORD FP4+
+preset-colour_calibration-fuji-acros-100 = Monochrome · Fuji Acros 100
+preset-colour_calibration-basic-channel-mixer = Basic channel mixer
+preset-colour_calibration-swap-g-and-b = Channel swap · G and B
+preset-colour_calibration-swap-g-and-r = Channel swap · G and R
+preset-colour_calibration-swap-r-and-b = Channel swap · R and B
 
 ## Create a Style…: its dialog, from History's options or Edit › Save Edit as Style…
 
