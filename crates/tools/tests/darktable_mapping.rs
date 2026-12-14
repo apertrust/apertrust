@@ -38,8 +38,8 @@ use std::path::PathBuf;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, Kind, Value};
 use apertrust_tools::{
-    Base, Control, ControlKind, ControlValue, Owned, ProcessingTool, Setting, TOOLS, ToolValues,
-    messages,
+    Base, Control, ControlKind, ControlValue, Owned, ProcessingTool, Row, Setting, TOOLS,
+    ToolValues, messages,
 };
 use apertrust_ui::{Locale, Translator};
 
@@ -266,8 +266,14 @@ fn rows(words: &Translator, tool: &dyn ProcessingTool, mapping: &Mapping, out: &
         options, unported, ..
     } = control.kind
     else {
+        // A toggle drawn the other way round stores the parameter as it is.
+        let inverted = (tool.definition().rows()).any(
+            |row| matches!(row, Row::InvertedToggle { control, .. } if *control == mapping.id),
+        );
         for (i, &key) in mapping.params.iter().enumerate() {
-            let mapped = if (mapping.probes.iter()).all(|p| as_is(&p.value, p.params[i])) {
+            let mapped = if inverted {
+                "same value, shown inverted".to_owned()
+            } else if (mapping.probes.iter()).all(|p| as_is(&p.value, p.params[i])) {
                 "same value".to_owned()
             } else if matches!(control.kind, ControlKind::Points { .. }) {
                 "from the points, see the tool's page".to_owned()
@@ -348,7 +354,7 @@ Each processing tool's controls against darktable's module parameters, for the i
 
 ## How to read this
 
-- A row is one control and the darktable parameter it sets. \"Same value\" means the parameter holds what the control shows; otherwise the row gives a few probed pairs, `ours → darktable's`, which show a transfer such as AgX's pivot in EV.
+- A row is one control and the darktable parameter it sets. \"Same value\" means the parameter holds what the control shows; otherwise the row gives a few probed pairs, `ours → darktable's`, which show a transfer such as AgX's pivot in EV. \"Same value, shown inverted\" means the parameter holds what the control stores, but its toggle shows the opposite.
 - A choice has a row for each option, with the value its parameter takes: darktable's enum name where the operation's schema has one, its number otherwise.
 - Under each table: the controls that move no operation parameter when set alone, the controls with only their default ported, and the parameters the tool holds with no control.
 
