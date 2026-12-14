@@ -53,7 +53,7 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 }
 
 /// Adjust on the photo, its one photo mode (decision 139): it reads its operation's
-/// `mask_at` at places, a click and a drag fixing them, takes the scroll, shows no view of
+/// `mask_at` at places, a click fixing one, takes the scroll, shows no view of
 /// its own, and its cursor is in Pick with no key; its button and its cursor show the
 /// picker's point crosshair.
 #[test]
@@ -64,7 +64,7 @@ fn adjust_on_the_photo_reads_the_zones_and_takes_the_scroll() {
             id: "adjust_on_the_photo",
             operation: "toneequal",
             view: None,
-            gestures: &[Gesture::Click, Gesture::Area],
+            gestures: &[Gesture::Click],
             secondary: &[],
             guides: None,
             reads: Some("mask_at"),
@@ -541,8 +541,8 @@ fn fit_zones_keeps_each_control_within_its_range() {
     }
 }
 
-/// Adjust on the photo's line (decision 139): Zone is the zone read at the place shown, a
-/// point's or an area's mean, and Change the correction the curve through the bands makes
+/// Adjust on the photo's line (decision 139): Zone is the zone read at the place shown,
+/// its mean, and Change the correction the curve through the bands makes
 /// there, darktable's `pixel_correction` in EV, over bands raised, lowered and flat, at
 /// zones across the bands and past them, where the curve holds its ends.
 #[test]
@@ -559,19 +559,10 @@ fn zone_and_change_read_the_place_shown() {
         min: zone,
         max: zone,
     };
-    let area = PlaceStats {
-        mean: -4.6,
-        min: -7.0,
-        max: -1.5,
-    };
     for (case, values) in [("raised", &raised), ("flat", &flat)] {
         let bands = BANDS.map(|band| value_of(values, band));
         let curve = tone_equalizer::Curve::new(&bands, sigma(values)).unwrap();
-        for stats in [-9.0, -6.0, -4.25, -1.0, 0.0, 1.5]
-            .map(point)
-            .into_iter()
-            .chain([area])
-        {
+        for stats in [-9.0, -6.0, -4.25, -1.0, 0.0, 1.5].map(point) {
             let read = |readout| ToneEqualizer.readout(readout, values, &image, Some(&stats));
             let ev = |value: f32| {
                 Some(Readout {

@@ -229,9 +229,9 @@ static CONTROLS: [Control; 18] = [
     Control::number("zone_steps", (0.0, 2.0), 0.01, 0.0, Some(Unit::Ev)),
 ];
 
-/// Zone, the zone Adjust on the photo reads at the place shown, its mean in EV, an area's
-/// average, darktable's cursor label "%+.1f EV" (decision 139); while the pointer is over
-/// the Tones graph, the exposure under it there, the mode on or off.
+/// Zone, the zone Adjust on the photo reads at the place shown, its mean in EV,
+/// darktable's cursor label "%+.1f EV" (decision 139); while the pointer is over the Tones
+/// graph, the exposure under it there, the mode on or off.
 pub const ZONE: &str = "zone";
 /// Change, the curve's correction at that zone, EV.
 pub const CHANGE: &str = "change";
@@ -412,14 +412,14 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: true,
     publishes: &[],
-    // Adjust on the photo (decision 139): the zones read at the pointer's place and a
-    // fixed one, a click fixing a point and a drag an area, and the scroll raising or
-    // lowering the tones there, darktable's on-photo editing with the module focused.
+    // Adjust on the photo (decision 139): the zones read at the pointer's place and at a
+    // point a click fixes, and the scroll raising or lowering the tones there, darktable's
+    // on-photo editing with the module focused.
     adjust: &[AdjustDef {
         id: ADJUST_ON_THE_PHOTO,
         operation: TONE_EQUALIZER,
         view: None,
-        gestures: &[Gesture::Click, Gesture::Area],
+        gestures: &[Gesture::Click],
         secondary: &[],
         guides: None,
         reads: Some(MASK_AT),
@@ -526,11 +526,11 @@ impl ProcessingTool for ToneEqualizer {
 
     /// Adjust on the photo's scroll (decision 139), darktable's `scrolled`: `steps` notches
     /// of darktable's step for `size`, 0.25 EV, 1 EV with Shift or 0.1 EV with the fine key,
-    /// at the zone the reading's mean gives, an area's average, each notch moving the bands
-    /// by darktable's `set_new_params_interactive` ([`tone_equalizer::raise`]) in turn, as
-    /// darktable takes one notch an event, the graph's drag's rule too, unrounded. The
-    /// notches up to the first no curve fits, as darktable refuses that one; nothing where
-    /// the first is refused, for no notch or for a reading that is not a number.
+    /// at the zone the reading's mean gives, each notch moving the bands by darktable's
+    /// `set_new_params_interactive` ([`tone_equalizer::raise`]) in turn, as darktable takes
+    /// one notch an event, the graph's drag's rule too, unrounded. The notches up to the
+    /// first no curve fits, as darktable refuses that one; nothing where the first is
+    /// refused, for no notch or for a reading that is not a number.
     fn gesture(
         &self,
         mode: &str,
@@ -597,7 +597,7 @@ impl ProcessingTool for ToneEqualizer {
     }
 
     /// Adjust on the photo's marks (`on_photo::marks`): darktable's exposure cursor at
-    /// the pointer, a pin at a fixed point and a range over a fixed area.
+    /// the pointer and a pin at a fixed point.
     fn marks(
         &self,
         mode: &str,

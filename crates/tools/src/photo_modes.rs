@@ -171,15 +171,12 @@ impl AdjustDef {
     /// Whether it takes `gesture`, as its declaration lists the gestures of each press: a
     /// drag where the press's list holds [`Gesture::Area`] or [`Gesture::Shape`], and a
     /// scroll where it takes the scroll ([`Self::scroll`]). A mode that reads
-    /// ([`Self::reads`]) takes no drag: its presses are its places, which a client sends as
-    /// the pickers' `Point` and `Area` (decision 139).
+    /// ([`Self::reads`]) lists a click alone, so it takes no drag: its click is its fixed
+    /// place, which a client sends as the pickers' `Point` (decision 139).
     pub fn takes(&self, gesture: &PhotoGesture) -> bool {
         match gesture {
-            PhotoGesture::Drag { secondary, .. } => {
-                self.reads.is_none()
-                    && (self.listed(*secondary).iter())
-                        .any(|taken| matches!(taken, Gesture::Area | Gesture::Shape))
-            }
+            PhotoGesture::Drag { secondary, .. } => (self.listed(*secondary).iter())
+                .any(|taken| matches!(taken, Gesture::Area | Gesture::Shape)),
             PhotoGesture::Scroll { .. } => self.scroll,
         }
     }
@@ -301,9 +298,6 @@ pub enum Placed {
     Pointer,
     /// A point a click fixed.
     Point([f32; 2]),
-    /// An area a drag fixed, its corners clockwise from the top left as the photo shows
-    /// it.
-    Area([[f32; 2]; 4]),
 }
 
 /// A mark's words, a line each, top to bottom: each a message id a client translates and
@@ -355,9 +349,6 @@ pub enum Style {
     Tone,
     /// A fixed tone, at a `Point`: its ring in the tone's grey and its label.
     Pin,
-    /// A fixed range, an `Outline`: the pickers' area, dashed, its darkest to brightest
-    /// zones its label.
-    Range,
 }
 
 #[cfg(test)]

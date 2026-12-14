@@ -891,7 +891,7 @@ fn a_readout_of_a_reading_shows_a_reading_photo_mode_s() {
         id: "read",
         operation: "toneequal",
         view: None,
-        gestures: &[Gesture::Click, Gesture::Area],
+        gestures: &[Gesture::Click],
         secondary: &[],
         guides: None,
         reads: Some("mask_at"),
@@ -1509,10 +1509,10 @@ fn photo_modes_ids_are_unique_across_pickers_and_adjust_photo_modes() {
     );
 }
 
-/// An Adjust photo mode that reads takes its presses as its places, a click and a drag,
-/// and leaves the secondary press alone (decision 139).
+/// An Adjust photo mode that reads takes its click as its place, a click alone, and leaves
+/// the drag and the secondary press alone (decision 139).
 #[test]
-fn a_reading_adjust_photo_mode_takes_a_click_and_a_drag_alone() {
+fn a_reading_adjust_photo_mode_takes_a_click_alone() {
     let reading = |gestures: &'static [Gesture], secondary: &'static [Gesture]| {
         let read = AdjustDef {
             id: "read",
@@ -1531,16 +1531,15 @@ fn a_reading_adjust_photo_mode_takes_a_click_and_a_drag_alone() {
         .check()
     };
     use Gesture::{Area, Click, Shape};
-    assert_eq!(reading(&[Click, Area], &[]), Ok(()));
-    assert_eq!(reading(&[Area, Click], &[]), Ok(()));
+    assert_eq!(reading(&[Click], &[]), Ok(()));
     let refused = Err(DefinitionError::ReadingGestures("read"));
     for (case, gestures, secondary) in [
-        ("secondary gestures", &[Click, Area][..], &[Shape][..]),
-        ("a secondary click", &[Click, Area], &[Click]),
+        ("secondary gestures", &[Click][..], &[Shape][..]),
+        ("a secondary click", &[Click], &[Click]),
         ("no press", &[], &[]),
-        ("a click alone", &[Click], &[]),
+        ("an area too", &[Click, Area], &[]),
         ("a drag alone", &[Area], &[]),
-        ("a shape too", &[Click, Area, Shape], &[]),
+        ("a shape too", &[Click, Shape], &[]),
         ("a click twice", &[Click, Click], &[]),
     ] {
         assert_eq!(reading(gestures, secondary), refused, "{case}");
@@ -1568,8 +1567,7 @@ fn an_adjust_photo_mode_that_takes_the_scroll_reads() {
         }
         .check()
     };
-    use Gesture::{Area, Click};
-    let places = &[Click, Area][..];
+    let places = &[Gesture::Click][..];
     for (case, reads, scroll, gestures, expected) in [
         ("reads and scrolls", Some("mask_at"), true, places, Ok(())),
         ("reads alone", Some("mask_at"), false, places, Ok(())),

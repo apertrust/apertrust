@@ -15,15 +15,15 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The Tone equalizer's Adjust on the photo, through the app's frame (decision 139;
-//! `docs/cursors.md`, Photo modes): the pointer over the photo sent as it moves, a click or
-//! a drag fixing a place, the scroll and ↑ ↓ going to the mode, Ctrl+scroll still zooming,
-//! Esc ending it, and the system pointer hidden where its cursor is drawn; and the pointer
+//! `docs/cursors.md`, Photo modes): the pointer over the photo sent as it moves, a click
+//! fixing a point and a drag nothing, the scroll and ↑ ↓ going to the mode, Ctrl+scroll
+//! still zooming, Esc ending it, and the system pointer hidden where its cursor is drawn; and the pointer
 //! over the Tones graph reading its zone onto the line, the mode on or off.
 
 use apertrust_engine::session::photo_modes::{
     Mark, MarkLabel, PhotoGesture, Shape, StepSize, Style, Tones,
 };
-use apertrust_engine::session::{ModeReading, PhotoModeOn, PlaceReading, ReadoutState, Region};
+use apertrust_engine::session::{ModeReading, PhotoModeOn, PlaceReading, ReadoutState};
 use apertrust_tools::pick::Readout;
 use apertrust_ui::Mode;
 use egui::accesskit::Action;
@@ -37,13 +37,10 @@ const ADJUST_ON_THE_PHOTO: PhotoModeRef = PhotoModeRef::Tool {
     mode: "adjust_on_the_photo",
 };
 
-/// The session tells the mode on with its readings, `fixed` the place a click or a drag
-/// fixed and `marks` its tool's marks for them, through every command sent so far.
-fn told_reading(harness: &mut Harness<'_, Bench>, fixed: Option<Region>, marks: Vec<Mark>) {
-    let fixed = fixed.map(|region| PlaceReading {
-        region,
-        stats: None,
-    });
+/// The session tells the mode on with its readings, `fixed` the point a click fixed and
+/// `marks` its tool's marks for them, through every command sent so far.
+fn told_reading(harness: &mut Harness<'_, Bench>, fixed: Option<[f32; 2]>, marks: Vec<Mark>) {
+    let fixed = fixed.map(|at| PlaceReading { at, stats: None });
     told_places(harness, fixed, marks);
 }
 
@@ -100,23 +97,6 @@ fn pin(at: [f32; 2]) -> Mark {
             before: -4.0,
             after: -4.0,
         }),
-    }
-}
-
-/// The mark the tool gives a fixed area, a range round `area`, which a press inside moves.
-fn range(area: [f32; 4]) -> Mark {
-    let [left, top, right, bottom] = area;
-    Mark {
-        shape: Shape::Outline(vec![
-            [left, top],
-            [right, top],
-            [right, bottom],
-            [left, bottom],
-        ]),
-        style: Style::Range,
-        grabs: true,
-        label: Some(MarkLabel { lines: Vec::new() }),
-        tones: None,
     }
 }
 
@@ -254,122 +234,42 @@ fn a_click_fixes_a_point() {
     assert!(near(sent, share(photo, at)), "{sent:?}");
 }
 
-/// A drag fixes an area: a step at each move past the click's 6 points, from the press to
-/// the pointer, then the release once, done.
+/// A drag past the click's 6 points fixes nothing, at any step or at its release, and
+/// moves nothing of the photo: the mode takes a click alone.
 #[test]
-fn a_drag_fixes_an_area() {
+fn a_drag_fixes_nothing() {
     let photo = photo_rect();
     let mut harness = reading(OperatingSystem::Nix);
+    let zoomed = harness.state().shell.zoom.zoomed;
     let from = photo.center() + egui::vec2(-50.0, -20.0);
-    let to = from + egui::vec2(80.0, 40.0);
+    let far = from + egui::vec2(80.0, 40.0);
     drag(
         &mut harness,
         PointerButton::Primary,
         Modifiers::NONE,
-        [from, to],
+        [from, far],
         4,
     );
     let (_, rest) = places(&mut harness);
-    assert_eq!(rest.len(), 5, "{rest:?}");
-    let (last, steps) = rest.split_last().expect("a release");
-    for step in steps {
-        assert!(
-            matches!(step, PhotoModeCommand::Area { done: false, .. }),
-            "{step:?}"
-        );
+    assert_eq!(rest, [], "nothing fixed");
+    // Past the click's 6 points and back to where it went down: still a drag.
+    let press = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    harness.event(press(from, true));
+    harness.run();
+    for at in [far, from] {
+        harness.event(egui::Event::PointerMoved(at));
+        harness.run();
     }
-    let PhotoModeCommand::Area {
-        from: a,
-        to: b,
-        done: true,
-        ..
-    } = *last
-    else {
-        panic!("a release: {last:?}");
-    };
-    assert!(
-        near(a, share(photo, from)) && near(b, share(photo, to)),
-        "{last:?}"
-    );
-}
-
-/// A drag that starts inside the fixed area moves it, at its size, with the pointer; one
-/// that would take it past the photo's edge holds it inside.
-#[test]
-fn a_drag_inside_the_fixed_area_moves_it() {
-    let photo = photo_rect();
-    let mut harness = reading(OperatingSystem::Nix);
-    let area = [0.4, 0.4, 0.6, 0.6];
-    told_reading(&mut harness, Some(Region::Area(area)), vec![range(area)]);
-    harness.state_mut().forget_sent();
-    let inside = photo.min + egui::vec2(photo.width() * 0.5, photo.height() * 0.5);
-    let to = inside + egui::vec2(60.0, 30.0);
-    drag(
-        &mut harness,
-        PointerButton::Primary,
-        Modifiers::NONE,
-        [inside, to],
-        2,
-    );
+    harness.event(press(from, false));
+    harness.run();
     let (_, rest) = places(&mut harness);
-    let Some(PhotoModeCommand::Area {
-        from,
-        to: far,
-        done: true,
-        ..
-    }) = rest.last().cloned()
-    else {
-        panic!("a release: {rest:?}");
-    };
-    let by = share(photo, to);
-    let (dx, dy) = (by[0] - 0.5, by[1] - 0.5);
-    let moved = [from[0], from[1], far[0], far[1]];
-    let wanted = [area[0] + dx, area[1] + dy, area[2] + dx, area[3] + dy];
-    assert!(
-        moved.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 2e-3),
-        "{moved:?}"
-    );
-    // Past the edge: held inside, its size kept.
-    harness.state_mut().forget_sent();
-    let out = photo.right_bottom() + egui::vec2(200.0, 200.0);
-    drag(
-        &mut harness,
-        PointerButton::Primary,
-        Modifiers::NONE,
-        [inside, out],
-        2,
-    );
-    let (_, rest) = places(&mut harness);
-    let Some(PhotoModeCommand::Area { from, to: far, .. }) = rest.last().cloned() else {
-        panic!("a release: {rest:?}");
-    };
-    assert!(far[0] <= 1.0 && far[1] <= 1.0, "{far:?}");
-    assert!((far[0] - from[0] - 0.2).abs() < 1e-3 && (far[1] - from[1] - 0.2).abs() < 1e-3);
-}
-
-/// A fixed area wider than the photo, as one kept from before a tighter crop, still moves
-/// with a drag inside it, its bounds crossed.
-#[test]
-fn a_fixed_area_wider_than_the_photo_still_moves() {
-    let photo = photo_rect();
-    let mut harness = reading(OperatingSystem::Nix);
-    let area = [-0.1, 0.4, 1.1, 0.6];
-    told_reading(&mut harness, Some(Region::Area(area)), vec![range(area)]);
-    harness.state_mut().forget_sent();
-    let inside = photo.min + egui::vec2(photo.width() * 0.5, photo.height() * 0.5);
-    let to = inside + egui::vec2(60.0, 30.0);
-    drag(
-        &mut harness,
-        PointerButton::Primary,
-        Modifiers::NONE,
-        [inside, to],
-        2,
-    );
-    let (_, rest) = places(&mut harness);
-    assert!(
-        matches!(rest.last(), Some(PhotoModeCommand::Area { done: true, .. })),
-        "a release: {rest:?}"
-    );
+    assert_eq!(rest, [], "nothing fixed");
+    assert_eq!(harness.state().shell.zoom.zoomed, zoomed, "nothing panned");
 }
 
 /// The plain scroll over the photo goes to the mode as notches at the pointer, Shift's the
@@ -496,7 +396,7 @@ fn the_arrows_scroll_the_fixed_place_while_its_mark_has_the_focus() {
     // The session shows the point, its mark; the focus goes to it.
     told_reading(
         &mut harness,
-        Some(Region::Point(share(photo, at))),
+        Some(share(photo, at)),
         vec![pin(share(photo, at))],
     );
     // A screen reader offers its ↑ ↓ too.
@@ -548,7 +448,7 @@ fn esc_ends_the_mode() {
     );
     told_reading(
         &mut harness,
-        Some(Region::Point(share(photo, at))),
+        Some(share(photo, at)),
         vec![pin(share(photo, at))],
     );
     harness.state_mut().forget_sent();
@@ -568,47 +468,32 @@ fn the_system_pointer_is_hidden_where_the_cursor_is_drawn() {
     assert_eq!(pointer_at(&mut harness, photo.center()), CursorIcon::None);
     let round = photo.left_center() - egui::vec2(10.0, 0.0);
     assert_ne!(pointer_at(&mut harness, round), CursorIcon::None);
-    // Inside the fixed area the move pointer shows, as a press there moves it.
-    let area = [0.4, 0.4, 0.6, 0.6];
-    told_reading(
-        &mut harness,
-        Some(Region::Area(area)),
-        vec![cursor(), range(area)],
-    );
-    assert_eq!(pointer_at(&mut harness, photo.center()), CursorIcon::Move);
 }
 
 /// A held pans the photo whatever the mode would do: over the photo the system pointer
-/// shows, not the cursor or the fixed area's move pointer, and a drag fixes no place.
+/// shows, not the cursor, and a press fixes no place, a click as little as a drag.
 #[test]
 fn a_held_pans_the_photo_not_the_mode() {
     let photo = photo_rect();
     let mut harness = reading(OperatingSystem::Nix);
-    let area = [0.4, 0.4, 0.6, 0.6];
-    told_reading(
-        &mut harness,
-        Some(Region::Area(area)),
-        vec![cursor(), range(area)],
-    );
+    let at = share(photo, photo.center());
+    told_reading(&mut harness, Some(at), vec![cursor(), pin(at)]);
     harness.state_mut().forget_sent();
     harness.key_down(Key::A);
     harness.run();
-    let off_area = photo.lerp_inside(egui::vec2(0.2, 0.2));
-    for at in [photo.center(), off_area] {
-        let shown = pointer_at(&mut harness, at);
-        assert!(
-            !matches!(shown, CursorIcon::None | CursorIcon::Move),
-            "{shown:?}"
+    let elsewhere = photo.lerp_inside(egui::vec2(0.2, 0.2));
+    for at in [photo.center(), elsewhere] {
+        assert_ne!(pointer_at(&mut harness, at), CursorIcon::None);
+    }
+    for to in [elsewhere, elsewhere + egui::vec2(40.0, 30.0)] {
+        drag(
+            &mut harness,
+            PointerButton::Primary,
+            Modifiers::NONE,
+            [elsewhere, to],
+            3,
         );
     }
-    let to = off_area + egui::vec2(40.0, 30.0);
-    drag(
-        &mut harness,
-        PointerButton::Primary,
-        Modifiers::NONE,
-        [off_area, to],
-        3,
-    );
     harness.key_up(Key::A);
     harness.run();
     let (_, fixed) = places(&mut harness);
@@ -639,38 +524,26 @@ fn the_scroll_with_another_photo_mode_on_is_not_the_reading_mode_s() {
     );
 }
 
-/// What the mode reads at its fixed place reaches the Tone equalizer's graph: a point's
-/// zone alone, an area's with its darkest to brightest, none where nothing was read.
+/// What the mode reads at its fixed place reaches the Tone equalizer's graph: its zone,
+/// none where nothing was read.
 #[test]
 fn the_zone_read_at_the_fixed_place_reaches_the_graph() {
     let photo = photo_rect();
     let mut harness = reading(OperatingSystem::Nix);
     let zone = |harness: &Harness<'_, Bench>| harness.state().mirror.photo_modes.zone();
     assert_eq!(zone(&harness), None);
-    let area = [0.2, 0.2, 0.4, 0.4];
-    let place = |region, stats| PlaceReading { region, stats };
-    told_places(
-        &mut harness,
-        Some(place(Region::Area(area), None)),
-        vec![range(area)],
-    );
-    assert_eq!(zone(&harness), None, "placed, not yet read");
-    let stats = |min, mean, max| Some(apertrust_engine::session::PlaceStats { mean, min, max });
-    told_places(
-        &mut harness,
-        Some(place(Region::Area(area), stats(-5.0, -3.0, -1.0))),
-        vec![range(area)],
-    );
-    let read = zone(&harness).expect("an area read");
-    assert_eq!((read.zone, read.span), (-3.0, Some([-5.0, -1.0])));
     let at = share(photo, photo.center());
-    told_places(
-        &mut harness,
-        Some(place(Region::Point(at), stats(-4.0, -4.0, -4.0))),
-        vec![pin(at)],
-    );
+    let place = |stats| PlaceReading { at, stats };
+    told_places(&mut harness, Some(place(None)), vec![pin(at)]);
+    assert_eq!(zone(&harness), None, "placed, not yet read");
+    let stats = apertrust_engine::session::PlaceStats {
+        mean: -4.0,
+        min: -4.0,
+        max: -4.0,
+    };
+    told_places(&mut harness, Some(place(Some(stats))), vec![pin(at)]);
     let read = zone(&harness).expect("a point read");
-    assert_eq!((read.zone, read.span), (-4.0, None));
+    assert_eq!(read.zone, -4.0);
 }
 
 /// The bench with the photo live, the Tone equalizer's −4 EV band raised by a stop, its

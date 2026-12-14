@@ -16,8 +16,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Adjust on the photo's marks (decision 139): darktable's exposure cursor at the pointer
-//! (`toneequal.c`, `gui_post_expose`), a fixed point's pin and a fixed area's range, each
-//! with the zone read there as its words, which a client draws with the on-photo overlay.
+//! (`toneequal.c`, `gui_post_expose`) and a fixed point's pin, each with the zone read
+//! there as its words, which a client draws with the on-photo overlay.
 
 use super::change;
 use crate::photo_modes::{Mark, MarkLabel, MarkWords, PlaceRead, Placed, Shape, Style, Tones};
@@ -27,49 +27,31 @@ use crate::values::Controls;
 pub const MARK_ZONE: &str = "tool-tone_equalizer-mark-zone";
 /// A place with nothing read there, darktable's "? EV", a dash.
 pub const MARK_NONE: &str = "tool-tone_equalizer-mark-none";
-/// An area's darkest to brightest zones, with its average, "−1.8 to −0.4 EV".
-pub const MARK_RANGE: &str = "tool-tone_equalizer-mark-range";
 
 /// A mark for each place of `read`, in its order: the pointer's darktable's exposure
-/// cursor, `Tone`; a fixed point a `Pin`; a fixed area a `Range` round its corners. The
-/// cursor and the pin show the zone read there as it is and after the curve's correction,
-/// none while the tool is `None`, off; with nothing read their tones are none and their
-/// words a dash. A range grabs, a press inside it moving it; the rest do not.
+/// cursor, `Tone`, and a fixed point a `Pin`. Each shows the zone read there as it is and
+/// after the curve's correction, none while the tool is `None`, off; with nothing read
+/// its tones are none and its words a dash. Neither grabs.
 pub(super) fn marks(values: Option<&Controls>, read: &[PlaceRead]) -> Vec<Mark> {
     (read.iter())
         .map(|read| {
-            let stats = read.stats.filter(|stats| {
-                [stats.min, stats.mean, stats.max]
-                    .iter()
-                    .all(|v| v.is_finite())
-            });
+            let zone = (read.stats)
+                .map(|stats| stats.mean)
+                .filter(|zone| zone.is_finite());
             let (shape, style) = match read.place {
                 Placed::Pointer => (Shape::Pointer, Style::Tone),
                 Placed::Point(point) => (Shape::Point(point), Style::Pin),
-                Placed::Area(corners) => (Shape::Outline(corners.to_vec()), Style::Range),
             };
-            let tones = (style != Style::Range)
-                .then_some(stats)
-                .flatten()
-                .map(|stats| tones(values, stats.mean));
-            let words = match (stats, style) {
-                (None, _) => words(MARK_NONE, &[]),
-                (Some(stats), Style::Range) => words(
-                    MARK_RANGE,
-                    &[
-                        ("darkest", stats.min),
-                        ("average", stats.mean),
-                        ("brightest", stats.max),
-                    ],
-                ),
-                (Some(stats), _) => words(MARK_ZONE, &[("zone", stats.mean)]),
+            let words = match zone {
+                None => words(MARK_NONE, &[]),
+                Some(zone) => words(MARK_ZONE, &[("zone", zone)]),
             };
             Mark {
                 shape,
                 style,
-                grabs: style == Style::Range,
+                grabs: false,
                 label: Some(MarkLabel { lines: vec![words] }),
-                tones,
+                tones: zone.map(|zone| tones(values, zone)),
             }
         })
         .collect()

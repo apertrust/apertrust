@@ -817,13 +817,11 @@ fn a_node_is_the_accent_only_while_dragged() {
     assert!(lit(&harness).is_empty(), "once the drag ends");
 }
 
-/// What the graph painted of a reading: the accent's dashes inside the graph, the filled
-/// rectangles the accent shades, and the rings on the curve.
+/// What the graph painted of a reading: the accent's dashes inside the graph and the rings
+/// on the curve.
 struct Marked {
     /// The x of every dash of the accent's line.
     dashes: Vec<f32>,
-    /// The x range of each accent shade, the band's tint and an area's.
-    shades: Vec<(f32, f32)>,
     /// The ring's centre, a circle of the accent's stroke.
     rings: Vec<Pos2>,
 }
@@ -831,19 +829,13 @@ struct Marked {
 fn marked(harness: &Harness<'_, Graph>) -> Marked {
     let theme = Theme::builtin(Builtin::Dark);
     let accent = theme.colors.accent;
-    let subtle = theme.colors.accent_subtle;
-    let shade = accent.gamma_multiply(0.25);
     let mut marked = Marked {
         dashes: Vec::new(),
-        shades: Vec::new(),
         rings: Vec::new(),
     };
     let mut visit = |shape: &Shape| match shape {
         Shape::LineSegment { points, stroke } if stroke.color == accent => {
             marked.dashes.push(points[0].x);
-        }
-        Shape::Rect(rect) if rect.fill == subtle || rect.fill == shade => {
-            marked.shades.push((rect.rect.left(), rect.rect.right()));
         }
         Shape::Circle(circle) if circle.stroke.color == accent => {
             marked.rings.push(circle.center);
@@ -859,27 +851,23 @@ fn marked(harness: &Harness<'_, Graph>) -> Marked {
     marked
 }
 
-/// A point's zone is a dashed line at it and its ring on the curve, no band shaded, drawn
-/// only while the photo mode reads there; the ring leaves where the pointer is on the
-/// graph, its own taking over.
+/// A point's zone is a dashed line at it and its ring on the curve, drawn only while the
+/// photo mode reads there; the ring leaves where the pointer is on the graph, its own
+/// taking over.
 #[test]
-fn a_point_s_zone_is_a_dashed_line_and_a_ring_and_shades_no_band() {
+fn a_point_s_zone_is_a_dashed_line_and_a_ring() {
     let none = graph([0.0; 9]);
     let nothing = marked(&none);
-    assert!(nothing.dashes.is_empty() && nothing.shades.is_empty() && nothing.rings.is_empty());
+    assert!(nothing.dashes.is_empty() && nothing.rings.is_empty());
 
     let mut harness = graph_with([0.0; 9], |graph| {
-        graph.reading = Some(EqualizerReading {
-            zone: -3.5,
-            span: None,
-        });
+        graph.reading = Some(EqualizerReading { zone: -3.5 });
     });
     let plot = plot(&harness);
     let on = |exposure: f32| at(plot, exposure, 0.0).x;
     let marked_at = marked(&harness);
     assert!(!marked_at.dashes.is_empty());
     assert!(marked_at.dashes.iter().all(|x| (x - on(-3.5)).abs() < 8.0));
-    assert!(marked_at.shades.is_empty(), "{:?}", marked_at.shades);
     let [ring] = marked_at.rings[..] else {
         panic!("one ring, got {:?}", marked_at.rings);
     };
@@ -899,37 +887,17 @@ fn a_point_s_zone_is_a_dashed_line_and_a_ring_and_shades_no_band() {
 #[test]
 fn a_point_s_zone_draws_its_line_and_ring_alone() {
     let mut harness = graph_with([0.0, 0.0, 0.2, 0.6, 0.9, 0.6, 0.1, -0.4, -0.8], |graph| {
-        graph.reading = Some(EqualizerReading {
-            zone: -3.6,
-            span: None,
-        });
+        graph.reading = Some(EqualizerReading { zone: -3.6 });
     });
     harness.step();
     harness.snapshot("equalizer-point-reading");
 }
 
-/// An area's darkest to brightest zones are shaded as well as its mean's band, and a zone
-/// off the graph draws no line or ring.
+/// A zone off the graph draws no line or ring.
 #[test]
-fn an_area_s_span_is_shaded_and_a_zone_off_the_graph_draws_no_line() {
-    let harness = graph_with([0.0; 9], |graph| {
-        graph.reading = Some(EqualizerReading {
-            zone: -3.0,
-            span: Some([-5.0, -1.0]),
-        });
-    });
-    let plot = plot(&harness);
-    let on = |exposure: f32| at(plot, exposure, 0.0).x;
-    let shades = marked(&harness).shades;
-    assert_eq!(shades.len(), 2, "the band and the span");
-    let (left, right) = shades[1];
-    assert!((left - on(-5.0)).abs() < 8.0 && (right - on(-1.0)).abs() < 8.0);
-
+fn a_zone_off_the_graph_draws_no_line() {
     let off = graph_with([0.0; 9], |graph| {
-        graph.reading = Some(EqualizerReading {
-            zone: -12.0,
-            span: None,
-        });
+        graph.reading = Some(EqualizerReading { zone: -12.0 });
     });
     let off = marked(&off);
     assert!(off.dashes.is_empty() && off.rings.is_empty());

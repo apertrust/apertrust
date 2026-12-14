@@ -38,7 +38,7 @@ fn the_overlays_in_the_dark_theme() {
 
 /// A reading photo mode's marks (decision 139) over a light, a dark and a busy photo:
 /// darktable's exposure cursor at a tone raised, lowered and above 0 EV, hatched, and with
-/// nothing read; a fixed tone's pin; a fixed range.
+/// nothing read; and a fixed tone's pin.
 #[test]
 fn the_tone_marks_in_the_dark_theme() {
     let size = egui::vec2(600.0, 900.0);

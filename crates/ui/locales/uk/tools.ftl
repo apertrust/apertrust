@@ -1171,9 +1171,9 @@ tool-tone_equalizer-view-zones-full = Показати зони
 tool-tone_equalizer-view-zones-promise = Показує зони на знімку замість результату (darktable: показати маску експозиції).
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: зони
 tool-tone_equalizer-cursor-adjust_on_the_photo = Коригувати на знімку
-tool-tone_equalizer-cursor-adjust_on_the_photo-how = Наведіть на тон, щоб побачити його на графіку; прокручуйте, щоб підняти або опустити тони під вказівником. Клацніть, щоб зафіксувати тон, або проведіть рамку, щоб зафіксувати діапазон, тоді ↑ ↓ піднімають або опускають їх. Esc завершує режим.
+tool-tone_equalizer-cursor-adjust_on_the_photo-how = Наведіть на тон, щоб побачити його на графіку; прокручуйте, щоб підняти або опустити тони під вказівником. Клацніть, щоб зафіксувати тон, тоді ↑ ↓ піднімають або опускають його. Esc завершує режим.
 tool-tone_equalizer-readout-zone-ev = Зона { $value } EV
-tool-tone_equalizer-readout-zone-ev-promise = Зона під вказівником на графіку чи знімку або в місці, яке зафіксувало клацання чи перетягування; для ділянки — середня.
+tool-tone_equalizer-readout-zone-ev-promise = Зона під вказівником на графіку чи знімку або в місці, яке зафіксувало клацання.
 tool-tone_equalizer-readout-zone-none = Зона –
 tool-tone_equalizer-readout-zone-none-promise = Наведіть на графік або, з увімкненим «Коригувати на знімку», на знімок, щоб прочитати зону.
 tool-tone_equalizer-readout-change-ev = Зміна { $value } EV
@@ -1182,8 +1182,6 @@ tool-tone_equalizer-readout-change-none = Зміна –
 tool-tone_equalizer-readout-change-none-promise = Наведіть на графік або, з увімкненим «Коригувати на знімку», на знімок, щоб прочитати, наскільки смуги змінюють там тони.
 tool-tone_equalizer-mark-zone = { NUMBER($zone, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
 tool-tone_equalizer-mark-none = –
-tool-tone_equalizer-mark-range = { NUMBER($darkest, minimumFractionDigits: 1, maximumFractionDigits: 1) } до { NUMBER($brightest, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
-tool-tone_equalizer-mark-range-spoken = { NUMBER($darkest, minimumFractionDigits: 1, maximumFractionDigits: 1) } до { NUMBER($brightest, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV, у середньому { NUMBER($average, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
 
 ## Колірний баланс (docs/tools/colour-balance.md): терміни з українського перекладу
 ## darktable.

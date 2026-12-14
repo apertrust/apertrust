@@ -1817,7 +1817,6 @@ photo-mark-frame = Ramka kadrowania
 photo-mark-line = Linia
 photo-mark-outline = Kontur
 photo-mark-tone = Przypięty ton
-photo-mark-range = Przypięty zakres tonów
 photo-mark-at = od { $left }%, { $top }% do { $right }%, { $bottom }%
 picker-off-photo = inne zdjęcie
 picker-off-closed = zdjęcie zamknięte

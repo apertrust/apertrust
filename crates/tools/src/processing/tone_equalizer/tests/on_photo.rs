@@ -14,15 +14,14 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Adjust on the photo's marks (decision 139): darktable's cursor at the pointer, a pin at
-//! a fixed point and a range over a fixed area, each with the zone read there, and a dash
-//! with nothing read.
+//! Adjust on the photo's marks (decision 139): darktable's cursor at the pointer and a pin
+//! at a fixed point, each with the zone read there, and a dash with nothing read.
 
 use apertrust_plugin::PlaceStats;
 
 use super::*;
 use crate::photo_modes::{MarkLabel, MarkWords, PlaceRead, Placed, Shape, Style, Tones};
-use crate::processing::tone_equalizer::on_photo::{MARK_NONE, MARK_RANGE, MARK_ZONE};
+use crate::processing::tone_equalizer::on_photo::{MARK_NONE, MARK_ZONE};
 
 fn point(zone: f32) -> PlaceStats {
     PlaceStats {
@@ -110,52 +109,14 @@ fn a_point_is_a_pin_and_the_pointer_the_cursor_each_with_its_tones() {
     assert!(changes[0] > 0.5 && changes[1] < -0.25, "{changes:?}");
 }
 
-/// A fixed area is a range round its corners, labelled with its darkest to brightest
-/// zones and its average, and shows no tones of its own.
-#[test]
-fn an_area_is_a_range_of_its_darkest_to_brightest_zones() {
-    let corners = [[0.1, 0.2], [0.6, 0.2], [0.6, 0.5], [0.1, 0.5]];
-    for (min, mean, max) in [(-7.0, -4.6, -1.5), (-2.0, -2.0, -2.0), (-12.0, -0.5, 2.0)] {
-        let read = [PlaceRead {
-            place: Placed::Area(corners),
-            stats: Some(PlaceStats { mean, min, max }),
-        }];
-        assert_eq!(
-            marks(Some(&shown(&[])), &read),
-            [Mark {
-                shape: Shape::Outline(corners.to_vec()),
-                style: Style::Range,
-                grabs: true,
-                label: label(
-                    MARK_RANGE,
-                    &[("darkest", min), ("average", mean), ("brightest", max)]
-                ),
-                tones: None,
-            }],
-            "{min} {mean} {max}"
-        );
-    }
-}
-
 /// With nothing read at a place, or a reading that is no number, its mark is still there,
 /// its tones none and its words a dash; with no place there is no mark, and the tool's
 /// other modes have none.
 #[test]
 fn a_place_with_no_reading_is_a_dash() {
     let values = shown(&[]);
-    let nan = PlaceStats {
-        mean: f32::NAN,
-        min: -3.0,
-        max: -1.0,
-    };
-    let corners = [[0.1, 0.2], [0.6, 0.2], [0.6, 0.5], [0.1, 0.5]];
-    for stats in [None, Some(nan)] {
+    for stats in [None, Some(point(f32::NAN))] {
         let read = [
-            (
-                Placed::Area(corners),
-                Shape::Outline(corners.to_vec()),
-                Style::Range,
-            ),
             (
                 Placed::Point([0.5, 0.5]),
                 Shape::Point([0.5, 0.5]),
@@ -167,7 +128,7 @@ fn a_place_with_no_reading_is_a_dash() {
             let dash = Mark {
                 shape,
                 style,
-                grabs: style == Style::Range,
+                grabs: false,
                 label: label(MARK_NONE, &[]),
                 tones: None,
             };

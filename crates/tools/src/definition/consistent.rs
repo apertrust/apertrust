@@ -94,8 +94,8 @@ impl ProcessingDefinition {
     /// on a photo mode of the tool, a picker's or a reading Adjust photo mode's in Pick and
     /// another Adjust photo mode's in Geometry, no photo mode with two and no one-shot
     /// picker, on the Viewer alone, with no gestures and no amounts ([`ToolCursor`]).
-    /// An Adjust photo mode that reads takes a click and a drag, its places, and no
-    /// secondary press ([`AdjustDef::reads`]); one that takes the scroll reads
+    /// An Adjust photo mode that reads takes a click alone, its place, and no secondary
+    /// press ([`AdjustDef::reads`]); one that takes the scroll reads
     /// ([`AdjustDef::scroll`]).
     #[expect(
         clippy::too_many_lines,
@@ -761,14 +761,11 @@ impl ProcessingDefinition {
                 return Err(DefinitionError::DuplicatePhotoMode(mode.id()));
             }
         }
-        // A mode that reads takes its presses as its places, a click fixing a point and a
-        // drag an area, never as gestures of its tool, and leaves the secondary press to
-        // the photo's menu (decision 139).
+        // A mode that reads takes its click as its fixed place, never as a gesture of its
+        // tool, and leaves the drag free and the secondary press to the photo's menu
+        // (decision 139).
         for adjust in self.adjust.iter().filter(|adjust| adjust.reads.is_some()) {
-            let places = adjust.gestures.len() == 2
-                && adjust.gestures.contains(&Gesture::Click)
-                && adjust.gestures.contains(&Gesture::Area);
-            if !places || !adjust.secondary.is_empty() {
+            if adjust.gestures != [Gesture::Click] || !adjust.secondary.is_empty() {
                 return Err(DefinitionError::ReadingGestures(adjust.id));
             }
         }

@@ -1914,7 +1914,7 @@ impl Engine {
 
 /// The area from one corner, `from`, to the other, `to`, in any order, each clamped to the
 /// photo.
-pub(super) fn spanned(from: [f32; 2], to: [f32; 2]) -> Region {
+fn spanned(from: [f32; 2], to: [f32; 2]) -> Region {
     let [from, to] = [from, to].map(picker::clamped);
     Region::Area([
         from[0].min(to[0]),

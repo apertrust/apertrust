@@ -1814,7 +1814,6 @@ photo-mark-frame = Рамка кадрування
 photo-mark-line = Лінія
 photo-mark-outline = Контур
 photo-mark-tone = Закріплений тон
-photo-mark-range = Закріплений діапазон тонів
 photo-mark-at = від { $left }%, { $top }% до { $right }%, { $bottom }%
 picker-off-photo = інше фото
 picker-off-closed = фото закрито

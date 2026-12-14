@@ -1042,7 +1042,7 @@ fn every_event() -> Vec<Event> {
                 reading: Some(ModeReading {
                     through: 10,
                     pointer: Some(PlaceReading {
-                        region: Region::Point([0.25, 0.5]),
+                        at: [0.25, 0.5],
                         stats: Some(PlaceStats {
                             mean: -3.5,
                             min: -3.5,
@@ -1050,7 +1050,7 @@ fn every_event() -> Vec<Event> {
                         }),
                     }),
                     fixed: Some(PlaceReading {
-                        region: Region::Area([0.125, 0.25, 0.5, 0.75]),
+                        at: [0.125, 0.75],
                         stats: None,
                     }),
                     readouts: vec![

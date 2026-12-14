@@ -142,14 +142,9 @@ fn stats(place: Option<&PlaceReading>) -> Option<PlaceStats> {
     place?.stats
 }
 
-/// Whether `a` and `b` are the same region within a ten-thousandth.
-fn near(a: Region, b: Region) -> bool {
-    let bounds = |region| match region {
-        Region::Point([x, y]) => vec![x, y],
-        Region::Area(area) => area.to_vec(),
-    };
-    let (a, b) = (bounds(a), bounds(b));
-    a.len() == b.len() && a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1e-4)
+/// Whether `a` and `b` are the same point within a ten-thousandth.
+fn near(a: [f32; 2], b: [f32; 2]) -> bool {
+    a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1e-4)
 }
 
 /// A pointer's move renders no frame and makes one sample-only render: the fact first
@@ -168,7 +163,7 @@ fn a_pointer_s_move_is_read_with_no_frame_rendered() {
     assert_eq!(driven.engine.seams.readout_samples, samples + 1);
     let unread = told(&events).expect("told").clone();
     let place = unread.pointer.expect("the pointer's place");
-    assert!(near(place.region, Region::Point([0.5, 0.5])), "{place:?}");
+    assert!(near(place.at, [0.5, 0.5]), "{place:?}");
     assert_eq!((place.stats, unread.fixed), (None, None));
 
     let events = driven.mode_readings();
@@ -255,7 +250,7 @@ fn pointer_moves_within_one_turn_make_one_sample() {
     let events = driven.mode_readings();
     let read = told(&events).expect("its reading").clone();
     let place = read.pointer.expect("the pointer's place");
-    assert!(near(place.region, Region::Point([0.6, 0.5])), "{place:?}");
+    assert!(near(place.at, [0.6, 0.5]), "{place:?}");
     assert!(place.stats.is_some(), "{read:?}");
 
     let events = driven.run([pointer(Some([0.6, 0.5]))]);
@@ -265,17 +260,17 @@ fn pointer_moves_within_one_turn_make_one_sample() {
     remove(&path);
 }
 
-/// A click fixes a point and a drag an area, each read, shown while the pointer is off
-/// the photo; the fixed point reads what the pointer reads at the same place, and an
-/// area its least, mean and greatest zones.
+/// A click fixes a point, read and shown while the pointer is off the photo, which reads
+/// what the pointer reads at the same place; an area is refused (`NotPick`), the point
+/// fixed before kept.
 #[test]
-fn a_click_and_a_drag_fix_a_place_that_is_read() {
+fn a_click_fixes_a_point_that_is_read_and_an_area_is_refused() {
     let (path, mut driven) = adjusting("mode-reading-fixed", EQUALIZING);
     driven.run([point([0.3, 0.6])]);
     let events = driven.mode_readings();
     let read = told(&events).expect("its reading").clone();
     let fixed = read.fixed.expect("the fixed place");
-    assert!(near(fixed.region, Region::Point([0.3, 0.6])), "{fixed:?}");
+    assert!(near(fixed.at, [0.3, 0.6]), "{fixed:?}");
     assert_eq!(read.shown(), Some(&fixed));
     let Some(zone) = fixed.stats else {
         panic!("{read:?}");
@@ -287,33 +282,23 @@ fn a_click_and_a_drag_fix_a_place_that_is_read() {
     assert_eq!(stats(both.pointer.as_ref()), Some(zone));
     assert_eq!(both.shown(), both.pointer.as_ref());
 
-    driven.run([pointer(None), area([0.75, 0.8], [0.1, 0.2])]);
-    let events = driven.mode_readings();
-    let read = told(&events).expect("its reading");
-    let fixed = read.fixed.expect("the fixed place");
-    assert!(
-        near(fixed.region, Region::Area([0.1, 0.2, 0.75, 0.8])),
-        "{fixed:?}"
-    );
-    let Some(zones) = fixed.stats else {
-        panic!("{read:?}");
-    };
-    assert!(
-        zones.min <= zones.mean && zones.mean <= zones.max,
-        "{zones:?}"
-    );
-    assert_eq!(read.shown(), Some(&fixed));
+    driven.run([pointer(None)]);
+    let places = driven.engine.photo_modes.places();
+    let events = driven.run([area([0.75, 0.8], [0.1, 0.2])]);
+    let refused = refusal(&events, driven.engine.applied);
+    assert!(matches!(refused, Some(SessionError::NotPick)), "{events:?}");
+    assert_eq!(driven.engine.photo_modes.places(), places);
     remove(&path);
 }
 
-/// A fixed place stays on its part of the scene as the photo is rotated: its region in
+/// A fixed place stays on its part of the scene as the photo is rotated: its point in
 /// the photo's coordinates moves as the rotation maps the original image's point, and it
 /// is read there again.
 #[test]
 fn a_fixed_place_is_kept_through_a_rotation() {
     let (path, mut driven) = adjusting("mode-reading-rotated", ROTATING);
-    let at = Region::Point([0.3, 0.4]);
-    driven.run([point([0.3, 0.4])]);
+    let at = [0.3, 0.4];
+    driven.run([point(at)]);
     driven.mode_readings();
     let before = driven.engine.geometries().expect("geometries");
     let boxes = driven.boxes();
@@ -328,11 +313,11 @@ fn a_fixed_place_is_kept_through_a_rotation() {
     let mut events = driven.settle();
     events.extend(driven.mode_readings());
     let after = driven.engine.geometries().expect("geometries");
-    let kept = Place::of(at, &before).region(&after);
+    let kept = after.forward(before.back(at));
     assert!(!near(kept, at), "the rotation moves it: {kept:?}");
     let read = told(&events).expect("its reading");
     let fixed = read.fixed.expect("the fixed place");
-    assert!(near(fixed.region, kept), "{fixed:?}, {kept:?}");
+    assert!(near(fixed.at, kept), "{fixed:?}, {kept:?}");
     assert!(fixed.stats.is_some(), "{read:?}");
     assert_ne!(driven.boxes(), boxes);
     remove(&path);
@@ -383,7 +368,7 @@ fn a_cropped_photo_s_places_are_read_in_crop_s_window() {
 
 /// The fact's marks are the tool's at the places read, mapped through a crop after its
 /// operation: the fixed point's pin where it was clicked and the pointer's cursor, each
-/// with the zone read there as its tones; then a fixed area's range round it.
+/// with the zone read there as its tones.
 #[test]
 fn the_marks_are_the_tool_s_at_the_places_read() {
     let (path, mut driven) = adjusting("mode-reading-marks", CROPPING);
@@ -418,21 +403,6 @@ fn the_marks_are_the_tool_s_at_the_places_read() {
     );
     assert_eq!(before(cursor), Some(zone(read.pointer.as_ref())));
 
-    driven.run([pointer(None), area([0.1, 0.2], [0.6, 0.5])]);
-    let events = driven.mode_readings();
-    let on = told_on(&events).expect("the photo mode");
-    let [range] = &on.marks[..] else {
-        panic!("{:?}", on.marks);
-    };
-    let Shape::Outline(corners) = &range.shape else {
-        panic!("{range:?}");
-    };
-    let want = [[0.1, 0.2], [0.6, 0.2], [0.6, 0.5], [0.1, 0.5]];
-    assert!(
-        corners.len() == 4 && corners.iter().zip(want).all(|(&a, b)| close(a, b)),
-        "{corners:?}"
-    );
-    assert_eq!(range.style, Style::Range);
     remove(&path);
 }
 
@@ -513,7 +483,7 @@ fn a_moved_place_shows_no_reading_until_its_own() {
     let events = driven.run([pointer(Some([0.7, 0.5]))]);
     let moved = told(&events).expect("told");
     let place = moved.pointer.expect("the pointer's place");
-    assert!(near(place.region, Region::Point([0.7, 0.5])), "{place:?}");
+    assert!(near(place.at, [0.7, 0.5]), "{place:?}");
     assert_eq!(place.stats, None);
     let events = driven.mode_readings();
     assert!(
@@ -540,10 +510,7 @@ fn a_move_within_a_pixel_keeps_its_reading() {
         .expect("told")
         .pointer
         .expect("the pointer's place");
-    assert!(
-        near(place.region, Region::Point([0.430_01, 0.47])),
-        "{place:?}"
-    );
+    assert!(near(place.at, [0.430_01, 0.47]), "{place:?}");
     assert_eq!(place.stats, Some(zone));
     assert_eq!(driven.engine.seams.readout_samples, samples);
     remove(&path);
@@ -620,7 +587,7 @@ fn counts_another_sample_made_are_read_back() {
     let (path, mut driven) = adjusting("mode-reading-other-sample", EQUALIZING);
     let at = [0.7, 0.3];
     let geometries = driven.engine.geometries().expect("geometries");
-    let moved = [Some(Place::of(Region::Point(at), &geometries)), None];
+    let moved = [Some(Place::Point(geometries.back(at))), None];
     let engine = &mut driven.engine;
     let open = engine.open.as_mut().expect("open");
     let live =

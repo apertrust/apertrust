@@ -127,7 +127,7 @@ pub struct PhotoModeOn {
 
 /// What a reading Adjust photo mode read at its places (decision 139), its tool's readout
 /// at its operation in the live viewport pipe: at the pointer's place while it is over the
-/// photo, and at the place a click or a drag fixed.
+/// photo, and at the point a click fixed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModeReading {
     /// As `Frame::through` counts them: every command the session had applied when it
@@ -135,7 +135,7 @@ pub struct ModeReading {
     pub through: u64,
     /// The pointer's place while it is over the photo.
     pub pointer: Option<PlaceReading>,
-    /// The place a click or a drag fixed.
+    /// The point a click fixed.
     pub fixed: Option<PlaceReading>,
     /// What its tool's readouts of the reading show (`ReadoutDef::mode`), of the place
     /// shown ([`Self::shown`]), in the definition's order: the Tone equalizer's Zone and
@@ -155,9 +155,8 @@ impl ModeReading {
 /// One place of a reading Adjust photo mode and what was read there (decision 139).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PlaceReading {
-    /// As drawn, in the photo's coordinates: an area the average of its sorted corners, as
-    /// a picker's region is drawn.
-    pub region: Region,
+    /// The point, as drawn, in the photo's coordinates.
+    pub at: [f32; 2],
     /// `None` until read at this place, while the tool is off, or where the place misses
     /// the image.
     pub stats: Option<PlaceStats>,
@@ -175,7 +174,7 @@ pub enum PhotoModeKind {
 /// What a client asks of the photo mode on (decisions 79 and 124): view state, never a
 /// command on the edit, though a pick and a gesture write it. `On` and `Off` are every
 /// kind's, `Gesture` the Adjust kind's, `Pointer` a reading Adjust photo mode's, and
-/// `Point` and `Area` its places too (decision 139); the rest are the pickers'. A picker's
+/// `Point` its fixed place too (decision 139); the rest are the pickers'. A picker's
 /// points are in the photo's coordinates, each clamped to 0 to 1.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
@@ -210,7 +209,8 @@ pub enum PhotoModeCommand {
     },
     /// The active picker's area, from one corner to the other in any order, a drag's
     /// step or, with `done`, its release; a picker measuring a point measures this area
-    /// from then on. With a reading Adjust photo mode on, the area it fixes (decision 139).
+    /// from then on. Refused with an Adjust photo mode on, a reading one's too (decision
+    /// 139).
     Area {
         #[serde(deserialize_with = "apertrust_base::wire::finite")]
         from: [f32; 2],

@@ -40,7 +40,7 @@ fn drag(secondary: bool) -> PhotoGesture {
 /// A drag is taken where its press's list holds a drag, an area or a shape, and nowhere
 /// else: a mode that takes no press takes neither drag, and one that takes a secondary
 /// drag alone refuses the primary one, and the other way round; a mode that reads takes
-/// none, its presses its places (decision 139).
+/// none, its click its fixed place (decision 139).
 #[test]
 fn a_drag_is_taken_where_its_press_lists_a_drag() {
     let primary = AdjustDef {
@@ -57,7 +57,7 @@ fn a_drag_is_taken_where_its_press_lists_a_drag() {
         ..NONE
     };
     let reading = AdjustDef {
-        gestures: &[Gesture::Click, Gesture::Area],
+        gestures: &[Gesture::Click],
         reads: Some("mask_at"),
         ..NONE
     };
@@ -90,7 +90,7 @@ fn a_scroll_is_taken_where_the_mode_takes_the_scroll() {
         ..NONE
     };
     let reading = AdjustDef {
-        gestures: &[Gesture::Click, Gesture::Area],
+        gestures: &[Gesture::Click],
         reads: Some("mask_at"),
         ..NONE
     };

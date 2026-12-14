@@ -114,7 +114,7 @@ pub(super) fn overlays(ui: &mut Ui, t: &Theme) {
 
 /// A reading photo mode's marks (decision 139), each row over a light, a dark and a busy
 /// photo: darktable's exposure cursor at a tone raised, at one lowered, at one above 0 EV,
-/// hatched, and with nothing read; a fixed tone's pin, read and not; and a fixed range.
+/// hatched, and with nothing read; and a fixed tone's pin, read and not.
 pub(super) fn tone_marks(ui: &mut Ui, t: &Theme) {
     use crate::overlay::Tones;
 
@@ -122,7 +122,7 @@ pub(super) fn tone_marks(ui: &mut Ui, t: &Theme) {
         Some(Tones { before, after })
     }
 
-    let rows: [(&str, bool, OverPhoto); 6] = [
+    let rows: [(&str, bool, OverPhoto); 5] = [
         ("The cursor at a tone raised by 1.2 EV", false, |o, _, _| {
             o.tone(pos2(0.32, 0.5), tones(-5.0, -3.8), "−5.0 EV");
         }),
@@ -143,18 +143,6 @@ pub(super) fn tone_marks(ui: &mut Ui, t: &Theme) {
             o.pin(pos2(0.18, 0.3), tones(-6.3, -5.9), "−6.3 EV");
             o.pin(pos2(0.18, 0.72), None, "–");
         }),
-        (
-            "A fixed range, its darkest to brightest zones",
-            false,
-            |o, _, _| {
-                let area = egui::Rect::from_min_max(pos2(0.12, 0.38), pos2(0.7, 0.86));
-                let shown = egui::Rect::from_min_max(
-                    o.to_screen(pos2(0.0, 0.0)),
-                    o.to_screen(pos2(1.0, 1.0)),
-                );
-                o.range(area, "−1.8 to −0.4 EV", shown);
-            },
-        ),
     ];
     over_photos(ui, t, &rows);
 }
