@@ -17,13 +17,15 @@
 //! `Command::AutoAdjust` (decision 143): each tool's auto adjust in the pipeline's order,
 //! one change of source Auto.
 
+use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::testing::{Leveling, Lifting};
 
 use super::*;
 use crate::history::{BatchId, Change, Entry, StepSource};
-use crate::picker::PhotoModeCommand;
+use crate::picker::{PhotoModeCommand, PhotoModeRef, PickKeys, Region};
 
 static BOTH: [&dyn ProcessingTool; 2] = [&Lifting, &Leveling];
+static EXPOSURE: [&dyn ProcessingTool; 1] = [&Exposure];
 
 /// `Command::AutoAdjust` for `tools`, each with no settings.
 fn auto_adjust(tools: &[&'static str]) -> Command {
@@ -407,4 +409,129 @@ fn a_gesture_under_way_is_a_step_of_its_own_before_an_auto_adjust() {
         [(StepSource::You, "lifting".to_owned(), None)]
     );
     remove(&path);
+}
+
+/// The whole photo, as an auto adjust reads it.
+const WHOLE: Region = Region::Area([0.0, 0.0, 1.0, 1.0]);
+
+/// Exposure's Picker target: Middle grey, Lightness at 70 % and Reference at L 62 %
+/// (decision 88), as the app keeps them.
+fn exposure_targets() -> [Vec<(&'static str, ControlValue)>; 3] {
+    [
+        vec![("picker_target", ControlValue::Choice(0))],
+        vec![
+            ("picker_target", ControlValue::Choice(1)),
+            ("lightness", ControlValue::Number(70.0)),
+        ],
+        vec![
+            ("picker_target", ControlValue::Choice(2)),
+            ("reference_lightness", ControlValue::Number(62.0)),
+        ],
+    ]
+}
+
+/// Exposure's `picker` read once over the whole photo with `settings`.
+fn exposure_once(picker: &'static str, settings: Vec<(&'static str, ControlValue)>) -> Command {
+    Command::PhotoMode(PhotoModeCommand::Once {
+        mode: PhotoModeRef::Tool {
+            tool: "exposure",
+            mode: picker,
+        },
+        region: WHOLE,
+        keys: PickKeys::default(),
+        settings,
+        channel: None,
+    })
+}
+
+/// Exposure on a fresh synthetic raw at `path`, its auto adjust run with `settings`: the
+/// exposure written.
+fn exposure_adjusted(path: &Path, settings: Vec<(&'static str, ControlValue)>) -> f32 {
+    let mut driven = Driven::new(&EXPOSURE);
+    driven.open(path);
+    let tools = vec![AutoAdjustTool {
+        tool: "exposure",
+        settings,
+    }];
+    let events = driven.run([Command::AutoAdjust { tools }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let picked = driven.picked();
+    assert!(failures(&picked).is_empty(), "{picked:?}");
+    number(values(&picked), "exposure", "exposure")
+}
+
+/// Exposure's auto adjust (decision 143) on the synthetic raw: the whole photo's mean, as
+/// Exposure's reference picker measures it at the exposure written, lands at Middle grey's
+/// L 50 within the picker's own 0.01 EV (E50), one step of Exposure of source Auto.
+#[test]
+fn exposure_s_auto_adjust_lands_the_whole_photo_at_middle_grey_as_one_step() {
+    let path = scratch("auto-adjust-exposure");
+    let mut driven = Driven::new(&EXPOSURE);
+    let opened = driven.open(&path);
+    let before = steps(&driven);
+    let tools = vec![AutoAdjustTool {
+        tool: "exposure",
+        settings: Vec::new(),
+    }];
+    let events = driven.run([Command::AutoAdjust { tools }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let picked = driven.picked();
+    assert!(failures(&picked).is_empty(), "{picked:?}");
+    let exposure = number(values(&picked), "exposure", "exposure");
+    assert_ne!(exposure, number(values(&opened), "exposure", "exposure"));
+    assert_eq!(
+        steps_after(&driven, before),
+        [(StepSource::Auto, "exposure".to_owned(), None)]
+    );
+    assert!(!driven.engine.pickers.on());
+    // The whole photo measured at the exposure written, a reading that writes nothing.
+    driven.run([exposure_once("reference", Vec::new())]);
+    let measured = driven.picked();
+    let lightness = (measured.iter().rev())
+        .find_map(|e| match e {
+            Event::Picker {
+                reading: Some(reading),
+                ..
+            } => (reading.tool.as_ref()?.picked.as_ref()?.settings.iter())
+                .find(|(id, _)| *id == "reference_lightness")
+                .map(|(_, value)| value.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("the whole photo measured in {measured:?}"));
+    let ControlValue::Number(lightness) = lightness else {
+        panic!("{lightness:?}")
+    };
+    let y = |l: f32| apertrust_color::lab_to_xyz_d50([l, 0.0, 0.0])[1];
+    let off = (y(lightness) / y(50.0)).log2().abs();
+    assert!(off <= 0.01, "L {lightness}: {off} EV from middle grey");
+    assert_eq!(steps(&driven), before + 1);
+    remove(&path);
+}
+
+/// E55: Exposure's auto adjust writes the same Exposure as its picker's one-shot pick of
+/// the whole photo with the same settings, toward Middle grey, Lightness and Reference,
+/// each target its own.
+#[test]
+fn e55_exposure_s_auto_adjust_writes_what_a_one_shot_pick_of_the_whole_photo_writes() {
+    let mut written = Vec::new();
+    for (at, settings) in exposure_targets().into_iter().enumerate() {
+        let adjusting = scratch(&format!("auto-adjust-exposure-{at}"));
+        let adjusted = exposure_adjusted(&adjusting, settings.clone());
+        let picking = scratch(&format!("auto-adjust-exposure-once-{at}"));
+        let mut driven = Driven::new(&EXPOSURE);
+        driven.open(&picking);
+        let events = driven.run([exposure_once("exposure", settings)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        let picked = driven.picked();
+        assert!(failures(&picked).is_empty(), "{picked:?}");
+        let once = number(values(&picked), "exposure", "exposure");
+        assert_eq!(adjusted, once, "E55: target {at}");
+        written.push(adjusted);
+        remove(&adjusting);
+        remove(&picking);
+    }
+    assert!(
+        written[0] != written[1] && written[1] != written[2],
+        "{written:?}"
+    );
 }

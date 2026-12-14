@@ -138,9 +138,7 @@ fn without_a_presets_folder_or_options_both_are_disabled_and_there_is_no_auto() 
         harness.run();
     }
     assert!(harness.state().changes.is_empty());
-    // Exposure has no auto adjust yet (decision 143), so no wand.
     assert!(harness.query_by_label("Auto").is_none());
-    assert!(harness.query_by_label("Auto adjust Exposure").is_none());
 }
 
 /// `tool`'s section with ⋯ holding what the shell gives it (`menus::options`), the

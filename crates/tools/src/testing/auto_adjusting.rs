@@ -28,7 +28,7 @@ use crate::definition::{
 use crate::pick::{PickKeys, Picked, Reading};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Reason, Setting, ToolValues};
 
-/// A tool on by default whose auto adjust picks, as Exposure's will: `brightness`, in EV,
+/// A tool on by default whose auto adjust picks, as Exposure's does: `brightness`, in EV,
 /// added to the photo's default exposure as [`Sample`]'s is (`exposure.exposure`), and
 /// its picker `brightness`, an area at exposure's output, which moves brightness by what
 /// brings the area's mean to 18 % grey, as Sample's does. Its auto adjust is that picker
