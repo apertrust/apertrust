@@ -545,14 +545,15 @@ Eight of darktable's thirteen presets (`init_presets`, `toneequal.c`) are built 
 | Preset | id | darktable's preset | Preserve details | Zone shift | Smoothing size, Follow edges, Smoothing passes | Bands, −8 to 0 EV |
 | --- | --- | --- | --- | --- | --- | --- |
 | Simple tone curve | `simple-tone-curve` | simple tone curve | Off | −0.5 EV | 5 % (darktable's 0, unread), 1, 1 | all 0 |
-| Compress shadows and highlights · soft | `compress-soft` | compress shadows/highlights \| EIGF \| soft | Full (EIGF) | −1.57 EV | 5 %, 1, 1 | `compress_shadows_highlight_preset_set_exposure_params` at 0.25: step, 5/3 step, 5/3 step, step, 0, −step, −5/3 step, −5/3 step, −step |
-| Compress shadows and highlights · medium | `compress-medium` | compress shadows/highlights \| EIGF \| medium | Full (EIGF) | −1.57 EV | 3 %, 7, 3 | the same at 0.45 |
-| Compress shadows and highlights · strong | `compress-strong` | compress shadows/highlights \| EIGF \| strong | Full (EIGF) | −1.57 EV | 2 %, 20, 5 | the same at 0.65 |
-| Contrast tone curve · soft | `contrast-soft` | contrast tone curve \| soft | Off | −1.57 EV | 5 %, 500, 1 | `dilate_shadows_highlight_preset_set_exposure_params` at 0.25: −15/9, −14/9, −12/9, −8/9, 0, 8/9, 12/9, 14/9 and 15/9 of the step |
-| Contrast tone curve · medium | `contrast-medium` | contrast tone curve \| medium | Off | −1.57 EV | 5 %, 500, 1 | the same at 0.45 |
-| Contrast tone curve · strong | `contrast-strong` | contrast tone curve \| strong | Off | −1.57 EV | 5 %, 500, 1 | the same at 0.65 |
+| Compress shadows and highlights \| Soft | `compress-soft` | compress shadows/highlights \| EIGF \| soft | Full (EIGF) | −1.57 EV | 5 %, 1, 1 | `compress_shadows_highlight_preset_set_exposure_params` at 0.25: step, 5/3 step, 5/3 step, step, 0, −step, −5/3 step, −5/3 step, −step |
+| Compress shadows and highlights \| Medium | `compress-medium` | compress shadows/highlights \| EIGF \| medium | Full (EIGF) | −1.57 EV | 3 %, 7, 3 | the same at 0.45 |
+| Compress shadows and highlights \| Strong | `compress-strong` | compress shadows/highlights \| EIGF \| strong | Full (EIGF) | −1.57 EV | 2 %, 20, 5 | the same at 0.65 |
+| Contrast tone curve \| Soft | `contrast-soft` | contrast tone curve \| soft | Off | −1.57 EV | 5 %, 500, 1 | `dilate_shadows_highlight_preset_set_exposure_params` at 0.25: −15/9, −14/9, −12/9, −8/9, 0, 8/9, 12/9, 14/9 and 15/9 of the step |
+| Contrast tone curve \| Medium | `contrast-medium` | contrast tone curve \| medium | Off | −1.57 EV | 5 %, 500, 1 | the same at 0.45 |
+| Contrast tone curve \| Strong | `contrast-strong` | contrast tone curve \| strong | Off | −1.57 EV | 5 %, 500, 1 | the same at 0.65 |
 | Fill light | `fill-light` | relight: fill-in | Full (EIGF) | −0.5 EV | 5 %, 1, 1 | 0, 0.15, 0.6, 1.15, 1.33, 1.15, 0.6, 0.15, 0 |
 
+- **The names** are `Group | Name`, as darktable's submenus, the pull-down grouping them at the last ` | `: under the title Compress shadows and highlights, Soft, Medium and Strong, and the same under Contrast tone curve; Simple tone curve and Fill light in no group (`docs/gui.md`, A tool's presets).
 - **Every parameter has its control,** so a preset leaves nothing to the operation's defaults; the tool is on.
 - **Simple tone curve's `blending`** is 0 from its `memset`, below the parameter's and Smoothing size's 0.01; with no filter nothing reads it, so the preset holds Smoothing size at its default, 5 %, as a value the setup never reads is not kept (decision 51).
 - **Left out:** the two mask blending presets, which wait for layers; and the three with the guided filter, which wait for that filter (Planned).

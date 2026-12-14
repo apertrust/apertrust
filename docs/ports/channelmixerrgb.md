@@ -298,19 +298,19 @@ darktable's ten presets but its scene-referred default (`init_presets`, `channel
 
 | Preset | id | darktable's preset | Changed from the no-op |
 | --- | --- | --- | --- |
-| Monochrome · luminance-based | `monochrome-luminance` | monochrome \| luminance-based | Clipping on; grey 0, 1, 0 |
-| Monochrome · ILFORD HP5+ | `ilford-hp5` | monochrome \| ILFORD HP5+ | Clipping on; grey 0.25304098, 0.25958747, 0.48737156 |
-| Monochrome · ILFORD DELTA 100 | `ilford-delta-100` | monochrome \| ILFORD DELTA 100 | Clipping on; grey 0.24552374, 0.25366007, 0.50081619 |
-| Monochrome · ILFORD DELTA 400 - 3200 | `ilford-delta-400-3200` | monochrome \| ILFORD DELTA 400 - 3200 | Clipping on; grey 0.24376712, 0.23613559, 0.52009729 |
-| Monochrome · ILFORD FP4+ | `ilford-fp4` | monochrome \| ILFORD FP4+ | Clipping on; grey 0.24149085, 0.22149272, 0.53701643 |
-| Monochrome · Fuji Acros 100 | `fuji-acros-100` | monochrome \| Fuji Acros 100 | Clipping on; grey 0.333, 0.313, 0.353 |
+| Monochrome \| Luminance-based | `monochrome-luminance` | monochrome \| luminance-based | Clipping on; grey 0, 1, 0 |
+| Monochrome \| ILFORD HP5+ | `ilford-hp5` | monochrome \| ILFORD HP5+ | Clipping on; grey 0.25304098, 0.25958747, 0.48737156 |
+| Monochrome \| ILFORD DELTA 100 | `ilford-delta-100` | monochrome \| ILFORD DELTA 100 | Clipping on; grey 0.24552374, 0.25366007, 0.50081619 |
+| Monochrome \| ILFORD DELTA 400 - 3200 | `ilford-delta-400-3200` | monochrome \| ILFORD DELTA 400 - 3200 | Clipping on; grey 0.24376712, 0.23613559, 0.52009729 |
+| Monochrome \| ILFORD FP4+ | `ilford-fp4` | monochrome \| ILFORD FP4+ | Clipping on; grey 0.24149085, 0.22149272, 0.53701643 |
+| Monochrome \| Fuji Acros 100 | `fuji-acros-100` | monochrome \| Fuji Acros 100 | Clipping on; grey 0.333, 0.313, 0.353 |
 | Basic channel mixer | `basic-channel-mixer` | basic channel mixer | Method none (RGB); red, green and blue normalised, the grey not |
-| Channel swap · G and B | `swap-g-and-b` | channel swap \| swap G and B | The basic channel mixer's, output green from input blue and blue from green |
-| Channel swap · G and R | `swap-g-and-r` | channel swap \| swap G and R | The basic channel mixer's, output red from input green and green from red |
-| Channel swap · R and B | `swap-r-and-b` | channel swap \| swap R and B | The basic channel mixer's, output red from input blue and blue from red |
+| Channel swap \| G and B | `swap-g-and-b` | channel swap \| swap G and B | The basic channel mixer's, output green from input blue and blue from green |
+| Channel swap \| G and R | `swap-g-and-r` | channel swap \| swap G and R | The basic channel mixer's, output red from input green and green from red |
+| Channel swap \| R and B | `swap-r-and-b` | channel swap \| swap R and B | The basic channel mixer's, output red from input blue and blue from red |
 
 - **Every parameter but the fixed ones has its control,** so a preset leaves nothing to the operation's defaults: `version` is `V_3`, darktable's, and the colour checker's frame unset, as the presets' (Tool binding notes, Fixed).
-- **The names** are darktable's, its submenu's `|` a `·`, as the presets pull-down lists them flat, in `init_presets`' order.
+- **The names** are darktable's with its submenu's `|` kept, `Group | Name`, in `init_presets`' order: the pull-down groups them under Monochrome and Channel swap, the basic channel mixer in none (`docs/gui.md`, A tool's presets).
 
 ## Gradients
 

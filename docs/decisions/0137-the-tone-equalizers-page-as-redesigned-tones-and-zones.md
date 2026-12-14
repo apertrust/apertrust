@@ -77,7 +77,7 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 | filter diffusion | Smoothing passes |
 | mask quantization | Zone steps |
 
-**The presets,** when the presets menu comes, are named by their result: Compress shadows and highlights · soft, medium and strong (darktable's EIGF ones), Fill light (relight: fill-in), Simple tone curve and Contrast tone curve · soft, medium and strong. The two "mask blending" presets get names without "mask" then; the three guided filter ones wait for that filter.
+**The presets** are named by their result: Compress shadows and highlights, in soft, medium and strong (darktable's EIGF ones), Fill light (relight: fill-in), Simple tone curve and Contrast tone curve, in soft, medium and strong. Planned: the two "mask blending" presets, with names without "mask"; the three guided filter ones wait for that filter.
 
 **Built:** steps 1 to 5. The steps, one pull request each, each reviewed before the next:
 
