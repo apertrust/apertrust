@@ -2902,38 +2902,20 @@ fn ctrl_tab_changes_the_page_from_anywhere_skipping_later_pages_and_wrapping() {
     assert!(focused(&harness, Role::Tab, "General"));
 }
 
-/// The window is as high as the page shown needs: the room under a page's last row is the
-/// same on every page, so a page of fewer rows is shorter and none leaves empty space.
+/// The window is as high on every page, the tallest it may be, so it never resizes as the
+/// page changes: a short page leaves room under its rows.
 #[test]
-fn the_window_is_as_high_as_the_page_shown_needs() {
+fn the_window_is_as_high_on_every_page() {
     let mut harness = dialog();
-    let under = |harness: &Harness<'_, Bench>, role, name: &str| {
-        let row = harness.get_by_role_and_label(role, name).rect();
-        harness.state().size.y - row.bottom()
-    };
-    harness.get_by_role_and_label(Role::Tab, "Editing").click();
-    harness.run_steps(12);
-    let editing = (
-        harness.state().size.y,
-        under(&harness, Role::RadioGroup, "Tools with two views open in"),
-    );
-    harness.get_by_role_and_label(Role::Tab, "Import").click();
-    harness.run_steps(12);
-    let import = (
-        harness.state().size.y,
-        under(&harness, Role::ComboBox, "Open Import"),
-    );
-    harness.get_by_role_and_label(Role::Tab, "Photos").click();
-    harness.run_steps(12);
-    let photos = harness.state().size.y;
-    assert!(
-        editing.0 < import.0 && import.0 < photos,
-        "{} {} {photos}",
-        editing.0,
-        import.0
-    );
-    assert!(photos <= TALLEST, "{photos}");
-    assert!((editing.1 - import.1).abs() < 1.0, "{editing:?} {import:?}");
+    let mut heights = Vec::new();
+    for page in ["Editing", "Import", "Photos", "General"] {
+        harness.get_by_role_and_label(Role::Tab, page).click();
+        harness.run_steps(12);
+        heights.push((page, harness.state().size.y));
+    }
+    for (page, height) in &heights {
+        assert!((height - TALLEST).abs() < 1.0, "{page}: {heights:?}");
+    }
     // Its width never changes.
     assert_eq!(harness.state().size.x, WIDTH);
 }

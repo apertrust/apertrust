@@ -71,9 +71,9 @@
 //!   the window, skipping a page that holds nothing yet and wrapping at the ends. Tab then
 //!   walks the rows, Help and Close, and at the strip's end, after the strip's close,
 //!   Find a setting.
-//! - The window is as high as the page needs, at most [`tallest`]; past it the rows scroll
-//!   under the toolbar, which stays put. Its width is fixed, and as its height follows the
-//!   page the host keeps its top edge where it is.
+//! - The window is [`tallest`] high whatever the page, so it never resizes as the page
+//!   changes, which would redraw it whole: a short page leaves room under its rows, a long
+//!   one's rows scroll under the toolbar, which stays put. Its width is fixed.
 //! - The footer, where the window has Close, on Windows and Linux, has Help at its start
 //!   and Close at its end; the Mac's window, with no footer, has Help at the page's bottom
 //!   start. Help opens the Apertrust Guide's page of the page shown (decision 97).
@@ -610,21 +610,22 @@ impl Settings {
         let after = self.navigate(&ctx, chosen, typing, &mut asked.changes);
         // The page's own parts, once the page shown this frame is known.
         let gpu = self.hardware_frame(&ctx);
-        // The rows scroll under the toolbar, which stays put, past the tallest the window
-        // may be less what the frame strip, the toolbar and the footer take; below that the
-        // window is as high as the rows.
+        // The rows take the tallest the window may be less what the frame strip, the toolbar
+        // and the footer take, on every page, and scroll under the toolbar past it.
         let strip = if crate::dialog_host::framed(&ctx) {
             crate::dialog_host::FRAME
         } else {
             0.0
         };
         let room = tallest(&ctx) - strip - (ui.cursor().min.y - top) - self.bottom(&ctx, &t);
+        let room = room.max(t.sizes.row);
         apertrust_ui::components::quiet_scroll(
             ui,
             ScrollArea::vertical()
                 .id_salt(("settings page", self.page.id()))
-                .max_height(room.max(t.sizes.row))
-                .auto_shrink([false, true]),
+                .min_scrolled_height(room)
+                .max_height(room)
+                .auto_shrink([false, false]),
             |ui| {
                 egui::Frame::NONE
                     .inner_margin(egui::Margin::symmetric(
