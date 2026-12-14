@@ -1260,7 +1260,7 @@ fn every_row_s_words_are_in_every_language() {
 /// combos, Interface size a slider, Slider marker and Menu button segmented, the
 /// confirmations switches, and the log's categories chips; on Linux, where the menu
 /// button is drawn. Every box ends at one edge, the column's, and the boxes and wells
-/// fill its 260 points; the labels start together at the rows' start.
+/// fill its 360 points; the labels start together at the rows' start.
 #[test]
 fn the_general_page_draws_each_kind_with_its_control() {
     let keeper = Keeper::nowhere().0;
@@ -1275,7 +1275,7 @@ fn the_general_page_draws_each_kind_with_its_control() {
         rect(Role::Group, "Log"),
     ];
     for box_ in wide {
-        assert_eq!(box_.width(), 260.0, "{box_:?}");
+        assert_eq!(box_.width(), 360.0, "{box_:?}");
         assert_eq!(box_.right(), theme.right(), "{box_:?}");
     }
     for name in ["Theme", "Language"] {

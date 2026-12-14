@@ -116,7 +116,7 @@ use crate::settings::{self, Keeper, Position};
 use crate::{help, storage, task};
 
 /// The dialog's width, in points, as its design has it, fixed.
-pub const WIDTH: f32 = 960.0;
+pub const WIDTH: f32 = 900.0;
 /// The tallest the dialog is, in points, where the screen leaves room ([`tallest`]).
 const TALLEST: f32 = 640.0;
 /// What the screen leaves out of the dialog's height: the system's bars and the window's
@@ -854,7 +854,13 @@ impl Settings {
         let at = Page::ALL.iter().position(|page| *page == self.page);
         let pages = tr(&ctx, "settings-pages");
         let later = tr(&ctx, "settings-page-later");
-        let side = egui::Margin::symmetric(t.spacing.m as i8, 0);
+        // The tabs' plates clear of the page by the header's own room under them.
+        let side = egui::Margin {
+            left: t.spacing.m as i8,
+            right: t.spacing.m as i8,
+            top: 0,
+            bottom: t.spacing.m as i8,
+        };
         let in_row = !find_in_frame(&ctx, t);
         let end = if in_row {
             FIND_WIDTH + t.spacing.l - t.spacing.m + t.spacing.s
@@ -869,9 +875,11 @@ impl Settings {
                 .show(ui)
         });
         if in_row {
+            // Centred on the tabs, above the room under their plates.
             let row = bar.response.rect;
+            let middle = (row.top() + row.bottom() - t.spacing.m) / 2.0;
             let field = Rect::from_center_size(
-                pos2(row.right() - t.spacing.l - FIND_WIDTH / 2.0, row.center().y),
+                pos2(row.right() - t.spacing.l - FIND_WIDTH / 2.0, middle),
                 vec2(FIND_WIDTH, t.sizes.setting_control),
             );
             self.find(ui, field);

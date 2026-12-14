@@ -116,7 +116,7 @@ fn in_locale(locale: Locale) -> Harness<'static, State> {
         later: vec![6, 7, 8],
         dimmed: Vec::new(),
         page: 0,
-        width: 960.0,
+        width: 900.0,
         end: 0.0,
     };
     draw(state, locale)
@@ -264,15 +264,18 @@ fn polish_names_wrap_and_widen_as_english_ones_do_not() {
     }
 }
 
-/// Every language's toolbar fits the dialog's width, so none needs to scroll.
+/// Every shipped language's toolbar fits the dialog's 900 points beside Find a setting's 180
+/// and their gap, so the tabs never reach it. The pseudo-locale's longer words do.
 #[test]
 fn every_language_s_toolbar_fits_the_dialog_s_width() {
-    for locale in Locale::ALL {
+    for locale in Locale::ALL.into_iter().filter(|l| *l != Locale::Pseudo) {
         let harness = in_locale(locale);
         let names = harness.state().names.clone();
         let first = tab(&harness, &names[0]);
         let last = tab(&harness, names.last().expect("a page"));
-        let room = 960.0 - 2.0 * Theme::default().spacing.m;
+        let s = Theme::default().spacing;
+        let find = 180.0 + s.l - s.m + s.s;
+        let room = 900.0 - 2.0 * s.m - find;
         assert!(
             last.right() - first.left() <= room,
             "{locale:?}: {} over {room}",

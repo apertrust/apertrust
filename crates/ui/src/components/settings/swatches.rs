@@ -31,12 +31,12 @@
 //!   or a reset meanwhile, though the colour is the same.
 //! - **The swatches** offered, after it at the line's end, each a square its colour with
 //!   no frame, `spacing.xs` apart, as high as the field (`sizes.setting_control`, 44 in
-//!   Touch mode). Where the column leaves the field less than the widest hex needs, as
-//!   Touch mode's 320 points do beside six 44-point squares, they go on a second line under
-//!   the field, from its start, and the field takes the first line whole. The one chosen
-//!   carries a check, in black or white, whichever reads more on it, so the choice shows by
-//!   more than its colour. A click, or Space or Enter while it has the focus, chooses it
-//!   at once; Tab moves from one to the next. Each one's tooltip is its name.
+//!   Touch mode). Where the column leaves the field less than the widest hex needs, they
+//!   go on a second line under the field, from its start, and the field takes the first
+//!   line whole. The one chosen carries a check, in black or white, whichever reads more on
+//!   it, so the choice shows by more than its colour. A click, or Space or Enter while it
+//!   has the focus, chooses it at once; Tab moves from one to the next. Each one's tooltip
+//!   is its name.
 //! - **The default's swatch,** where the caller gives one ([`Swatches::with_default`]),
 //!   first of them: the colour that stands while none is chosen, as a theme's own accent,
 //!   checked then and asking for the default when chosen ([`Picked::Default`]). With it, a
