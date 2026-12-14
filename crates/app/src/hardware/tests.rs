@@ -398,6 +398,7 @@ fn a_software_adapter_s_own_name_reads_as_cpu() {
         backend: wgpu::Backend::Vulkan,
         software: true,
         chosen: true,
+        description: String::new(),
     });
     let hardware = Hardware::new(running);
     assert!(hardware.software("SwiftShader Device"));

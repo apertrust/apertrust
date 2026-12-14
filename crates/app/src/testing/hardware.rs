@@ -83,6 +83,7 @@ pub(crate) fn running(os: OperatingSystem) -> Running {
             backend,
             software: false,
             chosen: false,
+            description: String::new(),
         }),
         built,
         lister: Some(Lister::new(move |api| Ok(listed(os, api)))),

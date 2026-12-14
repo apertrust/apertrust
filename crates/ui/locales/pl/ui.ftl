@@ -1312,11 +1312,16 @@ log-save-title = Zapisz dziennik
 ## Pomoc i przewodnik Apertrust
 
 action-guide = Przewodnik { app-name }
+action-report-bug = Zgłoś błąd…
+action-suggest-idea = Zaproponuj pomysł…
 help = Pomoc
 action-help = { help }
 alert-help-title = Otworzyć przewodnik { app-name }?
 alert-help-message = Pomoc otwiera przewodnik { app-name } pod adresem { $address } w przeglądarce internetowej.
 alert-help-button = Otwórz
+alert-feedback-title = Otworzyć GitHub?
+alert-report-bug-message = „Zgłoś błąd” otwiera formularz zgłoszenia błędu { app-name } w serwisie GitHub w przeglądarce internetowej, z wypełnioną wersją, systemem i kartą graficzną.
+alert-suggest-idea-message = „Zaproponuj pomysł” otwiera formularz pomysłu { app-name } w serwisie GitHub w przeglądarce internetowej.
 help-no-alert = Pomoc najpierw pyta, zanim po raz pierwszy otworzy przewodnik { app-name } w internecie, a tego pytania nie da się tu jeszcze pokazać.
 
 ## Nauka

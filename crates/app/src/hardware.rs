@@ -366,6 +366,9 @@ pub struct InUse {
     /// Whether the person chose the software adapter, `cpu`, rather than Automatic falling
     /// to it, when the line adds the driver advice.
     pub chosen: bool,
+    /// The adapter as `apertrust-cli gpu` names the engine's device, its backend, kind and
+    /// driver, `Apple M4 (Metal, IntegratedGpu)`: what Help › Report a Bug… fills in.
+    pub description: String,
 }
 
 impl InUse {
@@ -384,7 +387,18 @@ impl InUse {
             backend: info.backend,
             software: info.device_type == wgpu::DeviceType::Cpu,
             chosen,
+            description: describe(info),
         }
+    }
+}
+
+/// `info` as `apertrust-cli gpu` names the engine's device: the name, the backend and the
+/// kind, then the driver where there is one.
+fn describe(info: &wgpu::AdapterInfo) -> String {
+    let name = format!("{} ({:?}, {:?})", info.name, info.backend, info.device_type);
+    match format!("{} {}", info.driver, info.driver_info).trim() {
+        "" => name,
+        driver => format!("{name}, driver {driver}"),
     }
 }
 

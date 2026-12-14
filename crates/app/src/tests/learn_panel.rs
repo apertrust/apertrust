@@ -19,7 +19,6 @@
 
 use apertrust_ui::Mode;
 
-use super::help_guide::helped;
 use super::*;
 use crate::testing::help::{agreed, page, start_page};
 

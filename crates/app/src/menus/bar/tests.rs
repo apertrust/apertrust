@@ -24,6 +24,7 @@ use eframe::egui::{self, Key, Modifiers, Rect, os::OperatingSystem};
 
 use super::*;
 use crate::actions::{self, ACTIONS, Bound, Focus, Keymap, Shortcut, State, Trigger};
+use crate::help::Feedback;
 use crate::menus::chosen;
 use crate::menus::context::{Place, Target, context};
 use crate::menus::panel::{add_tool, tools_panel};
@@ -215,18 +216,27 @@ fn settings_and_quit_sit_where_each_platform_puts_them() {
     }
 }
 
-/// Help › Apertrust Guide, Get Sample Photos…, then Show Log, on every platform, first,
-/// Show Log enabled whether or not a log is kept: the window says why it is empty.
+/// Help › Apertrust Guide, Get Sample Photos…, Show Log, then Report a Bug… and Suggest an
+/// Idea…, on every platform, first, About after them on Windows and Linux; Show Log enabled
+/// whether or not a log is kept: the window says why it is empty.
 #[test]
-fn the_guide_the_sample_photos_and_show_log_open_help_on_every_platform() {
+fn the_guide_the_sample_photos_show_log_and_the_forms_open_help_on_every_platform() {
     for os in PLATFORMS {
         let help = menus(os)
             .find(|menu| menu.title == "menu-help")
             .expect("a Help menu");
         let mut ids = Vec::new();
         placed_in(help, os, &mut ids);
-        let first = [ActionId::GUIDE, ActionId::SAMPLE_PHOTOS, ActionId::SHOW_LOG];
-        assert_eq!(ids.get(..3), Some(&first[..]), "{os:?}");
+        let first = [
+            ActionId::GUIDE,
+            ActionId::SAMPLE_PHOTOS,
+            ActionId::SHOW_LOG,
+            ActionId::REPORT_BUG,
+            ActionId::SUGGEST_IDEA,
+        ];
+        assert_eq!(ids.get(..5), Some(&first[..]), "{os:?}");
+        let about = (os != OperatingSystem::Mac).then_some(ActionId::ABOUT);
+        assert_eq!(ids.get(5..), Some(about.as_slice()), "{os:?}");
         let keymap = Keymap::defaults(registry(), os);
         let item = shown(
             ActionId::SHOW_LOG,
@@ -243,6 +253,18 @@ fn the_guide_the_sample_photos_and_show_log_open_help_on_every_platform() {
     );
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
     assert_eq!(words.text(action.message), "Show Log");
+    for (id, form, name) in [
+        (ActionId::REPORT_BUG, Feedback::Bug, "Report a Bug…"),
+        (ActionId::SUGGEST_IDEA, Feedback::Idea, "Suggest an Idea…"),
+    ] {
+        let action = registry().action(id).expect("declared");
+        assert_eq!(
+            action.emits,
+            actions::Emit::Intent(actions::Intent::Feedback(form))
+        );
+        assert!(action.keys.is_empty(), "no default key");
+        assert_eq!(words.text(action.message), name);
+    }
 }
 
 /// Help › Show Log stays enabled under a modal dialog on every platform, as the log

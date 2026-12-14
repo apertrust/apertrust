@@ -1308,11 +1308,16 @@ log-save-title = Зберегти журнал
 ## Довідка і посібник Apertrust
 
 action-guide = Посібник { app-name }
+action-report-bug = Повідомити про помилку…
+action-suggest-idea = Запропонувати ідею…
 help = Довідка
 action-help = { help }
 alert-help-title = Відкрити посібник { app-name }?
 alert-help-message = Довідка відкриває посібник { app-name } за адресою { $address } у вашому веббраузері.
 alert-help-button = Відкрити
+alert-feedback-title = Відкрити GitHub?
+alert-report-bug-message = «Повідомити про помилку» відкриває форму звіту про помилку { app-name } на GitHub у вашому веббраузері, із заповненими версією, системою та відеокартою.
+alert-suggest-idea-message = «Запропонувати ідею» відкриває форму ідеї { app-name } на GitHub у вашому веббраузері.
 help-no-alert = Довідка спершу питає, перш ніж уперше відкрити посібник { app-name } в інтернеті, а це питання тут поки не можна показати.
 
 ## Навчання

@@ -96,3 +96,7 @@ crates = [
 [[notice]]
 file = "profiling.txt"
 crates = ["profiling"]
+
+[[notice]]
+file = "winapi-gnu.txt"
+crates = ["winapi-i686-pc-windows-gnu", "winapi-x86_64-pc-windows-gnu"]
