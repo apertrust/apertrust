@@ -25,6 +25,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use super::*;
 use crate::settings::Settings;
 use crate::testing::actions::registry;
+use crate::testing::darktable;
 use crate::tool_panel::header::{self, Head};
 use apertrust_engine::sidecar::Parked;
 use apertrust_library::presets::{self as files, Kind};
@@ -955,8 +956,6 @@ fn two_styles_of_one_name_are_told_apart_and_act_on_their_own_files() {
     );
     assert_eq!(said("Bright (Bright.apstyle)").as_deref(), Some("Grain"));
 }
-
-mod darktable;
 
 /// Each built-in style sets exactly what its darktable preset sets: one entry of the
 /// preset's tool, on where the tool is switched, each parameter the preset sets off the

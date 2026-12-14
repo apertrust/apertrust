@@ -19,6 +19,7 @@
 //! other modules' tests use too.
 
 pub mod actions;
+pub mod darktable;
 pub mod dialog_host;
 pub mod display_colour;
 pub mod dropped;
