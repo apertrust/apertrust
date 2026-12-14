@@ -810,10 +810,6 @@ impl Engine {
     /// [`PhotoModeCommand::On`], and [`PhotoModeCommand::Once`] as `start` says, for the
     /// command numbered `command`, which a refused pick names.
     #[expect(
-        clippy::too_many_lines,
-        reason = "turning one picker on, step by step (decision 79)"
-    )]
-    #[expect(
         clippy::too_many_arguments,
         reason = "a picker's start as its command gives it, and the command"
     )]
@@ -899,15 +895,7 @@ impl Engine {
             if self.pickers.gesture.take().is_some() {
                 self.save_picks();
             }
-            // A slider's gesture under way ends as a step of its own source first.
-            self.end_gesture();
-            let applies = (self.open.as_ref()).is_some_and(|open| open.edit.unapplied.contains(id));
-            let changed = self.change(|edit, _, _, _| {
-                edit.unapplied.remove(id);
-                edit.turn_on(found);
-                Ok(())
-            });
-            let changed = match changed {
+            let changed = match self.turn_tool_on(found, once) {
                 Ok(changed) => changed,
                 Err(error) => {
                     self.pickers.owed.retain(|&o| o != owed);
@@ -915,23 +903,6 @@ impl Engine {
                 }
             };
             if changed {
-                if let Some(open) = &mut self.open {
-                    open.gesture = None;
-                }
-                // A tool the history leaves not applied it applies: a step of its tool, as
-                // darktable's picker turning its module on is a history item, saved with the
-                // log; a one-shot pick's, with its pick.
-                if applies {
-                    if let Some(open) = &mut self.open {
-                        let wrote = vec![Wrote::Tool(id.to_owned())];
-                        open.history.wrote(None, wrote, std::time::Instant::now());
-                        open.history.applied([id.to_owned()]);
-                        open.sidecar.unsaved = true;
-                    }
-                    if !once {
-                        self.step(StepSource::You, None);
-                    }
-                }
                 (effect.values, effect.render, effect.save) = (true, true, !once);
             }
             self.pickers
@@ -1111,6 +1082,46 @@ impl Engine {
             save: true,
             answer: true,
         })
+    }
+
+    /// `found` on where it is off, as its picker turning on turns it on, darktable's module
+    /// turned on with its picker, and a reading Adjust photo mode's too (decision 139): a
+    /// slider's gesture under way ends as a step of its own source first; a tool the
+    /// history leaves not applied it applies, a step of its tool, as darktable's picker
+    /// turning its module on is a history item, saved with the log, made now unless `held`,
+    /// as a one-shot pick holds it for its pick. Whether the edit changed: the caller's
+    /// turn saves the change as a step of source Auto.
+    pub(super) fn turn_tool_on(
+        &mut self,
+        found: &dyn apertrust_tools::ProcessingTool,
+        held: bool,
+    ) -> Result<bool, SessionError> {
+        let id = found.definition().tool.id;
+        // A slider's gesture under way ends as a step of its own source first.
+        self.end_gesture();
+        let applies = (self.open.as_ref()).is_some_and(|open| open.edit.unapplied.contains(id));
+        let changed = self.change(|edit, _, _, _| {
+            edit.unapplied.remove(id);
+            edit.turn_on(found);
+            Ok(())
+        })?;
+        if changed {
+            if let Some(open) = &mut self.open {
+                open.gesture = None;
+            }
+            if applies {
+                if let Some(open) = &mut self.open {
+                    let wrote = vec![Wrote::Tool(id.to_owned())];
+                    open.history.wrote(None, wrote, std::time::Instant::now());
+                    open.history.applied([id.to_owned()]);
+                    open.sidecar.unsaved = true;
+                }
+                if !held {
+                    self.step(StepSource::You, None);
+                }
+            }
+        }
+        Ok(changed)
     }
 
     /// Turns the active picker off, as [`PhotoModeCommand::Off`] does, as another photo

@@ -249,6 +249,7 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
                     None,
                     &Pickers::NONE,
                     &crate::readouts::Readouts::default(),
+                    &ImageContext::full(8, 8),
                 );
                 toned.changes.extend(changes);
             },

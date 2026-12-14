@@ -267,7 +267,8 @@ pub struct ReadoutDef {
     /// (decision 139), as the Tone equalizer's Zone and Change; `None` for one the tool
     /// computes from its values alone, which goes out with its state. One of a mode has
     /// the text [`ReadoutDef::NONE`], its dash, which a client shows while the mode is off
-    /// or nothing is read.
+    /// or nothing is read. While the pointer is over the tool's band graph, mode on or
+    /// off, the app has the tool read the zone there instead, as a point's reading.
     pub mode: Option<&'static str>,
 }
 
@@ -635,10 +636,8 @@ pub enum ButtonIcon {
     Crop,
     /// An eye: the Tone equalizer's Show zones, a view of the tool's own on the photo.
     Eye,
-    /// The Adjust tab's sliders: the Tone equalizer's Adjust on the photo, until its own
-    /// icon is drawn.
-    Adjust,
-    /// A crosshair: a picker reading one spot, Curves' Point ([`crate::Picker::icon`]).
+    /// A crosshair: a picker reading one spot, Curves' Point ([`crate::Picker::icon`]),
+    /// and the Tone equalizer's Adjust on the photo, which reads the spot under the pointer.
     PickPoint,
     /// A dashed square: a picker reading an area, Curves' Area.
     PickArea,

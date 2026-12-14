@@ -820,6 +820,7 @@ fn photograph_curves(which: Builtin, locale: Locale, name: &str) {
                             ..Pickers::NONE
                         },
                         &crate::readouts::Readouts::default(),
+                        &ImageContext::full(8, 8),
                     )
                 });
             }

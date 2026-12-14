@@ -859,11 +859,11 @@ fn marked(harness: &Harness<'_, Graph>) -> Marked {
     marked
 }
 
-/// A reading's zone is a dashed line at it, its ring on the curve and the bands within
-/// 0.45 EV tinted, drawn only while the photo mode reads there; the ring leaves where the
-/// pointer is on the graph, its own taking over.
+/// A point's zone is a dashed line at it and its ring on the curve, no band shaded, drawn
+/// only while the photo mode reads there; the ring leaves where the pointer is on the
+/// graph, its own taking over.
 #[test]
-fn the_reading_s_zone_is_a_dashed_line_a_ring_and_a_tinted_band() {
+fn a_point_s_zone_is_a_dashed_line_and_a_ring_and_shades_no_band() {
     let none = graph([0.0; 9]);
     let nothing = marked(&none);
     assert!(nothing.dashes.is_empty() && nothing.shades.is_empty() && nothing.rings.is_empty());
@@ -879,10 +879,7 @@ fn the_reading_s_zone_is_a_dashed_line_a_ring_and_a_tinted_band() {
     let marked_at = marked(&harness);
     assert!(!marked_at.dashes.is_empty());
     assert!(marked_at.dashes.iter().all(|x| (x - on(-3.5)).abs() < 8.0));
-    let [(left, right)] = marked_at.shades[..] else {
-        panic!("one tinted band, got {:?}", marked_at.shades);
-    };
-    assert!((left - on(-3.95)).abs() < 8.0 && (right - on(-3.05)).abs() < 8.0);
+    assert!(marked_at.shades.is_empty(), "{:?}", marked_at.shades);
     let [ring] = marked_at.rings[..] else {
         panic!("one ring, got {:?}", marked_at.rings);
     };
@@ -896,6 +893,19 @@ fn the_reading_s_zone_is_a_dashed_line_a_ring_and_a_tinted_band() {
         hovered.rings.is_empty(),
         "the pointer's own ring takes over"
     );
+}
+
+/// A fixed point's zone at −3.6 EV: the dashed line and its ring on the curve alone.
+#[test]
+fn a_point_s_zone_draws_its_line_and_ring_alone() {
+    let mut harness = graph_with([0.0, 0.0, 0.2, 0.6, 0.9, 0.6, 0.1, -0.4, -0.8], |graph| {
+        graph.reading = Some(EqualizerReading {
+            zone: -3.6,
+            span: None,
+        });
+    });
+    harness.step();
+    harness.snapshot("equalizer-point-reading");
 }
 
 /// An area's darkest to brightest zones are shaded as well as its mean's band, and a zone

@@ -138,6 +138,8 @@ fn photograph_pickers(which: Builtin, name: &str) {
                 controls: Default::default(),
                 curve_at: Default::default(),
                 readouts: &crate::readouts::Readouts::default(),
+                image: &apertrust_plugin::ImageContext::full(8, 8),
+                zone_at: Default::default(),
             };
             let inside = egui::UiBuilder::new().max_rect(panel.shrink(12.0));
             ui.scope_builder(inside, |ui| {
@@ -279,6 +281,7 @@ fn targeted_with(
                     None,
                     &pickers,
                     &crate::readouts::Readouts::default(),
+                    &apertrust_plugin::ImageContext::full(8, 8),
                 );
                 // Kept as the app keeps them.
                 for change in changes {
@@ -556,6 +559,7 @@ fn calibrated(
                     None,
                     &pickers,
                     &crate::readouts::Readouts::default(),
+                    &apertrust_plugin::ImageContext::full(8, 8),
                 );
                 // Kept as the app keeps them.
                 for change in changes {
@@ -1026,6 +1030,7 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
                     None,
                     &pickers,
                     &crate::readouts::Readouts::default(),
+                    &apertrust_plugin::ImageContext::full(8, 8),
                 );
                 balanced.changes.extend(changes);
             },

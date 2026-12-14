@@ -230,7 +230,8 @@ static CONTROLS: [Control; 18] = [
 ];
 
 /// Zone, the zone Adjust on the photo reads at the place shown, its mean in EV, an area's
-/// average, darktable's cursor label "%+.1f EV" (decision 139).
+/// average, darktable's cursor label "%+.1f EV" (decision 139); while the pointer is over
+/// the Tones graph, the exposure under it there, the mode on or off.
 pub const ZONE: &str = "zone";
 /// Change, the curve's correction at that zone, EV.
 pub const CHANGE: &str = "change";
@@ -256,12 +257,12 @@ const CHANGE_READOUT: ReadoutDef = ReadoutDef {
 /// Adjust on the photo's cursor (decisions 104 and 139): its photo mode's second door, in
 /// the well's Pick group beside the pickers since it reads the photo under the pointer,
 /// after Colour balance's, with no key, as darktable's on-photo editing has none. Its icon
-/// is the Adjust tab's until its own is drawn.
+/// is the picker's point crosshair, as its button's.
 const ADJUST_ON_THE_PHOTO_CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {
         id: ADJUST_ON_THE_PHOTO,
         group: CursorGroup::Pick,
-        icon: "adjust",
+        icon: "pick-point",
         key: None,
         order: 800,
         gestures: &[],
@@ -302,7 +303,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         readouts: &[ZONE_READOUT, CHANGE_READOUT],
                         end: &[End::Mode(ModeEnd {
                             id: ADJUST_ON_THE_PHOTO,
-                            icon: ButtonIcon::Adjust,
+                            icon: ButtonIcon::PickPoint,
                             unported: false,
                         })],
                     },

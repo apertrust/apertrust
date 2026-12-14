@@ -153,8 +153,9 @@ const EQUALIZER_SAMPLES: usize = 256;
 /// each band whose value, rounded to the decimals of the band's own row, changes, no key
 /// moving one by less than the last of them, and the release ends the gesture on each band
 /// it moved, as one history step with the drag; a reset resets the bands, one or all, all
-/// as one step. The tool's code runs on the UI thread, so a panic in it draws no curve and
-/// moves nothing, as a pending change's `view` and `unview` are guarded.
+/// as one step. The exposure under the pointer is the zone the line's readouts under it
+/// show ([`Page::zone_at`]). The tool's code runs on the UI thread, so a panic in it draws
+/// no curve and moves nothing, as a pending change's `view` and `unview` are guarded.
 pub(super) fn equalizer_row(
     ui: &mut egui::Ui,
     page: &Page<'_>,
@@ -215,7 +216,10 @@ pub(super) fn equalizer_row(
         Some(raised.to_vec())
     };
     graph = graph.raise(&raise);
-    match graph.show(ui) {
+    // The zone under the pointer goes to the line's readouts under the graph.
+    let (action, at) = graph.show_at(ui);
+    page.zone_at.set(at);
+    match action {
         Some(EqualizerAction::Move { from, to, done }) => {
             let mut moved = Vec::new();
             for ((band, &control), (&from, &to)) in
