@@ -165,8 +165,8 @@ pub struct ProcessingDefinition {
     /// itself from the photo in one click, writing its controls as its own picker or wand
     /// would, over what is there, run from its header's wand and the Toolbar's Auto adjust
     /// through `Command::AutoAdjust`; none for a tool with none, every built-in tool's but
-    /// Exposure's, White balance's and Colour calibration's. [`Self::check`] holds a
-    /// [`AutoAdjust::Pick`] to one of its `pickers`.
+    /// Exposure's, White balance's, Colour calibration's and Tone mapping's.
+    /// [`Self::check`] holds a [`AutoAdjust::Pick`] to one of its `pickers`.
     pub auto_adjust: Option<AutoAdjust>,
     /// The tools whose auto adjust excludes its own (decision 143), as White balance and
     /// Colour calibration exclude each other, both setting the photo's light: the

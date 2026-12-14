@@ -17,10 +17,12 @@
 //! AgX's invariants (`docs/tools/agx.md`, Invariants), one test per row, each named
 //! after its row: A0 to A9, the rows a first-pass table has (decision 22) but the first
 //! step, since every photo runs AgX, with the pivot's coordinates, what is not ported,
-//! the pivot's range following the input range (decision 30), Fit margin,
-//! which binds nothing, and the pickers. The synthetic ramp and sweep and the small raw
-//! run on CI's software GPUs, A3, A4's parameters, A6 and A7 on the CPU. The
-//! raw.pixls.us corpus runs locally, with `APERTRUST_RAW_CORPUS` naming it:
+//! the pivot's range following the input range (decision 30), Fit margin, which binds
+//! nothing, and the pickers; and A13, the auto adjust's declaration and readiness (A11
+//! and A12 are the session's, in `crates/engine/src/session/tests/auto_adjust.rs`). The
+//! synthetic ramp and sweep and the small raw run on CI's software GPUs, A3, A4's
+//! parameters, A6 and A7 on the CPU. The raw.pixls.us corpus runs locally, with
+//! `APERTRUST_RAW_CORPUS` naming it:
 //!
 //! ```sh
 //! cargo test --release -p apertrust-tools --test agx -- --ignored --nocapture
@@ -48,7 +50,9 @@ use apertrust_tools::processing::tone_mapping::{
     BASE_PRIMARIES, BASE_PRIMARIES_PARAM, BLACK, BLACK_PARAM, FLAGS, PARAMETERS, PIVOT,
     PIVOT_PARAM, Parameter, SCALING, ToneMapping, WHITE, WHITE_PARAM, pivot_ev,
 };
-use apertrust_tools::{Base, ControlError, ControlValue, Mark, ProcessingTool, Row, TOOLS};
+use apertrust_tools::{
+    Base, ControlError, ControlKind, ControlValue, Mark, ProcessingTool, Row, TOOLS,
+};
 
 use common::{BEFORE_THE_WORKING_SPACE, Bench, Picture, exact, id, jump, small_raw, sweep};
 use corpus::{CORPUS_VIEWPORT, NINETY_D, corpus_bench, each_corpus_raw, export_bench};
@@ -311,7 +315,6 @@ fn a3_it_works_on_the_background_only() {
         !definition.layers,
         "the tone mapper's parameters are global"
     );
-    assert!(definition.auto_adjust.is_none());
 }
 
 // A4: darktable's golden cases.
@@ -859,6 +862,45 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
         }
     }
     println!("A9: Subject brightness's grey within {off:.1e} of its output before");
+}
+
+/// A13: Tone mapping's auto adjust (decision 143) is `AutoAdjust::Pick` of Fit to photo's
+/// picker, which writes White point, Black point and the subject kept within them, and
+/// excludes no tool's. It is ready with AgX the method, at the defaults and with every
+/// control moved, and not ready with any other method, the reason the message of its
+/// words, where Fit to photo's picker still is.
+#[test]
+fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
+    use apertrust_tools::processing::tone_mapping::{AUTO_ADJUST_METHOD, METHOD};
+    use apertrust_tools::{AutoAdjust, Reason};
+    let definition = ToneMapping.definition();
+    let Some(AutoAdjust::Pick(picker)) = definition.auto_adjust else {
+        panic!("A13: Tone mapping's auto adjust picks");
+    };
+    assert_eq!(picker.id, "agx_fit_to_photo");
+    assert_eq!(picker.writes, [WHITE, BLACK, PIVOT]);
+    assert!(definition.auto_adjust_excludes.is_empty());
+    let (_, image) = ramp();
+    let mut values = ToneMapping.defaults(&image);
+    assert_eq!(ToneMapping.auto_adjust_ready(&values, &image, &[]), Ok(()));
+    assert!(ToneMapping.picker_ready(picker.id, &[]));
+    // Fit margin and White point moved off their defaults leave it ready.
+    values.set(SCALING, ControlValue::Number(40.0));
+    values.set(WHITE, ControlValue::Number(8.0));
+    assert_eq!(ToneMapping.auto_adjust_ready(&values, &image, &[]), Ok(()));
+    // Only AgX is built, so no other option of the Method row exists to choose: the
+    // reason is checked on the value another method would hold.
+    let methods = definition.control(METHOD).unwrap();
+    let ControlKind::Choice { options, .. } = &methods.kind else {
+        panic!("A13: Method is a choice")
+    };
+    assert_eq!(options[0], "agx");
+    values.set(METHOD, ControlValue::Choice(options.len() as u32));
+    assert_eq!(
+        ToneMapping.auto_adjust_ready(&values, &image, &[]),
+        Err(Reason(AUTO_ADJUST_METHOD))
+    );
+    assert_eq!(AUTO_ADJUST_METHOD, "tool-tone_mapping-auto_adjust-method");
 }
 
 // Off (decision 115): the tool on by default turned off.
