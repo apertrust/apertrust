@@ -1909,6 +1909,34 @@ fn a_detail_s_plan_of_another_region_renders() {
     assert!(!detail.rendered());
 }
 
+/// A detail made for a region and taking the plan of a smaller one in place keeps its
+/// buffers: it is counted at the size it was made, not at the smaller plan's (#913).
+#[test]
+fn a_detail_taking_a_smaller_region_in_place_counts_as_made() {
+    let gpu = gpu();
+    let fitted = rendered_viewport(&gpu);
+    let (source, key) = fitted.demosaiced().expect("demosaic's image");
+    let at = |side: u32| {
+        let pipe = Pipe::Detail {
+            region: [0, 0, side, side],
+            scale: 1.0,
+        };
+        synthetic_plan(&gpu, &source.desc(), 0.0, pipe).keyed_on(key)
+    };
+    let (wide, narrow) = (at(32), at(16));
+    let detail = pollster::block_on(Pipeline::new(&gpu, wide.clone(), source.clone()));
+    let detail = detail.expect("it builds");
+    assert!(detail.accepts(&narrow));
+    // The buffers as made, the display pair at the narrow plan's output.
+    let display = |plan: &Plan| 2 * plan.output().1.buffer_size();
+    assert_eq!(
+        detail.detail_bytes_made(&narrow),
+        detail_bytes(&wide) - display(&wide) + display(&narrow)
+    );
+    assert!(detail.detail_bytes_made(&narrow) > detail_bytes(&narrow));
+    assert_eq!(detail.detail_bytes_made(&wide), detail_bytes(&wide));
+}
+
 /// A drag's step costs the last times of the passes from its tool's first operation to
 /// the end that the step reruns, split at the viewport's downscale (decision 132): none
 /// before a render, the render's own times after it, the whole-image passes whose results

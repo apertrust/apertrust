@@ -2067,6 +2067,14 @@ impl Pipeline {
         work.chain(edit).chain(scratch).sum::<u64>() + self.input.buffer().size()
     }
 
+    /// What a detail made as this pipeline takes of its own where it takes `plan` in place,
+    /// counted as [`detail_bytes`] counts a plan: its buffers as made but its input, and
+    /// the pair of display buffers at `plan`'s output size, which the renderer makes anew.
+    pub(crate) fn detail_bytes_made(&self, plan: &Plan) -> u64 {
+        let (_, output) = plan.output();
+        self.bytes() - self.input.buffer().size() + 2 * output.buffer_size()
+    }
+
     /// How many kernel entry points the pipeline has compiled, those kept from the plans
     /// before it over the same input included.
     pub fn kernels(&self) -> usize {

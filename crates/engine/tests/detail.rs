@@ -218,6 +218,7 @@ impl Scene for Raw {
             limits.budget,
             None,
             Some(fitted),
+            None,
         )?;
         Ok((plan, rounds, source))
     }
@@ -621,7 +622,9 @@ fn a_rounds_tiles_take_what_the_fitted_pipeline_leaves_first() {
             let limits = &Limits::NONE;
             let fitted = Some(&fitted);
             let (planned, at) = (planned.unwrap(), (left, ceiling));
-            results.plan(planned, key, &after, &image, limits, at.0, at.1, fitted)
+            results.plan(
+                planned, key, &after, &image, limits, at.0, at.1, fitted, None,
+            )
         };
         let tiles = |left: u64| planned(left, None).unwrap().1.tiles();
         assert_eq!(tiles(u64::MAX), [1]);
@@ -638,6 +641,7 @@ fn a_rounds_tiles_take_what_the_fitted_pipeline_leaves_first() {
                 u64::MAX,
                 None,
                 Some(&fitted),
+                None,
             )
             .unwrap();
         assert!(kept.bytes() < bytes, "{} against {bytes}", kept.bytes());
@@ -901,6 +905,7 @@ fn a_round_too_large_to_bind_refuses_the_view() {
         &image,
         &limits,
         limits.budget,
+        None,
         None,
         None,
     );
@@ -1594,6 +1599,7 @@ fn a_detail_whose_whole_image_scratch_cannot_bind_stops_its_tile_search() {
         &image,
         &limits,
         limits.budget,
+        None,
         None,
         None,
     );
