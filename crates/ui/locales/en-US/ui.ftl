@@ -107,7 +107,7 @@ colour-wheels-name = { $tool }, color wheels
 
 ## AgX's strip
 
-agx-curve-tip = The curve AgX applies, from the black point on the left to the white point on the right. The dots mark the subject and where the straight part ends on each side; a side drawn in the warning color has lost its S shape. It shows the tool's values, not the photo.
+agx-curve-tip = The curve AgX applies, from the black point on the left to the white point on the right, over the photo's color channels as the curve reads them. The dots mark the subject and where the straight part ends on each side; a side drawn in the warning color has lost its S shape.
 
 ## Settings › Editing
 

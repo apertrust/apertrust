@@ -74,9 +74,11 @@ struct AgxParams
     float look_power;
     float look_saturation;
     float look_hue_mix;
+    // The input's size, which only the readout input_histogram reads: its pass header
+    // holds its invocations. 0 in main's.
+    uint input_width;
+    uint input_height;
     float _pad3;
-    float _pad4;
-    float _pad5;
 };
 
 struct Params
@@ -182,9 +184,8 @@ float agx_curve(float x, AgxParams p)
     return clamp(y, p.target_black, p.target_white);
 }
 
-// Everything before the look, which depends on the pixel and constants only: the curve's
-// output per channel, and the input's HSV hue in w.
-float4 agx_tone_curve(float3 rgb_in, AgxParams p)
+// Working RGB in the rendering space, whose channels the curve maps each on its own.
+float3 agx_rendering(float3 rgb_in, AgxParams p)
 {
     float3x3 pipe_to_base = float3x3(p.pipe_to_base_r0.xyz, p.pipe_to_base_r1.xyz, p.pipe_to_base_r2.xyz);
     float3x3 base_to_rendering =
@@ -192,7 +193,14 @@ float4 agx_tone_curve(float3 rgb_in, AgxParams p)
     // About 22.5 EV above mid-grey; NaN never reaches a module.
     float3 rgb = clamp(rgb_in, float3(-1e6), float3(1e6));
     float3 base = compress_into_gamut(mul(pipe_to_base, rgb));
-    float3 rendering = mul(base_to_rendering, base);
+    return mul(base_to_rendering, base);
+}
+
+// Everything before the look, which depends on the pixel and constants only: the curve's
+// output per channel, and the input's HSV hue in w.
+float4 agx_tone_curve(float3 rgb_in, AgxParams p)
+{
+    float3 rendering = agx_rendering(rgb_in, p);
     float hue = rgb_to_hsv(rendering).x;
     return float4(
         agx_curve(log_encode(rendering.x, p), p),
@@ -254,6 +262,63 @@ void main(uint3 id: SV_DispatchThreadID)
     for (uint k = 0; k < params.pass.repeat; k++)
         rgb = agx(rgb, p, agx_look(p));
     output[i] = float4(rgb, pixel.a);
+}
+
+// The readout input_histogram (decision 19; docs/engine.md, Readouts): what the curve reads
+// of each pixel of the input, as main computes it, each channel of the rendering space
+// log-encoded from 0 at the black point to 1 at the white point, the axis of the tool's
+// strip, counted into HISTOGRAM_BINS bins, a pixel's three channels each in its bin, so
+// the ends hold what lies beyond them. The engine dispatches it in the viewport alone,
+// after main, with uniforms holding only the matrices into the rendering space, the log
+// encoding and the input's size, and clears the counts first. Counts are integers, so
+// atomics add them: first in workgroup memory, then each workgroup's non-zero bins into
+// the counts buffer. Each invocation counts COUNT_BLOCK x COUNT_BLOCK pixels, COUNT_STEP
+// apart, so a workgroup counts 64 x 64; the pass header's size is the invocations. Its
+// 256 bins are one an invocation of the workgroup, which clears and adds its own.
+static const uint HISTOGRAM_BINS = 256;
+static const uint COUNT_BLOCK = 4;
+static const uint COUNT_STEP = 16;
+
+[[vk::binding(10, 0)]] RWStructuredBuffer<Atomic<uint>> counts;
+
+groupshared Atomic<uint> shared_counts[HISTOGRAM_BINS];
+
+// The bin of an encoded value, from 0 to 1: limited as a float before it is converted,
+// since a float beyond a uint's range converts differently on different GPUs, and as an
+// integer after, since a NaN converts to whatever the GPU chooses.
+uint histogram_bin(float encoded)
+{
+    float at = encoded * float(HISTOGRAM_BINS);
+    return min(uint(clamp(at, 0.0, float(HISTOGRAM_BINS - 1))), HISTOGRAM_BINS - 1);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void input_histogram(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint index: SV_GroupIndex)
+{
+    shared_counts[index].store(0);
+    GroupMemoryBarrierWithGroupSync();
+    AgxParams p = params.agx;
+    uint2 size = uint2(p.input_width, p.input_height);
+    uint2 first = group.xy * (COUNT_BLOCK * COUNT_STEP) + local.xy;
+    for (uint by = 0; by < COUNT_BLOCK; by++)
+    {
+        for (uint bx = 0; bx < COUNT_BLOCK; bx++)
+        {
+            uint2 at = first + uint2(bx, by) * COUNT_STEP;
+            if (at.x < size.x && at.y < size.y)
+            {
+                float3 rendering = agx_rendering(input[at.y * size.x + at.x].rgb, p);
+                shared_counts[histogram_bin(log_encode(rendering.x, p))].add(1);
+                shared_counts[histogram_bin(log_encode(rendering.y, p))].add(1);
+                shared_counts[histogram_bin(log_encode(rendering.z, p))].add(1);
+            }
+        }
+    }
+    GroupMemoryBarrierWithGroupSync();
+    uint count = shared_counts[index].load();
+    if (count != 0)
+        counts[index].add(count);
 }
 
 // Derivative entry points, both per pixel, with parameters ordered (look slope, look

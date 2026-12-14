@@ -74,9 +74,9 @@ struct AgxParams_std140_0
     @align(8) look_power_0 : f32,
     @align(4) look_saturation_0 : f32,
     @align(16) look_hue_mix_0 : f32,
+    @align(4) input_width_0 : u32,
+    @align(8) input_height_0 : u32,
     @align(4) _pad3_0 : f32,
-    @align(8) _pad4_0 : f32,
-    @align(4) _pad5_0 : f32,
 };
 
 struct Params_std140_0
@@ -89,6 +89,8 @@ struct Params_std140_0
 @binding(0) @group(0) var<storage, read> input_0 : array<vec4<f32>>;
 
 @binding(1) @group(0) var<storage, read_write> output_0 : array<vec4<f32>>;
+
+@binding(10) @group(0) var<storage, read_write> counts_0 : array<atomic<u32>>;
 
 @binding(8) @group(0) var<storage, read> derivative_in_0 : array<vec4<f32>>;
 
@@ -1051,6 +1053,57 @@ fn compress_into_gamut_0( rgb_1 : vec3<f32>) -> vec3<f32>
     return vec3<f32>(ratio_0) * rgb_offset_0;
 }
 
+struct AgxParams_0
+{
+     pipe_to_base_r0_0 : vec4<f32>,
+     pipe_to_base_r1_0 : vec4<f32>,
+     pipe_to_base_r2_0 : vec4<f32>,
+     base_to_rendering_r0_0 : vec4<f32>,
+     base_to_rendering_r1_0 : vec4<f32>,
+     base_to_rendering_r2_0 : vec4<f32>,
+     rendering_to_pipe_r0_0 : vec4<f32>,
+     rendering_to_pipe_r1_0 : vec4<f32>,
+     rendering_to_pipe_r2_0 : vec4<f32>,
+     rendering_luminance_0 : vec4<f32>,
+     black_ev_0 : f32,
+     range_ev_0 : f32,
+     gamma_0 : f32,
+     slope_0 : f32,
+     intercept_0 : f32,
+     target_black_0 : f32,
+     target_white_0 : f32,
+     _pad0_0 : f32,
+     toe_transition_x_0 : f32,
+     toe_transition_y_0 : f32,
+     toe_scale_0 : f32,
+     toe_power_0 : f32,
+     toe_fallback_coefficient_0 : f32,
+     toe_fallback_power_0 : f32,
+     toe_fallback_0 : u32,
+     _pad1_0 : f32,
+     shoulder_transition_x_0 : f32,
+     shoulder_transition_y_0 : f32,
+     shoulder_scale_0 : f32,
+     shoulder_power_0 : f32,
+     shoulder_fallback_coefficient_0 : f32,
+     shoulder_fallback_power_0 : f32,
+     shoulder_fallback_0 : u32,
+     _pad2_0 : f32,
+     look_slope_0 : f32,
+     look_lift_0 : f32,
+     look_power_0 : f32,
+     look_saturation_0 : f32,
+     look_hue_mix_0 : f32,
+     input_width_0 : u32,
+     input_height_0 : u32,
+     _pad3_0 : f32,
+};
+
+fn agx_rendering_0( rgb_in_0 : vec3<f32>,  p_0 : AgxParams_0) -> vec3<f32>
+{
+    return (((compress_into_gamut_0((((clamp(rgb_in_0, vec3<f32>(-1.0e+06f), vec3<f32>(1.0e+06f))) * (mat3x3<f32>(p_0.pipe_to_base_r0_0.xyz, p_0.pipe_to_base_r1_0.xyz, p_0.pipe_to_base_r2_0.xyz)))))) * (mat3x3<f32>(p_0.base_to_rendering_r0_0.xyz, p_0.base_to_rendering_r1_0.xyz, p_0.base_to_rendering_r2_0.xyz))));
+}
+
 fn rgb_to_hsv_0( rgb_2 : vec3<f32>) -> vec3<f32>
 {
     var _S126 : f32 = rgb_2.x;
@@ -1507,55 +1560,9 @@ fn s_fwd_rgb_to_hsv_0( dprgb_0 : DiffPair_vectorx3Cfloatx2C3x3E_0) -> DiffPair_v
     return _S220;
 }
 
-struct AgxParams_0
+fn log_encode_0( x_9 : f32,  p_1 : AgxParams_0) -> f32
 {
-     pipe_to_base_r0_0 : vec4<f32>,
-     pipe_to_base_r1_0 : vec4<f32>,
-     pipe_to_base_r2_0 : vec4<f32>,
-     base_to_rendering_r0_0 : vec4<f32>,
-     base_to_rendering_r1_0 : vec4<f32>,
-     base_to_rendering_r2_0 : vec4<f32>,
-     rendering_to_pipe_r0_0 : vec4<f32>,
-     rendering_to_pipe_r1_0 : vec4<f32>,
-     rendering_to_pipe_r2_0 : vec4<f32>,
-     rendering_luminance_0 : vec4<f32>,
-     black_ev_0 : f32,
-     range_ev_0 : f32,
-     gamma_0 : f32,
-     slope_0 : f32,
-     intercept_0 : f32,
-     target_black_0 : f32,
-     target_white_0 : f32,
-     _pad0_0 : f32,
-     toe_transition_x_0 : f32,
-     toe_transition_y_0 : f32,
-     toe_scale_0 : f32,
-     toe_power_0 : f32,
-     toe_fallback_coefficient_0 : f32,
-     toe_fallback_power_0 : f32,
-     toe_fallback_0 : u32,
-     _pad1_0 : f32,
-     shoulder_transition_x_0 : f32,
-     shoulder_transition_y_0 : f32,
-     shoulder_scale_0 : f32,
-     shoulder_power_0 : f32,
-     shoulder_fallback_coefficient_0 : f32,
-     shoulder_fallback_power_0 : f32,
-     shoulder_fallback_0 : u32,
-     _pad2_0 : f32,
-     look_slope_0 : f32,
-     look_lift_0 : f32,
-     look_power_0 : f32,
-     look_saturation_0 : f32,
-     look_hue_mix_0 : f32,
-     _pad3_0 : f32,
-     _pad4_0 : f32,
-     _pad5_0 : f32,
-};
-
-fn log_encode_0( x_9 : f32,  p_0 : AgxParams_0) -> f32
-{
-    return clamp((log2(max(9.99999997475242708e-07f, x_9 / 0.18000000715255737f)) - p_0.black_ev_0) / p_0.range_ev_0, 0.0f, 1.0f);
+    return clamp((log2(max(9.99999997475242708e-07f, x_9 / 0.18000000715255737f)) - p_1.black_ev_0) / p_1.range_ev_0, 0.0f, 1.0f);
 }
 
 fn pow0_forward_0( x_10 : DiffPair_float_0,  y_8 : DiffPair_float_0) -> DiffPair_float_0
@@ -1579,45 +1586,45 @@ fn agx_sigmoid_0( t_0 : f32,  power_1 : f32) -> f32
     return pow(1.0f + pow(t_0, - power_1), -1.0f / power_1);
 }
 
-fn agx_curve_0( x_11 : f32,  p_1 : AgxParams_0) -> f32
+fn agx_curve_0( x_11 : f32,  p_2 : AgxParams_0) -> f32
 {
     var y_9 : f32;
-    if((x_11 < (p_1.toe_transition_x_0)))
+    if((x_11 < (p_2.toe_transition_x_0)))
     {
-        if((p_1.toe_fallback_0) != u32(0))
+        if((p_2.toe_fallback_0) != u32(0))
         {
-            y_9 = p_1.target_black_0 + max(0.0f, p_1.toe_fallback_coefficient_0 * pow0_0(x_11, p_1.toe_fallback_power_0));
+            y_9 = p_2.target_black_0 + max(0.0f, p_2.toe_fallback_coefficient_0 * pow0_0(x_11, p_2.toe_fallback_power_0));
         }
         else
         {
-            y_9 = p_1.toe_scale_0 * agx_sigmoid_0(p_1.slope_0 * (x_11 - p_1.toe_transition_x_0) / p_1.toe_scale_0, p_1.toe_power_0) + p_1.toe_transition_y_0;
+            y_9 = p_2.toe_scale_0 * agx_sigmoid_0(p_2.slope_0 * (x_11 - p_2.toe_transition_x_0) / p_2.toe_scale_0, p_2.toe_power_0) + p_2.toe_transition_y_0;
         }
     }
     else
     {
-        if((x_11 <= (p_1.shoulder_transition_x_0)))
+        if((x_11 <= (p_2.shoulder_transition_x_0)))
         {
-            y_9 = p_1.slope_0 * x_11 + p_1.intercept_0;
+            y_9 = p_2.slope_0 * x_11 + p_2.intercept_0;
         }
         else
         {
-            if((p_1.shoulder_fallback_0) != u32(0))
+            if((p_2.shoulder_fallback_0) != u32(0))
             {
-                y_9 = p_1.target_white_0 - max(0.0f, p_1.shoulder_fallback_coefficient_0 * pow0_0(1.0f - x_11, p_1.shoulder_fallback_power_0));
+                y_9 = p_2.target_white_0 - max(0.0f, p_2.shoulder_fallback_coefficient_0 * pow0_0(1.0f - x_11, p_2.shoulder_fallback_power_0));
             }
             else
             {
-                y_9 = p_1.shoulder_scale_0 * agx_sigmoid_0(p_1.slope_0 * (x_11 - p_1.shoulder_transition_x_0) / p_1.shoulder_scale_0, p_1.shoulder_power_0) + p_1.shoulder_transition_y_0;
+                y_9 = p_2.shoulder_scale_0 * agx_sigmoid_0(p_2.slope_0 * (x_11 - p_2.shoulder_transition_x_0) / p_2.shoulder_scale_0, p_2.shoulder_power_0) + p_2.shoulder_transition_y_0;
             }
         }
     }
-    return clamp(y_9, p_1.target_black_0, p_1.target_white_0);
+    return clamp(y_9, p_2.target_black_0, p_2.target_white_0);
 }
 
-fn agx_tone_curve_0( rgb_in_0 : vec3<f32>,  p_2 : AgxParams_0) -> vec4<f32>
+fn agx_tone_curve_0( rgb_in_1 : vec3<f32>,  p_3 : AgxParams_0) -> vec4<f32>
 {
-    var rendering_0 : vec3<f32> = (((compress_into_gamut_0((((clamp(rgb_in_0, vec3<f32>(-1.0e+06f), vec3<f32>(1.0e+06f))) * (mat3x3<f32>(p_2.pipe_to_base_r0_0.xyz, p_2.pipe_to_base_r1_0.xyz, p_2.pipe_to_base_r2_0.xyz)))))) * (mat3x3<f32>(p_2.base_to_rendering_r0_0.xyz, p_2.base_to_rendering_r1_0.xyz, p_2.base_to_rendering_r2_0.xyz))));
-    return vec4<f32>(agx_curve_0(log_encode_0(rendering_0.x, p_2), p_2), agx_curve_0(log_encode_0(rendering_0.y, p_2), p_2), agx_curve_0(log_encode_0(rendering_0.z, p_2), p_2), rgb_to_hsv_0(rendering_0).x);
+    var rendering_0 : vec3<f32> = agx_rendering_0(rgb_in_1, p_3);
+    return vec4<f32>(agx_curve_0(log_encode_0(rendering_0.x, p_3), p_3), agx_curve_0(log_encode_0(rendering_0.y, p_3), p_3), agx_curve_0(log_encode_0(rendering_0.z, p_3), p_3), rgb_to_hsv_0(rendering_0).x);
 }
 
 fn pow0_1( x_12 : vec3<f32>,  y_10 : vec3<f32>) -> vec3<f32>
@@ -2115,79 +2122,84 @@ fn agx_look_0() -> AgxLook_0
     return look_1;
 }
 
-fn log_encode_1( _S403 : f32) -> f32
+fn agx_rendering_1( _S403 : vec3<f32>) -> vec3<f32>
 {
-    return clamp((log2(max(9.99999997475242708e-07f, _S403 / 0.18000000715255737f)) - params_0.agx_0.black_ev_0) / params_0.agx_0.range_ev_0, 0.0f, 1.0f);
+    return (((compress_into_gamut_0((((clamp(_S403, vec3<f32>(-1.0e+06f), vec3<f32>(1.0e+06f))) * (mat3x3<f32>(params_0.agx_0.pipe_to_base_r0_0.xyz, params_0.agx_0.pipe_to_base_r1_0.xyz, params_0.agx_0.pipe_to_base_r2_0.xyz)))))) * (mat3x3<f32>(params_0.agx_0.base_to_rendering_r0_0.xyz, params_0.agx_0.base_to_rendering_r1_0.xyz, params_0.agx_0.base_to_rendering_r2_0.xyz))));
 }
 
-fn agx_curve_1( _S404 : f32) -> f32
+fn log_encode_1( _S404 : f32) -> f32
 {
-    var _S405 : f32 = params_0.agx_0.toe_transition_x_0;
+    return clamp((log2(max(9.99999997475242708e-07f, _S404 / 0.18000000715255737f)) - params_0.agx_0.black_ev_0) / params_0.agx_0.range_ev_0, 0.0f, 1.0f);
+}
+
+fn agx_curve_1( _S405 : f32) -> f32
+{
+    var _S406 : f32 = params_0.agx_0.toe_transition_x_0;
     var y_12 : f32;
-    if((_S404 < (params_0.agx_0.toe_transition_x_0)))
+    if((_S405 < (params_0.agx_0.toe_transition_x_0)))
     {
         if((params_0.agx_0.toe_fallback_0) != u32(0))
         {
-            y_12 = params_0.agx_0.target_black_0 + max(0.0f, params_0.agx_0.toe_fallback_coefficient_0 * pow0_0(_S404, params_0.agx_0.toe_fallback_power_0));
+            y_12 = params_0.agx_0.target_black_0 + max(0.0f, params_0.agx_0.toe_fallback_coefficient_0 * pow0_0(_S405, params_0.agx_0.toe_fallback_power_0));
         }
         else
         {
-            y_12 = params_0.agx_0.toe_scale_0 * agx_sigmoid_0(params_0.agx_0.slope_0 * (_S404 - _S405) / params_0.agx_0.toe_scale_0, params_0.agx_0.toe_power_0) + params_0.agx_0.toe_transition_y_0;
+            y_12 = params_0.agx_0.toe_scale_0 * agx_sigmoid_0(params_0.agx_0.slope_0 * (_S405 - _S406) / params_0.agx_0.toe_scale_0, params_0.agx_0.toe_power_0) + params_0.agx_0.toe_transition_y_0;
         }
     }
     else
     {
-        var _S406 : f32 = params_0.agx_0.shoulder_transition_x_0;
-        if((_S404 <= (params_0.agx_0.shoulder_transition_x_0)))
+        var _S407 : f32 = params_0.agx_0.shoulder_transition_x_0;
+        if((_S405 <= (params_0.agx_0.shoulder_transition_x_0)))
         {
-            y_12 = params_0.agx_0.slope_0 * _S404 + params_0.agx_0.intercept_0;
+            y_12 = params_0.agx_0.slope_0 * _S405 + params_0.agx_0.intercept_0;
         }
         else
         {
             if((params_0.agx_0.shoulder_fallback_0) != u32(0))
             {
-                y_12 = params_0.agx_0.target_white_0 - max(0.0f, params_0.agx_0.shoulder_fallback_coefficient_0 * pow0_0(1.0f - _S404, params_0.agx_0.shoulder_fallback_power_0));
+                y_12 = params_0.agx_0.target_white_0 - max(0.0f, params_0.agx_0.shoulder_fallback_coefficient_0 * pow0_0(1.0f - _S405, params_0.agx_0.shoulder_fallback_power_0));
             }
             else
             {
-                y_12 = params_0.agx_0.shoulder_scale_0 * agx_sigmoid_0(params_0.agx_0.slope_0 * (_S404 - _S406) / params_0.agx_0.shoulder_scale_0, params_0.agx_0.shoulder_power_0) + params_0.agx_0.shoulder_transition_y_0;
+                y_12 = params_0.agx_0.shoulder_scale_0 * agx_sigmoid_0(params_0.agx_0.slope_0 * (_S405 - _S407) / params_0.agx_0.shoulder_scale_0, params_0.agx_0.shoulder_power_0) + params_0.agx_0.shoulder_transition_y_0;
             }
         }
     }
     return clamp(y_12, params_0.agx_0.target_black_0, params_0.agx_0.target_white_0);
 }
 
-fn agx_tone_curve_1( _S407 : vec3<f32>) -> vec4<f32>
+fn agx_tone_curve_1( _S408 : vec3<f32>) -> vec4<f32>
 {
-    var rendering_1 : vec3<f32> = (((compress_into_gamut_0((((clamp(_S407, vec3<f32>(-1.0e+06f), vec3<f32>(1.0e+06f))) * (mat3x3<f32>(params_0.agx_0.pipe_to_base_r0_0.xyz, params_0.agx_0.pipe_to_base_r1_0.xyz, params_0.agx_0.pipe_to_base_r2_0.xyz)))))) * (mat3x3<f32>(params_0.agx_0.base_to_rendering_r0_0.xyz, params_0.agx_0.base_to_rendering_r1_0.xyz, params_0.agx_0.base_to_rendering_r2_0.xyz))));
-    return vec4<f32>(agx_curve_1(log_encode_1(rendering_1.x)), agx_curve_1(log_encode_1(rendering_1.y)), agx_curve_1(log_encode_1(rendering_1.z)), rgb_to_hsv_0(rendering_1).x);
+    var _S409 : vec3<f32> = agx_rendering_1(_S408);
+    return vec4<f32>(agx_curve_1(log_encode_1(_S409.x)), agx_curve_1(log_encode_1(_S409.y)), agx_curve_1(log_encode_1(_S409.z)), rgb_to_hsv_0(_S409).x);
 }
 
-fn agx_1( _S408 : vec3<f32>,  _S409 : AgxLook_0) -> vec3<f32>
+fn agx_1( _S410 : vec3<f32>,  _S411 : AgxLook_0) -> vec3<f32>
 {
-    var _S410 : vec4<f32> = agx_tone_curve_1(_S408);
-    return (((restore_hue_0(pow0_1(max(apply_look_0(_S410.xyz, params_0.agx_0.rendering_luminance_0.xyz, _S409), vec3<f32>(0.0f)), vec3<f32>(params_0.agx_0.gamma_0)), _S410.w, _S409.hue_mix_0)) * (mat3x3<f32>(params_0.agx_0.rendering_to_pipe_r0_0.xyz, params_0.agx_0.rendering_to_pipe_r1_0.xyz, params_0.agx_0.rendering_to_pipe_r2_0.xyz))));
+    var _S412 : vec4<f32> = agx_tone_curve_1(_S410);
+    return (((restore_hue_0(pow0_1(max(apply_look_0(_S412.xyz, params_0.agx_0.rendering_luminance_0.xyz, _S411), vec3<f32>(0.0f)), vec3<f32>(params_0.agx_0.gamma_0)), _S412.w, _S411.hue_mix_0)) * (mat3x3<f32>(params_0.agx_0.rendering_to_pipe_r0_0.xyz, params_0.agx_0.rendering_to_pipe_r1_0.xyz, params_0.agx_0.rendering_to_pipe_r2_0.xyz))));
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) id_0 : vec3<u32>)
 {
-    var _S411 : u32 = id_0.x;
-    var _S412 : bool;
-    if((_S411 >= (params_0.pass_0.width_0)))
+    var _S413 : u32 = id_0.x;
+    var _S414 : bool;
+    if((_S413 >= (params_0.pass_0.width_0)))
     {
-        _S412 = true;
+        _S414 = true;
     }
     else
     {
-        _S412 = ((id_0.y) >= (params_0.pass_0.height_0));
+        _S414 = ((id_0.y) >= (params_0.pass_0.height_0));
     }
-    if(_S412)
+    if(_S414)
     {
         return;
     }
-    var i_0 : u32 = id_0.y * params_0.pass_0.width_0 + _S411;
+    var i_0 : u32 = id_0.y * params_0.pass_0.width_0 + _S413;
     var pixel_0 : vec4<f32> = input_0[i_0];
     var rgb_5 : vec3<f32> = pixel_0.xyz;
     var k_0 : u32 = u32(0);
@@ -2200,66 +2212,133 @@ fn main(@builtin(global_invocation_id) id_0 : vec3<u32>)
         {
             break;
         }
-        var _S413 : vec3<f32> = agx_1(rgb_5, agx_look_0());
-        var _S414 : u32 = k_0 + u32(1);
-        rgb_5 = _S413;
-        k_0 = _S414;
+        var _S415 : vec3<f32> = agx_1(rgb_5, agx_look_0());
+        var _S416 : u32 = k_0 + u32(1);
+        rgb_5 = _S415;
+        k_0 = _S416;
     }
     output_0[i_0] = vec4<f32>(rgb_5, pixel_0.w);
     return;
 }
 
-fn _S415( _S416 : vec3<f32>,  _S417 : ptr<function, DiffPair_AgxLook_0>,  _S418 : vec3<f32>)
+var<workgroup> shared_counts_0 : array<atomic<u32>, i32(256)>;
+
+fn histogram_bin_0( encoded_0 : f32) -> u32
 {
-    var _S419 : s_paramCtx_s_bwdCallableCtx_agx_0;
-    _S419.value0_22 = _S416;
-    _S419.value1_4.pipe_to_base_r0_0 = params_0.agx_0.pipe_to_base_r0_0;
-    _S419.value1_4.pipe_to_base_r1_0 = params_0.agx_0.pipe_to_base_r1_0;
-    _S419.value1_4.pipe_to_base_r2_0 = params_0.agx_0.pipe_to_base_r2_0;
-    _S419.value1_4.base_to_rendering_r0_0 = params_0.agx_0.base_to_rendering_r0_0;
-    _S419.value1_4.base_to_rendering_r1_0 = params_0.agx_0.base_to_rendering_r1_0;
-    _S419.value1_4.base_to_rendering_r2_0 = params_0.agx_0.base_to_rendering_r2_0;
-    _S419.value1_4.rendering_to_pipe_r0_0 = params_0.agx_0.rendering_to_pipe_r0_0;
-    _S419.value1_4.rendering_to_pipe_r1_0 = params_0.agx_0.rendering_to_pipe_r1_0;
-    _S419.value1_4.rendering_to_pipe_r2_0 = params_0.agx_0.rendering_to_pipe_r2_0;
-    _S419.value1_4.rendering_luminance_0 = params_0.agx_0.rendering_luminance_0;
-    _S419.value1_4.black_ev_0 = params_0.agx_0.black_ev_0;
-    _S419.value1_4.range_ev_0 = params_0.agx_0.range_ev_0;
-    _S419.value1_4.gamma_0 = params_0.agx_0.gamma_0;
-    _S419.value1_4.slope_0 = params_0.agx_0.slope_0;
-    _S419.value1_4.intercept_0 = params_0.agx_0.intercept_0;
-    _S419.value1_4.target_black_0 = params_0.agx_0.target_black_0;
-    _S419.value1_4.target_white_0 = params_0.agx_0.target_white_0;
-    _S419.value1_4._pad0_0 = params_0.agx_0._pad0_0;
-    _S419.value1_4.toe_transition_x_0 = params_0.agx_0.toe_transition_x_0;
-    _S419.value1_4.toe_transition_y_0 = params_0.agx_0.toe_transition_y_0;
-    _S419.value1_4.toe_scale_0 = params_0.agx_0.toe_scale_0;
-    _S419.value1_4.toe_power_0 = params_0.agx_0.toe_power_0;
-    _S419.value1_4.toe_fallback_coefficient_0 = params_0.agx_0.toe_fallback_coefficient_0;
-    _S419.value1_4.toe_fallback_power_0 = params_0.agx_0.toe_fallback_power_0;
-    _S419.value1_4.toe_fallback_0 = params_0.agx_0.toe_fallback_0;
-    _S419.value1_4._pad1_0 = params_0.agx_0._pad1_0;
-    _S419.value1_4.shoulder_transition_x_0 = params_0.agx_0.shoulder_transition_x_0;
-    _S419.value1_4.shoulder_transition_y_0 = params_0.agx_0.shoulder_transition_y_0;
-    _S419.value1_4.shoulder_scale_0 = params_0.agx_0.shoulder_scale_0;
-    _S419.value1_4.shoulder_power_0 = params_0.agx_0.shoulder_power_0;
-    _S419.value1_4.shoulder_fallback_coefficient_0 = params_0.agx_0.shoulder_fallback_coefficient_0;
-    _S419.value1_4.shoulder_fallback_power_0 = params_0.agx_0.shoulder_fallback_power_0;
-    _S419.value1_4.shoulder_fallback_0 = params_0.agx_0.shoulder_fallback_0;
-    _S419.value1_4._pad2_0 = params_0.agx_0._pad2_0;
-    _S419.value1_4.look_slope_0 = params_0.agx_0.look_slope_0;
-    _S419.value1_4.look_lift_0 = params_0.agx_0.look_lift_0;
-    _S419.value1_4.look_power_0 = params_0.agx_0.look_power_0;
-    _S419.value1_4.look_saturation_0 = params_0.agx_0.look_saturation_0;
-    _S419.value1_4.look_hue_mix_0 = params_0.agx_0.look_hue_mix_0;
-    _S419.value1_4._pad3_0 = params_0.agx_0._pad3_0;
-    _S419.value1_4._pad4_0 = params_0.agx_0._pad4_0;
-    _S419.value1_4._pad5_0 = params_0.agx_0._pad5_0;
-    _S419.value2_3 = (*_S417).primal_0;
-    var _S420 : s_bwdCallableCtx_agx_0 = s_bwdCallableCtx_agx_0( _S419 );
-    var _S421 : AgxLook_0 = (*_S417).differential_0;
-    s_bwdProp_agx_0(_S420, &(_S421), _S418);
-    (*_S417).differential_0 = _S421;
+    return min(u32(clamp(encoded_0 * 256.0f, 0.0f, 255.0f)), u32(255));
+}
+
+@compute
+@workgroup_size(16, 16, 1)
+fn input_histogram(@builtin(workgroup_id) group_0 : vec3<u32>, @builtin(local_invocation_id) local_0 : vec3<u32>, @builtin(local_invocation_index) index_0 : u32)
+{
+    atomicStore(&(shared_counts_0[index_0]), u32(0));
+    workgroupBarrier();
+    var _S417 : u32 = params_0.agx_0.input_width_0;
+    var _S418 : u32 = params_0.agx_0.input_height_0;
+    var _S419 : vec2<u32> = group_0.xy * vec2<u32>(u32(64)) + local_0.xy;
+    var by_0 : u32 = u32(0);
+    loop
+    {
+        if((by_0 < u32(4)))
+        {
+        }
+        else
+        {
+            break;
+        }
+        var bx_0 : u32 = u32(0);
+        loop
+        {
+            if((bx_0 < u32(4)))
+            {
+            }
+            else
+            {
+                break;
+            }
+            var at_0 : vec2<u32> = _S419 + vec2<u32>(bx_0, by_0) * vec2<u32>(u32(16));
+            var _S420 : u32 = at_0.x;
+            var _S421 : bool;
+            if((_S420 < _S417))
+            {
+                _S421 = ((at_0.y) < _S418);
+            }
+            else
+            {
+                _S421 = false;
+            }
+            if(_S421)
+            {
+                var _S422 : vec3<f32> = agx_rendering_1(input_0[at_0.y * _S417 + _S420].xyz);
+                var _S423 : u32 = atomicAdd(&(shared_counts_0[histogram_bin_0(log_encode_1(_S422.x))]), u32(1));
+                var _S424 : u32 = atomicAdd(&(shared_counts_0[histogram_bin_0(log_encode_1(_S422.y))]), u32(1));
+                var _S425 : u32 = atomicAdd(&(shared_counts_0[histogram_bin_0(log_encode_1(_S422.z))]), u32(1));
+            }
+            bx_0 = bx_0 + u32(1);
+        }
+        by_0 = by_0 + u32(1);
+    }
+    workgroupBarrier();
+    var count_0 : u32 = atomicLoad(&(shared_counts_0[index_0]));
+    if(count_0 != u32(0))
+    {
+        var _S426 : u32 = atomicAdd(&(counts_0[index_0]), count_0);
+    }
+    return;
+}
+
+fn _S427( _S428 : vec3<f32>,  _S429 : ptr<function, DiffPair_AgxLook_0>,  _S430 : vec3<f32>)
+{
+    var _S431 : s_paramCtx_s_bwdCallableCtx_agx_0;
+    _S431.value0_22 = _S428;
+    _S431.value1_4.pipe_to_base_r0_0 = params_0.agx_0.pipe_to_base_r0_0;
+    _S431.value1_4.pipe_to_base_r1_0 = params_0.agx_0.pipe_to_base_r1_0;
+    _S431.value1_4.pipe_to_base_r2_0 = params_0.agx_0.pipe_to_base_r2_0;
+    _S431.value1_4.base_to_rendering_r0_0 = params_0.agx_0.base_to_rendering_r0_0;
+    _S431.value1_4.base_to_rendering_r1_0 = params_0.agx_0.base_to_rendering_r1_0;
+    _S431.value1_4.base_to_rendering_r2_0 = params_0.agx_0.base_to_rendering_r2_0;
+    _S431.value1_4.rendering_to_pipe_r0_0 = params_0.agx_0.rendering_to_pipe_r0_0;
+    _S431.value1_4.rendering_to_pipe_r1_0 = params_0.agx_0.rendering_to_pipe_r1_0;
+    _S431.value1_4.rendering_to_pipe_r2_0 = params_0.agx_0.rendering_to_pipe_r2_0;
+    _S431.value1_4.rendering_luminance_0 = params_0.agx_0.rendering_luminance_0;
+    _S431.value1_4.black_ev_0 = params_0.agx_0.black_ev_0;
+    _S431.value1_4.range_ev_0 = params_0.agx_0.range_ev_0;
+    _S431.value1_4.gamma_0 = params_0.agx_0.gamma_0;
+    _S431.value1_4.slope_0 = params_0.agx_0.slope_0;
+    _S431.value1_4.intercept_0 = params_0.agx_0.intercept_0;
+    _S431.value1_4.target_black_0 = params_0.agx_0.target_black_0;
+    _S431.value1_4.target_white_0 = params_0.agx_0.target_white_0;
+    _S431.value1_4._pad0_0 = params_0.agx_0._pad0_0;
+    _S431.value1_4.toe_transition_x_0 = params_0.agx_0.toe_transition_x_0;
+    _S431.value1_4.toe_transition_y_0 = params_0.agx_0.toe_transition_y_0;
+    _S431.value1_4.toe_scale_0 = params_0.agx_0.toe_scale_0;
+    _S431.value1_4.toe_power_0 = params_0.agx_0.toe_power_0;
+    _S431.value1_4.toe_fallback_coefficient_0 = params_0.agx_0.toe_fallback_coefficient_0;
+    _S431.value1_4.toe_fallback_power_0 = params_0.agx_0.toe_fallback_power_0;
+    _S431.value1_4.toe_fallback_0 = params_0.agx_0.toe_fallback_0;
+    _S431.value1_4._pad1_0 = params_0.agx_0._pad1_0;
+    _S431.value1_4.shoulder_transition_x_0 = params_0.agx_0.shoulder_transition_x_0;
+    _S431.value1_4.shoulder_transition_y_0 = params_0.agx_0.shoulder_transition_y_0;
+    _S431.value1_4.shoulder_scale_0 = params_0.agx_0.shoulder_scale_0;
+    _S431.value1_4.shoulder_power_0 = params_0.agx_0.shoulder_power_0;
+    _S431.value1_4.shoulder_fallback_coefficient_0 = params_0.agx_0.shoulder_fallback_coefficient_0;
+    _S431.value1_4.shoulder_fallback_power_0 = params_0.agx_0.shoulder_fallback_power_0;
+    _S431.value1_4.shoulder_fallback_0 = params_0.agx_0.shoulder_fallback_0;
+    _S431.value1_4._pad2_0 = params_0.agx_0._pad2_0;
+    _S431.value1_4.look_slope_0 = params_0.agx_0.look_slope_0;
+    _S431.value1_4.look_lift_0 = params_0.agx_0.look_lift_0;
+    _S431.value1_4.look_power_0 = params_0.agx_0.look_power_0;
+    _S431.value1_4.look_saturation_0 = params_0.agx_0.look_saturation_0;
+    _S431.value1_4.look_hue_mix_0 = params_0.agx_0.look_hue_mix_0;
+    _S431.value1_4.input_width_0 = params_0.agx_0.input_width_0;
+    _S431.value1_4.input_height_0 = params_0.agx_0.input_height_0;
+    _S431.value1_4._pad3_0 = params_0.agx_0._pad3_0;
+    _S431.value2_3 = (*_S429).primal_0;
+    var _S432 : s_bwdCallableCtx_agx_0 = s_bwdCallableCtx_agx_0( _S431 );
+    var _S433 : AgxLook_0 = (*_S429).differential_0;
+    s_bwdProp_agx_0(_S432, &(_S433), _S430);
+    (*_S429).differential_0 = _S433;
     return;
 }
 
@@ -2267,70 +2346,70 @@ fn _S415( _S416 : vec3<f32>,  _S417 : ptr<function, DiffPair_AgxLook_0>,  _S418 
 @workgroup_size(16, 16, 1)
 fn agx_backward(@builtin(global_invocation_id) id_1 : vec3<u32>)
 {
-    var _S422 : u32 = id_1.x;
-    var _S423 : bool;
-    if((_S422 >= (params_0.pass_0.width_0)))
+    var _S434 : u32 = id_1.x;
+    var _S435 : bool;
+    if((_S434 >= (params_0.pass_0.width_0)))
     {
-        _S423 = true;
+        _S435 = true;
     }
     else
     {
-        _S423 = ((id_1.y) >= (params_0.pass_0.height_0));
+        _S435 = ((id_1.y) >= (params_0.pass_0.height_0));
     }
-    if(_S423)
+    if(_S435)
     {
         return;
     }
-    var i_1 : u32 = id_1.y * params_0.pass_0.width_0 + _S422;
-    var _S424 : AgxLook_0 = AgxLook_x24_syn_dzero_0();
+    var i_1 : u32 = id_1.y * params_0.pass_0.width_0 + _S434;
+    var _S436 : AgxLook_0 = AgxLook_x24_syn_dzero_0();
     var look_2 : DiffPair_AgxLook_0;
     look_2.primal_0 = agx_look_0();
-    look_2.differential_0 = _S424;
-    _S415(input_0[i_1].xyz, &(look_2), derivative_in_0[i_1].xyz);
+    look_2.differential_0 = _S436;
+    _S427(input_0[i_1].xyz, &(look_2), derivative_in_0[i_1].xyz);
     derivative_out_0[i_1] = vec4<f32>(look_2.differential_0.slope_1, look_2.differential_0.power_0, look_2.differential_0.saturation_0, look_2.differential_0.hue_mix_0);
     return;
 }
 
-fn s_fwd_agx_0( _S425 : vec3<f32>,  _S426 : DiffPair_AgxLook_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
+fn s_fwd_agx_0( _S437 : vec3<f32>,  _S438 : DiffPair_AgxLook_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
 {
-    var _S427 : vec4<f32> = agx_tone_curve_1(_S425);
-    var _S428 : vec3<f32> = vec3<f32>(0.0f);
-    var _S429 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S427.xyz, _S428 );
-    var _S430 : DiffPair_AgxLook_0 = DiffPair_AgxLook_0( _S426.primal_0, _S426.differential_0 );
-    var _S431 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_apply_look_0(_S429, params_0.agx_0.rendering_luminance_0.xyz, _S430);
-    var _S432 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S431.primal_0, _S431.differential_0 );
-    var _S433 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(0.0f), _S428 );
-    var _S434 : DiffPair_vectorx3Cfloatx2C3x3E_0 = _d_max_vector_1(_S432, _S433);
-    var _S435 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S434.primal_0, _S434.differential_0 );
-    var _S436 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(params_0.agx_0.gamma_0), _S428 );
-    var _S437 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_pow0_0(_S435, _S436);
-    var _S438 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S437.primal_0, _S437.differential_0 );
-    var _S439 : DiffPair_float_0 = DiffPair_float_0( _S426.primal_0.hue_mix_0, _S426.differential_0.hue_mix_0 );
-    var _S440 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_restore_hue_0(_S438, _S427.w, _S439);
+    var _S439 : vec4<f32> = agx_tone_curve_1(_S437);
+    var _S440 : vec3<f32> = vec3<f32>(0.0f);
+    var _S441 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S439.xyz, _S440 );
+    var _S442 : DiffPair_AgxLook_0 = DiffPair_AgxLook_0( _S438.primal_0, _S438.differential_0 );
+    var _S443 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_apply_look_0(_S441, params_0.agx_0.rendering_luminance_0.xyz, _S442);
+    var _S444 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S443.primal_0, _S443.differential_0 );
+    var _S445 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(0.0f), _S440 );
+    var _S446 : DiffPair_vectorx3Cfloatx2C3x3E_0 = _d_max_vector_1(_S444, _S445);
+    var _S447 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S446.primal_0, _S446.differential_0 );
+    var _S448 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(params_0.agx_0.gamma_0), _S440 );
+    var _S449 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_pow0_0(_S447, _S448);
+    var _S450 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S449.primal_0, _S449.differential_0 );
+    var _S451 : DiffPair_float_0 = DiffPair_float_0( _S438.primal_0.hue_mix_0, _S438.differential_0.hue_mix_0 );
+    var _S452 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_restore_hue_0(_S450, _S439.w, _S451);
     var rendering_to_pipe_0 : mat3x3<f32> = mat3x3<f32>(params_0.agx_0.rendering_to_pipe_r0_0.xyz, params_0.agx_0.rendering_to_pipe_r1_0.xyz, params_0.agx_0.rendering_to_pipe_r2_0.xyz);
-    var _S441 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( (((_S440.primal_0) * (rendering_to_pipe_0))), (((_S440.primal_0) * (mat3x3<f32>(_S428, _S428, _S428)))) + (((_S440.differential_0) * (rendering_to_pipe_0))) );
-    return _S441;
+    var _S453 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( (((_S452.primal_0) * (rendering_to_pipe_0))), (((_S452.primal_0) * (mat3x3<f32>(_S440, _S440, _S440)))) + (((_S452.differential_0) * (rendering_to_pipe_0))) );
+    return _S453;
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn agx_forward_diff(@builtin(global_invocation_id) id_2 : vec3<u32>)
 {
-    var _S442 : u32 = id_2.x;
-    var _S443 : bool;
-    if((_S442 >= (params_0.pass_0.width_0)))
+    var _S454 : u32 = id_2.x;
+    var _S455 : bool;
+    if((_S454 >= (params_0.pass_0.width_0)))
     {
-        _S443 = true;
+        _S455 = true;
     }
     else
     {
-        _S443 = ((id_2.y) >= (params_0.pass_0.height_0));
+        _S455 = ((id_2.y) >= (params_0.pass_0.height_0));
     }
-    if(_S443)
+    if(_S455)
     {
         return;
     }
-    var i_2 : u32 = id_2.y * params_0.pass_0.width_0 + _S442;
+    var i_2 : u32 = id_2.y * params_0.pass_0.width_0 + _S454;
     var v_7 : vec4<f32> = derivative_in_0[i_2];
     var direction_0 : AgxLook_0;
     direction_0.slope_1 = v_7.x;
@@ -2338,8 +2417,8 @@ fn agx_forward_diff(@builtin(global_invocation_id) id_2 : vec3<u32>)
     direction_0.power_0 = v_7.y;
     direction_0.saturation_0 = v_7.z;
     direction_0.hue_mix_0 = v_7.w;
-    var _S444 : DiffPair_AgxLook_0 = DiffPair_AgxLook_0( agx_look_0(), direction_0 );
-    derivative_out_0[i_2] = vec4<f32>(s_fwd_agx_0(input_0[i_2].xyz, _S444).differential_0, 0.0f);
+    var _S456 : DiffPair_AgxLook_0 = DiffPair_AgxLook_0( agx_look_0(), direction_0 );
+    derivative_out_0[i_2] = vec4<f32>(s_fwd_agx_0(input_0[i_2].xyz, _S456).differential_0, 0.0f);
     return;
 }
 

@@ -217,8 +217,9 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the two tabs, the rows moved, renamed, grouped and ordered, Colour adjustments drawn inverted, Match Exposure in ⋯, the ids renamed (decision 136), the words in the four languages.
   - [x] 3. Colour style: a preset row over darktable's primaries presets, with Custom, tested against darktable's preset values.
-  - [x] 4. The read-only strip: the curve as the operation renders it from Black point to White point, the subject and where the straight part ends, from the tool's values alone.
+  - [x] 4. The read-only strip: the curve as the operation renders it from Black point to White point, the subject and where the straight part ends, from the tool's values.
   - [x] 5. The per-colour tracks painted as darktable paints them.
+  - [x] 6. The photo's light behind the strip: `agx`'s `input_histogram` readout (decision 19), each channel as the curve reads it.
 - [ ] Tone mapping: one tool with a Method row, the tone mappers its methods, AgX the first (decision 142; [tools/README.md](tools/README.md#tone-mappers)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The tool: `tone_mapping` in place of `agx`, its Method row a segmented choice of one segment, AgX, `method` a control of the tool alone binding no parameter, AgX's ids under the prefix `agx_`, the words in the four languages, the workspaces' lists and the tests.

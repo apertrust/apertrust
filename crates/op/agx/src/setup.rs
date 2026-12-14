@@ -27,7 +27,7 @@
     reason = "constants are copied digit for digit from darktable"
 )]
 
-use apertrust_plugin::NotPorted;
+use apertrust_plugin::{Binding, Histogram, NotPorted, Pass, PassKind, ReadoutPass, Resource};
 
 pub use apertrust_color::agx_curve::{Curve, Segment};
 use apertrust_color::agx_curve::{CurveSettings, DEFAULT_GAMMA, EPSILON};
@@ -369,6 +369,92 @@ impl Prepared {
         debug_assert_eq!(out.0.len(), PARAMS_SIZE);
         out.0
     }
+}
+
+/// The readout of the curve's input, by its id: the histogram AgX's strip draws behind the
+/// curve (decision 19).
+pub const INPUT_HISTOGRAM: &str = "input_histogram";
+/// Its bins over the curve's input, from 0 at the black point to 1 at the white point, as
+/// `HISTOGRAM_BINS` in the kernel.
+pub const HISTOGRAM_BINS: usize = 256;
+/// The pixels across and down one invocation of its count, as `COUNT_BLOCK` in the kernel.
+const COUNT_BLOCK: u32 = 4;
+
+impl Prepared {
+    /// The readout's pass (decision 19): `input_histogram`, each channel of the rendering
+    /// space as the curve reads it, log-encoded from 0 at the black point to 1 at the white
+    /// point, counted into [`HISTOGRAM_BINS`] bins, 4 × 4 pixels an invocation over the
+    /// whole input, `input` wide and high, with [`Self::readout_params`], so the look and
+    /// the curve's shape leave its key alone.
+    pub fn readouts(&self, input: [u32; 2]) -> Vec<ReadoutPass> {
+        let [width, height] = input;
+        let bindings = [
+            (0, Resource::Input),
+            (2, Resource::Uniforms),
+            (10, Resource::Readout),
+        ];
+        vec![ReadoutPass {
+            id: INPUT_HISTOGRAM,
+            pass: Pass {
+                entry_point: INPUT_HISTOGRAM,
+                kind: PassKind::PerPixel,
+                params: self.readout_params(input),
+                tables: Vec::new(),
+                bindings: (bindings.iter())
+                    .map(|&(binding, resource)| Binding::new(binding, resource))
+                    .collect(),
+                size: Some([width.div_ceil(COUNT_BLOCK), height.div_ceil(COUNT_BLOCK)]),
+                strips: None,
+            },
+            words: HISTOGRAM_BINS as u32,
+        }]
+    }
+
+    /// `AgxParams` as the readout reads it: the matrices into the rendering space, the log
+    /// encoding and the input's size, `input`, zeros elsewhere.
+    pub fn readout_params(&self, input: [u32; 2]) -> Vec<u8> {
+        let mut out = Uniform::default();
+        let m = &self.matrices;
+        for matrix in [m.pipe_to_base, m.base_to_rendering] {
+            let matrix: Mat3 = color::to_f32(matrix);
+            for row in matrix {
+                out.vec4([row[0], row[1], row[2], 0.0]);
+            }
+        }
+        // The matrix back to working RGB and the luminance row.
+        for _ in 0..4 {
+            out.vec4([0.0; 4]);
+        }
+        out.vec4([self.curve.black_ev, self.curve.range_ev, 0.0, 0.0]);
+        // The curve's line, toe and shoulder, and the look.
+        for _ in 0..6 {
+            out.vec4([0.0; 4]);
+        }
+        out.f32(0.0);
+        out.u32(input[0]);
+        out.u32(input[1]);
+        out.f32(0.0);
+        debug_assert_eq!(out.0.len(), PARAMS_SIZE);
+        out.0
+    }
+}
+
+/// `input_histogram`'s counts decoded: its one channel, a pixel's three channels each in
+/// its bin, darkest first, each bin's centre from `0.5 / 256` to `255.5 / 256` of the
+/// curve's input, the ends holding what lies beyond the black and white points; the pixels
+/// counted, a third of the counts; no percentiles. `None` for counts of another size.
+pub fn input_histogram(counts: &[u32]) -> Option<Histogram> {
+    if counts.len() != HISTOGRAM_BINS {
+        return None;
+    }
+    let counted: u64 = counts.iter().map(|&count| u64::from(count)).sum();
+    let half = 0.5 / HISTOGRAM_BINS as f32;
+    Some(Histogram {
+        range: [half, 1.0 - half],
+        channels: vec![counts.to_vec()],
+        pixels: counted / 3,
+        percentiles: Vec::new(),
+    })
 }
 
 #[derive(Default)]

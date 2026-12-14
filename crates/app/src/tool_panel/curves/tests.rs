@@ -29,6 +29,7 @@ use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::colour_equalizer::ColourEqualizer;
 use apertrust_tools::processing::curves::{self, Curves};
 use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
+use apertrust_tools::processing::tone_mapping::{self, ToneMapping};
 use apertrust_tools::{ProcessingDefinition, ProcessingTool, testing};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme, theme};
@@ -729,6 +730,44 @@ fn the_zones_tab_draws_the_zones_histogram_alone() {
         said.starts_with("The photo's highlights go past the +0 EV band"),
         "{said}"
     );
+}
+
+/// Whether the frame drawn last fills a histogram inside `area`, in the graphs' histogram
+/// colour.
+fn histogram_inside(harness: &Harness<'_, Panel>, area: egui::Rect) -> bool {
+    let colour = theme(&harness.ctx).colors.graph_histogram;
+    harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, egui::Shape::Mesh(mesh)
+            if !mesh.vertices.is_empty()
+                && mesh.vertices.iter().all(|v| v.color == colour)
+                && area.expand(0.5).contains_rect(mesh.calc_bounds()))
+    })
+}
+
+/// AgX's strip draws the histogram of what its curve reads behind the curve once the
+/// session has measured it, and the strip alone before.
+#[test]
+fn agx_s_strip_draws_the_photo_s_light_behind_its_curve() {
+    const STRIP: &str = "Tone mapping, graph of the tone curve";
+    let mut harness = panel(&ToneMapping, untouched(&ToneMapping));
+    harness.run();
+    let strip = harness.get_by_label(STRIP).rect();
+    assert!(!histogram_inside(&harness, strip), "no reading yet");
+    let bins: Vec<u32> = (0..256).map(|k| 10 + k % 7).collect();
+    (harness.state_mut().readouts).receive(ReadoutReading {
+        tool: "tone_mapping".to_owned(),
+        readout: tone_mapping::INPUT_HISTOGRAM.to_owned(),
+        through: 1,
+        value: Some(ReadoutValue::Histogram(Histogram {
+            range: [0.5 / 256.0, 255.5 / 256.0],
+            channels: vec![bins],
+            pixels: 900,
+            percentiles: Vec::new(),
+        })),
+    });
+    harness.run();
+    let strip = harness.get_by_label(STRIP).rect();
+    assert!(histogram_inside(&harness, strip));
 }
 
 /// Fit zones runs once the zones' reading has come: drawn disabled before it, and pressed

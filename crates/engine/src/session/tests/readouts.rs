@@ -19,10 +19,11 @@
 
 use apertrust_plugin::ReadoutValue;
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
+use apertrust_tools::processing::tone_mapping::ToneMapping;
 
 use super::*;
 
-static TOOLS: [&dyn ProcessingTool; 2] = [&Sample, &ToneEqualizer];
+static TOOLS: [&dyn ProcessingTool; 3] = [&Sample, &ToneEqualizer, &ToneMapping];
 
 /// The tone equalizer's mask histogram.
 fn mask_histogram() -> Command {
@@ -101,6 +102,34 @@ fn none_while_its_tool_is_untouched_and_nothing_counted_until_asked() {
 }
 
 const BAND: &str = "ev_minus_4";
+
+/// Tone mapping's histogram of what AgX's curve reads, which every photo runs: asked with
+/// the tool untouched, counted at once, the frame's pixels in its 256 bins, three counts a
+/// pixel.
+#[test]
+fn tone_mapping_s_histogram_counts_the_frame_with_the_tool_untouched() {
+    let path = scratch("readouts-tone-mapping");
+    let mut driven = Driven::new(&TOOLS);
+    let events = driven.open(&path);
+    let pixels = frame_size(&events);
+    driven.run([Command::Readouts(vec![ReadoutId {
+        tool: "tone_mapping".to_owned(),
+        readout: "input_histogram".to_owned(),
+    }])]);
+    let readings = driven.readout_readings();
+    let [reading] = &readings[..] else {
+        panic!("{readings:?}");
+    };
+    let Some(ReadoutValue::Histogram(histogram)) = &reading.value else {
+        panic!("{reading:?}");
+    };
+    assert_eq!(histogram.pixels, pixels);
+    let bins = &histogram.channels[0];
+    assert_eq!(bins.len(), 256);
+    let counted: u64 = bins.iter().map(|&count| u64::from(count)).sum();
+    assert_eq!(counted, 3 * pixels);
+    remove(&path);
+}
 
 #[test]
 fn asked_it_counts_the_mask_once_and_again_only_as_its_key_changes() {

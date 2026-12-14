@@ -18,14 +18,18 @@
 //! draws it (`_agx_draw_curve`, `src/iop/agx.c`) in Apertrust's theme. The curve runs from
 //! the black point at the left to the white point at the right, its output from the foot to
 //! the top, in a box 130 high for every 296 wide, as the design draws it, with a centre
-//! cross behind it, the Curves graph's grid lines. On it, the subject and where the
-//! straight part ends at each side are dots, in the text's colour so that none reads as the
-//! warning's, and a side that has lost its S shape is drawn in the warning colour.
+//! cross behind it, the Curves graph's grid lines, and once the caller has one, the
+//! histogram of what the curve reads of the photo, filled as the tone equalizer's graph
+//! fills its histogram. On it, the subject and where the straight part ends at each side
+//! are dots, in the text's colour so that none reads as the warning's, and a side that has
+//! lost its S shape is drawn in the warning colour.
 //!
-//! It knows no tool: the caller gives the curve sampled and the marks as places.
+//! It knows no tool: the caller gives the curve sampled, the marks as places and the
+//! histogram's counts.
 
 use egui::{Painter, Pos2, Response, Sense, Shape, Stroke, Ui, pos2, vec2};
 
+use super::equalizer::fill_histogram;
 use crate::{Theme, theme};
 
 /// The box's height for each point of its width, the design's 130 for 296.
@@ -46,6 +50,7 @@ pub struct AgxCurve<'a> {
     subject: [f32; 2],
     shadows: CurveEnd,
     highlights: CurveEnd,
+    histogram: Option<(&'a [f32], [f32; 2])>,
 }
 
 impl<'a> AgxCurve<'a> {
@@ -66,7 +71,16 @@ impl<'a> AgxCurve<'a> {
             subject,
             shadows,
             highlights,
+            histogram: None,
         }
+    }
+
+    /// The histogram behind the curve: `bins`, counts evenly spaced over `range`, the
+    /// curve's inputs of the first and the last, the ends holding what lies beyond; none,
+    /// as until the engine has measured the photo, draws the strip without one.
+    pub fn histogram(mut self, bins: &'a [f32], range: [f32; 2]) -> Self {
+        self.histogram = Some((bins, range));
+        self
     }
 
     /// Draws it. It takes no input: the response is for a tooltip.
@@ -89,6 +103,11 @@ impl<'a> AgxCurve<'a> {
                 plot.bottom() - y * plot.height(),
             )
         };
+        if let Some(histogram) = self.histogram {
+            let across = |x: f32| place(x, 0.0).x;
+            let colour = t.colors.graph_histogram;
+            fill_histogram(&painter, plot, histogram, &across, colour);
+        }
         self.paint_curve(&painter, &t, &place);
         self.paint_marks(&painter, &t, &place);
         response

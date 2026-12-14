@@ -266,8 +266,8 @@ pub struct ProcessingDefinition {
     /// Readouts), each a readout of one of its operations, its id unique: a client asks
     /// for it by the tool, while a row drawing it shows, and the session resolves it to the
     /// instance the tool's binding plans. [`crate::check::accept`] holds each to its
-    /// operation's manifest. The Tone equalizer's `mask_histogram`; none for every other
-    /// tool.
+    /// operation's manifest. The Tone equalizer's `mask_histogram` and Tone mapping's
+    /// `input_histogram`; none for every other tool.
     pub readouts: &'static [OperationReadout],
 }
 
