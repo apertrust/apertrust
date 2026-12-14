@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Apertrust 0.1.0">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:apertrust="https://apertrust.org/ns/xmp/"
+    xmlns:control="https://apertrust.org/ns/xmp/control/"
+    apertrust:preset="1"
+    apertrust:name="Natural colour">
+   <apertrust:tools>
+    <rdf:Seq>
+     <rdf:li>
+      <rdf:Description
+        apertrust:tool="colour_balance"
+        apertrust:toolVersion="2"
+        apertrust:enabled="true"
+        control:hue_shift="0"
+        control:vibrance="0"
+        control:contrast="0"
+        control:chroma="0"
+        control:chroma_shadows="0"
+        control:chroma_mid_tones="0"
+        control:chroma_highlights="0"
+        control:saturation="20"
+        control:saturation_shadows="30.000002"
+        control:saturation_mid_tones="0"
+        control:saturation_highlights="-50"
+        control:brightness="0"
+        control:brightness_shadows="0"
+        control:brightness_mid_tones="0"
+        control:brightness_highlights="0"
+        control:global_luminance="0"
+        control:global_hue="0"
+        control:global_chroma="0"
+        control:shadows_luminance="0"
+        control:shadows_hue="0"
+        control:shadows_chroma="0"
+        control:highlights_luminance="0"
+        control:highlights_hue="0"
+        control:highlights_chroma="0"
+        control:mid_tones_luminance="0"
+        control:mid_tones_hue="0"
+        control:mid_tones_chroma="0"
+        control:saturation_formula="ucs_22"
+        control:shadows_fall_off="100"
+        control:mid_tones_centre="18.45"
+        control:highlights_fall_off="100"
+        control:white_point="0"
+        control:contrast_pivot="18.45"/>
+     </rdf:li>
+    </rdf:Seq>
+   </apertrust:tools>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>

@@ -584,7 +584,7 @@ fn the_built_in_presets_are_export_s_two_written_in_the_one_layout() {
     };
     assert_eq!(setting(0, "export.size.width").as_deref(), Some("2048"));
     assert_eq!(setting(1, "export.size.width").as_deref(), Some("0"));
-    assert!(presets::builtins("exposure").is_empty());
+    assert!(presets::builtins("crop").is_empty());
 }
 
 /// The Metadata tool's three, views of its rows and groups (decision 110), each in the one
@@ -606,6 +606,46 @@ fn the_metadata_tool_s_built_in_presets_are_its_three_views() {
     let open = (builtins[0].1.settings.iter()).find(|(key, _)| key == "metadata.open");
     let open = open.map(|(_, value)| value.as_str());
     assert_eq!(open, Some("basic exposure lens content"));
+}
+
+/// The processing tools' built-in presets, darktable's: each one tool's entry with nothing a
+/// write would drop, in the one layout, in its tool's order, and its British English name.
+/// The app's tests hold their values to darktable's.
+#[test]
+fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
+    let expected: [(&str, &[(&str, &str)]); 3] = [
+        (
+            "exposure",
+            &[("magic-lantern-defaults", "Magic Lantern defaults")],
+        ),
+        ("vignette", &[("lomo", "Lomo")]),
+        (
+            "colour_balance",
+            &[
+                ("standard-colour", "Standard colour"),
+                ("natural-colour", "Natural colour"),
+                ("vibrant-colour", "Vibrant colour"),
+                ("legacy-colour", "Legacy colour"),
+            ],
+        ),
+    ];
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/presets");
+    for (tool, presets) in expected {
+        let builtins = presets::builtins(tool);
+        let read: Vec<(&str, &str)> = (builtins.iter())
+            .map(|(id, stored)| (*id, stored.name.as_str()))
+            .collect();
+        assert_eq!(read, presets, "{tool}");
+        for (id, stored) in &builtins {
+            assert_eq!(stored.kind, Kind::Preset, "{id}");
+            assert_eq!(stored.entries.len(), 1, "{id}");
+            assert!(stored.settings_tool.is_none(), "{id}");
+            assert_eq!(stored.newer(), None, "{id}");
+            let path = data.join(tool).join(format!("{id}.appreset"));
+            let text = std::fs::read_to_string(path).unwrap();
+            assert_eq!(stored.to_xml("0.1.0"), text, "{id}");
+        }
+    }
 }
 
 /// The built-in styles: eight, in their order, each a style of one tool's entry with

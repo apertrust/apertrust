@@ -1,7 +1,8 @@
 // Apertrust, a free, non-destructive, cross-platform raw photo editor
 // Copyright (C) 2026  Apertrust developers
 // Copyright (C) 2010-2026  darktable developers (ported from src/iop/channelmixerrgb.c,
-// src/iop/colorbalancergb.c, src/iop/agx.c, src/iop/toneequal.c and src/iop/vignette.c)
+// src/iop/colorbalancergb.c, src/iop/agx.c, src/iop/toneequal.c, src/iop/vignette.c and
+// src/iop/exposure.c)
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -16,10 +17,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! darktable's presets the built-in styles are made from, as `init_presets` sets them at
-//! the reference release, in darktable's parameters, and each turned into the tool's
-//! controls by the tool's own tables, so a test holds every built-in style to its preset
-//! control by control.
+//! darktable's presets the built-in styles and the built-in presets are made from, as
+//! `init_presets` sets them at the reference release, in darktable's parameters, and each
+//! turned into the tool's controls by the tool's own tables, so a test holds every built-in
+//! style and every built-in preset to its darktable preset control by control.
 
 use apertrust_tools::processing::{colour_balance, tone_mapping};
 use apertrust_tools::{ControlValue, ProcessingTool, TOOLS};
@@ -33,9 +34,10 @@ pub enum Dt {
     Flag(bool),
 }
 
-/// One built-in style: its id, its tool's, and each parameter its darktable preset sets
-/// off the module's defaults, or that the photo moves (Colour calibration's light), as
-/// darktable's source computes it, in f32.
+/// One built-in style or preset: its id, its tool's, and each parameter its darktable
+/// preset sets, as darktable's source computes it, in f32: a style's, those off the
+/// module's defaults or that the photo moves (Colour calibration's light); a preset's,
+/// every one a control holds.
 pub struct Preset {
     pub id: &'static str,
     pub tool: &'static str,
@@ -160,6 +162,98 @@ pub fn presets() -> Vec<Preset> {
     ]
 }
 
+/// Exposure's magic lantern defaults (`exposure.c`, `init_presets`): automatic mode with
+/// darktable's deflicker defaults, and neither compensation.
+fn magic_lantern_defaults() -> Preset {
+    use Dt::{Choice, Flag, Number};
+    Preset {
+        id: "magic-lantern-defaults",
+        tool: "exposure",
+        params: vec![
+            ("mode", Choice("automatic")),
+            ("black", Number(0.0)),
+            ("exposure", Number(0.0)),
+            ("deflicker_percentile", Number(50.0)),
+            ("deflicker_target_level", Number(-4.0)),
+            ("compensate_exposure_bias", Flag(false)),
+            ("compensate_hilite_pres", Flag(false)),
+        ],
+    }
+}
+
+/// Vignetting's lomo as its preset sets every field (`vignette.c`, `init_presets`), but
+/// `unbound`, on, which no control holds.
+fn lomo_preset() -> Preset {
+    use Dt::{Choice, Flag, Number};
+    let mut preset = lomo();
+    preset.params.extend([
+        ("center_x", Number(0.0)),
+        ("center_y", Number(0.0)),
+        ("autoratio", Flag(false)),
+        ("whratio", Number(1.0)),
+        ("shape", Number(1.0)),
+        ("dithering", Choice("off")),
+    ]);
+    preset
+}
+
+/// Colour balance's basic colourfulness as its preset sets every field
+/// (`colorbalancergb.c`, `init_presets`): every field 0 but the fall-offs, 1, and the
+/// fulcrums, 0.1845, then the formula, global chroma and the saturations, global,
+/// shadows, mid-tones and highlights, the presets after the first carrying the one before.
+fn colourfulness_preset(
+    id: &'static str,
+    formula: &'static str,
+    chroma: f32,
+    saturation: [f32; 4],
+) -> Preset {
+    use Dt::{Choice, Number};
+    let set = [
+        ("chroma_global", chroma),
+        ("saturation_global", saturation[0]),
+        ("saturation_shadows", saturation[1]),
+        ("saturation_midtones", saturation[2]),
+        ("saturation_highlights", saturation[3]),
+    ];
+    let mut params: Vec<(&'static str, Dt)> = (colour_balance::PARAMETERS.iter())
+        .map(|p| {
+            let value = match p.param {
+                "shadows_weight" | "highlights_weight" => 1.0,
+                "mask_grey_fulcrum" | "grey_fulcrum" => 0.1845,
+                param => (set.iter())
+                    .find(|(name, _)| *name == param)
+                    .map_or(0.0, |(_, value)| *value),
+            };
+            (p.param, Number(value))
+        })
+        .collect();
+    params.push((colour_balance::FORMULA, Choice(formula)));
+    Preset {
+        id,
+        tool: "colour_balance",
+        params,
+    }
+}
+
+/// Every built-in preset's darktable preset, by tool in the library's order and each
+/// tool's in its list's: Exposure's, Vignetting's, then Colour balance's, gentle to
+/// strong, the legacy one last.
+pub fn builtins() -> Vec<Preset> {
+    vec![
+        magic_lantern_defaults(),
+        lomo_preset(),
+        colourfulness_preset("standard-colour", "ucs_22", 0.0, [0.2, 0.25, 0.0, -0.25]),
+        colourfulness_preset("natural-colour", "ucs_22", 0.0, [0.2, 0.30, 0.0, -0.5]),
+        colourfulness_preset("vibrant-colour", "ucs_22", 0.0, [0.2, 0.5, 0.0, -0.25]),
+        colourfulness_preset("legacy-colour", "jzazbz", 0.2, [0.0, 0.1, 0.05, -0.05]),
+    ]
+}
+
+/// A colour raw's own black, darktable's scene-referred default (`exposure.c`,
+/// `reload_defaults`), −2⁻¹², which Black level correction is an offset over: a preset's
+/// black is darktable's on a colour raw, the raws its automatic mode meters.
+pub const COLOUR_RAW_BLACK: f32 = -1.0 / 4096.0;
+
 /// The tool `id`.
 pub fn tool(id: &str) -> &'static dyn ProcessingTool {
     *(TOOLS.iter())
@@ -169,10 +263,16 @@ pub fn tool(id: &str) -> &'static dyn ProcessingTool {
 
 /// darktable's parameter `param` of the tool `tool` as the tool's control shows it, by the
 /// tool's own tables: Colour calibration's by `CAT` and `PARAMS`; Colour
-/// balance RGB's and AgX's numbers by their `PARAMETERS`' scale; the tone equalizer's and
-/// vignetting's by name, as they are.
+/// balance RGB's and AgX's numbers by their `PARAMETERS`' scale, Colour balance's formula
+/// by its option; Exposure's black as Black level correction, its offset over a colour
+/// raw's own black ([`COLOUR_RAW_BLACK`]), and its bias compensation as Undo exposure
+/// compensation; the tone equalizer's and vignetting's by name, as they are.
 pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlValue) {
     let definition = tool(tool_id).definition();
+    let offset = match (tool_id, param) {
+        ("exposure", "black") => COLOUR_RAW_BLACK,
+        _ => 0.0,
+    };
     let (control, factor) = match tool_id {
         "colour_calibration" => {
             use apertrust_tools::processing::colour_calibration::{CAT, PARAMS};
@@ -181,6 +281,7 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
                 .map(|(control, _)| *control);
             (mixer.unwrap_or(param), 1.0)
         }
+        "colour_balance" if param == colour_balance::FORMULA => (param, 1.0),
         "colour_balance" => {
             let found = (colour_balance::PARAMETERS.iter())
                 .find(|p| p.param == param)
@@ -193,11 +294,16 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
                 .expect("a parameter");
             (found.control, found.shown(1.0))
         }
+        "exposure" => match param {
+            "black" => ("black_level", 1.0),
+            "compensate_exposure_bias" => ("camera_bias", 1.0),
+            param => (param, 1.0),
+        },
         _ => (param, 1.0),
     };
     let found = definition.control(control).expect("a control");
     let value = match value {
-        Dt::Number(number) => ControlValue::Number(number * factor),
+        Dt::Number(number) => ControlValue::Number(number * factor - offset),
         Dt::Flag(flag) => ControlValue::Bool(flag),
         Dt::Choice(option) => {
             let apertrust_tools::ControlKind::Choice { options, .. } = found.kind else {

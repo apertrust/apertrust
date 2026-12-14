@@ -161,6 +161,12 @@ presets-name-empty = Preset musi mieć nazwę
 presets-name-taken = Narzędzie { $tool } ma już preset o tej nazwie
 preset-export-for-sharing = Do udostępniania
 preset-export-full-size-jpeg = JPEG w pełnym rozmiarze
+preset-exposure-magic-lantern-defaults = Domyślne wartości Magic Lantern
+preset-vignette-lomo = Lomo
+preset-colour_balance-standard-colour = Standardowe kolory
+preset-colour_balance-natural-colour = Naturalne kolory
+preset-colour_balance-vibrant-colour = Żywe kolory
+preset-colour_balance-legacy-colour = Kolory starszej wersji
 
 ## Tworzenie stylu
 

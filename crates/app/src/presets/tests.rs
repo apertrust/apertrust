@@ -538,3 +538,5 @@ fn presets_in_the_dark_theme() {
 fn presets_in_the_light_theme() {
     photograph(Builtin::Light, "presets-light");
 }
+
+mod builtins;

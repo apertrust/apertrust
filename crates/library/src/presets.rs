@@ -51,8 +51,9 @@
 //! Metadata tool's rows and groups, whose ids are snake_case; a value the tool's settings
 //! do not declare, as its `metadata.shown_only`, is the tool's own to read.
 //!
-//! The built-in presets, Export's For sharing and Full size JPEG and the Metadata tool's
-//! Essentials, Everything and IPTC for agencies, are the repository's
+//! The built-in presets, Export's For sharing and Full size JPEG, the Metadata tool's
+//! Essentials, Everything and IPTC for agencies, and darktable's presets of Exposure,
+//! Vignetting and Colour balance, are the repository's
 //! `data/presets/<tool>/<id>.appreset`, and the built-in styles its
 //! `data/styles/<id>.apstyle`, embedded here, the one crate that parses them (decision
 //! 45), so the app and the CLI both have them ([`builtins`], [`builtin_styles`]); they are
@@ -96,44 +97,40 @@ struct Builtin {
     text: &'static str,
 }
 
+/// A preset built in for a tool, `data/presets/<tool>/<id>.appreset`.
+macro_rules! preset {
+    ($tool:literal, $id:literal) => {
+        (
+            $tool,
+            Builtin {
+                id: $id,
+                text: include_str!(concat!(
+                    "../../../data/presets/",
+                    $tool,
+                    "/",
+                    $id,
+                    ".appreset"
+                )),
+            },
+        )
+    };
+}
+
 /// Every preset built in, by its tool's id, each tool's in the order its list shows them:
-/// `data/presets/<tool>/<id>.appreset`.
+/// `data/presets/<tool>/<id>.appreset`. A processing tool's are darktable's presets at the
+/// reference release, its values as darktable's `init_presets` sets them (`data/README.md`).
 const PRESETS: &[(&str, Builtin)] = &[
-    (
-        "export",
-        Builtin {
-            id: "for-sharing",
-            text: include_str!("../../../data/presets/export/for-sharing.appreset"),
-        },
-    ),
-    (
-        "export",
-        Builtin {
-            id: "full-size-jpeg",
-            text: include_str!("../../../data/presets/export/full-size-jpeg.appreset"),
-        },
-    ),
-    (
-        "metadata",
-        Builtin {
-            id: "essentials",
-            text: include_str!("../../../data/presets/metadata/essentials.appreset"),
-        },
-    ),
-    (
-        "metadata",
-        Builtin {
-            id: "everything",
-            text: include_str!("../../../data/presets/metadata/everything.appreset"),
-        },
-    ),
-    (
-        "metadata",
-        Builtin {
-            id: "iptc-for-agencies",
-            text: include_str!("../../../data/presets/metadata/iptc-for-agencies.appreset"),
-        },
-    ),
+    preset!("export", "for-sharing"),
+    preset!("export", "full-size-jpeg"),
+    preset!("metadata", "essentials"),
+    preset!("metadata", "everything"),
+    preset!("metadata", "iptc-for-agencies"),
+    preset!("exposure", "magic-lantern-defaults"),
+    preset!("vignette", "lomo"),
+    preset!("colour_balance", "standard-colour"),
+    preset!("colour_balance", "natural-colour"),
+    preset!("colour_balance", "vibrant-colour"),
+    preset!("colour_balance", "legacy-colour"),
 ];
 
 /// A style built in, `data/styles/<id>.apstyle`.

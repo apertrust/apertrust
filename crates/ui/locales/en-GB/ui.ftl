@@ -232,9 +232,16 @@ presets-rename-button = Rename
 # Under the name, why it can't be taken: $tool is the tool's title.
 presets-name-empty = A preset needs a name
 presets-name-taken = { $tool } already has a preset with this name
-# The presets built in, by tool, each `preset-<tool>-<id>`: Export's two.
+# The presets built in, by tool, each `preset-<tool>-<id>`: Export's two, then darktable's
+# presets of the processing tools under their names (docs/ports/*.md, Presets).
 preset-export-for-sharing = For sharing
 preset-export-full-size-jpeg = Full size JPEG
+preset-exposure-magic-lantern-defaults = Magic Lantern defaults
+preset-vignette-lomo = Lomo
+preset-colour_balance-standard-colour = Standard colour
+preset-colour_balance-natural-colour = Natural colour
+preset-colour_balance-vibrant-colour = Vibrant colour
+preset-colour_balance-legacy-colour = Legacy colour
 
 ## Create a Style…: its dialog, from History's options or Edit › Save Edit as Style…
 

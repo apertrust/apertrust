@@ -30,12 +30,12 @@
 //! `unbound`, which no control shows, on. Version 1 started brightness and saturation at 0
 //! and planned `vignette` only while either was off 0, setting both; its edits migrate on
 //! where either was off 0, the other written at 0, and off, their values dropped, where
-//! neither was. darktable's lomo preset is to come with the header's presets menu.
+//! neither was. darktable's lomo preset is built in (`data/presets/vignette/lomo.appreset`).
 //!
 //! The width/height ratio is unavailable while automatic ratio is on, as darktable makes
 //! it insensitive in `gui_changed` (decision 30): it still takes a value and keeps it.
 //! Dithering lists darktable's three options, its two noises not ported. Left out: the
-//! vignette's outline and handles darktable draws on the image, and the presets.
+//! vignette's outline and handles darktable draws on the image.
 
 use apertrust_plugin::{ImageContext, Value};
 

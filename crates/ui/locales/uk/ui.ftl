@@ -161,6 +161,12 @@ presets-name-empty = Шаблону потрібна назва
 presets-name-taken = Інструмент «{ $tool }» уже має шаблон із такою назвою
 preset-export-for-sharing = Для поширення
 preset-export-full-size-jpeg = JPEG у повному розмірі
+preset-exposure-magic-lantern-defaults = Замовчування Magic Lantern
+preset-vignette-lomo = Ломо
+preset-colour_balance-standard-colour = Стандартні кольори
+preset-colour_balance-natural-colour = Природні кольори
+preset-colour_balance-vibrant-colour = Яскраві кольори
+preset-colour_balance-legacy-colour = Кольори попередньої версії
 
 ## Створення стилю
 
