@@ -14,7 +14,7 @@ People want the actions they use on every photo within reach, and tools want but
 
 ## Decision
 
-**The Toolbar is one a person customises.** It is an ordered list of item ids, kept for each workspace and drawn by the app from the registry. Everything but the menu button, the caption buttons and the Mac's traffic lights may be moved, removed or added, in the customise mode alone, within the Toolbar itself, or in the workspace's file. The menu button is fixed at the Toolbar's start on Windows and Linux, no item of the list. Built: tools' items, the set of what can be placed, and the list, kept in each workspace's file and drawn from that set, with the guards but the assistant's, the overflow with the window's minimum width, the labels with their setting, the toolbar menu with View › Panels' items, an action's own menu, Guides' the first, an action's own list, Clipping warnings' the first, and the customise mode (below).
+**The Toolbar is one a person customises.** It is an ordered list of item ids, kept for each workspace and drawn by the app from the registry. Everything but the menu button, the caption buttons and the Mac's traffic lights may be moved, removed or added, in the customise mode alone, within the Toolbar itself, or in the workspace's file. The menu button is fixed at the Toolbar's start on Windows and Linux, no item of the list. Built: tools' items, the set of what can be placed, and the list, kept in each workspace's file and drawn from that set, with the guards but the assistant's, the overflow with the window's minimum width, the labels with their setting, the toolbar menu with View › Panels' items, an action's own list, Clipping warnings', Guides' and Auto adjust's, and the customise mode (below).
 
 ### The list and its defaults
 
@@ -99,29 +99,23 @@ The overflow always keeps 24 points of them. On Windows the hit map's `HTCAPTION
 
 **The system's window menu** is no longer on a right-click on the toolbar's empty space on Windows and Linux. It stays on the system's own key, Alt+Space on Windows and GNOME, and on a right-click on the menu button while the toolbar is the title bar, as on a title bar's icon; X11 still has none, and the Mac's conventions are unchanged.
 
-### An action's own menu
-
-**An action may have a menu of its own on the Toolbar,** where a few choices are worth having one click away; most have none. Guides' is the first: a click turns the guides on or off, and its menu chooses their type, as darktable's guides button does. Built.
-
-- **Declared as data,** as decision 91's menus are, in the app's list of the Toolbar's actions with a menu, `menus::ACTION_MENUS`: its own registry actions, and a setting's choices as a checked list, each choice an action of its own, the one in use checked; a submenu one level deep. The app builds the menu, and only the action chosen runs.
-- **Opened** by a right-click, a Control-click on the Mac, Shift+F10, the Menu key or a screen reader's ShowContextMenu on that item, labels on or off.
-- **It holds** its own items first, a separator, then the toolbar menu's entries, so the toolbar menu stays reachable from every item.
-- **An item without one** opens the toolbar menu, as a right-click anywhere else on the Toolbar does.
-- **In »,** such an item is a submenu under its words: the action itself, checked while on, a separator, then its own items, so a folded item still runs with a click.
-- **Every item is reachable elsewhere,** as decision 91 asks: Guides' in View › Guides ▸, which holds the action, a separator, its types, a separator and Flip ▸.
-- **No badge** marks the item. Its tooltip names the menu on a line of its own after its words and keys: "Guides (G)", then "Right-click for the guide type".
-
-**Guides' menu:** the ten guide types of darktable's reference release (`src/gui/guides.c`), the one in use checked: Grid, Rules of thirds, Metering, Perspective, Diagonal method, Harmonious triangles, Golden sections, Golden spiral, Golden spiral sections and Golden mean (all guides); a separator; Flip ▸, None, Horizontally, Vertically and Both, drawn disabled while the type is one darktable never flips. Choosing a type turns the guides on. The type and the flip are the settings `guides.type` and `guides.flip`, at darktable's defaults, Rules of thirds and None. `guides` is one of the app's own actions, placeable with an icon of its own and checked while on, by default right of the cursors' well, a space before Copy edit, and not on the viewer bar; the viewer bar's Overlays list holds it too, one state (133).
-
 ### An action's own list
 
-**An action may have a list of its own beside it on the Toolbar,** where the action is made of parts each worth turning on or off alone. Clipping warnings' is the first: its face turns the highlight and the shadow overlays on or off together, pressed only while both are on, and its list turns each alone. Built.
+**An action may have a list of its own beside it on the Toolbar,** where its face runs the whole action and the list holds what is worth setting alone: the parts to turn on or off, or the choices of how it works. Built for Clipping warnings, Guides and Auto adjust (143).
 
-- **A chevron after the face,** the cursors' well's, `cursor_chevron` wide, opens the list: independent toggle actions, each an item with a check, checked while on, hung under the item. With labels, in Standard mode, it stands inside the item's column at its icon's right, as high as the icon's row, the item wide enough to keep the icon centred over its word; with labels off, right against the face and as high; in Touch mode, 44 points wide, after the item's column.
+- **Clipping warnings'** face turns the highlight and the shadow overlays on or off together, pressed only while both are on, and its list turns each alone.
+- **Guides'** face turns the guides on or off, as darktable's guides button does, and its list chooses their type: the ten guide types of darktable's reference release (`src/gui/guides.c`), one checked, Grid, Rules of thirds, Metering, Perspective, Diagonal method, Harmonious triangles, Golden sections, Golden spiral, Golden spiral sections and Golden mean (all guides); a separator; then Flip ▸, None, Horizontally, Vertically and Both, one checked, drawn disabled, saying why, while the type is one darktable never flips. Choosing a type turns the guides on. The type and the flip are the settings `guides.type` and `guides.flip`, at darktable's defaults, Rules of thirds and None. `guides` is one of the app's own actions, placeable with an icon of its own and checked while on, by default right of the cursors' well, a space before Copy edit, and not on the viewer bar; the viewer bar's Overlays list holds it too, one state (133).
+- **Auto adjust's** list holds one check item for each tool with an auto adjust (143).
+
+How every list behaves:
+
+- **A chevron after the face,** the cursors' well's, `cursor_chevron` wide, opens the list: items with a check where they choose or turn on, hung under the item, a submenu one level deep where a choice has its own, as Guides' Flip ▸. With labels, in Standard mode, it stands inside the item's column at its icon's right, as high as the icon's row, the item wide enough to keep the icon centred over its word; with labels off, right against the face and as high; in Touch mode, 44 points wide, after the item's column.
 - **Two focus stops,** the face and then the chevron, to screen readers a button that opens a menu.
-- **No right-click of its own:** a right-click on the face or the chevron, or Shift+F10 and the Menu key on either, opens the toolbar menu on the item. On the Mac a Control-click on the chevron opens its list, as on » and the well.
-- **Declared as data,** in the app's `menus::ACTION_LISTS`: the action, the actions its list holds and the chevron's name.
-- **Under »,** the button alone, checked while on; each part keeps its own action, Clipping warnings' `clipping-highlights` and `clipping-shadows`, placeable for a key. In the customise mode its tile has no chevron.
+- **No right-click of its own:** a right-click on the face or the chevron, or Shift+F10 and the Menu key on either, opens the toolbar menu on the item. On the Mac a Control-click on the chevron opens its list, as on » and the well. The tooltip names no menu: the face's words and keys alone.
+- **Built from data,** in the app: Clipping warnings' from `menus::ACTION_LISTS`, the action, the actions its list holds and the chevron's name; Guides' from the menu data View › Guides ▸ is drawn from, its types and its Flip ▸ submenu; Auto adjust's from its tools.
+- **Under »,** the button alone, checked while on, where each part keeps its own action, as Clipping warnings' `clipping-highlights` and `clipping-shadows`, placeable for a key; a submenu under its words where the list holds more, as Guides' and Auto adjust's: the action itself, checked while on, a separator, then the list's items, so a folded item still runs with a click and its choices stay one level in.
+- **Every item is reachable elsewhere,** as decision 91 asks: Guides' in View › Guides ▸, which holds the action, a separator, its types, a separator and Flip ▸.
+- **In the customise mode** its tile has no chevron.
 
 ### Customising
 
@@ -241,8 +235,7 @@ The toolbar is measured every frame at the current scale and language, and gives
 - **One toolbar for the app, or one per layout.** A toolbar suits a task as a workspace's tabs do (83). A layout is what the Viewer shows, not a task.
 - **Labels per workspace, or per item.** Labels are about reading the bar, not about the task. One setting is simpler and folds as one step.
 - **The word beside its icon,** 6 points after it at the body's size. Each item is wider, so the bar folds sooner, and it reads unlike the Tools panel's tab names, which sit under their icons.
-- **A badge or a chevron on an item with a menu of its own,** as Guides', as the cursors' well's groups have. Its menu chooses how the one action works, which the tooltip can name, as darktable's guides button's does; a chevron would widen the item and set it apart for nothing the face lacks. A list of independent toggles, as Clipping warnings', has its chevron: the face runs the whole action and the chevron sets each part alone.
-- **The action's menu in place of the toolbar menu on its item.** Toolbar Labels and Customise Toolbar… would then need another way from the pointer there.
+- **A menu of its own on an item's right-click,** as darktable's guides button has, its items before the toolbar menu's. The right-click would mean two things on one bar, Toolbar Labels and Customise Toolbar… would be one gesture further from the item, and nothing on the item would show that a choice waits there; a chevron shows it and every list opens the same way.
 - **darktable's popover of guide settings on the right-click.** A menu of registry actions keeps every choice reachable from the menu bar and the keys; the overlay's colour, its contrast and the grid's lines come later, in Settings or a popover.
 - **The labels inside the 44-point bar,** 6 points above the icon and 3 below it. It squeezes icon and word together and leaves no room below the word.
 - **Action icons at 16 points,** the viewer bar's size. Beside the Tools panel's 22-point tab icons they read small.
@@ -277,8 +270,7 @@ The toolbar is measured every frame at the current scale and language, and gives
   - the window's minimum width raised to what the toolbar never folds;
   - the tests: of the overflow at 500 points, of the parts' ids, of the declared actions and the icon names, and of the words' width.
 - **`apertrust-tools`:** `ToolbarItem` and `ToolDefinition::toolbar`, with their checks.
-- **An action's own menu** (built): in the app, `menus::ActionMenu` in `ACTION_MENUS`, its own menu and the one » shows, built with the toolbar menu's entries after it, with a test that every item is reachable elsewhere; the `guides` action, an action for each guide type and flip, View › Guides ▸, and `guides.type` and `guides.flip` in the settings schema. In `apertrust-ui`, `ToolbarButton::menu`, shown as a submenu in », its tooltip with the menu's line (`IconButton::tip_line`). Decision 91's Toolbar place holds it.
-- **An action's own list** (built): in the app, `menus::ActionList` in `ACTION_LISTS`, its items built with their checks (`menus::list_entries`); `clipping` placeable, out of both default lists (133). In `apertrust-ui`, `ToolbarButton::list`, its chevron drawn by the well's painter, and the icon `clip-warnings`.
+- **An action's own list** (built): in the app, `menus::ActionList` in `ACTION_LISTS`, its items built with their checks (`menus::list_entries`), Guides' list built from its own menu data (`menus::guides_list`) and its » submenu from View › Guides ▸'s; `clipping` placeable, out of both default lists (133); the `guides` action, an action for each guide type and flip, View › Guides ▸, and `guides.type` and `guides.flip` in the settings schema. In `apertrust-ui`, `ToolbarButton::list`, its chevron drawn by the well's painter, `ToolbarButton::menu` for the submenu under », and the icon `clip-warnings`. Decision 91's Toolbar place holds the toolbar menu alone.
 - **The cursors' well** ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)) is a part of the list, `cursors`, by default between two flexible spaces; the built narrowing folds the actions before it.
 - **Windows' native hit testing** (built, `apertrust-display`): it takes a right-click on an `HTCAPTION` rectangle itself (`WM_NCRBUTTONUP`) and reports it, so Windows does not open its menu there.
 - **The customise mode** (built): in `apertrust-ui`, the Toolbar's edit state, reporting what was done as data, with the motion token `wiggle_ms` and Lucide's `move-horizontal`; in the app, the draft beside `toolbar.rs`, the scrim as its own `Area`, the customise menu as menu data, its registry actions, and `customise-toolbar` enabled; the toolbar menu's Hide and its action `toolbar-hide` gone.

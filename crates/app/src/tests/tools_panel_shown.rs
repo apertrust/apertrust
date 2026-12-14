@@ -366,7 +366,7 @@ fn in_portrait_the_tools_panel_s_toggle_is_disabled_saying_why() {
             ..Settings::default()
         };
         // Wide enough for the Toolbar's Tools, which folds under » in a narrower one.
-        let size = egui::vec2(1200.0, 1680.0);
+        let size = egui::vec2(1300.0, 1680.0);
         let mut harness = bench_in(OperatingSystem::Windows, &settings, size, 1.0);
         harness.run();
         let sheet = harness

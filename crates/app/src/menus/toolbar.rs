@@ -14,13 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Toolbar's menus (decision 92): an action's own menu, Guides' alone, and what » holds
-//! for it ([`ACTION_MENUS`]); an action's list, which a chevron beside its button opens,
-//! Clipping warnings' alone ([`ACTION_LISTS`]), Auto adjust's, whose items are tools, not
-//! actions ([`auto_adjust_checks`], [`auto_adjust_folded`]), and the viewer bar's Overlays
-//! list built beside them ([`overlays_list`]); the toolbar menu a right-click on the
-//! Toolbar opens ([`toolbar_items`]); and the customise mode's menu with its Add ▸
-//! ([`customise`]).
+//! The Toolbar's menus (decision 92): an action's list, which a chevron beside its button
+//! opens, Clipping warnings' of independent toggles ([`ACTION_LISTS`]), Guides', its types
+//! and Flip ▸, and what » holds for it ([`guides_list`], [`guides_folded`]), Auto adjust's,
+//! whose items are tools, not actions ([`auto_adjust_checks`], [`auto_adjust_folded`]), and
+//! the viewer bar's Overlays list built beside them ([`overlays_list`]); the toolbar menu a
+//! right-click on any item or the empty areas opens ([`toolbar_items`]); and the customise
+//! mode's menu with its Add ▸ ([`customise`]).
 
 use apertrust_tools::ProcessingTool;
 use apertrust_ui::{Translator, popup};
@@ -33,44 +33,17 @@ use super::bar::{
 use crate::actions::{ActionId, Bound, Platforms, State};
 use crate::auto_adjust;
 
-/// Guides' own menu on the Toolbar (decision 92): darktable's types, then Flip, View ›
+/// What Guides' list holds (decision 92): darktable's types, a line, then Flip ▸: View ›
 /// Guides' items but Guides itself, which the button's click is.
-static GUIDES_OWN: Menu = Menu {
+static GUIDES_LIST: Menu = Menu {
     title: "menu-guides",
     role: Role::Plain,
     on: Platforms::All,
     groups: &[GUIDE_TYPES, &[Entry::Submenu(&GUIDES_FLIP)]],
 };
 
-/// A Toolbar action's own menu (decision 92, An action's own menu), declared as data, as
-/// decision 91's menus are: its items, registry actions, a setting's choices among them
-/// as a checked list; the menu » shows it as, the action first; and the line its tooltip
-/// names it with, a message id.
-pub struct ActionMenu {
-    pub action: ActionId,
-    /// What its right-click, Shift+F10 and the Menu key open, before the toolbar menu's
-    /// entries.
-    pub own: &'static Menu,
-    /// What » holds for it, as a submenu.
-    pub folded: &'static Menu,
-    pub tip: &'static str,
-}
-
-/// The Toolbar's actions with a menu of their own: Guides' alone.
-pub static ACTION_MENUS: [ActionMenu; 1] = [ActionMenu {
-    action: ActionId::GUIDES,
-    own: &GUIDES_OWN,
-    folded: &GUIDES,
-    tip: "toolbar-guides-menu",
-}];
-
-/// The menu of its own the Toolbar's item `id` has, if any.
-pub fn action_menu(id: &str) -> Option<&'static ActionMenu> {
-    ACTION_MENUS.iter().find(|menu| menu.action.0 == id)
-}
-
-/// Every registry action `menu` holds, its submenus' too, in order: the ids an item's
-/// own menu may answer with under ».
+/// Every registry action `menu` holds, its submenus' too, in order: the ids Guides'
+/// list or its submenu under » may answer with.
 pub fn held(menu: &'static Menu) -> Vec<ActionId> {
     let entries = menu.groups.iter().flat_map(|group| group.iter());
     entries
@@ -241,17 +214,33 @@ pub fn overlays_list(
     (entries, ids)
 }
 
-/// The entries » holds for the Toolbar's item with `menu`, as the menu button's menu draws
-/// them, with their keys ([`drawn`]).
-pub fn folded(
-    menu: &ActionMenu,
+/// Guides' list (decision 92; `docs/gui.md`, An action's own list): its types, the one in
+/// use checked, a line, then Flip ▸, as the menus draw them with their keys ([`drawn`]),
+/// and the ids its items answer with, the flips' too.
+pub fn guides_list(
     os: OperatingSystem,
     bound: Bound<'_>,
     state: &State,
     tr: &Translator,
-) -> Vec<popup::Entry> {
+) -> (Vec<popup::Entry>, Vec<&'static str>) {
     let (lists, steps) = (Lists::default(), Steps::default());
-    drawn(menu.folded, os, bound, state, lists, &steps, tr).entries
+    let entries = drawn(&GUIDES_LIST, os, bound, state, lists, &steps, tr).entries;
+    let ids = held(&GUIDES_LIST).into_iter().map(|id| id.0).collect();
+    (entries, ids)
+}
+
+/// What » holds for Guides: View › Guides' items, the action itself first, a line, its types,
+/// a line and Flip ▸, with their keys ([`drawn`]), and the ids they answer with.
+pub fn guides_folded(
+    os: OperatingSystem,
+    bound: Bound<'_>,
+    state: &State,
+    tr: &Translator,
+) -> (Vec<popup::Entry>, Vec<&'static str>) {
+    let (lists, steps) = (Lists::default(), Steps::default());
+    let entries = drawn(&GUIDES, os, bound, state, lists, &steps, tr).entries;
+    let ids = held(&GUIDES).into_iter().map(|id| id.0).collect();
+    (entries, ids)
 }
 
 /// The customise menu's Add ▸, its id, and what its items' ids start with before the item

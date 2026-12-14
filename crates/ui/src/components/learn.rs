@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Learn's panel (decision 97; `docs/gui.md`, Learn): the Apertrust Guide's main places,
-//! hung under the Toolbar's Learn, its end edge on the button's, as an action's own menu
+//! hung under the Toolbar's Learn, its end edge on the button's, as a Toolbar item's list
 //! hangs. Two columns and a footer of links, each a [`LearnLink`] the app hands it: on the
 //! left what a person came to do, on the right where the Guide's main places are, a
 //! group's tiles as a grid. It knows nothing of the Guide: a link chosen is reported by

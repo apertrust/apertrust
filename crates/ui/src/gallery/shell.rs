@@ -360,7 +360,8 @@ fn sample_jobs() -> Vec<Job> {
 /// cursors' well, the jobs and the save state between two flexible spaces, then Guides, a
 /// space, Copy edit, Apply edit, Learn and Tools, on, as the Tools panel at the right shows
 /// it: the list `data/workspaces/default.toml` holds, as a test of the app's checks.
-/// Clipping warnings, placeable, is [`clipping`]'s. Every button but Browser, Grid, Import…,
+/// Guides' list is [`guides`]'s, Auto adjust's [`auto_adjust`]'s; Clipping warnings, placeable,
+/// is [`clipping`]'s. Every button but Browser, Grid, Import…,
 /// Guides, Learn and Tools, the app's own, is a tool's item, Export's or History's, which
 /// folds first. The gallery and the design
 /// system's tests draw it.
@@ -406,7 +407,7 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
         ToolbarEntry::Jobs,
         ToolbarEntry::SaveState,
         ToolbarEntry::FlexibleSpace,
-        button("guides", Icon::Guides),
+        ToolbarEntry::Button(guides(made("guides", Icon::Guides), &words)),
         ToolbarEntry::Space,
         button("copy-edit", Icon::Copy),
         button("apply-edit", Icon::Apply),
@@ -427,7 +428,7 @@ const SAMPLE_TOOLS: [(&str, bool); 3] = [
 /// `tools`, each tool's id with whether it is checked, in the pipeline's order, in the
 /// language of `words`: a chevron opening their list, a check item each named by its tool's
 /// title, which opens while the face is disabled too; and under » a submenu, Auto adjust,
-/// a line, then the same items, with no line in its tooltip for a right-click it lacks.
+/// a line, then the same items.
 pub fn auto_adjust(
     button: ToolbarButton,
     words: &crate::Translator,
@@ -442,7 +443,61 @@ pub fn auto_adjust(
     let mut folded = vec![Entry::from(face), Entry::Separator];
     folded.extend(checks.iter().cloned());
     let name = words.text("toolbar-auto-adjust-options");
-    (button.list(name, checks, ids.clone()).list_always()).menu(folded, ids, "")
+    (button.list(name, checks, ids.clone()).list_always()).menu(folded, ids)
+}
+
+/// The guide types and flips the gallery's Guides lists, as the app's registry names them:
+/// darktable's ten types in its order, then its four flips.
+const GUIDE_TYPES: [&str; 10] = [
+    "guides-grid",
+    "guides-rules-of-thirds",
+    "guides-metering",
+    "guides-perspective",
+    "guides-diagonal-method",
+    "guides-harmonious-triangles",
+    "guides-golden-sections",
+    "guides-golden-spiral",
+    "guides-golden-spiral-sections",
+    "guides-golden-mean",
+];
+const GUIDE_FLIPS: [&str; 4] = [
+    "guides-flip-none",
+    "guides-flip-horizontally",
+    "guides-flip-vertically",
+    "guides-flip-both",
+];
+
+/// `button`, Guides (decision 92; `docs/gui.md`, An action's own list), as the app draws it
+/// with the rules of thirds in use and no flip, in the language of `words`: a chevron
+/// opening the ten types, the one in use checked, a line, then Flip ▸, its four choices drawn
+/// disabled as for a type that takes none; and under » a submenu, Guides, a line, the same
+/// types, a line and Flip ▸.
+pub fn guides(button: ToolbarButton, words: &crate::Translator) -> ToolbarButton {
+    let item = |id: &'static str, on: bool, enabled: bool| {
+        let item = Item::new(id, words.text(&format!("action-{id}"))).checked(on);
+        Entry::from(Item { enabled, ..item })
+    };
+    let types = GUIDE_TYPES
+        .iter()
+        .map(|id| item(id, *id == "guides-rules-of-thirds", true));
+    let flips = GUIDE_FLIPS
+        .iter()
+        .map(|id| item(id, *id == "guides-flip-none", false));
+    let flip = Submenu::new(
+        "menu-guides-flip",
+        words.text("menu-guides-flip"),
+        flips.collect(),
+    );
+    let mut list: Vec<Entry> = types.collect();
+    list.extend([Entry::Separator, Entry::from(flip)]);
+    let face = Item::new(button.id(), button.name().to_owned()).checked(false);
+    let mut folded = vec![Entry::from(face), Entry::Separator];
+    folded.extend(list.iter().cloned());
+    let ids: Vec<&'static str> = GUIDE_TYPES.iter().chain(&GUIDE_FLIPS).copied().collect();
+    let mut all = vec!["guides"];
+    all.extend(&ids);
+    let name = words.text("toolbar-guides-options");
+    button.list(name, list, ids).menu(folded, all)
 }
 
 /// `button`, Clipping warnings, as the app draws it with the highlight and the shadow

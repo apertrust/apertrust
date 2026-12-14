@@ -339,7 +339,10 @@ fn a_tap_opens_the_chevron_s_list_in_touch_mode() {
         mode: apertrust_ui::Mode::Touch,
         ..Settings::default()
     };
-    let mut harness = bench_with(OperatingSystem::Nix, &settings);
+    // Wide enough for Touch mode's two chevrons, Guides' and Clipping warnings', which the
+    // Toolbar folds under » in a narrower window.
+    let size = egui::vec2(1400.0, 600.0);
+    let mut harness = bench_in(OperatingSystem::Nix, &settings, size, 1.0);
     harness.run();
     placed(&mut harness);
     let at = on_toolbar(&harness, CHEVRON)

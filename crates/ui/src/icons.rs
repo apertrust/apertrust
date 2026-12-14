@@ -113,7 +113,7 @@ pub enum Icon {
     /// A grid of thirds in a frame: a tool's guide settings, and a tab of a person's own with
     /// no icon.
     Grid,
-    /// The Toolbar's Guides (decision 92): guide lines crossing.
+    /// The Toolbar's Guides (decision 92): two lines each way at the thirds, the rule of thirds.
     Guides,
     /// The Toolbar's Browser, a window with the Browser's strip, three thumbnails in it,
     /// where Browser Position puts it: at the left, the right or the bottom.
