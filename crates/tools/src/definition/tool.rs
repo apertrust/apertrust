@@ -165,8 +165,17 @@ pub struct ProcessingDefinition {
     /// itself from the photo in one click, writing its controls as its own picker or wand
     /// would, over what is there, run from its header's wand and the Toolbar's Auto adjust
     /// through `Command::AutoAdjust`; none for a tool with none, every built-in tool's but
-    /// Exposure's. [`Self::check`] holds a [`AutoAdjust::Pick`] to one of its `pickers`.
+    /// Exposure's, White balance's and Colour calibration's. [`Self::check`] holds a
+    /// [`AutoAdjust::Pick`] to one of its `pickers`.
     pub auto_adjust: Option<AutoAdjust>,
+    /// The tools whose auto adjust excludes its own (decision 143), as White balance and
+    /// Colour calibration exclude each other, both setting the photo's light: the
+    /// Toolbar's Auto adjust list checks one of them at most. Each may hand something back
+    /// first ([`Excluded::hand_back`]). [`Self::check`] holds each to another tool's id,
+    /// once, and the tool to an auto adjust; [`crate::check::accept`] holds each to the
+    /// other tool's naming this one, and a hand-back to an option of that tool's. None for
+    /// every other tool.
+    pub auto_adjust_excludes: &'static [Excluded],
     /// Whether the tool is switched (decision 32): one darktable leaves off on a new
     /// photo, off until a command writes one of its controls, then on with darktable's
     /// defaults for the rest until its reset turns it off. It owns no parameter of an
@@ -429,6 +438,32 @@ pub enum AutoAdjust {
     Pick(&'static Picker),
 }
 
+/// Another tool whose auto adjust excludes a tool's own (decision 143;
+/// [`ProcessingDefinition::auto_adjust_excludes`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Excluded {
+    /// The other tool, by id.
+    pub tool: &'static str,
+    /// What the tool's auto adjust first sets of the other tool, where it must take
+    /// something back from it before it can pick: White balance's, Colour calibration's
+    /// Light set to From White balance in the handed-over state. None for one that takes
+    /// nothing back, as Colour calibration's, whose pick takes the light itself.
+    pub hand_back: Option<HandBack>,
+}
+
+/// What a tool's auto adjust first sets of a tool it excludes ([`Excluded::hand_back`]):
+/// that tool's choice `control` at `option`, as a command on that tool's own control, its
+/// follow writes with it, a step of that tool in the auto adjust's change. Written only
+/// where the tool's picker is unavailable for the reason `ends`
+/// ([`crate::ProcessingTool::unavailable`]), which the write ends; there that reason
+/// does not stop the auto adjust ([`ProcessingDefinition::hand_back`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandBack {
+    pub control: &'static str,
+    pub option: &'static str,
+    pub ends: &'static str,
+}
+
 impl AutoAdjust {
     /// The operation it reads, which places the tool in the pipeline's order.
     pub fn operation(&self) -> &'static str {
@@ -530,6 +565,24 @@ impl ProcessingDefinition {
 
     pub fn control(&self, id: &str) -> Option<&Control> {
         self.controls.iter().find(|control| control.id == id)
+    }
+
+    /// Whether its auto adjust excludes `tool`'s ([`Self::auto_adjust_excludes`]).
+    pub fn excludes(&self, tool: &str) -> bool {
+        (self.auto_adjust_excludes.iter()).any(|excluded| excluded.tool == tool)
+    }
+
+    /// What its auto adjust first sets of another tool while its picker is unavailable
+    /// for the reason `why` ([`crate::ProcessingTool::unavailable`]): that tool's id and
+    /// the hand-back whose reason `why` is ([`HandBack::ends`]). The one rule the session
+    /// writes it by and a client draws the wand by: there the picker's reason does not
+    /// stop the auto adjust. None where nothing is handed back for `why`.
+    pub fn hand_back(&self, why: Option<&str>) -> Option<(&'static str, &HandBack)> {
+        let why = why?;
+        (self.auto_adjust_excludes.iter()).find_map(|excluded| {
+            let hand_back = excluded.hand_back.as_ref()?;
+            (hand_back.ends == why).then_some((excluded.tool, hand_back))
+        })
     }
 
     /// What a follow write may set `control` to while following it ([`Followed::rewrite`]):

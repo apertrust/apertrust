@@ -724,6 +724,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
     version: 1,
     layers: true,
     auto_adjust: None,
+    auto_adjust_excludes: &[],
     switched: false,
     always_on: false,
     reads_stage: false,

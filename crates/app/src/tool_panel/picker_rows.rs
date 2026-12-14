@@ -369,6 +369,17 @@ impl<'a> Page<'a> {
     /// why where the tool says, as White balance's while Colour calibration sets the light
     /// (decision 27). `None` where nothing does; `Some(None)` where nothing words it.
     pub(super) fn picker_blocked(&self, id: &'static str) -> Option<Option<String>> {
+        self.picker_stopped(id, false)
+    }
+
+    /// [`Self::picker_blocked`], the tool's refusal on the values shown left aside where
+    /// `handing_back`: an auto adjust that hands back what the tool refuses it for first
+    /// (`ProcessingDefinition::hand_back`).
+    pub(super) fn picker_stopped(
+        &self,
+        id: &'static str,
+        handing_back: bool,
+    ) -> Option<Option<String>> {
         let tool = self.tool.definition().tool.id;
         if !self.pickers.enabled {
             return Some(self.pickers.why.map(str::to_owned));
@@ -378,7 +389,7 @@ impl<'a> Page<'a> {
                 self.words.text(&messages::picker_unavailable(tool, id)),
             ));
         }
-        let allowed = self.allowed(id);
+        let allowed = handing_back || self.allowed(id);
         (!allowed).then(|| self.why_unavailable(id, allowed))
     }
 

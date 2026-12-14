@@ -884,7 +884,6 @@ fn w7_each_golden_sidecar_s_values_bind_darktable_s_parameters() {
 fn w8_it_works_on_the_background_only() {
     let definition = WhiteBalance.definition();
     assert!(!definition.layers);
-    assert!(definition.auto_adjust.is_none());
 }
 
 /// W9: temperature and tint are unavailable without the camera's colour matrix (decision
@@ -1660,4 +1659,46 @@ fn off_plans_no_temperature_and_no_late_correction() {
         assert_eq!(ids, without, "{late_correction}");
         assert!(!late, "{late_correction}");
     }
+}
+
+/// W18: White balance's auto adjust (decision 143) is its `spot` picker, which writes the
+/// coefficients and Light, read once over its default area. It excludes Colour
+/// calibration's, and where its picker is unavailable because Colour calibration holds a
+/// light of its own, it hands the light back first, Colour calibration's Light set to
+/// From White balance, an option that control offers; on a monochrome raw the picker's
+/// reason stops it, nothing handed back.
+#[test]
+fn w18_auto_adjust_picks_and_hands_the_light_back_where_it_is_handed_over() {
+    use apertrust_plugin::CatSource;
+    use apertrust_tools::processing::colour_calibration::{ColourCalibration, ILLUMINANTS};
+    use apertrust_tools::{AutoAdjust, HandBack};
+    let definition = WhiteBalance.definition();
+    let Some(AutoAdjust::Pick(picker)) = definition.auto_adjust else {
+        panic!("W18: White balance's auto adjust picks");
+    };
+    assert_eq!(picker.id, "spot");
+    assert!(definition.excludes("colour_calibration"));
+    assert!(ColourCalibration.definition().excludes(TOOL));
+    let image = raw_context(1, 1, 0.0);
+    let values = WhiteBalance.defaults(&image);
+    let why = |image: &ImageContext| WhiteBalance.unavailable(picker.id, &values, image);
+    assert_eq!(why(&image), None);
+    let handed = ImageContext {
+        cat_source: CatSource::OwnLight,
+        ..image.clone()
+    };
+    let back = HandBack {
+        control: "light",
+        option: "from_white_balance",
+        ends: "handed_over",
+    };
+    assert_eq!(
+        definition.hand_back(why(&handed)),
+        Some(("colour_calibration", &back))
+    );
+    assert!(ILLUMINANTS.contains(&back.option));
+    let mut monochrome = image;
+    monochrome.camera.as_mut().unwrap().cfa = None;
+    assert_eq!(why(&monochrome), Some("monochrome"));
+    assert_eq!(definition.hand_back(why(&monochrome)), None);
 }

@@ -349,10 +349,17 @@ impl Shell {
         }
     }
 
-    /// Checks `tool` in Auto adjust's list where it was unchecked and unchecks it where it
-    /// was checked (decision 143), kept at once in `auto_adjust.skipped`.
+    /// Checks `tool` in Auto adjust's list where it was unchecked, unchecking those its auto
+    /// adjust excludes, and unchecks it where it was checked (decision 143), kept at once in
+    /// `auto_adjust.skipped`.
     pub(crate) fn toggle_auto_adjust(&mut self, tool: &str) {
-        auto_adjust::toggle(&mut self.auto_adjust_skipped, tool);
+        let listed = auto_adjust::listed();
+        let found = listed.iter().find(|t| t.definition().tool.id == tool);
+        let excludes: Vec<&str> = (found.into_iter())
+            .flat_map(|t| t.definition().auto_adjust_excludes)
+            .map(|excluded| excluded.tool)
+            .collect();
+        auto_adjust::toggle(&mut self.auto_adjust_skipped, tool, &excludes);
     }
 
     /// The Toolbar in its edit state, as the customise mode draws `draft` (decision 92;

@@ -331,8 +331,9 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                 kind: apertrust_ui::guides::Guide::RulesOfThirds,
                 flip: apertrust_ui::guides::GuideFlip::None,
             },
-            // Every tool with an auto adjust checked.
-            auto_adjust_skipped: Vec::new(),
+            // Every tool with an auto adjust checked but Colour calibration, which excludes
+            // White balance (decision 143).
+            auto_adjust_skipped: vec!["colour_calibration".to_owned()],
             workspace: "default".to_owned(),
             edit: ViewState {
                 sections: BTreeMap::new(),

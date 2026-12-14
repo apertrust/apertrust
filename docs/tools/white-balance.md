@@ -1,6 +1,6 @@
 # White balance
 
-Tool `white_balance`, version 2. Background only, with no Auto until Light's Auto comes with the page over darktable 5.8.
+Tool `white_balance`, version 2. Background only. Its auto adjust is its picker read once over its default area ([Auto adjust](#auto-adjust)); Light's Auto comes with the page over darktable 5.8.
 
 Its header's tooltip says what it is for (`tool-white_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "The colour of the light the photo was taken in, so white comes out white."
 
@@ -15,6 +15,7 @@ Its page is Apertrust's own over darktable's processing (decision 27; decision 1
 - A first-pass table (decision 22): the rows every table has, and darktable's match.
 - Every row is a test in `crates/tools/tests/white_balance.rs`, the corpus's in `w_rows_on_the_corpus`; [Results](#results) gives what they measured.
 - One proposed bound fails where darktable's own model does: W3's 0.01 K, kept as an ignored test (decision 30). A coefficient reset control by control leaves darktable's own state, as built, which renders as no edit (W1).
+- Its auto adjust is built ([Auto adjust](#auto-adjust); decision 143): W17 is the session's, in `crates/engine/src/session/tests/auto_adjust.rs`, W18 a test in `crates/tools/tests/white_balance.rs`.
 - Its picker is built (decision 79, [The picker](#the-picker)): its button ◎ at Light's end and Light's Pick an area… turn it on, and its pick sets the coefficients that make the area neutral, where every channel's mean is above darktable's 0.001 floor and every coefficient inside 0 to 8 (W15).
 - Temperature and tint reach coefficients outside the operation's 0 to 8 on every corpus camera. The tool reports this rather than narrowing the ranges, and the session refuses such coordinates; the operation taking them, as darktable's does, is planned ([Gaps](#gaps)).
 - The [design choices](#design-choices) are settled.
@@ -248,6 +249,15 @@ Ported from darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), 
 - Temperature steps by 1 mired, here and in Colour calibration (built).
 - **Copy and paste:** As shot and Calibration reference carry the mode, so each photo uses its own coefficients; presets, Custom, Auto and picks carry the numbers. A plain paste carries White balance only between raws of one camera model, or between non-raws. Colour calibration at From White balance follows each photo's White balance; with its own light, it carries the light.
 
+## Auto adjust
+
+Built (decision 143). White balance's auto adjust is `AutoAdjust::Pick` of its `spot` picker: the picker read once over its default area, darktable's 2 % to 98 % of the photo on each axis, never shown on the photo, making that area neutral exactly as the picker turned on at its default area does ([The picker](#the-picker)). It overwrites the coefficients and Light, as the picker does.
+
+- **From** the wand in the header, left of ↺, and the Toolbar's Auto adjust ([gui.md](../gui.md#auto-adjust)), with no default key: `tool-white_balance-auto_adjust`, its tooltip "Set the white balance from the photo"; the Photo menu's Auto Adjust ▸ is planned. It is not Light's Auto, which comes with the page over darktable 5.8.
+- **Exclusive with Colour calibration's** (`ProcessingDefinition::auto_adjust_excludes`): both set the photo's light, so the Toolbar's list checks one of them at most, White balance by default.
+- **In the handed-over state** ([The page over darktable 5.8](#the-page-over-darktable-58), item 9) ◎ is disabled but the wand is not: it hands the light back first, Colour calibration's Light set to From White balance through that tool's own control, with its follow writes, then picks, one change, a step of each tool in one batch, which one Undo takes back whole (`HandBack`, ending the picker's `handed_over`). White balance never writes Colour calibration's illuminant itself.
+- **On a monochrome raw** the wand is disabled with the picker's reason, "No white balance on a monochrome sensor."
+
 ## Invariants
 
 A first-pass table (decision 22): the rows every table has, and darktable's match. The tool adds no operation, so it has no first step. The coefficients, temperature, tint and the setting describe one quantity, the coefficients and their provenance, so they set it last-wins ([README.md](README.md), rule 13); W2 holds the pair that must commute.
@@ -267,6 +277,8 @@ A first-pass table (decision 22): the rows every table has, and darktable's matc
 | W13 | The fallback | A colour raw with no as-shot multipliers and no matrix, with and without presets | The defaults; Light's camera reference | The camera's first entry over green's, then 2, 1, 1.5 without presets, the tool's defaults the operation's; camera reference 1, 1, 1, darktable's, whose daylight lookup never matches | Exact | CPU |
 | W15 | The picker | A pick on a grey patch, flat in each CFA colour at its own level under the light, in a gradient the area leaves out, from the patch's reading at `temperature`'s input; every channel's mean above darktable's 0.001 floor and every coefficient it gives inside 0 to 8 | `temperature`'s output over the patch, the mosaic | Neutral: R = G = B, where those hold | 1e-5 relative | GPU: a synthetic 32 × 32 raw through `rawprepare` and `temperature` |
 | W16 | Tint as shown | 101 tints across 0.135 to 2.326 at six temperatures, on each of the tests' image contexts with a colour matrix, those whose coefficients fall outside 0 to 8 left out; a tint outside the range | The shown value, −100·ln(tint), and the tint it reads back as | Each stored tint back as itself; 0 at a tint of 1, + where the tint is below 1; one outside the range, a negative one among them, at the range's end | The tint within 1e-5 of itself, relative; the coefficients within 1e-4 after a second round trip | CPU |
+| W17 | Auto adjust (decision 143) | Run from the defaults; and from the handed-over state, Colour calibration at Daylight | The coefficients and Light written; Colour calibration's Light; the history; one Undo | The values the `spot` picker turned on at its default area writes; from the handed-over state Colour calibration's Light From White balance, White balance holding the pick, a step of each tool of source Auto in one batch, one Undo restoring both | Exact | The session's synthetic raw |
+| W18 | Auto adjust's declaration (decision 143) | The defaults, the handed-over state and a monochrome raw | `auto_adjust`, `auto_adjust_excludes`, `hand_back` of the picker's reason | The `spot` picker; Colour calibration excluded both ways; in the handed-over state the hand-back to Colour calibration's Light at From White balance, an option it has; on a monochrome raw the picker's reason and nothing handed back | Exact | CPU |
 
 The camera's presets (decision 27), W13 the fallback among them; W10 to W12 are tests against a restatement of darktable's functions in the test, over `data/wb_presets.json` as the test reads it, W14 a hand check:
 
@@ -317,6 +329,8 @@ Run on the M4: `cargo test -p apertrust-tools --test white_balance`, and on the 
 | W14 | Not run: it needs darktable's panel, a hand check for the maintainer |
 | W15 | Holds: R, G and B over the patch within 9.9e-8 of each other on the M4 (`w15_a_pick_on_a_grey_patch_makes_it_neutral`), against the bound of 1e-5 |
 | W16 | Holds: every stored tint shows and reads back as itself. The painted tracks are snapshots in the dark and the light theme, and the tooltips name the photo's As shot value (`the_tint_view_round_trips_every_stored_value`, `a_tint_outside_the_range_shows_at_its_end` and `an_edit_s_stored_coefficients_are_unchanged_by_the_view_and_its_inverse` in `crates/tools/src/processing/white_balance/tests.rs`; `slider-tracks-dark` and `slider-tracks-light` in `crates/ui/tests/slider.rs`; `white_balance_s_temperature_and_tint_tooltips_end_with_the_as_shot_value` in the app) |
+| W17 | Holds, exactly: the coefficients and Light the auto adjust writes are the picker's at its default area; from the handed-over state Colour calibration ends From White balance, one batch of two steps of source Auto, which one Undo takes back whole |
+| W18 | Holds, exactly |
 
 **The picker in detail.** The pick against darktable's `color_picker_apply` restated, in `white_balance/tests.rs`: means 0.2, 0.4 and 0.3 give 2, 1 and 1.333…; a red mean of 0.0005 with green 0.4 gives red 0.4; a green mean at or below 0.001 normalises by 1; a coefficient above 8 is held at 8; `light` is `picked_area` and Emerald is not written. Through the session (`white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_again`), on the synthetic raw: `On` applies the first reading as one step of source Auto, the coefficients darktable's rule gives for the mosaic's means, Light reading Pick an area…; Undo then Redo, and the photo reopened, read Custom, the file holding `picked_area` through the close and the reopening, and through a change of Exposure, which is one Exposure step alone, until White balance's own next step saves `custom`; As shot applied while the picker is on turns it off. A newer file another program wrote with White balance's red and as shot, taken in while the redraw is not yet saved, keeps its White balance (`a_redraw_not_yet_saved_never_replaces_a_newer_file_s_white_balance`).
 
@@ -376,6 +390,8 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 2. **The camera's presets,** with no Finetune (its tasks in [Build](#build)), independent of the move.
 3. **The move, from darktable's master,** ahead of 5.8.0's tag (decisions 3 and 27; [The move](#the-move-from-darktables-master)), its tasks 9 to 14 in [Build](#build).
 4. **The page over darktable 5.8** ([below](#the-page-over-darktable-58)).
+
+Its auto adjust, with W17 and W18, is built with decision 143 ([Auto adjust](#auto-adjust)).
 
 ## Build
 

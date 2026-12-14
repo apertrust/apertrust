@@ -324,6 +324,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     layers: true,
     // Its picker read once over its default area, toward Picker target (decision 143).
     auto_adjust: Some(AutoAdjust::Pick(&PICKER)),
+    auto_adjust_excludes: &[],
     switched: false,
     always_on: false,
     reads_stage: false,

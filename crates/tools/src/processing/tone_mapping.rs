@@ -681,6 +681,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // Background only: the tone mapper's parameters are global (decision 33).
     layers: false,
     auto_adjust: None,
+    auto_adjust_excludes: &[],
     switched: false,
     always_on: false,
     reads_stage: false,

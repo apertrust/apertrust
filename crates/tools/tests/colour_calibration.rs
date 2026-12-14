@@ -505,7 +505,6 @@ fn c2_two_controls_render_the_same_whichever_came_first() {
 fn c3_it_works_on_the_background_only() {
     let definition = ColourCalibration.definition();
     assert!(!definition.layers);
-    assert!(definition.auto_adjust.is_none());
 }
 
 /// C4: darktable's match. Every channelmixerrgb golden case's parameters, the Adaptation tab's
@@ -1483,4 +1482,38 @@ fn off_renders_as_the_default_pipeline_without_its_operations() {
 #[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
 fn off_on_the_corpus() {
     OFF_ROWS.off_on_the_corpus();
+}
+
+/// C10: Colour calibration's auto adjust (decision 143) is its Adaptation picker, which
+/// writes the light, read once over its default area toward Target; not ready toward
+/// Reference with none set, as the picker is not, and ready toward Neutral, a Colour and a
+/// reference set. It excludes White balance's, handing nothing back: its pick takes the
+/// light.
+#[test]
+fn c10_auto_adjust_picks_the_light_and_excludes_white_balance_s() {
+    use apertrust_tools::AutoAdjust;
+    use apertrust_tools::processing::white_balance::WhiteBalance;
+    let definition = ColourCalibration.definition();
+    let Some(AutoAdjust::Pick(picker)) = definition.auto_adjust else {
+        panic!("C10: Colour calibration's auto adjust picks");
+    };
+    assert_eq!(picker.id, "light");
+    assert!(picker.writes.contains(&"light"));
+    assert!(definition.excludes("white_balance"));
+    assert!(WhiteBalance.definition().excludes("colour_calibration"));
+    assert!(definition.auto_adjust_excludes[0].hand_back.is_none());
+    let target = |at: u32| ("picker_target", ControlValue::Choice(at));
+    let reference = [
+        target(2),
+        ("reference_lightness", ControlValue::Number(60.0)),
+        ("reference_hue", ControlValue::Number(40.0)),
+        ("reference_chroma", ControlValue::Number(20.0)),
+    ];
+    for settings in [&[][..], &[target(0)], &[target(1)], &reference] {
+        assert!(
+            ColourCalibration.picker_ready(picker.id, settings),
+            "{settings:?}"
+        );
+    }
+    assert!(!ColourCalibration.picker_ready(picker.id, &[target(2)]));
 }

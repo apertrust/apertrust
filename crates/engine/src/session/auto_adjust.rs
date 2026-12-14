@@ -24,20 +24,29 @@
 //! as the one before it is handled, and holds back the step each would make, so the run's
 //! end makes one step per tool it wrote, sharing a batch, which Undo takes back whole.
 //!
+//! A tool whose picker is unavailable for the reason a hand-back of its ends
+//! ([`ProcessingDefinition::hand_back`]) first has the other tool's control set as
+//! [`Command::SetControl`] sets it, with that tool's follow writes, held for the run's
+//! step: White balance's in the handed-over state sets Colour calibration's Light to From
+//! White balance, then picks, one change. A command naming two tools whose auto adjusts
+//! exclude each other runs both, in the pipeline's order, as any other.
+//!
 //! [`Command::AutoAdjust`]: super::Command::AutoAdjust
+//! [`Command::SetControl`]: super::Command::SetControl
+//! [`ProcessingDefinition::hand_back`]: apertrust_tools::ProcessingDefinition::hand_back
 //! [`PhotoModeCommand::Once`]: crate::picker::PhotoModeCommand::Once
 
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_tools::{AutoAdjust, ControlValue, ProcessingTool};
+use apertrust_tools::{AutoAdjust, ControlValue, Picker, ProcessingTool};
 
 use crate::edit::{self, panic_message};
 use crate::history::StepSource;
 use crate::picker::{DEFAULT_AREA, PhotoModeRef, PickKeys};
 
 use super::pickers::{PickerEffect, Start, check_settings};
-use super::{AutoAdjustTool, Engine, Event, SessionError, values};
+use super::{AutoAdjustTool, Command, Engine, Event, SessionError, values};
 
 /// The drag a run's owed answer waits for ([`super::pickers::Pickers::owed`]): none
 /// completes it, so only the run's end answers the command.
@@ -112,6 +121,14 @@ impl Engine {
             let Some(AutoAdjust::Pick(picker)) = tool.definition().auto_adjust else {
                 continue;
             };
+            let handed = match self.auto_adjust_hand_back(tool, picker) {
+                Ok(handed) => handed,
+                Err(error) => {
+                    let id = tool.definition().tool.id;
+                    tracing::info!(target: "pipe", "auto adjust skips {id}: {error}");
+                    continue;
+                }
+            };
             let mode = PhotoModeRef::Tool {
                 tool: tool.definition().tool.id,
                 mode: picker.id,
@@ -119,7 +136,9 @@ impl Engine {
             let start = Start::Once(DEFAULT_AREA);
             let keys = PickKeys::default();
             match self.picker_on(mode, start, run.command, keys, settings, None, events) {
-                Ok(effect) => {
+                Ok(mut effect) => {
+                    effect.values |= handed;
+                    effect.render |= handed;
                     self.pickers.auto_adjust = Some(run);
                     return Some(effect);
                 }
@@ -161,6 +180,51 @@ impl Engine {
                 false
             }
         }
+    }
+
+    /// What `tool`'s auto adjust hands back before its `picker` reads, where the picker is
+    /// unavailable on the edit as it stands for the reason the hand-back ends
+    /// ([`apertrust_tools::ProcessingDefinition::hand_back`]): the other tool's control
+    /// set as [`Command::SetControl`] sets it, through that tool's own rules and follow
+    /// writes, its step held for the run's end. Whether the edit changed; a tool that
+    /// panics there hands nothing back.
+    fn auto_adjust_hand_back(
+        &mut self,
+        tool: &dyn ProcessingTool,
+        picker: &Picker,
+    ) -> Result<bool, SessionError> {
+        let Some(open) = &self.open else {
+            return Ok(false);
+        };
+        let why = catch_unwind(AssertUnwindSafe(|| {
+            let image =
+                values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+            let values = open.edit.every(tool, &image);
+            tool.unavailable(picker.id, &values, &image)
+        }))
+        .unwrap_or(None);
+        let Some((other, back)) = tool.definition().hand_back(why) else {
+            return Ok(false);
+        };
+        let control = (edit::tool(&self.tools, other)?.definition())
+            .control(back.control)
+            .ok_or_else(|| edit::EditError::UnknownControl {
+                tool: other,
+                control: back.control.to_owned(),
+            })?;
+        let value = control
+            .parse(back.option)
+            .map_err(|source| edit::EditError::Control {
+                tool: other,
+                source,
+            })?;
+        let command = Command::SetControl {
+            tool: other.to_owned(),
+            control: back.control.to_owned(),
+            value,
+            done: true,
+        };
+        Ok(self.apply_command(command)?.render)
     }
 
     /// A run's one-shot pick handled: the next tool started, the picker off first with

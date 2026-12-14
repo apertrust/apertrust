@@ -1,6 +1,6 @@
 # Colour calibration
 
-Tool `colour_calibration`, version 2. Background only, with no Auto.
+Tool `colour_calibration`, version 2. Background only. Its auto adjust is its picker read once over its default area ([Auto adjust](#auto-adjust)).
 
 Its header's tooltip says what it is for (`tool-colour_calibration-description`, [gui.md](../gui.md#the-headers-tooltip)): "Sets the colour of the light, mixes the colour channels, or turns the photo black and white as film would. Reach for it to remove a colour cast."
 
@@ -13,7 +13,8 @@ Every colour raw runs the operation (decision 27), so the tool adds none. It has
 - As shot is darktable master's `reload_defaults`: From White balance where the camera's light resolves, unsnapped ([As shot](#as-shot)).
 - The adaptation is unavailable while as shot in camera or From White balance is chosen, through `ProcessingTool::available` of the values (decision 30).
 - Its picker, `light`, on the Adaptation tab's readout row beside the CCT and the light's colour, is darktable's `_auto_set_illuminant` in correction mode, toward the Picker group's Target, with a `reference` picker beside it that measures as darktable's measure mode does; the group's settings live and kept in settings ([The picker](#the-picker), [The Picker group](#the-picker-group); decisions 27 and 79).
-- Every row below is a test in `crates/tools/tests/colour_calibration.rs`; [Results](#results) gives what they measured.
+- Its auto adjust is built ([Auto adjust](#auto-adjust); decision 143): C9 is the session's, in `crates/engine/src/session/tests/auto_adjust.rs`.
+- Every other row below is a test in `crates/tools/tests/colour_calibration.rs`; [Results](#results) gives what they measured.
 - Every row is exact or darktable's own match. One proposed bound is open (decision 30): C5's on the hue, which fails at low chroma.
 - The [design choices](#design-choices) are settled. Measures and test images are in [README.md](README.md).
 
@@ -180,6 +181,15 @@ The page's order on the Adaptation tab: Light and its rows, the readout row with
 
 **Tests,** through the app's frame (decision 120): a pick handing over and From White balance handing back, the readout and Method while following, and the warning with Show Tool; each Target, its pick against darktable's correction toward that target, the Reference row's measure against measure mode's arithmetic, the picker disabled with no reference, the closed group marked, and the tooltip's words.
 
+## Auto adjust
+
+Built (decision 143). Colour calibration's auto adjust is `AutoAdjust::Pick` of its `light` picker, on the Adaptation tab's readout row: the picker read once over its default area, darktable's 2 % to 98 % of the photo on each axis, never shown on the photo, its pick toward the Picker group's Target, Neutral by default, a Colour or the Reference, exactly as the picker turned on at its default area writes ([The picker](#the-picker)). It overwrites the light, as the picker does.
+
+- **From** the wand in the header, left of ↺, and the Toolbar's Auto adjust ([gui.md](../gui.md#auto-adjust)), with no default key: `tool-colour_calibration-auto_adjust`, its tooltip "Set the light from the photo"; the Photo menu's Auto Adjust ▸ is planned.
+- **Exclusive with White balance's** (`ProcessingDefinition::auto_adjust_excludes`): both set the photo's light, so the Toolbar's list checks one of them at most, Colour calibration unchecked by default.
+- **It takes the light:** its pick writes a light of its own, so White balance is handed over by decision 27's rules, its Light reading From Colour calibration, with nothing more written. It hands nothing back.
+- **Toward Reference with no reference set** it is disabled, as the picker is (`picker_ready`).
+
 ## Invariants
 
 A first-pass table (decision 22): the rows every table has, and darktable's match. The tool adds no operation, so it has no first step, and no control changes a unit, so no row bounds one.
@@ -195,6 +205,8 @@ A first-pass table (decision 22): the rows every table has, and darktable's matc
 | C6 | Follow writes | Every illuminant from every other, an F and an LED source, a temperature, hues and chromas through both of darktable's temperatures, the fit and the reverse lookup; as shot in camera and From White balance chosen and left; a hue moved and reset | `x`, `y`, `temperature`, `method`; the change | darktable's `gui_changed` and `_illum_xy_callback` restated: the same parameters, in one change (the session has no history yet), the control set never rewritten; a hue moved and reset leaves the edit untouched | Exact | CPU, session |
 | C7 | The Adaptation tab's rows | Each illuminant; adaptation none; as shot in camera and From White balance | The rows shown, the readout row among them; `available` | darktable master's `_update_illuminants`: each row shown or hidden exactly when darktable shows or hides it, in the wireframe's order; the adaptation unavailable with as shot in camera and From White balance | Exact | CPU |
 | C8 | The picker | A correction pick of a flat patch of colour at its target's lightness, toward (50, 0, 0°) and (60, 20, 40°), under each adaptation; then a measure pick of the patch with the light it wrote | The patch at `channelmixerrgb`'s output, as Lab D50 through the working profile; the target the measure pick hands back | Lands on the target; the measure pick gives back what the patch renders at | ΔE2000 0.5 (proposed); 0.1 in L, C and h (proposed) | Flat synthetic patches, `channelmixerrgb` alone |
+| C9 | Auto adjust (decision 143) | Run from the defaults toward Neutral and toward a Colour at L 60, h 40°, c 20 | The light written; White balance's state | The values the `light` picker turned on at its default area writes, toward each; White balance handed over after it | Exact | The session's synthetic raw |
+| C10 | Auto adjust's declaration (decision 143) | Toward Neutral, a Colour, a reference set and none | `auto_adjust`, `auto_adjust_excludes`, `picker_ready` | The `light` picker; White balance excluded both ways, nothing handed back; ready but toward Reference with none set | Exact | CPU |
 
 C4 is how the darktable match is covered: each control is its parameter, so the fourteen `channelmixerrgb` cases (`docs/ports/channelmixerrgb.md`, Results) check the tool's render, among them `channelmixerrgb` (test 0085: a normalised mixer, colourfulness and brightness), `-grey` (darktable's HP5+ grey weights, normalised) and `-bypass` (mixing in working RGB). Their Adaptation tab settings are this tool's controls too: the `-camera` case's as shot in camera, `-default`'s Planckian fallback, `-daylight`'s D at 4422 K, the adaptations of `-bradford`, `-linear-bradford` and `-xyz`, `-unclipped`'s clipping, the custom ones, and the three `-from-wb` cases' From White balance, at White balance's defaults, after a move and without the late correction.
 
@@ -226,6 +238,8 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/colour_calibration.rs`; 
 | C6 | Holds, exactly: every case is darktable's `gui_changed` and `_illum_xy_callback` restated, but for decision 27's two differences, its session memory and an unclamped temperature (below) |
 | C7 | Holds, exactly: for each of the five adaptations and ten illuminants the Adaptation tab shows what `_update_illuminants` shows, the readout row with every adaptation but none, and every control is available but the adaptation with as shot in camera and From White balance, as `gui_changed`'s `gtk_widget_set_sensitive` makes it. Along changes as the session makes them, the adaptation starts unavailable at From White balance, a custom light makes it available, choosing as shot in camera unavailable again, a value then set is still taken, and leaving it makes it available again; the session reports the same after each change (`a_control_s_follow_writes_are_one_change_with_it`) |
 | C8 | Holds for ΔE2000 0.5, at most 0.41 (non-linear Bradford at (60, 20, 40°)), CAT16 0.005; and the measure pick gives back what the patch renders at within 0.0093. Against the target itself it is darktable's arithmetic under both Bradfords, 0.18 in L and 1.21° in h, as darktable lands the patch (below) |
+| C9 | Holds, exactly: the light the auto adjust writes is the picker's at its default area toward both targets, and White balance ends handed over |
+| C10 | Holds, exactly |
 | By hand | To be filled by the maintainer: the reference release's GUI on the 7R V and the X-T5 at the same areas, the illuminant's `x`, `y` and temperature written and the CCT text, against Apertrust's |
 
 C8 in detail (`crates/tools/tests/colour_calibration.rs`):
@@ -273,6 +287,7 @@ C6 in detail: all 100 changes of the illuminant from one to another after the de
 ## Phases
 
 - **Built (Phase 2):** the two tabs, Adaptation and Mixer with its six groups, and the Adaptation tab with follow writes and the widened `x` and `y`, with C0 to C7 (decision 27); C7's availability through `ProcessingTool::available` of the values (decision 30); the picker, its readout row and the Picker group, with C8 (decisions 27 and 79). The app's pending display applies no follow writes yet: it shows a follow write once the session reports it.
+- **Built with decision 143:** its auto adjust, with C9 and C10 ([Auto adjust](#auto-adjust)).
 - **Built, the move from darktable's master:** the processing of `channelmixerrgb` version 4, From White balance the default, the tool's version 2 (White balance's [Build](white-balance.md#build), task 13).
 - **With on-photo controls:** the colour checker: its frame on the photo, the ΔE readout, Validate, Recompute and Accept, its settings kept in settings, and rows for what Accept writes. darktable closes the section on every `gui_update`, and opening it starts profiling (`_start_profiling_callback`: the module takes focus, turns on and frames the chart on the preview). So the group's open state there is the colour checker's, not only the panel's. Open until the colour checker is built: whether opening the group starts it, as in darktable, or a button does, and whether the group then stays closed after every change as darktable's does.
 - **Phase 3:** darktable's presets, the grey where it runs as built ([Design choices](#design-choices), Where the grey runs).

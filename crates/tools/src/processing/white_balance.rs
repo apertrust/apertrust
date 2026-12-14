@@ -48,6 +48,11 @@
 //!   what the coefficients match, user modified for a picked balance ([`ProcessingTool::redrawn`]).
 //!   Its cursor, `spot` on K, picks with it from a click or a drag on the photo
 //!   (decision 104).
+//! - **Its auto adjust,** from the wand in its header: the picker read once over its
+//!   default area (decision 143). It excludes Colour calibration's, which sets the light
+//!   too, and in the handed-over state, where the picker is unavailable, it hands the light
+//!   back first: Colour calibration's Light set to From White balance through that tool's
+//!   own control, then the pick.
 //! - **Temperature and Tint,** under Light, with no label of their own: darktable's model of
 //!   the coefficients through the camera's colour matrix
 //!   (`apertrust_color::white_balance`), a lossless view of the three with two
@@ -81,9 +86,10 @@ use apertrust_plugin::{Camera, CatSource, ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ActionEnd, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, End, Face,
-    Group, GroupKind, LineStart, Picker, PickerKind, PresetLayout, PresetRow, ProcessingDefinition,
-    Reset, Row, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
+    ActionEnd, AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup,
+    End, Excluded, Face, Group, GroupKind, HandBack, LineStart, Picker, PickerKind, PresetLayout,
+    PresetRow, ProcessingDefinition, Reset, Row, Slider, Space, Surface, Tab, ToolCursor,
+    ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -322,7 +328,17 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     version: 2,
     // Background only, as the raw stage.
     layers: false,
-    auto_adjust: None,
+    auto_adjust: Some(AutoAdjust::Pick(&PICKER)),
+    // Colour calibration sets the light too; in the handed-over state, which locks the
+    // picker, its Light hands the light back first (decision 143).
+    auto_adjust_excludes: &[Excluded {
+        tool: "colour_calibration",
+        hand_back: Some(HandBack {
+            control: "light",
+            option: "from_white_balance",
+            ends: HANDED_OVER,
+        }),
+    }],
     switched: false,
     always_on: false,
     reads_stage: false,

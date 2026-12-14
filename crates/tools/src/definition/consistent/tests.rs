@@ -16,11 +16,12 @@
 
 use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd, Control,
-    ControlKind, Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields,
-    Followed, Gesture, Group, GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OpensIn,
-    OperationReadout, Picker, Place, PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef,
-    Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, ShowAsTab,
-    Slider, Tab, ToolDefinition, Track, Unit, View, ViewEnd, Widget, is_id,
+    ControlKind, Coordinate, Cut, DefinitionError, End, Excluded, Face, Fact, Field, FieldOf,
+    Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart, Lives, MenuEntry, MenuItem,
+    ModeEnd, OpensIn, OperationReadout, Picker, Place, PresetLayout, PresetRow,
+    ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator,
+    SettingRow, ShortcutDef, ShowAsTab, Slider, Tab, ToolDefinition, Track, Unit, View, ViewEnd,
+    Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -747,6 +748,7 @@ fn an_auto_adjust_picks_with_a_picker_of_the_tool_s() {
         |pickers: &'static [Picker], rows, picker: &'static Picker| ProcessingDefinition {
             pickers,
             auto_adjust: Some(AutoAdjust::Pick(picker)),
+            auto_adjust_excludes: &[],
             ..page(rows)
         };
     let holds = adjusting(&PICKERS, quad, &PICKERS[0]);
@@ -773,6 +775,122 @@ fn an_auto_adjust_picks_with_a_picker_of_the_tool_s() {
         !none.iter().any(|id| id.ends_with("-auto_adjust")),
         "{none:?}"
     );
+}
+
+/// An auto adjust excludes other tools, each named once by its id, and hands back only
+/// where it picks, its control, option and reason ids (decision 143); a tool with no auto
+/// adjust excludes none.
+#[test]
+fn an_auto_adjust_excludes_other_tools_and_hands_back_only_where_it_picks() {
+    static PICKERS: [Picker; 1] = [LEVEL];
+    let quad: &'static [Row] = with_mode(&[
+        Row::Setting(CHART),
+        Row::Slider(Slider::new("contrast").end(End::Picker("level"))),
+    ]);
+    let back = |control, option, ends| {
+        Some(HandBack {
+            control,
+            option,
+            ends,
+        })
+    };
+    let excluding = |auto_adjust, excludes: Vec<Excluded>| ProcessingDefinition {
+        pickers: &PICKERS,
+        auto_adjust,
+        auto_adjust_excludes: Box::leak(excludes.into_boxed_slice()),
+        ..page(quad)
+    };
+    let picks = Some(AutoAdjust::Pick(&PICKERS[0]));
+    let other = |hand_back| Excluded {
+        tool: "other",
+        hand_back,
+    };
+    let holds = excluding(
+        picks,
+        vec![other(back("light", "from_page", "handed_over"))],
+    );
+    assert_eq!(holds.check(), Ok(()));
+    assert!(holds.excludes("other") && !holds.excludes("page"));
+    let named = |tool| Excluded {
+        tool,
+        hand_back: None,
+    };
+    let refused = [
+        // Itself, an id that is none, or one named twice.
+        (
+            picks,
+            vec![named("page")],
+            DefinitionError::AutoAdjustExcludes("page"),
+        ),
+        (
+            picks,
+            vec![named("Other")],
+            DefinitionError::AutoAdjustExcludes("Other"),
+        ),
+        (
+            picks,
+            vec![named("other"), other(None)],
+            DefinitionError::AutoAdjustExcludes("other"),
+        ),
+        // A tool with no auto adjust.
+        (
+            None,
+            vec![named("other")],
+            DefinitionError::AutoAdjustExcludes("other"),
+        ),
+        // A hand-back's control, option or reason no id.
+        (
+            picks,
+            vec![other(back("Light", "from_page", "handed_over"))],
+            DefinitionError::AutoAdjustHandBack("other"),
+        ),
+        (
+            picks,
+            vec![other(back("light", "from page", "handed_over"))],
+            DefinitionError::AutoAdjustHandBack("other"),
+        ),
+        (
+            picks,
+            vec![other(back("light", "from_page", ""))],
+            DefinitionError::AutoAdjustHandBack("other"),
+        ),
+    ];
+    for (auto_adjust, excludes, error) in refused {
+        assert_eq!(excluding(auto_adjust, excludes).check(), Err(error));
+    }
+}
+
+/// The hand-back its auto adjust writes first where its picker is unavailable for a
+/// reason: the one whose reason it is, none for another reason or none at all.
+#[test]
+fn a_hand_back_is_the_one_for_the_picker_s_reason() {
+    static PICKERS: [Picker; 1] = [LEVEL];
+    const BACK: HandBack = HandBack {
+        control: "light",
+        option: "from_page",
+        ends: "handed_over",
+    };
+    let definition = ProcessingDefinition {
+        pickers: &PICKERS,
+        auto_adjust: Some(AutoAdjust::Pick(&PICKERS[0])),
+        auto_adjust_excludes: &[
+            Excluded {
+                tool: "first",
+                hand_back: None,
+            },
+            Excluded {
+                tool: "second",
+                hand_back: Some(BACK),
+            },
+        ],
+        ..page(&[])
+    };
+    assert_eq!(
+        definition.hand_back(Some("handed_over")),
+        Some(("second", &BACK))
+    );
+    assert_eq!(definition.hand_back(Some("monochrome")), None);
+    assert_eq!(definition.hand_back(None), None);
 }
 
 #[test]
@@ -2385,6 +2503,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         version: 1,
         layers: true,
         auto_adjust: None,
+        auto_adjust_excludes: &[],
         switched: false,
         always_on: false,
         reads_stage: false,
@@ -2475,6 +2594,7 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
             version: 1,
             layers: true,
             auto_adjust: None,
+            auto_adjust_excludes: &[],
             switched: false,
             always_on: false,
             reads_stage: false,
@@ -2853,6 +2973,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         version: 1,
         layers: true,
         auto_adjust: None,
+        auto_adjust_excludes: &[],
         switched: false,
         always_on: false,
         reads_stage: false,

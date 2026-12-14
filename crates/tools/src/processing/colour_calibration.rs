@@ -39,6 +39,10 @@
 //!   to the Picker group's Target, darktable's `_auto_set_illuminant` in correction mode
 //!   ([`ProcessingTool::pick`]); the group's Reference row has a picker of its own,
 //!   darktable's measure mode, that hands back the L, h and c the area renders at.
+//! - **Its auto adjust,** from the wand in its header: the readout row's picker read once
+//!   over its default area toward Target (decision 143), not ready toward Reference with
+//!   none set, as the picker is not. It excludes White balance's, which sets the light
+//!   too; its pick takes the light, so White balance is handed over with nothing more.
 //! - **Mixer,** darktable's R, G, B, Colourfulness, Brightness and Grey tabs as six
 //!   collapsible groups, closed at first.
 //! - **Red, Green and Blue:** the mixer's output rows, each From red, From green and From
@@ -72,9 +76,10 @@ use apertrust_plugin::{AppliedWhiteBalance, ImageContext, PlaceStats, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, End, Group, GroupKind,
-    LineStart, Picker, PickerKind, ProcessingDefinition, ReadoutDef, Reset, Row, SettingRow,
-    Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
+    AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, End,
+    Excluded, Group, GroupKind, LineStart, Picker, PickerKind, ProcessingDefinition, ReadoutDef,
+    Reset, Row, SettingRow, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit,
+    View,
 };
 use crate::pick::{Patch, PickKeys, Picked, Reading, Readout, Shown};
 use crate::processing::white_balance;
@@ -823,7 +828,13 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     version: 2,
     // Background only until Phase 4's layers (`docs/tools/colour-calibration.md`).
     layers: false,
-    auto_adjust: None,
+    auto_adjust: Some(AutoAdjust::Pick(&PICKER)),
+    // White balance sets the light too; this tool's pick takes it, so nothing is handed
+    // back (decision 143).
+    auto_adjust_excludes: &[Excluded {
+        tool: "white_balance",
+        hand_back: None,
+    }],
     switched: false,
     always_on: false,
     reads_stage: false,

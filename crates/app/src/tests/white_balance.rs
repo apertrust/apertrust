@@ -748,3 +748,46 @@ fn a_monochrome_sensor_disables_every_row_and_says_why() {
     harness.run();
     assert!(picker_commands(&mut harness).is_empty());
 }
+
+/// White balance's wand, by its name.
+const WAND: &str = "Auto adjust White balance";
+
+/// The wand's tooltip, and whether it is enabled.
+fn wand(harness: &Harness<'_, Bench>) -> (String, bool) {
+    let node = harness.get_by_role_and_label(Role::Button, WAND);
+    let node = node.accesskit_node();
+    let tip = node.description().unwrap_or_default().to_owned();
+    (tip, !node.is_disabled())
+}
+
+/// The tools of each auto adjust the app sent.
+fn auto_adjusts(harness: &mut Harness<'static, Bench>) -> Vec<Vec<&'static str>> {
+    (harness.state_mut().take_commands().into_iter())
+        .filter_map(|command| match command {
+            Command::AutoAdjust { tools } => Some(tools.iter().map(|t| t.tool).collect()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// White balance's wand (decision 143) stays enabled in the handed-over state, its ◎
+/// disabled, since its auto adjust hands the light back first, and a click sends it; on a
+/// monochrome raw it is disabled with the picker's reason, a click sending nothing.
+#[test]
+fn the_wand_hands_the_light_back_where_handed_over_and_not_on_a_monochrome_raw() {
+    const SETS: &str = "Set the white balance from the photo";
+    let mut handed = handed_bench();
+    let picker = handed.get_by_label_contains(PICKER_BUTTON);
+    assert!(picker.accesskit_node().is_disabled());
+    assert_eq!(wand(&handed), (SETS.into(), true));
+    handed.get_by_role_and_label(Role::Button, WAND).click();
+    handed.run();
+    assert_eq!(auto_adjusts(&mut handed), [["white_balance"]]);
+
+    let mut monochrome = bench_on(&monochrome());
+    let why = "No white balance on a monochrome sensor.";
+    assert_eq!(wand(&monochrome), (why.into(), false));
+    monochrome.get_by_role_and_label(Role::Button, WAND).click();
+    monochrome.run();
+    assert!(auto_adjusts(&mut monochrome).is_empty());
+}

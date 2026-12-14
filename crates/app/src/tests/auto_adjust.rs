@@ -16,7 +16,8 @@
 
 //! Exposure's wand through the app's frame (decision 120; decision 143, `docs/gui.md`, A
 //! section's header): its auto adjust, its picker read once over its default area, sent
-//! as `Command::AutoAdjust`, and drawn disabled with why where it cannot run.
+//! as `Command::AutoAdjust`, and drawn disabled with why where it cannot run; and the
+//! Toolbar's list, which checks one of White balance and Colour calibration at most.
 
 use std::sync::Arc;
 
@@ -148,4 +149,64 @@ fn a_click_on_exposure_s_wand_sends_its_auto_adjust_and_shows_its_one_step() {
         harness.state().shell.steps.undo.as_deref(),
         Some("Exposure")
     );
+}
+
+/// The Toolbar's Auto adjust's face and chevron, as screen readers name them.
+const FACE: &str = "Auto adjust";
+const CHEVRON: &str = "Auto adjust options";
+
+/// The chevron's list opened: its items and whether each is checked; the list closed again.
+fn listed(harness: &mut Harness<'static, Bench>) -> Vec<(String, bool)> {
+    harness.get_by_role_and_label(Role::Button, CHEVRON).click();
+    harness.run();
+    let items = (harness.query_all_by_role(Role::MenuItemCheckBox))
+        .map(|node| {
+            let node = node.accesskit_node();
+            let on = node.toggled() == Some(egui::accesskit::Toggled::True);
+            (node.label().unwrap_or_default(), on)
+        })
+        .collect();
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    items
+}
+
+/// The Toolbar's list (decision 143): White balance checked and Colour calibration not by
+/// default, the two excluding each other, so checking one unchecks the other and the face
+/// sends the checked one alone, beside Exposure.
+#[test]
+fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
+    let mut harness = wand_bench(false);
+    let checks = |harness: &mut Harness<'static, Bench>| {
+        let items = listed(harness);
+        let on = |title: &str| (items.iter()).find(|(t, _)| t == title).map(|(_, on)| *on);
+        [on("White balance"), on("Colour calibration")]
+    };
+    assert_eq!(checks(&mut harness), [Some(true), Some(false)]);
+    let sent = |harness: &mut Harness<'static, Bench>| {
+        harness.state_mut().forget_sent();
+        harness.get_by_role_and_label(Role::Button, FACE).click();
+        harness.run();
+        let runs = auto_adjusts(harness);
+        let tools: Vec<Vec<&str>> = (runs.iter())
+            .map(|run| run.iter().map(|entry| entry.tool).collect())
+            .collect();
+        tools
+    };
+    assert_eq!(sent(&mut harness), [["white_balance", EXPOSURE]]);
+    // Checking Colour calibration unchecks White balance.
+    harness.get_by_role_and_label(Role::Button, CHEVRON).click();
+    harness.run();
+    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Colour calibration")).click();
+    harness.run();
+    assert_eq!(checks(&mut harness), [Some(false), Some(true)]);
+    let skipped = &harness.state().shell.auto_adjust_skipped;
+    assert_eq!(skipped, &["white_balance"]);
+    assert_eq!(sent(&mut harness), [[EXPOSURE, "colour_calibration"]]);
+    // And back.
+    harness.get_by_role_and_label(Role::Button, CHEVRON).click();
+    harness.run();
+    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "White balance")).click();
+    harness.run();
+    assert_eq!(checks(&mut harness), [Some(true), Some(false)]);
 }

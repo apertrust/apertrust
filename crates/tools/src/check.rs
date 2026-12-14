@@ -27,7 +27,9 @@ use apertrust_base::wire::Id;
 use apertrust_plugin::{ImageContext, Operation, ParamError, ParamValues, Stage, Value};
 use serde::{Deserialize, Serialize};
 
-use crate::definition::{Computed, ControlKind, DefinitionError, MAX_POINTS, Row, Space};
+use crate::definition::{
+    Computed, ControlKind, DefinitionError, MAX_POINTS, ProcessingDefinition, Row, Space,
+};
 use crate::mapping::Params;
 use crate::{
     Base, Control, ControlValue, Controls, Owned, ProcessingTool, Range, Setting, ToolValues,
@@ -223,6 +225,21 @@ pub enum ToolError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         operation: Id,
     },
+    /// Its auto adjust and another tool's, `{0}`, one excluding the other's and not the
+    /// other way round (decision 143).
+    #[error("its auto adjust and {0}'s exclude each other on one side only")]
+    AutoAdjustOneSided(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// An auto adjust handing back an option `tool`'s `control` does not offer: no choice
+    /// of the tool, or none with that option (decision 143).
+    #[error("an auto adjust hands back {tool}'s {control} at {option}, which it does not offer")]
+    HandBack {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        tool: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        control: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        option: Id,
+    },
     /// A view of an operation the tool owns no parameter of, or that the operation's
     /// manifest does not list (decision 107).
     #[error("its view {view} is no view {operation} shows")]
@@ -277,6 +294,16 @@ fn admit(
         .any(|other| other.definition().tool.id == definition.tool.id)
     {
         return Err(ToolError::Duplicate(definition.tool.id));
+    }
+    // Two tools' auto adjusts exclude each other both ways, and a hand-back sets an option
+    // the other tool offers (decision 143).
+    for other in accepted {
+        let other = other.definition();
+        if definition.excludes(other.tool.id) != other.excludes(definition.tool.id) {
+            return Err(ToolError::AutoAdjustOneSided(other.tool.id));
+        }
+        hands_back(definition, other)?;
+        hands_back(other, definition)?;
     }
     let owns = tool.owns();
     for (
@@ -390,6 +417,27 @@ fn admit(
                     operation,
                 });
             }
+        }
+    }
+    Ok(())
+}
+
+/// Whether `from`'s auto adjust hands back to `to` only an option `to`'s choice control
+/// offers ([`crate::HandBack`]).
+fn hands_back(from: &ProcessingDefinition, to: &ProcessingDefinition) -> Result<(), ToolError> {
+    let backs = (from.auto_adjust_excludes.iter())
+        .filter(|excluded| excluded.tool == to.tool.id)
+        .filter_map(|excluded| excluded.hand_back);
+    for back in backs {
+        let offered = to.control(back.control).is_some_and(|control| {
+            matches!(control.kind, ControlKind::Choice { options, .. } if options.contains(&back.option))
+        });
+        if !offered {
+            return Err(ToolError::HandBack {
+                tool: to.tool.id,
+                control: back.control,
+                option: back.option,
+            });
         }
     }
     Ok(())
