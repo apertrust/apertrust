@@ -28,7 +28,9 @@
 //!   [`Number`] for a number, [`Text`], [`TextArea`] and [`Folder`] for a text, [`Chips`]
 //!   for a list of a choice, [`Swatches`] for an opaque colour, [`Readout`] for a value
 //!   shown and [`Button`] for an action.
-//! - [`Search`], Find a setting at the top of the page list.
+//! - [`Search`], Find a setting, at the end of the window's title bar row or of a row above
+//!   the toolbar.
+//! - [`PageTabs`]: the toolbar of pages across the dialog's top.
 //!
 //! A box is `raised` (a combo, a button); a well is `sunken` (a segmented choice, a field, a
 //! number, the chips); corners are `shape.radius`. Each is drawn by its fill alone, with no
@@ -47,6 +49,7 @@ mod segmented;
 mod slider;
 mod swatches;
 mod switch;
+mod tabs;
 mod text;
 
 pub use button::Button;
@@ -60,6 +63,7 @@ pub use segmented::Segmented;
 pub use slider::Slider;
 pub use swatches::{Picked, Swatch, Swatches};
 pub use switch::Switch;
+pub use tabs::{LEAST, PageTab, PageTabs, WRAP};
 pub use text::{Folder, FolderOutput, Text, TextArea};
 
 use egui::{

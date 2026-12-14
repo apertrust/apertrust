@@ -127,7 +127,8 @@ fn settings_opened(host: &FakeHost, touch: bool) -> Harness<'static, Dialogged> 
         press_action(&mut harness, ActionId::TOUCH_MODE);
     }
     press_action(&mut harness, ActionId::SETTINGS);
-    harness.run();
+    // The card takes its size from its content, which settles over a few frames.
+    harness.run_steps(8);
     harness
 }
 
@@ -433,7 +434,8 @@ fn open_dialog(harness: &mut Harness<'static, Bench>, which: Opens) {
             app.preset("exposure", crate::presets::Item::Save, &ctx);
         }
     }
-    harness.run();
+    // A card takes its size from its content, which settles over a few frames.
+    harness.run_steps(8);
 }
 
 /// Decisions 94 and 114: in Touch mode Settings, the log window and a name dialog each
@@ -478,7 +480,7 @@ fn in_touch_mode_the_log_s_diagnostics_settings_opens_settings_in_its_place() {
     let log = dialogs(&harness);
     assert_eq!(log.len(), 1, "{log:?}");
     harness.get_by_label("Open Diagnostics settings…").click();
-    harness.run();
+    harness.run_steps(8);
     let shown = dialogs(&harness);
     assert_eq!(shown.len(), 1, "{shown:?}");
     assert_ne!(shown, log);
@@ -630,10 +632,11 @@ fn close_window_closes_the_card_on_top_inside_the_main_window() {
             .map(|node| node.accesskit_node().label().unwrap_or_default())
             .collect()
     };
-    assert_eq!(dialogs(&harness), ["Settings", "Log"]);
+    // On the Mac Settings is named for its page.
+    assert_eq!(dialogs(&harness), ["General", "Log"]);
     press_action(&mut harness, ActionId::CLOSE_WINDOW);
     harness.run();
-    assert_eq!(dialogs(&harness), ["Settings"]);
+    assert_eq!(dialogs(&harness), ["General"]);
 }
 
 /// Settings inside the main window in Touch mode: a Cache limit typed on Storage and left
@@ -772,8 +775,9 @@ fn in_dialog(node: &egui_kittest::Node<'_>, name: &str) -> bool {
 
 /// Decision 94: Settings inside the main window in Touch mode takes Touch mode's sizes: on
 /// General every row's control, and each part of one a finger presses, is a target 44
-/// points each way at least, as is its footer's Help, on Close's line, each page's line in
-/// the list 44 high, and nothing in the dialog runs past its card's sides.
+/// points each way at least, as is its footer's Help, on Close's line, Find a setting and
+/// each page's tab in the toolbar 44 high at least, and nothing in the dialog runs past its
+/// card's sides.
 #[test]
 fn in_touch_mode_settings_controls_are_44_point_targets_inside_its_card() {
     let settings = Settings {
@@ -793,7 +797,13 @@ fn in_touch_mode_settings_controls_are_44_point_targets_inside_its_card() {
         .get_by_role_and_label(Role::Dialog, "Settings")
         .rect();
     let general = harness.get_by_role_and_label(Role::Tab, "General").rect();
-    assert_eq!(general.height(), 44.0);
+    let find = harness
+        .get_by_role_and_label(Role::TextInput, "Find a setting")
+        .rect();
+    for tab in harness.query_all_by_role(Role::Tab) {
+        assert!(tab.rect().height() >= 44.0, "{:?}", tab.rect());
+    }
+    assert!(find.height() >= 44.0, "Find a setting: {find:?}");
     let parts: Vec<(String, egui::Rect, bool)> = harness
         .query_all(egui_kittest::kittest::By::new().predicate(|_| true))
         .filter(|node| {
@@ -805,7 +815,8 @@ fn in_touch_mode_settings_controls_are_44_point_targets_inside_its_card() {
             let control = at.data().supports_action(egui::accesskit::Action::Focus)
                 && at.role() != Role::Label
                 && at.label().as_deref() != Some("Close")
-                && node.rect().left() >= general.right();
+                && node.rect().top() >= general.bottom()
+                && node.rect().top() != find.top();
             (name, node.rect(), control)
         })
         .collect();

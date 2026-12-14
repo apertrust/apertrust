@@ -1049,6 +1049,7 @@ settings-page-shortcuts = Гарячі клавіші
 settings-page-presets = Шаблони
 settings-page-ai = ШІ
 settings-page-later = З'явиться в одній із наступних версій
+settings-pages = Сторінки
 settings-group-interface = Інтерфейс
 settings-group-start = Запуск
 settings-group-confirmations = Підтвердження

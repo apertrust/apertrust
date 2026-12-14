@@ -1053,6 +1053,7 @@ settings-page-shortcuts = Skróty klawiszowe
 settings-page-presets = Presety
 settings-page-ai = SI
 settings-page-later = Pojawi się w jednej z kolejnych wersji
+settings-pages = Strony
 settings-group-interface = Interfejs
 settings-group-start = Uruchamianie
 settings-group-confirmations = Potwierdzenia

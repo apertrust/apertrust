@@ -288,11 +288,11 @@ fn help_buttons(window: &egui_kittest::Harness<'_>) -> usize {
     window.query_all_by_role(Role::Button).filter(help).count()
 }
 
-/// The Mac's Settings window has no footer: its one Help button sits at the page list's
-/// bottom left, below the last page, with no Close, and opens the page shown's topic,
-/// asking first the first time.
+/// The Mac's Settings window has no footer: its one Help button sits at the page's bottom
+/// start, under its rows, with no Close, and opens the page shown's topic, asking first
+/// the first time.
 #[test]
-fn the_mac_s_settings_help_sits_at_the_page_list_s_bottom_left() {
+fn the_mac_s_settings_help_sits_at_the_page_s_bottom_start() {
     // The Mac's host shows its alerts natively.
     let os = OperatingSystem::Mac;
     let host = FakeHost::on(os);
@@ -301,16 +301,20 @@ fn the_mac_s_settings_help_sits_at_the_page_list_s_bottom_left() {
     assert_eq!(help_buttons(&window), 1, "one Help");
     assert!(window.query_by_label("Close").is_none(), "no footer");
     let help = window.get_by_role_and_label(Role::Button, "Help").rect();
-    let pages = window.query_all_by_role(Role::Tab).map(|tab| tab.rect());
-    let list = pages.reduce(|a, b| a.union(b)).expect("the page lines");
+    let toolbar = (window.query_all_by_role(Role::Tab))
+        .map(|tab| tab.rect())
+        .reduce(|a, b| a.union(b))
+        .expect("the page tabs");
+    let dialog = window.get_by_role_and_label(Role::Dialog, "General").rect();
     assert!(
-        help.top() > list.bottom() + 200.0,
-        "at the bottom, well below the last page: {help:?}, {list:?}"
+        help.top() > toolbar.bottom() + 100.0,
+        "at the bottom, well below the toolbar: {help:?}, {toolbar:?}"
     );
     assert!(
-        help.left() >= list.left() && help.right() < list.center().x,
-        "{help:?}"
+        help.left() < toolbar.left() + 40.0 && help.left() >= dialog.left(),
+        "at the start: {help:?}, {toolbar:?}"
     );
+    assert!(help.bottom() <= dialog.bottom(), "{help:?}, {dialog:?}");
 
     window.get_by_role_and_label(Role::Button, "Help").click();
     window.run();
@@ -329,8 +333,7 @@ fn the_mac_s_settings_help_sits_at_the_page_list_s_bottom_left() {
     assert_eq!(harness.state().stand.urls(), urls);
 }
 
-/// On Linux, Settings' one Help button is its footer's, on Close's line, below the page
-/// list.
+/// On Linux, Settings' one Help button is its footer's, on Close's line, below the page.
 #[test]
 fn linux_settings_help_stays_in_the_footer_alone() {
     let (_harness, window) = in_settings(OperatingSystem::Nix, agreed());
@@ -346,9 +349,9 @@ fn linux_settings_help_stays_in_the_footer_alone() {
         "on Close's line"
     );
     let pages = window.query_all_by_role(Role::Tab).map(|tab| tab.rect());
-    let list = pages.reduce(|a, b| a.union(b)).expect("the page lines");
+    let toolbar = pages.reduce(|a, b| a.union(b)).expect("the page tabs");
     assert!(
-        help.top() > list.bottom() + 200.0,
+        help.top() > toolbar.bottom() + 100.0,
         "in the footer: {help:?}"
     );
 }

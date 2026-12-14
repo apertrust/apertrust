@@ -816,7 +816,7 @@ fn a_press_left_undrawn_sets_nothing_later() {
     harness.run();
     button(&mut harness, end, false);
     harness.run_steps(5);
-    // A click on the page list, left of the track, whose release draws the slider again in
+    // A click left of the track, off the row's controls, whose release draws the slider again in
     // its pass.
     let list = pos2(rect.left() - 10.0, rect.center().y);
     button(&mut harness, list, true);
