@@ -46,6 +46,23 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 }
 
 #[test]
+fn its_options_are_an_options_group_last_on_every_tab() {
+    DEFINITION.check().unwrap();
+    let group = DEFINITION.tool.after.iter().find_map(|row| match row {
+        Row::Group(group) => Some(group),
+        _ => None,
+    });
+    let group = group.expect("a group after the tabs");
+    assert_eq!((group.id, group.kind), ("options", GroupKind::Options));
+    assert!(matches!(DEFINITION.tool.after.last(), Some(Row::Group(last)) if last.id == "options"));
+    // Its title is a collapsible group's, so its name is as before.
+    assert_eq!(
+        crate::messages::group_title("colour_equalizer", group.id, group.kind),
+        "tool-colour_equalizer-collapsible-options"
+    );
+}
+
+#[test]
 fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
     let schema = ColorEqual.schema();
     let owned: Vec<&str> = OWNS.iter().map(|owned| owned.param).collect();

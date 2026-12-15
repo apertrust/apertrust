@@ -23,11 +23,11 @@
 //!   graph of its curve's eight nodes, red to magenta, the seventh Purple (darktable's
 //!   lavender) (`Widget::HueCurve`); Range shift (darktable's node placement) under it
 //!   on every tab.
-//! - **Options,** collapsible, under every tab: White point (darktable's white level),
-//!   Curve smoothing (its hue curve) on the Hue tab alone, Follow colour areas (use
-//!   guided filter), and the guided filter's Hue radius (hue analysis radius),
-//!   Saturation threshold, Threshold sharpness (contrast) and Effect radius, shown only
-//!   while it is in use.
+//! - **Options,** an options group (decision 100), under every tab: White point
+//!   (darktable's white level), Curve smoothing (its hue curve) on the Hue tab alone,
+//!   Follow colour areas (use guided filter), and the guided filter's Hue radius (hue
+//!   analysis radius), Saturation threshold, Threshold sharpness (contrast) and Effect
+//!   radius, shown only while it is in use.
 //!
 //! Each control is one `colorequal` parameter, shown as darktable's slider shows it: the
 //! saturation and lightness nodes as 100 times the gain less 100, so 1 is 0 %; the
@@ -359,7 +359,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             decimals("range_shift", 0),
             Row::Group(Group {
                 id: "options",
-                kind: GroupKind::Collapsible,
+                kind: GroupKind::Options,
                 rows: &[
                     Row::Slider(
                         Slider::new("white_point")

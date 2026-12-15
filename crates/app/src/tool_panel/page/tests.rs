@@ -25,7 +25,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 /// Every collapsible group keeps the id the app keeps its open state by
 /// (`edit.groups`), so one opened stays open (decision 100): each tool's and utility's,
-/// in its page's order, and none of its plain groups among them.
+/// in its page's order, options groups among them, and none of its plain groups.
 #[test]
 fn every_collapsible_group_keeps_its_id() {
     let definitions = apertrust_tools::TOOLS
@@ -49,7 +49,7 @@ fn every_collapsible_group_keeps_its_id() {
         kept.extend(rows.into_iter().filter_map(|row| match row {
             Row::Group(Group {
                 id,
-                kind: GroupKind::Collapsible,
+                kind: GroupKind::Collapsible | GroupKind::Options,
                 ..
             }) => Some((tool.id, *id)),
             _ => None,
