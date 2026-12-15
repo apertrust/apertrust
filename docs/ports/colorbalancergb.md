@@ -186,7 +186,7 @@ Not compared line by line. The contrast and gamut-mapping steps of `colorbalance
 
 ## Tool binding notes
 
-In the first pass (decision 2) the Colour balance tool is darktable's, a darktable tool with a page of Apertrust's own, Master, Colour grading and Zones (decision 138; `docs/tools/colour-balance.md`, The page), and owns every parameter, each as darktable shows it, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22): its three tabs are content tabs (decision 29), and its contrast, contrast pivot and mid-tones luminance, `contrast`, `grey_fulcrum` and `midtones_Y`, are its controls as every other parameter is (`docs/tools/README.md`). It is built (`crates/tools/src/processing/colour_balance.rs`, `docs/tools/colour-balance.md`), each percentage the parameter times 100.
+In the first pass (decision 2) the Colour balance tool is darktable's, a darktable tool with a page of Apertrust's own, Master and Colour grading, with the options group Tonal ranges under both (decision 138; `docs/tools/colour-balance.md`, The page), and owns every parameter, each as darktable shows it, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22): its two tabs are content tabs (decision 29), and its contrast, contrast pivot and mid-tones luminance, `contrast`, `grey_fulcrum` and `midtones_Y`, are its controls as every other parameter is (`docs/tools/README.md`). It is built (`crates/tools/src/processing/colour_balance.rs`, `docs/tools/colour-balance.md`), each percentage the parameter times 100.
 
 What the binding needs:
 
@@ -202,7 +202,7 @@ What the binding needs:
 - **The pivot's untouched value is its default** (decision 28, for a control whose unit has no natural zero): `grey_fulcrum` at 0.1845 with contrast 0 sets nothing.
 - **One tool, one operation:** the Colour balance tool owns every parameter, so none can be set at operation level (`Set`, `--param`; decision 28); the operation is planned while the tool is on, as one instance (decision 32).
 - **Derivatives:** `contrast` is the second of the kernel's four gradient slots; `grey_fulcrum` is not differentiated.
-- **Saturation formula:** `saturation_formula`, darktable's "saturation formula" on its Masks tab, the Zones tab's first row on the page (decision 138); darktable UCS by default, JzAzBz the other choice (decision 22). darktable's presets set it: "basic colorfulness | legacy" JzAzBz, "natural skin", "vibrant colors" and "standard" darktable UCS, all of which the port renders (Presets).
+- **Saturation formula:** `saturation_formula`, darktable's "saturation formula" on its Masks tab, the Tonal ranges group's first row on the page (decision 138); darktable UCS by default, JzAzBz the other choice (decision 22). darktable's presets set it: "basic colorfulness | legacy" JzAzBz, "natural skin", "vibrant colors" and "standard" darktable UCS, all of which the port renders (Presets).
 
 ## Presets
 

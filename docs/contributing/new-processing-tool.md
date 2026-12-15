@@ -422,7 +422,7 @@ A tool writes no UI code. Its page is the rows of its definition, which the app'
 
 ### 6.1 Tabs and groups
 
-- **Tabs.** `tabs` holds one `Tab` per darktable notebook tab, each with an id for its title. One tab with `id: None`, as Vignetting's, draws no tab strip. Colour balance has `master`, `colour_grading` and `zones`, a page of Apertrust's own (decision 138).
+- **Tabs.** `tabs` holds one `Tab` per darktable notebook tab, each with an id for its title. One tab with `id: None`, as Vignetting's, draws no tab strip. Colour balance has `master` and `colour_grading`, and under both an options group, `tonal_ranges`, in `after`, a page of Apertrust's own (decision 138).
 - **Plain groups,** `Group { kind: GroupKind::Plain, .. }`: darktable's section label, a title over its rows, always open, as Vignetting's position / form.
 - **Collapsible groups,** `GroupKind::Collapsible`: darktable's collapsible section, closed at first, as Demosaic's capture sharpening. A plain group may sit inside a collapsible one; no other group sits in a group.
 - **`before` and `after`:** rows drawn above and below whichever tab is open, as the tone equalizer's mask display.
