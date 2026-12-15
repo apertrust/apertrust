@@ -97,8 +97,8 @@ use super::fields::{self, FieldRecord};
 use super::{Command, Effect, Engine, Event, Open, SessionError, on_edit};
 use crate::edit::Edit;
 use crate::history::{
-    AppliedStyle, BatchId, Change, Described, Entry, History, HistoryStep, Log, Move, Note, Step,
-    StepId, StepSource, Wrote, advance, latest, replay,
+    AppliedStyle, BatchId, Change, Defaults, Described, Entry, History, HistoryStep, Log, Move,
+    Note, Step, StepId, StepSource, Wrote, advance, latest, replay,
 };
 
 /// The open photo's log, its undo records and what its next step is measured from.
@@ -304,24 +304,24 @@ impl PhotoHistory {
     /// `defaults`, the end after them, none written until the first change; a log with steps
     /// is given none, so its steps keep their numbers and a default tool a later build
     /// adds runs at its defaults with no step.
-    pub(super) fn read(log: Log, clocks: Vec<Clock>, defaults: &[&str]) -> Self {
+    pub(super) fn read(log: Log, clocks: Vec<Clock>, defaults: &Defaults) -> Self {
         Self::read_at(log, clocks, defaults, wall_clock())
     }
 
     /// [`Self::read`], the default steps of a photo never edited made with the wall clock at
     /// `wall`, a command's own, so they come before its steps whenever it runs.
-    pub(super) fn read_at(log: Log, clocks: Vec<Clock>, defaults: &[&str], wall: u64) -> Self {
+    pub(super) fn read_at(log: Log, clocks: Vec<Clock>, defaults: &Defaults, wall: u64) -> Self {
         let machine = MachineId::current();
         let mut log = log;
         let read = (log.steps().iter().map(|step| &step.clock)).chain(&clocks);
         let mut clock = latest(read, machine);
         let mut clocks = clocks;
         let saved = !log.steps().is_empty();
-        if !saved && !defaults.is_empty() {
+        if !saved && !defaults.tools.is_empty() {
             // Their clock is the vector's too, so the file they go into holds no step past
             // it.
             let made = Clock::at(wall, clock.as_ref(), machine);
-            log.add_defaults(defaults, made);
+            log.add_new(defaults, made);
             advance(&mut clocks, made);
             clock = Some(made);
         }
@@ -1164,7 +1164,7 @@ impl PhotoHistory {
         &mut self,
         edit: &Edit,
         up_to: Option<StepId>,
-        defaults: &[&str],
+        defaults: &Defaults,
     ) -> Result<Option<Edit>, StepId> {
         self.complete_pending(edit);
         // Its clock, the list-only step's it writes the styles applied on too.
@@ -1179,7 +1179,7 @@ impl PhotoHistory {
         &mut self,
         edit: &Edit,
         after: Option<StepId>,
-        defaults: &[&str],
+        defaults: &Defaults,
     ) -> Result<Option<Edit>, StepId> {
         self.complete_pending(edit);
         let log = self.ending_at(after)?.truncated();
@@ -1200,7 +1200,7 @@ impl PhotoHistory {
     /// log holds no step and is given the default steps again, as a new photo is. `None` for
     /// a log of default steps alone never written with the end after them, which it would
     /// leave as it is.
-    pub(super) fn discard(&mut self, edit: &Edit, defaults: &[&str]) -> Option<Edit> {
+    pub(super) fn discard(&mut self, edit: &Edit, defaults: &Defaults) -> Option<Edit> {
         self.complete_pending(edit);
         if self.unwritten() && self.log.end() == self.log.steps().len() {
             return None;
@@ -1213,7 +1213,7 @@ impl PhotoHistory {
     /// of `defaults` at the rewrite's clock, the end after them, written with the first
     /// change, the file holding no step meanwhile. `None`, recording nothing, where `log` is
     /// the log already.
-    fn rewrite(&mut self, log: Log, what: Move, defaults: &[&str]) -> Option<Edit> {
+    fn rewrite(&mut self, log: Log, what: Move, defaults: &Defaults) -> Option<Edit> {
         let clock = Clock::now(self.clock.as_ref(), self.machine);
         self.rewrite_at(log, what, defaults, clock)
     }
@@ -1223,14 +1223,14 @@ impl PhotoHistory {
         &mut self,
         mut log: Log,
         what: Move,
-        defaults: &[&str],
+        defaults: &Defaults,
         clock: Clock,
     ) -> Option<Edit> {
         if log == self.log {
             return None;
         }
         let saved = if log.steps().is_empty() {
-            log.add_defaults(defaults, clock);
+            log.add_new(defaults, clock);
             false
         } else {
             self.saved
@@ -1546,6 +1546,7 @@ pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)>
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
@@ -1623,6 +1624,7 @@ pub(super) fn resets(command: &Command) -> Vec<Wrote> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
@@ -1703,6 +1705,7 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
@@ -1762,6 +1765,7 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
@@ -1823,6 +1827,7 @@ pub(super) fn writes(command: &Command, tool: &str) -> bool {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
@@ -1884,6 +1889,7 @@ pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
@@ -1957,6 +1963,7 @@ pub(super) fn target(command: &Command) -> Option<Target> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
@@ -2048,6 +2055,7 @@ pub(super) fn in_step(command: &Command) -> bool {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
@@ -2063,6 +2071,12 @@ pub(super) fn in_step(command: &Command) -> bool {
 }
 
 impl Engine {
+    /// A new photo's default steps among the session's tools, on the method the Default
+    /// tone mapper gives now (decision 142).
+    pub(super) fn defaults(&self) -> Defaults {
+        Defaults::new(&self.tools, self.operations, self.tone_mapper)
+    }
+
     /// Applies one command that changes the edit ([`Self::edit_command`]) and makes the
     /// steps it completes: a gesture under way that it ends, but for its own release or a
     /// `Step` that takes it in, is a step of its own first, ended as completed whether the
@@ -2402,12 +2416,12 @@ impl Engine {
     /// edit, starts the log afresh, the file's unreadable parts going with the old log, and
     /// ends the view-only state.
     pub(super) fn rewrite(&mut self, what: Rewrite) -> Result<Effect, SessionError> {
-        let defaults = crate::history::default_tools(&self.tools, self.operations);
+        let defaults = self.defaults();
         let Some(open) = &mut self.open else {
             return Ok(Effect::default());
         };
         if open.view_only.is_some() {
-            let afresh = open.history.afresh(&open.edit, &defaults);
+            let afresh = open.history.afresh(&open.edit, &defaults.tools);
             open.view_only = None;
             open.photo.view_only = None;
             // What `Opened` says again: the image context the decode gave.

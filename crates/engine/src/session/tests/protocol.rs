@@ -52,6 +52,7 @@ use apertrust_plugin::{
 use apertrust_raw::DateTime;
 use apertrust_tools::check::ToolError;
 use apertrust_tools::pick::{CurveMark, PickWarnings, Readout, Short};
+use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_tools::{ControlError, DefinitionError, PickerKind, Unit};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -308,6 +309,7 @@ pub(super) fn every_command() -> Vec<Command> {
         },
         Command::WarpInterpolator(WarpInterpolator::Lanczos3),
         Command::LowerSlowDrags(false),
+        Command::ToneMapper(Method::Sigmoid),
         Command::PhotoMode(PhotoModeCommand::On {
             mode: PhotoModeRef::ColourPicker,
             area: true,
@@ -487,7 +489,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 48;
+pub(super) const COMMAND_VARIANTS: usize = 49;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -541,6 +543,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::Compute { .. } => 45,
         Command::ShowView(_) => 46,
         Command::AutoAdjust { .. } => 47,
+        Command::ToneMapper(_) => 48,
         Command::Test(_) => return None,
     })
 }
@@ -2381,6 +2384,7 @@ fn every_command_states_its_access() {
             Access::Organise,
         ),
         (Command::LowerSlowDrags(false), Access::Organise),
+        (Command::ToneMapper(Method::Sigmoid), Access::Organise),
         (
             Command::PhotoMode(PhotoModeCommand::On {
                 mode: PhotoModeRef::ColourPicker,

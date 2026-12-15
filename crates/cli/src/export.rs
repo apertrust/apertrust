@@ -479,7 +479,7 @@ fn export(
     let runs = (*runs).max(1);
     // The flags are checked before the raw is decoded, and a choice's option against the
     // photo's list after it (decision 30).
-    let (mut edit, newer) = saved_edit(path, OPERATIONS, TOOLS)?;
+    let (mut edit, newer) = saved_edit(path, OPERATIONS, TOOLS, engine.tone_mapper)?;
     let sets = read_sets(&flags.sets, TOOLS)?;
     set_params(&mut edit, &flags.params, OPERATIONS, TOOLS)?;
     let start = Instant::now();

@@ -1041,6 +1041,54 @@ fn the_processing_page_shows_adaptive_resolution_under_while_dragging() {
     assert_eq!(switch.accesskit_node().toggled(), Some(Toggled::False));
 }
 
+/// Processing's New edits group, after While dragging: Default tone mapper, a choice of
+/// the methods ported in the Method row's order, Sigmoid by default, its help saying what it
+/// changes (decisions 33 and 142). Set by `--conf`, it is dimmed and says so.
+#[test]
+fn the_processing_page_shows_the_default_tone_mapper_under_new_edits() {
+    const ROW: &str = "Default tone mapper";
+    let mut harness = dialog();
+    processing(&mut harness);
+    let title = harness.get_by_label("New edits").rect();
+    let dragging = harness.get_by_label("While dragging").rect();
+    assert!(dragging.top() < title.top());
+    let combo = harness.get_by_role_and_label(Role::ComboBox, ROW);
+    assert!(title.top() < combo.rect().top());
+    assert_eq!(combo.accesskit_node().value().as_deref(), Some("Sigmoid"));
+    harness.get_by_role_and_label(Role::Label, ROW).hover();
+    harness.run_steps(30);
+    harness.get_by_label(
+        "The method Dynamic range starts on in a photo with no edit, whose edit then keeps \
+         it. Photos with an edit keep their own method.",
+    );
+    harness.event(Event::PointerGone);
+    harness.get_by_role_and_label(Role::ComboBox, ROW).click();
+    harness.run();
+    let options = harness.query_all_by_role(Role::MenuItemCheckBox);
+    let options: Vec<_> = options
+        .map(|option| option.accesskit_node().label())
+        .collect();
+    assert_eq!(
+        options,
+        [Some("Sigmoid".to_owned()), Some("AgX".to_owned())]
+    );
+    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "AgX")).click();
+    harness.run();
+    let set = Change::Set("engine.tone_mapper", "agx".into());
+    assert_eq!(harness.state().changes.last(), Some(&set));
+
+    let conf = ["engine.tone_mapper=agx".to_owned()];
+    let (keeper, _) = Keeper::open_in(None, &settings::overrides(&conf).expect("read"));
+    let mut harness = dialog_of(&keeper, Builtin::Dark);
+    processing(&mut harness);
+    let combo = harness.get_by_role_and_label(Role::ComboBox, ROW);
+    assert!(combo.accesskit_node().is_disabled());
+    assert_eq!(combo.accesskit_node().value().as_deref(), Some("AgX"));
+    let label = harness.get_by_role_and_label(Role::Label, ROW);
+    let said = label.accesskit_node().description();
+    assert_eq!(said.as_deref(), Some("Set by --conf for this run"));
+}
+
 /// A row `--conf` sets is dimmed, its control disabled, with no mark though it is off
 /// its default; its label says why and resets nothing. A setting that applies after a
 /// restart says so after its label.
@@ -1120,8 +1168,8 @@ fn the_graphics_api_is_drawn_on_windows_alone() {
 }
 
 /// Android, with one graphics card and one API, draws neither row, their `platforms`
-/// leaving it out, Processing holding only the warp interpolator and adaptive resolution
-/// there (decisions 123 and 132);
+/// leaving it out, Processing holding only the warp interpolator, adaptive resolution and
+/// the Default tone mapper there (decisions 123, 132 and 142);
 /// the values are still read (decision 122). A row that names Android is drawn there, and only there.
 #[test]
 fn the_graphics_rows_are_not_drawn_on_android() {
@@ -1134,7 +1182,12 @@ fn the_graphics_rows_are_not_drawn_on_android() {
     }
     let mut without_warp = Settings::new(&keeper, false);
     without_warp.rows.retain(|row| {
-        !["processing.warp_interpolator", "engine.lower_slow_drags"].contains(&row.id)
+        let kept = [
+            "processing.warp_interpolator",
+            "engine.lower_slow_drags",
+            "engine.tone_mapper",
+        ];
+        !kept.contains(&row.id)
     });
     assert!(!without_warp.holds(Page::Processing, OperatingSystem::Android));
     assert!(settings.holds(Page::Processing, OperatingSystem::Android));

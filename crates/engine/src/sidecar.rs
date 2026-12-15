@@ -67,6 +67,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use apertrust_library::clock::{Clock, MachineId};
 use apertrust_plugin::{Operation, ParamValues};
+use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_tools::{
     ControlValue, Mark, ProcessingDefinition, ProcessingTool, ToolValues, check,
 };
@@ -125,6 +126,27 @@ impl Loaded {
     /// The log's copy's clock vector: the latest clock of each machine that changed it.
     pub fn clocks(&self) -> &[Clock] {
         self.file.copies.first().map_or(&[], |copy| &copy.clocks)
+    }
+}
+
+/// Whether a photo whose file's log is `log` starts as one never edited, on the Default
+/// tone mapper's method (decision 142): the log holds no step, as a file holding fields
+/// alone, a photo only rated or titled (decision 110), and this build may save it,
+/// `view_only` false. The session's open, an export and the CLI's `export` and `preview`
+/// all ask it.
+pub fn starts_unedited(log: &Log, view_only: bool) -> bool {
+    !view_only && log.steps().is_empty()
+}
+
+/// The edit a photo starts on from its file as read, `None` for none (decision 142): one
+/// never edited's, on `method`, the Default tone mapper's, where it [`starts_unedited`];
+/// otherwise the edit its log folds to.
+pub fn starting_edit(loaded: Option<&Loaded>, method: Method) -> Edit {
+    match loaded {
+        Some(loaded) if !starts_unedited(&loaded.log, loaded.view_only().is_some()) => {
+            loaded.edit.clone()
+        }
+        Some(_) | None => Edit::unedited(method),
     }
 }
 

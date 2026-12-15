@@ -234,6 +234,13 @@ impl Keeper {
         self.store.get(&engine::registry::ENGINE_LOWER_SLOW_DRAGS)
     }
 
+    /// The method Dynamic range starts on in a photo with no edit, as `engine.tone_mapper`
+    /// gives it now, which the session takes as it starts and again each time it changes
+    /// (decisions 33 and 142).
+    pub fn tone_mapper(&self) -> apertrust_tools::processing::dynamic_range::Method {
+        self.store.get(&engine::registry::ENGINE_TONE_MAPPER)
+    }
+
     /// Takes in a frame's settings at `now`, which the store writes once they have stood
     /// still for a second. Returns how long until they will have, for a frame then.
     pub fn frame(&mut self, now: Instant, settings: &Settings) -> Option<Duration> {

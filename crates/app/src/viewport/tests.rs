@@ -833,7 +833,7 @@ fn the_100_percent_view_shows_the_export_s_pixels() {
     use apertrust_engine::compute::GpuImage;
     use apertrust_engine::edit::{self, Edit};
     use apertrust_engine::export::{Tiling, export};
-    use apertrust_engine::session::Command;
+    use apertrust_engine::session::{Command, ViewOptions};
 
     let Some(mut live) = Live::start() else {
         return;
@@ -867,10 +867,11 @@ fn the_100_percent_view_shows_the_export_s_pixels() {
     let bytes = render_all(&live.gpu, format, target, &[drawn]);
     let drawn: Vec<[f32; 4]> = bytemuck::pod_collect_to_vec(&bytes);
 
-    // The export of the same photo with its new edit, untiled.
+    // The export of the same photo with its new edit, untiled: on the Default tone mapper's
+    // method, the session's, as the CLI's export renders a photo with no edit.
     let image = apertrust_tools::testing::image();
     let instances = edit::instances(
-        &Edit::default(),
+        &Edit::unedited(ViewOptions::default().tone_mapper),
         apertrust_operations::OPERATIONS,
         apertrust_tools::TOOLS,
         &image,

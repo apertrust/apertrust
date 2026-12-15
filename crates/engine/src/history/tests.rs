@@ -16,6 +16,7 @@
 
 use std::time::Duration;
 
+use apertrust_base::settings::Choice;
 use apertrust_operations::OPERATIONS;
 use apertrust_tools::processing::grain::Grain;
 use apertrust_tools::testing::{self, Sample};
@@ -700,6 +701,32 @@ fn a_new_photo_s_log_is_given_a_default_step_of_each_tool_every_photo_runs() {
     }));
     // The edit they fold to is the photo untouched, every tool applied.
     assert_eq!(log.fold(), Edit::default());
+}
+
+/// A new photo's default steps on each method (decision 142): the same steps, Dynamic
+/// range's holding its method but AgX's, every other at its reset state; they fold to the
+/// edit of a photo with no edit on that method, which `export` renders.
+#[test]
+fn a_new_photo_s_default_steps_hold_the_default_tone_mapper_s_method() {
+    for &(method, _) in Method::OPTIONS {
+        let defaults = Defaults::new(apertrust_tools::TOOLS, OPERATIONS, method);
+        assert_eq!(defaults.tools, self::defaults());
+        let mut log = Log::default();
+        log.add_new(&defaults, Clock::at(1, None, MachineId::UNKNOWN));
+        assert_eq!(tools_of(&log), defaults.tools);
+        for entry in log.steps().iter().flat_map(|step| step.change.entries()) {
+            let Entry::Tool { tool, values } = entry else {
+                panic!("a tool's step");
+            };
+            let held = match tool.as_str() {
+                DYNAMIC_RANGE => method.values(),
+                _ => ToolValues::new(),
+            };
+            assert_eq!(values, &held, "{tool} on {method:?}");
+        }
+        assert_eq!(log.fold(), Edit::unedited(method), "{method:?}");
+    }
+    assert_eq!(Edit::unedited(Method::Agx), Edit::default());
 }
 
 /// A later build that runs one more tool on every photo gives a log that has steps no

@@ -955,6 +955,37 @@ fn adaptive_resolution_set_in_settings_reaches_the_session_once() {
     assert_eq!(sent(&mut harness), [Command::LowerSlowDrags(true)]);
 }
 
+/// The Default tone mapper set in Settings reaches the session at once, once, as
+/// `Command::ToneMapper`; the same choice again sends nothing, and its reset sends Sigmoid,
+/// its default (decisions 33 and 142).
+#[test]
+fn the_default_tone_mapper_set_in_settings_reaches_the_session_once() {
+    use apertrust_tools::processing::dynamic_range::Method;
+    use settings_dialog::Change;
+    const ID: &str = "engine.tone_mapper";
+    let host = FakeHost::default();
+    let mut harness = dialogged(host.clone());
+    harness.run();
+    press_action(&mut harness, ActionId::SETTINGS);
+    harness.state_mut().forget_sent();
+    let sent = |harness: &mut Harness<'_, Dialogged>| {
+        let sent = harness.state_mut().take_commands().into_iter();
+        let sent = sent.filter(|command| matches!(command, Command::ToneMapper(_)));
+        sent.collect::<Vec<_>>()
+    };
+    let agx = || vec![dialog_host::Output::Settings(Change::Set(ID, "agx".into()))];
+    host.0.borrow_mut().outputs = agx();
+    harness.step();
+    assert_eq!(sent(&mut harness), [Command::ToneMapper(Method::Agx)]);
+    harness.step();
+    host.0.borrow_mut().outputs = agx();
+    harness.step();
+    assert_eq!(sent(&mut harness), []);
+    host.0.borrow_mut().outputs = vec![dialog_host::Output::Settings(Change::Reset(ID))];
+    harness.step();
+    assert_eq!(sent(&mut harness), [Command::ToneMapper(Method::Sigmoid)]);
+}
+
 #[test]
 fn close_window_closes_the_focused_dialog_s_window_or_else_the_main_window() {
     let host = FakeHost::default();

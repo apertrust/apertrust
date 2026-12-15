@@ -194,6 +194,16 @@ impl Driven {
         Driven::with(tools, view)
     }
 
+    /// An engine whose photos with no edit start on AgX, not the Default tone mapper's
+    /// default, Sigmoid (decision 142), for the tests of AgX's rows on such a photo.
+    pub(super) fn on_agx(tools: &'static [&'static dyn ProcessingTool]) -> Self {
+        let view = ViewOptions {
+            tone_mapper: apertrust_tools::processing::dynamic_range::Method::Agx,
+            ..ViewOptions::default()
+        };
+        Driven::with(tools, view)
+    }
+
     /// An engine that renders as `view` says.
     pub(super) fn with(tools: &'static [&'static dyn ProcessingTool], view: ViewOptions) -> Self {
         Driven::on(gpu(), tools, view)

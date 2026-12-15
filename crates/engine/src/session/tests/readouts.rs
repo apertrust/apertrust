@@ -103,13 +103,13 @@ fn none_while_its_tool_is_untouched_and_nothing_counted_until_asked() {
 
 const BAND: &str = "ev_minus_4";
 
-/// Dynamic range's histogram of what AgX's curve reads, which every photo runs: asked with
-/// the tool untouched, counted at once, the frame's pixels in its 256 bins, three counts a
+/// Dynamic range's histogram of what AgX's curve reads, on a photo started on AgX: asked
+/// with the tool untouched, counted at once, the frame's pixels in its 256 bins, three counts a
 /// pixel.
 #[test]
 fn dynamic_range_s_histogram_counts_the_frame_with_the_tool_untouched() {
     let path = scratch("readouts-dynamic-range");
-    let mut driven = Driven::new(&TOOLS);
+    let mut driven = Driven::on_agx(&TOOLS);
     let events = driven.open(&path);
     let pixels = frame_size(&events);
     driven.run([Command::Readouts(vec![ReadoutId {
@@ -136,7 +136,7 @@ fn dynamic_range_s_histogram_counts_the_frame_with_the_tool_untouched() {
 #[test]
 fn two_operations_readouts_asked_together_are_both_counted() {
     let path = scratch("readouts-two");
-    let mut driven = Driven::new(&TOOLS);
+    let mut driven = Driven::on_agx(&TOOLS);
     driven.open(&path);
     driven.run([equalize(BAND, ControlValue::Number(1.0), true)]);
     let events = driven.run([Command::Readouts(vec![

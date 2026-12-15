@@ -42,7 +42,9 @@ use apertrust_tools::{Moment, ProcessingTool, ToolValues};
 use super::history::{PhotoHistory, as_read};
 use super::{Effect, Engine, SessionError, StyleMode};
 use crate::edit::{self, Edit, EditError};
-use crate::history::{AppliedStyle, BatchId, Log, Note, StepSource, StyleTool, Wrote, on_top};
+use crate::history::{
+    AppliedStyle, BatchId, Defaults, Log, Note, StepSource, StyleTool, Wrote, on_top,
+};
 
 /// What a command applies (decisions 106 and 109): a style, as [`super::Command::ApplyStyle`]
 /// names it, by its name as applied, its file and its mode; or an edit copied from the photo
@@ -218,7 +220,7 @@ pub(super) fn style_photo(
 /// the batch having reached it, or the change changes nothing.
 pub(super) fn style_log(
     (log, clocks): (Log, Vec<Clock>),
-    defaults: &[&str],
+    defaults: &Defaults,
     style: Style<'_>,
     (tools, image): (&[&'static dyn ProcessingTool], &ImageContext),
     batch: Batch,

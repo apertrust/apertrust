@@ -784,7 +784,7 @@ apertrust_export() {
     "$golden" -d perf -d gpu "$@" export "$file" -o "$image" \
       ${export_history[@]+"${export_history[@]}"} ${harness_flags[@]+"${harness_flags[@]}"}
   else
-    apertrust "$path" -d perf -d gpu --conf export.disk.on_conflict=overwrite "$@" export "$file" -o "$image" --skip highlights
+    apertrust "$path" -d perf -d gpu --conf export.disk.on_conflict=overwrite --conf engine.tone_mapper=agx "$@" export "$file" -o "$image" --skip highlights
   fi
 }
 
@@ -877,7 +877,7 @@ time_apertrust() {
   local medians refused
   for ((run = 1; run <= runs; run++)); do
     log="$out/logs/$raw.$path.warm.$run.log"
-    if ! timed "$log" apertrust "$path" -d perf -d gpu --conf export.disk.on_conflict=overwrite export "$file" -o "$image" \
+    if ! timed "$log" apertrust "$path" -d perf -d gpu --conf export.disk.on_conflict=overwrite --conf engine.tone_mapper=agx export "$file" -o "$image" \
       --skip highlights --runs "$renders" >/dev/null; then
       refused=$(sed -n 's/^Error: \(.*more than the GPU binds.*\)/\1/p' "$log" | first_line)
       if [[ -n "$refused" ]]; then

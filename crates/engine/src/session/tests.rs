@@ -57,6 +57,7 @@ mod styles;
 mod summary;
 mod support;
 mod tasks;
+mod tone_mapper;
 mod tool_view;
 mod values;
 mod view;

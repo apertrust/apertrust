@@ -942,11 +942,19 @@ impl Engine {
         let base = history::Base::of(&log, &clocks);
         // A photo open for viewing only takes no change, so it is given no default steps.
         let defaults = match view_only {
-            None => crate::history::default_tools(&self.tools, self.operations),
-            Some(_) => Vec::new(),
+            None => self.defaults(),
+            Some(_) => crate::history::Defaults::default(),
         };
+        let unedited = sidecar::starts_unedited(&log, view_only.is_some());
         let mut history = history::PhotoHistory::read(log, clocks, &defaults);
         history.set_reader(&self.tools, &metadata.image);
+        // A photo with no history starts on what its default steps hold: Dynamic range on
+        // the Default tone mapper's method (decision 142).
+        let edit = if unedited {
+            history.stepped().clone()
+        } else {
+            edit
+        };
         let path = (self.opening.as_ref())
             .map(|opening| opening.path.clone())
             .unwrap_or_default();

@@ -33,6 +33,7 @@ use std::fmt;
 use apertrust_base::cache::Limit;
 use apertrust_base::settings::{CONF_FLAG, Choice, Declared, Store};
 use apertrust_plugin::WarpInterpolator;
+use apertrust_tools::processing::dynamic_range::Method;
 
 use crate::gpu::{self, AdapterChoice, Backend, GpuContext, GpuError, GpuOptions};
 use crate::memory;
@@ -47,7 +48,7 @@ pub mod registry {
 
 use registry::{
     CACHE_LIMIT, CACHE_LIMITED, ENGINE_ADAPTER, ENGINE_BACKEND, ENGINE_LOWER_SLOW_DRAGS,
-    ENGINE_MEMORY_BUDGET, PROCESSING_WARP_INTERPOLATOR, VIEWER_ANTICIPATE_MOVE,
+    ENGINE_MEMORY_BUDGET, ENGINE_TONE_MAPPER, PROCESSING_WARP_INTERPOLATOR, VIEWER_ANTICIPATE_MOVE,
 };
 
 /// A gigabyte of `cache.limit`, as disks count it.
@@ -61,6 +62,20 @@ pub fn cache_limit(store: &Store) -> Limit {
     }
     let gigabytes = f64::from(store.get(&CACHE_LIMIT));
     Limit::Bytes((gigabytes * GB).round() as u64)
+}
+
+/// The method a photo with no edit starts on in `store`, `engine.tone_mapper`, the Default
+/// tone mapper (decision 142), logged under `-d settings` with where it came from: read
+/// with the others ([`Options::read`]), and alone by the CLI's `edit`, which starts no
+/// engine.
+pub fn tone_mapper(store: &Store) -> Method {
+    let (method, from) = match store.kept(&ENGINE_TONE_MAPPER) {
+        Some(value) => (value, Source::kept(store, &ENGINE_TONE_MAPPER)),
+        None => (ENGINE_TONE_MAPPER.default(), Source::Default),
+    };
+    let (id, shown) = (ENGINE_TONE_MAPPER.id, method.id());
+    tracing::debug!(target: "settings", "{id}: {shown}, from: {from}");
+    method
 }
 
 /// The flag a binary takes for `engine.adapter`.
@@ -146,13 +161,16 @@ pub struct Options {
     /// `engine.lower_slow_drags`: whether a slow slider drag at Fit renders at a lower scale
     /// (decision 132).
     pub lower_slow_drags: bool,
+    /// `engine.tone_mapper`: the method a photo with no edit starts on (decision 142).
+    pub tone_mapper: Method,
     /// Where each came from: the adapter's, the budget's, then the backend's.
     pub sources: [Source; 3],
 }
 
 impl Options {
     /// What a session on `gpu` renders its photo within ([`Session::start`]): the budget,
-    /// [`Options::budget`], the zoomed view's margin and the warp interpolator.
+    /// [`Options::budget`], the zoomed view's margin, the warp interpolator, whether slow
+    /// drags are lowered and the method a photo with no edit starts on.
     ///
     /// [`Session::start`]: crate::session::Session::start
     pub fn view(&self, gpu: &GpuContext) -> ViewOptions {
@@ -163,6 +181,7 @@ impl Options {
             anticipate_move: self.anticipate_move,
             warp_interpolator: self.warp_interpolator,
             lower_slow_drags: self.lower_slow_drags,
+            tone_mapper: self.tone_mapper,
         }
     }
 
@@ -285,6 +304,7 @@ impl Options {
         tracing::debug!(target: "settings", "{warp_id}: {warp}, from: {warp_from}");
         let lower_id = ENGINE_LOWER_SLOW_DRAGS.id;
         tracing::debug!(target: "settings", "{lower_id}: {lower_slow_drags}, from: {lower_from}");
+        let tone_mapper = tone_mapper(store);
         Options {
             gpu: GpuOptions {
                 backend,
@@ -295,6 +315,7 @@ impl Options {
             anticipate_move,
             warp_interpolator,
             lower_slow_drags,
+            tone_mapper,
             sources: [adapter_from, budget_from, backend_from],
         }
     }

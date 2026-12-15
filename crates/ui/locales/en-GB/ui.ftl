@@ -1349,6 +1349,7 @@ settings-group-cards = Cards
 settings-group-window = Window
 settings-group-warps = Warps
 settings-group-while-dragging = While dragging
+settings-group-new-edits = New edits
 # Each setting's row, by the setting's id, its dots and underscores as hyphens; a row's
 # -help, where it has one, is its label's tooltip.
 setting-theme-label = Theme
@@ -1493,6 +1494,10 @@ setting-processing-warp-interpolator-option-lanczos2 = Lanczos2
 setting-processing-warp-interpolator-option-lanczos3 = Lanczos3
 setting-engine-lower-slow-drags-label = Adaptive resolution while dragging
 setting-engine-lower-slow-drags-help = When a tool is too slow to redraw at full resolution, the photo renders at a lower resolution while you drag its slider, so the drag stays smooth; it is sharp again as soon as you let go. Most tools never need it. Off: always full resolution, however slow.
+setting-engine-tone-mapper-label = Default tone mapper
+setting-engine-tone-mapper-help = The method Dynamic range starts on in a photo with no edit, whose edit then keeps it. Photos with an edit keep their own method.
+setting-engine-tone-mapper-option-sigmoid = Sigmoid
+setting-engine-tone-mapper-option-agx = AgX
 # Processing's Hardware acceleration group (decision 82). The graphics card's list:
 # Automatic first; the In use line says what it runs. $card is an adapter's name and $api
 # a graphics API's, never translated.

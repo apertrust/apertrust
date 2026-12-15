@@ -75,6 +75,7 @@ fn the_engine_s_settings_are_generated_from_the_schema() {
             "engine.memory_budget",
             "processing.warp_interpolator",
             "engine.lower_slow_drags",
+            "engine.tone_mapper",
             "cache.limited",
             "cache.limit",
             "cache.unused_after"
@@ -306,6 +307,25 @@ fn lowering_slow_drags_is_on_unless_conf_or_the_file_turns_it_off() {
     let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default())).expect("a GPU");
     assert!(!conf.view(&gpu).lower_slow_drags);
     assert!(read("", Flags::default()).view(&gpu).lower_slow_drags);
+}
+
+/// `engine.tone_mapper`, the Default tone mapper (decision 142): Sigmoid by default,
+/// `--conf` over the file, into the session's view options; for the next photo with no
+/// edit.
+#[test]
+fn the_default_tone_mapper_is_sigmoid_unless_conf_or_the_file_says_otherwise() {
+    assert_eq!(ENGINE_TONE_MAPPER.default(), Method::Sigmoid);
+    assert_eq!(ENGINE_TONE_MAPPER.applies, Applies::NextPhoto);
+    assert_eq!(read("", Flags::default()).tone_mapper, Method::Sigmoid);
+    let file = "version = 1\n[engine]\ntone_mapper = \"agx\"\n";
+    assert_eq!(read(file, Flags::default()).tone_mapper, Method::Agx);
+    let over = read_with(file, &["engine.tone_mapper=sigmoid"], Flags::default());
+    assert_eq!(over.tone_mapper, Method::Sigmoid);
+    let conf = read_with("", &["engine.tone_mapper=agx"], Flags::default());
+    assert_eq!(conf.tone_mapper, Method::Agx);
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default())).expect("a GPU");
+    assert_eq!(conf.view(&gpu).tone_mapper, Method::Agx);
+    assert_eq!(ViewOptions::default().tone_mapper, Method::Sigmoid);
 }
 
 /// `engine.backend`: `WGPU_BACKEND`, then `--backend`, then `--conf`, then the file,

@@ -20,6 +20,8 @@ use std::path::PathBuf;
 use apertrust_engine::history::{ControlChange, Entry, StepId, ToolChange};
 use apertrust_library::sidecar as text;
 
+use apertrust_tools::processing::dynamic_range::Method;
+
 use super::*;
 use crate::edit::{EditArgs, FlagOrder};
 use crate::set_flags::SetFlags;
@@ -82,6 +84,7 @@ impl Photo {
                 disables: &[],
                 clear: false,
                 order: FlagOrder::default(),
+                tone_mapper: Method::Agx,
             },
             OPERATIONS,
             TOOLS,
@@ -209,6 +212,7 @@ fn clear_at_original_applies_the_tools_not_applied() {
             disables: &[],
             clear: true,
             order: FlagOrder::default(),
+            tone_mapper: Method::Agx,
         },
         OPERATIONS,
         TOOLS,
@@ -242,6 +246,7 @@ fn toggling<'a>(
         disables,
         clear: false,
         order: FlagOrder::default(),
+        tone_mapper: Method::Agx,
     }
 }
 
@@ -346,6 +351,7 @@ fn enable_at_original_is_one_step_of_its_tool() {
             disables: &[],
             clear: false,
             order: FlagOrder::default(),
+            tone_mapper: Method::Agx,
         },
         OPERATIONS,
         TOOLS,

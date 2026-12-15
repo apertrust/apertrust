@@ -67,6 +67,7 @@ use apertrust_export::variables::{DateTime, Size};
 use apertrust_export::{ExportSettings, Format, Image, Places};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, WarpInterpolator};
 use apertrust_tools::ProcessingTool;
+use apertrust_tools::processing::dynamic_range::Method;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -446,6 +447,9 @@ pub(crate) struct Run {
     /// The warp interpolator setting's choice as Export was pressed, which every photo's
     /// image context takes (decision 123).
     pub warp_interpolator: WarpInterpolator,
+    /// The method a photo never edited renders on, the Default tone mapper's as Export
+    /// was pressed (decision 142).
+    pub tone_mapper: Method,
     pub load: Load,
     pub photos: Vec<PathBuf>,
     /// The photos' places in the export first asked for, which a retry keeps.
@@ -966,9 +970,10 @@ impl Run {
         Some(result)
     }
 
-    /// The edit a photo's sidecar holds, as `xml` the writer read it, whether a newer
-    /// Apertrust wrote it, and its first copy's fields, name and count; none for a photo
-    /// never edited, whose fields are darktable's `.xmp`'s.
+    /// The edit a photo starts on from its sidecar, as `xml` the writer read it
+    /// ([`sidecar::starting_edit`]), whether a newer Apertrust wrote it, and its first
+    /// copy's fields, name and count; for a photo with no sidecar, the edit of one never
+    /// edited, its fields darktable's `.xmp`'s.
     fn edit(
         &self,
         path: &Path,
@@ -978,7 +983,10 @@ impl Run {
         let reading = |error: &dyn Display| format!("reading {}: {error}", sidecar.display());
         let xml = match xml {
             Ok(Some(xml)) => xml,
-            Ok(None) => return Ok((Edit::default(), false, CopyFields::darktable(path))),
+            Ok(None) => {
+                let unedited = sidecar::starting_edit(None, self.tone_mapper);
+                return Ok((unedited, false, CopyFields::darktable(path)));
+            }
             Err(error) => return Err(reading(&error)),
         };
         let loaded = sidecar::from_xml(&xml, self.operations, &self.tools, self.retired)
@@ -988,7 +996,8 @@ impl Run {
         }
         let newer = loaded.view_only().is_some();
         let copy = CopyFields::of(&loaded.file);
-        Ok((loaded.edit, newer, copy))
+        let edit = sidecar::starting_edit(Some(&loaded), self.tone_mapper);
+        Ok((edit, newer, copy))
     }
 }
 

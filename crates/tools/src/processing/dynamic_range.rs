@@ -84,9 +84,11 @@
     reason = "defaults are copied digit for digit from darktable"
 )]
 
+use apertrust_base::settings::Choice;
 use apertrust_color::WorkingProfile;
 use apertrust_color::agx_curve::{Curve, CurveSettings, EPSILON};
 use apertrust_plugin::{ImageContext, Value};
+use serde::{Deserialize, Serialize};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
@@ -340,6 +342,35 @@ pub const METHODS: [&str; 2] = [SIGMOID, AGX];
 
 /// AgX's place in [`METHODS`], the default: an edit holding no method is AgX's.
 const DEFAULT_METHOD: u32 = 1;
+
+/// A method, as the setting `engine.tone_mapper`, the Default tone mapper, names the one a
+/// new edit starts on (decision 142): each by its id in [`METHODS`], in its order.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Method {
+    Sigmoid,
+    #[default]
+    Agx,
+}
+
+impl Choice for Method {
+    const OPTIONS: &'static [(Self, &'static str)] =
+        &[(Self::Sigmoid, METHODS[0]), (Self::Agx, METHODS[1])];
+}
+
+impl Method {
+    /// What Dynamic range holds in a new edit on this method, so the edit records it and a
+    /// later change of the setting changes no edit: nothing for AgX, the default, which an
+    /// edit holding no method is; else the method.
+    pub fn values(self) -> ToolValues {
+        let mut values = ToolValues::new();
+        let index = (Self::OPTIONS.iter()).position(|(method, _)| *method == self);
+        let index = index.map_or(DEFAULT_METHOD, |at| at as u32);
+        if index != DEFAULT_METHOD {
+            values.set(METHOD, ControlValue::Choice(index));
+        }
+        values
+    }
+}
 
 /// The method of the Method row's option `index`, by its operation's id: AgX where none
 /// is held.

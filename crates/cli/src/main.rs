@@ -271,6 +271,7 @@ fn main() -> Result<()> {
                 order: (matches.subcommand_matches("edit"))
                     .map(FlagOrder::of)
                     .unwrap_or_default(),
+                tone_mapper: engine::tone_mapper(&store()),
             },
             OPERATIONS,
             TOOLS,

@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 use apertrust_library::ops::LibraryEvent;
 use apertrust_plugin::{Operation, WarpInterpolator};
 use apertrust_tools::ProcessingTool;
+use apertrust_tools::processing::dynamic_range::Method;
 
 use super::cache::{self, CacheOptions, Upkeep};
 use super::open::{self, Load, Stage};
@@ -103,8 +104,9 @@ pub(crate) type Wake = Arc<dyn Fn() + Send + Sync>;
 
 /// How the session renders its photo, from the engine's settings
 /// ([`crate::settings::Options::view`]), kept while it runs, so a change applies at the
-/// next start; but for the warp interpolator and whether slow drags are lowered, which
-/// [`Command::WarpInterpolator`] and [`Command::LowerSlowDrags`] change at once.
+/// next start; but for the warp interpolator, whether slow drags are lowered and the
+/// method a photo with no edit starts on, which [`Command::WarpInterpolator`],
+/// [`Command::LowerSlowDrags`] and [`Command::ToneMapper`] change at once.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewOptions {
     /// The GPU memory a photo is planned within, in bytes (decision 12):
@@ -124,11 +126,15 @@ pub struct ViewOptions {
     /// Whether a slow slider drag at Fit renders at a lower scale (decision 132):
     /// `engine.lower_slow_drags`, [`Command::LowerSlowDrags`] changing it at once.
     pub lower_slow_drags: bool,
+    /// The method Dynamic range starts on in a photo with no edit, its default steps
+    /// recording it (decision 142): `engine.tone_mapper`, [`Command::ToneMapper`] changing
+    /// it for the next such photo.
+    pub tone_mapper: Method,
 }
 
 impl Default for ViewOptions {
     /// The settings' defaults: [`pipeline::BUDGET`], [`crate::view::ANTICIPATE_MOVE`],
-    /// bicubic and slow drags lowered.
+    /// bicubic, slow drags lowered and `engine.tone_mapper`'s, Sigmoid.
     fn default() -> ViewOptions {
         ViewOptions {
             budget: pipeline::BUDGET,
@@ -136,6 +142,7 @@ impl Default for ViewOptions {
             anticipate_move: crate::view::ANTICIPATE_MOVE,
             warp_interpolator: WarpInterpolator::default(),
             lower_slow_drags: true,
+            tone_mapper: crate::settings::registry::ENGINE_TONE_MAPPER.default(),
         }
     }
 }

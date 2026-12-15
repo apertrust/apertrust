@@ -55,3 +55,34 @@ fn the_edit_command_writes_only_over_the_file_it_read() {
     assert!(path.is_dir());
     std::fs::remove_dir_all(&directory).unwrap();
 }
+
+/// A photo only rated, its file holding a rating and no step, renders in `export` and
+/// `preview` as one never edited does, on the Default tone mapper's method, as the session
+/// opens it (decision 142).
+#[test]
+fn a_photo_only_rated_renders_on_the_default_tone_mapper_s_method() {
+    use apertrust_library::fields::{self, FieldValue};
+    let directory =
+        std::env::temp_dir().join(format!("apertrust-cli-rated-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let photo = directory.join("IMG.ARW");
+    let mut file = sidecar::Edits::new("test");
+    let mut copy = apertrust_library::sidecar::new_copy();
+    let clock = Clock::now(None, MachineId::from_parts("system", "user"));
+    fields::set_in(&mut copy, fields::RATING, Some(FieldValue::Stars(3)), clock);
+    file.copies.push(copy);
+    let (path, log, tables) = (
+        sidecar::path_for(&photo),
+        Log::default(),
+        (OPERATIONS, TOOLS),
+    );
+    sidecar::write_log(&path, &file, &log, &[clock], tables, "test").unwrap();
+    let loaded = saved(&photo, OPERATIONS, TOOLS).unwrap().unwrap();
+    assert_eq!(loaded.file.copies[0].fields.len(), 1);
+    for method in [Method::Sigmoid, Method::Agx] {
+        let (edit, newer) = saved_edit(&photo, OPERATIONS, TOOLS, method).unwrap();
+        assert!(!newer);
+        assert_eq!(edit, Edit::unedited(method), "{method:?}");
+    }
+    std::fs::remove_dir_all(&directory).unwrap();
+}

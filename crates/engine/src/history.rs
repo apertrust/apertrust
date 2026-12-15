@@ -30,8 +30,9 @@
 //! quick repeats merge into the step before them ([`Log::merge`]), as darktable's undo
 //! merges them; the session decides when.
 //!
-//! A photo opened with no history is given its default steps ([`Log::add_defaults`]): a
-//! step of source Default of each of darktable's default modules, at its reset state, as
+//! A photo opened with no history is given its default steps ([`Log::add_new`]): a
+//! step of source Default of each of darktable's default modules, at its reset state but
+//! Dynamic range's, which holds the method the Default tone mapper chose ([`Defaults`]), as
 //! darktable adds its default modules and auto-applied presets to a new raw's history.
 //! They are steps 1 to n; Undo's fallback stops at them ([`Log::defaults`]). A default
 //! step is a step like any other: a change below the end drops it as any later step,
@@ -67,6 +68,7 @@ use apertrust_base::wire::Id;
 pub use apertrust_library::clock::{Clock, MachineId};
 pub use apertrust_library::fields::RatingChange;
 use apertrust_plugin::{ImageContext, Operation, ParamValues, Value};
+use apertrust_tools::processing::dynamic_range::{DYNAMIC_RANGE, Method};
 use apertrust_tools::{Base, ControlValue, Controls, Mark, ProcessingTool, ToolValues};
 use serde::{Deserialize, Serialize};
 
@@ -751,6 +753,23 @@ impl Log {
     /// relies on: adding one there is a change of the sidecar's format, with a migration
     /// (decision 48), never a tool a later build adds here.
     pub fn add_defaults(&mut self, tools: &[&str], clock: Clock) {
+        self.add_default_steps(tools, |_| ToolValues::new(), clock);
+    }
+
+    /// Gives a log with no step a new photo's default steps, `defaults`, as
+    /// [`Log::add_defaults`] gives its tools', but for Dynamic range's, which holds the
+    /// method [`Defaults::method`] names, so the edit records it (decision 142).
+    pub fn add_new(&mut self, defaults: &Defaults, clock: Clock) {
+        self.add_default_steps(&defaults.tools, |tool| defaults.values(tool), clock);
+    }
+
+    /// [`Log::add_defaults`], each tool's entry holding what `values` gives it.
+    fn add_default_steps(
+        &mut self,
+        tools: &[&str],
+        values: impl Fn(&str) -> ToolValues,
+        clock: Clock,
+    ) {
         if !self.steps.is_empty() {
             return;
         }
@@ -764,7 +783,7 @@ impl Log {
                 batch: None,
                 change: Change::Entry(Entry::Tool {
                     tool: (*tool).to_owned(),
-                    values: ToolValues::new(),
+                    values: values(tool),
                 }),
                 styles: None,
             });
@@ -1319,6 +1338,39 @@ pub fn default_tools(
         .collect();
     lines.sort_by_key(|&(group, position, _)| (group, position));
     lines.into_iter().map(|(_, _, id)| id).collect()
+}
+
+/// A new photo's default steps ([`Log::add_new`]): a step of each of `tools`
+/// ([`default_tools`]), each at its reset state but Dynamic range's, which holds `method`,
+/// the Default tone mapper's, `engine.tone_mapper` (decision 142). A photo opened with no
+/// history, or given its default steps again, as Discard History gives them, starts on it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Defaults {
+    pub tools: Vec<&'static str>,
+    pub method: Method,
+}
+
+impl Defaults {
+    /// The default steps of a new photo among `tools`, on `method`.
+    pub fn new(
+        tools: &[&'static dyn ProcessingTool],
+        operations: &[&'static dyn Operation],
+        method: Method,
+    ) -> Defaults {
+        Defaults {
+            tools: default_tools(tools, operations),
+            method,
+        }
+    }
+
+    /// What the default step of `tool` holds: Dynamic range its method's values, every other
+    /// tool nothing.
+    fn values(&self, tool: &str) -> ToolValues {
+        match tool {
+            DYNAMIC_RANGE => self.method.values(),
+            _ => ToolValues::new(),
+        }
+    }
 }
 
 /// The steps of one photo's log as a client shows them, each described once and kept

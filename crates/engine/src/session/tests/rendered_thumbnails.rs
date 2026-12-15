@@ -19,6 +19,7 @@
 use super::*;
 use crate::jobs::{GpuTask, Step};
 use apertrust_base::cache::{Cache, Limit, THUMBNAILS};
+use apertrust_tools::processing::dynamic_range::{DynamicRange, Method};
 use apertrust_tools::processing::haze_removal::HazeRemoval;
 use thumbnail::rendered::{THUMBNAIL_SETTLE, ThumbnailPlan};
 
@@ -43,9 +44,13 @@ fn with_cache(driven: &mut Driven, folder: &Path) -> Arc<Cache> {
 /// The synthetic photo `embedded.ARW`, whose raw holds an embedded picture of 64 by
 /// 48, opened with a cache.
 fn cached_embedded(name: &str) -> (Driven, Arc<Cache>, PathBuf) {
+    cached_embedded_in(name, Driven::new(&[&Sample]))
+}
+
+/// [`cached_embedded`] in `driven`.
+fn cached_embedded_in(name: &str, mut driven: Driven) -> (Driven, Arc<Cache>, PathBuf) {
     let path = scratch(name).with_file_name("embedded.ARW");
     std::fs::write(&path, b"synthetic raw").unwrap();
-    let mut driven = Driven::new(&[&Sample]);
     let cache = with_cache(&mut driven, path.parent().unwrap());
     driven.run([
         Command::Open(path.clone()),
@@ -680,10 +685,23 @@ fn a_reopened_photo_shows_its_render_first() {
 
 /// Under never, a photo with no edit whose raw holds an embedded picture is rendered
 /// once opened, as its defaults, and explicit default parameters render as no edit
-/// does: its render stands, made already, with no second still.
+/// does: its render stands, made already, with no second still. On either Default tone
+/// mapper, the defaults Dynamic range's on its method (decision 142).
 #[test]
 fn explicit_defaults_keep_the_render_of_the_defaults() {
-    let (mut driven, cache, path) = cached_embedded("rendered-defaults");
+    for method in [Method::Agx, Method::Sigmoid] {
+        explicit_defaults_on(method);
+    }
+}
+
+fn explicit_defaults_on(method: Method) {
+    let view = ViewOptions {
+        tone_mapper: method,
+        ..ViewOptions::default()
+    };
+    let driven = Driven::with(&[&Sample, &DynamicRange], view);
+    let name = format!("rendered-defaults-{method:?}");
+    let (mut driven, cache, path) = cached_embedded_in(&name, driven);
     shown(&mut driven);
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);

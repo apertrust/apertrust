@@ -277,7 +277,7 @@ pub(crate) async fn preview(
     let sensor = input.desc();
 
     // Each change sets the Exposure tool's Exposure, as the app's slider does.
-    let (mut edit, newer) = saved_edit(path, OPERATIONS, TOOLS)?;
+    let (mut edit, newer) = saved_edit(path, OPERATIONS, TOOLS, engine.tone_mapper)?;
     if !newer {
         clamp_read(&mut edit, TOOLS, &image);
     }

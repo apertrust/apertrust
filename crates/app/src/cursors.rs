@@ -412,6 +412,7 @@ pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }

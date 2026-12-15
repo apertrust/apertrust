@@ -330,6 +330,51 @@ fn lowering_slow_drags_comes_from_conf_then_the_file_then_on() {
     );
 }
 
+/// `engine.tone_mapper`, the Default tone mapper (decision 142): `--conf
+/// engine.tone_mapper=agx` starts a photo with no edit on AgX, which its edit holds nothing
+/// of, an edit holding no method being AgX's, so a later run with the default, Sigmoid,
+/// keeps it; a photo with no edit there starts on Sigmoid, its edit recording it.
+#[test]
+fn a_photo_with_no_edit_starts_on_the_default_tone_mapper_s_method() {
+    let folder = Folder::new("tone-mapper");
+    let [photo, other] = ["IMG.ARW", "OTHER.ARW"].map(|name| {
+        let path = folder.0.join(name);
+        std::fs::write(&path, b"not read").unwrap();
+        path.display().to_string()
+    });
+    let edit = |conf: &[&str], photo: &str, ev: &str| {
+        let set = format!("exposure.exposure={ev}");
+        let args = [conf, &["edit", "--set", &set, photo]].concat();
+        let output = Command::new(env!("CARGO_BIN_EXE_apertrust-cli"))
+            .args(["-d", "settings"])
+            .args(&args)
+            .env("APERTRUST_USER_DATA_DIR", &folder.0)
+            .env_remove("RUST_LOG")
+            .output()
+            .expect("the CLI runs");
+        assert!(output.status.success(), "{output:?}");
+        let text = |bytes: Vec<u8>| String::from_utf8_lossy(&bytes).into_owned();
+        (text(output.stdout), text(output.stderr))
+    };
+    let sigmoid = "dynamic_range: method sigmoid";
+
+    let no_method = |stdout: &str| !stdout.lines().any(|line| line.starts_with("dynamic_range"));
+    let (stdout, stderr) = edit(&["--conf", "engine.tone_mapper=agx"], &photo, "1");
+    assert!(
+        logged(&stderr, "engine.tone_mapper: agx, from: --conf"),
+        "{stderr}"
+    );
+    assert!(no_method(&stdout), "{stdout}");
+    let (stdout, stderr) = edit(&[], &photo, "2");
+    assert!(
+        logged(&stderr, "engine.tone_mapper: sigmoid, from: default"),
+        "{stderr}"
+    );
+    assert!(no_method(&stdout), "{stdout}");
+    let (stdout, _) = edit(&[], &other, "1");
+    assert!(stdout.lines().any(|line| line == sigmoid), "{stdout}");
+}
+
 const EXPORT: &str = "version = 1\n[export]\nformat = \"jpeg\"\n\n\
                       [export.jpeg]\nquality = 80\nsubsample = \"420\"\n\n\
                       [export.png]\nbit_depth = \"16\"\n\n\

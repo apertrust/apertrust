@@ -142,7 +142,7 @@ enum Command {
     /// for raw-passthrough.
     RawDefaults { images: Vec<PathBuf> },
     /// Phase 1's exit test (decisions 22, 23 and 62): each raw through Apertrust's
-    /// whole pipeline with its defaults, as `apertrust-cli export` renders it before
+    /// whole pipeline with its defaults, as `apertrust-cli --conf engine.tone_mapper=agx export` renders it before
     /// rounding to 8 bits, and through darktable-cli with Apertrust's crop, levels and
     /// parameters written into its history, compared by CIEDE2000 in the output profile
     /// within the declared image. Needs the raw.pixls.us corpus, not darktable's
@@ -199,7 +199,7 @@ enum Command {
         #[arg(long, value_name = "TOOL")]
         off: Option<String>,
     },
-    /// Render a raw as `apertrust-cli export` does, through the default pipeline and any
+    /// Render a raw as `apertrust-cli --conf engine.tone_mapper=agx export` does, through the default pipeline and any
     /// `--add` cases' modules, to an 8-bit PNG, and write darktable's history for the same
     /// render, for timing the two against each other (tools/compare-cpu.sh): Apertrust's
     /// crop and levels on both sides, the declared image, as `pipeline` has them. Size
@@ -1473,7 +1473,7 @@ fn within_pipeline_bar(stats: &Stats, over: f64) -> bool {
 }
 
 /// The default pipeline, what an empty edit renders, each operation with its defaults for
-/// the raw resolved, as `apertrust-cli export` renders a raw without an edit.
+/// the raw resolved, as `apertrust-cli --conf engine.tone_mapper=agx export` renders a raw without an edit.
 fn all_defaults(image: &ImageContext) -> Result<Vec<Instance<'static>>> {
     instances_of(&Edit::default(), image)
 }

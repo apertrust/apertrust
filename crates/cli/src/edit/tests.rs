@@ -20,6 +20,8 @@ use apertrust_tools::ControlValue;
 use apertrust_tools::testing::Sample;
 use clap::{CommandFactory, FromArgMatches};
 
+use apertrust_tools::processing::dynamic_range::Method;
+
 use super::*;
 use crate::sidecar_edit::saved_edit;
 use crate::testing::{Card, WITH_SAMPLE, apply, apply_on, flags, refusal};
@@ -415,6 +417,7 @@ fn the_edit_command_saves_what_its_flags_set_beside_the_photo() {
                 disables: &[],
                 clear,
                 order: FlagOrder::default(),
+                tone_mapper: Method::Agx,
             },
             OPERATIONS,
             WITH_SAMPLE,
@@ -429,7 +432,7 @@ fn the_edit_command_saves_what_its_flags_set_beside_the_photo() {
         "{refused:#}"
     );
     run(&["sample.brightness=0.5"], &[], &[], false).unwrap();
-    let (saved, newer) = saved_edit(&photo, OPERATIONS, WITH_SAMPLE).unwrap();
+    let (saved, newer) = saved_edit(&photo, OPERATIONS, WITH_SAMPLE, Method::Agx).unwrap();
     assert!(!newer);
     let values = saved.tool("sample").unwrap();
     assert_eq!(values.number("grain"), Some(40.0));
@@ -465,7 +468,7 @@ fn the_edit_command_saves_what_its_flags_set_beside_the_photo() {
 
     run(&[], &[], &["sample.grain"], false).unwrap();
     assert!(
-        saved_edit(&photo, OPERATIONS, WITH_SAMPLE)
+        saved_edit(&photo, OPERATIONS, WITH_SAMPLE, Method::Agx)
             .unwrap()
             .0
             .tool("sample")
@@ -475,7 +478,7 @@ fn the_edit_command_saves_what_its_flags_set_beside_the_photo() {
     );
     run(&[], &[], &[], true).unwrap();
     assert!(
-        saved_edit(&photo, OPERATIONS, WITH_SAMPLE)
+        saved_edit(&photo, OPERATIONS, WITH_SAMPLE, Method::Agx)
             .unwrap()
             .0
             .is_empty()
@@ -549,6 +552,7 @@ fn the_edit_command_s_steps_follow_the_command_line() {
         disables: &disables,
         clear,
         order: FlagOrder::of(matches.subcommand_matches("edit").unwrap()),
+        tone_mapper: Method::Agx,
     };
     let sets = read_sets(&flags.sets, WITH_SAMPLE).unwrap();
     let tool = |id: &str| Wrote::Tool(id.to_owned());
@@ -570,6 +574,7 @@ fn the_edit_command_s_steps_follow_the_command_line() {
     // With no command line, kind by kind.
     let args = EditArgs {
         order: FlagOrder::default(),
+        tone_mapper: Method::Agx,
         ..args
     };
     assert_eq!(
@@ -605,6 +610,7 @@ fn the_edit_command_refuses_a_photo_on_a_camera_card_and_writes_nothing() {
                 disables: &[],
                 clear,
                 order: FlagOrder::default(),
+                tone_mapper: Method::Agx,
             },
             OPERATIONS,
             WITH_SAMPLE,
@@ -661,6 +667,7 @@ fn the_edit_command_refuses_a_newer_apertrust_s_edit_and_leaves_it_as_it_is() {
                 disables: &[],
                 clear,
                 order: FlagOrder::default(),
+                tone_mapper: Method::Agx,
             },
             OPERATIONS,
             WITH_SAMPLE,
@@ -677,7 +684,7 @@ fn the_edit_command_refuses_a_newer_apertrust_s_edit_and_leaves_it_as_it_is() {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), xml);
     }
     // Export and preview render what this build reads of it, as it was: no read clamp.
-    let (saved, newer) = saved_edit(&photo, OPERATIONS, WITH_SAMPLE).unwrap();
+    let (saved, newer) = saved_edit(&photo, OPERATIONS, WITH_SAMPLE, Method::Agx).unwrap();
     assert_eq!(saved, grainy);
     assert!(newer);
     std::fs::remove_dir_all(&directory).unwrap();
@@ -718,6 +725,7 @@ fn the_edit_command_s_first_write_copies_darktable_s_rating_and_labels_in() {
                 disables: &[],
                 clear: false,
                 order: FlagOrder::default(),
+                tone_mapper: Method::Agx,
             },
             OPERATIONS,
             WITH_SAMPLE,

@@ -958,6 +958,23 @@ applies = "at-once"
 page = "processing"
 group = "while_dragging"
 
+# The Default tone mapper (decisions 33 and 142): the method Dynamic range starts on in a
+# photo with no edit, its options the methods ported, in the Method row's order; Sigmoid
+# by default, as darktable's reference release's workflow, scene-referred (sigmoid). The
+# edit it makes records the method, so a later change never changes an edit, and an edit
+# holding none stays AgX's. The session takes it as it starts and each change of it
+# (`Command::ToneMapper`), for the next photo with no edit; the CLI reads it from this
+# file and --conf; the golden harness never reads this file. On Settings › Processing, its
+# New edits group, labelled Default tone mapper.
+[engine.tone_mapper]
+owner = "engine"
+kind = "choice"
+type = "apertrust_tools::processing::dynamic_range::Method"
+default = "sigmoid"
+applies = "next-photo"
+page = "processing"
+group = "new_edits"
+
 # Whether the cache's limited kinds, thumbnails first, are kept within cache.limit
 # (decision 76; docs/cache.md, The limit and Unlimited). Off is Unlimited: nothing is
 # removed by size, and the sizes and Clear stay.
