@@ -26,14 +26,15 @@
 //! brings it to that contrast on each surface. `[colors]` may give a token a rule, followed
 //! whatever the accent; `[accent_rules]` gives the rules a colour follows once Settings
 //! chooses another accent ([`Theme::with_accent`]). A band a mix makes is then moved apart
-//! from its grounds, and under readable text (`Band`).
+//! from its grounds, and under readable text (`Band`); and `accent_text` is moved
+//! apart from the neutral text colours ([`text_apart`]).
 
 use std::sync::LazyLock;
 
 use egui::Color32;
 
 use super::oklch::Oklch;
-use super::{BANDS, Builtin, Colors, PEEK, TEXT, Theme, ThemeError, contrast};
+use super::{BANDS, Builtin, Colors, PEEK, TEXT, TEXT_APART, Theme, ThemeError, contrast};
 
 /// The accents Settings offers in place of a theme's own, after the theme's own as its
 /// default, each with the id its name's words follow (`accent-<id>`): blue, teal, green,
@@ -52,7 +53,8 @@ impl Theme {
     /// authored for None. The family follows it: a token `[colors]` derives by its rule, a
     /// colour by the theme's `[accent_rules]`, else by the built-in dark or light theme's,
     /// as its panel is dark or light, for the six every theme draws from the accent; a band a
-    /// mix makes is moved apart from its grounds and under readable text; the label on a
+    /// mix makes is moved apart from its grounds and under readable text, `accent_text` apart
+    /// from the neutral text colours; the label on a
     /// primary button is whichever of the theme's own, white and black reads on its three
     /// fills with the fills moved least, all three together. [`Theme::check`] checks what
     /// comes out.
@@ -165,6 +167,9 @@ impl Family {
                 let colour = rule.colour(base, c);
                 *token.slot(c) = match (rule, token.band()) {
                     (Rule::Mix { .. }, Some(band)) => band.apart(colour, c, text),
+                    _ if token == Token::Text && chosen.is_some() => {
+                        text_apart(colour, c, text, Oklch::of(authored.accent).h)
+                    }
                     _ => colour,
                 };
             }
@@ -302,6 +307,84 @@ impl Band {
         };
         nearest(Oklch::of(mixed), meets, spare).unwrap_or(mixed)
     }
+}
+
+/// The grounds `accent_text` is drawn on, which [`Theme::check`] holds to the text ratio: the
+/// Tools panel's chosen tab on `panel`, a toggle that is on on `surface` and `sunken`, and
+/// Settings' page shown on `raised`.
+const TEXT_GROUNDS: [Ground; 4] = [
+    Ground::Panel,
+    Ground::Surface,
+    Ground::Sunken,
+    Ground::Raised,
+];
+
+/// The neutral text colours `accent_text` is told apart from: what the marks it draws, a
+/// chosen tab and a toggle that is on, stand beside at rest and under the pointer.
+fn neutral_text(c: &Colors) -> [(&'static str, Color32); 3] {
+    [
+        ("text_secondary", c.text_secondary),
+        ("text", c.text),
+        ("text_strong", c.text_strong),
+    ]
+}
+
+/// `accent_text` as it is where it is [`TEXT_APART`] from each neutral text colour, else
+/// moved lighter or darker as little as is, the way with more to spare where both do at once.
+/// It keeps on each of [`TEXT_GROUNDS`] the contrast it had, up to `text`, so that the move
+/// never costs it its readability. Where no lightness does, as for a grey among the neutral
+/// text colours, which no lightness tells apart where they stand close and the text ratio
+/// leaves little room, it gains chroma, [`CHROMA_STEP`] at a time, in its own hue or, a grey
+/// having none, in `grey_hue`, the theme's accent's; as it is where nothing does.
+fn text_apart(colour: Color32, c: &Colors, text: f32, grey_hue: f32) -> Color32 {
+    let neutrals = neutral_text(c);
+    let apart = |colour: Color32| {
+        neutrals.map(|(_, neutral)| Oklch::of(colour).distance(Oklch::of(neutral)))
+    };
+    let grounds = TEXT_GROUNDS.map(|ground| ground.of(c));
+    let reads = |colour: Color32| grounds.map(|g| contrast(g, colour));
+    let needs = reads(colour).map(|r| r.min(text));
+    let meets = |colour: Color32| {
+        apart(colour).iter().all(|&d| d >= TEXT_APART)
+            && reads(colour).iter().zip(needs).all(|(&r, need)| r >= need)
+    };
+    if meets(colour) {
+        return colour;
+    }
+    let spare = |colour: Color32| {
+        let reads = reads(colour)
+            .into_iter()
+            .zip(needs)
+            .map(|(r, need)| r / need);
+        apart(colour)
+            .map(|d| d / TEXT_APART)
+            .into_iter()
+            .chain(reads)
+            .fold(f32::INFINITY, f32::min)
+    };
+    let start = Oklch::of(colour);
+    let hue = if start.c < GREY { grey_hue } else { start.h };
+    (0..=MAX_CHROMA_STEPS)
+        .find_map(|k| {
+            let c = start.c + f32::from(k) * CHROMA_STEP;
+            nearest(Oklch { c, h: hue, ..start }, meets, spare)
+        })
+        .unwrap_or(colour)
+}
+
+/// The chroma below which a colour counts as a grey, with no hue of its own to keep.
+const GREY: f32 = 0.01;
+/// The chroma [`text_apart`] adds at a time, and how many times at most: up to 0.2, more than
+/// any colour in sRGB's gamut but a few saturated primaries has.
+const CHROMA_STEP: f32 = 0.01;
+const MAX_CHROMA_STEPS: u8 = 20;
+
+/// The pairs [`Theme::check`] holds `accent_text` to apart from the neutral text colours, as
+/// `(token, against, distance)` with [`TEXT_APART`] their minimum.
+pub(super) fn text_distances(c: &Colors) -> [(&'static str, &'static str, f32); 3] {
+    let accent = Oklch::of(c.accent_text);
+    neutral_text(c)
+        .map(|(name, neutral)| ("accent_text", name, accent.distance(Oklch::of(neutral))))
 }
 
 /// The pairs [`Theme::check`] holds the accent's bands to, as `(token, colour, against,

@@ -804,6 +804,14 @@ pub enum Issue {
         token: &'static str,
         against: &'static str,
     },
+    /// A token is nearer a colour than it may be, so the two read as one: `accent_text`, which
+    /// marks a chosen tab or a toggle that is on, beside the neutral text colours.
+    Alike {
+        token: &'static str,
+        against: &'static str,
+        distance: f32,
+        minimum: f32,
+    },
     /// A neutral token, the photo's surround or a hover border, has a tint or is transparent.
     NotNeutral { token: &'static str },
     /// A size smaller than the parts it holds, which would then spill out of it.
@@ -833,6 +841,15 @@ impl fmt::Display for Issue {
                     "{token} is the same colour as {against}, so it cannot be seen"
                 )
             }
+            Issue::Alike {
+                token,
+                against,
+                distance,
+                minimum,
+            } => write!(
+                f,
+                "{token} is only {distance:.2} from {against} in OKLab, less than {minimum}, so the two read as one"
+            ),
             Issue::NotNeutral { token } => {
                 write!(f, "{token} must be an opaque neutral grey")
             }
@@ -859,6 +876,11 @@ const TEXT_AAA: f32 = 7.0;
 /// Settings' pages, `sunken`; and the accent's bands, `selection` and `accent_subtle`, from
 /// the grounds they are drawn on.
 const BANDS: f32 = 1.08;
+/// How far `accent_text` keeps from each neutral text colour, `text_secondary`, `text` and
+/// `text_strong`, as a straight distance in OKLab: the built-in themes' own accents are
+/// 0.09 (grey's) or more from them, so none of them moves. Contrast cannot tell them apart,
+/// as the dark theme's amber and its `text_secondary` are of one luminance.
+const TEXT_APART: f32 = 0.08;
 /// How strongly a header's peek band, `accent_subtle`, is drawn over the panel.
 pub(crate) const PEEK: f32 = 0.6;
 
@@ -1328,6 +1350,17 @@ impl Theme {
             ]);
         }
         let mut issues = Vec::new();
+        // The marks drawn in `accent_text` against the neutral marks beside them.
+        issues.extend(accent::text_distances(c).into_iter().filter_map(
+            |(token, against, distance)| {
+                (distance < TEXT_APART).then_some(Issue::Alike {
+                    token,
+                    against,
+                    distance,
+                    minimum: TEXT_APART,
+                })
+            },
+        ));
         if c.menu_hover == c.raised {
             issues.push(Issue::Unseen {
                 token: "menu_hover",
