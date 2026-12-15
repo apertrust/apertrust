@@ -660,6 +660,9 @@ pub enum ButtonIcon {
     Portrait,
     /// Two crossing corners: Crop's photo mode, which edits its frame on the photo.
     Crop,
+    /// A wand with sparkles: a compute that reads the photo once and writes controls, as the
+    /// wand of a tool's auto adjust (decision 143) and of a group's header (decision 100).
+    Wand,
     /// An eye: the Tone equalizer's Show zones, a view of the tool's own on the photo.
     Eye,
     /// A crosshair: a picker reading one spot, Curves' Point ([`crate::Picker::icon`]),

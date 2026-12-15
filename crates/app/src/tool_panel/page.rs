@@ -22,13 +22,13 @@
 use apertrust_base::settings::Kind;
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::{
-    ControlKind, Fact, FieldOf, Fields, Group, GroupKind, LineStart, Row, SettingRow,
+    ControlKind, End, Fact, FieldOf, Fields, Group, GroupKind, LineStart, Row, SettingRow,
     ToolDefinition, Word, messages,
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
-    self as parts, Choice, ChoiceAction, CollapsibleGroup, PlainGroup, SliderAction, SliderRow,
-    ToggleRow, Wheel,
+    self as parts, Choice, ChoiceAction, CollapsibleGroup, EndAction, PlainGroup, SliderAction,
+    SliderRow, ToggleRow, Wheel,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, popup};
@@ -36,6 +36,7 @@ use eframe::egui;
 
 use crate::settings::ToolSettings;
 
+use super::line_rows::{EndWords, end_items};
 use super::{Change, shown_as, track, widen};
 
 /// What the one page drawer ([`page`]) asks of a tool's page (decision 93; `docs/gui.md`,
@@ -128,6 +129,24 @@ pub trait Rows {
 
     /// The item `chosen` in the menu of its group `id`'s warning button.
     fn group_warned(&self, _id: &str, _chosen: &str) {}
+
+    /// The buttons at the end of a group's header, `ends` (decision 107), as the words a
+    /// line's end items have: drawn and enabled as a line's are. A utility's groups have
+    /// none.
+    fn group_end_words(&self, _ctx: &egui::Context, _ends: &[End]) -> Vec<EndWords> {
+        Vec::new()
+    }
+
+    /// What the press `pressed` on the group's end item `words[index]` asks, as a line's end
+    /// item's press does.
+    fn group_end_change(
+        &self,
+        _ui: &egui::Ui,
+        _words: &[EndWords],
+        _pressed: (usize, EndAction),
+    ) -> Option<Change> {
+        None
+    }
 
     /// Why its collapsible group `id`, rows and all, is drawn disabled and closed, where
     /// what it holds is not built yet, as Export's Metadata group.
@@ -715,7 +734,8 @@ fn setting_row(
 }
 
 /// A collapsible group, or an options group marked with a cog (decision 100): its title,
-/// closed or open as the app keeps it, and its rows while open. While closed with controls
+/// closed or open as the app keeps it, its end items at the header's end (decision 107), and
+/// its rows while open. While closed with controls
 /// or settings set, a dot says so, and its tooltip how many, as the wireframe's "Margins:
 /// 1 set", and where the tool says its settings make the group act, what they make it do.
 fn group_row(
@@ -726,7 +746,13 @@ fn group_row(
     changes: &mut Vec<Change>,
 ) {
     let tool = page.definition().id;
-    let Group { id, kind, rows, .. } = *group;
+    let Group {
+        id,
+        kind,
+        rows,
+        ends,
+        ..
+    } = *group;
     let title = page.title(id, kind);
     let options = kind == GroupKind::Options;
     if kind == GroupKind::Plain {
@@ -759,12 +785,14 @@ fn group_row(
     let set = page.set_in(rows).max(usize::from(active));
     // A scope, whose response is the group's row while it is closed, carries the tooltip.
     let warning = page.group_warning(id);
+    let end_words = page.group_end_words(ui.ctx(), ends);
     let group = ui.scope(|ui| {
         let mut group = CollapsibleGroup::new(&title, open)
             .options(options)
             .first(first)
             .set(set)
-            .summary(summary.as_deref());
+            .summary(summary.as_deref())
+            .ends(end_items(&end_words));
         if let Some(tip) = &tip {
             group = group.tip(tip);
         }
@@ -786,6 +814,9 @@ fn group_row(
     }
     if let Some(chosen) = &group.inner.chosen {
         page.group_warned(id, chosen);
+    }
+    if let Some(pressed) = group.inner.end.clone() {
+        changes.extend(page.group_end_change(ui, &end_words, pressed));
     }
     if group.inner.toggled {
         changes.push(Change::Group { tool, group: id });
