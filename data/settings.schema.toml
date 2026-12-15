@@ -963,13 +963,16 @@ group = "while_dragging"
 # it makes records the method, so a later change never changes an edit, and an edit
 # holding none stays AgX's. The session takes it as it starts and each change of it
 # (`Command::ToneMapper`), for the next photo with no edit; the CLI reads it from this
-# file and --conf; the golden harness never reads this file.
+# file and --conf; the golden harness never reads this file. On Settings › Processing, its
+# New edits group, labelled Default tone mapper.
 [engine.tone_mapper]
 owner = "engine"
 kind = "choice"
 type = "apertrust_tools::processing::dynamic_range::Method"
 default = "agx"
 applies = "next-photo"
+page = "processing"
+group = "new_edits"
 
 # Whether the cache's limited kinds, thumbnails first, are kept within cache.limit
 # (decision 76; docs/cache.md, The limit and Unlimited). Off is Unlimited: nothing is

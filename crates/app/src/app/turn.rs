@@ -67,6 +67,15 @@ impl App {
         }
     }
 
+    /// Gives the session the Default tone mapper where Settings changed it, applied to the
+    /// next photo with no edit (decisions 33 and 142).
+    pub(crate) fn follow_tone_mapper(&mut self) {
+        let now = self.keeper.tone_mapper();
+        if let Some(method) = changed(&mut self.tone_mapper, now) {
+            self.session.send(Command::ToneMapper(method));
+        }
+    }
+
     /// Takes in what the engine has reported since the last frame through the mirror
     /// (`mirror.rs`), the one place events enter, and does what it asks in reply. One of
     /// `logic`'s steps, which eframe calls before each frame and alone while the window is
