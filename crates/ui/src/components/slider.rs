@@ -599,12 +599,27 @@ impl<'a> SliderRow<'a> {
         // still take its taps (decision 94): sideways it moves the value from where it is,
         // never to the finger; a tap changes nothing, a double-tap on the track resets, and a
         // vertical move scrolls the panel. The track then takes no pointer of its own.
-        // A value a finger or the pointer drags the row to, the track taking the focus.
+        // A value a finger or the pointer drags the row to, the track taking the focus. Sent
+        // only as the pointer's value changes, never again while it holds still: a caller
+        // that writes back another value (a crop margin past its aspect) keeps it shown, as
+        // darktable's handle stays at the clipped value.
+        let at_id = id.with("drag-at");
+        if !ui.input(|i| i.pointer.any_down()) {
+            ui.data_mut(|d| d.remove_temp::<f64>(at_id));
+        }
         let mut dragged_to = |value: f64, done: bool| {
-            if value != self.value || done {
+            let moved = ui.data(|d| d.get_temp::<f64>(at_id)) != Some(value);
+            if done || (value != self.value && moved) {
                 shown = value;
                 actions.push(SliderAction::Set { value, done });
             }
+            ui.data_mut(|d| {
+                if done {
+                    d.remove_temp::<f64>(at_id);
+                } else {
+                    d.insert_temp(at_id, value);
+                }
+            });
             ui.memory_mut(|m| {
                 if !m.has_focus(id) {
                     m.request_focus(id);

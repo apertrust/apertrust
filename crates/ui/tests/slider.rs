@@ -330,3 +330,61 @@ fn the_painted_tracks_in_the_dark_and_the_light_theme() {
         ));
     }
 }
+
+/// A caller that writes back another value than the one dragged to, as Crop's margin past
+/// its aspect: the pointer held still sends it once, the handle shows the written value,
+/// and the release sends it once more, done.
+#[test]
+fn a_held_drag_the_caller_writes_back_is_sent_once_until_the_pointer_moves() {
+    /// What the row shows, at least `FLOOR`, and every value it was sent.
+    struct Floored {
+        value: f64,
+        sent: Vec<(f64, bool)>,
+    }
+    const FLOOR: f64 = 500.0;
+    let mut harness = harness()
+        .with_size(egui::vec2(320.0, 60.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, state: &mut Floored| {
+                let action = SliderRow::new("Focal length", state.value, 0.0..=1000.0)
+                    .step(1.0)
+                    .show(ui);
+                if let Some(SliderAction::Set { value, done }) = action {
+                    state.sent.push((value, done));
+                    state.value = value.max(FLOOR);
+                }
+            },
+            Floored {
+                value: 800.0,
+                sent: Vec::new(),
+            },
+        );
+    harness.run();
+    let track = harness
+        .get_by_role_and_label(Role::Slider, "Focal length")
+        .rect();
+    let quarter = pos2(track.left() + 0.25 * track.width(), track.center().y);
+    harness.drag_at(quarter);
+    for _ in 0..5 {
+        harness.run();
+    }
+    let held: Vec<_> = harness.state().sent.clone();
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert!(!held[0].1 && held[0].0 < FLOOR, "{held:?}");
+    assert_eq!(harness.state().value, FLOOR);
+    let shown = harness
+        .get_by_role_and_label(Role::Slider, "Focal length")
+        .accesskit_node()
+        .numeric_value();
+    assert_eq!(shown, Some(FLOOR), "the handle stays at the written value");
+
+    harness.hover_at(quarter + egui::vec2(20.0, 0.0));
+    harness.run();
+    assert_eq!(harness.state().sent.len(), 2, "a move sends the new value");
+    harness.drop_at(quarter + egui::vec2(20.0, 0.0));
+    harness.run();
+    let sent = &harness.state().sent;
+    assert_eq!(sent.len(), 3, "{sent:?}");
+    assert!(sent[2].1, "the release is done: {sent:?}");
+}
