@@ -308,7 +308,8 @@ pub struct ShowAsTab {
     pub opens_in: OpensIn,
 }
 
-/// The view a tab with two views opens in ([`ShowAsTab`]).
+/// A view of a tab with two views ([`ShowAsTab`]): the one it opens in, and the one rows follow
+/// ([`crate::Row::WhenView`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpensIn {
     /// Its sliders, as the Tone equalizer's Tones.
@@ -539,6 +540,16 @@ impl PhotoModeDef {
         match self {
             PhotoModeDef::Pick(picker) => picker.operation,
             PhotoModeDef::Adjust(adjust) => adjust.operation,
+        }
+    }
+}
+
+impl OpensIn {
+    /// The view's id, as a definition's error names it.
+    pub const fn id(self) -> &'static str {
+        match self {
+            OpensIn::Sliders => "sliders",
+            OpensIn::Second => "second",
         }
     }
 }

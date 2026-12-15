@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    ButtonIcon, ComputeEnd, DefinitionError, End, Face, Group, GroupKind, LineStart,
+    ButtonIcon, ComputeEnd, DefinitionError, End, Face, Group, GroupKind, LineStart, OpensIn,
     OperationReadout, ProcessingDefinition, Row, Slider, ViewEnd,
 };
 use crate::testing::definition::{
@@ -247,4 +247,28 @@ fn a_line_shows_its_start_s_control_and_its_pickers() {
     assert!(slider.pickers().eq(["level"]));
     let plain = Row::Slider(Slider::new("contrast"));
     assert!(plain.pickers().next().is_none());
+}
+
+/// Rows following a view hold their rows and show no control of their own, as every row
+/// that follows a value does; the rows inside show theirs.
+#[test]
+fn rows_following_a_view_hold_their_rows() {
+    static INSIDE: [Row; 2] = [
+        Row::Slider(Slider::new("contrast")),
+        Row::Line {
+            start: LineStart::None,
+            readouts: &[],
+            end: &[End::Picker("level")],
+        },
+    ];
+    for view in [OpensIn::Sliders, OpensIn::Second] {
+        let when = Row::WhenView {
+            view,
+            rows: &INSIDE,
+        };
+        assert!(when.controls().is_empty());
+        assert!(when.end().is_empty());
+        assert_eq!(when.rows().len(), 2);
+        assert!(std::ptr::eq(when.rows(), &INSIDE[..]));
+    }
 }

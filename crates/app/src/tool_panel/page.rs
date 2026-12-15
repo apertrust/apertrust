@@ -22,7 +22,7 @@
 use apertrust_base::settings::Kind;
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::{
-    ControlKind, End, Fact, FieldOf, Fields, Group, GroupKind, LineStart, Row, SettingRow,
+    ControlKind, End, Fact, FieldOf, Fields, Group, GroupKind, LineStart, OpensIn, Row, SettingRow,
     ToolDefinition, Word, messages,
 };
 use apertrust_ui::Tip as _;
@@ -93,6 +93,11 @@ pub trait Rows {
 
     /// Whether the tab `tab` is the chosen one (`Row::WhenTab`); a utility has none.
     fn on_tab(&self, _tab: &str) -> bool {
+        false
+    }
+
+    /// Whether the tab shows its view `view` (`Row::WhenView`); a utility has none.
+    fn in_view(&self, _view: OpensIn) -> bool {
         false
     }
 
@@ -340,6 +345,7 @@ pub(super) fn draw_row(
         Row::Group(_)
             | Row::When { .. }
             | Row::WhenTab { .. }
+            | Row::WhenView { .. }
             | Row::WhenSetting { .. }
             | Row::Setting(_)
             | Row::Fields(_)
@@ -404,6 +410,13 @@ fn draw_kind(ui: &mut egui::Ui, rows: &dyn Rows, row: &Row, top: f32, changes: &
         }
         Row::WhenTab { tab, rows: inside } => {
             if rows.on_tab(tab) {
+                for row in *inside {
+                    draw_row(ui, rows, row, top, changes);
+                }
+            }
+        }
+        Row::WhenView { view, rows: inside } => {
+            if rows.in_view(*view) {
                 for row in *inside {
                     draw_row(ui, rows, row, top, changes);
                 }

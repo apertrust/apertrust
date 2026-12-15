@@ -105,6 +105,8 @@ pub enum DefinitionError {
     Tabs,
     #[error("rows follow the tab {0}, which the tool lacks or leaves untitled, or they are none")]
     TabCondition(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("rows follow the view {0}, outside a tab that offers Show as")]
+    ViewCondition(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a row shows {0}, which the tool lacks")]
     UnknownControl(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(

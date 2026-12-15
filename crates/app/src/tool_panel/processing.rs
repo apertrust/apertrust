@@ -27,8 +27,8 @@ use apertrust_engine::session::{
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{
     ActionEnd, AutoAdjust, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, LineStart,
-    ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit, Widget, check,
-    messages,
+    OpensIn, ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit, Widget,
+    check, messages,
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
@@ -410,6 +410,11 @@ impl Page<'_> {
             {
                 continue;
             }
+            if let Row::WhenView { view, .. } = row
+                && !self.in_view(*view)
+            {
+                continue;
+            }
             if self.hidden(row) {
                 continue;
             }
@@ -553,6 +558,14 @@ impl Rows for Page<'_> {
 
     fn on_tab(&self, tab: &str) -> bool {
         self.tab == Some(tab)
+    }
+
+    fn in_view(&self, view: OpensIn) -> bool {
+        let shown = match view {
+            OpensIn::Sliders => ShownAs::Sliders,
+            OpensIn::Second => ShownAs::Graph,
+        };
+        self.view == Some(shown)
     }
 
     fn on_edit(&self, rect: egui::Rect) {
@@ -707,6 +720,7 @@ impl Rows for Page<'_> {
             Row::Group(_)
             | Row::When { .. }
             | Row::WhenTab { .. }
+            | Row::WhenView { .. }
             | Row::WhenSetting { .. }
             | Row::Setting(_)
             | Row::Fields(_)

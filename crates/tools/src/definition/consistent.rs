@@ -24,9 +24,9 @@ use super::shortcut::check_shortcuts;
 use super::{
     AUTO_ADJUST, ActionEnd, AutoAdjust, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind,
     DefinitionError, End, Face, Gesture, Group, GroupKind, LineStart, MOST_IN_SUBMENU,
-    MOST_ON_TOOLBAR, ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef, Rewrite, Row,
-    SHOW_AS_SLIDERS, ShowAsTab, Slider, ToolDefinition, Track, Unit, View, ViewEnd, Widget,
-    check_menus, check_section, check_toolbar,
+    MOST_ON_TOOLBAR, ModeEnd, OpensIn, Picker, PresetRow, ProcessingDefinition, ReadoutDef,
+    Rewrite, Row, SHOW_AS_SLIDERS, ShowAsTab, Slider, ToolDefinition, Track, Unit, View, ViewEnd,
+    Widget, check_menus, check_section, check_toolbar,
 };
 #[cfg(doc)]
 use super::{AdjustDef, FieldOf, ShortcutDef, ToolCursor};
@@ -224,7 +224,9 @@ impl ProcessingDefinition {
         // The actions that run, which a context menu, the toolbar or a shortcut may name.
         let mut runnable = BTreeSet::new();
         let mut warnings = BTreeSet::new();
-        let mut modes = BTreeSet::new();
+        // Each mode's end item's id, with the view it is drawn in: one in each view of a
+        // tab with two views, never twice in one.
+        let mut modes: Vec<(&str, Option<OpensIn>)> = Vec::new();
         let mut views = BTreeSet::new();
         // Its lines of fields' ids, and the values they work out.
         let (mut lines, mut worked) = (BTreeSet::new(), BTreeSet::new());
@@ -241,6 +243,9 @@ impl ProcessingDefinition {
                 && rows.is_empty()
             {
                 return Err(DefinitionError::Empty(id));
+            }
+            if let Row::WhenView { view, rows: [] } = row {
+                return Err(DefinitionError::Empty(view.id()));
             }
             // A utility's widget is drawn by its own body, which a processing tool has none
             // of (decision 93).
@@ -319,14 +324,16 @@ impl ProcessingDefinition {
             // disabled (decision 107).
             for end in row.end() {
                 let (id, unported, set) = match end {
-                    End::Mode(ModeEnd { id, unported, .. }) => (id, unported, &mut modes),
+                    End::Mode(ModeEnd { id, unported, .. }) => (id, unported, None),
                     // An icon of each of two states is an action's face alone.
                     End::Compute(ComputeEnd {
                         id,
                         face: Face::Either(..),
                         ..
                     }) => return Err(DefinitionError::EitherCompute(id)),
-                    End::Compute(ComputeEnd { id, unported, .. }) => (id, unported, &mut actions),
+                    End::Compute(ComputeEnd { id, unported, .. }) => {
+                        (id, unported, Some(&mut actions))
+                    }
                     // A tool shown is named by its id.
                     End::Show(tool) if !is_id(tool) => return Err(DefinitionError::Id(tool)),
                     // A view is drawn at a line's end, a slider's or a group's header's, its id
@@ -350,7 +357,19 @@ impl ProcessingDefinition {
                 }
                 let cursor =
                     (self.tool.cursors.iter()).any(|c| c.cursor.id == *id && c.mode != *id);
-                if !set.insert(*id) || cursor || self.control(id).is_some() {
+                // A mode's id is the modes' once in each view, as a tab with two views draws
+                // the button in each (decision 139); an action's, once.
+                let fresh = match set {
+                    Some(set) => set.insert(*id),
+                    None => {
+                        let twice = modes.iter().any(|&(other, view)| {
+                            other == *id && (view.is_none() || at.view.is_none() || view == at.view)
+                        });
+                        modes.push((id, at.view));
+                        !twice
+                    }
+                };
+                if !fresh || cursor || self.control(id).is_some() {
                     return Err(DefinitionError::DuplicateAction(id));
                 }
                 let built = match end {
@@ -469,6 +488,16 @@ impl ProcessingDefinition {
                     // A tab of the strip, which only a tool with a strip has.
                     if !tab_ids.contains(tab) || self.tool.tabs.len() < 2 {
                         return Err(DefinitionError::TabCondition(tab));
+                    }
+                }
+                Row::WhenView { view, .. } => {
+                    // The tab of a Show as, where the view is one of its two.
+                    let offered = at.tab.is_some_and(|tab| {
+                        (self.tool.tabs.get(tab).and_then(|tab| tab.id))
+                            .is_some_and(|id| self.shows_as(id))
+                    });
+                    if !offered {
+                        return Err(DefinitionError::ViewCondition(view.id()));
                     }
                 }
                 Row::WhenSetting { setting, is, rows } => {
@@ -1155,6 +1184,8 @@ pub(super) struct Where {
     /// The tab whose being chosen shows it ([`Row::WhenTab`]), where the row is outside the
     /// notebook.
     when_tab: Option<&'static str>,
+    /// The view whose being shown shows it ([`Row::WhenView`]).
+    view: Option<OpensIn>,
 }
 
 /// A control or a setting rows follow, and the values they show for.
@@ -1176,10 +1207,12 @@ impl Placed<'_> {
         let (ours, theirs) = (&self.at, &other.at);
         let tabs = matches!((ours.tab, theirs.tab), (Some(a), Some(b)) if a != b);
         let when_tabs = matches!((ours.when_tab, theirs.when_tab), (Some(a), Some(b)) if a != b);
+        let views = matches!((ours.view, theirs.view), (Some(a), Some(b)) if a != b);
         apart(&ours.modes, &theirs.modes)
             || apart(&ours.settings, &theirs.settings)
             || tabs
             || when_tabs
+            || views
     }
 }
 
@@ -1191,6 +1224,7 @@ impl Where {
         let tab = self.tab.is_none() || self.tab == other.tab;
         let group = self.group.is_none() || self.group == other.group;
         let when_tab = self.when_tab.is_none() || self.when_tab == other.when_tab;
+        let view = self.view.is_none() || self.view == other.view;
         let within = |ours: &[Condition], theirs: &[Condition]| {
             ours.iter().all(|(control, is)| {
                 theirs
@@ -1200,6 +1234,7 @@ impl Where {
         };
         tab && group
             && when_tab
+            && view
             && within(&self.modes, &other.modes)
             && within(&self.settings, &other.settings)
     }
@@ -1213,6 +1248,7 @@ impl Where {
             && self.tab != other.tab
             && self.group.is_none()
             && self.when_tab.is_none()
+            && self.view.is_none()
             && self.modes.is_empty()
             && self.settings.is_empty()
     }
@@ -1236,6 +1272,7 @@ fn place<'d>(rows: &'d [Row], at: &Where, placed: &mut Vec<Placed<'d>>) {
             }) => inside.group = Some(id),
             Row::When { control, is, .. } => inside.modes.push((control, is)),
             Row::WhenTab { tab, .. } => inside.when_tab = Some(tab),
+            Row::WhenView { view, .. } => inside.view = Some(*view),
             Row::WhenSetting { setting, is, .. } => inside.settings.push((setting, is)),
             _ => {}
         }
@@ -1266,7 +1303,10 @@ fn options_last(rows: &[&Row]) -> Result<(), DefinitionError> {
 fn flatten<'r>(rows: &'r [Row], out: &mut Vec<&'r Row>) {
     for row in rows {
         match row {
-            Row::When { rows, .. } | Row::WhenTab { rows, .. } | Row::WhenSetting { rows, .. } => {
+            Row::When { rows, .. }
+            | Row::WhenTab { rows, .. }
+            | Row::WhenView { rows, .. }
+            | Row::WhenSetting { rows, .. } => {
                 flatten(rows, out);
             }
             _ => out.push(row),

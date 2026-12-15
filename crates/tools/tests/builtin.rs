@@ -329,6 +329,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         Row::When { .. } => "when",
         Row::WhenSetting { .. } => "when_setting",
         Row::WhenTab { .. } => "when_tab",
+        Row::WhenView { .. } => "when_view",
         Row::Custom { .. } => "custom",
         Row::Preset { .. } => "preset",
         Row::Setting(_) => "setting",

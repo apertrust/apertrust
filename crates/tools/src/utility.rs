@@ -251,6 +251,7 @@ fn edits(row: &Row) -> Option<&'static str> {
         Row::Group(_)
         | Row::WhenSetting { .. }
         | Row::WhenTab { .. }
+        | Row::WhenView { .. }
         | Row::Setting(_)
         | Row::Fields(_)
         | Row::Fact(_)
