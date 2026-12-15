@@ -356,6 +356,7 @@ fn compress_truncate_and_discard_are_undone_and_redone_whole() {
         let mut random = Random(0x2545_f491_4f6c_dd1d ^ seed);
         let defaults = if seed > 30 { DEFAULTS } else { &[] };
         let mut history = reopened_with(&Edit::default(), defaults);
+        let given = given(defaults);
         let mut edit = history.log.fold();
         let mut at = Instant::now();
         for round in 0..8 {
@@ -397,12 +398,12 @@ fn compress_truncate_and_discard_are_undone_and_redone_whole() {
             let end = at_step.end();
             let rewritten = match which {
                 0 => history
-                    .compress(&edit, named, defaults)
+                    .compress(&edit, named, &given)
                     .expect("a step in the log"),
                 1 => history
-                    .truncate(&edit, named, defaults)
+                    .truncate(&edit, named, &given)
                     .expect("a step in the log"),
-                _ => history.discard(&edit, defaults),
+                _ => history.discard(&edit, &given),
             };
             let Some(rewritten) = rewritten else {
                 assert_eq!(history.log, log, "{context}");
@@ -549,12 +550,20 @@ fn reopened(edit: &Edit) -> PhotoHistory {
 
 /// A history read from a file holding `edit`, as [`reopened`], given a default step of each
 /// of `defaults` where it holds nothing.
-fn reopened_with(edit: &Edit, defaults: &[&str]) -> PhotoHistory {
+fn reopened_with(edit: &Edit, defaults: &[&'static str]) -> PhotoHistory {
     let clock = Clock::at(1_773_497_331_120, None, MachineId::UNKNOWN);
     let mut log = Log::default();
     let changes = Change::between(&Edit::default(), edit, &[]);
     log.add_change(changes, StepSource::You, None, None, clock);
-    PhotoHistory::read(log, vec![clock], defaults)
+    PhotoHistory::read(log, vec![clock], &given(defaults))
+}
+
+/// A new photo's default steps of `tools`, on AgX.
+fn given(tools: &[&'static str]) -> Defaults {
+    Defaults {
+        tools: tools.to_vec(),
+        ..Defaults::default()
+    }
 }
 
 /// The steps of `history`'s log.

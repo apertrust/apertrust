@@ -467,9 +467,11 @@ impl Engine {
     }
 
     /// Whether `instances`, bound from `open`'s edit, render as a photo with no edit does:
-    /// the defaults' operations, each at the defaults' parameters.
+    /// the defaults' operations, each at the defaults' parameters, Dynamic range on the
+    /// Default tone mapper's method (decision 142).
     fn at_the_defaults(&self, open: &Open, instances: &[pipeline::Instance]) -> bool {
-        let defaults = edit::instances(&Edit::default(), self.operations, &self.tools, &open.image);
+        let unedited = Edit::unedited(self.tone_mapper);
+        let defaults = edit::instances(&unedited, self.operations, &self.tools, &open.image);
         instances.len() == defaults.instances.len()
             && (instances.iter().zip(&defaults.instances)).all(|(a, b)| {
                 let base = a.operation.defaults(&open.image);

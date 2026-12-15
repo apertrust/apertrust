@@ -18,6 +18,7 @@
 //! change of source Style, and the list the log holds, which Undo, Redo, `GoTo`, Compress,
 //! reopening and a newer file taken in move with the tools.
 
+use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_tools::processing::grain::Grain;
 use apertrust_tools::processing::soften::Soften;
 use apertrust_tools::processing::vignetting::Vignetting;
@@ -1141,7 +1142,7 @@ fn the_same_log_opened_or_not(prefix: &str, cases: Vec<(&str, Setup, Command)>) 
             id: BatchId(0x109),
             wall: apertrust_library::clock::wall_clock(),
         };
-        let defaults = crate::history::default_tools(BOTH, OPERATIONS);
+        let defaults = crate::history::Defaults::new(BOTH, OPERATIONS, Method::Agx);
         let (not_open, vector) = style_log(
             (log_read.clone(), clocks.clone()),
             &defaults,

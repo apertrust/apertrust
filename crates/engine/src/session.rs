@@ -166,6 +166,7 @@ pub use apertrust_library::summary as facts;
 use apertrust_plugin::{ImageContext, Operation, PhotoModeView, WarpInterpolator};
 pub use apertrust_plugin::{PlaceStats, Value};
 use apertrust_tools::check;
+use apertrust_tools::processing::dynamic_range::Method;
 pub use apertrust_tools::{
     ControlValue, LabelValue, Listed, ListedLabel, Mark, Range, Setting, ToolValues, ValueFormat,
     photo_modes,
@@ -270,6 +271,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
@@ -337,6 +339,7 @@ fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
@@ -396,6 +399,9 @@ struct Engine {
     /// Whether a slow slider drag at Fit renders at a lower scale, `engine.lower_slow_drags`
     /// (decision 132), as the client last gave it ([`Command::LowerSlowDrags`]).
     lower_slow_drags: bool,
+    /// The method Dynamic range starts on in a photo with no edit, `engine.tone_mapper`
+    /// (decision 142), as the client last gave it ([`Command::ToneMapper`]).
+    tone_mapper: Method,
     /// The open under way, from its `Open` until its photo is live or it fails (decision
     /// 77), while every command on the edit is refused.
     opening: Option<Opening>,
@@ -986,6 +992,7 @@ impl Engine {
             view: view::State::new(view.anticipate_move, view.ceiling),
             warp_interpolator: view.warp_interpolator,
             lower_slow_drags: view.lower_slow_drags,
+            tone_mapper: view.tone_mapper,
             opening: None,
             decodes: Arc::default(),
             kernels: Kernels::default(),
@@ -1456,6 +1463,11 @@ impl Engine {
                 // A setting: the next drag takes it, nothing renders.
                 Command::LowerSlowDrags(on) => {
                     self.set_lower_slow_drags(on);
+                    Ok(())
+                }
+                // A setting: the next photo with no edit takes it, nothing renders.
+                Command::ToneMapper(method) => {
+                    self.tone_mapper = method;
                     Ok(())
                 }
                 // View state: its values say so, and the frame shows it.
@@ -1999,6 +2011,7 @@ impl Engine {
                 | Command::Readouts(_)
                 | Command::WarpInterpolator(_)
                 | Command::LowerSlowDrags(_)
+                | Command::ToneMapper(_)
                 | Command::PhotoMode(_)
                 | Command::AutoAdjust { .. }
                 | Command::CancelJob { .. }
@@ -2260,6 +2273,7 @@ impl Engine {
             | Command::Readouts(_)
             | Command::WarpInterpolator(_)
             | Command::LowerSlowDrags(_)
+            | Command::ToneMapper(_)
             | Command::Hide { .. }
             | Command::ShowView(_)
             | Command::PhotoMode(_)

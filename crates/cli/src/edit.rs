@@ -22,10 +22,11 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::history::{
-    Change, Clock, Entry, Log, MachineId, Note, StepSource, Wrote, advance, default_tools, latest,
+    Change, Clock, Defaults, Entry, Log, MachineId, Note, StepSource, Wrote, advance, latest,
 };
 use apertrust_engine::{session, sidecar};
 use apertrust_plugin::{ImageContext, Operation};
+use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_tools::{Mark, ProcessingTool, ToolValues};
 
 use crate::set_flags::{ControlSet, SetFlags, read_sets, set_controls, set_params};
@@ -177,6 +178,9 @@ pub(crate) struct EditArgs<'a> {
     pub clear: bool,
     /// Where each flag came on the command line, which orders the change's steps.
     pub order: FlagOrder,
+    /// The method a photo with no edit starts on, the Default tone mapper's,
+    /// `engine.tone_mapper` (decision 142), which its default steps record.
+    pub tone_mapper: Method,
 }
 
 impl EditArgs<'_> {
@@ -307,6 +311,19 @@ pub(crate) fn edit_once(
             (file, Log::default(), Vec::new())
         }
     };
+    let machine = MachineId::current();
+    // A photo with no history is given its default steps first, as the app's first change
+    // gives them (decision 78), on the Default tone mapper's method (decision 142), so
+    // Original leaves out the tools its workflow applies and the change starts from the
+    // edit the app would show; written only with a change.
+    let read = (log.steps().iter().map(|step| &step.clock)).chain(&clocks);
+    let mut last = latest(read, machine);
+    if log.steps().is_empty() {
+        let made = Clock::now(last.as_ref(), machine);
+        log.add_new(&Defaults::new(tools, operations, args.tone_mapper), made);
+        advance(&mut clocks, made);
+        last = Some(made);
+    }
     let before = log.fold();
     let mut edit = if args.clear {
         Edit::default()
@@ -398,17 +415,6 @@ pub(crate) fn edit_once(
             println!("Nothing changed: the note was not used");
         }
         return Ok(Some(edit));
-    }
-    let machine = MachineId::current();
-    let read = (log.steps().iter().map(|step| &step.clock)).chain(&clocks);
-    let mut last = latest(read, machine);
-    // A photo with no history is given its default steps first, as the app's first change
-    // gives them (decision 78), so Original leaves out the tools its workflow applies.
-    if log.steps().is_empty() {
-        let made = Clock::now(last.as_ref(), machine);
-        log.add_defaults(&default_tools(tools, operations), made);
-        advance(&mut clocks, made);
-        last = Some(made);
     }
     let clock = Clock::now(last.as_ref(), machine);
     let note = args.note.map(|words| Note::Text(words.to_owned()));

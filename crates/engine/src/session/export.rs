@@ -61,6 +61,7 @@ impl Engine {
             retired: self.retired,
             limits: self.limits,
             warp_interpolator: self.warp_interpolator,
+            tone_mapper: self.tone_mapper,
             load: Arc::clone(&self.load),
             photos,
             numbering,

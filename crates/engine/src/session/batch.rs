@@ -62,7 +62,7 @@ use super::{
     Command, Effect, Engine, Event, Inbox, Load, Open, Outbox, Over, Rating, RatingChange, Reads,
     SessionError, library,
 };
-use crate::history::{BatchId, Clock, Log};
+use crate::history::{BatchId, Clock, Defaults, Log};
 use crate::jobs::{self, Context, Failure, Interrupted, Job, Message};
 use crate::sidecar::{self, Edits};
 
@@ -1007,7 +1007,7 @@ impl Engine {
             operations: self.operations,
             tools: self.tools.clone(),
             retired: self.retired,
-            defaults: crate::history::default_tools(&self.tools, self.operations),
+            defaults: self.defaults(),
             build: self.build.clone(),
             reads: self.writer.reads(),
             inbox: self.jobs.inbox.clone(),
@@ -1428,7 +1428,7 @@ struct Run {
     operations: &'static [&'static dyn Operation],
     tools: Vec<&'static dyn ProcessingTool>,
     retired: &'static [&'static str],
-    defaults: Vec<&'static str>,
+    defaults: Defaults,
     build: String,
     reads: Reads,
     inbox: mpsc::Sender<Inbox>,
@@ -1805,7 +1805,7 @@ fn stamp_copied(file: &mut Edits, (log, clocks): (Log, Vec<Clock>)) -> (Log, Vec
     if !copied {
         return (log, clocks);
     }
-    let mut history = PhotoHistory::read_at(log, clocks, &[], wall_clock());
+    let mut history = PhotoHistory::read_at(log, clocks, &Defaults::default(), wall_clock());
     fields::stamp_darktable(file, || history.stamp());
     history.into_log()
 }
@@ -1827,7 +1827,8 @@ fn set_fields(
     // engine thread keeps the live photo's.
     let rated = std::cell::RefCell::new(None);
     let reached = change_photo(run, context, photo, |file, log, clocks| {
-        let mut history = PhotoHistory::read_at(log, clocks, &[], pending.batch.wall);
+        let mut history =
+            PhotoHistory::read_at(log, clocks, &Defaults::default(), pending.batch.wall);
         let clock = history.stamp_at(pending.batch.wall);
         let changes = set(fields::copy_mut(file), clock)
             .map_err(|error| Outcome::Skipped(Skip::Refused(error.to_string())))?;
@@ -1885,7 +1886,7 @@ fn moved_rating(
     // the engine thread puts it there instead, from the record as it was.
     let put = std::cell::RefCell::new(None);
     let reached = change_photo(run, context, photo, |file, log, clocks| {
-        let mut history = PhotoHistory::read_at(log, clocks, &[], wall_clock());
+        let mut history = PhotoHistory::read_at(log, clocks, &Defaults::default(), wall_clock());
         let clock = history.stamp();
         let Some(kept) = pending.put_rated(photo, fields::copy_mut(file), redo, clock) else {
             return Err(Outcome::Skipped(Skip::ChangedSince));
@@ -1909,7 +1910,7 @@ pub(super) fn moved_log(
     batch: BatchId,
     redo: bool,
 ) -> Result<(Log, Vec<Clock>), Skip> {
-    let mut history = PhotoHistory::read(log, clocks, &[]);
+    let mut history = PhotoHistory::read(log, clocks, &Defaults::default());
     if !history.moves_batch(batch, redo) {
         return Err(Skip::ChangedSince);
     }

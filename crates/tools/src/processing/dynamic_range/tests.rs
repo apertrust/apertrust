@@ -262,6 +262,21 @@ fn the_method_row_is_above_the_tabs_sigmoid_then_agx_the_default() {
     }
 }
 
+/// The Default tone mapper's options are the methods, in the Method row's order, AgX the
+/// default; a new edit on Sigmoid holds its method, one on AgX nothing, as an edit holding
+/// none is AgX's (decision 142).
+#[test]
+fn a_new_edit_holds_its_method_but_agx_s() {
+    let ids: Vec<&str> = Method::OPTIONS.iter().map(|(_, id)| *id).collect();
+    assert_eq!(ids, METHODS);
+    assert_eq!(Method::default(), Method::Agx);
+    assert!(Method::Agx.values().is_empty());
+    let sigmoid = Method::Sigmoid.values();
+    assert_eq!(chosen(sigmoid.choice(METHOD)), SIGMOID);
+    assert_eq!(sigmoid.values().count(), 1);
+    assert_eq!(sigmoid.marks().count(), 0);
+}
+
 /// The strip is Tones' first row, over Fit to photo's line, and Colours has none: a custom
 /// row of no control, so it stores nothing and sends nothing.
 #[test]

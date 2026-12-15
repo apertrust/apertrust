@@ -27,6 +27,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use apertrust_base::wire::Id;
 use apertrust_plugin::{ImageContext, Operation, Param, ParamError, ParamValues, Value};
 use apertrust_tools::check::{self, ToolError};
+use apertrust_tools::processing::dynamic_range::{DYNAMIC_RANGE, Method};
 use apertrust_tools::{
     Base, Control, ControlError, ControlKind, ControlValue, Controls, Coordinate, LabelValue, Mark,
     Picker, ProcessingTool, Range, Rewrite, ToolValues, Unit, View,
@@ -223,6 +224,19 @@ pub enum EditError {
 }
 
 impl Edit {
+    /// The edit of a photo with no edit, which `export` and `preview` render, and an
+    /// export of a photo never edited (decision 142): nothing but Dynamic range's method,
+    /// `method`, the Default tone mapper's, where it is not AgX, as a new photo's default
+    /// steps fold to it ([`crate::history::Defaults`]).
+    pub fn unedited(method: Method) -> Edit {
+        let mut edit = Edit::default();
+        let values = method.values();
+        if !values.is_empty() {
+            edit.tools.insert(DYNAMIC_RANGE.to_owned(), values);
+        }
+        edit
+    }
+
     /// Nothing set and nothing marked: the photo as Apertrust first shows it.
     pub fn is_empty(&self) -> bool {
         self.tools.values().all(ToolValues::is_empty)

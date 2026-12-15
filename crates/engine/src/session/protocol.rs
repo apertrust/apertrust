@@ -34,6 +34,7 @@ use apertrust_library::fields::FieldValue;
 use apertrust_library::ops::{LibraryCommand, LibraryEvent};
 use apertrust_plugin::{Checkerboard, ImageContext, ReadoutValue, Value, WarpInterpolator};
 use apertrust_tools::check::ToolError;
+use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_tools::{ControlValue, LabelValue, Listed, Mark, Range, Setting, ToolValues};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -478,6 +479,12 @@ pub enum Command {
     /// it has. Renders nothing, and is never a command on the edit: the edit does not store
     /// it.
     LowerSlowDrags(bool),
+    /// The method Dynamic range starts on in a photo with no edit, as `engine.tone_mapper`,
+    /// the Default tone mapper, now gives it (decision 142), for the next such photo: its
+    /// default steps record it, so an edit made keeps its method whatever this says later.
+    /// The photo open keeps the method it has. Renders nothing, and is never a command on
+    /// the edit.
+    ToneMapper(Method),
     /// The photo mode on (decision 124; `docs/session-protocol.md`, Photo modes): one at
     /// a time, whatever its kind, turning one on turning the one before it off, told in
     /// [`Event::PhotoMode`]. An Adjust photo mode's `On` and `Off` are taken with or
@@ -712,6 +719,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
         | Command::Hide { .. }
         | Command::ShowView(_)
         | Command::PhotoMode(_)
@@ -883,6 +891,8 @@ impl Command {
             Command::WarpInterpolator(_) => Access::Organise,
             // The person's setting `engine.lower_slow_drags`.
             Command::LowerSlowDrags(_) => Access::Organise,
+            // The person's setting `engine.tone_mapper`, which every new photo's edit takes.
+            Command::ToneMapper(_) => Access::Organise,
             // The tests' own start jobs; the top scope, so never the loosest case.
             Command::Test(_) => Access::Organise,
         }

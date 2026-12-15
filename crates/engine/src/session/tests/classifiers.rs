@@ -37,6 +37,7 @@ const OFF_EDIT: &[&str] = &[
     "Readouts",
     "WarpInterpolator",
     "LowerSlowDrags",
+    "ToneMapper",
     "Hide",
     "ShowView",
     "PhotoMode",

@@ -351,7 +351,11 @@ impl Engine {
                     .adopt(&path, stamp, history::Base::of(&loaded.log, &clocks));
                 open.take_file(loaded.file);
             }
-            open.history = history::PhotoHistory::read(loaded.log, clocks, &[]);
+            open.history = history::PhotoHistory::read(
+                loaded.log,
+                clocks,
+                &crate::history::Defaults::default(),
+            );
             open.history.set_reader(&self.tools, &open.image);
             open.edit = loaded.edit;
             // Shown as read, redrawn but not clamped, in the session alone: it is never

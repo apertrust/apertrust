@@ -27,6 +27,7 @@ use apertrust_engine::pipeline::Instance;
 use apertrust_engine::{raw, sidecar};
 use apertrust_plugin::{ImageContext, Operation};
 use apertrust_tools::ProcessingTool;
+use apertrust_tools::processing::dynamic_range::Method;
 
 use crate::{OPERATIONS, TOOLS};
 
@@ -57,20 +58,19 @@ pub(crate) fn refuse_on_card(photo: &Path) -> Result<()> {
 }
 
 /// The edit `export` and `preview` render: what this build reads of the one saved beside
-/// the photo, the warnings logged, or none; and whether a newer Apertrust wrote it, which
-/// is rendered as it was (decision 43).
+/// the photo, the warnings logged, or, with none or one holding no step, a photo only
+/// rated, a photo with no edit's, on `method`, the Default tone mapper's
+/// ([`sidecar::starting_edit`], decision 142); and whether a newer Apertrust wrote it,
+/// which is rendered as it was (decision 43).
 pub(crate) fn saved_edit(
     photo: &Path,
     operations: &[&dyn Operation],
     tools: &[&dyn ProcessingTool],
+    method: Method,
 ) -> Result<(Edit, bool)> {
-    Ok(saved(photo, operations, tools)?.map_or_else(
-        || (Edit::default(), false),
-        |loaded| {
-            let newer = loaded.view_only().is_some();
-            (loaded.edit, newer)
-        },
-    ))
+    let loaded = saved(photo, operations, tools)?;
+    let newer = (loaded.as_ref()).is_some_and(|loaded| loaded.view_only().is_some());
+    Ok((sidecar::starting_edit(loaded.as_ref(), method), newer))
 }
 
 /// The photo's image context, which a control's default, a choice's options and a tool's
