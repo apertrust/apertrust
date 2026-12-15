@@ -2918,17 +2918,22 @@ fn drawn(harness: &Harness<'_, Panel>, name: &str) -> bool {
         .is_some()
 }
 
-fn open_tab(harness: &mut Harness<'_, Panel>, tab: &str) {
-    harness.get_by_role_and_label(Role::Tab, tab).click();
+/// Opens the Tone equalizer's Zones group, closed at first.
+fn open_zones(harness: &mut Harness<'_, Panel>) {
+    // Tall enough for the whole page with the group open.
+    harness.set_size(egui::vec2(400.0, 900.0));
+    harness.state_mut().groups.insert("zones", true);
     harness.run();
     harness.run();
 }
 
 #[test]
-fn the_tone_equalizer_draws_two_tabs_the_bands_then_the_zones() {
+fn the_tone_equalizer_draws_one_page_the_bands_then_the_zones_group() {
     let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
     harness.run();
-    // Tones first, the bands as sliders, Curve smoothing after them.
+    // No tab: the bands as sliders, Curve smoothing after them, then Zones, closed, its
+    // wand and eye on its header and its rows not drawn.
+    assert!(harness.query_by_role(Role::Tab).is_none());
     let tones: Vec<&str> = BAND_ROWS.into_iter().chain(["Curve smoothing"]).collect();
     let tops_of_tones = tops(&harness, &tones);
     assert!(tops_of_tones.is_sorted(), "{tops_of_tones:?}");
@@ -2937,8 +2942,18 @@ fn the_tone_equalizer_draws_two_tabs_the_bands_then_the_zones() {
             .query_by_role_and_label(Role::Group, GRAPH)
             .is_none()
     );
-    open_tab(&mut harness, "Zones");
-    assert_eq!(harness.state().panels.tab("tone_equalizer"), 1);
+    let smoothing = tops_of_tones[tones.len() - 1];
+    let zones = harness.get_by_role_and_label(Role::Button, "Zones, options");
+    assert_eq!(zones.accesskit_node().data().is_expanded(), Some(false));
+    let header = zones.rect();
+    assert!(header.top() > smoothing);
+    for name in ["Fit zones", "Show zones"] {
+        let node = harness.get_by_label(name);
+        assert!(node.rect().top() >= header.top() - 1.0, "{name}");
+        assert!(node.rect().bottom() <= header.bottom() + 1.0, "{name}");
+    }
+    assert!(!drawn(&harness, "Zone shift"));
+    open_zones(&mut harness);
     // Preserve details at Full, darktable's default: every row shows, in the page's order,
     // Zone spread after Zone shift and the two choices among the rest.
     let tops_of_zones = tops(&harness, &ZONES_ROWS);
@@ -2955,16 +2970,16 @@ fn the_tone_equalizer_draws_two_tabs_the_bands_then_the_zones() {
     assert!(choice("Preserve details") < tops_of_zones[1]);
     assert!(choice("Brightness from") > tops_of_zones[2]);
     assert!(choice("Brightness from") < tops_of_zones[3]);
-    // None of the Tones tab's, and no mask display under either tab.
+    // The bands stay above the group, and darktable's mask display is on its header only.
     for name in tones {
-        assert!(!drawn(&harness, name), "{name} under Zones");
+        assert!(drawn(&harness, name), "{name} with Zones open");
     }
     assert!(
         harness
             .query_by_role_and_label(Role::Switch, "Display exposure mask")
             .is_none()
     );
-    // Fit zones and Show zones, first on the page, drawn disabled: Fit zones until the
+    // Fit zones and Show zones, on the group's header, drawn disabled: Fit zones until the
     // zones' reading comes, Show zones while the tool is off.
     let fit = harness.get_by_label("Fit zones");
     let show = harness.get_by_label("Show zones");
@@ -2992,15 +3007,7 @@ fn the_tone_equalizer_draws_two_tabs_the_bands_then_the_zones() {
             "{name}"
         );
     }
-    assert!(
-        harness
-            .state()
-            .changes
-            .iter()
-            .all(|change| matches!(change, Change::Tab { .. })),
-        "{:?}",
-        harness.state().changes
-    );
+    assert_eq!(harness.state().changes, []);
 }
 
 #[test]
@@ -3048,11 +3055,11 @@ fn the_tone_equalizer_s_bands_show_as_a_graph_once_the_switch_says_so() {
     );
     let tops_of_bands = tops(&harness, &BAND_ROWS);
     assert!(tops_of_bands.is_sorted(), "{tops_of_bands:?}");
-    // On Zones the switch is disabled: the tab has one view.
-    open_tab(&mut harness, "Zones");
+    // The page has no tab, so the switch is never disabled, with Zones open or not.
+    open_zones(&mut harness);
     for view in ["Show as Sliders", "Show as Graph"] {
         let button = harness.get_by_role_and_label(Role::RadioButton, view);
-        assert!(button.accesskit_node().is_disabled(), "{view}");
+        assert!(!button.accesskit_node().is_disabled(), "{view}");
     }
 }
 
@@ -3088,7 +3095,7 @@ fn the_tone_equalizer_s_filter_rows_follow_preserve_details() {
     for (option, shown) in SHOWN_WITH {
         let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
         harness.run();
-        open_tab(&mut harness, "Zones");
+        open_zones(&mut harness);
         // Zone shift and the two choices are there whatever the filter.
         harness.get_by_role_and_label(Role::ComboBox, "Brightness from");
         harness
@@ -3119,7 +3126,7 @@ fn the_tone_equalizer_s_filter_rows_follow_preserve_details() {
 fn the_tone_equalizer_s_guided_filters_are_listed_and_refused() {
     let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
     harness.run();
-    open_tab(&mut harness, "Zones");
+    open_zones(&mut harness);
     harness
         .get_by_role_and_label(Role::ComboBox, "Preserve details")
         .click();

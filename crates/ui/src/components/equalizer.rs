@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The equalizer: the tone equalizer's graph of its bands, as darktable draws it at
-//! the top of its Advanced tab, the Tones tab's second view here (`src/iop/toneequal.c`, `_init_drawing` and `area_draw`),
+//! the top of its Advanced tab, the bands' second view here (`src/iop/toneequal.c`, `_init_drawing` and `area_draw`),
 //! in Apertrust's theme. Each band is a node over its exposure, 1 EV apart up to +0 EV,
 //! −8 EV to +0 EV for darktable's nine, its correction from +2 EV at the top to −2 EV at
 //! the bottom, with a bar from the ground, 0 EV, to it; through them the curve the caller
@@ -320,7 +320,7 @@ impl<'a> Equalizer<'a> {
     }
 }
 
-/// The Zones tab's strip: the mask's histogram of the Tones graph drawn alone over its
+/// The Zones group's strip: the mask's histogram of the bands' graph drawn alone over its
 /// range, −8 to 0 EV, with no curve or nodes, and darktable's warning signs where the mask
 /// overflows the bands, each with its tooltip. Read-only; with no histogram, as until the
 /// engine measures the mask, its ground alone.

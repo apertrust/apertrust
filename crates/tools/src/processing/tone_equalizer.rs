@@ -16,15 +16,15 @@
 
 //! Tone equalizer (`docs/tools/tone-equalizer.md`): darktable's tone equalizer as
 //! the user edits with it, a darktable tool with a page of Apertrust's own (decisions 131
-//! and 137): two tabs, Tones and Zones, in photographers' words.
+//! and 137): one page with no tabs, in photographers' words.
 //!
-//! - **Tones:** the nine bands, −8 EV to +0 EV, as sliders or as darktable's graph of them
-//!   (Show as, `show_as`), then Adjust on the photo's line, one for each view, and Curve
-//!   smoothing in both.
-//! - **Zones:** Fit zones, darktable's two wands (`fit.rs`), and Show zones, the view
-//!   `zones`; the zones' histogram strip; Zone shift; Zone spread, Preserve details
-//!   and its filter's settings as darktable's `show_guiding_controls` shows them,
-//!   Brightness from among them.
+//! - **The bands:** the nine bands, −8 EV to +0 EV, as sliders or as darktable's graph of
+//!   them (Show as, `show_as`, alone on the strip's row), then Adjust on the photo's line,
+//!   one for each view, and Curve smoothing in both.
+//! - **Zones:** an options group, last and closed at first, with Fit zones, darktable's two
+//!   wands (`fit.rs`), and Show zones, the view `zones`, on its header; the zones'
+//!   histogram strip; Zone shift; Zone spread, Preserve details and its filter's settings
+//!   as darktable's `show_guiding_controls` shows them, Brightness from among them.
 //!
 //! Each control is one `toneequal` parameter as darktable's slider shows it: the bands, the
 //! compensations and the mask settings as they are, and the curve's σ as darktable's
@@ -40,11 +40,11 @@
 //! against darktable). Zone spread shows only with Full and Full, guided, as darktable's
 //! contrast compensation does, and the filter's settings with any filter but Off.
 //!
-//! The Tones tab's graph of the bands is a second view of them (decision 2): the design
+//! The graph of the bands is a second view of them (decision 2): the design
 //! system's equalizer, drawing the curve the operation renders through them
 //! ([`ProcessingTool::curve`], decision 31), from the fit `apertrust-color` holds for the
-//! operation's setup and the graph alike (decision 65). Behind it, and alone on the Zones
-//! tab, the zones' histogram: the operation's `mask_histogram` readout (decision 19).
+//! operation's setup and the graph alike (decision 65). Behind it, and alone in the Zones
+//! group, the zones' histogram: the operation's `mask_histogram` readout (decision 19).
 //!
 //! Its one photo mode, Adjust on the photo (decision 139), an Adjust photo mode that reads
 //! the operation's `mask_at` at the pointer's place and a fixed one and takes the scroll,
@@ -62,9 +62,9 @@ use apertrust_plugin::{ImageContext, PlaceStats, ReadoutValue, Value};
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, CursorDef, CursorGroup,
-    End, Face, Gesture, LineStart, MenuEntry, MenuItem, ModeEnd, OpensIn, OperationReadout, Place,
-    ProcessingDefinition, ReadoutDef, Reset, Row, SHOW_AS_SLIDERS, Section, ShowAsTab, Slider,
-    Surface, Tab, ToolCursor, ToolDefinition, Unit, ViewEnd, Widget,
+    End, Face, Gesture, Group, GroupKind, LineStart, MenuEntry, MenuItem, ModeEnd, OpensIn,
+    OperationReadout, Place, ProcessingDefinition, ReadoutDef, Reset, Row, SHOW_AS_SLIDERS,
+    Section, ShowAsTab, Slider, Surface, Tab, ToolCursor, ToolDefinition, Unit, ViewEnd, Widget,
 };
 use crate::photo_modes::{Mark, OperationGesture, PlaceRead, Stage, StepSize};
 use crate::pick::Readout;
@@ -256,7 +256,7 @@ const CHANGE_READOUT: ReadoutDef = ReadoutDef {
     mode: Some(ADJUST_ON_THE_PHOTO),
 };
 
-/// Adjust on the photo's button, at the end of its line in each view of the Tones tab.
+/// Adjust on the photo's button, at the end of its line in each view of the bands.
 const ADJUST_BUTTON: End = End::Mode(ModeEnd {
     id: ADJUST_ON_THE_PHOTO,
     icon: ButtonIcon::PickPoint,
@@ -285,11 +285,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: "tone_equalizer",
         tabs: &[
-            // The bands, as sliders or as darktable's graph of them, a second view of the
-            // same controls (decisions 2 and 137): `show_as` lists the tab, so the page
-            // draws one of them and leaves the other's rows out.
+            // One page with no tab strip (decision 137). The bands, as sliders or as
+            // darktable's graph of them, a second view of the same controls (decisions 2
+            // and 137): `show_as` lists the tab, so the page draws one of them and leaves
+            // the other's rows out.
             Tab {
-                id: Some("tones"),
+                id: None,
                 rows: &[
                     Row::slider(BANDS[0]),
                     Row::slider(BANDS[1]),
@@ -324,23 +325,63 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         }],
                     },
                     Row::soft_slider(CURVE_SMOOTHING, -1.0, 1.0),
-                ],
-            },
-            // Where the bands sit on the photo and how its tones are told apart: darktable's
-            // `show_guiding_controls`, the filter's rows hidden while Preserve details is
-            // Off, Zone spread also with the Half filters.
-            Tab {
-                id: Some("zones"),
-                rows: &[
-                    // Fit zones, darktable's two wands, and Show zones, darktable's display
-                    // of the exposure mask, the tool's one view (decision 107).
-                    Row::Line {
-                        start: LineStart::None,
-                        readouts: &[],
-                        end: &[
+                    // Where the bands sit on the photo and how its tones are told apart: an
+                    // options group, last, closed at first, the tool's own set-up rather
+                    // than what it does to the photo (decision 100). Fit zones, darktable's
+                    // two wands, and Show zones, darktable's display of the exposure mask,
+                    // the tool's one view (decision 107), are on its header, so they work
+                    // with it closed. darktable's `show_guiding_controls`: the filter's rows
+                    // are hidden while Preserve details is Off, Zone spread also with the
+                    // Half filters.
+                    Row::Group(Group {
+                        id: "zones",
+                        kind: GroupKind::Options,
+                        rows: &[
+                            // The zones' histogram alone, its warnings with it (decisions
+                            // 19 and 137).
+                            Row::Custom {
+                                widget: Widget::ZonesHistogram,
+                                controls: &[],
+                            },
+                            Row::soft_slider(ZONE_SHIFT, -4.0, 4.0),
+                            Row::When {
+                                control: PRESERVE_DETAILS,
+                                is: &CONTRASTED,
+                                rows: &[Row::soft_slider(ZONE_SPREAD, -2.0, 2.0)],
+                            },
+                            Row::Choice {
+                                control: PRESERVE_DETAILS,
+                                style: ChoiceStyle::List,
+                                end: &[],
+                            },
+                            Row::When {
+                                control: PRESERVE_DETAILS,
+                                is: &FILTERED,
+                                rows: &[
+                                    Row::soft_slider("smoothing_size", 1.0, 45.0),
+                                    Row::soft_slider(FOLLOW_EDGES, 0.1, 50.0),
+                                ],
+                            },
+                            Row::Choice {
+                                control: BRIGHTNESS_FROM,
+                                style: ChoiceStyle::List,
+                                end: &[],
+                            },
+                            Row::When {
+                                control: PRESERVE_DETAILS,
+                                is: &FILTERED,
+                                rows: &[
+                                    Row::Slider(
+                                        Slider::new(SMOOTHING_PASSES).decimals(0).soft(1.0, 5.0),
+                                    ),
+                                    Row::slider("zone_steps"),
+                                ],
+                            },
+                        ],
+                        ends: &[
                             End::Compute(ComputeEnd {
                                 id: FIT_ZONES,
-                                face: Face::Text,
+                                face: Face::Icon(ButtonIcon::Wand),
                                 unported: false,
                             }),
                             End::View(ViewEnd {
@@ -348,45 +389,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                 operation: TONE_EQUALIZER,
                             }),
                         ],
-                    },
-                    // The zones' histogram alone, its warnings with it (decisions 19 and
-                    // 137).
-                    Row::Custom {
-                        widget: Widget::ZonesHistogram,
-                        controls: &[],
-                    },
-                    Row::soft_slider(ZONE_SHIFT, -4.0, 4.0),
-                    Row::When {
-                        control: PRESERVE_DETAILS,
-                        is: &CONTRASTED,
-                        rows: &[Row::soft_slider(ZONE_SPREAD, -2.0, 2.0)],
-                    },
-                    Row::Choice {
-                        control: PRESERVE_DETAILS,
-                        style: ChoiceStyle::List,
-                        end: &[],
-                    },
-                    Row::When {
-                        control: PRESERVE_DETAILS,
-                        is: &FILTERED,
-                        rows: &[
-                            Row::soft_slider("smoothing_size", 1.0, 45.0),
-                            Row::soft_slider(FOLLOW_EDGES, 0.1, 50.0),
-                        ],
-                    },
-                    Row::Choice {
-                        control: BRIGHTNESS_FROM,
-                        style: ChoiceStyle::List,
-                        end: &[],
-                    },
-                    Row::When {
-                        control: PRESERVE_DETAILS,
-                        is: &FILTERED,
-                        rows: &[
-                            Row::Slider(Slider::new(SMOOTHING_PASSES).decimals(0).soft(1.0, 5.0)),
-                            Row::slider("zone_steps"),
-                        ],
-                    },
+                    }),
                 ],
             },
         ],
@@ -395,7 +398,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
-        // Show as Sliders, checked while the Tones tab shows the sliders (decision 137).
+        // Show as Sliders, checked while the page shows the sliders (decision 137).
         menus: &[MenuItem {
             place: Place::Options,
             section: Section::EDIT,
@@ -447,7 +450,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     mapping: &[],
     follows_actions: &[],
     show_as: &[ShowAsTab {
-        tab: "tones",
+        tab: ShowAsTab::UNTITLED,
         opens_in: OpensIn::Sliders,
     }],
     // The mask's histogram behind the Tones graph and in the Zones strip, and what Fit

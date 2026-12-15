@@ -2550,7 +2550,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
 
 #[test]
 fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
-    // As the tone equalizer's Tones tab: its bands' sliders and the graph over them.
+    // As the tone equalizer's page: its bands' sliders and the graph over them.
     static BANDS: &[Row] = &[
         Row::Slider(Slider::new("exposure")),
         Row::Custom {
