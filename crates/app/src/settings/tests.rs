@@ -121,6 +121,7 @@ fn everything() -> Settings {
             channels: [true, false, true, true],
             shadow_clipping: true,
             highlight_clipping: true,
+            gamut_clipping: true,
         },
         browser: BrowserSettings {
             sort: Sort {
@@ -627,6 +628,7 @@ release = 2
 
 [scopes]
 channels = [\"red\", \"blue\", \"luminance\"]
+gamut_clipping = true
 graph = \"parade\"
 highlight_clipping = true
 scale = \"logarithmic\"
@@ -1073,6 +1075,7 @@ fn the_scopes_view_is_kept_by_its_names_and_what_cannot_be_read_is_left_at_its_d
         channels: [true, false, false, true],
         shadow_clipping: false,
         highlight_clipping: true,
+        gamut_clipping: false,
     };
     assert_eq!(read_.scopes, shown);
     assert!(names.is_empty(), "{names:?}");

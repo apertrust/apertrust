@@ -216,6 +216,9 @@ pub struct ScopeView {
     pub channels: [bool; 4],
     pub shadow_clipping: bool,
     pub highlight_clipping: bool,
+    /// The overlay of colours the output profile cannot hold; the section has no toggle for
+    /// it, Clipping Warnings and its own action turn it on.
+    pub gamut_clipping: bool,
 }
 
 impl Default for ScopeView {
@@ -227,6 +230,7 @@ impl Default for ScopeView {
             channels: [true, true, true, false],
             shadow_clipping: false,
             highlight_clipping: false,
+            gamut_clipping: false,
         }
     }
 }
@@ -244,6 +248,7 @@ impl ScopeView {
             HistogramAction::Channel(channel, on) => self.channels[channel as usize] = on,
             HistogramAction::ShadowClipping(on) => self.shadow_clipping = on,
             HistogramAction::HighlightClipping(on) => self.highlight_clipping = on,
+            HistogramAction::GamutClipping(on) => self.gamut_clipping = on,
         }
     }
 }
@@ -258,6 +263,9 @@ pub enum HistogramAction {
     /// The photo's overlay of clipped shadows on or off; the overlay is the app's.
     ShadowClipping(bool),
     HighlightClipping(bool),
+    /// The overlay of out-of-gamut colours on or off: reported by the app's actions, never
+    /// by the section's own controls.
+    GamutClipping(bool),
 }
 
 /// The histogram: pixel counts in bins evenly spaced over the shown values, black first, for

@@ -415,6 +415,9 @@ pub struct Colors {
     pub clip_shadows: Color32,
     #[serde(with = "hex")]
     pub clip_highlights: Color32,
+    /// Colours the output profile cannot hold, which none of its channels' clipping shows.
+    #[serde(with = "hex")]
+    pub clip_gamut: Color32,
     /// A layer's mask over the photo.
     #[serde(with = "hex")]
     pub mask_overlay: Color32,
@@ -1453,6 +1456,7 @@ impl Theme {
             ("success", c.success),
             ("clip_shadows", c.clip_shadows),
             ("clip_highlights", c.clip_highlights),
+            ("clip_gamut", c.clip_gamut),
             ("mask_overlay", c.mask_overlay),
             ("checkerboard_light", c.checkerboard_light),
             ("checkerboard_dark", c.checkerboard_dark),

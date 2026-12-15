@@ -112,12 +112,14 @@ pub struct Shown {
 }
 
 /// The clipping overlays drawn on a frame, each in its colour while it is on: a frame
-/// pixel with any channel at or above 1 marked as a clipped highlight, one with all three at
-/// or below 0 as a clipped shadow (`docs/gui.md`, The scopes).
+/// pixel with any channel at or above 1 marked as a clipped highlight, else one with all
+/// three at or below 0 as a clipped shadow, else one colorout marked outside the output
+/// profile's gamut in its fourth channel as out of gamut (`docs/gui.md`, The scopes).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Clipping {
     pub highlights: Option<Color32>,
     pub shadows: Option<Color32>,
+    pub gamut: Option<Color32>,
 }
 
 impl Clipping {
@@ -127,6 +129,7 @@ impl Clipping {
         Clipping {
             highlights: (live && view.highlight_clipping).then_some(colors.clip_highlights),
             shadows: (live && view.shadow_clipping).then_some(colors.clip_shadows),
+            gamut: (live && view.gamut_clipping).then_some(colors.clip_gamut),
         }
     }
 }
@@ -153,9 +156,10 @@ struct View {
     convert: u32,
     highlights: u32,
     shadows: u32,
-    padding: u32,
+    gamut: u32,
     highlight_colour: [f32; 4],
     shadow_colour: [f32; 4],
+    gamut_colour: [f32; 4],
 }
 
 /// The output image at `scale` of the photo `extent` pixels at full resolution, each side
@@ -376,6 +380,7 @@ impl Resources {
         }
         let (highlights, highlight_colour) = overlay(clipping.highlights);
         let (shadows, shadow_colour) = overlay(clipping.shadows);
+        let (gamut, gamut_colour) = overlay(clipping.gamut);
         let uniform = View {
             origin: *origin,
             shown: *shown,
@@ -387,9 +392,10 @@ impl Resources {
             convert: u32::from(conversion.is_some()),
             highlights,
             shadows,
-            padding: 0,
+            gamut,
             highlight_colour,
             shadow_colour,
+            gamut_colour,
         };
         let at = match self.bound.iter().position(|bound| bound.buffer == *buffer) {
             // The most recent again, so a buffer drawn every frame is never the one let go.

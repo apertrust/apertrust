@@ -21,10 +21,11 @@
 // block; from 200% the frame pixel it falls in, a sharp square; otherwise between the four
 // round where it falls, as for a frame rendered for another size or scale. Where the frame
 // does not reach, nothing is drawn, so what is under it shows. Where a clipping overlay is
-// on, a frame pixel that clips is its colour instead, before any mixing, so the marks
-// scale as the photo does. The pixel, sRGB-encoded, is then converted to the display's
-// profile where the window converts (display_colour.wgsl, joined to this file). A render
-// shader of the window's, not a kernel: it has no derivatives and stays WGSL.
+// on, a frame pixel that clips, or that colorout marked outside the output profile's gamut,
+// is its colour instead, before any mixing, so the marks scale as the photo does. The pixel,
+// sRGB-encoded, is then converted to the display's profile where the window converts
+// (display_colour.wgsl, joined to this file). A render shader of the window's, not a
+// kernel: it has no derivatives and stays WGSL.
 
 struct View {
     // The area, in the window's physical pixels: its top-left corner and its size.
@@ -44,19 +45,20 @@ struct View {
     decode: u32,
     // 1 when the frame is converted to the display's profile through `display_lut`.
     convert: u32,
-    // 1 when the clipping overlay of highlights, or of shadows, is on (viewport.rs,
-    // `Clipping`).
+    // 1 when the clipping overlay of highlights, of shadows, or of colours out of gamut is
+    // on (viewport.rs, `Clipping`); the last also takes the colours' alignment, a vec4's.
     highlights: u32,
     shadows: u32,
-    // To the colours' alignment, a vec4's.
-    padding: u32,
+    gamut: u32,
     // The overlays' colours, sRGB-encoded as the frame is, their alpha unused.
     highlight_colour: vec4<f32>,
     shadow_colour: vec4<f32>,
+    gamut_colour: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> view: View;
-// RGBA in the output profile's encoding, rows top to bottom.
+// RGB in the output profile's encoding, rows top to bottom; in the live frame the fourth
+// channel is colorout's mark of a colour outside the profile's gamut, 1 or 0.
 @group(0) @binding(1) var<storage, read> pixels: array<vec4<f32>>;
 // The display transform's LUT (display_colour.wgsl), read where `view.convert` is 1.
 @group(0) @binding(2) var<storage, read> display_lut: array<f32>;
@@ -75,18 +77,40 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     return select(high, low, c <= vec3<f32>(0.04045));
 }
 
+// What a frame pixel is, one thing at most and in this order: 1 a clipped highlight, any
+// channel at or above 1; 2 a clipped shadow, all three at or below 0; 3 out of gamut, a
+// colour colorout marked in the fourth channel, a channel of the profile's linear RGB below
+// 0, which sRGB's curve clips to 0 and a linear profile keeps; else 0. The colour's values
+// are the output profile's, before the clamp for display.
+fn clip_class(pixel: vec4<f32>) -> u32 {
+    if any(pixel.rgb >= vec3<f32>(1.0)) {
+        return 1u;
+    }
+    if all(pixel.rgb <= vec3<f32>(0.0)) {
+        return 2u;
+    }
+    if pixel.a > 0.5 {
+        return 3u;
+    }
+    return 0u;
+}
+
 // The frame pixel at `p`, or the nearest in the frame, clamped for display; where an
-// overlay is on and the pixel clips, the overlay's colour instead: highlights where any
-// channel is at or above 1, shadows where all three are at or below 0, so no pixel is
-// both.
+// overlay is on and the pixel is of its class (`clip_class`), the overlay's colour instead.
+// A pixel of a class whose overlay is off is shown clamped, not marked as another.
 fn texel(p: vec2<i32>) -> vec3<f32> {
     let q = clamp(p, vec2<i32>(0), vec2<i32>(view.size) - vec2<i32>(1));
-    let rgb = pixels[u32(q.y) * view.size.x + u32(q.x)].rgb;
-    if view.highlights != 0u && any(rgb >= vec3<f32>(1.0)) {
+    let pixel = pixels[u32(q.y) * view.size.x + u32(q.x)];
+    let rgb = pixel.rgb;
+    let mark = clip_class(pixel);
+    if mark == 1u && view.highlights != 0u {
         return view.highlight_colour.rgb;
     }
-    if view.shadows != 0u && all(rgb <= vec3<f32>(0.0)) {
+    if mark == 2u && view.shadows != 0u {
         return view.shadow_colour.rgb;
+    }
+    if mark == 3u && view.gamut != 0u {
+        return view.gamut_colour.rgb;
     }
     return clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
 }
