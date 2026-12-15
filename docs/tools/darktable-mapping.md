@@ -4,7 +4,7 @@ Each processing tool's controls against darktable's module parameters, for the i
 
 ## How to read this
 
-- A row is one control and the darktable parameter it sets. "Same value" means the parameter holds what the control shows; otherwise the row gives a few probed pairs, `ours → darktable's`, which show a transfer such as AgX's pivot in EV.
+- A row is one control and the darktable parameter it sets. "Same value" means the parameter holds what the control shows; otherwise the row gives a few probed pairs, `ours → darktable's`, which show a transfer such as AgX's pivot in EV. "Same value, shown inverted" means the parameter holds what the control stores, but its toggle shows the opposite.
 - A choice has a row for each option, with the value its parameter takes: darktable's enum name where the operation's schema has one, its number otherwise.
 - Under each table: the controls that move no operation parameter when set alone, the controls with only their default ported, and the parameters the tool holds with no control.
 
@@ -161,7 +161,7 @@ Operations: `agx`.
 | Curve gamma (`agx_curve_gamma`) | `agx.curve_gamma` | same value |
 | Saturation (`agx_saturation`) | `agx.look_saturation` | 200 → 2; 500 → 5; 800 → 8 |
 | Keep hues (`agx_keep_hues`) | `agx.look_original_hue_mix_ratio` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
-| Colour adjustments (`agx_colour_adjustments`) | `agx.disable_primaries_adjustments` | same value |
+| Colour adjustments (`agx_colour_adjustments`) | `agx.disable_primaries_adjustments` | same value, shown inverted |
 | Red fade (`agx_red_fade`) | `agx.red_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
 | Red hue shift (`agx_red_hue_shift`) | `agx.red_rotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
 | Green fade (`agx_green_fade`) | `agx.green_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
