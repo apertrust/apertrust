@@ -149,7 +149,7 @@ use apertrust_engine::session::{
 };
 use apertrust_engine::sidecar::Reason;
 use apertrust_engine::view::Placement;
-use apertrust_plugin::WarpInterpolator;
+use apertrust_plugin::{Checkerboard, WarpInterpolator};
 use apertrust_tools::ToolDefinition;
 use apertrust_ui::components::{
     BrowserPosition, ButtonOrder, CaptionStyle, Jobs, Marker, MenuButtonStyle, RatingNotes,
@@ -392,6 +392,10 @@ struct App {
     /// The number of the open photo the last frame saw ([`PhotoState::open`]), so a drag
     /// ends as it changes ([`let_go_on_switch`]).
     open_seen: Option<u64>,
+    /// The checkerboard the last `ShowView` that turned a view on carried
+    /// ([`App::show_view`]), sent again as the theme or the scale changes it
+    /// ([`App::follow_checkerboard`]).
+    view_checkerboard: Option<Checkerboard>,
     /// The folders the app started with, which Settings › Storage shows.
     storage_folders: storage::Folders,
     /// What Settings › Storage was last handed, so it is handed again only when it changes.
@@ -1256,6 +1260,7 @@ impl App {
             cards_watched: None,
             focused: true,
             open_seen: None,
+            view_checkerboard: None,
             storage_folders,
             storage_shown: storage::View::default(),
             hardware,
@@ -2167,6 +2172,8 @@ impl eframe::App for App {
         self.run_menu_choices(ctx);
         self.import_from_card(ctx);
         self.other_outputs(&mut taken, ctx);
+        // The theme and the scale, Settings' change included, followed by the View on.
+        self.follow_checkerboard(ctx);
         // The display's profile, Settings' change included, and the screen's colour the
         // system tells for `system`, built off this thread and swapped in before a later
         // frame.

@@ -34,16 +34,34 @@ impl App {
     /// scale ([`checkerboard`]), or with `None` the one on turned off: view state, never
     /// the edit's, which the session shows and reports.
     pub(crate) fn show_view(&mut self, tool: &str, view: Option<&str>, ctx: &egui::Context) {
+        let checkerboard = checkerboard(ctx);
+        self.view_checkerboard = view.map(|_| checkerboard);
         let view = view.map(|view| ViewRef {
             tool: tool.to_owned(),
             view: view.to_owned(),
-            checkerboard: checkerboard(ctx),
+            checkerboard,
         });
         self.session.send(Command::ShowView(view));
     }
 
-    /// Esc's, Select's key: the View on turned off, where one is.
+    /// The View on sent again where the theme or the screen's scale has changed its
+    /// checkerboard since it was turned on, which the session otherwise keeps.
+    pub(crate) fn follow_checkerboard(&mut self, ctx: &egui::Context) {
+        let Some((tool, view)) = on(&self.mirror.values) else {
+            return;
+        };
+        if self
+            .view_checkerboard
+            .is_some_and(|sent| sent != checkerboard(ctx))
+        {
+            self.show_view(tool, Some(view), ctx);
+        }
+    }
+
+    /// Esc's, Select's key: the View on turned off, where one is, with nothing kept to
+    /// send again before the session reports it off.
     pub(crate) fn view_off(&mut self) {
+        self.view_checkerboard = None;
         if on(&self.mirror.values).is_some() {
             self.session.send(Command::ShowView(None));
         }

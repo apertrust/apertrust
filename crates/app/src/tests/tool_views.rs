@@ -17,7 +17,10 @@
 //! The View through the app's frame (decision 107, rule 6): Esc, Select's key, turns the
 //! one on off.
 
+use apertrust_ui::{Theme, set_theme};
+
 use super::*;
+use crate::tool_views::checkerboard;
 
 /// The bench with the photo open and live, the Tone equalizer's View `zones` on where
 /// `zones` says, what the app sent so far looked at.
@@ -50,4 +53,85 @@ fn esc_turns_the_view_on_off() {
         };
         assert_eq!(views, expected, "zones on: {zones}");
     }
+}
+
+/// The bench with Colour balance's View `shadows` turned on through the app, as its eye
+/// does, and the session reporting it on; what the app sent so far looked at.
+fn eye_on() -> Harness<'static, Bench> {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
+    let mut values = photo_values(0.0, harness.state().record.count());
+    let at = values.tools.iter().position(|t| t.tool == "colour_balance");
+    values.tools[at.expect("Colour balance among the tools")].view = Some("shadows");
+    harness.state().queue(Event::Values(values));
+    harness.run();
+    let ctx = harness.ctx.clone();
+    harness
+        .state_mut()
+        .at_frame_end(move |app| app.show_view("colour_balance", Some("shadows"), &ctx));
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// The checkerboards the app sent with the view on since the test last looked.
+fn checkerboards_sent(harness: &mut Harness<'_, Bench>) -> Vec<Checkerboard> {
+    (harness.state_mut().take_commands().into_iter())
+        .filter_map(|command| {
+            let Command::ShowView(Some(view)) = command else {
+                return None;
+            };
+            Some(view.checkerboard)
+        })
+        .collect()
+}
+
+/// A change of theme or of the screen's scale while an eye is on sends the view again
+/// with the new checkerboard; a frame with no change sends nothing.
+#[test]
+fn the_view_on_follows_the_checkerboard() {
+    let mut harness = eye_on();
+    harness.run();
+    assert_eq!(checkerboards_sent(&mut harness), Vec::new(), "no change");
+
+    let ctx = harness.ctx.clone();
+    let mut look = Theme::default();
+    look.colors.checkerboard_light = egui::Color32::from_rgb(10, 20, 30);
+    set_theme(&ctx, look);
+    harness.run();
+    let after_theme = checkerboards_sent(&mut harness);
+    assert_eq!(after_theme.len(), 1, "the theme's change");
+    assert_eq!(after_theme[0].light, [10, 20, 30]);
+
+    harness.run();
+    assert_eq!(
+        checkerboards_sent(&mut harness),
+        Vec::new(),
+        "no change again"
+    );
+
+    let before = checkerboard(&ctx).size;
+    ctx.options_mut(|o| o.zoom_factor = 2.0);
+    harness.run();
+    let after_scale = checkerboards_sent(&mut harness);
+    assert_eq!(after_scale.len(), 1, "the scale's change");
+    assert_eq!(after_scale[0].size, before * 2);
+}
+
+/// Esc turns the view off; a change of theme before the session reports it off sends no
+/// view on again.
+#[test]
+fn a_checkerboard_change_after_esc_sends_no_view_on() {
+    let mut harness = eye_on();
+    harness.key_press(Key::Escape);
+    harness.run();
+    let ctx = harness.ctx.clone();
+    let mut look = Theme::default();
+    look.colors.checkerboard_light = egui::Color32::from_rgb(10, 20, 30);
+    set_theme(&ctx, look);
+    harness.run();
+    let views: Vec<Command> = (harness.state_mut().take_commands().into_iter())
+        .filter(|command| matches!(command, Command::ShowView(_)))
+        .collect();
+    assert_eq!(views, vec![Command::ShowView(None)]);
 }
