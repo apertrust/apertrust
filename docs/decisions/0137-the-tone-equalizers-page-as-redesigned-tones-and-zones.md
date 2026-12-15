@@ -16,6 +16,7 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 
 - **The nine bands,** −8 EV to +0 EV, with nothing above them. A band's tooltip says what it does: "Raises or lowers the tones in the −3 EV zone".
 - **Two views of the bands,** sliders or the graph with the zones' histogram and its warnings ([0031](0031-views-and-curves-of-the-same-stored-values.md)), chosen by the Show as switch (below). Sliders by default, as darktable opens on Simple.
+- **The line of Adjust on the photo** ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)), under the bands or the graph: the photo mode's button in both views and, in the graph's alone, Zone and Change before it, since they report what the graph marks.
 - **Curve smoothing,** under the bands in both views.
 
 **Zones,** top to bottom:
@@ -41,7 +42,7 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 **Show as.** A tool whose tab draws the same stored values two ways, as rows of sliders or as a view of its own, declares it; it never draws the switch. The tone equalizer is its first user, then the colour equalizer and colour balance.
 
 - **One component,** at the right end of the tab strip: two small icon buttons, Sliders and the second view, which the tool names (Graph for the tone equalizer). The tab strip's line stops before it.
-- **The definition** says which tab has two views and which it opens in. The sliders view is the controls' rows, the second view one custom row naming the same controls, and `ProcessingDefinition::check` proves each control shown in each view.
+- **The definition** says which tab has two views and which it opens in. The sliders view is the controls' rows, the second view one custom row naming the same controls, and `ProcessingDefinition::check` proves each control shown in each view. Rows of one view only, as the graph's Zone and Change, are a `Row::WhenView` of that view, which the check allows on a tab that offers Show as alone.
 - **On every tab.** On a tab with one view, as Zones, it stays in place, disabled, still showing the other tab's view, its tooltip "This tab has one view", so the strip does not jump when the tab changes.
 - **In the tool's ⋯** as a checked item, Show as Sliders, the action `tool-<tool>-show_as_sliders` ([0098](0098-actions-and-shortcuts-after-darktable.md)).
 - **A view preference,** kept per tool in the settings ([0043](0043-settings-and-apertrusts-folders.md)), never in the edit: no history step, and presets and Copy and Paste Settings ignore it. One default for every tool sits in Settings › Editing's Tools panel group, Tools with two views open in, Tool's default, Sliders or Graphs (`tools_panel.two_views_open_in`): Tool's default leaves each tool in the view its definition names, and choosing Sliders or Graphs sets every tool, clearing the per-tool choices, so the switch on a tool then changes that tool alone.
