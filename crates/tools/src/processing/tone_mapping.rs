@@ -886,6 +886,14 @@ impl ProcessingTool for ToneMapping {
         }
     }
 
+    /// The chosen method's operation alone: `agx` or `sigmoid`, the other left out.
+    fn runs(&self, values: &ToolValues) -> Option<&'static [&'static str]> {
+        let index = (0..)
+            .zip(METHODS)
+            .find(|(_, m)| *m == chosen(values.choice(METHOD)));
+        index.map(|(at, _)| std::slice::from_ref(&METHODS[at]))
+    }
+
     /// The chosen method's tabs: AgX's Tones and Colours, or Sigmoid's one page.
     fn tabs(&self, values: &Controls) -> &'static [Tab] {
         match chosen(Some(values.choice(METHOD))) {

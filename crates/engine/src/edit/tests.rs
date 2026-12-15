@@ -1264,3 +1264,54 @@ fn an_instance_at_its_defaults_adds_no_pass() {
     edit.reset_tool(&Stacked);
     assert_eq!(planned_curves(&edit), (Vec::new(), 0));
 }
+
+/// Tone mapping runs its chosen method's operation alone (decision 142): AgX's `agx` at
+/// first, Sigmoid's `sigmoid` once Method holds it, at darktable's defaults where nothing
+/// of Sigmoid's is moved, `agx` then left out; each method's values are kept, so AgX's
+/// come back with it; turned off, neither runs.
+#[test]
+fn tone_mapping_runs_its_chosen_method_s_operation_alone() {
+    use apertrust_tools::processing::tone_mapping::{METHOD, METHODS, ToneMapping};
+    let image = testing::image();
+    let tools: &[&dyn ProcessingTool] = &[&ToneMapping];
+    let planned = |edit: &Edit| -> Vec<(&'static str, Vec<(String, Value)>)> {
+        let bound = instances(edit, OPERATIONS, tools, &image).all().unwrap();
+        (bound.into_iter())
+            .filter(|i| ["agx", "sigmoid"].contains(&i.operation.manifest().id))
+            .map(|i| {
+                let params = i.params.iter().map(|(n, v)| (n.to_owned(), v)).collect();
+                (i.operation.manifest().id, params)
+            })
+            .collect()
+    };
+    let method = |id: &str| {
+        let index = METHODS.iter().position(|m| *m == id).unwrap();
+        ControlValue::Choice(index as u32)
+    };
+    let mut edit = Edit::default();
+    assert_eq!(planned(&edit), [("agx", Vec::new())]);
+    let contrast = ControlValue::Number(4.0);
+    edit.set_control(&ToneMapping, "agx_contrast", contrast, &image)
+        .unwrap();
+    let agx = planned(&edit);
+    assert_eq!(agx.len(), 1);
+    assert_eq!(agx[0].0, "agx");
+    // Sigmoid chosen at its defaults: `sigmoid` at darktable's, `agx` left out.
+    edit.set_control(&ToneMapping, METHOD, method("sigmoid"), &image)
+        .unwrap();
+    assert_eq!(planned(&edit), [("sigmoid", Vec::new())]);
+    let sigmoid_contrast = ControlValue::Number(2.0);
+    edit.set_control(&ToneMapping, "sigmoid_contrast", sigmoid_contrast, &image)
+        .unwrap();
+    let contrast = vec![("middle_grey_contrast".to_owned(), Value::Float(2.0))];
+    assert_eq!(planned(&edit), [("sigmoid", contrast)]);
+    // A switch back gives AgX's values back.
+    edit.set_control(&ToneMapping, METHOD, method("agx"), &image)
+        .unwrap();
+    assert_eq!(planned(&edit), agx);
+    // Turned off, neither method's operation runs.
+    edit.set_control(&ToneMapping, METHOD, method("sigmoid"), &image)
+        .unwrap();
+    edit.enable(&ToneMapping, false).unwrap();
+    assert_eq!(planned(&edit), []);
+}

@@ -178,6 +178,17 @@ fn the_page_shows_the_chosen_method_s_tabs_alone() {
     assert!(std::ptr::eq(rows, &sigmoid::PAGE[..]));
 }
 
+/// The plan runs the chosen method's operation alone, AgX's where no method is held.
+#[test]
+fn it_runs_the_chosen_method_s_operation_alone() {
+    let mut values = ToolValues::new();
+    assert_eq!(ToneMapping.runs(&values), Some(&[AGX][..]));
+    for (index, method) in (0..).zip(METHODS) {
+        values.set(METHOD, ControlValue::Choice(index));
+        assert_eq!(ToneMapping.runs(&values), Some(&[method][..]));
+    }
+}
+
 /// The binding binds the chosen method's controls alone (decision 142): Sigmoid's moved
 /// bind nothing under AgX, AgX's nothing under Sigmoid, so each method keeps its values
 /// and a switch back gives back what they bound.
