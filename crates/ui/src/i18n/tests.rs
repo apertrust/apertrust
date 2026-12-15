@@ -602,6 +602,8 @@ fn every_message_formats_without_errors() {
             args.set("command", "Ctrl");
             // A picker button's tooltip: the picker's own words.
             args.set("tip", "Pick colour from the photo");
+            // An options group's title, named to screen readers with its kind.
+            args.set("title", "Details");
             // The active picker: its tool and name, its own sentence, where it is on
             // the photo in percent, and what a pick changed.
             args.set("tool", "Exposure");

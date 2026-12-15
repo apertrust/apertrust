@@ -132,6 +132,8 @@ choice-option-unavailable = Недоступно для цього знімка
 
 collapsible-group-set = Змінено: { $count }
 collapsible-group-tip = { $group }: змінено { $count }
+group-options-name = { $title }, параметри
+group-options-tip = Параметри: { $tip }
 
 ## Рядок пресетів в інструменті, як Режим балансу білого
 
