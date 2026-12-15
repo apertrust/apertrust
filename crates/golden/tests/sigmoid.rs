@@ -22,6 +22,7 @@
 use std::sync::OnceLock;
 
 use apertrust_color::RgbSpace;
+use apertrust_color::sigmoid_curve::Curve;
 use apertrust_engine::compute::{GpuImage, ImageKernel};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_operations::sigmoid::{
@@ -194,6 +195,42 @@ fn darktables_breakdown_at_the_ranges_corners_is_followed() {
                         (c - expected).abs() <= 1e-5 * expected,
                         "{grey:?} gave {out:?}, darktable {expected} for {settings:?}"
                     );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_shared_curve_is_the_kernels() {
+    // apertrust-color's curve, the one Tone mapping's strip draws, built from the four
+    // settings it reads alone, against the kernel's greys at a table of contrasts,
+    // balances and output ranges, over -12 to +10 EV around middle grey: the strip's -8 to
+    // +8 EV and stops past each end.
+    let levels = (0..=88).map(|k| MIDDLE_GREY * (k as f32 / 4.0 - 12.0).exp2());
+    let greys: Vec<[f32; 3]> = std::iter::once(0.0).chain(levels).map(|v| [v; 3]).collect();
+    for contrast in [0.7, 1.5, 2.2, 3.0] {
+        for skew in [-0.5, 0.0, 0.4, 0.65] {
+            for (white, black) in [(100.0, 0.0152), (92.0, 2.5), (160.0, 0.5), (50.0, 0.0)] {
+                for color_processing in [ColorProcessing::PerChannel, ColorProcessing::RgbRatio] {
+                    let settings = Settings {
+                        middle_grey_contrast: contrast,
+                        contrast_skewness: skew,
+                        display_white_target: white,
+                        display_black_target: black,
+                        color_processing,
+                        ..defaults()
+                    };
+                    let curve = Curve::new(&settings.curve());
+                    for (grey, out) in greys.iter().zip(render(&prepared(&settings), &greys)) {
+                        let expected = curve.eval(grey[0]);
+                        for c in out {
+                            assert!(
+                                (c - expected).abs() <= 1e-4 * expected + 1e-7,
+                                "{grey:?} gave {out:?}, the curve {expected} for {settings:?}"
+                            );
+                        }
+                    }
                 }
             }
         }
