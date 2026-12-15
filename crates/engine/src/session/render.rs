@@ -430,7 +430,7 @@ impl Engine {
         }
         #[cfg(test)]
         if self.seams.poison_refresh {
-            Self::poison(Some(&Poison::Always), &self.gpu, false);
+            Self::poison(Some(&Poison::Always), &self.gpu, false, false);
         }
         if let Some(open) = &mut self.open {
             events.push(Event::Values(open.values(
@@ -1119,7 +1119,12 @@ impl Engine {
             };
             *reduced = recorded.is_some();
             #[cfg(test)]
-            Self::poison(self.seams.poison.as_ref(), &self.gpu, *reduced);
+            Self::poison(
+                self.seams.poison.as_ref(),
+                &self.gpu,
+                *reduced,
+                self.readouts.recording,
+            );
             let probed = matches!(fitted, Ok(Some((_, true))));
             let probing = probing.filter(|probing| probing.missed() || probed);
             let (rendered_fitted, rendered_detail) = (fitted_due, detail_due);
@@ -1271,7 +1276,12 @@ impl Engine {
         });
         *reduced = recorded.is_some();
         #[cfg(test)]
-        Self::poison(self.seams.poison.as_ref(), &self.gpu, *reduced);
+        Self::poison(
+            self.seams.poison.as_ref(),
+            &self.gpu,
+            *reduced,
+            self.readouts.recording,
+        );
         let probing =
             probing.filter(|probing| probing.missed() || matches!(rendered, Ok((_, true))));
         // A render whose end was not seen leaves the display as it was: the plan is rendered

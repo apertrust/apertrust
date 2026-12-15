@@ -271,6 +271,36 @@ fn the_frame_is_the_same_with_the_readout_asked() {
     assert!(frames[0] == frames[1], "the frames differ");
 }
 
+/// A render failing only with a readout's count in its submission is rendered again
+/// without it: the frame shown, `SessionError::Readouts` reported once and the readouts off
+/// for the session, the next renders with no count and no failure.
+#[test]
+fn a_gpu_error_with_a_count_renders_again_without_readouts_and_fails_them_once() {
+    let path = scratch("readouts-retry");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    driven.run([equalize(BAND, ControlValue::Number(1.0), true)]);
+    driven.run([mask_histogram()]);
+    assert!(matches!(&driven.readout_readings()[..], [_]));
+    // A change upstream counts again with its frame, which fails only with the count.
+    driven.engine.seams.poison = Some(Poison::WithCount);
+    let events = driven.run([set("brightness", ControlValue::Number(0.5), true)]);
+    assert!(
+        matches!(failures(&events)[..], [SessionError::Readouts(_)]),
+        "{events:?}"
+    );
+    assert!(framed(&events) && read(&events).is_empty(), "{events:?}");
+    assert!(driven.readout_readings().is_empty());
+    // Off for the session: the next render has no count to fail with.
+    let events = driven.run([set("brightness", ControlValue::Number(0.6), true)]);
+    assert!(
+        framed(&events) && failures(&events).is_empty() && read(&events).is_empty(),
+        "{events:?}"
+    );
+    assert!(driven.readout_readings().is_empty());
+    remove(&path);
+}
+
 /// A readout no tool declares is refused, the others counted.
 #[test]
 fn a_readout_no_tool_declares_is_refused() {
