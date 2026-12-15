@@ -49,7 +49,7 @@ fn held(tool: &dyn ProcessingTool, values: &ToolValues) -> Vec<&'static apertrus
         return all.collect();
     }
     let Some(ControlValue::Choice(index)) = values.get(METHOD) else {
-        panic!("a Tone mapping preset holds its method");
+        panic!("a Dynamic range preset holds its method");
     };
     let method = METHODS[*index as usize];
     all.filter(|c| dynamic_range::of_method(c.id, method))
@@ -336,7 +336,7 @@ fn a_built_in_preset_applied_over_an_edit_sets_every_control() {
 fn a_dynamic_range_preset_keeps_the_other_method_s_values() {
     let mut state = (crate::testing::mirror::mirror().values.tools.into_iter())
         .find(|state| state.tool == "dynamic_range")
-        .expect("Tone mapping's values");
+        .expect("Dynamic range's values");
     for control in &mut state.controls {
         control.value = match control.control {
             "agx_white_point" => ControlValue::Number(8.0),

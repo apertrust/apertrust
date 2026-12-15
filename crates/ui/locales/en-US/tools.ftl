@@ -23,7 +23,7 @@ tool-demosaic-control-cs_center-label = Sharp center
 tool-demosaic-control-cs_center-full = Capture sharpen sharp center
 tool-demosaic-control-cs_center-promise = Adjust to the sharp image center.
 
-## Tone mapping, its method AgX
+## Dynamic range, its method AgX
 
 # Words that American English spells differently (docs/tools/agx.md).
 tool-dynamic_range-control-method-option-agx-promise = AgX: natural highlights and colors, the default (darktable: agx)
@@ -237,7 +237,7 @@ tool-vignette-control-center_y-promise = Vertical offset of center of the effect
 
 tool-highlights-description = Keeps clipped highlights from turning magenta and tries to recover their color. Reach for it when the brightest areas look flat or tinted.
 tool-demosaic-description = Turns the sensor’s mosaic of red, green and blue into full-color pixels. Usually left as it is: change it when fine detail shows mazes or false color.
-tool-dynamic_range-description = Fits the light the camera caught into what a screen or a print can show, with natural highlights and colors. The default tone mapper, inspired by Blender’s AgX.
+tool-dynamic_range-description = The photo’s base rendering: fits the scene’s light into what a screen or a print can show, with natural highlights and colors. Its methods are tone mappers, AgX, inspired by Blender’s, the default.
 tool-colorin-description = Takes the camera’s colors into the color space every later tool works in. Usually left at the camera’s own matrix.
 tool-colorout-description = Converts the finished picture into the colors of the file you export. Usually left at sRGB, which suits screens and the web.
 tool-white_balance-description = The color of the light the photo was taken in, so white comes out white. Color calibration follows it unless you set the light there.

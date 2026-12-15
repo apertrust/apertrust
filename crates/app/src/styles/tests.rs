@@ -99,7 +99,7 @@ fn the_dialog_lists_the_touched_tools_in_pipeline_order_the_look_s_checked() {
         [
             ("white_balance", "White balance", false),
             ("exposure", "Exposure", false),
-            ("dynamic_range", "Tone mapping", true),
+            ("dynamic_range", "Dynamic range", true),
             ("grain", "Grain", true),
             ("vignette", "Vignetting", true),
         ]
@@ -288,7 +288,7 @@ fn create_asks_for_the_tools_checked_with_the_name_trimmed() {
     for (title, checked) in [
         ("White balance", false),
         ("Exposure", false),
-        ("Tone mapping", true),
+        ("Dynamic range", true),
         ("Grain", true),
         ("Vignetting", true),
     ] {

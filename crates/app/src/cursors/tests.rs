@@ -425,7 +425,7 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
         off: None,
     };
     let said = turned_words(&words, tools, &agx, Some(1), &values);
-    assert!(said.starts_with("Tone mapping · "), "{said}");
+    assert!(said.starts_with("Dynamic range · "), "{said}");
     let off = |why: Option<Ended>| Turned {
         on: None,
         off: Some((

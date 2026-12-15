@@ -188,14 +188,14 @@ tool-demosaic-control-cs_center-label = Sharp centre
 tool-demosaic-control-cs_center-full = Capture sharpen sharp centre
 tool-demosaic-control-cs_center-promise = Adjust to the sharp image centre.
 
-## Tone mapping (decision 142), its method AgX (docs/tools/agx.md): AgX's page of Apertrust's own,
+## Dynamic range (decision 142), its method AgX (docs/tools/agx.md): AgX's page of Apertrust's own,
 ## Tones and Colours (decision 141), its labels and tooltips in British English. A tooltip gives the
 ## effect first, then darktable's word. A full name says which group a short label is in, as
 ## darktable's shortcuts do.
 
-tool-dynamic_range-title = Tone mapping
-    .search = AgX|tone mapping|view transform|display transform
-tool-dynamic_range-description = Fits the light the camera caught into what a screen or a print can show, with natural highlights and colours. The default tone mapper, inspired by Blender’s AgX.
+tool-dynamic_range-title = Dynamic range
+    .search = AgX|sigmoid|filmic|tone mapping|tone mapper|view transform|display transform|profile|look|film|highlight recovery
+tool-dynamic_range-description = The photo’s base rendering: fits the scene’s light into what a screen or a print can show, with natural highlights and colours. Its methods are tone mappers, AgX, inspired by Blender’s, the default.
 tool-dynamic_range-auto_adjust = Fit the White point and Black point to the photo
 tool-dynamic_range-auto_adjust-method = Only AgX can fit itself to the photo
 tool-dynamic_range-enable = Turn { tool-dynamic_range-title } on or off

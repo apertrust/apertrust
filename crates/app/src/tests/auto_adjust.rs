@@ -32,7 +32,7 @@ const DYNAMIC_RANGE: &str = "dynamic_range";
 
 /// Exposure's and Dynamic range's wands, by their names.
 const WAND: &str = "Auto adjust Exposure";
-const DYNAMIC_RANGE_WAND: &str = "Auto adjust Tone mapping";
+const DYNAMIC_RANGE_WAND: &str = "Auto adjust Dynamic range";
 
 /// The bench with Exposure shown, in automatic mode where `automatic`.
 fn wand_bench(automatic: bool) -> Harness<'static, Bench> {
@@ -225,7 +225,7 @@ fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
     assert_eq!(checks(&mut harness), [Some(true), Some(false)]);
     // Dynamic range is checked and last, as the pipeline's order has it.
     let items = listed(&mut harness);
-    assert_eq!(items.last(), Some(&("Tone mapping".to_owned(), true)));
+    assert_eq!(items.last(), Some(&("Dynamic range".to_owned(), true)));
     assert_eq!(
         face_runs(&mut harness),
         [["white_balance", EXPOSURE, DYNAMIC_RANGE]]

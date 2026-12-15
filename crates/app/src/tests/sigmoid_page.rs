@@ -215,7 +215,7 @@ fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
         .expect("a folder");
     harness.state_mut().shell.presets = crate::presets::Presets::new(Some(folders));
     harness.run();
-    (harness.get_by_role_and_label(Role::Button, "Tone mapping presets")).click();
+    (harness.get_by_role_and_label(Role::Button, "Dynamic range presets")).click();
     harness.run();
     assert!(drawn(&harness, Role::Heading, "Sigmoid"));
     (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Sigmoid, Smooth")).click();
@@ -262,7 +262,7 @@ fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
 }
 
 /// What screen readers call the strip.
-const STRIP: &str = "Tone mapping, graph of the tone curve";
+const STRIP: &str = "Dynamic range, graph of the tone curve";
 
 /// The strip is the page's first row, above Contrast, with Keep colour too; it draws the
 /// curve of the values shown, another with Contrast or Output white moved, and the same

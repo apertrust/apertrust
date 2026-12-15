@@ -875,7 +875,7 @@ fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
     use apertrust_tools::{AutoAdjust, Reason};
     let definition = DynamicRange.definition();
     let Some(AutoAdjust::Pick(picker)) = definition.auto_adjust else {
-        panic!("A13: Tone mapping's auto adjust picks");
+        panic!("A13: Dynamic range's auto adjust picks");
     };
     assert_eq!(picker.id, "agx_fit_to_photo");
     assert_eq!(picker.writes, [WHITE, BLACK, PIVOT]);

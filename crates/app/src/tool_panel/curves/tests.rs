@@ -748,7 +748,7 @@ fn histogram_inside(harness: &Harness<'_, Panel>, area: egui::Rect) -> bool {
 /// session has measured it, and the strip alone before.
 #[test]
 fn agx_s_strip_draws_the_photo_s_light_behind_its_curve() {
-    const STRIP: &str = "Tone mapping, graph of the tone curve";
+    const STRIP: &str = "Dynamic range, graph of the tone curve";
     let mut harness = panel(&DynamicRange, untouched(&DynamicRange));
     harness.run();
     let strip = harness.get_by_label(STRIP).rect();
@@ -774,7 +774,7 @@ fn agx_s_strip_draws_the_photo_s_light_behind_its_curve() {
 /// session has measured it, and the strip alone before, AgX's reading never.
 #[test]
 fn sigmoid_s_strip_draws_the_photo_s_light_behind_its_curve() {
-    const STRIP: &str = "Tone mapping, graph of the tone curve";
+    const STRIP: &str = "Dynamic range, graph of the tone curve";
     let mut state = untouched(&DynamicRange);
     let sigmoid = dynamic_range::METHODS.iter().position(|m| *m == "sigmoid");
     let method = ControlValue::Choice(sigmoid.unwrap() as u32);

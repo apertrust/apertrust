@@ -167,13 +167,13 @@ tool-demosaic-control-cs_center-label = Ostry środek
 tool-demosaic-control-cs_center-full = Ostrość wyjściowa, ostry środek
 tool-demosaic-control-cs_center-promise = Dostosuj do ostrego centrum obrazu.
 
-## Mapowanie tonów (decyzja 142), jego metoda AgX (docs/tools/agx.md): strona AgX
+## Zakres dynamiczny (decyzja 142), jego metoda AgX (docs/tools/agx.md): strona AgX
 ## własnego projektu Apertrust, Tony i Kolory (decyzja 141). Podpowiedź najpierw mówi, co robi element, potem podaje słowo darktable
 ## z jego polskiego tłumaczenia.
 
-tool-dynamic_range-title = Mapowanie tonów
-    .search = AgX|mapowanie tonów|transformacja widoku|transformacja ekranu
-tool-dynamic_range-description = Mieści światło uchwycone przez aparat w tym, co pokaże ekran lub wydruk, z naturalnymi światłami i kolorami. Domyślne mapowanie tonów, inspirowane AgX z Blendera.
+tool-dynamic_range-title = Zakres dynamiczny
+    .search = AgX|sigmoid|filmic|mapowanie tonów|tone mapping|tone mapper|transformacja widoku|transformacja ekranu|profil|wygląd|film|odzyskiwanie świateł
+tool-dynamic_range-description = Podstawowe odwzorowanie zdjęcia: mieści światło sceny w tym, co pokaże ekran lub wydruk, z naturalnymi światłami i kolorami. Jego metody to mapowania tonów, domyślnie AgX, inspirowany AgX z Blendera.
 tool-dynamic_range-auto_adjust = Dopasuj punkt bieli i punkt czerni do zdjęcia
 tool-dynamic_range-auto_adjust-method = Tylko AgX potrafi dopasować się do zdjęcia
 tool-dynamic_range-enable = Włącz lub wyłącz: { tool-dynamic_range-title }

@@ -167,13 +167,13 @@ tool-demosaic-control-cs_center-label = Різкий центр
 tool-demosaic-control-cs_center-full = Збільшення різкості знімка, різкий центр
 tool-demosaic-control-cs_center-promise = Коригування того, що ми вважаємо різким центром зображення.
 
-## Тональне відображення (рішення 142), його метод AgX (docs/tools/agx.md): сторінка AgX
+## Динамічний діапазон (рішення 142), його метод AgX (docs/tools/agx.md): сторінка AgX
 ## власного дизайну Apertrust, Тони й Кольори (рішення 141). Підказка спершу каже, що робить елемент, потім дає слово darktable
 ## з його українського перекладу.
 
-tool-dynamic_range-title = Тональне відображення
-    .search = AgX|tone mapping|view transform|display transform
-tool-dynamic_range-description = Вміщує світло, яке вловила камера, у те, що може показати екран чи відбиток, з природними світлами й кольорами. Типовий засіб тонального відображення, натхненний AgX із Blender.
+tool-dynamic_range-title = Динамічний діапазон
+    .search = AgX|sigmoid|filmic|тональне відображення|tone mapping|tone mapper|view transform|display transform|профіль|вигляд|плівка|відновлення світлих ділянок|profile|look|film|highlight recovery
+tool-dynamic_range-description = Базове відтворення фото: вміщує світло сцени в те, що може показати екран чи відбиток, з природними світлами й кольорами. Його методи — засоби тонального відображення, типовий — AgX, натхненний AgX із Blender.
 tool-dynamic_range-auto_adjust = Підібрати точку білого й точку чорного до знімка
 tool-dynamic_range-auto_adjust-method = Лише AgX уміє підбиратися до знімка
 tool-dynamic_range-enable = Увімкнути або вимкнути: { tool-dynamic_range-title }

@@ -142,7 +142,7 @@ fn the_tones_tab_shows_the_method_row_first() {
     let top = |h: &Harness<'_, ToolsPanel>, role, label: &str| {
         h.get_by_role_and_label(role, label).rect().top()
     };
-    let header = top(&harness, Role::Button, "Tone mapping");
+    let header = top(&harness, Role::Button, "Dynamic range");
     let method = top(&harness, Role::RadioGroup, "Method");
     // The segments on the Method row's line, Scopes' view buttons apart.
     let row = harness
@@ -200,7 +200,7 @@ fn match_exposure_is_in_the_options_and_not_on_the_page() {
     assert!(drawn(&harness, "Fit to photo"));
     assert!(!drawn(&harness, "Match Exposure"));
     harness
-        .get_by_role_and_label(Role::Button, "Tone mapping options")
+        .get_by_role_and_label(Role::Button, "Dynamic range options")
         .click();
     harness.run();
     let top = |h: &Harness<'_, ToolsPanel>, words: &str| {
@@ -298,7 +298,7 @@ fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
     }
 }
 
-const STRIP: &str = "Tone mapping, graph of the tone curve";
+const STRIP: &str = "Dynamic range, graph of the tone curve";
 
 /// The strip is Tones' first row and Colours has none; it draws AgX's curve, redrawn as
 /// the session reports Contrast moved, and a control the curve does not depend on, Saturation,

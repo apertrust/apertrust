@@ -452,7 +452,7 @@ fn the_default_steps_are_the_defaults_group_numbered_from_1() {
     assert_eq!(
         shown,
         [
-            (Some(10), "Tone mapping", None),
+            (Some(10), "Dynamic range", None),
             (Some(9), "Colour calibration", None),
             (Some(8), "Exposure", None),
             (Some(7), "Orientation", None),
@@ -785,7 +785,7 @@ fn a_switch_of_method_reads_dynamic_range_agx_to_sigmoid() {
     );
     assert_eq!(
         line_name(&switch, apertrust_tools::TOOLS, &tr),
-        "Tone mapping"
+        "Dynamic range"
     );
     assert_eq!(
         tip(&switch, apertrust_tools::TOOLS, &tr).said(&tr),
@@ -1856,11 +1856,11 @@ fn the_arrows_move_between_lines_and_enter_goes_to_the_step() {
     assert!(focused(&harness, group));
     harness.key_press(egui::Key::ArrowRight);
     harness.run();
-    assert!(shows(&harness, "Step 10: Tone mapping"));
+    assert!(shows(&harness, "Step 10: Dynamic range"));
     assert!(focused(&harness, group));
     harness.key_press(egui::Key::ArrowRight);
     harness.run();
-    assert!(focused(&harness, "Step 10: Tone mapping"));
+    assert!(focused(&harness, "Step 10: Dynamic range"));
     harness.key_press(egui::Key::ArrowDown);
     harness.run();
     assert!(focused(&harness, "Step 9: Colour calibration"));
@@ -1877,7 +1877,7 @@ fn the_arrows_move_between_lines_and_enter_goes_to_the_step() {
     assert!(focused(&harness, group));
     harness.key_press(egui::Key::ArrowLeft);
     harness.run();
-    assert!(!shows(&harness, "Step 10: Tone mapping"));
+    assert!(!shows(&harness, "Step 10: Dynamic range"));
     assert!(focused(&harness, group));
 }
 
@@ -2433,7 +2433,7 @@ fn the_rail_and_the_undone_mark_show_where_the_edit_stands() {
     };
     assert_eq!(node_of(&closed, "Defaults"), group(false, true));
     let defaults = HashSet::from([GroupKey::Defaults]);
-    assert_eq!(node_of(&defaults, "Tone mapping"), RailNode::Undone);
+    assert_eq!(node_of(&defaults, "Dynamic range"), RailNode::Undone);
     assert_eq!(node_of(&defaults, "Original"), RailNode::End);
     assert_eq!(at_0.undone, n + 5);
     let mut harness = photo_scene(3);
