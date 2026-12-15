@@ -264,7 +264,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             PICKERS,
             Row::Group(Group {
                 id: "options",
-                kind: GroupKind::Collapsible,
+                kind: GroupKind::Options,
                 rows: &[
                     options!(LUMA, LUMA_SHAPE, LUMA_MIDDLE_GREY),
                     options!(RGB, RGB_SHAPE, RGB_MIDDLE_GREY),
