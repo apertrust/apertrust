@@ -61,8 +61,8 @@
 //!   rows that match have their labels underlined. It sits at the end of the window's
 //!   frame strip, its title bar's row, where the host draws one (Windows and Linux, and
 //!   inside the main window: [`Dialog::in_frame`]); where it does not, on the Mac, whose
-//!   system title bar the content does not run under, or where the field is taller than
-//!   the strip, in Touch mode, on a row of its own at the end, above the toolbar.
+//!   system title bar holds the title and the window's buttons, or where the field is
+//!   taller than the strip, in Touch mode, at the toolbar's end, centred on its tabs.
 //!   Ctrl+F (Cmd+F) gives it the focus, and Escape clears it while it holds anything: in
 //!   it, which keeps the focus, or from a control that is not a field, a field being typed
 //!   in keeping its own.
@@ -71,9 +71,9 @@
 //!   the window, skipping a page that holds nothing yet and wrapping at the ends. Tab then
 //!   walks the rows, Help and Close, and at the strip's end, after the strip's close,
 //!   Find a setting.
-//! - The window is as high as the page needs, at most [`tallest`]; past it the rows scroll
-//!   under the toolbar, which stays put. Its width is fixed, and as its height follows the
-//!   page the host keeps its top edge where it is.
+//! - The window is [`tallest`] high whatever the page, so it never resizes as the page
+//!   changes, which would redraw it whole: a short page leaves room under its rows, a long
+//!   one's rows scroll under the toolbar, which stays put. Its width is fixed.
 //! - The footer, where the window has Close, on Windows and Linux, has Help at its start
 //!   and Close at its end; the Mac's window, with no footer, has Help at the page's bottom
 //!   start. Help opens the Apertrust Guide's page of the page shown (decision 97).
@@ -116,7 +116,7 @@ use crate::settings::{self, Keeper, Position};
 use crate::{help, storage, task};
 
 /// The dialog's width, in points, as its design has it, fixed.
-pub const WIDTH: f32 = 960.0;
+pub const WIDTH: f32 = 900.0;
 /// The tallest the dialog is, in points, where the screen leaves room ([`tallest`]).
 const TALLEST: f32 = 640.0;
 /// What the screen leaves out of the dialog's height: the system's bars and the window's
@@ -308,6 +308,11 @@ impl Dialog for Settings {
             background: t.colors.panel,
             margin: 0.0,
         }
+    }
+
+    /// The header's: the frame strip and the toolbar one band, a shade darker than the page.
+    fn title_bar(&self, t: &Theme) -> Option<egui::Color32> {
+        Some(t.colors.dialog_header)
     }
 
     fn keys(&self, os: OperatingSystem) -> Keys {
@@ -572,8 +577,8 @@ impl Settings {
         ));
     }
 
-    /// Draws the dialog in `ui`: Find a setting on a row of its own where the window's frame
-    /// strip has none for it, the toolbar of pages, the page's groups each under its title,
+    /// Draws the dialog in `ui`: the toolbar of pages, with Find a setting at its end where
+    /// the window's frame strip has none for it, the page's groups each under its title,
     /// and Help, with Close where it has one.
     fn frame(&mut self, ui: &mut Ui) -> Asked {
         let ctx = ui.ctx().clone();
@@ -601,9 +606,6 @@ impl Settings {
         ui.set_width(WIDTH);
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let top = ui.cursor().min.y;
-        if !find_in_frame(&ctx, &t) {
-            self.find_row(ui, &t);
-        }
         // A page chosen shows at once, but while a field is typed in: the page shown is
         // drawn once more then, so the field the choice took the focus from commits what it
         // holds, and the new page shows from the next frame. Every route takes the focus
@@ -613,21 +615,22 @@ impl Settings {
         let after = self.navigate(&ctx, chosen, typing, &mut asked.changes);
         // The page's own parts, once the page shown this frame is known.
         let gpu = self.hardware_frame(&ctx);
-        // The rows scroll under the toolbar, which stays put, past the tallest the window
-        // may be less what the frame strip, the toolbar and the footer take; below that the
-        // window is as high as the rows.
+        // The rows take the tallest the window may be less what the frame strip, the toolbar
+        // and the footer take, on every page, and scroll under the toolbar past it.
         let strip = if crate::dialog_host::framed(&ctx) {
             crate::dialog_host::FRAME
         } else {
             0.0
         };
         let room = tallest(&ctx) - strip - (ui.cursor().min.y - top) - self.bottom(&ctx, &t);
+        let room = room.max(t.sizes.row);
         apertrust_ui::components::quiet_scroll(
             ui,
             ScrollArea::vertical()
                 .id_salt(("settings page", self.page.id()))
-                .max_height(room.max(t.sizes.row))
-                .auto_shrink([false, true]),
+                .min_scrolled_height(room)
+                .max_height(room)
+                .auto_shrink([false, false]),
             |ui| {
                 egui::Frame::NONE
                     .inner_margin(egui::Margin::symmetric(
@@ -821,11 +824,13 @@ impl Settings {
         }
     }
 
-    /// The toolbar: each page a tab, its icon above its name, the shown one's in the accent
-    /// on a plate, those that hold nothing yet dimmed, saying they come later, and never
-    /// chosen, a hairline under it. While Find a setting holds something, the pages with no
-    /// row that matches it are dimmed too, but chosen still. A click, or ← and →, Home and
-    /// End while a tab has the focus, chooses one. Returns the page chosen.
+    /// The toolbar, on the header's colour with no line under it: each page a tab, its icon
+    /// above its name, Find a setting at its end where the window's frame strip has none for
+    /// it ([`find_in_frame`]). The shown one's is in the accent on a plate; those that hold
+    /// nothing yet are dimmed, saying they come later, and never chosen. While Find a
+    /// setting holds something, the pages with no row that matches it are dimmed too, but
+    /// chosen still. A click, or ← and →, Home and End while a tab has the focus, chooses
+    /// one. Returns the page chosen.
     fn toolbar(&mut self, ui: &mut Ui, t: &Theme) -> Option<Page> {
         let ctx = ui.ctx().clone();
         let os = ctx.os();
@@ -849,33 +854,48 @@ impl Settings {
         let at = Page::ALL.iter().position(|page| *page == self.page);
         let pages = tr(&ctx, "settings-pages");
         let later = tr(&ctx, "settings-page-later");
-        let side = egui::Margin::symmetric(t.spacing.m as i8, 0);
-        let chosen = egui::Frame::NONE
-            .inner_margin(side)
-            .show(ui, |ui| {
-                PageTabs::new(&pages, &tabs, at.unwrap_or_default(), &later).show(ui)
-            })
-            .inner;
-        // A `separator` hairline under it, as the footer's above it.
-        let (line, _) = ui.allocate_exact_size(vec2(WIDTH, t.shape.hairline), Sense::hover());
-        ui.painter().rect_filled(line, 0.0, t.colors.separator);
-        chosen.map(|i| Page::ALL[i])
-    }
-
-    /// Find a setting on a row of its own at the dialog's end, above the toolbar, where the
-    /// window's frame strip has none for it ([`find_in_frame`]).
-    fn find_row(&mut self, ui: &mut Ui, t: &Theme) {
-        let high = t.sizes.setting_control + 2.0 * t.spacing.m;
-        let (row, _) = ui.allocate_exact_size(vec2(WIDTH, high), Sense::hover());
-        let field = Rect::from_center_size(
-            pos2(row.right() - t.spacing.l - FIND_WIDTH / 2.0, row.center().y),
-            vec2(FIND_WIDTH, t.sizes.setting_control),
+        // The tabs' plates clear of the page by the header's own room under them.
+        let side = egui::Margin {
+            left: t.spacing.m as i8,
+            right: t.spacing.m as i8,
+            top: 0,
+            bottom: t.spacing.m as i8,
+        };
+        let in_row = !find_in_frame(&ctx, t);
+        let end = if in_row {
+            FIND_WIDTH + t.spacing.l - t.spacing.m + t.spacing.s
+        } else {
+            0.0
+        };
+        let top = ui.cursor().min;
+        let fill = ui.painter().add(egui::Shape::Noop);
+        let bar = egui::Frame::NONE.inner_margin(side).show(ui, |ui| {
+            PageTabs::new(&pages, &tabs, at.unwrap_or_default(), &later)
+                .keep_end(end)
+                .show(ui)
+        });
+        if in_row {
+            // Centred on the tabs, above the room under their plates.
+            let row = bar.response.rect;
+            let middle = (row.top() + row.bottom() - t.spacing.m) / 2.0;
+            let field = Rect::from_center_size(
+                pos2(row.right() - t.spacing.l - FIND_WIDTH / 2.0, middle),
+                vec2(FIND_WIDTH, t.sizes.setting_control),
+            );
+            self.find(ui, field);
+        }
+        // The header's colour under it, the frame strip's above it, with no line under it.
+        let band = Rect::from_min_max(top, pos2(top.x + WIDTH, bar.response.rect.bottom()));
+        ui.painter().set(
+            fill,
+            egui::Shape::rect_filled(band, 0.0, t.colors.dialog_header),
         );
-        self.find(ui, field);
+        bar.inner.map(|i| Page::ALL[i])
     }
 
     /// Find a setting, in `field`: what is typed is what the pages and rows follow, from
-    /// the next frame where the field is drawn after them, in the frame strip.
+    /// the next frame where the field is drawn after them, in the frame strip or at the
+    /// toolbar's end.
     fn find(&mut self, ui: &mut Ui, field: Rect) {
         let name = tr(ui.ctx(), "settings-find");
         let mut inside = ui.new_child(UiBuilder::new().max_rect(field));
@@ -1028,8 +1048,8 @@ fn bottom_id() -> egui::Id {
 
 /// Whether Find a setting sits in the window's frame strip, in the title bar's row, as the
 /// host draws one ([`crate::dialog_host::framed`]) and the field fits in it: not on the
-/// Mac, whose system frame the content does not run under, nor where Touch mode makes the
-/// field taller than the strip, which gives it a row of its own above the toolbar.
+/// Mac, whose system title bar holds the title and the window's buttons, nor where Touch
+/// mode makes the field taller than the strip, which puts it at the toolbar's end.
 fn find_in_frame(ctx: &egui::Context, t: &Theme) -> bool {
     crate::dialog_host::framed(ctx) && t.sizes.setting_control <= crate::dialog_host::FRAME
 }

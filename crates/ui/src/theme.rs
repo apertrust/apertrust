@@ -190,6 +190,10 @@ pub struct Colors {
     /// The Tools panel and its sections.
     #[serde(with = "hex")]
     pub panel: Color32,
+    /// A dialog's header, its title bar and the toolbar under it, a shade darker than
+    /// `panel`, with no line between them and the page: the Settings dialog's.
+    #[serde(with = "hex")]
+    pub dialog_header: Color32,
     /// Menus and popovers, a step above the ground; dialog windows sit on `panel`.
     #[serde(with = "hex")]
     pub raised: Color32,
@@ -930,6 +934,15 @@ impl Theme {
         let c = &self.colors;
         let pairs = [
             ("text", c.text, "panel", c.panel, TEXT),
+            ("text", c.text, "dialog_header", c.dialog_header, TEXT),
+            // The frame strip's title, on the header's colour on Windows and Linux.
+            (
+                "text_strong",
+                c.text_strong,
+                "dialog_header",
+                c.dialog_header,
+                TEXT,
+            ),
             ("text", c.text, "surface", c.surface, TEXT),
             ("text", c.text, "raised", c.raised, TEXT),
             ("text", c.text, "sunken", c.sunken, TEXT),
@@ -948,6 +961,13 @@ impl Theme {
                 TEXT,
             ),
             ("text_secondary", c.text_secondary, "panel", c.panel, TEXT),
+            (
+                "text_secondary",
+                c.text_secondary,
+                "dialog_header",
+                c.dialog_header,
+                TEXT,
+            ),
             ("text_secondary", c.text_secondary, "raised", c.raised, TEXT),
             // A row's lesser words under the pointer, and on the chosen line of a list.
             ("text_secondary", c.text_secondary, "hover", c.hover, TEXT),
@@ -1357,6 +1377,7 @@ impl Theme {
         vec![
             ("surface", c.surface),
             ("panel", c.panel),
+            ("dialog_header", c.dialog_header),
             ("raised", c.raised),
             ("scrim", c.scrim),
             ("sunken", c.sunken),

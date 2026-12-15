@@ -534,7 +534,7 @@ fn a_narrow_row_keeps_its_label_out_of_the_control() {
 
 /// Decision 94: in Touch mode every settings control of the gallery's Settings section, and
 /// each part of one a finger presses, is a target 44 points each way at least, within the
-/// row's 320-point column: the combos, the slider's track and value, each segmented option,
+/// row's 400-point column: the combos, the slider's track and value, each segmented option,
 /// the switches, the chips, the fields, the number's − and +, the folder button, Show and
 /// Clear, and Find a setting. A label is the row's own, no control.
 #[test]
@@ -577,7 +577,7 @@ fn every_settings_control_is_a_44_point_target_in_touch_mode() {
     let combo = harness
         .get_by_role_and_label(Role::ComboBox, "Theme")
         .rect();
-    assert_eq!(combo.width(), 320.0);
+    assert_eq!(combo.width(), 400.0);
 }
 
 /// Decision 94: in Touch mode a settings row is 52 points high, its control a 44-point box

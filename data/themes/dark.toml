@@ -8,6 +8,7 @@ dark = true
 [colors]
 surface = "#2D2D2D"
 panel = "#2D2D2D"
+dialog_header = "#2A2A2A"
 raised = "#363636"
 scrim = "#00000066"
 sunken = "#232323"
@@ -163,7 +164,7 @@ switch_height = 14.0
 switch_knob = 8.0
 setting_row = 32.0
 setting_control = 24.0
-setting_column = 260.0
+setting_column = 360.0
 setting_switch_width = 32.0
 setting_switch_height = 18.0
 setting_switch_knob = 12.0

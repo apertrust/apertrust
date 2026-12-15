@@ -8,6 +8,7 @@ dark = false
 [colors]
 surface = "#EDEDEA"
 panel = "#EDEDEA"
+dialog_header = "#E5E5E1"
 raised = "#FFFFFF"
 scrim = "#0000004D"
 sunken = "#FFFFFF"
@@ -163,7 +164,7 @@ switch_height = 14.0
 switch_knob = 8.0
 setting_row = 32.0
 setting_control = 24.0
-setting_column = 260.0
+setting_column = 360.0
 setting_switch_width = 32.0
 setting_switch_height = 18.0
 setting_switch_knob = 12.0

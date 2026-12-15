@@ -328,9 +328,9 @@ fn escape_puts_the_colour_s_hex_back() {
 }
 
 /// The hex field first, then the six swatches, a box high (24 points, 44 in Touch mode) and
-/// 4 points apart: on one line in the 260 points of Standard mode, the last at the column's
-/// end; on a second line under the field, from its start, where the column leaves the field
-/// less than its hex needs, as the 320 of Touch mode and a Standard column of 200.
+/// 4 points apart: on one line in a column of 260, the last at the column's end; on a second
+/// line under the field, from its start, where the column leaves the field less than its hex
+/// needs, as a Touch column of 320 and a Standard one of 200.
 #[test]
 fn the_swatches_follow_the_field_on_one_line_or_go_under_it_where_the_column_is_narrow() {
     for (mode, column, side, wrapped) in [
@@ -455,12 +455,12 @@ fn the_swatches_look() {
     results.unwrap();
 }
 
-/// In a settings row, the control keeps the theme's column, 260 points, 320 in Touch mode,
-/// and the swatches are squares as high as the field in either mode: one line in Standard
-/// mode, a second under the field in Touch mode.
+/// In a settings row, the control keeps the theme's column, 360 points, 400 in Touch mode,
+/// and the swatches are squares as high as the field, on one line ending the column, in
+/// either mode.
 #[test]
 fn in_a_row_the_column_is_the_theme_s_and_the_swatches_are_as_high_as_the_field() {
-    for (mode, column, side) in [(Mode::Standard, 260.0, 24.0), (Mode::Touch, 320.0, 44.0)] {
+    for (mode, column, side) in [(Mode::Standard, 360.0, 24.0), (Mode::Touch, 400.0, 44.0)] {
         let mut harness = harness()
             .with_size(vec2(760.0, 220.0))
             .with_context_setup(move |ctx| {
@@ -490,15 +490,7 @@ fn in_a_row_the_column_is_the_theme_s_and_the_swatches_are_as_high_as_the_field(
         for rect in &rects {
             assert_eq!(rect.size(), vec2(side, side), "{mode:?}: {rect:?}");
         }
-        if mode == Mode::Touch {
-            // A second line, under the field, which takes the column whole.
-            assert_eq!(field.width(), column, "{mode:?}");
-            assert_eq!(rects[0].left(), field.left(), "{mode:?}");
-            assert!((rects[0].top() - field.bottom() - 4.0).abs() < 0.01);
-        } else {
-            // One line, the swatches ending the column.
-            assert_eq!(field.left() + column, rects[5].right(), "{mode:?}");
-            assert_eq!(rects[0].center().y, field.center().y, "{mode:?}");
-        }
+        assert_eq!(field.left() + column, rects[5].right(), "{mode:?}");
+        assert_eq!(rects[0].center().y, field.center().y, "{mode:?}");
     }
 }

@@ -280,6 +280,13 @@ pub trait Dialog: Any + std::fmt::Debug {
     fn form(&self, os: OperatingSystem) -> Form;
     /// Its look in the theme `t`.
     fn look(&self, t: &apertrust_ui::Theme) -> Look;
+    /// The colour the frame strip the host draws ([`platform::draws_frame`]) shares with
+    /// the top of its content, which the dialog paints itself, in the theme `t`. None, the
+    /// default: the strip in the dialog's background. The Mac's title bar is the system's.
+    fn title_bar(&self, t: &apertrust_ui::Theme) -> Option<egui::Color32> {
+        let _ = t;
+        None
+    }
     /// The role of its window's node for screen readers, named by its title: a dialog, or
     /// an alert dialog for an alert the host draws.
     fn role(&self) -> Role {
@@ -618,6 +625,7 @@ fn draw_in(ui: &mut egui::Ui, dialog: &mut dyn Dialog, framed: bool) -> Drawn {
     let role = dialog.role();
     let t = theme(&ctx);
     let look = dialog.look(&t);
+    let header = dialog.title_bar(&t);
     let typing = typing(&ctx);
     let focus = Focus::of(&ctx);
     let mut asks = Asks::default();
@@ -651,6 +659,9 @@ fn draw_in(ui: &mut egui::Ui, dialog: &mut dyn Dialog, framed: bool) -> Drawn {
                     .width()
                     .min(ui.clip_rect().right() - top.x);
                 let strip = egui::Rect::from_min_size(top, egui::vec2(width, FRAME));
+                if let Some(colour) = header {
+                    ui.painter().rect_filled(strip, 0.0, colour);
+                }
                 // A dialog's title is its window's frame's; an alert's body starts with its
                 // own, as every platform's alerts do.
                 let shown = (role != Role::AlertDialog).then_some(title.as_str());

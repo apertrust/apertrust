@@ -23,7 +23,7 @@
 //!   on its first line. A row that names a thing drawn by a mark elsewhere, a rating's star,
 //!   the reject or a colour label, draws that mark before its label ([`RowGlyph`]), an
 //!   icon `sizes.icon` square in the label's colour or the label's dot.
-//! - **The control** in one column at the end, `sizes.setting_column` wide (260, 320 in
+//! - **The control** in one column at the end, `sizes.setting_column` wide (360, 400 in
 //!   Touch mode), a box centred on the first line: the caller draws it in the `Ui` it is
 //!   handed. A read-only row's value may take the room its label leaves too
 //!   ([`SettingRow::read_only`]).

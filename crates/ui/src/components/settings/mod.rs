@@ -17,9 +17,9 @@
 //! The Settings dialog's own components (`docs/gui.md`, The Settings dialog): its row and
 //! the controls a row holds. They share the tools' tokens and a row's behaviour, not their
 //! sizes or looks: every box is `sizes.setting_control` high (24) in the body text, in a
-//! column `sizes.setting_column` wide (260) at the row's end, which boxes and wells fill and
+//! column `sizes.setting_column` wide (360) at the row's end, which boxes and wells fill and
 //! at whose end a switch, a number and a button sit. In Touch mode a box is 44 high in a
-//! column 320 wide (`data/themes/touch.toml`), and each part a finger presses is a target
+//! column 400 wide (`data/themes/touch.toml`), and each part a finger presses is a target
 //! each way at least ([`crate::theme::Sizes::target_of`]).
 //!
 //! - [`SettingRow`]: the label, the changed mark after it, the restart note, the column,
