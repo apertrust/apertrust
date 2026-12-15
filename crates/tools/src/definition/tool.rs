@@ -302,10 +302,16 @@ pub const AUTO_ADJUST: &str = "auto_adjust";
 /// view it opens in ([`ProcessingDefinition::show_as`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShowAsTab {
-    /// The tab, by id.
+    /// The tab, by id; [`Self::UNTITLED`] for a tool's only tab, which has none. The tab
+    /// strip's row then holds the switch alone.
     pub tab: &'static str,
     /// The view it opens in while the app's view preference holds nothing for the tool.
     pub opens_in: OpensIn,
+}
+
+impl ShowAsTab {
+    /// The name of a tool's only tab, an untitled one ([`crate::Tab::id`]): never an id.
+    pub const UNTITLED: &'static str = "";
 }
 
 /// A view of a tab with two views ([`ShowAsTab`]): the one it opens in, and the one rows follow

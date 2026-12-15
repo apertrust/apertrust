@@ -20,7 +20,8 @@
 //! them, that room shrinks first, then the names in proportion to their widths, none below
 //! its first two characters and an ellipsis ([`super::shrink`]), each cut at its end with
 //! one, on one line. A tab may show a dot after its name, saying its content is set
-//! ([`Tabs::marked`]).
+//! ([`Tabs::marked`]). With no tab it draws the line alone, for the Show as switch's row on a
+//! tool with one untitled tab.
 
 use egui::{FontFamily, FontId, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
@@ -103,7 +104,10 @@ impl<'a> Tabs<'a> {
         let height = t.sizes.row;
         let (row, list) =
             ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-        list.widget_info(|| WidgetInfo::labeled(Role::TabList, true, self.name));
+        // With no tab, the row is the switch's alone, and no list of tabs to a screen reader.
+        if !self.tabs.is_empty() {
+            list.widget_info(|| WidgetInfo::labeled(Role::TabList, true, self.name));
+        }
         let painter = ui.painter();
         painter.hline(
             row.left() + self.hang..=row.right(),
@@ -143,7 +147,9 @@ impl<'a> Tabs<'a> {
         let room = row.width() - dots;
         let names_width: f32 = names.iter().map(|name| name.width).sum();
         let ends = 2.0 * self.tabs.len() as f32;
-        let (padding, name_widths) = if names_width + ends * t.spacing.xs <= room {
+        let (padding, name_widths) = if self.tabs.is_empty() {
+            (0.0, Vec::new())
+        } else if names_width + ends * t.spacing.xs <= room {
             (
                 ((room - names_width) / ends).min(t.spacing.m),
                 names.iter().map(|name| name.width).collect(),

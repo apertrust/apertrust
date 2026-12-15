@@ -843,7 +843,10 @@ impl<'a> Section<'a> {
             && let Some(body) = body
         {
             let margin = Section::body_margin(&t);
-            if !self.tabs.is_empty() {
+            // The strip's row: the tabs, or the Show as switch alone where a tool has one
+            // untitled tab.
+            let has_strip = !self.tabs.is_empty() || self.show_as.is_some();
+            if has_strip {
                 // What is above the tabs starts 4 points under the header, as a body with
                 // no tabs does, and the tabs right under it.
                 let mut start = header.bottom();
@@ -906,13 +909,9 @@ impl<'a> Section<'a> {
                 .inner_margin(Margin {
                     left: margin as i8,
                     right: margin as i8,
-                    // Without tabs the body starts 4 points under the header, outside
+                    // Without a strip the body starts 4 points under the header, outside
                     // its band.
-                    top: if self.tabs.is_empty() {
-                        t.spacing.xs as i8
-                    } else {
-                        0
-                    },
+                    top: if !has_strip { t.spacing.xs as i8 } else { 0 },
                     bottom: t.spacing.m as i8,
                 })
                 .show(ui, |ui| {

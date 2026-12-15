@@ -819,6 +819,70 @@ fn the_tab_strip_stops_before_the_show_as_switch() {
     assert!((switch.right() - graph.rect().left()).abs() < 1.0);
 }
 
+/// A tool with one untitled tab draws no tabs, and the strip's row holds the Show as switch
+/// alone at its end: no tab list, the switch under the header with the body below it, the
+/// keyboard's Tab reaching its two buttons in order, and either one reporting the view.
+#[test]
+fn the_show_as_switch_has_the_strip_s_row_alone_where_a_tool_has_no_tabs() {
+    let mut harness = harness()
+        .with_size(egui::vec2(400.0, 200.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, chosen: &mut Option<ShownAs>| {
+                let _ = ui.button("Before");
+                let out = Section::new("Tone equalizer", true)
+                    .edits()
+                    .show_as(ShownAs::Sliders, true)
+                    .show(ui, |ui| {
+                        let _ = ui.button("Body");
+                    });
+                *chosen = chosen.or(out.show_as);
+            },
+            None,
+        );
+    harness.run();
+    assert!(harness.query_by_role(Role::TabList).is_none());
+    assert!(harness.query_by_role(Role::Tab).is_none());
+    let header = harness
+        .get_by_role_and_label(Role::Button, "Tone equalizer")
+        .rect();
+    let sliders = harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Sliders")
+        .rect();
+    let graph = harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Graph")
+        .rect();
+    let body = harness.get_by_role_and_label(Role::Button, "Body").rect();
+    // The row is under the header, the buttons side by side, the body under the row.
+    assert!(
+        sliders.top() >= header.bottom() - 0.5,
+        "{header:?} {sliders:?}"
+    );
+    assert!((sliders.right() - graph.left()).abs() < 1.0);
+    assert!(body.top() >= sliders.bottom() - 0.5, "{sliders:?} {body:?}");
+    // Tab goes through both buttons, in order, to the body.
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Sliders")
+        .focus();
+    harness.run();
+    let mut stops = vec![focused(&harness)];
+    while stops.len() < 4 && stops.last().is_none_or(|stop| stop != "Body") {
+        harness.key_press(Key::Tab);
+        harness.run();
+        stops.push(focused(&harness));
+    }
+    let at = |name: &str| stops.iter().position(|stop| stop == name);
+    assert!(
+        at("Show as Sliders") < at("Show as Graph") && at("Show as Graph") < at("Body"),
+        "{stops:?}"
+    );
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Graph")
+        .click();
+    harness.run();
+    assert_eq!(*harness.state(), Some(ShownAs::Graph));
+}
+
 #[test]
 fn a_tab_with_nothing_behind_it_is_disabled_and_says_so() {
     let mut harness = harness()
