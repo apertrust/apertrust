@@ -27,7 +27,7 @@
     reason = "constants are copied digit for digit from darktable"
 )]
 
-use apertrust_plugin::{Binding, Histogram, NotPorted, Pass, PassKind, ReadoutPass, Resource};
+use apertrust_plugin::{Histogram, NotPorted, ReadoutPass};
 
 pub use apertrust_color::agx_curve::{Curve, Segment};
 use apertrust_color::agx_curve::{CurveSettings, DEFAULT_GAMMA, EPSILON};
@@ -387,27 +387,15 @@ impl Prepared {
     /// whole input, `input` wide and high, with [`Self::readout_params`], so the look and
     /// the curve's shape leave its key alone.
     pub fn readouts(&self, input: [u32; 2]) -> Vec<ReadoutPass> {
-        let [width, height] = input;
-        let bindings = [
-            (0, Resource::Input),
-            (2, Resource::Uniforms),
-            (10, Resource::Readout),
-        ];
-        vec![ReadoutPass {
-            id: INPUT_HISTOGRAM,
-            pass: Pass {
-                entry_point: INPUT_HISTOGRAM,
-                kind: PassKind::PerPixel,
-                params: self.readout_params(input),
-                tables: Vec::new(),
-                bindings: (bindings.iter())
-                    .map(|&(binding, resource)| Binding::new(binding, resource))
-                    .collect(),
-                size: Some([width.div_ceil(COUNT_BLOCK), height.div_ceil(COUNT_BLOCK)]),
-                strips: None,
-            },
-            words: HISTOGRAM_BINS as u32,
-        }]
+        let params = self.readout_params(input);
+        let words = HISTOGRAM_BINS as u32;
+        vec![ReadoutPass::input_count(
+            INPUT_HISTOGRAM,
+            params,
+            input,
+            COUNT_BLOCK,
+            words,
+        )]
     }
 
     /// `AgxParams` as the readout reads it: the matrices into the rendering space, the log
@@ -444,17 +432,7 @@ impl Prepared {
 /// curve's input, the ends holding what lies beyond the black and white points; the pixels
 /// counted, a third of the counts; no percentiles. `None` for counts of another size.
 pub fn input_histogram(counts: &[u32]) -> Option<Histogram> {
-    if counts.len() != HISTOGRAM_BINS {
-        return None;
-    }
-    let counted: u64 = counts.iter().map(|&count| u64::from(count)).sum();
-    let half = 0.5 / HISTOGRAM_BINS as f32;
-    Some(Histogram {
-        range: [half, 1.0 - half],
-        channels: vec![counts.to_vec()],
-        pixels: counted / 3,
-        percentiles: Vec::new(),
-    })
+    Histogram::of_counts(counts, HISTOGRAM_BINS, 3)
 }
 
 #[derive(Default)]

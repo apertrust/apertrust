@@ -22,7 +22,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::Pass;
+use crate::{Binding, Pass, PassKind, Resource};
 
 /// A readout an operation can measure, as its manifest lists it ([`crate::Manifest::readouts`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +107,38 @@ pub struct ReadoutPass {
     pub words: u32,
 }
 
+impl ReadoutPass {
+    /// A count over the operation's whole input, `input` wide and high, by its kernel's
+    /// entry point of the readout's `id`, `block` × `block` pixels an invocation, binding
+    /// the input, `params` and its `words` counts: AgX's `input_histogram` and Sigmoid's.
+    pub fn input_count(
+        id: &'static str,
+        params: Vec<u8>,
+        input: [u32; 2],
+        block: u32,
+        words: u32,
+    ) -> Self {
+        let [width, height] = input;
+        ReadoutPass {
+            id,
+            pass: Pass {
+                entry_point: id,
+                kind: PassKind::PerPixel,
+                params,
+                tables: Vec::new(),
+                bindings: vec![
+                    Binding::new(0, Resource::Input),
+                    Binding::new(2, Resource::Uniforms),
+                    Binding::new(10, Resource::Readout),
+                ],
+                size: Some([width.div_ceil(block), height.div_ceil(block)]),
+                strips: None,
+            },
+            words,
+        }
+    }
+}
+
 /// A readout's reading, decoded by its operation ([`crate::Operation::readout`]): plain
 /// data a client draws.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -150,6 +182,24 @@ pub struct Percentile {
 }
 
 impl Histogram {
+    /// One channel's `counts` decoded, `bins` bins evenly over 0 to 1 of what was counted,
+    /// each bin's centre from `0.5 / bins` to `1 - 0.5 / bins`, the ends holding what lies
+    /// beyond; the pixels counted, the counts over `per_pixel`; no percentiles. `None` for
+    /// counts of another size.
+    pub fn of_counts(counts: &[u32], bins: usize, per_pixel: u64) -> Option<Self> {
+        if counts.len() != bins {
+            return None;
+        }
+        let counted: u64 = counts.iter().map(|&count| u64::from(count)).sum();
+        let half = 0.5 / bins as f32;
+        Some(Histogram {
+            range: [half, 1.0 - half],
+            channels: vec![counts.to_vec()],
+            pixels: counted / per_pixel,
+            percentiles: Vec::new(),
+        })
+    }
+
     /// The value of the percentile of `share`, where the histogram has it.
     pub fn percentile(&self, share: f32) -> Option<f32> {
         (self.percentiles.iter())
@@ -191,6 +241,40 @@ mod tests {
             ReadoutPlace::block(&[ReadoutPlace::Missed], 1),
             ReadoutPlace::block(&[], 1)
         );
+    }
+
+    /// An input count binds the input, the uniforms and its counts, over the input in
+    /// blocks rounded up, its entry point its id.
+    #[test]
+    fn an_input_count_covers_the_input_in_blocks() {
+        let pass = ReadoutPass::input_count("count", vec![1, 2], [9, 8], 4, 256);
+        assert_eq!((pass.id, pass.pass.entry_point), ("count", "count"));
+        assert_eq!(pass.pass.size, Some([3, 2]));
+        assert_eq!(pass.pass.params, [1, 2]);
+        assert_eq!(pass.words, 256);
+        let bound: Vec<_> = (pass.pass.bindings.iter())
+            .map(|binding| (binding.binding, binding.resource))
+            .collect();
+        assert_eq!(
+            bound,
+            [
+                (0, Resource::Input),
+                (2, Resource::Uniforms),
+                (10, Resource::Readout)
+            ]
+        );
+    }
+
+    /// Counts decode to one channel over the bins' centres, the pixels the counts over
+    /// what each pixel counts; counts of another size are refused.
+    #[test]
+    fn counts_decode_over_the_bins_centres() {
+        let histogram = Histogram::of_counts(&[3, 0, 6, 3], 4, 3).expect("four bins");
+        assert_eq!(histogram.range, [0.125, 0.875]);
+        assert_eq!(histogram.channels, [vec![3, 0, 6, 3]]);
+        assert_eq!(histogram.pixels, 4);
+        assert!(histogram.percentiles.is_empty());
+        assert_eq!(Histogram::of_counts(&[1, 2], 4, 3), None);
     }
 
     /// A readout of no places still has a block to bind, of one place missed.

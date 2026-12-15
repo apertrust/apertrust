@@ -12,7 +12,7 @@ As darktable has it, the page reads differently from AgX's for the same things: 
 
 **The page,** top to bottom, under the Method row:
 
-1. **The read-only strip,** the curve the operation renders, drawn from the tool's values (planned, its own step).
+1. **The read-only strip,** the curve the operation renders, drawn from the tool's values over −8 to +8 EV around middle grey, in AgX's strip's box with its centre cross and no labels, the photo's light behind it, read-only.
 2. **Contrast,** darktable's soft range 0.7 to 3, three decimals.
 3. **Contrast balance,** −1 to +1.
 4. **Bright colours,** a choice: **Fade to white,** the default, or **Keep colour.**
@@ -63,6 +63,6 @@ As darktable has it, the page reads differently from AgX's for the same things: 
   1. This record and the docs.
   2. Built: the method's controls, page, mapping table against `sigmoid`'s parameters with their factors, its binding and its reverse derived from the table, its tracks, its words in British English, American English, Ukrainian and Polish, and darktable's four presets held to darktable's parameters, all checked in `apertrust-tools`.
   3. Built, with switching ([0142](0142-dynamic-range-one-tool-with-a-method-row.md), step 3): the method joined into Tone mapping's definition and its Method row as the `sigmoid` option, its page shown while Method holds it, `sigmoid` planned while it is chosen and `agx` left out, the presets' files under Sigmoid's heading, the page's frame tests and the rendered invariants.
-  4. Planned: the read-only strip, an issue of its own.
-- **Unchanged:** the `sigmoid` operation, its parameters and every golden case.
+  4. Built: the read-only strip, its curve `apertrust-color`'s `sigmoid_curve`, which the operation's setup uses, and the photo's light behind it, the operation's `sigmoid_input_histogram` readout, a pass of its own that changes no render.
+- **Unchanged:** the `sigmoid` operation's rendering, its parameters and every golden case; the strip's readout is a pass of its own beside them.
 - **Out of scope:** the Default tone mapper setting and darktable's edits choosing the method ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)); Auto adjust leaves Tone mapping as it is while Sigmoid is the method ([0143](0143-auto-adjust-a-wand-per-tool-and-one-toolbar-button-for-all.md)).

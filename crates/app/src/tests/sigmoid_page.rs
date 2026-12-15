@@ -195,3 +195,36 @@ fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
     let value = white.accesskit_node().value().unwrap_or_default();
     assert!(value.starts_with("8.0"), "{value}");
 }
+
+/// What screen readers call the strip.
+const STRIP: &str = "Tone mapping, graph of the tone curve";
+
+/// The strip is the page's first row, above Contrast, with Keep colour too; it draws the
+/// curve of the values shown, another with Contrast or Output white moved, and the same
+/// with Keep hues moved, which the curve does not read.
+#[test]
+fn the_strip_is_first_and_follows_the_curve_s_controls() {
+    let with = |control: &'static str, value: ControlValue| {
+        on_method(SIGMOID, move |values| {
+            set_in(values, TONE_MAPPING, control, value);
+        })
+    };
+    let harness = on_method(SIGMOID, |_| {});
+    let top = |h: &Harness<'static, Bench>, label: &str| h.get_by_label(label).rect().top();
+    assert!(top(&harness, STRIP) < top(&harness, "Contrast"));
+    let at_defaults = strip_curve(&harness, STRIP).expect("the curve is drawn");
+    assert_eq!(at_defaults.len(), 201);
+    let keep_colour = with("sigmoid_bright_colours", ControlValue::Choice(1));
+    assert!(top(&keep_colour, STRIP) < top(&keep_colour, "Contrast"));
+
+    for (control, value) in [("sigmoid_contrast", 2.2), ("sigmoid_output_white", 92.0)] {
+        let moved = with(control, ControlValue::Number(value));
+        assert_ne!(
+            strip_curve(&moved, STRIP),
+            Some(at_defaults.clone()),
+            "{control}"
+        );
+    }
+    let keep_hues = with("sigmoid_keep_hues", ControlValue::Number(0.0));
+    assert_eq!(strip_curve(&keep_hues, STRIP), Some(at_defaults));
+}

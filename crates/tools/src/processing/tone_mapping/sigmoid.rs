@@ -19,6 +19,8 @@
 //! darktable's sigmoid as the user edits with it, on a page of Apertrust's own, one page
 //! with no tabs, each of its ids under the method's prefix, `sigmoid_`.
 //!
+//! - The read-only strip of the curve ([`Widget::SigmoidCurve`], [`strip`]), Apertrust's
+//!   own, since darktable draws no graph for sigmoid.
 //! - Contrast, Contrast balance and Bright colours, then while Bright colours is Fade to
 //!   white, darktable's per channel, Keep hues and the closed group Per colour: each
 //!   primary's fade and hue shift on AgX's painted tracks of its purity and hue
@@ -38,10 +40,15 @@
 //! ([`super::ToneMapping`]'s `tabs`), its table the tool's mapping table, which the binding
 //! binds while Sigmoid is chosen.
 
-use crate::definition::{ChoiceStyle, Control, ControlKind, Group, GroupKind, Row, Slider, Unit};
+use apertrust_color::sigmoid_curve::{Curve, CurveSettings, MIDDLE_GREY, STRIP_EV};
+use apertrust_color::srgb_transfer;
+
+use crate::definition::{
+    ChoiceStyle, Control, ControlKind, Group, GroupKind, Row, Slider, Unit, Widget,
+};
 use crate::mapping::{Map, Mapping};
 use crate::painted::Primary;
-use crate::{Owned, Track};
+use crate::{Controls, Owned, Track};
 
 /// The operation it drives.
 pub const SIGMOID: &str = "sigmoid";
@@ -255,10 +262,15 @@ const fn hue_shift_row(control: &'static str, primary: Primary) -> Row {
     )
 }
 
-/// The one page: Contrast, Contrast balance, Bright colours, then with Fade to white
-/// Keep hues and Per colour, closed at first, as darktable's `gui_changed` shows them;
-/// then Output, closed at first.
-pub static PAGE: [Row; 5] = [
+/// The one page: the strip, Contrast, Contrast balance, Bright colours, then with Fade to
+/// white Keep hues and Per colour, closed at first, as darktable's `gui_changed` shows
+/// them; then Output, closed at first.
+pub static PAGE: [Row; 6] = [
+    // Read-only, drawn from all the tool's values (decision 146).
+    Row::Custom {
+        widget: Widget::SigmoidCurve,
+        controls: &[],
+    },
     Row::Slider(Slider::new(CONTRAST).soft(0.7, 3.0).decimals(3)),
     Row::slider(CONTRAST_BALANCE),
     Row::Choice {
@@ -303,6 +315,27 @@ pub static PAGE: [Row; 5] = [
         ],
     }),
 ];
+
+/// The curve the operation renders while the tool's controls hold `values`: of Contrast,
+/// Contrast balance, Output white and Output black, each its parameter as darktable stores
+/// it ([`MAPPING`], `Map::Same`).
+pub fn curve(values: &Controls) -> Curve {
+    Curve::new(&CurveSettings {
+        middle_grey_contrast: values.number(CONTRAST),
+        contrast_skewness: values.number(CONTRAST_BALANCE),
+        display_white_target: values.number(OUTPUT_WHITE),
+        display_black_target: values.number(OUTPUT_BLACK),
+    })
+}
+
+/// What the strip draws ([`crate::ProcessingTool::grey_strip`]): [`curve`] over
+/// [`STRIP_EV`] around middle grey, from 0 at its left to 1 at its right, its output
+/// encoded by sRGB's transfer function, as a display shows it.
+pub fn strip(values: &Controls) -> impl Fn(f32) -> f32 + use<> {
+    let curve = curve(values);
+    let [left, right] = STRIP_EV;
+    move |x| srgb_transfer(curve.eval(MIDDLE_GREY * (left + x * (right - left)).exp2()))
+}
 
 #[cfg(test)]
 mod tests;

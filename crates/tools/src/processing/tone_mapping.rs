@@ -30,7 +30,7 @@
 //!
 //! - **Tones:** the read-only strip of the curve (`Widget::AgxCurve`,
 //!   [`ToneMapping::curve_strip`]), the histogram of what the curve reads of the photo
-//!   behind it, the operation's [`INPUT_HISTOGRAM`] readout;
+//!   behind it, the operation's [`INPUT_HISTOGRAM`] readout ([`ToneMapping::drawn_readout`]);
 //!   Fit to photo (a line with its picker), White point and Black point with
 //!   their pickers, Contrast, and the Highlight and Shadow roll-offs; then the closed
 //!   groups Look (gain, shadow lift, brightness) and Curve (the subject's exposure and
@@ -123,6 +123,9 @@ pub const AUTO_ADJUST_METHOD: &str = "tool-tone_mapping-auto_adjust-method";
 /// The readout of what AgX's curve reads of the photo, by its id: each channel's curve
 /// input, the histogram the strip draws behind the curve (decision 19).
 pub const INPUT_HISTOGRAM: &str = "input_histogram";
+/// The readout of what Sigmoid's curve reads of the photo, by its id: the histogram its
+/// strip draws behind the curve, over the strip's axis (decision 19).
+pub const SIGMOID_INPUT_HISTOGRAM: &str = "sigmoid_input_histogram";
 
 /// darktable's `RAD_2_DEG`, 180/π, as its slider's f32 factor holds it.
 const RAD_2_DEG: f32 = (180.0 / std::f64::consts::PI) as f32;
@@ -791,11 +794,17 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     mapping: &sigmoid::MAPPING,
     follows_actions: &[],
     show_as: &[],
-    // The histogram of what the curve reads, behind the strip (decision 19).
-    readouts: &[OperationReadout {
-        id: INPUT_HISTOGRAM,
-        operation: AGX,
-    }],
+    // The histogram of what each method's curve reads, behind its strip (decision 19).
+    readouts: &[
+        OperationReadout {
+            id: INPUT_HISTOGRAM,
+            operation: AGX,
+        },
+        OperationReadout {
+            id: SIGMOID_INPUT_HISTOGRAM,
+            operation: SIGMOID,
+        },
+    ],
 };
 
 /// Every parameter of `agx` and of `sigmoid`: the tool is darktable's and owns them all,
@@ -930,6 +939,23 @@ impl ProcessingTool for ToneMapping {
             highlights: end(&curve.shoulder),
             curve: Box::new(move |x| curve.eval(x)),
         })
+    }
+
+    /// The chosen method's readout, the histogram its strip draws: `agx`'s
+    /// [`INPUT_HISTOGRAM`] or `sigmoid`'s [`SIGMOID_INPUT_HISTOGRAM`].
+    fn drawn_readout(&self, values: &Controls) -> Option<&'static OperationReadout> {
+        let operation = chosen(Some(values.choice(METHOD)));
+        (DEFINITION.readouts.iter()).find(|readout| readout.operation == operation)
+    }
+
+    /// What the strip on Sigmoid's page draws ([`sigmoid::strip`]): the curve the operation
+    /// renders from the values shown. None while the method is AgX, whose page has no such
+    /// strip.
+    fn grey_strip(&self, values: &Controls) -> Option<Box<dyn Fn(f32) -> f32>> {
+        match chosen(Some(values.choice(METHOD))) {
+            SIGMOID => Some(Box::new(sigmoid::strip(values))),
+            _ => None,
+        }
     }
 
     /// darktable's warning quads on Toe power and Shoulder power (`agx.c:1727-1735`):

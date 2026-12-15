@@ -4,13 +4,13 @@ The Sigmoid method of Tone mapping, the tool `tone_mapping`, its method `sigmoid
 
 It drives one operation, `sigmoid` ([../ports/sigmoid.md](../ports/sigmoid.md)), and owns all 14 of its parameters, each with its control. Its defaults are the operation's, darktable's new instance, which is also its scene-referred default, so an untouched method sets nothing.
 
-**Status:** built. Its controls, page, mapping table and words are in `crates/tools/src/processing/tone_mapping/sigmoid.rs`, joined into Tone mapping's definition (`tone_mapping.rs`), the tests beside them in `sigmoid/tests.rs`. The Method row's `sigmoid` option chooses it (decision 142): the page shows Sigmoid's rows alone while Method holds it, `bind` binds Sigmoid's controls alone, and the plan runs `sigmoid` with `agx` left out; AgX's values wait in the edit for a switch back. darktable's presets are in the pull-down under Sigmoid's heading. The frame tests are in `crates/app/src/tests/sigmoid_page.rs`, the rendered rows in `crates/tools/tests/sigmoid.rs`. darktable's edits choosing the method are planned (decision 142); the read-only strip is its own step.
+**Status:** built. Its controls, page, mapping table and words are in `crates/tools/src/processing/tone_mapping/sigmoid.rs`, joined into Tone mapping's definition (`tone_mapping.rs`), the tests beside them in `sigmoid/tests.rs`. The Method row's `sigmoid` option chooses it (decision 142): the page shows Sigmoid's rows alone while Method holds it, `bind` binds Sigmoid's controls alone, and the plan runs `sigmoid` with `agx` left out; AgX's values wait in the edit for a switch back. darktable's presets are in the pull-down under Sigmoid's heading. The frame tests are in `crates/app/src/tests/sigmoid_page.rs`, the rendered rows in `crates/tools/tests/sigmoid.rs`. The read-only strip of its curve is built ([The strip](#the-strip)). darktable's edits choosing the method are planned (decision 142).
 
 ## The page
 
 The board's (decision 146), top to bottom under the Method row:
 
-1. **The read-only strip:** the curve the operation renders (planned, its own step).
+1. **The read-only strip:** the curve the operation renders, over the photo's light ([The strip](#the-strip)).
 2. **Contrast.**
 3. **Contrast balance.**
 4. **Bright colours:** Fade to white, the default, or Keep colour.
@@ -21,6 +21,28 @@ The board's (decision 146), top to bottom under the Method row:
 Keep hues and Per colour show where darktable's `gui_changed` shows preserve hue and the primaries section: for per channel alone, since RGB ratio reads neither. Their values are kept while hidden.
 
 The fades and hue shifts are painted as AgX's same sliders are ([agx.md](agx.md)), a departure from darktable's one stop of the colour (`SETUP_COLOR_COMBO`): each fade a ramp of its colour's purity, full at no fade and none at the soft range's end (`Track::AgxPurity` with `attenuate`), each hue shift a ramp of its colour's hue from −60° to +60° (`Track::AgxHue`, not reversed). Sigmoid's inset and rotation move the primary as AgX's do (`dt_rotate_and_scale_primary`, the same in `sigmoid.c` and `agx.c`), so each ramp runs the way its value moves the colour.
+
+### The strip
+
+The read-only strip at the top of the page (`Widget::SigmoidCurve`, a `Row::Custom` naming no control, so it stores nothing and sends nothing) is Apertrust's own: darktable draws no graph for sigmoid. It shows what Contrast and Contrast balance do to the highlights and shadows, which darktable's page leaves to the eye. It is AgX's strip ([agx.md](agx.md#the-strip)) for Sigmoid's curve, the same box, centre cross, histogram and line, with no labels and no dots, drawn by the design system's `SigmoidCurve` beside `AgxCurve` (`components/agx_curve.rs`).
+
+| What | How |
+| --- | --- |
+| The axis | −8 to +8 EV around middle grey, left to right (`apertrust-color`'s `sigmoid_curve::STRIP_EV`); the output from the foot to the top, 0 to the display's white |
+| The curve | `apertrust-color`'s `sigmoid_curve::Curve`, the one the operation's setup gives the kernel (decision 125), from Contrast, Contrast balance, Output white and Output black, encoded by sRGB's transfer function, as a display shows it, sampled at 201 points. Output white is the curve's limit, so above 100 % the curve can leave the top of the box |
+| The cross | AgX's centre cross, a horizontal and a vertical hairline in the `divider` colour; middle grey falls halfway across, on its vertical line |
+| The photo's light | Behind the curve, the operation's `sigmoid_input_histogram` readout, filled in the graphs' histogram colour as AgX's; none until the engine has measured it |
+| Input | None: no marks to drag, no click or focus. Its row has a tooltip saying what it shows, and to screen readers its name (`sigmoid-curve-tip` and `sigmoid-curve-name` in the four `ui.ftl`) |
+
+The app asks the tool for the curve, `ProcessingTool::grey_strip`, from the values shown, a change pending included, so it redraws as Contrast or Output moves; Tone mapping gives none while the method is AgX.
+
+**The photo's light** is what the curve reads of each pixel: the operation's `sigmoid_input_histogram` readout (decision 19; [engine.md](../engine.md#readouts)), which Tone mapping declares beside AgX's `input_histogram` and draws while Sigmoid is the method (`ProcessingTool::drawn_readout`); the app asks for it while the page shows and the section is open.
+
+- **What it counts:** with Fade to white, each channel of the rendering space, the inset and rotated primaries the curve maps each channel in; with Keep colour, the channels' mean, which the curve maps, counted three times; three counts a pixel either way. Each is log-encoded on the strip's axis, `(log2(v / 0.1845) + 8) / 16`, held to 0 to 1.
+- **Its bins:** 256 over the axis, the first and the last holding what lies beyond −8 and +8 EV.
+- **When it is counted:** in the viewport, after the operation, when its key moves: the primaries before the curve, Base primaries, Bright colours, or anything upstream. The curve, Keep hues and Restore leave it, so a drag of Contrast redraws the curve over the same histogram.
+
+The strip's tests: the curve it draws equals the operation's curve, encoded, at 181 inputs and four settings, middle grey halfway across (`the_strip_draws_the_curve_the_operation_renders`); it follows the four controls the curve reads and no other (`the_strip_follows_the_curve_s_controls_and_no_others`); `apertrust-color`'s curve against the kernel's greys at 64 settings of Contrast, Contrast balance and Output, both processings (`the_shared_curve_is_the_kernels`, `apertrust-golden`'s GPU tests); its readout is Sigmoid's, declared and decoded on the strip's axis (`the_strip_s_histogram_is_sigmoid_s_readout_on_the_strip_s_axis`), counts greys of known exposures each in its bin, in both processings and over sRGB's primaries, its key left by the curve (`pipeline/readouts/tests/sigmoid_input_histogram.rs`); the page's first row, redrawn as Contrast and Output white move and not as Keep hues does, through the app's frame (`the_strip_is_first_and_follows_the_curve_s_controls`); the photo's light behind it once Sigmoid's reading comes, never AgX's (`sigmoid_s_strip_draws_the_photo_s_light_behind_its_curve`); asked for under Sigmoid (`tone_mapping_asks_for_sigmoid_s_readout_under_sigmoid`); photographed in each theme, alone and over the light (`sigmoid-curve-dark`, `-light`, `sigmoid-curve-histogram-dark`, `-light`, and in the gallery).
 
 ## Controls
 
@@ -110,10 +132,10 @@ Measured on Linux (x86_64) by `cargo test -p apertrust-tools`, on the CPU, and S
 ## Gaps
 
 1. **darktable's edits choosing the method** (decision 142, planned): an edit with darktable's sigmoid on imports with Method at Sigmoid.
-2. **The read-only strip:** its own step.
 
 ## Deliberate differences
 
 - **Its page** (decision 146): the names, groups and row order above, Output white before Output black, Base primaries last in Per colour. The parameters, ranges, soft ranges, digits, defaults and processing are darktable's.
+- **The read-only strip** (decision 146; [The strip](#the-strip)): darktable draws no graph for sigmoid; the strip draws its curve over the photo's light.
 - **The per-colour tracks** (decision 146): AgX's painted ramps of purity and hue, where darktable paints one stop of the colour.
 - **No Fit to photo:** darktable has none, since Contrast sets the range the curve takes. Auto adjust leaves Tone mapping as it is while Sigmoid is the method (decision 143).

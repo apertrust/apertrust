@@ -16,19 +16,21 @@
 
 //! The readouts in the app (decision 19; `docs/engine.md`, Readouts): what the engine
 //! measures of the photo for a tool's page, as the tone equalizer's graph and Zones strip
-//! draw its mask's histogram, and AgX's strip the histogram of what its curve reads.
+//! draw its mask's histogram, and AgX's and Sigmoid's strips the histogram of what their
+//! curve reads.
 //!
 //! - **What it keeps:** each readout's latest reading, by tool and readout, dropped with
 //!   the photo it measured.
 //! - **What it asks:** the session counts only what [`Command::Readouts`] names, so the app
 //!   asks for the readouts the Tools panel draws now ([`wanted`]): a tool's, while its
 //!   section is open in the tab shown and its selected tab holds a row drawing one, the
-//!   band graph while the tab shows as the graph, the Zones strip, or AgX's strip; asked
-//!   again as that changes ([`Readouts::ask`]).
+//!   band graph while the tab shows as the graph, the Zones strip, or AgX's or Sigmoid's
+//!   strip, the one its values choose (`ProcessingTool::drawn_readout`); asked again as
+//!   that changes ([`Readouts::ask`]).
 
 use apertrust_engine::session::{Command, ReadoutId, ReadoutReading, Values};
 use apertrust_plugin::{Histogram, ReadoutValue};
-use apertrust_tools::{ProcessingTool, Row, Tab, Widget};
+use apertrust_tools::{Controls, ProcessingTool, Row, Tab, Widget};
 use apertrust_ui::components::ShownAs;
 use eframe::egui;
 
@@ -83,7 +85,7 @@ impl Readouts {
 }
 
 /// Whether `row` draws its tool's readout: the band graph, shown as `shown` says, the
-/// Zones strip, or AgX's strip.
+/// Zones strip, or AgX's or Sigmoid's strip.
 pub fn draws_readout(row: &Row, shown: ShownAs) -> bool {
     match row {
         Row::Custom {
@@ -91,30 +93,32 @@ pub fn draws_readout(row: &Row, shown: ShownAs) -> bool {
             ..
         } => shown == ShownAs::Graph,
         Row::Custom {
-            widget: Widget::ZonesHistogram | Widget::AgxCurve,
+            widget: Widget::ZonesHistogram | Widget::AgxCurve | Widget::SigmoidCurve,
             ..
         } => true,
         _ => false,
     }
 }
 
-/// The readouts the Tools panel draws now, of `tools`: each tool's first readout, where
-/// `drawn` says its section is drawn open, and the tab `tab` says it shows selected, of
-/// those it shows, holds a row drawing it, as `shown` says its tabs of two views show.
+/// The readouts the Tools panel draws now, of `tools`: each tool's readout its page draws
+/// for the values `values` gives it (`ProcessingTool::drawn_readout`), where `drawn` says
+/// its section is drawn open, and the tab `tab` says it shows selected for those values,
+/// of those it shows, holds a row drawing it, as `shown` says its tabs of two views show.
 pub fn wanted(
     tools: &[&dyn ProcessingTool],
     drawn: impl Fn(&dyn ProcessingTool) -> bool,
-    tab: impl Fn(&dyn ProcessingTool) -> Option<&'static Tab>,
+    values: impl Fn(&dyn ProcessingTool) -> Controls,
+    tab: impl Fn(&dyn ProcessingTool, &Controls) -> Option<&'static Tab>,
     shown: impl Fn(&str) -> ShownAs,
 ) -> Vec<ReadoutId> {
     let mut wanted = Vec::new();
     for &tool in tools {
-        let definition = tool.definition();
-        let id = definition.tool.id;
-        let Some(readout) = definition.readouts.first() else {
+        let id = tool.definition().tool.id;
+        let values = values(tool);
+        let Some(readout) = tool.drawn_readout(&values) else {
             continue;
         };
-        let Some(selected) = tab(tool) else {
+        let Some(selected) = tab(tool, &values) else {
             continue;
         };
         let rows = flattened(selected.rows);
@@ -147,14 +151,16 @@ pub fn shown(
                 .is_some_and(|tab| tab.holds(definition.id))
             && shell.section_open(definition)
     };
-    let tab = |tool: &dyn ProcessingTool| {
+    let values = |tool: &dyn ProcessingTool| {
         let id = tool.definition().tool.id;
         let state = values.tools.iter().find(|state| state.tool == id);
-        let values = state.map_or_else(|| tool.definition().defaults(), pending::values);
-        let (tabs, selected) = panels.shown_tabs(tool, &values);
+        state.map_or_else(|| tool.definition().defaults(), pending::values)
+    };
+    let tab = |tool: &dyn ProcessingTool, values: &Controls| {
+        let (tabs, selected) = panels.shown_tabs(tool, values);
         tabs.get(selected)
     };
-    wanted(apertrust_tools::TOOLS, open, tab, |tool| {
+    wanted(apertrust_tools::TOOLS, open, values, tab, |tool| {
         shell.shown_as(tool)
     })
 }
@@ -177,8 +183,13 @@ mod tests {
     use super::*;
 
     /// The tool's tab `tab` selected, of its definition's.
-    fn at(tab: usize) -> impl Fn(&dyn ProcessingTool) -> Option<&'static Tab> {
-        move |tool| tool.definition().tool.tabs.get(tab)
+    fn at(tab: usize) -> impl Fn(&dyn ProcessingTool, &Controls) -> Option<&'static Tab> {
+        move |tool, _| tool.definition().tool.tabs.get(tab)
+    }
+
+    /// Each tool's defaults.
+    fn defaults(tool: &dyn ProcessingTool) -> Controls {
+        tool.definition().defaults()
     }
 
     fn mask() -> ReadoutId {
@@ -194,8 +205,9 @@ mod tests {
     #[test]
     fn a_readout_is_asked_for_while_a_row_draws_it() {
         let tools: [&dyn ProcessingTool; 1] = [&ToneEqualizer];
-        let asked =
-            |open: bool, tab: usize, shown: ShownAs| wanted(&tools, |_| open, at(tab), |_| shown);
+        let asked = |open: bool, tab: usize, shown: ShownAs| {
+            wanted(&tools, |_| open, defaults, at(tab), |_| shown)
+        };
         assert_eq!(asked(true, 0, ShownAs::Graph), [mask()]);
         assert_eq!(asked(true, 0, ShownAs::Sliders), []);
         assert_eq!(asked(true, 1, ShownAs::Sliders), [mask()]);
@@ -207,8 +219,9 @@ mod tests {
     #[test]
     fn tone_mapping_s_readout_is_asked_for_while_its_strip_shows() {
         let tools: [&dyn ProcessingTool; 1] = [&ToneMapping];
-        let asked =
-            |open: bool, tab: usize| wanted(&tools, |_| open, at(tab), |_| ShownAs::Sliders);
+        let asked = |open: bool, tab: usize| {
+            wanted(&tools, |_| open, defaults, at(tab), |_| ShownAs::Sliders)
+        };
         let strip = ReadoutId {
             tool: "tone_mapping".to_owned(),
             readout: "input_histogram".to_owned(),
@@ -218,24 +231,31 @@ mod tests {
         assert_eq!(asked(false, 0), []);
     }
 
-    /// Under Sigmoid, Tone mapping shows Sigmoid's page, which draws no strip: its readout
-    /// is not asked for, whichever of AgX's tabs was selected.
+    /// Under Sigmoid, Tone mapping shows Sigmoid's page, whose strip draws `sigmoid`'s
+    /// readout: it is asked for, never AgX's, whichever of AgX's tabs was selected.
     #[test]
-    fn tone_mapping_s_readout_is_not_asked_for_under_sigmoid() {
+    fn tone_mapping_asks_for_sigmoid_s_readout_under_sigmoid() {
         use apertrust_tools::processing::tone_mapping::{METHOD, METHODS};
         let tools: [&dyn ProcessingTool; 1] = [&ToneMapping];
-        let mut values = ToneMapping.definition().defaults();
         let sigmoid = METHODS.iter().position(|m| *m == "sigmoid").unwrap();
-        values.set(
-            METHOD,
-            apertrust_tools::ControlValue::Choice(sigmoid as u32),
-        );
+        let chosen = |tool: &dyn ProcessingTool| {
+            let mut values = tool.definition().defaults();
+            let method = apertrust_tools::ControlValue::Choice(sigmoid as u32);
+            values.set(METHOD, method);
+            values
+        };
         let panels = Panels::default();
-        let tab = |tool: &dyn ProcessingTool| {
-            let (tabs, at) = panels.shown_tabs(tool, &values);
+        let tab = |tool: &dyn ProcessingTool, values: &Controls| {
+            let (tabs, at) = panels.shown_tabs(tool, values);
             tabs.get(at)
         };
-        assert_eq!(wanted(&tools, |_| true, tab, |_| ShownAs::Sliders), []);
+        let strip = ReadoutId {
+            tool: "tone_mapping".to_owned(),
+            readout: "sigmoid_input_histogram".to_owned(),
+        };
+        let asked = |open: bool| wanted(&tools, |_| open, chosen, tab, |_| ShownAs::Sliders);
+        assert_eq!(asked(true), [strip]);
+        assert_eq!(asked(false), []);
     }
 
     /// The session is asked once per change of what the panel draws, and a reading keeps

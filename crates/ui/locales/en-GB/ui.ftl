@@ -2286,6 +2286,14 @@ agx-curve-name = { $tool }, graph of the tone curve
 # Its tooltip.
 agx-curve-tip = The curve AgX applies, from the black point on the left to the white point on the right, over the photo's colour channels as the curve reads them. The dots mark the subject and where the straight part ends on each side; a side drawn in the warning colour has lost its S shape.
 
+## Sigmoid's strip: its tone curve over −8 to +8 EV around middle grey, read-only, the
+## photo's light behind it
+
+# Its full name, what screen readers say.
+sigmoid-curve-name = { $tool }, graph of the tone curve
+# Its tooltip.
+sigmoid-curve-tip = The curve Sigmoid applies, from −8 EV on the left to +8 EV on the right around middle grey, over the photo's colour channels as the curve reads them. The steeper it is at middle grey, the more contrast; where it flattens towards white and black, tones are pressed together.
+
 ## Colour balance's colour wheels; $tool is the tool's title
 
 # Their full name, what screen readers say.

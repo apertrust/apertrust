@@ -46,7 +46,8 @@ use crate::settings::ToolSettings;
 
 use super::colour_wheels;
 use super::curves::{
-    agx_curve_row, curve_row, equalizer_row, hue_curve_row, tonal_ranges_row, zones_strip_row,
+    agx_curve_row, curve_row, equalizer_row, hue_curve_row, sigmoid_curve_row, tonal_ranges_row,
+    zones_strip_row,
 };
 use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
 use super::line_rows::{
@@ -579,6 +580,10 @@ impl Rows for Page<'_> {
                 widget: Widget::AgxCurve,
                 ..
             } => agx_curve_row(ui, words, tool, state, self.readouts),
+            Row::Custom {
+                widget: Widget::SigmoidCurve,
+                ..
+            } => sigmoid_curve_row(ui, words, tool, state, self.readouts),
             Row::Custom {
                 widget: Widget::HueCurve,
                 controls,

@@ -55,7 +55,11 @@ struct SigmoidParams_std140_0
     @align(16) film_overflow_0 : f32,
     @align(4) film_underflow_0 : f32,
     @align(8) paper_exposure_0 : u32,
-    @align(4) _pad0_0 : u32,
+    @align(4) input_width_0 : u32,
+    @align(16) input_height_0 : u32,
+    @align(4) strip_left_log2_0 : f32,
+    @align(8) strip_span_ev_0 : f32,
+    @align(4) _pad0_0 : f32,
 };
 
 struct Params_std140_0
@@ -68,6 +72,8 @@ struct Params_std140_0
 @binding(0) @group(0) var<storage, read> input_0 : array<vec4<f32>>;
 
 @binding(1) @group(0) var<storage, read_write> output_0 : array<vec4<f32>>;
+
+@binding(10) @group(0) var<storage, read_write> counts_0 : array<atomic<u32>>;
 
 @binding(8) @group(0) var<storage, read> derivative_in_0 : array<vec4<f32>>;
 
@@ -652,7 +658,11 @@ struct SigmoidParams_0
      film_overflow_0 : f32,
      film_underflow_0 : f32,
      paper_exposure_0 : u32,
-     _pad0_0 : u32,
+     input_width_0 : u32,
+     input_height_0 : u32,
+     strip_left_log2_0 : f32,
+     strip_span_ev_0 : f32,
+     _pad0_0 : f32,
 };
 
 fn s_apply_loglogistic_0( x_7 : f32,  p_0 : SigmoidParams_0,  _S73 : SigmoidCurve_0) -> Tuple_7
@@ -1621,7 +1631,7 @@ fn s_bwdProp_sigmoid_0( _S391 : s_bwdCallableCtx_sigmoid_0,  _S392 : ptr<functio
 {
     var _S394 : vec3<f32> = vec3<f32>(0.0f);
     var _S395 : vec4<f32> = vec4<f32>(0.0f);
-    var _S396 : SigmoidParams_0 = SigmoidParams_0( _S395, _S395, _S395, _S395, _S395, _S395, _S395, _S395, _S395, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, u32(0), 0.0f, 0.0f, u32(0), u32(0) );
+    var _S396 : SigmoidParams_0 = SigmoidParams_0( _S395, _S395, _S395, _S395, _S395, _S395, _S395, _S395, _S395, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, u32(0), 0.0f, 0.0f, u32(0), u32(0), u32(0), 0.0f, 0.0f, 0.0f );
     var _S397 : SigmoidCurve_0 = SigmoidCurve_0( 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f );
     var _S398 : s_paramCtx_s_bwdCallableCtx_rgb_ratio_0 = s_paramCtx_s_bwdCallableCtx_rgb_ratio_0( _S394, _S396, _S397 );
     var _S399 : s_paramCtx_s_bwdCallableCtx_per_channel_0 = s_paramCtx_s_bwdCallableCtx_per_channel_0( _S394, _S396, _S397 );
@@ -1834,42 +1844,124 @@ fn main(@builtin(global_invocation_id) id_0 : vec3<u32>)
     return;
 }
 
+var<workgroup> shared_counts_0 : array<atomic<u32>, i32(256)>;
+
+fn curve_input_0( _S435 : vec3<f32>) -> vec3<f32>
+{
+    var rgb_4 : vec3<f32> = clamp(_S435, vec3<f32>(-1.00000001504746622e+30f), vec3<f32>(1.00000001504746622e+30f));
+    if((params_0.sigmoid_0.color_processing_0) == u32(1))
+    {
+        var positive_2 : vec3<f32> = desaturate_negative_values_0(rgb_4);
+        return vec3<f32>(((positive_2.x + positive_2.y + positive_2.z) / 3.0f));
+    }
+    return to_rendering_1(rgb_4);
+}
+
+fn strip_bin_0( _S436 : f32) -> u32
+{
+    return min(u32(clamp((log2(max(_S436, 1.00000000317107685e-30f)) - params_0.sigmoid_0.strip_left_log2_0) / params_0.sigmoid_0.strip_span_ev_0 * 256.0f, 0.0f, 255.0f)), u32(255));
+}
+
+@compute
+@workgroup_size(16, 16, 1)
+fn sigmoid_input_histogram(@builtin(workgroup_id) group_0 : vec3<u32>, @builtin(local_invocation_id) local_0 : vec3<u32>, @builtin(local_invocation_index) index_0 : u32)
+{
+    atomicStore(&(shared_counts_0[index_0]), u32(0));
+    workgroupBarrier();
+    var _S437 : u32 = params_0.sigmoid_0.input_width_0;
+    var _S438 : u32 = params_0.sigmoid_0.input_height_0;
+    var _S439 : vec2<u32> = group_0.xy * vec2<u32>(u32(64)) + local_0.xy;
+    var by_0 : u32 = u32(0);
+    loop
+    {
+        if((by_0 < u32(4)))
+        {
+        }
+        else
+        {
+            break;
+        }
+        var bx_0 : u32 = u32(0);
+        loop
+        {
+            if((bx_0 < u32(4)))
+            {
+            }
+            else
+            {
+                break;
+            }
+            var at_0 : vec2<u32> = _S439 + vec2<u32>(bx_0, by_0) * vec2<u32>(u32(16));
+            var _S440 : u32 = at_0.x;
+            var _S441 : bool;
+            if((_S440 < _S437))
+            {
+                _S441 = ((at_0.y) < _S438);
+            }
+            else
+            {
+                _S441 = false;
+            }
+            if(_S441)
+            {
+                var _S442 : vec3<f32> = curve_input_0(input_0[at_0.y * _S437 + _S440].xyz);
+                var _S443 : u32 = atomicAdd(&(shared_counts_0[strip_bin_0(_S442.x)]), u32(1));
+                var _S444 : u32 = atomicAdd(&(shared_counts_0[strip_bin_0(_S442.y)]), u32(1));
+                var _S445 : u32 = atomicAdd(&(shared_counts_0[strip_bin_0(_S442.z)]), u32(1));
+            }
+            bx_0 = bx_0 + u32(1);
+        }
+        by_0 = by_0 + u32(1);
+    }
+    workgroupBarrier();
+    var count_0 : u32 = atomicLoad(&(shared_counts_0[index_0]));
+    if(count_0 != u32(0))
+    {
+        var _S446 : u32 = atomicAdd(&(counts_0[index_0]), count_0);
+    }
+    return;
+}
+
 struct DiffPair_SigmoidCurve_0
 {
      primal_0 : SigmoidCurve_0,
      differential_0 : SigmoidCurve_0,
 };
 
-fn _S435( _S436 : vec3<f32>,  _S437 : ptr<function, DiffPair_SigmoidCurve_0>,  _S438 : vec3<f32>)
+fn _S447( _S448 : vec3<f32>,  _S449 : ptr<function, DiffPair_SigmoidCurve_0>,  _S450 : vec3<f32>)
 {
-    var _S439 : s_paramCtx_s_bwdCallableCtx_sigmoid_0;
-    _S439.value0_17 = _S436;
-    _S439.value1_4.pipe_to_base_r0_0 = params_0.sigmoid_0.pipe_to_base_r0_0;
-    _S439.value1_4.pipe_to_base_r1_0 = params_0.sigmoid_0.pipe_to_base_r1_0;
-    _S439.value1_4.pipe_to_base_r2_0 = params_0.sigmoid_0.pipe_to_base_r2_0;
-    _S439.value1_4.base_to_rendering_r0_0 = params_0.sigmoid_0.base_to_rendering_r0_0;
-    _S439.value1_4.base_to_rendering_r1_0 = params_0.sigmoid_0.base_to_rendering_r1_0;
-    _S439.value1_4.base_to_rendering_r2_0 = params_0.sigmoid_0.base_to_rendering_r2_0;
-    _S439.value1_4.rendering_to_pipe_r0_0 = params_0.sigmoid_0.rendering_to_pipe_r0_0;
-    _S439.value1_4.rendering_to_pipe_r1_0 = params_0.sigmoid_0.rendering_to_pipe_r1_0;
-    _S439.value1_4.rendering_to_pipe_r2_0 = params_0.sigmoid_0.rendering_to_pipe_r2_0;
-    _S439.value1_4.white_target_0 = params_0.sigmoid_0.white_target_0;
-    _S439.value1_4.black_target_0 = params_0.sigmoid_0.black_target_0;
-    _S439.value1_4.log2_paper_exposure_0 = params_0.sigmoid_0.log2_paper_exposure_0;
-    _S439.value1_4.film_fog_0 = params_0.sigmoid_0.film_fog_0;
-    _S439.value1_4.film_power_0 = params_0.sigmoid_0.film_power_0;
-    _S439.value1_4.paper_power_0 = params_0.sigmoid_0.paper_power_0;
-    _S439.value1_4.hue_preservation_0 = params_0.sigmoid_0.hue_preservation_0;
-    _S439.value1_4.color_processing_0 = params_0.sigmoid_0.color_processing_0;
-    _S439.value1_4.film_overflow_0 = params_0.sigmoid_0.film_overflow_0;
-    _S439.value1_4.film_underflow_0 = params_0.sigmoid_0.film_underflow_0;
-    _S439.value1_4.paper_exposure_0 = params_0.sigmoid_0.paper_exposure_0;
-    _S439.value1_4._pad0_0 = params_0.sigmoid_0._pad0_0;
-    _S439.value2_4 = (*_S437).primal_0;
-    var _S440 : s_bwdCallableCtx_sigmoid_0 = s_bwdCallableCtx_sigmoid_0( _S439 );
-    var _S441 : SigmoidCurve_0 = (*_S437).differential_0;
-    s_bwdProp_sigmoid_0(_S440, &(_S441), _S438);
-    (*_S437).differential_0 = _S441;
+    var _S451 : s_paramCtx_s_bwdCallableCtx_sigmoid_0;
+    _S451.value0_17 = _S448;
+    _S451.value1_4.pipe_to_base_r0_0 = params_0.sigmoid_0.pipe_to_base_r0_0;
+    _S451.value1_4.pipe_to_base_r1_0 = params_0.sigmoid_0.pipe_to_base_r1_0;
+    _S451.value1_4.pipe_to_base_r2_0 = params_0.sigmoid_0.pipe_to_base_r2_0;
+    _S451.value1_4.base_to_rendering_r0_0 = params_0.sigmoid_0.base_to_rendering_r0_0;
+    _S451.value1_4.base_to_rendering_r1_0 = params_0.sigmoid_0.base_to_rendering_r1_0;
+    _S451.value1_4.base_to_rendering_r2_0 = params_0.sigmoid_0.base_to_rendering_r2_0;
+    _S451.value1_4.rendering_to_pipe_r0_0 = params_0.sigmoid_0.rendering_to_pipe_r0_0;
+    _S451.value1_4.rendering_to_pipe_r1_0 = params_0.sigmoid_0.rendering_to_pipe_r1_0;
+    _S451.value1_4.rendering_to_pipe_r2_0 = params_0.sigmoid_0.rendering_to_pipe_r2_0;
+    _S451.value1_4.white_target_0 = params_0.sigmoid_0.white_target_0;
+    _S451.value1_4.black_target_0 = params_0.sigmoid_0.black_target_0;
+    _S451.value1_4.log2_paper_exposure_0 = params_0.sigmoid_0.log2_paper_exposure_0;
+    _S451.value1_4.film_fog_0 = params_0.sigmoid_0.film_fog_0;
+    _S451.value1_4.film_power_0 = params_0.sigmoid_0.film_power_0;
+    _S451.value1_4.paper_power_0 = params_0.sigmoid_0.paper_power_0;
+    _S451.value1_4.hue_preservation_0 = params_0.sigmoid_0.hue_preservation_0;
+    _S451.value1_4.color_processing_0 = params_0.sigmoid_0.color_processing_0;
+    _S451.value1_4.film_overflow_0 = params_0.sigmoid_0.film_overflow_0;
+    _S451.value1_4.film_underflow_0 = params_0.sigmoid_0.film_underflow_0;
+    _S451.value1_4.paper_exposure_0 = params_0.sigmoid_0.paper_exposure_0;
+    _S451.value1_4.input_width_0 = params_0.sigmoid_0.input_width_0;
+    _S451.value1_4.input_height_0 = params_0.sigmoid_0.input_height_0;
+    _S451.value1_4.strip_left_log2_0 = params_0.sigmoid_0.strip_left_log2_0;
+    _S451.value1_4.strip_span_ev_0 = params_0.sigmoid_0.strip_span_ev_0;
+    _S451.value1_4._pad0_0 = params_0.sigmoid_0._pad0_0;
+    _S451.value2_4 = (*_S449).primal_0;
+    var _S452 : s_bwdCallableCtx_sigmoid_0 = s_bwdCallableCtx_sigmoid_0( _S451 );
+    var _S453 : SigmoidCurve_0 = (*_S449).differential_0;
+    s_bwdProp_sigmoid_0(_S452, &(_S453), _S450);
+    (*_S449).differential_0 = _S453;
     return;
 }
 
@@ -1877,26 +1969,26 @@ fn _S435( _S436 : vec3<f32>,  _S437 : ptr<function, DiffPair_SigmoidCurve_0>,  _
 @workgroup_size(16, 16, 1)
 fn sigmoid_backward(@builtin(global_invocation_id) id_1 : vec3<u32>)
 {
-    var _S442 : u32 = id_1.x;
-    var _S443 : bool;
-    if((_S442 >= (params_0.pass_0.width_0)))
+    var _S454 : u32 = id_1.x;
+    var _S455 : bool;
+    if((_S454 >= (params_0.pass_0.width_0)))
     {
-        _S443 = true;
+        _S455 = true;
     }
     else
     {
-        _S443 = ((id_1.y) >= (params_0.pass_0.height_0));
+        _S455 = ((id_1.y) >= (params_0.pass_0.height_0));
     }
-    if(_S443)
+    if(_S455)
     {
         return;
     }
-    var i_2 : u32 = id_1.y * params_0.pass_0.width_0 + _S442;
-    var _S444 : SigmoidCurve_0 = SigmoidCurve_x24_syn_dzero_0();
+    var i_2 : u32 = id_1.y * params_0.pass_0.width_0 + _S454;
+    var _S456 : SigmoidCurve_0 = SigmoidCurve_x24_syn_dzero_0();
     var curve_1 : DiffPair_SigmoidCurve_0;
     curve_1.primal_0 = sigmoid_curve_0();
-    curve_1.differential_0 = _S444;
-    _S435(input_0[i_2].xyz, &(curve_1), derivative_in_0[i_2].xyz);
+    curve_1.differential_0 = _S456;
+    _S447(input_0[i_2].xyz, &(curve_1), derivative_in_0[i_2].xyz);
     var last_0 : f32;
     if((params_0.sigmoid_0.color_processing_0) == u32(1))
     {
@@ -1910,216 +2002,216 @@ fn sigmoid_backward(@builtin(global_invocation_id) id_1 : vec3<u32>)
     return;
 }
 
-fn s_fwd_loglogistic_0( _S445 : f32,  _S446 : DiffPair_SigmoidCurve_0) -> DiffPair_float_0
+fn s_fwd_loglogistic_0( _S457 : f32,  _S458 : DiffPair_SigmoidCurve_0) -> DiffPair_float_0
 {
-    var _S447 : DiffPair_float_0 = DiffPair_float_0( _S445, 0.0f );
-    var _S448 : DiffPair_float_0 = DiffPair_float_0( 0.0f, 0.0f );
-    var _S449 : DiffPair_float_0 = _d_max_1(_S447, _S448);
-    var film_3 : f32 = _S446.primal_0.film_fog_1 + _S449.primal_0;
-    var s_diff_film_0 : f32 = _S446.differential_0.film_fog_1 + _S449.differential_0;
-    var _S450 : bool;
+    var _S459 : DiffPair_float_0 = DiffPair_float_0( _S457, 0.0f );
+    var _S460 : DiffPair_float_0 = DiffPair_float_0( 0.0f, 0.0f );
+    var _S461 : DiffPair_float_0 = _d_max_1(_S459, _S460);
+    var film_3 : f32 = _S458.primal_0.film_fog_1 + _S461.primal_0;
+    var s_diff_film_0 : f32 = _S458.differential_0.film_fog_1 + _S461.differential_0;
+    var _S462 : bool;
     if((film_3 >= (params_0.sigmoid_0.film_overflow_0)))
     {
-        _S450 = true;
+        _S462 = true;
     }
     else
     {
-        _S450 = (params_0.sigmoid_0.paper_exposure_0) == u32(2);
+        _S462 = (params_0.sigmoid_0.paper_exposure_0) == u32(2);
     }
-    if(_S450)
+    if(_S462)
     {
-        var _S451 : DiffPair_float_0 = DiffPair_float_0( _S446.primal_0.white_target_1, _S446.differential_0.white_target_1 );
-        return _S451;
+        var _S463 : DiffPair_float_0 = DiffPair_float_0( _S458.primal_0.white_target_1, _S458.differential_0.white_target_1 );
+        return _S463;
     }
     if((film_3 <= (params_0.sigmoid_0.film_underflow_0)))
     {
-        _S450 = true;
+        _S462 = true;
     }
     else
     {
-        _S450 = (params_0.sigmoid_0.paper_exposure_0) == u32(1);
+        _S462 = (params_0.sigmoid_0.paper_exposure_0) == u32(1);
     }
-    if(_S450)
+    if(_S462)
     {
-        return _S448;
+        return _S460;
     }
-    var _S452 : DiffPair_float_0 = DiffPair_float_0( film_3, s_diff_film_0 );
-    var _S453 : DiffPair_float_0 = _d_log2_1(_S452);
-    var u_3 : f32 = _S446.primal_0.log2_paper_exposure_1 - _S446.primal_0.film_power_1 * _S453.primal_0;
-    var s_diff_u_0 : f32 = _S446.differential_0.log2_paper_exposure_1 - (_S446.differential_0.film_power_1 * _S453.primal_0 + _S453.differential_0 * _S446.primal_0.film_power_1);
+    var _S464 : DiffPair_float_0 = DiffPair_float_0( film_3, s_diff_film_0 );
+    var _S465 : DiffPair_float_0 = _d_log2_1(_S464);
+    var u_3 : f32 = _S458.primal_0.log2_paper_exposure_1 - _S458.primal_0.film_power_1 * _S465.primal_0;
+    var s_diff_u_0 : f32 = _S458.differential_0.log2_paper_exposure_1 - (_S458.differential_0.film_power_1 * _S465.primal_0 + _S465.differential_0 * _S458.primal_0.film_power_1);
     var softplus_3 : f32;
     var s_diff_softplus_0 : f32;
     if((u_3 > 0.0f))
     {
-        var _S454 : DiffPair_float_0 = DiffPair_float_0( - u_3, - s_diff_u_0 );
-        var _S455 : DiffPair_float_0 = _d_exp2_1(_S454);
-        var _S456 : DiffPair_float_0 = DiffPair_float_0( 1.0f + _S455.primal_0, _S455.differential_0 );
-        var _S457 : DiffPair_float_0 = _d_log2_1(_S456);
-        var _S458 : f32 = s_diff_u_0 + _S457.differential_0;
-        softplus_3 = u_3 + _S457.primal_0;
-        s_diff_softplus_0 = _S458;
+        var _S466 : DiffPair_float_0 = DiffPair_float_0( - u_3, - s_diff_u_0 );
+        var _S467 : DiffPair_float_0 = _d_exp2_1(_S466);
+        var _S468 : DiffPair_float_0 = DiffPair_float_0( 1.0f + _S467.primal_0, _S467.differential_0 );
+        var _S469 : DiffPair_float_0 = _d_log2_1(_S468);
+        var _S470 : f32 = s_diff_u_0 + _S469.differential_0;
+        softplus_3 = u_3 + _S469.primal_0;
+        s_diff_softplus_0 = _S470;
     }
     else
     {
-        var _S459 : DiffPair_float_0 = DiffPair_float_0( u_3, s_diff_u_0 );
-        var _S460 : DiffPair_float_0 = _d_exp2_1(_S459);
-        var _S461 : DiffPair_float_0 = DiffPair_float_0( 1.0f + _S460.primal_0, _S460.differential_0 );
-        var _S462 : DiffPair_float_0 = _d_log2_1(_S461);
-        softplus_3 = _S462.primal_0;
-        s_diff_softplus_0 = _S462.differential_0;
+        var _S471 : DiffPair_float_0 = DiffPair_float_0( u_3, s_diff_u_0 );
+        var _S472 : DiffPair_float_0 = _d_exp2_1(_S471);
+        var _S473 : DiffPair_float_0 = DiffPair_float_0( 1.0f + _S472.primal_0, _S472.differential_0 );
+        var _S474 : DiffPair_float_0 = _d_log2_1(_S473);
+        softplus_3 = _S474.primal_0;
+        s_diff_softplus_0 = _S474.differential_0;
     }
-    var _S463 : f32 = - _S446.primal_0.paper_power_1;
-    var _S464 : DiffPair_float_0 = DiffPair_float_0( _S463 * softplus_3, - _S446.differential_0.paper_power_1 * softplus_3 + s_diff_softplus_0 * _S463 );
-    var _S465 : DiffPair_float_0 = _d_exp2_1(_S464);
-    var _S466 : DiffPair_float_0 = DiffPair_float_0( _S446.primal_0.white_target_1 * _S465.primal_0, _S446.differential_0.white_target_1 * _S465.primal_0 + _S465.differential_0 * _S446.primal_0.white_target_1 );
-    return _S466;
+    var _S475 : f32 = - _S458.primal_0.paper_power_1;
+    var _S476 : DiffPair_float_0 = DiffPair_float_0( _S475 * softplus_3, - _S458.differential_0.paper_power_1 * softplus_3 + s_diff_softplus_0 * _S475 );
+    var _S477 : DiffPair_float_0 = _d_exp2_1(_S476);
+    var _S478 : DiffPair_float_0 = DiffPair_float_0( _S458.primal_0.white_target_1 * _S477.primal_0, _S458.differential_0.white_target_1 * _S477.primal_0 + _S477.differential_0 * _S458.primal_0.white_target_1 );
+    return _S478;
 }
 
-fn s_fwd_rgb_ratio_0( _S467 : vec3<f32>,  _S468 : DiffPair_SigmoidCurve_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
+fn s_fwd_rgb_ratio_0( _S479 : vec3<f32>,  _S480 : DiffPair_SigmoidCurve_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
 {
-    var positive_2 : vec3<f32> = desaturate_negative_values_0(_S467);
-    var luma_2 : f32 = (positive_2.x + positive_2.y + positive_2.z) / 3.0f;
-    var _S469 : DiffPair_SigmoidCurve_0 = DiffPair_SigmoidCurve_0( _S468.primal_0, _S468.differential_0 );
-    var _S470 : DiffPair_float_0 = s_fwd_loglogistic_0(luma_2, _S469);
+    var positive_3 : vec3<f32> = desaturate_negative_values_0(_S479);
+    var luma_2 : f32 = (positive_3.x + positive_3.y + positive_3.z) / 3.0f;
+    var _S481 : DiffPair_SigmoidCurve_0 = DiffPair_SigmoidCurve_0( _S480.primal_0, _S480.differential_0 );
+    var _S482 : DiffPair_float_0 = s_fwd_loglogistic_0(luma_2, _S481);
     var scaled_2 : vec3<f32>;
     var s_diff_scaled_0 : vec3<f32>;
     if((luma_2 > 9.99999971718068537e-10f))
     {
-        var _S471 : vec3<f32> = vec3<f32>((_S470.differential_0 / luma_2)) * positive_2;
-        scaled_2 = vec3<f32>((_S470.primal_0 / luma_2)) * positive_2;
-        s_diff_scaled_0 = _S471;
+        var _S483 : vec3<f32> = vec3<f32>((_S482.differential_0 / luma_2)) * positive_3;
+        scaled_2 = vec3<f32>((_S482.primal_0 / luma_2)) * positive_3;
+        s_diff_scaled_0 = _S483;
     }
     else
     {
-        var _S472 : vec3<f32> = vec3<f32>(_S470.differential_0);
-        scaled_2 = vec3<f32>(_S470.primal_0);
-        s_diff_scaled_0 = _S472;
+        var _S484 : vec3<f32> = vec3<f32>(_S482.differential_0);
+        scaled_2 = vec3<f32>(_S482.primal_0);
+        s_diff_scaled_0 = _S484;
     }
-    var _S473 : DiffPair_float_0 = DiffPair_float_0( scaled_2.y, s_diff_scaled_0.y );
-    var _S474 : DiffPair_float_0 = DiffPair_float_0( scaled_2.z, s_diff_scaled_0.z );
-    var _S475 : DiffPair_float_0 = _d_min_1(_S473, _S474);
-    var _S476 : DiffPair_float_0 = DiffPair_float_0( scaled_2.x, s_diff_scaled_0.x );
-    var _S477 : DiffPair_float_0 = DiffPair_float_0( _S475.primal_0, _S475.differential_0 );
-    var _S478 : DiffPair_float_0 = _d_min_1(_S476, _S477);
-    var _S479 : DiffPair_float_0 = _d_max_1(_S473, _S474);
-    var _S480 : DiffPair_float_0 = DiffPair_float_0( _S479.primal_0, _S479.differential_0 );
-    var _S481 : DiffPair_float_0 = _d_max_1(_S476, _S480);
-    var _S482 : f32 = _S468.primal_0.white_target_1 - _S470.primal_0;
-    var _S483 : f32 = _S481.primal_0 - _S470.primal_0 + 9.99999997475242708e-07f;
-    var _S484 : f32 = _S468.primal_0.black_target_1 - _S470.primal_0;
-    var _S485 : f32 = _S478.primal_0 - _S470.primal_0 - 9.99999997475242708e-07f;
-    var _S486 : DiffPair_float_0 = DiffPair_float_0( _S482 / _S483, ((_S468.differential_0.white_target_1 - _S470.differential_0) * _S483 - _S482 * (_S481.differential_0 - _S470.differential_0)) / (_S483 * _S483) );
-    var _S487 : DiffPair_float_0 = DiffPair_float_0( _S484 / _S485, ((_S468.differential_0.black_target_1 - _S470.differential_0) * _S485 - _S484 * (_S478.differential_0 - _S470.differential_0)) / (_S485 * _S485) );
-    var _S488 : DiffPair_float_0 = _d_min_1(_S486, _S487);
-    var _S489 : f32 = _S470.primal_0 - _S478.primal_0;
-    var _S490 : f32 = _S470.primal_0 + 9.99999997475242708e-07f;
-    var chroma_vs_mapping_border_2 : f32 = _S489 / _S490;
-    var s_diff_chroma_vs_mapping_border_0 : f32 = ((_S470.differential_0 - _S478.differential_0) * _S490 - _S489 * _S470.differential_0) / (_S490 * _S490);
-    var _S491 : f32 = chroma_vs_mapping_border_2 * _S488.primal_0 + 9.99999997475242708e-07f;
-    var pixel_chroma_adjustment_1 : f32 = 1.0f / _S491;
-    var _S492 : f32 = 2.0f * chroma_vs_mapping_border_2;
-    var _S493 : f32 = s_diff_chroma_vs_mapping_border_0 * chroma_vs_mapping_border_2;
-    var _S494 : f32 = 1.0f - chroma_vs_mapping_border_2 * chroma_vs_mapping_border_2 + 9.99999997475242708e-07f;
-    var _S495 : f32 = _S492 / _S494;
-    var hyperbolic_chroma_2 : f32 = _S495 * pixel_chroma_adjustment_1;
-    var s_diff_hyperbolic_chroma_0 : f32 = (s_diff_chroma_vs_mapping_border_0 * 2.0f * _S494 - _S492 * (0.0f - (_S493 + _S493))) / (_S494 * _S494) * pixel_chroma_adjustment_1 + (0.0f - (s_diff_chroma_vs_mapping_border_0 * _S488.primal_0 + _S488.differential_0 * chroma_vs_mapping_border_2)) / (_S491 * _S491) * _S495;
-    var _S496 : f32 = s_diff_hyperbolic_chroma_0 * hyperbolic_chroma_2;
-    var _S497 : DiffPair_float_0 = DiffPair_float_0( hyperbolic_chroma_2 * hyperbolic_chroma_2 + 1.0f, _S496 + _S496 );
-    var _S498 : DiffPair_float_0 = _d_sqrt_1(_S497);
-    var _S499 : f32 = 1.0f + _S498.primal_0;
-    var _S500 : f32 = hyperbolic_chroma_2 / _S499;
-    var _S501 : vec3<f32> = vec3<f32>(_S470.primal_0);
-    var _S502 : vec3<f32> = scaled_2 - _S501;
-    var _S503 : vec3<f32> = vec3<f32>(_S470.differential_0);
-    var _S504 : vec3<f32> = vec3<f32>((_S500 * _S488.primal_0));
-    var _S505 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S501 + _S504 * _S502, _S503 + (vec3<f32>(((s_diff_hyperbolic_chroma_0 * _S499 - hyperbolic_chroma_2 * _S498.differential_0) / (_S499 * _S499) * _S488.primal_0 + _S488.differential_0 * _S500)) * _S502 + (s_diff_scaled_0 - _S503) * _S504) );
-    return _S505;
-}
-
-fn s_fwd_per_channel_0( _S506 : vec3<f32>,  _S507 : DiffPair_SigmoidCurve_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
-{
-    var _S508 : vec3<f32> = to_rendering_1(_S506);
-    var _S509 : DiffPair_SigmoidCurve_0 = DiffPair_SigmoidCurve_0( _S507.primal_0, _S507.differential_0 );
-    var _S510 : DiffPair_float_0 = s_fwd_loglogistic_0(_S508.x, _S509);
-    var _S511 : DiffPair_float_0 = s_fwd_loglogistic_0(_S508.y, _S509);
-    var _S512 : DiffPair_float_0 = s_fwd_loglogistic_0(_S508.z, _S509);
-    var _S513 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(_S510.primal_0, _S511.primal_0, _S512.primal_0), vec3<f32>(_S510.differential_0, _S511.differential_0, _S512.differential_0) );
-    var _S514 : DiffPair_float_0 = DiffPair_float_0( _S507.primal_0.hue_preservation_1, _S507.differential_0.hue_preservation_1 );
-    var _S515 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_preserve_hue_and_energy_0(_S513, hue_order_0(_S508), _S514);
-    var rendering_to_pipe_0 : mat3x3<f32> = mat3x3<f32>(params_0.sigmoid_0.rendering_to_pipe_r0_0.xyz, params_0.sigmoid_0.rendering_to_pipe_r1_0.xyz, params_0.sigmoid_0.rendering_to_pipe_r2_0.xyz);
-    var _S516 : vec3<f32> = vec3<f32>(0.0f);
-    var _S517 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( (((_S515.primal_0) * (rendering_to_pipe_0))), (((_S515.primal_0) * (mat3x3<f32>(_S516, _S516, _S516)))) + (((_S515.differential_0) * (rendering_to_pipe_0))) );
+    var _S485 : DiffPair_float_0 = DiffPair_float_0( scaled_2.y, s_diff_scaled_0.y );
+    var _S486 : DiffPair_float_0 = DiffPair_float_0( scaled_2.z, s_diff_scaled_0.z );
+    var _S487 : DiffPair_float_0 = _d_min_1(_S485, _S486);
+    var _S488 : DiffPair_float_0 = DiffPair_float_0( scaled_2.x, s_diff_scaled_0.x );
+    var _S489 : DiffPair_float_0 = DiffPair_float_0( _S487.primal_0, _S487.differential_0 );
+    var _S490 : DiffPair_float_0 = _d_min_1(_S488, _S489);
+    var _S491 : DiffPair_float_0 = _d_max_1(_S485, _S486);
+    var _S492 : DiffPair_float_0 = DiffPair_float_0( _S491.primal_0, _S491.differential_0 );
+    var _S493 : DiffPair_float_0 = _d_max_1(_S488, _S492);
+    var _S494 : f32 = _S480.primal_0.white_target_1 - _S482.primal_0;
+    var _S495 : f32 = _S493.primal_0 - _S482.primal_0 + 9.99999997475242708e-07f;
+    var _S496 : f32 = _S480.primal_0.black_target_1 - _S482.primal_0;
+    var _S497 : f32 = _S490.primal_0 - _S482.primal_0 - 9.99999997475242708e-07f;
+    var _S498 : DiffPair_float_0 = DiffPair_float_0( _S494 / _S495, ((_S480.differential_0.white_target_1 - _S482.differential_0) * _S495 - _S494 * (_S493.differential_0 - _S482.differential_0)) / (_S495 * _S495) );
+    var _S499 : DiffPair_float_0 = DiffPair_float_0( _S496 / _S497, ((_S480.differential_0.black_target_1 - _S482.differential_0) * _S497 - _S496 * (_S490.differential_0 - _S482.differential_0)) / (_S497 * _S497) );
+    var _S500 : DiffPair_float_0 = _d_min_1(_S498, _S499);
+    var _S501 : f32 = _S482.primal_0 - _S490.primal_0;
+    var _S502 : f32 = _S482.primal_0 + 9.99999997475242708e-07f;
+    var chroma_vs_mapping_border_2 : f32 = _S501 / _S502;
+    var s_diff_chroma_vs_mapping_border_0 : f32 = ((_S482.differential_0 - _S490.differential_0) * _S502 - _S501 * _S482.differential_0) / (_S502 * _S502);
+    var _S503 : f32 = chroma_vs_mapping_border_2 * _S500.primal_0 + 9.99999997475242708e-07f;
+    var pixel_chroma_adjustment_1 : f32 = 1.0f / _S503;
+    var _S504 : f32 = 2.0f * chroma_vs_mapping_border_2;
+    var _S505 : f32 = s_diff_chroma_vs_mapping_border_0 * chroma_vs_mapping_border_2;
+    var _S506 : f32 = 1.0f - chroma_vs_mapping_border_2 * chroma_vs_mapping_border_2 + 9.99999997475242708e-07f;
+    var _S507 : f32 = _S504 / _S506;
+    var hyperbolic_chroma_2 : f32 = _S507 * pixel_chroma_adjustment_1;
+    var s_diff_hyperbolic_chroma_0 : f32 = (s_diff_chroma_vs_mapping_border_0 * 2.0f * _S506 - _S504 * (0.0f - (_S505 + _S505))) / (_S506 * _S506) * pixel_chroma_adjustment_1 + (0.0f - (s_diff_chroma_vs_mapping_border_0 * _S500.primal_0 + _S500.differential_0 * chroma_vs_mapping_border_2)) / (_S503 * _S503) * _S507;
+    var _S508 : f32 = s_diff_hyperbolic_chroma_0 * hyperbolic_chroma_2;
+    var _S509 : DiffPair_float_0 = DiffPair_float_0( hyperbolic_chroma_2 * hyperbolic_chroma_2 + 1.0f, _S508 + _S508 );
+    var _S510 : DiffPair_float_0 = _d_sqrt_1(_S509);
+    var _S511 : f32 = 1.0f + _S510.primal_0;
+    var _S512 : f32 = hyperbolic_chroma_2 / _S511;
+    var _S513 : vec3<f32> = vec3<f32>(_S482.primal_0);
+    var _S514 : vec3<f32> = scaled_2 - _S513;
+    var _S515 : vec3<f32> = vec3<f32>(_S482.differential_0);
+    var _S516 : vec3<f32> = vec3<f32>((_S512 * _S500.primal_0));
+    var _S517 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S513 + _S516 * _S514, _S515 + (vec3<f32>(((s_diff_hyperbolic_chroma_0 * _S511 - hyperbolic_chroma_2 * _S510.differential_0) / (_S511 * _S511) * _S500.primal_0 + _S500.differential_0 * _S512)) * _S514 + (s_diff_scaled_0 - _S515) * _S516) );
     return _S517;
 }
 
-fn s_fwd_sigmoid_0( _S518 : vec3<f32>,  _S519 : DiffPair_SigmoidCurve_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
+fn s_fwd_per_channel_0( _S518 : vec3<f32>,  _S519 : DiffPair_SigmoidCurve_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
 {
-    var _S520 : vec3<f32> = vec3<f32>(0.0f);
-    var _S521 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S518, _S520 );
-    var _S522 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(-1.00000001504746622e+30f), _S520 );
-    var _S523 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(1.00000001504746622e+30f), _S520 );
-    var _S524 : DiffPair_vectorx3Cfloatx2C3x3E_0 = _d_clamp_vector_0(_S521, _S522, _S523);
+    var _S520 : vec3<f32> = to_rendering_1(_S518);
+    var _S521 : DiffPair_SigmoidCurve_0 = DiffPair_SigmoidCurve_0( _S519.primal_0, _S519.differential_0 );
+    var _S522 : DiffPair_float_0 = s_fwd_loglogistic_0(_S520.x, _S521);
+    var _S523 : DiffPair_float_0 = s_fwd_loglogistic_0(_S520.y, _S521);
+    var _S524 : DiffPair_float_0 = s_fwd_loglogistic_0(_S520.z, _S521);
+    var _S525 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(_S522.primal_0, _S523.primal_0, _S524.primal_0), vec3<f32>(_S522.differential_0, _S523.differential_0, _S524.differential_0) );
+    var _S526 : DiffPair_float_0 = DiffPair_float_0( _S519.primal_0.hue_preservation_1, _S519.differential_0.hue_preservation_1 );
+    var _S527 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_preserve_hue_and_energy_0(_S525, hue_order_0(_S520), _S526);
+    var rendering_to_pipe_0 : mat3x3<f32> = mat3x3<f32>(params_0.sigmoid_0.rendering_to_pipe_r0_0.xyz, params_0.sigmoid_0.rendering_to_pipe_r1_0.xyz, params_0.sigmoid_0.rendering_to_pipe_r2_0.xyz);
+    var _S528 : vec3<f32> = vec3<f32>(0.0f);
+    var _S529 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( (((_S527.primal_0) * (rendering_to_pipe_0))), (((_S527.primal_0) * (mat3x3<f32>(_S528, _S528, _S528)))) + (((_S527.differential_0) * (rendering_to_pipe_0))) );
+    return _S529;
+}
+
+fn s_fwd_sigmoid_0( _S530 : vec3<f32>,  _S531 : DiffPair_SigmoidCurve_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
+{
+    var _S532 : vec3<f32> = vec3<f32>(0.0f);
+    var _S533 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S530, _S532 );
+    var _S534 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(-1.00000001504746622e+30f), _S532 );
+    var _S535 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(1.00000001504746622e+30f), _S532 );
+    var _S536 : DiffPair_vectorx3Cfloatx2C3x3E_0 = _d_clamp_vector_0(_S533, _S534, _S535);
     if((params_0.sigmoid_0.color_processing_0) == u32(1))
     {
-        var _S525 : DiffPair_SigmoidCurve_0 = DiffPair_SigmoidCurve_0( _S519.primal_0, _S519.differential_0 );
-        var _S526 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_rgb_ratio_0(_S524.primal_0, _S525);
-        var _S527 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S526.primal_0, _S526.differential_0 );
-        return _S527;
+        var _S537 : DiffPair_SigmoidCurve_0 = DiffPair_SigmoidCurve_0( _S531.primal_0, _S531.differential_0 );
+        var _S538 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_rgb_ratio_0(_S536.primal_0, _S537);
+        var _S539 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S538.primal_0, _S538.differential_0 );
+        return _S539;
     }
-    var _S528 : DiffPair_SigmoidCurve_0 = DiffPair_SigmoidCurve_0( _S519.primal_0, _S519.differential_0 );
-    var _S529 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_per_channel_0(_S524.primal_0, _S528);
-    var _S530 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S529.primal_0, _S529.differential_0 );
-    return _S530;
+    var _S540 : DiffPair_SigmoidCurve_0 = DiffPair_SigmoidCurve_0( _S531.primal_0, _S531.differential_0 );
+    var _S541 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_per_channel_0(_S536.primal_0, _S540);
+    var _S542 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S541.primal_0, _S541.differential_0 );
+    return _S542;
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn sigmoid_forward_diff(@builtin(global_invocation_id) id_2 : vec3<u32>)
 {
-    var _S531 : u32 = id_2.x;
-    var _S532 : bool;
-    if((_S531 >= (params_0.pass_0.width_0)))
+    var _S543 : u32 = id_2.x;
+    var _S544 : bool;
+    if((_S543 >= (params_0.pass_0.width_0)))
     {
-        _S532 = true;
+        _S544 = true;
     }
     else
     {
-        _S532 = ((id_2.y) >= (params_0.pass_0.height_0));
+        _S544 = ((id_2.y) >= (params_0.pass_0.height_0));
     }
-    if(_S532)
+    if(_S544)
     {
         return;
     }
-    var i_3 : u32 = id_2.y * params_0.pass_0.width_0 + _S531;
+    var i_3 : u32 = id_2.y * params_0.pass_0.width_0 + _S543;
     var v_1 : vec4<f32> = derivative_in_0[i_3];
     var ratio_0 : bool = (params_0.sigmoid_0.color_processing_0) == u32(1);
     var direction_0 : SigmoidCurve_0;
     direction_0.white_target_1 = v_1.z;
-    var _S533 : f32;
+    var _S545 : f32;
     if(ratio_0)
     {
-        _S533 = v_1.w;
+        _S545 = v_1.w;
     }
     else
     {
-        _S533 = 0.0f;
+        _S545 = 0.0f;
     }
-    direction_0.black_target_1 = _S533;
+    direction_0.black_target_1 = _S545;
     direction_0.log2_paper_exposure_1 = 0.0f;
     direction_0.film_fog_1 = 0.0f;
     direction_0.film_power_1 = v_1.x;
     direction_0.paper_power_1 = v_1.y;
     if(ratio_0)
     {
-        _S533 = 0.0f;
+        _S545 = 0.0f;
     }
     else
     {
-        _S533 = v_1.w;
+        _S545 = v_1.w;
     }
-    direction_0.hue_preservation_1 = _S533;
-    var _S534 : DiffPair_SigmoidCurve_0 = DiffPair_SigmoidCurve_0( sigmoid_curve_0(), direction_0 );
-    derivative_out_0[i_3] = vec4<f32>(s_fwd_sigmoid_0(input_0[i_3].xyz, _S534).differential_0, 0.0f);
+    direction_0.hue_preservation_1 = _S545;
+    var _S546 : DiffPair_SigmoidCurve_0 = DiffPair_SigmoidCurve_0( sigmoid_curve_0(), direction_0 );
+    derivative_out_0[i_3] = vec4<f32>(s_fwd_sigmoid_0(input_0[i_3].xyz, _S546).differential_0, 0.0f);
     return;
 }
 

@@ -15,13 +15,13 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The curves: Curves', the tone equalizer's and the colour equalizer's hue curve; and
-//! Colour balance's colour wheels; and AgX's strip of its tone curve.
+//! Colour balance's colour wheels; and AgX's and Sigmoid's strips of their tone curves.
 
 use egui::{Color32, Ui, vec2};
 
 use crate::components::{
     AgxCurve, Axis, ColourWheel, ColourWheels, ColourWheelsAction, Curve, CurveAction, CurveEnd,
-    Equalizer, EqualizerAction, HueCurve, HueCurveAction, MaskHistogram,
+    Equalizer, EqualizerAction, HueCurve, HueCurveAction, MaskHistogram, SigmoidCurve,
 };
 use crate::theme::Theme;
 
@@ -455,6 +455,39 @@ pub(super) fn agx_curve(ui: &mut Ui, t: &Theme) {
             ui.allocate_ui(vec2(width, 0.0), |ui| {
                 let ends = (end(0.45, fallback), end(0.75, false));
                 AgxCurve::new(name, &samples, [0.6, at(0.6)], ends).show(ui);
+            });
+        }
+    });
+}
+
+/// Sigmoid's strip of its tone curve, read-only: over −8 to +8 EV around middle grey, a
+/// curve rising through middle grey, its centre cross, and the same over a photo's light.
+pub(super) fn sigmoid_curve(ui: &mut Ui, t: &Theme) {
+    let grey = 0.5;
+    let at = |x: f32| {
+        let film = (16.0 * (x - grey)).exp2();
+        (film / (1.0 + film)).powf(0.42)
+    };
+    let samples: Vec<f32> = (0..=200).map(|k| at(k as f32 / 200.0)).collect();
+    let bins: Vec<f32> = (0..256)
+        .map(|k| {
+            let x = (k as f32 + 0.5) / 256.0;
+            (-((x - 0.5) / 0.1).powi(2)).exp()
+        })
+        .collect();
+    let width = (ui.available_width() - t.spacing.l) / 2.0;
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = t.spacing.l;
+        for (name, light) in [
+            ("Sigmoid, tone curve", false),
+            ("Sigmoid, over the photo", true),
+        ] {
+            ui.allocate_ui(vec2(width, 0.0), |ui| {
+                let mut curve = SigmoidCurve::new(name, &samples);
+                if light {
+                    curve = curve.histogram(&bins, [0.5 / 256.0, 255.5 / 256.0]);
+                }
+                curve.show(ui);
             });
         }
     });

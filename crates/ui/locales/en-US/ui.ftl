@@ -117,6 +117,10 @@ colour-wheels-name = { $tool }, color wheels
 
 agx-curve-tip = The curve AgX applies, from the black point on the left to the white point on the right, over the photo's color channels as the curve reads them. The dots mark the subject and where the straight part ends on each side; a side drawn in the warning color has lost its S shape.
 
+## Sigmoid's strip
+
+sigmoid-curve-tip = The curve Sigmoid applies, from −8 EV on the left to +8 EV on the right around middle gray, over the photo's color channels as the curve reads them. The steeper it is at middle gray, the more contrast; where it flattens towards white and black, tones are pressed together.
+
 ## Settings › Editing
 
 setting-tools-panel-two-views-open-in-help = How tools with sliders and a graph or color wheels open. Graphs includes Color balance's wheels.
