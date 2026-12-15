@@ -1029,6 +1029,11 @@ pub(super) fn bench_on(
     )
 }
 
+/// The app on Linux, whose host draws its alerts, with Help's settings `help`.
+pub(super) fn helped(help: settings::Help) -> Harness<'static, Bench> {
+    helped_on(OperatingSystem::Nix, with_drawn_alerts(), help)
+}
+
 /// The app on `os` with the dialog host `host` and Help's settings `help`.
 pub(super) fn helped_on(
     os: OperatingSystem,

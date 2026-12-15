@@ -23,11 +23,6 @@ use apertrust_ui::alert;
 use super::*;
 use crate::testing::help::start_page;
 
-/// The app on Linux, whose host draws its alerts, with Help's settings `help`.
-pub(super) fn helped(help: settings::Help) -> Harness<'static, Bench> {
-    helped_on(OperatingSystem::Nix, with_drawn_alerts(), help)
-}
-
 /// Help › Apertrust Guide chosen from the menu button's Help menu.
 fn choose_guide(harness: &mut Harness<'_, Bench>) {
     alt(harness, Key::H, Some("h"));

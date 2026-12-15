@@ -28,6 +28,7 @@ use apertrust_ui::guides::{Guide, GuideFlip};
 use apertrust_ui::{Background, Icon};
 use eframe::egui::{Key, Modifiers};
 
+use crate::help::Feedback;
 use crate::rating::Rate;
 use crate::zoom::{Direction, Scale, ZoomStep};
 
@@ -115,6 +116,7 @@ impl Action {
             Intent::Rate(rate) => state.rating.and_then(|r| rate.checked(r)),
             Intent::About
             | Intent::Help(_)
+            | Intent::Feedback(_)
             | Intent::Learn
             | Intent::GetSamples
             | Intent::ShowLog
@@ -316,8 +318,10 @@ pub fn help_runs(state: &State) -> bool {
 
 /// The actions that open the Apertrust Guide, which rest where Help cannot run
 /// ([`helps`]).
-const HELP: [ActionId; 4] = [
+const HELP: [ActionId; 6] = [
     ActionId::GUIDE,
+    ActionId::REPORT_BUG,
+    ActionId::SUGGEST_IDEA,
     ActionId::HELP,
     ActionId::SECTION_HELP,
     ActionId::LEARN,
@@ -700,6 +704,26 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: help_runs,
         emits: Emit::Intent(Intent::Help(None)),
+    },
+    // Help › Report a Bug… and Suggest an Idea…: the repository's forms, asked first as the
+    // Guide is and resting where it does (`help_runs`).
+    Action {
+        id: ActionId::REPORT_BUG,
+        message: "action-report-bug",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: help_runs,
+        emits: Emit::Intent(Intent::Feedback(Feedback::Bug)),
+    },
+    Action {
+        id: ActionId::SUGGEST_IDEA,
+        message: "action-suggest-idea",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: help_runs,
+        emits: Emit::Intent(Intent::Feedback(Feedback::Idea)),
     },
     // The Toolbar's Learn, with no default key: its panel of the Guide's main places,
     // opened or closed, each link Help's, so it rests where Help does (`help_runs`).

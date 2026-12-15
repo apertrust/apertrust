@@ -1653,6 +1653,9 @@ log-save-title = Save the Log
 
 # Help › Apertrust Guide: the Guide's start page, in the system's browser.
 action-guide = { app-name } Guide
+# Help › Report a Bug… and Suggest an Idea…: the repository's forms, in the system's browser.
+action-report-bug = Report a Bug…
+action-suggest-idea = Suggest an Idea…
 # Help: last in the browser bar's options, the Tools panel's ⋮ and the toolbar menu,
 # and the round ? at the start of Settings' and the Import sheet's footers, opening the
 # Guide's page of the place it is in.
@@ -1663,6 +1666,10 @@ action-help = { help }
 alert-help-title = Open the { app-name } Guide?
 alert-help-message = Help opens the { app-name } Guide, at { $address }, in your web browser.
 alert-help-button = Open
+# Help › Report a Bug… and Suggest an Idea…, asked as the Guide is: Open is alert-help-button.
+alert-feedback-title = Open GitHub?
+alert-report-bug-message = Report a Bug opens { app-name }’s bug report form on GitHub in your web browser, with the version, the system and the graphics card filled in.
+alert-suggest-idea-message = Suggest an Idea opens { app-name }’s idea form on GitHub in your web browser.
 # Why every Help item and button is disabled where the platform can't show the question:
 # as history-discard-no-alert.
 help-no-alert = Help asks before it first opens the { app-name } Guide online, and that question can’t be shown here yet.

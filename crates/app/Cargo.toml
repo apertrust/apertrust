@@ -38,6 +38,8 @@ chrono.workspace = true
 # and change without their types.
 toml.workspace = true
 tracing.workspace = true
+# The system's name and version, which Help › Report a Bug… fills in.
+sysinfo.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 muda.workspace = true

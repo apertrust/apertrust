@@ -574,6 +574,7 @@ pub static MENUS: [Menu; 8] = [
                 item(ActionId::SAMPLE_PHOTOS),
                 item(ActionId::SHOW_LOG),
             ],
+            &[item(ActionId::REPORT_BUG), item(ActionId::SUGGEST_IDEA)],
             &[Entry::Action(ActionId::ABOUT, Platforms::NotMac)],
         ],
     },

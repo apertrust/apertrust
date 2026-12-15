@@ -85,6 +85,7 @@ impl App {
                 self.dialogs.open_log(window, place.position, ctx);
             }
             Ask::Help(topic) => self.help(topic.as_ref(), ctx),
+            Ask::Feedback(form) => self.feedback(form, ctx),
             Ask::GetSamples => self.get_samples(ctx),
             Ask::GridOff => {
                 let session = &self.session;

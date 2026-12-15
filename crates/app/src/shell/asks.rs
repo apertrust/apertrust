@@ -23,6 +23,7 @@ use std::path::PathBuf;
 
 use apertrust_tools::help::Topic;
 
+use crate::help::Feedback;
 use crate::{Shell, rating, task};
 
 /// A request the shell makes of the app, answered once.
@@ -74,6 +75,9 @@ pub(crate) enum Ask {
     /// Help: the Apertrust Guide's page of this topic, or its start page, opened, asked
     /// first unless its address was agreed to (decision 97).
     Help(Option<Topic>),
+    /// Help › Report a Bug… or Suggest an Idea…: that issue form opened, asked first as
+    /// Help asks.
+    Feedback(Feedback),
     /// Get Sample Photos…: the sample photos' folder looked for, then opened or asked
     /// about (decision 129).
     GetSamples,
@@ -111,7 +115,7 @@ impl Ask {
     /// action that asked: Settings, View › Jobs, Export Again, a task, Next or Previous
     /// Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
     /// action, a tool's enable, a tool's auto adjust, the Toolbar's Auto adjust, Open Recent, Close, Show Log, Help,
-    /// Get Sample Photos, Grid off and the View off, Help and Grid off asked outside an
+    /// Report a Bug and Suggest an Idea, Get Sample Photos, Grid off and the View off, Help and Grid off asked outside an
     /// action, by a tool's ⋯ or Esc in Grid say, at the frame's end. At the end of the
     /// frame: Open…,
     /// else Open Folder…, the Import tool's Folder, then Locate… where no other dialog
@@ -140,13 +144,14 @@ impl Ask {
             Ask::Close => (When::AfterAction, 15),
             Ask::ShowLog => (When::AfterAction, 16),
             Ask::Help(_) => (When::AfterAction, 17),
-            Ask::GetSamples => (When::AfterAction, 18),
-            Ask::GridOff => (When::AfterAction, 19),
-            Ask::ViewOff => (When::AfterAction, 20),
-            Ask::Open => (When::FrameEnd, 21),
-            Ask::OpenFolder => (When::FrameEnd, 22),
-            Ask::ImportFolder(_) => (When::FrameEnd, 23),
-            Ask::Locate(_) => (When::FrameEnd, 24),
+            Ask::Feedback(_) => (When::AfterAction, 18),
+            Ask::GetSamples => (When::AfterAction, 19),
+            Ask::GridOff => (When::AfterAction, 20),
+            Ask::ViewOff => (When::AfterAction, 21),
+            Ask::Open => (When::FrameEnd, 22),
+            Ask::OpenFolder => (When::FrameEnd, 23),
+            Ask::ImportFolder(_) => (When::FrameEnd, 24),
+            Ask::Locate(_) => (When::FrameEnd, 25),
         }
     }
 }

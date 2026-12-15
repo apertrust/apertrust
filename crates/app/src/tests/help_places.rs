@@ -17,7 +17,6 @@
 //! Help in every place that offers it (decision 97): each opens the Apertrust Guide's page
 //! of its topic, and where the platform cannot ask first, is drawn disabled saying why.
 
-use super::help_guide::helped;
 use super::*;
 use crate::testing::help::{agreed, page};
 

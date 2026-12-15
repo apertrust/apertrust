@@ -23,7 +23,9 @@
 //! shows no alert, Help runs only where it would not ask ([`runs`], [`offered`]). A tool
 //! names its own topic (`apertrust_tools::help`); every other place offering Help is a
 //! [`Place`], and [`every_topic`] lists them all. The app's side is `App::help` and
-//! `App::help_answered`.
+//! `App::help_answered`. Help › Report a Bug… and Suggest an Idea… open the repository's
+//! issue forms by the same path ([`Feedback`]), the bug form filled in with the version,
+//! the system and the graphics card ([`Feedback::url`]).
 
 use apertrust_base::settings::Page;
 use apertrust_tools::help::Topic;
@@ -175,6 +177,70 @@ impl Place {
     }
 }
 
+/// An issue form of the repository that Help opens in the system's browser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Feedback {
+    /// Help › Report a Bug…: `bug.yml`, its `version`, `os` and `gpu` fields filled in.
+    Bug,
+    /// Help › Suggest an Idea…: `idea.yml`, nothing filled in.
+    Idea,
+}
+
+/// What Report a Bug… fills in, each by the id of its field in `bug.yml`, and nothing else.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Facts<'a> {
+    /// The version with its commit, as `--version` prints it.
+    pub version: &'a str,
+    /// The system and its version.
+    pub os: &'a str,
+    /// The engine's graphics card, its backend and driver; none where the app has none.
+    pub gpu: Option<&'a str>,
+}
+
+impl Feedback {
+    /// The form's address; for the bug form, with `facts` percent-encoded after it.
+    pub fn url(self, facts: &Facts<'_>) -> String {
+        let new = format!("{}/issues/new", apertrust_base::log::REPOSITORY);
+        match self {
+            Feedback::Idea => format!("{new}?template=idea.yml"),
+            Feedback::Bug => {
+                let mut url = format!("{new}?template=bug.yml");
+                let fields = [
+                    ("version", Some(facts.version)),
+                    ("os", Some(facts.os)),
+                    ("gpu", facts.gpu),
+                ];
+                for (id, value) in fields {
+                    if let Some(value) = value.filter(|value| !value.is_empty()) {
+                        url.push_str(&format!("&{id}={}", percent_encoded(value)));
+                    }
+                }
+                url
+            }
+        }
+    }
+}
+
+/// `text` as a query value: every byte but a letter, digit, `-`, `.`, `_` or `~` as `%XX`.
+fn percent_encoded(text: &str) -> String {
+    let mut encoded = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                encoded.push(char::from(byte));
+            }
+            _ => encoded.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    encoded
+}
+
+/// The system's name and version, `macOS 15.1`, `Windows 11 Pro`, as `sysinfo` words them;
+/// the build's own system where it cannot say.
+pub fn system() -> String {
+    sysinfo::System::long_os_version().unwrap_or_else(|_| std::env::consts::OS.to_owned())
+}
+
 /// The hidden argument that prints every topic the app opens, one a line, and opens no
 /// window, for the Apertrust Guide's checks (decision 97): `--list-help-topics`.
 pub const TOPICS_FLAG: &str = "--list-help-topics";
@@ -223,6 +289,18 @@ pub fn request(ctx: &egui::Context, address: &str) -> Request {
     args.set("address", address);
     let message = translator(ctx).text_with("alert-help-message", Some(&args));
     Request::new(tr(ctx, "alert-help-title"), message)
+        .button(tr(ctx, "alert-help-button"), Role::Default)
+        .button(tr(ctx, "alert-cancel"), Role::Cancel)
+}
+
+/// "Open GitHub?", saying which of the repository's issue forms `form` opens and, for the
+/// bug form, what it fills in: Open, the default, and Cancel, the answers as [`request`]'s.
+pub fn feedback_request(ctx: &egui::Context, form: Feedback) -> Request {
+    let message = match form {
+        Feedback::Bug => "alert-report-bug-message",
+        Feedback::Idea => "alert-suggest-idea-message",
+    };
+    Request::new(tr(ctx, "alert-feedback-title"), tr(ctx, message))
         .button(tr(ctx, "alert-help-button"), Role::Default)
         .button(tr(ctx, "alert-cancel"), Role::Cancel)
 }
@@ -417,5 +495,32 @@ mod tests {
         assert!(runs(false, Some(BASE), BASE));
         assert!(!runs(false, None, BASE));
         assert!(!runs(false, Some("http://localhost:4321"), BASE));
+    }
+
+    /// The idea form has nothing filled in; the bug form has the version, the system and
+    /// the card, each by its field's id in `bug.yml`, percent-encoded, an unknown card left
+    /// out, and nothing else.
+    #[test]
+    fn the_bug_form_holds_the_version_the_system_and_the_card_encoded_and_nothing_more() {
+        let facts = Facts {
+            version: "0.1.0+197~g9201df0",
+            os: "macOS 15.1 & more/é",
+            gpu: Some("Apple M4 (Metal, IntegratedGpu), driver 1.0"),
+        };
+        let forms = "https://github.com/apertrust/apertrust/issues/new";
+        assert_eq!(
+            Feedback::Idea.url(&facts),
+            format!("{forms}?template=idea.yml")
+        );
+        assert_eq!(
+            Feedback::Bug.url(&facts),
+            format!(
+                "{forms}?template=bug.yml&version=0.1.0%2B197~g9201df0\
+                 &os=macOS%2015.1%20%26%20more%2F%C3%A9\
+                 &gpu=Apple%20M4%20%28Metal%2C%20IntegratedGpu%29%2C%20driver%201.0"
+            )
+        );
+        let no_card = Facts { gpu: None, ..facts };
+        assert!(!Feedback::Bug.url(&no_card).contains("gpu"));
     }
 }

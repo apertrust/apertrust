@@ -83,6 +83,7 @@ use apertrust_ui::Background;
 use apertrust_ui::components::{BrowserBarAction, ToolsPanelPosition};
 use apertrust_ui::guides::{Guide, GuideFlip};
 
+use crate::help::Feedback;
 use crate::rating::Rate;
 use crate::zoom::{Direction, ZoomStep};
 
@@ -111,6 +112,10 @@ impl ActionId {
     /// The Toolbar's Learn: its panel of the Apertrust Guide's main places, opened or
     /// closed (decision 97; `learn`).
     pub const LEARN: ActionId = ActionId("learn");
+    /// Help › Report a Bug…: the repository's bug form, in the system's browser.
+    pub const REPORT_BUG: ActionId = ActionId("report-bug");
+    /// Help › Suggest an Idea…: the repository's idea form, in the system's browser.
+    pub const SUGGEST_IDEA: ActionId = ActionId("suggest-idea");
     /// Help › Show Log: the log window.
     pub const SHOW_LOG: ActionId = ActionId("show-log");
     /// View › Jobs: the jobs window.
@@ -468,6 +473,9 @@ pub enum Intent {
     /// in the system's browser, asked first unless its address was agreed to (decision 97;
     /// `help`).
     Help(Option<Topic>),
+    /// Help › Report a Bug… or Suggest an Idea…: that issue form of the repository opened
+    /// in the system's browser, asked first as Help asks (`help::Feedback`).
+    Feedback(Feedback),
     /// Learn's panel of the Apertrust Guide's main places opened, or closed where it is
     /// open (decision 97; `learn`).
     Learn,

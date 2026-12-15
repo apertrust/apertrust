@@ -18,6 +18,7 @@
 //! asked first unless its address was agreed to, and opened in the system's browser.
 
 use apertrust_tools::help::Topic;
+use apertrust_ui::alert::Request;
 use eframe::egui;
 
 use crate::{App, alerts, dialog_host, help};
@@ -28,15 +29,39 @@ impl App {
     /// the page opened on Open ([`App::help_answered`]). Nothing opens while another alert
     /// is up, or where the platform shows none, which keeps asking first.
     pub(crate) fn help(&mut self, topic: Option<&Topic>, ctx: &egui::Context) {
-        let kept = &self.shell.help;
         let version = apertrust_base::program!().version;
+        let kept = &self.shell.help;
         let url = help::Guide::new(&kept.url, version, self.shell.locale).url(topic);
+        let request = help::request(ctx, &kept.url);
+        self.open_asking(url, request, ctx);
+    }
+
+    /// Help › Report a Bug… or Suggest an Idea…: the repository's `form`, the bug form with
+    /// the version, the system and the engine's graphics card filled in, opened as Help's
+    /// pages are, asked first with a question naming GitHub unless the Guide's address was
+    /// agreed to.
+    pub(crate) fn feedback(&mut self, form: help::Feedback, ctx: &egui::Context) {
+        let os = help::system();
+        let gpu = (self.hardware.in_use.as_ref()).map(|in_use| in_use.description.as_str());
+        let facts = help::Facts {
+            version: apertrust_base::program!().version,
+            os: &os,
+            gpu,
+        };
+        let url = form.url(&facts);
+        let request = help::feedback_request(ctx, form);
+        self.open_asking(url, request, ctx);
+    }
+
+    /// Opens `url` in the system's browser at once where the person agreed to open
+    /// `help.url`, and otherwise asks first with `request`.
+    fn open_asking(&mut self, url: String, request: Request, ctx: &egui::Context) {
+        let kept = &self.shell.help;
         if !help::asks(kept.allowed.as_deref(), &kept.url) {
             self.platform.open_url(&url, ctx);
             return;
         }
         let address = kept.url.clone();
-        let request = help::request(ctx, &address);
         let purpose = alerts::Purpose::Help;
         match self.alerts.ask(&mut self.dialogs, purpose, &request, ctx) {
             dialog_host::Ask::Shown => self.help_asked = Some(help::Asked { url, address }),

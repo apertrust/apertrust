@@ -1907,6 +1907,7 @@ fn software_in_use(chosen: bool) -> hardware::InUse {
         backend: eframe::egui_wgpu::wgpu::Backend::Dx12,
         software: true,
         chosen,
+        description: String::new(),
     }
 }
 
