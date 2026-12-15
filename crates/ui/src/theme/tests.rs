@@ -778,3 +778,26 @@ fn a_mark_s_words_read_on_their_plate_over_any_photo() {
         }
     }
 }
+
+/// The focus ring is held to a control's part on the Settings header too, where the frame
+/// strip's close button draws it with no fill on Windows and Linux.
+#[test]
+fn a_focus_ring_lost_on_the_settings_header_is_named() {
+    let lost = Theme::from_toml(
+        r##"
+            extends = "dark"
+            [colors]
+            dialog_header = "#D07A3C"
+            "##,
+    )
+    .unwrap();
+    assert!(lost.check().iter().any(|issue| matches!(
+        issue,
+        Issue::Contrast {
+            token: "focus_ring",
+            against: "dialog_header",
+            minimum: CONTROL,
+            ..
+        }
+    )));
+}

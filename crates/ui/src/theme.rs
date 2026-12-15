@@ -1090,6 +1090,15 @@ impl Theme {
             ("error", c.error, "panel", c.panel, TEXT),
             ("success", c.success, "panel", c.panel, TEXT),
             ("focus_ring", c.focus_ring, "panel", c.panel, CONTROL),
+            // The frame strip's close button focused, its ring with no fill, on Windows and
+            // Linux.
+            (
+                "focus_ring",
+                c.focus_ring,
+                "dialog_header",
+                c.dialog_header,
+                CONTROL,
+            ),
             (
                 "text_on_close_hover",
                 c.text_on_close_hover,
