@@ -19,7 +19,8 @@
 //! and 137): two tabs, Tones and Zones, in photographers' words.
 //!
 //! - **Tones:** the nine bands, −8 EV to +0 EV, as sliders or as darktable's graph of them
-//!   (Show as, `show_as`), then Curve smoothing in both views.
+//!   (Show as, `show_as`), then Adjust on the photo's line, one for each view, and Curve
+//!   smoothing in both.
 //! - **Zones:** Fit zones, darktable's two wands (`fit.rs`), and Show zones, the view
 //!   `zones`; the zones' histogram strip; Zone shift; Zone spread, Preserve details
 //!   and its filter's settings as darktable's `show_guiding_controls` shows them,
@@ -48,11 +49,12 @@
 //! Its one photo mode, Adjust on the photo (decision 139), an Adjust photo mode that reads
 //! the operation's `mask_at` at the pointer's place and a fixed one and takes the scroll,
 //! is declared with its cursor, and the session reads it at its places; its scroll's write
-//! is darktable's `scrolled` ([`ProcessingTool::gesture`]); its line under the bands shows
-//! the zone read at the place shown and the curve's correction there
-//! ([`ProcessingTool::readout`]), then its button; its marks on the photo are darktable's
-//! cursor at the pointer and the fixed place's pin or range (`on_photo`); the app draws them
-//! and sends the places and the scroll (`docs/tools/tone-equalizer.md`, Adjust on the photo).
+//! is darktable's `scrolled` ([`ProcessingTool::gesture`]); its line under the bands has its
+//! button, and under the graph, before the button, the zone read at the place shown and the
+//! curve's correction there ([`ProcessingTool::readout`]); its marks on the photo are
+//! darktable's cursor at the pointer and the fixed place's pin or range (`on_photo`); the app
+//! draws them and sends the places and the scroll (`docs/tools/tone-equalizer.md`, Adjust on
+//! the photo).
 
 use apertrust_color::tone_equalizer::{self, Curve};
 use apertrust_plugin::{ImageContext, PlaceStats, ReadoutValue, Value};
@@ -254,6 +256,13 @@ const CHANGE_READOUT: ReadoutDef = ReadoutDef {
     mode: Some(ADJUST_ON_THE_PHOTO),
 };
 
+/// Adjust on the photo's button, at the end of its line in each view of the Tones tab.
+const ADJUST_BUTTON: End = End::Mode(ModeEnd {
+    id: ADJUST_ON_THE_PHOTO,
+    icon: ButtonIcon::PickPoint,
+    unported: false,
+});
+
 /// Adjust on the photo's cursor (decisions 104 and 139): its photo mode's second door, in
 /// the well's Pick group beside the pickers since it reads the photo under the pointer,
 /// after Colour balance's, with no key, as darktable's on-photo editing has none. Its icon
@@ -295,17 +304,24 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         widget: Widget::Equalizer,
                         controls: &BANDS,
                     },
-                    // Adjust on the photo's line under the bands or the graph, in both
-                    // views (decision 139): Zone and Change at the place shown, then its
-                    // button.
-                    Row::Line {
-                        start: LineStart::None,
-                        readouts: &[ZONE_READOUT, CHANGE_READOUT],
-                        end: &[End::Mode(ModeEnd {
-                            id: ADJUST_ON_THE_PHOTO,
-                            icon: ButtonIcon::PickPoint,
-                            unported: false,
-                        })],
+                    // Adjust on the photo's line under the bands or the graph (decision
+                    // 139), the button in both views and Zone and Change before it in the
+                    // graph's alone, which they report what it marks.
+                    Row::WhenView {
+                        view: OpensIn::Sliders,
+                        rows: &[Row::Line {
+                            start: LineStart::None,
+                            readouts: &[],
+                            end: &[ADJUST_BUTTON],
+                        }],
+                    },
+                    Row::WhenView {
+                        view: OpensIn::Second,
+                        rows: &[Row::Line {
+                            start: LineStart::None,
+                            readouts: &[ZONE_READOUT, CHANGE_READOUT],
+                            end: &[ADJUST_BUTTON],
+                        }],
                     },
                     Row::soft_slider(CURVE_SMOOTHING, -1.0, 1.0),
                 ],

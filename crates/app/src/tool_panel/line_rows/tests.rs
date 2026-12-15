@@ -399,7 +399,7 @@ fn tab_meets_fit_to_photo_s_picker_then_contrast() {
 /// photo mode's reading reports them while Adjust on the photo is on, each at a fixed
 /// place, so Change stays where it is as Zone's number changes; their dash while the mode
 /// is off, whatever an earlier reading said, and while it is on and nothing is read; then
-/// the mode's button, in both views.
+/// the mode's button, which the sliders' view shows alone.
 #[test]
 fn the_tone_equalizer_s_line_shows_zone_and_change_of_its_photo_mode() {
     let mode = PhotoModeRef::Tool {
@@ -426,6 +426,7 @@ fn the_tone_equalizer_s_line_shows_zone_and_change_of_its_photo_mode() {
         ]
     };
     let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    harness.state_mut().shown = apertrust_ui::components::ShownAs::Graph;
     harness.run();
     let left = |harness: &Harness<'_, _>, label: &str| harness.get_by_label(label).rect();
     // Off: the dash, whatever readings the panel was handed.
@@ -465,10 +466,12 @@ fn the_tone_equalizer_s_line_shows_zone_and_change_of_its_photo_mode() {
     harness.run();
     harness.get_by_label("Zone –");
     harness.get_by_label("Change –");
-    // The graph's view draws the line too.
-    harness.state_mut().shown = apertrust_ui::components::ShownAs::Graph;
+    // The sliders' view has the button alone.
+    harness.state_mut().shown = apertrust_ui::components::ShownAs::Sliders;
     harness.run();
-    harness.get_by_label("Zone –");
+    assert!(harness.query_by_label("Zone –").is_none());
+    assert!(harness.query_by_label("Change –").is_none());
+    harness.get_by_role_and_label(Role::Button, "Adjust on the photo");
 }
 
 /// A View end item, the Tone equalizer's Show zones: drawn disabled while its tool is off,
