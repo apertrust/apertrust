@@ -554,6 +554,15 @@ pub fn any_open(ctx: &Context) -> bool {
     drawn::with(ctx, |popups| popups.any_open())
 }
 
+/// Whether a popup is open with the pointer off it: what lies under the pointer is not the
+/// popup's, so it shows no tooltip (`docs/gui.md`, Popups), as under a native menu.
+pub fn pointer_off_open(ctx: &Context) -> bool {
+    let at = ctx.input(|i| i.pointer.hover_pos());
+    drawn::with(ctx, |popups| {
+        popups.any_open() && !at.is_some_and(|at| popups.covers(at))
+    })
+}
+
 pub fn is_open(ctx: &Context, id: Id) -> bool {
     anchor(ctx, id).is_some()
 }

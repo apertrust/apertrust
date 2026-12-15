@@ -22,7 +22,7 @@
 use apertrust_ui::components::{Choice, ChoiceAction, ChoiceStyle};
 use apertrust_ui::fonts::SEMIBOLD;
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Builtin, Theme, install};
+use apertrust_ui::{Builtin, Theme, Tip as _, install};
 use egui::accesskit::Role;
 use egui::{Color32, Event, FontFamily, Key, vec2};
 use egui_kittest::Harness;
@@ -806,4 +806,69 @@ fn a_refused_text_draws_the_value_in_its_error_state_while_the_row_has_the_focus
     // Away from the row, the value is plain again.
     key(&mut harness, Key::Escape);
     assert_eq!(parts(&harness, "Daylight")[0].2, text);
+}
+
+/// While the list is open, only its own options show tooltips: a button outside it shows
+/// none under the pointer, but keeps its words for screen readers, and shows it again once
+/// the list closes (`docs/gui.md`, Popups).
+#[test]
+fn while_the_list_is_open_no_control_outside_it_shows_a_tooltip() {
+    const ELSEWHERE: &str = "Elsewhere";
+    const ITS_TIP: &str = "A control above the row";
+    let mut harness = harness()
+        .with_size(vec2(400.0, 260.0))
+        .with_step_dt(1.0 / 60.0)
+        .with_context_setup(|ctx| {
+            install(ctx, Theme::default());
+            ctx.global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
+        })
+        .build_ui_state(
+            |ui, selected: &mut usize| {
+                ui.button(ELSEWHERE).tip(ITS_TIP);
+                let choice = Choice::new("Illuminant", &OPTIONS, *selected)
+                    .name(ROW)
+                    .disabled_options(&[2], "Coming in a later version");
+                if let Some(ChoiceAction::Set(i)) = choice.show(ui) {
+                    *selected = i;
+                }
+            },
+            0,
+        );
+    harness.run();
+    let hover = |harness: &mut Harness<'_, usize>, label: &str| {
+        harness.get_by_label(label).hover();
+        harness.run();
+        harness.run();
+    };
+    let tip_shown = |harness: &Harness<'_, usize>, tip: &str| harness.query_by_label(tip).is_some();
+    hover(&mut harness, ELSEWHERE);
+    assert!(tip_shown(&harness, ITS_TIP), "before the list opens");
+
+    harness.get_by_role_and_label(Role::ComboBox, ROW).click();
+    harness.run();
+    assert!(
+        harness.query_by_role(Role::Menu).is_some(),
+        "the list opens"
+    );
+    hover(&mut harness, ELSEWHERE);
+    assert!(!tip_shown(&harness, ITS_TIP), "outside the open list");
+    let button = harness.get_by_role_and_label(Role::Button, ELSEWHERE);
+    assert_eq!(
+        button.accesskit_node().description().as_deref(),
+        Some(ITS_TIP)
+    );
+    hover(&mut harness, OPTIONS[2]);
+    assert!(
+        tip_shown(&harness, "Coming in a later version"),
+        "its own option's"
+    );
+
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(
+        harness.query_by_role(Role::Menu).is_none(),
+        "the list closes"
+    );
+    hover(&mut harness, ELSEWHERE);
+    assert!(tip_shown(&harness, ITS_TIP), "once the list closes");
 }

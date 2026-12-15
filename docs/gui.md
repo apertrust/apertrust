@@ -1612,6 +1612,7 @@ Context menus are built as a pull-down at the pointer, or under the control from
 - **A native popup is a plain list:** items of text, enabled or not, a check mark when one is on or chosen, an action's shortcut from the keymap, separators and submenus. Anything else is drawn, a list whose items carry a second line among it (`Item::detail`, a path row's ⌄ naming each choice's pattern under its name) or an accessible name of their own (`Item::accessible_name`, the Import tool's folder open now saying it empties Subfolder).
 - **Hover previews stay drawn,** on the Mac too: the quality bar's "preview on hover" needs the photo to repaint while the pointer moves over the items, and the item under the pointer reported, which a native menu does not give winit.
 - **Words** are the component's translated messages, so a popup opened after a language switch speaks the new language.
+- **Only the popup shows tooltips while it is open:** its own items' show on hover, as a Colour style option's does, but no control outside it shows one until it closes, as under a native menu, for every kind, a drop-down, a pull-down and the slider popup (`popup::pointer_off_open`, read by every tooltip through `Tip`). Screen readers keep each control's words.
 
 ```mermaid
 sequenceDiagram
@@ -1644,7 +1645,7 @@ sequenceDiagram
   - `popup::open(ctx, id, Request)` opens a request under an id the caller chooses, in place of any open under it, and takes the focus;
   - `popup::show` draws every open popup and takes the pointer. The app calls it once a frame, on every platform (the plugin cannot draw: egui deadlocks in a debug build on a widget under the pointer drawn while a plugin runs). A second call in a pass does nothing, so a component that opens a popup may call it to have it drawn and answered in the pass it opens in: `Choice` does, so a window that draws one, as a dialog's own context does, needs no call of its own;
   - `popup::answer` gives `Chosen(id)` or `Dismissed` on the frame it arrives, once, gone once read;
-  - `close`, `is_open` and `anchor` serve the control the popup hangs from.
+  - `close`, `is_open` and `anchor` serve the control the popup hangs from, and `pointer_off_open` tells the tooltips a popup is open with the pointer off it.
 
   A popup the last pass neither opened nor drew closes, answering `Dismissed`, and takes no keys.
 - **A `Request`** holds:

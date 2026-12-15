@@ -18,7 +18,9 @@
 //! Standard it is egui's, shown on hover. In Touch mode no hover shows one (decision 94;
 //! `docs/gui.md`, Touch mode's tooltips): a long press nothing else takes, or a tap on a
 //! disabled control, holds it, shown above the finger until the next touch
-//! ([`crate::touch`]). Screen readers hear it alike in either mode.
+//! ([`crate::touch`]). Screen readers hear it alike in either mode. While a popup is open,
+//! only the popup's own items show their tooltips: under the pointer off it, none shows
+//! ([`crate::popup::pointer_off_open`]).
 
 use egui::{Align2, Context, Id, Order, Pos2, Response, Ui, WidgetText, vec2};
 
@@ -51,6 +53,10 @@ pub trait Tip: Sized {
 )]
 impl Tip for Response {
     fn tip(self, text: impl Into<WidgetText>) -> Self {
+        if quiet(&self) {
+            describe(&self, text.into().text());
+            return self;
+        }
         if crate::mode(&self.ctx) == Mode::Standard {
             return self.on_hover_text(text);
         }
@@ -61,6 +67,9 @@ impl Tip for Response {
     }
 
     fn disabled_tip(self, text: impl Into<WidgetText>) -> Self {
+        if quiet(&self) {
+            return self;
+        }
         if crate::mode(&self.ctx) == Mode::Standard {
             return self.on_disabled_hover_text(text);
         }
@@ -72,6 +81,9 @@ impl Tip for Response {
     }
 
     fn tip_ui(self, add: impl FnOnce(&mut Ui)) -> Self {
+        if quiet(&self) {
+            return self;
+        }
         if crate::mode(&self.ctx) == Mode::Standard {
             return self.on_hover_ui(add);
         }
@@ -80,11 +92,21 @@ impl Tip for Response {
     }
 
     fn tip_at_pointer(self, text: impl Into<WidgetText>) -> Self {
+        if quiet(&self) {
+            describe(&self, text.into().text());
+            return self;
+        }
         if crate::mode(&self.ctx) == Mode::Standard {
             return self.on_hover_text_at_pointer(text);
         }
         self.tip(text)
     }
+}
+
+/// Whether `response` shows no tooltip now, its words still its description: in Standard,
+/// where a popup is open and the pointer is off it. In Touch mode no hover shows one.
+fn quiet(response: &Response) -> bool {
+    crate::mode(&response.ctx) == Mode::Standard && crate::popup::pointer_off_open(&response.ctx)
 }
 
 /// Offers `response`'s tooltip of `rank` and, while it is the one held, shows it above the
