@@ -198,10 +198,10 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 4. The reference: Picker target's Reference, kept across photos, with its own picker.
   - [x] 5. The two warnings.
   - [x] 6. Checked against the wireframe's board in every variant.
-- [x] The Tone equalizer's page as redesigned, Tones and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 137; [tools/tone-equalizer.md](tools/tone-equalizer.md#the-page)), one pull request each:
+- [x] The Tone equalizer's page as redesigned, the bands and the Zones group, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 137; [tools/tone-equalizer.md](tools/tone-equalizer.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
-  - [x] 2. The page: Tones and Zones, the rows moved, renamed and shown as darktable shows them, the ids renamed (decision 136), the words in the four languages; the Show as switch, the Tones tab its first user.
-  - [x] 3. The zones' histogram, the `mask_histogram` readout (decision 19), on the Tones graph and the Zones strip with the warnings.
+  - [x] 2. The page: the bands and the Zones group, the rows moved, renamed and shown as darktable shows them, the ids renamed (decision 136), the words in the four languages; the Show as switch, the page its first user.
+  - [x] 3. The zones' histogram, the `mask_histogram` readout (decision 19), on the bands' graph and the Zones strip with the warnings.
   - [x] 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
   - [x] 5. Show zones, the `View` end item and the Viewer's view of the zones.
   - [x] 6. Adjust on the photo: the pointer's zone, a scroll raising or lowering the tones under it, a fixed tone and ↑ ↓, an Adjust photo mode that reads (decisions 124 and 139).

@@ -517,11 +517,11 @@ The operation renders darktable's curve, its ripple at zero bands included (deci
 
 ## Tool binding notes
 
-**In the first pass** (decision 2) the tone equalizer is darktable's module, Tone equalizer, a darktable tool with a page of Apertrust's own, Tones and Zones (decision 137; `docs/tools/tone-equalizer.md`, The page), with no Advanced controls toggle (decision 29):
+**In the first pass** (decision 2) the tone equalizer is darktable's module, Tone equalizer, a darktable tool with a page of Apertrust's own, the bands and the Zones group (decision 137; `docs/tools/tone-equalizer.md`, The page), with no Advanced controls toggle (decision 29):
 
-- the nine bands and curve smoothing on Tones;
-- the mask exposure and contrast compensations (Zone shift and Zone spread), preserve details, the luminance estimator (Brightness from), filter diffusion, smoothing diameter, edges refinement and mask quantization (Smoothing passes, Smoothing size, Follow edges and Zone steps) on Zones, each owned by it;
-- darktable's band graph, a lossless view of the bands, the Tones tab's second view (decision 2; `docs/tools/README.md`, Lossless views).
+- the nine bands and curve smoothing on the page;
+- the mask exposure and contrast compensations (Zone shift and Zone spread), preserve details, the luminance estimator (Brightness from), filter diffusion, smoothing diameter, edges refinement and mask quantization (Smoothing passes, Smoothing size, Follow edges and Zone steps) in the Zones group, each owned by it;
+- darktable's band graph, a lossless view of the bands, the page's second view (decision 2; `docs/tools/README.md`, Lossless views).
 
 The tool is darktable's whole tone equalizer, so the guided filters join it with their port (Planned).
 

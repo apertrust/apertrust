@@ -31,7 +31,7 @@ The wireframe's board for AgX draws a page that answers them. Taking it gives Ag
 
 Fit to photo, Contrast, the points and the roll-offs are on Tones' first view, with no group to open, and Colour style is first on Colours. Saturation and Keep hues sit in Look with darktable's look section, of which they are part. Each tab has its everyday rows open; Tones has two closed groups named for what they hold.
 
-**The two tabs are Dynamic range's for every method:** Sigmoid's page has the same two ([0146](0146-sigmoids-page-tones-and-colours.md)), so a switch of method reads the same and keeps the tab selected. Tones holds the tonal job, as the Tone equalizer's first tab does; Colours the colour handling, in plain words where darktable says "primaries", as decision [0142](0142-dynamic-range-one-tool-with-a-method-row.md) names the tool for its job. Each tab's tooltip says what it holds, then darktable's word: settings for Tones, primaries for Colours.
+**The two tabs are Dynamic range's for every method:** Sigmoid's page has the same two ([0146](0146-sigmoids-page-tones-and-colours.md)), so a switch of method reads the same and keeps the tab selected. Tones holds the tonal job, as the Tone equalizer's bands do; Colours the colour handling, in plain words where darktable says "primaries", as decision [0142](0142-dynamic-range-one-tool-with-a-method-row.md) names the tool for its job. Each tab's tooltip says what it holds, then darktable's word: settings for Tones, primaries for Colours.
 
 **Tones,** top to bottom:
 
