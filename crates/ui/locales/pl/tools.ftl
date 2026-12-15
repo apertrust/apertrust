@@ -349,6 +349,60 @@ tool-tone_mapping-control-agx_base_primaries-option-display_p3 = Display P3
 tool-tone_mapping-control-agx_base_primaries-option-adobe_rgb = Adobe RGB (kompatybilny)
 tool-tone_mapping-control-agx_base_primaries-option-srgb = sRGB
 
+# Metoda Sigmoid (decyzja 146, docs/tools/sigmoid.md): jedna strona, jej słowa to słowa AgX
+# tam, gdzie znaczą to samo; słowo darktable z pl.po w każdej podpowiedzi.
+tool-tone_mapping-collapsible-sigmoid_per_colour = Dla każdego koloru
+tool-tone_mapping-collapsible-sigmoid_output = Wyjście
+tool-tone_mapping-control-sigmoid_contrast-label = Kontrast
+tool-tone_mapping-control-sigmoid_contrast-full = Kontrast
+tool-tone_mapping-control-sigmoid_contrast-promise = Nachylenie krzywej wokół średniej szarości; wyższe wartości wcześniej ściskają światła i cienie (darktable: kontrast).
+tool-tone_mapping-control-sigmoid_contrast_balance-label = Balans kontrastu
+tool-tone_mapping-control-sigmoid_contrast_balance-full = Balans kontrastu
+tool-tone_mapping-control-sigmoid_contrast_balance-promise = Przesuwa kontrast w stronę świateł (+) lub cieni (−); na drugim końcu staje się łagodniejszy (darktable: nachylenie).
+tool-tone_mapping-control-sigmoid_bright_colours-label = Jasne kolory
+tool-tone_mapping-control-sigmoid_bright_colours-full = Jasne kolory
+tool-tone_mapping-control-sigmoid_bright_colours-promise = Jak najjaśniejsze kolory dochodzą do bieli: „Wyblaknięcie do bieli” pozwala im blednąć w miarę rozjaśniania, każdy kanał na własnej krzywej; „Zachowaj kolor” zachowuje ich kolor, krzywa na ich jasności (darktable: przetwarzanie koloru, na kanał lub proporcje czerwony/zielony/niebieski).
+tool-tone_mapping-control-sigmoid_bright_colours-option-fade_to_white = Wyblaknięcie do bieli
+tool-tone_mapping-control-sigmoid_bright_colours-option-keep_colour = Zachowaj kolor
+tool-tone_mapping-control-sigmoid_keep_hues-label = Zachowaj odcienie
+tool-tone_mapping-control-sigmoid_keep_hues-full = Zachowaj odcienie
+tool-tone_mapping-control-sigmoid_keep_hues-promise = Zwiększ, aby przyciągnąć barwy bliżej oryginalnych tam, gdzie „Wyblaknięcie do bieli” je wykrzywia (darktable: ochrona odcieni).
+tool-tone_mapping-control-sigmoid_red_fade-label = Wygaszenie czerwieni
+tool-tone_mapping-control-sigmoid_red_fade-full = Wygaszenie czerwieni
+tool-tone_mapping-control-sigmoid_red_fade-promise = Zwiększ, aby szybciej zmniejszyć nasycenie czerwieni w światłach (darktable: tłumienie czerwieni).
+tool-tone_mapping-control-sigmoid_red_hue_shift-label = Przesunięcie odcienia czerwieni
+tool-tone_mapping-control-sigmoid_red_hue_shift-full = Przesunięcie odcienia czerwieni
+tool-tone_mapping-control-sigmoid_red_hue_shift-promise = Przesuwa czerwień w stronę żółtego (+) lub magenty (−) (darktable: obrót czerwieni).
+tool-tone_mapping-control-sigmoid_green_fade-label = Wygaszenie zieleni
+tool-tone_mapping-control-sigmoid_green_fade-full = Wygaszenie zieleni
+tool-tone_mapping-control-sigmoid_green_fade-promise = Zwiększ, aby szybciej zmniejszyć nasycenie zieleni w światłach (darktable: tłumienie zieleni).
+tool-tone_mapping-control-sigmoid_green_hue_shift-label = Przesunięcie odcienia zieleni
+tool-tone_mapping-control-sigmoid_green_hue_shift-full = Przesunięcie odcienia zieleni
+tool-tone_mapping-control-sigmoid_green_hue_shift-promise = Przesuwa zieleń w stronę cyjanu (+) lub żółtego (−) (darktable: obrót zieleni).
+tool-tone_mapping-control-sigmoid_blue_fade-label = Wygaszenie niebieskiego
+tool-tone_mapping-control-sigmoid_blue_fade-full = Wygaszenie niebieskiego
+tool-tone_mapping-control-sigmoid_blue_fade-promise = Zwiększ, aby szybciej zmniejszyć nasycenie niebieskiego w światłach (darktable: tłumienie niebieskiego).
+tool-tone_mapping-control-sigmoid_blue_hue_shift-label = Przesunięcie odcienia niebieskiego
+tool-tone_mapping-control-sigmoid_blue_hue_shift-full = Przesunięcie odcienia niebieskiego
+tool-tone_mapping-control-sigmoid_blue_hue_shift-promise = Przesuwa niebieski w stronę magenty (+) lub cyjanu (−) (darktable: obrót niebieskiego).
+tool-tone_mapping-control-sigmoid_restore-label = Przywrócenie
+tool-tone_mapping-control-sigmoid_restore-full = Przywrócenie
+tool-tone_mapping-control-sigmoid_restore-promise = Przywraca po krzywej część czystości barwy, którą zabrały wygaszenia (darktable: odzyskaj czystość barwy).
+tool-tone_mapping-control-sigmoid_base_primaries-label = Barwy podstawowe
+tool-tone_mapping-control-sigmoid_base_primaries-full = Barwy podstawowe
+tool-tone_mapping-control-sigmoid_base_primaries-promise = Barwy podstawowe przestrzeni kolorów, na których opierają się powyższe ustawienia. Profil roboczy używa profilu ustawionego w narzędziu Wejściowy profil koloru (darktable: barwy podstawowe).
+tool-tone_mapping-control-sigmoid_base_primaries-option-working_profile = Profil roboczy
+tool-tone_mapping-control-sigmoid_base_primaries-option-rec2020 = Rec2020
+tool-tone_mapping-control-sigmoid_base_primaries-option-display_p3 = Display P3
+tool-tone_mapping-control-sigmoid_base_primaries-option-adobe_rgb = Adobe RGB (kompatybilny)
+tool-tone_mapping-control-sigmoid_base_primaries-option-srgb = sRGB
+tool-tone_mapping-control-sigmoid_output_white-label = Biel wyjściowa
+tool-tone_mapping-control-sigmoid_output_white-full = Biel wyjściowa
+tool-tone_mapping-control-sigmoid_output_white-promise = Najjaśniejszy punkt, do którego sięga krzywa, jako część bieli ekranu; ponad 100 % dla ekranu HDR (darktable: wzór bieli).
+tool-tone_mapping-control-sigmoid_output_black-label = Czerń wyjściowa
+tool-tone_mapping-control-sigmoid_output_black-full = Czerń wyjściowa
+tool-tone_mapping-control-sigmoid_output_black-promise = Najciemniejszy punkt, do którego sięga krzywa, jako część bieli ekranu. Zwiększ dla wyblakłego wyglądu (darktable: wzór czerni).
+
 ## Wejściowy profil koloru (docs/tools/input-colour-profile.md): słowa darktable z pl.po;
 ## obietnice dwóch profili i opis to szkice Apertrust.
 

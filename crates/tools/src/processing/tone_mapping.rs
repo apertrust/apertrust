@@ -101,6 +101,8 @@ pub struct ToneMapping;
 mod colour_style;
 use colour_style::COLOUR_STYLE;
 
+pub mod sigmoid;
+
 /// The tool's id.
 const TONE_MAPPING: &str = "tone_mapping";
 
