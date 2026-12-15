@@ -796,8 +796,17 @@ pub(super) fn action_item(
     }
     if let Some(why) = actions::why_unavailable(id, state) {
         item = item.tip(tip_words(why, tr));
+    } else if let Some(about) = about(id) {
+        item = item.tip(tr.text(about));
     }
     Some(item)
+}
+
+/// The message id of what a pointer resting on `id`'s item is told while it can run, for an
+/// item whose words alone do not say what it does: Out of gamut's, what it marks and what
+/// brings those colours in.
+fn about(id: ActionId) -> Option<&'static str> {
+    (id == ActionId::CLIPPING_GAMUT).then_some("action-clipping-gamut-tip")
 }
 
 /// The words of `tip`, a message id saying why an action cannot run, for a menu item's tip

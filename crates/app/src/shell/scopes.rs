@@ -45,23 +45,30 @@ impl Shell {
         }
     }
 
-    /// Turns the photo's clipping overlays on or off as Clipping Warnings or one of its two
-    /// alone asks: both on, or both off where both are on; or one flipped. Applied as the
-    /// Scopes' corner toggles' changes are, so they are kept alike, whether the section is
-    /// shown or not.
+    /// Turns the photo's clipping overlays on or off as Clipping Warnings or one of its three
+    /// alone asks: all three on, or all three off where all three are on; or one flipped.
+    /// Applied as the Scopes' corner toggles' changes are, so they are kept alike, whether
+    /// the section is shown or not.
     pub(crate) fn warn_clipping(&mut self, which: ClipWarning) {
-        let (highlights, shadows) = (self.scopes.highlight_clipping, self.scopes.shadow_clipping);
-        let (highlights, shadows) = match which {
-            ClipWarning::Both => {
-                let on = !(highlights && shadows);
-                (on, on)
+        let view = self.scopes;
+        let (highlights, shadows, gamut) = (
+            view.highlight_clipping,
+            view.shadow_clipping,
+            view.gamut_clipping,
+        );
+        let (highlights, shadows, gamut) = match which {
+            ClipWarning::All => {
+                let on = !(highlights && shadows && gamut);
+                (on, on, on)
             }
-            ClipWarning::Highlights => (!highlights, shadows),
-            ClipWarning::Shadows => (highlights, !shadows),
+            ClipWarning::Highlights => (!highlights, shadows, gamut),
+            ClipWarning::Shadows => (highlights, !shadows, gamut),
+            ClipWarning::Gamut => (highlights, shadows, !gamut),
         };
         for action in [
             HistogramAction::HighlightClipping(highlights),
             HistogramAction::ShadowClipping(shadows),
+            HistogramAction::GamutClipping(gamut),
         ] {
             self.scopes_change(scopes::Change::View(action));
         }

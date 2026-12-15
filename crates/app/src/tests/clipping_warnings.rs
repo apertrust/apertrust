@@ -23,10 +23,14 @@ use super::*;
 use crate::testing::actions::registry;
 use egui::accesskit::HasPopup;
 
-/// Whether the photo's highlight and shadow clipping overlays are on.
-fn overlays(harness: &Harness<'_, Bench>) -> (bool, bool) {
+/// Whether the photo's highlight, shadow and out of gamut clipping overlays are on.
+fn overlays(harness: &Harness<'_, Bench>) -> (bool, bool, bool) {
     let view = harness.state().shell.scopes;
-    (view.highlight_clipping, view.shadow_clipping)
+    (
+        view.highlight_clipping,
+        view.shadow_clipping,
+        view.gamut_clipping,
+    )
 }
 
 /// Whether `id` is shown checked, as the menus and the Toolbar draw it.
@@ -42,27 +46,48 @@ fn press_j(harness: &mut Harness<'_, Bench>) {
     harness.run();
 }
 
-/// J turns both overlays on, checking Clipping Warnings, and again both off; with one on
-/// alone, as the Scopes' corner toggle turns it, it turns both on.
+/// J turns all three overlays on, checking Clipping Warnings, and again all three off.
 #[test]
-fn j_turns_both_clipping_overlays_on_then_both_off() {
+fn j_turns_all_three_clipping_overlays_on_then_all_three_off() {
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
-    assert_eq!(overlays(&harness), (false, false));
+    assert_eq!(overlays(&harness), (false, false, false));
     assert_eq!(checked(&harness, ActionId::CLIPPING), Some(false));
     press_j(&mut harness);
-    assert_eq!(overlays(&harness), (true, true));
+    assert_eq!(overlays(&harness), (true, true, true));
     assert_eq!(checked(&harness, ActionId::CLIPPING), Some(true));
     press_j(&mut harness);
-    assert_eq!(overlays(&harness), (false, false));
+    assert_eq!(overlays(&harness), (false, false, false));
     assert_eq!(checked(&harness, ActionId::CLIPPING), Some(false));
-    // One on alone is not both: unchecked, and J turns both on.
+}
+
+/// With any one overlay off, Clipping Warnings is unchecked and J turns all three on: the
+/// shadows on alone, as the Scopes' corner toggle turns them, and each of the three off with
+/// the other two on.
+#[test]
+fn with_one_overlay_off_clipping_warnings_is_unchecked_and_j_turns_all_three_on() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
     harness.get_by_label("Show shadow clipping").click();
     harness.run();
-    assert_eq!(overlays(&harness), (false, true));
+    assert_eq!(overlays(&harness), (false, true, false));
     assert_eq!(checked(&harness, ActionId::CLIPPING), Some(false));
     press_j(&mut harness);
-    assert_eq!(overlays(&harness), (true, true));
+    assert_eq!(overlays(&harness), (true, true, true));
+    assert_eq!(checked(&harness, ActionId::CLIPPING), Some(true));
+    for off in 0..3 {
+        let scopes = &mut harness.state_mut().shell.scopes;
+        let mut on = [true; 3];
+        on[off] = false;
+        scopes.highlight_clipping = on[0];
+        scopes.shadow_clipping = on[1];
+        scopes.gamut_clipping = on[2];
+        harness.run();
+        assert_eq!(checked(&harness, ActionId::CLIPPING), Some(false), "{on:?}");
+        press_j(&mut harness);
+        assert_eq!(overlays(&harness), (true, true, true), "{on:?}");
+        assert_eq!(checked(&harness, ActionId::CLIPPING), Some(true), "{on:?}");
+    }
 }
 
 /// With no photo live, J does nothing and Clipping Warnings cannot run.
@@ -75,7 +100,7 @@ fn j_leaves_the_overlays_with_no_photo() {
     let action = registry().action(ActionId::CLIPPING).expect("clipping");
     assert!(!action.enabled(&state));
     press_j(&mut harness);
-    assert_eq!(overlays(&harness), (false, false));
+    assert_eq!(overlays(&harness), (false, false, false));
 }
 
 /// Clipping Warnings works whether the Scopes section is shown or not: from the Photos
@@ -88,17 +113,18 @@ fn j_turns_the_overlays_on_with_the_scopes_out_of_sight() {
     assert_eq!(harness.state().shell.workspace.panel_tab, PHOTOS);
     assert!(harness.query_by_label("Show shadow clipping").is_none());
     press_j(&mut harness);
-    assert_eq!(overlays(&harness), (true, true));
+    assert_eq!(overlays(&harness), (true, true, true));
 }
 
 /// Each overlay's own action, here on a key a person gave it, flips its overlay alone,
-/// checked by it, Clipping Warnings checked only once both are on.
+/// checked by it, Clipping Warnings checked only once all three are on.
 #[test]
 fn each_overlay_s_own_action_flips_only_its_overlay() {
     let settings = Settings {
         keys: BTreeMap::from([
             ("clipping-highlights".to_owned(), vec!["Shift+J".to_owned()]),
             ("clipping-shadows".to_owned(), vec!["Ctrl+J".to_owned()]),
+            ("clipping-gamut".to_owned(), vec!["Ctrl+Shift+Y".to_owned()]),
         ]),
         ..Settings::default()
     };
@@ -112,24 +138,40 @@ fn each_overlay_s_own_action_flips_only_its_overlay() {
         harness.key_press_modifiers(Modifiers::COMMAND, Key::J);
         harness.run();
     };
+    let gamut = |harness: &mut Harness<'_, Bench>| {
+        harness.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Y);
+        harness.run();
+    };
     let checks = |harness: &Harness<'_, Bench>| {
         [
             ActionId::CLIPPING,
             ActionId::CLIPPING_HIGHLIGHTS,
             ActionId::CLIPPING_SHADOWS,
+            ActionId::CLIPPING_GAMUT,
         ]
         .map(|id| checked(harness, id))
     };
     highlights(&mut harness);
-    assert_eq!(overlays(&harness), (true, false));
-    assert_eq!(checks(&harness), [Some(false), Some(true), Some(false)]);
+    assert_eq!(overlays(&harness), (true, false, false));
+    assert_eq!(
+        checks(&harness),
+        [Some(false), Some(true), Some(false), Some(false)]
+    );
     shadows(&mut harness);
-    assert_eq!(overlays(&harness), (true, true));
-    assert_eq!(checks(&harness), [Some(true), Some(true), Some(true)]);
+    assert_eq!(overlays(&harness), (true, true, false));
+    assert_eq!(
+        checks(&harness),
+        [Some(false), Some(true), Some(true), Some(false)]
+    );
+    gamut(&mut harness);
+    assert_eq!(overlays(&harness), (true, true, true));
+    assert_eq!(checks(&harness), [Some(true); 4]);
     highlights(&mut harness);
-    assert_eq!(overlays(&harness), (false, true));
+    assert_eq!(overlays(&harness), (false, true, true));
     shadows(&mut harness);
-    assert_eq!(overlays(&harness), (false, false));
+    assert_eq!(overlays(&harness), (false, false, true));
+    gamut(&mut harness);
+    assert_eq!(overlays(&harness), (false, false, false));
 }
 
 /// A J typed in a text field is typing: Find Tool…'s field focused, the overlays stay off;
@@ -152,12 +194,12 @@ fn j_typed_in_a_text_field_leaves_the_overlays() {
     let events = &mut harness.input_mut().events;
     events.extend([key(true), egui::Event::Text("j".to_owned()), key(false)]);
     harness.run();
-    assert_eq!(overlays(&harness), (false, false));
+    assert_eq!(overlays(&harness), (false, false, false));
     // Closed, the field lets J go.
     harness.key_press(Key::Escape);
     harness.run();
     press_j(&mut harness);
-    assert_eq!(overlays(&harness), (true, true));
+    assert_eq!(overlays(&harness), (true, true, true));
 }
 
 /// What the actions turn on is kept under `[scopes]` as the corner toggles' changes are,
@@ -173,9 +215,10 @@ fn the_overlays_j_turns_on_are_kept_under_scopes() {
     let scopes = text.split("[scopes]").nth(1).expect("[scopes]");
     assert!(scopes.contains("shadow_clipping = true"), "{text}");
     assert!(scopes.contains("highlight_clipping = true"), "{text}");
+    assert!(scopes.contains("gamut_clipping = true"), "{text}");
     drop(harness);
     let harness = kept_bench(&folder);
-    assert_eq!(overlays(&harness), (true, true));
+    assert_eq!(overlays(&harness), (true, true, true));
 }
 
 /// Clipping warnings placed after Guides in the Toolbar, as a person may: it is out of the
@@ -240,38 +283,42 @@ fn the_default_toolbar_leaves_clipping_warnings_out_but_it_can_be_placed() {
     assert!(face.right() < rect("Copy edit").left());
 }
 
-/// The face is a toggle pressed only while both overlays are on, one alone leaving it
-/// unpressed; its press turns both on, and off again.
+/// The face is a toggle pressed only while all three overlays are on, one alone leaving it
+/// unpressed; its press turns all three on, and off again.
 #[test]
-fn the_toolbar_s_clipping_warnings_is_pressed_only_with_both_overlays_on() {
+fn the_toolbar_s_clipping_warnings_is_pressed_only_with_all_three_overlays_on() {
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
     placed(&mut harness);
     assert_eq!(face(&harness), (false, Some(Toggled::False)));
     harness.get_by_label("Show shadow clipping").click();
     harness.run();
-    assert_eq!(overlays(&harness), (false, true));
+    assert_eq!(overlays(&harness), (false, true, false));
     assert_eq!(face(&harness), (false, Some(Toggled::False)));
     harness.get_by_role_and_label(Role::Button, FACE).click();
     harness.run();
-    assert_eq!(overlays(&harness), (true, true));
+    assert_eq!(overlays(&harness), (true, true, true));
     harness.run();
     assert_eq!(face(&harness), (false, Some(Toggled::True)));
     harness.get_by_role_and_label(Role::Button, FACE).click();
     harness.run();
-    assert_eq!(overlays(&harness), (false, false));
+    assert_eq!(overlays(&harness), (false, false, false));
     assert!(!list_open(&harness), "the face opens no list");
 }
 
-/// The chevron's list holds Highlights and Shadows, each checked while its overlay is on,
-/// and a choice flips that overlay alone.
+/// The chevron's list holds Highlights, Shadows and Out of gamut, each checked while its
+/// overlay is on, and a choice flips that overlay alone.
 #[test]
 fn the_chevron_s_list_checks_each_overlay_and_sets_it() {
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
     placed(&mut harness);
     let check = |on: bool| Some(if on { Toggled::True } else { Toggled::False });
-    for (chosen, after) in [("Highlights", (true, false)), ("Shadows", (true, true))] {
+    for (chosen, after) in [
+        ("Highlights", (true, false, false)),
+        ("Shadows", (true, true, false)),
+        ("Out of gamut", (true, true, true)),
+    ] {
         let before = overlays(&harness);
         let chevron = harness.get_by_role_and_label(Role::Button, CHEVRON);
         assert_eq!(chevron.accesskit_node().has_popup(), Some(HasPopup::Menu));
@@ -281,6 +328,7 @@ fn the_chevron_s_list_checks_each_overlay_and_sets_it() {
         let expected = [
             ("Highlights".to_owned(), check(before.0)),
             ("Shadows".to_owned(), check(before.1)),
+            ("Out of gamut".to_owned(), check(before.2)),
         ];
         assert_eq!(items(&harness), expected, "{chosen}");
         harness
@@ -327,7 +375,11 @@ fn the_keys_open_the_chevron_s_list() {
     harness.key_press(Key::Enter);
     harness.run();
     assert!(list_open(&harness));
-    assert_eq!(overlays(&harness), (false, false), "nothing chosen yet");
+    assert_eq!(
+        overlays(&harness),
+        (false, false, false),
+        "nothing chosen yet"
+    );
 }
 
 /// In Touch mode a tap on the chevron opens the list, and a tap on Highlights turns that
@@ -355,5 +407,5 @@ fn a_tap_opens_the_chevron_s_list_in_touch_mode() {
         .rect()
         .center();
     tap(&mut harness, at);
-    assert_eq!(overlays(&harness), (true, false));
+    assert_eq!(overlays(&harness), (true, false, false));
 }

@@ -68,7 +68,11 @@ pub struct ActionList {
 /// overlay on or off alone.
 pub static ACTION_LISTS: [ActionList; 1] = [ActionList {
     action: ActionId::CLIPPING,
-    items: &[ActionId::CLIPPING_HIGHLIGHTS, ActionId::CLIPPING_SHADOWS],
+    items: &[
+        ActionId::CLIPPING_HIGHLIGHTS,
+        ActionId::CLIPPING_SHADOWS,
+        ActionId::CLIPPING_GAMUT,
+    ],
     name: "toolbar-clipping-options",
 }];
 
@@ -148,8 +152,8 @@ pub enum OverlayLine {
 }
 
 /// The Overlays list's lines: Guides first, used most, with its type and flip under it;
-/// then Clipping warnings, both overlays at once, with each alone under it.
-pub static OVERLAYS_LIST: [OverlayLine; 7] = [
+/// then Clipping warnings, all three overlays at once, with each alone under it.
+pub static OVERLAYS_LIST: [OverlayLine; 8] = [
     OverlayLine::Item(ActionId::GUIDES, 0),
     OverlayLine::Choice {
         message: "overlays-type",
@@ -167,6 +171,7 @@ pub static OVERLAYS_LIST: [OverlayLine; 7] = [
     OverlayLine::Item(ActionId::CLIPPING, 0),
     OverlayLine::Item(ActionId::CLIPPING_HIGHLIGHTS, 1),
     OverlayLine::Item(ActionId::CLIPPING_SHADOWS, 1),
+    OverlayLine::Item(ActionId::CLIPPING_GAMUT, 1),
 ];
 
 /// The viewer bar's Overlays list ([`OVERLAYS_LIST`]): its entries, each item its registry

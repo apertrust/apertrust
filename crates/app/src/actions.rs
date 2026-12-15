@@ -391,12 +391,14 @@ impl ActionId {
         ActionId("background-light"),
         ActionId("background-white"),
     ];
-    /// Clipping Warnings, J: both of the photo's clipping overlays on, or both off where
-    /// both are on (`docs/gui.md`, View).
+    /// Clipping Warnings, J: all three of the photo's clipping overlays on, or all three
+    /// off where all three are on (`docs/gui.md`, View).
     pub const CLIPPING: ActionId = ActionId("clipping");
-    /// Each clipping overlay alone on or off, as the Scopes' corner toggles turn it.
+    /// Each clipping overlay alone on or off, highlights and shadows as the Scopes' corner
+    /// toggles turn them, out of gamut, which they have no toggle for, by this alone.
     pub const CLIPPING_HIGHLIGHTS: ActionId = ActionId("clipping-highlights");
     pub const CLIPPING_SHADOWS: ActionId = ActionId("clipping-shadows");
+    pub const CLIPPING_GAMUT: ActionId = ActionId("clipping-gamut");
     /// The Toolbar's Auto adjust: the auto adjust of every checked tool that can run, as one
     /// change (decision 143; `docs/gui.md`, Auto adjust).
     pub const AUTO_ADJUST: ActionId = ActionId("auto-adjust");
@@ -657,10 +659,11 @@ pub enum Intent {
 /// Which of the photo's clipping overlays an action turns on or off ([`Intent::Clipping`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClipWarning {
-    /// Both on, or both off where both are on: Clipping Warnings.
-    Both,
+    /// All three on, or all three off where all three are on: Clipping Warnings.
+    All,
     Highlights,
     Shadows,
+    Gamut,
 }
 
 /// What an item of a History step's menu does to its step ([`Intent::HistoryStep`]).
@@ -905,7 +908,7 @@ pub struct State {
 
 /// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of
 /// an [`ActionSet`].
-const FACTS: [ActionId; 32] = [
+const FACTS: [ActionId; 33] = [
     ActionId::RESET,
     ActionId::ZOOM_IN,
     ActionId::ZOOM_IN_ALL,
@@ -934,18 +937,19 @@ const FACTS: [ActionId; 32] = [
     ActionId::CLIPPING,
     ActionId::CLIPPING_HIGHLIGHTS,
     ActionId::CLIPPING_SHADOWS,
+    ActionId::CLIPPING_GAMUT,
     ActionId::TOUCH_MODE,
     ActionId::GUIDE,
     ActionId::SAMPLE_PHOTOS,
     ActionId::AUTO_ADJUST,
 ];
 
-const _: () = assert!(FACTS.len() <= u32::BITS as usize);
+const _: () = assert!(FACTS.len() <= u64::BITS as usize);
 
 /// The actions for which one fact holds ([`State::can`], [`State::checked`]): a bit for each of [`FACTS`], so
 /// the state the app builds each frame holds it with no allocation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ActionSet(u32);
+pub struct ActionSet(u64);
 
 impl ActionSet {
     /// The actions of `facts`, each with whether its fact holds, holding those for which it
@@ -975,7 +979,7 @@ impl ActionSet {
 }
 
 /// `id`'s bit of an [`ActionSet`], where it is one of [`FACTS`].
-fn bit(id: ActionId) -> Option<u32> {
+fn bit(id: ActionId) -> Option<u64> {
     (FACTS.iter().position(|&fact| fact == id)).map(|at| 1 << at)
 }
 

@@ -164,6 +164,54 @@ fn every_item_of_guides_list_is_in_the_menu_bar() {
     }
 }
 
+/// Out of gamut, the third of the clipping overlays, is the last item of Clipping warnings'
+/// Toolbar list and of the viewer bar's Overlays list, after Highlights and Shadows, with no
+/// key; its tip, in each language, says what it marks and what brings those colours in, and
+/// the other two have none.
+#[test]
+fn out_of_gamut_is_listed_after_shadows_with_its_tip() {
+    let os = OperatingSystem::Mac;
+    let keymap = Keymap::defaults(registry(), os);
+    let state = everything();
+    for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
+        let tr = Translator::new(locale);
+        let list = action_list(ActionId::CLIPPING.0).expect("Clipping warnings' list");
+        let toolbar = list_entries(list, os, bound(&keymap), &state, &tr);
+        let (overlays, _) = overlays_list(bound(&keymap), &state, os, &tr);
+        for entries in [toolbar, overlays] {
+            let items: Vec<&popup::Item> = (entries.iter())
+                .filter_map(|entry| match entry {
+                    popup::Entry::Item(item) if item.id.starts_with("clipping-") => Some(item),
+                    _ => None,
+                })
+                .collect();
+            let ids: Vec<&str> = items.iter().map(|item| item.id.as_str()).collect();
+            let expected = ["clipping-highlights", "clipping-shadows", "clipping-gamut"];
+            assert_eq!(ids, expected, "{}", locale.id());
+            assert!(items.iter().all(|item| item.shortcut.is_none()));
+            let tips: Vec<Option<&str>> = items.iter().map(|item| item.tip.as_deref()).collect();
+            assert_eq!(
+                tips,
+                [
+                    None,
+                    None,
+                    Some(tr.text("action-clipping-gamut-tip").as_str())
+                ],
+                "{}",
+                locale.id()
+            );
+        }
+        assert!(tr.has("action-clipping-gamut-tip"), "{}", locale.id());
+        assert!(tr.has("action-clipping-gamut"), "{}", locale.id());
+        assert!(tr.has("overlays-name-gamut"), "{}", locale.id());
+        assert!(tr.has("overlays-and-four"), "{}", locale.id());
+    }
+    let words = |locale| Translator::new(locale).text("action-clipping-gamut-tip");
+    assert!(words(Locale::EnGb).contains("Colours the export’s profile can’t hold"));
+    assert!(words(Locale::EnUs).contains("Colors the export’s profile can’t hold"));
+    assert!(words(Locale::EnUs).contains("Color calibration’s gamut compression"));
+}
+
 /// The ids of `entries`, a line `-`, a submenu its own id.
 fn ids(entries: &[popup::Entry]) -> Vec<String> {
     (entries.iter())

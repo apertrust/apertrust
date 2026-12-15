@@ -26,13 +26,14 @@ use egui::accesskit::{HasPopup, Live};
 const FACE: &str = "Overlays";
 const CHEVRON: &str = "Overlays options";
 
-/// Which of Guides and the highlight and shadow clipping warnings show.
-fn shown(harness: &Harness<'_, Bench>) -> [bool; 3] {
+/// Which of Guides and the highlight, shadow and out of gamut clipping warnings show.
+fn shown(harness: &Harness<'_, Bench>) -> [bool; 4] {
     let shell = &harness.state().shell;
     [
         shell.guides,
         shell.scopes.highlight_clipping,
         shell.scopes.shadow_clipping,
+        shell.scopes.gamut_clipping,
     ]
 }
 
@@ -44,8 +45,9 @@ fn live() -> Harness<'static, Bench> {
 }
 
 /// Turns the overlays `on` on by the other doors: the Toolbar's Guides, the Scopes
-/// section's corner toggles.
-fn turn_on(harness: &mut Harness<'static, Bench>, on: [bool; 3]) {
+/// section's corner toggles, and for out of gamut, which has none, the scopes' view the
+/// toggles keep.
+fn turn_on(harness: &mut Harness<'static, Bench>, on: [bool; 4]) {
     if on[0] {
         on_toolbar(harness, "Guides").expect("Guides").click();
     }
@@ -54,6 +56,9 @@ fn turn_on(harness: &mut Harness<'static, Bench>, on: [bool; 3]) {
     }
     if on[2] {
         harness.get_by_label("Show shadow clipping").click();
+    }
+    if on[3] {
+        harness.state_mut().shell.scopes.gamut_clipping = true;
     }
     harness.run();
     assert_eq!(shown(harness), on);
@@ -83,26 +88,41 @@ fn said(harness: &Harness<'_, Bench>) -> Vec<String> {
 #[test]
 fn a_click_hides_what_shows_and_the_next_brings_it_back() {
     let mut harness = live();
-    turn_on(&mut harness, [true, true, false]);
+    turn_on(&mut harness, [true, true, false, false]);
     let face = harness.get_by_role_and_label(Role::Button, FACE);
     assert_eq!(face.accesskit_node().toggled(), Some(Toggled::True));
     click_face(&mut harness);
-    assert_eq!(shown(&harness), [false; 3]);
+    assert_eq!(shown(&harness), [false; 4]);
     harness.run();
     let face = harness.get_by_role_and_label(Role::Button, FACE);
     assert_eq!(face.accesskit_node().toggled(), Some(Toggled::False));
     assert!(said(&harness).contains(&"Guides and highlights hidden".to_owned()));
     assert!(!list_open(&harness), "a hide opens no list");
     click_face(&mut harness);
-    assert_eq!(shown(&harness), [true, true, false]);
+    assert_eq!(shown(&harness), [true, true, false, false]);
     harness.run();
     assert!(said(&harness).contains(&"Guides and highlights shown".to_owned()));
     let face = harness.get_by_role_and_label(Role::Button, FACE);
     assert_eq!(face.accesskit_node().toggled(), Some(Toggled::True));
     click_face(&mut harness);
-    assert_eq!(shown(&harness), [false; 3]);
+    assert_eq!(shown(&harness), [false; 4]);
     click_face(&mut harness);
-    assert_eq!(shown(&harness), [true, true, false]);
+    assert_eq!(shown(&harness), [true, true, false, false]);
+}
+
+/// With all four overlays showing, a hide and a bring-back name every one.
+#[test]
+fn a_hide_names_all_four_overlays() {
+    let mut harness = live();
+    turn_on(&mut harness, [true; 4]);
+    click_face(&mut harness);
+    harness.run();
+    let hidden = "Guides, highlights, shadows and out of gamut hidden".to_owned();
+    assert!(said(&harness).contains(&hidden), "{:?}", said(&harness));
+    click_face(&mut harness);
+    harness.run();
+    let shown = "Guides, highlights, shadows and out of gamut shown".to_owned();
+    assert!(said(&harness).contains(&shown), "{:?}", said(&harness));
 }
 
 /// Every set of the three a hide can find: it hides exactly what showed, and brings back
@@ -110,17 +130,20 @@ fn a_click_hides_what_shows_and_the_next_brings_it_back() {
 #[test]
 fn a_hide_remembers_exactly_what_it_hid() {
     for on in [
-        [true, false, false],
-        [false, true, false],
-        [false, false, true],
-        [true, false, true],
-        [false, true, true],
-        [true, true, true],
+        [true, false, false, false],
+        [false, true, false, false],
+        [false, false, true, false],
+        [true, false, true, false],
+        [false, true, true, false],
+        [true, true, true, false],
+        [false, false, false, true],
+        [true, false, false, true],
+        [true, true, true, true],
     ] {
         let mut harness = live();
         turn_on(&mut harness, on);
         click_face(&mut harness);
-        assert_eq!(shown(&harness), [false; 3], "{on:?}");
+        assert_eq!(shown(&harness), [false; 4], "{on:?}");
         click_face(&mut harness);
         assert_eq!(shown(&harness), on, "{on:?}");
     }
@@ -131,15 +154,15 @@ fn a_hide_remembers_exactly_what_it_hid() {
 #[test]
 fn with_none_shown_and_none_remembered_the_click_opens_the_list() {
     let mut harness = live();
-    assert_eq!(shown(&harness), [false; 3]);
+    assert_eq!(shown(&harness), [false; 4]);
     click_face(&mut harness);
     assert!(list_open(&harness));
-    assert_eq!(shown(&harness), [false; 3]);
+    assert_eq!(shown(&harness), [false; 4]);
     harness
         .get_by_role_and_label(Role::MenuItemCheckBox, "Guides")
         .click();
     harness.run();
-    assert_eq!(shown(&harness), [true, false, false]);
+    assert_eq!(shown(&harness), [true, false, false, false]);
     assert!(!list_open(&harness));
 }
 
@@ -149,23 +172,23 @@ fn with_none_shown_and_none_remembered_the_click_opens_the_list() {
 #[test]
 fn an_overlay_turned_on_elsewhere_changes_nothing_remembered_until_the_next_hide() {
     let mut harness = live();
-    turn_on(&mut harness, [true, true, false]);
+    turn_on(&mut harness, [true, true, false, false]);
     click_face(&mut harness);
     // Shadows on and off again by the corner toggle: what was hid is still remembered.
     harness.get_by_label("Show shadow clipping").click();
     harness.run();
     harness.get_by_label("Show shadow clipping").click();
     harness.run();
-    assert_eq!(shown(&harness), [false; 3]);
+    assert_eq!(shown(&harness), [false; 4]);
     click_face(&mut harness);
-    assert_eq!(shown(&harness), [true, true, false]);
+    assert_eq!(shown(&harness), [true, true, false, false]);
     // Shadows on besides: the hide takes all three and remembers them, replacing the two.
     harness.get_by_label("Show shadow clipping").click();
     harness.run();
     click_face(&mut harness);
-    assert_eq!(shown(&harness), [false; 3]);
+    assert_eq!(shown(&harness), [false; 4]);
     click_face(&mut harness);
-    assert_eq!(shown(&harness), [true; 3]);
+    assert_eq!(shown(&harness), [true, true, true, false]);
     // Hidden by the other doors, then one on alone by one: the click hides that one, and
     // brings back it alone, not the earlier three.
     harness.get_by_label("Show highlight clipping").click();
@@ -174,21 +197,21 @@ fn an_overlay_turned_on_elsewhere_changes_nothing_remembered_until_the_next_hide
     harness.run();
     on_toolbar(&harness, "Guides").expect("Guides").click();
     harness.run();
-    assert_eq!(shown(&harness), [false; 3]);
+    assert_eq!(shown(&harness), [false; 4]);
     on_toolbar(&harness, "Guides").expect("Guides").click();
     harness.run();
     click_face(&mut harness);
-    assert_eq!(shown(&harness), [false; 3]);
+    assert_eq!(shown(&harness), [false; 4]);
     click_face(&mut harness);
-    assert_eq!(shown(&harness), [true, false, false]);
+    assert_eq!(shown(&harness), [true, false, false, false]);
 }
 
 /// The list holds Guides with its type and flip under it, then Clipping warnings with each
-/// alone, each shown with its keys and its check, the type and flip named by the one in use.
+/// of the three alone, each shown with its keys and its check, the type and flip named by the one in use.
 #[test]
 fn the_list_shows_each_overlay_with_its_keys_and_checks() {
     let mut harness = live();
-    turn_on(&mut harness, [true, true, false]);
+    turn_on(&mut harness, [true, true, false, false]);
     harness.get_by_role_and_label(Role::Button, CHEVRON).click();
     harness.run();
     assert!(list_open(&harness));
@@ -218,6 +241,7 @@ fn the_list_shows_each_overlay_with_its_keys_and_checks() {
             ),
             ("Highlights".to_owned(), check(true), None),
             ("Shadows".to_owned(), check(false), None),
+            ("Out of gamut".to_owned(), check(false), None),
         ]
     );
 }
@@ -289,7 +313,7 @@ fn type_and_flip_set_the_guides_and_name_the_value_in_use() {
 }
 
 /// Each item of the list runs its overlay's action: Guides on and off, Clipping warnings
-/// both, Highlights and Shadows each alone, each checked by its state as it opens again.
+/// all three, Highlights, Shadows and Out of gamut each alone, each checked by its state as it opens again.
 #[test]
 fn the_items_set_guides_and_each_clipping_warning() {
     let mut harness = live();
@@ -306,13 +330,14 @@ fn the_items_set_guides_and_each_clipping_warning() {
         item.accesskit_node().toggled() == Some(Toggled::True)
     };
     for (name, after) in [
-        ("Guides", [true, false, false]),
-        ("Highlights", [true, true, false]),
-        ("Shadows", [true, true, true]),
-        ("Highlights", [true, false, true]),
-        ("Clipping warnings", [true, true, true]),
-        ("Clipping warnings", [true, false, false]),
-        ("Guides", [false, false, false]),
+        ("Guides", [true, false, false, false]),
+        ("Highlights", [true, true, false, false]),
+        ("Shadows", [true, true, true, false]),
+        ("Out of gamut", [true, true, true, true]),
+        ("Highlights", [true, false, true, true]),
+        ("Clipping warnings", [true, true, true, true]),
+        ("Clipping warnings", [true, false, false, false]),
+        ("Guides", [false, false, false, false]),
     ] {
         choose(&mut harness, name);
         assert_eq!(shown(&harness), after, "{name}");
@@ -323,9 +348,10 @@ fn the_items_set_guides_and_each_clipping_warning() {
         assert_eq!(checked(&harness, "Guides"), after[0], "{name}");
         assert_eq!(checked(&harness, "Highlights"), after[1], "{name}");
         assert_eq!(checked(&harness, "Shadows"), after[2], "{name}");
+        assert_eq!(checked(&harness, "Out of gamut"), after[3], "{name}");
         assert_eq!(
             checked(&harness, "Clipping warnings"),
-            after[1] && after[2],
+            after[1] && after[2] && after[3],
             "{name}"
         );
         harness.key_press(Key::Escape);
@@ -348,7 +374,7 @@ fn both_are_disabled_with_no_photo() {
     harness.get_by_role_and_label(Role::Button, CHEVRON).click();
     harness.run();
     assert!(!list_open(&harness));
-    assert_eq!(shown(&harness), [false; 3]);
+    assert_eq!(shown(&harness), [false; 4]);
 }
 
 /// Two stops of the viewer bar, the face a toggle button and the chevron one that opens a

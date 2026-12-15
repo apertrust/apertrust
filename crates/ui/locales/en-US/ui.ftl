@@ -82,6 +82,8 @@ menu-minimise = Minimize
 
 ## The scopes
 
+action-clipping-gamut-tip = Colors the export’s profile can’t hold: too saturated, though not too bright or too dark. Dynamic range’s color rows, Color balance’s saturation or Color calibration’s gamut compression bring them in.
+
 scope-vectorscope-tip = Colors by hue, the angle, and by saturation, the distance from the center.
 
 ## Colour pickers

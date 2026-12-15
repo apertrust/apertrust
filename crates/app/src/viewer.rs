@@ -272,6 +272,7 @@ impl App {
             guides: self.shell.guides,
             highlights: self.shell.scopes.highlight_clipping,
             shadows: self.shell.scopes.shadow_clipping,
+            gamut: self.shell.scopes.gamut_clipping,
         }
     }
 

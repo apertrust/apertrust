@@ -75,13 +75,16 @@ impl Shell {
                 (ActionId::GUIDES, self.guides),
                 (
                     ActionId::CLIPPING,
-                    self.scopes.highlight_clipping && self.scopes.shadow_clipping,
+                    self.scopes.highlight_clipping
+                        && self.scopes.shadow_clipping
+                        && self.scopes.gamut_clipping,
                 ),
                 (
                     ActionId::CLIPPING_HIGHLIGHTS,
                     self.scopes.highlight_clipping,
                 ),
                 (ActionId::CLIPPING_SHADOWS, self.scopes.shadow_clipping),
+                (ActionId::CLIPPING_GAMUT, self.scopes.gamut_clipping),
                 (ActionId::TOUCH_MODE, self.mode == Mode::Touch),
             ]),
             view_only: false,

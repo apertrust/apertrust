@@ -496,17 +496,23 @@ pub fn guides(button: ToolbarButton, words: &crate::Translator) -> ToolbarButton
     button.list(name, list, ids).menu(folded, all)
 }
 
-/// `button`, Clipping warnings, as the app draws it with the highlight and the shadow
-/// overlays `on`: pressed while both are, its chevron's list checking each, in the language
-/// of `words`.
-pub fn clipping(button: ToolbarButton, words: &crate::Translator, on: [bool; 2]) -> ToolbarButton {
-    let ids = ["clipping-highlights", "clipping-shadows"];
+/// `button`, Clipping warnings, as the app draws it with the highlight, shadow and out of
+/// gamut overlays `on`: pressed while all three are, its chevron's list checking each, in
+/// the language of `words`.
+pub fn clipping(button: ToolbarButton, words: &crate::Translator, on: [bool; 3]) -> ToolbarButton {
+    let ids = ["clipping-highlights", "clipping-shadows", "clipping-gamut"];
     let entries = (ids.iter().zip(on))
-        .map(|(id, on)| Item::new(*id, words.text(&format!("action-{id}"))).checked(on))
+        .map(|(id, on)| {
+            let item = Item::new(*id, words.text(&format!("action-{id}"))).checked(on);
+            match *id {
+                "clipping-gamut" => item.tip(words.text("action-clipping-gamut-tip")),
+                _ => item,
+            }
+        })
         .map(Entry::from)
         .collect();
     let name = words.text("toolbar-clipping-options");
-    let button = button.toggled(on == [true; 2]);
+    let button = button.toggled(on == [true; 3]);
     button.list(name, entries, ids.to_vec())
 }
 
@@ -705,18 +711,19 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             ViewerBarAction::Overlays => {
                 // Hides what shows, else brings Guides back.
                 let any = demo.shell.overlays.contains(&true);
-                demo.shell.overlays = [!any, false, false];
+                demo.shell.overlays = [!any, false, false, false];
             }
             ViewerBarAction::OverlaysItem(id) => {
-                let [guides, highlights, shadows] = &mut demo.shell.overlays;
+                let [guides, highlights, shadows, gamut] = &mut demo.shell.overlays;
                 match id {
                     "guides" => *guides = !*guides,
                     "clipping" => {
-                        let both = !(*highlights && *shadows);
-                        (*highlights, *shadows) = (both, both);
+                        let all = !(*highlights && *shadows && *gamut);
+                        (*highlights, *shadows, *gamut) = (all, all, all);
                     }
                     "clipping-highlights" => *highlights = !*highlights,
                     "clipping-shadows" => *shadows = !*shadows,
+                    "clipping-gamut" => *gamut = !*gamut,
                     _ => demo.last = format!("Overlays: {id}"),
                 }
             }
@@ -834,11 +841,12 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
 }
 
 /// The viewer bar's Overlays button (decision 133) as the app draws it, in the language of
-/// `words`: `on` says which of Guides and the highlight and shadow clipping warnings show,
-/// `enabled` whether a photo is live. Its list holds Guides, checked while on, its type
-/// (Rules of thirds in use) and its flip (None) under it, indented, a line, then Clipping
-/// warnings, checked while both show, with Highlights and Shadows under it.
-pub fn overlays_button(words: &crate::Translator, on: [bool; 3], enabled: bool) -> Overlays {
+/// `words`: `on` says which of Guides and the highlight, shadow and out of gamut clipping
+/// warnings show, `enabled` whether a photo is live. Its list holds Guides, checked while
+/// on, its type (Rules of thirds in use) and its flip (None) under it, indented, a line,
+/// then Clipping warnings, checked while all three show, with Highlights, Shadows and Out
+/// of gamut under it.
+pub fn overlays_button(words: &crate::Translator, on: [bool; 4], enabled: bool) -> Overlays {
     const TYPES: [&str; 10] = [
         "guides-grid",
         "guides-rules-of-thirds",
@@ -857,7 +865,7 @@ pub fn overlays_button(words: &crate::Translator, on: [bool; 3], enabled: bool) 
         "guides-flip-vertically",
         "guides-flip-both",
     ];
-    let [guides, highlights, shadows] = on;
+    let [guides, highlights, shadows, gamut] = on;
     let word = |id: &str| words.text(&format!("action-{id}"));
     let radio = |ids: &[&str], chosen: &str| -> Vec<Entry> {
         let item = |id: &&str| Item::new(*id, word(id)).radio(*id == chosen);
@@ -890,7 +898,7 @@ pub fn overlays_button(words: &crate::Translator, on: [bool; 3], enabled: bool) 
         Entry::Separator,
         Item::new("clipping", word("clipping"))
             .shortcut("J")
-            .checked(highlights && shadows)
+            .checked(highlights && shadows && gamut)
             .into(),
         Item::new("clipping-highlights", word("clipping-highlights"))
             .checked(highlights)
@@ -898,6 +906,11 @@ pub fn overlays_button(words: &crate::Translator, on: [bool; 3], enabled: bool) 
             .into(),
         Item::new("clipping-shadows", word("clipping-shadows"))
             .checked(shadows)
+            .indented(1)
+            .into(),
+        Item::new("clipping-gamut", word("clipping-gamut"))
+            .checked(gamut)
+            .tip(words.text("action-clipping-gamut-tip"))
             .indented(1)
             .into(),
     ];
@@ -908,6 +921,7 @@ pub fn overlays_button(words: &crate::Translator, on: [bool; 3], enabled: bool) 
             "clipping",
             "clipping-highlights",
             "clipping-shadows",
+            "clipping-gamut",
         ])
         .collect();
     Overlays::new(on.contains(&true), enabled).list(entries, ids)
@@ -920,8 +934,8 @@ pub fn overlays_button(words: &crate::Translator, on: [bool; 3], enabled: bool) 
 pub(super) struct ShellDemo {
     pub(super) open_menu: bool,
     proof: bool,
-    /// Whether Guides and the highlight and shadow clipping warnings show.
-    overlays: [bool; 3],
+    /// Whether Guides and the highlight, shadow and out of gamut clipping warnings show.
+    overlays: [bool; 4],
     zoom: Zoom,
     active: Option<usize>,
     selected: Vec<usize>,
@@ -937,7 +951,7 @@ impl Default for ShellDemo {
         ShellDemo {
             open_menu: false,
             proof: false,
-            overlays: [true, false, false],
+            overlays: [true, false, false, false],
             zoom: Zoom::Percent(400.0),
             active: Some(5),
             selected: vec![5, 6],

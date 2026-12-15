@@ -16,7 +16,7 @@
 
 //! A Toolbar button with a list beside it (`ToolbarButton::list`; `docs/gui.md`, An
 //! action's own list), as the app draws Clipping warnings placed on it: its face a toggle,
-//! pressed while both overlays are on, and its chevron opening its list of each overlay
+//! pressed while all three overlays are on, and its chevron opening its list of each overlay
 //! alone, by the pointer, the keys and a tap in Touch mode; both disabled where the
 //! action cannot run; two focus stops with their names for screen readers; and the end of
 //! the default Toolbar photographed with the list closed and open, at twice the size in the
@@ -37,15 +37,15 @@ const CHEVRON: &str = "Clipping warnings options";
 
 /// What the Toolbar is drawn from, and what it reported.
 struct Bench {
-    /// The highlight and the shadow overlays.
-    on: [bool; 2],
+    /// The highlight, the shadow and the out of gamut overlays.
+    on: [bool; 3],
     /// Whether Clipping warnings can run: a photo live.
     enabled: bool,
     reported: Vec<ToolbarAction>,
 }
 
 impl Bench {
-    fn new(on: [bool; 2]) -> Self {
+    fn new(on: [bool; 3]) -> Self {
         Bench {
             on,
             enabled: true,
@@ -121,16 +121,18 @@ fn items(harness: &Harness<'_, Bench>) -> Vec<(String, Option<Toggled>)> {
         .collect()
 }
 
-/// The face is a toggle pressed only while both overlays are on, one alone leaving it
+/// The face is a toggle pressed only while all three overlays are on, fewer leaving it
 /// unpressed; to screen readers a button named Clipping warnings, its chevron a button named
 /// Clipping warnings options that opens a menu.
 #[test]
-fn the_face_is_pressed_only_with_both_overlays_on() {
+fn the_face_is_pressed_only_with_all_three_overlays_on() {
     for (on, pressed) in [
-        ([false, false], Toggled::False),
-        ([true, false], Toggled::False),
-        ([false, true], Toggled::False),
-        ([true, true], Toggled::True),
+        ([false, false, false], Toggled::False),
+        ([true, false, false], Toggled::False),
+        ([false, true, false], Toggled::False),
+        ([false, false, true], Toggled::False),
+        ([true, true, false], Toggled::False),
+        ([true, true, true], Toggled::True),
     ] {
         let mut harness = standard(Bench::new(on));
         harness.run();
@@ -142,7 +144,7 @@ fn the_face_is_pressed_only_with_both_overlays_on() {
         assert_eq!(node.toggled(), None, "{on:?}: the chevron is no toggle");
     }
     // Pressed, it reports its own action.
-    let mut harness = standard(Bench::new([false; 2]));
+    let mut harness = standard(Bench::new([false; 3]));
     harness.run();
     harness.get_by_role_and_label(Role::Button, FACE).click();
     harness.run();
@@ -153,13 +155,14 @@ fn the_face_is_pressed_only_with_both_overlays_on() {
     assert!(!list_open(&harness), "the face opens no list");
 }
 
-/// The chevron's list holds Highlights and Shadows, each checked by its overlay, and a
+/// The chevron's list holds Highlights, Shadows and Out of gamut, each checked by its overlay, and a
 /// choice reports that overlay's own action.
 #[test]
 fn the_chevron_s_list_checks_each_overlay_and_sets_it() {
     for (on, chosen, id) in [
-        ([true, false], "Shadows", "clipping-shadows"),
-        ([false, true], "Highlights", "clipping-highlights"),
+        ([true, false, false], "Shadows", "clipping-shadows"),
+        ([false, true, false], "Highlights", "clipping-highlights"),
+        ([false, false, true], "Out of gamut", "clipping-gamut"),
     ] {
         let mut harness = standard(Bench::new(on));
         harness.run();
@@ -174,6 +177,7 @@ fn the_chevron_s_list_checks_each_overlay_and_sets_it() {
             [
                 ("Highlights".to_owned(), check(on[0])),
                 ("Shadows".to_owned(), check(on[1])),
+                ("Out of gamut".to_owned(), check(on[2])),
             ],
             "{on:?}"
         );
@@ -191,7 +195,7 @@ fn the_chevron_s_list_checks_each_overlay_and_sets_it() {
 #[test]
 fn the_list_opens_from_the_keyboard() {
     for key in [Key::ArrowDown, Key::Enter, Key::Space] {
-        let mut harness = standard(Bench::new([false; 2]));
+        let mut harness = standard(Bench::new([false; 3]));
         harness.run();
         harness.get_by_role_and_label(Role::Button, FACE).focus();
         harness.run();
@@ -212,7 +216,7 @@ fn the_list_opens_from_the_keyboard() {
 fn with_labels_the_chevron_stands_at_the_icon_s_right() {
     for mode in [Mode::Standard, Mode::Touch] {
         let mut harness = bar(
-            Bench::new([false; 2]),
+            Bench::new([false; 3]),
             Builtin::Dark,
             mode,
             500.0,
@@ -247,7 +251,7 @@ fn with_labels_the_chevron_stands_at_the_icon_s_right() {
 #[test]
 fn the_face_s_word_under_the_chevron_closes_the_list() {
     for button in [PointerButton::Primary, PointerButton::Secondary] {
-        let mut harness = standard(Bench::new([false; 2]));
+        let mut harness = standard(Bench::new([false; 3]));
         harness.run();
         harness.get_by_role_and_label(Role::Button, CHEVRON).click();
         harness.run();
@@ -272,7 +276,7 @@ fn the_face_s_word_under_the_chevron_closes_the_list() {
 #[test]
 fn a_tap_opens_the_list_in_touch_mode() {
     let mut harness = bar(
-        Bench::new([false; 2]),
+        Bench::new([false; 3]),
         Builtin::Dark,
         Mode::Touch,
         500.0,
@@ -294,7 +298,7 @@ fn a_tap_opens_the_list_in_touch_mode() {
 fn both_are_disabled_until_the_action_can_run() {
     let mut harness = standard(Bench {
         enabled: false,
-        ..Bench::new([false; 2])
+        ..Bench::new([false; 3])
     });
     harness.run();
     for name in [FACE, CHEVRON] {
@@ -316,7 +320,7 @@ fn both_are_disabled_until_the_action_can_run() {
 #[test]
 fn a_right_click_asks_for_the_toolbar_menu_a_control_click_opens_the_list() {
     let mut harness = bar(
-        Bench::new([false; 2]),
+        Bench::new([false; 3]),
         Builtin::Dark,
         Mode::Standard,
         400.0,
@@ -352,7 +356,7 @@ fn the_button_and_its_list_are_photographed() {
     let mut results = SnapshotResults::new();
     for (which, theme) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
         let mut harness = bar(
-            Bench::new([true, false]),
+            Bench::new([true, false, false]),
             which,
             Mode::Standard,
             360.0,

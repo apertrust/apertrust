@@ -19,10 +19,10 @@
 //! run, and what screen readers hear of a hide or a bring-back.
 //!
 //! An overlay is what is drawn over the photo to inform, never changing the edit: Guides and
-//! the highlight and shadow clipping warnings, each with its own state and action. The face
-//! turns each overlay off or on through that overlay's own action; the list beside it,
-//! built in `menus` ([`crate::menus::overlays_list`]), runs the registry's actions as View
-//! does.
+//! the highlight, shadow and out of gamut clipping warnings, each with its own state and
+//! action. The face turns each overlay off or on through that overlay's own action; the
+//! list beside it, built in `menus` ([`crate::menus::overlays_list`]), runs the registry's
+//! actions as View does.
 
 use apertrust_ui::Translator;
 use apertrust_ui::i18n::Args;
@@ -35,14 +35,16 @@ pub struct Shown {
     pub guides: bool,
     pub highlights: bool,
     pub shadows: bool,
+    pub gamut: bool,
 }
 
 /// The overlays in a fixed order, each its name in a sentence ("guides"), a message id, and
 /// the action that turns it on or off.
-const OVERLAYS: [(&str, ActionId); 3] = [
+const OVERLAYS: [(&str, ActionId); 4] = [
     ("overlays-name-guides", ActionId::GUIDES),
     ("overlays-name-highlights", ActionId::CLIPPING_HIGHLIGHTS),
     ("overlays-name-shadows", ActionId::CLIPPING_SHADOWS),
+    ("overlays-name-gamut", ActionId::CLIPPING_GAMUT),
 ];
 
 impl Shown {
@@ -51,8 +53,8 @@ impl Shown {
         self.flags().contains(&true)
     }
 
-    fn flags(self) -> [bool; 3] {
-        [self.guides, self.highlights, self.shadows]
+    fn flags(self) -> [bool; 4] {
+        [self.guides, self.highlights, self.shadows, self.gamut]
     }
 
     /// The overlays in `self`, each with its name and the action that turns it.
@@ -132,9 +134,12 @@ impl Overlays {
 /// highlights".
 fn said_of(words: &Translator, message: &str, turned: Shown) -> String {
     let names: Vec<String> = turned.each().map(|(name, _)| words.text(name)).collect();
-    let list = |id: &str, parts: [&str; 3]| {
+    let list = |id: &str, parts: [&str; 4]| {
         let mut args = Args::new();
-        for (name, part) in ["first", "second", "third"].into_iter().zip(parts) {
+        for (name, part) in ["first", "second", "third", "fourth"]
+            .into_iter()
+            .zip(parts)
+        {
             args.set(name, part.to_owned());
         }
         words.text_with(id, Some(&args))
@@ -142,8 +147,10 @@ fn said_of(words: &Translator, message: &str, turned: Shown) -> String {
     let joined = match names.as_slice() {
         [] => String::new(),
         [one] => one.clone(),
-        [a, b] => list("overlays-and-two", [a, b, ""]),
-        [a, b, c, ..] => list("overlays-and-three", [a, b, c]),
+        [a, b] => list("overlays-and-two", [a, b, "", ""]),
+        [a, b, c] => list("overlays-and-three", [a, b, c, ""]),
+        // Four overlays at most.
+        [a, b, c, d, ..] => list("overlays-and-four", [a, b, c, d]),
     };
     // A sentence starts with a capital.
     let mut chars = joined.chars();
@@ -162,11 +169,13 @@ mod tests {
         guides: true,
         highlights: false,
         shadows: false,
+        gamut: false,
     };
     const BOTH: Shown = Shown {
         guides: false,
         highlights: true,
         shadows: true,
+        gamut: false,
     };
 
     /// Every state of the overlays showing and of the set remembered: any showing is hidden,

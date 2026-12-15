@@ -43,7 +43,7 @@ use crate::testing::menus::{PLATFORMS, everything, guide_lines, items, placed, p
 /// on its job alone (decision 91); and the cursors', the well's and their keys' alone
 /// (decision 104); and the toolbar menu's Hide, which acts on its item alone (decision
 /// 92).
-const LEFT_OUT: [ActionId; 75] = [
+const LEFT_OUT: [ActionId; 76] = [
     ActionId::EDIT_VIEW,
     ActionId::NEXT_REGION,
     ActionId::PREVIOUS_REGION,
@@ -124,10 +124,12 @@ const LEFT_OUT: [ActionId; 75] = [
     ActionId::PAN_PAGE_RIGHT,
     ActionId::PAN_PAGE_UP,
     ActionId::PAN_PAGE_DOWN,
-    // Each clipping overlay alone, as the Scopes' corner toggles set it: the Toolbar
-    // button's list's items, placeable for a key; View holds Clipping Warnings, both.
+    // Each clipping overlay alone, highlights and shadows as the Scopes' corner toggles set
+    // them: the Toolbar button's list's items, placeable for a key; View holds Clipping
+    // Warnings, all three.
     ActionId::CLIPPING_HIGHLIGHTS,
     ActionId::CLIPPING_SHADOWS,
+    ActionId::CLIPPING_GAMUT,
     // The cursors, chosen from the well and their keys (decision 104), Pan held.
     ActionId::CURSOR_SELECT,
     ActionId::PAN,
