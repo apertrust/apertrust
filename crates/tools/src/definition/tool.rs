@@ -759,8 +759,8 @@ impl ProcessingDefinition {
         })
     }
 
-    /// Its `View` end items (decision 107), at a line's end or a slider's, in the page's
-    /// order, each a view the session's `ShowView` turns on.
+    /// Its `View` end items (decision 107), at a line's end, a slider's or a group's header,
+    /// in the page's order, each a view the session's `ShowView` turns on.
     pub fn views_shown(&self) -> impl Iterator<Item = ViewEnd> {
         self.rows()
             .flat_map(Row::end)
