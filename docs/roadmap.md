@@ -147,7 +147,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 **Workspaces** (decision 96; [gui.md](gui.md#workspaces)): a workspace its tabs, each tab's tools, the tools it hides and its toolbar, in a file of its own; a tool in no tab hidden, still reachable; Find Tool…. Seven steps, each one pull request usable on its own, reviewed before the next:
 
 - [x] 1. The workspace model: `workspaces/<id>.toml` (tabs with id, title and icon; pinned and order per tab; hidden; seen; version), Default built in, its file `data/workspaces/default.toml`, a person's own workspaces defined by writing a file; `settings.toml`'s `workspace`; the tab last shown in `state.toml`.
-- [x] 2. Switching: View › Workspace, and Essentials built in, `data/workspaces/essentials.toml`: Photos; Adjust with Scopes pinned over White balance, Exposure, Tone mapping, Tones, Colour balance and Orientation; History; every other tool hidden. No darktable workspace is built in (decision 38).
+- [x] 2. Switching: View › Workspace, and Essentials built in, `data/workspaces/essentials.toml`: Photos; Adjust with Scopes pinned over White balance, Exposure, Dynamic range, Tones, Colour balance and Orientation; History; every other tool hidden. No darktable workspace is built in (decision 38).
 - [x] 3. Hidden tools: a tool in no tab, the Hidden tab with Show Hidden Tools, Show Hidden Tools in the Tools panel's ⋮ so every hidden tool can be reached, the dot on ⋮ while a hidden tool changes the photo; View › Collections and History's Shift-click revealing a hidden tool in the Hidden tab.
 - [x] 4. ⋯'s layout items: Pin Tool or Unpin Tool, Move Tool to Tab ▸ and Remove Tool, and for a hidden tool Show Tool in Tab ▸ alone, so a hidden tool comes back before dragging exists; Alt+↑ and Alt+↓ on a focused header and the `section-*` actions, with ⋯ the routes a person has today; screen readers' custom actions (decision 83's), Move Tool Up and Move Tool Down among them, in the AccessKit tree, reaching screen readers once AccessKit's platform adapters pass custom actions on; each move written to the workspace's file whole, once the layout has stood still for a second, at once on a switch and on exit.
 - [x] Move Tool Up and Move Tool Down in a tool's ⋯, after Pin Tool or Unpin Tool: one place in its list, the pinned or the scrolling one, as Alt+↑ and Alt+↓, disabled at the list's ends with a tip saying why, none for a hidden tool; the single-pointer alternative to the drag that WCAG 2.2's 2.5.7 asks for.
@@ -213,18 +213,19 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 5. The tonal ranges' graph.
   - [x] 6. The colour wheels, and the Show as switch on Colour grading, opening in Wheels.
   - [x] 7. The Show eyes: Show shadows, Show mid-tones and Show highlights, `View` end items.
-- [x] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, now the AgX method's page of Tone mapping (decisions 141 and 142; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
+- [x] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, now the AgX method's page of Dynamic range (decisions 141 and 142; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the two tabs, the rows moved, renamed, grouped and ordered, Colour adjustments drawn inverted, Match Exposure in ⋯, the ids renamed (decision 136), the words in the four languages.
   - [x] 3. Colour style: a preset row over darktable's Reset primaries menu, with Custom, tested against darktable's values.
   - [x] 4. The read-only strip: the curve as the operation renders it from Black point to White point, the subject and where the straight part ends, from the tool's values.
   - [x] 5. The per-colour tracks painted as darktable paints them.
   - [x] 6. The photo's light behind the strip: `agx`'s `input_histogram` readout (decision 19), each channel as the curve reads it.
-- [ ] Tone mapping: one tool with a Method row, the tone mappers its methods, AgX the first (decision 142; [tools/README.md](tools/README.md#tone-mappers)), one pull request each:
+- [ ] Dynamic range: one tool with a Method row, the tone mappers its methods, AgX the first (decision 142; [tools/README.md](tools/README.md#tone-mappers)), one pull request each:
   - [x] 1. The decision and the docs.
-  - [x] 2. The tool: `tone_mapping` in place of `agx`, its Method row a segmented choice of one segment, AgX, `method` a control of the tool alone binding no parameter, AgX's ids under the prefix `agx_`, the words in the four languages, the workspaces' lists and the tests.
+  - [x] 2. The tool: `dynamic_range` in place of `agx`, its Method row a segmented choice of one segment, AgX, `method` a control of the tool alone binding no parameter, AgX's ids under the prefix `agx_`, the words in the four languages, the workspaces' lists and the tests.
   - [x] 3. With Sigmoid, the second method: its segment first, Sigmoid then AgX, the simplest first; switching, one history step, each method keeping its values, the methods not chosen left out of the plan; presets under method headings.
   - [ ] 4. darktable's tone mapper on as the method; the Default tone mapper setting in Settings › Processing › New edits.
+  - [x] 5. The name Dynamic range, `dynamic_range`, before the first release: its ids, words and Find Tool…'s aliases.
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
   - [x] 1. The decision, and the page on the reference release: Tint shown as −100·ln(tint), + magenta, a lossless view; Temperature's track painted blue to amber and Tint's green to magenta; Temperature's and Tint's tooltips ending with the photo's As shot value.
   - [x] 2. The camera's presets in Settings' list, under the camera's model, with no Finetune: each writing its untuned coefficients and its id, a finetuned darktable preset reading as Custom. Checked against darktable's panel by hand (W14) still to do.
@@ -236,7 +237,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 3. Exposure's auto adjust: its picker read once over its default area toward Picker target, disabled in Automatic mode and toward Reference with none set.
   - [x] 4. The Toolbar's Auto adjust after Redo in the Default and Essentials workspaces, its chevron's list, and `auto_adjust.skipped`.
   - [x] 5. White balance's and Colour calibration's auto adjust, each its light picker's, the two exclusive in the Toolbar's list, White balance's handing the light back first in the handed-over state.
-  - [x] 6. Tone mapping's auto adjust: AgX's Fit to photo picker read once over its default area, writing White point and Black point scaled by Fit margin, not ready for a method other than AgX.
+  - [x] 6. Dynamic range's auto adjust: AgX's Fit to photo picker read once over its default area, writing White point and Black point scaled by Fit margin, not ready for a method other than AgX.
 - [x] Switched tools (decision 32): tools darktable leaves off on a new photo start off, turn on with darktable's defaults when a control changes, and turn off again on reset; the Tone equalizer, Colour balance, Primaries, Haze removal, Vignetting, Soften and Grain, each version 2 with its migration.
 - [x] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
   - [x] 1. The engine: a switched tool off with its values kept in the edit and the sidecar (`apertrust:enabled="false"`), `Command::Enable`, `ToolState::switched` and `edited`, the step and its merge.
@@ -406,9 +407,9 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [x] Haze removal, Primaries and Soften (built ahead of this phase).
 - [ ] Local contrast and Bloom (their processing is ported).
 - [ ] RGB levels as a tool, and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13); Curves built, its pickers and readout built, histogram planned.
-- [ ] Sigmoid and Filmic as Tone mapping's methods, one per edit (their processing is ported; decisions 33 and 142):
+- [ ] Sigmoid and Filmic as Dynamic range's methods, one per edit (their processing is ported; decisions 33 and 142):
   - [x] Sigmoid's page of Apertrust's own (decision 146; [tools/sigmoid.md](tools/sigmoid.md)): its controls, AgX's two tabs, Tones and Colours, Output closed, its mapping table, binding and `unbind`, its tracks, its words in the four languages, and darktable's four presets held to darktable's parameters.
-  - [x] Switching (decision 142, step 3), Sigmoid joining Tone mapping: its Method segment, its page shown while chosen, `sigmoid` planned and `agx` left out, its presets' files under its heading, its frame tests and its rendered rows.
+  - [x] Switching (decision 142, step 3), Sigmoid joining Dynamic range: its Method segment, its page shown while chosen, `sigmoid` planned and `agx` left out, its presets' files under its heading, its frame tests and its rendered rows.
   - [x] Sigmoid's read-only strip: its curve shared with the operation's setup in `apertrust-color`, over the photo's light, the operation's `sigmoid_input_histogram` readout.
   - [ ] Filmic.
 - [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop.

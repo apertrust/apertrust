@@ -31,7 +31,7 @@ The wireframe's board for AgX draws a page that answers them. Taking it gives Ag
 
 Fit to photo, Contrast, the points and the roll-offs are on Tones' first view, with no group to open, and Colour style is first on Colours. Saturation and Keep hues sit in Look with darktable's look section, of which they are part. Each tab has its everyday rows open; Tones has two closed groups named for what they hold.
 
-**The two tabs are Tone mapping's for every method:** Sigmoid's page has the same two ([0146](0146-sigmoids-page-tones-and-colours.md)), so a switch of method reads the same and keeps the tab selected. Tones holds the tonal job, as the Tone equalizer's first tab does; Colours the colour handling, in plain words where darktable says "primaries", as decision [0142](0142-dynamic-range-one-tool-with-a-method-row.md) names the tool for its job. Each tab's tooltip says what it holds, then darktable's word: settings for Tones, primaries for Colours.
+**The two tabs are Dynamic range's for every method:** Sigmoid's page has the same two ([0146](0146-sigmoids-page-tones-and-colours.md)), so a switch of method reads the same and keeps the tab selected. Tones holds the tonal job, as the Tone equalizer's first tab does; Colours the colour handling, in plain words where darktable says "primaries", as decision [0142](0142-dynamic-range-one-tool-with-a-method-row.md) names the tool for its job. Each tab's tooltip says what it holds, then darktable's word: settings for Tones, primaries for Colours.
 
 **Tones,** top to bottom:
 
@@ -98,7 +98,7 @@ Fit to photo, Contrast, the points and the roll-offs are on Tones' first view, w
 
 **The ids** follow the new labels ([0136](0136-ids-follow-the-interfaces-english-words.md)), renamed with the page:
 
-- the page is the AgX method's of Tone mapping, `tone_mapping` ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)), and every id below takes the method's prefix there, `white_point` as `agx_white_point`, the options of a choice or preset row excepted;
+- the page is the AgX method's of Dynamic range, `dynamic_range` ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)), and every id below takes the method's prefix there, `white_point` as `agx_white_point`, the options of a choice or preset row excepted;
 - the tabs `settings` and `primaries` become `tones` and `colours`;
 - Tones: `range_white_relative_ev` and `range_black_relative_ev` become `white_point` and `black_point`, `curve_contrast_around_pivot` `contrast`, `curve_shoulder_power` and `curve_toe_power` `highlight_roll_off` and `shadow_roll_off`, `look_slope`, `look_lift`, `look_brightness`, `look_saturation` and `look_original_hue_mix_ratio` `gain`, `shadow_lift`, `brightness`, `saturation` and `keep_hues`, `curve_pivot_x` `subject_exposure`, `curve_pivot_y_linear_output` `subject_brightness`, `curve_linear_ratio_above_pivot` and `curve_linear_ratio_below_pivot` `highlights_start` and `shadows_start`, `curve_target_display_white_ratio` and `curve_target_display_black_ratio` `output_white` and `output_black`, `auto_gamma` `keep_s_shape` and `dynamic_range_scaling` `fit_margin`; `curve_gamma` keeps its id;
 - Colours: `disable_primaries_adjustments` becomes `colour_adjustments`, the id naming what the row shows while the stored value is the inverse; each colour's `<colour>_inset`, `_rotation`, `_outset` and `_unrotation` become `<colour>_fade`, `_hue_shift`, `_restore` and `_hue_back`; `master_outset_ratio` and `master_unrotation_ratio` `restore_all` and `hue_back_all`; `completely_reverse_primaries` `reverse_all`; `base_primaries` and its options keep theirs;
@@ -109,7 +109,7 @@ Fit to photo, Contrast, the points and the roll-offs are on Tones' first view, w
 
 The operation and its parameters keep darktable's names, `curve_pivot_x` for Subject exposure among them.
 
-**The page is the AgX method's of Tone mapping,** the one tool over every tone mapper, under its Method row, as the board titles it ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)).
+**The page is the AgX method's of Dynamic range,** the one tool over every tone mapper, under its Method row, as the board titles it ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)).
 
 ## Options considered
 

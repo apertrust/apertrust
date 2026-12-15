@@ -4,11 +4,11 @@ Source: darktable (the reference release, commit 20891f6c6f), `src/iop/sigmoid.c
 
 Status: **ported.**
 
-- **Where:** the kernel is `slang/sigmoid.slang` in `crates/op/sigmoid`, its setup `src/setup.rs`, its manifest and schema `src/lib.rs`. The curve's fit and evaluation are `apertrust-color`'s `sigmoid_curve`, which Tone mapping's Sigmoid strip draws too (decision 125).
+- **Where:** the kernel is `slang/sigmoid.slang` in `crates/op/sigmoid`, its setup `src/setup.rs`, its manifest and schema `src/lib.rs`. The curve's fit and evaluation are `apertrust-color`'s `sigmoid_curve`, which Dynamic range's Sigmoid strip draws too (decision 125).
 - **Its readout:** `sigmoid_input_histogram`, Apertrust's own, what the curve reads counted on the strip's axis, for the strip's photo's light (decision 19; [engine.md](../engine.md#readouts)), a pass beside `main` that changes no render.
 - **What:** every setting of params version 3: both colour processings (per channel, darktable's default, and RGB ratio), the hue preservation and the primaries section with all five base primaries, so `prepare` returns `NotPorted` for nothing. Where darktable's f32 curve breaks down at the ranges' corners, the kernel renders its breakdown.
-- **In the pipeline:** in `OPERATIONS` at darktable's v5.0 place, working space 45.3, with `default_enabled` off. It is planned while an edit chooses it as its tone mapper on Tone mapping's Method row, `agx` then left out (decisions 33 and 142).
-- **Its tool:** the Sigmoid method of Tone mapping, its page of Apertrust's own (decision 146; [tools/sigmoid.md](../tools/sigmoid.md)): its controls, page, mapping table, binding and darktable's presets built and tested, chosen on Tone mapping's Method row.
+- **In the pipeline:** in `OPERATIONS` at darktable's v5.0 place, working space 45.3, with `default_enabled` off. It is planned while an edit chooses it as its tone mapper on Dynamic range's Method row, `agx` then left out (decisions 33 and 142).
+- **Its tool:** the Sigmoid method of Dynamic range, its page of Apertrust's own (decision 146; [tools/sigmoid.md](../tools/sigmoid.md)): its controls, page, mapping table, binding and darktable's presets built and tested, chosen on Dynamic range's Method row.
 - **Checks:** the five golden cases pass, and the gradient check passes on every case and on the synthetic sweep (Gradients). Checked on the Apple M4 and the AMD Radeon 780M, the 780M's means larger, still inside the tolerance (below).
 
 Golden results, Apple M4:
@@ -49,7 +49,7 @@ Algorithmically it is a generalised log-logistic curve, `white · (F / (P + F))^
 - **Per channel** (darktable's default): in a space whose primaries are inset towards white and rotated, with the middle channel's hue partly restored.
 - **RGB ratio:** to the channels' mean, scaling the pixel, with a hyperbolic chroma compression into the display's range.
 
-In the first pass it is the Sigmoid method of Tone mapping, the one tool over the tone mappers in the Default workspace's Adjust tab, one tone mapper per edit (decisions 2 and 142; `docs/tools/README.md`, Tone mappers).
+In the first pass it is the Sigmoid method of Dynamic range, the one tool over the tone mappers in the Default workspace's Adjust tab, one tone mapper per edit (decisions 2 and 142; `docs/tools/README.md`, Tone mappers).
 
 ## Pipeline
 
@@ -292,11 +292,11 @@ None that change results. `sigmoid.cl` computes the per-channel curve on a `floa
   - The setup refuses with the determinant in f64 and uses the zero matrix, as the AgX port does for its singular outbound settings (`docs/ports/agx.md`) and the rgb primaries port for its own (`docs/ports/primaries.md`).
   - The size: black against darktable's undefined values, a few f32 steps of a rotation wide, and on the first surface at none of the rotation sliders' values (tenths of a degree). The output is constant there, so its derivatives are 0. RGB ratio reads no matrix and is unchanged.
 - **Params version 4 refused**, where darktable silently renders its defaults.
-- **Not ported (GUI only):** the tool's widgets and their soft ranges, which belong to Tone mapping's Sigmoid method.
+- **Not ported (GUI only):** the tool's widgets and their soft ranges, which belong to Dynamic range's Sigmoid method.
 
 ## Tool binding notes
 
-The Sigmoid method of Tone mapping has a page of Apertrust's own (decision 146; [tools/sigmoid.md](../tools/sigmoid.md)): AgX's two tabs, Tones, with Contrast, Contrast balance (skew) and the closed group Output (darktable's display luminance: Output white and Output black, its targets), and Colours, with Bright colours (color processing: Fade to white, per channel, or Keep colour, RGB ratio), then Keep hues (preserve hue) and darktable's primaries: each primary's fade and hue shift, its attenuation and rotation, Restore, its recover purity, and Base primaries last. Keep hues and the primaries' rows show with Fade to white alone, as darktable's `gui_changed` shows them. Its ids are under the prefix `sigmoid_` (decisions 136 and 142).
+The Sigmoid method of Dynamic range has a page of Apertrust's own (decision 146; [tools/sigmoid.md](../tools/sigmoid.md)): AgX's two tabs, Tones, with Contrast, Contrast balance (skew) and the closed group Output (darktable's display luminance: Output white and Output black, its targets), and Colours, with Bright colours (color processing: Fade to white, per channel, or Keep colour, RGB ratio), then Keep hues (preserve hue) and darktable's primaries: each primary's fade and hue shift, its attenuation and rotation, Restore, its recover purity, and Base primaries last. Keep hues and the primaries' rows show with Fade to white alone, as darktable's `gui_changed` shows them. Its ids are under the prefix `sigmoid_` (decisions 136 and 142).
 
 Each control is one parameter, shown as darktable's slider shows it: the fades and Restore as percentages, factor 100, the hue shifts in degrees, factor 180/π, the rest as darktable stores them. darktable's ranges, soft ranges, digits and defaults are the controls' ([tools/sigmoid.md](../tools/sigmoid.md#sliders-against-darktable)).
 
@@ -314,7 +314,7 @@ The scene-referred default is darktable's auto-applied preset in its sigmoid wor
 
 Green and blue rotations turned opposite each other (green −21.97° and blue +21.97° over Display P3, ∓19.42° over sRGB, or any pair as far apart) black the per-channel image out (Precision; darktable shows values far outside the display there), and close to it colours are boosted without bound. Of the sliders' values (tenths of a degree) none reaches it, and the nearest give matrix entries of about 1e3. The defaults, rotations 0, are far from it, and Rec2020, the working profile and Adobe RGB never reach it.
 
-The operation at its defaults is no identity; as a tone mapper it needs none. At most one tone mapper runs on the background, the one the edit chooses, on every raw and on another image once its tool is touched (decisions 33 and 111), and the tool at its defaults is darktable's scene-referred default. An edit chooses it on Tone mapping's Method row (decisions 142 and 146).
+The operation at its defaults is no identity; as a tone mapper it needs none. At most one tone mapper runs on the background, the one the edit chooses, on every raw and on another image once its tool is touched (decisions 33 and 111), and the tool at its defaults is darktable's scene-referred default. An edit chooses it on Dynamic range's Method row (decisions 142 and 146).
 
 ## Gradients
 
