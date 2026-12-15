@@ -333,7 +333,7 @@ impl<'a> CursorWell<'a> {
     }
 
     /// The width it takes, in points: its groups' buttons `spacing.s` apart, in a track
-    /// with `spacing.xs` at each end. Phase 2's Select, Pan and Pick take 101.
+    /// with `spacing.xs` at each end. Select and Pick take 71, and 110 with Geometry.
     pub fn width(&self, ui: &Ui) -> f32 {
         let t = theme(ui.ctx());
         let buttons: f32 = (self.groups.iter())

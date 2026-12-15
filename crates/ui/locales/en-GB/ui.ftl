@@ -1846,6 +1846,7 @@ action-clear-recent = Clear menu
 action-quit = Quit
 action-restart = Restart
 action-peek = See the photo without the section under the pointer
+action-pan = Pan a zoomed photo by a drag, with any cursor
 action-next-photo = Next photo
     .toolbar = Next
 action-previous-photo = Previous photo
@@ -2440,11 +2441,8 @@ cursor-list =
 # The app's own cursors and the groups, their names and what a press with each does; a
 # group's name says what its chevron's list holds.
 cursor-select = Select
-cursor-select-how = Click a mark on the photo to select it, drag to move it
-cursor-pan = Pan
-cursor-pan-how = Drag to pan a zoomed photo, over marks too; or hold A with any cursor
+cursor-select-how = Click a mark to select it, drag to move it; drag elsewhere to pan a zoomed photo
 cursor-group-select = Select
-cursor-group-pan = Pan
 cursor-group-pick = Pick
 cursor-group-geometry = Geometry
 # The well's tooltip while no photo is shown.

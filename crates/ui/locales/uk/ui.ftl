@@ -1450,6 +1450,7 @@ action-clear-recent = Очистити меню
 action-quit = Вийти
 action-restart = Перезапустити
 action-peek = Показати знімок без розділу під вказівником
+action-pan = Зсувати збільшене фото перетягуванням з будь-яким курсором
 action-next-photo = Наступний знімок
     .toolbar = Наступний
 action-previous-photo = Попередній знімок
@@ -1891,11 +1892,8 @@ cursor-list =
        *[both] Курсори й налаштування: { $group }
     }
 cursor-select = Вибір
-cursor-select-how = Клацніть позначку на фото, щоб вибрати її, перетягніть, щоб посунути
-cursor-pan = Зсув
-cursor-pan-how = Перетягніть, щоб зсунути збільшене фото, навіть над позначками; або утримуйте A з будь-яким курсором
+cursor-select-how = Клацніть позначку, щоб вибрати її, перетягніть, щоб посунути; перетягніть деінде, щоб зсунути збільшене фото
 cursor-group-select = Вибір
-cursor-group-pan = Зсув
 cursor-group-pick = Піпетки
 cursor-group-geometry = Геометрія
 cursor-well-no-photo = Відкрийте фото, щоб вибрати курсор

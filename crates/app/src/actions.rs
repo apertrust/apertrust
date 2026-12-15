@@ -286,11 +286,12 @@ impl ActionId {
     /// Settings' Restart now, in no menu yet.
     pub const RESTART: ActionId = ActionId("restart");
     pub const PEEK: ActionId = ActionId("peek");
-    /// The cursors (decision 104): Select, chosen by Esc where nothing focused keeps it,
-    /// and Pan, borrowed while A is held; a tool's are made as the app starts
-    /// ([`Registry::new`]).
+    /// A held, darktable's force-pan (decision 104): a drag pans while it is down, whatever
+    /// the cursor or photo mode.
+    pub const PAN: ActionId = ActionId("pan");
+    /// The cursors (decision 104): Select, chosen by Esc where nothing focused keeps it; a
+    /// tool's are made as the app starts ([`Registry::new`]).
     pub const CURSOR_SELECT: ActionId = ActionId("cursor-select");
-    pub const CURSOR_PAN: ActionId = ActionId("cursor-pan");
     pub const NEXT_PHOTO: ActionId = ActionId("next-photo");
     /// The rating's global actions (decision 110), owned by no tool, on every selected photo
     /// as one batch (decision 109): no stars to five, the reject, each colour label, red to
@@ -571,11 +572,13 @@ pub enum Intent {
     ///
     /// [`Keys::held`]: dispatch::Keys::held
     Peek,
-    /// The cursor chosen, which decides what a press on the photo does (decision 104):
-    /// its key, its face in the well or its line in its group's list. Pan's key is held
-    /// alone, read as [`Keys::held`], borrowing Pan while it is down.
+    /// Held, never applied: A, read as [`Keys::held`], pans by a drag while it is down
+    /// (decision 104).
     ///
     /// [`Keys::held`]: dispatch::Keys::held
+    PanHeld,
+    /// The cursor chosen, which decides what a press on the photo does (decision 104):
+    /// its key, its face in the well or its line in its group's list.
     Cursor(crate::cursors::Cursor),
     /// The Browser's sort, its direction, the thumbnails' size or where the panel is, as
     /// the browser bar's menus choose them, or its Labels turned on or off.

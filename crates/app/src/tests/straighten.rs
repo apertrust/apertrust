@@ -155,7 +155,7 @@ fn esc_ends_straighten_but_not_while_a_field_is_being_typed_in() {
     assert!(!lit(&harness) && !chosen(&harness));
 }
 
-/// Another cursor chosen turns Straighten off, Pan with an `Off`; a picker turned on, by
+/// Another cursor chosen turns Straighten off, Select with an `Off`; a picker turned on, by
 /// its key, sends only its own `On`, which replaces Straighten in the session, the well
 /// showing the picker's cursor and the button unlit at once.
 #[test]
@@ -163,13 +163,13 @@ fn another_cursor_or_a_picker_turns_straighten_off() {
     let mut harness = geometry();
     told_on(&mut harness);
     harness
-        .get_by_role_and_label(Role::RadioButton, "Pan, A")
+        .get_by_role_and_label(Role::RadioButton, "Select, Esc")
         .click();
     harness.run();
     assert_eq!(picker_commands(&mut harness), [PhotoModeCommand::Off]);
     assert_eq!(
         harness.state().shell.cursors.mode.chosen(),
-        cursors::Cursor::PAN
+        cursors::Cursor::SELECT
     );
     assert!(!lit(&harness));
     told(&mut harness, None);

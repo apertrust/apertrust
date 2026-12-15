@@ -21,7 +21,7 @@ use super::*;
 /// The cursors' well on the Toolbar (decision 104; `docs/cursors.md`): Select chosen at
 /// start; each cursor chosen from its face, its group's list and its key, which the
 /// well shows checked, a picker cursor as its picker turns on; Esc back to Select; K
-/// White balance's; A held borrowing Pan and giving the cursor back on release.
+/// White balance's; A held panning over the picker and giving it the photo back on release.
 #[test]
 fn the_cursors_are_chosen_from_the_well_and_their_keys() {
     let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
@@ -38,12 +38,6 @@ fn the_cursors_are_chosen_from_the_well_and_their_keys() {
         harness.run();
         assert_eq!(chosen(&harness), cursors::Cursor::SELECT, "{os:?}");
         assert!(checked(&harness, "Select, Esc"), "{os:?}");
-        harness
-            .get_by_role_and_label(Role::RadioButton, "Pan, A")
-            .click();
-        harness.run();
-        assert_eq!(chosen(&harness), cursors::Cursor::PAN);
-        assert!(checked(&harness, "Pan, A"));
         // Pick's list, its cursors with their keys: Exposure's turns its picker on, which
         // chooses it.
         harness
@@ -70,7 +64,7 @@ fn the_cursors_are_chosen_from_the_well_and_their_keys() {
                 .active(apertrust_tools::CursorGroup::Pick),
             Some(SPOT)
         );
-        // A held borrows Pan, the cursor chosen coming back on release.
+        // A held pans over the picker, which has the photo again on release.
         harness.key_down(Key::A);
         harness.run();
         let press = |harness: &Harness<'_, Bench>| {
@@ -127,6 +121,23 @@ fn with_no_cursors_listed_every_cursor_s_key_still_chooses_it() {
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
 }
 
+/// The Tone equalizer's View `zones` on, so that Esc choosing Select shows as the view it
+/// turns off (decision 107): Select is the one cursor Esc chooses, chosen already while no
+/// photo mode is on. What the app sent so far looked at.
+fn zones_on(harness: &mut Harness<'_, Bench>) {
+    let mut values = photo_values(0.0, harness.state().record.count());
+    let at = values.tools.iter().position(|t| t.tool == "tone_equalizer");
+    values.tools[at.expect("the Tone equalizer among the tools")].view = Some("zones");
+    harness.state().queue(Event::Values(values));
+    harness.run();
+    harness.state_mut().forget_sent();
+}
+
+/// Whether a key since [`zones_on`] chose Select, which turns the view on off.
+fn esc_chose_select(harness: &Harness<'_, Bench>) -> bool {
+    (harness.state().commands().iter()).any(|command| matches!(command, Command::ShowView(None)))
+}
+
 /// Esc chooses Select only where nothing focused keeps it: a focused control takes it
 /// first, as egui gives up its focus, and the next Esc chooses Select (`docs/cursors.md`,
 /// Keys). Without a photo, the well is disabled and K chooses nothing.
@@ -134,33 +145,17 @@ fn with_no_cursors_listed_every_cursor_s_key_still_chooses_it() {
 fn esc_chooses_select_only_where_nothing_focused_keeps_it() {
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
-    harness
-        .state_mut()
-        .shell
-        .cursors
-        .mode
-        .choose(cursors::Cursor::PAN);
-    harness.run();
-    assert_eq!(
-        harness.state().shell.cursors.mode.chosen(),
-        cursors::Cursor::PAN
-    );
+    zones_on(&mut harness);
     harness
         .get_by_role_and_label(Role::Button, "Exposure")
         .focus();
     harness.run();
     harness.key_press(Key::Escape);
     harness.run();
-    assert_eq!(
-        harness.state().shell.cursors.mode.chosen(),
-        cursors::Cursor::PAN
-    );
+    assert!(!esc_chose_select(&harness));
     harness.key_press(Key::Escape);
     harness.run();
-    assert_eq!(
-        harness.state().shell.cursors.mode.chosen(),
-        cursors::Cursor::SELECT
-    );
+    assert!(esc_chose_select(&harness));
 
     let mut harness = bench(OperatingSystem::Mac);
     harness.state_mut().no_photo();
@@ -171,10 +166,10 @@ fn esc_chooses_select_only_where_nothing_focused_keeps_it() {
         harness.state().shell.cursors.mode.chosen(),
         cursors::Cursor::SELECT
     );
-    let pan = harness.get_by_role_and_label(Role::RadioButton, "Pan, A");
-    assert!(pan.accesskit_node().is_disabled());
+    let select = harness.get_by_role_and_label(Role::RadioButton, "Select, Esc");
+    assert!(select.accesskit_node().is_disabled());
     assert_eq!(
-        pan.accesskit_node().description().as_deref(),
+        select.accesskit_node().description().as_deref(),
         Some("Open a photo to choose a cursor")
     );
 }
@@ -185,16 +180,10 @@ fn esc_chooses_select_only_where_nothing_focused_keeps_it() {
 /// next Esc; the one after it chooses Select (decision 104).
 #[test]
 fn esc_in_a_slider_s_value_field_puts_the_value_back() {
-    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
     let mut harness = bench(OperatingSystem::Mac);
     harness.state_mut().shell.set_section_open("exposure", true);
-    harness
-        .state_mut()
-        .shell
-        .cursors
-        .mode
-        .choose(cursors::Cursor::PAN);
     harness.run();
+    zones_on(&mut harness);
     let before = exposure_slider(&harness);
     harness
         .get_by_role_and_label(Role::Slider, "Exposure")
@@ -207,19 +196,19 @@ fn esc_in_a_slider_s_value_field_puts_the_value_back() {
     harness.key_press(Key::Escape);
     harness.run();
     assert_eq!(exposure_slider(&harness), before);
-    assert_eq!(chosen(&harness), cursors::Cursor::PAN);
+    assert!(!esc_chose_select(&harness));
     // The slider took the focus back; the next Esc is its, the one after it Select's.
     let slider = harness.get_by_role_and_label(Role::Slider, "Exposure");
     assert!(slider.is_focused());
     harness.key_press(Key::Escape);
     harness.run();
-    assert_eq!(chosen(&harness), cursors::Cursor::PAN);
+    assert!(!esc_chose_select(&harness));
     harness.key_press(Key::Escape);
     harness.run();
     assert_eq!(exposure_slider(&harness), before);
-    assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     let set = |command: &Command| matches!(command, Command::Set { .. });
     assert!(!harness.state().commands().iter().any(set));
+    assert!(esc_chose_select(&harness));
 }
 
 /// The well follows the picker on whichever door turned it on (decision 104;
@@ -276,16 +265,16 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
         turned(&harness),
         "White balance picker off: history changed"
     );
-    // Pan chosen in the well ends it, and stays.
+    // Select chosen in the well ends it.
     spot_on(&mut harness);
     offs(&mut harness);
     harness
-        .get_by_role_and_label(Role::RadioButton, "Pan, A")
+        .get_by_role_and_label(Role::RadioButton, "Select, Esc")
         .click();
     harness.run();
     assert_eq!(offs(&mut harness), 1);
     harness.run();
-    assert_eq!(chosen(&harness), cursors::Cursor::PAN);
+    assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     assert_eq!(harness.state().mirror.pickers.active(), None);
 }
 
@@ -355,18 +344,10 @@ fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_the_white_point_s
     assert!(checked(&harness, "Mid-tones hue picker"));
     on(&mut harness, None);
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
-    // The white point's picker: Select stays, and so does Pan chosen by the person.
+    // The white point's picker: Select stays.
     on(&mut harness, Some("white_point"));
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     assert!(checked(&harness, "Select, Esc"));
-    on(&mut harness, None);
-    harness
-        .get_by_role_and_label(Role::RadioButton, "Pan, A")
-        .click();
-    harness.run();
-    on(&mut harness, Some("contrast_pivot"));
-    assert_eq!(chosen(&harness), cursors::Cursor::PAN);
-    assert!(checked(&harness, "Pan, A"));
 }
 
 /// Esc ends a picker on wherever the focus is and chooses Select: from a slider of
@@ -403,7 +384,7 @@ fn esc_ends_a_picker_from_any_focus_but_a_field_being_typed_in() {
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
 }
 
-/// A held over a picker borrows Pan, the picker staying on and its cursor chosen, and
+/// A held over a picker pans, the picker staying on and its cursor chosen, and
 /// the photo goes back to the picker on release (`docs/cursors.md`, On the photo).
 #[test]
 fn a_held_pans_over_a_picker_and_gives_it_back() {

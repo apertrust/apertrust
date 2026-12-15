@@ -609,8 +609,8 @@ impl App {
                 self.send_rating(rating::command(change, batched));
             }
         }
-        // The picker on takes the photo, whichever door turned it on; Select's and Pan's
-        // drags are the pan's ([`pan_photo`]).
+        // The picker on takes the photo, whichever door turned it on; Select's drag, and
+        // A held's, are the pan's ([`pan_photo`]).
         if self.mirror.pickers.active().is_some()
             && let Some((area, photo, pixels, fitted)) = *picking
         {
@@ -1000,7 +1000,7 @@ pub fn pan_photo(
 /// screen's pinch where its centre is in the slot, its fingers' move panning the photo
 /// with them (decision 94); and middle-click on the photo,
 /// darktable's cycle ([`zoom::middle_click`]), a colour picker on or not, since it takes
-/// the primary button alone, and where `double_taps`, in Touch mode with the Select or Pan
+/// the primary button alone, and where `double_taps`, in Touch mode with the Select
 /// cursor, a double-tap, the same cycle at the tap (decision 94). Otherwise a click or a
 /// double-click zooms nothing, and while a popup is open the wheel is the popup's, the
 /// slider popup's among them. Returns the zoom after them in `room`.

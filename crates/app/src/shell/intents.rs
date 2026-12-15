@@ -247,7 +247,7 @@ impl Shell {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             // Read while held, by the sections.
-            Intent::Peek => {}
+            Intent::Peek | Intent::PanHeld => {}
             Intent::Cursor(cursor) => {
                 // Esc, Select's key, turns the View on off too (decision 107).
                 if cursor == cursors::Cursor::SELECT {

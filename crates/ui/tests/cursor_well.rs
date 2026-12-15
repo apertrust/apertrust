@@ -58,8 +58,8 @@ impl Default for State {
     }
 }
 
-/// Phase 2's Select, Pan and Pick, then, from later phases, Copy and apply, a group of one
-/// with a setting, between a button before it and one after, as the Toolbar's actions and
+/// A sample well for the component: Select and a second group of one, Pan, then Pick and
+/// Copy and apply, a group of one with a setting, between a button before it and one after, as the Toolbar's actions and
 /// status slots stand round it.
 fn well(state: State, which: Builtin) -> Harness<'static, State> {
     let mut harness = harness()

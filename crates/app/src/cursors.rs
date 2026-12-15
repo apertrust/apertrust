@@ -18,13 +18,13 @@
 //! press on the photo does, one chosen at a time.
 //!
 //! - **The registry** ([`registry`]), made once as the app starts: the app's own cursors,
-//!   Select and Pan ([`AppCursors`], a [`CursorOwner`]), and every tool's photo mode's
+//!   Select ([`AppCursors`], a [`CursorOwner`]), and every tool's photo mode's
 //!   cursor (`ToolDefinition::cursors`), a picker's or an Adjust photo mode's, in the
 //!   well's groups and their order, with each group's settings.
 //! - **The mode** ([`Mode`]): the cursor chosen, Select at every start and never saved;
-//!   each group's active cursor, the one its face shows, kept for the run; A held, which
-//!   borrows Pan while it is down. A photo mode's cursor is its photo mode's second door
-//!   (decision 124): choosing it asks for its photo mode on ([`Mode::asked_mode`]), which
+//!   each group's active cursor, the one its face shows, kept for the run; A held,
+//!   darktable's force-pan, a drag panning while it is down. A photo mode's cursor is its
+//!   photo mode's second door (decision 124): choosing it asks for its photo mode on ([`Mode::asked_mode`]), which
 //!   the app sends as the photo mode's button's `On` does. The mode follows the photo mode
 //!   on, as the `PhotoMode` fact shows it ([`Mode::follow`]): one with a cursor, whichever
 //!   door turned it on, chooses that cursor, and its turning off chooses Select, or keeps
@@ -33,7 +33,7 @@
 //! - **The well's words** ([`Well`]): each group's cursors with their names, keys, what
 //!   they do and why one cannot act now, which the Toolbar draws as `CursorWell`.
 //!
-//! On the photo, Select and Pan pan as the built drag does (`docs/gui.md`, Panning), which
+//! On the photo, Select's drag and A held's pan as the built drag does (`docs/gui.md`, Panning), which
 //! the Viewer keeps, and a picker on takes every press, from either door (`pickers.rs`).
 //! The engine never hears of cursors: a cursor sends commands its owner already sends.
 
@@ -73,11 +73,6 @@ impl Cursor {
         owner: Owner::App,
         id: "select",
     };
-    /// Pan: any drag pans a zoomed photo, one that starts on a mark too.
-    pub const PAN: Cursor = Cursor {
-        owner: Owner::App,
-        id: "pan",
-    };
 }
 
 /// What a cursor's readiness reads of the app this frame.
@@ -111,7 +106,7 @@ pub trait CursorOwner: Sync {
     fn ready(&self, cursor: &str, cx: &Context) -> Result<(), String>;
 }
 
-/// The app's own cursors: Select and Pan, whose drags are the built pan the Viewer keeps
+/// The app's own cursor: Select, whose drag off a mark is the built pan the Viewer keeps
 /// (`docs/gui.md`, Panning).
 pub struct AppCursors;
 
@@ -127,21 +122,9 @@ const SELECT: CursorDef = CursorDef {
     options: &[],
 };
 
-/// Pan: A, held, darktable's own key to force panning.
-const PAN: CursorDef = CursorDef {
-    id: "pan",
-    group: CursorGroup::Pan,
-    icon: "pan",
-    key: Some("A"),
-    order: 100,
-    gestures: &[Gesture::Area],
-    surfaces: &[Surface::Viewer],
-    options: &[],
-};
-
 impl CursorOwner for AppCursors {
     fn cursors(&self) -> &'static [CursorDef] {
-        &[SELECT, PAN]
+        &[SELECT]
     }
 
     fn ready(&self, _cursor: &str, _cx: &Context) -> Result<(), String> {
@@ -281,7 +264,7 @@ pub struct Mode {
     chosen: Cursor,
     /// Each group's active cursor, the one its face shows; a group's first at start.
     active: BTreeMap<CursorGroup, Cursor>,
-    /// Whether A is held, which borrows Pan while it is down.
+    /// Whether A is held, darktable's force-pan: a drag pans while it is down.
     pan_held: bool,
     /// The photo mode's cursor the person chose since [`Mode::asked_mode`] last looked,
     /// whose photo mode the app turns on: the cursor itself is chosen once it is on.
@@ -1079,7 +1062,6 @@ pub fn icon(name: &str) -> Icon {
 fn group_name(group: CursorGroup) -> &'static str {
     match group {
         CursorGroup::Select => "select",
-        CursorGroup::Pan => "pan",
         CursorGroup::Pick => "pick",
         CursorGroup::Geometry => "geometry",
         CursorGroup::Mask => "mask",

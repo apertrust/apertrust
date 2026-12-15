@@ -74,11 +74,7 @@ impl Bench {
 /// Phase 2's well, Select chosen, drawn by `draw`.
 fn with_well<R>(draw: impl FnOnce(CursorWell<'_>) -> R) -> R {
     let select = [WellCursor::new(Icon::Select, "Select").key("Esc")];
-    let pan = [WellCursor::new(Icon::Pan, "Pan").key("A")];
-    let groups = [
-        WellGroup::new("Select", &select, 0),
-        WellGroup::new("Pan", &pan, 0),
-    ];
+    let groups = [WellGroup::new("Select", &select, 0)];
     draw(CursorWell::new(&groups))
 }
 

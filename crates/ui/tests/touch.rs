@@ -132,7 +132,7 @@ fn the_frame_s_targets_in_touch_mode_are_44_points_at_least() {
     }
     let well = touch(egui::vec2(600.0, 320.0), 1.0, Gallery::show_cursor_well);
     let face = well
-        .get_all_by_role_and_label(Role::RadioButton, "Pan, A")
+        .get_all_by_role_and_label(Role::RadioButton, "Select, Esc")
         .next()
         .unwrap();
     assert_eq!((face.rect().width(), face.rect().height()), (44.0, 44.0));

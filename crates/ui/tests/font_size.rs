@@ -248,14 +248,12 @@ fn the_toolbar_at_the_largest_font_size() {
             .with_context_setup(install)
             .build_ui(move |ui| {
                 let select = [WellCursor::new(Icon::Select, "Select").key("Esc")];
-                let pan = [WellCursor::new(Icon::Pan, "Pan").key("A")];
                 let picks = [WellCursor::new(
                     Icon::PickWhiteBalance,
                     "White balance picker",
                 )];
                 let groups = [
                     WellGroup::new("Select", &select, 0),
-                    WellGroup::new("Pan", &pan, 0),
                     WellGroup::new("Pick", &picks, 0),
                 ];
                 Toolbar::new()
