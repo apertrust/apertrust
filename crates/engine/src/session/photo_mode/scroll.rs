@@ -30,13 +30,13 @@ use apertrust_plugin::PlaceStats;
 use apertrust_tools::AdjustDef;
 use apertrust_tools::photo_modes::{OperationGesture, StepSize};
 
-use super::{PhotoModes, set_controls};
+use super::set_controls;
 use crate::edit;
 use crate::picker::Place;
 use crate::session::history::Target;
 use crate::session::{Command, Effect, Engine, Event, SessionError, StepSource, values};
 
-/// The pointer's place and the fixed one, by their index in [`PhotoModes::places`].
+/// The pointer's place and the fixed one, by their index in [`Engine::mode_places`].
 const POINTER: usize = 0;
 const FIXED: usize = 1;
 
@@ -54,18 +54,16 @@ pub(super) struct Waiting {
     command: u64,
 }
 
-impl PhotoModes {
+impl Engine {
     /// The waiting scroll dropped where its place has moved since it was sent.
     pub(super) fn drop_moved_scroll(&mut self) {
-        if let Some(waiting) = &self.scroll
-            && self.places()[waiting.index] != Some(waiting.place)
+        if let Some(waiting) = &self.photo_modes.scroll
+            && self.mode_places()[waiting.index] != Some(waiting.place)
         {
-            self.scroll = None;
+            self.photo_modes.scroll = None;
         }
     }
-}
 
-impl Engine {
     /// A scroll of `steps` notches of `size` for the reading Adjust photo mode `adjust` of
     /// the tool `id`, sent at `at`: at the pointer `point`, which moves the pointer's place
     /// there, or with `None` at the fixed place, refused with none ([`SessionError::NoGesture`]).
@@ -87,7 +85,7 @@ impl Engine {
             }
             None => FIXED,
         };
-        let place = self.photo_modes.places()[index].ok_or(SessionError::NoGesture)?;
+        let place = self.mode_places()[index].ok_or(SessionError::NoGesture)?;
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
         if !open.edit.is_on(edit::tool(&self.tools, id)?) {
             self.photo_modes.scroll = None;
@@ -127,10 +125,14 @@ impl Engine {
 
     /// The waiting scroll applied as its place's reading arrives, after the turn's readings
     /// (decision 139): its values, its history and its frame, as a pick's as its reading
-    /// arrives. Dropped as its tool is turned off, whether or not its reading has come, where
-    /// the reading finds its place off the image, or where the photo can no longer take a
-    /// gesture, a refusal naming the scroll's command.
+    /// arrives. Dropped where its place has moved since it was sent, as an undo of a crop
+    /// moves the pointer's, as its tool is turned off, whether or not its reading has come,
+    /// where the reading finds its place off the image, or where the photo can no longer
+    /// take a gesture, a refusal naming the scroll's command.
     pub(in crate::session) fn scroll_read(&mut self) -> Vec<Event> {
+        // An edit since it was sent, an undo of a crop say, may have moved what is under the
+        // pointer, so the scroll is never applied at a place it was not sent for.
+        self.drop_moved_scroll();
         let (Some(waiting), Some((id, adjust))) =
             (&self.photo_modes.scroll, self.photo_modes.adjust)
         else {

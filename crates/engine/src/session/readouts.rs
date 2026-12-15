@@ -21,9 +21,9 @@
 //! and their failure, which turns them off for the session, never the frame.
 //!
 //! Beside the clients' readouts, the session's own ask for a reading Adjust photo mode
-//! (decision 139): its readout at its places, the pointer's and the fixed one, kept in the
-//! original image's coordinates and mapped into the operation's input as each plan holds
-//! it ([`ModeAsk`]), counted where a place moved with no edit by a sample-only render that
+//! (decision 139): its readout at its places, the pointer's and the fixed one, given in the
+//! original image's coordinates, the pointer's mapped back from the photo as each plan is
+//! made, and mapped into the operation's input as each plan holds it ([`ModeAsk`]), counted where a place moved with no edit by a sample-only render that
 //! runs none of the operation's own passes, its readings going into the `PhotoMode` fact
 //! ([`ModeRead`]), never [`Event::Readout`].
 
@@ -542,7 +542,7 @@ impl Engine {
         if self.readouts.failed || self.lowered() {
             return;
         }
-        let places = self.photo_modes.places();
+        let places = self.mode_places();
         // With the memory freed (decision 122), a frame measures a place moved, which then
         // owes no sample-only render.
         self.render_freed(self.readouts.mode_moved(places), events);

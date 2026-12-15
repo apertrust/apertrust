@@ -15,8 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! A reading Adjust photo mode through the session (decision 139), the Tone equalizer's
-//! Adjust on the photo: its places, the pointer's and the fixed one, kept in the original
-//! image's coordinates through a rotation and mapped into a cropped photo's window; its
+//! Adjust on the photo: its places, the pointer's and the fixed one, the fixed one kept in
+//! the original image's coordinates through a rotation, the pointer held still reading what
+//! a change of the geometry, its undo and its redo put under it, both mapped into a cropped
+//! photo's window; its
 //! reading after a move with no frame, one sample-only render a turn; none while its
 //! tool is off; a moved place unread until its own reading, a move within a pixel still
 //! read; reading on as the viewport grows; the places cleared as the mode turns off; the
@@ -283,11 +285,11 @@ fn a_click_fixes_a_point_that_is_read_and_an_area_is_refused() {
     assert_eq!(both.shown(), both.pointer.as_ref());
 
     driven.run([pointer(None)]);
-    let places = driven.engine.photo_modes.places();
+    let places = driven.engine.mode_places();
     let events = driven.run([area([0.75, 0.8], [0.1, 0.2])]);
     let refused = refusal(&events, driven.engine.applied);
     assert!(matches!(refused, Some(SessionError::NotPick)), "{events:?}");
-    assert_eq!(driven.engine.photo_modes.places(), places);
+    assert_eq!(driven.engine.mode_places(), places);
     remove(&path);
 }
 
@@ -321,6 +323,87 @@ fn a_fixed_place_is_kept_through_a_rotation() {
     assert!(fixed.stats.is_some(), "{read:?}");
     assert_ne!(driven.boxes(), boxes);
     remove(&path);
+}
+
+/// The pointer held still reads what an edit of the geometry, its undo and its redo put
+/// under it, with no new `Pointer`: a rotation with its automatic crop, and a crop at the
+/// photo's ratio, each keeping the photo's frame. The pointer's place, kept in the photo's
+/// coordinates, is mapped back through the geometries each makes, read there and drawn
+/// where the pointer is, so a `Pointer` sent again there counts nothing; the fixed place
+/// stays on its part of the original image.
+#[test]
+fn the_pointer_held_still_reads_what_a_geometry_change_puts_under_it() {
+    let set = |tool: &str, control: &str, value| Command::SetControl {
+        tool: tool.to_owned(),
+        control: control.to_owned(),
+        value,
+        done: true,
+    };
+    let step = |commands| Command::Step {
+        source: StepSource::You,
+        note: None,
+        commands,
+    };
+    // Rotate and perspective's crop at the original format, and Crop's margins alike.
+    let rotate = step(vec![
+        set("ashift", "cropmode", ControlValue::Choice(2)),
+        set("ashift", "rotation", ControlValue::Number(5.0)),
+    ]);
+    let margins =
+        ["cx", "cy", "cw", "ch"].map(|margin| set("crop", margin, ControlValue::Number(10.0)));
+    let changes = [
+        ("rotated", ROTATING, rotate),
+        ("cropped", CROPPING, step(margins.into())),
+    ];
+    for (name, tools, change) in changes {
+        let (path, mut driven) = adjusting(&format!("mode-reading-held-{name}"), tools);
+        let (at, clicked) = ([0.3, 0.4], [0.7, 0.6]);
+        driven.run([pointer(Some(at)), point(clicked)]);
+        driven.mode_readings();
+        let unchanged = driven.boxes();
+        let fixed = driven
+            .engine
+            .geometries()
+            .expect("geometries")
+            .back(clicked);
+        let mut changed = None;
+        for (command, moved) in [
+            (change, true),
+            (Command::Undo, false),
+            (Command::Redo, true),
+        ] {
+            let mut events = driven.run([command]);
+            assert!(failures(&events).is_empty(), "{name}: {events:?}");
+            events.extend(driven.settle());
+            events.extend(driven.mode_readings());
+            let read = told(&events).expect("its reading");
+            assert_eq!(read.through, driven.engine.applied, "{name}: {read:?}");
+            let pointed = read.pointer.expect("the pointer's place");
+            assert!(near(pointed.at, at), "{name}: {pointed:?}");
+            assert!(pointed.stats.is_some(), "{name}: {read:?}");
+            let kept = (driven.engine.geometries().expect("geometries")).forward(fixed);
+            assert_eq!(!near(kept, clicked), moved, "{name}: {kept:?}");
+            let placed = read.fixed.expect("the fixed place");
+            assert!(near(placed.at, kept), "{name}: {placed:?}, {kept:?}");
+            assert!(placed.stats.is_some(), "{name}: {read:?}");
+            // The pointer's box moves with the geometry, back on its undo and again on its
+            // redo; the fixed place's only where the geometry is before the operation.
+            let boxes = driven.boxes();
+            if moved {
+                assert_ne!(boxes[0], unchanged[0], "{name}");
+                assert_eq!(*changed.get_or_insert(boxes), boxes, "{name}");
+            } else {
+                assert_eq!(boxes, unchanged, "{name}");
+            }
+
+            // Where the pointer is, a `Pointer` sent again moves nothing.
+            let samples = driven.engine.seams.readout_samples;
+            driven.run([pointer(Some(at))]);
+            assert_eq!(driven.engine.seams.readout_samples, samples, "{name}");
+            assert_eq!(driven.boxes(), boxes, "{name}");
+        }
+        remove(&path);
+    }
 }
 
 /// On a cropped photo the tone equalizer's input is crop's window, at its corner (decision
