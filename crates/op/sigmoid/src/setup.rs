@@ -22,8 +22,9 @@
 //! its strip too (decision 125), its fit in the f32 arithmetic of darktable's release
 //! build (Precision). The matrices are computed in f64 and rounded once.
 
-use apertrust_color::sigmoid_curve::CurveSettings;
+use apertrust_color::sigmoid_curve::{CurveSettings, STRIP_EV};
 use apertrust_color::{self as color, Mat3, Mat3d, RgbSpace};
+use apertrust_plugin::{Histogram, ReadoutPass};
 
 pub use apertrust_color::sigmoid_curve::{Curve, MIDDLE_GREY, PaperExposure};
 
@@ -220,7 +221,7 @@ pub struct Prepared {
 }
 
 /// The size of `SigmoidParams` in the kernel, after the 48-byte pass header.
-pub const PARAMS_SIZE: usize = 192;
+pub const PARAMS_SIZE: usize = 208;
 
 /// darktable `commit_params`, with the matrices `process()` builds.
 pub fn prepare(settings: &Settings, working: &RgbSpace) -> Prepared {
@@ -234,15 +235,13 @@ pub fn prepare(settings: &Settings, working: &RgbSpace) -> Prepared {
 
 impl Prepared {
     /// Little-endian `SigmoidParams`, field by field in the kernel's order. It sits at
-    /// offset 48 of the uniform, after the pass header the engine writes.
+    /// offset 48 of the uniform, after the pass header the engine writes. The input's size
+    /// and the strip's axis, which only the readout reads, are 0.
     pub fn params(&self) -> Vec<u8> {
         let mut out = Uniform::default();
         let m = &self.matrices;
         for matrix in [m.pipe_to_base, m.base_to_rendering, m.rendering_to_pipe] {
-            let matrix: Mat3 = color::to_f32(matrix);
-            for row in matrix {
-                out.vec4([row[0], row[1], row[2], 0.0]);
-            }
+            out.matrix(matrix);
         }
         let c = &self.curve;
         out.vec4([
@@ -258,10 +257,72 @@ impl Prepared {
         out.f32(c.film_overflow);
         out.f32(c.film_underflow);
         out.u32(c.paper().to_kernel());
-        out.u32(0);
+        out.readout(None);
         debug_assert_eq!(out.0.len(), PARAMS_SIZE);
         out.0
     }
+
+    /// The readout's pass (decision 19): [`INPUT_HISTOGRAM`], what the curve reads of each
+    /// pixel, the rendering space's channels per channel and the channels' mean with RGB
+    /// ratio, log-encoded over the axis of Tone mapping's strip, [`STRIP_EV`] around middle
+    /// grey, counted into [`HISTOGRAM_BINS`] bins, 4 × 4 pixels an invocation over the
+    /// whole input, `input` wide and high, with [`Self::readout_params`], so the curve and
+    /// the way back from the rendering space leave its key alone.
+    pub fn readouts(&self, input: [u32; 2]) -> Vec<ReadoutPass> {
+        let params = self.readout_params(input);
+        let words = HISTOGRAM_BINS as u32;
+        vec![ReadoutPass::input_count(
+            INPUT_HISTOGRAM,
+            params,
+            input,
+            COUNT_BLOCK,
+            words,
+        )]
+    }
+
+    /// `SigmoidParams` as the readout reads it: the matrices into the rendering space, the
+    /// colour processing, the input's size, `input`, and the strip's axis, zeros elsewhere.
+    pub fn readout_params(&self, input: [u32; 2]) -> Vec<u8> {
+        let mut out = Uniform::default();
+        let m = &self.matrices;
+        for matrix in [m.pipe_to_base, m.base_to_rendering] {
+            out.matrix(matrix);
+        }
+        // The matrix back to working RGB and the curve's coefficients.
+        for _ in 0..4 {
+            out.vec4([0.0; 4]);
+        }
+        // The powers and the hue preservation, then the colour processing.
+        for _ in 0..3 {
+            out.f32(0.0);
+        }
+        out.u32(self.color_processing.to_darktable() as u32);
+        // Where the curve breaks down.
+        out.f32(0.0);
+        out.f32(0.0);
+        out.u32(0);
+        out.readout(Some(input));
+        debug_assert_eq!(out.0.len(), PARAMS_SIZE);
+        out.0
+    }
+}
+
+/// The readout of the curve's input, by its id: the histogram Tone mapping's Sigmoid strip
+/// draws behind the curve (decision 19). Its id is its own, apart from AgX's
+/// `input_histogram`, since one tool declares both.
+pub const INPUT_HISTOGRAM: &str = "sigmoid_input_histogram";
+/// Its bins over the strip's axis, from 0 at its left to 1 at its right, as
+/// `HISTOGRAM_BINS` in the kernel.
+pub const HISTOGRAM_BINS: usize = 256;
+/// The pixels across and down one invocation of its count, as `COUNT_BLOCK` in the kernel.
+const COUNT_BLOCK: u32 = 4;
+
+/// `sigmoid_input_histogram`'s counts decoded: its one channel, three counts a pixel in
+/// their bins, darkest first, each bin's centre from `0.5 / 256` to `255.5 / 256` of the
+/// strip's axis, the ends holding what lies beyond; the pixels counted, a third of the
+/// counts; no percentiles. `None` for counts of another size.
+pub fn input_histogram(counts: &[u32]) -> Option<Histogram> {
+    Histogram::of_counts(counts, HISTOGRAM_BINS, 3)
 }
 
 #[derive(Default)]
@@ -281,6 +342,28 @@ impl Uniform {
         for c in v {
             self.f32(c);
         }
+    }
+
+    /// A matrix by rows, each a vec4.
+    fn matrix(&mut self, matrix: Mat3d) {
+        let matrix: Mat3 = color::to_f32(matrix);
+        for row in matrix {
+            self.vec4([row[0], row[1], row[2], 0.0]);
+        }
+    }
+
+    /// The last five words: the input's size and the strip's axis, the log2 of its left's
+    /// scene value and its span in EV, where the readout reads them, else zeros; and the
+    /// padding.
+    fn readout(&mut self, input: Option<[u32; 2]>) {
+        let [left, right] = STRIP_EV;
+        let [width, height] = input.unwrap_or([0, 0]);
+        let axis = input.map_or([0.0; 2], |_| [MIDDLE_GREY.log2() + left, right - left]);
+        self.u32(width);
+        self.u32(height);
+        self.f32(axis[0]);
+        self.f32(axis[1]);
+        self.f32(0.0);
     }
 }
 

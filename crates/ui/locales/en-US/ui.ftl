@@ -119,7 +119,7 @@ agx-curve-tip = The curve AgX applies, from the black point on the left to the w
 
 ## Sigmoid's strip
 
-sigmoid-curve-tip = The curve Sigmoid applies, from −8 EV on the left to +8 EV on the right around middle gray. The steeper it is at middle gray, the more contrast; where it flattens towards white and black, tones are pressed together.
+sigmoid-curve-tip = The curve Sigmoid applies, from −8 EV on the left to +8 EV on the right around middle gray, over the photo's color channels as the curve reads them. The steeper it is at middle gray, the more contrast; where it flattens towards white and black, tones are pressed together.
 
 ## Settings › Editing
 

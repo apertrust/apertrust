@@ -805,3 +805,25 @@ fn the_strip_follows_the_curve_s_controls_and_no_others() {
     }
     assert!(ToneMapping.grey_strip(&DEFINITION.defaults()).is_none());
 }
+
+/// Behind the strip, the histogram of what the curve reads: `sigmoid`'s readout, declared
+/// after AgX's and drawn while Sigmoid is the method, which the check holds to the
+/// operation's manifest, decoded on the strip's axis, half a bin in from each end.
+#[test]
+fn the_strip_s_histogram_is_sigmoid_s_readout_on_the_strip_s_axis() {
+    use apertrust_operations::sigmoid::Sigmoid;
+    use apertrust_plugin::ReadoutValue;
+    let readout = ToneMapping
+        .drawn_readout(&chosen_with(&[]))
+        .expect("a readout");
+    assert_eq!(
+        (readout.id, readout.operation),
+        (super::super::SIGMOID_INPUT_HISTOGRAM, SIGMOID)
+    );
+    assert!(DEFINITION.readouts.contains(readout));
+    assert!(Sigmoid.manifest().readout(readout.id).is_some());
+    let Some(ReadoutValue::Histogram(histogram)) = Sigmoid.readout(readout.id, &[3; 256]) else {
+        panic!("a histogram");
+    };
+    assert_eq!(histogram.range, [0.5 / 256.0, 255.5 / 256.0]);
+}

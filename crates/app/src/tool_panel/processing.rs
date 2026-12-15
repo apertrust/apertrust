@@ -583,7 +583,7 @@ impl Rows for Page<'_> {
             Row::Custom {
                 widget: Widget::SigmoidCurve,
                 ..
-            } => sigmoid_curve_row(ui, words, tool, state),
+            } => sigmoid_curve_row(ui, words, tool, state, self.readouts),
             Row::Custom {
                 widget: Widget::HueCurve,
                 controls,

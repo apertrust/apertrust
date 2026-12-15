@@ -349,18 +349,20 @@ fn a_curve_with_marks_that_are_no_numbers_draws_no_strip() {
     assert!(ToneMapping.curve_strip(&finite).is_some());
 }
 
-/// Behind the strip, the histogram of what the curve reads: `agx`'s readout, declared once,
-/// which the check holds to the operation's manifest, decoded on the strip's axis, its
-/// first bin's centre and its last's inside the curve's inputs from 0 at Black point to 1
-/// at White point, half a bin in from each.
+/// Behind the strip, the histogram of what the curve reads: `agx`'s readout, declared
+/// first and drawn while AgX is the method, which the check holds to the operation's
+/// manifest, decoded on the strip's axis, its first bin's centre and its last's inside the
+/// curve's inputs from 0 at Black point to 1 at White point, half a bin in from each.
 #[test]
 fn the_strip_s_histogram_is_agx_s_readout_on_the_strip_s_axis() {
+    let agx = OperationReadout {
+        id: INPUT_HISTOGRAM,
+        operation: AGX,
+    };
+    assert_eq!(DEFINITION.readouts[0], agx);
     assert_eq!(
-        DEFINITION.readouts,
-        [OperationReadout {
-            id: INPUT_HISTOGRAM,
-            operation: AGX,
-        }]
+        ToneMapping.drawn_readout(&DEFINITION.defaults()),
+        Some(&agx)
     );
     assert!(AgxOperation.manifest().readout(INPUT_HISTOGRAM).is_some());
     let counts = vec![3; 256];

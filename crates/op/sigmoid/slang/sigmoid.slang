@@ -65,7 +65,14 @@ struct SigmoidParams
     float film_overflow;
     float film_underflow;
     uint paper_exposure;
-    uint _pad0;
+    // The input's size and the strip's axis, which only the readout
+    // sigmoid_input_histogram reads: its pass header holds its invocations. 0 in main's.
+    uint input_width;
+    uint input_height;
+    // The log2 of the scene value at the strip's left, and its span in EV.
+    float strip_left_log2;
+    float strip_span_ev;
+    float _pad0;
 };
 
 struct Params
@@ -313,6 +320,81 @@ void main(uint3 id: SV_DispatchThreadID)
     for (uint k = 0; k < params.pass.repeat; k++)
         rgb = sigmoid(rgb, p, sigmoid_curve(p));
     output[i] = float4(rgb, pixel.a);
+}
+
+// The readout sigmoid_input_histogram (decision 19; docs/engine.md, Readouts): what the
+// curve reads of each pixel of the input, as main computes it, log-encoded over the axis of
+// Tone mapping's strip, from 0 at its left, -8 EV around middle grey, to 1 at its right,
+// +8 EV, counted into HISTOGRAM_BINS bins, so the ends hold what lies beyond. Per channel
+// the curve maps each channel of the rendering space, so each counts once; with RGB ratio
+// it maps the channels' mean, counted three times, so a pixel is three counts either way.
+// The engine dispatches it in the viewport alone, after main, with uniforms holding only
+// the matrices into the rendering space, the colour processing, the strip's axis and the
+// input's size, and clears the counts first. Counts are integers, so atomics add them:
+// first in workgroup memory, then each workgroup's non-zero bins into the counts buffer.
+// Each invocation counts COUNT_BLOCK x COUNT_BLOCK pixels, COUNT_STEP apart, so a
+// workgroup counts 64 x 64; the pass header's size is the invocations. Its 256 bins are
+// one an invocation of the workgroup, which clears and adds its own. AgX's input_histogram
+// counts the same way.
+static const uint HISTOGRAM_BINS = 256;
+static const uint COUNT_BLOCK = 4;
+static const uint COUNT_STEP = 16;
+
+[[vk::binding(10, 0)]] RWStructuredBuffer<Atomic<uint>> counts;
+
+groupshared Atomic<uint> shared_counts[HISTOGRAM_BINS];
+
+// The bin of a scene value on the strip's axis: limited as a float before it is
+// converted, since a float beyond a uint's range converts differently on different GPUs,
+// and as an integer after, since a NaN converts to whatever the GPU chooses. Black and
+// below fall in the first.
+uint strip_bin(float v, SigmoidParams p)
+{
+    float encoded = (log2(max(v, 1e-30)) - p.strip_left_log2) / p.strip_span_ev;
+    float at = encoded * float(HISTOGRAM_BINS);
+    return min(uint(clamp(at, 0.0, float(HISTOGRAM_BINS - 1))), HISTOGRAM_BINS - 1);
+}
+
+// What the curve reads of a pixel, as sigmoid computes it: the rendering space's channels
+// per channel, the positive channels' mean three times with RGB ratio.
+float3 curve_input(float3 rgb_in, SigmoidParams p)
+{
+    float3 rgb = clamp(rgb_in, float3(-1e30), float3(1e30));
+    if (p.color_processing == RGB_RATIO)
+    {
+        float3 positive = desaturate_negative_values(rgb);
+        return float3((positive.x + positive.y + positive.z) / 3.0);
+    }
+    return to_rendering(rgb, p);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void sigmoid_input_histogram(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint index: SV_GroupIndex)
+{
+    shared_counts[index].store(0);
+    GroupMemoryBarrierWithGroupSync();
+    SigmoidParams p = params.sigmoid;
+    uint2 size = uint2(p.input_width, p.input_height);
+    uint2 first = group.xy * (COUNT_BLOCK * COUNT_STEP) + local.xy;
+    for (uint by = 0; by < COUNT_BLOCK; by++)
+    {
+        for (uint bx = 0; bx < COUNT_BLOCK; bx++)
+        {
+            uint2 at = first + uint2(bx, by) * COUNT_STEP;
+            if (at.x < size.x && at.y < size.y)
+            {
+                float3 read = curve_input(input[at.y * size.x + at.x].rgb, p);
+                shared_counts[strip_bin(read.x, p)].add(1);
+                shared_counts[strip_bin(read.y, p)].add(1);
+                shared_counts[strip_bin(read.z, p)].add(1);
+            }
+        }
+    }
+    GroupMemoryBarrierWithGroupSync();
+    uint count = shared_counts[index].load();
+    if (count != 0)
+        counts[index].add(count);
 }
 
 // Derivative entry points, both per pixel, with parameters ordered (film power, paper

@@ -320,6 +320,13 @@ pub trait ProcessingTool: Send + Sync {
         None
     }
 
+    /// The readout its page draws while the tool's controls hold `values` (decision 19),
+    /// one of [`ProcessingDefinition::readouts`]: the first, as provided. Override it where
+    /// the values choose among them, as Tone mapping draws its chosen method's.
+    fn drawn_readout(&self, _values: &Controls) -> Option<&'static OperationReadout> {
+        self.definition().readouts.first()
+    }
+
     /// What the read-only strip of [`Widget::SigmoidCurve`] draws while the tool's controls
     /// hold `values`: the curve the operation renders, its inputs from 0 at the left of
     /// [`apertrust_color::sigmoid_curve::STRIP_EV`] to 1 at its right, its outputs
