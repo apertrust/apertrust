@@ -229,7 +229,7 @@ fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
         values.get("sigmoid_contrast"),
         Some(&ControlValue::Number(1.5))
     );
-    let definition = apertrust_tools::processing::tone_mapping::ToneMapping.definition();
+    let definition = apertrust_tools::processing::dynamic_range::ToneMapping.definition();
     let sigmoid = (definition.controls.iter()).filter(|c| c.id.starts_with("sigmoid_"));
     for control in sigmoid {
         assert!(values.get(control.id).is_some(), "{}", control.id);

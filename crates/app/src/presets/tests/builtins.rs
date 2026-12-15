@@ -42,7 +42,7 @@ const TOOLS_WITH_BUILTINS: &[&str] = &[
 /// tool, but a Tone mapping preset holds its method's and Method alone, setting the method
 /// as darktable's preset of its module does (decision 142).
 fn held(tool: &dyn ProcessingTool, values: &ToolValues) -> Vec<&'static apertrust_tools::Control> {
-    use apertrust_tools::processing::tone_mapping::{self, METHOD, METHODS};
+    use apertrust_tools::processing::dynamic_range::{self, METHOD, METHODS};
     let definition = tool.definition();
     let all = definition.controls.iter();
     if definition.tool.id != "tone_mapping" {
@@ -52,7 +52,7 @@ fn held(tool: &dyn ProcessingTool, values: &ToolValues) -> Vec<&'static apertrus
         panic!("a Tone mapping preset holds its method");
     };
     let method = METHODS[*index as usize];
-    all.filter(|c| tone_mapping::of_method(c.id, method))
+    all.filter(|c| dynamic_range::of_method(c.id, method))
         .collect()
 }
 

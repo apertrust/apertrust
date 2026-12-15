@@ -18,8 +18,8 @@
 //! changes, read back never waited for, `None` while their operation is not planned.
 
 use apertrust_plugin::ReadoutValue;
+use apertrust_tools::processing::dynamic_range::ToneMapping;
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
-use apertrust_tools::processing::tone_mapping::ToneMapping;
 
 use super::*;
 

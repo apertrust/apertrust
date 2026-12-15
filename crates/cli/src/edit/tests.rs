@@ -166,7 +166,7 @@ fn set_and_reset_take_tool_controls() {
 /// black to white relative exposure.
 #[test]
 fn set_and_reset_clamp_what_a_moved_range_leaves_outside() {
-    use apertrust_tools::processing::tone_mapping::PIVOT;
+    use apertrust_tools::processing::dynamic_range::PIVOT;
     let pivot = |edit: &Edit| {
         let values = edit.tool("tone_mapping").unwrap();
         (values.number(PIVOT), values.mark(PIVOT))

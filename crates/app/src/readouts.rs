@@ -177,8 +177,8 @@ fn flattened(rows: &'static [Row]) -> Vec<&'static Row> {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_tools::processing::dynamic_range::ToneMapping;
     use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
-    use apertrust_tools::processing::tone_mapping::ToneMapping;
 
     use super::*;
 
@@ -235,7 +235,7 @@ mod tests {
     /// readout: it is asked for, never AgX's, whichever of AgX's tabs was selected.
     #[test]
     fn tone_mapping_asks_for_sigmoid_s_readout_under_sigmoid() {
-        use apertrust_tools::processing::tone_mapping::{METHOD, METHODS};
+        use apertrust_tools::processing::dynamic_range::{METHOD, METHODS};
         let tools: [&dyn ProcessingTool; 1] = [&ToneMapping];
         let sigmoid = METHODS.iter().position(|m| *m == "sigmoid").unwrap();
         let chosen = |tool: &dyn ProcessingTool| {

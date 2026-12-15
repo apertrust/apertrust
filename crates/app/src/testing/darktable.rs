@@ -27,7 +27,7 @@
     reason = "darktable's presets are copied digit for digit"
 )]
 
-use apertrust_tools::processing::{colour_balance, colour_equalizer, tone_mapping};
+use apertrust_tools::processing::{colour_balance, colour_equalizer, dynamic_range};
 use apertrust_tools::{ControlValue, ProcessingTool, TOOLS};
 
 /// A parameter's value as darktable's preset sets it.
@@ -665,7 +665,7 @@ fn agx_curve_and_look() -> Vec<(&'static str, Dt)> {
     use Dt::{Choice, Flag, Number};
     let (black, white) = (-10.0f32, 6.5f32);
     vec![
-        (tone_mapping::METHOD, Choice("agx")),
+        (dynamic_range::METHOD, Choice("agx")),
         ("look_slope", Number(1.0)),
         ("look_brightness", Number(1.0)),
         ("look_lift", Number(0.0)),
@@ -699,7 +699,7 @@ fn agx_primaries(
 ) -> Vec<(&'static str, Dt)> {
     use Dt::{Choice, Flag, Number};
     let mut params = vec![
-        (tone_mapping::BASE_PRIMARIES_PARAM, Choice(base)),
+        (dynamic_range::BASE_PRIMARIES_PARAM, Choice(base)),
         ("disable_primaries_adjustments", Flag(false)),
         ("completely_reverse_primaries", Flag(false)),
         ("master_outset_ratio", Number(master_outset)),
@@ -819,7 +819,7 @@ fn sigmoid_presets() -> Vec<Preset> {
             apertrust_plugin::Kind::Choice { .. } => (p.name, Enum(0)),
             _ => (p.name, Number(0.0)),
         })
-        .chain([(tone_mapping::METHOD, Choice("sigmoid"))])
+        .chain([(dynamic_range::METHOD, Choice("sigmoid"))])
         .collect();
     let neutral_grey = with(
         zeroed,
@@ -884,7 +884,7 @@ fn sigmoid_presets() -> Vec<Preset> {
 /// reads ([`controls`]).
 fn sigmoid(preset: &Preset) -> bool {
     (preset.params.iter()).any(|(param, value)| {
-        *param == tone_mapping::METHOD && matches!(value, Dt::Choice("sigmoid"))
+        *param == dynamic_range::METHOD && matches!(value, Dt::Choice("sigmoid"))
     })
 }
 
@@ -945,8 +945,8 @@ pub fn controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValu
     if preset.tool != "curves" {
         return (preset.params.iter())
             .map(|(param, value)| match (preset.tool, *param) {
-                ("tone_mapping", tone_mapping::PIVOT_PARAM) => {
-                    (*param, tone_mapping::PIVOT, pivot(preset))
+                ("tone_mapping", dynamic_range::PIVOT_PARAM) => {
+                    (*param, dynamic_range::PIVOT, pivot(preset))
                 }
                 _ if unread(preset, param) => {
                     let (control, _) = control(preset.tool, param, value.clone());
@@ -999,7 +999,7 @@ pub fn controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValu
 /// its table's parameter.
 fn sigmoid_controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValue)> {
     use apertrust_plugin::{ParamValues, Value};
-    use tone_mapping::sigmoid::{MAPPING, SIGMOID};
+    use dynamic_range::sigmoid::{MAPPING, SIGMOID};
     let mut stored = ParamValues::new();
     for (param, value) in &preset.params {
         match value {
@@ -1013,8 +1013,8 @@ fn sigmoid_controls(preset: &Preset) -> Vec<(&'static str, &'static str, Control
     params.set(SIGMOID, 0, stored);
     let found = tool(preset.tool);
     let unbound = found.unbind(&params).expect("darktable's preset unbinds");
-    let (_, method) = control(preset.tool, tone_mapping::METHOD, Dt::Choice("sigmoid"));
-    let method = (tone_mapping::METHOD, tone_mapping::METHOD, method);
+    let (_, method) = control(preset.tool, dynamic_range::METHOD, Dt::Choice("sigmoid"));
+    let method = (dynamic_range::METHOD, dynamic_range::METHOD, method);
     let rows = MAPPING.iter().map(|row| {
         let value = unbound
             .get(row.control)
@@ -1040,10 +1040,10 @@ fn pivot(preset: &Preset) -> ControlValue {
         Some((_, Dt::Number(number))) => *number,
         _ => panic!("{name}: a number"),
     };
-    ControlValue::Number(tone_mapping::pivot_ev(
-        number(tone_mapping::PIVOT_PARAM),
-        number(tone_mapping::BLACK_PARAM),
-        number(tone_mapping::WHITE_PARAM),
+    ControlValue::Number(dynamic_range::pivot_ev(
+        number(dynamic_range::PIVOT_PARAM),
+        number(dynamic_range::BLACK_PARAM),
+        number(dynamic_range::WHITE_PARAM),
     ))
 }
 
@@ -1103,15 +1103,15 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
             (found.control, found.scale)
         }
         "tone_mapping" => match param {
-            tone_mapping::METHOD => (param, 1.0),
-            tone_mapping::BASE_PRIMARIES_PARAM => (tone_mapping::BASE_PRIMARIES, 1.0),
-            tone_mapping::PIVOT_PARAM => panic!("the pivot is read with its range"),
+            dynamic_range::METHOD => (param, 1.0),
+            dynamic_range::BASE_PRIMARIES_PARAM => (dynamic_range::BASE_PRIMARIES, 1.0),
+            dynamic_range::PIVOT_PARAM => panic!("the pivot is read with its range"),
             // Fit margin, a percentage of darktable's ratio.
-            "dynamic_range_scaling" => (tone_mapping::SCALING, 100.0),
-            param => match tone_mapping::FLAGS.iter().find(|(_, p)| *p == param) {
+            "dynamic_range_scaling" => (dynamic_range::SCALING, 100.0),
+            param => match dynamic_range::FLAGS.iter().find(|(_, p)| *p == param) {
                 Some((control, _)) => (*control, 1.0),
                 None => {
-                    let found = (tone_mapping::PARAMETERS.iter())
+                    let found = (dynamic_range::PARAMETERS.iter())
                         .find(|p| p.param == param)
                         .expect("a parameter");
                     (found.control, found.shown(1.0))

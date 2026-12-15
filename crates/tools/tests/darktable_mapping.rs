@@ -130,7 +130,7 @@ fn bound(
     values.set_on(definition, true);
     if let Some((id, value)) = control {
         if definition.tool.id == "tone_mapping" {
-            use apertrust_tools::processing::tone_mapping::{METHOD, METHODS, of_method};
+            use apertrust_tools::processing::dynamic_range::{METHOD, METHODS, of_method};
             let method = (0..)
                 .zip(METHODS)
                 .find(|(_, m)| id != METHOD && of_method(id, m));

@@ -31,7 +31,7 @@ use apertrust_engine::session::{
 };
 use apertrust_plugin::ImageContext;
 use apertrust_tools::Controls;
-use apertrust_tools::processing::tone_mapping::ToneMapping;
+use apertrust_tools::processing::dynamic_range::ToneMapping;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::testing::{self, Sample};
 use apertrust_tools::{

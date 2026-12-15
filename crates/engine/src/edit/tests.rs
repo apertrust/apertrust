@@ -1271,7 +1271,7 @@ fn an_instance_at_its_defaults_adds_no_pass() {
 /// come back with it; turned off, neither runs.
 #[test]
 fn tone_mapping_runs_its_chosen_method_s_operation_alone() {
-    use apertrust_tools::processing::tone_mapping::{METHOD, METHODS, ToneMapping};
+    use apertrust_tools::processing::dynamic_range::{METHOD, METHODS, ToneMapping};
     let image = testing::image();
     let tools: &[&dyn ProcessingTool] = &[&ToneMapping];
     let planned = |edit: &Edit| -> Vec<(&'static str, Vec<(String, Value)>)> {

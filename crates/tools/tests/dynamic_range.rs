@@ -46,7 +46,7 @@ use apertrust_operations::OPERATIONS;
 use apertrust_operations::agx::Agx as AgxOperation;
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 use apertrust_tools::pick::{PickKeys, Reading, Stats};
-use apertrust_tools::processing::tone_mapping::{
+use apertrust_tools::processing::dynamic_range::{
     BASE_PRIMARIES, BASE_PRIMARIES_PARAM, BLACK, BLACK_PARAM, FLAGS, PARAMETERS, PIVOT,
     PIVOT_PARAM, Parameter, SCALING, ToneMapping, WHITE, WHITE_PARAM, pivot_ev,
 };
@@ -871,7 +871,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
 /// words, where Fit to photo's picker still is.
 #[test]
 fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
-    use apertrust_tools::processing::tone_mapping::{AUTO_ADJUST_METHOD, METHOD};
+    use apertrust_tools::processing::dynamic_range::{AUTO_ADJUST_METHOD, METHOD};
     use apertrust_tools::{AutoAdjust, Reason};
     let definition = ToneMapping.definition();
     let Some(AutoAdjust::Pick(picker)) = definition.auto_adjust else {
@@ -906,7 +906,7 @@ fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
 
 /// The off rows every tool on by default has ([`on_by_default::OffRows`]).
 const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
-    tool: &apertrust_tools::processing::tone_mapping::ToneMapping,
+    tool: &apertrust_tools::processing::dynamic_range::ToneMapping,
     letter: "A",
 };
 

@@ -95,7 +95,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::highlight_reconstruction::HighlightReconstruction,
     &processing::demosaic::Demosaic,
     &processing::input_colour_profile::InputColourProfile,
-    &processing::tone_mapping::ToneMapping,
+    &processing::dynamic_range::ToneMapping,
     &processing::output_colour_profile::OutputColourProfile,
     &processing::white_balance::WhiteBalance,
     &processing::rotate_and_perspective::RotateAndPerspective,

@@ -35,11 +35,11 @@ use apertrust_operations::agx::Agx;
 use apertrust_operations::sigmoid::Sigmoid;
 use apertrust_plugin::{Operation, ParamValues};
 use apertrust_tools::ControlValue;
-use apertrust_tools::processing::tone_mapping::sigmoid::{
+use apertrust_tools::processing::dynamic_range::sigmoid::{
     BASE_PRIMARIES, BRIGHT_COLOURS, CONTRAST, CONTRAST_BALANCE, KEEP_HUES, OUTPUT_BLACK,
     OUTPUT_WHITE, RESTORE,
 };
-use apertrust_tools::processing::tone_mapping::{METHOD, ToneMapping};
+use apertrust_tools::processing::dynamic_range::{METHOD, ToneMapping};
 
 use common::{BEFORE_THE_WORKING_SPACE, Bench, exact, id, small_raw, sweep};
 

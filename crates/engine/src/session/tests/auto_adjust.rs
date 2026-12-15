@@ -17,8 +17,8 @@
 //! `Command::AutoAdjust` (decision 143): each tool's auto adjust in the pipeline's order,
 //! one change of source Auto.
 
+use apertrust_tools::processing::dynamic_range::{BLACK, SCALING, ToneMapping, WHITE};
 use apertrust_tools::processing::exposure::Exposure;
-use apertrust_tools::processing::tone_mapping::{BLACK, SCALING, ToneMapping, WHITE};
 use apertrust_tools::testing::{Leveling, Lifting};
 
 use super::*;
