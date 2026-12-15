@@ -525,11 +525,11 @@ impl Engine {
 
     /// After a turn's commands and frame: for each readout asked, `None` where its
     /// operation is not planned and the client was not told so; its reading again where it
-    /// was asked again and is current; and, where one asked has no count at its key, a
-    /// render from the newest cache point before its operation that counts it, the frame
-    /// unchanged, without the operation's output where the reading photo mode's is asked
-    /// of it (decision 139). Counts a sample-only render made since are read back too,
-    /// as a tool picker's that counted a due readout.
+    /// was asked again and is current; and, for each operation in plan order with one
+    /// asked that has no count at its key, a render from the newest cache point before the
+    /// operation that counts it, the frame unchanged, without the operation's output where
+    /// the reading photo mode's is asked of it (decision 139). Counts a sample-only render
+    /// made since are read back too, as a tool picker's that counted a due readout.
     pub(super) fn read_out_alone(&mut self, events: &mut Vec<Event>) {
         if self.readouts.failed || self.lowered() {
             return;
@@ -581,37 +581,50 @@ impl Engine {
             (self.readouts).place_mode(places, pipeline.plan(), &bound.instances, live);
         }
         self.readouts.ask_pipeline(&self.gpu, pipeline, false);
-        let Some(op) = pipeline.owed_readout() else {
-            // Counts another sample-only render made, a tool picker's without its output,
-            // read back all the same (decision 139).
-            self.read_back_readouts(through, events);
-            return;
-        };
-        // A moved place's reading runs none of the operation's own passes (decision 139).
-        let output = !self
-            .readouts
-            .mode_asked_of(pipeline.plan().operations[op].id);
-        // A still reading what the render writes stops before it.
-        (self.thumbnails.rendered).before_sample(&path, &self.jobs.control, pipeline, (op, output));
-        let (sampled, error) = self.caught(|engine| {
-            let pipeline = (engine.open.as_mut()).and_then(|open| open.viewport.pipeline.as_mut());
-            pipeline.is_some_and(|pipeline| pipeline.sample(&engine.gpu, op, output, |_, _, _| {}))
-        });
-        if let Some(error) = error {
-            // A count the GPU refused: the readouts off, the next frame rendered from
-            // scratch.
-            self.readouts.fail(error, events);
-            if let Some(open) = &mut self.open {
-                open.viewport.pipeline = None;
-                open.viewport.detail = None;
-            }
-            return;
-        }
-        #[cfg(test)]
+        // Counts another sample-only render made, a tool picker's without its output, read
+        // back all the same (decision 139) where none is owed.
+        let mut read = pipeline.owed_readout().is_none();
+        // Each operation owing one, in plan order, by a sample-only render of its own.
+        let mut after = None;
+        while let Some(open) = &mut self.open
+            && let Some(pipeline) = open.viewport.pipeline.as_mut()
+            && let Some(op) = pipeline.owed_readout_after(after)
         {
-            self.seams.readout_samples += usize::from(sampled);
+            after = Some(op);
+            // A moved place's reading runs none of the operation's own passes (decision 139).
+            let output = !self
+                .readouts
+                .mode_asked_of(pipeline.plan().operations[op].id);
+            // A still reading what the render writes stops before it.
+            (self.thumbnails.rendered).before_sample(
+                &path,
+                &self.jobs.control,
+                pipeline,
+                (op, output),
+            );
+            let (sampled, error) = self.caught(|engine| {
+                let pipeline =
+                    (engine.open.as_mut()).and_then(|open| open.viewport.pipeline.as_mut());
+                pipeline
+                    .is_some_and(|pipeline| pipeline.sample(&engine.gpu, op, output, |_, _, _| {}))
+            });
+            if let Some(error) = error {
+                // A count the GPU refused: the readouts off, the next frame rendered from
+                // scratch.
+                self.readouts.fail(error, events);
+                if let Some(open) = &mut self.open {
+                    open.viewport.pipeline = None;
+                    open.viewport.detail = None;
+                }
+                return;
+            }
+            #[cfg(test)]
+            {
+                self.seams.readout_samples += usize::from(sampled);
+            }
+            read |= sampled;
         }
-        if sampled {
+        if read {
             self.read_back_readouts(through, events);
         }
     }

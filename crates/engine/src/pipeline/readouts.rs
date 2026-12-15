@@ -263,9 +263,16 @@ impl Pipeline {
     /// The operation a sample-only render runs to count an asked readout that no render has
     /// counted at its key ([`Self::sample`]), where one has none.
     pub(crate) fn owed_readout(&self) -> Option<usize> {
+        self.owed_readout_after(None)
+    }
+
+    /// The first operation after `after`, in plan order, owing a readout
+    /// ([`Self::owed_readout`]), so one a sample could not count, in the plan's tiles, holds
+    /// back none after it.
+    pub(crate) fn owed_readout_after(&self, after: Option<usize>) -> Option<usize> {
         self.readouts
             .iter()
-            .filter(|readout| readout.due())
+            .filter(|readout| readout.due() && after < Some(readout.op))
             .map(|readout| readout.op)
             .min()
     }
