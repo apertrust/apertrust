@@ -2,7 +2,7 @@
 
 ## Context
 
-Sigmoid is Tone mapping's second method ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)): darktable's sigmoid, its operation `sigmoid` ported ([ports/sigmoid.md](../ports/sigmoid.md)). darktable's page holds contrast, skew, color processing and preserve hue, then two collapsible sections, primaries and display luminance, fourteen values in all.
+Sigmoid is Tone mapping's second method ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)): darktable's sigmoid, its operation `sigmoid` ported ([ports/sigmoid.md](../ports/sigmoid.md)). darktable's page holds contrast, skew, color processing and preserve hue, then two collapsible sections, primaries and display luminance, fourteen values in all.
 
 As darktable has it, the page reads differently from AgX's for the same things: skew, color processing, per channel and RGB ratio, attenuation, rotation, recover purity, target white and black. A switch of method would change the words under a person's hand for the same jobs. The wireframe's board for Sigmoid draws a page that uses AgX's words wherever the two mean the same. Taking it gives Sigmoid a page of Apertrust's own in the first pass, as AgX's ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)). Its processing, its parameters and every stored value stay darktable's, so darktable's edits render as they did.
 
@@ -41,7 +41,7 @@ As darktable has it, the page reads differently from AgX's for the same things: 
 | display luminance (section) | Output |
 | target white, target black | Output white, Output black |
 
-**The ids** follow the labels under the method's prefix ([0136](0136-ids-follow-the-interfaces-english-words.md), [0142](0142-tone-mapping-one-tool-with-a-method-row.md)): `sigmoid_contrast`, `sigmoid_contrast_balance`, `sigmoid_bright_colours` with the options `fade_to_white` and `keep_colour`, `sigmoid_keep_hues`, `sigmoid_<colour>_fade` and `sigmoid_<colour>_hue_shift`, `sigmoid_restore`, `sigmoid_base_primaries` with darktable's options (`working_profile`, `rec2020`, `display_p3`, `adobe_rgb`, `srgb`), `sigmoid_output_white` and `sigmoid_output_black`; the groups `sigmoid_per_colour` and `sigmoid_output`. The operation and its parameters keep darktable's names.
+**The ids** follow the labels under the method's prefix ([0136](0136-ids-follow-the-interfaces-english-words.md), [0142](0142-dynamic-range-one-tool-with-a-method-row.md)): `sigmoid_contrast`, `sigmoid_contrast_balance`, `sigmoid_bright_colours` with the options `fade_to_white` and `keep_colour`, `sigmoid_keep_hues`, `sigmoid_<colour>_fade` and `sigmoid_<colour>_hue_shift`, `sigmoid_restore`, `sigmoid_base_primaries` with darktable's options (`working_profile`, `rec2020`, `display_p3`, `adobe_rgb`, `srgb`), `sigmoid_output_white` and `sigmoid_output_black`; the groups `sigmoid_per_colour` and `sigmoid_output`. The operation and its parameters keep darktable's names.
 
 **Each control is shown as darktable's slider shows its parameter,** through the method's mapping table ([0051](0051-importing-darktables-edits.md)): the fades and Restore as percentages of darktable's fractions, the hue shifts in degrees of its radians, the rest as darktable stores them.
 
@@ -62,7 +62,7 @@ As darktable has it, the page reads differently from AgX's for the same things: 
 - **The steps,** a commit per piece:
   1. This record and the docs.
   2. Built: the method's controls, page, mapping table against `sigmoid`'s parameters with their factors, its binding and its reverse derived from the table, its tracks, its words in British English, American English, Ukrainian and Polish, and darktable's four presets held to darktable's parameters, all checked in `apertrust-tools`.
-  3. Built, with switching ([0142](0142-tone-mapping-one-tool-with-a-method-row.md), step 3): the method joined into Tone mapping's definition and its Method row as the `sigmoid` option, its page shown while Method holds it, `sigmoid` planned while it is chosen and `agx` left out, the presets' files under Sigmoid's heading, the page's frame tests and the rendered invariants.
+  3. Built, with switching ([0142](0142-dynamic-range-one-tool-with-a-method-row.md), step 3): the method joined into Tone mapping's definition and its Method row as the `sigmoid` option, its page shown while Method holds it, `sigmoid` planned while it is chosen and `agx` left out, the presets' files under Sigmoid's heading, the page's frame tests and the rendered invariants.
   4. Planned: the read-only strip, an issue of its own.
 - **Unchanged:** the `sigmoid` operation, its parameters and every golden case.
-- **Out of scope:** the Default tone mapper setting and darktable's edits choosing the method ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)); Auto adjust leaves Tone mapping as it is while Sigmoid is the method ([0143](0143-auto-adjust-a-wand-per-tool-and-one-toolbar-button-for-all.md)).
+- **Out of scope:** the Default tone mapper setting and darktable's edits choosing the method ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)); Auto adjust leaves Tone mapping as it is while Sigmoid is the method ([0143](0143-auto-adjust-a-wand-per-tool-and-one-toolbar-button-for-all.md)).

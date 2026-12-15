@@ -97,7 +97,7 @@ Every one of these jobs is on a tab's first view, with no group to open. Each ta
 
 **The ids** follow the new labels ([0136](0136-ids-follow-the-interfaces-english-words.md)), renamed with the page:
 
-- the page is the AgX method's of Tone mapping, `tone_mapping` ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)), and every id below takes the method's prefix there, `white_point` as `agx_white_point`, the options of a choice or preset row excepted;
+- the page is the AgX method's of Tone mapping, `tone_mapping` ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)), and every id below takes the method's prefix there, `white_point` as `agx_white_point`, the options of a choice or preset row excepted;
 - the tabs `settings` and `primaries` become `tones` and `colours`;
 - Tones: `range_white_relative_ev` and `range_black_relative_ev` become `white_point` and `black_point`, `curve_contrast_around_pivot` `contrast`, `curve_shoulder_power` and `curve_toe_power` `highlight_roll_off` and `shadow_roll_off`, `look_slope`, `look_lift` and `look_brightness` `gain`, `shadow_lift` and `brightness`, `curve_pivot_x` `subject_exposure`, `curve_pivot_y_linear_output` `subject_brightness`, `curve_linear_ratio_above_pivot` and `curve_linear_ratio_below_pivot` `highlights_start` and `shadows_start`, `curve_target_display_white_ratio` and `curve_target_display_black_ratio` `output_white` and `output_black`, `auto_gamma` `keep_s_shape` and `dynamic_range_scaling` `fit_margin`; `curve_gamma` keeps its id;
 - Colours: `look_saturation` becomes `saturation`, `look_original_hue_mix_ratio` `keep_hues`, `disable_primaries_adjustments` `colour_adjustments`, the id naming what the row shows while the stored value is the inverse; each colour's `<colour>_inset`, `_rotation`, `_outset` and `_unrotation` become `<colour>_fade`, `_hue_shift`, `_restore` and `_hue_back`; `master_outset_ratio` and `master_unrotation_ratio` `restore_all` and `hue_back_all`; `completely_reverse_primaries` `reverse_all`; `base_primaries` and its options keep theirs;
@@ -108,7 +108,7 @@ Every one of these jobs is on a tab's first view, with no group to open. Each ta
 
 The operation and its parameters keep darktable's names, `curve_pivot_x` for Subject exposure among them.
 
-**The page is the AgX method's of Tone mapping,** the one tool over every tone mapper, under its Method row, as the board titles it ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)).
+**The page is the AgX method's of Tone mapping,** the one tool over every tone mapper, under its Method row, as the board titles it ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)).
 
 ## Options considered
 
@@ -135,4 +135,4 @@ The operation and its parameters keep darktable's names, `curve_pivot_x` for Sub
   5. The painted tracks, darktable's own for AgX, `Track::AgxPurity` and `Track::AgxHue`, painted in `apertrust_tools::painted` beside Primaries' and Colour balance's.
   6. The photo's light behind the strip: `agx`'s `input_histogram` readout, an entry point of its kernel the engine dispatches in the viewport alone ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)), declared by the tool and drawn by `AgxCurve` behind the curve.
 - **Unchanged:** the operation's rendering, its parameters and every golden case; edits from darktable render as now. The tool's version stays 1: before the first release the ids are renamed with no migration ([0136](0136-ids-follow-the-interfaces-english-words.md)).
-- **Out of scope:** dragging the strip's white and black marks to set White point and Black point, a widget of its own after this; the other tone mappers' methods ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)); darktable's presets menu for the whole tool ([Gaps](../tools/agx.md#gaps), 7); the curve at a high Curve gamma and the input derivatives, issues of their own.
+- **Out of scope:** dragging the strip's white and black marks to set White point and Black point, a widget of its own after this; the other tone mappers' methods ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)); darktable's presets menu for the whole tool ([Gaps](../tools/agx.md#gaps), 7); the curve at a high Curve gamma and the input derivatives, issues of their own.
