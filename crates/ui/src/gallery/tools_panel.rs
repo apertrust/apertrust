@@ -288,6 +288,7 @@ pub(super) fn tool_section(ui: &mut Ui) {
                     active: false,
                     enabled: true,
                     tip: None,
+                    shows: false,
                 })
                 .show(ui);
             ToggleRow::new("Automatic ratio", true)

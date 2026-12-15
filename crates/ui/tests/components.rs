@@ -1611,6 +1611,7 @@ fn two_rows() -> Harness<'static> {
                         active: false,
                         enabled: true,
                         tip: None,
+                        shows: false,
                     })
                     .show(ui);
                 SliderRow::new("Exposure", 0.5, -4.0..=4.0)
@@ -2241,6 +2242,7 @@ fn a_slider_s_quad_can_be_disabled_with_its_reason() {
                             active: false,
                             enabled: false,
                             tip: Some("Drag along a line. Coming in a later version."),
+                            shows: false,
                         })
                         .show(ui),
                 );
@@ -2285,6 +2287,7 @@ fn tab_follows_the_slider_rows_reading_order() {
                         active: false,
                         enabled: true,
                         tip: None,
+                        shows: false,
                     });
                 }
                 row.show(ui);
@@ -2544,6 +2547,7 @@ fn dropdown(width: f32, quad: bool) -> Harness<'static, Dropdown> {
                         active: state.picking,
                         enabled: true,
                         tip: None,
+                        shows: false,
                     });
                 }
                 let action = row.show(ui);

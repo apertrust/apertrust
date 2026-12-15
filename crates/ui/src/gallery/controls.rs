@@ -594,6 +594,7 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
                 active: demo.controls.picking,
                 enabled: true,
                 tip: None,
+                shows: false,
             }),
             4 => row.track(Track::hue()).no_fill(),
             7 => row.no_fill().enabled(false),
@@ -848,6 +849,7 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
             active: demo.picking,
             enabled: true,
             tip: None,
+            shows: false,
         })
         .style(style)
         .show(ui)
