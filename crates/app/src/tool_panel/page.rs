@@ -714,10 +714,10 @@ fn setting_row(
     }
 }
 
-/// A collapsible group: its title, closed or open as the app keeps it, and its rows while
-/// open. While closed with controls or settings set, a dot says so, and its tooltip how
-/// many, as the wireframe's "Margins: 1 set", and where the tool says its settings make the
-/// group act, what they make it do.
+/// A collapsible group, or an options group marked with a cog (decision 100): its title,
+/// closed or open as the app keeps it, and its rows while open. While closed with controls
+/// or settings set, a dot says so, and its tooltip how many, as the wireframe's "Margins:
+/// 1 set", and where the tool says its settings make the group act, what they make it do.
 fn group_row(
     ui: &mut egui::Ui,
     page: &dyn Rows,
@@ -728,6 +728,7 @@ fn group_row(
     let tool = page.definition().id;
     let Group { id, kind, rows } = *group;
     let title = page.title(id, kind);
+    let options = kind == GroupKind::Options;
     if kind == GroupKind::Plain {
         PlainGroup::new(&title)
             .first(first)
@@ -742,6 +743,7 @@ fn group_row(
     if rows.is_empty() || later.is_some() {
         let later = later.unwrap_or_else(|| page.words().text("section-tab-later"));
         let mut group = CollapsibleGroup::new(&title, false)
+            .options(options)
             .first(first)
             .summary(summary.as_deref())
             .disabled(&later);
@@ -759,6 +761,7 @@ fn group_row(
     let warning = page.group_warning(id);
     let group = ui.scope(|ui| {
         let mut group = CollapsibleGroup::new(&title, open)
+            .options(options)
             .first(first)
             .set(set)
             .summary(summary.as_deref());
