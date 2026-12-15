@@ -20,7 +20,7 @@ A tool's, control's and option's id is what a person types and reads outside the
 4. An id starts with a letter (`is_id`), so a label that starts with a number or a sign puts its first word before it, the sign spelled: `−8 EV` → `ev_minus_8`, `+0 EV` → `ev_0`, `2 px` → `px_2`, `8-bit output` → `output_8_bit`, `Rotate −90°` → `rotate_minus_90`.
 5. **A label repeated within one tool** takes the control's full name, the name its action and tooltip show: `Hue: red` → `hue_red`, `Red, input R` → `red_input_r`, `Shadows chroma` → `shadows_chroma`. Two options of one label, Demosaic's Bayer and X-Trans passthroughs, take `_x_trans` on the X-Trans one.
 6. **The label is the one decided,** where a decided page renames it before it is built (White balance's Light, decision 27; decision 134's words; Colour balance, decision 135), and the one an upright photo shows, where a label changes with the photo (Rotate and perspective's lens shifts).
-7. **A method's ids carry the method's prefix,** where one tool holds several methods' pages that share labels: Tone mapping's AgX page `agx_white_point`, `agx_contrast`, `agx_look`, its options excepted ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)).
+7. **A method's ids carry the method's prefix,** where one tool holds several methods' pages that share labels: Tone mapping's AgX page `agx_white_point`, `agx_contrast`, `agx_look`, its options excepted ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)).
 
 **What keeps its own names:**
 
@@ -29,7 +29,7 @@ A tool's, control's and option's id is what a person types and reads outside the
 - **darktable's words stay findable:** Find Tool… and the Tools panel's search match darktable's module names and aliases, and each tool's page maps its ids to darktable's parameters.
 - **White balance's camera presets** (`CAMERA_PRESETS`) already follow darktable's preset names.
 
-**Built:** White balance's and Colour calibration's ids, renamed with their page's labels ahead of the page, the Tone equalizer's, Colour balance's, the Colour equalizer's and AgX's, renamed with their pages', the tables' Now column giving the ids they replaced, AgX's under the tool `tone_mapping` and the prefix `agx_` of its method ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)). The other tools' ids are still darktable's; their rename is one mechanical pull request, planned (Consequences).
+**Built:** White balance's and Colour calibration's ids, renamed with their page's labels ahead of the page, the Tone equalizer's, Colour balance's, the Colour equalizer's and AgX's, renamed with their pages', the tables' Now column giving the ids they replaced, AgX's under the tool `tone_mapping` and the prefix `agx_` of its method ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)). The other tools' ids are still darktable's; their rename is one mechanical pull request, planned (Consequences).
 
 ### The rename
 
@@ -105,7 +105,7 @@ Tool: `demosaic`, unchanged.
 
 #### AgX
 
-Tool: `agx` → `tone_mapping`, AgX its method `agx` ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)). Its labels are its page's of Apertrust's own ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)), renamed with that page, and every id of the page takes the method's prefix, `agx_`, its options excepted.
+Tool: `agx` → `tone_mapping`, AgX its method `agx` ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)). Its labels are its page's of Apertrust's own ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)), renamed with that page, and every id of the page takes the method's prefix, `agx_`, its options excepted.
 
 | Control or option | Now | Becomes |
 | --- | --- | --- |
