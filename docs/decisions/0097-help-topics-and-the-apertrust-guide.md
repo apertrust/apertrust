@@ -23,7 +23,7 @@ Apertrust needs help a person can reach from where they are: every tool, and the
 
 **Asking first.** The first time a person chooses Help, the app asks whether to open the Apertrust Guide online, naming the address. Open opens it and keeps that address in the setting `help.allowed`, which the app keeps by itself, so Help opens it at once from then on; a new `help.url` asks again. Declined, nothing opens and nothing is kept: the next Help asks again, so the question is also where the Guide's address is said (built). Where the platform shows no alert, Help runs only where it would not ask, `help.allowed` being `help.url`, its items drawn disabled otherwise, saying why, as Discard History's are; it never opens without asking (built).
 
-**Where Help is** (built but for a dialog and the `help` action on the Viewer and the Browser, planned; Settings' button in its footer, and on the Mac, whose Settings window has no footer, at the bottom start of its page):
+**Where Help is** (built but for a dialog and the `help` action on the Browser, planned; Settings' button in its footer, and on the Mac, whose Settings window has no footer, at the bottom start of its page):
 
 | Place | How | Topic |
 | --- | --- | --- |

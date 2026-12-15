@@ -107,6 +107,7 @@ pub(crate) fn everything() -> State {
         panel_shown_given: false,
         sheet: false,
         section: None,
+        viewer: false,
         step: None,
         job: None,
         browser: crate::settings::BrowserSettings::default(),

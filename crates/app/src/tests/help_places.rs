@@ -390,6 +390,43 @@ fn help_opens_the_page_of_the_tool_whose_header_has_the_focus() {
     assert_eq!(harness.state().stand.urls(), urls);
 }
 
+/// `help` opens the Viewer's page while the Viewer has the focus, a control of its bar or
+/// the photo's stop past Fit, and nothing from a widget of no topic, a Toolbar button.
+#[test]
+fn help_opens_the_viewer_s_page_while_the_viewer_has_the_focus() {
+    let mut harness = helped(agreed());
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "Menu").focus();
+    harness.run();
+    press_help(&mut harness);
+    assert!(harness.state().stand.urls().is_empty(), "the Toolbar's");
+    harness
+        .get_by_role_and_label(Role::Button, "Proof margin")
+        .focus();
+    harness.run();
+    press_help(&mut harness);
+    assert_eq!(harness.state().stand.urls(), [page("viewer")]);
+
+    harness.state().open_sized([6000, 4000]);
+    harness.run();
+    harness.state_mut().shell.zoom.zoomed = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
+    harness.run();
+    harness
+        .ctx
+        .memory_mut(|m| m.request_focus(zoom::photo_view_id()));
+    harness.run();
+    assert_eq!(
+        harness.ctx.memory(|m| m.focused()),
+        Some(zoom::photo_view_id())
+    );
+    press_help(&mut harness);
+    assert_eq!(
+        harness.state().stand.urls(),
+        [page("viewer"), page("viewer")],
+        "the photo's stop"
+    );
+}
+
 /// Where Help cannot run, on a platform without alerts with its address not yet agreed
 /// to, `help` on a tool's header opens nothing; nor in the Import sheet with its footer's
 /// Help button focused, `help` resting under the modal sheet, whose Help is that button.

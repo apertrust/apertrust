@@ -24,7 +24,7 @@ use eframe::egui;
 
 use crate::actions::{self, ActionId, Emit, Intent, State, focusable};
 use crate::shell::Ask;
-use crate::{Shell, collections, cursors, export, zoom};
+use crate::{Shell, collections, cursors, export, help, zoom};
 
 impl Shell {
     /// Runs `id` if it can run where it is in `state`: applies its intent, or returns its
@@ -198,9 +198,17 @@ impl Shell {
             }
             // In a place's menu, run on the place by the menu ([`Shell::place_help`]); from
             // here, on the tool whose header has the focus, as a section's Help is.
-            Intent::SectionHelp | Intent::HelpHere => {
+            Intent::SectionHelp => {
                 if let Some(tool) = self.focused_section(ctx) {
                     self.help_on_tool(tool);
+                }
+            }
+            // By a key, a tool's header's Help, else the Viewer's while it has the focus.
+            Intent::HelpHere => {
+                if let Some(tool) = self.focused_section(ctx) {
+                    self.help_on_tool(tool);
+                } else if actions::viewer_focused(ctx) {
+                    self.help_on(help::Place::Viewer);
                 }
             }
             // Run on its step by the step's menu alone ([`Shell::step_menu`]): with no step
