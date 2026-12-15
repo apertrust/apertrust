@@ -293,8 +293,8 @@ impl Panels {
 
     /// The tabs `tool` shows while its controls hold `values` (`ProcessingTool::tabs`),
     /// and the one selected of them, the selection kept within them: Tone mapping's
-    /// chosen method's (decision 142), Colours selected under AgX showing Sigmoid's one
-    /// page and Colours again on a switch back. The tool's code runs on the UI thread, so
+    /// chosen method's (decision 142), Colours selected under AgX showing Sigmoid's
+    /// Colours on a switch, and AgX's again on a switch back. The tool's code runs on the UI thread, so
     /// one that panics shows every tab.
     pub fn shown_tabs(
         &self,

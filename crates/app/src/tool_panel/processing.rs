@@ -109,6 +109,19 @@ pub fn section(
         .map(|tab| words.text(&messages::tab(id, tab)))
         .collect();
     let tabs: Vec<&str> = tabs.iter().map(String::as_str).collect();
+    // Each tab's tooltip where the tool gives one, as Tone mapping's say what each holds.
+    let tab_tips: Vec<String> = (drawn.tabs.iter())
+        .filter_map(|tab| tab.id)
+        .map(|tab| messages::tab_promise(id, tab))
+        .map(|promise| {
+            if words.has(&promise) {
+                words.text(&promise)
+            } else {
+                String::new()
+            }
+        })
+        .collect();
+    let tab_tips: Vec<&str> = tab_tips.iter().map(String::as_str).collect();
     let later: Vec<usize> = (0..drawn.tabs.len())
         .filter(|&i| drawn.tabs[i].rows.is_empty())
         .collect();
@@ -200,7 +213,8 @@ pub fn section(
         section = section
             .tabs(&tabs, selected)
             .disabled_tabs(&later, &later_tip)
-            .marked_tabs(&set);
+            .marked_tabs(&set)
+            .tab_tips(&tab_tips);
         if !definition.show_as.is_empty() {
             section = section
                 .show_as(shown, two)

@@ -31,16 +31,16 @@
 //! - **Tones:** the read-only strip of the curve (`Widget::AgxCurve`,
 //!   [`ToneMapping::curve_strip`]), the histogram of what the curve reads of the photo
 //!   behind it, the operation's [`INPUT_HISTOGRAM`] readout ([`ToneMapping::drawn_readout`]);
-//!   Fit to photo (a line with its picker), White point and Black point with
-//!   their pickers, Contrast, and the Highlight and Shadow roll-offs; then the closed
-//!   groups Look (gain, shadow lift, brightness) and Curve (the subject's exposure and
-//!   brightness with their pickers, where the straight parts start, the output's white
-//!   and black, Keep S-shape, Curve gamma and Fit margin).
-//! - **Colours:** Saturation and Keep hues, Colour style; then the closed group Per colour:
-//!   Colour adjustments, drawn the other way round from darktable's disable adjustments,
-//!   and while it is on Before the curve (each primary's fade and hue shift),
-//!   After the curve (Reverse all with Copy from before at its end, and while Reverse all
-//!   is off the restores and hue backs), and last Base primaries. The fades, restores,
+//!   Fit to photo (a line with its picker), Contrast, White point and Black point with
+//!   their pickers, and the Highlight and Shadow roll-offs; then the closed groups Look
+//!   (gain, shadow lift, brightness, saturation, keep hues) and Curve (the subject's
+//!   exposure and brightness with their pickers, where the straight parts start, the
+//!   output's white and black, Keep S-shape, Curve gamma and Fit margin).
+//! - **Colours:** Colour style; then, in no group, Colour adjustments, drawn the other way
+//!   round from darktable's disable adjustments, and while it is on Before the curve (each
+//!   primary's fade and hue shift), After the curve (Reverse all with Copy from before at
+//!   its end, and while Reverse all is off the restores and hue backs), and last Base
+//!   primaries. The fades, restores,
 //!   hue shifts and hue backs have darktable's painted tracks (`Track::AgxPurity` and
 //!   `Track::AgxHue`).
 //! - **Its auto adjust,** from the wand in its header: Fit to photo's picker read once
@@ -211,7 +211,7 @@ const fn shown_as(control: &'static str, param: &'static str, factor: f32) -> Pa
     }
 }
 
-/// Every number control's parameter but the pivot's, in the page's order.
+/// Every number control's parameter but the pivot's.
 pub static PARAMETERS: [Parameter; 30] = [
     shown_as(WHITE, WHITE_PARAM, 1.0),
     shown_as(BLACK, BLACK_PARAM, 1.0),
@@ -545,9 +545,9 @@ const fn rotation_row(control: &'static str, primary: Primary, reverse: bool) ->
     )
 }
 
-/// Tones: the read-only strip of the curve, Fit to photo's line, White point and Black
-/// point, the curve's contrast and roll-offs, then Look and Curve, closed at first, the
-/// curve's rows most-used first.
+/// Tones: the read-only strip of the curve, Fit to photo's line, Contrast, White point and
+/// Black point, the roll-offs, then Look, holding Saturation and Keep hues, and Curve,
+/// closed at first, the curve's rows most-used first.
 static TONES: [Row; 9] = [
     // darktable's show curve, read-only, drawn from all the tool's values, the histogram of
     // its readout behind it (decision 141).
@@ -572,13 +572,15 @@ static TONES: [Row; 9] = [
             }),
         ],
     },
+    // The slider reached for most, first under the one-click fit.
+    Row::soft_slider(CONTRAST, 0.1, 5.0),
     picked(WHITE, WHITE, (1.0, 10.0)),
     picked(BLACK, BLACK, (-20.0, -1.0)),
-    Row::soft_slider(CONTRAST, 0.1, 5.0),
     // darktable's warning quads, shown while the curve has lost its S shape.
     warned(HIGHLIGHT_ROLL_OFF, HIGHLIGHT_ROLL_OFF),
     warned(SHADOW_ROLL_OFF, SHADOW_ROLL_OFF),
-    // A grade after the curve; Exposure is the first place to brighten.
+    // darktable's look section whole: a grade after the curve, Exposure the first place to
+    // brighten, then the colour it keeps.
     Row::Group(Group {
         id: "agx_look",
         kind: GroupKind::Collapsible,
@@ -586,6 +588,8 @@ static TONES: [Row; 9] = [
             Row::soft_slider("agx_gain", 0.0, 2.0),
             Row::soft_slider("agx_shadow_lift", -0.5, 0.5),
             Row::soft_slider("agx_brightness", 0.0, 2.0),
+            Row::soft_slider("agx_saturation", 0.0, 200.0),
+            Row::slider("agx_keep_hues"),
         ],
     }),
     // The curve's own parameters, most-used first.
@@ -619,91 +623,83 @@ static TONES: [Row; 9] = [
 /// What Match Exposure runs: darktable's read exposure.
 const MATCH_EXPOSURE: &str = "agx_match_exposure";
 
-/// Colours: Saturation and Keep hues, then Per colour, closed at first, holding Colour
-/// adjustments, the rows below it while it is on, and Base primaries last.
+/// Colours: Colour style first, then Colour adjustments, the rows below it while it is on,
+/// and Base primaries last.
 static COLOURS: [Row; 4] = [
-    Row::soft_slider("agx_saturation", 0.0, 200.0),
-    Row::slider("agx_keep_hues"),
     // darktable's Reset primaries menu: the primaries alone, never the curve or the look.
     Row::Preset {
         preset: COLOUR_STYLE,
         style: ChoiceStyle::List,
         end: &[],
     },
-    Row::Group(Group {
-        id: "agx_per_colour",
-        kind: GroupKind::Collapsible,
+    // darktable's disable adjustments, drawn the other way round: the stored value is
+    // darktable's, the row is on while it is off.
+    Row::InvertedToggle {
+        control: ADJUSTMENTS,
+        end: &[],
+    },
+    Row::When {
+        control: ADJUSTMENTS,
+        is: &["false"],
         rows: &[
-            // darktable's disable adjustments, drawn the other way round: the stored value
-            // is darktable's, the row is on while it is off.
-            Row::InvertedToggle {
-                control: ADJUSTMENTS,
-                end: &[],
-            },
-            Row::When {
-                control: ADJUSTMENTS,
-                is: &["false"],
+            Row::Group(Group {
+                id: "agx_before_curve",
+                kind: GroupKind::Plain,
                 rows: &[
-                    Row::Group(Group {
-                        id: "agx_before_curve",
-                        kind: GroupKind::Plain,
-                        rows: &[
-                            purity_row("agx_red_fade", Primary::Red, true),
-                            rotation_row("agx_red_hue_shift", Primary::Red, false),
-                            purity_row("agx_green_fade", Primary::Green, true),
-                            rotation_row("agx_green_hue_shift", Primary::Green, false),
-                            purity_row("agx_blue_fade", Primary::Blue, true),
-                            rotation_row("agx_blue_hue_shift", Primary::Blue, false),
-                        ],
-                    }),
-                    Row::Group(Group {
-                        id: "agx_after_curve",
-                        kind: GroupKind::Plain,
-                        rows: &[
-                            // darktable's button on Reverse all's line, insensitive while it
-                            // is on.
-                            Row::Toggle {
-                                control: REVERSE_ALL,
-                                end: &[End::Action(ActionEnd {
-                                    id: COPY_FROM_BEFORE,
-                                    face: Face::Text,
-                                    menu: &[],
-                                    reads: &[],
-                                    unported: false,
-                                })],
-                            },
-                            Row::When {
-                                control: REVERSE_ALL,
-                                is: &["false"],
-                                rows: &[
-                                    Row::slider("agx_restore_all"),
-                                    Row::slider("agx_hue_back_all"),
-                                    purity_row("agx_red_restore", Primary::Red, false),
-                                    rotation_row("agx_red_hue_back", Primary::Red, true),
-                                    purity_row("agx_green_restore", Primary::Green, false),
-                                    rotation_row("agx_green_hue_back", Primary::Green, true),
-                                    purity_row("agx_blue_restore", Primary::Blue, false),
-                                    rotation_row("agx_blue_hue_back", Primary::Blue, true),
-                                ],
-                            },
-                        ],
-                    }),
+                    purity_row("agx_red_fade", Primary::Red, true),
+                    rotation_row("agx_red_hue_shift", Primary::Red, false),
+                    purity_row("agx_green_fade", Primary::Green, true),
+                    rotation_row("agx_green_hue_shift", Primary::Green, false),
+                    purity_row("agx_blue_fade", Primary::Blue, true),
+                    rotation_row("agx_blue_hue_shift", Primary::Blue, false),
                 ],
-            },
-            Row::Choice {
-                control: BASE_PRIMARIES,
-                style: ChoiceStyle::List,
-                end: &[],
-            },
+            }),
+            Row::Group(Group {
+                id: "agx_after_curve",
+                kind: GroupKind::Plain,
+                rows: &[
+                    // darktable's button on Reverse all's line, insensitive while it is on.
+                    Row::Toggle {
+                        control: REVERSE_ALL,
+                        end: &[End::Action(ActionEnd {
+                            id: COPY_FROM_BEFORE,
+                            face: Face::Text,
+                            menu: &[],
+                            reads: &[],
+                            unported: false,
+                        })],
+                    },
+                    Row::When {
+                        control: REVERSE_ALL,
+                        is: &["false"],
+                        rows: &[
+                            Row::slider("agx_restore_all"),
+                            Row::slider("agx_hue_back_all"),
+                            purity_row("agx_red_restore", Primary::Red, false),
+                            rotation_row("agx_red_hue_back", Primary::Red, true),
+                            purity_row("agx_green_restore", Primary::Green, false),
+                            rotation_row("agx_green_hue_back", Primary::Green, true),
+                            purity_row("agx_blue_restore", Primary::Blue, false),
+                            rotation_row("agx_blue_hue_back", Primary::Blue, true),
+                        ],
+                    },
+                ],
+            }),
         ],
-    }),
+    },
+    Row::Choice {
+        control: BASE_PRIMARIES,
+        style: ChoiceStyle::List,
+        end: &[],
+    },
 ];
 
 const COPY_FROM_BEFORE: &str = "agx_copy_from_before";
 
-/// Each method's tabs, AgX's two, then Sigmoid's one page; the page shows the chosen
-/// method's ([`ToneMapping`]'s `tabs`).
-static TABS: [Tab; 3] = [
+/// Each method's tabs, AgX's two, then Sigmoid's two, Tones and Colours for both; the page
+/// shows the chosen method's ([`ToneMapping`]'s `tabs`), the tab selected kept across a
+/// switch of method.
+static TABS: [Tab; 4] = [
     Tab {
         id: Some("agx_tones"),
         rows: &TONES,
@@ -713,14 +709,18 @@ static TABS: [Tab; 3] = [
         rows: &COLOURS,
     },
     Tab {
-        id: Some("sigmoid_page"),
-        rows: &sigmoid::PAGE,
+        id: Some("sigmoid_tones"),
+        rows: &sigmoid::TONES,
+    },
+    Tab {
+        id: Some("sigmoid_colours"),
+        rows: &sigmoid::COLOURS,
     },
 ];
 
 /// AgX's tabs and Sigmoid's, of [`TABS`].
 const AGX_TABS: std::ops::Range<usize> = 0..2;
-const SIGMOID_TABS: std::ops::Range<usize> = 2..3;
+const SIGMOID_TABS: std::ops::Range<usize> = 2..4;
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
@@ -903,7 +903,7 @@ impl ProcessingTool for ToneMapping {
         index.map(|(at, _)| std::slice::from_ref(&METHODS[at]))
     }
 
-    /// The chosen method's tabs: AgX's Tones and Colours, or Sigmoid's one page.
+    /// The chosen method's tabs: AgX's Tones and Colours, or Sigmoid's.
     fn tabs(&self, values: &Controls) -> &'static [Tab] {
         match chosen(Some(values.choice(METHOD))) {
             SIGMOID => &TABS[SIGMOID_TABS],

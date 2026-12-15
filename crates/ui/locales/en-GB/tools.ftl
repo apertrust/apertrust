@@ -206,12 +206,17 @@ tool-tone_mapping-control-method-option-sigmoid = Sigmoid
 tool-tone_mapping-control-method-option-sigmoid-promise = Sigmoid: one smooth curve set by its contrast, the simplest (darktable: sigmoid)
 tool-tone_mapping-control-method-option-agx = AgX
 tool-tone_mapping-control-method-option-agx-promise = AgX: natural highlights and colours, the default (darktable: agx)
+# The tabs, Tones and Colours for each method, so a switch of method reads the same.
 tool-tone_mapping-tab-agx_tones = Tones
+tool-tone_mapping-tab-agx_tones-promise = How the curve spreads the photo’s light: the fit, contrast, white and black points, roll-offs, look and the curve’s shape (darktable: settings)
 tool-tone_mapping-tab-agx_colours = Colours
-tool-tone_mapping-tab-sigmoid_page = Sigmoid
+tool-tone_mapping-tab-agx_colours-promise = How bright colours are handled: the colour style and each colour’s fade and hue shift before and after the curve (darktable: primaries)
+tool-tone_mapping-tab-sigmoid_tones = Tones
+tool-tone_mapping-tab-sigmoid_tones-promise = How the curve spreads the photo’s light: its contrast, its balance and the display’s white and black (darktable: contrast, skew, display luminance)
+tool-tone_mapping-tab-sigmoid_colours = Colours
+tool-tone_mapping-tab-sigmoid_colours-promise = How bright colours are handled: faded to white or kept, and each colour’s fade and hue shift (darktable: color processing, preserve hue, primaries)
 tool-tone_mapping-collapsible-agx_look = Look
 tool-tone_mapping-collapsible-agx_curve = Curve
-tool-tone_mapping-collapsible-agx_per_colour = Per colour
 tool-tone_mapping-group-agx_before_curve = Before the curve
 tool-tone_mapping-group-agx_after_curve = After the curve
 # Fit to photo's line: darktable's auto tune levels, its picker setting both points.
@@ -375,9 +380,8 @@ tool-tone_mapping-control-agx_base_primaries-option-display_p3 = Display P3
 tool-tone_mapping-control-agx_base_primaries-option-adobe_rgb = Adobe RGB (compatible)
 tool-tone_mapping-control-agx_base_primaries-option-srgb = sRGB
 
-# The Sigmoid method (decision 146, docs/tools/sigmoid.md): one page, its words AgX's
+# The Sigmoid method (decision 146, docs/tools/sigmoid.md): two tabs, its words AgX's
 # wherever the two mean the same, darktable's word in each tooltip.
-tool-tone_mapping-collapsible-sigmoid_per_colour = Per colour
 tool-tone_mapping-collapsible-sigmoid_output = Output
 tool-tone_mapping-control-sigmoid_contrast-label = Contrast
 tool-tone_mapping-control-sigmoid_contrast-full = Contrast

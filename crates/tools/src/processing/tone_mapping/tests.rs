@@ -66,26 +66,34 @@ fn shown_in(rows: &[Row]) -> Vec<&'static str> {
 }
 
 /// AgX's page is the board's (decision 141): Tones, then Colours, each row where the page
-/// puts it, then Sigmoid's one page (decision 146), and the controls in the pages' order.
+/// puts it, then Sigmoid's Tones and Colours (decision 146), and every control on a page
+/// once.
 #[test]
 fn its_page_is_tones_and_colours_in_the_pages_order() {
     let tabs: Vec<Option<&str>> = DEFINITION.tool.tabs.iter().map(|tab| tab.id).collect();
     assert_eq!(
         tabs,
-        [Some("agx_tones"), Some("agx_colours"), Some("sigmoid_page")]
+        [
+            Some("agx_tones"),
+            Some("agx_colours"),
+            Some("sigmoid_tones"),
+            Some("sigmoid_colours")
+        ]
     );
     let [tones, colours] = [0, 1].map(|at| shown_in(DEFINITION.tool.tabs[at].rows));
     assert_eq!(
         tones,
         [
+            "agx_contrast",
             "agx_white_point",
             "agx_black_point",
-            "agx_contrast",
             "agx_highlight_roll_off",
             "agx_shadow_roll_off",
             "agx_gain",
             "agx_shadow_lift",
             "agx_brightness",
+            "agx_saturation",
+            "agx_keep_hues",
             "agx_subject_exposure",
             "agx_subject_brightness",
             "agx_highlights_start",
@@ -100,8 +108,6 @@ fn its_page_is_tones_and_colours_in_the_pages_order() {
     assert_eq!(
         colours,
         [
-            "agx_saturation",
-            "agx_keep_hues",
             "agx_colour_adjustments",
             "agx_red_fade",
             "agx_red_hue_shift",
@@ -121,12 +127,14 @@ fn its_page_is_tones_and_colours_in_the_pages_order() {
             "agx_base_primaries",
         ]
     );
-    // Every control is on a page once, and the controls are listed in the pages' order.
-    let shown: Vec<&str> = DEFINITION
+    // Every control is on a page once.
+    let mut shown: Vec<&str> = DEFINITION
         .rows()
         .flat_map(|row| row.controls().iter().copied())
         .collect();
-    let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
+    shown.sort_unstable();
+    let mut controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
+    controls.sort_unstable();
     assert_eq!(controls, shown);
 }
 
@@ -161,7 +169,7 @@ fn each_method_s_segment_has_its_own_tooltip() {
 }
 
 /// The page shows the chosen method's tabs alone (decision 142): AgX's Tones and Colours,
-/// or Sigmoid's one page, which draws no tab strip.
+/// or Sigmoid's, the same two (decision 146).
 #[test]
 fn the_page_shows_the_chosen_method_s_tabs_alone() {
     let ids = |method| -> Vec<Option<&str>> {
@@ -169,13 +177,17 @@ fn the_page_shows_the_chosen_method_s_tabs_alone() {
         tabs.iter().map(|tab| tab.id).collect()
     };
     assert_eq!(ids(AGX), [Some("agx_tones"), Some("agx_colours")]);
-    assert_eq!(ids(SIGMOID), [Some("sigmoid_page")]);
+    assert_eq!(
+        ids(SIGMOID),
+        [Some("sigmoid_tones"), Some("sigmoid_colours")]
+    );
     assert!(std::ptr::eq(
         ToneMapping.tabs(&DEFINITION.defaults()),
         ToneMapping.tabs(&on_method(AGX))
     ));
-    let rows = ToneMapping.tabs(&on_method(SIGMOID))[0].rows;
-    assert!(std::ptr::eq(rows, &sigmoid::PAGE[..]));
+    let tabs = ToneMapping.tabs(&on_method(SIGMOID));
+    assert!(std::ptr::eq(tabs[0].rows, &sigmoid::TONES[..]));
+    assert!(std::ptr::eq(tabs[1].rows, &sigmoid::COLOURS[..]));
 }
 
 /// The plan runs the chosen method's operation alone, AgX's where no method is held.
@@ -395,11 +407,11 @@ fn the_strip_follows_the_curve_s_controls_and_no_others() {
     assert_eq!(draw(&[("agx_saturation", 150.0)]), base);
 }
 
-/// Look and Curve close Tones, Per colour closes Colours, each closed at first, and
-/// Before the curve and After the curve are plain groups inside Per colour, in that
-/// order, Base primaries last.
+/// Look and Curve close Tones, each closed at first; on Colours, Before the curve and
+/// After the curve are plain groups in no closed one, in that order, between Colour
+/// adjustments and Base primaries, last.
 #[test]
-fn its_groups_are_look_curve_and_per_colour() {
+fn its_groups_are_look_and_curve_and_two_plain_ones_on_colours() {
     // AgX's; Sigmoid's are its own test's.
     let groups: Vec<(&str, GroupKind)> = DEFINITION
         .rows()
@@ -414,12 +426,12 @@ fn its_groups_are_look_curve_and_per_colour() {
         [
             ("agx_look", collapsible),
             ("agx_curve", collapsible),
-            ("agx_per_colour", collapsible),
             ("agx_before_curve", plain),
             ("agx_after_curve", plain),
         ]
     );
-    // Tones' rows before its groups are open: the line, both points, the three curve rows.
+    // Tones' rows before its groups are open: the line, Contrast first, both points, the
+    // roll-offs.
     let open: Vec<&str> = DEFINITION.tool.tabs[0]
         .rows
         .iter()
@@ -429,22 +441,21 @@ fn its_groups_are_look_curve_and_per_colour() {
     assert_eq!(
         open,
         [
+            "agx_contrast",
             "agx_white_point",
             "agx_black_point",
-            "agx_contrast",
             "agx_highlight_roll_off",
             "agx_shadow_roll_off"
         ]
     );
-    let per_colour = DEFINITION.tool.tabs[1].rows.last().unwrap();
-    let Row::Group(group) = per_colour else {
-        panic!("{per_colour:?}");
-    };
-    assert_eq!(group.id, "agx_per_colour");
-    // Colour adjustments, the rows it shows, then Base primaries last.
+    // Colour style, Colour adjustments, the rows it shows, then Base primaries last.
     assert!(matches!(
-        group.rows,
+        DEFINITION.tool.tabs[1].rows,
         [
+            Row::Preset {
+                preset: "agx_colour_style",
+                ..
+            },
             Row::InvertedToggle {
                 control: "agx_colour_adjustments",
                 ..
@@ -483,12 +494,12 @@ fn colour_adjustments_stores_darktable_s_disable_adjustments_and_binds_it_as_it_
     assert!(matches!(rows[..], [Row::InvertedToggle { .. }]), "{rows:?}");
 }
 
-/// Colour style is a preset row on Colours, after Saturation and Keep hues and before Per
-/// colour, over darktable's three Reset primaries items, whose ids are their labels in
+/// Colour style is a preset row, first on Colours, over darktable's three Reset primaries
+/// items, whose ids are their labels in
 /// snake_case, each with a tooltip, writing the primaries alone and never listing a
 /// photo's own.
 #[test]
-fn colour_style_is_a_preset_row_between_keep_hues_and_per_colour() {
+fn colour_style_is_a_preset_row_first_on_colours() {
     let colours = DEFINITION.tool.tabs[1].rows;
     let place: Vec<String> = colours
         .iter()
@@ -501,10 +512,10 @@ fn colour_style_is_a_preset_row_between_keep_hues_and_per_colour() {
     assert_eq!(
         place,
         [
-            "agx_saturation",
-            "agx_keep_hues",
             "agx_colour_style",
-            "agx_per_colour"
+            "agx_colour_adjustments",
+            "",
+            "agx_base_primaries"
         ]
     );
     let [Row::Preset { style, end, .. }] = colours

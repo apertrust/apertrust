@@ -80,6 +80,13 @@ fn all(rows: &'static [Row]) -> Vec<&'static Row> {
     all
 }
 
+/// Every row of the page, Tones' then Colours', a group's rows after it.
+fn page() -> Vec<&'static Row> {
+    let mut rows = all(&TONES);
+    rows.extend(all(&COLOURS));
+    rows
+}
+
 /// darktable's stored values `values` of `sigmoid`, as the import hands them to the tool.
 fn darktable(values: &[(&str, Value)]) -> Params {
     let mut stored = ParamValues::new();
@@ -126,24 +133,26 @@ fn shown_in(rows: &[Row]) -> Vec<&'static str> {
         .collect()
 }
 
-/// The page is the board's (decision 146): one page with no tab strip, the strip, Contrast,
-/// Contrast balance, Bright colours and Keep hues, then Per colour and Output, both
-/// closed at first, every control once, in the page's order.
+/// The page is AgX's two tabs (decision 146): Tones, the strip, Contrast, Contrast
+/// balance and Output, closed at first; Colours, Bright colours first, then Keep hues, each
+/// colour's fade and hue shift, Restore and Base primaries, in no group; every control
+/// once, in the page's order.
 #[test]
-fn its_page_is_one_page_in_the_board_s_order() {
-    let rows = &PAGE[..];
+fn its_page_is_tones_and_colours_in_the_board_s_order() {
     assert!(matches!(
-        rows[0],
+        TONES[0],
         Row::Custom {
             widget: Widget::SigmoidCurve,
             controls: &[],
         }
     ));
     assert_eq!(
-        shown_in(rows),
+        shown_in(&TONES),
+        [CONTRAST, CONTRAST_BALANCE, OUTPUT_WHITE, OUTPUT_BLACK]
+    );
+    assert_eq!(
+        shown_in(&COLOURS),
         [
-            CONTRAST,
-            CONTRAST_BALANCE,
             BRIGHT_COLOURS,
             KEEP_HUES,
             "sigmoid_red_fade",
@@ -154,31 +163,27 @@ fn its_page_is_one_page_in_the_board_s_order() {
             "sigmoid_blue_hue_shift",
             RESTORE,
             BASE_PRIMARIES,
-            OUTPUT_WHITE,
-            OUTPUT_BLACK,
         ]
     );
-    let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
-    assert_eq!(controls, shown_in(rows));
-    // The two groups, collapsible, so closed at first.
-    let groups: Vec<(&str, GroupKind)> = all(&PAGE)
+    let mut shown = shown_in(&TONES);
+    shown.extend(shown_in(&COLOURS));
+    shown.sort_unstable();
+    let mut controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
+    controls.sort_unstable();
+    assert_eq!(controls, shown);
+    // Output alone a group, collapsible, so closed at first.
+    let groups: Vec<(&str, GroupKind)> = page()
         .into_iter()
         .filter_map(|row| match row {
             Row::Group(group) => Some((group.id, group.kind)),
             _ => None,
         })
         .collect();
-    assert_eq!(
-        groups,
-        [
-            ("sigmoid_per_colour", GroupKind::Collapsible),
-            ("sigmoid_output", GroupKind::Collapsible),
-        ]
-    );
+    assert_eq!(groups, [("sigmoid_output", GroupKind::Collapsible)]);
     assert!(!DEFINITION.tool.open_at_first);
-    // Bright colours a list, Fade to white the default.
+    // Bright colours a list, first on Colours, Fade to white the default.
     assert!(matches!(
-        rows[3],
+        COLOURS[0],
         Row::Choice {
             control: BRIGHT_COLOURS,
             style: ChoiceStyle::List,
@@ -191,12 +196,13 @@ fn its_page_is_one_page_in_the_board_s_order() {
     );
 }
 
-/// S5: Keep hues and Per colour show with Fade to white alone, as darktable's
-/// `gui_changed` shows preserve hue and the primaries section for per channel; nothing
-/// else follows Bright colours.
+/// S5: Keep hues, the per-colour rows, Restore and Base primaries show with Fade to white
+/// alone, as darktable's `gui_changed` shows preserve hue and the primaries section for per
+/// channel, so Keep colour leaves Bright colours alone on Colours; nothing else follows
+/// Bright colours.
 #[test]
 fn s5_keep_hues_and_per_colour_show_with_fade_to_white_only() {
-    let whens: Vec<(&str, &[&str], Vec<&str>)> = all(&PAGE)
+    let whens: Vec<(&str, &[&str], Vec<&str>)> = page()
         .into_iter()
         .filter_map(|row| match row {
             Row::When { control, is, rows } => Some((*control, *is, shown_in(rows))),
@@ -210,9 +216,10 @@ fn s5_keep_hues_and_per_colour_show_with_fade_to_white_only() {
     assert_eq!(shown[0], KEEP_HUES);
     let per_colour: Vec<&str> = CONTROLS[4..12].iter().map(|c| c.id).collect();
     assert_eq!(shown[1..], per_colour[..]);
+    assert_eq!(COLOURS.len(), 2, "Bright colours and the rows it shows");
     // Output shows whatever Bright colours holds.
-    let Row::Group(output) = &PAGE[5] else {
-        panic!("Output last");
+    let Row::Group(output) = &TONES[3] else {
+        panic!("Output last on Tones");
     };
     assert_eq!(output.id, "sigmoid_output");
 }
@@ -652,7 +659,7 @@ fn default_of(param: &str) -> Value {
 /// shifts are; the fades over darktable's soft range, 0 to 50 %; nothing else is painted.
 #[test]
 fn s6_the_per_colour_tracks_are_agx_s_purity_and_hue_ramps() {
-    let tracks: Vec<(&str, Track)> = all(&PAGE)
+    let tracks: Vec<(&str, Track)> = page()
         .into_iter()
         .filter_map(|row| match row {
             Row::Slider(slider) if slider.track != Track::Plain => {
@@ -689,7 +696,7 @@ fn s6_the_per_colour_tracks_are_agx_s_purity_and_hue_ramps() {
         }
     }
     assert_eq!(tracks, want);
-    let filled: Vec<&str> = all(&PAGE)
+    let filled: Vec<&str> = page()
         .into_iter()
         .filter_map(|row| match row {
             Row::Slider(slider) if slider.track != Track::Plain && slider.fill => {
@@ -699,7 +706,7 @@ fn s6_the_per_colour_tracks_are_agx_s_purity_and_hue_ramps() {
         })
         .collect();
     assert!(filled.is_empty(), "unfilled as AgX's: {filled:?}");
-    let soft: Vec<Option<(f32, f32)>> = all(&PAGE)
+    let soft: Vec<Option<(f32, f32)>> = page()
         .into_iter()
         .filter_map(|row| match row {
             Row::Slider(slider) if slider.control.ends_with("_fade") => Some(slider.soft),

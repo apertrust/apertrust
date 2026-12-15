@@ -74,6 +74,11 @@ pub fn tab(tool: &str, tab: &str) -> String {
     format!("tool-{tool}-tab-{tab}")
 }
 
+/// A tab's promise, its tooltip, where the tool gives one: `tool-<tool>-tab-<tab>-promise`.
+pub fn tab_promise(tool: &str, tab: &str) -> String {
+    format!("{}-promise", self::tab(tool, tab))
+}
+
 /// A plain group's title, or a line of pickers' label: `tool-<tool>-group-<group>`.
 pub fn group(tool: &str, group: &str) -> String {
     format!("tool-{tool}-group-{group}")

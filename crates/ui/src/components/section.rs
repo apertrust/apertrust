@@ -137,6 +137,7 @@ pub struct Section<'a> {
     /// Tabs that cannot be chosen yet, by index, and their tooltip.
     disabled_tabs: (&'a [usize], &'a str),
     marked_tabs: &'a [usize],
+    tab_tips: &'a [&'a str],
     /// The Show as switch at the tab strip's end: the view shown, and whether the tab
     /// has a second one.
     show_as: Option<(ShownAs, bool)>,
@@ -203,6 +204,7 @@ impl<'a> Section<'a> {
             tab: 0,
             disabled_tabs: (&[], ""),
             marked_tabs: &[],
+            tab_tips: &[],
             show_as: None,
             second_view: SecondView::Graph,
             edits: false,
@@ -276,6 +278,12 @@ impl<'a> Section<'a> {
     /// Tabs whose content is set, by index: a dot after each name ([`Tabs::marked`]).
     pub fn marked_tabs(mut self, tabs: &'a [usize]) -> Self {
         self.marked_tabs = tabs;
+        self
+    }
+
+    /// Each tab's tooltip, by index, empty for none ([`Tabs::tips`]).
+    pub fn tab_tips(mut self, tips: &'a [&'a str]) -> Self {
+        self.tab_tips = tips;
         self
     }
 
@@ -883,6 +891,7 @@ impl<'a> Section<'a> {
                             Tabs::new(&say("section-tabs"), self.tabs, self.tab)
                                 .disabled(disabled, tip)
                                 .marked(self.marked_tabs)
+                                .tips(self.tab_tips)
                                 .hang(hang)
                                 .show(ui)
                         },

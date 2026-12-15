@@ -245,12 +245,12 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ("colorin", "choice choice choice"),
         (
             "tone_mapping",
-            "choice custom pickers slider+picker slider+picker slider slider slider group slider slider \
-             slider group slider+picker slider+picker slider slider slider slider toggle \
-             when slider slider slider slider preset group toggle when group slider slider \
-             slider slider slider slider group toggle when slider slider slider slider slider \
-             slider slider slider choice custom slider slider choice when slider group slider \
-             slider slider slider slider slider slider choice group slider slider",
+            "choice custom pickers slider slider+picker slider+picker slider slider group \
+             slider slider slider slider slider group slider+picker slider+picker slider \
+             slider slider slider toggle when slider slider preset toggle when group slider \
+             slider slider slider slider slider group toggle when slider slider slider slider \
+             slider slider slider slider choice custom slider slider group slider slider \
+             choice when slider slider slider slider slider slider slider slider choice",
         ),
         ("colorout", "choice"),
         (

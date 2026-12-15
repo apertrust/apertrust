@@ -185,11 +185,15 @@ tool-tone_mapping-control-method-option-sigmoid-promise = Сигмоїда: од
 tool-tone_mapping-control-method-option-agx = AgX
 tool-tone_mapping-control-method-option-agx-promise = AgX: природні світла й кольори, типовий (darktable: agx)
 tool-tone_mapping-tab-agx_tones = Тони
+tool-tone_mapping-tab-agx_tones-promise = Як крива розподіляє світло знімка: підбір, контраст, точки білого й чорного, згладжування, вигляд і форма кривої (darktable: налаштування)
 tool-tone_mapping-tab-agx_colours = Кольори
-tool-tone_mapping-tab-sigmoid_page = Сигмоїда
+tool-tone_mapping-tab-agx_colours-promise = Як обробляються яскраві кольори: стиль кольорів і послаблення та зсув відтінку кожного кольору до кривої й після неї (darktable: основні кольори)
+tool-tone_mapping-tab-sigmoid_tones = Тони
+tool-tone_mapping-tab-sigmoid_tones-promise = Як крива розподіляє світло знімка: її контраст, її баланс і білий та чорний дисплея (darktable: контраст, перекіс, яскравість дисплея)
+tool-tone_mapping-tab-sigmoid_colours = Кольори
+tool-tone_mapping-tab-sigmoid_colours-promise = Як обробляються яскраві кольори: вицвітання до білого чи збереження кольору, і послаблення та зсув відтінку кожного кольору (darktable: обробка кольорів, збереження відтінків, основні кольори)
 tool-tone_mapping-collapsible-agx_look = Вигляд
 tool-tone_mapping-collapsible-agx_curve = Крива
-tool-tone_mapping-collapsible-agx_per_colour = За кольорами
 tool-tone_mapping-group-agx_before_curve = До кривої
 tool-tone_mapping-group-agx_after_curve = Після кривої
 # Fit to photo's line: darktable's auto tune levels, its picker setting both points.
@@ -355,9 +359,8 @@ tool-tone_mapping-control-agx_base_primaries-option-display_p3 = Display P3
 tool-tone_mapping-control-agx_base_primaries-option-adobe_rgb = Adobe RGB (сумісний)
 tool-tone_mapping-control-agx_base_primaries-option-srgb = sRGB
 
-# Метод Sigmoid (рішення 146, docs/tools/sigmoid.md): одна сторінка, її слова — слова AgX
+# Метод Sigmoid (рішення 146, docs/tools/sigmoid.md): дві вкладки, її слова — слова AgX
 # там, де вони означають те саме; слово darktable з uk.po в кожній підказці.
-tool-tone_mapping-collapsible-sigmoid_per_colour = За кольорами
 tool-tone_mapping-collapsible-sigmoid_output = Вихід
 tool-tone_mapping-control-sigmoid_contrast-label = Контраст
 tool-tone_mapping-control-sigmoid_contrast-full = Контраст

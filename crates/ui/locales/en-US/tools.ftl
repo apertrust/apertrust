@@ -28,7 +28,9 @@ tool-demosaic-control-cs_center-promise = Adjust to the sharp image center.
 # Words that American English spells differently (docs/tools/agx.md).
 tool-tone_mapping-control-method-option-agx-promise = AgX: natural highlights and colors, the default (darktable: agx)
 tool-tone_mapping-tab-agx_colours = Colors
-tool-tone_mapping-collapsible-agx_per_colour = Per color
+tool-tone_mapping-tab-agx_colours-promise = How bright colors are handled: the color style and each color’s fade and hue shift before and after the curve (darktable: primaries)
+tool-tone_mapping-tab-sigmoid_colours = Colors
+tool-tone_mapping-tab-sigmoid_colours-promise = How bright colors are handled: faded to white or kept, and each color’s fade and hue shift (darktable: color processing, preserve hue, primaries)
 tool-tone_mapping-control-agx_white_point-promise = How far above mid-gray the white point is, in EV: lighter than this is clipped to white (darktable: white relative exposure).
 tool-tone_mapping-control-agx_black_point-promise = How far below mid-gray the black point is, in EV: darker than this is clipped to black (darktable: black relative exposure).
 tool-tone_mapping-control-agx_subject_exposure-promise = Where the subject sits, in EV from mid-gray: the curve turns around it (darktable: pivot relative exposure).
@@ -42,7 +44,6 @@ tool-tone_mapping-control-agx_blue_hue_back-promise = Reverses the color shift i
 tool-tone_mapping-control-agx_base_primaries-promise = Color space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output color profile.
 
 # The Sigmoid method's words that American English spells differently (docs/tools/sigmoid.md).
-tool-tone_mapping-collapsible-sigmoid_per_colour = Per color
 tool-tone_mapping-control-sigmoid_contrast-promise = The curve’s slope around middle gray; higher brings the highlights and shadows in sooner (darktable: contrast).
 tool-tone_mapping-control-sigmoid_bright_colours-label = Bright colors
 tool-tone_mapping-control-sigmoid_bright_colours-full = Bright colors
