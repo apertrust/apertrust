@@ -45,6 +45,37 @@ pub enum Map {
     Same,
     /// A choice's options, by id, against darktable's stored values.
     Choice(&'static [(&'static str, u32)]),
+    /// A number shown as darktable's slider shows it, its stored value times the factor
+    /// (`dt_bauhaus_slider_set_factor`): 100 for a percentage of a fraction, darktable's
+    /// `RAD_2_DEG` for radians in degrees. Darktable's value is the shown one over the
+    /// factor, in f32 as its slider computes it ([`stored`]); back, the shown value is
+    /// the one that gives it ([`shown`]).
+    Factor(f32),
+}
+
+/// darktable's stored value for `shown`, a number shown `factor` times it: its slider's
+/// `value / factor`, in f32.
+pub fn stored(shown: f32, factor: f32) -> f32 {
+    shown / factor
+}
+
+/// The number shown `factor` times darktable's `stored_value`: the f32 nearest
+/// `stored_value × factor`, within a few steps, that [`stored`] takes back to it exactly,
+/// so a value darktable stores survives the tool. Where none does, f32's quotients by the
+/// factor skipping it (one fraction in six from 0 to 1, one rotation in eleven), the
+/// product itself, which binds a value one f32 step off, as darktable's own slider would.
+pub fn shown(stored_value: f32, factor: f32) -> f32 {
+    let near = stored_value * factor;
+    let (mut up, mut down) = (near, near);
+    for _ in 0..=4 {
+        for shown in [up, down] {
+            if stored(shown, factor) == stored_value {
+                return shown;
+            }
+        }
+        (up, down) = (up.next_up(), down.next_down());
+    }
+    near
 }
 
 /// darktable's values of the operations a tool owns, each instance's apart, as the import
@@ -139,6 +170,9 @@ fn to_darktable(
     match (row.map, value) {
         (Map::Same, ControlValue::Number(number)) => Some(Value::Float(*number)),
         (Map::Same, ControlValue::Bool(flag)) => Some(Value::Bool(*flag)),
+        (Map::Factor(factor), ControlValue::Number(number)) => {
+            Some(Value::Float(stored(*number, factor)))
+        }
         (Map::Choice(choices), ControlValue::Choice(index)) => {
             let ControlKind::Choice { options, .. } = definition.control(row.control)?.kind else {
                 return None;
@@ -158,6 +192,9 @@ fn from_darktable(kind: ControlKind, map: Map, value: Value) -> Option<ControlVa
             Some(ControlValue::Number(number))
         }
         (Map::Same, ControlKind::Bool { .. }, Value::Bool(flag)) => Some(ControlValue::Bool(flag)),
+        (Map::Factor(factor), ControlKind::Number { .. }, Value::Float(number)) => {
+            Some(ControlValue::Number(shown(number, factor)))
+        }
         (Map::Choice(choices), ControlKind::Choice { options, .. }, Value::Choice(stored)) => {
             let (id, _) = choices.iter().find(|(_, s)| *s == stored)?;
             let index = options.iter().position(|option| option == id)?;

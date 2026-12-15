@@ -2768,6 +2768,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             panels: &crate::tool_panel::Panels::default(),
                             view: None,
                             tab: None,
+                            drawn: tool.definition().tool,
                             graph: &[],
                             beside: &[],
                             controls: Default::default(),
@@ -2776,10 +2777,14 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             image: &ImageContext::full(8, 8),
                             zone_at: Default::default(),
                         };
+                        // Each slider under its control's id: two methods' pages, never
+                        // drawn together, share labels, as AgX's and Sigmoid's Red fade.
                         ui.push_id(definition.tool.id, |ui| {
                             for slider in sliders(definition) {
                                 let mut changes = Vec::new();
-                                slider_row(ui, &page, slider, &mut changes);
+                                ui.push_id(slider.control, |ui| {
+                                    slider_row(ui, &page, slider, &mut changes);
+                                });
                             }
                         });
                     }

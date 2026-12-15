@@ -280,6 +280,10 @@ preset-tone_mapping-agx-blender-like-punchy = AgX | Blender-like | Punchy
 preset-tone_mapping-agx-sigmoid-like = AgX | Sigmoid-like | Default
 preset-tone_mapping-agx-sigmoid-like-smooth = AgX | Sigmoid-like | Smooth
 preset-tone_mapping-agx-smooth = AgX | Smooth
+preset-tone_mapping-sigmoid-neutral-grey = Sigmoid | Neutral grey
+preset-tone_mapping-sigmoid-aces-100-nit-like = Sigmoid | ACES 100-nit like
+preset-tone_mapping-sigmoid-reinhard = Sigmoid | Reinhard
+preset-tone_mapping-sigmoid-smooth = Sigmoid | Smooth
 
 ## Create a Style…: its dialog, from History's options or Edit › Save Edit as Style…
 

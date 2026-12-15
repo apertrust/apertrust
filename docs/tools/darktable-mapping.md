@@ -20,7 +20,7 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 - [Highlight reconstruction (`highlights`) — darktable's highlights](#highlight-reconstruction-highlights--darktables-highlights)
 - [Demosaic (`demosaic`) — darktable's demosaic](#demosaic-demosaic--darktables-demosaic)
 - [Input colour profile (`colorin`) — darktable's colorin](#input-colour-profile-colorin--darktables-colorin)
-- [Tone mapping (`tone_mapping`) — darktable's agx](#tone-mapping-tone_mapping--darktables-agx)
+- [Tone mapping (`tone_mapping`) — darktable's agx, sigmoid](#tone-mapping-tone_mapping--darktables-agx-sigmoid)
 - [Output colour profile (`colorout`) — darktable's colorout](#output-colour-profile-colorout--darktables-colorout)
 - [White balance (`white_balance`) — darktable's temperature](#white-balance-white_balance--darktables-temperature)
 - [Rotate and perspective (`ashift`) — darktable's ashift](#rotate-and-perspective-ashift--darktables-ashift)
@@ -135,9 +135,9 @@ Fixed: `colorin.intent`, `colorin.blue_mapping`.
 
 Owned, moved by no control probed alone: `colorin.type_work`.
 
-### Tone mapping (`tone_mapping`) — darktable's agx
+### Tone mapping (`tone_mapping`) — darktable's agx, sigmoid
 
-Operations: `agx`.
+Operations: `agx`, `sigmoid`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
@@ -184,10 +184,29 @@ Operations: `agx`.
 | ↳ Display P3 (`display_p3`) | | `display_p3` |
 | ↳ Adobe RGB (compatible) (`adobe_rgb`) | | `adobe_rgb` |
 | ↳ sRGB (`srgb`) | | `srgb` |
+| Contrast (`sigmoid_contrast`) | `sigmoid.middle_grey_contrast` | same value |
+| Contrast balance (`sigmoid_contrast_balance`) | `sigmoid.contrast_skewness` | same value |
+| Bright colours (`sigmoid_bright_colours`) | `sigmoid.color_processing` | one of: |
+| ↳ Fade to white (`fade_to_white`) | | `per_channel` |
+| ↳ Keep colour (`keep_colour`) | | `rgb_ratio` |
+| Keep hues (`sigmoid_keep_hues`) | `sigmoid.hue_preservation` | same value |
+| Red fade (`sigmoid_red_fade`) | `sigmoid.red_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Red hue shift (`sigmoid_red_hue_shift`) | `sigmoid.red_rotation` | -14 → -0.244346; 14 → 0.244346 |
+| Green fade (`sigmoid_green_fade`) | `sigmoid.green_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Green hue shift (`sigmoid_green_hue_shift`) | `sigmoid.green_rotation` | -14 → -0.244346; 14 → 0.244346 |
+| Blue fade (`sigmoid_blue_fade`) | `sigmoid.blue_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Blue hue shift (`sigmoid_blue_hue_shift`) | `sigmoid.blue_rotation` | -14 → -0.244346; 14 → 0.244346 |
+| Restore (`sigmoid_restore`) | `sigmoid.purity` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Base primaries (`sigmoid_base_primaries`) | `sigmoid.base_primaries` | one of: |
+| ↳ Working profile (`working_profile`) | | `working_profile` |
+| ↳ Rec2020 (`rec2020`) | | `rec2020` |
+| ↳ Display P3 (`display_p3`) | | `display_p3` |
+| ↳ Adobe RGB (compatible) (`adobe_rgb`) | | `adobe_rgb` |
+| ↳ sRGB (`srgb`) | | `srgb` |
+| Output white (`sigmoid_output_white`) | `sigmoid.display_white_target` | same value |
+| Output black (`sigmoid_output_black`) | `sigmoid.display_black_target` | same value |
 
-Moving no operation parameter when set alone: Fit margin (`agx_fit_margin`).
-
-Only their default ported: Method (`method`).
+Moving no operation parameter when set alone: Method (`method`), Fit margin (`agx_fit_margin`).
 
 ### Output colour profile (`colorout`) — darktable's colorout
 

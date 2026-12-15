@@ -1,0 +1,197 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Tone mapping's Sigmoid method through the app's frame (decisions 142 and 146,
+//! `docs/tools/sigmoid.md`): its segment on the Method row chooses it, one change of
+//! `method`, and the page shows its rows alone; AgX's values wait for a switch back;
+//! Keep colour hides what acts on the per-channel curves alone; and its built-in presets
+//! apply from the header's pull-down.
+
+use super::*;
+
+const TONE_MAPPING: &str = "tone_mapping";
+
+/// The Method row's options, as `method` stores them.
+const SIGMOID: u32 = 0;
+const AGX: u32 = 1;
+
+/// Tone mapping shown with `method` at `method` and its other values as `edit` leaves
+/// them.
+fn on_method(method: u32, edit: impl FnOnce(&mut Values)) -> Harness<'static, Bench> {
+    revealed(TONE_MAPPING, |values| {
+        set_in(values, TONE_MAPPING, "method", ControlValue::Choice(method));
+        edit(values);
+    })
+}
+
+/// Whether `label` is drawn with `role`.
+fn drawn(harness: &Harness<'_, Bench>, role: Role, label: &str) -> bool {
+    harness.query_by_role_and_label(role, label).is_some()
+}
+
+/// Tone mapping's control changes the app sent, each with its value.
+fn sent(harness: &mut Harness<'_, Bench>) -> Vec<(String, ControlValue)> {
+    (harness.state_mut().take_commands().into_iter())
+        .filter_map(|command| match command {
+            Command::SetControl {
+                tool,
+                control,
+                value,
+                ..
+            } if tool == TONE_MAPPING => Some((control, value)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A click on Sigmoid's segment sends one change, `method` to Sigmoid, one history step;
+/// the page then shows Sigmoid's rows, with neither AgX's tabs nor its sliders.
+#[test]
+fn choosing_sigmoid_sends_one_change_and_shows_its_page() {
+    let mut harness = on_method(AGX, |_| {});
+    assert!(drawn(&harness, Role::Tab, "Tones"));
+    assert!(drawn(&harness, Role::Slider, "White point"));
+    assert!(!drawn(&harness, Role::Slider, "Contrast balance"));
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Sigmoid")
+        .click();
+    harness.run();
+    harness.run();
+    assert_eq!(
+        sent(&mut harness),
+        [("method".to_owned(), ControlValue::Choice(SIGMOID))]
+    );
+    for label in ["Contrast", "Contrast balance", "Keep hues"] {
+        assert!(drawn(&harness, Role::Slider, label), "{label}");
+    }
+    for group in ["Per colour", "Output"] {
+        assert!(drawn(&harness, Role::Button, group), "{group}");
+    }
+    assert!(!drawn(&harness, Role::Tab, "Tones"));
+    assert!(!drawn(&harness, Role::Tab, "Colours"));
+    assert!(!drawn(&harness, Role::Slider, "White point"));
+}
+
+/// With Sigmoid chosen, AgX's values stay as they were: a click on AgX's segment shows
+/// AgX's page with its White point where the edit left it.
+#[test]
+fn a_switch_back_to_agx_shows_its_values_as_they_were() {
+    let mut harness = on_method(SIGMOID, |values| {
+        set_in(
+            values,
+            TONE_MAPPING,
+            "agx_white_point",
+            ControlValue::Number(8.0),
+        );
+    });
+    assert!(!drawn(&harness, Role::Slider, "White point"));
+    harness
+        .get_by_role_and_label(Role::RadioButton, "AgX")
+        .click();
+    harness.run();
+    harness.run();
+    assert_eq!(
+        sent(&mut harness),
+        [("method".to_owned(), ControlValue::Choice(AGX))]
+    );
+    let white = harness.get_by_role_and_label(Role::Slider, "White point");
+    let value = white.accesskit_node().value().unwrap_or_default();
+    assert!(value.starts_with("8.0"), "{value}");
+}
+
+/// Keep colour hides Keep hues and Per colour, which act on the per-channel curves alone;
+/// Fade to white shows them.
+#[test]
+fn keep_colour_hides_keep_hues_and_per_colour() {
+    let fade = on_method(SIGMOID, |_| {});
+    assert!(drawn(&fade, Role::Slider, "Keep hues"));
+    assert!(drawn(&fade, Role::Button, "Per colour"));
+    let keep = on_method(SIGMOID, |values| {
+        let keep_colour = ControlValue::Choice(1);
+        set_in(values, TONE_MAPPING, "sigmoid_bright_colours", keep_colour);
+    });
+    assert!(drawn(&keep, Role::Slider, "Contrast"));
+    assert!(!drawn(&keep, Role::Slider, "Keep hues"));
+    assert!(!drawn(&keep, Role::Button, "Per colour"));
+    assert!(drawn(&keep, Role::Button, "Output"));
+}
+
+/// darktable's Sigmoid presets are listed under the Sigmoid heading of Tone mapping's
+/// pull-down. One chosen with AgX on and its White point moved is one step setting the
+/// whole tool: `method` at Sigmoid, every Sigmoid control at the preset's value, and
+/// AgX's White point kept, so a switch back to AgX finds it where it was (decision 142).
+#[test]
+fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
+    let white = ControlValue::Number(8.0);
+    let mut harness = on_method(AGX, |values| {
+        set_in(values, TONE_MAPPING, "agx_white_point", white.clone());
+    });
+    // The pull-down needs a folder for the person's presets.
+    let scratch = crate::testing::settings::Folder::new("sigmoid-presets");
+    let given = apertrust_base::folders::Given {
+        flag: "--user-data-dir",
+        folder: scratch.0.clone(),
+    };
+    let folders = apertrust_base::folders::Folders::find(Some(given), None, false)
+        .expect("usable")
+        .expect("a folder");
+    harness.state_mut().shell.presets = crate::presets::Presets::new(Some(folders));
+    harness.run();
+    (harness.get_by_role_and_label(Role::Button, "Tone mapping presets")).click();
+    harness.run();
+    assert!(drawn(&harness, Role::Heading, "Sigmoid"));
+    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Sigmoid, Smooth")).click();
+    harness.run();
+    harness.run();
+    let commands = harness.state_mut().take_commands();
+    let [Command::Step { commands, .. }] = commands.as_slice() else {
+        panic!("one step: {commands:?}");
+    };
+    let [Command::SetTool { tool, values }] = commands.as_slice() else {
+        panic!("one SetTool: {commands:?}");
+    };
+    assert_eq!(tool, TONE_MAPPING);
+    assert_eq!(values.get("method"), Some(&ControlValue::Choice(SIGMOID)));
+    assert_eq!(
+        values.get("sigmoid_contrast"),
+        Some(&ControlValue::Number(1.5))
+    );
+    let definition = apertrust_tools::processing::tone_mapping::ToneMapping.definition();
+    let sigmoid = (definition.controls.iter()).filter(|c| c.id.starts_with("sigmoid_"));
+    for control in sigmoid {
+        assert!(values.get(control.id).is_some(), "{}", control.id);
+    }
+    assert_eq!(values.get("agx_white_point"), Some(&white));
+
+    // The session makes the tool's values the step's, as `SetTool` does; then AgX again.
+    let mut applied = photo_values(0.0, harness.state().record.count());
+    for control in definition.controls {
+        if let Some(value) = values.get(control.id) {
+            set_in(&mut applied, TONE_MAPPING, control.id, value.clone());
+        }
+    }
+    harness.state().queue(Event::Values(applied));
+    harness.run();
+    assert!(drawn(&harness, Role::Slider, "Contrast balance"));
+    harness
+        .get_by_role_and_label(Role::RadioButton, "AgX")
+        .click();
+    harness.run();
+    harness.run();
+    let white = harness.get_by_role_and_label(Role::Slider, "White point");
+    let value = white.accesskit_node().value().unwrap_or_default();
+    assert!(value.starts_with("8.0"), "{value}");
+}

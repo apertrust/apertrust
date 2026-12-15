@@ -95,26 +95,27 @@ pub fn section(
     let id = definition.tool.id;
     let words = translator(ui.ctx());
     let title = words.text(&messages::title(id));
-    let tabs: Vec<String> = definition
-        .tool
-        .tabs
-        .iter()
+    // The tabs the tool shows for the values shown, a change pending included, as Tone
+    // mapping shows its chosen method's (decision 142).
+    let values = pending::values(state);
+    let (shown_tabs, selected) = panels.shown_tabs(tool, &values);
+    let drawn = ToolDefinition {
+        tabs: shown_tabs,
+        ..definition.tool
+    };
+    let tabs: Vec<String> = (drawn.tabs.iter())
         .filter_map(|tab| tab.id)
         .map(|tab| words.text(&messages::tab(id, tab)))
         .collect();
     let tabs: Vec<&str> = tabs.iter().map(String::as_str).collect();
-    let selected = panels
-        .tab(id)
-        .min(definition.tool.tabs.len().saturating_sub(1));
-    let later: Vec<usize> = (0..definition.tool.tabs.len())
-        .filter(|&i| definition.tool.tabs[i].rows.is_empty())
+    let later: Vec<usize> = (0..drawn.tabs.len())
+        .filter(|&i| drawn.tabs[i].rows.is_empty())
         .collect();
     let later_tip = words.text("section-tab-later");
     // A dot on each tab the tool says holds something set, for the values shown, a change
     // pending included (`ProcessingTool::tab_set`); the tool's code runs on the UI thread,
     // so one that panics draws none.
-    let values = pending::values(state);
-    let set: Vec<usize> = (definition.tool.tabs.iter().filter_map(|tab| tab.id))
+    let set: Vec<usize> = (drawn.tabs.iter().filter_map(|tab| tab.id))
         .enumerate()
         .filter(|&(_, tab)| {
             catch_unwind(AssertUnwindSafe(|| tool.tab_set(tab, &values))).unwrap_or(false)
@@ -137,8 +138,8 @@ pub fn section(
     let rocker = rocker(applied, &rocker_name).enabled(editable);
     // The selected tab's two views, where it has them: the switch is lit for the view shown,
     // and drawn disabled on a tab with one.
-    let rows = (definition.tool.tabs.get(selected)).map_or(&[][..], |tab| tab.rows);
-    let two = (definition.tool.tabs.get(selected).and_then(|tab| tab.id))
+    let rows = (drawn.tabs.get(selected)).map_or(&[][..], |tab| tab.rows);
+    let two = (drawn.tabs.get(selected).and_then(|tab| tab.id))
         .is_some_and(|tab| definition.shows_as(tab));
     let graph = rows.iter().find_map(|row| match row {
         Row::Custom {
@@ -172,7 +173,8 @@ pub fn section(
         panels,
         readouts,
         view: two.then_some(shown),
-        tab: definition.tool.tabs.get(selected).and_then(|tab| tab.id),
+        tab: drawn.tabs.get(selected).and_then(|tab| tab.id),
+        drawn,
         graph: graph.unwrap_or(&[]),
         beside,
         controls: Default::default(),
@@ -193,7 +195,7 @@ pub fn section(
             crate::presets::entries(tool, state, (&builtins, &listed), &menu, &words)
         });
     }
-    if definition.tool.strip() {
+    if drawn.strip() {
         section = section
             .tabs(&tabs, selected)
             .disabled_tabs(&later, &later_tip)
@@ -205,7 +207,7 @@ pub fn section(
         }
     }
     // The rows before its tabs, above them (decision 142).
-    if definition.tool.strip() && !definition.tool.before.is_empty() {
+    if drawn.strip() && !drawn.before.is_empty() {
         section = section.above_tabs(|ui| above_tabs(ui, &page, &mut above));
     }
     if let Some(auto_adjust) = definition.auto_adjust {
@@ -321,6 +323,9 @@ pub(super) struct Page<'a> {
     pub(super) view: Option<ShownAs>,
     /// The id of the selected tab, `None` for an untitled one (`Row::WhenTab`).
     pub(super) tab: Option<&'static str>,
+    /// The tool's declaration as its page draws it: its tabs those it shows for the values
+    /// shown (`ProcessingTool::tabs`).
+    pub(super) drawn: ToolDefinition,
     /// The controls the selected tab's band graph or colour wheels name, which its sliders
     /// show too.
     pub(super) graph: &'a [&'static str],
@@ -409,7 +414,7 @@ impl Rows for Page<'_> {
     }
 
     fn definition(&self) -> &ToolDefinition {
-        &self.tool.definition().tool
+        &self.drawn
     }
 
     fn group_open(&self, group: &str) -> bool {
@@ -1322,9 +1327,22 @@ fn choice_row(
             // 30's rule for a list), the switch says so option by option instead: the held
             // one drawn as anywhere, the others disabled with their reasons (decision 88).
             let only = check::lists_only(control, &shown.options, &shown.value);
+            // An option's own tooltip where its words give one (decision 142).
+            let promises: Vec<String> = (options.iter())
+                .map(|option| {
+                    let own = messages::option_promise(tool, id, option);
+                    if words.has(&own) {
+                        words.text(&own)
+                    } else {
+                        promise.clone()
+                    }
+                })
+                .collect();
+            let promises: Vec<&str> = promises.iter().map(String::as_str).collect();
             Segmented::new(&full, &all, index)
                 .full_width()
                 .promise(&promise)
+                .option_promises(&promises)
                 .enabled(shown.available || only)
                 .disabled_options(&reasons)
                 .show(ui)

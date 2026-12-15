@@ -2101,7 +2101,7 @@ impl eframe::App for App {
             self.session.send(command);
         }
         // The readouts count what the tools' pages now draw (decision 19).
-        let wanted = readouts::shown(&self.shell, &ctx, &self.panels);
+        let wanted = readouts::shown(&self.shell, &ctx, &self.panels, &self.mirror.values);
         if let Some(command) = self.mirror.readouts.ask(wanted) {
             self.session.send(command);
         }

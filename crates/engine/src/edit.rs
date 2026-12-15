@@ -1569,6 +1569,17 @@ impl<'a> Bound<'a> {
     }
 }
 
+/// The operations `tool` chooses to run for its values in `edit`, while it is on, where it
+/// chooses (`ProcessingTool::runs`, decision 142).
+fn chosen(tool: &dyn ProcessingTool, edit: &Edit) -> Option<&'static [&'static str]> {
+    if !edit.is_on(tool) {
+        return None;
+    }
+    let id = tool.definition().tool.id;
+    let values = edit.tools.get(id).cloned().unwrap_or_default();
+    tool.runs(&values)
+}
+
 /// One tool's settings for `values`, each checked: what it may set, or why not. A tool
 /// off is never bound (decision 115); a switched one on is bound with its values off its
 /// defaults, possibly none (decision 32).
@@ -1619,6 +1630,10 @@ fn bind(
 /// of its parameters, never for a switched tool's being on, which a tool's binding does
 /// only while that instance's values are off their defaults; it runs after the
 /// operation's earlier instances, in their numbers' order.
+/// A tool that chooses which of its operations run (`ProcessingTool::runs`), as Tone
+/// mapping runs its chosen method's alone (decision 142), plans each it chooses while it
+/// is on, at its defaults where its binding sets nothing, and leaves out every other
+/// operation it owns, as for a tool turned off.
 /// A tool whose binding
 /// sets a parameter it does not own or a value its schema refuses, or panics, is left
 /// out whole and reported in [`Bound::failed`]; the others still render.
@@ -1642,6 +1657,12 @@ pub fn instances<'a>(
                         bound.entry((owned.operation, 0)).or_default();
                     }
                 }
+                // A tool choosing its operations plans each it chooses (decision 142).
+                if let Some(runs) = chosen(tool, edit) {
+                    for &operation in runs {
+                        bound.entry((operation, 0)).or_default();
+                    }
+                }
                 for setting in settings {
                     bound
                         .entry((setting.operation, setting.instance))
@@ -1658,6 +1679,11 @@ pub fn instances<'a>(
     for &tool in tools {
         if tool.definition().on_by_default() && !edit.is_on(tool) {
             skipped.extend(tool.owns().iter().map(|owned| owned.operation));
+        }
+        // And one choosing its operations each it does not choose (decision 142).
+        if let Some(runs) = chosen(tool, edit) {
+            let others = tool.owns().iter().map(|owned| owned.operation);
+            skipped.extend(others.filter(|operation| !runs.contains(operation)));
         }
     }
     let mut instances = Vec::new();

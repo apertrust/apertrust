@@ -903,14 +903,17 @@ impl ProcessingDefinition {
     }
 
     /// Whether a mapping row's transfer fits its control: [`Map::Same`] a number or a flag,
-    /// [`Map::Choice`] a choice whose every option it pairs once with a stored value of its
-    /// own.
+    /// [`Map::Factor`] a number by a factor that is finite and not 0, [`Map::Choice`] a
+    /// choice whose every option it pairs once with a stored value of its own.
     fn maps(&self, row: &Mapping) -> bool {
         let Some(control) = self.control(row.control) else {
             return false;
         };
         match (row.map, control.kind) {
             (Map::Same, ControlKind::Number { .. } | ControlKind::Bool { .. }) => true,
+            (Map::Factor(factor), ControlKind::Number { .. }) => {
+                factor.is_finite() && factor != 0.0
+            }
             (Map::Choice(pairs), ControlKind::Choice { options, .. }) => {
                 let ids: BTreeSet<&str> = pairs.iter().map(|(id, _)| *id).collect();
                 let stored: BTreeSet<u32> = pairs.iter().map(|(_, value)| *value).collect();

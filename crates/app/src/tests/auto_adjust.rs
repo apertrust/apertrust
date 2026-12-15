@@ -34,42 +34,6 @@ const TONE_MAPPING: &str = "tone_mapping";
 const WAND: &str = "Auto adjust Exposure";
 const TONE_MAPPING_WAND: &str = "Auto adjust Tone mapping";
 
-/// The bench with the photo open and live, its values as `edit` leaves them, `tool` shown,
-/// what the app sent so far looked at.
-fn revealed(tool: &'static str, edit: impl FnOnce(&mut Values)) -> Harness<'static, Bench> {
-    revealed_with(tool, edit, &Settings::default())
-}
-
-/// [`revealed`] with the shell as `settings` leave it.
-fn revealed_with(
-    tool: &'static str,
-    edit: impl FnOnce(&mut Values),
-    settings: &Settings,
-) -> Harness<'static, Bench> {
-    let mut harness = bench_with(OperatingSystem::Nix, settings);
-    harness.state_mut().open_folder_at("/photos", &["a.ARW"]);
-    harness.run();
-    harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
-    let mut values = photo_values(0.0, harness.state().record.count());
-    edit(&mut values);
-    harness.state().queue(Event::Values(values));
-    harness.run();
-    let ctx = harness.ctx.clone();
-    harness.state_mut().shell.reveal(tool, &ctx);
-    harness.run();
-    harness.state_mut().forget_sent();
-    harness
-}
-
-/// `tool`'s control `id` set to `value` in `values`, the tool edited.
-fn set_in(values: &mut Values, tool: &str, id: &str, value: ControlValue) {
-    let state = (values.tools.iter_mut()).find(|state| state.tool == tool);
-    let state = state.unwrap_or_else(|| panic!("{tool}'s values"));
-    let control = (state.controls.iter_mut()).find(|control| control.control == id);
-    control.unwrap_or_else(|| panic!("{tool}.{id}")).value = value;
-    state.edited = true;
-}
-
 /// The bench with Exposure shown, in automatic mode where `automatic`.
 fn wand_bench(automatic: bool) -> Harness<'static, Bench> {
     revealed(EXPOSURE, |values| {
@@ -183,9 +147,8 @@ fn a_click_on_exposure_s_wand_sends_its_auto_adjust_and_shows_its_one_step() {
 
 /// Tone mapping's header shows the wand, its tooltip what it sets, and a click sends
 /// `Command::AutoAdjust` with Tone mapping alone and no settings, its picker having none.
-/// With a method other than AgX chosen it is drawn disabled, its tooltip the reason, and a
-/// click sends nothing: the Method row offers only AgX as yet, so the value is the one
-/// another method would hold, as the session's values give it.
+/// With a method other than AgX chosen, Sigmoid, it is drawn disabled, its tooltip the
+/// reason, and a click sends nothing.
 #[test]
 fn tone_mapping_s_wand_sets_the_ends_and_is_disabled_for_a_method_other_than_agx() {
     let mut harness = revealed(TONE_MAPPING, |_| {});
@@ -200,7 +163,7 @@ fn tone_mapping_s_wand_sets_the_ends_and_is_disabled_for_a_method_other_than_agx
     assert_eq!(auto_adjusts(&mut harness), [sent]);
 
     let mut other = revealed(TONE_MAPPING, |values| {
-        set_in(values, TONE_MAPPING, "method", ControlValue::Choice(1));
+        set_in(values, TONE_MAPPING, "method", ControlValue::Choice(0));
     });
     let why = "Only AgX can fit itself to the photo";
     assert_eq!(wand_named(&other, TONE_MAPPING_WAND), (why.into(), false));

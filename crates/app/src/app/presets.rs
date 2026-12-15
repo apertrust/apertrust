@@ -59,6 +59,12 @@ impl App {
             return;
         };
         let title = words.text(&apertrust_tools::messages::title(tool));
+        let state = self
+            .mirror
+            .values
+            .tools
+            .iter()
+            .find(|state| state.tool == tool);
         match item {
             presets::Item::Default => {
                 let number = self.send_edit(presets::default_settings(tool), ctx);
@@ -68,12 +74,13 @@ impl App {
                 Some(presets::Listed {
                     values: Ok(values), ..
                 }) => {
+                    let values = presets::laid_on(found.definition(), state, values);
                     self.send_edit(presets::apply(tool, &name, values), ctx);
                     self.shell.presets.choose(tool, &name);
                 }
                 _ => tracing::warn!(target: "settings", "{tool}'s preset {name} cannot be applied"),
             },
-            presets::Item::Builtin(id) => match presets::builtin(found, &id, &words) {
+            presets::Item::Builtin(id) => match presets::builtin(found, &id, state, &words) {
                 Some(step) => {
                     self.send_edit(step, ctx);
                 }

@@ -74,7 +74,7 @@ use std::collections::BTreeMap;
 
 use apertrust_color::colour_balance::{self, TRACK_STOPS};
 use apertrust_engine::session::{ControlValue, Mark, PickKeys};
-use apertrust_tools::{Controls, Curve, Track, Typed, messages};
+use apertrust_tools::{Controls, Curve, ProcessingTool, Tab, Track, Typed, messages};
 use apertrust_ui::Translator;
 use apertrust_ui::components::{self as parts, PickerAction};
 use eframe::egui;
@@ -289,6 +289,22 @@ enum Typing {
 impl Panels {
     pub fn tab(&self, tool: &str) -> usize {
         self.tabs.get(tool).copied().unwrap_or_default()
+    }
+
+    /// The tabs `tool` shows while its controls hold `values` (`ProcessingTool::tabs`),
+    /// and the one selected of them, the selection kept within them: Tone mapping's
+    /// chosen method's (decision 142), Colours selected under AgX showing Sigmoid's one
+    /// page and Colours again on a switch back. The tool's code runs on the UI thread, so
+    /// one that panics shows every tab.
+    pub fn shown_tabs(
+        &self,
+        tool: &dyn ProcessingTool,
+        values: &Controls,
+    ) -> (&'static [Tab], usize) {
+        let tabs = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tool.tabs(values)))
+            .unwrap_or(tool.definition().tool.tabs);
+        let id = tool.definition().tool.id;
+        (tabs, self.tab(id).min(tabs.len().saturating_sub(1)))
     }
 
     /// The colour wheel selected in `tool`, counted from 0.

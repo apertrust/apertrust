@@ -17,10 +17,16 @@
 
 //! Tone mapping (decision 142): the tone mappers as one tool, the tone mapper of the Adjust
 //! tab, its methods darktable's tone mappers, chosen on the Method row above its tabs
-//! ([`METHOD`], a control of the tool alone). AgX is its one method so far
-//! (`docs/tools/agx.md`): darktable's AgX as the user edits with it, in the first pass
-//! (decision 2), on a page of Apertrust's own (decision 141) in two tabs, each of its ids
-//! under the method's prefix, `agx_`.
+//! ([`METHOD`], a control of the tool alone): AgX, the default, and Sigmoid ([`sigmoid`],
+//! decision 146). Each method's controls are the tool's, under its prefix; the page shows
+//! the chosen method's tabs alone ([`ToneMapping`]'s `tabs`), and the binding binds the
+//! chosen method's controls alone, the other's kept in the edit untouched, so a switch back
+//! restores them; the plan runs the chosen method's operation alone ([`ToneMapping`]'s
+//! `runs`).
+//!
+//! AgX (`docs/tools/agx.md`) is darktable's AgX as the user edits with it, in the first
+//! pass (decision 2), on a page of Apertrust's own (decision 141) in two tabs, each of its
+//! ids under the method's prefix, `agx_`:
 //!
 //! - **Tones:** the read-only strip of the curve (`Widget::AgxCurve`,
 //!   [`ToneMapping::curve_strip`]), the histogram of what the curve reads of the photo
@@ -89,6 +95,7 @@ use crate::definition::{
     PresetRow, ProcessingDefinition, Published, Range, Reset, Row, Section, Slider, Space, Tab,
     ToolDefinition, Unit, Widget, slider_step,
 };
+use crate::mapping;
 use crate::painted::Primary;
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -101,8 +108,11 @@ pub struct ToneMapping;
 mod colour_style;
 use colour_style::COLOUR_STYLE;
 
+pub mod sigmoid;
+use sigmoid::SIGMOID;
+
 /// The tool's id.
-const TONE_MAPPING: &str = "tone_mapping";
+pub const TONE_MAPPING: &str = "tone_mapping";
 
 /// The operation it drives, AgX's.
 const AGX: &str = "agx";
@@ -316,22 +326,58 @@ const EXPOSURE_READ: Published = Published {
 };
 
 /// The Method row's control, a control of the tool alone (decision 126): the method the
-/// edit uses, the default AgX. It binds no parameter; while AgX is the only method nothing
-/// writes it (decision 142).
+/// edit uses, the default AgX. It binds no parameter itself; the binding reads it to bind
+/// the chosen method's controls (decision 142).
 pub const METHOD: &str = "method";
 
-/// The methods, the tone mappers ported, AgX first and the default.
-const METHODS: [&str; 1] = ["agx"];
+/// The methods, the tone mappers ported, each by its operation's id, in the Method row's
+/// order, from the simplest to the most advanced (decision 142): Sigmoid, then AgX, the
+/// default: an edit holding no method is AgX's.
+pub const METHODS: [&str; 2] = [SIGMOID, AGX];
 
-/// The method first, then AgX's controls: darktable's hard ranges are the controls', in
-/// the units its sliders show; its soft ranges are the rows' (`Slider::soft`). Every
-/// default is the operation's, darktable's scene-referred default (`reload_defaults`).
-static CONTROLS: [Control; 37] = [
+/// AgX's place in [`METHODS`], the default: an edit holding no method is AgX's.
+const DEFAULT_METHOD: u32 = 1;
+
+/// The method of the Method row's option `index`, by its operation's id: AgX where none
+/// is held.
+pub fn chosen(index: Option<u32>) -> &'static str {
+    let index = index.unwrap_or(DEFAULT_METHOD) as usize;
+    METHODS.get(index).copied().unwrap_or(AGX)
+}
+
+/// Whether `control` is the method `method`'s, by its prefix (decision 142), or Method
+/// itself: the controls a method's preset holds, its Method among them.
+pub fn of_method(control: &str, method: &str) -> bool {
+    let prefixed = control.strip_prefix(method);
+    control == METHOD || prefixed.is_some_and(|rest| rest.starts_with('_'))
+}
+
+/// The method first, then AgX's controls, then Sigmoid's ([`sigmoid::CONTROLS`]).
+static CONTROLS: [Control; 51] = controls();
+
+const fn controls() -> [Control; 51] {
+    let mut all = [AGX_CONTROLS[0]; 51];
+    let mut i = 0;
+    while i < AGX_CONTROLS.len() {
+        all[i] = AGX_CONTROLS[i];
+        i += 1;
+    }
+    while i < all.len() {
+        all[i] = sigmoid::CONTROLS[i - AGX_CONTROLS.len()];
+        i += 1;
+    }
+    all
+}
+
+/// The method, then AgX's controls: darktable's hard ranges are the controls', in the
+/// units its sliders show; its soft ranges are the rows' (`Slider::soft`). Every default
+/// is the operation's, darktable's scene-referred default (`reload_defaults`).
+const AGX_CONTROLS: [Control; 37] = [
     Control {
         id: METHOD,
         kind: ControlKind::Choice {
             options: &METHODS,
-            default: 0,
+            default: DEFAULT_METHOD,
             unported: &[],
         },
         unit: None,
@@ -652,19 +698,31 @@ static COLOURS: [Row; 4] = [
 
 const COPY_FROM_BEFORE: &str = "agx_copy_from_before";
 
+/// Each method's tabs, AgX's two, then Sigmoid's one page; the page shows the chosen
+/// method's ([`ToneMapping`]'s `tabs`).
+static TABS: [Tab; 3] = [
+    Tab {
+        id: Some("agx_tones"),
+        rows: &TONES,
+    },
+    Tab {
+        id: Some("agx_colours"),
+        rows: &COLOURS,
+    },
+    Tab {
+        id: Some("sigmoid_page"),
+        rows: &sigmoid::PAGE,
+    },
+];
+
+/// AgX's tabs and Sigmoid's, of [`TABS`].
+const AGX_TABS: std::ops::Range<usize> = 0..2;
+const SIGMOID_TABS: std::ops::Range<usize> = 2..3;
+
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: TONE_MAPPING,
-        tabs: &[
-            Tab {
-                id: Some("agx_tones"),
-                rows: &TONES,
-            },
-            Tab {
-                id: Some("agx_colours"),
-                rows: &COLOURS,
-            },
-        ],
+        tabs: &TABS,
         // The Method row: its segments the methods, with no label, above the tabs
         // (decision 142).
         before: &[Row::Choice {
@@ -729,7 +787,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     kept: &[],
-    mapping: &[],
+    // Sigmoid's; AgX's binding is written by hand.
+    mapping: &sigmoid::MAPPING,
     follows_actions: &[],
     show_as: &[],
     // The histogram of what the curve reads, behind the strip (decision 19).
@@ -739,12 +798,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     }],
 };
 
-/// Every parameter of `agx`: the tool is darktable's and owns them all, each with its
-/// control.
-static OWNS: [Owned; 35] = owns();
+/// Every parameter of `agx` and of `sigmoid`: the tool is darktable's and owns them all,
+/// each with its control.
+static OWNS: [Owned; 49] = owns();
 
-const fn owns() -> [Owned; 35] {
-    let mut owns = [Owned::new(AGX, PIVOT_PARAM); 35];
+const fn owns() -> [Owned; 49] {
+    let mut owns = [Owned::new(AGX, PIVOT_PARAM); 49];
     let mut i = 0;
     while i < PARAMETERS.len() {
         owns[i] = Owned::new(AGX, PARAMETERS[i].param);
@@ -755,6 +814,11 @@ const fn owns() -> [Owned; 35] {
     owns[32] = Owned::new(AGX, FLAGS[1].1);
     owns[33] = Owned::new(AGX, FLAGS[2].1);
     // owns[34] is the pivot's.
+    let mut i = 0;
+    while i < sigmoid::MAPPING.len() {
+        owns[35 + i] = sigmoid::MAPPING[i].param;
+        i += 1;
+    }
     owns
 }
 
@@ -794,12 +858,16 @@ impl ProcessingTool for ToneMapping {
         })
     }
 
-    /// Copy from before can run only while the primaries after tone mapping are shown and
-    /// act, darktable's `post_curve_primaries_available` (`agx.c:1744-1746`): neither
-    /// Reverse all nor Disable adjustments on. Every control can change something.
+    /// AgX's actions run only while AgX is the method: under another they would write
+    /// AgX's values, which nothing shows. Copy from before can run only while the
+    /// primaries after tone mapping are shown and act, darktable's
+    /// `post_curve_primaries_available` (`agx.c:1744-1746`): neither Reverse all nor
+    /// Disable adjustments on. Every control can change something.
     fn available(&self, id: &str, values: &Controls, _: &ImageContext) -> bool {
+        let agx = chosen(Some(values.choice(METHOD))) == AGX;
         match id {
-            COPY_FROM_BEFORE => !values.flag(REVERSE_ALL) && !values.flag(ADJUSTMENTS),
+            COPY_FROM_BEFORE => agx && !values.flag(REVERSE_ALL) && !values.flag(ADJUSTMENTS),
+            MATCH_EXPOSURE => agx,
             _ => true,
         }
     }
@@ -812,9 +880,25 @@ impl ProcessingTool for ToneMapping {
         _: &ImageContext,
         _: &[(&str, ControlValue)],
     ) -> Result<(), Reason> {
-        match METHODS.get(values.choice(METHOD) as usize) {
-            Some(&AGX) => Ok(()),
+        match chosen(Some(values.choice(METHOD))) {
+            AGX => Ok(()),
             _ => Err(Reason(AUTO_ADJUST_METHOD)),
+        }
+    }
+
+    /// The chosen method's operation alone: `agx` or `sigmoid`, the other left out.
+    fn runs(&self, values: &ToolValues) -> Option<&'static [&'static str]> {
+        let index = (0..)
+            .zip(METHODS)
+            .find(|(_, m)| *m == chosen(values.choice(METHOD)));
+        index.map(|(at, _)| std::slice::from_ref(&METHODS[at]))
+    }
+
+    /// The chosen method's tabs: AgX's Tones and Colours, or Sigmoid's one page.
+    fn tabs(&self, values: &Controls) -> &'static [Tab] {
+        match chosen(Some(values.choice(METHOD))) {
+            SIGMOID => &TABS[SIGMOID_TABS],
+            _ => &TABS[AGX_TABS],
         }
     }
 
@@ -915,11 +999,16 @@ impl ProcessingTool for ToneMapping {
         Some(writes)
     }
 
-    /// Each number off its default sets its parameter, the value shown over its factor;
-    /// the pivot sets `curve_pivot_x` while it or the range is off its default, from all
-    /// three; each toggle and the base primaries set theirs. None, at the defaults, sets
-    /// anything. Fit margin, which only the pickers read, sets nothing.
+    /// The chosen method's controls alone, the other's kept but binding nothing. Sigmoid's
+    /// through its mapping table ([`sigmoid::MAPPING`]). AgX's: each number off its default
+    /// sets its parameter, the value shown over its factor; the pivot sets `curve_pivot_x`
+    /// while it or the range is off its default, from all three; each toggle and the base
+    /// primaries set theirs. None, at the defaults, sets anything. Fit margin, which only
+    /// the pickers read, sets nothing.
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
+        if chosen(values.choice(METHOD)) == SIGMOID {
+            return mapping::bind(&DEFINITION, values);
+        }
         let mut settings: Vec<Setting> = PARAMETERS
             .iter()
             .filter_map(|p| {

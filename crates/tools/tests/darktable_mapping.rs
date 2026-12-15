@@ -117,7 +117,8 @@ fn values_of(control: &Control) -> Vec<ControlValue> {
 }
 
 /// What `tool`'s binding sets with `control` alone at a value, as the session binds it:
-/// the tool on, only controls off their defaults.
+/// the tool on, only controls off their defaults, and a Tone mapping control's method
+/// chosen, which its binding binds alone (decision 142).
 fn bound(
     tool: &dyn ProcessingTool,
     control: Option<(&str, &ControlValue)>,
@@ -128,6 +129,15 @@ fn bound(
     let mut values = ToolValues::new();
     values.set_on(definition, true);
     if let Some((id, value)) = control {
+        if definition.tool.id == "tone_mapping" {
+            use apertrust_tools::processing::tone_mapping::{METHOD, METHODS, of_method};
+            let method = (0..)
+                .zip(METHODS)
+                .find(|(_, m)| id != METHOD && of_method(id, m));
+            if let Some((index, _)) = method {
+                values.set(METHOD, ControlValue::Choice(index));
+            }
+        }
         values.set(id, value.clone());
     }
     let values = values.off_defaults(&tool.defaults(image));

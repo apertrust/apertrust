@@ -698,6 +698,10 @@ fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
                 ("agx-sigmoid-like", "AgX | Sigmoid-like | Default"),
                 ("agx-sigmoid-like-smooth", "AgX | Sigmoid-like | Smooth"),
                 ("agx-smooth", "AgX | Smooth"),
+                ("sigmoid-neutral-grey", "Sigmoid | Neutral grey"),
+                ("sigmoid-aces-100-nit-like", "Sigmoid | ACES 100-nit like"),
+                ("sigmoid-reinhard", "Sigmoid | Reinhard"),
+                ("sigmoid-smooth", "Sigmoid | Smooth"),
             ],
         ),
     ];

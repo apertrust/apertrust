@@ -205,6 +205,10 @@ preset-tone_mapping-agx-blender-like-punchy = AgX | Jak-blender | Wyrazisty
 preset-tone_mapping-agx-sigmoid-like = AgX | Sigmoidalny | Domyślny
 preset-tone_mapping-agx-sigmoid-like-smooth = AgX | Sigmoidalny | Gładki
 preset-tone_mapping-agx-smooth = AgX | Gładko
+preset-tone_mapping-sigmoid-neutral-grey = Sigmoida | Neutralna szarość
+preset-tone_mapping-sigmoid-aces-100-nit-like = Sigmoida | Jak ACES 100-nitów
+preset-tone_mapping-sigmoid-reinhard = Sigmoida | Reinhard
+preset-tone_mapping-sigmoid-smooth = Sigmoida | Gładko
 
 ## Tworzenie stylu
 

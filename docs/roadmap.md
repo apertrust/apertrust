@@ -223,7 +223,8 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [ ] Tone mapping: one tool with a Method row, the tone mappers its methods, AgX the first (decision 142; [tools/README.md](tools/README.md#tone-mappers)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The tool: `tone_mapping` in place of `agx`, its Method row a segmented choice of one segment, AgX, `method` a control of the tool alone binding no parameter, AgX's ids under the prefix `agx_`, the words in the four languages, the workspaces' lists and the tests.
-  - [ ] 3. With the second method: switching, one history step, each method keeping its values, the methods not chosen left out of the plan; presets under method headings; darktable's tone mapper on as the method; the Default tone mapper setting in Settings › Processing › New edits.
+  - [x] 3. With Sigmoid, the second method: its segment first, Sigmoid then AgX, the simplest first; switching, one history step, each method keeping its values, the methods not chosen left out of the plan; presets under method headings.
+  - [ ] 4. darktable's tone mapper on as the method; the Default tone mapper setting in Settings › Processing › New edits.
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
   - [x] 1. The decision, and the page on the reference release: Tint shown as −100·ln(tint), + magenta, a lossless view; Temperature's track painted blue to amber and Tint's green to magenta; Temperature's and Tint's tooltips ending with the photo's As shot value.
   - [x] 2. The camera's presets in Settings' list, under the camera's model, with no Finetune: each writing its untuned coefficients and its id, a finetuned darktable preset reading as Custom. Checked against darktable's panel by hand (W14) still to do.
@@ -405,7 +406,11 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [x] Haze removal, Primaries and Soften (built ahead of this phase).
 - [ ] Local contrast and Bloom (their processing is ported).
 - [ ] RGB levels as a tool, and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13); Curves built, its pickers and readout built, histogram planned.
-- [ ] Sigmoid and Filmic as Tone mapping's methods, one per edit (their processing is ported; decisions 33 and 142).
+- [ ] Sigmoid and Filmic as Tone mapping's methods, one per edit (their processing is ported; decisions 33 and 142):
+  - [x] Sigmoid's page of Apertrust's own (decision 146; [tools/sigmoid.md](tools/sigmoid.md)): its controls, one page with Per colour and Output closed, its mapping table, binding and `unbind`, its tracks, its words in the four languages, and darktable's four presets held to darktable's parameters.
+  - [x] Switching (decision 142, step 3), Sigmoid joining Tone mapping: its Method segment, its page shown while chosen, `sigmoid` planned and `agx` left out, its presets' files under its heading, its frame tests and its rendered rows.
+  - [ ] Sigmoid's read-only strip.
+  - [ ] Filmic.
 - [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop.
 - [ ] Diffuse or sharpen, and sharpen.
 - [ ] Presets and styles, as `.appreset` and `.apstyle` files (decision 106):

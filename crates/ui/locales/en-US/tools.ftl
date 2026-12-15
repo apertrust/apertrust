@@ -26,7 +26,7 @@ tool-demosaic-control-cs_center-promise = Adjust to the sharp image center.
 ## Tone mapping, its method AgX
 
 # Words that American English spells differently (docs/tools/agx.md).
-tool-tone_mapping-control-method-promise = AgX: natural highlights and colors, the default (darktable: agx)
+tool-tone_mapping-control-method-option-agx-promise = AgX: natural highlights and colors, the default (darktable: agx)
 tool-tone_mapping-tab-agx_colours = Colors
 tool-tone_mapping-collapsible-agx_per_colour = Per color
 tool-tone_mapping-control-agx_white_point-promise = How far above mid-gray the white point is, in EV: lighter than this is clipped to white (darktable: white relative exposure).
@@ -40,6 +40,15 @@ tool-tone_mapping-control-agx_red_hue_back-promise = Reverses the color shift in
 tool-tone_mapping-control-agx_green_hue_back-promise = Reverses the color shift in greens (darktable: green reverse rotation).
 tool-tone_mapping-control-agx_blue_hue_back-promise = Reverses the color shift in blues (darktable: blue reverse rotation).
 tool-tone_mapping-control-agx_base_primaries-promise = Color space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output color profile.
+
+# The Sigmoid method's words that American English spells differently (docs/tools/sigmoid.md).
+tool-tone_mapping-collapsible-sigmoid_per_colour = Per color
+tool-tone_mapping-control-sigmoid_contrast-promise = The curve’s slope around middle gray; higher brings the highlights and shadows in sooner (darktable: contrast).
+tool-tone_mapping-control-sigmoid_bright_colours-label = Bright colors
+tool-tone_mapping-control-sigmoid_bright_colours-full = Bright colors
+tool-tone_mapping-control-sigmoid_bright_colours-promise = How the brightest colors reach white: Fade to white lets them pale as they brighten, each channel on its own curve; Keep color keeps their color, the curve on their brightness (darktable: color processing, per channel or RGB ratio).
+tool-tone_mapping-control-sigmoid_bright_colours-option-keep_colour = Keep color
+tool-tone_mapping-control-sigmoid_base_primaries-promise = Color space primaries to use as the base for the adjustments above. Working profile uses the profile set in Input color profile (darktable: base primaries).
 
 ## Input color profile
 

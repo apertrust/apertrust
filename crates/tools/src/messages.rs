@@ -129,6 +129,13 @@ pub fn option(tool: &str, control: &str, option: &str) -> String {
     format!("tool-{tool}-control-{control}-option-{option}")
 }
 
+/// A segmented choice's option's own tooltip, where its words have one, in place of the
+/// control's promise: what the option is for, as each of Tone mapping's methods says
+/// (decision 142).
+pub fn option_promise(tool: &str, control: &str, option: &str) -> String {
+    format!("{}-promise", self::option(tool, control, option))
+}
+
 /// Why a segmented choice's option is drawn disabled on a photo that does not list it
 /// ([`crate::ProcessingTool::options`], decision 88), its tooltip:
 /// `tool-<tool>-control-<control>-option-<option>-unavailable`, as Exposure's "Automatic
