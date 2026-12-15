@@ -28,7 +28,9 @@
 //!   places ([`Layout::settled`]).
 //! - **A built-in workspace** has no file until a person first changes it: its first write
 //!   starts from its bundled file, and so does one whose file was deleted by hand while
-//!   the app runs, the moves not yet written applied to it. A person's own whose file is
+//!   the app runs, the moves not yet written applied to it; its tabs' `icon` is left out
+//!   where a build gives that tab id the same, so the file holds only overrides and follows
+//!   a later build's icons ([`bundled`]). A person's own whose file is
 //!   gone is never written again: it was taken away, and goes at the next start.
 //! - **Never written:** a newer build's file, which this build never overwrites, the app
 //!   told of one it did not know as such ([`Files::newer`]), with a warning. One listing
@@ -52,7 +54,9 @@ use std::time::{Duration, Instant};
 
 use toml::Table;
 
-use super::{BUILT_IN, DEFAULT, Layout, Move, VERSION, Workspace, aside, known, table_of};
+use super::{
+    BUILT_IN, DEFAULT, Layout, Move, VERSION, Workspace, aside, known, known_tabs, table_of,
+};
 
 /// How long the layout stands still before its moves are written.
 pub const DELAY: Duration = Duration::from_secs(1);
@@ -310,11 +314,28 @@ impl Drop for Writer {
 
 /// The bundled file of the built-in workspace `id`, as a table, with no `toolbar`: only a
 /// Toolbar change writes one, so a file a tab move wrote keeps following each build's
-/// default list (decision 92).
+/// default list (decision 92); and with no `icon` that is what a build gives the tab's id
+/// anyway, so the copy holds only overrides and a later build's new icon reaches it.
 fn bundled(id: &str) -> Option<Table> {
     let (_, text) = BUILT_IN.iter().find(|(built, _)| *built == id)?;
     let mut table: Table = text.parse().expect("a bundled workspace reads");
     table.remove("toolbar");
+    let given = known_tabs();
+    let tabs = table.get_mut("tabs").and_then(toml::Value::as_array_mut);
+    for tab in tabs
+        .into_iter()
+        .flatten()
+        .filter_map(toml::Value::as_table_mut)
+    {
+        let id = tab.get("id").and_then(toml::Value::as_str);
+        let icon = tab.get("icon").and_then(toml::Value::as_str);
+        let same = given.iter().any(|(tab, name)| {
+            Some(tab.as_str()) == id && name.as_deref().is_some() && name.as_deref() == icon
+        });
+        if same {
+            tab.remove("icon");
+        }
+    }
     Some(table)
 }
 
