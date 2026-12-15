@@ -13,7 +13,7 @@ It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every
 - **As built** ([In the panel](#in-the-panel)) it has the page below: the Tones and Colours tabs and the groups Look, Curve and Per colour, each row shown where darktable's `gui_changed` shows it (decision 29), the ids the English labels' (decision 136), [Controls](#controls) giving each beside the parameter it stores. Colour style, a preset row on Colours, and the read-only strip over Tones are built ([Colour style](#colour-style), [The strip](#the-strip)), and so are the per-colour painted tracks ([Per colour](#the-page)).
 - Its rows are tests in `crates/tools/tests/tone_mapping.rs` and the tool's source, and the panel's in `crates/app/src/tool_panel/`: its page in `processing/tests.rs`, its pickers in `picker_rows/tests.rs` and its actions in `line_rows/tests.rs`, and the Method row's place over the tabs in `crates/app/src/tests/agx_page.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
-- Sigmoid and Filmic join Tone mapping as methods with their ports; switching method, presets under method headings and the Default tone mapper setting come with the second (decision 142).
+- Sigmoid is Tone mapping's other method, built (decision 146; [sigmoid.md](sigmoid.md)); Filmic joins with its port. The Default tone mapper setting and darktable's edits choosing the method are planned (decision 142).
 - Measures and test images are in [README.md](README.md).
 
 ## The page

@@ -37,7 +37,7 @@ The tables below are in the Default workspace's order:
 
 ### Adjust
 
-Light and colour together, since a scene-referred edit interleaves them. Tone mapping holds the tone mappers as its methods, AgX now and Sigmoid, Filmic and Spektrafilm as they are ported, its Method row choosing the edit's ([Tone mappers](#tone-mappers)). darktable's color harmonizer is not in the first pass. The Default workspace opens on this tab.
+Light and colour together, since a scene-referred edit interleaves them. Tone mapping holds the tone mappers as its methods, Sigmoid and AgX now, Filmic and Spektrafilm as they are ported, its Method row choosing the edit's ([Tone mappers](#tone-mappers)). darktable's color harmonizer is not in the first pass. The Default workspace opens on this tab.
 
 | Tool | darktable module | Operation, slot | Layers | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -246,13 +246,14 @@ A parameter with no editing meaning and no darktable widget is fixed at darktabl
 
 ### Tone mappers
 
-The tone mappers are one tool, Tone mapping (`tone_mapping`), each a method of it: AgX now, Sigmoid, Filmic and Spektrafilm as they are ported (decisions 33 and 142). It sits in the Adjust tab after Exposure (decision 38), on by default (decision 115).
+The tone mappers are one tool, Tone mapping (`tone_mapping`), each a method of it: Sigmoid and AgX now, Filmic and Spektrafilm as they are ported (decisions 33 and 142). It sits in the Adjust tab after Exposure (decision 38), on by default (decision 115).
 
 - **The Method row,** a segmented choice with no label, is its first row, above the tabs: one segment per method ported, from the simplest to the most advanced, Sigmoid then AgX, Filmic and Spektrafilm taking their places by the same rule as they are ported, AgX the default wherever it stands, each segment's tooltip saying what the method is for, then darktable's module. Under it, the chosen method's page and nothing else; AgX's is [agx.md](agx.md), Sigmoid's [sigmoid.md](sigmoid.md) (decision 146).
 - **`method`** is a control of the tool alone (decision 126), stored with the tool's values and binding no parameter; an edit holding none is AgX's. The binding binds only the chosen method's controls, so only its operation runs, at its own place; the others keep their values in the edit, and a switch back restores them.
 - **A method's ids** carry its prefix, as `agx_white_point` (decision 136, rule 7): methods share labels such as Contrast.
 - The background has one tone mapper, its parameters global, on by default on a raw until turned off (decision 115), on an image that is not a raw once touched (decision 111).
-- **Planned with the second method:** a switch, one history step, "Tone mapping: AgX → Sigmoid"; presets under their method's heading; darktable's edit's tone mapper on becoming the Method; the Default tone mapper setting (Settings › Processing › New edits), the method a new edit starts on, an edit already made keeping its own; Spektrafilm's segment dimmed until its film data is downloaded.
+- **A switch** is one change of `method`, one history step, its line "Tone mapping" and its tooltip "Method, AgX to Sigmoid"; each method's presets are listed under its heading in the presets pull-down, each setting `method` and its method's controls and leaving the other methods' values as they are; a person's preset holding several methods' values sets each it holds.
+- **Planned:** darktable's edit's tone mapper on becoming the Method; the segments falling back to a list where a translation makes their names too long; the Default tone mapper setting (Settings › Processing › New edits), the method a new edit starts on, an edit already made keeping its own; Spektrafilm's segment dimmed until its film data is downloaded.
 - **Planned with layers:** a layer may choose its own method, which replaces the background's within its mask, never stacked on it, so a pixel is tone-mapped once; darktable's masked tone-mapper instances import onto such layers (decision 33).
 
 ### Owners by operation
