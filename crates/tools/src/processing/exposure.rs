@@ -143,6 +143,7 @@ const PICKER_GROUP: Row = Row::Group(Group {
     id: PICKER_GROUP_ID,
     kind: GroupKind::Collapsible,
     rows: &[TARGET, LIGHTNESS, REFERENCE],
+    ..Group::NONE
 });
 
 /// Target, in the Picker group in place of darktable's area exposure mapping (decision

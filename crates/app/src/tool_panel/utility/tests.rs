@@ -147,6 +147,7 @@ static SAMPLE: UtilityDefinition = UtilityDefinition {
                         widget: Widget::Scopes,
                         controls: &[],
                     }],
+                    ..Group::NONE
                 }),
                 Row::Group(Group {
                     id: "more",
@@ -155,6 +156,7 @@ static SAMPLE: UtilityDefinition = UtilityDefinition {
                         widget: Widget::History,
                         controls: &[],
                     }],
+                    ..Group::NONE
                 }),
             ],
         }],
@@ -287,6 +289,7 @@ static KEEPER: UtilityDefinition = UtilityDefinition {
                         words: Some(&CONFLICT),
                         end: &[],
                     })],
+                    ..Group::NONE
                 }),
                 Row::Group(Group {
                     id: "more",
@@ -306,6 +309,7 @@ static KEEPER: UtilityDefinition = UtilityDefinition {
                             controls: &[],
                         },
                     ],
+                    ..Group::NONE
                 }),
             ],
         }],

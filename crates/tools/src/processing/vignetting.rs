@@ -124,6 +124,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             end: &[],
                         },
                     ],
+                    ..Group::NONE
                 }),
             ],
         }],
@@ -311,6 +312,7 @@ mod tests {
                 id: "position_form",
                 kind: GroupKind::Plain,
                 rows,
+                ..
             }) if rows.len() == 6
         ));
     }

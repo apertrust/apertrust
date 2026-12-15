@@ -229,6 +229,7 @@ static ROWS: [Row; 4] = [
         id: "margins",
         kind: GroupKind::Collapsible,
         rows: &MARGIN_ROWS,
+        ..Group::NONE
     }),
 ];
 

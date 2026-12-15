@@ -414,6 +414,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                     Row::slider("chroma_mid_tones"),
                                     Row::slider("chroma_highlights"),
                                 ],
+                                ..Group::NONE
                             }),
                             Row::Group(Group {
                                 id: "saturation",
@@ -423,6 +424,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                     Row::slider("saturation_mid_tones"),
                                     Row::slider("saturation_highlights"),
                                 ],
+                                ..Group::NONE
                             }),
                             Row::Group(Group {
                                 id: "brightness",
@@ -432,8 +434,10 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                     Row::slider("brightness_mid_tones"),
                                     Row::slider("brightness_highlights"),
                                 ],
+                                ..Group::NONE
                             }),
                         ],
+                        ..Group::NONE
                     }),
                     Row::Group(Group {
                         id: "hue_shift_and_contrast",
@@ -442,6 +446,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             Row::slider("hue_shift"),
                             Row::soft_slider("contrast", -50.0, 50.0),
                         ],
+                        ..Group::NONE
                     }),
                 ],
             },
@@ -463,6 +468,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             hue_row("global_hue"),
                             chroma_row("global_chroma", "global_hue", (0.0, 1.0)),
                         ],
+                        ..Group::NONE
                     }),
                     Row::Group(Group {
                         id: "shadows",
@@ -473,6 +479,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             hue_row("shadows_hue"),
                             chroma_row("shadows_chroma", "shadows_hue", (0.0, 50.0)),
                         ],
+                        ..Group::NONE
                     }),
                     Row::Group(Group {
                         id: "mid_tones",
@@ -482,6 +489,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             hue_row("mid_tones_hue"),
                             chroma_row("mid_tones_chroma", "mid_tones_hue", (0.0, 10.0)),
                         ],
+                        ..Group::NONE
                     }),
                     Row::Group(Group {
                         id: "highlights",
@@ -491,6 +499,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             hue_row("highlights_hue"),
                             chroma_row("highlights_chroma", "highlights_hue", (0.0, 20.0)),
                         ],
+                        ..Group::NONE
                     }),
                 ],
             },
@@ -523,6 +532,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             shown_row("mid_tones_centre", SHOW_MID_TONES),
                             shown_row("highlights_fall_off", SHOW_HIGHLIGHTS),
                         ],
+                        ..Group::NONE
                     }),
                     Row::Group(Group {
                         id: "white_and_pivot",
@@ -531,6 +541,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             picker_row("white_point", (-2.0, 2.0)),
                             picker_row("contrast_pivot", (10.0, 50.0)),
                         ],
+                        ..Group::NONE
                     }),
                 ],
             },

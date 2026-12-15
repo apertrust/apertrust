@@ -211,6 +211,7 @@ pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
         ButtonIcon::Landscape => apertrust_ui::Icon::Landscape,
         ButtonIcon::Portrait => apertrust_ui::Icon::Portrait,
         ButtonIcon::Crop => apertrust_ui::Icon::Crop,
+        ButtonIcon::Wand => apertrust_ui::Icon::WandSparkles,
         ButtonIcon::Eye => apertrust_ui::Icon::Eye,
         ButtonIcon::PickPoint => apertrust_ui::Icon::PickPoint,
         ButtonIcon::PickArea => apertrust_ui::Icon::PickArea,
@@ -286,7 +287,7 @@ pub(super) fn once_row(
 /// words and whether it can run, and a menu button's items, each an action with its short
 /// label and whether it can run; or a mode or a compute not built yet, drawn disabled with
 /// its words, its tooltip saying it comes later.
-pub(super) enum EndWords {
+pub(crate) enum EndWords {
     Picker(&'static str, PickerWords),
     /// A one-shot picker's button (`Picker::once`): its face, words, and whether it can
     /// start, never lit.
@@ -349,7 +350,7 @@ pub(super) enum EndWords {
 /// lit while its photo mode is on, whichever door turned it on, and enabled while the
 /// photo takes picks and gestures, as a picker's button is; drawn disabled until its photo
 /// mode is built (decision 107).
-pub(super) struct ModeWords {
+pub(crate) struct ModeWords {
     pub(super) mode: ModeEnd,
     pub(super) name: String,
     pub(super) tip: String,

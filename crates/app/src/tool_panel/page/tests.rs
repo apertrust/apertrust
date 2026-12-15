@@ -14,7 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use crate::testing::tool_panel::{LocalContrast, METHOD, MIDTONES, panel, set, shape, untouched};
+use crate::testing::tool_panel::{
+    FIT, FIT_READING, LocalContrast, METHOD, MIDTONES, Wanded, panel, set, shape, untouched,
+};
 use crate::tool_panel::*;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::testing::Sample;
@@ -311,4 +313,51 @@ fn the_colour_checker_s_settings_are_drawn_disabled_and_set_nothing() {
             .query_by_label("Datacolor SpyderCheckr Photo")
             .is_none()
     );
+}
+
+/// A group's wand, a compute at its header's end (decision 107), is drawn as a line's compute
+/// end is: disabled until the reading it works from has come, then pressed it asks the
+/// session for the compute by its id, one change, and the group stays as it was.
+#[test]
+fn a_press_on_a_group_s_wand_sends_its_compute_once_the_reading_has_come() {
+    use apertrust_engine::session::ReadoutReading;
+    let name = apertrust_tools::messages::action("wanded", FIT)[1].clone();
+    for open in [true, false] {
+        let mut harness = panel(&Wanded, untouched(&Wanded));
+        harness.state_mut().groups.insert("details", open);
+        harness.run();
+        let wand = harness.get_by_role_and_label(Role::Button, &name);
+        assert!(wand.accesskit_node().is_disabled(), "open {open}");
+        wand.click();
+        harness.run();
+        assert_eq!(harness.state().changes, [], "open {open}");
+        let reading = ReadoutReading {
+            tool: "wanded".to_owned(),
+            readout: FIT_READING.to_owned(),
+            through: 1,
+            value: Some(apertrust_plugin::ReadoutValue::Histogram(
+                apertrust_plugin::Histogram {
+                    range: [-8.0, 0.0],
+                    channels: vec![vec![10; 256]],
+                    pixels: 2560,
+                    percentiles: Vec::new(),
+                },
+            )),
+        };
+        (harness.state_mut().readouts).receive(reading);
+        harness.run();
+        let wand = harness.get_by_role_and_label(Role::Button, &name);
+        assert!(!wand.accesskit_node().is_disabled(), "open {open}");
+        wand.click();
+        harness.run();
+        // The compute alone: no toggle of the group, which stays open or closed as it was.
+        assert_eq!(
+            harness.state().changes,
+            [Change::Compute {
+                tool: "wanded",
+                compute: FIT,
+            }],
+            "open {open}"
+        );
+    }
 }

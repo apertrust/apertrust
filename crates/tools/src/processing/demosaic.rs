@@ -258,6 +258,7 @@ const CAPTURE: Row = Row::Group(Group {
         Row::Slider(Slider::new("cs_boost")),
         Row::Slider(Slider::new("cs_center").decimals(0)),
     ],
+    ..Group::NONE
 });
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {

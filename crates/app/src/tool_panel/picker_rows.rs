@@ -282,7 +282,7 @@ pub fn reference_of(
 }
 
 /// A picker's button as the panel draws it: its words and its state.
-pub(super) struct PickerWords {
+pub(crate) struct PickerWords {
     full: String,
     promise: String,
     on: bool,

@@ -18,14 +18,14 @@
 //! AccessKit (`docs/gui.md`, Testing).
 
 use apertrust_ui::components::{
-    CollapsibleGroup, PanelBody, PanelTab, PlainGroup, Rocker, RockerForm, SecondView, Section,
-    SectionAction, ShownAs, SliderRow, Slot, TabBar, TabBarAction, TabMenu, section_body,
-    section_list,
+    CollapsibleGroup, EndAction, EndItem, PanelBody, PanelTab, PlainGroup, Rocker, RockerForm,
+    SecondView, Section, SectionAction, ShownAs, SliderRow, Slot, TabBar, TabBarAction, TabMenu,
+    section_body, section_list,
 };
 use apertrust_ui::icons::STROKE;
 use apertrust_ui::popup::{Item, Submenu};
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Icon, Locale, Theme};
+use apertrust_ui::{Builtin, Icon, Locale, Theme};
 use egui::Key;
 use egui::accesskit::{HasPopup, Role, Toggled};
 use egui::epaint::TextShape;
@@ -2209,4 +2209,229 @@ fn a_header_drawn_apart_stays_over_its_body_as_it_scrolls() {
     assert_eq!(header(&long), top);
     assert!(at(&long, "Line 39").bottom() <= 240.0);
     assert!(at(&long, "Line 0").top() < top.bottom());
+}
+
+/// Two groups, a collapsible one and an options one, each with a wand and an eye at its
+/// header's end, and a third, collapsible, with a warning button before them: whether each
+/// is open, how often each was opened or closed, and the end items pressed as `(group,
+/// item)`.
+#[derive(Default)]
+struct Ends {
+    open: [bool; 3],
+    toggles: [usize; 3],
+    pressed: Vec<(usize, usize, EndAction)>,
+    /// Whether the wand is enabled.
+    stopped: bool,
+}
+
+fn group_ends() -> Harness<'static, Ends> {
+    harness()
+        .with_size(egui::vec2(344.0, 240.0))
+        .with_context_setup(|ctx| {
+            apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark));
+            ctx.global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
+        })
+        .build_ui_state(
+            |ui, state: &mut Ends| {
+                let t = apertrust_ui::theme(ui.ctx());
+                ui.painter()
+                    .rect_filled(ui.ctx().content_rect(), 0.0, t.colors.panel);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                egui::Frame::new().inner_margin(t.spacing.l).show(ui, |ui| {
+                    for (i, title) in ["Zones", "Details", "Margins"].into_iter().enumerate() {
+                        let ends = vec![
+                            EndItem::Icon {
+                                icon: Icon::WandSparkles,
+                                name: "Fit to photo",
+                                promise: Some("Fits the options to the photo."),
+                                enabled: !state.stopped,
+                            },
+                            EndItem::Mode {
+                                icon: Icon::Eye,
+                                name: "Show zones",
+                                tip: "Shows the zones on the photo.",
+                                on: false,
+                                enabled: true,
+                            },
+                        ];
+                        let mut group = CollapsibleGroup::new(title, state.open[i])
+                            .options(i == 1)
+                            .set(i % 2)
+                            .ends(ends);
+                        if i == 2 {
+                            group = group.end_warning("Two margins are cropped", Vec::new());
+                        }
+                        let out = group.show_with(ui, |ui| {
+                            SliderRow::new("Feather", 0.0, -1.0..=1.0).show(ui);
+                        });
+                        if out.toggled {
+                            state.open[i] = !state.open[i];
+                            state.toggles[i] += 1;
+                        }
+                        if let Some((item, action)) = out.end {
+                            state.pressed.push((i, item, action));
+                        }
+                    }
+                });
+            },
+            Ends::default(),
+        )
+}
+
+/// A collapsible and an options group's header with a wand and an eye, closed and open, and
+/// a warning button before them: the buttons at the right end before the chevron, the
+/// hairline ending before them.
+#[test]
+fn a_group_s_header_draws_its_buttons_at_its_right_end() {
+    let mut harness = group_ends();
+    harness.state_mut().open = [true, false, false];
+    harness.run();
+    harness.snapshot("group-header-buttons");
+}
+
+/// A press on a header button runs its action and leaves the group as it was, open or
+/// closed; one on the header beside the buttons still opens it.
+#[test]
+fn a_press_on_a_header_button_leaves_the_group_open_or_closed_as_it_was() {
+    for open in [false, true] {
+        let mut harness = group_ends();
+        harness.state_mut().open = [open; 3];
+        harness.run();
+        // Each group's wand, then its eye, in the order the page draws them.
+        for group in 0..3 {
+            for name in ["Fit to photo", "Show zones"] {
+                let button = harness
+                    .query_all_by_role_and_label(Role::Button, name)
+                    .nth(group)
+                    .expect("a button");
+                button.click();
+                harness.run();
+            }
+        }
+        let state = harness.state();
+        assert_eq!(state.toggles, [0; 3], "open {open}");
+        assert_eq!(state.open, [open; 3], "open {open}");
+        let pressed: Vec<(usize, usize)> = state.pressed.iter().map(|p| (p.0, p.1)).collect();
+        assert_eq!(
+            pressed,
+            [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)],
+            "open {open}"
+        );
+        assert!(state.pressed.iter().all(|p| p.2 == EndAction::Pressed));
+    }
+}
+
+/// The header beside its buttons is still the group's button: a press there opens and closes
+/// it, and reports no end item.
+#[test]
+fn a_press_on_the_header_beside_the_buttons_still_opens_the_group() {
+    let mut harness = group_ends();
+    harness.run();
+    let row = harness.get_by_role_and_label(Role::Button, "Zones").rect();
+    for n in 0..2 {
+        // The title's start, clear of the buttons at the other end.
+        let at = row.left_center() + egui::vec2(10.0, 0.0);
+        harness.hover_at(at);
+        harness.run();
+        harness.drag_at(at);
+        harness.drop_at(at);
+        harness.run();
+        assert_eq!(harness.state().toggles[0], n + 1);
+        assert_eq!(harness.state().open[0], n == 0);
+    }
+    assert!(harness.state().pressed.is_empty());
+}
+
+/// Every end is a button of its own to screen readers, named by its name, apart from the
+/// header's, with its promise as its description, in the order they are drawn, and Tab goes
+/// from the header to each end and then to the next group's.
+#[test]
+fn the_header_and_each_end_are_buttons_of_their_own_in_tab_order() {
+    let mut harness = group_ends();
+    harness.run();
+    for (name, description) in [
+        ("Fit to photo", Some("Fits the options to the photo.")),
+        ("Show zones", None),
+    ] {
+        let node = harness
+            .query_all_by_role_and_label(Role::Button, name)
+            .next()
+            .expect("a button of its own");
+        assert_ne!(
+            node.rect(),
+            harness.get_by_role_and_label(Role::Button, "Zones").rect()
+        );
+        if let Some(description) = description {
+            assert_eq!(
+                node.accesskit_node().description().as_deref(),
+                Some(description)
+            );
+        }
+    }
+    harness.get_by_role_and_label(Role::Button, "Zones").focus();
+    harness.run();
+    let mut stops = Vec::new();
+    for _ in 0..3 {
+        harness.key_press(Key::Tab);
+        harness.run();
+        stops.push(focused(&harness));
+    }
+    assert_eq!(stops, ["Fit to photo", "Show zones", "Details, options"]);
+    // The header stays one button for opening and closing, naming no end.
+    assert_eq!(
+        harness
+            .query_all_by_role_and_label(Role::Button, "Zones")
+            .count(),
+        1
+    );
+}
+
+/// The keys act on what has the focus, wherever the pointer rests: Enter on the header opens
+/// the group with the pointer over its wand, and Enter on the wand runs it, the group left
+/// as it was.
+#[test]
+fn the_keys_open_the_group_or_run_a_button_wherever_the_pointer_rests() {
+    let mut harness = group_ends();
+    harness.run();
+    let wand = harness
+        .query_all_by_role_and_label(Role::Button, "Fit to photo")
+        .next()
+        .expect("the wand")
+        .rect();
+    harness.hover_at(wand.center());
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "Zones").focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().toggles[0], 1);
+    assert!(harness.state().pressed.is_empty());
+    harness
+        .query_all_by_role_and_label(Role::Button, "Fit to photo")
+        .next()
+        .expect("the wand")
+        .focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().toggles[0], 1);
+    let pressed: Vec<(usize, usize)> = harness.state().pressed.iter().map(|p| (p.0, p.1)).collect();
+    assert_eq!(pressed, [(0, 0)]);
+}
+
+/// A disabled end is drawn disabled and reports no press, as a line's end is.
+#[test]
+fn a_disabled_header_button_runs_nothing() {
+    let mut harness = group_ends();
+    harness.state_mut().stopped = true;
+    harness.run();
+    let wand = harness
+        .query_all_by_role_and_label(Role::Button, "Fit to photo")
+        .next()
+        .expect("the wand");
+    assert!(wand.accesskit_node().is_disabled());
+    wand.click();
+    harness.run();
+    assert!(harness.state().pressed.is_empty());
+    assert_eq!(harness.state().toggles, [0; 3]);
 }

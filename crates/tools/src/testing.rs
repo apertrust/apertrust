@@ -144,6 +144,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                 end: &[End::Picker("spread"), End::Picker("show")],
                             },
                         ],
+                        ..Group::NONE
                     })],
                 },
                 Tab {
@@ -165,6 +166,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             Row::Slider(Slider::new("sum").decimals(0).soft(50.0, 150.0)),
                             Row::Slider(Slider::new("difference").decimals(0)),
                         ],
+                        ..Group::NONE
                     })],
                 },
             ],

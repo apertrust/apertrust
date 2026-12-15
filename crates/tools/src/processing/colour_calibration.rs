@@ -407,6 +407,7 @@ const PICKER_ROWS: Row = Row::Group(Group {
             end: &[],
         }),
     ],
+    ..Group::NONE
 });
 
 /// The Picker group and its settings, which the pickers read.
@@ -708,6 +709,7 @@ const fn mixer_group(id: &'static str, rows: &'static [Row]) -> Row {
         id,
         kind: GroupKind::Collapsible,
         rows,
+        ..Group::NONE
     })
 }
 
@@ -795,6 +797,7 @@ const CHECKER: Row = Row::Group(Group {
             end: &[],
         }),
     ],
+    ..Group::NONE
 });
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {

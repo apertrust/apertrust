@@ -309,6 +309,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             end: &[],
                         },
                     ],
+                    ..Group::NONE
                 }),
             ],
         }],

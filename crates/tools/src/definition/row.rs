@@ -287,11 +287,19 @@ impl ReadoutDef {
 /// one. In each tab the options groups come last. Its id is unique among the tool's groups
 /// of every kind and its lines of pickers' labels; its title is a message its id and kind
 /// imply ([`crate::messages::group_title`]).
+///
+/// A collapsible or options group may carry buttons at its header's right end, declared as a
+/// line's are (`ends`, decision 107): a [`ComputeEnd`], a wand fitting the group's options to
+/// the photo, or a [`ViewEnd`]. Every group is declared with `..Group::NONE`, which holds no
+/// ends.
 #[derive(Debug, Clone, Copy)]
 pub struct Group {
     pub id: &'static str,
     pub kind: GroupKind,
     pub rows: &'static [Row],
+    /// The header's buttons, left to right: only [`End::Compute`] and [`End::View`], and
+    /// none on a plain group, whose title is no button ([`DefinitionError::GroupEnd`]).
+    pub ends: &'static [End],
 }
 
 /// A [`Group`]'s kind (decision 100).
@@ -313,6 +321,15 @@ pub enum GroupKind {
 }
 
 impl Group {
+    /// A group with no buttons, whose other fields a declaration gives
+    /// (`Group { id, kind, rows, ..Group::NONE }`), so a group with none declares none.
+    pub const NONE: Group = Group {
+        id: "",
+        kind: GroupKind::Plain,
+        rows: &[],
+        ends: &[],
+    };
+
     /// The plain group among `rows`, a tab's, holding a slider of each of `wheel`'s
     /// controls, a colour wheel's Luminance, Hue and Chroma: the group the colour wheels'
     /// view shows under them while the wheel is selected ([`Widget::ColourWheels`],
@@ -418,14 +435,17 @@ pub enum End {
     /// ([`crate::messages::show`]).
     Show(&'static str),
     /// A result the tool's operation computes from the photo, which the tool writes as one
-    /// change (decision 107), as Rotate and perspective's Auto: on a line's end. An action
+    /// change (decision 107), as Rotate and perspective's Auto: on a line's end, or a wand at
+    /// a collapsible or options group's header, fitting the group's options to the photo
+    /// ([`Group::ends`]). An action
     /// of the tool's ([`crate::ProcessingDefinition::own_actions`]), `tool-<tool>-<id>` in
     /// the registry, its words an action's.
     Compute(ComputeEnd),
     /// Shows on the photo, in place of the render, what a control of the tool acts on
     /// (decision 107, rule 6), as the tone equalizer's Show zones: view state, never
     /// stored, one across the edit, turned on and off by the session's `ShowView`. On a
-    /// line's end an eye, on a slider's its quad, as Colour balance's Show eyes; its words
+    /// line's end an eye, on a slider's its quad, as Colour balance's Show eyes, at a
+    /// collapsible or options group's header an eye too ([`Group::ends`]); its words
     /// `tool-<tool>-view-<id>-label`, `-full`, `-promise` and `-shown`, the label on the
     /// photo while it is on ([`crate::messages::view`]).
     View(ViewEnd),
@@ -640,6 +660,9 @@ pub enum ButtonIcon {
     Portrait,
     /// Two crossing corners: Crop's photo mode, which edits its frame on the photo.
     Crop,
+    /// A wand with sparkles: a compute that reads the photo once and writes controls, as the
+    /// wand of a tool's auto adjust (decision 143) and of a group's header (decision 100).
+    Wand,
     /// An eye: the Tone equalizer's Show zones, a view of the tool's own on the photo.
     Eye,
     /// A crosshair: a picker reading one spot, Curves' Point ([`crate::Picker::icon`]),
@@ -692,10 +715,12 @@ impl Row {
     }
 
     /// The row's end items (decision 107): a slider's one, a line's, a choice's, a
-    /// toggle's or a setting's; none for any other row.
+    /// toggle's or a setting's, or the buttons at a group's header's end; none for any other
+    /// row.
     pub fn end(&self) -> &[End] {
         match self {
             Row::Slider(slider) => slider.end.as_slice(),
+            Row::Group(Group { ends, .. }) => ends,
             Row::Line { end, .. }
             | Row::Choice { end, .. }
             | Row::Preset { end, .. }

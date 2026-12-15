@@ -622,6 +622,7 @@ static TONES: [Row; 9] = [
             Row::soft_slider("agx_saturation", 0.0, 200.0),
             Row::slider("agx_keep_hues"),
         ],
+        ..Group::NONE
     }),
     // The curve's own parameters, most-used first.
     Row::Group(Group {
@@ -648,6 +649,7 @@ static TONES: [Row; 9] = [
             // darktable sets only its soft maximum, 0.5; its soft minimum is its hard one.
             Row::soft_slider(SCALING, -50.0, 50.0),
         ],
+        ..Group::NONE
     }),
 ];
 
@@ -684,6 +686,7 @@ static COLOURS: [Row; 4] = [
                     purity_row("agx_blue_fade", Primary::Blue, true),
                     rotation_row("agx_blue_hue_shift", Primary::Blue, false),
                 ],
+                ..Group::NONE
             }),
             Row::Group(Group {
                 id: "agx_after_curve",
@@ -715,6 +718,7 @@ static COLOURS: [Row; 4] = [
                         ],
                     },
                 ],
+                ..Group::NONE
             }),
         ],
     },

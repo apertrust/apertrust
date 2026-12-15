@@ -51,6 +51,13 @@
 //!   of decision 100): in `warning`, its name its tooltip, its menu the caller's
 //!   ([`CollapsibleGroup::end_warning`], [`CollapsibleGroup::show_with`]). It is a focus stop
 //!   of its own after the row's, and a click on it opens its menu, never the group.
+//! - Buttons at the header's right end, before the chevron and after the warning button, as
+//!   a line's end items are ([`CollapsibleGroup::ends`], decisions 100 and 107): a wand that
+//!   fits the group's options to the photo, an eye that shows what they act on. Each is an
+//!   [`EndItem`] drawn as a line draws it, a button of its own with its own focus stop,
+//!   accessible name and tooltip, after the row's in Tab order; a press on one is reported
+//!   as [`GroupOutput::end`] and never opens or closes the group, as one on the warning
+//!   button's does not, even a disabled one's.
 //! - A summary after the title while closed, in the small text and `text_secondary`, as
 //!   the Import tool's Source says "Card: EOS_DIGITAL" ([`CollapsibleGroup::summary`]): cut
 //!   at its end before the hairline's shortest, and to screen readers part of its
@@ -58,9 +65,10 @@
 //!
 //! [`PlainGroup`]: super::PlainGroup
 
-use egui::{Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
+use egui::{Align, Layout, Rect, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
 use super::group::{described_group, group_label_text};
+use super::line_row::{EndAction, EndItem, end_width, show_end};
 use super::{focus_ring, pull_down};
 use crate::Tip as _;
 use crate::i18n::Args;
@@ -89,6 +97,8 @@ pub struct CollapsibleGroup<'a> {
     summary: Option<&'a str>,
     /// Whether it is an options group, marked with a cog.
     options: bool,
+    /// The buttons at the header's right end.
+    ends: Vec<EndItem<'a>>,
 }
 
 /// What a frame of the group did.
@@ -98,6 +108,9 @@ pub struct GroupOutput {
     pub toggled: bool,
     /// The item chosen this frame in its warning button's menu.
     pub chosen: Option<String>,
+    /// The end item pressed this frame: its index among [`CollapsibleGroup::ends`] and how
+    /// it reports it.
+    pub end: Option<(usize, EndAction)>,
 }
 
 impl<'a> CollapsibleGroup<'a> {
@@ -113,7 +126,17 @@ impl<'a> CollapsibleGroup<'a> {
             warning: None,
             summary: None,
             options: false,
+            ends: Vec::new(),
         }
+    }
+
+    /// Buttons at the header's right end, left to right, before the chevron and after the
+    /// warning button (decisions 100 and 107): each its own button with its tooltip, never
+    /// opening or closing the group. The item pressed comes back as [`GroupOutput::end`]. A
+    /// group drawn disabled draws none.
+    pub fn ends(mut self, items: Vec<EndItem<'a>>) -> Self {
+        self.ends = items;
+        self
     }
 
     /// Marks the group as an options group when `on` (decision 100): the cog before its
@@ -184,6 +207,8 @@ impl<'a> CollapsibleGroup<'a> {
         let warning = self.warning.take();
         let id = ui.make_persistent_id(("collapsible group", self.title));
         let enabled = self.disabled.is_none();
+        let ends = std::mem::take(&mut self.ends);
+        let ends = if enabled { ends } else { Vec::new() };
         let open = self.open && enabled;
         if !self.first {
             ui.add_space(t.spacing.xs);
@@ -191,6 +216,12 @@ impl<'a> CollapsibleGroup<'a> {
         let (row, _) = ui.allocate_exact_size(
             vec2(ui.available_width(), t.sizes.panel_line),
             Sense::hover(),
+        );
+        let places = Places::of(
+            ui,
+            row,
+            (!ends.is_empty()).then(|| end_width(ui, &ends)),
+            warning.is_some(),
         );
         let sense = if enabled {
             Sense::click()
@@ -239,11 +270,9 @@ impl<'a> CollapsibleGroup<'a> {
             let side = Icon::ChevronEnd.size();
             let chevron =
                 Rect::from_center_size(pos2(row.right() - side / 2.0, middle), vec2(side, side));
-            // The hairline ends before the warning button, where it has one.
-            let end = match warning {
-                Some(_) => chevron.left() - gap - t.sizes.target_of(t.sizes.field),
-                None => chevron.left(),
-            };
+            // The hairline ends before the warning button and the end items, where it has
+            // them, which sit left of the chevron.
+            let end = places.limit;
             let dot = !open && self.set > 0;
             let dot_room = if dot { 2.0 * DOT_RADIUS + gap } else { 0.0 };
             // An options group's cog, at its icon's size, then 3 points.
@@ -314,23 +343,66 @@ impl<'a> CollapsibleGroup<'a> {
         }
         // Before the chevron, over the row, so a click on it opens its menu alone.
         let chosen = warning.and_then(|(name, menu)| {
-            let side = Icon::ChevronEnd.size();
-            let one = t.sizes.target_of(t.sizes.field);
-            let at = pos2(
-                row.right() - side - t.spacing.s - one,
-                row.center().y - one / 2.0,
-            );
-            warning_button(ui, id, Rect::from_min_size(at, vec2(one, one)), name, menu)
+            let button = places.warning?;
+            warning_button(ui, id, button, name, menu)
         });
+        // Then the end items, in reading and Tab order, each a button of its own.
+        let end = places.show_ends(ui, ends);
         if open {
             described_group(ui, ("collapsible group rows", title), title, self.tip, rows);
             // The group's end shows: 4 points after its last row while it is open.
             ui.add_space(t.spacing.xs);
         }
         GroupOutput {
-            toggled: enabled && response.clicked(),
+            toggled: enabled && response.clicked() && !places.pressed_on_ends(&response),
             chosen,
+            end,
         }
+    }
+}
+
+/// Where a header's buttons sit, right to left from its chevron, `spacing.s` apart: its end
+/// items, then the warning button, and the x the title, summary and hairline must end before.
+struct Places {
+    ends: Option<Rect>,
+    warning: Option<Rect>,
+    limit: f32,
+}
+
+impl Places {
+    /// The places in `row`, for end items `ends` wide and a warning button when `warning`.
+    fn of(ui: &Ui, row: Rect, ends: Option<f32>, warning: bool) -> Self {
+        let t = theme(ui.ctx());
+        let one = t.sizes.target_of(t.sizes.field);
+        let mut left = row.right() - Icon::ChevronEnd.size();
+        let mut place = |width: f32| {
+            left -= t.spacing.s + width;
+            Rect::from_min_size(pos2(left, row.center().y - one / 2.0), vec2(width, one))
+        };
+        let ends = ends.map(&mut place);
+        let warning = warning.then(|| place(one));
+        Places {
+            ends,
+            warning,
+            limit: left,
+        }
+    }
+
+    /// Draws `items` in their place, if it has one; the one pressed.
+    fn show_ends(&self, ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAction)> {
+        let at = self.ends?;
+        let layout = Layout::left_to_right(Align::Center);
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(at).layout(layout));
+        show_end(&mut inside, items)
+    }
+
+    /// Whether the press that clicked `row` landed on the end items' place: a press on a
+    /// disabled end item lands on the row under it, which it must not open.
+    fn pressed_on_ends(&self, row: &egui::Response) -> bool {
+        let pointer = row.interact_pointer_pos();
+        pointer
+            .zip(self.ends)
+            .is_some_and(|(at, ends)| ends.contains(at))
     }
 }
 

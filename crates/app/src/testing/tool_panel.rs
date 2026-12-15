@@ -798,6 +798,116 @@ impl ProcessingTool for LocalContrast {
     }
 }
 
+/// A page with an options group whose header carries a wand, a compute over a reading of
+/// the photo, as a tool's own options will: `contrast` outside the group and `feather` in
+/// it. It binds nothing; its words are its message ids.
+pub(crate) struct Wanded;
+
+/// The wand's id: the group's compute.
+pub(crate) const FIT: &str = "fit_options";
+
+/// The reading the wand works from.
+pub(crate) const FIT_READING: &str = "fit_reading";
+
+pub(crate) static WANDED: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        id: "wanded",
+        tabs: &[apertrust_tools::Tab {
+            id: None,
+            rows: &[
+                Row::Slider(Slider::new("contrast")),
+                Row::Group(apertrust_tools::Group {
+                    id: "details",
+                    kind: apertrust_tools::GroupKind::Options,
+                    rows: &[Row::Slider(Slider::new("feather"))],
+                    ends: &[apertrust_tools::End::Compute(apertrust_tools::ComputeEnd {
+                        id: FIT,
+                        face: apertrust_tools::Face::Icon(apertrust_tools::ButtonIcon::Wand),
+                        unported: false,
+                    })],
+                }),
+            ],
+        }],
+        before: &[],
+        after: &[],
+        reset: Reset::Tool,
+        presets: false,
+        open_at_first: false,
+        menus: &[],
+        toolbar: &[],
+        cursors: &[],
+        shortcuts: &[],
+        lives: apertrust_tools::Lives::ToolsPanel,
+    },
+    version: 1,
+    layers: true,
+    auto_adjust: None,
+    auto_adjust_excludes: &[],
+    switched: false,
+    always_on: false,
+    reads_stage: false,
+    copy_safe: true,
+    in_styles: false,
+    publishes: &[],
+    adjust: &[],
+    followed: &[],
+    kept: &[],
+    mapping: &[],
+    follows_actions: &[],
+    show_as: &[],
+    readouts: &[apertrust_tools::OperationReadout {
+        id: FIT_READING,
+        operation: "toneequal",
+    }],
+    controls: &[
+        apertrust_tools::Control {
+            id: "contrast",
+            kind: ControlKind::Number {
+                min: 0.0,
+                max: 1.0,
+                step: 0.01,
+                default: 0.5,
+            },
+            unit: None,
+            unported: false,
+        },
+        apertrust_tools::Control {
+            id: "feather",
+            kind: ControlKind::Number {
+                min: 0.0,
+                max: 1.0,
+                step: 0.01,
+                default: 0.0,
+            },
+            unit: None,
+            unported: false,
+        },
+    ],
+    preset_rows: &[],
+    views: &[],
+    pickers: &[],
+    facts: None,
+};
+
+impl ProcessingTool for Wanded {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &WANDED
+    }
+
+    fn owns(&self) -> &'static [apertrust_tools::Owned] {
+        &[]
+    }
+
+    fn bind(
+        &self,
+        _: &apertrust_tools::ToolValues,
+        _: &apertrust_plugin::ImageContext,
+        _: &apertrust_tools::Base,
+    ) -> Vec<apertrust_tools::Setting> {
+        Vec::new()
+    }
+}
+
 /// Rotate and perspective's state as the session reports it: on, the generic or the
 /// specific lens model.
 pub(crate) fn perspective(specific: bool) -> ToolState {

@@ -292,6 +292,14 @@ impl ProcessingDefinition {
             {
                 return Err(DefinitionError::Widget(Widget::ColourWheels));
             }
+            // A group's header draws a compute and a view, on a collapsible or options group.
+            if let Row::Group(group) = row
+                && (group.ends.iter()).any(|end| {
+                    group.kind == GroupKind::Plain || !matches!(end, End::Compute(_) | End::View(_))
+                })
+            {
+                return Err(DefinitionError::GroupEnd(group.id));
+            }
             // A warning is a slider's alone, its id snake_case and the tool's once.
             if let Some(id) = row.end().iter().find_map(End::warning) {
                 if !matches!(row, Row::Slider(_)) {
@@ -321,13 +329,13 @@ impl ProcessingDefinition {
                     End::Compute(ComputeEnd { id, unported, .. }) => (id, unported, &mut actions),
                     // A tool shown is named by its id.
                     End::Show(tool) if !is_id(tool) => return Err(DefinitionError::Id(tool)),
-                    // A view is drawn at a line's end or a slider's, its id the tool's
-                    // views' once.
+                    // A view is drawn at a line's end, a slider's or a group's header's, its id
+                    // the tool's views' once.
                     End::View(ViewEnd { id, .. }) => {
                         if !is_id(id) {
                             return Err(DefinitionError::Id(id));
                         }
-                        if !matches!(row, Row::Line { .. } | Row::Slider(_)) {
+                        if !matches!(row, Row::Line { .. } | Row::Slider(_) | Row::Group(_)) {
                             return Err(DefinitionError::EndNotDrawn(id));
                         }
                         if !views.insert(*id) {

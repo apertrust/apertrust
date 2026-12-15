@@ -386,6 +386,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         ],
                     },
                 ],
+                ..Group::NONE
             }),
         ],
         reset: Reset::Tool,

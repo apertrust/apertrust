@@ -477,6 +477,21 @@ impl Rows for Page<'_> {
         (self.tool.definition().pickers.iter()).any(|picker| picker.words_by == Some(setting))
     }
 
+    /// A group header's end items are drawn and enabled as a line's are, a wand while the
+    /// tool can read the photo ([`Page::computes`]).
+    fn group_end_words(&self, ctx: &egui::Context, ends: &[End]) -> Vec<EndWords> {
+        self.end_words(ctx, ends)
+    }
+
+    fn group_end_change(
+        &self,
+        ui: &egui::Ui,
+        words: &[EndWords],
+        pressed: (usize, EndAction),
+    ) -> Option<Change> {
+        self.end_change(ui, words, pressed)
+    }
+
     /// Whether the photo hides `row` (decision 88): it names controls, and the mirror
     /// reports every one of them hidden on this photo (`ControlState::visible`); or it is a
     /// warning line none of whose warnings is on (decision 27); or it is of the view its tab
