@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! AgX's page of Apertrust's own through the app's frame (decision 141): two tabs,
-//! Tones and Colours, Look, Curve and Per colour closed at first, Colour adjustments
+//! Tones and Colours, Look and Curve closed at first, Colour adjustments
 //! drawn the other way round from the control it stores, and Match Exposure an item of
 //! the tool's ⋯ with no button on the page (`docs/tools/agx.md`).
 
@@ -37,27 +37,38 @@ fn drawn(harness: &Harness<'_, ToolsPanel>, label: &str) -> bool {
     harness.query_by_label(label).is_some()
 }
 
-/// The two tabs, and each tab's closed groups: Look and Curve on Tones, Per colour on
-/// Colours, their rows drawn once opened and the everyday rows from the start.
+/// The two tabs, Tones with its closed groups, Look and Curve, their rows drawn once
+/// opened and the everyday rows from the start, Contrast first under Fit to photo; and
+/// Colours with no group to open, Colour style first.
 #[test]
 fn agx_has_two_tabs_and_its_groups_closed_at_first() {
     let folder = crate::testing::settings::Folder::new("agx-page-tabs");
     let mut harness = agx_panel(&folder);
-    // Tones: the everyday rows, and the closed groups' titles.
-    for label in [
+    // Tones: the everyday rows in order, and the closed groups' titles.
+    let top = |h: &Harness<'_, ToolsPanel>, label: &str| h.get_by_label(label).rect().top();
+    let everyday = [
+        "Fit to photo",
+        "Curve contrast",
         "White point",
         "Black point",
-        "Curve contrast",
         "Highlight roll-off",
-    ] {
-        assert!(drawn(&harness, label), "{label}");
+        "Shadow roll-off",
+    ];
+    for pair in everyday.windows(2) {
+        assert!(top(&harness, pair[0]) < top(&harness, pair[1]), "{pair:?}");
     }
-    assert!(drawn(&harness, "Shadow roll-off"));
     for group in ["Look", "Curve"] {
         let button = harness.get_by_role_and_label(Role::Button, group);
         assert_eq!(button.accesskit_node().data().is_expanded(), Some(false));
     }
-    for hidden in ["Look gain", "Subject exposure", "Fit margin", "Curve gamma"] {
+    for hidden in [
+        "Look gain",
+        "Look saturation",
+        "Keep hues",
+        "Subject exposure",
+        "Fit margin",
+        "Curve gamma",
+    ] {
         assert!(!drawn(&harness, hidden), "{hidden}");
     }
     // Opened, Curve holds its rows, Curve gamma only while Keep S-shape is off.
@@ -74,6 +85,8 @@ fn agx_has_two_tabs_and_its_groups_closed_at_first() {
         "Look gain",
         "Look shadow lift",
         "Look brightness",
+        "Look saturation",
+        "Keep hues",
         "Subject exposure",
         "Subject brightness",
         "Highlights start",
@@ -95,24 +108,14 @@ fn agx_has_two_tabs_and_its_groups_closed_at_first() {
         assert!(!drawn(&harness, old), "{old}");
     }
 
+    // Colours: Colour style first, then every row with no group to open; Saturation and
+    // Keep hues are Look's.
     harness.get_by_role_and_label(Role::Tab, "Colours").click();
     harness.run();
-    for label in ["Look saturation", "Keep hues"] {
-        assert!(drawn(&harness, label), "{label}");
+    for gone in ["Per colour", "Look saturation", "Keep hues"] {
+        assert!(!drawn(&harness, gone), "{gone}");
     }
-    let per_colour = harness.get_by_role_and_label(Role::Button, "Per colour");
-    assert_eq!(
-        per_colour.accesskit_node().data().is_expanded(),
-        Some(false)
-    );
-    for hidden in ["Colour adjustments", "Red fade", "Base primaries"] {
-        assert!(!drawn(&harness, hidden), "{hidden}");
-    }
-    harness
-        .state_mut()
-        .shell
-        .set_group_open("tone_mapping", "agx_per_colour", true);
-    harness.run();
+    assert!(top(&harness, "Colour style") < top(&harness, "Colour adjustments"));
     for label in [
         "Colour adjustments",
         "Red fade",
@@ -163,7 +166,7 @@ fn the_tones_tab_shows_the_method_row_first() {
     harness.run();
     let method = top(&harness, Role::RadioGroup, "Method");
     assert!(method < top(&harness, Role::Tab, "Colours"));
-    assert!(method < top(&harness, Role::Slider, "Look saturation"));
+    assert!(method < top(&harness, Role::Slider, "Red fade"));
     harness.state_mut().forget_sent();
     harness
         .get_by_role_and_label(Role::RadioButton, "AgX")
@@ -180,10 +183,6 @@ fn colour_adjustments_is_drawn_on_where_darktable_s_disable_adjustments_is_off()
     let folder = crate::testing::settings::Folder::new("agx-page-adjustments");
     let mut harness = agx_panel(&folder);
     harness.get_by_role_and_label(Role::Tab, "Colours").click();
-    harness
-        .state_mut()
-        .shell
-        .set_group_open("tone_mapping", "agx_per_colour", true);
     harness.run();
     let switch = harness.get_by_role_and_label(Role::Switch, "Colour adjustments");
     assert_eq!(

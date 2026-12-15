@@ -16,9 +16,9 @@
 
 //! Tone mapping's Sigmoid method through the app's frame (decisions 142 and 146,
 //! `docs/tools/sigmoid.md`): its segment on the Method row chooses it, one change of
-//! `method`, and the page shows its rows alone; AgX's values wait for a switch back;
-//! Keep colour hides what acts on the per-channel curves alone; and its built-in presets
-//! apply from the header's pull-down.
+//! `method`, and the page shows its Tones and Colours alone, the tab selected kept across
+//! a switch; AgX's values wait for a switch back; Keep colour leaves Bright colours alone
+//! on Colours; and its built-in presets apply from the header's pull-down.
 
 use super::*;
 
@@ -58,7 +58,8 @@ fn sent(harness: &mut Harness<'_, Bench>) -> Vec<(String, ControlValue)> {
 }
 
 /// A click on Sigmoid's segment sends one change, `method` to Sigmoid, one history step;
-/// the page then shows Sigmoid's rows, with neither AgX's tabs nor its sliders.
+/// the page then shows Sigmoid's Tones, the same two tabs as AgX's, with none of AgX's
+/// sliders.
 #[test]
 fn choosing_sigmoid_sends_one_change_and_shows_its_page() {
     let mut harness = on_method(AGX, |_| {});
@@ -74,14 +75,51 @@ fn choosing_sigmoid_sends_one_change_and_shows_its_page() {
         sent(&mut harness),
         [("method".to_owned(), ControlValue::Choice(SIGMOID))]
     );
-    for label in ["Contrast", "Contrast balance", "Keep hues"] {
+    for label in ["Contrast", "Contrast balance"] {
         assert!(drawn(&harness, Role::Slider, label), "{label}");
     }
-    for group in ["Per colour", "Output"] {
-        assert!(drawn(&harness, Role::Button, group), "{group}");
-    }
-    assert!(!drawn(&harness, Role::Tab, "Tones"));
-    assert!(!drawn(&harness, Role::Tab, "Colours"));
+    assert!(drawn(&harness, Role::Button, "Output"));
+    assert!(drawn(&harness, Role::Tab, "Tones"));
+    assert!(drawn(&harness, Role::Tab, "Colours"));
+    assert!(!drawn(&harness, Role::Slider, "Keep hues"));
+    assert!(!drawn(&harness, Role::Slider, "White point"));
+}
+
+/// The Colours tab, opened.
+fn on_colours(harness: &mut Harness<'_, Bench>) {
+    harness.get_by_role_and_label(Role::Tab, "Colours").click();
+    harness.run();
+    harness.run();
+}
+
+/// Whether the tab `label` is the one selected.
+fn selected(harness: &Harness<'_, Bench>, label: &str) -> bool {
+    let tab = harness.get_by_role_and_label(Role::Tab, label);
+    tab.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+}
+
+/// The tab selected stays across a switch of method, both ways: Colours under AgX
+/// switches to Sigmoid's Colours, and back to AgX's.
+#[test]
+fn the_tab_selected_stays_across_a_switch_of_method() {
+    let mut harness = on_method(AGX, |_| {});
+    on_colours(&mut harness);
+    assert!(selected(&harness, "Colours"));
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Sigmoid")
+        .click();
+    harness.run();
+    harness.run();
+    assert!(selected(&harness, "Colours"));
+    assert!(drawn(&harness, Role::Slider, "Keep hues"));
+    assert!(!drawn(&harness, Role::Slider, "Contrast"));
+    harness
+        .get_by_role_and_label(Role::RadioButton, "AgX")
+        .click();
+    harness.run();
+    harness.run();
+    assert!(selected(&harness, "Colours"));
+    assert!(drawn(&harness, Role::Switch, "Colour adjustments"));
     assert!(!drawn(&harness, Role::Slider, "White point"));
 }
 
@@ -112,20 +150,42 @@ fn a_switch_back_to_agx_shows_its_values_as_they_were() {
     assert!(value.starts_with("8.0"), "{value}");
 }
 
-/// Keep colour hides Keep hues and Per colour, which act on the per-channel curves alone;
-/// Fade to white shows them.
+/// On Colours, Fade to white shows Bright colours, then Keep hues, each colour's fade and
+/// hue shift, Restore and Base primaries in order, with no group to open; Keep colour,
+/// with which they act on nothing, leaves Bright colours alone; Tones keeps its rows.
 #[test]
-fn keep_colour_hides_keep_hues_and_per_colour() {
-    let fade = on_method(SIGMOID, |_| {});
-    assert!(drawn(&fade, Role::Slider, "Keep hues"));
-    assert!(drawn(&fade, Role::Button, "Per colour"));
-    let keep = on_method(SIGMOID, |values| {
+fn keep_colour_leaves_bright_colours_alone_on_colours() {
+    let mut fade = on_method(SIGMOID, |_| {});
+    on_colours(&mut fade);
+    let rows = [
+        "Bright colours",
+        "Keep hues",
+        "Red fade",
+        "Red hue shift",
+        "Green fade",
+        "Green hue shift",
+        "Blue fade",
+        "Blue hue shift",
+        "Restore",
+        "Base primaries",
+    ];
+    let top = |h: &Harness<'_, Bench>, label: &str| h.get_by_label(label).rect().top();
+    for pair in rows.windows(2) {
+        assert!(top(&fade, pair[0]) < top(&fade, pair[1]), "{pair:?}");
+    }
+    assert!(!drawn(&fade, Role::Button, "Per colour"));
+    let mut keep = on_method(SIGMOID, |values| {
         let keep_colour = ControlValue::Choice(1);
         set_in(values, TONE_MAPPING, "sigmoid_bright_colours", keep_colour);
     });
+    on_colours(&mut keep);
+    assert!(keep.query_by_label("Bright colours").is_some());
+    for hidden in &rows[1..] {
+        assert!(keep.query_by_label(hidden).is_none(), "{hidden}");
+    }
+    keep.get_by_role_and_label(Role::Tab, "Tones").click();
+    keep.run();
     assert!(drawn(&keep, Role::Slider, "Contrast"));
-    assert!(!drawn(&keep, Role::Slider, "Keep hues"));
-    assert!(!drawn(&keep, Role::Button, "Per colour"));
     assert!(drawn(&keep, Role::Button, "Output"));
 }
 
