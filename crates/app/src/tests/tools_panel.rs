@@ -158,7 +158,7 @@ fn one_tool_at_a_time_closes_the_tab_s_other_processing_tools_and_shift_inverts_
     shell.toggle_section(exposure, true);
     assert_eq!(four_open(&shell), [true, true, true, true]);
     // Closed sections are not written as closed: only those that were open.
-    assert_eq!(shell.workspace.sections.get("tone_mapping"), None);
+    assert_eq!(shell.workspace.sections.get("dynamic_range"), None);
 }
 
 /// White balance's picker on, opening Exposure with Open one processing tool at a time

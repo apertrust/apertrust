@@ -31,7 +31,7 @@ use apertrust_engine::session::{
 };
 use apertrust_plugin::ImageContext;
 use apertrust_tools::Controls;
-use apertrust_tools::processing::tone_mapping::ToneMapping;
+use apertrust_tools::processing::dynamic_range::DynamicRange;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::testing::{self, Sample};
 use apertrust_tools::{
@@ -310,11 +310,11 @@ pub(crate) fn white_balance_on(image: &ImageContext, set: &[(&str, ControlValue)
 /// its Colour style row reading what they hold.
 pub(crate) fn agx_holding(set: &[(&str, ControlValue)]) -> ToolState {
     let image = testing::image();
-    let mut state = untouched(&ToneMapping);
+    let mut state = untouched(&DynamicRange);
     for (control, value) in set {
         self::set(&mut state, control, value.clone(), None);
     }
-    state.presets = presets(&ToneMapping, &state, &image);
+    state.presets = presets(&DynamicRange, &state, &image);
     state
 }
 
@@ -612,7 +612,7 @@ pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
                 let changes = section(
                     ui,
                     registry(),
-                    &ToneMapping,
+                    &DynamicRange,
                     &toned.state,
                     Head {
                         open: true,
@@ -632,7 +632,7 @@ pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
             Toned {
                 on: None,
                 changes: Vec::new(),
-                state: untouched(&ToneMapping),
+                state: untouched(&DynamicRange),
             },
         );
     harness.run();

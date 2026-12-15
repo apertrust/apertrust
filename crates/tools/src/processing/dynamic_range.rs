@@ -15,13 +15,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Tone mapping (decision 142): the tone mappers as one tool, the tone mapper of the Adjust
+//! Dynamic range (decision 142): the tone mappers as one tool, the tone mapper of the Adjust
 //! tab, its methods darktable's tone mappers, chosen on the Method row above its tabs
 //! ([`METHOD`], a control of the tool alone): AgX, the default, and Sigmoid ([`sigmoid`],
 //! decision 146). Each method's controls are the tool's, under its prefix; the page shows
-//! the chosen method's tabs alone ([`ToneMapping`]'s `tabs`), and the binding binds the
+//! the chosen method's tabs alone ([`DynamicRange`]'s `tabs`), and the binding binds the
 //! chosen method's controls alone, the other's kept in the edit untouched, so a switch back
-//! restores them; the plan runs the chosen method's operation alone ([`ToneMapping`]'s
+//! restores them; the plan runs the chosen method's operation alone ([`DynamicRange`]'s
 //! `runs`).
 //!
 //! AgX (`docs/tools/agx.md`) is darktable's AgX as the user edits with it, in the first
@@ -29,8 +29,8 @@
 //! ids under the method's prefix, `agx_`:
 //!
 //! - **Tones:** the read-only strip of the curve (`Widget::AgxCurve`,
-//!   [`ToneMapping::curve_strip`]), the histogram of what the curve reads of the photo
-//!   behind it, the operation's [`INPUT_HISTOGRAM`] readout ([`ToneMapping::drawn_readout`]);
+//!   [`DynamicRange::curve_strip`]), the histogram of what the curve reads of the photo
+//!   behind it, the operation's [`INPUT_HISTOGRAM`] readout ([`DynamicRange::drawn_readout`]);
 //!   Fit to photo (a line with its picker), Contrast, White point and Black point with
 //!   their pickers, and the Highlight and Shadow roll-offs; then the closed groups Look
 //!   (gain, shadow lift, brightness, saturation, keep hues) and Curve (the subject's
@@ -67,17 +67,17 @@
 //! and binds nothing. The base primaries' export profile is not ported: it is drawn
 //! disabled and refused.
 //!
-//! The five pickers pick as darktable's `color_picker_apply` does ([`ToneMapping::pick`]): the
+//! The five pickers pick as darktable's `color_picker_apply` does ([`DynamicRange::pick`]): the
 //! quads on White point and Black point, Fit to photo setting both, and the quads on
 //! Subject exposure and Subject brightness. Match Exposure, an item of the tool's ⋯ with
 //! no button, sets the range from Exposure's published effective exposure; Copy from before
-//! copies the primaries before the curve to after it ([`ToneMapping::action`]), unavailable while
-//! Reverse all is on or Colour adjustments is off ([`ToneMapping::available`]). Colour style's
+//! copies the primaries before the curve to after it ([`DynamicRange::action`]), unavailable while
+//! Reverse all is on or Colour adjustments is off ([`DynamicRange::available`]). Colour style's
 //! options each write the primaries of darktable's Reset primaries item of their name
 //! (`agx_colour_style`) and nothing of the curve, the look, Saturation or Keep hues, one
 //! change, and the row shows the one whose values the tool holds, else Custom; the
 //! header's presets build darktable's six whole presets in, the curve and look with the
-//! primaries (`data/presets/tone_mapping/`, decision 106).
+//! primaries (`data/presets/dynamic_range/`, decision 106).
 
 #![allow(
     clippy::excessive_precision,
@@ -103,7 +103,7 @@ use crate::{
     Setting, StripEnd, ToolValues, Track,
 };
 
-pub struct ToneMapping;
+pub struct DynamicRange;
 
 mod colour_style;
 use colour_style::COLOUR_STYLE;
@@ -112,13 +112,13 @@ pub mod sigmoid;
 use sigmoid::SIGMOID;
 
 /// The tool's id.
-pub const TONE_MAPPING: &str = "tone_mapping";
+pub const DYNAMIC_RANGE: &str = "dynamic_range";
 
 /// The operation it drives, AgX's.
 const AGX: &str = "agx";
 
 /// Why the wand is disabled while the method is not AgX, the message in the tool's words.
-pub const AUTO_ADJUST_METHOD: &str = "tool-tone_mapping-auto_adjust-method";
+pub const AUTO_ADJUST_METHOD: &str = "tool-dynamic_range-auto_adjust-method";
 
 /// The readout of what AgX's curve reads of the photo, by its id: each channel's curve
 /// input, the histogram the strip draws behind the curve (decision 19).
@@ -395,7 +395,7 @@ const AGX_CONTROLS: [Control; 37] = [
     number("agx_shadow_lift", (-1.0, 1.0), 1.0, 0.005, 0.0, None),
     number("agx_brightness", (0.0, 100.0), 1.0, 0.01, 1.0, None),
     // Every subject any range gives: its range for the tool's values is the input range,
-    // black to white, as darktable's slider has it (`ToneMapping::range`).
+    // black to white, as darktable's slider has it (`DynamicRange::range`).
     number(PIVOT, (-20.0, 20.0), 1.0, 0.1, 0.0, Some(Unit::Ev)),
     percent(OUTPUT, 0.18),
     percent(HIGHLIGHTS_START, 0.0),
@@ -418,7 +418,7 @@ const AGX_CONTROLS: [Control; 37] = [
     ),
     Control::flag(KEEP_S_SHAPE, false),
     number(CURVE_GAMMA, (0.01, 100.0), 1.0, 0.05, 2.2, None),
-    // Read by the pickers alone, so it binds no parameter (`ToneMapping::bind`).
+    // Read by the pickers alone, so it binds no parameter (`DynamicRange::bind`).
     number(SCALING, (-0.5, 2.0), 100.0, 0.5, 0.1, Some(Unit::Percent)),
     number(
         "agx_saturation",
@@ -489,7 +489,7 @@ const fn warned(control: &'static str, warning: &'static str) -> Row {
 /// order: white or black relative exposure from the area's largest maximum or smallest
 /// minimum, and Auto tune levels' both at once, the subject kept within the new range; the
 /// subject from the mean's luminance, and with Subject brightness also the output that
-/// keeps the curve's linear output there ([`ToneMapping::pick`]). Each takes its control's id,
+/// keeps the curve's linear output there ([`DynamicRange::pick`]). Each takes its control's id,
 /// Fit to photo's its own.
 static PICKERS: [Picker; 5] = [
     picker(WHITE, &[WHITE, PIVOT]),
@@ -597,7 +597,7 @@ static TONES: [Row; 9] = [
         id: "agx_curve",
         kind: GroupKind::Collapsible,
         rows: &[
-            // The subject's track spans the input range, here its default (`ToneMapping::range`).
+            // The subject's track spans the input range, here its default (`DynamicRange::range`).
             picked(PIVOT, PIVOT, (-10.0, 6.5)),
             Row::Slider(Slider::new(OUTPUT).end(End::Picker(OUTPUT))),
             Row::slider(HIGHLIGHTS_START),
@@ -697,7 +697,7 @@ static COLOURS: [Row; 4] = [
 const COPY_FROM_BEFORE: &str = "agx_copy_from_before";
 
 /// Each method's tabs, AgX's two, then Sigmoid's two, Tones and Colours for both; the page
-/// shows the chosen method's ([`ToneMapping`]'s `tabs`), the tab selected kept across a
+/// shows the chosen method's ([`DynamicRange`]'s `tabs`), the tab selected kept across a
 /// switch of method.
 static TABS: [Tab; 4] = [
     Tab {
@@ -724,7 +724,7 @@ const SIGMOID_TABS: std::ops::Range<usize> = 2..4;
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: TONE_MAPPING,
+        id: DYNAMIC_RANGE,
         tabs: &TABS,
         // The Method row: its segments the methods, with no label, above the tabs
         // (decision 142).
@@ -831,7 +831,7 @@ const fn owns() -> [Owned; 49] {
     owns
 }
 
-impl ProcessingTool for ToneMapping {
+impl ProcessingTool for DynamicRange {
     fn definition(&self) -> &'static ProcessingDefinition {
         &DEFINITION
     }

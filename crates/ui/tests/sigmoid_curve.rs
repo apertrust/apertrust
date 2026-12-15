@@ -25,7 +25,7 @@ use egui::vec2;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
-const NAME: &str = "Tone mapping, graph of the tone curve";
+const NAME: &str = "Dynamic range, graph of the tone curve";
 
 /// Middle grey's input: 8 of the strip's 16 EV from its left, on the cross.
 const GREY: f32 = 0.5;

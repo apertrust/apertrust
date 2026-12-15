@@ -17,8 +17,8 @@
 //! `Command::AutoAdjust` (decision 143): each tool's auto adjust in the pipeline's order,
 //! one change of source Auto.
 
+use apertrust_tools::processing::dynamic_range::{BLACK, DynamicRange, SCALING, WHITE};
 use apertrust_tools::processing::exposure::Exposure;
-use apertrust_tools::processing::tone_mapping::{BLACK, SCALING, ToneMapping, WHITE};
 use apertrust_tools::testing::{Leveling, Lifting};
 
 use super::*;
@@ -27,8 +27,8 @@ use crate::picker::{DEFAULT_AREA, PhotoModeCommand, PhotoModeRef, PickKeys, Regi
 
 static BOTH: [&dyn ProcessingTool; 2] = [&Lifting, &Leveling];
 static EXPOSURE: [&dyn ProcessingTool; 1] = [&Exposure];
-static TONE_MAPPING: [&dyn ProcessingTool; 1] = [&ToneMapping];
-static EXPOSURE_THEN_TONE_MAPPING: [&dyn ProcessingTool; 2] = [&Exposure, &ToneMapping];
+static DYNAMIC_RANGE: [&dyn ProcessingTool; 1] = [&DynamicRange];
+static EXPOSURE_THEN_DYNAMIC_RANGE: [&dyn ProcessingTool; 2] = [&Exposure, &DynamicRange];
 
 /// `Command::AutoAdjust` for `tools`, each with no settings.
 fn auto_adjust(tools: &[&'static str]) -> Command {
@@ -785,14 +785,14 @@ fn naming_both_lights_runs_both_and_colour_calibration_ends_holding_the_light() 
     remove(&path);
 }
 
-/// Tone mapping's Fit margin: its default, 10 %, and 40 %.
+/// Dynamic range's Fit margin: its default, 10 %, and 40 %.
 const FIT_MARGINS: [Option<f32>; 2] = [None, Some(40.0)];
 
-/// Tone mapping's `agx_fit_to_photo` picker read once over `region`, or turned on as an
+/// Dynamic range's `agx_fit_to_photo` picker read once over `region`, or turned on as an
 /// area, so at its default area.
 fn fit_to_photo(region: Option<Region>) -> Command {
     let mode = PhotoModeRef::Tool {
-        tool: "tone_mapping",
+        tool: "dynamic_range",
         mode: "agx_fit_to_photo",
     };
     match region {
@@ -813,15 +813,15 @@ fn fit_to_photo(region: Option<Region>) -> Command {
     }
 }
 
-/// Tone mapping on a fresh synthetic raw at `path`, its Fit margin moved to `margin` where
+/// Dynamic range on a fresh synthetic raw at `path`, its Fit margin moved to `margin` where
 /// given, then its auto adjust run, or `reading` its picker as `fit_to_photo` says: the
 /// values after the first reading.
 fn fit_read(path: &Path, margin: Option<f32>, reading: Option<Option<Region>>) -> Values {
-    let mut driven = Driven::new(&TONE_MAPPING);
+    let mut driven = Driven::new(&DYNAMIC_RANGE);
     driven.open(path);
     if let Some(margin) = margin {
         let events = driven.run([Command::SetControl {
-            tool: "tone_mapping".to_owned(),
+            tool: "dynamic_range".to_owned(),
             control: SCALING.to_owned(),
             value: ControlValue::Number(margin),
             done: true,
@@ -830,7 +830,7 @@ fn fit_read(path: &Path, margin: Option<f32>, reading: Option<Option<Region>>) -
     }
     let command = match reading {
         Some(region) => fit_to_photo(region),
-        None => auto_adjust(&["tone_mapping"]),
+        None => auto_adjust(&["dynamic_range"]),
     };
     let events = driven.run([command]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -839,15 +839,15 @@ fn fit_read(path: &Path, margin: Option<f32>, reading: Option<Option<Region>>) -
     values(&picked).clone()
 }
 
-/// A11: Tone mapping's auto adjust (decision 143) writes exactly the White point and Black
+/// A11: Dynamic range's auto adjust (decision 143) writes exactly the White point and Black
 /// point (and the subject the picker keeps in their range) that its `agx_fit_to_photo`
 /// picker turned on at its default area writes, at Fit margin's default and moved, each
 /// margin its own. A pick of the whole photo writes other values on this photo, so the
 /// area the two read is what they agree on; and the values are Fit to photo's, not the
 /// defaults.
 #[test]
-fn a11_tone_mapping_s_auto_adjust_writes_what_fit_to_photo_at_its_default_area_writes() {
-    let writes = ToneMapping
+fn a11_dynamic_range_s_auto_adjust_writes_what_fit_to_photo_at_its_default_area_writes() {
+    let writes = DynamicRange
         .definition()
         .picker("agx_fit_to_photo")
         .unwrap()
@@ -861,27 +861,27 @@ fn a11_tone_mapping_s_auto_adjust_writes_what_fit_to_photo_at_its_default_area_w
         let picked = fit_read(&picking, margin, Some(None));
         for id in writes {
             assert_eq!(
-                control(&adjusted, "tone_mapping", id).value,
-                control(&picked, "tone_mapping", id).value,
+                control(&adjusted, "dynamic_range", id).value,
+                control(&picked, "dynamic_range", id).value,
                 "A11: margin {margin:?}, {id}"
             );
         }
         let whole = scratch(&format!("auto-adjust-fit-whole-{at}"));
         let whole = fit_read(&whole, margin, Some(Some(WHOLE)));
         let (white, black) = (
-            number(&adjusted, "tone_mapping", WHITE),
-            number(&adjusted, "tone_mapping", BLACK),
+            number(&adjusted, "dynamic_range", WHITE),
+            number(&adjusted, "dynamic_range", BLACK),
         );
         assert_ne!(
             white,
-            number(&whole, "tone_mapping", WHITE),
+            number(&whole, "dynamic_range", WHITE),
             "A11: {margin:?}"
         );
         assert_ne!((white, black), (6.5, -10.0), "A11: margin {margin:?}");
         println!(
             "A11: margin {margin:?}: White point {white} EV, Black point {black} EV, whole photo's \
              White point {} EV",
-            number(&whole, "tone_mapping", WHITE)
+            number(&whole, "dynamic_range", WHITE)
         );
         whites.push(white);
         remove(&adjusting);
@@ -891,18 +891,18 @@ fn a11_tone_mapping_s_auto_adjust_writes_what_fit_to_photo_at_its_default_area_w
     assert_ne!(whites[0], whites[1], "{whites:?}");
 }
 
-/// A12: a Toolbar run of Exposure and Tone mapping, named out of the pipeline's order, is
+/// A12: a Toolbar run of Exposure and Dynamic range, named out of the pipeline's order, is
 /// one change, a step of each tool of source Auto in one batch that one Undo takes back
-/// whole, and Tone mapping reads the photo after Exposure's write: the values are those
-/// of Exposure's auto adjust and then Tone mapping's, two runs one after the other, not
-/// Tone mapping's alone.
+/// whole, and Dynamic range reads the photo after Exposure's write: the values are those
+/// of Exposure's auto adjust and then Dynamic range's, two runs one after the other, not
+/// Dynamic range's alone.
 #[test]
-fn a12_exposure_and_tone_mapping_auto_adjust_as_one_change_reading_after_exposure() {
-    let path = scratch("auto-adjust-exposure-tone-mapping");
-    let mut driven = Driven::new(&EXPOSURE_THEN_TONE_MAPPING);
+fn a12_exposure_and_dynamic_range_auto_adjust_as_one_change_reading_after_exposure() {
+    let path = scratch("auto-adjust-exposure-dynamic-range");
+    let mut driven = Driven::new(&EXPOSURE_THEN_DYNAMIC_RANGE);
     let opened = driven.open(&path);
     let before = steps(&driven);
-    let events = driven.run([auto_adjust(&["tone_mapping", "exposure"])]);
+    let events = driven.run([auto_adjust(&["dynamic_range", "exposure"])]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let picked = driven.picked();
     assert!(failures(&picked).is_empty(), "{picked:?}");
@@ -910,7 +910,7 @@ fn a12_exposure_and_tone_mapping_auto_adjust_as_one_change_reading_after_exposur
     let made = steps_after(&driven, before);
     let mut tools: Vec<&str> = made.iter().map(|(_, tool, _)| tool.as_str()).collect();
     tools.sort_unstable();
-    assert_eq!(tools, ["exposure", "tone_mapping"], "{made:?}");
+    assert_eq!(tools, ["dynamic_range", "exposure"], "{made:?}");
     assert!(made.iter().all(|(source, ..)| *source == StepSource::Auto));
     assert!(made[0].2.is_some() && made.iter().all(|step| step.2 == made[0].2));
     assert!(!driven.engine.pickers.on());
@@ -919,8 +919,8 @@ fn a12_exposure_and_tone_mapping_auto_adjust_as_one_change_reading_after_exposur
     assert!(failures(&undone).is_empty(), "{undone:?}");
     for (tool, id) in [
         ("exposure", "exposure"),
-        ("tone_mapping", WHITE),
-        ("tone_mapping", BLACK),
+        ("dynamic_range", WHITE),
+        ("dynamic_range", BLACK),
     ] {
         assert_eq!(
             control(values(&undone), tool, id).value,
@@ -930,11 +930,11 @@ fn a12_exposure_and_tone_mapping_auto_adjust_as_one_change_reading_after_exposur
     }
     remove(&path);
 
-    let one_then_other = scratch("auto-adjust-exposure-then-tone-mapping");
-    let mut driven = Driven::new(&EXPOSURE_THEN_TONE_MAPPING);
+    let one_then_other = scratch("auto-adjust-exposure-then-dynamic-range");
+    let mut driven = Driven::new(&EXPOSURE_THEN_DYNAMIC_RANGE);
     driven.open(&one_then_other);
     let mut last = Vec::new();
-    for tool in ["exposure", "tone_mapping"] {
+    for tool in ["exposure", "dynamic_range"] {
         let events = driven.run([auto_adjust(&[tool])]);
         assert!(failures(&events).is_empty(), "{events:?}");
         last = driven.picked();
@@ -942,8 +942,8 @@ fn a12_exposure_and_tone_mapping_auto_adjust_as_one_change_reading_after_exposur
     let sequential = values(&last);
     for (tool, id) in [
         ("exposure", "exposure"),
-        ("tone_mapping", WHITE),
-        ("tone_mapping", BLACK),
+        ("dynamic_range", WHITE),
+        ("dynamic_range", BLACK),
     ] {
         assert_eq!(
             control(&both, tool, id).value,
@@ -953,21 +953,21 @@ fn a12_exposure_and_tone_mapping_auto_adjust_as_one_change_reading_after_exposur
     }
     remove(&one_then_other);
     println!(
-        "A12: Tone mapping after Exposure's write: White point {} EV, Black point {} EV",
-        number(&both, "tone_mapping", WHITE),
-        number(&both, "tone_mapping", BLACK)
+        "A12: Dynamic range after Exposure's write: White point {} EV, Black point {} EV",
+        number(&both, "dynamic_range", WHITE),
+        number(&both, "dynamic_range", BLACK)
     );
 
-    // Tone mapping's alone, without Exposure's write before it, reads another photo.
-    let alone = scratch("auto-adjust-tone-mapping-alone");
+    // Dynamic range's alone, without Exposure's write before it, reads another photo.
+    let alone = scratch("auto-adjust-dynamic-range-alone");
     let alone = fit_read(&alone, None, None);
     println!(
         "A12: alone: White point {} EV, Black point {} EV",
-        number(&alone, "tone_mapping", WHITE),
-        number(&alone, "tone_mapping", BLACK)
+        number(&alone, "dynamic_range", WHITE),
+        number(&alone, "dynamic_range", BLACK)
     );
     assert_ne!(
-        number(&both, "tone_mapping", WHITE),
-        number(&alone, "tone_mapping", WHITE)
+        number(&both, "dynamic_range", WHITE),
+        number(&alone, "dynamic_range", WHITE)
     );
 }

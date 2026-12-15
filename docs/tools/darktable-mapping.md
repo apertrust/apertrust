@@ -20,7 +20,7 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 - [Highlight reconstruction (`highlights`) — darktable's highlights](#highlight-reconstruction-highlights--darktables-highlights)
 - [Demosaic (`demosaic`) — darktable's demosaic](#demosaic-demosaic--darktables-demosaic)
 - [Input colour profile (`colorin`) — darktable's colorin](#input-colour-profile-colorin--darktables-colorin)
-- [Tone mapping (`tone_mapping`) — darktable's agx, sigmoid](#tone-mapping-tone_mapping--darktables-agx-sigmoid)
+- [Dynamic range (`dynamic_range`) — darktable's agx, sigmoid](#dynamic-range-dynamic_range--darktables-agx-sigmoid)
 - [Output colour profile (`colorout`) — darktable's colorout](#output-colour-profile-colorout--darktables-colorout)
 - [White balance (`white_balance`) — darktable's temperature](#white-balance-white_balance--darktables-temperature)
 - [Rotate and perspective (`ashift`) — darktable's ashift](#rotate-and-perspective-ashift--darktables-ashift)
@@ -135,7 +135,7 @@ Fixed: `colorin.intent`, `colorin.blue_mapping`.
 
 Owned, moved by no control probed alone: `colorin.type_work`.
 
-### Tone mapping (`tone_mapping`) — darktable's agx, sigmoid
+### Dynamic range (`dynamic_range`) — darktable's agx, sigmoid
 
 Operations: `agx`, `sigmoid`.
 

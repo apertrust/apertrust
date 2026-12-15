@@ -4359,7 +4359,7 @@ fn colour_balance_s_white_point_of_a_black_area_writes_nothing() {
 /// AgX's control `id` set to `value`, done.
 fn set_agx(id: &str, value: f32) -> Command {
     Command::SetControl {
-        tool: "tone_mapping".to_owned(),
+        tool: "dynamic_range".to_owned(),
         control: id.to_owned(),
         value: ControlValue::Number(value),
         done: true,
@@ -4388,9 +4388,9 @@ fn auto_tuned(reading: &apertrust_tools::pick::Reading, scaling: f32) -> (f64, f
 #[test]
 fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_step() {
     use crate::history::StepSource;
-    use apertrust_tools::processing::tone_mapping::ToneMapping;
+    use apertrust_tools::processing::dynamic_range::DynamicRange;
     let path = scratch("picker-agx-range");
-    let mut driven = Driven::new(&[&ToneMapping]);
+    let mut driven = Driven::new(&[&DynamicRange]);
     driven.open(&path);
     // Exposure at −1 EV, so the photo spans mid-grey at AgX's input and neither exposure
     // is held at darktable's bounds.
@@ -4405,14 +4405,14 @@ fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_ste
     ]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let before = sources(&driven);
-    let mut events = driven.run([on_picker("tone_mapping", "agx_fit_to_photo", true)]);
+    let mut events = driven.run([on_picker("dynamic_range", "agx_fit_to_photo", true)]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     let after = sources(&driven);
     assert_eq!(after[..before.len()], before[..]);
     assert_eq!(
         after[before.len()..],
-        [(StepSource::Auto, "tone_mapping".to_owned())]
+        [(StepSource::Auto, "dynamic_range".to_owned())]
     );
     let step = {
         use crate::history::{Change, Entry};
@@ -4425,14 +4425,14 @@ fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_ste
     let reading = *driven
         .engine
         .pickers
-        .latest_reading("tone_mapping")
+        .latest_reading("dynamic_range")
         .unwrap();
     let (white, black) = auto_tuned(&reading, 10.0);
     assert!(white > 0.1 && black < -0.1, "{white}, {black}: {reading:?}");
     let shown = values(&events);
     let (got_white, got_black) = (
-        number(shown, "tone_mapping", "agx_white_point"),
-        number(shown, "tone_mapping", "agx_black_point"),
+        number(shown, "dynamic_range", "agx_white_point"),
+        number(shown, "dynamic_range", "agx_black_point"),
     );
     assert!(
         (f64::from(got_white) - white).abs() <= 1e-5,
@@ -4445,7 +4445,7 @@ fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_ste
     // The synthetic photo's brightest reads below +6.4 EV: the pivot is held at white.
     assert!(white < 6.4, "{white}");
     assert_eq!(
-        number(shown, "tone_mapping", "agx_subject_exposure"),
+        number(shown, "dynamic_range", "agx_subject_exposure"),
         got_white
     );
     for (control, value) in [
@@ -4462,21 +4462,21 @@ fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_ste
     let events = driven.run([set_agx("agx_fit_margin", 50.0)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let shown = values(&events);
-    assert_eq!(number(shown, "tone_mapping", "agx_white_point"), got_white);
-    assert_eq!(number(shown, "tone_mapping", "agx_black_point"), got_black);
-    let mut events = driven.run([on_picker("tone_mapping", "agx_fit_to_photo", true)]);
+    assert_eq!(number(shown, "dynamic_range", "agx_white_point"), got_white);
+    assert_eq!(number(shown, "dynamic_range", "agx_black_point"), got_black);
+    let mut events = driven.run([on_picker("dynamic_range", "agx_fit_to_photo", true)]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     let reading = *driven
         .engine
         .pickers
-        .latest_reading("tone_mapping")
+        .latest_reading("dynamic_range")
         .unwrap();
     let (white, black) = auto_tuned(&reading, 50.0);
     let shown = values(&events);
     let (got_white, got_black) = (
-        number(shown, "tone_mapping", "agx_white_point"),
-        number(shown, "tone_mapping", "agx_black_point"),
+        number(shown, "dynamic_range", "agx_white_point"),
+        number(shown, "dynamic_range", "agx_black_point"),
     );
     assert!(
         (f64::from(got_white) - white).abs() <= 1e-5,

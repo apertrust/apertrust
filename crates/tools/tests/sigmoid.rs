@@ -35,11 +35,11 @@ use apertrust_operations::agx::Agx;
 use apertrust_operations::sigmoid::Sigmoid;
 use apertrust_plugin::{Operation, ParamValues};
 use apertrust_tools::ControlValue;
-use apertrust_tools::processing::tone_mapping::sigmoid::{
+use apertrust_tools::processing::dynamic_range::sigmoid::{
     BASE_PRIMARIES, BRIGHT_COLOURS, CONTRAST, CONTRAST_BALANCE, KEEP_HUES, OUTPUT_BLACK,
     OUTPUT_WHITE, RESTORE,
 };
-use apertrust_tools::processing::tone_mapping::{METHOD, ToneMapping};
+use apertrust_tools::processing::dynamic_range::{DynamicRange, METHOD};
 
 use common::{BEFORE_THE_WORKING_SPACE, Bench, exact, id, small_raw, sweep};
 
@@ -71,11 +71,11 @@ fn value_of(control: &str, value: f32) -> ControlValue {
 fn sigmoid_with(set: &[(&str, f32)]) -> Edit {
     let photo = common::photo();
     let mut edit = Edit::default();
-    edit.set_control(&ToneMapping, METHOD, SIGMOID, &photo)
+    edit.set_control(&DynamicRange, METHOD, SIGMOID, &photo)
         .unwrap();
     for &(control, value) in set {
         let value = value_of(control, value);
-        edit.set_control(&ToneMapping, control, value, &photo)
+        edit.set_control(&DynamicRange, control, value, &photo)
             .unwrap();
     }
     edit
@@ -147,7 +147,7 @@ fn s10_holds(bench: &mut Bench) {
             "{set:?} changes the frame"
         );
         for (control, _) in set {
-            edit.reset_control(&ToneMapping, control).unwrap();
+            edit.reset_control(&DynamicRange, control).unwrap();
         }
         assert_eq!(edit, chosen);
         assert!(

@@ -74,7 +74,7 @@ geometry = ["scopes"]
 effects = ["scopes"]
 raw = ["scopes"]
 
-# Each tab's tools top to bottom, in editing order, Raw's in processing order. Tone mapping
+# Each tab's tools top to bottom, in editing order, Raw's in processing order. Dynamic range
 # holds the edit's tone mapper. Detail is drawn disabled until its first tool.
 [order]
 photos = ["collections", "metadata", "styles", "export"]
@@ -83,7 +83,7 @@ adjust = [
     "colour_calibration",
     "exposure",
     "tones",
-    "tone_mapping",
+    "dynamic_range",
     "tone_equalizer",
     "hazeremoval",
     "curves",

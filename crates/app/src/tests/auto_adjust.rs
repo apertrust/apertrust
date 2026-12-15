@@ -14,11 +14,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Exposure's and Tone mapping's wands through the app's frame (decision 120; decision 143,
+//! Exposure's and Dynamic range's wands through the app's frame (decision 120; decision 143,
 //! `docs/gui.md`, A section's header): the auto adjust, a picker read once over its default
 //! area, sent as `Command::AutoAdjust`, and drawn disabled with why where it cannot run;
 //! and the Toolbar's list, which checks one of White balance and Colour calibration at
-//! most and runs Tone mapping after Exposure.
+//! most and runs Dynamic range after Exposure.
 
 use std::sync::Arc;
 
@@ -28,11 +28,11 @@ use super::*;
 
 const EXPOSURE: &str = "exposure";
 
-const TONE_MAPPING: &str = "tone_mapping";
+const DYNAMIC_RANGE: &str = "dynamic_range";
 
-/// Exposure's and Tone mapping's wands, by their names.
+/// Exposure's and Dynamic range's wands, by their names.
 const WAND: &str = "Auto adjust Exposure";
-const TONE_MAPPING_WAND: &str = "Auto adjust Tone mapping";
+const DYNAMIC_RANGE_WAND: &str = "Auto adjust Dynamic range";
 
 /// The bench with Exposure shown, in automatic mode where `automatic`.
 fn wand_bench(automatic: bool) -> Harness<'static, Bench> {
@@ -145,29 +145,29 @@ fn a_click_on_exposure_s_wand_sends_its_auto_adjust_and_shows_its_one_step() {
     );
 }
 
-/// Tone mapping's header shows the wand, its tooltip what it sets, and a click sends
-/// `Command::AutoAdjust` with Tone mapping alone and no settings, its picker having none.
+/// Dynamic range's header shows the wand, its tooltip what it sets, and a click sends
+/// `Command::AutoAdjust` with Dynamic range alone and no settings, its picker having none.
 /// With a method other than AgX chosen, Sigmoid, it is drawn disabled, its tooltip the
 /// reason, and a click sends nothing.
 #[test]
-fn tone_mapping_s_wand_sets_the_ends_and_is_disabled_for_a_method_other_than_agx() {
-    let mut harness = revealed(TONE_MAPPING, |_| {});
+fn dynamic_range_s_wand_sets_the_ends_and_is_disabled_for_a_method_other_than_agx() {
+    let mut harness = revealed(DYNAMIC_RANGE, |_| {});
     let fit = "Fit the White point and Black point to the photo";
-    assert_eq!(wand_named(&harness, TONE_MAPPING_WAND), (fit.into(), true));
-    (harness.get_by_role_and_label(Role::Button, TONE_MAPPING_WAND)).click();
+    assert_eq!(wand_named(&harness, DYNAMIC_RANGE_WAND), (fit.into(), true));
+    (harness.get_by_role_and_label(Role::Button, DYNAMIC_RANGE_WAND)).click();
     harness.run();
     let sent = vec![AutoAdjustTool {
-        tool: TONE_MAPPING,
+        tool: DYNAMIC_RANGE,
         settings: Vec::new(),
     }];
     assert_eq!(auto_adjusts(&mut harness), [sent]);
 
-    let mut other = revealed(TONE_MAPPING, |values| {
-        set_in(values, TONE_MAPPING, "method", ControlValue::Choice(0));
+    let mut other = revealed(DYNAMIC_RANGE, |values| {
+        set_in(values, DYNAMIC_RANGE, "method", ControlValue::Choice(0));
     });
     let why = "Only AgX can fit itself to the photo";
-    assert_eq!(wand_named(&other, TONE_MAPPING_WAND), (why.into(), false));
-    (other.get_by_role_and_label(Role::Button, TONE_MAPPING_WAND)).click();
+    assert_eq!(wand_named(&other, DYNAMIC_RANGE_WAND), (why.into(), false));
+    (other.get_by_role_and_label(Role::Button, DYNAMIC_RANGE_WAND)).click();
     other.run();
     assert_eq!(auto_adjusts(&mut other), Vec::<Vec<_>>::new());
 }
@@ -210,7 +210,7 @@ fn face_runs(harness: &mut Harness<'static, Bench>) -> Vec<Vec<&'static str>> {
 
 /// The Toolbar's list (decision 143): White balance checked and Colour calibration not by
 /// default, the two excluding each other, so checking one unchecks the other and the face
-/// sends the checked one alone, beside Exposure and, after them, Tone mapping, checked by
+/// sends the checked one alone, beside Exposure and, after them, Dynamic range, checked by
 /// default and last in the pipeline's order, in one command.
 #[test]
 fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
@@ -223,12 +223,12 @@ fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
         ]
     };
     assert_eq!(checks(&mut harness), [Some(true), Some(false)]);
-    // Tone mapping is checked and last, as the pipeline's order has it.
+    // Dynamic range is checked and last, as the pipeline's order has it.
     let items = listed(&mut harness);
-    assert_eq!(items.last(), Some(&("Tone mapping".to_owned(), true)));
+    assert_eq!(items.last(), Some(&("Dynamic range".to_owned(), true)));
     assert_eq!(
         face_runs(&mut harness),
-        [["white_balance", EXPOSURE, TONE_MAPPING]]
+        [["white_balance", EXPOSURE, DYNAMIC_RANGE]]
     );
     // Checking Colour calibration unchecks White balance.
     harness.get_by_role_and_label(Role::Button, CHEVRON).click();
@@ -240,7 +240,7 @@ fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
     assert_eq!(skipped, &["white_balance"]);
     assert_eq!(
         face_runs(&mut harness),
-        [[EXPOSURE, "colour_calibration", TONE_MAPPING]]
+        [[EXPOSURE, "colour_calibration", DYNAMIC_RANGE]]
     );
     // And back.
     harness.get_by_role_and_label(Role::Button, CHEVRON).click();

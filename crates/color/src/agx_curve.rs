@@ -21,7 +21,7 @@
 //! a shoulder, each a sigmoid or, where the sigmoid cannot bend that way, a power.
 //!
 //! The operation's setup (`apertrust-op-agx`) packs its coefficients for the kernel; the
-//! Subject brightness picker of Tone mapping's AgX, which sets the subject from an area,
+//! Subject brightness picker of Dynamic range's AgX, which sets the subject from an area,
 //! evaluates it too (decision 65). It runs on the CPU, never on a pixel.
 //!
 //! The curve is computed in f32 like darktable's, except `_scale`, which works in the

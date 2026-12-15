@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Tone mapping's Sigmoid method through the app's frame (decisions 142 and 146,
+//! Dynamic range's Sigmoid method through the app's frame (decisions 142 and 146,
 //! `docs/tools/sigmoid.md`): its segment on the Method row chooses it, one change of
 //! `method`, and the page shows its Tones and Colours alone, the tab selected kept across
 //! a switch; AgX's values wait for a switch back; Keep colour leaves Bright colours alone
@@ -22,17 +22,22 @@
 
 use super::*;
 
-const TONE_MAPPING: &str = "tone_mapping";
+const DYNAMIC_RANGE: &str = "dynamic_range";
 
 /// The Method row's options, as `method` stores them.
 const SIGMOID: u32 = 0;
 const AGX: u32 = 1;
 
-/// Tone mapping shown with `method` at `method` and its other values as `edit` leaves
+/// Dynamic range shown with `method` at `method` and its other values as `edit` leaves
 /// them.
 fn on_method(method: u32, edit: impl FnOnce(&mut Values)) -> Harness<'static, Bench> {
-    revealed(TONE_MAPPING, |values| {
-        set_in(values, TONE_MAPPING, "method", ControlValue::Choice(method));
+    revealed(DYNAMIC_RANGE, |values| {
+        set_in(
+            values,
+            DYNAMIC_RANGE,
+            "method",
+            ControlValue::Choice(method),
+        );
         edit(values);
     })
 }
@@ -42,7 +47,7 @@ fn drawn(harness: &Harness<'_, Bench>, role: Role, label: &str) -> bool {
     harness.query_by_role_and_label(role, label).is_some()
 }
 
-/// Tone mapping's control changes the app sent, each with its value.
+/// Dynamic range's control changes the app sent, each with its value.
 fn sent(harness: &mut Harness<'_, Bench>) -> Vec<(String, ControlValue)> {
     (harness.state_mut().take_commands().into_iter())
         .filter_map(|command| match command {
@@ -51,7 +56,7 @@ fn sent(harness: &mut Harness<'_, Bench>) -> Vec<(String, ControlValue)> {
                 control,
                 value,
                 ..
-            } if tool == TONE_MAPPING => Some((control, value)),
+            } if tool == DYNAMIC_RANGE => Some((control, value)),
             _ => None,
         })
         .collect()
@@ -130,7 +135,7 @@ fn a_switch_back_to_agx_shows_its_values_as_they_were() {
     let mut harness = on_method(SIGMOID, |values| {
         set_in(
             values,
-            TONE_MAPPING,
+            DYNAMIC_RANGE,
             "agx_white_point",
             ControlValue::Number(8.0),
         );
@@ -176,7 +181,7 @@ fn keep_colour_leaves_bright_colours_alone_on_colours() {
     assert!(!drawn(&fade, Role::Button, "Per colour"));
     let mut keep = on_method(SIGMOID, |values| {
         let keep_colour = ControlValue::Choice(1);
-        set_in(values, TONE_MAPPING, "sigmoid_bright_colours", keep_colour);
+        set_in(values, DYNAMIC_RANGE, "sigmoid_bright_colours", keep_colour);
     });
     on_colours(&mut keep);
     assert!(keep.query_by_label("Bright colours").is_some());
@@ -189,7 +194,7 @@ fn keep_colour_leaves_bright_colours_alone_on_colours() {
     assert!(drawn(&keep, Role::Button, "Output"));
 }
 
-/// darktable's Sigmoid presets are listed under the Sigmoid heading of Tone mapping's
+/// darktable's Sigmoid presets are listed under the Sigmoid heading of Dynamic range's
 /// pull-down. One chosen with AgX on and its White point moved is one step setting the
 /// whole tool: `method` at Sigmoid, every Sigmoid control at the preset's value, and
 /// AgX's White point kept, so a switch back to AgX finds it where it was (decision 142).
@@ -197,7 +202,7 @@ fn keep_colour_leaves_bright_colours_alone_on_colours() {
 fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
     let white = ControlValue::Number(8.0);
     let mut harness = on_method(AGX, |values| {
-        set_in(values, TONE_MAPPING, "agx_white_point", white.clone());
+        set_in(values, DYNAMIC_RANGE, "agx_white_point", white.clone());
     });
     // The pull-down needs a folder for the person's presets.
     let scratch = crate::testing::settings::Folder::new("sigmoid-presets");
@@ -210,7 +215,7 @@ fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
         .expect("a folder");
     harness.state_mut().shell.presets = crate::presets::Presets::new(Some(folders));
     harness.run();
-    (harness.get_by_role_and_label(Role::Button, "Tone mapping presets")).click();
+    (harness.get_by_role_and_label(Role::Button, "Dynamic range presets")).click();
     harness.run();
     assert!(drawn(&harness, Role::Heading, "Sigmoid"));
     (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Sigmoid, Smooth")).click();
@@ -223,13 +228,13 @@ fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
     let [Command::SetTool { tool, values }] = commands.as_slice() else {
         panic!("one SetTool: {commands:?}");
     };
-    assert_eq!(tool, TONE_MAPPING);
+    assert_eq!(tool, DYNAMIC_RANGE);
     assert_eq!(values.get("method"), Some(&ControlValue::Choice(SIGMOID)));
     assert_eq!(
         values.get("sigmoid_contrast"),
         Some(&ControlValue::Number(1.5))
     );
-    let definition = apertrust_tools::processing::tone_mapping::ToneMapping.definition();
+    let definition = apertrust_tools::processing::dynamic_range::DynamicRange.definition();
     let sigmoid = (definition.controls.iter()).filter(|c| c.id.starts_with("sigmoid_"));
     for control in sigmoid {
         assert!(values.get(control.id).is_some(), "{}", control.id);
@@ -240,7 +245,7 @@ fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
     let mut applied = photo_values(0.0, harness.state().record.count());
     for control in definition.controls {
         if let Some(value) = values.get(control.id) {
-            set_in(&mut applied, TONE_MAPPING, control.id, value.clone());
+            set_in(&mut applied, DYNAMIC_RANGE, control.id, value.clone());
         }
     }
     harness.state().queue(Event::Values(applied));
@@ -257,7 +262,7 @@ fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
 }
 
 /// What screen readers call the strip.
-const STRIP: &str = "Tone mapping, graph of the tone curve";
+const STRIP: &str = "Dynamic range, graph of the tone curve";
 
 /// The strip is the page's first row, above Contrast, with Keep colour too; it draws the
 /// curve of the values shown, another with Contrast or Output white moved, and the same
@@ -266,7 +271,7 @@ const STRIP: &str = "Tone mapping, graph of the tone curve";
 fn the_strip_is_first_and_follows_the_curve_s_controls() {
     let with = |control: &'static str, value: ControlValue| {
         on_method(SIGMOID, move |values| {
-            set_in(values, TONE_MAPPING, control, value);
+            set_in(values, DYNAMIC_RANGE, control, value);
         })
     };
     let harness = on_method(SIGMOID, |_| {});

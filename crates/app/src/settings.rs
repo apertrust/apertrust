@@ -78,7 +78,7 @@
 //! [edit.sections]
 //! exposure = false
 //!
-//! [edit.groups.tone_mapping]
+//! [edit.groups.dynamic_range]
 //! agx_curve = true
 //!
 //! [edit.show_as_sliders]

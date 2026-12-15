@@ -84,7 +84,7 @@ impl<'a> Segmented<'a> {
     }
 
     /// Each option's own tooltip, translated, by index, in place of the control's promise,
-    /// as each of Tone mapping's methods says what it is for.
+    /// as each of Dynamic range's methods says what it is for.
     pub fn option_promises(mut self, promises: &'a [&'a str]) -> Self {
         self.promises = promises;
         self

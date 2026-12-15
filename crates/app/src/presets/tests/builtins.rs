@@ -35,24 +35,24 @@ const TOOLS_WITH_BUILTINS: &[&str] = &[
     "colour_equalizer",
     "tone_equalizer",
     "curves",
-    "tone_mapping",
+    "dynamic_range",
 ];
 
 /// The controls a built-in preset of `tool` with `values` holds: every control of the
-/// tool, but a Tone mapping preset holds its method's and Method alone, setting the method
+/// tool, but a Dynamic range preset holds its method's and Method alone, setting the method
 /// as darktable's preset of its module does (decision 142).
 fn held(tool: &dyn ProcessingTool, values: &ToolValues) -> Vec<&'static apertrust_tools::Control> {
-    use apertrust_tools::processing::tone_mapping::{self, METHOD, METHODS};
+    use apertrust_tools::processing::dynamic_range::{self, METHOD, METHODS};
     let definition = tool.definition();
     let all = definition.controls.iter();
-    if definition.tool.id != "tone_mapping" {
+    if definition.tool.id != "dynamic_range" {
         return all.collect();
     }
     let Some(ControlValue::Choice(index)) = values.get(METHOD) else {
-        panic!("a Tone mapping preset holds its method");
+        panic!("a Dynamic range preset holds its method");
     };
     let method = METHODS[*index as usize];
-    all.filter(|c| tone_mapping::of_method(c.id, method))
+    all.filter(|c| dynamic_range::of_method(c.id, method))
         .collect()
 }
 
@@ -241,11 +241,11 @@ fn each_built_in_preset_groups_alike_in_every_language() {
             "tone_equalizer: Contrast tone curve",
             "curves: Contrast",
             "curves: Non-contrast curve",
-            "tone_mapping: AgX",
-            "tone_mapping: AgX | Blender-like",
-            "tone_mapping: AgX | Sigmoid-like",
-            "tone_mapping: AgX",
-            "tone_mapping: Sigmoid",
+            "dynamic_range: AgX",
+            "dynamic_range: AgX | Blender-like",
+            "dynamic_range: AgX | Sigmoid-like",
+            "dynamic_range: AgX",
+            "dynamic_range: Sigmoid",
         ]
     );
 }
@@ -328,15 +328,15 @@ fn a_built_in_preset_applied_over_an_edit_sets_every_control() {
     }
 }
 
-/// A Tone mapping preset laid on the tool's values now (decision 142): one of a method
+/// A Dynamic range preset laid on the tool's values now (decision 142): one of a method
 /// sets that method and its controls, those it holds nothing of to their defaults, and
 /// keeps the other method's values; a person's preset holding both methods' values sets
 /// both. Another tool's preset is its values as they are.
 #[test]
-fn a_tone_mapping_preset_keeps_the_other_method_s_values() {
+fn a_dynamic_range_preset_keeps_the_other_method_s_values() {
     let mut state = (crate::testing::mirror::mirror().values.tools.into_iter())
-        .find(|state| state.tool == "tone_mapping")
-        .expect("Tone mapping's values");
+        .find(|state| state.tool == "dynamic_range")
+        .expect("Dynamic range's values");
     for control in &mut state.controls {
         control.value = match control.control {
             "agx_white_point" => ControlValue::Number(8.0),
@@ -345,7 +345,7 @@ fn a_tone_mapping_preset_keeps_the_other_method_s_values() {
             _ => continue,
         };
     }
-    let definition = darktable::tool("tone_mapping").definition();
+    let definition = darktable::tool("dynamic_range").definition();
     let laid = |set: &[(&str, ControlValue)]| {
         let mut values = ToolValues::new();
         for (control, value) in set {
@@ -484,15 +484,15 @@ fn a_built_in_preset_is_applied_as_one_step_with_every_control() {
     assert!(builtin(&Vignetting, "none", None, &words).is_none());
 }
 
-/// Each of Tone mapping's built-in presets reads, once applied, as the Colour style option
+/// Each of Dynamic range's built-in presets reads, once applied, as the Colour style option
 /// of its primaries: both write darktable's primaries, value for value.
 #[test]
 fn each_agx_built_in_preset_shows_its_primaries_colour_style_option() {
     let image = apertrust_tools::testing::image();
-    let found = darktable::tool("tone_mapping");
+    let found = darktable::tool("dynamic_range");
     let agx = stored()
         .into_iter()
-        .filter(|(tool, id, _)| *tool == "tone_mapping" && id.starts_with("agx-"));
+        .filter(|(tool, id, _)| *tool == "dynamic_range" && id.starts_with("agx-"));
     for (_, id, file) in agx {
         let (_, values) = tool_values(&file.entries[0], TOOLS, apertrust_tools::RETIRED).unwrap();
         let mut controls = found.definition().defaults();

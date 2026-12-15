@@ -1180,7 +1180,7 @@ fn tab_leaves_the_toolbar_for_the_viewer_bar_past_a_scrolled_tools_panel() {
     for tool in [
         "white_balance",
         "exposure",
-        "tone_mapping",
+        "dynamic_range",
         "colour_balance",
     ] {
         harness.state_mut().shell.set_section_open(tool, true);

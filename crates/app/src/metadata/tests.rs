@@ -77,7 +77,7 @@ fn edited_counts_the_steps_applied_but_the_defaults() {
     let steps = vec![
         std::sync::Arc::new(default),
         step(2, &["exposure"], None),
-        step(3, &["tone_mapping"], None),
+        step(3, &["dynamic_range"], None),
         step(4, &["exposure"], None),
     ];
     let mut history = history(4, steps, None, None);

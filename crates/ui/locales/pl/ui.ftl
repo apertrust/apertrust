@@ -199,16 +199,16 @@ preset-curves-gamma-2 = Krzywa nie-kontrastowa | Gamma 2.0
 preset-curves-gamma-0-5 = Krzywa nie-kontrastowa | Gamma 0.5
 preset-curves-logarithm = Krzywa nie-kontrastowa | Logarytmiczna (podstawa 2)
 preset-curves-exponential = Krzywa nie-kontrastowa | Wykładnicza (podstawa 2)
-preset-tone_mapping-agx-unmodified = AgX | Niezmienione barwy podstawowe
-preset-tone_mapping-agx-blender-like = AgX | Jak-blender | Bazowy
-preset-tone_mapping-agx-blender-like-punchy = AgX | Jak-blender | Wyrazisty
-preset-tone_mapping-agx-sigmoid-like = AgX | Sigmoidalny | Domyślny
-preset-tone_mapping-agx-sigmoid-like-smooth = AgX | Sigmoidalny | Gładki
-preset-tone_mapping-agx-smooth = AgX | Gładko
-preset-tone_mapping-sigmoid-neutral-grey = Sigmoida | Neutralna szarość
-preset-tone_mapping-sigmoid-aces-100-nit-like = Sigmoida | Jak ACES 100-nitów
-preset-tone_mapping-sigmoid-reinhard = Sigmoida | Reinhard
-preset-tone_mapping-sigmoid-smooth = Sigmoida | Gładko
+preset-dynamic_range-agx-unmodified = AgX | Niezmienione barwy podstawowe
+preset-dynamic_range-agx-blender-like = AgX | Jak-blender | Bazowy
+preset-dynamic_range-agx-blender-like-punchy = AgX | Jak-blender | Wyrazisty
+preset-dynamic_range-agx-sigmoid-like = AgX | Sigmoidalny | Domyślny
+preset-dynamic_range-agx-sigmoid-like-smooth = AgX | Sigmoidalny | Gładki
+preset-dynamic_range-agx-smooth = AgX | Gładko
+preset-dynamic_range-sigmoid-neutral-grey = Sigmoida | Neutralna szarość
+preset-dynamic_range-sigmoid-aces-100-nit-like = Sigmoida | Jak ACES 100-nitów
+preset-dynamic_range-sigmoid-reinhard = Sigmoida | Reinhard
+preset-dynamic_range-sigmoid-smooth = Sigmoida | Gładko
 
 ## Tworzenie stylu
 

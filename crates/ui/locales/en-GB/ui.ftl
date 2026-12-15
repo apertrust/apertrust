@@ -274,16 +274,16 @@ preset-curves-gamma-2 = Non-contrast curve | Gamma 2.0
 preset-curves-gamma-0-5 = Non-contrast curve | Gamma 0.5
 preset-curves-logarithm = Non-contrast curve | Logarithm (base 2)
 preset-curves-exponential = Non-contrast curve | Exponential (base 2)
-preset-tone_mapping-agx-unmodified = AgX | Unmodified base primaries
-preset-tone_mapping-agx-blender-like = AgX | Blender-like | Base
-preset-tone_mapping-agx-blender-like-punchy = AgX | Blender-like | Punchy
-preset-tone_mapping-agx-sigmoid-like = AgX | Sigmoid-like | Default
-preset-tone_mapping-agx-sigmoid-like-smooth = AgX | Sigmoid-like | Smooth
-preset-tone_mapping-agx-smooth = AgX | Smooth
-preset-tone_mapping-sigmoid-neutral-grey = Sigmoid | Neutral grey
-preset-tone_mapping-sigmoid-aces-100-nit-like = Sigmoid | ACES 100-nit like
-preset-tone_mapping-sigmoid-reinhard = Sigmoid | Reinhard
-preset-tone_mapping-sigmoid-smooth = Sigmoid | Smooth
+preset-dynamic_range-agx-unmodified = AgX | Unmodified base primaries
+preset-dynamic_range-agx-blender-like = AgX | Blender-like | Base
+preset-dynamic_range-agx-blender-like-punchy = AgX | Blender-like | Punchy
+preset-dynamic_range-agx-sigmoid-like = AgX | Sigmoid-like | Default
+preset-dynamic_range-agx-sigmoid-like-smooth = AgX | Sigmoid-like | Smooth
+preset-dynamic_range-agx-smooth = AgX | Smooth
+preset-dynamic_range-sigmoid-neutral-grey = Sigmoid | Neutral grey
+preset-dynamic_range-sigmoid-aces-100-nit-like = Sigmoid | ACES 100-nit like
+preset-dynamic_range-sigmoid-reinhard = Sigmoid | Reinhard
+preset-dynamic_range-sigmoid-smooth = Sigmoid | Smooth
 
 ## Create a Style…: its dialog, from History's options or Edit › Save Edit as Style…
 

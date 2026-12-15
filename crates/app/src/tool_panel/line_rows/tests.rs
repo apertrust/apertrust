@@ -25,9 +25,9 @@ use crate::tool_panel::*;
 use apertrust_engine::session::{PhotoModeRef, ReadoutState, ToolState};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::pick::Readout;
+use apertrust_tools::processing::dynamic_range::DynamicRange;
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
-use apertrust_tools::processing::tone_mapping::ToneMapping;
 use apertrust_tools::testing;
 use apertrust_tools::{ProcessingDefinition, ProcessingTool, PublishedValues};
 use apertrust_ui::testing::harness;
@@ -184,19 +184,19 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
 /// `SetControls`, one change and one history step.
 #[test]
 fn copy_from_before_is_sent_as_one_change() {
-    let mut values = values(&untouched(&ToneMapping));
+    let mut values = values(&untouched(&DynamicRange));
     values.set("agx_red_fade", ControlValue::Number(20.0));
     let image = testing::image();
     let writes = action_writes(
-        &[&ToneMapping],
+        &[&DynamicRange],
         &[],
-        "tone_mapping",
+        "dynamic_range",
         "agx_copy_from_before",
         &values,
         &image,
         false,
     );
-    let [("tone_mapping", writes)] = &writes[..] else {
+    let [("dynamic_range", writes)] = &writes[..] else {
         panic!("{writes:?}");
     };
     assert_eq!(writes.iter().count(), 8);
@@ -206,9 +206,9 @@ fn copy_from_before_is_sent_as_one_change() {
     );
     // Nothing on a photo open for viewing only.
     let viewing = action_writes(
-        &[&ToneMapping],
+        &[&DynamicRange],
         &[],
-        "tone_mapping",
+        "dynamic_range",
         "agx_copy_from_before",
         &values,
         &image,
@@ -230,14 +230,14 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
                     .rect_filled(ui.ctx().content_rect(), 0.0, panel);
                 let mut panels = Panels::default();
                 panels.apply(&Change::Tab {
-                    tool: "tone_mapping",
+                    tool: "dynamic_range",
                     tab: 1,
                 });
                 let changes = section(
                     ui,
                     registry(),
-                    &ToneMapping,
-                    &untouched(&ToneMapping),
+                    &DynamicRange,
+                    &untouched(&DynamicRange),
                     Head {
                         open: true,
                         ..Head::default()
@@ -256,7 +256,7 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
             Toned {
                 on: None,
                 changes: Vec::new(),
-                state: untouched(&ToneMapping),
+                state: untouched(&DynamicRange),
             },
         );
     harness.run();
@@ -287,7 +287,7 @@ fn colour_style_lists_the_three_options_and_choosing_one_sends_it() {
     assert_eq!(
         harness.state().changes,
         [Change::ApplyPreset {
-            tool: "tone_mapping",
+            tool: "dynamic_range",
             preset: "agx_colour_style",
             option: "smooth".to_owned()
         }]
@@ -326,9 +326,15 @@ fn match_exposure_sets_the_range_from_exposure_s_effective_exposure() {
     let mut exposure = untouched(&Exposure);
     set(&mut exposure, "exposure", ControlValue::Number(1.0), None);
     set(&mut exposure, "camera_bias", ControlValue::Bool(true), None);
-    let states = [untouched(&ToneMapping), exposure];
-    let tools: &[&dyn ProcessingTool] = &[&ToneMapping, &Exposure];
-    let read = published(tools, &states, "tone_mapping", "agx_match_exposure", &image);
+    let states = [untouched(&DynamicRange), exposure];
+    let tools: &[&dyn ProcessingTool] = &[&DynamicRange, &Exposure];
+    let read = published(
+        tools,
+        &states,
+        "dynamic_range",
+        "agx_match_exposure",
+        &image,
+    );
     let fact = apertrust_tools::Published {
         tool: "exposure",
         id: "effective_exposure",
@@ -339,7 +345,7 @@ fn match_exposure_sets_the_range_from_exposure_s_effective_exposure() {
     let writes = action_writes(
         tools,
         &states,
-        "tone_mapping",
+        "dynamic_range",
         "agx_match_exposure",
         &values,
         &image,
@@ -351,12 +357,12 @@ fn match_exposure_sets_the_range_from_exposure_s_effective_exposure() {
     let mut expected = apertrust_tools::Controls::new();
     expected.set("agx_black_point", ControlValue::Number(black));
     expected.set("agx_white_point", ControlValue::Number(white));
-    assert_eq!(writes, [("tone_mapping", expected)]);
+    assert_eq!(writes, [("dynamic_range", expected)]);
     // Only what an action declares it reads: nothing for Copy from before.
     let none = published(
         tools,
         &states,
-        "tone_mapping",
+        "dynamic_range",
         "agx_copy_from_before",
         &image,
     );

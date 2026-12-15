@@ -109,7 +109,7 @@ pub fn section(
         .map(|tab| words.text(&messages::tab(id, tab)))
         .collect();
     let tabs: Vec<&str> = tabs.iter().map(String::as_str).collect();
-    // Each tab's tooltip where the tool gives one, as Tone mapping's say what each holds.
+    // Each tab's tooltip where the tool gives one, as Dynamic range's say what each holds.
     let tab_tips: Vec<String> = (drawn.tabs.iter())
         .filter_map(|tab| tab.id)
         .map(|tab| messages::tab_promise(id, tab))

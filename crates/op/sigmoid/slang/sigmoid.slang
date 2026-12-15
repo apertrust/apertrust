@@ -324,7 +324,7 @@ void main(uint3 id: SV_DispatchThreadID)
 
 // The readout sigmoid_input_histogram (decision 19; docs/engine.md, Readouts): what the
 // curve reads of each pixel of the input, as main computes it, log-encoded over the axis of
-// Tone mapping's strip, from 0 at its left, -8 EV around middle grey, to 1 at its right,
+// Dynamic range's strip, from 0 at its left, -8 EV around middle grey, to 1 at its right,
 // +8 EV, counted into HISTOGRAM_BINS bins, so the ends hold what lies beyond. Per channel
 // the curve maps each channel of the rendering space, so each counts once; with RGB ratio
 // it maps the channels' mean, counted three times, so a pixel is three counts either way.

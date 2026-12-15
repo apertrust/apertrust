@@ -1265,15 +1265,15 @@ fn an_instance_at_its_defaults_adds_no_pass() {
     assert_eq!(planned_curves(&edit), (Vec::new(), 0));
 }
 
-/// Tone mapping runs its chosen method's operation alone (decision 142): AgX's `agx` at
+/// Dynamic range runs its chosen method's operation alone (decision 142): AgX's `agx` at
 /// first, Sigmoid's `sigmoid` once Method holds it, at darktable's defaults where nothing
 /// of Sigmoid's is moved, `agx` then left out; each method's values are kept, so AgX's
 /// come back with it; turned off, neither runs.
 #[test]
-fn tone_mapping_runs_its_chosen_method_s_operation_alone() {
-    use apertrust_tools::processing::tone_mapping::{METHOD, METHODS, ToneMapping};
+fn dynamic_range_runs_its_chosen_method_s_operation_alone() {
+    use apertrust_tools::processing::dynamic_range::{DynamicRange, METHOD, METHODS};
     let image = testing::image();
-    let tools: &[&dyn ProcessingTool] = &[&ToneMapping];
+    let tools: &[&dyn ProcessingTool] = &[&DynamicRange];
     let planned = |edit: &Edit| -> Vec<(&'static str, Vec<(String, Value)>)> {
         let bound = instances(edit, OPERATIONS, tools, &image).all().unwrap();
         (bound.into_iter())
@@ -1291,27 +1291,27 @@ fn tone_mapping_runs_its_chosen_method_s_operation_alone() {
     let mut edit = Edit::default();
     assert_eq!(planned(&edit), [("agx", Vec::new())]);
     let contrast = ControlValue::Number(4.0);
-    edit.set_control(&ToneMapping, "agx_contrast", contrast, &image)
+    edit.set_control(&DynamicRange, "agx_contrast", contrast, &image)
         .unwrap();
     let agx = planned(&edit);
     assert_eq!(agx.len(), 1);
     assert_eq!(agx[0].0, "agx");
     // Sigmoid chosen at its defaults: `sigmoid` at darktable's, `agx` left out.
-    edit.set_control(&ToneMapping, METHOD, method("sigmoid"), &image)
+    edit.set_control(&DynamicRange, METHOD, method("sigmoid"), &image)
         .unwrap();
     assert_eq!(planned(&edit), [("sigmoid", Vec::new())]);
     let sigmoid_contrast = ControlValue::Number(2.0);
-    edit.set_control(&ToneMapping, "sigmoid_contrast", sigmoid_contrast, &image)
+    edit.set_control(&DynamicRange, "sigmoid_contrast", sigmoid_contrast, &image)
         .unwrap();
     let contrast = vec![("middle_grey_contrast".to_owned(), Value::Float(2.0))];
     assert_eq!(planned(&edit), [("sigmoid", contrast)]);
     // A switch back gives AgX's values back.
-    edit.set_control(&ToneMapping, METHOD, method("agx"), &image)
+    edit.set_control(&DynamicRange, METHOD, method("agx"), &image)
         .unwrap();
     assert_eq!(planned(&edit), agx);
     // Turned off, neither method's operation runs.
-    edit.set_control(&ToneMapping, METHOD, method("sigmoid"), &image)
+    edit.set_control(&DynamicRange, METHOD, method("sigmoid"), &image)
         .unwrap();
-    edit.enable(&ToneMapping, false).unwrap();
+    edit.enable(&DynamicRange, false).unwrap();
     assert_eq!(planned(&edit), []);
 }

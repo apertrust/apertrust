@@ -31,13 +31,13 @@ use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::processing::curves::Curves;
 use apertrust_tools::processing::demosaic::Demosaic;
+use apertrust_tools::processing::dynamic_range::DynamicRange;
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::highlight_reconstruction::HighlightReconstruction;
 use apertrust_tools::processing::input_colour_profile::InputColourProfile;
 use apertrust_tools::processing::output_colour_profile::OutputColourProfile;
 use apertrust_tools::processing::primaries::Primaries;
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
-use apertrust_tools::processing::tone_mapping::ToneMapping;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::processing::white_balance::WhiteBalance;
 use apertrust_tools::testing::{self, Sample, Twin};
@@ -2593,7 +2593,7 @@ fn input_colour_profile_in_the_dark_theme() {
 /// while Reverse all is off the restores after it.
 #[test]
 fn agx_draws_tones_and_colours_its_actions_disabled() {
-    let mut harness = panel(&ToneMapping, untouched(&ToneMapping));
+    let mut harness = panel(&DynamicRange, untouched(&DynamicRange));
     harness.set_size(egui::vec2(400.0, 1600.0));
     harness.run();
     let tabs: Vec<String> = harness
@@ -2632,7 +2632,7 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
     assert!(harness.query_by_label("Curve gamma").is_none());
 
     harness.state_mut().panels.apply(&Change::Tab {
-        tool: "tone_mapping",
+        tool: "dynamic_range",
         tab: 1,
     });
     harness.run();
@@ -2649,7 +2649,7 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
         matches!(
             pressed,
             Some(Change::Action {
-                tool: "tone_mapping",
+                tool: "dynamic_range",
                 action: "agx_copy_from_before",
                 ..
             })
@@ -2672,7 +2672,7 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
     // So is its registry action, as the mirror shows the change pending.
     let mirrored = crate::actions::tool_action_bits(std::slice::from_ref(state));
     let at = (crate::actions::tool_actions().iter())
-        .position(|a| a.id.0 == "tool-tone_mapping-agx_copy_from_before")
+        .position(|a| a.id.0 == "tool-dynamic_range-agx_copy_from_before")
         .unwrap();
     assert_eq!(mirrored & (1 << at), 0);
     // Colour adjustments is drawn on, its stored value off; a press stores it on, and the
@@ -2691,7 +2691,7 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
         matches!(
             pressed,
             Some(Change::Set {
-                tool: "tone_mapping",
+                tool: "dynamic_range",
                 control: "agx_colour_adjustments",
                 value: ControlValue::Bool(true),
                 ..
@@ -3412,7 +3412,7 @@ fn value_x(harness: &Harness<'_, impl Sized>, value: &str) -> f32 {
 /// Tones tab with the shadows' warning on, in each theme.
 #[test]
 fn shadow_roll_off_s_warning_follows_a_pending_change() {
-    let mut harness = panel(&ToneMapping, untouched(&ToneMapping));
+    let mut harness = panel(&DynamicRange, untouched(&DynamicRange));
     harness.set_size(egui::vec2(400.0, 700.0));
     harness.run();
     let slider = harness.get_by_role_and_label(Role::Slider, "Shadow roll-off");
@@ -3421,11 +3421,11 @@ fn shadow_roll_off_s_warning_follows_a_pending_change() {
     let (toe, shoulder) = (value_x(&harness, "1.50"), value_x(&harness, "3.30"));
     let state = &mut harness.state_mut().state;
     Pending::Control {
-        tool: "tone_mapping",
+        tool: "dynamic_range",
         control: "agx_black_point",
         value: ControlValue::Number(-2.0),
     }
-    .show(&ToneMapping, state, &testing::image());
+    .show(&DynamicRange, state, &testing::image());
     let warned = |id| state.warnings.iter().any(|w| w.id == id && w.on);
     assert!(warned("agx_shadow_roll_off") && !warned("agx_highlight_roll_off"));
     harness.run();
@@ -3442,12 +3442,12 @@ fn shadow_roll_off_s_warning_follows_a_pending_change() {
     for (which, theme) in THEMES {
         let mut harness = toned(which);
         Pending::Control {
-            tool: "tone_mapping",
+            tool: "dynamic_range",
             control: "agx_black_point",
             value: ControlValue::Number(-2.0),
         }
         .show(
-            &ToneMapping,
+            &DynamicRange,
             &mut harness.state_mut().state,
             &testing::image(),
         );

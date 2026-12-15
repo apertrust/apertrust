@@ -5,19 +5,19 @@
     xmlns:apertrust="https://apertrust.org/ns/xmp/"
     xmlns:control="https://apertrust.org/ns/xmp/control/"
     apertrust:preset="1"
-    apertrust:name="AgX | Sigmoid-like | Smooth">
+    apertrust:name="AgX | Unmodified base primaries">
    <apertrust:tools>
     <rdf:Seq>
      <rdf:li>
       <rdf:Description
-        apertrust:tool="tone_mapping"
+        apertrust:tool="dynamic_range"
         apertrust:toolVersion="1"
         control:method="agx"
         control:agx_white_point="6.5"
         control:agx_black_point="-10"
-        control:agx_contrast="2.98"
-        control:agx_highlight_roll_off="3.02"
-        control:agx_shadow_roll_off="1.61"
+        control:agx_contrast="3"
+        control:agx_highlight_roll_off="3.3"
+        control:agx_shadow_roll_off="1.5"
         control:agx_gain="1"
         control:agx_shadow_lift="0"
         control:agx_brightness="1"
@@ -31,24 +31,24 @@
         control:agx_curve_gamma="2.2"
         control:agx_fit_margin="10"
         control:agx_saturation="100"
-        control:agx_keep_hues="0"
+        control:agx_keep_hues="60.000004"
         control:agx_colour_adjustments="false"
-        control:agx_red_fade="10"
-        control:agx_red_hue_shift="2"
-        control:agx_green_fade="10"
-        control:agx_green_hue_shift="-1"
-        control:agx_blue_fade="15.000001"
-        control:agx_blue_hue_shift="-3"
+        control:agx_red_fade="0"
+        control:agx_red_hue_shift="0"
+        control:agx_green_fade="0"
+        control:agx_green_hue_shift="0"
+        control:agx_blue_fade="0"
+        control:agx_blue_hue_shift="0"
         control:agx_reverse_all="false"
-        control:agx_restore_all="0"
+        control:agx_restore_all="100"
         control:agx_hue_back_all="100"
-        control:agx_red_restore="10"
-        control:agx_red_hue_back="2"
-        control:agx_green_restore="10"
-        control:agx_green_hue_back="-1"
-        control:agx_blue_restore="15.000001"
-        control:agx_blue_hue_back="-3"
-        control:agx_base_primaries="working_profile"/>
+        control:agx_red_restore="0"
+        control:agx_red_hue_back="0"
+        control:agx_green_restore="0"
+        control:agx_green_hue_back="0"
+        control:agx_blue_restore="0"
+        control:agx_blue_hue_back="0"
+        control:agx_base_primaries="rec2020"/>
      </rdf:li>
     </rdf:Seq>
    </apertrust:tools>

@@ -95,7 +95,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::highlight_reconstruction::HighlightReconstruction,
     &processing::demosaic::Demosaic,
     &processing::input_colour_profile::InputColourProfile,
-    &processing::tone_mapping::ToneMapping,
+    &processing::dynamic_range::DynamicRange,
     &processing::output_colour_profile::OutputColourProfile,
     &processing::white_balance::WhiteBalance,
     &processing::rotate_and_perspective::RotateAndPerspective,
@@ -322,7 +322,7 @@ pub trait ProcessingTool: Send + Sync {
 
     /// The readout its page draws while the tool's controls hold `values` (decision 19),
     /// one of [`ProcessingDefinition::readouts`]: the first, as provided. Override it where
-    /// the values choose among them, as Tone mapping draws its chosen method's.
+    /// the values choose among them, as Dynamic range draws its chosen method's.
     fn drawn_readout(&self, _values: &Controls) -> Option<&'static OperationReadout> {
         self.definition().readouts.first()
     }
@@ -829,7 +829,7 @@ pub trait ProcessingTool: Send + Sync {
     }
 
     /// The operations of those it owns that run while the edit holds `values` for it,
-    /// where it chooses among them, as Tone mapping runs its chosen method's alone
+    /// where it chooses among them, as Dynamic range runs its chosen method's alone
     /// (decision 142): while the tool is on, each is planned, at its defaults where its
     /// binding sets nothing, and every other operation it owns is left out, as for a tool
     /// turned off. `None`, as provided: its operations run as the plan's rules say.

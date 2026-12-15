@@ -74,6 +74,9 @@ fn every_collapsible_group_keeps_its_id() {
             ("crop", "margins"),
             ("curves", "options"),
             ("demosaic", "capture_sharpen_controls"),
+            ("dynamic_range", "agx_curve"),
+            ("dynamic_range", "agx_look"),
+            ("dynamic_range", "sigmoid_output"),
             ("export", "global"),
             ("export", "metadata"),
             ("exposure", "picker"),
@@ -93,9 +96,6 @@ fn every_collapsible_group_keeps_its_id() {
             ("metadata", "location"),
             ("metadata", "rights"),
             ("metadata", "status"),
-            ("tone_mapping", "agx_curve"),
-            ("tone_mapping", "agx_look"),
-            ("tone_mapping", "sigmoid_output"),
             ("white_balance", "raw_multipliers"),
         ]
     );

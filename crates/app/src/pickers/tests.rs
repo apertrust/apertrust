@@ -2307,7 +2307,7 @@ fn the_warnings_go_as_the_tool_s_values_change_from_outside_a_pick() {
         (Command::Truncate { after: None }, false),
         (Command::DiscardHistory, false),
         (tool("exposure"), false),
-        (tool("tone_mapping"), true),
+        (tool("dynamic_range"), true),
         (set, true),
     ] {
         let mut picked = picked();
@@ -2343,7 +2343,7 @@ fn warnings_taken_away_are_not_brought_back_by_a_pick_from_before() {
     picked.sent(
         8,
         Picked::clears(&Command::ResetTool {
-            tool: "tone_mapping".to_owned(),
+            tool: "dynamic_range".to_owned(),
         }),
     );
     picked.apply(Some(&warned(7, 61.0)));
@@ -2363,13 +2363,13 @@ fn warnings_taken_away_are_not_brought_back_by_a_pick_from_before() {
         commands,
     };
     let two = step(vec![
-        reset("tone_mapping"),
+        reset("dynamic_range"),
         reset("exposure"),
-        reset("tone_mapping"),
+        reset("dynamic_range"),
     ]);
     assert_eq!(Picked::clears(&two), Some(None));
-    let one = step(vec![reset("tone_mapping"), reset("tone_mapping")]);
-    assert_eq!(Picked::clears(&one), Some(Some("tone_mapping".to_owned())));
+    let one = step(vec![reset("dynamic_range"), reset("dynamic_range")]);
+    assert_eq!(Picked::clears(&one), Some(Some("dynamic_range".to_owned())));
     assert_eq!(Picked::clears(&step(Vec::new())), None);
 }
 

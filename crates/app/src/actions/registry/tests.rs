@@ -641,8 +641,8 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
     assert_eq!(
         ids,
         [
-            "tool-tone_mapping-agx_match_exposure",
-            "tool-tone_mapping-agx_copy_from_before",
+            "tool-dynamic_range-agx_match_exposure",
+            "tool-dynamic_range-agx_copy_from_before",
             "tool-white_balance-fix",
             "tool-ashift-auto",
             "tool-flip-rotate_ccw",
@@ -692,12 +692,12 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
     }
     // Match Exposure runs, once ported (decision 107).
     let read = registry()
-        .named("tool-tone_mapping-agx_match_exposure")
+        .named("tool-dynamic_range-agx_match_exposure")
         .expect("Match Exposure");
     assert_eq!(
         read.emits,
         Emit::Intent(Intent::ToolAction {
-            tool: "tone_mapping",
+            tool: "dynamic_range",
             action: "agx_match_exposure"
         })
     );
@@ -823,7 +823,7 @@ fn every_enable_action_has_its_words_in_every_language() {
 /// Decision 143: a tool with an auto adjust has `tool-<tool>-auto_adjust`, generated from
 /// its definition, with no default keys, in the view's scope, running its auto adjust as
 /// its wand does while the photo takes edits; a tool with none has no such action, and
-/// the built-in tools with one are Tone mapping, White balance, Exposure and Colour
+/// the built-in tools with one are Dynamic range, White balance, Exposure and Colour
 /// calibration, in the order `TOOLS` lists them.
 #[test]
 fn a_tool_with_an_auto_adjust_has_an_action_running_it() {
@@ -851,7 +851,7 @@ fn a_tool_with_an_auto_adjust_has_an_action_running_it() {
     assert_eq!(
         ids,
         [
-            "tool-tone_mapping-auto_adjust",
+            "tool-dynamic_range-auto_adjust",
             "tool-white_balance-auto_adjust",
             "tool-exposure-auto_adjust",
             "tool-colour_calibration-auto_adjust"

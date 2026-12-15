@@ -31,8 +31,8 @@ fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&ToneMapping.defaults(&image));
-    ToneMapping.bind(&values, &image, &Base::new(OPERATIONS, &image))
+    let values = values.off_defaults(&DynamicRange.defaults(&image));
+    DynamicRange.bind(&values, &image, &Base::new(OPERATIONS, &image))
 }
 
 /// What `settings` sets `param` to.
@@ -46,11 +46,11 @@ fn value(settings: &[Setting], param: &str) -> Option<Value> {
 #[test]
 fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     DEFINITION.check().unwrap();
-    let (accepted, rejected) = check::accept(&[&ToneMapping], OPERATIONS);
+    let (accepted, rejected) = check::accept(&[&DynamicRange], OPERATIONS);
     assert!(rejected.is_empty(), "{rejected:?}");
     assert_eq!(accepted.len(), 1);
     for image in [crate::testing::image(), ImageContext::full(8, 8)] {
-        let problems = check::sweep(&ToneMapping, OPERATIONS, &image);
+        let problems = check::sweep(&DynamicRange, OPERATIONS, &image);
         assert!(problems.is_empty(), "{problems:?}");
     }
 }
@@ -163,7 +163,7 @@ fn each_method_s_segment_has_its_own_tooltip() {
     let known: std::collections::BTreeSet<String> =
         apertrust_ui::i18n::message_ids().into_iter().collect();
     for method in METHODS {
-        let id = crate::messages::option_promise(TONE_MAPPING, METHOD, method);
+        let id = crate::messages::option_promise(DYNAMIC_RANGE, METHOD, method);
         assert!(known.contains(&id), "{id}");
     }
 }
@@ -173,7 +173,7 @@ fn each_method_s_segment_has_its_own_tooltip() {
 #[test]
 fn the_page_shows_the_chosen_method_s_tabs_alone() {
     let ids = |method| -> Vec<Option<&str>> {
-        let tabs = ToneMapping.tabs(&on_method(method));
+        let tabs = DynamicRange.tabs(&on_method(method));
         tabs.iter().map(|tab| tab.id).collect()
     };
     assert_eq!(ids(AGX), [Some("agx_tones"), Some("agx_colours")]);
@@ -182,10 +182,10 @@ fn the_page_shows_the_chosen_method_s_tabs_alone() {
         [Some("sigmoid_tones"), Some("sigmoid_colours")]
     );
     assert!(std::ptr::eq(
-        ToneMapping.tabs(&DEFINITION.defaults()),
-        ToneMapping.tabs(&on_method(AGX))
+        DynamicRange.tabs(&DEFINITION.defaults()),
+        DynamicRange.tabs(&on_method(AGX))
     ));
-    let tabs = ToneMapping.tabs(&on_method(SIGMOID));
+    let tabs = DynamicRange.tabs(&on_method(SIGMOID));
     assert!(std::ptr::eq(tabs[0].rows, &sigmoid::TONES[..]));
     assert!(std::ptr::eq(tabs[1].rows, &sigmoid::COLOURS[..]));
 }
@@ -194,10 +194,10 @@ fn the_page_shows_the_chosen_method_s_tabs_alone() {
 #[test]
 fn it_runs_the_chosen_method_s_operation_alone() {
     let mut values = ToolValues::new();
-    assert_eq!(ToneMapping.runs(&values), Some(&[AGX][..]));
+    assert_eq!(DynamicRange.runs(&values), Some(&[AGX][..]));
     for (index, method) in (0..).zip(METHODS) {
         values.set(METHOD, ControlValue::Choice(index));
-        assert_eq!(ToneMapping.runs(&values), Some(&[method][..]));
+        assert_eq!(DynamicRange.runs(&values), Some(&[method][..]));
     }
 }
 
@@ -300,7 +300,7 @@ fn tones_first_row_is_the_strip_and_colours_has_none() {
 /// renders, restated from `settings` the way `curve_settings` is not: darktable's
 /// parameters, never the controls' units.
 fn strip_matches(values: &Controls, settings: &CurveSettings, tolerance: f32, what: &str) {
-    let strip = ToneMapping.curve_strip(values).expect("AgX draws a strip");
+    let strip = DynamicRange.curve_strip(values).expect("AgX draws a strip");
     let curve = Curve::new(settings);
     for k in 0..=200 {
         let x = k as f32 / 200.0;
@@ -356,9 +356,9 @@ fn a_curve_with_marks_that_are_no_numbers_draws_no_strip() {
         (OUTPUT, ControlValue::Number(0.0)),
         (CURVE_GAMMA, ControlValue::Number(10.0)),
     ]);
-    assert!(ToneMapping.curve_strip(&singular).is_none());
+    assert!(DynamicRange.curve_strip(&singular).is_none());
     let finite = values_with(&[(OUTPUT, ControlValue::Number(0.0))]);
-    assert!(ToneMapping.curve_strip(&finite).is_some());
+    assert!(DynamicRange.curve_strip(&finite).is_some());
 }
 
 /// Behind the strip, the histogram of what the curve reads: `agx`'s readout, declared
@@ -373,7 +373,7 @@ fn the_strip_s_histogram_is_agx_s_readout_on_the_strip_s_axis() {
     };
     assert_eq!(DEFINITION.readouts[0], agx);
     assert_eq!(
-        ToneMapping.drawn_readout(&DEFINITION.defaults()),
+        DynamicRange.drawn_readout(&DEFINITION.defaults()),
         Some(&agx)
     );
     assert!(AgxOperation.manifest().readout(INPUT_HISTOGRAM).is_some());
@@ -395,7 +395,7 @@ fn the_strip_follows_the_curve_s_controls_and_no_others() {
         for &(id, value) in set {
             values.set(id, ControlValue::Number(value));
         }
-        let strip = ToneMapping.curve_strip(&values).unwrap();
+        let strip = DynamicRange.curve_strip(&values).unwrap();
         let samples: Vec<f32> = (0..=20).map(|k| (strip.curve)(k as f32 / 20.0)).collect();
         (samples, strip.subject, strip.shadows.fallback)
     };
@@ -653,7 +653,7 @@ fn at_its_defaults_it_sets_nothing() {
     let image = crate::testing::image();
     let base = Base::new(OPERATIONS, &image);
     assert!(
-        ToneMapping
+        DynamicRange
             .bind(&ToolValues::new(), &image, &base)
             .is_empty()
     );
@@ -818,7 +818,7 @@ const fn pivot_slider(black: f32, white: f32) -> DarktableSlider {
 /// How AgX's sliders differ from `darktable`'s, Sigmoid's left to its own table
 /// (`sigmoid/tests.rs`).
 fn agx_sliders(values: &Controls, darktable: &[DarktableSlider]) -> Vec<String> {
-    let differences = crate::testing::slider_differences(&ToneMapping, values, darktable);
+    let differences = crate::testing::slider_differences(&DynamicRange, values, darktable);
     let agx = differences
         .into_iter()
         .filter(|d| !d.starts_with("sigmoid_"));
@@ -913,7 +913,7 @@ fn copy_from_before_copies_the_primaries_before_the_curve_after_it() {
     for (id, value) in before {
         values.set(id, ControlValue::Number(value));
     }
-    let writes = ToneMapping
+    let writes = DynamicRange
         .action(
             "agx_copy_from_before",
             &values,
@@ -961,7 +961,7 @@ fn copy_from_before_copies_the_primaries_before_the_curve_after_it() {
         Some(Value::Float(1.0))
     );
     assert!(
-        ToneMapping
+        DynamicRange
             .action("no_such_action", &values, &PublishedValues::new(), &image)
             .is_none()
     );
@@ -978,7 +978,7 @@ fn an_action_the_tool_lacks_runs_nothing() {
         "primaries_smooth",
         "primaries_unmodified",
     ] {
-        let none = ToneMapping.action(action, &values, &PublishedValues::new(), &image);
+        let none = DynamicRange.action(action, &values, &PublishedValues::new(), &image);
         assert!(none.is_none(), "{action}");
     }
 }
@@ -1000,7 +1000,7 @@ fn match_exposure_sets_the_range_from_the_effective_exposure() {
                 values.set(PIVOT, ControlValue::Number(pivot));
                 let mut read = PublishedValues::new();
                 read.set(EXPOSURE_READ, e);
-                let writes = ToneMapping
+                let writes = DynamicRange
                     .action("agx_match_exposure", &values, &read, &image)
                     .unwrap();
                 let scale = 1.0 + f64::from(s / 100.0);
@@ -1033,7 +1033,7 @@ fn match_exposure_sets_the_range_from_the_effective_exposure() {
         values.set(SCALING, ControlValue::Number(s));
         let mut read = PublishedValues::new();
         read.set(EXPOSURE_READ, e);
-        let writes = ToneMapping
+        let writes = DynamicRange
             .action("agx_match_exposure", &values, &read, &image)
             .unwrap();
         (writes.number(BLACK), writes.number(WHITE))
@@ -1044,7 +1044,7 @@ fn match_exposure_sets_the_range_from_the_effective_exposure() {
     assert_eq!(ends(30.0, 200.0).1, 20.0);
     // No effective exposure read: nothing written.
     let values = DEFINITION.defaults();
-    let none = ToneMapping.action(
+    let none = DynamicRange.action(
         "agx_match_exposure",
         &values,
         &PublishedValues::new(),
@@ -1066,8 +1066,8 @@ fn the_curve_s_warnings_follow_its_fallback() {
             values.set(id, ControlValue::Number(value));
         }
         let curve = Curve::new(&curve_settings(&values));
-        let toe = ToneMapping.warning(SHADOW_ROLL_OFF, &values, &image);
-        let shoulder = ToneMapping.warning(HIGHLIGHT_ROLL_OFF, &values, &image);
+        let toe = DynamicRange.warning(SHADOW_ROLL_OFF, &values, &image);
+        let shoulder = DynamicRange.warning(HIGHLIGHT_ROLL_OFF, &values, &image);
         assert_eq!(
             (toe, shoulder),
             (curve.toe.fallback, curve.shoulder.fallback)
@@ -1081,7 +1081,7 @@ fn the_curve_s_warnings_follow_its_fallback() {
     // A narrow range: below the pivot the toe's, above it the shoulder's.
     assert_eq!(warned(&[(BLACK, -2.0)]), (true, false));
     assert_eq!(warned(&[(WHITE, 2.0)]), (false, true));
-    assert!(!ToneMapping.warning("other", &DEFINITION.defaults(), &image));
+    assert!(!DynamicRange.warning("other", &DEFINITION.defaults(), &image));
     assert_eq!(
         DEFINITION.warnings(),
         ["agx_highlight_roll_off", "agx_shadow_roll_off"]
@@ -1097,13 +1097,13 @@ fn copy_from_before_is_unavailable_while_reverse_all_is_on_or_colour_adjustments
         let mut values = DEFINITION.defaults();
         values.set("agx_reverse_all", ControlValue::Bool(reverse));
         values.set("agx_colour_adjustments", ControlValue::Bool(disable));
-        let available = ToneMapping.available("agx_copy_from_before", &values, &image);
+        let available = DynamicRange.available("agx_copy_from_before", &values, &image);
         assert_eq!(available, !reverse && !disable, "{reverse} {disable}");
         // Every control can change something.
         assert!(
             CONTROLS
                 .iter()
-                .all(|c| ToneMapping.available(c.id, &values, &image))
+                .all(|c| DynamicRange.available(c.id, &values, &image))
         );
     }
 }
@@ -1118,7 +1118,7 @@ fn agx_s_actions_are_unavailable_under_another_method() {
         values.set(METHOD, ControlValue::Choice(method));
         for action in ["agx_match_exposure", "agx_copy_from_before"] {
             assert_eq!(
-                ToneMapping.available(action, &values, &image),
+                DynamicRange.available(action, &values, &image),
                 agx,
                 "{action}"
             );
@@ -1147,7 +1147,7 @@ fn the_pivot_s_slider_is_darktable_s_at_every_input_range() {
             differences.is_empty(),
             "{black} to {white}: {differences:#?}"
         );
-        let range = ToneMapping.range(PIVOT, &values).unwrap();
+        let range = DynamicRange.range(PIVOT, &values).unwrap();
         assert_eq!(
             (range.min, range.max, range.soft),
             (black, white, (black, white)),
@@ -1195,7 +1195,7 @@ fn values_with(set: &[(&'static str, ControlValue)]) -> Controls {
 fn pick(picker: &str, reading: &Reading, values: &Controls) -> Option<Picked> {
     let image = crate::testing::image();
     let keys = PickKeys::default();
-    ToneMapping.pick(picker, reading, values, &image, &[], None, None, keys)
+    DynamicRange.pick(picker, reading, values, &image, &[], None, None, keys)
 }
 
 /// The controls `picked` writes, sorted.

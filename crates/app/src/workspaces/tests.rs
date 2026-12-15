@@ -38,7 +38,7 @@ const DECISION_38: [(&str, &[&str]); 7] = [
             "colour_calibration",
             "exposure",
             "tones",
-            "tone_mapping",
+            "dynamic_range",
             "sigmoid",
             "filmicrgb",
             "tone_equalizer",
@@ -298,7 +298,7 @@ fn default_adjust_lists_tones_right_after_exposure() {
 fn essentials_shows_tones_in_the_tone_equalizer_s_place() {
     let (workspace, _) = Workspaces::builtin().open(ESSENTIALS);
     let adjust = tab(&workspace.shown, "adjust");
-    assert_eq!(place(adjust, "tones"), place(adjust, "tone_mapping") + 1);
+    assert_eq!(place(adjust, "tones"), place(adjust, "dynamic_range") + 1);
     assert_eq!(workspace.holding("tone_equalizer"), None);
     assert!(workspace.hides("tone_equalizer"));
 }
@@ -318,7 +318,7 @@ fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
         format!("seen = [{seen}]\n[[tabs]]\nid = \"adjust\"\n[order]\nadjust = [{adjust}]\n")
     };
     let default = saved(
-        "\"white_balance\", \"colour_calibration\", \"exposure\", \"tone_mapping\", \"tone_equalizer\"",
+        "\"white_balance\", \"colour_calibration\", \"exposure\", \"dynamic_range\", \"tone_equalizer\"",
     );
     let (shown, _) = resolve(&parsed(&default), &[&default_layout()], &known);
     assert_eq!(
@@ -328,11 +328,12 @@ fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
             "colour_calibration",
             "exposure",
             "tones",
-            "tone_mapping",
+            "dynamic_range",
             "tone_equalizer"
         ]
     );
-    let essentials = saved("\"white_balance\", \"exposure\", \"tone_mapping\", \"tone_equalizer\"");
+    let essentials =
+        saved("\"white_balance\", \"exposure\", \"dynamic_range\", \"tone_equalizer\"");
     let defaults = Layout::defaults(ESSENTIALS).expect("built in");
     let (shown, _) = resolve(&parsed(&essentials), &[&defaults], &known);
     holds_the_invariants(&shown, &known);
@@ -341,7 +342,7 @@ fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
         [
             "white_balance",
             "exposure",
-            "tone_mapping",
+            "dynamic_range",
             "tones",
             "tone_equalizer"
         ]
@@ -377,7 +378,7 @@ fn the_essentials_workspace_shows_the_tools_most_edits_need() {
             &[
                 "white_balance",
                 "exposure",
-                "tone_mapping",
+                "dynamic_range",
                 "tones",
                 "colour_balance",
                 "flip",
@@ -556,7 +557,7 @@ fn a_person_s_own_new_tools_go_by_default_s_tabs_alone() {
     assert!(base.pinned.is_empty());
     assert_eq!(base.order, ["exposure"]);
     assert_eq!(base.title, Title::Own("base".to_owned()));
-    for tool in ["white_balance", "tone_mapping", "demosaic", "scopes"] {
+    for tool in ["white_balance", "dynamic_range", "demosaic", "scopes"] {
         assert!(workspace.shown.hidden.contains(&tool), "{tool}");
     }
 }
@@ -641,14 +642,14 @@ fn a_new_tool_joins_its_default_tabs_after_its_neighbour() {
     let (shown, _) = layout_of(&format!(
         "seen = [{seen}]\n\
          [[tabs]]\nid = \"adjust\"\n[[tabs]]\nid = \"raw\"\n[[tabs]]\nid = \"skin\"\n\
-         [order]\nadjust = [\"tone_mapping\", \"colour_calibration\"]\nraw = [\"demosaic\"]\n\
+         [order]\nadjust = [\"dynamic_range\", \"colour_calibration\"]\nraw = [\"demosaic\"]\n\
          skin = [\"collections\", \"export\"]\n"
     ));
     // After its nearest preceding neighbour in Adjust's defaults that the tab holds,
     // Colour calibration, though the tab lists that after AgX.
     assert_eq!(
         tab(&shown, "adjust").order,
-        ["tone_mapping", "colour_calibration", "exposure"]
+        ["dynamic_range", "colour_calibration", "exposure"]
     );
     assert_eq!(tab(&shown, "adjust").pinned, ["scopes"]);
     assert_eq!(tab(&shown, "raw").pinned, ["scopes"]);
@@ -871,7 +872,7 @@ fn a_person_s_own_workspace_opens_from_its_file() {
     let text = "name = \"Portraits\"\n\
                 [[tabs]]\nid = \"photos\"\n[[tabs]]\nid = \"skin\"\ntitle = \"Skin\"\nicon = \"adjust\"\n\
                 [[tabs]]\nid = \"adjust\"\n\
-                [order]\nphotos = [\"collections\"]\nskin = [\"exposure\"]\nadjust = [\"tone_mapping\"]\n";
+                [order]\nphotos = [\"collections\"]\nskin = [\"exposure\"]\nadjust = [\"dynamic_range\"]\n";
     std::fs::write(folder.0.join("portraits.toml"), text).unwrap();
     let (workspace, warnings) = Workspace::open(Some(&folder.0), "portraits");
     assert!(warnings.is_empty(), "{warnings:?}");
@@ -894,7 +895,7 @@ fn a_person_s_own_workspace_opens_from_its_file() {
             "white_balance",
             "colour_calibration",
             "tones",
-            "tone_mapping",
+            "dynamic_range",
             "tone_equalizer"
         ]
     );

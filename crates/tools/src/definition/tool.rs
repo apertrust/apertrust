@@ -39,7 +39,7 @@ pub struct ToolDefinition {
     /// One untitled tab draws no tab strip ([`Self::strip`]).
     pub tabs: &'static [Tab],
     /// Rows outside every tab, shown whichever tab is open: these above the tab strip, as
-    /// Tone mapping's Method row (decision 142), or before a lone tab's rows.
+    /// Dynamic range's Method row (decision 142), or before a lone tab's rows.
     pub before: &'static [Row],
     /// And these after them.
     pub after: &'static [Row],
@@ -165,7 +165,7 @@ pub struct ProcessingDefinition {
     /// itself from the photo in one click, writing its controls as its own picker or wand
     /// would, over what is there, run from its header's wand and the Toolbar's Auto adjust
     /// through `Command::AutoAdjust`; none for a tool with none, every built-in tool's but
-    /// Exposure's, White balance's, Colour calibration's and Tone mapping's.
+    /// Exposure's, White balance's, Colour calibration's and Dynamic range's.
     /// [`Self::check`] holds a [`AutoAdjust::Pick`] to one of its `pickers`.
     pub auto_adjust: Option<AutoAdjust>,
     /// The tools whose auto adjust excludes its own (decision 143), as White balance and
@@ -275,7 +275,7 @@ pub struct ProcessingDefinition {
     /// Readouts), each a readout of one of its operations, its id unique: a client asks
     /// for it by the tool, while a row drawing it shows, and the session resolves it to the
     /// instance the tool's binding plans. [`crate::check::accept`] holds each to its
-    /// operation's manifest. The Tone equalizer's `mask_histogram` and Tone mapping's
+    /// operation's manifest. The Tone equalizer's `mask_histogram` and Dynamic range's
     /// `input_histogram`; none for every other tool.
     pub readouts: &'static [OperationReadout],
 }

@@ -50,7 +50,7 @@ use apertrust_engine::session::{
     Command, Entry, Note, Parked, StepSource, ToolState, ToolValues, tool_entry, tool_values,
 };
 use apertrust_library::presets::{self as files, Kind, PresetError, Stored};
-use apertrust_tools::processing::tone_mapping;
+use apertrust_tools::processing::dynamic_range;
 use apertrust_tools::{ProcessingDefinition, ProcessingTool, messages};
 use apertrust_ui::components::{Button, ButtonOrder, TextField};
 use apertrust_ui::i18n::Args;
@@ -216,7 +216,7 @@ pub fn matches(definition: &ProcessingDefinition, state: &ToolState, values: &To
 }
 
 /// `values`, a preset of `definition`'s, as applying it leaves the tool, `state` its values
-/// now: Tone mapping's preset sets its method and that method's controls, and each
+/// now: Dynamic range's preset sets its method and that method's controls, and each
 /// control of another method it holds nothing of keeps its value and mark, so each
 /// method keeps its own (decision 142). Any other tool's is `values` as they are.
 pub fn laid_on(
@@ -224,13 +224,13 @@ pub fn laid_on(
     state: Option<&ToolState>,
     mut values: ToolValues,
 ) -> ToolValues {
-    let Some(state) = state.filter(|_| definition.tool.id == tone_mapping::TONE_MAPPING) else {
+    let Some(state) = state.filter(|_| definition.tool.id == dynamic_range::DYNAMIC_RANGE) else {
         return values;
     };
-    let method = tone_mapping::chosen(values.choice(tone_mapping::METHOD));
+    let method = dynamic_range::chosen(values.choice(dynamic_range::METHOD));
     for control in &state.controls {
         let id = control.control;
-        if tone_mapping::of_method(id, method) || values.get(id).is_some() {
+        if dynamic_range::of_method(id, method) || values.get(id).is_some() {
             continue;
         }
         if control.value != control.default {
