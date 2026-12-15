@@ -123,3 +123,30 @@ fn unbind_refuses_a_value_no_control_holds() {
         })
     );
 }
+
+/// A number shown by a factor binds darktable's `value / factor`, and back gives the
+/// number that binds the stored value again, or where no f32 number does, the nearest,
+/// one f32 step off: every fraction from 0 to 1 in steps
+/// of 1e-4 as a percentage, and darktable's rotations from −0.4 to 0.4 rad in steps of
+/// 1e-4 rad in degrees.
+#[test]
+fn a_factor_s_number_comes_back_to_darktable_s_stored_value_or_one_step_off() {
+    const RAD_2_DEG: f32 = (180.0 / std::f64::consts::PI) as f32;
+    assert_eq!(stored(25.0, 100.0), 0.25);
+    assert_eq!(shown(0.25, 100.0), 25.0);
+    // 19 × 1e-4 in f32 is one no percentage reaches.
+    let unreached = 19.0 * 1e-4f32;
+    assert_ne!(stored(shown(unreached, 100.0), 100.0), unreached);
+    let mut off = Vec::new();
+    for (factor, from, count) in [(100.0, 0.0, 10_000), (RAD_2_DEG, -0.4, 8_000)] {
+        for at in 0..=count {
+            let value = from + at as f32 * 1e-4;
+            let back = stored(shown(value, factor), factor);
+            let steps = [value, value.next_up(), value.next_down()];
+            if !steps.contains(&back) {
+                off.push((factor, value, back));
+            }
+        }
+    }
+    assert!(off.is_empty(), "{off:?}");
+}
