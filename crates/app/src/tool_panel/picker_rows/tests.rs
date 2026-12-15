@@ -998,7 +998,7 @@ struct Balanced {
 /// Colour balance's section in `which` on its tab `tab`.
 fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
     let mut harness = harness()
-        .with_size(egui::vec2(400.0, 670.0))
+        .with_size(egui::vec2(400.0, 1150.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(
             |ui, balanced: &mut Balanced| {
@@ -1025,7 +1025,7 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
                         ..Head::default()
                     },
                     &panels,
-                    &|_: &str| GROUP_OPEN,
+                    &|group: &str| group == "tonal_ranges",
                     apertrust_ui::components::ShownAs::Sliders,
                     true,
                     None,
@@ -1046,9 +1046,10 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
 }
 
 /// Colour balance's six quads, darktable's: the four hues' on the Colour grading tab and
-/// the white point's and the contrast pivot's on the Zones tab, each named by its picker, its tooltip darktable's
-/// words alone, as an area picker's has no line on choosing an area; a press sends `On`
-/// with the keys held, Ctrl (Cmd on the Mac) for a hue's own colour.
+/// the white point's and the contrast pivot's in Tonal ranges, open under it, each named by
+/// its picker, its tooltip darktable's words alone, as an area picker's has no line on
+/// choosing an area; a press sends `On` with the keys held, Ctrl (Cmd on the Mac) for a
+/// hue's own colour. Fit white point, the wand on Tonal ranges' header, sends `Once`.
 #[test]
 fn colour_balance_draws_its_six_pickers_and_a_press_sends_on_with_the_keys() {
     let quads = |harness: &Harness<'_, Balanced>| {
@@ -1066,6 +1067,8 @@ fn colour_balance_draws_its_six_pickers_and_a_press_sends_on_with_the_keys() {
             "Shadows hue: pick from the photo",
             "Mid-tones hue: pick from the photo",
             "Highlights hue: pick from the photo",
+            "White point: pick from the photo",
+            "Contrast pivot: pick from the photo",
         ]
     );
     let quad = harness.get_by_role_and_label(Role::Button, "Global hue: pick from the photo");
@@ -1094,21 +1097,28 @@ fn colour_balance_draws_its_six_pickers_and_a_press_sends_on_with_the_keys() {
         harness.state().changes,
         [pressed("global_hue", false), pressed("mid_tones_hue", true)]
     );
-    let harness = balanced(Builtin::Dark, 2);
-    assert_eq!(
-        quads(&harness),
-        [
-            "White point: pick from the photo",
-            "Contrast pivot: pick from the photo",
-        ]
-    );
+    harness.state_mut().changes.clear();
     let quad = harness.get_by_role_and_label(Role::Button, "White point: pick from the photo");
     let tip = quad.accesskit_node().description().unwrap_or_default();
     assert_eq!(tip, "Pick colour from the photo");
+    // Fit white point is no quad: a wand on the group's header, a press of which reads the
+    // whole photo once.
+    let wand = harness.get_by_role_and_label(Role::Button, "Fit white point");
+    assert_eq!(wand.accesskit_node().toggled(), None);
+    wand.click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::Once {
+            tool: "colour_balance",
+            picker: "fit_white_point",
+            keys: PickKeys::default(),
+        }]
+    );
 }
 
-/// Colour balance's Colour grading tab with its four quads, Global hue's on, in each
-/// theme.
+/// Colour balance's Colour grading tab with its four quads and Tonal ranges under it, open,
+/// with its two quads and the wand on its header, Global hue's quad on, in each theme.
 #[test]
 fn colour_balance_s_pickers() {
     let mut results = egui_kittest::SnapshotResults::new();

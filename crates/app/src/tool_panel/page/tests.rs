@@ -64,6 +64,7 @@ fn every_collapsible_group_keeps_its_id() {
             ("ashift", "manual_perspective"),
             ("colour_balance", "by_tone"),
             ("colour_balance", "hue_shift_and_contrast"),
+            ("colour_balance", "tonal_ranges"),
             ("colour_calibration", "black_and_white"),
             ("colour_calibration", "blue"),
             ("colour_calibration", "brightness"),

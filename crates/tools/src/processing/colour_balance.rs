@@ -16,18 +16,21 @@
 
 //! Colour balance (`docs/tools/colour-balance.md`): darktable's color balance rgb as the
 //! user edits with it, a darktable tool with a page of Apertrust's own (decisions 131 and
-//! 138): three tabs, Master, Colour grading and Zones, in photographers' words.
+//! 138): two tabs, Master and Colour grading, and under both an options group, Tonal
+//! ranges, in photographers' words.
 //!
-//! - **Master:** Vibrance, Chroma, Saturation and Brightness; By tone, a collapsible group of the three grading sections, each for the
-//!   shadows, mid-tones and highlights; Hue shift and contrast, a collapsible group.
+//! - **Master:** Vibrance, Chroma, Saturation and Brightness; By tone, a collapsible group of
+//!   the three grading sections, each for the shadows, mid-tones and highlights; Hue shift
+//!   and contrast, a collapsible group.
 //! - **Colour grading:** the four wheels, Global, Shadows, Mid-tones and Highlights, shown as
 //!   colour wheels, the selected wheel's plain group under them, or as the four plain
 //!   groups of Luminance, Hue and Chroma sliders on darktable's tracks, Chroma's following
 //!   its Hue, by the Show as switch, opening in the wheels.
-//! - **Zones:** the saturation formula, darktable UCS by default and JzAzBz darktable's other
-//!   (decision 22); Tonal ranges, darktable's graph of the three zones' weights, then their
-//!   fall-offs and centre, each with its Show eye, the views `shadows`, `mid_tones` and
-//!   `highlights`; White and pivot, the white point and the contrast pivot.
+//! - **Tonal ranges:** an options group, last under both tabs and closed at first, with Fit
+//!   white point, a wand, on its header; the saturation formula, darktable UCS by default and
+//!   JzAzBz darktable's other (decision 22); darktable's graph of the three ranges' weights,
+//!   then their fall-offs and centre, each with its Show eye, the views `shadows`,
+//!   `mid_tones` and `highlights`; White and pivot, the white point and the contrast pivot.
 //!
 //! Each control is one `colorbalancergb` parameter, shown as darktable's slider shows it:
 //! its percentages as percentages, so the binding divides them by 100, and its degrees
@@ -41,7 +44,8 @@
 //! Contrast pivot: a wheel's hue and chroma from an area, the opposite hue unless Ctrl is
 //! held, the white point from its maximum's luminance and the contrast pivot from its
 //! mean's ([`ColourBalance::pick`]). A seventh, Fit white point, is White point's picker
-//! declared one-shot, read over the whole photo (decision 138).
+//! declared one-shot, read over the whole photo, a wand on Tonal ranges' header (decision
+//! 138).
 
 use apertrust_color::colour_balance::conventional_hue;
 use apertrust_color::{WorkingProfile, XYZ_D50_TO_D65_CAT16, apply, xyz_to_ych, ych_hue};
@@ -49,8 +53,8 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, CursorDef, CursorGroup, End, Face, Group, GroupKind,
-    LineStart, MenuEntry, MenuItem, OpensIn, Picker, PickerKind, Place, ProcessingDefinition,
+    ButtonIcon, ChoiceStyle, Control, ControlKind, CursorDef, CursorGroup, End, Face, Group,
+    GroupKind, MenuEntry, MenuItem, OpensIn, Picker, PickerKind, Place, ProcessingDefinition,
     Reset, Row, SHOW_AS_SLIDERS, Section, ShowAsTab, Slider, Space, Surface, Tab, ToolCursor,
     ToolDefinition, Track, Unit, ViewEnd, Widget,
 };
@@ -288,7 +292,7 @@ const FIT_WHITE_POINT: &str = "fit_white_point";
 /// darktable's pickers (`DT_COLOR_PICKER_AREA`, each on a slider): a wheel's hue and
 /// chroma from the area, the opposite hue unless Ctrl is held, and the white point from
 /// its maximum's luminance and the contrast pivot from its mean's; then Fit white point,
-/// the white point's declared one-shot, its button a text.
+/// the white point's declared one-shot, its button a wand on the Tonal ranges group's header.
 static PICKERS: [Picker; 7] = [
     picker("global_hue", &["global_hue", "global_chroma"]),
     picker("shadows_hue", &["shadows_hue", "shadows_chroma"]),
@@ -297,7 +301,7 @@ static PICKERS: [Picker; 7] = [
     picker("white_point", &["white_point"]),
     picker("contrast_pivot", &["contrast_pivot"]),
     Picker {
-        once: Some(Face::Text),
+        once: Some(Face::Icon(ButtonIcon::Wand)),
         icon: None,
         ..picker(FIT_WHITE_POINT, &["white_point"])
     },
@@ -348,7 +352,7 @@ const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
 /// A wheel's hue picker's cursor (decision 104; `docs/cursors.md`), named for its picker
 /// and placed `order` in Pick: the picker's second door, which turns it on as its quad
 /// does. No key, as darktable's pickers have none. The four share one icon; the
-/// white point's and the contrast pivot's, on the Zones tab, get no cursor.
+/// white point's and the contrast pivot's, in Tonal ranges, get no cursor.
 const fn hue_cursor(picker: &'static str, order: u16) -> ToolCursor {
     ToolCursor {
         cursor: CursorDef {
@@ -392,12 +396,6 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             Tab {
                 id: Some("master"),
                 rows: &[
-                    // First, since Saturation and Brightness depend on the white point.
-                    Row::Line {
-                        start: LineStart::None,
-                        readouts: &[],
-                        end: &[End::Picker(FIT_WHITE_POINT)],
-                    },
                     Row::soft_slider("vibrance", -50.0, 50.0),
                     Row::soft_slider("chroma", -50.0, 50.0),
                     Row::slider("saturation"),
@@ -503,51 +501,46 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     }),
                 ],
             },
-            // Which tones each range covers, an occasional set-up: the tool works at its
-            // defaults.
-            Tab {
-                id: Some("zones"),
-                rows: &[
-                    Row::Choice {
-                        control: FORMULA,
-                        style: ChoiceStyle::List,
-                        end: &[],
-                    },
-                    Row::Group(Group {
-                        id: "tonal_ranges",
-                        kind: GroupKind::Plain,
-                        // darktable's graph of the three ranges first, over the three
-                        // rows that set them.
-                        rows: &[
-                            Row::Custom {
-                                widget: Widget::TonalRanges,
-                                controls: &[
-                                    "shadows_fall_off",
-                                    "mid_tones_centre",
-                                    "highlights_fall_off",
-                                ],
-                            },
-                            // Each with its eye, darktable's show-mask quad.
-                            shown_row("shadows_fall_off", SHOW_SHADOWS),
-                            shown_row("mid_tones_centre", SHOW_MID_TONES),
-                            shown_row("highlights_fall_off", SHOW_HIGHLIGHTS),
-                        ],
-                        ..Group::NONE
-                    }),
-                    Row::Group(Group {
-                        id: "white_and_pivot",
-                        kind: GroupKind::Plain,
-                        rows: &[
-                            picker_row("white_point", (-2.0, 2.0)),
-                            picker_row("contrast_pivot", (10.0, 50.0)),
-                        ],
-                        ..Group::NONE
-                    }),
-                ],
-            },
         ],
         before: &[],
-        after: &[],
+        // The tool's own set-up rather than an edit (decision 100): which tones each range
+        // covers, how saturation is told, where white and the pivot sit, an options group,
+        // last under both tabs and closed at first, as the tool works at its defaults. Fit
+        // white point, a wand, is on its header, so it works with the group closed.
+        after: &[Row::Group(Group {
+            id: "tonal_ranges",
+            kind: GroupKind::Options,
+            rows: &[
+                Row::Choice {
+                    control: FORMULA,
+                    style: ChoiceStyle::List,
+                    end: &[],
+                },
+                // darktable's graph of the three ranges first, over the three rows that set
+                // them, each with its eye, darktable's show-mask quad.
+                Row::Custom {
+                    widget: Widget::TonalRanges,
+                    controls: &[
+                        "shadows_fall_off",
+                        "mid_tones_centre",
+                        "highlights_fall_off",
+                    ],
+                },
+                shown_row("shadows_fall_off", SHOW_SHADOWS),
+                shown_row("mid_tones_centre", SHOW_MID_TONES),
+                shown_row("highlights_fall_off", SHOW_HIGHLIGHTS),
+                Row::Group(Group {
+                    id: "white_and_pivot",
+                    kind: GroupKind::Plain,
+                    rows: &[
+                        picker_row("white_point", (-2.0, 2.0)),
+                        picker_row("contrast_pivot", (10.0, 50.0)),
+                    ],
+                    ..Group::NONE
+                }),
+            ],
+            ends: &[End::Picker(FIT_WHITE_POINT)],
+        })],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

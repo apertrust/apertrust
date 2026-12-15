@@ -284,10 +284,10 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         (
             "colour_balance",
-            "pickers slider slider slider slider group group slider slider slider group slider \
+            "slider slider slider slider group group slider slider slider group slider \
              slider slider group slider slider slider group slider slider custom group slider \
              slider+picker slider group slider slider+picker slider group slider \
-             slider+picker slider group slider slider+picker slider choice group custom \
+             slider+picker slider group slider slider+picker slider group choice custom \
              slider slider slider group slider+picker slider+picker",
         ),
         (
@@ -374,7 +374,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
 /// readout row, AgX's Auto tune levels' on its line of pickers; Exposure's and Colour
 /// calibration's reference pickers are on their reference rows (decision 88), White
 /// balance's at the end of Light, its ◎ (decision 27), and Colour balance's Fit white
-/// point, White point's declared one-shot, on a line of its own (decision 138). Curves'
+/// point, White point's declared one-shot, on Tonal ranges' header (decision 138). Curves'
 /// Point and Area, the two modes of darktable's show colour picker, are on the line under
 /// its curve (decision 105).
 #[test]

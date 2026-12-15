@@ -127,14 +127,21 @@ const MASTER: [&str; 15] = [
     "contrast",
 ];
 
+/// Tonal ranges, the options group last under both tabs (decision 138).
+fn tonal_ranges() -> &'static Group {
+    let [Row::Group(group)] = DEFINITION.tool.after else {
+        panic!("Tonal ranges is the one row after the tabs");
+    };
+    group
+}
+
 #[test]
-fn the_page_is_three_tabs_each_control_in_one_row_in_the_page_s_order() {
+fn the_page_is_two_tabs_and_tonal_ranges_each_control_in_one_row_in_the_page_s_order() {
     let tabs: Vec<_> = DEFINITION.tool.tabs.iter().map(|tab| tab.id).collect();
-    assert_eq!(
-        tabs,
-        [Some("master"), Some("colour_grading"), Some("zones")]
-    );
-    let [master, grading, zones] = [0, 1, 2].map(|i| shown(DEFINITION.tool.tabs[i].rows));
+    assert_eq!(tabs, [Some("master"), Some("colour_grading")]);
+    assert!(DEFINITION.tool.before.is_empty());
+    let [master, grading] = [0, 1].map(|i| shown(DEFINITION.tool.tabs[i].rows));
+    let zones = shown(tonal_ranges().rows);
     assert_eq!(master, MASTER);
     // The wheels in tone order, each Luminance, Hue and Chroma.
     let wheels = ["global", "shadows", "mid_tones", "highlights"]
@@ -173,7 +180,7 @@ fn colour_grading_opens_in_the_wheels_over_its_four_groups() {
         }]
     );
     assert!(DEFINITION.shows_as("colour_grading"));
-    assert!(!DEFINITION.shows_as("master") && !DEFINITION.shows_as("zones"));
+    assert!(!DEFINITION.shows_as("master"));
     assert!(!DEFINITION.opens_in_sliders());
     let grading = DEFINITION.tool.tabs[1].rows;
     let [
@@ -200,32 +207,31 @@ fn colour_grading_opens_in_the_wheels_over_its_four_groups() {
     assert_eq!(menus, [MenuEntry::Action(SHOW_AS_SLIDERS)]);
 }
 
-/// Tonal ranges opens with the graph, then its three rows, each ending in its eye, the
-/// operation's view of its range (decision 138), none of them a control.
+/// Tonal ranges holds the saturation formula, then the graph, then its three rows, each
+/// ending in its eye, the operation's view of its range (decision 138), none of them a
+/// control, and White and pivot.
 #[test]
-fn tonal_ranges_opens_with_the_graph_of_its_three_rows_each_with_its_eye() {
-    let zones = DEFINITION.tool.tabs[2].rows;
-    let tonal = zones.iter().find_map(|row| match row {
-        Row::Group(group) if group.id == "tonal_ranges" => Some(group.rows),
-        _ => None,
-    });
+fn tonal_ranges_holds_the_formula_the_graph_of_its_three_rows_each_with_its_eye_and_the_white_and_pivot()
+ {
     let three = [
         "shadows_fall_off",
         "mid_tones_centre",
         "highlights_fall_off",
     ];
-    let Some(
-        [
-            Row::Custom {
-                widget: Widget::TonalRanges,
-                controls,
-            },
-            rows @ ..,
-        ],
-    ) = tonal
+    let [
+        Row::Choice { control, .. },
+        Row::Custom {
+            widget: Widget::TonalRanges,
+            controls,
+        },
+        rows @ ..,
+        Row::Group(white_and_pivot),
+    ] = tonal_ranges().rows
     else {
-        panic!("Tonal ranges opens with no graph");
+        panic!("Tonal ranges holds no formula, graph and White and pivot");
     };
+    assert_eq!(*control, FORMULA);
+    assert_eq!(white_and_pivot.id, "white_and_pivot");
     assert_eq!(*controls, three);
     let sliders: Vec<(&str, Option<End>)> = (rows.iter())
         .map(|row| match row {
@@ -281,15 +287,20 @@ fn by_tone_and_hue_shift_and_contrast_are_collapsible_groups_the_rest_plain() {
             ("hue_shift_and_contrast", GroupKind::Collapsible, vec![]),
         ]
     );
-    let plain = |tab: usize| -> Vec<&str> {
-        let found = groups(DEFINITION.tool.tabs[tab].rows);
-        assert!(found.iter().all(|(_, kind, _)| *kind == GroupKind::Plain));
-        found.iter().map(|(id, ..)| *id).collect()
-    };
-    assert_eq!(plain(1), ["global", "shadows", "mid_tones", "highlights"]);
-    assert_eq!(plain(2), ["tonal_ranges", "white_and_pivot"]);
+    let found = groups(DEFINITION.tool.tabs[1].rows);
+    assert!(found.iter().all(|(_, kind, _)| *kind == GroupKind::Plain));
+    let ids: Vec<&str> = found.iter().map(|(id, ..)| *id).collect();
+    assert_eq!(ids, ["global", "shadows", "mid_tones", "highlights"]);
+    // Tonal ranges, an options group last under both tabs, the only group of its id, holds
+    // White and pivot as its one plain group.
+    assert_eq!(
+        groups(DEFINITION.tool.after),
+        [("tonal_ranges", GroupKind::Options, vec!["white_and_pivot"])]
+    );
+    let mut in_tabs = DEFINITION.tool.tabs.iter().flat_map(|tab| groups(tab.rows));
+    assert!(!in_tabs.any(|(id, ..)| id == "tonal_ranges"));
     // Each By tone group holds its range's three rows, Shadows, Mid-tones, Highlights.
-    let Row::Group(by_tone) = &DEFINITION.tool.tabs[0].rows[5] else {
+    let Row::Group(by_tone) = &DEFINITION.tool.tabs[0].rows[4] else {
         panic!("By tone follows Brightness");
     };
     for (group, kind) in by_tone
@@ -446,38 +457,46 @@ fn its_pickers_are_darktable_s() {
         area("white_point", "white_point", &["white_point"]),
         area("contrast_pivot", "contrast_pivot", &["contrast_pivot"]),
     ];
-    // Then Fit white point, of Apertrust's page, on a line of its own.
+    // Then Fit white point, of Apertrust's page, on Tonal ranges' header.
     let fit = area(FIT_WHITE_POINT, "", &["white_point"]);
     let pickers = crate::testing::pickers_on_sliders(&DEFINITION);
     assert_eq!(pickers[..6], darktable);
     assert_eq!(pickers[6..], [fit]);
 }
 
-/// Fit white point is White point's picker declared one-shot, a text button alone on
-/// Master's first line, with no cursor (decision 138; `docs/tools/colour-balance.md`, Fit
-/// white point).
+/// Fit white point is White point's picker declared one-shot, a wand on Tonal ranges'
+/// header, with no cursor (decision 138; `docs/tools/colour-balance.md`, Fit white point).
 #[test]
-fn fit_white_point_is_white_point_s_picker_declared_one_shot_first_on_master() {
+fn fit_white_point_is_white_point_s_picker_declared_one_shot_a_wand_on_tonal_ranges() {
     let white_point = DEFINITION.picker("white_point").unwrap();
     let fit = DEFINITION.picker(FIT_WHITE_POINT).unwrap();
     assert_eq!(white_point.once, None);
-    assert_eq!(fit.once, Some(Face::Text));
+    let wand = Face::Icon(ButtonIcon::Wand);
+    assert_eq!(fit.once, Some(wand));
     assert_eq!(
         *fit,
         Picker {
             id: FIT_WHITE_POINT,
-            once: Some(Face::Text),
+            once: Some(wand),
             icon: None,
             ..*white_point
         }
     );
     assert!(matches!(
-        DEFINITION.tool.tabs[0].rows[0],
-        Row::Line {
-            start: LineStart::None,
-            readouts: &[],
-            end: [End::Picker(FIT_WHITE_POINT)],
+        tonal_ranges(),
+        Group {
+            kind: GroupKind::Options,
+            ends: [End::Picker(FIT_WHITE_POINT)],
+            ..
         }
+    ));
+    // Master's top is Vibrance now, with no line before it.
+    assert!(matches!(
+        DEFINITION.tool.tabs[0].rows[0],
+        Row::Slider(Slider {
+            control: "vibrance",
+            ..
+        })
     ));
     assert!(
         DEFINITION
