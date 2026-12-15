@@ -4,7 +4,8 @@ Source: darktable (the reference release, commit 20891f6c6f), `src/iop/sigmoid.c
 
 Status: **ported.**
 
-- **Where:** the kernel is `slang/sigmoid.slang` in `crates/op/sigmoid`, its setup `src/setup.rs`, its manifest and schema `src/lib.rs`.
+- **Where:** the kernel is `slang/sigmoid.slang` in `crates/op/sigmoid`, its setup `src/setup.rs`, its manifest and schema `src/lib.rs`. The curve's fit and evaluation are `apertrust-color`'s `sigmoid_curve`, which Tone mapping's Sigmoid strip draws too (decision 125).
+- **Its readout:** `sigmoid_input_histogram`, Apertrust's own, what the curve reads counted on the strip's axis, for the strip's photo's light (decision 19; [engine.md](../engine.md#readouts)), a pass beside `main` that changes no render.
 - **What:** every setting of params version 3: both colour processings (per channel, darktable's default, and RGB ratio), the hue preservation and the primaries section with all five base primaries, so `prepare` returns `NotPorted` for nothing. Where darktable's f32 curve breaks down at the ranges' corners, the kernel renders its breakdown.
 - **In the pipeline:** in `OPERATIONS` at darktable's v5.0 place, working space 45.3, with `default_enabled` off. It is planned while an edit chooses it as its tone mapper on Tone mapping's Method row, `agx` then left out (decisions 33 and 142).
 - **Its tool:** the Sigmoid method of Tone mapping, its page of Apertrust's own (decision 146; [tools/sigmoid.md](../tools/sigmoid.md)): its controls, page, mapping table, binding and darktable's presets built and tested, chosen on Tone mapping's Method row.
@@ -73,7 +74,7 @@ In the first pass it is the Sigmoid method of Tone mapping, the one tool over th
 | `default_enabled` | false |
 | `provenance` | darktable, commit 20891f6c6f; `src/iop/sigmoid.c`, `data/kernels/sigmoid.cl` (the shared helpers are AgX's port, in `apertrust-color`) |
 
-`prepare` gives one per-pixel pass of `main`, with the 192-byte `SigmoidParams` (`PARAMS_SIZE`) and no tables. The kernel reads the colour processing from the uniform and takes one path or the other, as darktable's `process` does. It ignores the image context: nothing in `commit_params` reads the image.
+`prepare` gives one per-pixel pass of `main`, with the 208-byte `SigmoidParams` (`PARAMS_SIZE`), its last 16 bytes the strip's readout's, zero in `main`'s pass, and no tables. The kernel reads the colour processing from the uniform and takes one path or the other, as darktable's `process` does. It ignores the image context: nothing in `commit_params` reads the image.
 
 ## Parameters
 
@@ -360,7 +361,7 @@ Other non-smooth spots, where finite differences straddle a kink and per-pixel g
 - **Tolerance:** `Tolerance::DARKTABLE`.
 - **Unit tests** (`crates/op/sigmoid`):
   - the schema is version 3's fourteen fields in order with darktable's defaults; every parameter reaches its own field and round-trips through `values`; the choices round-trip;
-  - `prepare` gives one per-pixel pass of the setup's 192 bytes;
+  - `prepare` gives one per-pixel pass of the setup's 208 bytes, the readout's last 20 zeros, and its readout's pass beside it, whose uniforms move only with what it reads;
   - the fit's constants are the build's; the fit at test 0097's settings is the build's staircase value, 0.5% under the exact one;
   - at the presets' and moderate settings the curve meets its targets and rises, and its log-domain form equals darktable's within 2e-5;
   - the coefficients and the film limits are finite at every corner of the ranges; the film limits are `powf`'s own;
