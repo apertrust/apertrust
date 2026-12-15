@@ -6,7 +6,8 @@ Status: **ported.**
 
 - **Where:** the kernel is `slang/sigmoid.slang` in `crates/op/sigmoid`, its setup `src/setup.rs`, its manifest and schema `src/lib.rs`.
 - **What:** every setting of params version 3: both colour processings (per channel, darktable's default, and RGB ratio), the hue preservation and the primaries section with all five base primaries, so `prepare` returns `NotPorted` for nothing. Where darktable's f32 curve breaks down at the ranges' corners, the kernel renders its breakdown.
-- **In the pipeline:** in `OPERATIONS` at darktable's v5.0 place, working space 45.3, with `default_enabled` off. Nothing plans it until an edit can choose it as its tone mapper (decision 33), planned with the Sigmoid method of Tone mapping (decision 142).
+- **In the pipeline:** in `OPERATIONS` at darktable's v5.0 place, working space 45.3, with `default_enabled` off. It is planned while an edit chooses it as its tone mapper on Tone mapping's Method row, `agx` then left out (decisions 33 and 142).
+- **Its tool:** the Sigmoid method of Tone mapping, its page of Apertrust's own (decision 146; [tools/sigmoid.md](../tools/sigmoid.md)): its controls, page, mapping table, binding and darktable's presets built and tested, chosen on Tone mapping's Method row.
 - **Checks:** the five golden cases pass, and the gradient check passes on every case and on the synthetic sweep (Gradients). Checked on the Apple M4 and the AMD Radeon 780M, the 780M's means larger, still inside the tolerance (below).
 
 Golden results, Apple M4:
@@ -294,13 +295,9 @@ None that change results. `sigmoid.cl` computes the per-channel curve on a `floa
 
 ## Tool binding notes
 
-In the first pass (decisions 2 and 29) the Sigmoid method's page of Tone mapping is darktable's (`docs/tools/README.md`, Tone mappers): no content tabs. Its controls, in darktable's `gui_init` order and under its labels, their ids under the prefix `sigmoid_` (decision 142):
+The Sigmoid method of Tone mapping has a page of Apertrust's own (decision 146; [tools/sigmoid.md](../tools/sigmoid.md)): one page with no tabs, Contrast, Contrast balance (skew), Bright colours (color processing: Fade to white, per channel, or Keep colour, RGB ratio) and Keep hues (preserve hue), then the closed groups Per colour (darktable's primaries: each primary's fade and hue shift, its attenuation and rotation, Restore, its recover purity, and Base primaries last) and Output (darktable's display luminance: Output white and Output black, its targets). Keep hues and Per colour show with Fade to white alone, as darktable's `gui_changed` shows them. Its ids are under the prefix `sigmoid_` (decisions 136 and 142).
 
-- On the page: Contrast (`middle_grey_contrast`, soft range 0.7 to 3, three digits), Skew (`contrast_skewness`), Colour processing (per channel, RGB ratio), Preserve hue (`hue_preservation`, as %, shown only for per channel).
-- **Primaries**, a collapsible group shown only for per channel: Base primaries (the five), red, green and blue attenuation (`*_inset` shown as %, factor 100, soft range 0 to 50%, one digit) and rotation (`*_rotation` shown in degrees, factor 180/π, one digit), Recover purity (`purity`, %, no digits).
-- **Display luminance**, a collapsible group: Target black (`display_black_target`, %, soft range 0 to 1%, four digits), Target white (`display_white_target`, %, soft range 50 to 100%).
-
-The tool stores darktable's values and units (radians, fractions, percentages as darktable stores each); the degrees and percentages are display factors, exact changes of unit.
+Each control is one parameter, shown as darktable's slider shows it: the fades and Restore as percentages, factor 100, the hue shifts in degrees, factor 180/π, the rest as darktable stores them. darktable's ranges, soft ranges, digits and defaults are the controls' ([tools/sigmoid.md](../tools/sigmoid.md#sliders-against-darktable)).
 
 **Presets** (`init_presets`), each with the targets at 100% and 0.0152%:
 
@@ -316,7 +313,7 @@ The scene-referred default is darktable's auto-applied preset in its sigmoid wor
 
 Green and blue rotations turned opposite each other (green −21.97° and blue +21.97° over Display P3, ∓19.42° over sRGB, or any pair as far apart) black the per-channel image out (Precision; darktable shows values far outside the display there), and close to it colours are boosted without bound. Of the sliders' values (tenths of a degree) none reaches it, and the nearest give matrix entries of about 1e3. The defaults, rotations 0, are far from it, and Rec2020, the working profile and Adobe RGB never reach it.
 
-The operation at its defaults is no identity; as a tone mapper it needs none. At most one tone mapper runs on the background, the one the edit chooses, on every raw and on another image once its tool is touched (decisions 33 and 111), and the tool at its defaults is darktable's scene-referred default. An edit choosing it is planned with Tone mapping's Sigmoid method (decision 142).
+The operation at its defaults is no identity; as a tone mapper it needs none. At most one tone mapper runs on the background, the one the edit chooses, on every raw and on another image once its tool is touched (decisions 33 and 111), and the tool at its defaults is darktable's scene-referred default. An edit chooses it on Tone mapping's Method row (decisions 142 and 146).
 
 ## Gradients
 

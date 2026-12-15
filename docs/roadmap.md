@@ -405,7 +405,11 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [x] Haze removal, Primaries and Soften (built ahead of this phase).
 - [ ] Local contrast and Bloom (their processing is ported).
 - [ ] RGB levels as a tool, and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13); Curves built, its pickers and readout built, histogram planned.
-- [ ] Sigmoid and Filmic as Tone mapping's methods, one per edit (their processing is ported; decisions 33 and 142).
+- [ ] Sigmoid and Filmic as Tone mapping's methods, one per edit (their processing is ported; decisions 33 and 142):
+  - [x] Sigmoid's page of Apertrust's own (decision 146; [tools/sigmoid.md](tools/sigmoid.md)): its controls, one page with Per colour and Output closed, its mapping table, binding and `unbind`, its tracks, its words in the four languages, and darktable's four presets held to darktable's parameters.
+  - [x] Switching (decision 142, step 3), Sigmoid joining Tone mapping: its Method segment, its page shown while chosen, `sigmoid` planned and `agx` left out, its presets' files under its heading, its frame tests and its rendered rows.
+  - [ ] Sigmoid's read-only strip.
+  - [ ] Filmic.
 - [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop.
 - [ ] Diffuse or sharpen, and sharpen.
 - [ ] Presets and styles, as `.appreset` and `.apstyle` files (decision 106):
