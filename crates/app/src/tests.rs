@@ -76,8 +76,8 @@ use benches::{
     opened_on, oriented, photo_at, photo_rect, photo_values, picker_commands, pointer, pointer_at,
     press, press_action, press_close_button, press_in_frame, processing, quick_bench, revealed,
     revealed_with, right_click_at, run_frame, scopes_sent, set_in, set_in_settings, share,
-    show_toolbar, shown_id, spot_on, start_export, stopped, tell_empty_metadata, thumbnail,
-    title_typed, titles, told, told_marks, told_on, toolbar, tools_opened, tools_panel,
+    show_toolbar, shown_id, spot_on, start_export, stopped, strip_curve, tell_empty_metadata,
+    thumbnail, title_typed, titles, told, told_marks, told_on, toolbar, tools_opened, tools_panel,
     tools_panel_in, turned, type_title, viewed_only, well, with_alerts, with_drawn_alerts,
     zoomed_shell, zoomed_to,
 };

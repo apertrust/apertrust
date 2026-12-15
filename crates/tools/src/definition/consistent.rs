@@ -272,15 +272,15 @@ impl ProcessingDefinition {
             {
                 return Err(DefinitionError::Widget(Widget::TonalRanges));
             }
-            // AgX's strip draws what its tool gives from all its values (decision 141), so
-            // it names no control.
+            // AgX's and Sigmoid's strips draw what their tool gives from all its values
+            // (decisions 141 and 146), so they name no control.
             if let Row::Custom {
-                widget: Widget::AgxCurve,
+                widget: widget @ (Widget::AgxCurve | Widget::SigmoidCurve),
                 controls,
             } = row
                 && !controls.is_empty()
             {
-                return Err(DefinitionError::Widget(Widget::AgxCurve));
+                return Err(DefinitionError::Widget(*widget));
             }
             // The colour wheels edit four wheels' Luminance, Hue and Chroma (decision 138).
             if let Row::Custom {

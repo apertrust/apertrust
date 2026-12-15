@@ -932,6 +932,16 @@ impl ProcessingTool for ToneMapping {
         })
     }
 
+    /// What the strip on Sigmoid's page draws ([`sigmoid::strip`]): the curve the operation
+    /// renders from the values shown. None while the method is AgX, whose page has no such
+    /// strip.
+    fn grey_strip(&self, values: &Controls) -> Option<Box<dyn Fn(f32) -> f32>> {
+        match chosen(Some(values.choice(METHOD))) {
+            SIGMOID => Some(Box::new(sigmoid::strip(values))),
+            _ => None,
+        }
+    }
+
     /// darktable's warning quads on Toe power and Shoulder power (`agx.c:1727-1735`):
     /// **`agx_shadow_roll_off`** while the toe, **`agx_highlight_roll_off`** while the
     /// shoulder, has lost its S shape and the power fallback takes over, darktable's

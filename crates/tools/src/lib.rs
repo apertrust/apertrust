@@ -320,6 +320,15 @@ pub trait ProcessingTool: Send + Sync {
         None
     }
 
+    /// What the read-only strip of [`Widget::SigmoidCurve`] draws while the tool's controls
+    /// hold `values`: the curve the operation renders, its inputs from 0 at the left of
+    /// [`apertrust_color::sigmoid_curve::STRIP_EV`] to 1 at its right, its outputs
+    /// display-encoded, 0 to 1 up to the display's white. `None`, as provided, for a tool
+    /// with no such strip.
+    fn grey_strip(&self, _values: &Controls) -> Option<Box<dyn Fn(f32) -> f32>> {
+        None
+    }
+
     /// The width σ, in its input's units, of the Gaussians the curve [`Self::curve`] gives
     /// for `control` is a sum of, while the tool's controls hold `values`: how far a drag
     /// on a band graph reaches, as darktable's tone equalizer moves the bands around the

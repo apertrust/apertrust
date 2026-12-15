@@ -172,6 +172,7 @@ fn a_utility_has_no_action_row_yet_and_no_processing_tool_s_widget() {
         Widget::ZonesHistogram,
         Widget::TonalRanges,
         Widget::AgxCurve,
+        Widget::SigmoidCurve,
         Widget::HueCurve,
         Widget::Swatches,
     ] {

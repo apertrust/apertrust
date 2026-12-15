@@ -19,8 +19,9 @@
 //! equalizer's curves (`Widget::HueCurve`), each drawn through the curve the tool says the
 //! operation renders, the tool's code guarded on the UI thread; and darktable's read-only
 //! graph of color balance rgb's zones (`Widget::TonalRanges`), from its tool's values alone,
-//! and AgX's strip of its tone curve (`Widget::AgxCurve`), from its tool's values with the
-//! histogram of its readout behind it.
+//! AgX's strip of its tone curve (`Widget::AgxCurve`), from its tool's values with the
+//! histogram of its readout behind it, and Sigmoid's (`Widget::SigmoidCurve`), from its
+//! tool's values.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -33,7 +34,7 @@ use apertrust_tools::{
 };
 use apertrust_ui::components::{
     AgxCurve, Curve, CurveAction, CurveEnd, Equalizer, EqualizerAction, HueCurve, HueCurveAction,
-    MaskHistogram, TonalRanges, Wheel, ZonesStrip,
+    MaskHistogram, SigmoidCurve, TonalRanges, Wheel, ZonesStrip,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Tip as _, Translator};
@@ -325,8 +326,8 @@ pub(super) fn tonal_ranges_row(
     TonalRanges::new(&name, [s, m, h], zones.fulcrum).show(ui);
 }
 
-/// How many points AgX's strip samples the curve at: darktable's 200 steps and one.
-const AGX_CURVE_SAMPLES: usize = 201;
+/// How many points the strips sample their curve at: darktable's 200 steps of AgX's and one.
+const STRIP_SAMPLES: usize = 201;
 
 /// AgX's strip of its tone curve (`Widget::AgxCurve`): the curve the operation renders and
 /// the marks on it, from the tool's values shown, a change pending included, so a drag
@@ -343,8 +344,8 @@ pub(super) fn agx_curve_row(
     let values = pending::values(state);
     let Ok(Some((strip, samples))) = catch_unwind(AssertUnwindSafe(|| {
         let strip = tool.curve_strip(&values)?;
-        let samples: Vec<f32> = (0..AGX_CURVE_SAMPLES)
-            .map(|k| (strip.curve)(k as f32 / (AGX_CURVE_SAMPLES - 1) as f32))
+        let samples: Vec<f32> = (0..STRIP_SAMPLES)
+            .map(|k| (strip.curve)(k as f32 / (STRIP_SAMPLES - 1) as f32))
             .collect();
         Some((strip, samples))
     })) else {
@@ -371,6 +372,38 @@ pub(super) fn agx_curve_row(
         curve = curve.histogram(bins, histogram.range);
     }
     curve.show(ui).tip(words.text("agx-curve-tip"));
+}
+
+/// Sigmoid's strip of its tone curve (`Widget::SigmoidCurve`): the curve the operation
+/// renders over [`STRIP_EV`](apertrust_color::sigmoid_curve::STRIP_EV) around middle grey,
+/// from the tool's values shown, a change pending included, so a drag redraws it at once,
+/// the tool's code guarded on the UI thread, sampled as AgX's. Read only; its tooltip says
+/// what it shows.
+pub(super) fn sigmoid_curve_row(
+    ui: &mut egui::Ui,
+    words: &Translator,
+    tool: &dyn ProcessingTool,
+    state: &ToolState,
+) {
+    let values = pending::values(state);
+    let Ok(Some(samples)) = catch_unwind(AssertUnwindSafe(|| {
+        let curve = tool.grey_strip(&values)?;
+        let samples: Vec<f32> = (0..STRIP_SAMPLES)
+            .map(|k| curve(k as f32 / (STRIP_SAMPLES - 1) as f32))
+            .collect();
+        Some(samples)
+    })) else {
+        return;
+    };
+    let mut args = Args::new();
+    args.set(
+        "tool",
+        words.text(&messages::title(tool.definition().tool.id)),
+    );
+    let name = words.text_with("sigmoid-curve-name", Some(&args));
+    SigmoidCurve::new(&name, &samples)
+        .show(ui)
+        .tip(words.text("sigmoid-curve-tip"));
 }
 
 /// A readout's histogram as the graphs draw it: its first channel's counts, its range,

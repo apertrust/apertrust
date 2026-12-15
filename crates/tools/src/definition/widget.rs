@@ -156,6 +156,11 @@ pub enum Widget {
     /// (`_agx_draw_curve`, `agx.c`). It names no control: the tool gives what it draws
     /// ([`crate::ProcessingTool::curve_strip`]) from all its values, and it edits none.
     AgxCurve,
+    /// Sigmoid's read-only strip (decision 146): the tone curve as the operation renders it
+    /// over −10 to +8 EV around middle grey, middle grey marked with a dashed line. It
+    /// names no control: the tool gives the curve ([`crate::ProcessingTool::grey_strip`])
+    /// from all its values, and it edits none. darktable draws no graph for sigmoid.
+    SigmoidCurve,
     /// darktable's colour equalizer graph: its controls are a curve's nodes, numbers
     /// evenly spaced around the hue circle, red first; it draws them over their range,
     /// the tool's curve through them ([`crate::ProcessingTool::curve`] of the first) from
@@ -249,6 +254,7 @@ impl Widget {
             | Widget::ZonesHistogram
             | Widget::TonalRanges
             | Widget::AgxCurve
+            | Widget::SigmoidCurve
             | Widget::HueCurve
             | Widget::Swatches => false,
         }

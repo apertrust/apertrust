@@ -34,6 +34,10 @@
 /// darktable `MIDDLE_GREY`: the grey the curve keeps, in the scene and on the display.
 pub const MIDDLE_GREY: f32 = 0.1845;
 
+/// The span of Tone mapping's Sigmoid strip in EV from middle grey, its left to its right:
+/// the scene's light its curve is drawn over.
+pub const STRIP_EV: [f32; 2] = [-8.0, 8.0];
+
 /// The settings the curve depends on: darktable params version 3's curve fields, under
 /// their names, the targets percentages as darktable stores them.
 #[derive(Debug, Clone, Copy, PartialEq)]

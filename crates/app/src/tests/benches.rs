@@ -415,6 +415,20 @@ pub(super) fn set_in(values: &mut Values, tool: &str, id: &str, value: ControlVa
     state.edited = true;
 }
 
+/// The points of the longest curve painted inside the strip screen readers call `label`:
+/// a tone mapper's curve, 201 samples.
+pub(super) fn strip_curve(harness: &Harness<'_, Bench>, label: &str) -> Option<Vec<egui::Pos2>> {
+    let strip = harness.get_by_label(label).rect().expand(1.0);
+    (harness.output().shapes.iter())
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Path(path) if strip.contains_rect(path.visual_bounding_rect()) => {
+                Some(path.points.clone())
+            }
+            _ => None,
+        })
+        .max_by_key(Vec::len)
+}
+
 /// How far apart two rectangles' corners are, the most on either axis.
 pub(super) fn apart(a: egui::Rect, b: egui::Rect) -> f32 {
     let corners = (a.min - b.min).abs().max((a.max - b.max).abs());

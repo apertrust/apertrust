@@ -126,12 +126,19 @@ fn shown_in(rows: &[Row]) -> Vec<&'static str> {
         .collect()
 }
 
-/// The page is the board's (decision 146): one page with no tab strip, Contrast,
+/// The page is the board's (decision 146): one page with no tab strip, the strip, Contrast,
 /// Contrast balance, Bright colours and Keep hues, then Per colour and Output, both
 /// closed at first, every control once, in the page's order.
 #[test]
 fn its_page_is_one_page_in_the_board_s_order() {
     let rows = &PAGE[..];
+    assert!(matches!(
+        rows[0],
+        Row::Custom {
+            widget: Widget::SigmoidCurve,
+            controls: &[],
+        }
+    ));
     assert_eq!(
         shown_in(rows),
         [
@@ -171,7 +178,7 @@ fn its_page_is_one_page_in_the_board_s_order() {
     assert!(!DEFINITION.tool.open_at_first);
     // Bright colours a list, Fade to white the default.
     assert!(matches!(
-        rows[2],
+        rows[3],
         Row::Choice {
             control: BRIGHT_COLOURS,
             style: ChoiceStyle::List,
@@ -204,7 +211,7 @@ fn s5_keep_hues_and_per_colour_show_with_fade_to_white_only() {
     let per_colour: Vec<&str> = CONTROLS[4..12].iter().map(|c| c.id).collect();
     assert_eq!(shown[1..], per_colour[..]);
     // Output shows whatever Bright colours holds.
-    let Row::Group(output) = &PAGE[4] else {
+    let Row::Group(output) = &PAGE[5] else {
         panic!("Output last");
     };
     assert_eq!(output.id, "sigmoid_output");
@@ -712,4 +719,89 @@ fn every_message_its_definition_implies_is_translated() {
         .filter(|id| !known.contains(id))
         .collect();
     assert!(missing.is_empty(), "{missing:?}");
+}
+
+/// Tone mapping's values with Sigmoid chosen and `set` written, every other control at
+/// its default.
+fn chosen_with(set: &[(&'static str, ControlValue)]) -> Controls {
+    let mut values = DEFINITION.defaults();
+    values.set(METHOD, sigmoid_chosen());
+    for (control, value) in set {
+        values.set(control, value.clone());
+    }
+    values
+}
+
+/// The strip draws the curve the operation renders, from Contrast, Contrast balance,
+/// Output white and Output black: the curve `sigmoid`'s setup gives the kernel for the same
+/// values restated as darktable's parameters, over −8 to +8 EV around middle grey,
+/// encoded by sRGB's transfer function. Middle grey keeps its place, halfway across.
+#[test]
+fn the_strip_draws_the_curve_the_operation_renders() {
+    use apertrust_color::RgbSpace;
+    use apertrust_operations::sigmoid;
+    let number = ControlValue::Number;
+    for (contrast, balance, white, black) in [
+        (1.5, 0.0, 100.0, 0.0152),
+        (2.2, 0.4, 100.0, 0.0152),
+        (1.22, 0.65, 92.0, 2.5),
+        (0.8, -0.5, 160.0, 0.5),
+    ] {
+        let values = chosen_with(&[
+            (CONTRAST, number(contrast)),
+            (CONTRAST_BALANCE, number(balance)),
+            (OUTPUT_WHITE, number(white)),
+            (OUTPUT_BLACK, number(black)),
+        ]);
+        let strip = ToneMapping
+            .grey_strip(&values)
+            .expect("Sigmoid draws a strip");
+        let settings = sigmoid::Settings {
+            middle_grey_contrast: contrast,
+            contrast_skewness: balance,
+            display_white_target: white,
+            display_black_target: black,
+            ..sigmoid::Settings::default()
+        };
+        let rendered = sigmoid::prepare(&settings, &RgbSpace::LINEAR_REC2020).curve;
+        for k in 0..=180 {
+            let x = k as f32 / 180.0;
+            let scene = sigmoid::MIDDLE_GREY * (x * 16.0 - 8.0).exp2();
+            let expected = apertrust_color::srgb_transfer(rendered.eval(scene));
+            assert_eq!(strip(x), expected, "{x} for {settings:?}");
+        }
+        let grey = apertrust_color::srgb_transfer(sigmoid::MIDDLE_GREY);
+        assert!((strip(0.5) - grey).abs() < 1e-3, "{settings:?}");
+    }
+}
+
+/// The strip follows the four controls the curve reads and no other; AgX's page has none.
+#[test]
+fn the_strip_follows_the_curve_s_controls_and_no_others() {
+    let draw = |set: &[(&'static str, ControlValue)]| {
+        let strip = ToneMapping.grey_strip(&chosen_with(set)).unwrap();
+        (0..=36)
+            .map(|k| strip(k as f32 / 36.0))
+            .collect::<Vec<f32>>()
+    };
+    let base = draw(&[]);
+    let number = ControlValue::Number;
+    for (control, value) in [
+        (CONTRAST, 2.2),
+        (CONTRAST_BALANCE, 0.4),
+        (OUTPUT_WHITE, 92.0),
+        (OUTPUT_BLACK, 2.5),
+    ] {
+        assert_ne!(draw(&[(control, number(value))]), base, "{control}");
+    }
+    for (control, value) in [
+        (KEEP_HUES, number(0.0)),
+        ("sigmoid_red_fade", number(10.0)),
+        (RESTORE, number(40.0)),
+        (BRIGHT_COLOURS, ControlValue::Choice(1)),
+        ("agx_contrast", number(2.0)),
+    ] {
+        assert_eq!(draw(&[(control, value)]), base, "{control}");
+    }
+    assert!(ToneMapping.grey_strip(&DEFINITION.defaults()).is_none());
 }

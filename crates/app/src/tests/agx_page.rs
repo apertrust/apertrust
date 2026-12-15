@@ -301,19 +301,6 @@ fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
 
 const STRIP: &str = "Tone mapping, graph of the tone curve";
 
-/// The points of the longest curve painted inside the strip: AgX's tone curve, 201 samples.
-fn strip_curve(harness: &Harness<'_, Bench>) -> Option<Vec<egui::Pos2>> {
-    let strip = harness.get_by_label(STRIP).rect().expand(1.0);
-    (harness.output().shapes.iter())
-        .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::Path(path) if strip.contains_rect(path.visual_bounding_rect()) => {
-                Some(path.points.clone())
-            }
-            _ => None,
-        })
-        .max_by_key(Vec::len)
-}
-
 /// The strip is Tones' first row and Colours has none; it draws AgX's curve, redrawn as
 /// the session reports Contrast moved, and a control the curve does not depend on, Saturation,
 /// leaves it as it was.
@@ -322,16 +309,16 @@ fn the_strip_is_on_tones_and_follows_the_curve_s_controls() {
     let mut harness = tones_bench(&[]);
     let top = |h: &Harness<'static, Bench>, label: &str| h.get_by_label(label).rect().top();
     assert!(top(&harness, STRIP) < top(&harness, "Fit to photo"));
-    let at_defaults = strip_curve(&harness).expect("the curve is drawn");
+    let at_defaults = strip_curve(&harness, STRIP).expect("the curve is drawn");
     assert_eq!(at_defaults.len(), 201);
 
     report_agx(
         &mut harness,
         &[("agx_saturation", ControlValue::Number(150.0))],
     );
-    assert_eq!(strip_curve(&harness), Some(at_defaults.clone()));
+    assert_eq!(strip_curve(&harness, STRIP), Some(at_defaults.clone()));
     report_agx(&mut harness, &[("agx_contrast", ControlValue::Number(2.0))]);
-    let flatter = strip_curve(&harness).expect("the curve is drawn");
+    let flatter = strip_curve(&harness, STRIP).expect("the curve is drawn");
     assert_eq!(flatter.len(), 201);
     assert_ne!(flatter, at_defaults);
 
