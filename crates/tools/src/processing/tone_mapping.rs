@@ -37,6 +37,10 @@
 //!   is off the restores and hue backs), and last Base primaries. The fades, restores,
 //!   hue shifts and hue backs have darktable's painted tracks (`Track::AgxPurity` and
 //!   `Track::AgxHue`).
+//! - **Its auto adjust,** from the wand in its header: Fit to photo's picker read once
+//!   over its default area (decision 143), writing White point and Black point as the
+//!   picker does, scaled by Fit margin; not ready while the method is not AgX
+//!   ([`ProcessingTool::auto_adjust_ready`]).
 //!
 //! Each control is shown as darktable's slider shows its parameter: its percentages as
 //! percentages, so the binding divides them by 100, its rotations in degrees, and the
@@ -80,16 +84,16 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ActionEnd, ChoiceStyle, Control, ControlKind, End, Face, Group, GroupKind, LineStart,
-    MenuEntry, MenuItem, OperationReadout, Picker, PickerKind, Place, PresetLayout, PresetRow,
-    ProcessingDefinition, Published, Range, Reset, Row, Section, Slider, Space, Tab,
+    ActionEnd, AutoAdjust, ChoiceStyle, Control, ControlKind, End, Face, Group, GroupKind,
+    LineStart, MenuEntry, MenuItem, OperationReadout, Picker, PickerKind, Place, PresetLayout,
+    PresetRow, ProcessingDefinition, Published, Range, Reset, Row, Section, Slider, Space, Tab,
     ToolDefinition, Unit, Widget, slider_step,
 };
 use crate::painted::Primary;
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
-    Base, ControlValue, Controls, CurveStrip, Owned, ProcessingTool, PublishedValues, Setting,
-    StripEnd, ToolValues, Track,
+    Base, ControlValue, Controls, CurveStrip, Owned, ProcessingTool, PublishedValues, Reason,
+    Setting, StripEnd, ToolValues, Track,
 };
 
 pub struct ToneMapping;
@@ -102,6 +106,9 @@ const TONE_MAPPING: &str = "tone_mapping";
 
 /// The operation it drives, AgX's.
 const AGX: &str = "agx";
+
+/// Why the wand is disabled while the method is not AgX, the message in the tool's words.
+pub const AUTO_ADJUST_METHOD: &str = "tool-tone_mapping-auto_adjust-method";
 
 /// The readout of what AgX's curve reads of the photo, by its id: each channel's curve
 /// input, the histogram the strip draws behind the curve (decision 19).
@@ -438,13 +445,17 @@ const fn warned(control: &'static str, warning: &'static str) -> Row {
 static PICKERS: [Picker; 5] = [
     picker(WHITE, &[WHITE, PIVOT]),
     picker(BLACK, &[BLACK, PIVOT]),
-    picker(FIT_TO_PHOTO, &[WHITE, BLACK, PIVOT]),
+    FIT_PICKER,
     picker(PIVOT, &[PIVOT]),
     picker(OUTPUT, &[PIVOT, OUTPUT]),
 ];
 
 /// Fit to photo, darktable's auto tune levels: its line's id and its picker's.
 const FIT_TO_PHOTO: &str = "agx_fit_to_photo";
+
+/// Fit to photo's picker, which the tool's auto adjust reads once over its default area
+/// (decision 143).
+const FIT_PICKER: Picker = picker(FIT_TO_PHOTO, &[WHITE, BLACK, PIVOT]);
 
 /// A denoised area picker of the tool's input writing `writes`.
 const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
@@ -680,7 +691,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     version: 1,
     // Background only: the tone mapper's parameters are global (decision 33).
     layers: false,
-    auto_adjust: None,
+    // Fit to photo's picker, read once over its default area (decision 143).
+    auto_adjust: Some(AutoAdjust::Pick(&FIT_PICKER)),
     auto_adjust_excludes: &[],
     switched: false,
     always_on: false,
@@ -789,6 +801,20 @@ impl ProcessingTool for ToneMapping {
         match id {
             COPY_FROM_BEFORE => !values.flag(REVERSE_ALL) && !values.flag(ADJUSTMENTS),
             _ => true,
+        }
+    }
+
+    /// Only the AgX method fits itself to the photo (decision 143): Fit to photo is AgX's,
+    /// and the other methods' own fits come with those methods.
+    fn auto_adjust_ready(
+        &self,
+        values: &Controls,
+        _: &ImageContext,
+        _: &[(&str, ControlValue)],
+    ) -> Result<(), Reason> {
+        match METHODS.get(values.choice(METHOD) as usize) {
+            Some(&AGX) => Ok(()),
+            _ => Err(Reason(AUTO_ADJUST_METHOD)),
         }
     }
 

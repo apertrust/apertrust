@@ -823,7 +823,8 @@ fn every_enable_action_has_its_words_in_every_language() {
 /// Decision 143: a tool with an auto adjust has `tool-<tool>-auto_adjust`, generated from
 /// its definition, with no default keys, in the view's scope, running its auto adjust as
 /// its wand does while the photo takes edits; a tool with none has no such action, and
-/// the built-in tools with one are White balance, Exposure and Colour calibration.
+/// the built-in tools with one are Tone mapping, White balance, Exposure and Colour
+/// calibration, in the order `TOOLS` lists them.
 #[test]
 fn a_tool_with_an_auto_adjust_has_an_action_running_it() {
     use apertrust_tools::testing::{Leveling, Lifting, Sample};
@@ -850,6 +851,7 @@ fn a_tool_with_an_auto_adjust_has_an_action_running_it() {
     assert_eq!(
         ids,
         [
+            "tool-tone_mapping-auto_adjust",
             "tool-white_balance-auto_adjust",
             "tool-exposure-auto_adjust",
             "tool-colour_calibration-auto_adjust"
