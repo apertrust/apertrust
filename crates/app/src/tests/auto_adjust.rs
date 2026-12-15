@@ -34,42 +34,6 @@ const TONE_MAPPING: &str = "tone_mapping";
 const WAND: &str = "Auto adjust Exposure";
 const TONE_MAPPING_WAND: &str = "Auto adjust Tone mapping";
 
-/// The bench with the photo open and live, its values as `edit` leaves them, `tool` shown,
-/// what the app sent so far looked at.
-fn revealed(tool: &'static str, edit: impl FnOnce(&mut Values)) -> Harness<'static, Bench> {
-    revealed_with(tool, edit, &Settings::default())
-}
-
-/// [`revealed`] with the shell as `settings` leave it.
-fn revealed_with(
-    tool: &'static str,
-    edit: impl FnOnce(&mut Values),
-    settings: &Settings,
-) -> Harness<'static, Bench> {
-    let mut harness = bench_with(OperatingSystem::Nix, settings);
-    harness.state_mut().open_folder_at("/photos", &["a.ARW"]);
-    harness.run();
-    harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
-    let mut values = photo_values(0.0, harness.state().record.count());
-    edit(&mut values);
-    harness.state().queue(Event::Values(values));
-    harness.run();
-    let ctx = harness.ctx.clone();
-    harness.state_mut().shell.reveal(tool, &ctx);
-    harness.run();
-    harness.state_mut().forget_sent();
-    harness
-}
-
-/// `tool`'s control `id` set to `value` in `values`, the tool edited.
-fn set_in(values: &mut Values, tool: &str, id: &str, value: ControlValue) {
-    let state = (values.tools.iter_mut()).find(|state| state.tool == tool);
-    let state = state.unwrap_or_else(|| panic!("{tool}'s values"));
-    let control = (state.controls.iter_mut()).find(|control| control.control == id);
-    control.unwrap_or_else(|| panic!("{tool}.{id}")).value = value;
-    state.edited = true;
-}
-
 /// The bench with Exposure shown, in automatic mode where `automatic`.
 fn wand_bench(automatic: bool) -> Harness<'static, Bench> {
     revealed(EXPOSURE, |values| {

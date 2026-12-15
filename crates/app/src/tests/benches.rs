@@ -376,6 +376,45 @@ pub(super) fn photo_values(exposure: f32, through: u64) -> Values {
     values
 }
 
+/// The bench with the photo open and live, its values as `edit` leaves them, `tool` shown,
+/// what the app sent so far looked at.
+pub(super) fn revealed(
+    tool: &'static str,
+    edit: impl FnOnce(&mut Values),
+) -> Harness<'static, Bench> {
+    revealed_with(tool, edit, &Settings::default())
+}
+
+/// [`revealed`] with the shell as `settings` leave it.
+pub(super) fn revealed_with(
+    tool: &'static str,
+    edit: impl FnOnce(&mut Values),
+    settings: &Settings,
+) -> Harness<'static, Bench> {
+    let mut harness = bench_with(OperatingSystem::Nix, settings);
+    harness.state_mut().open_folder_at("/photos", &["a.ARW"]);
+    harness.run();
+    harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
+    let mut values = photo_values(0.0, harness.state().record.count());
+    edit(&mut values);
+    harness.state().queue(Event::Values(values));
+    harness.run();
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.reveal(tool, &ctx);
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// `tool`'s control `id` set to `value` in `values`, the tool edited.
+pub(super) fn set_in(values: &mut Values, tool: &str, id: &str, value: ControlValue) {
+    let state = (values.tools.iter_mut()).find(|state| state.tool == tool);
+    let state = state.unwrap_or_else(|| panic!("{tool}'s values"));
+    let control = (state.controls.iter_mut()).find(|control| control.control == id);
+    control.unwrap_or_else(|| panic!("{tool}.{id}")).value = value;
+    state.edited = true;
+}
+
 /// How far apart two rectangles' corners are, the most on either axis.
 pub(super) fn apart(a: egui::Rect, b: egui::Rect) -> f32 {
     let corners = (a.min - b.min).abs().max((a.max - b.max).abs());
