@@ -473,6 +473,14 @@ For 0.1: Tones, a tool over an operation of Apertrust's own, Highlights, Shadows
 
 Once 0.1 ships, its response is version 1's, pinned; a later retune is a new tool version, and an edit made with version 1 keeps version 1's maths.
 
+Its auto adjust, all four sliders from the photo's range (decision 147; [tools/tones.md](tools/tones.md#auto-adjust)). One pull request each, each reviewed before the next:
+
+- [ ] 147.1 The decision and the docs.
+- [ ] 147.2 The tuning spike: on the eight reference raws of 131.1, against the same reference edits, on the operation's CPU reference, it sets the statistics `apply` reads from the guide's histogram, each slider's function of them and the targets, with each slider's mean error against the edits.
+- [ ] 147.3 The readout `guide_histogram` in the operation `tones`: its guide's cells counted by log₂ Y in bins of 1/32 EV, read back by the session as the Tone equalizer's `mask_histogram` is.
+- [ ] 147.4 The shared API: `AutoAdjust::Compute` and the session's run of it in `Command::AutoAdjust`, a tool off turned on and measured with the earlier writes, with a test tool's compute.
+- [ ] 147.5 Tones' auto adjust: its compute `fit_to_photo`, `Tones::apply` from 147.2's results, the wand's words in the four languages, its place in the Toolbar's list, and L12 and L13.
+
 ### Export
 
 - [x] On the command line: JPEG and PNG with darktable's sRGB profile, at darktable's sizes and resampling, file names from darktable's variables, several files at once.

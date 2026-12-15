@@ -47,7 +47,7 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 - **In EV,** as Exposure and the Tone equalizer are: each value is the shift in stops at the tones its slider is named for, so "+1 EV" means the same on every photo.
 - **Each control binds the parameter of its name,** unchanged; the tool owns all four, and none is fixed.
 - **Switched:** any write of a control turns it on, with the values it kept and its defaults for the rest; resetting one control leaves it on; the header's ↺ turns it off and clears its values; its rocker turns it off keeping them.
-- **No Auto, presets or actions** in version 1.
+- **No presets or actions** in version 1. Its auto adjust is decision [0147](0147-tones-auto-adjust-all-four-sliders-from-the-photos-range.md)'s.
 
 **The operation, at working space 44.5:** after RGB levels (43) and before the tone mappers, sigmoid (45.3) and AgX (45.5), between darktable's basecurve (44) and filmic (45), both left out. It is scene-referred, so all four sliders act on what the tone mapper receives, and its luminance Y is the working space's own, linear Rec2020's. An operation of Apertrust's own takes a number between the darktable operations around its place ([0022](0022-pipeline-order-and-the-default-pipeline.md)).
 
@@ -101,7 +101,7 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 
 **Tests,** with row letter L ([tools/tones.md](../tools/tones.md#invariants)): the kernel against its Rust CPU reference; a switched tool's rows, off and on at 0 byte-identical; each slider's response pinned on the ramp and the step chart; monotonic at all 16 corners of the four sliders; Exposure commuting with the operation up to fp32; chromaticity held; on a step edge, a gain changing monotonically across it, its overshoot bounded; texture kept inside a region the slider moves fully; the view at Fit against the export scaled to it, within a ΔE2000 bound.
 
-**What waits:** Auto; presets; layers (Phase 4). Corpus baselines wait for testing.md's question on where the baselines after the migration are kept.
+**What waits:** presets; layers (Phase 4). Corpus baselines wait for testing.md's question on where the baselines after the migration are kept.
 
 ## Options considered
 
