@@ -102,7 +102,7 @@ fn the_frame_ends_by_settling_its_pointer() {
     assert_eq!(api::finish(&harness.ctx).pointer, None);
 }
 
-/// Pan's hands through the app's real frame, over a photo at 100 %: on a Windows environment
+/// The pan's hands, Select's drag, through the app's real frame, over a photo at 100 %: on a Windows environment
 /// the open hand is an image with `Grab` kept as its fallback, a drag has another with
 /// `Grabbing`, and at Fit there is the arrow and no image; on a Mac one, or with art off, the
 /// system's hands alone.
@@ -123,9 +123,7 @@ fn pans_hands_are_art_on_windows_and_the_system_s_elsewhere() {
         let art = env.art;
         api::set_env(&harness.ctx, env);
         crate::pointers::allow_art(&harness.ctx, art);
-        let shell = &mut harness.state_mut().shell;
-        shell.cursors.mode.choose(cursors::Cursor::PAN);
-        shell.zoom.zoomed = zoomed;
+        harness.state_mut().shell.zoom.zoomed = zoomed;
         harness
     };
     let drag = |harness: &mut Harness<'_, Bench>| {

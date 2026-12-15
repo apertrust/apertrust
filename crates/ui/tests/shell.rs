@@ -36,11 +36,10 @@ fn install(ctx: &egui::Context) {
     apertrust_ui::install(ctx, Theme::default());
 }
 
-/// Phase 2's well, Select, Pan and Pick, as the app hands it to the Toolbar, `chosen` the
+/// Phase 2's well, Select and Pick, as the app hands it to the Toolbar, `chosen` the
 /// group whose cursor is chosen, drawn by `draw`.
 fn with_well<R>(chosen: usize, draw: impl FnOnce(CursorWell<'_>) -> R) -> R {
     let select = [WellCursor::new(Icon::Select, "Select").key("Esc")];
-    let pan = [WellCursor::new(Icon::Pan, "Pan").key("A")];
     let picks = [
         WellCursor::new(Icon::PickWhiteBalance, "White balance picker").key("K"),
         WellCursor::new(Icon::PickExposure, "Exposure picker"),
@@ -51,7 +50,6 @@ fn with_well<R>(chosen: usize, draw: impl FnOnce(CursorWell<'_>) -> R) -> R {
     }];
     let groups = [
         WellGroup::new("Select", &select, 0),
-        WellGroup::new("Pan", &pan, 0),
         WellGroup::new("Pick", &picks, 0).settings(&settings),
     ];
     draw(CursorWell::new(&groups).chosen(chosen))
@@ -1162,32 +1160,32 @@ fn the_toolbar_folds_where_gui_md_says() {
         (
             Locale::EnGb,
             None,
-            [1066, 1058, 1052, 540, 481, 423],
-            [839, 831, 825, 495, 461, 403],
+            [1036, 1028, 1022, 510, 451, 393],
+            [809, 801, 795, 465, 431, 373],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Icon),
-            [1191, 1183, 1177, 665, 606, 548],
-            [964, 956, 950, 620, 586, 528],
+            [1161, 1153, 1147, 635, 576, 518],
+            [934, 926, 920, 590, 556, 498],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Menu),
-            [1180, 1172, 1166, 654, 595, 537],
-            [953, 945, 939, 609, 575, 517],
+            [1150, 1142, 1136, 624, 565, 507],
+            [923, 915, 909, 579, 545, 487],
         ),
         (
             Locale::Uk,
             None,
-            [1257, 1249, 1243, 625, 564, 480],
-            [866, 858, 852, 522, 488, 403],
+            [1227, 1219, 1213, 595, 534, 450],
+            [836, 828, 822, 492, 458, 373],
         ),
         (
             Locale::Pl,
             None,
-            [1229, 1221, 1215, 588, 506, 433],
-            [854, 846, 840, 510, 476, 403],
+            [1199, 1191, 1185, 558, 476, 403],
+            [824, 816, 810, 480, 446, 373],
         ),
     ];
     for (locale, menu, on, off) in cases {
@@ -1221,9 +1219,9 @@ const LARGEST_SCALE: f32 = 3.0;
 fn the_least_width_keeps_what_never_folds() {
     for locale in Locale::ALL {
         for (menu, expected) in [
-            (None, 269.0),
-            (Some(MenuButtonStyle::Icon), 438.0),
-            (Some(MenuButtonStyle::Menu), 427.0),
+            (None, 239.0),
+            (Some(MenuButtonStyle::Icon), 408.0),
+            (Some(MenuButtonStyle::Menu), 397.0),
         ] {
             let mut harness = every_part_bar(locale, menu, every_part, LARGEST_SCALE, 1400.0);
             harness.run();
@@ -1958,8 +1956,8 @@ fn the_cursors_well_is_the_toolbar_s_and_never_moves_the_window() {
     let well = harness.get_by_role(Role::RadioGroup).rect();
     let redo = harness.get_by_label("Redo").rect();
     assert!(well.left() - redo.right() >= 16.0, "{redo:?}, {well:?}");
-    assert_eq!(well.size(), egui::vec2(101.0, 30.0));
-    harness.get_by_label("Pan, A").click();
+    assert_eq!(well.size(), egui::vec2(71.0, 30.0));
+    harness.get_by_label("White balance picker, K").click();
     harness.run();
     assert_eq!(
         *harness.state(),
@@ -1969,7 +1967,7 @@ fn the_cursors_well_is_the_toolbar_s_and_never_moves_the_window() {
         })]
     );
     harness.state_mut().clear();
-    // Between Select's face and Pan's, the track showing through.
+    // Between Select's face and Pick's, the track showing through.
     let select = harness.get_by_label("Select, Esc").rect();
     let between = egui::pos2(select.right() + 3.0, select.center().y);
     for at in [between, egui::pos2(well.left() + 1.0, well.center().y)] {

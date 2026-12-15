@@ -1454,6 +1454,7 @@ action-clear-recent = Wyczyść menu
 action-quit = Zakończ
 action-restart = Uruchom ponownie
 action-peek = Pokaż zdjęcie bez sekcji pod wskaźnikiem
+action-pan = Przesuwaj powiększone zdjęcie przeciąganiem przy dowolnym kursorze
 action-next-photo = Następne zdjęcie
     .toolbar = Następne
 action-previous-photo = Poprzednie zdjęcie
@@ -1894,11 +1895,8 @@ cursor-list =
        *[both] Kursory i ustawienia: { $group }
     }
 cursor-select = Zaznaczanie
-cursor-select-how = Kliknij znacznik na zdjęciu, aby go zaznaczyć, przeciągnij, aby go przesunąć
-cursor-pan = Przesuwanie
-cursor-pan-how = Przeciągnij, aby przesunąć powiększone zdjęcie, także nad znacznikami; albo przytrzymaj A przy dowolnym kursorze
+cursor-select-how = Kliknij znacznik, aby go zaznaczyć, przeciągnij, aby go przesunąć; przeciągnij gdzie indziej, aby przesunąć powiększone zdjęcie
 cursor-group-select = Zaznaczanie
-cursor-group-pan = Przesuwanie
 cursor-group-pick = Próbniki
 cursor-group-geometry = Geometria
 cursor-well-no-photo = Otwórz zdjęcie, aby wybrać kursor

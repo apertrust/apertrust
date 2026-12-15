@@ -76,7 +76,7 @@ pub enum Icon {
     Pick,
     /// The Select cursor's arrow (decision 104).
     Select,
-    /// The Pan cursor's hand (decision 104).
+    /// A hand, for panning; no cursor of the app's uses it.
     Pan,
     /// White balance's picker cursor: the pipette with a neutral square (decision 104).
     PickWhiteBalance,

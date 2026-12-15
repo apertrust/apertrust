@@ -1032,7 +1032,7 @@ pub struct OnPhoto<'a> {
     pub label: &'a str,
     /// Its icon beside the pointer ([`badge`]).
     pub badge: Icon,
-    /// Whether A is held, which borrows Pan over the picker (darktable's force-pan): its
+    /// Whether A is held, which pans over the picker (darktable's force-pan): its
     /// marks stay and its node keeps the focus, but a press is the pan's, and a drag under
     /// way ends where it was.
     pub panning: bool,

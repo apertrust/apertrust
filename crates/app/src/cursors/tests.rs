@@ -16,7 +16,7 @@
 
 use super::*;
 
-/// The built-in registry: Select, Pan, then Pick with White balance's cursor before
+/// The built-in registry: Select, then Pick with White balance's cursor before
 /// Exposure's two, Colour calibration's and Colour balance's four hue pickers', in
 /// its page's order, and the Tone equalizer's Adjust on the photo, which reads, then
 /// Geometry with Crop's and Straighten's.
@@ -33,7 +33,6 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
         groups,
         vec![
             (CursorGroup::Select, vec![Cursor::SELECT]),
-            (CursorGroup::Pan, vec![Cursor::PAN]),
             (
                 CursorGroup::Pick,
                 vec![
@@ -77,7 +76,7 @@ fn the_registry_refuses_what_does_not_hold_together() {
             const K: CursorDef = CursorDef {
                 id: "other",
                 key: Some("K"),
-                ..PAN
+                ..SELECT
             };
             &[K]
         }
@@ -107,7 +106,7 @@ fn the_registry_refuses_what_does_not_hold_together() {
 }
 
 /// Select at start, each group's first active; a cursor chosen becomes its group's
-/// active one and stays; A held borrows Pan and gives the cursor back on release.
+/// active one and stays; A held pans over a picker and gives it the photo back on release.
 #[test]
 fn the_mode_starts_at_select_and_keeps_each_group_s_active_cursor() {
     let mut mode = Mode::new();
@@ -120,16 +119,14 @@ fn the_mode_starts_at_select_and_keeps_each_group_s_active_cursor() {
     mode.follow(Some(EXPOSURE_PICKER), Some(1), None);
     assert_eq!(mode.chosen(), exposure);
     assert_eq!(mode.active(CursorGroup::Pick), Some(exposure));
-    mode.choose(Cursor::PAN);
-    assert_eq!(mode.active(CursorGroup::Pick), Some(exposure));
     mode.choose(Cursor::SELECT);
+    assert_eq!(mode.active(CursorGroup::Pick), Some(exposure));
     mode.hold_pan(true);
-    assert_eq!(
-        (mode.chosen(), mode.acting()),
-        (Cursor::SELECT, Cursor::PAN)
-    );
+    let pick = Some(PhotoModeKind::Pick);
+    assert!(matches!(mode.press(pick), Press::Pan));
+    assert_eq!(mode.chosen(), Cursor::SELECT);
     mode.hold_pan(false);
-    assert_eq!(mode.acting(), Cursor::SELECT);
+    assert!(matches!(mode.press(pick), Press::Picker));
     // A cursor no owner declares changes nothing.
     mode.choose(Cursor {
         owner: Owner::App,
@@ -169,30 +166,29 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
     mode.choose(exposure);
     assert!(!mode.ends(Some(SPOT_PICKER)));
     assert_eq!(mode.asked_mode(Some(SPOT_PICKER)), Some(EXPOSURE_PICKER));
-    // Pan after it in the same frame: Pan, ending the picker, and no picker turned on.
+    // Select after it in the same frame: Select, ending the picker, and no picker turned on.
     mode.choose(exposure);
-    mode.choose(Cursor::PAN);
+    mode.choose(Cursor::SELECT);
     assert_eq!(mode.asked_mode(Some(SPOT_PICKER)), None);
     assert!(mode.ends(Some(SPOT_PICKER)));
 }
 
 /// Who takes a press on the photo: A held pans, over a photo mode too; a picker on, or an
-/// Adjust photo mode that takes a gesture, from every cursor; Pan pans; Select never does.
+/// Adjust photo mode that takes a gesture, from every cursor; otherwise a drag pans, whatever
+/// the cursor chosen.
 #[test]
-fn a_photo_mode_on_takes_the_photo_then_the_cursor_acting_does() {
+fn a_photo_mode_on_takes_the_photo_else_a_drag_pans() {
     let (pick, adjust) = (Some(PhotoModeKind::Pick), Some(PhotoModeKind::Adjust));
     let straighten = Cursor {
         owner: Owner::Tool("ashift"),
         id: "straighten",
     };
     let cases = [
-        (Cursor::SELECT, false, None, "select"),
+        (Cursor::SELECT, false, None, "pan"),
         (Cursor::SELECT, true, None, "pan"),
-        (Cursor::PAN, false, None, "pan"),
         (Cursor::SELECT, false, pick, "picker"),
         (spot(), false, pick, "picker"),
         (spot(), true, pick, "pan"),
-        (Cursor::PAN, false, pick, "picker"),
         (straighten, false, adjust, "adjust"),
         (straighten, true, adjust, "pan"),
         (Cursor::SELECT, false, adjust, "adjust"),
@@ -215,7 +211,6 @@ fn a_photo_mode_on_takes_the_photo_then_the_cursor_acting_does() {
         let found = match mode.press(on) {
             Press::Picker => "picker",
             Press::Adjust => "adjust",
-            Press::Select => "select",
             Press::Pan => "pan",
         };
         assert_eq!(found, takes, "{chosen:?}, A held {held}, {on:?} on");
@@ -225,8 +220,7 @@ fn a_photo_mode_on_takes_the_photo_then_the_cursor_acting_does() {
 /// A picker cursor cannot act, saying why, while the photo takes no pick, while its
 /// tool is hidden from the view, for Exposure's, toward a reference with
 /// none set, for its reference's, while `--conf` gives the reference, and for one its tool
-/// refuses on the values shown; Select and
-/// Pan always can.
+/// refuses on the values shown; Select always can.
 #[test]
 fn a_picker_cursor_says_why_it_cannot_act() {
     let words = Translator::new(apertrust_ui::Locale::EnGb);
@@ -301,10 +295,8 @@ fn a_picker_cursor_says_why_it_cannot_act() {
         ready(&exposure, &cx(None, None, &kept.tool_settings)),
         Ok(())
     );
-    for app in [Cursor::SELECT, Cursor::PAN] {
-        let entry = registry().entry(app).unwrap();
-        assert_eq!(ready(entry, &cx(Some("Opening"), None, &settings)), Ok(()));
-    }
+    let entry = registry().entry(Cursor::SELECT).unwrap();
+    assert_eq!(ready(entry, &cx(Some("Opening"), None, &settings)), Ok(()));
 }
 
 const SPOT_PICKER: PhotoModeRef = PhotoModeRef::Tool {
@@ -338,7 +330,7 @@ fn spot() -> Cursor {
 #[test]
 fn the_mode_follows_the_picker_on() {
     let mut mode = Mode::new();
-    mode.choose(Cursor::PAN);
+    mode.choose(Cursor::SELECT);
     assert!(!mode.ends(None), "no picker on");
     let turned = mode.follow(Some(SPOT_PICKER), Some(1), None);
     assert_eq!(
@@ -360,7 +352,7 @@ fn the_mode_follows_the_picker_on() {
     mode.choose(spot());
     assert!(!mode.ends(Some(SPOT_PICKER)));
     assert!(mode.again(spot(), Some(SPOT_PICKER)));
-    assert!(!mode.again(Cursor::PAN, Some(SPOT_PICKER)));
+    assert!(!mode.again(Cursor::SELECT, Some(SPOT_PICKER)));
     mode.ending(9, Ended::Asked);
     let turned = mode.follow(None, Some(1), Some(9)).unwrap();
     assert_eq!(
@@ -385,13 +377,13 @@ fn the_mode_follows_the_picker_on() {
     };
     mode.follow(Some(agx), Some(1), None);
     assert_eq!(mode.chosen(), Cursor::SELECT);
-    // Pan chosen by the person ends it, and stays as it turns off.
+    // Select chosen by the person ends it, and stays as it turns off.
     mode.follow(Some(SPOT_PICKER), Some(1), None);
-    mode.choose(Cursor::PAN);
+    mode.choose(Cursor::SELECT);
     assert!(mode.ends(Some(SPOT_PICKER)));
     assert!(!mode.ends(Some(SPOT_PICKER)), "asked once");
     mode.follow(None, Some(1), None);
-    assert_eq!(mode.chosen(), Cursor::PAN);
+    assert_eq!(mode.chosen(), Cursor::SELECT);
     // The Colour picker's stays on as built.
     mode.follow(Some(PhotoModeRef::ColourPicker), Some(1), None);
     mode.choose(Cursor::SELECT);

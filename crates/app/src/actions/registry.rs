@@ -155,6 +155,7 @@ impl Action {
             | Intent::Restart
             | Intent::GuideLayout
             | Intent::Peek
+            | Intent::PanHeld
             | Intent::Cursor(_)
             | Intent::Zoom(_)
             | Intent::Pan { .. }
@@ -1622,8 +1623,8 @@ pub static ACTIONS: &[Action] = &[
         emits: Emit::Intent(Intent::Peek),
     },
     // The cursors (decision 104; `docs/cursors.md`, Keys): Select on Esc, which a widget
-    // that had the keys keeps ([`State::escape_kept`]); and Pan while A is held, as H's
-    // peek is. Each while a photo is shown.
+    // that had the keys keeps ([`State::escape_kept`]); and A held, darktable's force-pan,
+    // held as H's peek is. Each while a photo is shown.
     Action {
         id: ActionId::CURSOR_SELECT,
         message: "cursor-select",
@@ -1634,13 +1635,13 @@ pub static ACTIONS: &[Action] = &[
         emits: Emit::Intent(Intent::Cursor(crate::cursors::Cursor::SELECT)),
     },
     Action {
-        id: ActionId::CURSOR_PAN,
-        message: "cursor-pan",
+        id: ActionId::PAN,
+        message: "action-pan",
         keys: Cow::Borrowed(&[plain(Key::A)]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Hold,
         available: cursor_available,
-        emits: Emit::Intent(Intent::Cursor(crate::cursors::Cursor::PAN)),
+        emits: Emit::Intent(Intent::PanHeld),
     },
     Action {
         id: ActionId::NEXT_PHOTO,

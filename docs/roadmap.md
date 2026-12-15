@@ -307,7 +307,7 @@ One cursor chosen at a time decides what a press on the photo does (decision 104
 - [x] 104.1 The one-shot pick, 79.17 above.
 - [x] 104.2 The declarations in `apertrust-tools`: `CursorDef`, the groups, `ToolDefinition::cursors` and its checks; White balance's and Exposure's picker cursors and their words; Colour calibration's and Colour balance's four hue pickers' with their picks, a tool's advanced pickers having none.
 - [x] 104.3 The well in the design system: one button per group, its face and its chevron's list of cursors and settings, its states, keys and screen readers, in the gallery.
-- [x] 104.4 The app: Select, the default, Pan and Pick on the Toolbar between two empty strips, the pointers on the photo, Esc, A held and K.
+- [x] 104.4 The app: Select, the default, and Pick on the Toolbar between two empty strips, the pointers on the photo, Esc, the held pan on A and K.
 - [x] 104.5 The well shows the picker that is on, whichever door turned it on, and Select, or the cursor the person chose, once it turns off, each turn-off announced with its reason; Esc ends a picker wherever the focus is, but a field being typed in or an open list keeps the first Esc; A held pans over a picker; the crosshair over the photo; "Right-click resets the area." in the viewer bar.
 - [x] 104.6 The picker cursor as a second door to its tool's picker: choosing it sends `On`, never `Once`; disabled with the reason where the picker cannot turn on; Exposure's reference picker gets its cursor; no picker cursor gestures of its own, no last pick's mark and no Show the last pick.
 - [x] 104.7 The label on the picker's area naming its tool, and the pointer's badge, drawn by the overlay, its fallback once 130.3 puts it in the pointer.
@@ -318,7 +318,7 @@ One cursor chosen at a time decides what a press on the photo does (decision 104
 Every pointer asked for by its meaning, the system's shape first and Apertrust's art where none fits (decision 130; [gui.md](gui.md#pointers)), one pull request each, each reviewed before the next that needs it:
 
 - [x] 130.1 The system pointer read in `apertrust-display`: its size, its arrow's colours and Windows' shadow on each platform, kept up to date at start, on focus and on a change of scale ([#558](https://github.com/apertrust/apertrust/issues/558)).
-- [x] 130.2 The pointer API, `apertrust_ui::pointer`, every call site moved to it, clippy refusing egui's cursor methods elsewhere, `interface.system_pointers` and About's version line the arrow, then Pan's hands on Windows, the first art ([#557](https://github.com/apertrust/apertrust/issues/557)).
+- [x] 130.2 The pointer API, `apertrust_ui::pointer`, every call site moved to it, clippy refusing egui's cursor methods elsewhere, `interface.system_pointers` and About's version line the arrow, then the panning hands on Windows, the first art ([#557](https://github.com/apertrust/apertrust/issues/557)).
 - [x] 130.3 The picker's precise pointer, an open-centred crosshair carrying its badge, on Windows and Linux, the overlay's badge the fallback sized from the system pointer; then the Mac's sharp route, an `NSCursor` of `apertrust-display`'s own, unless a 240 fps video sees AppKit's resets ([#560](https://github.com/apertrust/apertrust/issues/560)).
 - [ ] 130.4 A scale for custom pointers proposed upstream to egui and winit.
 

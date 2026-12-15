@@ -3944,23 +3944,24 @@ fn only_the_focused_row_takes_the_wheel() {
 /// chosen only by an Esc with nothing focused.
 #[test]
 fn the_app_s_esc_leaves_the_tool_its_own() {
-    let pan = crate::cursors::Cursor::PAN;
     let with_keys = || {
         let mut harness = open();
         let os = egui::os::OperatingSystem::Mac;
         let settings = crate::settings::Settings::default();
-        let mut shell = crate::Shell::new(&settings, Locale::EnGb, os);
-        shell.cursors.mode.choose(pan);
+        let shell = crate::Shell::new(&settings, Locale::EnGb, os);
         harness.state_mut().shell = Some(Box::new(shell));
         harness.run();
         harness
     };
-    let chosen = |harness: &Harness<'_, Bench>| {
-        harness
-            .state()
-            .shell
-            .as_ref()
-            .map(|s| s.cursors.mode.chosen())
+    // Whether a cursor was chosen since this was last asked: Select is the one cursor that
+    // is neither a photo mode's nor chosen at start, so the mode's note of a choice tells
+    // whether an Esc chose it (`Mode::ends`, read as a picker on would).
+    let chose = |harness: &mut Harness<'_, Bench>| {
+        let spot = apertrust_engine::picker::PhotoModeRef::Tool {
+            tool: "white_balance",
+            mode: "spot",
+        };
+        (harness.state_mut().shell.as_mut()).is_some_and(|s| s.cursors.mode.ends(Some(spot)))
     };
     // Export's Esc gives the focus back to the row focused before its reveal.
     let mut harness = with_keys();
@@ -3978,15 +3979,15 @@ fn the_app_s_esc_leaves_the_tool_its_own() {
     harness.key_press(egui::Key::Escape);
     settle(&mut harness);
     assert!(focused(&harness, Role::ComboBox, "Target storage"));
-    assert_eq!(chosen(&harness), Some(pan));
+    assert!(!chose(&mut harness));
     harness.key_press(egui::Key::Escape);
     settle(&mut harness);
     assert!(harness.ctx.memory(|m| m.focused()).is_none());
-    assert_eq!(chosen(&harness), Some(pan));
+    assert!(!chose(&mut harness));
     // With nothing focused, Esc chooses Select.
     harness.key_press(egui::Key::Escape);
     settle(&mut harness);
-    assert_eq!(chosen(&harness), Some(crate::cursors::Cursor::SELECT));
+    assert!(chose(&mut harness));
 
     // The path's list of variables closes, the field keeping the focus.
     let mut harness = with_keys();
@@ -4001,5 +4002,5 @@ fn the_app_s_esc_leaves_the_tool_its_own() {
     harness.run();
     assert!(harness.query_by_role(Role::ListBox).is_none());
     assert!(focused(&harness, Role::TextInput, "Path"));
-    assert_eq!(chosen(&harness), Some(pan));
+    assert!(!chose(&mut harness));
 }

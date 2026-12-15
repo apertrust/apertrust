@@ -46,7 +46,6 @@ pub struct CursorDef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CursorGroup {
     Select,
-    Pan,
     /// The pickers' cursors, and those of the Adjust photo modes that read the photo under
     /// the pointer (decision 139), as the Tone equalizer's Adjust on the photo.
     Pick,

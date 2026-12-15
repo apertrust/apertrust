@@ -229,21 +229,21 @@ fn enter_and_a_double_click_inside_the_frame_leave_it() {
     assert_eq!(offs(&mut harness), 0, "a double-click outside");
 }
 
-/// Another cursor chosen leaves the frame, Pan with one `Off`; Crop's button at the
+/// Another cursor chosen leaves the frame, Select with one `Off`; Crop's button at the
 /// Aspect row's end, pressed again while the frame is on, leaves it, one `Off`, Select
 /// chosen.
 #[test]
 fn another_cursor_or_the_crop_button_again_leaves_the_frame() {
     let mut harness = framing(OperatingSystem::Nix);
-    (harness.get_by_role_and_label(Role::RadioButton, "Pan, A")).click();
+    (harness.get_by_role_and_label(Role::RadioButton, "Select, Esc")).click();
     harness.run();
     assert_eq!(
         picker_commands(&mut harness),
         [PhotoModeCommand::Off],
-        "Pan"
+        "Select"
     );
     let chosen = harness.state().shell.cursors.mode.chosen();
-    assert_eq!(chosen, cursors::Cursor::PAN);
+    assert_eq!(chosen, cursors::Cursor::SELECT);
 
     told_frame(&mut harness, &AT_3_2);
     let shell = &mut harness.state_mut().shell;

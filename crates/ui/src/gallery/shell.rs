@@ -34,7 +34,7 @@ use crate::{Icon, Mode, mode};
 
 use super::Demo;
 
-/// The cursors' well (decision 104; `docs/cursors.md`, The well): Phase 2's Select, Pan and
+/// The cursors' well (decision 104; `docs/cursors.md`, The well): Phase 2's Select and
 /// Pick, live, the gallery keeping what the app keeps; Pick's face in each state, pinned;
 /// then what later phases bring, a group of one with a setting and a chosen cursor with
 /// amounts, its triangle at its face's corner.
@@ -42,10 +42,7 @@ pub(super) fn cursor_wells(ui: &mut Ui, t: &Theme, demo: &mut CursorsDemo) {
     const COLUMN: f32 = 84.0;
     let select = [WellCursor::new(Icon::Select, "Select")
         .key("Esc")
-        .how("Click a mark on the photo to select it, drag to move it; drag elsewhere to pan")];
-    let pan = [WellCursor::new(Icon::Pan, "Pan")
-        .key("A")
-        .how("Drag to pan a zoomed photo, over marks too")];
+        .how("Click a mark to select it, drag to move it; drag elsewhere to pan a zoomed photo")];
     let picks = [
         WellCursor::new(Icon::PickWhiteBalance, "White balance picker")
             .key("K")
@@ -59,7 +56,6 @@ pub(super) fn cursor_wells(ui: &mut Ui, t: &Theme, demo: &mut CursorsDemo) {
     }];
     let groups = [
         WellGroup::new("Select", &select, 0),
-        WellGroup::new("Pan", &pan, 0),
         WellGroup::new("Pick", &picks, demo.pick).settings(&pick_settings),
     ];
     ui.push_id("cursor well", |ui| {
@@ -67,7 +63,7 @@ pub(super) fn cursor_wells(ui: &mut Ui, t: &Theme, demo: &mut CursorsDemo) {
         match action {
             Some(CursorWellAction::Cursor { group, cursor }) => {
                 demo.chosen = group;
-                if group == 2 {
+                if group == 1 {
                     demo.pick = cursor;
                 }
             }
@@ -77,7 +73,7 @@ pub(super) fn cursor_wells(ui: &mut Ui, t: &Theme, demo: &mut CursorsDemo) {
     });
     ui.label(
         RichText::new(
-            "Phase 2's well, 101 points: Select, Pan and Pick on a sunken track, the chosen \
+            "Phase 2's well, 71 points: Select and Pick on a sunken track, the chosen \
              cursor's icon in the accent and heavier, no plates; Pick's chevron lists its \
              cursors, then its setting.",
         )
@@ -554,11 +550,9 @@ pub fn customising(
 /// Phase 2's well, Select chosen, as the app hands it to the Toolbar, drawn by `draw`.
 fn sample_well<R>(draw: impl FnOnce(CursorWell<'_>) -> R) -> R {
     let select = [WellCursor::new(Icon::Select, "Select").key("Esc")];
-    let pan = [WellCursor::new(Icon::Pan, "Pan").key("A")];
     let picks = [WellCursor::new(Icon::PickWhiteBalance, "White balance picker").key("K")];
     let groups = [
         WellGroup::new("Select", &select, 0),
-        WellGroup::new("Pan", &pan, 0),
         WellGroup::new("Pick", &picks, 0),
     ];
     draw(CursorWell::new(&groups))

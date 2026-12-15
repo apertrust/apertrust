@@ -1867,8 +1867,8 @@ impl eframe::App for App {
         // its menus against the key window.
         let drawn = self.state_in_window(&ctx);
         let peek = keys.held.contains(&ActionId::PEEK);
-        // A held borrows Pan while it is down (decision 104).
-        (self.shell.cursors.mode).hold_pan(keys.held.contains(&ActionId::CURSOR_PAN));
+        // A held pans by a drag while it is down (decision 104).
+        (self.shell.cursors.mode).hold_pan(keys.held.contains(&ActionId::PAN));
         self.follow_cursors(&ctx);
         self.say_warnings(&ctx);
         let keyed = keys.pressed;

@@ -130,7 +130,7 @@ const LEFT_OUT: [ActionId; 75] = [
     ActionId::CLIPPING_SHADOWS,
     // The cursors, chosen from the well and their keys (decision 104), Pan held.
     ActionId::CURSOR_SELECT,
-    ActionId::CURSOR_PAN,
+    ActionId::PAN,
     // The customise menu's own, which act on the Toolbar's customise mode alone
     // (decision 92).
     ActionId::TOOLBAR_MOVE_LEFT,
