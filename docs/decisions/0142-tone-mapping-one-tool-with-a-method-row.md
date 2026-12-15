@@ -16,7 +16,7 @@ AgX is the only tone mapper ported as a tool. Sigmoid's and filmic rgb's operati
 - **The segments are sized to their names,** the spare room shared; at the Tools panel's narrowest, 240 points, their padding tightens to 5 points, and where a translation makes the names too long for the room the row falls back to a list (planned with the second method).
 - **Spektrafilm's segment** is dimmed until its film data is downloaded, its tooltip saying so (planned with its port).
 
-**Under the Method row, the chosen method's page and nothing else.** AgX's is decision [0141](0141-agxs-page-as-redesigned-tones-and-colours.md)'s, its two tabs Tones and Colours.
+**Under the Method row, the chosen method's page and nothing else.** AgX's is decision [0141](0141-agxs-page-as-redesigned-tones-and-colours.md)'s, its two tabs Tones and Colours; Sigmoid's decision [0146](0146-sigmoids-page-one-page-and-two-closed-groups.md)'s, one page with two closed groups.
 
 **How `method` is held: a control of the tool alone** ([0126](0126-controls-of-a-tool-alone-and-controls-with-no-row.md)).
 
