@@ -487,8 +487,10 @@ pub enum Command {
     /// commands for it are refused ([`SessionError::NotPick`]). Its gestures write the
     /// edit through its tool, a drag one history step ([`PhotoModeCommand::Gesture`]),
     /// and its marks, its tool's controls on the photo, ride in the fact. One that reads
-    /// (decision 139) takes `Pointer` and `Point` as its places, view state kept in the
-    /// original image's coordinates, the fixed one dropped as another photo opens;
+    /// (decision 139) takes `Pointer` and `Point` as its places, view state, the pointer's
+    /// kept in the photo's coordinates and mapped back through the live frame's geometries
+    /// as it is measured, the fixed one kept in the original image's and dropped as another
+    /// photo opens;
     /// its tool's readout is measured there, at most one sample-only render a turn, and
     /// its readings ride in the fact ([`crate::picker::ModeReading`]). `Pointer` is
     /// refused with no such mode on ([`SessionError::NoGesture`]).

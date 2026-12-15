@@ -25,11 +25,13 @@
 //! which tells which is on as it changes.
 //!
 //! An Adjust photo mode that reads (decision 139) has places, not gestures: the pointer's
-//! while it is over the photo and a point a click fixes, kept in the original image's
-//! coordinates as a picker's point, the fixed one dropped as another photo opens. The
-//! session asks its tool's readout there itself (`session/readouts.rs`), and its readings
-//! ride in the fact ([`ModeReading`]). A scroll there writes through its tool from the
-//! reading at its place, waiting for that reading where it is not current (`scroll`).
+//! while it is over the photo, kept in the photo's coordinates and mapped back through the
+//! live frame's geometries each time it is measured, so an edit that moves the geometry
+//! reads what is now under it, and a point a click fixes, kept in the original image's
+//! coordinates as a picker's point, dropped as another photo opens. The session asks its
+//! tool's readout there itself (`session/readouts.rs`), and its readings ride in the fact
+//! ([`ModeReading`]). A scroll there writes through its tool from the reading at its
+//! place, waiting for that reading where it is not current (`scroll`).
 
 use std::borrow::Cow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -65,9 +67,9 @@ pub(super) struct PhotoModes {
     /// Whether the `Step` applied now is a gesture's writes, which are set together
     /// ([`PhotoModes::writing`]).
     writing: bool,
-    /// A reading Adjust photo mode's places (decision 139), points in the original image's
-    /// coordinates: the pointer's while it is over the photo, and the one a click fixed;
-    /// none while no such mode is on.
+    /// A reading Adjust photo mode's places (decision 139): the pointer's while it is over
+    /// the photo, in the photo's coordinates, and the one a click fixed, in the original
+    /// image's; none while no such mode is on.
     pointer: Option<[f32; 2]>,
     fixed: Option<[f32; 2]>,
     /// A reading Adjust photo mode's scroll waiting for its place's reading (decision 139).
@@ -87,9 +89,13 @@ impl PhotoModes {
     }
 
     /// A reading Adjust photo mode's places, the pointer's and the fixed one, in the
-    /// original image's coordinates (decision 139).
-    pub(super) fn places(&self) -> [Option<Place>; 2] {
-        [self.pointer, self.fixed].map(|at| at.map(Place::Point))
+    /// original image's coordinates (decision 139): the pointer's mapped there by `back`,
+    /// through the live frame's geometries now, none where they fail.
+    pub(super) fn places(
+        &self,
+        back: impl FnOnce([f32; 2]) -> Option<[f32; 2]>,
+    ) -> [Option<Place>; 2] {
+        [self.pointer.and_then(back), self.fixed].map(|at| at.map(Place::Point))
     }
 
     /// The photo mode a scroll's writes applied now have as their target, which a run of
@@ -183,16 +189,16 @@ impl Engine {
     }
 
     /// [`PhotoModeCommand::Pointer`] for the reading Adjust photo mode on (decision 139):
-    /// its pointer's place at `at`, in the photo's coordinates, kept in the original
-    /// image's; none as it leaves the photo, and with no photo open. View state: measured
-    /// after the turn's commands, nothing written, and nothing rendered but the frame that
-    /// builds the pipeline again after `FreeMemory` (`render_freed`).
+    /// its pointer's place at `at`, kept in the photo's coordinates and mapped back into the
+    /// original image's through the live frame's geometries each time it is measured
+    /// ([`Self::mode_places`]), so an edit or a history move that changes them reads what
+    /// is now under the pointer with no new `Pointer`; none as it leaves the photo, and with
+    /// no photo open. View state: measured after the turn's commands, nothing written, and
+    /// nothing rendered but the frame that builds the pipeline again after `FreeMemory`
+    /// (`render_freed`).
     fn pointer_at(&mut self, at: Option<[f32; 2]>) -> Result<PickerEffect, SessionError> {
-        self.photo_modes.pointer = match at {
-            Some(at) if self.open.is_some() => Some(self.geometries()?.back(at)),
-            Some(_) | None => None,
-        };
-        self.photo_modes.drop_moved_scroll();
+        self.photo_modes.pointer = at.filter(|_| self.open.is_some());
+        self.drop_moved_scroll();
         Ok(PickerEffect::default())
     }
 
@@ -203,8 +209,15 @@ impl Engine {
     /// ([`SessionError::NotPick`]): a drag fixes nothing.
     fn fix(&mut self, at: [f32; 2]) -> Result<PickerEffect, SessionError> {
         self.photo_modes.fixed = Some(self.geometries()?.back(at));
-        self.photo_modes.drop_moved_scroll();
+        self.drop_moved_scroll();
         Ok(PickerEffect::default())
+    }
+
+    /// A reading Adjust photo mode's places, the pointer's and the fixed one, in the
+    /// original image's coordinates (decision 139), the pointer's mapped back through the
+    /// live frame's geometries now.
+    pub(super) fn mode_places(&self) -> [Option<Place>; 2] {
+        (self.photo_modes).places(|at| Some(self.geometries().ok()?.back(at)))
     }
 
     /// The reading Adjust photo mode's places dropped, as the photo they name is left: the
@@ -228,11 +241,13 @@ impl Engine {
             .and_then(|open| open.viewport.pipeline.as_ref())
             .is_some_and(|pipeline| pipeline.readout_key(operation, readout).is_some());
         let geometries = self.geometries().ok();
-        let points = [self.photo_modes.pointer, self.photo_modes.fixed];
+        let places = (self.photo_modes).places(|at| Some(geometries.as_ref()?.back(at)));
         let at = |index: usize| {
-            let point = points[index]?;
-            let read =
-                read.filter(|_| planned && self.readouts.read_at(index, Place::Point(point)));
+            let place = places[index]?;
+            let Place::Point(point) = place else {
+                return None;
+            };
+            let read = read.filter(|_| planned && self.readouts.read_at(index, place));
             Some(PlaceReading {
                 at: geometries.as_ref()?.forward(point),
                 stats: read.and_then(|read| read.stats[index]),

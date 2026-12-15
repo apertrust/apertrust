@@ -34,6 +34,7 @@ use crate::compute::Timings;
 use crate::detail::Results;
 use crate::edit;
 use crate::gpu::Submissions;
+use crate::picker::Geometries;
 use crate::pipeline::{self, Pipe, Pipeline, Plan, Trimmed};
 use crate::raw_histogram;
 use crate::view::FramePlace;
@@ -809,8 +810,10 @@ impl Engine {
         };
         let pipeline = open.viewport.pipeline.insert(pipeline);
         // The readouts asked, counted after their operation's last pass (decision 19), the
-        // reading photo mode's at its places as this plan holds them (decision 139).
-        let places = self.photo_modes.places();
+        // reading photo mode's at its places as this plan holds them (decision 139), the
+        // pointer's mapped back through this edit's geometries.
+        let places = (self.photo_modes)
+            .places(|at| Some(Geometries::of(&bound.instances, &live).ok()?.back(at)));
         (self.readouts).place_mode(places, pipeline.plan(), &bound.instances, &live);
         self.readouts.ask_pipeline(&self.gpu, pipeline, lowered);
         #[cfg(test)]
