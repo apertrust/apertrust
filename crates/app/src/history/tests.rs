@@ -766,6 +766,33 @@ fn a_value_reads_as_its_row_writes_it_and_a_tool_this_build_lacks_by_its_name() 
     assert_eq!(line_name(&bare, apertrust_tools::TOOLS, &tr), "Auto");
 }
 
+/// A switch of Tone mapping's method is one step of the tool, its line "Tone mapping,
+/// Method", its tooltip Method from AgX to Sigmoid (decision 142).
+#[test]
+fn a_switch_of_method_reads_tone_mapping_agx_to_sigmoid() {
+    let tr = Translator::new(Locale::EnGb);
+    let method = ControlChange {
+        control: "method",
+        before: ControlValue::Choice(1),
+        after: ControlValue::Choice(0),
+        mark: [None, Some(Mark::Kept)],
+    };
+    let switch = made(
+        1,
+        StepSource::You,
+        None,
+        vec![change("tone_mapping", None, vec![method])],
+    );
+    assert_eq!(
+        line_name(&switch, apertrust_tools::TOOLS, &tr),
+        "Tone mapping"
+    );
+    assert_eq!(
+        tip(&switch, apertrust_tools::TOOLS, &tr).said(&tr),
+        "Method, AgX to Sigmoid; You, 21/10/2026, 17:52"
+    );
+}
+
 /// The History section drawn from a history the test holds, as the Tools panel draws
 /// it, its header from its declaration and its ⋯'s items as the menu builder lists
 /// them, and what it reported.

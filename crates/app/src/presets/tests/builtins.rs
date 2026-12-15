@@ -38,6 +38,24 @@ const TOOLS_WITH_BUILTINS: &[&str] = &[
     "tone_mapping",
 ];
 
+/// The controls a built-in preset of `tool` with `values` holds: every control of the
+/// tool, but a Tone mapping preset holds its method's and Method alone, setting the method
+/// as darktable's preset of its module does (decision 142).
+fn held(tool: &dyn ProcessingTool, values: &ToolValues) -> Vec<&'static apertrust_tools::Control> {
+    use apertrust_tools::processing::tone_mapping::{self, METHOD, METHODS};
+    let definition = tool.definition();
+    let all = definition.controls.iter();
+    if definition.tool.id != "tone_mapping" {
+        return all.collect();
+    }
+    let Some(ControlValue::Choice(index)) = values.get(METHOD) else {
+        panic!("a Tone mapping preset holds its method");
+    };
+    let method = METHODS[*index as usize];
+    all.filter(|c| tone_mapping::of_method(c.id, method))
+        .collect()
+}
+
 /// Every processing tool's built-in preset, each by its tool's id and its own, with its file
 /// read, in the library's order.
 fn stored() -> Vec<(&'static str, &'static str, Stored)> {
@@ -128,7 +146,7 @@ fn each_built_in_preset_reads_back_to_its_darktable_preset_control_by_control() 
         assert_eq!(of, *tool, "{id}");
         let definition = darktable::tool(tool).definition();
         assert!(values.is_on(definition), "{id}");
-        for control in definition.controls {
+        for control in held(darktable::tool(tool), &values) {
             let read = values.get(control.id);
             // A field darktable's setup never reads, simple tone curve's blending, is
             // skipped: `controls` gives its control's default, which the file holds.
@@ -278,8 +296,18 @@ fn a_built_in_preset_applied_over_an_edit_sets_every_control() {
         let (_, values) = tool_values(&file.entries[0], TOOLS, apertrust_tools::RETIRED).unwrap();
         let mut earlier = ToolValues::new();
         for control in definition.controls {
-            let kept = values.get(control.id).expect("every control held");
-            earlier.set(control.id, other(control, kept));
+            let kept = values.get(control.id).cloned();
+            earlier.set(
+                control.id,
+                other(control, &kept.unwrap_or(control.default())),
+            );
+        }
+        for control in held(found, &values) {
+            assert!(
+                values.get(control.id).is_some(),
+                "{id}: {} held",
+                control.id
+            );
         }
         earlier.set_on(definition, true);
         let mut edit = Edit::default();
@@ -402,7 +430,6 @@ fn a_built_in_preset_is_applied_as_one_step_with_every_control() {
 /// of its primaries: both write darktable's primaries, value for value.
 #[test]
 fn each_agx_built_in_preset_shows_its_primaries_colour_style_option() {
-    use apertrust_tools::Controls;
     let image = apertrust_tools::testing::image();
     let found = darktable::tool("tone_mapping");
     let agx = stored()
@@ -410,8 +437,8 @@ fn each_agx_built_in_preset_shows_its_primaries_colour_style_option() {
         .filter(|(tool, _, _)| *tool == "tone_mapping");
     for (_, id, file) in agx {
         let (_, values) = tool_values(&file.entries[0], TOOLS, apertrust_tools::RETIRED).unwrap();
-        let mut controls = Controls::new();
-        for control in found.definition().controls {
+        let mut controls = found.definition().defaults();
+        for control in held(found, &values) {
             let value = values.get(control.id).expect("every control held");
             controls.set(control.id, value.clone());
         }

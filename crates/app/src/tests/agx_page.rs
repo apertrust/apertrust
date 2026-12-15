@@ -130,8 +130,8 @@ fn agx_has_two_tabs_and_its_groups_closed_at_first() {
 }
 
 /// The Method row comes first under Tone mapping's header, above its tabs (decision 142):
-/// one segment, AgX, chosen, its tooltip saying what AgX is for. On Tones it is over the
-/// first rows, and it stays on Colours; pressing the chosen segment sends nothing.
+/// Sigmoid's segment, then AgX's, chosen. On Tones it is over the first rows, and it
+/// stays on Colours; pressing the chosen segment sends nothing.
 #[test]
 fn the_tones_tab_shows_the_method_row_first() {
     let folder = crate::testing::settings::Folder::new("agx-page-method");
@@ -150,7 +150,7 @@ fn the_tones_tab_shows_the_method_row_first() {
         .filter(|segment| row.contains(segment.rect().center()))
         .map(|segment| segment.accesskit_node().label().unwrap_or_default())
         .collect();
-    assert_eq!(segments, ["AgX"]);
+    assert_eq!(segments, ["Sigmoid", "AgX"]);
     let agx = harness.get_by_role_and_label(Role::RadioButton, "AgX");
     assert_eq!(
         agx.accesskit_node().toggled(),

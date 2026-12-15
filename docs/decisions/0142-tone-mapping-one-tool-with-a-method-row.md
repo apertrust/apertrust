@@ -10,7 +10,7 @@ AgX is the only tone mapper ported as a tool. Sigmoid's and filmic rgb's operati
 
 **One tool, Tone mapping, named for its job, with the tone mappers as its methods.** It is built now, with AgX its one method, and takes AgX's place: on by default ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)), background only until layers, in the Adjust tab after Exposure ([0038](0038-the-side-panels-tabs-by-editing-stage.md)). Sigmoid, Filmic and Spektrafilm each join as a method when ported.
 
-**The Method row:** a segmented choice (`ChoiceStyle::Segmented`), the first row under the header, above the tabs, with no label. Its options are the methods ported: now AgX alone, one segment; then Sigmoid, Filmic and Spektrafilm, AgX first and the default.
+**The Method row:** a segmented choice (`ChoiceStyle::Segmented`), the first row under the header, above the tabs, with no label. Its options are the methods ported, listed from the simplest to the most advanced, so the simplest is met first: Sigmoid, two main sliders, then AgX. AgX stays the default wherever it stands on the row. Filmic and Spektrafilm, as they are ported, take their places by the same rule.
 
 - **Each segment's tooltip** says what the method is for, then darktable's module.
 - **The segments are sized to their names,** the spare room shared; at the Tools panel's narrowest, 240 points, their padding tightens to 5 points, and where a translation makes the names too long for the room the row falls back to a list (planned with the second method).
@@ -43,7 +43,7 @@ AgX is the only tone mapper ported as a tool. Sigmoid's and filmic rgb's operati
 
 **The ids** ([0136](0136-ids-follow-the-interfaces-english-words.md)):
 
-- the tool `tone_mapping`, in place of `agx`; its control `method`, with the option `agx`, then `sigmoid`, `filmic` and `spektrafilm`;
+- the tool `tone_mapping`, in place of `agx`; its control `method`, with the options `sigmoid` and `agx`, and `filmic` and `spektrafilm` in their places as they are ported;
 - **every id of a method's page carries the method's prefix,** since the methods share labels such as Contrast and Look: AgX's controls (`agx_white_point`, `agx_contrast`, `agx_curve_gamma`, …), tabs (`agx_tones`, `agx_colours`), groups (`agx_look`, `agx_curve`, …), preset row (`agx_colour_style`), pickers (`agx_fit_to_photo`, `agx_white_point`, …), warnings (`agx_highlight_roll_off`, `agx_shadow_roll_off`) and actions (`agx_match_exposure`, `agx_copy_from_before`). A choice's or preset row's options keep theirs: `agx_colour_style`'s `blender_like`, `agx_base_primaries`' `rec2020`;
 - everything built from them follows: `--set tone_mapping.agx_white_point=8`, `.apxmp`'s names, `tool-tone_mapping-…` action and Fluent ids, `tools.tone_mapping.*` settings;
 - the operations keep darktable's names: `agx`, `--param agx.range_white_relative_ev`, `crates/op/agx`.

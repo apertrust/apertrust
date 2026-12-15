@@ -65,12 +65,15 @@ fn shown_in(rows: &[Row]) -> Vec<&'static str> {
         .collect()
 }
 
-/// The page is the board's (decision 141): Tones, then Colours, each row where the page
-/// puts it, and the controls in the page's order.
+/// AgX's page is the board's (decision 141): Tones, then Colours, each row where the page
+/// puts it, then Sigmoid's one page (decision 146), and the controls in the pages' order.
 #[test]
 fn its_page_is_tones_and_colours_in_the_pages_order() {
     let tabs: Vec<Option<&str>> = DEFINITION.tool.tabs.iter().map(|tab| tab.id).collect();
-    assert_eq!(tabs, [Some("agx_tones"), Some("agx_colours")]);
+    assert_eq!(
+        tabs,
+        [Some("agx_tones"), Some("agx_colours"), Some("sigmoid_page")]
+    );
     let [tones, colours] = [0, 1].map(|at| shown_in(DEFINITION.tool.tabs[at].rows));
     assert_eq!(
         tones,
@@ -118,7 +121,7 @@ fn its_page_is_tones_and_colours_in_the_pages_order() {
             "agx_base_primaries",
         ]
     );
-    // Every control is on the page once, and the controls are listed in its order.
+    // Every control is on a page once, and the controls are listed in the pages' order.
     let shown: Vec<&str> = DEFINITION
         .rows()
         .flat_map(|row| row.controls().iter().copied())
@@ -127,11 +130,89 @@ fn its_page_is_tones_and_colours_in_the_pages_order() {
     assert_eq!(controls, shown);
 }
 
-/// The Method row is the one row above the tabs (decision 142): a segmented choice of the
-/// method, a control of the tool alone, its one option AgX and its default, binding no
-/// parameter at any value.
+/// Values with the method `method` chosen, every other control at its default.
+fn on_method(method: &str) -> Controls {
+    let mut values = DEFINITION.defaults();
+    let index = METHODS.iter().position(|m| *m == method).unwrap();
+    values.set(METHOD, ControlValue::Choice(index as u32));
+    values
+}
+
+/// Every control but Method is one method's, by its prefix.
 #[test]
-fn the_method_row_is_above_the_tabs_with_agx_its_one_option() {
+fn every_control_but_method_is_one_method_s() {
+    for control in &CONTROLS {
+        let methods = METHODS.iter().filter(|m| of_method(control.id, m)).count();
+        let want = if control.id == METHOD { 2 } else { 1 };
+        assert_eq!(methods, want, "{}", control.id);
+    }
+}
+
+/// Each method's segment has its own tooltip, what the method is for and then darktable's
+/// module (decision 142).
+#[test]
+fn each_method_s_segment_has_its_own_tooltip() {
+    let known: std::collections::BTreeSet<String> =
+        apertrust_ui::i18n::message_ids().into_iter().collect();
+    for method in METHODS {
+        let id = crate::messages::option_promise(TONE_MAPPING, METHOD, method);
+        assert!(known.contains(&id), "{id}");
+    }
+}
+
+/// The page shows the chosen method's tabs alone (decision 142): AgX's Tones and Colours,
+/// or Sigmoid's one page, which draws no tab strip.
+#[test]
+fn the_page_shows_the_chosen_method_s_tabs_alone() {
+    let ids = |method| -> Vec<Option<&str>> {
+        let tabs = ToneMapping.tabs(&on_method(method));
+        tabs.iter().map(|tab| tab.id).collect()
+    };
+    assert_eq!(ids(AGX), [Some("agx_tones"), Some("agx_colours")]);
+    assert_eq!(ids(SIGMOID), [Some("sigmoid_page")]);
+    assert!(std::ptr::eq(
+        ToneMapping.tabs(&DEFINITION.defaults()),
+        ToneMapping.tabs(&on_method(AGX))
+    ));
+    let rows = ToneMapping.tabs(&on_method(SIGMOID))[0].rows;
+    assert!(std::ptr::eq(rows, &sigmoid::PAGE[..]));
+}
+
+/// The binding binds the chosen method's controls alone (decision 142): Sigmoid's moved
+/// bind nothing under AgX, AgX's nothing under Sigmoid, so each method keeps its values
+/// and a switch back gives back what they bound.
+#[test]
+fn the_binding_binds_the_chosen_method_s_controls_alone() {
+    let agx = (CONTRAST, ControlValue::Number(2.5));
+    let sigmoid = (sigmoid::CONTRAST, ControlValue::Number(2.2));
+    let on = |method: &str| (METHOD, on_method(method).get(METHOD).unwrap().clone());
+    let under_agx = bind(&[agx.clone(), sigmoid.clone()]);
+    assert_eq!(
+        under_agx,
+        [Setting::new(
+            AGX,
+            "curve_contrast_around_pivot",
+            Value::Float(2.5)
+        )]
+    );
+    assert_eq!(bind(&[on(AGX), agx.clone(), sigmoid.clone()]), under_agx);
+    assert_eq!(
+        bind(&[on(SIGMOID), agx.clone(), sigmoid.clone()]),
+        [Setting::new(
+            SIGMOID,
+            "middle_grey_contrast",
+            Value::Float(2.2)
+        )]
+    );
+    // Sigmoid chosen at its defaults sets nothing: its operation runs at darktable's.
+    assert!(bind(&[on(SIGMOID), agx]).is_empty());
+}
+
+/// The Method row is the one row above the tabs (decision 142): a segmented choice of the
+/// method, a control of the tool alone, its options Sigmoid then AgX, from the simplest to
+/// the most advanced, AgX the default, binding no parameter itself.
+#[test]
+fn the_method_row_is_above_the_tabs_sigmoid_then_agx_the_default() {
     assert!(matches!(
         DEFINITION.tool.before,
         [Row::Choice {
@@ -145,14 +226,17 @@ fn the_method_row_is_above_the_tabs_with_agx_its_one_option() {
     assert_eq!(
         method.kind,
         ControlKind::Choice {
-            options: &["agx"],
-            default: 0,
+            options: &["sigmoid", "agx"],
+            default: 1,
             unported: &[],
         }
     );
-    assert_eq!(DEFINITION.defaults().choice(METHOD), 0);
+    assert_eq!(chosen(Some(DEFINITION.defaults().choice(METHOD))), AGX);
+    assert_eq!(chosen(None), AGX);
     assert!(OWNS.iter().all(|owned| owned.param != METHOD));
-    assert!(bind(&[(METHOD, ControlValue::Choice(0))]).is_empty());
+    for index in [0, 1] {
+        assert!(bind(&[(METHOD, ControlValue::Choice(index))]).is_empty());
+    }
 }
 
 /// The strip is Tones' first row, over Fit to photo's line, and Colours has none: a custom
@@ -303,10 +387,11 @@ fn the_strip_follows_the_curve_s_controls_and_no_others() {
 /// order, Base primaries last.
 #[test]
 fn its_groups_are_look_curve_and_per_colour() {
+    // AgX's; Sigmoid's are its own test's.
     let groups: Vec<(&str, GroupKind)> = DEFINITION
         .rows()
         .filter_map(|row| match row {
-            Row::Group(group) => Some((group.id, group.kind)),
+            Row::Group(group) if group.id.starts_with("agx_") => Some((group.id, group.kind)),
             _ => None,
         })
         .collect();
@@ -481,7 +566,8 @@ fn match_exposure_is_in_the_options_with_no_button() {
 #[test]
 fn it_owns_every_parameter_of_the_operation_each_with_its_control() {
     let schema = AgxOperation.schema();
-    let mut owned: Vec<&str> = OWNS.iter().map(|owned| owned.param).collect();
+    let agx = OWNS.iter().filter(|owned| owned.operation == AGX);
+    let mut owned: Vec<&str> = agx.map(|owned| owned.param).collect();
     let mut params: Vec<&str> = schema.params.iter().map(|param| param.name).collect();
     owned.sort_unstable();
     params.sort_unstable();
@@ -705,10 +791,19 @@ const fn pivot_slider(black: f32, white: f32) -> DarktableSlider {
 
 /// Every slider is darktable's at the defaults (`docs/tools/agx.md`, Sliders against
 /// darktable).
+/// How AgX's sliders differ from `darktable`'s, Sigmoid's left to its own table
+/// (`sigmoid/tests.rs`).
+fn agx_sliders(values: &Controls, darktable: &[DarktableSlider]) -> Vec<String> {
+    let differences = crate::testing::slider_differences(&ToneMapping, values, darktable);
+    let agx = differences
+        .into_iter()
+        .filter(|d| !d.starts_with("sigmoid_"));
+    agx.collect()
+}
+
 #[test]
 fn its_sliders_are_darktable_s() {
-    let differences =
-        crate::testing::slider_differences(&ToneMapping, &DEFINITION.defaults(), &DARKTABLE);
+    let differences = agx_sliders(&DEFINITION.defaults(), &DARKTABLE);
     assert!(differences.is_empty(), "{differences:#?}");
     assert_eq!(DARKTABLE[3], pivot_slider(-10.0, 6.5));
     // The factor each shows is the one its binding divides by.
@@ -989,6 +1084,24 @@ fn copy_from_before_is_unavailable_while_reverse_all_is_on_or_colour_adjustments
     }
 }
 
+/// AgX's two actions, Match Exposure and Copy from before, are unavailable while another
+/// method is chosen, whose page does not show what they write.
+#[test]
+fn agx_s_actions_are_unavailable_under_another_method() {
+    let image = crate::testing::image();
+    for (method, agx) in [(0, false), (1, true)] {
+        let mut values = DEFINITION.defaults();
+        values.set(METHOD, ControlValue::Choice(method));
+        for action in ["agx_match_exposure", "agx_copy_from_before"] {
+            assert_eq!(
+                ToneMapping.available(action, &values, &image),
+                agx,
+                "{action}"
+            );
+        }
+    }
+}
+
 /// The pivot's slider follows the input range as darktable's does (decision 30): it
 /// holds black to white, its track the same, and steps by darktable's step for the
 /// range's width, 0.5 EV over the widest 40 EV, 0.05 over 5, 0.01 over 3 and 0.1 over 12.
@@ -1005,7 +1118,7 @@ fn the_pivot_s_slider_is_darktable_s_at_every_input_range() {
         values.set(WHITE, ControlValue::Number(white));
         let mut darktable = DARKTABLE;
         darktable[3] = pivot_slider(black, white);
-        let differences = crate::testing::slider_differences(&ToneMapping, &values, &darktable);
+        let differences = agx_sliders(&values, &darktable);
         assert!(
             differences.is_empty(),
             "{black} to {white}: {differences:#?}"

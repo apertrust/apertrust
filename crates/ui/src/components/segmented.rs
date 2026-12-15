@@ -47,6 +47,8 @@ pub struct Segmented<'a> {
     selected: usize,
     full_width: bool,
     promise: Option<&'a str>,
+    /// Each option's own tooltip, by index, in place of the promise.
+    promises: &'a [&'a str],
     enabled: bool,
     /// Options that cannot be chosen, by index, each with its reason.
     disabled: &'a [(usize, &'a str)],
@@ -62,6 +64,7 @@ impl<'a> Segmented<'a> {
             selected,
             full_width: false,
             promise: None,
+            promises: &[],
             enabled: true,
             disabled: &[],
         }
@@ -77,6 +80,13 @@ impl<'a> Segmented<'a> {
     /// its own.
     pub fn promise(mut self, text: &'a str) -> Self {
         self.promise = Some(text);
+        self
+    }
+
+    /// Each option's own tooltip, translated, by index, in place of the control's promise,
+    /// as each of Tone mapping's methods says what it is for.
+    pub fn option_promises(mut self, promises: &'a [&'a str]) -> Self {
+        self.promises = promises;
         self
     }
 
@@ -192,7 +202,8 @@ impl<'a> Segmented<'a> {
                     .accesskit_node_builder(response.id, |node| node.set_description(reason));
             }
             let clicked = response.clicked();
-            if let Some(tip) = reason.or(self.promise) {
+            let promise = self.promises.get(i).copied().or(self.promise);
+            if let Some(tip) = reason.or(promise) {
                 response.tip(tip).disabled_tip(tip);
             }
             if clicked && enabled && !on {

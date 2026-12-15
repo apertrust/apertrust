@@ -26,13 +26,14 @@
 //!   band graph while the tab shows as the graph, the Zones strip, or AgX's strip; asked
 //!   again as that changes ([`Readouts::ask`]).
 
-use apertrust_engine::session::{Command, ReadoutId, ReadoutReading};
+use apertrust_engine::session::{Command, ReadoutId, ReadoutReading, Values};
 use apertrust_plugin::{Histogram, ReadoutValue};
-use apertrust_tools::{ProcessingTool, Row, Widget};
+use apertrust_tools::{ProcessingTool, Row, Tab, Widget};
 use apertrust_ui::components::ShownAs;
 use eframe::egui;
 
 use crate::Shell;
+use crate::mirror::pending;
 use crate::tool_panel::Panels;
 
 /// The readouts' latest readings, and what the session was last asked to count.
@@ -98,12 +99,12 @@ pub fn draws_readout(row: &Row, shown: ShownAs) -> bool {
 }
 
 /// The readouts the Tools panel draws now, of `tools`: each tool's first readout, where
-/// `drawn` says its section is drawn open, and its tab `tab` says is selected holds a row
-/// drawing it, as `shown` says its tabs of two views show.
+/// `drawn` says its section is drawn open, and the tab `tab` says it shows selected, of
+/// those it shows, holds a row drawing it, as `shown` says its tabs of two views show.
 pub fn wanted(
     tools: &[&dyn ProcessingTool],
     drawn: impl Fn(&dyn ProcessingTool) -> bool,
-    tab: impl Fn(&str) -> usize,
+    tab: impl Fn(&dyn ProcessingTool) -> Option<&'static Tab>,
     shown: impl Fn(&str) -> ShownAs,
 ) -> Vec<ReadoutId> {
     let mut wanted = Vec::new();
@@ -113,7 +114,7 @@ pub fn wanted(
         let Some(readout) = definition.readouts.first() else {
             continue;
         };
-        let Some(selected) = definition.tool.tabs.get(tab(id)) else {
+        let Some(selected) = tab(tool) else {
             continue;
         };
         let rows = flattened(selected.rows);
@@ -129,8 +130,14 @@ pub fn wanted(
 
 /// The readouts the tools' pages draw in `ctx`'s window ([`wanted`]): a processing tool's
 /// while the Tools panel is drawn, the tab shown holds it and its section is open, on the
-/// tab `panels` has selected.
-pub fn shown(shell: &Shell, ctx: &egui::Context, panels: &Panels) -> Vec<ReadoutId> {
+/// tab `panels` has selected of those it shows for the values `values` mirrors, as Tone
+/// mapping shows its chosen method's (decision 142).
+pub fn shown(
+    shell: &Shell,
+    ctx: &egui::Context,
+    panels: &Panels,
+    values: &Values,
+) -> Vec<ReadoutId> {
     let drawn = shell.panel_drawn(ctx);
     let open = |tool: &dyn ProcessingTool| {
         let definition = &tool.definition().tool;
@@ -140,12 +147,16 @@ pub fn shown(shell: &Shell, ctx: &egui::Context, panels: &Panels) -> Vec<Readout
                 .is_some_and(|tab| tab.holds(definition.id))
             && shell.section_open(definition)
     };
-    wanted(
-        apertrust_tools::TOOLS,
-        open,
-        |tool| panels.tab(tool),
-        |tool| shell.shown_as(tool),
-    )
+    let tab = |tool: &dyn ProcessingTool| {
+        let id = tool.definition().tool.id;
+        let state = values.tools.iter().find(|state| state.tool == id);
+        let values = state.map_or_else(|| tool.definition().defaults(), pending::values);
+        let (tabs, selected) = panels.shown_tabs(tool, &values);
+        tabs.get(selected)
+    };
+    wanted(apertrust_tools::TOOLS, open, tab, |tool| {
+        shell.shown_as(tool)
+    })
 }
 
 /// `rows` and every row they hold, in order.
@@ -165,6 +176,11 @@ mod tests {
 
     use super::*;
 
+    /// The tool's tab `tab` selected, of its definition's.
+    fn at(tab: usize) -> impl Fn(&dyn ProcessingTool) -> Option<&'static Tab> {
+        move |tool| tool.definition().tool.tabs.get(tab)
+    }
+
     fn mask() -> ReadoutId {
         ReadoutId {
             tool: "tone_equalizer".to_owned(),
@@ -179,7 +195,7 @@ mod tests {
     fn a_readout_is_asked_for_while_a_row_draws_it() {
         let tools: [&dyn ProcessingTool; 1] = [&ToneEqualizer];
         let asked =
-            |open: bool, tab: usize, shown: ShownAs| wanted(&tools, |_| open, |_| tab, |_| shown);
+            |open: bool, tab: usize, shown: ShownAs| wanted(&tools, |_| open, at(tab), |_| shown);
         assert_eq!(asked(true, 0, ShownAs::Graph), [mask()]);
         assert_eq!(asked(true, 0, ShownAs::Sliders), []);
         assert_eq!(asked(true, 1, ShownAs::Sliders), [mask()]);
@@ -192,7 +208,7 @@ mod tests {
     fn tone_mapping_s_readout_is_asked_for_while_its_strip_shows() {
         let tools: [&dyn ProcessingTool; 1] = [&ToneMapping];
         let asked =
-            |open: bool, tab: usize| wanted(&tools, |_| open, |_| tab, |_| ShownAs::Sliders);
+            |open: bool, tab: usize| wanted(&tools, |_| open, at(tab), |_| ShownAs::Sliders);
         let strip = ReadoutId {
             tool: "tone_mapping".to_owned(),
             readout: "input_histogram".to_owned(),
@@ -200,6 +216,26 @@ mod tests {
         assert_eq!(asked(true, 0), [strip]);
         assert_eq!(asked(true, 1), []);
         assert_eq!(asked(false, 0), []);
+    }
+
+    /// Under Sigmoid, Tone mapping shows Sigmoid's page, which draws no strip: its readout
+    /// is not asked for, whichever of AgX's tabs was selected.
+    #[test]
+    fn tone_mapping_s_readout_is_not_asked_for_under_sigmoid() {
+        use apertrust_tools::processing::tone_mapping::{METHOD, METHODS};
+        let tools: [&dyn ProcessingTool; 1] = [&ToneMapping];
+        let mut values = ToneMapping.definition().defaults();
+        let sigmoid = METHODS.iter().position(|m| *m == "sigmoid").unwrap();
+        values.set(
+            METHOD,
+            apertrust_tools::ControlValue::Choice(sigmoid as u32),
+        );
+        let panels = Panels::default();
+        let tab = |tool: &dyn ProcessingTool| {
+            let (tabs, at) = panels.shown_tabs(tool, &values);
+            tabs.get(at)
+        };
+        assert_eq!(wanted(&tools, |_| true, tab, |_| ShownAs::Sliders), []);
     }
 
     /// The session is asked once per change of what the panel draws, and a reading keeps

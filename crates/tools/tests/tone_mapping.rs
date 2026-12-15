@@ -888,14 +888,13 @@ fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
     values.set(SCALING, ControlValue::Number(40.0));
     values.set(WHITE, ControlValue::Number(8.0));
     assert_eq!(ToneMapping.auto_adjust_ready(&values, &image, &[]), Ok(()));
-    // Only AgX is built, so no other option of the Method row exists to choose: the
-    // reason is checked on the value another method would hold.
+    // Sigmoid, the Method row's first option, chosen.
     let methods = definition.control(METHOD).unwrap();
     let ControlKind::Choice { options, .. } = &methods.kind else {
         panic!("A13: Method is a choice")
     };
-    assert_eq!(options[0], "agx");
-    values.set(METHOD, ControlValue::Choice(options.len() as u32));
+    assert_eq!(options[0], "sigmoid");
+    values.set(METHOD, ControlValue::Choice(0));
     assert_eq!(
         ToneMapping.auto_adjust_ready(&values, &image, &[]),
         Err(Reason(AUTO_ADJUST_METHOD))

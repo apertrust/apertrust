@@ -249,7 +249,8 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
              slider group slider+picker slider+picker slider slider slider slider toggle \
              when slider slider slider slider preset group toggle when group slider slider \
              slider slider slider slider group toggle when slider slider slider slider slider \
-             slider slider slider choice",
+             slider slider slider choice slider slider choice when slider group slider slider \
+             slider slider slider slider slider choice group slider slider",
         ),
         ("colorout", "choice"),
         (

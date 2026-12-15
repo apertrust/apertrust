@@ -26,7 +26,7 @@ tool-demosaic-control-cs_center-promise = Adjust to the sharp image center.
 ## Tone mapping, its method AgX
 
 # Words that American English spells differently (docs/tools/agx.md).
-tool-tone_mapping-control-method-promise = AgX: natural highlights and colors, the default (darktable: agx)
+tool-tone_mapping-control-method-option-agx-promise = AgX: natural highlights and colors, the default (darktable: agx)
 tool-tone_mapping-tab-agx_colours = Colors
 tool-tone_mapping-collapsible-agx_per_colour = Per color
 tool-tone_mapping-control-agx_white_point-promise = How far above mid-gray the white point is, in EV: lighter than this is clipped to white (darktable: white relative exposure).

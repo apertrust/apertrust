@@ -183,9 +183,8 @@ fn a_click_on_exposure_s_wand_sends_its_auto_adjust_and_shows_its_one_step() {
 
 /// Tone mapping's header shows the wand, its tooltip what it sets, and a click sends
 /// `Command::AutoAdjust` with Tone mapping alone and no settings, its picker having none.
-/// With a method other than AgX chosen it is drawn disabled, its tooltip the reason, and a
-/// click sends nothing: the Method row offers only AgX as yet, so the value is the one
-/// another method would hold, as the session's values give it.
+/// With a method other than AgX chosen, Sigmoid, it is drawn disabled, its tooltip the
+/// reason, and a click sends nothing.
 #[test]
 fn tone_mapping_s_wand_sets_the_ends_and_is_disabled_for_a_method_other_than_agx() {
     let mut harness = revealed(TONE_MAPPING, |_| {});
@@ -200,7 +199,7 @@ fn tone_mapping_s_wand_sets_the_ends_and_is_disabled_for_a_method_other_than_agx
     assert_eq!(auto_adjusts(&mut harness), [sent]);
 
     let mut other = revealed(TONE_MAPPING, |values| {
-        set_in(values, TONE_MAPPING, "method", ControlValue::Choice(1));
+        set_in(values, TONE_MAPPING, "method", ControlValue::Choice(0));
     });
     let why = "Only AgX can fit itself to the photo";
     assert_eq!(wand_named(&other, TONE_MAPPING_WAND), (why.into(), false));

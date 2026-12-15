@@ -15,28 +15,69 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Sigmoid's rows of `docs/tools/sigmoid.md`, each test named by its row, S0 to S8.
+//! Sigmoid's rows of `docs/tools/sigmoid.md`, each test named by its row, S0 to S8, on
+//! Tone mapping with Sigmoid chosen.
 
 use std::collections::BTreeSet;
 
 use apertrust_operations::OPERATIONS;
-use apertrust_plugin::{Operation, ParamValues, Value};
+use apertrust_plugin::{ImageContext, Operation, ParamValues, Value};
 
+use super::super::{DEFINITION, METHOD, METHODS, ToneMapping};
 use super::*;
-use crate::check;
-use crate::mapping::Params;
+use crate::definition::ProcessingDefinition;
+use crate::mapping::{self, Params};
 use crate::testing::DarktableSlider;
 use crate::values::ControlValue;
+use crate::{Base, ProcessingTool, Setting, ToolValues, check};
 
-/// The settings `set` bind, every other control at its default.
+/// Method at Sigmoid.
+fn sigmoid_chosen() -> ControlValue {
+    let index = METHODS.iter().position(|m| *m == SIGMOID).unwrap();
+    ControlValue::Choice(index as u32)
+}
+
+/// Tone mapping with Sigmoid chosen whatever its values hold: darktable's values hold no
+/// method, the import choosing it from them being planned (decision 142), so their round
+/// trip and the sweeps of Sigmoid's controls choose it here.
+struct OnSigmoid;
+
+impl ProcessingTool for OnSigmoid {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        ToneMapping.definition()
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        ToneMapping.owns()
+    }
+
+    fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting> {
+        let mut values = values.clone();
+        values.set(METHOD, sigmoid_chosen());
+        ToneMapping.bind(&values, image, base)
+    }
+}
+
+/// The settings `set` bind with Sigmoid chosen, every other control at its default.
 fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
     let image = crate::testing::image();
     let mut values = ToolValues::new();
+    values.set(METHOD, sigmoid_chosen());
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&Sigmoid.defaults(&image));
-    Sigmoid.bind(&values, &image, &Base::new(OPERATIONS, &image))
+    let values = values.off_defaults(&ToneMapping.defaults(&image));
+    ToneMapping.bind(&values, &image, &Base::new(OPERATIONS, &image))
+}
+
+/// `rows` and every row they hold, in order.
+fn all(rows: &'static [Row]) -> Vec<&'static Row> {
+    let mut all = Vec::new();
+    for row in rows {
+        all.push(row);
+        all.extend(self::all(row.rows()));
+    }
+    all
 }
 
 /// darktable's stored values `values` of `sigmoid`, as the import hands them to the tool.
@@ -58,7 +99,7 @@ fn deg2radf(degrees: f32) -> f32 {
 /// What the round trip of `params` loses, every parameter read.
 fn round_trip(params: &Params) -> Vec<String> {
     check::round_trip(
-        &Sigmoid,
+        &OnSigmoid,
         OPERATIONS,
         params,
         &crate::testing::image(),
@@ -66,14 +107,11 @@ fn round_trip(params: &Params) -> Vec<String> {
     )
 }
 
+/// With Sigmoid chosen, its binding sweeps inside the schema.
 #[test]
-fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
-    DEFINITION.check().unwrap();
-    let (accepted, rejected) = check::accept(&[&Sigmoid], OPERATIONS);
-    assert!(rejected.is_empty(), "{rejected:?}");
-    assert_eq!(accepted.len(), 1);
+fn its_binding_sweeps_inside_the_schema() {
     for image in [crate::testing::image(), ImageContext::full(8, 8)] {
-        let problems = check::sweep(&Sigmoid, OPERATIONS, &image);
+        let problems = check::sweep(&OnSigmoid, OPERATIONS, &image);
         assert!(problems.is_empty(), "{problems:?}");
     }
 }
@@ -93,10 +131,7 @@ fn shown_in(rows: &[Row]) -> Vec<&'static str> {
 /// closed at first, every control once, in the page's order.
 #[test]
 fn its_page_is_one_page_in_the_board_s_order() {
-    let [Tab { id: None, rows }] = DEFINITION.tool.tabs else {
-        panic!("one untitled tab");
-    };
-    assert!(DEFINITION.tool.before.is_empty() && DEFINITION.tool.after.is_empty());
+    let rows = &PAGE[..];
     assert_eq!(
         shown_in(rows),
         [
@@ -119,8 +154,8 @@ fn its_page_is_one_page_in_the_board_s_order() {
     let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
     assert_eq!(controls, shown_in(rows));
     // The two groups, collapsible, so closed at first.
-    let groups: Vec<(&str, GroupKind)> = DEFINITION
-        .rows()
+    let groups: Vec<(&str, GroupKind)> = all(&PAGE)
+        .into_iter()
         .filter_map(|row| match row {
             Row::Group(group) => Some((group.id, group.kind)),
             _ => None,
@@ -154,8 +189,8 @@ fn its_page_is_one_page_in_the_board_s_order() {
 /// else follows Bright colours.
 #[test]
 fn s5_keep_hues_and_per_colour_show_with_fade_to_white_only() {
-    let whens: Vec<(&str, &[&str], Vec<&str>)> = DEFINITION
-        .rows()
+    let whens: Vec<(&str, &[&str], Vec<&str>)> = all(&PAGE)
+        .into_iter()
         .filter_map(|row| match row {
             Row::When { control, is, rows } => Some((*control, *is, shown_in(rows))),
             _ => None,
@@ -208,8 +243,12 @@ const fn rotation(id: &'static str) -> DarktableSlider {
 /// divides by.
 #[test]
 fn s8_its_sliders_are_darktable_s() {
+    // Sigmoid's; AgX's are its own test's.
     let differences =
-        crate::testing::slider_differences(&Sigmoid, &DEFINITION.defaults(), &DARKTABLE);
+        crate::testing::slider_differences(&ToneMapping, &DEFINITION.defaults(), &DARKTABLE);
+    let differences: Vec<String> = (differences.into_iter())
+        .filter(|d| d.starts_with("sigmoid_"))
+        .collect();
     assert!(differences.is_empty(), "{differences:#?}");
     for slider in &DARKTABLE {
         let row = MAPPING.iter().find(|row| row.control == slider.id).unwrap();
@@ -226,9 +265,12 @@ fn s8_its_sliders_are_darktable_s() {
 fn it_owns_every_parameter_of_the_operation_each_with_its_row() {
     let schema = apertrust_operations::sigmoid::Sigmoid.schema();
     let params: BTreeSet<&str> = schema.params.iter().map(|p| p.name).collect();
-    let owned: BTreeSet<&str> = Sigmoid.owns().iter().map(|o| o.param).collect();
+    let sigmoid: Vec<&Owned> = (ToneMapping.owns().iter())
+        .filter(|o| o.operation == SIGMOID)
+        .collect();
+    let owned: BTreeSet<&str> = sigmoid.iter().map(|o| o.param).collect();
     assert_eq!(owned, params);
-    assert_eq!(Sigmoid.owns().len(), params.len());
+    assert_eq!(sigmoid.len(), params.len());
     let mapped: BTreeSet<&str> = MAPPING.iter().map(|row| row.control).collect();
     let controls: BTreeSet<&str> = CONTROLS.iter().map(|c| c.id).collect();
     assert_eq!(mapped, controls);
@@ -247,10 +289,17 @@ fn s0_at_its_defaults_it_sets_nothing() {
     // Darktable's defaults are the schema's: its new instance, the scene-referred default.
     let schema = apertrust_operations::sigmoid::Sigmoid.schema();
     let params = schema.params.iter().map(|p| (p.name, p.default()));
-    let unbound = Sigmoid
+    let unbound = ToneMapping
         .unbind(&darktable(&params.collect::<Vec<_>>()))
         .unwrap();
-    assert_eq!(unbound, defaults);
+    for control in &CONTROLS {
+        assert_eq!(
+            unbound.get(control.id),
+            defaults.get(control.id),
+            "{}",
+            control.id
+        );
+    }
 }
 
 /// S1: each control moved sets its own parameter alone, through its transfer, and moved
@@ -505,7 +554,7 @@ fn s7_darktable_s_presets_give_their_controls_and_bind_back() {
             stored.iter_mut().find(|(p, _)| *p == param).unwrap().1 = value;
         }
         let params = darktable(&stored);
-        let controls = Sigmoid.unbind(&params).unwrap();
+        let controls = ToneMapping.unbind(&params).unwrap();
         for (control, value) in want {
             let Some(held) = controls.get(control) else {
                 panic!("{name}: {control} unset");
@@ -540,11 +589,11 @@ fn s7_darktable_s_presets_give_their_controls_and_bind_back() {
 fn off_a_step(params: &Params) -> Vec<&'static str> {
     let image = crate::testing::image();
     let mut values = ToolValues::new();
-    for (control, value) in Sigmoid.unbind(params).unwrap().iter() {
+    for (control, value) in ToneMapping.unbind(params).unwrap().iter() {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&Sigmoid.defaults(&image));
-    let bound = Sigmoid.bind(&values, &image, &Base::new(OPERATIONS, &image));
+    let values = values.off_defaults(&ToneMapping.defaults(&image));
+    let bound = OnSigmoid.bind(&values, &image, &Base::new(OPERATIONS, &image));
     let stored = params.get(SIGMOID, 0).unwrap();
     let mut off = Vec::new();
     for row in &MAPPING {
@@ -596,8 +645,8 @@ fn default_of(param: &str) -> Value {
 /// shifts are; the fades over darktable's soft range, 0 to 50 %; nothing else is painted.
 #[test]
 fn s6_the_per_colour_tracks_are_agx_s_purity_and_hue_ramps() {
-    let tracks: Vec<(&str, Track)> = DEFINITION
-        .rows()
+    let tracks: Vec<(&str, Track)> = all(&PAGE)
+        .into_iter()
         .filter_map(|row| match row {
             Row::Slider(slider) if slider.track != Track::Plain => {
                 Some((slider.control, slider.track))
@@ -633,8 +682,8 @@ fn s6_the_per_colour_tracks_are_agx_s_purity_and_hue_ramps() {
         }
     }
     assert_eq!(tracks, want);
-    let filled: Vec<&str> = DEFINITION
-        .rows()
+    let filled: Vec<&str> = all(&PAGE)
+        .into_iter()
         .filter_map(|row| match row {
             Row::Slider(slider) if slider.track != Track::Plain && slider.fill => {
                 Some(slider.control)
@@ -643,8 +692,8 @@ fn s6_the_per_colour_tracks_are_agx_s_purity_and_hue_ramps() {
         })
         .collect();
     assert!(filled.is_empty(), "unfilled as AgX's: {filled:?}");
-    let soft: Vec<Option<(f32, f32)>> = DEFINITION
-        .rows()
+    let soft: Vec<Option<(f32, f32)>> = all(&PAGE)
+        .into_iter()
         .filter_map(|row| match row {
             Row::Slider(slider) if slider.control.ends_with("_fade") => Some(slider.soft),
             _ => None,
@@ -653,7 +702,8 @@ fn s6_the_per_colour_tracks_are_agx_s_purity_and_hue_ramps() {
     assert_eq!(soft, [Some((0.0, 50.0)); 3]);
 }
 
-/// Every message the method's definition implies is in the four languages' files.
+/// Every message Tone mapping's definition implies, Sigmoid's among them, is in the four
+/// languages' files.
 #[test]
 fn every_message_its_definition_implies_is_translated() {
     let known: BTreeSet<String> = apertrust_ui::i18n::message_ids().into_iter().collect();

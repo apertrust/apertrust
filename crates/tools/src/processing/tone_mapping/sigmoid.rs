@@ -33,24 +33,15 @@
 //! its scene-referred default, so the binding, derived from the table, sets a parameter
 //! only while its control is off it.
 //!
-//! The method is built here on a definition of its own ([`Sigmoid`]), its controls, page,
-//! table and binding checked as a tool's are. Joining Tone mapping's definition as the
-//! Method row's `sigmoid`, its page shown while Method holds it, `sigmoid` planned and
-//! `agx` left out while it is chosen, comes with switching (decision 142, planned).
+//! Its parts are here, joined into Tone mapping's definition (`super::DEFINITION`): its
+//! controls after AgX's, its page a tab of its own, shown while Method holds `sigmoid`
+//! ([`super::ToneMapping`]'s `tabs`), its table the tool's mapping table, which the binding
+//! binds while Sigmoid is chosen.
 
-use apertrust_plugin::ImageContext;
-
-use crate::about::{Facts, Line, Purpose};
-use crate::definition::{
-    ChoiceStyle, Control, ControlKind, Group, GroupKind, ProcessingDefinition, Reset, Row, Slider,
-    Tab, ToolDefinition, Unit,
-};
-use crate::mapping::{self, Map, Mapping};
+use crate::definition::{ChoiceStyle, Control, ControlKind, Group, GroupKind, Row, Slider, Unit};
+use crate::mapping::{Map, Mapping};
 use crate::painted::Primary;
-use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, Track};
-
-/// The tool the method is a method of: Tone mapping.
-const TONE_MAPPING: &str = "tone_mapping";
+use crate::{Owned, Track};
 
 /// The operation it drives.
 pub const SIGMOID: &str = "sigmoid";
@@ -312,94 +303,6 @@ pub static PAGE: [Row; 5] = [
         ],
     }),
 ];
-
-/// The method's page as a definition of its own, Tone mapping's, until it joins Tone
-/// mapping's definition with switching.
-pub static DEFINITION: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition {
-        id: TONE_MAPPING,
-        tabs: &[Tab {
-            id: None,
-            rows: &PAGE,
-        }],
-        before: &[],
-        after: &[],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: crate::Lives::ToolsPanel,
-    },
-    version: 1,
-    // Background only: the tone mapper's parameters are global (decision 33).
-    layers: false,
-    // darktable has no fit for sigmoid: Contrast sets the range the curve takes.
-    auto_adjust: None,
-    auto_adjust_excludes: &[],
-    switched: false,
-    always_on: false,
-    reads_stage: false,
-    controls: &CONTROLS,
-    preset_rows: &[],
-    views: &[],
-    pickers: &[],
-    // darktable's `description()` in src/iop/sigmoid.c at the reference release.
-    facts: Some(Facts {
-        purpose: Purpose::CorrectiveAndCreative,
-        input: Line::LinearRgbSceneReferred,
-        process: Line::NonLinearRgb,
-        output: Line::LinearRgbDisplayReferred,
-    }),
-    // src/iop/sigmoid.c's flags: `IOP_FLAGS_INCLUDE_IN_STYLES`, not `_UNSAFE_COPY`.
-    copy_safe: true,
-    in_styles: true,
-    publishes: &[],
-    adjust: &[],
-    followed: &[],
-    kept: &[],
-    mapping: &MAPPING,
-    follows_actions: &[],
-    show_as: &[],
-    readouts: &[],
-};
-
-/// Every parameter of `sigmoid`, each with its control, in the table's order.
-static OWNS: [Owned; 14] = owns();
-
-const fn owns() -> [Owned; 14] {
-    let mut owns = [MAPPING[0].param; 14];
-    let mut i = 0;
-    while i < MAPPING.len() {
-        owns[i] = MAPPING[i].param;
-        i += 1;
-    }
-    owns
-}
-
-/// The Sigmoid method on its own definition ([`DEFINITION`]): its binding the mapping
-/// table's, its reverse the table's too. It is in no tool list; Tone mapping takes its
-/// parts with switching.
-pub struct Sigmoid;
-
-impl ProcessingTool for Sigmoid {
-    fn definition(&self) -> &'static ProcessingDefinition {
-        &DEFINITION
-    }
-
-    fn owns(&self) -> &'static [Owned] {
-        &OWNS
-    }
-
-    /// The mapping table's settings: each control off its default sets its parameter,
-    /// the fades and Restore over 100 and the hue shifts in radians. None, at the
-    /// defaults, sets anything.
-    fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
-        mapping::bind(&DEFINITION, values)
-    }
-}
 
 #[cfg(test)]
 mod tests;

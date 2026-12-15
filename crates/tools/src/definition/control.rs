@@ -24,7 +24,7 @@ use super::{DefinitionError, ProcessingDefinition, Row};
 use crate::values::ControlValue;
 
 /// What an edit stores for a tool: one value of one kind.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Control {
     /// snake_case ASCII and permanent, as the tool's.
     pub id: &'static str,

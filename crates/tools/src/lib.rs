@@ -805,6 +805,13 @@ pub trait ProcessingTool: Send + Sync {
         false
     }
 
+    /// The tabs its page shows while its controls hold `values`, of its definition's: a
+    /// tool whose tabs each belong to one choice shows those of the option chosen, as Tone
+    /// mapping shows its chosen method's (decision 142). Every tab, as provided.
+    fn tabs(&self, _values: &Controls) -> &'static [Tab] {
+        self.definition().tool.tabs
+    }
+
     /// Values saved by version `from`, brought up to this version. A tool raises its
     /// version, and migrates, whenever a control's meaning or its binding changes, so an
     /// old edit keeps its look.
