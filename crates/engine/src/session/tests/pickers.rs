@@ -4390,7 +4390,7 @@ fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_ste
     use crate::history::StepSource;
     use apertrust_tools::processing::dynamic_range::DynamicRange;
     let path = scratch("picker-agx-range");
-    let mut driven = Driven::new(&[&DynamicRange]);
+    let mut driven = Driven::on_agx(&[&DynamicRange]);
     driven.open(&path);
     // Exposure at −1 EV, so the photo spans mid-grey at AgX's input and neither exposure
     // is held at darktable's bounds.

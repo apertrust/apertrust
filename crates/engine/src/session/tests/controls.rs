@@ -778,7 +778,7 @@ fn an_action_whose_tool_s_rule_panics_reads_available_and_is_warned_of_once() {
 fn agx_s_actions_follow_reverse_all() {
     use apertrust_tools::processing::dynamic_range::DynamicRange;
     let path = scratch("agx-actions");
-    let mut driven = Driven::new(&[&DynamicRange]);
+    let mut driven = Driven::on_agx(&[&DynamicRange]);
     let available = |values: &Values, id: &str| -> bool {
         let found = (values.tools[0].actions.iter()).find(|action| action.id == id);
         found.unwrap_or_else(|| panic!("{id}")).available

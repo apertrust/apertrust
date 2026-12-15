@@ -331,9 +331,9 @@ fn lowering_slow_drags_comes_from_conf_then_the_file_then_on() {
 }
 
 /// `engine.tone_mapper`, the Default tone mapper (decision 142): `--conf
-/// engine.tone_mapper=sigmoid` starts a photo with no edit on Sigmoid, its edit recording
-/// it, so a later run with the default, AgX, keeps it; a photo with no edit there starts on
-/// AgX, which its edit holds nothing of.
+/// engine.tone_mapper=agx` starts a photo with no edit on AgX, which its edit holds nothing
+/// of, an edit holding no method being AgX's, so a later run with the default, Sigmoid,
+/// keeps it; a photo with no edit there starts on Sigmoid, its edit recording it.
 #[test]
 fn a_photo_with_no_edit_starts_on_the_default_tone_mapper_s_method() {
     let folder = Folder::new("tone-mapper");
@@ -358,23 +358,21 @@ fn a_photo_with_no_edit_starts_on_the_default_tone_mapper_s_method() {
     };
     let sigmoid = "dynamic_range: method sigmoid";
 
-    let (stdout, stderr) = edit(&["--conf", "engine.tone_mapper=sigmoid"], &photo, "1");
+    let no_method = |stdout: &str| !stdout.lines().any(|line| line.starts_with("dynamic_range"));
+    let (stdout, stderr) = edit(&["--conf", "engine.tone_mapper=agx"], &photo, "1");
     assert!(
-        logged(&stderr, "engine.tone_mapper: sigmoid, from: --conf"),
+        logged(&stderr, "engine.tone_mapper: agx, from: --conf"),
         "{stderr}"
     );
-    assert!(stdout.lines().any(|line| line == sigmoid), "{stdout}");
+    assert!(no_method(&stdout), "{stdout}");
     let (stdout, stderr) = edit(&[], &photo, "2");
     assert!(
-        logged(&stderr, "engine.tone_mapper: agx, from: default"),
+        logged(&stderr, "engine.tone_mapper: sigmoid, from: default"),
         "{stderr}"
     );
-    assert!(stdout.lines().any(|line| line == sigmoid), "{stdout}");
+    assert!(no_method(&stdout), "{stdout}");
     let (stdout, _) = edit(&[], &other, "1");
-    assert!(
-        !stdout.lines().any(|line| line.starts_with("dynamic_range")),
-        "{stdout}"
-    );
+    assert!(stdout.lines().any(|line| line == sigmoid), "{stdout}");
 }
 
 const EXPORT: &str = "version = 1\n[export]\nformat = \"jpeg\"\n\n\

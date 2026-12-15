@@ -102,12 +102,12 @@ fn a_new_photo_starts_on_the_setting_s_method_and_its_edit_keeps_it() {
     remove(&other);
 }
 
-/// An edit holding no method, written before the setting chose Sigmoid, stays AgX's in a
-/// session given Sigmoid.
+/// An edit holding no method, written while the setting chose AgX, stays AgX's in a session
+/// given Sigmoid.
 #[test]
 fn an_edit_holding_no_method_stays_agx_s() {
     let path = scratch("tone-mapper-existing");
-    let mut driven = Driven::new(BOTH);
+    let mut driven = Driven::on_agx(BOTH);
     driven.open(&path);
     driven.run([brighter()]);
     driven.writes();

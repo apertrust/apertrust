@@ -956,8 +956,8 @@ fn adaptive_resolution_set_in_settings_reaches_the_session_once() {
 }
 
 /// The Default tone mapper set in Settings reaches the session at once, once, as
-/// `Command::ToneMapper`; the same choice again sends nothing, and its reset sends AgX
-/// (decisions 33 and 142).
+/// `Command::ToneMapper`; the same choice again sends nothing, and its reset sends Sigmoid,
+/// its default (decisions 33 and 142).
 #[test]
 fn the_default_tone_mapper_set_in_settings_reaches_the_session_once() {
     use apertrust_tools::processing::dynamic_range::Method;
@@ -973,22 +973,17 @@ fn the_default_tone_mapper_set_in_settings_reaches_the_session_once() {
         let sent = sent.filter(|command| matches!(command, Command::ToneMapper(_)));
         sent.collect::<Vec<_>>()
     };
-    let sigmoid = || {
-        vec![dialog_host::Output::Settings(Change::Set(
-            ID,
-            "sigmoid".into(),
-        ))]
-    };
-    host.0.borrow_mut().outputs = sigmoid();
+    let agx = || vec![dialog_host::Output::Settings(Change::Set(ID, "agx".into()))];
+    host.0.borrow_mut().outputs = agx();
     harness.step();
-    assert_eq!(sent(&mut harness), [Command::ToneMapper(Method::Sigmoid)]);
+    assert_eq!(sent(&mut harness), [Command::ToneMapper(Method::Agx)]);
     harness.step();
-    host.0.borrow_mut().outputs = sigmoid();
+    host.0.borrow_mut().outputs = agx();
     harness.step();
     assert_eq!(sent(&mut harness), []);
     host.0.borrow_mut().outputs = vec![dialog_host::Output::Settings(Change::Reset(ID))];
     harness.step();
-    assert_eq!(sent(&mut harness), [Command::ToneMapper(Method::Agx)]);
+    assert_eq!(sent(&mut harness), [Command::ToneMapper(Method::Sigmoid)]);
 }
 
 #[test]

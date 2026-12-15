@@ -1,6 +1,6 @@
 # Sigmoid
 
-The Sigmoid method of Dynamic range, the tool `dynamic_range`, its method `sigmoid` the first on the tool's Method row, the simplest, before AgX (decision 142; [README.md](README.md#tone-mappers)). It is darktable's sigmoid in the first pass (decision 2), a darktable method with a page of Apertrust's own (decisions 131 and 146): AgX's two tabs, Tones and Colours, so a switch of method reads the same, its words AgX's wherever the two mean the same ([agx.md](agx.md)), its processing and stored values darktable's.
+The Sigmoid method of Dynamic range, the tool `dynamic_range`, its method `sigmoid` the first on the tool's Method row, the simplest, before AgX (decision 142; [README.md](README.md#tone-mappers)). It is darktable's sigmoid in the first pass (decision 2), a darktable method with a page of Apertrust's own (decisions 131 and 146): AgX's two tabs, Tones and Colours, so a switch of method reads the same, its words AgX's wherever the two mean the same ([agx.md](agx.md)), its processing and stored values darktable's. A new photo starts on it: it is the Default tone mapper's default (`engine.tone_mapper`, decision 142), as darktable's reference release's workflow is scene-referred (sigmoid).
 
 It drives one operation, `sigmoid` ([../ports/sigmoid.md](../ports/sigmoid.md)), and owns all 14 of its parameters, each with its control. Its defaults are the operation's, darktable's new instance, which is also its scene-referred default, so an untouched method sets nothing.
 

@@ -6,7 +6,7 @@ Each port passing its own case does not prove that the whole pipeline renders as
 
 ## Decision
 
-**`apertrust-golden pipeline` renders each raw of the raw.pixls.us corpus through every operation with its defaults,** as `apertrust-cli export` does without an edit, tiled when it would not fit, and through darktable-cli at the reference release with the same settings written into its history.
+**`apertrust-golden pipeline` renders each raw of the raw.pixls.us corpus through every operation with its defaults,** as `apertrust-cli --conf engine.tone_mapper=agx export` does without an edit, tiled when it would not fit, and through darktable-cli at the reference release with the same settings written into its history.
 
 - **darktable's side** gets Apertrust's crop, levels, white balance, highlight and demosaic settings and input profile, exposure at Apertrust's effective value with darktable's exposure-bias compensation off, so the two never read the EXIF differently, AgX at the scene-referred defaults both share, Apertrust's colour calibration, and orientation off. Where Apertrust's `temperature` and `channelmixerrgb` are master's ([0027](0027-both-of-darktables-white-balances.md); both built), they are written as their 5.6.2 equivalents: As shot with the late correction as "as shot to reference", From White balance as a custom light at the coordinates it resolves to under CAT16, White balance off as `temperature` on at coefficients 1. Exposure and AgX are written as darktable's version 7, exposure with highlight-preservation compensation off. No colour balance rgb on either side, since neither runs it on an unedited photo.
 - **The output profile** follows colorout's type: sRGB, linear Rec2020 or linear Rec709; any other is refused.

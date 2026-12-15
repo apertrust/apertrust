@@ -134,7 +134,7 @@ pub struct ViewOptions {
 
 impl Default for ViewOptions {
     /// The settings' defaults: [`pipeline::BUDGET`], [`crate::view::ANTICIPATE_MOVE`],
-    /// bicubic, slow drags lowered and AgX.
+    /// bicubic, slow drags lowered and `engine.tone_mapper`'s, Sigmoid.
     fn default() -> ViewOptions {
         ViewOptions {
             budget: pipeline::BUDGET,
@@ -142,7 +142,7 @@ impl Default for ViewOptions {
             anticipate_move: crate::view::ANTICIPATE_MOVE,
             warp_interpolator: WarpInterpolator::default(),
             lower_slow_drags: true,
-            tone_mapper: Method::Agx,
+            tone_mapper: crate::settings::registry::ENGINE_TONE_MAPPER.default(),
         }
     }
 }

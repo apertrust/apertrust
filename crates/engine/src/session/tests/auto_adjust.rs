@@ -813,11 +813,11 @@ fn fit_to_photo(region: Option<Region>) -> Command {
     }
 }
 
-/// Dynamic range on a fresh synthetic raw at `path`, its Fit margin moved to `margin` where
+/// Dynamic range, on AgX, on a fresh synthetic raw at `path`, its Fit margin moved to `margin` where
 /// given, then its auto adjust run, or `reading` its picker as `fit_to_photo` says: the
 /// values after the first reading.
 fn fit_read(path: &Path, margin: Option<f32>, reading: Option<Option<Region>>) -> Values {
-    let mut driven = Driven::new(&DYNAMIC_RANGE);
+    let mut driven = Driven::on_agx(&DYNAMIC_RANGE);
     driven.open(path);
     if let Some(margin) = margin {
         let events = driven.run([Command::SetControl {
@@ -899,7 +899,7 @@ fn a11_dynamic_range_s_auto_adjust_writes_what_fit_to_photo_at_its_default_area_
 #[test]
 fn a12_exposure_and_dynamic_range_auto_adjust_as_one_change_reading_after_exposure() {
     let path = scratch("auto-adjust-exposure-dynamic-range");
-    let mut driven = Driven::new(&EXPOSURE_THEN_DYNAMIC_RANGE);
+    let mut driven = Driven::on_agx(&EXPOSURE_THEN_DYNAMIC_RANGE);
     let opened = driven.open(&path);
     let before = steps(&driven);
     let events = driven.run([auto_adjust(&["dynamic_range", "exposure"])]);
@@ -931,7 +931,7 @@ fn a12_exposure_and_dynamic_range_auto_adjust_as_one_change_reading_after_exposu
     remove(&path);
 
     let one_then_other = scratch("auto-adjust-exposure-then-dynamic-range");
-    let mut driven = Driven::new(&EXPOSURE_THEN_DYNAMIC_RANGE);
+    let mut driven = Driven::on_agx(&EXPOSURE_THEN_DYNAMIC_RANGE);
     driven.open(&one_then_other);
     let mut last = Vec::new();
     for tool in ["exposure", "dynamic_range"] {

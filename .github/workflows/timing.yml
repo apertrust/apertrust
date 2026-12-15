@@ -52,7 +52,7 @@ jobs:
       - name: Export
         run: |
           for _ in 1 2 3; do
-            cargo run --locked --release -p apertrust-cli -- -d perf --conf export.disk.on_conflict=overwrite export sample.arw -o sample.png --runs 1
+            cargo run --locked --release -p apertrust-cli -- -d perf --conf export.disk.on_conflict=overwrite --conf engine.tone_mapper=agx export sample.arw -o sample.png --runs 1
           done
       # The viewport pipe demosaics and downscales in tiles where the GPU binds less
       # than demosaic's 963 MB image at once, as lavapipe's 128 MiB does, and whole where

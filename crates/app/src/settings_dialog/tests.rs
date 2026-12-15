@@ -1042,7 +1042,7 @@ fn the_processing_page_shows_adaptive_resolution_under_while_dragging() {
 }
 
 /// Processing's New edits group, after While dragging: Default tone mapper, a choice of
-/// the methods ported in the Method row's order, AgX by default, its help saying what it
+/// the methods ported in the Method row's order, Sigmoid by default, its help saying what it
 /// changes (decisions 33 and 142). Set by `--conf`, it is dimmed and says so.
 #[test]
 fn the_processing_page_shows_the_default_tone_mapper_under_new_edits() {
@@ -1054,7 +1054,7 @@ fn the_processing_page_shows_the_default_tone_mapper_under_new_edits() {
     assert!(dragging.top() < title.top());
     let combo = harness.get_by_role_and_label(Role::ComboBox, ROW);
     assert!(title.top() < combo.rect().top());
-    assert_eq!(combo.accesskit_node().value().as_deref(), Some("AgX"));
+    assert_eq!(combo.accesskit_node().value().as_deref(), Some("Sigmoid"));
     harness.get_by_role_and_label(Role::Label, ROW).hover();
     harness.run_steps(30);
     harness.get_by_label(
@@ -1072,18 +1072,18 @@ fn the_processing_page_shows_the_default_tone_mapper_under_new_edits() {
         options,
         [Some("Sigmoid".to_owned()), Some("AgX".to_owned())]
     );
-    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Sigmoid")).click();
+    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "AgX")).click();
     harness.run();
-    let set = Change::Set("engine.tone_mapper", "sigmoid".into());
+    let set = Change::Set("engine.tone_mapper", "agx".into());
     assert_eq!(harness.state().changes.last(), Some(&set));
 
-    let conf = ["engine.tone_mapper=sigmoid".to_owned()];
+    let conf = ["engine.tone_mapper=agx".to_owned()];
     let (keeper, _) = Keeper::open_in(None, &settings::overrides(&conf).expect("read"));
     let mut harness = dialog_of(&keeper, Builtin::Dark);
     processing(&mut harness);
     let combo = harness.get_by_role_and_label(Role::ComboBox, ROW);
     assert!(combo.accesskit_node().is_disabled());
-    assert_eq!(combo.accesskit_node().value().as_deref(), Some("Sigmoid"));
+    assert_eq!(combo.accesskit_node().value().as_deref(), Some("AgX"));
     let label = harness.get_by_role_and_label(Role::Label, ROW);
     let said = label.accesskit_node().description();
     assert_eq!(said.as_deref(), Some("Set by --conf for this run"));

@@ -10,7 +10,7 @@ darktable offers several tone mappers (AgX, sigmoid, filmic rgb), each a module,
 
 **The background has one tone mapper, chosen per edit:**
 
-- **A setting, Default tone mapper, chooses the method a new edit starts on** (`engine.tone_mapper`, built, [0142](0142-dynamic-range-one-tool-with-a-method-row.md)): a new photo's default steps record it, so the setting never changes an edit made.
+- **A setting, Default tone mapper, chooses the method a new edit starts on** (`engine.tone_mapper`, Sigmoid by default, built, [0142](0142-dynamic-range-one-tool-with-a-method-row.md)): a new photo's default steps record it, so the setting never changes an edit made.
 - **Each edit holds its method, Dynamic range's `method`, and keeps it;** an edit that holds none is AgX's. At most one tone mapper operation is planned for the background, the chosen method's, its parameters global: the edit's, while the tool is on. On a raw it is on from its default step; on an image that is not a raw it is off until its tool is touched, then planned, as darktable applies its tone mapper's scene-referred default to raws alone ([0032](0032-tools-off-until-first-touched.md); planned, [0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)).
 - **Switching an edit's method is one change of the Method row,** one undo step, each method keeping its own values (built with Sigmoid); the setting never changes the method of edits already made.
 
