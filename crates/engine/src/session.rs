@@ -459,6 +459,8 @@ enum Poison {
     Always,
     /// A render with a colour picker's reduction in its submission.
     WithReduction,
+    /// A render with a readout's count in its submission.
+    WithCount,
 }
 
 /// The session's jobs (decision 57): its control, and the GPU tasks their bodies hand
@@ -1012,12 +1014,14 @@ impl Engine {
     }
 
     /// Raises the GPU error [`seams::Seams::poison`] asks for, a buffer usage WebGPU
-    /// refuses, in a render that `reduced` at a colour picker's operation or not.
+    /// refuses, in a render that `reduced` at a colour picker's operation or not, and
+    /// `counted` a readout or not.
     #[cfg(test)]
-    fn poison(poison: Option<&Poison>, gpu: &GpuContext, reduced: bool) {
+    fn poison(poison: Option<&Poison>, gpu: &GpuContext, reduced: bool, counted: bool) {
         let raise = match poison {
             Some(Poison::Always) => true,
             Some(Poison::WithReduction) => reduced,
+            Some(Poison::WithCount) => counted,
             None => false,
         };
         if raise {
