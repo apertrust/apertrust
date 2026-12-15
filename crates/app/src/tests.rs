@@ -141,6 +141,7 @@ mod scopes_section;
 mod second_start;
 mod select_mode;
 mod settings_kept;
+mod sigmoid_page;
 mod slider_popup;
 mod start_window;
 mod straighten;
