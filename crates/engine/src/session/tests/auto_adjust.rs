@@ -908,19 +908,20 @@ fn a12_exposure_and_tone_mapping_auto_adjust_as_one_change_reading_after_exposur
     assert!(failures(&picked).is_empty(), "{picked:?}");
     let both = values(&picked).clone();
     let made = steps_after(&driven, before);
-    let tools: BTreeSet<&str> = made.iter().map(|(_, tool, _)| tool.as_str()).collect();
-    assert_eq!(
-        tools,
-        BTreeSet::from(["exposure", "tone_mapping"]),
-        "{made:?}"
-    );
+    let mut tools: Vec<&str> = made.iter().map(|(_, tool, _)| tool.as_str()).collect();
+    tools.sort_unstable();
+    assert_eq!(tools, ["exposure", "tone_mapping"], "{made:?}");
     assert!(made.iter().all(|(source, ..)| *source == StepSource::Auto));
     assert!(made[0].2.is_some() && made.iter().all(|step| step.2 == made[0].2));
     assert!(!driven.engine.pickers.on());
     // One Undo takes both back.
     let undone = driven.run([Command::Undo]);
     assert!(failures(&undone).is_empty(), "{undone:?}");
-    for (tool, id) in [("exposure", "exposure"), ("tone_mapping", WHITE)] {
+    for (tool, id) in [
+        ("exposure", "exposure"),
+        ("tone_mapping", WHITE),
+        ("tone_mapping", BLACK),
+    ] {
         assert_eq!(
             control(values(&undone), tool, id).value,
             control(values(&opened), tool, id).value,
