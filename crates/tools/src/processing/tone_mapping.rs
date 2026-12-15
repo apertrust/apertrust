@@ -112,7 +112,7 @@ pub mod sigmoid;
 use sigmoid::SIGMOID;
 
 /// The tool's id.
-const TONE_MAPPING: &str = "tone_mapping";
+pub const TONE_MAPPING: &str = "tone_mapping";
 
 /// The operation it drives, AgX's.
 const AGX: &str = "agx";
@@ -340,7 +340,7 @@ const DEFAULT_METHOD: u32 = 1;
 
 /// The method of the Method row's option `index`, by its operation's id: AgX where none
 /// is held.
-fn chosen(index: Option<u32>) -> &'static str {
+pub fn chosen(index: Option<u32>) -> &'static str {
     let index = index.unwrap_or(DEFAULT_METHOD) as usize;
     METHODS.get(index).copied().unwrap_or(AGX)
 }

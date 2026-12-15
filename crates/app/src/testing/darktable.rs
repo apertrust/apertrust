@@ -1,8 +1,8 @@
 // Apertrust, a free, non-destructive, cross-platform raw photo editor
 // Copyright (C) 2026  Apertrust developers
 // Copyright (C) 2010-2026  darktable developers (ported from src/iop/channelmixerrgb.c,
-// src/iop/colorbalancergb.c, src/iop/agx.c, src/iop/toneequal.c, src/iop/vignette.c and
-// src/iop/exposure.c)
+// src/iop/colorbalancergb.c, src/iop/agx.c, src/iop/sigmoid.c, src/iop/toneequal.c,
+// src/iop/vignette.c and src/iop/exposure.c)
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -806,10 +806,92 @@ fn tone_mapping_presets() -> Vec<Preset> {
     ]
 }
 
+/// Sigmoid's four presets, as `init_presets` (`sigmoid.c`) writes them on zeroed
+/// parameters, each from the one before it, with the tool's Method at Sigmoid: neutral
+/// grey, ACES 100-nit like, Reinhard and smooth. Its choices are darktable's stored values
+/// (`Dt::Enum`), read by the tool's own table.
+fn sigmoid_presets() -> Vec<Preset> {
+    use Dt::{Choice, Enum, Number};
+    use apertrust_plugin::Operation as _;
+    let schema = apertrust_operations::sigmoid::Sigmoid.schema();
+    let zeroed: Vec<(&'static str, Dt)> = (schema.params.iter())
+        .map(|p| match p.kind {
+            apertrust_plugin::Kind::Choice { .. } => (p.name, Enum(0)),
+            _ => (p.name, Number(0.0)),
+        })
+        .chain([(tone_mapping::METHOD, Choice("sigmoid"))])
+        .collect();
+    let neutral_grey = with(
+        zeroed,
+        &[
+            ("display_white_target", Number(100.0)),
+            ("display_black_target", Number(0.0152)),
+            ("color_processing", Enum(0)),
+            ("middle_grey_contrast", Number(1.22)),
+            ("contrast_skewness", Number(0.65)),
+            ("hue_preservation", Number(100.0)),
+        ],
+    );
+    let aces = with(
+        neutral_grey.clone(),
+        &[
+            ("middle_grey_contrast", Number(1.6)),
+            ("contrast_skewness", Number(-0.2)),
+            ("hue_preservation", Number(0.0)),
+        ],
+    );
+    let reinhard = with(
+        aces.clone(),
+        &[
+            ("middle_grey_contrast", Number(1.0)),
+            ("contrast_skewness", Number(0.0)),
+            ("color_processing", Enum(1)),
+        ],
+    );
+    // `deg2radf`: `deg * M_PI_F / 180.f`.
+    let rad = |deg: f32| Number(deg * std::f32::consts::PI / 180.0);
+    let smooth = with(
+        reinhard.clone(),
+        &[
+            ("middle_grey_contrast", Number(1.5)),
+            ("contrast_skewness", Number(-0.2)),
+            ("color_processing", Enum(0)),
+            ("hue_preservation", Number(0.0)),
+            ("red_inset", Number(0.1)),
+            ("green_inset", Number(0.1)),
+            ("blue_inset", Number(0.15)),
+            ("red_rotation", rad(2.0)),
+            ("green_rotation", rad(-1.0)),
+            ("blue_rotation", rad(-3.0)),
+            ("purity", Number(0.0)),
+            ("base_primaries", Enum(1)),
+        ],
+    );
+    let preset = |id, params| Preset {
+        id,
+        tool: "tone_mapping",
+        params,
+    };
+    vec![
+        preset("sigmoid-neutral-grey", neutral_grey),
+        preset("sigmoid-aces-100-nit-like", aces),
+        preset("sigmoid-reinhard", reinhard),
+        preset("sigmoid-smooth", smooth),
+    ]
+}
+
+/// Whether `preset` is one of Tone mapping's Sigmoid method's, which its tool's table
+/// reads ([`controls`]).
+fn sigmoid(preset: &Preset) -> bool {
+    (preset.params.iter()).any(|(param, value)| {
+        *param == tone_mapping::METHOD && matches!(value, Dt::Choice("sigmoid"))
+    })
+}
+
 /// Every built-in preset's darktable preset, by tool in the library's order and each
 /// tool's in its list's: Exposure's, Vignetting's, Colour balance's, gentle to strong, the
 /// legacy one last, then Colour calibration's, the Colour equalizer's, the tone equalizer's, Curves' and
-/// Tone mapping's AgX ones.
+/// Tone mapping's, AgX's then Sigmoid's.
 pub fn builtins() -> Vec<Preset> {
     let mut presets = vec![
         magic_lantern_defaults(),
@@ -840,6 +922,7 @@ pub fn builtins() -> Vec<Preset> {
     presets.extend(tone_equalizer_presets());
     presets.extend(curves_presets());
     presets.extend(tone_mapping_presets());
+    presets.extend(sigmoid_presets());
     presets
 }
 
@@ -852,8 +935,13 @@ pub const COLOUR_RAW_BLACK: f32 = -1.0 / 4096.0;
 /// parameter it comes from: by [`control`], a value darktable never reads at the
 /// control's default ([`unread`]), or for Curves by its own `unbind` of darktable's one
 /// instance as its first, Luma's, every control `unbind` gives no value at its default,
-/// as `SetTool` leaves the other tabs straight.
+/// as `SetTool` leaves the other tabs straight; for a Sigmoid preset of Tone mapping, Method
+/// at Sigmoid and each of Sigmoid's controls by the tool's `unbind` of darktable's
+/// `sigmoid`, through its table.
 pub fn controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValue)> {
+    if sigmoid(preset) {
+        return sigmoid_controls(preset);
+    }
     if preset.tool != "curves" {
         return (preset.params.iter())
             .map(|(param, value)| match (preset.tool, *param) {
@@ -905,6 +993,36 @@ pub fn controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValu
             )
         })
         .collect()
+}
+
+/// A Sigmoid preset's controls ([`controls`]): Method at Sigmoid, then each of Sigmoid's by
+/// its table's parameter.
+fn sigmoid_controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValue)> {
+    use apertrust_plugin::{ParamValues, Value};
+    use tone_mapping::sigmoid::{MAPPING, SIGMOID};
+    let mut stored = ParamValues::new();
+    for (param, value) in &preset.params {
+        match value {
+            Dt::Number(number) => stored.set(param, Value::Float(*number)),
+            Dt::Enum(value) => stored.set(param, Value::Choice(*value)),
+            Dt::Choice(_) => {}
+            Dt::Flag(_) | Dt::Nodes(_) => panic!("{param}: sigmoid has none"),
+        }
+    }
+    let mut params = apertrust_tools::mapping::Params::new();
+    params.set(SIGMOID, 0, stored);
+    let found = tool(preset.tool);
+    let unbound = found.unbind(&params).expect("darktable's preset unbinds");
+    let (_, method) = control(preset.tool, tone_mapping::METHOD, Dt::Choice("sigmoid"));
+    let method = (tone_mapping::METHOD, tone_mapping::METHOD, method);
+    let rows = MAPPING.iter().map(|row| {
+        let value = unbound
+            .get(row.control)
+            .cloned()
+            .expect("every control held");
+        (row.param.param, row.control, value)
+    });
+    std::iter::once(method).chain(rows).collect()
 }
 
 /// Whether darktable's `param` of `preset` is a value its setup never reads, which the

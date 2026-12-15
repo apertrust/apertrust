@@ -169,6 +169,10 @@ const PRESETS: &[(&str, Builtin)] = &[
     preset!("tone_mapping", "agx-sigmoid-like"),
     preset!("tone_mapping", "agx-sigmoid-like-smooth"),
     preset!("tone_mapping", "agx-smooth"),
+    preset!("tone_mapping", "sigmoid-neutral-grey"),
+    preset!("tone_mapping", "sigmoid-aces-100-nit-like"),
+    preset!("tone_mapping", "sigmoid-reinhard"),
+    preset!("tone_mapping", "sigmoid-smooth"),
 ];
 
 /// A style built in, `data/styles/<id>.apstyle`.

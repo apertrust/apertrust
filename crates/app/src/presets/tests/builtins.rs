@@ -245,6 +245,7 @@ fn each_built_in_preset_groups_alike_in_every_language() {
             "tone_mapping: AgX | Blender-like",
             "tone_mapping: AgX | Sigmoid-like",
             "tone_mapping: AgX",
+            "tone_mapping: Sigmoid",
         ]
     );
 }
@@ -327,6 +328,62 @@ fn a_built_in_preset_applied_over_an_edit_sets_every_control() {
     }
 }
 
+/// A Tone mapping preset laid on the tool's values now (decision 142): one of a method
+/// sets that method and its controls, those it holds nothing of to their defaults, and
+/// keeps the other method's values; a person's preset holding both methods' values sets
+/// both. Another tool's preset is its values as they are.
+#[test]
+fn a_tone_mapping_preset_keeps_the_other_method_s_values() {
+    let mut state = (crate::testing::mirror::mirror().values.tools.into_iter())
+        .find(|state| state.tool == "tone_mapping")
+        .expect("Tone mapping's values");
+    for control in &mut state.controls {
+        control.value = match control.control {
+            "agx_white_point" => ControlValue::Number(8.0),
+            "sigmoid_contrast" => ControlValue::Number(2.0),
+            "sigmoid_restore" => ControlValue::Number(40.0),
+            _ => continue,
+        };
+    }
+    let definition = darktable::tool("tone_mapping").definition();
+    let laid = |set: &[(&str, ControlValue)]| {
+        let mut values = ToolValues::new();
+        for (control, value) in set {
+            values.set(control, value.clone());
+        }
+        laid_on(definition, Some(&state), values)
+    };
+    let sigmoid = ControlValue::Choice(0);
+    let one = laid(&[
+        ("method", sigmoid.clone()),
+        ("sigmoid_contrast", ControlValue::Number(1.5)),
+    ]);
+    assert_eq!(one.get("method"), Some(&sigmoid));
+    assert_eq!(
+        one.get("sigmoid_contrast"),
+        Some(&ControlValue::Number(1.5))
+    );
+    assert_eq!(one.get("sigmoid_restore"), None);
+    assert_eq!(one.get("agx_white_point"), Some(&ControlValue::Number(8.0)));
+    let both = laid(&[
+        ("agx_white_point", ControlValue::Number(5.0)),
+        ("sigmoid_contrast", ControlValue::Number(3.0)),
+    ]);
+    assert_eq!(
+        both.get("agx_white_point"),
+        Some(&ControlValue::Number(5.0))
+    );
+    assert_eq!(
+        both.get("sigmoid_contrast"),
+        Some(&ControlValue::Number(3.0))
+    );
+    let vignette = darktable::tool("vignette").definition();
+    assert_eq!(
+        laid_on(vignette, Some(&state), ToolValues::new()),
+        ToolValues::new()
+    );
+}
+
 /// Magic Lantern defaults bound on a colour raw gives the operation darktable's black, 0,
 /// exactly: Black level correction holds the offset over the raw's own black.
 #[test]
@@ -405,7 +462,8 @@ fn a_built_in_preset_is_applied_as_one_step_with_every_control() {
     use apertrust_engine::session::Command;
     use apertrust_tools::processing::vignetting::Vignetting;
     let words = Translator::new(Locale::Uk);
-    let Some(Command::Step { note, commands, .. }) = builtin(&Vignetting, "lomo", &words) else {
+    let Some(Command::Step { note, commands, .. }) = builtin(&Vignetting, "lomo", None, &words)
+    else {
         panic!("a step");
     };
     let args = vec![("name".to_owned(), "Ломо".to_owned())];
@@ -423,7 +481,7 @@ fn a_built_in_preset_is_applied_as_one_step_with_every_control() {
     for control in Vignetting.definition().controls {
         assert!(values.get(control.id).is_some(), "{}", control.id);
     }
-    assert!(builtin(&Vignetting, "none", &words).is_none());
+    assert!(builtin(&Vignetting, "none", None, &words).is_none());
 }
 
 /// Each of Tone mapping's built-in presets reads, once applied, as the Colour style option
@@ -434,7 +492,7 @@ fn each_agx_built_in_preset_shows_its_primaries_colour_style_option() {
     let found = darktable::tool("tone_mapping");
     let agx = stored()
         .into_iter()
-        .filter(|(tool, _, _)| *tool == "tone_mapping");
+        .filter(|(tool, id, _)| *tool == "tone_mapping" && id.starts_with("agx-"));
     for (_, id, file) in agx {
         let (_, values) = tool_values(&file.entries[0], TOOLS, apertrust_tools::RETIRED).unwrap();
         let mut controls = found.definition().defaults();

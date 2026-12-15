@@ -50,6 +50,7 @@ use apertrust_engine::session::{
     Command, Entry, Note, Parked, StepSource, ToolState, ToolValues, tool_entry, tool_values,
 };
 use apertrust_library::presets::{self as files, Kind, PresetError, Stored};
+use apertrust_tools::processing::tone_mapping;
 use apertrust_tools::{ProcessingDefinition, ProcessingTool, messages};
 use apertrust_ui::components::{Button, ButtonOrder, TextField};
 use apertrust_ui::i18n::Args;
@@ -214,6 +215,32 @@ pub fn matches(definition: &ProcessingDefinition, state: &ToolState, values: &To
     controls && (definition.always_on || values.is_on(definition) == !state.off)
 }
 
+/// `values`, a preset of `definition`'s, as applying it leaves the tool, `state` its values
+/// now: Tone mapping's preset sets its method and that method's controls, and each
+/// control of another method it holds nothing of keeps its value and mark, so each
+/// method keeps its own (decision 142). Any other tool's is `values` as they are.
+pub fn laid_on(
+    definition: &ProcessingDefinition,
+    state: Option<&ToolState>,
+    mut values: ToolValues,
+) -> ToolValues {
+    let Some(state) = state.filter(|_| definition.tool.id == tone_mapping::TONE_MAPPING) else {
+        return values;
+    };
+    let method = tone_mapping::chosen(values.choice(tone_mapping::METHOD));
+    for control in &state.controls {
+        let id = control.control;
+        if tone_mapping::of_method(id, method) || values.get(id).is_some() {
+            continue;
+        }
+        if control.value != control.default {
+            values.set(id, control.value.clone());
+        }
+        values.set_mark(id, control.mark);
+    }
+    values
+}
+
 /// The tool's values now, as a preset saves them: those off their defaults and every mark,
 /// and for a tool that is not always on whether it is on, off keeping its values
 /// (decisions 32 and 115).
@@ -299,11 +326,15 @@ pub fn entries(
     let id = definition.tool.id;
     let title = words.text(&messages::title(id));
     let at_defaults = matches(definition, state, &ToolValues::new());
+    let holds = |values: &ToolValues| {
+        let applied = laid_on(definition, Some(state), values.clone());
+        matches(definition, state, &applied)
+    };
     let builtins = (builtins.iter())
         .map(|(builtin, values)| Line {
             item: Item::Builtin((*builtin).to_owned()),
             name: builtin_name(id, builtin, words),
-            checked: Ok(matches(definition, state, values)),
+            checked: Ok(holds(values)),
         })
         .collect();
     let lines = (listed.iter())
@@ -311,7 +342,7 @@ pub fn entries(
             item: Item::Apply(preset.name.clone()),
             name: preset.name.clone(),
             checked: match &preset.values {
-                Ok(values) => Ok(matches(definition, state, values)),
+                Ok(values) => Ok(holds(values)),
                 Err(why) => Err(parked(words, why, &title)),
             },
         })
@@ -553,11 +584,19 @@ pub fn tool_builtins(tool: &dyn ProcessingTool) -> Vec<(&'static str, ToolValues
         .collect()
 }
 
-/// The step that applies `tool`'s preset built in as `id`, every control of the tool, noted
-/// with its name in `words` ([`apply`]); none where it has no such preset.
-pub fn builtin(tool: &dyn ProcessingTool, id: &str, words: &Translator) -> Option<Command> {
-    let of = tool.definition().tool.id;
+/// The step that applies `tool`'s preset built in as `id` over `state`, its values now
+/// ([`laid_on`]), every control of the tool, noted with its name in `words` ([`apply`]);
+/// none where it has no such preset.
+pub fn builtin(
+    tool: &dyn ProcessingTool,
+    id: &str,
+    state: Option<&ToolState>,
+    words: &Translator,
+) -> Option<Command> {
+    let definition = tool.definition();
+    let of = definition.tool.id;
     let (_, values) = (tool_builtins(tool).into_iter()).find(|(own, _)| *own == id)?;
+    let values = laid_on(definition, state, values);
     Some(apply(of, &builtin_name(of, id, words), values))
 }
 

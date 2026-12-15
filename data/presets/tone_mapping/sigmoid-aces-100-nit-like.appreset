@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Apertrust 0.1.0">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:apertrust="https://apertrust.org/ns/xmp/"
+    xmlns:control="https://apertrust.org/ns/xmp/control/"
+    apertrust:preset="1"
+    apertrust:name="Sigmoid | ACES 100-nit like">
+   <apertrust:tools>
+    <rdf:Seq>
+     <rdf:li>
+      <rdf:Description
+        apertrust:tool="tone_mapping"
+        apertrust:toolVersion="1"
+        control:method="sigmoid"
+        control:sigmoid_contrast="1.6"
+        control:sigmoid_contrast_balance="-0.2"
+        control:sigmoid_bright_colours="fade_to_white"
+        control:sigmoid_keep_hues="0"
+        control:sigmoid_red_fade="0"
+        control:sigmoid_red_hue_shift="0"
+        control:sigmoid_green_fade="0"
+        control:sigmoid_green_hue_shift="0"
+        control:sigmoid_blue_fade="0"
+        control:sigmoid_blue_hue_shift="0"
+        control:sigmoid_restore="0"
+        control:sigmoid_base_primaries="working_profile"
+        control:sigmoid_output_white="100"
+        control:sigmoid_output_black="0.0152"/>
+     </rdf:li>
+    </rdf:Seq>
+   </apertrust:tools>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>

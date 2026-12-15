@@ -205,6 +205,10 @@ preset-tone_mapping-agx-blender-like-punchy = AgX | Blender-like | Punchy
 preset-tone_mapping-agx-sigmoid-like = AgX | Sigmoid-like | Default
 preset-tone_mapping-agx-sigmoid-like-smooth = AgX | Sigmoid-like | Smooth
 preset-tone_mapping-agx-smooth = AgX | Плавно
+preset-tone_mapping-sigmoid-neutral-grey = Сигмоїда | Нейтральний сірий
+preset-tone_mapping-sigmoid-aces-100-nit-like = Сигмоїда | ACES 100 ніт
+preset-tone_mapping-sigmoid-reinhard = Сигмоїда | Reinhard
+preset-tone_mapping-sigmoid-smooth = Сигмоїда | Гладко
 
 ## Створення стилю
 
