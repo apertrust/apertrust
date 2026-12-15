@@ -205,6 +205,7 @@ impl ProcessingDefinition {
         if let Some(id) = tab_ids.iter().find(|id| !is_id(id)) {
             return Err(DefinitionError::Id(id));
         }
+        self.tool.check_options_last()?;
         let mut offered = BTreeSet::new();
         for &ShowAsTab { tab, .. } in self.show_as {
             if !offered.insert(tab) || !self.shows_two_views(tab) {
@@ -1073,6 +1074,22 @@ impl ProcessingDefinition {
 }
 
 impl ToolDefinition {
+    /// Whether, on each tab's page, the options groups come last (decision 100): once one
+    /// appears, every row after it is one too. A page is the tool's `before` rows, the tab's,
+    /// then its `after` rows, as the panel draws it, the rows of a mode, a tab's or a setting's
+    /// counting in place.
+    pub(super) fn check_options_last(&self) -> Result<(), DefinitionError> {
+        let mut rows = Vec::new();
+        for tab in self.tabs {
+            rows.clear();
+            for part in [self.before, tab.rows, self.after] {
+                flatten(part, &mut rows);
+            }
+            options_last(&rows)?;
+        }
+        Ok(())
+    }
+
     /// Every row in the order the panel lists them, each before the rows inside it, with
     /// where it shows: its tab, its group, its modes and the settings it follows. A lone
     /// tab draws no tab strip, so its rows show beside those before and after it.
@@ -1203,10 +1220,10 @@ fn place<'d>(rows: &'d [Row], at: &Where, placed: &mut Vec<Placed<'d>>) {
         });
         let mut inside = at.clone();
         match row {
-            // A plain group is always open, so only a collapsible one hides its rows.
+            // A plain group is always open, so only a collapsible or options one hides its rows.
             Row::Group(Group {
                 id,
-                kind: GroupKind::Collapsible,
+                kind: GroupKind::Collapsible | GroupKind::Options,
                 ..
             }) => inside.group = Some(id),
             Row::When { control, is, .. } => inside.modes.push((control, is)),
@@ -1215,6 +1232,37 @@ fn place<'d>(rows: &'d [Row], at: &Where, placed: &mut Vec<Placed<'d>>) {
             _ => {}
         }
         place(row.rows(), &inside, placed);
+    }
+}
+
+/// Whether the options groups come last among `rows`, a page's in the order drawn: the first
+/// row after an options group that is none is the error.
+fn options_last(rows: &[&Row]) -> Result<(), DefinitionError> {
+    let is_options =
+        |row: &&Row| matches!(row, Row::Group(group) if group.kind == GroupKind::Options);
+    let Some(first) = rows.iter().position(is_options) else {
+        return Ok(());
+    };
+    match rows[first..].iter().find(|row| !is_options(row)) {
+        None => Ok(()),
+        Some(Row::Group(group)) => Err(DefinitionError::OptionsNotLast(group.id)),
+        Some(Row::Setting(setting)) => Err(DefinitionError::OptionsNotLast(setting.id)),
+        Some(row) => Err(DefinitionError::OptionsNotLast(
+            row.controls().first().copied().unwrap_or("row"),
+        )),
+    }
+}
+
+/// `rows` in the order drawn, the rows of a mode, a tab's or a setting's among them in place
+/// of it, a group's inside it.
+fn flatten<'r>(rows: &'r [Row], out: &mut Vec<&'r Row>) {
+    for row in rows {
+        match row {
+            Row::When { rows, .. } | Row::WhenTab { rows, .. } | Row::WhenSetting { rows, .. } => {
+                flatten(rows, out);
+            }
+            _ => out.push(row),
+        }
     }
 }
 

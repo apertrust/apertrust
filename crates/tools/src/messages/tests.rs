@@ -453,3 +453,18 @@ fn a_line_of_worked_fields_implies_its_words_and_unit() {
         assert!(ids.iter().any(|found| found == id), "{id} in {ids:?}");
     }
 }
+
+#[test]
+fn a_group_s_title_follows_its_kind_and_an_options_group_s_is_a_collapsible_one() {
+    assert_eq!(
+        group_title("sample", "details", GroupKind::Plain),
+        "tool-sample-group-details"
+    );
+    for kind in [GroupKind::Collapsible, GroupKind::Options] {
+        assert_eq!(
+            group_title("sample", "details", kind),
+            "tool-sample-collapsible-details",
+            "{kind:?}"
+        );
+    }
+}

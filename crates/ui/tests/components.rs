@@ -3851,6 +3851,130 @@ fn a_long_title_is_cut_before_the_shortest_hairline_at_the_narrowest_tools_panel
     }
 }
 
+/// Four options groups as a tool shows them last on its page, a tooltip on the first: each
+/// is closed or open, with a control set or none. What `toggles` counts is the opening or
+/// closing of each, applied as the app would.
+#[derive(Default)]
+struct Options {
+    open: [bool; 4],
+    toggles: [usize; 4],
+}
+
+fn options_groups(locale: Locale) -> Harness<'static, Options> {
+    harness()
+        .with_size(egui::vec2(344.0, 200.0))
+        .with_context_setup(move |ctx| {
+            apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark));
+            apertrust_ui::set_locale(ctx, locale);
+            ctx.global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
+        })
+        .build_ui_state(
+            |ui, state: &mut Options| {
+                let t = apertrust_ui::theme(ui.ctx());
+                ui.painter()
+                    .rect_filled(ui.ctx().content_rect(), 0.0, t.colors.panel);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                egui::Frame::new().inner_margin(t.spacing.l).show(ui, |ui| {
+                    let titles = ["Details", "Ranges", "Tonal ranges", "Colour areas"];
+                    for (i, title) in titles.into_iter().enumerate() {
+                        let mut group = CollapsibleGroup::new(title, state.open[i])
+                            .options(true)
+                            .set(i % 2);
+                        if i == 0 {
+                            group = group.tip("How the tool computes");
+                        }
+                        if group.show(ui, |ui| {
+                            SliderRow::new("Feather", 0.0, -1.0..=1.0).show(ui);
+                        }) {
+                            state.open[i] = !state.open[i];
+                            state.toggles[i] += 1;
+                        }
+                    }
+                });
+            },
+            Options::default(),
+        )
+}
+
+/// An options group's header, closed and open, with a control set and none: the cog before
+/// the title, in the title's colour, then the dot while closed.
+#[test]
+fn an_options_group_s_header_is_marked_with_a_cog() {
+    let mut harness = options_groups(Locale::EnGb);
+    harness.state_mut().open = [false, false, true, true];
+    harness.run();
+    harness.snapshot("options-groups");
+}
+
+/// The cog is the title's own: at its icon's 14 points, 3 points before the title, which
+/// moves by them from where a plain collapsible group's starts; a press on the cog opens
+/// the group as one on the title does, and a second closes it.
+#[test]
+fn a_press_on_an_options_group_s_cog_opens_it_and_the_title_starts_after_it() {
+    let cap = Icon::Cog.size();
+    let mut harness = options_groups(Locale::EnGb);
+    harness.run();
+    let row = harness
+        .get_by_role_and_label(Role::Button, "Details, options")
+        .rect();
+    let title = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == "DETAILS" => Some(text.pos.x),
+            _ => None,
+        })
+        .expect("the title is drawn");
+    assert_eq!(title - row.left(), cap + 3.0);
+    for (n, _) in [(); 2].into_iter().enumerate() {
+        click_at(&mut harness, pos2(row.left() + cap / 2.0, row.center().y));
+        assert_eq!(harness.state().toggles[0], n + 1);
+        assert_eq!(harness.state().open[0], n == 0);
+    }
+}
+
+/// To screen readers an options group is one button named by its title and "options", with
+/// its open state and "N set", and its tooltip starts with "Options:", in every language.
+#[test]
+fn an_options_group_says_options_to_screen_readers_and_in_its_tooltip() {
+    for (locale, name, tip) in [
+        (
+            Locale::EnGb,
+            "Details, options",
+            "Options: How the tool computes",
+        ),
+        (
+            Locale::Uk,
+            "Details, параметри",
+            "Параметри: How the tool computes",
+        ),
+        (Locale::Pl, "Details, opcje", "Opcje: How the tool computes"),
+    ] {
+        let mut harness = options_groups(locale);
+        harness.run();
+        let node = harness.get_by_role_and_label(Role::Button, name);
+        assert_eq!(
+            node.accesskit_node().data().is_expanded(),
+            Some(false),
+            "{locale:?}"
+        );
+        let row = node.rect();
+        harness.hover_at(row.center());
+        harness.run();
+        assert!(harness.query_by_label(tip).is_some(), "{locale:?}: {tip}");
+        // Its title alone names no button, and a set one says how many.
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Button, "Details")
+                .is_none()
+        );
+        let named = name.replace("Details", "Ranges");
+        let set = harness.get_by_role_and_label(Role::Button, &named);
+        assert!(set.accesskit_node().description().is_some(), "{locale:?}");
+    }
+}
+
 /// A closed group with a control set, focused through AccessKit's focus request, which
 /// `FocusVisible` treats as a key, so its ring shows, and an open one under the pointer:
 /// the dot, the focus ring and the hover band.

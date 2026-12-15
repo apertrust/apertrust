@@ -38,6 +38,11 @@
 //!   disabled, as a tab with no rows is ([`CollapsibleGroup::disabled`]): its title and
 //!   chevron dimmed, closed whatever the caller keeps, its tooltip saying it is to come,
 //!   reporting no toggle, and to screen readers a disabled button.
+//! - An options group, a tool's own settings (decision 100), is marked with Lucide's cog
+//!   before its title ([`CollapsibleGroup::options`]): at the header's icon buttons' size,
+//!   3 points from it, in the title's colour, part of the row, so a press on it opens or
+//!   closes the group as a press on the title does. To screen readers the button is named
+//!   "title, options" and a tooltip starts "Options: ".
 //! - A tooltip on its title, as the Metadata tool's name the standard each group follows
 //!   ([`CollapsibleGroup::tip`], decision 110), which screen readers hear as the description
 //!   of its rows' group.
@@ -66,6 +71,9 @@ use crate::{Icon, theme, translator};
 /// The dot after the title of a closed group with controls set.
 const DOT_RADIUS: f32 = 2.5;
 
+/// The space between an options group's cog and its title.
+const COG_GAP: f32 = 3.0;
+
 pub struct CollapsibleGroup<'a> {
     title: &'a str,
     open: bool,
@@ -79,6 +87,8 @@ pub struct CollapsibleGroup<'a> {
     warning: Option<(&'a str, Vec<Entry>)>,
     /// What it says after its title while closed.
     summary: Option<&'a str>,
+    /// Whether it is an options group, marked with a cog.
+    options: bool,
 }
 
 /// What a frame of the group did.
@@ -102,7 +112,16 @@ impl<'a> CollapsibleGroup<'a> {
             tip: None,
             warning: None,
             summary: None,
+            options: false,
         }
+    }
+
+    /// Marks the group as an options group when `on` (decision 100): the cog before its
+    /// title, "options" said after its name and "Options:" before its tooltip. Nothing else
+    /// of the row changes.
+    pub fn options(mut self, on: bool) -> Self {
+        self.options = on;
+        self
     }
 
     /// What it says after its title while closed, translated, as the Import tool's Source
@@ -182,7 +201,13 @@ impl<'a> CollapsibleGroup<'a> {
         touch::disabled(&response, !enabled);
 
         let title = self.title;
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, title));
+        let name = self.options.then(|| {
+            let mut args = Args::new();
+            args.set("title", title);
+            translator(ui.ctx()).text_with("group-options-name", Some(&args))
+        });
+        let name = name.as_deref().unwrap_or(title);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
         let set = (self.set > 0).then(|| {
             let mut args = Args::new();
             args.set("count", self.set);
@@ -221,15 +246,19 @@ impl<'a> CollapsibleGroup<'a> {
             };
             let dot = !open && self.set > 0;
             let dot_room = if dot { 2.0 * DOT_RADIUS + gap } else { 0.0 };
+            // An options group's cog, at its icon's size, then 3 points.
+            let cog = self.options.then(|| Icon::Cog.size());
+            let start = row.left() + cog.map_or(0.0, |side| side + COG_GAP);
             // The title takes what the shortest hairline, the dot and the gaps leave.
-            let room = end - gap - t.spacing.l - gap - dot_room - row.left();
+            let room = end - gap - t.spacing.l - gap - dot_room - start;
             let galley = painter.layout_job(group_label_text(&t, title, room.max(0.0), colour));
-            let mut x = row.left() + galley.size().x + gap;
-            painter.galley(
-                pos2(row.left(), middle - galley.size().y / 2.0),
-                galley,
-                colour,
-            );
+            let mut x = start + galley.size().x + gap;
+            if let Some(side) = cog {
+                let at =
+                    Rect::from_center_size(pos2(row.left() + side / 2.0, middle), vec2(side, side));
+                Icon::Cog.paint(painter, at, colour);
+            }
+            painter.galley(pos2(start, middle - galley.size().y / 2.0), galley, colour);
             if dot {
                 painter.circle_filled(pos2(x + DOT_RADIUS, middle), DOT_RADIUS, t.colors.text);
                 x += 2.0 * DOT_RADIUS + gap;
@@ -265,12 +294,23 @@ impl<'a> CollapsibleGroup<'a> {
             }
         }
 
-        match (self.disabled, self.tip) {
+        let tip = match (self.disabled, self.tip) {
+            (Some(later), Some(tip)) => Some(format!("{tip}\n{later}")),
+            (Some(tip), None) | (None, Some(tip)) => Some(tip.to_owned()),
+            (None, None) => None,
+        };
+        if let Some(tip) = tip {
+            // An options group's tooltip starts with the word that names its kind.
+            let tip = match self.options {
+                true => {
+                    let mut args = Args::new();
+                    args.set("tip", tip);
+                    translator(ui.ctx()).text_with("group-options-tip", Some(&args))
+                }
+                false => tip,
+            };
             // The row senses hover only, so its tooltip is a live one.
-            (Some(later), Some(tip)) => drop(response.clone().tip(format!("{tip}\n{later}"))),
-            (Some(later), None) => drop(response.clone().tip(later)),
-            (None, Some(tip)) => drop(response.clone().tip(tip)),
-            (None, None) => {}
+            drop(response.clone().tip(tip));
         }
         // Before the chevron, over the row, so a click on it opens its menu alone.
         let chosen = warning.and_then(|(name, menu)| {

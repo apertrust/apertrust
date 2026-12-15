@@ -132,6 +132,8 @@ choice-option-unavailable = Niedostępne dla tego zdjęcia
 
 collapsible-group-set = Zmieniono: { $count }
 collapsible-group-tip = { $group }: zmieniono { $count }
+group-options-name = { $title }, opcje
+group-options-tip = Opcje: { $tip }
 
 ## Wiersz ustawień wstępnych w narzędziu, jak Tryb balansu bieli
 

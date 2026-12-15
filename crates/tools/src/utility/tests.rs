@@ -662,6 +662,20 @@ fn a_utility_s_facts_are_each_once_and_its_tips_its_groups() {
     );
 }
 
+/// A utility declares no options group, until one needs it (decision 100).
+#[test]
+fn a_utility_declares_no_options_group() {
+    const ROWS: &[Row] = &[Row::Group(Group {
+        id: "more",
+        kind: GroupKind::Options,
+        rows: &[Row::Setting(GRAPH)],
+    })];
+    assert_eq!(
+        with(ROWS).check(),
+        Err(DefinitionError::UtilityOptions("more"))
+    );
+}
+
 /// Its titles and the groups open at first are its page's own.
 #[test]
 fn its_titles_and_open_groups_are_its_page_s() {

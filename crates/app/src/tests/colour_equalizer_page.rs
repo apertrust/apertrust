@@ -49,6 +49,41 @@ fn curve_smoothing_shows_on_the_hue_tab_only() {
     );
 }
 
+/// Its Options group is an options group (decision 100): closed at first, named "Options,
+/// options" to a screen reader, its title after a cog, and a press on the cog opens it.
+#[test]
+fn its_options_group_is_marked_with_a_cog_and_a_press_on_it_opens_the_group() {
+    let mut harness = opened("Hue");
+    let row = harness
+        .get_by_role_and_label(Role::Button, "Options, options")
+        .rect();
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, "White point")
+            .is_none()
+    );
+    // The title starts after the cog, where a plain collapsible group's would start at
+    // the row's start; the cog's size and its 3 points are the `options-groups` snapshot's
+    // (`crates/ui/tests/components.rs`).
+    let title = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == "OPTIONS" => Some(text.pos.x),
+            _ => None,
+        })
+        .expect("the title is drawn");
+    assert!(title - row.left() > 3.0, "{} from {}", title, row.left());
+    harness.hover_at(egui::pos2(row.left() + 2.0, row.center().y));
+    harness.run();
+    harness.drag_at(egui::pos2(row.left() + 2.0, row.center().y));
+    harness.drop_at(egui::pos2(row.left() + 2.0, row.center().y));
+    harness.run();
+    harness.run();
+    harness.get_by_role_and_label(Role::Slider, "White point");
+}
+
 /// The Colour equalizer's graph, named for a screen reader as the page names it.
 const GRAPH: &str = "Colour equalizer, curve";
 

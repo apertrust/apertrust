@@ -278,14 +278,15 @@ impl ReadoutDef {
     pub const NONE: &'static str = "none";
 }
 
-/// A titled set of rows inside a tool's tab (decision 100), of one of two kinds, as a tool
-/// is a processing tool or a utility (decision 93): darktable's section label, a plain
-/// group, or its collapsible section, a collapsible group. Both hold their rows, so changing
-/// a group's kind is a one-word change to its `kind`. A plain group may sit inside a
-/// collapsible one; a collapsible group never sits inside another group, and a plain group
-/// never inside a plain one. Its id is unique among the tool's groups of both kinds and
-/// its lines of pickers' labels; its title is a message its id and kind imply
-/// ([`crate::messages::group_title`]).
+/// A titled set of rows inside a tool's tab (decision 100), of one of three kinds:
+/// darktable's section label, a plain group, its collapsible section, a collapsible group,
+/// and an options group, a collapsible one a processing tool marks as one of its own
+/// settings. All hold their rows, so changing a group's kind is a one-word change to its
+/// `kind`. A plain group may sit inside a collapsible or an options group; a collapsible or
+/// options group never sits inside another group, and a plain group never inside a plain
+/// one. In each tab the options groups come last. Its id is unique among the tool's groups
+/// of every kind and its lines of pickers' labels; its title is a message its id and kind
+/// imply ([`crate::messages::group_title`]).
 #[derive(Debug, Clone, Copy)]
 pub struct Group {
     pub id: &'static str,
@@ -304,6 +305,11 @@ pub enum GroupKind {
     /// behind it yet, as AgX's Show curve until a read-only graph row exists: the panel
     /// draws it disabled, closed, as a titled tab with no rows is, saying it is to come.
     Collapsible,
+    /// A collapsible group in every way, which a processing tool declares for the rows that
+    /// change how it computes rather than what it does to the photo, named by what it
+    /// holds: the panel marks it with a cog before its title, and the tool's check keeps it
+    /// last in its tab, with any other options groups. Its title is a collapsible group's.
+    Options,
 }
 
 impl Group {
@@ -328,8 +334,8 @@ impl Group {
     }
 
     /// Whether the group holds together (decision 100): a plain one with rows, and no group
-    /// inside it that cannot be there, any group in a plain one and a collapsible one in a
-    /// collapsible one.
+    /// inside it that cannot be there, any group in a plain one and a collapsible or options
+    /// one in a collapsible or options one.
     pub(crate) fn check(&self) -> Result<(), DefinitionError> {
         if self.kind == GroupKind::Plain && self.rows.is_empty() {
             return Err(DefinitionError::EmptyGroup(self.id));
@@ -344,7 +350,7 @@ impl Group {
 /// The first group among `rows` or inside them that cannot sit in a group of `kind`.
 fn misplaced(kind: GroupKind, rows: &[Row]) -> Option<&'static str> {
     rows.iter().find_map(|row| match row {
-        Row::Group(inner) if kind == GroupKind::Plain || inner.kind == GroupKind::Collapsible => {
+        Row::Group(inner) if kind == GroupKind::Plain || inner.kind != GroupKind::Plain => {
             Some(inner.id)
         }
         _ => misplaced(kind, row.rows()),

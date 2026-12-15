@@ -149,6 +149,10 @@ impl UtilityDefinition {
                 Row::Group(group) => {
                     once(&mut seen.groups, group.id, DefinitionError::DuplicateGroup)?;
                     group.check()?;
+                    // Decision 100: a utility declares none until one needs it.
+                    if group.kind == GroupKind::Options {
+                        return Err(DefinitionError::UtilityOptions(group.id));
+                    }
                     if group.kind == GroupKind::Collapsible {
                         seen.collapsible.insert(group.id);
                         if group.rows.is_empty() {

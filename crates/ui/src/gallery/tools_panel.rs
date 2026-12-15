@@ -324,6 +324,19 @@ pub(super) fn tool_section(ui: &mut Ui) {
                 ],
             )
             .show(ui);
+            // Options groups come last, marked with a cog: one closed with a row set, one
+            // open (decision 100).
+            CollapsibleGroup::new("Details", false)
+                .options(true)
+                .set(1)
+                .show(ui, |_| {});
+            CollapsibleGroup::new("Tonal ranges", true)
+                .options(true)
+                .show(ui, |ui| {
+                    SliderRow::new("Feather", 0.5, 0.0..=1.0)
+                        .decimals(2)
+                        .show(ui);
+                });
         });
 }
 
