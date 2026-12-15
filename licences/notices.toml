@@ -1,13 +1,13 @@
 # The notices Apertrust supplies for crates whose published package has no licence file with
 # their copyright notice, so cargo-about gives them the licence's standard text, which has a
-# placeholder in place of the holder. tools/credits.sh puts each file below, from
-# licences/notices/, in place of that standard text for the crates it names
+# placeholder in place of the holder, or whose licence file names none. tools/credits.sh puts
+# each file below, from licences/notices/, in place of that text for the crates it names
 # (tools/credits-notices.py; docs/dependencies.md, Notices).
 #
 # A file starts with a header of `# ` lines (its source and commit), which is left out of
 # licences/components.md, then the text. A crate that appears under a placeholder text and is
 # named by no entry fails `tools/credits.sh --check`; so does an entry naming a crate that
-# does not.
+# appears under neither.
 
 [[notice]]
 file = "accesskit.txt"
@@ -70,6 +70,10 @@ crates = ["ndk", "ndk-sys"]
 [[notice]]
 file = "ndk-context.txt"
 crates = ["ndk-context"]
+
+[[notice]]
+file = "ntapi.txt"
+crates = ["ntapi"]
 
 [[notice]]
 file = "objc-sys.txt"

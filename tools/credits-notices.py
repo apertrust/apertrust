@@ -20,8 +20,10 @@
 Reads cargo-about's output on standard input and writes it with the notices of
 licences/notices.toml in place of the standard text of each crate it names: cargo-about
 gives a crate whose package has no licence file the licence's standard text, whose line for
-the holder is a placeholder. Exits 1, saying why, for a crate under a placeholder text that
-no entry names, and for an entry that names no such crate (tools/credits.sh).
+the holder is a placeholder. A published text with no holder line at all (ntapi's) gets its
+entry's notice the same way, though a crate under one that no entry names is let be: many
+crates ship the licence that way. Exits 1, saying why, for a crate under a placeholder text
+that no entry names, and for an entry that names no crate under either (tools/credits.sh).
 """
 
 import re
@@ -30,8 +32,14 @@ import tomllib
 from pathlib import Path
 
 PLACEHOLDER = re.compile(r"<year>|<copyright holders>|<owner>")
+HOLDER = re.compile(r"^\s*(copyright|\(c\)|©)", re.I | re.M)
 # A list of crates, a blank line, and the text they share, fenced with four backticks.
 BLOCK = re.compile(r"((?:- [^\n]+\n)+)\n````text\n(.*?)\n````\n", re.S)
+
+
+def lacks_holder(text: str) -> bool:
+    """Whether a licence text has no holder: a placeholder in its place, or no line for one."""
+    return bool(PLACEHOLDER.search(text)) or not HOLDER.search(text)
 
 
 def notice_text(path: Path) -> str:
@@ -52,26 +60,33 @@ def main() -> int:
     own = {
         line[2:].rsplit(" ", 1)[0]
         for block in blocks
-        if not PLACEHOLDER.search(block.group(2))
+        if not lacks_holder(block.group(2))
         for line in block.group(1).splitlines()
     }
     named, unnamed = set(), []
 
     def supply(block: re.Match) -> str:
-        if not PLACEHOLDER.search(block.group(2)):
+        if not lacks_holder(block.group(2)):
             return block.group(0)
+        placeholder = PLACEHOLDER.search(block.group(2))
         by_file: dict[str, list[str]] = {}
+        kept = []  # a crate under a text with no holder line that no entry names
         for line in block.group(1).splitlines():
             crate = line[2:].rsplit(" ", 1)[0]
             if crate in file_of:
                 named.add(crate)
                 by_file.setdefault(file_of[crate], []).append(line)
+            elif not placeholder:
+                kept.append(line)
             elif crate not in own:
                 unnamed.append(crate)
-        return "\n".join(
+        parts = [
             "\n".join(lines) + "\n\n````text\n" + notice_text(folder / "notices" / file) + "\n````\n"
             for file, lines in sorted(by_file.items())
-        )
+        ]
+        if kept:
+            parts.append("\n".join(kept) + "\n\n````text\n" + block.group(2) + "\n````\n")
+        return "\n".join(parts)
 
     out = BLOCK.sub(supply, texts)
     stale = sorted(set(file_of) - named)
@@ -84,7 +99,7 @@ def main() -> int:
             )
         for crate in stale:
             print(
-                f"error: {folder}/notices.toml names {crate}, which has no placeholder text: "
+                f"error: {folder}/notices.toml names {crate}, which has a text with its holder: "
                 "drop it from its entry",
                 file=sys.stderr,
             )
