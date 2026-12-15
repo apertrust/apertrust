@@ -312,15 +312,17 @@ impl ReadoutDef {
 ///
 /// A collapsible or options group may carry buttons at its header's right end, declared as a
 /// line's are (`ends`, decision 107): a [`ComputeEnd`], a wand fitting the group's options to
-/// the photo, or a [`ViewEnd`]. Every group is declared with `..Group::NONE`, which holds no
+/// the photo, a [`ViewEnd`], or a one-shot picker ([`crate::definition::Picker::once`]), a
+/// wand reading the whole photo. Every group is declared with `..Group::NONE`, which holds no
 /// ends.
 #[derive(Debug, Clone, Copy)]
 pub struct Group {
     pub id: &'static str,
     pub kind: GroupKind,
     pub rows: &'static [Row],
-    /// The header's buttons, left to right: only [`End::Compute`] and [`End::View`], and
-    /// none on a plain group, whose title is no button ([`DefinitionError::GroupEnd`]).
+    /// The header's buttons, left to right: only [`End::Compute`], [`End::View`] and an
+    /// [`End::Picker`] of a one-shot picker, and none on a plain group, whose title is no
+    /// button ([`DefinitionError::GroupEnd`]).
     pub ends: &'static [End],
 }
 
