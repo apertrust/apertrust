@@ -47,5 +47,5 @@ A processing tool, the kind of tool that edits the photo ([0093](0093-one-tool-m
 ## Consequences
 
 - A tool that changes nothing changes no byte of the render.
-- Auto adjust reads the photo through the tool's own pickers, `AutoAdjust::Pick`, later through its computes ([0143](0143-auto-adjust-a-wand-per-tool-and-one-toolbar-button-for-all.md)).
+- Auto adjust reads the photo through the tool's own pickers, `AutoAdjust::Pick`, later through its computes, `AutoAdjust::Compute`, Tones' the first ([0143](0143-auto-adjust-a-wand-per-tool-and-one-toolbar-button-for-all.md), [0147](0147-tones-auto-adjust-all-four-sliders-from-the-photos-range.md)).
 - Open: a layer's `base` ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)); a description of the tools for remote clients, which cannot call a tool's methods.

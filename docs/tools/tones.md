@@ -1,6 +1,6 @@
 # Tones
 
-Tool `tones`, version 1. It is switched and has no Auto (decision 131).
+Tool `tones`, version 1. It is switched (decision 131). Its auto adjust writes all four sliders from the photo's range, planned ([Auto adjust](#auto-adjust); decision 147).
 
 Its header's tooltip says what it is for (`tool-tones-description`, [gui.md](../gui.md#the-headers-tooltip)): "Brightens or darkens the photo's highlights, shadows, whites and blacks, each placed by the photo's own range. Reach for it after Exposure."
 
@@ -121,6 +121,8 @@ Tolerances marked proposed are open until the maintainer settles them with the t
 | L9 | No rim | Highlights −2 with Shadows +2, and each alone | Scene's gain along each row of the image, a line across the edge | Changes monotonically from one side's gain to the other's, overshooting neither by more than the bound; from 3 σ of the edge on, σ the guide's EIGF σ at the image's size, 10 of the edge's 320 pixels, within the bound of its side's, so a guide that blurs across the edge fails | Proposed: 0.05 EV, of overshoot or of a move back; 0.05 EV from its side's, 3 σ from the edge and further | The edge, both versions; on the GPU and the CPU reference |
 | L10 | Texture kept | Highlights −2, Shadows +2, each alone | Scene, inside the patch the slider reaches: the mean and spread of log₂ Y, and the contrast against the guide, how far the shifts of two pixels next to each other in their guides' order lie apart beyond the slider's steepest slope in the guide times the difference of their guides, log₂ of the guide as the CPU reference reads it | Its mean moved by at least X; its spread as the input's; the shift read from the guide, never the pixel's own tone, so every contrast the guide does not hold is kept | Proposed: X 1.8 EV; the spread within 2 %, tightened to 1 %; the contrast against the guide within 0.005 EV | The textured patches; on the GPU and the CPU reference |
 | L11 | The view at Fit | L2's moves | The viewport's frame at Fit against the export's scaled to it by the engine's box filter, in linear light | The same picture | Proposed: a mean ΔE2000 of 0.1; 0.1 % of pixels over 2.3, proposed at 0.01 %, which the 90D's gap with no edit already exceeds, to review | 90D, the small raw |
+| L12 | Auto adjust (decision 147; planned) | Run from the tool off, and again after it; at Exposure −2, 0 and +2 EV; on the ramp, the step chart, the textured patches and the small raw | The four values written; the history | The values `apply` gives from the `guide_histogram` reading; the tool on; one change of source Auto, one Undo taking it back; a second run writing nothing new; the same values at each Exposure | Exact for the values against `apply`; proposed 1/32 EV, the readout's bin, across Exposure | Ramp, step chart, textured patches, the small raw |
+| L13 | Auto adjust's `apply` (decision 147; planned) | Synthetic histograms: at the targets, the top and floor each moved 1 and 3 EV past them, the bright and dark tones crowded toward each end | The four values | 0 on all four at the targets; Whites, Blacks, Highlights and Shadows each moving the way its statistic asks, never past its range | Exact | None: the histograms alone |
 
 ## Results
 
@@ -143,6 +145,18 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/tones.rs`. The synthetic
 
 L10's bright texture straddles the place Highlights' weight becomes full: reading the pixel instead of the guide, Highlights' ramp alone would change the patch's spread by about 2.3 %, over L10's 1 %. The dark patch's noise lies in Shadows' full reach but for its top 0.5 EV, where Shadows' ramp eases in, so a Shadows reading the pixel would change its spread by about 0.15 %, which the spread does not catch. A dark patch raised to straddle that ramp's start as the bright one straddles Highlights' would not catch it either: the guide's EIGF keeps part of a strong texture and its linear mean leans to the bright end, so the guide reaches further into the ramp than the pixels do, and the operation changes the spread more than a per-pixel Shadows would, −1.6 %, −2.5 % and −3.6 % against −0.6 %, −1.1 % and −2.0 % with the patch 7.75, 7.5 and 7.25 EV below the grey (Shadows +2). So L10 also measures the contrast against the guide: a shift read from the guide, never steeper in it than the slider's ramp, gives two pixels under nearly the same guide nearly the same shift, whatever their own tones. A Shadows reading the pixel lifts a dark pixel under a bright guide fully and a bright one under the same guide less, so its shifts lie up to 0.056 EV apart beyond what their guides allow, over the bound's 0.005 EV; a Highlights reading the pixel, 0.25 EV.
 
+## Auto adjust
+
+Planned (decision 147). Tones' auto adjust is `AutoAdjust::Compute`, the tool's compute `fit_to_photo`, worked out by `Tones::apply` from the operation's `guide_histogram` readout: its guide's cells counted by log₂ Y in bins of 1/32 EV, as the Tone equalizer's `mask_histogram` counts. It writes all four sliders as one change of source Auto, which one Undo reverts, over what is there, turning the tool on.
+
+- **From** the wand in the header, left of ↺, and the Toolbar's Auto adjust ([gui.md](../gui.md#auto-adjust)), checked there by default, with no default key: `tool-tones-auto_adjust`, its tooltip "Set the highlights, shadows, whites and blacks from the photo"; the Photo menu's Auto Adjust ▸ when it is built. The compute has no end item on the page.
+- **Whites** moves the top (the 99.5th percentile) toward a target distance above the median, **Blacks** the floor (the 0.5th) toward one below it; **Highlights** follows the spread of the tones between the median and the top, **Shadows** of those between the floor and the median. Each value is held within its slider's range, not rounded to its step. A photo at the targets gets 0 on all four.
+- **The statistics, the functions and the targets** come from a tuning spike against the reference edits of the eight raws that tuned version 1 (147.2), with each slider's mean error against them.
+- **It reads what Tones receives,** the operation's input, so a second run writes what the first did, and, relative to the median, the same at any Exposure, to the bin.
+- **In a Toolbar run** it follows Exposure and the light and comes before Dynamic range's Fit to photo, which fits White point and Black point to the range Tones leaves. With Sigmoid as the method, which has no fit, Tones' Whites and Blacks are the only automatic setting of the ends.
+- **Its maths is not stored:** it writes ordinary values, so a retune changes no edit and needs no tool version.
+- **Tests:** L12 and L13 ([Invariants](#invariants)).
+
 ## In the panel
 
 - **No tabs and no groups:** the four sliders one under another, Highlights, Shadows, Whites, Blacks.
@@ -153,7 +167,7 @@ L10's bright texture straddles the place Highlights' weight becomes full: readin
 
 ## What waits
 
-- Auto.
+- Auto adjust (decision 147; [Auto adjust](#auto-adjust)).
 - Presets.
 - Layers (Phase 4).
 
