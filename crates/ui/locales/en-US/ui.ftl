@@ -19,7 +19,7 @@ preset-colour_balance-standard-colour = Standard color
 preset-colour_balance-natural-colour = Natural color
 preset-colour_balance-vibrant-colour = Vibrant color
 preset-colour_balance-legacy-colour = Legacy color
-preset-tone_mapping-sigmoid-neutral-grey = Sigmoid | Neutral gray
+preset-dynamic_range-sigmoid-neutral-grey = Sigmoid | Neutral gray
 
 ## Themes
 

@@ -203,7 +203,7 @@ fn darktables_breakdown_at_the_ranges_corners_is_followed() {
 
 #[test]
 fn the_shared_curve_is_the_kernels() {
-    // apertrust-color's curve, the one Tone mapping's strip draws, built from the four
+    // apertrust-color's curve, the one Dynamic range's strip draws, built from the four
     // settings it reads alone, against the kernel's greys at a table of contrasts,
     // balances and output ranges, over -12 to +10 EV around middle grey: the strip's -8 to
     // +8 EV and stops past each end.

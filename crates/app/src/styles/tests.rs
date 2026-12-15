@@ -82,7 +82,7 @@ fn touched_edit() -> Vec<ToolState> {
         moved("grain", "strength", 40.0),
         moved("exposure", "exposure", 1.2),
         moved("white_balance", "red", 1.5),
-        moved("tone_mapping", "agx_subject_brightness", 0.25),
+        moved("dynamic_range", "agx_subject_brightness", 0.25),
         vignette_off(),
     ])
 }
@@ -99,7 +99,7 @@ fn the_dialog_lists_the_touched_tools_in_pipeline_order_the_look_s_checked() {
         [
             ("white_balance", "White balance", false),
             ("exposure", "Exposure", false),
-            ("tone_mapping", "Tone mapping", true),
+            ("dynamic_range", "Tone mapping", true),
             ("grain", "Grain", true),
             ("vignette", "Vignetting", true),
         ]
@@ -148,7 +148,7 @@ fn create_writes_each_tool_checked_as_a_preset_saves_it() {
     let asked = Asked {
         name: "Warm film".to_owned(),
         description: Some("Soft and warm".to_owned()),
-        tools: vec!["exposure", "tone_mapping", "vignette"],
+        tools: vec!["exposure", "dynamic_range", "vignette"],
     };
     let path = create(&folder, TOOLS, &states, &asked, "0.1.0").unwrap();
     assert_eq!(path, folder.join("Warm film.apstyle"));
@@ -165,7 +165,7 @@ fn create_writes_each_tool_checked_as_a_preset_saves_it() {
             other => panic!("{other:?}"),
         })
         .collect();
-    assert_eq!(tools, ["exposure", "tone_mapping", "vignette"]);
+    assert_eq!(tools, ["exposure", "dynamic_range", "vignette"]);
     // Each entry reads back as the tool's values now, as a preset saves them.
     for (entry, id) in stored.entries.iter().zip(tools) {
         let state = states.iter().find(|state| state.tool == id).unwrap();
@@ -237,7 +237,7 @@ fn a_name_a_style_holds_is_refused_in_the_dialog_and_on_disk() {
     let asked = |name: &str| Asked {
         name: name.to_owned(),
         description: None,
-        tools: vec!["tone_mapping"],
+        tools: vec!["dynamic_range"],
     };
     create(&folder, TOOLS, &states, &asked("Warm"), "0.1.0").unwrap();
     assert_eq!(taken(&folder), ["Warm"]);
@@ -317,7 +317,7 @@ fn create_asks_for_the_tools_checked_with_the_name_trimmed() {
     let asked = Asked {
         name: "Warm film".to_owned(),
         description: None,
-        tools: vec!["exposure", "tone_mapping", "vignette"],
+        tools: vec!["exposure", "dynamic_range", "vignette"],
     };
     assert_eq!(harness.state().1, [Output::Style(asked)]);
 }
@@ -457,7 +457,7 @@ fn copied_edit() -> Vec<ToolState> {
         moved("white_balance", "red", 1.5),
         marked("rawprepare"),
         moved("exposure", "exposure", 1.2),
-        moved("tone_mapping", "agx_subject_brightness", 0.25),
+        moved("dynamic_range", "agx_subject_brightness", 0.25),
         switched_on("grain"),
         vignette_off(),
     ])
@@ -476,7 +476,7 @@ fn copy_leaves_out_the_tools_unsafe_to_copy() {
     let from = PathBuf::from("/photos/IMG_2041.ARW");
     let copied = Copied::new(&from, TOOLS, &copied_edit());
     assert_eq!(copied.from, from);
-    let mut expected = vec!["exposure", "tone_mapping", "grain", "vignette"];
+    let mut expected = vec!["exposure", "dynamic_range", "grain", "vignette"];
     expected.sort_by_key(|id| crate::workspaces::hidden_order(id));
     assert_eq!(copied_ids(&copied), expected);
     for unsafe_to_copy in ["flip", "white_balance", "rawprepare"] {
@@ -518,7 +518,7 @@ fn copy_at_original_takes_no_tool_the_history_leaves_not_applied() {
     let states = edit(vec![
         not_applied("exposure"),
         not_applied("colour_calibration"),
-        not_applied("tone_mapping"),
+        not_applied("dynamic_range"),
     ]);
     let copied = Copied::new(Path::new("/photos/a.ARW"), TOOLS, &states);
     assert!(copied.tools.is_empty(), "{:?}", copied_ids(&copied));

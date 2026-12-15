@@ -62,7 +62,7 @@ photos = ["collections", "export"]
 adjust = [
     "white_balance",
     "exposure",
-    "tone_mapping",
+    "dynamic_range",
     "tones",
     "colour_balance",
     "flip",

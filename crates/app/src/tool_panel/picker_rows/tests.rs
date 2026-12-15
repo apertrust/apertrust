@@ -1173,7 +1173,7 @@ fn agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys() {
         .click_modifiers(Modifiers::COMMAND);
     harness.run();
     let pressed = |picker, command| Change::PhotoMode {
-        tool: "tone_mapping",
+        tool: "dynamic_range",
         picker,
         action: PickerAction::On { area: command },
         keys: PickKeys {
@@ -1197,7 +1197,7 @@ fn agx_s_tones_with_its_pickers() {
     for (which, theme) in THEMES {
         let mut harness = toned(which);
         harness.state_mut().on = Some(PhotoModeRef::Tool {
-            tool: "tone_mapping",
+            tool: "dynamic_range",
             mode: "agx_fit_to_photo",
         });
         harness.run();

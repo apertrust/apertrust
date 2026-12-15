@@ -135,7 +135,7 @@ pub fn option(tool: &str, control: &str, option: &str) -> String {
 }
 
 /// A segmented choice's option's own tooltip, where its words have one, in place of the
-/// control's promise: what the option is for, as each of Tone mapping's methods says
+/// control's promise: what the option is for, as each of Dynamic range's methods says
 /// (decision 142).
 pub fn option_promise(tool: &str, control: &str, option: &str) -> String {
     format!("{}-promise", self::option(tool, control, option))

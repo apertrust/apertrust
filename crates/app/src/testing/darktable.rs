@@ -113,7 +113,7 @@ fn punchy() -> Preset {
     let (gamma, contrast) = blender_curve();
     Preset {
         id: "punchy",
-        tool: "tone_mapping",
+        tool: "dynamic_range",
         params: vec![
             ("curve_shoulder_power", Number(1.5)),
             ("curve_gamma", Number(gamma)),
@@ -752,13 +752,13 @@ fn smooth_primaries() -> Vec<(&'static str, Dt)> {
 
 /// AgX's six presets, as `init_presets` lists them, each building on its curve and look
 /// and the primaries; the scene-referred default is the tool's defaults.
-fn tone_mapping_presets() -> Vec<Preset> {
+fn dynamic_range_presets() -> Vec<Preset> {
     use Dt::Number;
     let preset = |id, parts: [Vec<(&'static str, Dt)>; 2], set: &[(&'static str, Dt)]| {
         let [look, primaries] = parts;
         Preset {
             id,
-            tool: "tone_mapping",
+            tool: "dynamic_range",
             params: with(look.into_iter().chain(primaries).collect(), set),
         }
     };
@@ -869,7 +869,7 @@ fn sigmoid_presets() -> Vec<Preset> {
     );
     let preset = |id, params| Preset {
         id,
-        tool: "tone_mapping",
+        tool: "dynamic_range",
         params,
     };
     vec![
@@ -880,7 +880,7 @@ fn sigmoid_presets() -> Vec<Preset> {
     ]
 }
 
-/// Whether `preset` is one of Tone mapping's Sigmoid method's, which its tool's table
+/// Whether `preset` is one of Dynamic range's Sigmoid method's, which its tool's table
 /// reads ([`controls`]).
 fn sigmoid(preset: &Preset) -> bool {
     (preset.params.iter()).any(|(param, value)| {
@@ -891,7 +891,7 @@ fn sigmoid(preset: &Preset) -> bool {
 /// Every built-in preset's darktable preset, by tool in the library's order and each
 /// tool's in its list's: Exposure's, Vignetting's, Colour balance's, gentle to strong, the
 /// legacy one last, then Colour calibration's, the Colour equalizer's, the tone equalizer's, Curves' and
-/// Tone mapping's, AgX's then Sigmoid's.
+/// Dynamic range's, AgX's then Sigmoid's.
 pub fn builtins() -> Vec<Preset> {
     let mut presets = vec![
         magic_lantern_defaults(),
@@ -921,7 +921,7 @@ pub fn builtins() -> Vec<Preset> {
     presets.extend(colour_equalizer_presets());
     presets.extend(tone_equalizer_presets());
     presets.extend(curves_presets());
-    presets.extend(tone_mapping_presets());
+    presets.extend(dynamic_range_presets());
     presets.extend(sigmoid_presets());
     presets
 }
@@ -935,7 +935,7 @@ pub const COLOUR_RAW_BLACK: f32 = -1.0 / 4096.0;
 /// parameter it comes from: by [`control`], a value darktable never reads at the
 /// control's default ([`unread`]), or for Curves by its own `unbind` of darktable's one
 /// instance as its first, Luma's, every control `unbind` gives no value at its default,
-/// as `SetTool` leaves the other tabs straight; for a Sigmoid preset of Tone mapping, Method
+/// as `SetTool` leaves the other tabs straight; for a Sigmoid preset of Dynamic range, Method
 /// at Sigmoid and each of Sigmoid's controls by the tool's `unbind` of darktable's
 /// `sigmoid`, through its table.
 pub fn controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValue)> {
@@ -945,7 +945,7 @@ pub fn controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValu
     if preset.tool != "curves" {
         return (preset.params.iter())
             .map(|(param, value)| match (preset.tool, *param) {
-                ("tone_mapping", dynamic_range::PIVOT_PARAM) => {
+                ("dynamic_range", dynamic_range::PIVOT_PARAM) => {
                     (*param, dynamic_range::PIVOT, pivot(preset))
                 }
                 _ if unread(preset, param) => {
@@ -1102,7 +1102,7 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
                 .expect("a parameter");
             (found.control, found.scale)
         }
-        "tone_mapping" => match param {
+        "dynamic_range" => match param {
             dynamic_range::METHOD => (param, 1.0),
             dynamic_range::BASE_PRIMARIES_PARAM => (dynamic_range::BASE_PRIMARIES, 1.0),
             dynamic_range::PIVOT_PARAM => panic!("the pivot is read with its range"),

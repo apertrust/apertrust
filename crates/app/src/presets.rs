@@ -216,7 +216,7 @@ pub fn matches(definition: &ProcessingDefinition, state: &ToolState, values: &To
 }
 
 /// `values`, a preset of `definition`'s, as applying it leaves the tool, `state` its values
-/// now: Tone mapping's preset sets its method and that method's controls, and each
+/// now: Dynamic range's preset sets its method and that method's controls, and each
 /// control of another method it holds nothing of keeps its value and mark, so each
 /// method keeps its own (decision 142). Any other tool's is `values` as they are.
 pub fn laid_on(
@@ -224,7 +224,7 @@ pub fn laid_on(
     state: Option<&ToolState>,
     mut values: ToolValues,
 ) -> ToolValues {
-    let Some(state) = state.filter(|_| definition.tool.id == dynamic_range::TONE_MAPPING) else {
+    let Some(state) = state.filter(|_| definition.tool.id == dynamic_range::DYNAMIC_RANGE) else {
         return values;
     };
     let method = dynamic_range::chosen(values.choice(dynamic_range::METHOD));

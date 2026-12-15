@@ -199,16 +199,16 @@ preset-curves-gamma-2 = Неконтрастна крива | Гамма 2.0
 preset-curves-gamma-0-5 = Неконтрастна крива | Гамма 0.5
 preset-curves-logarithm = Неконтрастна крива | Логарифм (основа 2)
 preset-curves-exponential = Неконтрастна крива | Експоненціальна (основа 2)
-preset-tone_mapping-agx-unmodified = AgX | Немодифіковані основні кольори
-preset-tone_mapping-agx-blender-like = AgX | Blender-like | Base
-preset-tone_mapping-agx-blender-like-punchy = AgX | Blender-like | Punchy
-preset-tone_mapping-agx-sigmoid-like = AgX | Sigmoid-like | Default
-preset-tone_mapping-agx-sigmoid-like-smooth = AgX | Sigmoid-like | Smooth
-preset-tone_mapping-agx-smooth = AgX | Плавно
-preset-tone_mapping-sigmoid-neutral-grey = Сигмоїда | Нейтральний сірий
-preset-tone_mapping-sigmoid-aces-100-nit-like = Сигмоїда | ACES 100 ніт
-preset-tone_mapping-sigmoid-reinhard = Сигмоїда | Reinhard
-preset-tone_mapping-sigmoid-smooth = Сигмоїда | Гладко
+preset-dynamic_range-agx-unmodified = AgX | Немодифіковані основні кольори
+preset-dynamic_range-agx-blender-like = AgX | Blender-like | Base
+preset-dynamic_range-agx-blender-like-punchy = AgX | Blender-like | Punchy
+preset-dynamic_range-agx-sigmoid-like = AgX | Sigmoid-like | Default
+preset-dynamic_range-agx-sigmoid-like-smooth = AgX | Sigmoid-like | Smooth
+preset-dynamic_range-agx-smooth = AgX | Плавно
+preset-dynamic_range-sigmoid-neutral-grey = Сигмоїда | Нейтральний сірий
+preset-dynamic_range-sigmoid-aces-100-nit-like = Сигмоїда | ACES 100 ніт
+preset-dynamic_range-sigmoid-reinhard = Сигмоїда | Reinhard
+preset-dynamic_range-sigmoid-smooth = Сигмоїда | Гладко
 
 ## Створення стилю
 

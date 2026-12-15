@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use super::super::{DEFINITION, PARAMETERS, ToneMapping};
+use super::super::{DEFINITION, DynamicRange, PARAMETERS};
 use super::*;
 use crate::ProcessingTool;
 use apertrust_plugin::ImageContext;
@@ -174,7 +174,7 @@ fn blender_like_is_the_tool_s_defaults() {
         assert_eq!(defaults.get(control), Some(value), "{control}");
     }
     let image = ImageContext::full(8, 8);
-    let shown = ToneMapping.matching(COLOUR_STYLE, &defaults, &image);
+    let shown = DynamicRange.matching(COLOUR_STYLE, &defaults, &image);
     assert_eq!(shown.as_deref(), Some("blender_like"));
 }
 
@@ -184,7 +184,7 @@ fn blender_like_is_the_tool_s_defaults() {
 #[test]
 fn the_row_shows_the_option_written_and_custom_once_a_value_moves() {
     let image = ImageContext::full(8, 8);
-    let shown = |values: &Controls| ToneMapping.matching(COLOUR_STYLE, values, &image);
+    let shown = |values: &Controls| DynamicRange.matching(COLOUR_STYLE, values, &image);
     for option in OPTIONS {
         let held = laid_over(DEFINITION.defaults(), option);
         assert_eq!(shown(&held).as_deref(), Some(option));

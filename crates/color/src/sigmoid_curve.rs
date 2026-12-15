@@ -21,7 +21,7 @@
 //! with the contrast's slope at middle grey.
 //!
 //! The operation's setup (`apertrust-op-sigmoid`) packs its coefficients for the kernel;
-//! Tone mapping's Sigmoid draws it on its read-only strip (decision 125's rule, for a
+//! Dynamic range's Sigmoid draws it on its read-only strip (decision 125's rule, for a
 //! curve). It runs on the CPU, never on a pixel.
 //!
 //! The fit follows the f32 arithmetic of darktable's macOS release build, compiled by
@@ -34,7 +34,7 @@
 /// darktable `MIDDLE_GREY`: the grey the curve keeps, in the scene and on the display.
 pub const MIDDLE_GREY: f32 = 0.1845;
 
-/// The span of Tone mapping's Sigmoid strip in EV from middle grey, its left to its right:
+/// The span of Dynamic range's Sigmoid strip in EV from middle grey, its left to its right:
 /// the scene's light its curve is drawn over.
 pub const STRIP_EV: [f32; 2] = [-8.0, 8.0];
 

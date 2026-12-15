@@ -47,8 +47,8 @@ use apertrust_operations::agx::Agx as AgxOperation;
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 use apertrust_tools::pick::{PickKeys, Reading, Stats};
 use apertrust_tools::processing::dynamic_range::{
-    BASE_PRIMARIES, BASE_PRIMARIES_PARAM, BLACK, BLACK_PARAM, FLAGS, PARAMETERS, PIVOT,
-    PIVOT_PARAM, Parameter, SCALING, ToneMapping, WHITE, WHITE_PARAM, pivot_ev,
+    BASE_PRIMARIES, BASE_PRIMARIES_PARAM, BLACK, BLACK_PARAM, DynamicRange, FLAGS, PARAMETERS,
+    PIVOT, PIVOT_PARAM, Parameter, SCALING, WHITE, WHITE_PARAM, pivot_ev,
 };
 use apertrust_tools::{
     Base, ControlError, ControlKind, ControlValue, Mark, ProcessingTool, Row, TOOLS,
@@ -58,7 +58,7 @@ use common::{BEFORE_THE_WORKING_SPACE, Bench, Picture, exact, id, jump, small_ra
 use corpus::{CORPUS_VIEWPORT, NINETY_D, corpus_bench, each_corpus_raw, export_bench};
 
 /// The tool, and the operation it drives.
-const TONE_MAPPING: &str = "tone_mapping";
+const DYNAMIC_RANGE: &str = "dynamic_range";
 const AGX: &str = "agx";
 
 /// The ramp (`docs/tools/README.md`, Test images): neutral greys one per 1/16 EV from
@@ -105,7 +105,7 @@ fn edit_of(set: &[(&str, f32)]) -> Edit {
 fn change(edit: &mut Edit, control: &str, value: ControlValue) -> Result<(), EditError> {
     let before = edit.clone();
     let photo = common::photo();
-    edit.set_control(&ToneMapping, control, value, &photo)?;
+    edit.set_control(&DynamicRange, control, value, &photo)?;
     edit.clamp(&before, TOOLS, &photo)
 }
 
@@ -131,16 +131,16 @@ const PIPES: [Pipe; 2] = [
 fn untouched() -> Vec<Edit> {
     let mut written = Edit::default();
     let mut kept = Edit::default();
-    for control in ToneMapping.definition().controls {
+    for control in DynamicRange.definition().controls {
         written
             .set_control(
-                &ToneMapping,
+                &DynamicRange,
                 control.id,
                 control.default(),
                 &common::photo(),
             )
             .unwrap();
-        kept.keep(&ToneMapping, control.id, true).unwrap();
+        kept.keep(&DynamicRange, control.id, true).unwrap();
     }
     vec![written, kept]
 }
@@ -151,10 +151,10 @@ fn a0_holds(bench: &mut Bench) {
     let none = bench.edit(&Edit::default(), Frame);
     let base = Base::new(OPERATIONS, &bench.image);
     for edit in untouched() {
-        let values = edit.tool(TONE_MAPPING).unwrap();
-        let defaults = ToneMapping.defaults(&bench.image);
+        let values = edit.tool(DYNAMIC_RANGE).unwrap();
+        let defaults = DynamicRange.defaults(&bench.image);
         assert!(
-            ToneMapping
+            DynamicRange
                 .bind(&values.off_defaults(&defaults), &bench.image, &base)
                 .is_empty()
         );
@@ -235,7 +235,7 @@ fn a1_holds(bench: &mut Bench) {
             "{set:?} changes the frame"
         );
         for (control, _) in set {
-            edit.reset_control(&ToneMapping, control).unwrap();
+            edit.reset_control(&DynamicRange, control).unwrap();
         }
         assert_eq!(edit, Edit::default());
         assert!(
@@ -244,7 +244,7 @@ fn a1_holds(bench: &mut Bench) {
         );
         let mut edit = edit_of(set);
         bench.edit(&edit, Frame);
-        edit.reset_tool(&ToneMapping);
+        edit.reset_tool(&DynamicRange);
         assert!(
             exact(&none, &bench.edit(&edit, Frame)),
             "{set:?}, the tool reset"
@@ -310,7 +310,7 @@ fn a1_and_a2_on_the_corpus() {
 
 #[test]
 fn a3_it_works_on_the_background_only() {
-    let definition = ToneMapping.definition();
+    let definition = DynamicRange.definition();
     assert!(
         !definition.layers,
         "the tone mapper's parameters are global"
@@ -401,12 +401,12 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
     let mut edit = Edit::default();
     for p in &PARAMETERS {
         let shown = ControlValue::Number(p.shown(float(p.param)));
-        edit.set_control(&ToneMapping, p.control, shown, &common::photo())
+        edit.set_control(&DynamicRange, p.control, shown, &common::photo())
             .unwrap();
     }
     let pivot = pivot_ev(float(PIVOT_PARAM), float(BLACK_PARAM), float(WHITE_PARAM));
     edit.set_control(
-        &ToneMapping,
+        &DynamicRange,
         PIVOT,
         ControlValue::Number(pivot),
         &common::photo(),
@@ -416,7 +416,7 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
         panic!("the base primaries are a choice");
     };
     edit.set_control(
-        &ToneMapping,
+        &DynamicRange,
         BASE_PRIMARIES,
         ControlValue::Choice(base),
         &common::photo(),
@@ -427,7 +427,7 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
             panic!("{param} is a toggle");
         };
         edit.set_control(
-            &ToneMapping,
+            &DynamicRange,
             control,
             ControlValue::Bool(on),
             &common::photo(),
@@ -484,7 +484,7 @@ fn stored_by_darktable(p: &Parameter, (min, max): (f32, f32), digits: u8, shown:
 
 /// The decimals the control's slider row shows, darktable's digits.
 fn decimals(control: &str) -> u8 {
-    ToneMapping
+    DynamicRange
         .definition()
         .rows()
         .find_map(|row| match row {
@@ -649,9 +649,9 @@ fn a7_the_pivot_s_range_follows_the_input_range_and_a_move_clamps_it() {
     let number = ControlValue::Number;
     let mut edit = Edit::default();
     change(&mut edit, PIVOT, number(-5.0)).unwrap();
-    edit.keep(&ToneMapping, PIVOT, false).unwrap();
+    edit.keep(&DynamicRange, PIVOT, false).unwrap();
     let pivot = |edit: &Edit| {
-        let values = edit.tool(TONE_MAPPING).unwrap();
+        let values = edit.tool(DYNAMIC_RANGE).unwrap();
         (values.number(PIVOT), values.mark(PIVOT))
     };
     assert_eq!(pivot(&edit), (Some(-5.0), None));
@@ -667,7 +667,7 @@ fn a7_the_pivot_s_range_follows_the_input_range_and_a_move_clamps_it() {
     assert_eq!(
         refused,
         EditError::Control {
-            tool: TONE_MAPPING,
+            tool: DYNAMIC_RANGE,
             source: ControlError::OutOfRange {
                 control: PIVOT,
                 value: -5.0,
@@ -690,14 +690,14 @@ fn a6_what_is_not_ported_is_refused() {
     let mut edit = Edit::default();
     let refused = |result: Result<_, EditError>| match result {
         Err(EditError::Control {
-            tool: TONE_MAPPING,
+            tool: DYNAMIC_RANGE,
             source,
         }) => source,
         other => panic!("{other:?}"),
     };
     assert_eq!(
         refused(edit.set_control(
-            &ToneMapping,
+            &DynamicRange,
             BASE_PRIMARIES,
             ControlValue::Choice(0),
             &common::photo(),
@@ -722,7 +722,7 @@ fn a8_fit_margin_is_stored_and_changes_nothing_else() {
     let mut bench = Bench::picture(&picture, image, Pipe::Export);
     let none = bench.edit(&Edit::default(), Frame);
     let mut edit = edit_of(&[(SCALING, 20.0)]);
-    let values = edit.tool(TONE_MAPPING).unwrap();
+    let values = edit.tool(DYNAMIC_RANGE).unwrap();
     assert_eq!(values.number(SCALING), Some(20.0));
     for id in [BLACK, WHITE, PIVOT] {
         assert_eq!(values.number(id), None, "{id}");
@@ -735,7 +735,7 @@ fn a8_fit_margin_is_stored_and_changes_nothing_else() {
     let xml = sidecar::to_xml(&edit, OPERATIONS, TOOLS, "test");
     let read = sidecar::from_xml(&xml, OPERATIONS, TOOLS, &[]).unwrap();
     assert_eq!(read.edit, edit, "{xml}");
-    edit.reset_control(&ToneMapping, SCALING).unwrap();
+    edit.reset_control(&DynamicRange, SCALING).unwrap();
     assert_eq!(edit, Edit::default());
     assert!(exact(&none, &bench.edit(&edit, Frame)), "A8 reset");
 }
@@ -782,14 +782,14 @@ fn reading(pixels: &[[f32; 4]]) -> Reading {
 /// `picker`'s pick of `area` at the tool's defaults, written into an edit as the session
 /// writes it.
 fn picked(picker: &str, area: &[[f32; 4]], image: &ImageContext) -> Edit {
-    let values = ToneMapping.defaults(image);
+    let values = DynamicRange.defaults(image);
     let keys = PickKeys::default();
     let reading = reading(area);
     let picked =
-        (ToneMapping.pick(picker, &reading, &values, image, &[], None, None, keys)).unwrap();
+        (DynamicRange.pick(picker, &reading, &values, image, &[], None, None, keys)).unwrap();
     let mut edit = Edit::default();
-    let declared = ToneMapping.definition().picker(picker).unwrap();
-    edit.pick(&ToneMapping, declared, &picked.writes, image)
+    let declared = DynamicRange.definition().picker(picker).unwrap();
+    edit.pick(&DynamicRange, declared, &picked.writes, image)
         .unwrap();
     edit
 }
@@ -819,7 +819,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
         .flat_map(|p| p[..3].iter().copied())
         .fold(f32::MAX, f32::min);
     let stored = |edit: &Edit, control: &str| {
-        f64::from(edit.tool(TONE_MAPPING).unwrap().number(control).unwrap())
+        f64::from(edit.tool(DYNAMIC_RANGE).unwrap().number(control).unwrap())
     };
     let white = stored(&picked(WHITE, brightest, &image), WHITE);
     let black = stored(&picked(BLACK, darkest, &image), BLACK);
@@ -844,7 +844,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
     // The appended mid-grey, and the ramp's 2⁻⁴.
     for at in [steps, 16 * 12] {
         let edit = picked("agx_subject_brightness", &scene[at..=at], &image);
-        let values = edit.tool(TONE_MAPPING).unwrap();
+        let values = edit.tool(DYNAMIC_RANGE).unwrap();
         assert!(
             values.number(PIVOT).is_some_and(|ev| ev != 0.0),
             "{values:?}"
@@ -864,7 +864,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
     println!("A9: Subject brightness's grey within {off:.1e} of its output before");
 }
 
-/// A13: Tone mapping's auto adjust (decision 143) is `AutoAdjust::Pick` of Fit to photo's
+/// A13: Dynamic range's auto adjust (decision 143) is `AutoAdjust::Pick` of Fit to photo's
 /// picker, which writes White point, Black point and the subject kept within them, and
 /// excludes no tool's. It is ready with AgX the method, at the defaults and with every
 /// control moved, and not ready with any other method, the reason the message of its
@@ -873,7 +873,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
 fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
     use apertrust_tools::processing::dynamic_range::{AUTO_ADJUST_METHOD, METHOD};
     use apertrust_tools::{AutoAdjust, Reason};
-    let definition = ToneMapping.definition();
+    let definition = DynamicRange.definition();
     let Some(AutoAdjust::Pick(picker)) = definition.auto_adjust else {
         panic!("A13: Tone mapping's auto adjust picks");
     };
@@ -881,13 +881,13 @@ fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
     assert_eq!(picker.writes, [WHITE, BLACK, PIVOT]);
     assert!(definition.auto_adjust_excludes.is_empty());
     let (_, image) = ramp();
-    let mut values = ToneMapping.defaults(&image);
-    assert_eq!(ToneMapping.auto_adjust_ready(&values, &image, &[]), Ok(()));
-    assert!(ToneMapping.picker_ready(picker.id, &[]));
+    let mut values = DynamicRange.defaults(&image);
+    assert_eq!(DynamicRange.auto_adjust_ready(&values, &image, &[]), Ok(()));
+    assert!(DynamicRange.picker_ready(picker.id, &[]));
     // Fit margin and White point moved off their defaults leave it ready.
     values.set(SCALING, ControlValue::Number(40.0));
     values.set(WHITE, ControlValue::Number(8.0));
-    assert_eq!(ToneMapping.auto_adjust_ready(&values, &image, &[]), Ok(()));
+    assert_eq!(DynamicRange.auto_adjust_ready(&values, &image, &[]), Ok(()));
     // Sigmoid, the Method row's first option, chosen.
     let methods = definition.control(METHOD).unwrap();
     let ControlKind::Choice { options, .. } = &methods.kind else {
@@ -896,17 +896,17 @@ fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
     assert_eq!(options[0], "sigmoid");
     values.set(METHOD, ControlValue::Choice(0));
     assert_eq!(
-        ToneMapping.auto_adjust_ready(&values, &image, &[]),
+        DynamicRange.auto_adjust_ready(&values, &image, &[]),
         Err(Reason(AUTO_ADJUST_METHOD))
     );
-    assert_eq!(AUTO_ADJUST_METHOD, "tool-tone_mapping-auto_adjust-method");
+    assert_eq!(AUTO_ADJUST_METHOD, "tool-dynamic_range-auto_adjust-method");
 }
 
 // Off (decision 115): the tool on by default turned off.
 
 /// The off rows every tool on by default has ([`on_by_default::OffRows`]).
 const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
-    tool: &apertrust_tools::processing::dynamic_range::ToneMapping,
+    tool: &apertrust_tools::processing::dynamic_range::DynamicRange,
     letter: "A",
 };
 

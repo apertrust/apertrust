@@ -16,14 +16,14 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Sigmoid's rows of `docs/tools/sigmoid.md`, each test named by its row, S0 to S8, on
-//! Tone mapping with Sigmoid chosen.
+//! Dynamic range with Sigmoid chosen.
 
 use std::collections::BTreeSet;
 
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, Operation, ParamValues, Value};
 
-use super::super::{DEFINITION, METHOD, METHODS, ToneMapping};
+use super::super::{DEFINITION, DynamicRange, METHOD, METHODS};
 use super::*;
 use crate::definition::ProcessingDefinition;
 use crate::mapping::{self, Params};
@@ -37,24 +37,24 @@ fn sigmoid_chosen() -> ControlValue {
     ControlValue::Choice(index as u32)
 }
 
-/// Tone mapping with Sigmoid chosen whatever its values hold: darktable's values hold no
+/// Dynamic range with Sigmoid chosen whatever its values hold: darktable's values hold no
 /// method, the import choosing it from them being planned (decision 142), so their round
 /// trip and the sweeps of Sigmoid's controls choose it here.
 struct OnSigmoid;
 
 impl ProcessingTool for OnSigmoid {
     fn definition(&self) -> &'static ProcessingDefinition {
-        ToneMapping.definition()
+        DynamicRange.definition()
     }
 
     fn owns(&self) -> &'static [Owned] {
-        ToneMapping.owns()
+        DynamicRange.owns()
     }
 
     fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting> {
         let mut values = values.clone();
         values.set(METHOD, sigmoid_chosen());
-        ToneMapping.bind(&values, image, base)
+        DynamicRange.bind(&values, image, base)
     }
 }
 
@@ -66,8 +66,8 @@ fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&ToneMapping.defaults(&image));
-    ToneMapping.bind(&values, &image, &Base::new(OPERATIONS, &image))
+    let values = values.off_defaults(&DynamicRange.defaults(&image));
+    DynamicRange.bind(&values, &image, &Base::new(OPERATIONS, &image))
 }
 
 /// `rows` and every row they hold, in order.
@@ -259,7 +259,7 @@ const fn rotation(id: &'static str) -> DarktableSlider {
 fn s8_its_sliders_are_darktable_s() {
     // Sigmoid's; AgX's are its own test's.
     let differences =
-        crate::testing::slider_differences(&ToneMapping, &DEFINITION.defaults(), &DARKTABLE);
+        crate::testing::slider_differences(&DynamicRange, &DEFINITION.defaults(), &DARKTABLE);
     let differences: Vec<String> = (differences.into_iter())
         .filter(|d| d.starts_with("sigmoid_"))
         .collect();
@@ -279,7 +279,7 @@ fn s8_its_sliders_are_darktable_s() {
 fn it_owns_every_parameter_of_the_operation_each_with_its_row() {
     let schema = apertrust_operations::sigmoid::Sigmoid.schema();
     let params: BTreeSet<&str> = schema.params.iter().map(|p| p.name).collect();
-    let sigmoid: Vec<&Owned> = (ToneMapping.owns().iter())
+    let sigmoid: Vec<&Owned> = (DynamicRange.owns().iter())
         .filter(|o| o.operation == SIGMOID)
         .collect();
     let owned: BTreeSet<&str> = sigmoid.iter().map(|o| o.param).collect();
@@ -303,7 +303,7 @@ fn s0_at_its_defaults_it_sets_nothing() {
     // Darktable's defaults are the schema's: its new instance, the scene-referred default.
     let schema = apertrust_operations::sigmoid::Sigmoid.schema();
     let params = schema.params.iter().map(|p| (p.name, p.default()));
-    let unbound = ToneMapping
+    let unbound = DynamicRange
         .unbind(&darktable(&params.collect::<Vec<_>>()))
         .unwrap();
     for control in &CONTROLS {
@@ -568,7 +568,7 @@ fn s7_darktable_s_presets_give_their_controls_and_bind_back() {
             stored.iter_mut().find(|(p, _)| *p == param).unwrap().1 = value;
         }
         let params = darktable(&stored);
-        let controls = ToneMapping.unbind(&params).unwrap();
+        let controls = DynamicRange.unbind(&params).unwrap();
         for (control, value) in want {
             let Some(held) = controls.get(control) else {
                 panic!("{name}: {control} unset");
@@ -603,10 +603,10 @@ fn s7_darktable_s_presets_give_their_controls_and_bind_back() {
 fn off_a_step(params: &Params) -> Vec<&'static str> {
     let image = crate::testing::image();
     let mut values = ToolValues::new();
-    for (control, value) in ToneMapping.unbind(params).unwrap().iter() {
+    for (control, value) in DynamicRange.unbind(params).unwrap().iter() {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&ToneMapping.defaults(&image));
+    let values = values.off_defaults(&DynamicRange.defaults(&image));
     let bound = OnSigmoid.bind(&values, &image, &Base::new(OPERATIONS, &image));
     let stored = params.get(SIGMOID, 0).unwrap();
     let mut off = Vec::new();
@@ -716,7 +716,7 @@ fn s6_the_per_colour_tracks_are_agx_s_purity_and_hue_ramps() {
     assert_eq!(soft, [Some((0.0, 50.0)); 3]);
 }
 
-/// Every message Tone mapping's definition implies, Sigmoid's among them, is in the four
+/// Every message Dynamic range's definition implies, Sigmoid's among them, is in the four
 /// languages' files.
 #[test]
 fn every_message_its_definition_implies_is_translated() {
@@ -728,7 +728,7 @@ fn every_message_its_definition_implies_is_translated() {
     assert!(missing.is_empty(), "{missing:?}");
 }
 
-/// Tone mapping's values with Sigmoid chosen and `set` written, every other control at
+/// Dynamic range's values with Sigmoid chosen and `set` written, every other control at
 /// its default.
 fn chosen_with(set: &[(&'static str, ControlValue)]) -> Controls {
     let mut values = DEFINITION.defaults();
@@ -760,7 +760,7 @@ fn the_strip_draws_the_curve_the_operation_renders() {
             (OUTPUT_WHITE, number(white)),
             (OUTPUT_BLACK, number(black)),
         ]);
-        let strip = ToneMapping
+        let strip = DynamicRange
             .grey_strip(&values)
             .expect("Sigmoid draws a strip");
         let settings = sigmoid::Settings {
@@ -786,7 +786,7 @@ fn the_strip_draws_the_curve_the_operation_renders() {
 #[test]
 fn the_strip_follows_the_curve_s_controls_and_no_others() {
     let draw = |set: &[(&'static str, ControlValue)]| {
-        let strip = ToneMapping.grey_strip(&chosen_with(set)).unwrap();
+        let strip = DynamicRange.grey_strip(&chosen_with(set)).unwrap();
         (0..=36)
             .map(|k| strip(k as f32 / 36.0))
             .collect::<Vec<f32>>()
@@ -810,7 +810,7 @@ fn the_strip_follows_the_curve_s_controls_and_no_others() {
     ] {
         assert_eq!(draw(&[(control, value)]), base, "{control}");
     }
-    assert!(ToneMapping.grey_strip(&DEFINITION.defaults()).is_none());
+    assert!(DynamicRange.grey_strip(&DEFINITION.defaults()).is_none());
 }
 
 /// Behind the strip, the histogram of what the curve reads: `sigmoid`'s readout, declared
@@ -820,7 +820,7 @@ fn the_strip_follows_the_curve_s_controls_and_no_others() {
 fn the_strip_s_histogram_is_sigmoid_s_readout_on_the_strip_s_axis() {
     use apertrust_operations::sigmoid::Sigmoid;
     use apertrust_plugin::ReadoutValue;
-    let readout = ToneMapping
+    let readout = DynamicRange
         .drawn_readout(&chosen_with(&[]))
         .expect("a readout");
     assert_eq!(

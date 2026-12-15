@@ -164,7 +164,7 @@ fn every_fact_an_action_reads_is_a_built_tool_s() {
     assert_eq!(
         read,
         [(
-            "tone_mapping",
+            "dynamic_range",
             "agx_match_exposure",
             "exposure",
             "effective_exposure"
@@ -244,7 +244,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         ("colorin", "choice choice choice"),
         (
-            "tone_mapping",
+            "dynamic_range",
             "choice custom pickers slider slider+picker slider+picker slider slider group \
              slider slider slider slider slider group slider+picker slider+picker slider \
              slider slider slider toggle when slider slider preset toggle when group slider \
@@ -393,7 +393,7 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
         pickers,
         [
             (
-                "tone_mapping",
+                "dynamic_range",
                 vec![
                     "agx_white_point",
                     "agx_black_point",
@@ -562,7 +562,7 @@ fn the_built_in_tools_offer_their_toolbar_items() {
 fn the_built_in_tools_carry_darktable_s_copy_and_style_flags() {
     let unsafe_to_copy = ["flip", "rawprepare", "white_balance"];
     let in_styles = [
-        "tone_mapping",
+        "dynamic_range",
         "colour_calibration",
         "colour_balance",
         "colour_equalizer",
@@ -657,7 +657,7 @@ const ON_BY_DEFAULT: [&str; 6] = [
     "flip",
     "exposure",
     "colour_calibration",
-    "tone_mapping",
+    "dynamic_range",
 ];
 
 /// Each tool is of darktable's kind for its module (decision 115): always on where it has

@@ -18,7 +18,7 @@
 //! Sigmoid: setup for the `sigmoid` kernel, ported from darktable's `commit_params()` and
 //! `_calculate_adjusted_primaries()`. See `docs/ports/sigmoid.md`.
 //!
-//! The curve is `apertrust-color`'s `sigmoid_curve`, which Tone mapping's Sigmoid draws on
+//! The curve is `apertrust-color`'s `sigmoid_curve`, which Dynamic range's Sigmoid draws on
 //! its strip too (decision 125), its fit in the f32 arithmetic of darktable's release
 //! build (Precision). The matrices are computed in f64 and rounded once.
 
@@ -264,7 +264,7 @@ impl Prepared {
 
     /// The readout's pass (decision 19): [`INPUT_HISTOGRAM`], what the curve reads of each
     /// pixel, the rendering space's channels per channel and the channels' mean with RGB
-    /// ratio, log-encoded over the axis of Tone mapping's strip, [`STRIP_EV`] around middle
+    /// ratio, log-encoded over the axis of Dynamic range's strip, [`STRIP_EV`] around middle
     /// grey, counted into [`HISTOGRAM_BINS`] bins, 4 × 4 pixels an invocation over the
     /// whole input, `input` wide and high, with [`Self::readout_params`], so the curve and
     /// the way back from the rendering space leave its key alone.
@@ -307,7 +307,7 @@ impl Prepared {
     }
 }
 
-/// The readout of the curve's input, by its id: the histogram Tone mapping's Sigmoid strip
+/// The readout of the curve's input, by its id: the histogram Dynamic range's Sigmoid strip
 /// draws behind the curve (decision 19). Its id is its own, apart from AgX's
 /// `input_histogram`, since one tool declares both.
 pub const INPUT_HISTOGRAM: &str = "sigmoid_input_histogram";

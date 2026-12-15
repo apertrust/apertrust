@@ -690,7 +690,7 @@ fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
             ],
         ),
         (
-            "tone_mapping",
+            "dynamic_range",
             &[
                 ("agx-unmodified", "AgX | Unmodified base primaries"),
                 ("agx-blender-like", "AgX | Blender-like | Base"),

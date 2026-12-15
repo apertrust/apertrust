@@ -10,7 +10,7 @@
     <rdf:Seq>
      <rdf:li>
       <rdf:Description
-        apertrust:tool="tone_mapping"
+        apertrust:tool="dynamic_range"
         apertrust:toolVersion="1"
         control:agx_contrast="2.4535246"
         control:agx_highlight_roll_off="1.5"

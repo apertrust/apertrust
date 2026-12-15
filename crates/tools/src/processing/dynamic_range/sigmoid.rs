@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Sigmoid, Tone mapping's second method (decisions 142 and 146; `docs/tools/sigmoid.md`):
+//! Sigmoid, Dynamic range's second method (decisions 142 and 146; `docs/tools/sigmoid.md`):
 //! darktable's sigmoid as the user edits with it, on a page of Apertrust's own, AgX's two
 //! tabs, each of its ids under the method's prefix, `sigmoid_`.
 //!
@@ -34,9 +34,9 @@
 //! its scene-referred default, so the binding, derived from the table, sets a parameter
 //! only while its control is off it.
 //!
-//! Its parts are here, joined into Tone mapping's definition (`super::DEFINITION`): its
+//! Its parts are here, joined into Dynamic range's definition (`super::DEFINITION`): its
 //! controls after AgX's, its two tabs, shown while Method holds `sigmoid`
-//! ([`super::ToneMapping`]'s `tabs`), its table the tool's mapping table, which the binding
+//! ([`super::DynamicRange`]'s `tabs`), its table the tool's mapping table, which the binding
 //! binds while Sigmoid is chosen.
 
 use apertrust_color::sigmoid_curve::{Curve, CurveSettings, MIDDLE_GREY, STRIP_EV};

@@ -28,7 +28,7 @@ use apertrust_tools::pick::{CurveMark, Shown, Stats};
 use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::colour_equalizer::ColourEqualizer;
 use apertrust_tools::processing::curves::{self, Curves};
-use apertrust_tools::processing::dynamic_range::{self, ToneMapping};
+use apertrust_tools::processing::dynamic_range::{self, DynamicRange};
 use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
 use apertrust_tools::{ProcessingDefinition, ProcessingTool, testing};
 use apertrust_ui::testing::harness;
@@ -749,13 +749,13 @@ fn histogram_inside(harness: &Harness<'_, Panel>, area: egui::Rect) -> bool {
 #[test]
 fn agx_s_strip_draws_the_photo_s_light_behind_its_curve() {
     const STRIP: &str = "Tone mapping, graph of the tone curve";
-    let mut harness = panel(&ToneMapping, untouched(&ToneMapping));
+    let mut harness = panel(&DynamicRange, untouched(&DynamicRange));
     harness.run();
     let strip = harness.get_by_label(STRIP).rect();
     assert!(!histogram_inside(&harness, strip), "no reading yet");
     let bins: Vec<u32> = (0..256).map(|k| 10 + k % 7).collect();
     (harness.state_mut().readouts).receive(ReadoutReading {
-        tool: "tone_mapping".to_owned(),
+        tool: "dynamic_range".to_owned(),
         readout: dynamic_range::INPUT_HISTOGRAM.to_owned(),
         through: 1,
         value: Some(ReadoutValue::Histogram(Histogram {
@@ -775,14 +775,14 @@ fn agx_s_strip_draws_the_photo_s_light_behind_its_curve() {
 #[test]
 fn sigmoid_s_strip_draws_the_photo_s_light_behind_its_curve() {
     const STRIP: &str = "Tone mapping, graph of the tone curve";
-    let mut state = untouched(&ToneMapping);
+    let mut state = untouched(&DynamicRange);
     let sigmoid = dynamic_range::METHODS.iter().position(|m| *m == "sigmoid");
     let method = ControlValue::Choice(sigmoid.unwrap() as u32);
     set(&mut state, dynamic_range::METHOD, method, None);
-    let mut harness = panel(&ToneMapping, state);
+    let mut harness = panel(&DynamicRange, state);
     harness.run();
     let reading = |readout: &str| ReadoutReading {
-        tool: "tone_mapping".to_owned(),
+        tool: "dynamic_range".to_owned(),
         readout: readout.to_owned(),
         through: 1,
         value: Some(ReadoutValue::Histogram(Histogram {

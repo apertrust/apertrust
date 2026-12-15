@@ -20,14 +20,14 @@
 //! the tool's ⋯ with no button on the page (`docs/tools/agx.md`).
 
 use super::*;
-use apertrust_tools::processing::dynamic_range::ToneMapping;
+use apertrust_tools::processing::dynamic_range::DynamicRange;
 
 /// The Tools panel on the Adjust tab with AgX's section open.
 fn agx_panel(folder: &crate::testing::settings::Folder) -> Harness<'static, ToolsPanel> {
     let mut harness = tools_panel(folder);
     let shell = &mut harness.state_mut().shell;
     shell.choose_tab(ADJUST);
-    shell.set_section_open("tone_mapping", true);
+    shell.set_section_open("dynamic_range", true);
     harness.run();
     harness
 }
@@ -75,11 +75,11 @@ fn agx_has_two_tabs_and_its_groups_closed_at_first() {
     harness
         .state_mut()
         .shell
-        .set_group_open("tone_mapping", "agx_look", true);
+        .set_group_open("dynamic_range", "agx_look", true);
     harness
         .state_mut()
         .shell
-        .set_group_open("tone_mapping", "agx_curve", true);
+        .set_group_open("dynamic_range", "agx_curve", true);
     harness.run();
     for label in [
         "Look gain",
@@ -132,7 +132,7 @@ fn agx_has_two_tabs_and_its_groups_closed_at_first() {
     }
 }
 
-/// The Method row comes first under Tone mapping's header, above its tabs (decision 142):
+/// The Method row comes first under Dynamic range's header, above its tabs (decision 142):
 /// Sigmoid's segment, then AgX's, chosen. On Tones it is over the first rows, and it
 /// stays on Colours; pressing the chosen segment sends nothing.
 #[test]
@@ -215,7 +215,7 @@ fn tones_bench(set: &[(&str, ControlValue)]) -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Nix);
     let bench = harness.state_mut();
     bench.shell.choose_tab(ADJUST);
-    bench.shell.set_section_open("tone_mapping", true);
+    bench.shell.set_section_open("dynamic_range", true);
     bench.open_folder_at("/photos", &["a.ARW"]);
     harness.run();
     harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
@@ -239,7 +239,7 @@ fn report_agx(harness: &mut Harness<'static, Bench>, set: &[(&str, ControlValue)
     let at = values
         .tools
         .iter()
-        .position(|tool| tool.tool == "tone_mapping");
+        .position(|tool| tool.tool == "dynamic_range");
     values.tools[at.expect("AgX among the tools")] = crate::testing::tool_panel::agx_holding(set);
     harness.state().queue(Event::Values(values));
     harness.run();
@@ -272,7 +272,7 @@ fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
     harness.get_by_label("Smooth").click();
     harness.run();
     let applied = Command::ApplyPreset {
-        tool: "tone_mapping".to_owned(),
+        tool: "dynamic_range".to_owned(),
         preset: "agx_colour_style".to_owned(),
         option: "smooth".to_owned(),
     };
@@ -280,7 +280,7 @@ fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
 
     // The session writes the option's values and reports them.
     let image = apertrust_tools::testing::image();
-    let writes = ToneMapping
+    let writes = DynamicRange
         .preset("agx_colour_style", "smooth", &image)
         .unwrap();
     let held: Vec<(&str, ControlValue)> = writes.iter().map(|(c, v)| (c, v.clone())).collect();

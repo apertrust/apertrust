@@ -177,7 +177,7 @@ fn flattened(rows: &'static [Row]) -> Vec<&'static Row> {
 
 #[cfg(test)]
 mod tests {
-    use apertrust_tools::processing::dynamic_range::ToneMapping;
+    use apertrust_tools::processing::dynamic_range::DynamicRange;
     use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
 
     use super::*;
@@ -214,16 +214,16 @@ mod tests {
         assert_eq!(asked(false, 1, ShownAs::Graph), []);
     }
 
-    /// Tone mapping's readout is asked for while its section is open on Tones, whose strip
+    /// Dynamic range's readout is asked for while its section is open on Tones, whose strip
     /// draws it; never on Colours, nor a closed section.
     #[test]
-    fn tone_mapping_s_readout_is_asked_for_while_its_strip_shows() {
-        let tools: [&dyn ProcessingTool; 1] = [&ToneMapping];
+    fn dynamic_range_s_readout_is_asked_for_while_its_strip_shows() {
+        let tools: [&dyn ProcessingTool; 1] = [&DynamicRange];
         let asked = |open: bool, tab: usize| {
             wanted(&tools, |_| open, defaults, at(tab), |_| ShownAs::Sliders)
         };
         let strip = ReadoutId {
-            tool: "tone_mapping".to_owned(),
+            tool: "dynamic_range".to_owned(),
             readout: "input_histogram".to_owned(),
         };
         assert_eq!(asked(true, 0), [strip]);
@@ -231,12 +231,12 @@ mod tests {
         assert_eq!(asked(false, 0), []);
     }
 
-    /// Under Sigmoid, Tone mapping shows Sigmoid's page, whose strip draws `sigmoid`'s
+    /// Under Sigmoid, Dynamic range shows Sigmoid's page, whose strip draws `sigmoid`'s
     /// readout: it is asked for, never AgX's, whichever of AgX's tabs was selected.
     #[test]
-    fn tone_mapping_asks_for_sigmoid_s_readout_under_sigmoid() {
+    fn dynamic_range_asks_for_sigmoid_s_readout_under_sigmoid() {
         use apertrust_tools::processing::dynamic_range::{METHOD, METHODS};
-        let tools: [&dyn ProcessingTool; 1] = [&ToneMapping];
+        let tools: [&dyn ProcessingTool; 1] = [&DynamicRange];
         let sigmoid = METHODS.iter().position(|m| *m == "sigmoid").unwrap();
         let chosen = |tool: &dyn ProcessingTool| {
             let mut values = tool.definition().defaults();
@@ -250,7 +250,7 @@ mod tests {
             tabs.get(at)
         };
         let strip = ReadoutId {
-            tool: "tone_mapping".to_owned(),
+            tool: "dynamic_range".to_owned(),
             readout: "sigmoid_input_histogram".to_owned(),
         };
         let asked = |open: bool| wanted(&tools, |_| open, chosen, tab, |_| ShownAs::Sliders);

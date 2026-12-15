@@ -49,7 +49,7 @@ pub const PICKING: &[&str] = &[
     "white_balance",
     "colour_calibration",
     "colour_balance",
-    "tone_mapping",
+    "dynamic_range",
     "curves",
 ];
 

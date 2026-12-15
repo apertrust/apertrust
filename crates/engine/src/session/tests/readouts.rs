@@ -18,12 +18,12 @@
 //! changes, read back never waited for, `None` while their operation is not planned.
 
 use apertrust_plugin::ReadoutValue;
-use apertrust_tools::processing::dynamic_range::ToneMapping;
+use apertrust_tools::processing::dynamic_range::DynamicRange;
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
 
 use super::*;
 
-static TOOLS: [&dyn ProcessingTool; 3] = [&Sample, &ToneEqualizer, &ToneMapping];
+static TOOLS: [&dyn ProcessingTool; 3] = [&Sample, &ToneEqualizer, &DynamicRange];
 
 /// The tone equalizer's mask histogram.
 fn mask_histogram() -> Command {
@@ -103,17 +103,17 @@ fn none_while_its_tool_is_untouched_and_nothing_counted_until_asked() {
 
 const BAND: &str = "ev_minus_4";
 
-/// Tone mapping's histogram of what AgX's curve reads, which every photo runs: asked with
+/// Dynamic range's histogram of what AgX's curve reads, which every photo runs: asked with
 /// the tool untouched, counted at once, the frame's pixels in its 256 bins, three counts a
 /// pixel.
 #[test]
-fn tone_mapping_s_histogram_counts_the_frame_with_the_tool_untouched() {
-    let path = scratch("readouts-tone-mapping");
+fn dynamic_range_s_histogram_counts_the_frame_with_the_tool_untouched() {
+    let path = scratch("readouts-dynamic-range");
     let mut driven = Driven::new(&TOOLS);
     let events = driven.open(&path);
     let pixels = frame_size(&events);
     driven.run([Command::Readouts(vec![ReadoutId {
-        tool: "tone_mapping".to_owned(),
+        tool: "dynamic_range".to_owned(),
         readout: "input_histogram".to_owned(),
     }])]);
     let readings = driven.readout_readings();
@@ -145,7 +145,7 @@ fn two_operations_readouts_asked_together_are_both_counted() {
             readout: "mask_histogram".to_owned(),
         },
         ReadoutId {
-            tool: "tone_mapping".to_owned(),
+            tool: "dynamic_range".to_owned(),
             readout: "input_histogram".to_owned(),
         },
     ])]);
@@ -158,7 +158,7 @@ fn two_operations_readouts_asked_together_are_both_counted() {
         .map(|reading| (reading.tool.as_str(), reading.value.is_some()))
         .collect();
     read.sort_unstable();
-    assert_eq!(read, [("tone_equalizer", true), ("tone_mapping", true)]);
+    assert_eq!(read, [("dynamic_range", true), ("tone_equalizer", true)]);
     remove(&path);
 }
 
