@@ -75,6 +75,8 @@ struct Point
     uint curve;
     // The segment from knot `segment` to the next that the value falls in.
     uint segment;
+    // 1 below the curve's first knot, where it is flat at that knot's y.
+    uint below;
     // 1 at or past the curve's last knot, where the extrapolation takes over.
     uint above;
     float v;
@@ -98,6 +100,7 @@ Point locate(uint curve, float v, RgbCurveParams p)
     Point point;
     point.curve = curve;
     point.segment = segment;
+    point.below = v < knots[base].x ? 1 : 0;
     point.above = v >= knots[base + n - 1].x ? 1 : 0;
     point.v = v;
     return point;
@@ -228,7 +231,10 @@ float curve_at(no_diff Point point, no_diff RgbCurveParams p, no_diff bool slots
     float3 a = knot(c, point.segment, p, slots, g);
     float3 b = knot(c, point.segment + 1, p, slots, g);
     float h = b.x - a.x;
-    float t = (max(point.v, a.x) - a.x) / h;
+    // Flat below the first knot by the point's side, not by max(v, a.x): at a value on
+    // a knot, Slang's max gives each argument half the derivative, which would halve the
+    // derivative with respect to the knot's x there.
+    float t = (point.below != 0 ? 0.0 : point.v - a.x) / h;
     float t2 = t * t;
     float t3 = t * t2;
     float y = (2.0 * t3 - 3.0 * t2 + 1.0) * a.y
