@@ -143,6 +143,7 @@ impl Shell {
             section: self
                 .focused_section(ctx)
                 .and_then(|tool| self.placing(tool)),
+            viewer: actions::viewer_focused(ctx),
             // A History step's menu's own, as it opens ([`Shell::step_menu`]).
             step: None,
             // A job's row's menu's own, as it is built (`jobs::Do::Menu`).

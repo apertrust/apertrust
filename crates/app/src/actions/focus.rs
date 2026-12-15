@@ -89,6 +89,28 @@ fn viewer_bar_id() -> egui::Id {
     egui::Id::unique("focus viewer bar")
 }
 
+/// Whether the Viewer has the focus: the photo's focus stop, or a widget in the viewer bar
+/// ([`set_viewer_bar`]), by where the widget was last drawn on the window's own layers
+/// ([`window_layer`]), never a popup's or a dialog's that lies over it.
+pub fn viewer_focused(ctx: &egui::Context) -> bool {
+    let Some(focused) = ctx.memory(|m| m.focused()) else {
+        return false;
+    };
+    if focused == crate::zoom::photo_view_id() {
+        return true;
+    }
+    let bar: Option<egui::Rect> = ctx.data(|d| d.get_temp(viewer_bar_id()));
+    let drawn = ctx.viewport(|viewport| {
+        let (this, last) = (&viewport.this_pass.widgets, &viewport.prev_pass.widgets);
+        this.get(focused)
+            .or_else(|| last.get(focused))
+            .filter(|w| window_layer(w.layer_id))
+            .map(|w| w.interact_rect)
+    });
+    bar.zip(drawn)
+        .is_some_and(|(bar, rect)| bar.contains(rect.center()))
+}
+
 /// The widgets drawn on the main window's own layers that can take focus
 /// ([`window_layer`]), in the order egui met them, each with the part of it in sight. A
 /// notice's, and the jobs card's, come as one after the last widget its first lies over,

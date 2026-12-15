@@ -64,7 +64,7 @@ mod shortcut;
 
 pub use alt_alone::AltAlone;
 pub use dispatch::{Focus, field_keys, read, read_from_dialog};
-pub use focus::{focusable, next_region, next_widget, set_viewer_bar, tab};
+pub use focus::{focusable, next_region, next_widget, set_viewer_bar, tab, viewer_focused};
 pub use intern::intern;
 pub use keymap::{Bound, Keymap};
 pub(crate) use registry::declared;
@@ -873,6 +873,9 @@ pub struct State {
     /// Where the section the layout's actions act on is: the one whose header has the
     /// focus, or in ⋯ its own; none where none has, and they cannot run.
     pub section: Option<Placing>,
+    /// Whether the Viewer has the focus, the photo's stop or a control of the viewer bar,
+    /// as `help` needs to open its page ([`viewer_focused`]).
+    pub viewer: bool,
     /// The History step whose menu is open, which its items act on; none elsewhere, and
     /// they cannot run (decision 91).
     pub step: Option<Stepping>,

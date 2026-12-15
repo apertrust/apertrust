@@ -662,6 +662,12 @@ fn section_can(state: &State, can: impl Fn(&Placing) -> bool) -> bool {
     on_main_window(state) && no_modal_dialog(state) && state.section.as_ref().is_some_and(can)
 }
 
+/// Whether an action on the Viewer can run: it has the focus, on the main window, with no
+/// modal dialog over it.
+fn viewer_can(state: &State) -> bool {
+    on_main_window(state) && no_modal_dialog(state) && state.viewer
+}
+
 /// Whether the section can move to the tab shown at position `I`.
 fn to_tab_enabled<const I: usize>(state: &State) -> bool {
     section_can(state, |s| s.tabs[I])
@@ -750,7 +756,8 @@ pub static ACTIONS: &[Action] = &[
         available: |s| chooses(s) && s.can.contains(ActionId::SAMPLE_PHOTOS),
         emits: Emit::Intent(Intent::GetSamples),
     },
-    // Help for what has the focus, with no default key: a tool's header its tool's page.
+    // Help for what has the focus, with no default key: a tool's header its tool's page, the
+    // Viewer its own.
     // In a place's menu, the browser bar's options, the Tools panel's ⋮ and the toolbar
     // menu, the place's, run there by that menu (`Shell::place_help`), its item enabled
     // wherever Help can run ([`help_runs`]).
@@ -760,7 +767,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| helps(s) && section_can(s, |_| true),
+        available: |s| helps(s) && (section_can(s, |_| true) || viewer_can(s)),
         emits: Emit::Intent(Intent::HelpHere),
     },
     // Help › Show Log, logging on or off: off, the window says where to turn it on. Never
