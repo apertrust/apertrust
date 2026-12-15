@@ -253,7 +253,8 @@ The tone mappers are one tool, Dynamic range (`dynamic_range`), each a method of
 - **A method's ids** carry its prefix, as `agx_white_point` (decision 136, rule 7): methods share labels such as Contrast.
 - The background has one tone mapper, its parameters global, on by default on a raw until turned off (decision 115), on an image that is not a raw once touched (decision 111).
 - **A switch** is one change of `method`, one history step, its line "Dynamic range" and its tooltip "Method, AgX to Sigmoid"; each method's presets are listed under its heading in the presets pull-down, each setting `method` and its method's controls and leaving the other methods' values as they are; a person's preset holding several methods' values sets each it holds.
-- **Planned:** darktable's edit's tone mapper on becoming the Method; the segments falling back to a list where a translation makes their names too long; the Default tone mapper setting (Settings › Processing › New edits), the method a new edit starts on, an edit already made keeping its own; Spektrafilm's segment dimmed until its film data is downloaded.
+- **The Default tone mapper** (Settings › Processing › New edits, `engine.tone_mapper`), built: the method a new edit starts on, AgX unless set, recorded in the photo's default steps, so an edit already made keeps its own and one holding no method is AgX's.
+- **Planned:** darktable's edit's tone mapper on becoming the Method, with the import of darktable's edits ([roadmap](../roadmap.md) step 51.7); the segments falling back to a list where a translation makes their names too long; Spektrafilm's segment dimmed until its film data is downloaded.
 - **Planned with layers:** a layer may choose its own method, which replaces the background's within its mask, never stacked on it, so a pixel is tone-mapped once; darktable's masked tone-mapper instances import onto such layers (decision 33).
 
 ### Owners by operation

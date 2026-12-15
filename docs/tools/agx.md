@@ -13,7 +13,7 @@ It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every
 - **As built** ([In the panel](#in-the-panel)) it has the page below: the Tones and Colours tabs, the closed groups Look and Curve on Tones and the plain groups Before the curve and After the curve on Colours, each row shown where darktable's `gui_changed` shows it (decision 29), the ids the English labels' (decision 136), [Controls](#controls) giving each beside the parameter it stores. Colour style, a preset row on Colours, and the read-only strip over Tones are built ([Colour style](#colour-style), [The strip](#the-strip)), and so are the per-colour painted tracks ([The page](#the-page)).
 - Its rows are tests in `crates/tools/tests/dynamic_range.rs` and the tool's source, and the panel's in `crates/app/src/tool_panel/`: its page in `processing/tests.rs`, its pickers in `picker_rows/tests.rs` and its actions in `line_rows/tests.rs`, and the Method row's place over the tabs in `crates/app/src/tests/agx_page.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
-- Sigmoid is Dynamic range's other method, built (decision 146; [sigmoid.md](sigmoid.md)); Filmic joins with its port. The Default tone mapper setting and darktable's edits choosing the method are planned (decision 142).
+- Sigmoid is Dynamic range's other method, built (decision 146; [sigmoid.md](sigmoid.md)); Filmic joins with its port. The Default tone mapper setting, the method a new edit starts on, is built; darktable's edits choosing the method are planned with their import (decision 142; [roadmap](../roadmap.md) step 51.7).
 - Measures and test images are in [README.md](README.md).
 
 ## The page

@@ -29,7 +29,7 @@ AgX is the only tone mapper ported as a tool. Sigmoid's and filmic rgb's operati
 **How `method` is held: a control of the tool alone** ([0126](0126-controls-of-a-tool-alone-and-controls-with-no-row.md)).
 
 - `method` is a choice control of `dynamic_range`, its options the methods ported, its default `agx`. It is stored in the edit with the tool's other values, through the same commands, history, `.apxmp`, presets and copy and paste, and binds no operation parameter. `bind` reads it to choose which method's controls it binds.
-- **Its default stays `agx`,** so an edit holding no `method` is AgX's, now and after other methods come. Only a switch writes it.
+- **Its default stays `agx`,** so an edit holding no `method` is AgX's, now and after other methods come. Only a switch writes it, or a new photo's default step on another method (the Default tone mapper setting, below).
 - **Each method's controls are controls of the one tool,** under the method's prefix (below). The tool owns every parameter of its methods' operations (`ProcessingTool::owns`), and `bind` binds only the chosen method's controls; the others stay in the edit untouched, so a switch back restores them.
 - **Only the chosen method's operation runs,** at its own place in the pipe: AgX working 45.5, sigmoid 45.3, filmic rgb 46.0 ([0022](0022-pipeline-order-and-the-default-pipeline.md)). The plan leaves out the operation of every method not chosen, as `edit::instances` leaves out the operations of a tool turned off ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)), the tool naming the chosen one's (`ProcessingTool::runs`), and each tab belongs to one method, shown while `method` holds it (`ProcessingTool::tabs`).
 
@@ -39,14 +39,15 @@ AgX is the only tone mapper ported as a tool. Sigmoid's and filmic rgb's operati
 - each method keeps its own values, so a switch back restores them;
 - presets listed under their method's heading in the presets pull-down; a method's preset sets `method` and that method's controls, and leaves the other methods' values as they are, so it too keeps each method's own; a person's preset holding several methods' values sets each it holds.
 
-**darktable's edits** (planned): darktable's `agx` imports onto Dynamic range with the method AgX once the `agx` operation decodes darktable's parameters ([0051](0051-importing-darktables-edits.md)). Whichever tone mapper the edit has on (planned), the first unblended one in pipe order ([0051](0051-importing-darktables-edits.md)), becomes the method, and any other is left out as decision 51 reports it, `ToneMapper`, or `Blend` for a blended one.
+**darktable's edits** (planned): darktable's `agx` imports onto Dynamic range with the method AgX once the `agx` operation decodes darktable's parameters ([0051](0051-importing-darktables-edits.md)). Whichever tone mapper the edit has on, the first unblended one in pipe order ([0051](0051-importing-darktables-edits.md)), becomes the method, and any other is left out as decision 51 reports it, `ToneMapper`, or `Blend` for a blended one: with the import's gate, roadmap step 51.7.
 
 **Layers** (planned with layers, [0033](0033-one-tone-mapper-per-edit.md)): a layer choosing its own tone mapper chooses its Method.
 
-**The Default tone mapper setting,** Settings › Processing › New edits › Default tone mapper (planned).
+**The Default tone mapper setting,** Settings › Processing › New edits › Default tone mapper, `engine.tone_mapper`, built.
 
-- **What it sets:** the method a photo's edit starts on, AgX by default. An edit already made keeps its method, and so does a darktable edit.
-- **Its options:** the methods ported, Spektrafilm dimmed until its data is downloaded.
+- **What it sets:** the method a photo with no edit starts on, AgX by default. A new photo's default steps record it, Dynamic range's holding `method` but for AgX, so the edit its first change writes keeps it whatever the setting says later. An edit already made keeps its method, one holding none staying AgX's, and so does a darktable edit.
+- **Its options:** the methods ported, in the Method row's order, Sigmoid then AgX; Spektrafilm dimmed until its data is downloaded (planned with its port).
+- **Who reads it:** the binaries, as decision 43 has engine settings: the app hands it to its session as it starts and at each change (`Command::ToneMapper`), for the next photo with no edit; the CLI's `export`, `preview` and `edit` read it, `--conf engine.tone_mapper=sigmoid` among them. The golden harness reads no setting, so its renders and every golden case stay as they are.
 - **darktable's equivalent** is its workflow preference, auto-apply pixel workflow defaults. Its display-referred (legacy) and none are left out: the legacy tone tools are not included (`docs/tools/README.md`, rule 9), and none would leave the scene's light unmapped on screen.
 
 **The ids** ([0136](0136-ids-follow-the-interfaces-english-words.md)):
@@ -79,6 +80,6 @@ The tool's version stays 1: before the first release its ids change with no migr
   1. This record and the docs.
   2. Built: the tool in place of `agx`, the Method row of one segment, `method` a control of the tool alone, AgX's ids under `agx_`, the words in the four languages, the workspaces' tool lists, `pipeline --off dynamic_range`, the frame and definition tests; then every doc that describes the built tool by its ids (`docs/crates.md`, `docs/gui.md`, `docs/history.md`, `docs/pickers.md`, `docs/testing.md`, `docs/session-protocol.md`).
   3. With Sigmoid, the second method: switching, the plan leaving out the methods not chosen, each method's page with the two tabs Tones and Colours, and presets under method headings, built; the segments' narrow fallback planned.
-  4. Planned: darktable's other tone mappers imported as the method, and the Default tone mapper setting.
+  4. Built: the Default tone mapper setting. Planned: darktable's other tone mappers imported as the method, in roadmap step 51.7, the import's gate.
   5. Built: the name Dynamic range, `dynamic_range`, its words and Find Tool…'s aliases, and every doc and id that names the tool.
 - **Unchanged:** the `agx` operation, its parameters, every golden case and every render.
