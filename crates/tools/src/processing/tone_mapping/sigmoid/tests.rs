@@ -50,6 +50,11 @@ fn darktable(values: &[(&str, Value)]) -> Params {
     params
 }
 
+/// darktable's `deg2radf`: degrees to radians in f32, as its presets compute them.
+fn deg2radf(degrees: f32) -> f32 {
+    degrees * std::f32::consts::PI / 180.0
+}
+
 /// What the round trip of `params` loses, every parameter read.
 fn round_trip(params: &Params) -> Vec<String> {
     check::round_trip(
@@ -375,6 +380,215 @@ fn s4_darktable_s_values_round_trip() {
         let problems = round_trip(&darktable(case));
         assert!(problems.is_empty(), "{at}: {problems:?}");
     }
+}
+
+/// darktable's `init_presets` at the reference release, each from the one before it as
+/// darktable writes them: its name, then the parameters it changes.
+fn presets() -> [(&'static str, Vec<(&'static str, Value)>); 4] {
+    let targets = [
+        ("display_white_target", Value::Float(100.0)),
+        ("display_black_target", Value::Float(0.0152)),
+        ("color_processing", Value::Choice(0)),
+    ];
+    let neutral_grey: Vec<(&str, Value)> = targets
+        .into_iter()
+        .chain([
+            ("middle_grey_contrast", Value::Float(1.22)),
+            ("contrast_skewness", Value::Float(0.65)),
+            ("hue_preservation", Value::Float(100.0)),
+        ])
+        .collect();
+    let with = |from: &[(&'static str, Value)], changes: &[(&'static str, Value)]| {
+        let mut preset = from.to_vec();
+        for &(param, value) in changes {
+            match preset.iter_mut().find(|(p, _)| *p == param) {
+                Some(held) => held.1 = value,
+                None => preset.push((param, value)),
+            }
+        }
+        preset
+    };
+    let aces = with(
+        &neutral_grey,
+        &[
+            ("middle_grey_contrast", Value::Float(1.6)),
+            ("contrast_skewness", Value::Float(-0.2)),
+            ("hue_preservation", Value::Float(0.0)),
+        ],
+    );
+    let reinhard = with(
+        &aces,
+        &[
+            ("middle_grey_contrast", Value::Float(1.0)),
+            ("contrast_skewness", Value::Float(0.0)),
+            ("color_processing", Value::Choice(1)),
+        ],
+    );
+    let smooth = with(
+        &reinhard,
+        &[
+            ("middle_grey_contrast", Value::Float(1.5)),
+            ("contrast_skewness", Value::Float(-0.2)),
+            ("color_processing", Value::Choice(0)),
+            ("hue_preservation", Value::Float(0.0)),
+            ("red_inset", Value::Float(0.1)),
+            ("green_inset", Value::Float(0.1)),
+            ("blue_inset", Value::Float(0.15)),
+            ("red_rotation", Value::Float(deg2radf(2.0))),
+            ("green_rotation", Value::Float(deg2radf(-1.0))),
+            ("blue_rotation", Value::Float(deg2radf(-3.0))),
+            ("purity", Value::Float(0.0)),
+            ("base_primaries", Value::Choice(1)),
+        ],
+    );
+    [
+        ("neutral grey", neutral_grey),
+        ("ACES 100-nit like", aces),
+        ("Reinhard", reinhard),
+        ("smooth", smooth),
+    ]
+}
+
+/// S7: each of darktable's four presets, its every parameter as `init_presets` writes it
+/// on a zeroed one, gives the controls its table shows, and they bind darktable's
+/// parameters back bit for bit, but a rotation no degree shown reaches, one f32 step off:
+/// smooth's blue, `deg2radf(-3)`.
+#[test]
+fn s7_darktable_s_presets_give_their_controls_and_bind_back() {
+    let schema = apertrust_operations::sigmoid::Sigmoid.schema();
+    let want: [&[(&str, ControlValue)]; 4] = [
+        &[
+            (CONTRAST, ControlValue::Number(1.22)),
+            (CONTRAST_BALANCE, ControlValue::Number(0.65)),
+            (BRIGHT_COLOURS, ControlValue::Choice(0)),
+            (KEEP_HUES, ControlValue::Number(100.0)),
+        ],
+        &[
+            (CONTRAST, ControlValue::Number(1.6)),
+            (CONTRAST_BALANCE, ControlValue::Number(-0.2)),
+            (BRIGHT_COLOURS, ControlValue::Choice(0)),
+            (KEEP_HUES, ControlValue::Number(0.0)),
+        ],
+        &[
+            (CONTRAST, ControlValue::Number(1.0)),
+            (CONTRAST_BALANCE, ControlValue::Number(0.0)),
+            (BRIGHT_COLOURS, ControlValue::Choice(1)),
+            (KEEP_HUES, ControlValue::Number(0.0)),
+        ],
+        &[
+            (CONTRAST, ControlValue::Number(1.5)),
+            (CONTRAST_BALANCE, ControlValue::Number(-0.2)),
+            (BRIGHT_COLOURS, ControlValue::Choice(0)),
+            (KEEP_HUES, ControlValue::Number(0.0)),
+            ("sigmoid_red_fade", ControlValue::Number(10.0)),
+            ("sigmoid_green_fade", ControlValue::Number(10.0)),
+            ("sigmoid_blue_fade", ControlValue::Number(15.0)),
+            ("sigmoid_red_hue_shift", ControlValue::Number(2.0)),
+            ("sigmoid_green_hue_shift", ControlValue::Number(-1.0)),
+            ("sigmoid_blue_hue_shift", ControlValue::Number(-3.0)),
+            (RESTORE, ControlValue::Number(0.0)),
+            (BASE_PRIMARIES, ControlValue::Choice(1)),
+        ],
+    ];
+    for ((name, set), want) in presets().into_iter().zip(want) {
+        // darktable's preset starts from zeroed params: every parameter it does not set
+        // is 0, the first choice.
+        let mut stored: Vec<(&str, Value)> = schema
+            .params
+            .iter()
+            .map(|p| match p.default() {
+                Value::Choice(_) => (p.name, Value::Choice(0)),
+                _ => (p.name, Value::Float(0.0)),
+            })
+            .collect();
+        for (param, value) in set {
+            stored.iter_mut().find(|(p, _)| *p == param).unwrap().1 = value;
+        }
+        let params = darktable(&stored);
+        let controls = Sigmoid.unbind(&params).unwrap();
+        for (control, value) in want {
+            let Some(held) = controls.get(control) else {
+                panic!("{name}: {control} unset");
+            };
+            match (held, value) {
+                // A shown number is darktable's within f32's rounding of the factor.
+                (ControlValue::Number(held), ControlValue::Number(want)) => assert!(
+                    (held - want).abs() <= 4.0 * f32::EPSILON * want.abs().max(1.0),
+                    "{name}: {control} is {held}, darktable's {want}"
+                ),
+                (held, want) => assert_eq!(held, want, "{name}: {control}"),
+            }
+        }
+        // The targets at darktable's, the rest of the primaries zero.
+        assert_eq!(
+            controls.get(OUTPUT_BLACK),
+            Some(&ControlValue::Number(0.0152))
+        );
+        let off = off_a_step(&params);
+        assert_eq!(off, unreached(&params), "{name}");
+        let want: &[&str] = if name == "smooth" {
+            &["blue_rotation"]
+        } else {
+            &[]
+        };
+        assert_eq!(off, want, "{name}");
+    }
+}
+
+/// The parameters of `params` that come back other than stored, bound from the
+/// controls `unbind` gives, each one f32 step off at most.
+fn off_a_step(params: &Params) -> Vec<&'static str> {
+    let image = crate::testing::image();
+    let mut values = ToolValues::new();
+    for (control, value) in Sigmoid.unbind(params).unwrap().iter() {
+        values.set(control, value.clone());
+    }
+    let values = values.off_defaults(&Sigmoid.defaults(&image));
+    let bound = Sigmoid.bind(&values, &image, &Base::new(OPERATIONS, &image));
+    let stored = params.get(SIGMOID, 0).unwrap();
+    let mut off = Vec::new();
+    for row in &MAPPING {
+        let param = row.param.param;
+        let back = bound.iter().find(|s| s.param == param).map(|s| s.value);
+        let back = back.unwrap_or_else(|| default_of(param));
+        let Some(held) = stored.get(param) else {
+            continue;
+        };
+        if back != held {
+            let (Value::Float(back), Value::Float(held)) = (back, held) else {
+                panic!("{param}: {held:?} comes back {back:?}");
+            };
+            assert!(
+                back == held.next_up() || back == held.next_down(),
+                "{param}: {held} comes back {back}"
+            );
+            off.push(param);
+        }
+    }
+    off
+}
+
+/// The parameters of `params` shown by a factor that no f32 number shown reaches, which
+/// darktable's own slider could not write either (`mapping::shown`).
+fn unreached(params: &Params) -> Vec<&'static str> {
+    let stored = params.get(SIGMOID, 0).unwrap();
+    MAPPING
+        .iter()
+        .filter(|row| match (row.map, stored.get(row.param.param)) {
+            (Map::Factor(factor), Some(Value::Float(held))) => {
+                mapping::stored(mapping::shown(held, factor), factor) != held
+            }
+            _ => false,
+        })
+        .map(|row| row.param.param)
+        .collect()
+}
+
+/// `sigmoid`'s default for `param`.
+fn default_of(param: &str) -> Value {
+    let schema = apertrust_operations::sigmoid::Sigmoid.schema();
+    let found = schema.params.iter().find(|p| p.name == param);
+    found.expect("a parameter of sigmoid").default()
 }
 
 /// S6: each fade is on AgX's track of its primary's purity, attenuating, and each hue
