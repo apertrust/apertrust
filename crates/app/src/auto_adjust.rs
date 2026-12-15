@@ -94,6 +94,23 @@ pub fn checked(skipped: &[String], tool: &str) -> bool {
     !skipped.iter().any(|skipped| skipped == tool)
 }
 
+/// The ids of the tools `tool`'s auto adjust excludes
+/// (`ProcessingDefinition::auto_adjust_excludes`).
+pub fn excludes(tool: &dyn ProcessingTool) -> Vec<&'static str> {
+    (tool.definition().auto_adjust_excludes.iter())
+        .map(|excluded| excluded.tool)
+        .collect()
+}
+
+/// `skipped` with those of `excludes` unchecked that were checked.
+fn uncheck(skipped: &mut Vec<String>, excludes: &[&str]) {
+    for excluded in excludes {
+        if checked(skipped, excluded) {
+            skipped.push((*excluded).to_owned());
+        }
+    }
+}
+
 /// `skipped` with `tool` checked where it was not and unchecked where it was, the ids of
 /// tools this build lacks left where they are. Checked, the tools its auto adjust
 /// `excludes` are unchecked (`ProcessingDefinition::auto_adjust_excludes`), so of two
@@ -102,14 +119,23 @@ pub fn toggle(skipped: &mut Vec<String>, tool: &str, excludes: &[&str]) {
     match skipped.iter().position(|skipped| skipped == tool) {
         Some(at) => {
             skipped.remove(at);
-            for excluded in excludes {
-                if checked(skipped, excluded) {
-                    skipped.push((*excluded).to_owned());
-                }
-            }
+            uncheck(skipped, excludes);
         }
         None => skipped.push(tool.to_owned()),
     }
+}
+
+/// `skipped` as read from the settings, with the exclusions kept that a list written
+/// before a tool declared them lacks: of two tools that exclude each other both checked,
+/// the first of `tools` (the pipeline's order, [`offered`]) stays checked and the other
+/// is skipped.
+pub fn settled(mut skipped: Vec<String>, tools: &[&'static dyn ProcessingTool]) -> Vec<String> {
+    for tool in tools {
+        if checked(&skipped, tool.definition().tool.id) {
+            uncheck(&mut skipped, &excludes(*tool));
+        }
+    }
+    skipped
 }
 
 /// Whether `tool`'s auto adjust hands back what stops its `picker` in `state`, the

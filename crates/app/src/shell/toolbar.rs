@@ -370,8 +370,7 @@ impl Shell {
         let listed = auto_adjust::listed();
         let found = listed.iter().find(|t| t.definition().tool.id == tool);
         let excludes: Vec<&str> = (found.into_iter())
-            .flat_map(|t| t.definition().auto_adjust_excludes)
-            .map(|excluded| excluded.tool)
+            .flat_map(|t| auto_adjust::excludes(*t))
             .collect();
         auto_adjust::toggle(&mut self.auto_adjust_skipped, tool, &excludes);
     }

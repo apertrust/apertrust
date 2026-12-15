@@ -37,7 +37,16 @@ const TONE_MAPPING_WAND: &str = "Auto adjust Tone mapping";
 /// The bench with the photo open and live, its values as `edit` leaves them, `tool` shown,
 /// what the app sent so far looked at.
 fn revealed(tool: &'static str, edit: impl FnOnce(&mut Values)) -> Harness<'static, Bench> {
-    let mut harness = bench(OperatingSystem::Nix);
+    revealed_with(tool, edit, &Settings::default())
+}
+
+/// [`revealed`] with the shell as `settings` leave it.
+fn revealed_with(
+    tool: &'static str,
+    edit: impl FnOnce(&mut Values),
+    settings: &Settings,
+) -> Harness<'static, Bench> {
+    let mut harness = bench_with(OperatingSystem::Nix, settings);
     harness.state_mut().open_folder_at("/photos", &["a.ARW"]);
     harness.run();
     harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
@@ -220,6 +229,22 @@ fn listed(harness: &mut Harness<'static, Bench>) -> Vec<(String, bool)> {
     items
 }
 
+/// Whether the Toolbar's list, as [`listed`] gives it, checks the tool titled `title`.
+fn checked(items: &[(String, bool)], title: &str) -> Option<bool> {
+    (items.iter()).find(|(t, _)| t == title).map(|(_, on)| *on)
+}
+
+/// The tools of each run the Toolbar's face sends when clicked.
+fn face_runs(harness: &mut Harness<'static, Bench>) -> Vec<Vec<&'static str>> {
+    harness.state_mut().forget_sent();
+    harness.get_by_role_and_label(Role::Button, FACE).click();
+    harness.run();
+    let runs = auto_adjusts(harness);
+    (runs.iter())
+        .map(|run| run.iter().map(|entry| entry.tool).collect())
+        .collect()
+}
+
 /// The Toolbar's list (decision 143): White balance checked and Colour calibration not by
 /// default, the two excluding each other, so checking one unchecks the other and the face
 /// sends the checked one alone, beside Exposure and, after them, Tone mapping, checked by
@@ -229,25 +254,17 @@ fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
     let mut harness = wand_bench(false);
     let checks = |harness: &mut Harness<'static, Bench>| {
         let items = listed(harness);
-        let on = |title: &str| (items.iter()).find(|(t, _)| t == title).map(|(_, on)| *on);
-        [on("White balance"), on("Colour calibration")]
+        [
+            checked(&items, "White balance"),
+            checked(&items, "Colour calibration"),
+        ]
     };
     assert_eq!(checks(&mut harness), [Some(true), Some(false)]);
     // Tone mapping is checked and last, as the pipeline's order has it.
     let items = listed(&mut harness);
     assert_eq!(items.last(), Some(&("Tone mapping".to_owned(), true)));
-    let sent = |harness: &mut Harness<'static, Bench>| {
-        harness.state_mut().forget_sent();
-        harness.get_by_role_and_label(Role::Button, FACE).click();
-        harness.run();
-        let runs = auto_adjusts(harness);
-        let tools: Vec<Vec<&str>> = (runs.iter())
-            .map(|run| run.iter().map(|entry| entry.tool).collect())
-            .collect();
-        tools
-    };
     assert_eq!(
-        sent(&mut harness),
+        face_runs(&mut harness),
         [["white_balance", EXPOSURE, TONE_MAPPING]]
     );
     // Checking Colour calibration unchecks White balance.
@@ -259,7 +276,7 @@ fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
     let skipped = &harness.state().shell.auto_adjust_skipped;
     assert_eq!(skipped, &["white_balance"]);
     assert_eq!(
-        sent(&mut harness),
+        face_runs(&mut harness),
         [[EXPOSURE, "colour_calibration", TONE_MAPPING]]
     );
     // And back.
@@ -268,4 +285,29 @@ fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
     (harness.get_by_role_and_label(Role::MenuItemCheckBox, "White balance")).click();
     harness.run();
     assert_eq!(checks(&mut harness), [Some(true), Some(false)]);
+}
+
+/// A settings file written before Colour calibration was skipped by default keeps a list
+/// without it: read, the list checks White balance, the first of the two in the
+/// pipeline's order, and skips Colour calibration, so the face sends White balance alone
+/// of the two, and the list the shell keeps for the next write holds Colour calibration.
+#[test]
+fn a_list_kept_before_the_exclusion_checks_one_of_white_balance_and_colour_calibration() {
+    let settings = Settings {
+        auto_adjust_skipped: vec![EXPOSURE.to_owned()],
+        ..Settings::default()
+    };
+    let mut harness = revealed_with(EXPOSURE, |_| {}, &settings);
+    let items = listed(&mut harness);
+    assert_eq!(checked(&items, "White balance"), Some(true));
+    assert_eq!(checked(&items, "Colour calibration"), Some(false));
+    assert_eq!(checked(&items, "Exposure"), Some(false));
+    let skipped = &harness.state().shell.auto_adjust_skipped;
+    assert_eq!(skipped, &[EXPOSURE, "colour_calibration"]);
+    let tools = face_runs(&mut harness);
+    let [run] = tools.as_slice() else {
+        panic!("one run: {tools:?}");
+    };
+    assert!(run.contains(&"white_balance"), "{run:?}");
+    assert!(!run.contains(&"colour_calibration"), "{run:?}");
 }

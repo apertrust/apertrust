@@ -755,7 +755,10 @@ impl Shell {
             sheet: SheetRest::default(),
             guides: false,
             guide: settings.guides,
-            auto_adjust_skipped: settings.auto_adjust_skipped.clone(),
+            auto_adjust_skipped: auto_adjust::settled(
+                settings.auto_adjust_skipped.clone(),
+                &auto_adjust::listed(),
+            ),
             overlays: overlays::Overlays::default(),
             proof_margin: false,
             zoom: shell::ZoomView::default(),
