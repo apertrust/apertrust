@@ -206,6 +206,11 @@ impl Popups {
         !self.open.is_empty() || !self.native.is_empty()
     }
 
+    /// Whether `at` is on a level of an open drawn popup as last drawn.
+    pub(super) fn covers(&self, at: Pos2) -> bool {
+        self.open.iter().any(|(_, open)| open.covers(at))
+    }
+
     /// Every open popup's id, drawn or the service's.
     pub(super) fn open_ids(&self) -> Vec<Id> {
         let drawn = self.open.iter().map(|(id, _)| *id);

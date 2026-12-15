@@ -21,7 +21,7 @@
 
 use apertrust_ui::components::{SliderAction, SliderRow};
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Builtin, Locale, Theme};
+use apertrust_ui::{Builtin, Locale, Theme, Tip as _};
 use egui::accesskit::Role;
 use egui::{Event, Modifiers, PointerButton, Pos2, pos2, vec2};
 use egui_kittest::Harness;
@@ -445,4 +445,82 @@ fn the_popup_in_the_pseudo_locale() {
 #[test]
 fn a_row_near_the_bottom_opens_the_popup_moved_up() {
     photograph(Builtin::Dark, Locale::EnGb, 250.0, "slider-popup-bottom");
+}
+
+/// While the popup is open, a control beside it, near enough that the pointer on it keeps
+/// the popup open, shows no tooltip, and shows it again once the popup closes
+/// (`docs/gui.md`, Popups).
+#[test]
+fn while_the_popup_is_open_no_control_outside_it_shows_a_tooltip() {
+    const ELSEWHERE: &str = "Elsewhere";
+    const ITS_TIP: &str = "A control above the row";
+    let mut harness = harness()
+        .with_size(vec2(400.0, 300.0))
+        .with_step_dt(1.0 / 60.0)
+        .with_context_setup(|ctx| {
+            apertrust_ui::install(ctx, Theme::default());
+            ctx.global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
+        })
+        .build_ui_state(
+            |ui, value: &mut f64| {
+                ui.add_space(100.0);
+                ui.horizontal(|ui| {
+                    ui.allocate_ui(vec2(160.0, 40.0), |ui| {
+                        let row = SliderRow::new("Exposure", *value, -4.0..=4.0).show(ui);
+                        if let Some(
+                            SliderAction::Set { value: set, .. }
+                            | SliderAction::Cancel { value: set },
+                        ) = row
+                        {
+                            *value = set;
+                        }
+                    });
+                    ui.add_space(20.0);
+                    ui.button(ELSEWHERE).tip(ITS_TIP);
+                });
+            },
+            1.0,
+        );
+    harness.run();
+    // The button's left edge, the nearest to the popup.
+    let hover = |harness: &mut Harness<'_, f64>| {
+        let at = harness.get_by_label(ELSEWHERE).rect().left_center() + vec2(2.0, 0.0);
+        harness.hover_at(at);
+        harness.run();
+        harness.run();
+    };
+    let tip_shown = |harness: &Harness<'_, f64>| harness.query_by_label(ITS_TIP).is_some();
+    hover(&mut harness);
+    assert!(tip_shown(&harness), "before the popup opens");
+
+    let at = harness
+        .get_by_role_and_label(Role::Slider, "Exposure")
+        .rect()
+        .center();
+    harness.hover_at(at);
+    harness.run();
+    for pressed in [true, false] {
+        harness.event(Event::PointerButton {
+            pos: at,
+            button: PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+    }
+    harness.run();
+    let open = |harness: &Harness<'_, f64>| {
+        harness
+            .query_by_role_and_label(Role::Group, "Exposure")
+            .is_some()
+    };
+    assert!(open(&harness), "the popup opens");
+    hover(&mut harness);
+    assert!(open(&harness), "a hover leaves it open");
+    assert!(!tip_shown(&harness), "outside the open popup");
+
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(!open(&harness), "the popup closes");
+    hover(&mut harness);
+    assert!(tip_shown(&harness), "once the popup closes");
 }
