@@ -124,12 +124,11 @@ fn the_mode_starts_at_select_and_keeps_each_group_s_active_cursor() {
     assert_eq!(mode.active(CursorGroup::Pick), Some(exposure));
     mode.choose(Cursor::SELECT);
     mode.hold_pan(true);
-    assert_eq!(
-        (mode.chosen(), mode.acting()),
-        (Cursor::SELECT, Cursor::PAN)
-    );
+    let pick = Some(PhotoModeKind::Pick);
+    assert!(matches!(mode.press(pick), Press::Pan));
+    assert_eq!(mode.chosen(), Cursor::SELECT);
     mode.hold_pan(false);
-    assert_eq!(mode.acting(), Cursor::SELECT);
+    assert!(matches!(mode.press(pick), Press::Picker));
     // A cursor no owner declares changes nothing.
     mode.choose(Cursor {
         owner: Owner::App,
@@ -177,7 +176,7 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
 }
 
 /// Who takes a press on the photo: A held pans, over a photo mode too; a picker on, or an
-/// Adjust photo mode that takes a gesture, from every cursor; Pan pans; Select never does.
+/// Adjust photo mode that takes a gesture, from every cursor; otherwise Select and Pan both pan.
 #[test]
 fn a_photo_mode_on_takes_the_photo_then_the_cursor_acting_does() {
     let (pick, adjust) = (Some(PhotoModeKind::Pick), Some(PhotoModeKind::Adjust));
@@ -186,7 +185,7 @@ fn a_photo_mode_on_takes_the_photo_then_the_cursor_acting_does() {
         id: "straighten",
     };
     let cases = [
-        (Cursor::SELECT, false, None, "select"),
+        (Cursor::SELECT, false, None, "pan"),
         (Cursor::SELECT, true, None, "pan"),
         (Cursor::PAN, false, None, "pan"),
         (Cursor::SELECT, false, pick, "picker"),
@@ -215,7 +214,6 @@ fn a_photo_mode_on_takes_the_photo_then_the_cursor_acting_does() {
         let found = match mode.press(on) {
             Press::Picker => "picker",
             Press::Adjust => "adjust",
-            Press::Select => "select",
             Press::Pan => "pan",
         };
         assert_eq!(found, takes, "{chosen:?}, A held {held}, {on:?} on");

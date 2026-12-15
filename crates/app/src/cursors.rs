@@ -553,16 +553,6 @@ impl Mode {
         self.chosen
     }
 
-    /// The cursor a press on the photo acts with now: Pan while A is held, else the one
-    /// chosen.
-    pub fn acting(&self) -> Cursor {
-        if self.pan_held {
-            Cursor::PAN
-        } else {
-            self.chosen
-        }
-    }
-
     /// `group`'s active cursor.
     pub fn active(&self, group: CursorGroup) -> Option<Cursor> {
         self.active.get(&group).copied()
@@ -699,21 +689,17 @@ impl Mode {
     /// What takes a press on the photo this frame (`docs/cursors.md`, A cursor): Pan while
     /// A is held, over a photo mode too; the photo mode on that takes a press, `on`, of its
     /// kind, from either door, as darktable's button has it: a tool's picker, or an Adjust
-    /// photo mode that takes a gesture; else the cursor chosen: Pan's drag panning as the
-    /// built drag does, and Select's marks, which come with stored samples and masks, never
-    /// a pan.
+    /// photo mode that takes a gesture; else the pan, darktable's drag: Select's drag pans
+    /// a zoomed photo, one that starts on a mark moving the mark once marks come with stored
+    /// samples and masks.
     pub fn press(&self, on: Option<PhotoModeKind>) -> Press {
-        let Some(entry) = registry().entry(self.acting()) else {
-            return Press::Pan;
-        };
-        match entry.def.group {
+        match on {
             // A held pans over a photo mode too, darktable's force-pan.
             _ if self.pan_held => Press::Pan,
-            _ if on == Some(PhotoModeKind::Pick) => Press::Picker,
-            _ if on == Some(PhotoModeKind::Adjust) => Press::Adjust,
-            CursorGroup::Pan => Press::Pan,
+            Some(PhotoModeKind::Pick) => Press::Picker,
+            Some(PhotoModeKind::Adjust) => Press::Adjust,
             // A picker cursor is chosen only while its picker is on, which takes the press.
-            _ => Press::Select,
+            None => Press::Pan,
         }
     }
 }
@@ -731,9 +717,6 @@ pub enum Press {
     Picker,
     /// The Adjust photo mode on takes it, as the gestures it declares, from either door.
     Adjust,
-    /// Select's: a click or a drag on a mark, once marks come; a drag on empty photo does
-    /// nothing, never a pan.
-    Select,
     /// A drag pans a zoomed photo.
     Pan,
 }

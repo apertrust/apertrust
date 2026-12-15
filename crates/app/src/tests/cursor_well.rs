@@ -73,14 +73,19 @@ fn the_cursors_are_chosen_from_the_well_and_their_keys() {
         // A held borrows Pan, the cursor chosen coming back on release.
         harness.key_down(Key::A);
         harness.run();
-        assert_eq!(
-            harness.state().shell.cursors.mode.acting(),
-            cursors::Cursor::PAN
-        );
+        let press = |harness: &Harness<'_, Bench>| {
+            harness
+                .state()
+                .shell
+                .cursors
+                .mode
+                .press(harness.state().taking())
+        };
+        assert!(matches!(press(&harness), cursors::Press::Pan));
         assert_eq!(chosen(&harness), SPOT);
         harness.key_up(Key::A);
         harness.run();
-        assert_eq!(harness.state().shell.cursors.mode.acting(), SPOT);
+        assert!(matches!(press(&harness), cursors::Press::Picker));
         // Esc ends the picker on wherever the focus is, the chevron its list gave the
         // focus back to among them, and goes back to Select.
         harness.key_press(Key::Escape);
@@ -110,10 +115,11 @@ fn with_no_cursors_listed_every_cursor_s_key_still_chooses_it() {
     assert_eq!(chosen(&harness), SPOT);
     harness.key_down(Key::A);
     harness.run();
-    assert_eq!(
-        harness.state().shell.cursors.mode.acting(),
-        cursors::Cursor::PAN
-    );
+    let state = harness.state();
+    assert!(matches!(
+        state.shell.cursors.mode.press(state.taking()),
+        cursors::Press::Pan
+    ));
     harness.key_up(Key::A);
     harness.run();
     harness.key_press(Key::Escape);
@@ -411,7 +417,7 @@ fn a_held_pans_over_a_picker_and_gives_it_back() {
         mode.press(Some(PhotoModeKind::Pick)),
         cursors::Press::Pan
     ));
-    assert_eq!((mode.acting(), mode.chosen()), (cursors::Cursor::PAN, SPOT));
+    assert_eq!(mode.chosen(), SPOT);
     assert_eq!(offs(&mut harness), 0);
     harness.key_up(Key::A);
     harness.run();

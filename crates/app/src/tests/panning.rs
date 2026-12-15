@@ -532,11 +532,11 @@ fn pointing(zoomed: zoom::Zoomed, chosen: cursors::Cursor) -> Harness<'static, P
         )
 }
 
-/// Pan's drag pans a zoomed photo as the built drag does; Select's never does; with A
-/// held, which borrows Pan, Select's and a picker cursor's drags pan, over a picker on
-/// too; a picker on takes the photo from every cursor otherwise.
+/// Select's and Pan's drags pan a zoomed photo as the built drag does, darktable's
+/// drag-to-pan; a picker on takes the photo from every cursor, but with A held, which pans
+/// over a picker on too.
 #[test]
-fn only_pan_and_a_held_pan_by_a_drag() {
+fn a_drag_pans_but_where_a_picker_on_takes_it() {
     let hundred = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
     let drag_on = |harness: &mut Harness<'_, Pointing>| {
         let from = PAN_AREA.center();
@@ -550,7 +550,7 @@ fn only_pan_and_a_held_pan_by_a_drag() {
     };
     // The cursor chosen, A held, a picker on; whether the drag pans.
     let cases = [
-        (cursors::Cursor::SELECT, false, false, false),
+        (cursors::Cursor::SELECT, false, false, true),
         (cursors::Cursor::SELECT, true, false, true),
         (cursors::Cursor::PAN, false, false, true),
         (cursors::Cursor::SELECT, false, true, false),

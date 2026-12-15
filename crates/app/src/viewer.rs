@@ -394,7 +394,7 @@ impl App {
         {
             let before = self.shell.zoom.zoomed;
             // A double-tap is the zoom's in Touch mode, but a photo mode's taps are its own.
-            let taps = matches!(press, cursors::Press::Select | cursors::Press::Pan);
+            let taps = matches!(press, cursors::Press::Pan);
             let double_taps = taps && apertrust_ui::mode(ui.ctx()) == Mode::Touch;
             let gesture = &mut self.shell.zoom.gesture;
             let now = Instant::now();
