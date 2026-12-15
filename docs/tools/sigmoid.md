@@ -1,6 +1,6 @@
 # Sigmoid
 
-The Sigmoid method of Tone mapping, the tool `tone_mapping`, its method `sigmoid` the first on the tool's Method row, the simplest, before AgX (decision 142; [README.md](README.md#tone-mappers)). It is darktable's sigmoid in the first pass (decision 2), a darktable method with a page of Apertrust's own (decisions 131 and 146): one page with no tabs, its words AgX's wherever the two mean the same ([agx.md](agx.md)), its processing and stored values darktable's.
+The Sigmoid method of Tone mapping, the tool `tone_mapping`, its method `sigmoid` the first on the tool's Method row, the simplest, before AgX (decision 142; [README.md](README.md#tone-mappers)). It is darktable's sigmoid in the first pass (decision 2), a darktable method with a page of Apertrust's own (decisions 131 and 146): AgX's two tabs, Tones and Colours, so a switch of method reads the same, its words AgX's wherever the two mean the same ([agx.md](agx.md)), its processing and stored values darktable's.
 
 It drives one operation, `sigmoid` ([../ports/sigmoid.md](../ports/sigmoid.md)), and owns all 14 of its parameters, each with its control. Its defaults are the operation's, darktable's new instance, which is also its scene-referred default, so an untouched method sets nothing.
 
@@ -8,23 +8,27 @@ It drives one operation, `sigmoid` ([../ports/sigmoid.md](../ports/sigmoid.md)),
 
 ## The page
 
-The board's (decision 146), top to bottom under the Method row:
+The board's (decision 146), under the Method row, AgX's two tabs (`sigmoid_tones`, `sigmoid_colours`), the tab selected staying across a switch of method. Each tab's tooltip gives darktable's words: contrast, skew and display luminance for Tones; color processing, preserve hue and primaries for Colours.
+
+**Tones,** top to bottom:
 
 1. **The read-only strip:** the curve the operation renders, over the photo's light ([The strip](#the-strip)).
 2. **Contrast.**
 3. **Contrast balance.**
-4. **Bright colours:** Fade to white, the default, or Keep colour.
-5. **Keep hues,** shown with Fade to white only.
-6. **Per colour,** closed at first, shown with Fade to white only: Red fade, Red hue shift, Green fade, Green hue shift, Blue fade, Blue hue shift; Restore; Base primaries last.
-7. **Output,** closed at first: Output white, Output black.
+4. **Output** (`sigmoid_output`), closed at first: Output white, Output black.
 
-Keep hues and Per colour show where darktable's `gui_changed` shows preserve hue and the primaries section: for per channel alone, since RGB ratio reads neither. Their values are kept while hidden.
+**Colours,** top to bottom:
+
+1. **Bright colours:** Fade to white, the default, or Keep colour.
+2. With Fade to white only, with no group to open: **Keep hues;** Red fade, Red hue shift, Green fade, Green hue shift, Blue fade, Blue hue shift; **Restore;** **Base primaries** last.
+
+Keep hues and the per-colour rows show where darktable's `gui_changed` shows preserve hue and the primaries section: for per channel alone, since RGB ratio reads neither. Under Keep colour, Colours shows Bright colours alone. Their values are kept while hidden.
 
 The fades and hue shifts are painted as AgX's same sliders are ([agx.md](agx.md)), a departure from darktable's one stop of the colour (`SETUP_COLOR_COMBO`): each fade a ramp of its colour's purity, full at no fade and none at the soft range's end (`Track::AgxPurity` with `attenuate`), each hue shift a ramp of its colour's hue from −60° to +60° (`Track::AgxHue`, not reversed). Sigmoid's inset and rotation move the primary as AgX's do (`dt_rotate_and_scale_primary`, the same in `sigmoid.c` and `agx.c`), so each ramp runs the way its value moves the colour.
 
 ### The strip
 
-The read-only strip at the top of the page (`Widget::SigmoidCurve`, a `Row::Custom` naming no control, so it stores nothing and sends nothing) is Apertrust's own: darktable draws no graph for sigmoid. It shows what Contrast and Contrast balance do to the highlights and shadows, which darktable's page leaves to the eye. It is AgX's strip ([agx.md](agx.md#the-strip)) for Sigmoid's curve, the same box, centre cross, histogram and line, with no labels and no dots, drawn by the design system's `SigmoidCurve` beside `AgxCurve` (`components/agx_curve.rs`).
+The read-only strip at the top of Tones (`Widget::SigmoidCurve`, a `Row::Custom` naming no control, so it stores nothing and sends nothing) is Apertrust's own: darktable draws no graph for sigmoid. It shows what Contrast and Contrast balance do to the highlights and shadows, which darktable's page leaves to the eye. It is AgX's strip ([agx.md](agx.md#the-strip)) for Sigmoid's curve, the same box, centre cross, histogram and line, with no labels and no dots, drawn by the design system's `SigmoidCurve` beside `AgxCurve` (`components/agx_curve.rs`).
 
 | What | How |
 | --- | --- |
@@ -48,18 +52,18 @@ The strip's tests: the curve it draws equals the operation's curve, encoded, at 
 
 Each control is one `sigmoid` parameter, shown as darktable's slider shows it, through the method's mapping table (`sigmoid::MAPPING`, decision 51): a fade or Restore the parameter times 100, a hue shift in degrees, the parameter times darktable's f32 `RAD_2_DEG` (`Map::Factor`), the rest as darktable stores them. The id is the English label's in snake_case under the prefix `sigmoid_` (decisions 136 and 142); the operation's parameters keep darktable's names.
 
-| Group | Control (id) | darktable's label | Parameter | Shown as | Range | Step | Decimals | Default | Shows |
+| Tab, group | Control (id) | darktable's label | Parameter | Shown as | Range | Step | Decimals | Default | Shows |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | Contrast (`sigmoid_contrast`) | Contrast | `middle_grey_contrast` | × 1 | 0.1 to 10, soft 0.7 to 3 | 0.01 | 3 | 1.5 | Always |
+| Tones | Contrast (`sigmoid_contrast`) | Contrast | `middle_grey_contrast` | × 1 | 0.1 to 10, soft 0.7 to 3 | 0.01 | 3 | 1.5 | Always |
 | | Contrast balance (`sigmoid_contrast_balance`) | Skew | `contrast_skewness` | × 1 | −1 to 1 | 0.01 | 2 | 0 | Always |
-| | Bright colours (`sigmoid_bright_colours`): Fade to white (`fade_to_white`), Keep colour (`keep_colour`) | Color processing: per channel, RGB ratio | `color_processing` | 0, 1 | | | | Fade to white | Always |
+| Colours | Bright colours (`sigmoid_bright_colours`): Fade to white (`fade_to_white`), Keep colour (`keep_colour`) | Color processing: per channel, RGB ratio | `color_processing` | 0, 1 | | | | Fade to white | Always |
 | | Keep hues (`sigmoid_keep_hues`) | Preserve hue | `hue_preservation` | %, × 1 | 0 to 100 % | 1 % | 2 | 100 % | With Fade to white |
-| Per colour | Red fade, Green fade, Blue fade (`sigmoid_<colour>_fade`) | Red attenuation (green, blue) | `red_inset`, `green_inset`, `blue_inset` | %, × 100 | 0 to 99 %, soft 0 to 50 % | 0.5 % | 1 | 0 % | With Fade to white |
-| Per colour | Red hue shift, Green hue shift, Blue hue shift (`sigmoid_<colour>_hue_shift`) | Red rotation (green, blue) | `red_rotation`, `green_rotation`, `blue_rotation` | °, × `RAD_2_DEG` | ±22.9° (±0.4 rad) | 0.1° | 1 | 0° | With Fade to white |
-| Per colour | Restore (`sigmoid_restore`) | Recover purity | `purity` | %, × 100 | 0 to 100 % | 1 % | 0 | 0 % | With Fade to white |
-| Per colour | Base primaries (`sigmoid_base_primaries`): Working profile, Rec2020, Display P3, Adobe RGB (compatible), sRGB | Base primaries | `base_primaries` | 0 to 4 | | | | Working profile | With Fade to white |
-| Output | Output white (`sigmoid_output_white`) | Target white | `display_white_target` | %, × 1 | 20 to 1600 %, soft 50 to 100 % | 0.5 % | 2 | 100 % | Always |
-| Output | Output black (`sigmoid_output_black`) | Target black | `display_black_target` | %, × 1 | 0 to 15 %, soft 0 to 1 % | 0.01 % | 4 | 0.0152 % | Always |
+| | Red fade, Green fade, Blue fade (`sigmoid_<colour>_fade`) | Red attenuation (green, blue) | `red_inset`, `green_inset`, `blue_inset` | %, × 100 | 0 to 99 %, soft 0 to 50 % | 0.5 % | 1 | 0 % | With Fade to white |
+| | Red hue shift, Green hue shift, Blue hue shift (`sigmoid_<colour>_hue_shift`) | Red rotation (green, blue) | `red_rotation`, `green_rotation`, `blue_rotation` | °, × `RAD_2_DEG` | ±22.9° (±0.4 rad) | 0.1° | 1 | 0° | With Fade to white |
+| | Restore (`sigmoid_restore`) | Recover purity | `purity` | %, × 100 | 0 to 100 % | 1 % | 0 | 0 % | With Fade to white |
+| | Base primaries (`sigmoid_base_primaries`): Working profile, Rec2020, Display P3, Adobe RGB (compatible), sRGB | Base primaries | `base_primaries` | 0 to 4 | | | | Working profile | With Fade to white |
+| Tones, *Output* (`sigmoid_output`), collapsible | Output white (`sigmoid_output_white`) | Target white | `display_white_target` | %, × 1 | 20 to 1600 %, soft 50 to 100 % | 0.5 % | 2 | 100 % | Always |
+| | Output black (`sigmoid_output_black`) | Target black | `display_black_target` | %, × 1 | 0 to 15 %, soft 0 to 1 % | 0.01 % | 4 | 0.0152 % | Always |
 
 A stored value no f32 number shown by its factor reaches, as about one fraction in six and one rotation in eleven on a grid of 1e-4, comes back one f32 step off, the nearest the slider can show (`mapping::shown`); darktable's own slider could not write it either. Of darktable's presets only smooth's blue rotation, `deg2radf(−3)`, is one.
 
@@ -82,7 +86,7 @@ Audited against darktable's `src/iop/sigmoid.c` at the reference release, its pa
 
 darktable's `init_presets` at the reference release, each written on zeroed params, so every parameter it leaves alone is 0, and each setting every Sigmoid control (decision 106) and Method at Sigmoid. Its scene-referred default is left out: the method's defaults already are it.
 
-| Preset | Contrast | Contrast balance | Bright colours | Keep hues | Per colour | Output white, black |
+| Preset | Contrast | Contrast balance | Bright colours | Keep hues | The per-colour rows | Output white, black |
 | --- | --- | --- | --- | --- | --- | --- |
 | Neutral grey (neutral gray) | 1.22 | 0.65 | Fade to white | 100 % | 0, Working profile | 100 %, 0.0152 % |
 | ACES 100-nit like | 1.6 | −0.2 | Fade to white | 0 % | 0, Working profile | 100 %, 0.0152 % |
@@ -102,7 +106,7 @@ The rows every first-pass table has (decision 22; [README.md](README.md), Rows e
 | S2 | Order | Contrast, Blue fade, Base primaries and Output black, set forwards and backwards | `bind` | The same settings | Exact | CPU |
 | S3 | On a layer | | The definition | Background only until layers come (decision 33) | Exact | CPU |
 | S4 | The darktable match | The `sigmoid-primaries` and `sigmoid-rgb-ratio` cases' values, each range's ends | `unbind`, then `bind` (`check::round_trip`) | darktable's parameters bit for bit, every parameter read | Exact | CPU |
-| S5 | What shows when | Bright colours | The definition's rows | Keep hues and Per colour follow Bright colours at Fade to white alone; nothing else follows it | Exact | CPU |
+| S5 | What shows when | Bright colours | The definition's rows | Keep hues and the per-colour rows follow Bright colours at Fade to white alone; nothing else follows it | Exact | CPU |
 | S6 | The per-colour tracks | | The definition's rows | Each fade on its primary's purity ramp, attenuating, and each hue shift on its primary's hue ramp, not reversed, both unfilled, as AgX's fades and hue shifts; nothing else painted | Exact | CPU |
 | S7 | darktable's presets | Neutral grey, ACES 100-nit like, Reinhard and Smooth, as `init_presets` writes them | `unbind`, then `bind` | The controls the presets table gives; darktable's parameters back bit for bit, but smooth's blue rotation, which no degree shown reaches, one f32 step off | Exact, or one f32 step | CPU |
 | S8 | The sliders | | The definition against darktable's `gui_init` | [Sliders against darktable](#sliders-against-darktable), each factor its mapping row's | Exact | CPU |
@@ -135,7 +139,7 @@ Measured on Linux (x86_64) by `cargo test -p apertrust-tools`, on the CPU, and S
 
 ## Deliberate differences
 
-- **Its page** (decision 146): the names, groups and row order above, Output white before Output black, Base primaries last in Per colour. The parameters, ranges, soft ranges, digits, defaults and processing are darktable's.
+- **Its page** (decision 146): the names, tabs, group and row order above, Output white before Output black, Base primaries last on Colours. The parameters, ranges, soft ranges, digits, defaults and processing are darktable's.
 - **The read-only strip** (decision 146; [The strip](#the-strip)): darktable draws no graph for sigmoid; the strip draws its curve over the photo's light.
 - **The per-colour tracks** (decision 146): AgX's painted ramps of purity and hue, where darktable paints one stop of the colour.
 - **No Fit to photo:** darktable has none, since Contrast sets the range the curve takes. Auto adjust leaves Tone mapping as it is while Sigmoid is the method (decision 143).
