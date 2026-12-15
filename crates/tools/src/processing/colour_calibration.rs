@@ -69,9 +69,7 @@
 use apertrust_base::settings::Choice;
 use apertrust_color::adaptation::{NORM_MIN, chroma_adapt_pixel};
 use apertrust_color::illuminants::{self, D50_XY, Illuminant, TEMPERATURE_RANGE};
-use apertrust_color::{
-    Adaptation, Mat3, WorkingProfile, apply, lab_to_xyz_d50, xyz_d50_to_srgb, xyz_to_lab_d50,
-};
+use apertrust_color::{Adaptation, Mat3, WorkingProfile, apply, lab_to_xyz_d50, xyz_to_lab_d50};
 use apertrust_plugin::{AppliedWhiteBalance, ImageContext, PlaceStats, Value};
 
 use crate::about::{Facts, Line, Purpose};
@@ -81,7 +79,7 @@ use crate::definition::{
     Reset, Row, SettingRow, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit,
     View,
 };
-use crate::pick::{Patch, PickKeys, Picked, Reading, Readout, Shown};
+use crate::pick::{PickKeys, Picked, Reading, Readout, Shown};
 use crate::processing::white_balance;
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
@@ -1137,7 +1135,6 @@ impl ProcessingTool for ColourCalibration {
 
     /// darktable's `_auto_set_illuminant` (`channelmixerrgb.c:4161-4412`), on the area's
     /// mean at the operation's input, working RGB, through the working profile to XYZ D50:
-    /// the input patch, the area as sRGB, clamped, with its LCh, and
     ///
     /// - **the readout row's picker,** darktable's correction mode: the custom illuminant
     ///   whose adaptation maps the area to the target's chromaticity, keeping its
@@ -1146,8 +1143,8 @@ impl ProcessingTool for ColourCalibration {
     ///   `D50 · LMS / LMS_target`, written as `x`, `y` and `temperature` as
     ///   `_check_if_close_to_daylight` gives it, unbounded by darktable, which the session
     ///   holds to the controls' ranges. The target is Neutral's (50, 0, 0°), Colour's
-    ///   Lightness, Hue and Chroma, or the reference's L, h and c; with none set, the patch
-    ///   alone and nothing written, the picker not being ready
+    ///   Lightness, Hue and Chroma, or the reference's L, h and c; with none set, nothing
+    ///   written, the picker not being ready
     ///   ([`ProcessingTool::picker_ready`]);
     /// - **the reference row's picker,** `reference`, darktable's measure mode: no control,
     ///   and the L, h and c the area renders at ([`Shown::settings`]), through the light
@@ -1170,13 +1167,7 @@ impl ProcessingTool for ColourCalibration {
         }
         let [r, g, b, _] = reading.input.mean;
         let xyz = apply(&WorkingProfile::linear_rec2020().rgb_to_xyz_d50, [r, g, b]);
-        let mut shown = Shown {
-            patch: Some(Patch {
-                srgb: xyz_d50_to_srgb(xyz).map(|c| c.clamp(0.0, 1.0)),
-                lch: lch_of(xyz_to_lab_d50(xyz)),
-            }),
-            ..Shown::default()
-        };
+        let mut shown = Shown::default();
         let target = Target::of(settings);
         let mix = mixer(values);
         let adaptation = *ADAPTATION_VALUES.get(values.choice("method") as usize)?;

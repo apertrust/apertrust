@@ -16,15 +16,13 @@
 
 //! The picker button and the active picker's marks (`docs/pickers.md`, The picker button
 //! and On the photo): the button driven by the pointer, the keys and a screen reader, each
-//! press reported as darktable's button reads it; the patches as a screen reader hears
-//! them; and the gallery's Pickers section
+//! press reported as darktable's button reads it; and the gallery's Pickers section
 //! photographed at twice the size in the dark and the light theme. Accepted with
 //! `UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test picker`, reviewed like a golden
 //! image.
 
 use apertrust_ui::components::{
-    Patch, Patches, PickerAction, PickerButton, Reference, ReferenceAction, ReferenceRow,
-    SliderAction, SliderRow,
+    PickerAction, PickerButton, Reference, ReferenceAction, ReferenceRow, SliderAction, SliderRow,
 };
 mod common;
 
@@ -477,45 +475,6 @@ fn the_pickers_in_the_dark_theme() {
 #[test]
 fn the_pickers_in_the_light_theme() {
     photograph(Builtin::Light, "picker-light");
-}
-
-/// Exposure's patches after a pick, or disabled before their picker is drawn.
-fn patches(enabled: bool) -> Harness<'static> {
-    let mut harness = harness()
-        .with_size(egui::vec2(300.0, 120.0))
-        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
-        .build_ui(move |ui| {
-            Patches::new(
-                Patch {
-                    heading: "Input",
-                    colour: Some(egui::Color32::from_gray(108)),
-                    tip: "The input colour",
-                    readout: Some(("L: 45.2%", "LCh from Lab")),
-                },
-                Patch {
-                    heading: "Target",
-                    colour: Some(egui::Color32::from_gray(119)),
-                    tip: "The target",
-                    readout: None,
-                },
-            )
-            .enabled(enabled)
-            .show(ui);
-        });
-    harness.run();
-    harness
-}
-
-#[test]
-fn a_screen_reader_hears_each_patch_by_its_heading_and_the_input_s_readout() {
-    let harness = patches(true);
-    let input = harness.get_by_role_and_label(Role::Image, "Input, L: 45.2%");
-    assert!(!input.accesskit_node().is_disabled());
-    harness.get_by_role_and_label(Role::Image, "Target");
-    harness.get_by_label("L: 45.2%");
-    let harness = patches(false);
-    let input = harness.get_by_role_and_label(Role::Image, "Input, L: 45.2%");
-    assert!(input.accesskit_node().is_disabled());
 }
 
 /// A reference row's state: what it reported, and whether it is enabled.

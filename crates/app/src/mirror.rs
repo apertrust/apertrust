@@ -242,7 +242,7 @@ pub struct Mirror {
     /// The active colour picker, as the session last reported it with what the app asked
     /// since (decision 79); none with no photo, and while one opens.
     pub pickers: pickers::Mirror,
-    /// What the tools' picks showed on the photo, for their patches; none with no photo.
+    /// What the tools' picks showed on the photo, for their warnings; none with no photo.
     pub picked: pickers::Picked,
     /// The jobs the session has reported, which the spinner and the jobs window show
     /// (decision 57).

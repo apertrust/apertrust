@@ -51,7 +51,7 @@ use apertrust_plugin::{
 };
 use apertrust_raw::DateTime;
 use apertrust_tools::check::ToolError;
-use apertrust_tools::pick::{CurveMark, Patch, PickWarnings, Readout, Short};
+use apertrust_tools::pick::{CurveMark, PickWarnings, Readout, Short};
 use apertrust_tools::{ControlError, DefinitionError, PickerKind, Unit};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -656,10 +656,6 @@ fn every_event() -> Vec<Event> {
         min: [0.0; 4],
         max: [1.0; 4],
     };
-    let patch = Patch {
-        srgb: [0.5, 0.5, 0.5],
-        lch: [50.0, 0.0, 0.0],
-    };
     let message = Message::new("job-export")
         .with("count", 3)
         .with("folder", Argument::Path(PathBuf::from("/photos")))
@@ -946,7 +942,6 @@ fn every_event() -> Vec<Event> {
                     input: Some(stats),
                     output: None,
                     picked: Some(Shown {
-                        patch: Some(patch),
                         settings: vec![("target", ControlValue::Number(-0.5))],
                         warnings: PickWarnings {
                             clipped: true,

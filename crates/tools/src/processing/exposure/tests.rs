@@ -20,6 +20,7 @@ use apertrust_plugin::Camera;
 
 use super::*;
 use crate::check;
+use crate::pick::Patch;
 use crate::testing::{DarktablePicker, DarktableSlider};
 use crate::transfer::{self, increasing};
 
@@ -1006,20 +1007,9 @@ fn its_pick_maps_the_area_to_the_target_lightness() {
 
 #[test]
 fn its_pick_follows_darktable_s_lightness_through_lab() {
-    // The grey of 0.18: L 49.5, sRGB 0.461, shown with L, its C and h 0.
+    // The grey of 0.18 is L 49.5.
     let image = ImageContext::full(8, 8);
     let picked = pick(&image, [0.18; 3], &values(&image, &[]), &toward(50.0));
-    let patch = picked.shown.patch.unwrap();
-    let lightness = 116.0 * 0.18_f64.cbrt() - 16.0;
-    assert!(
-        (f64::from(patch.lch[0]) - lightness).abs() < 1e-3,
-        "{patch:?}"
-    );
-    assert_eq!(&patch.lch[1..], [0.0, 0.0]);
-    let srgb = 1.055 * 0.18_f64.powf(1.0 / 2.4) - 0.055;
-    for c in patch.srgb {
-        assert!((f64::from(c) - srgb).abs() < 1e-3, "{patch:?}");
-    }
     // The default target is 50 %, darktable's.
     let default = pick(&image, [0.18; 3], &values(&image, &[]), &[]);
     assert_eq!(default.writes, picked.writes);
@@ -1050,7 +1040,6 @@ fn its_pick_writes_nothing_where_exposure_already_is_the_one_picked() {
         &toward(60.0),
     );
     assert!(again.writes.is_empty());
-    assert_eq!(again.shown.patch, first.shown.patch);
 }
 
 #[test]
@@ -1083,7 +1072,7 @@ fn its_pick_puts_a_black_at_or_above_the_new_white_darktable_s_margin_below_it()
 fn its_pick_has_darktable_s_ends() {
     let image = ImageContext::full(8, 8);
     // A target lightness of 0 maps to no exposure: not finite, which the session
-    // leaves out, keeping the patch.
+    // leaves out.
     let picked = pick(&image, [0.18; 3], &values(&image, &[]), &toward(0.0));
     assert!(!picked.writes.number("exposure").is_finite());
     // An area of black or below: the white floored at 1e-20, so log2 has a value,
@@ -1167,8 +1156,7 @@ fn toward_reference(lightness: Option<f32>) -> Vec<(&'static str, ControlValue)>
 }
 
 /// Toward Reference, Exposure's pick is the correction toward the reference's L,
-/// exactly Lightness's at that L; with no reference, the patch alone and nothing
-/// written. An option it does not list picks as Middle grey.
+/// exactly Lightness's at that L; with no reference, nothing written. An option it does not list picks as Middle grey.
 #[test]
 fn toward_reference_its_pick_takes_the_reference_s_lightness() {
     let image = raw(-0.67);
@@ -1181,7 +1169,6 @@ fn toward_reference_its_pick_takes_the_reference_s_lightness() {
         let none = pick(&image, rgb, &values, &toward_reference(None));
         assert!(none.writes.is_empty());
         let lightness = pick(&image, rgb, &values, &toward(50.0));
-        assert_eq!(none.shown.patch, lightness.shown.patch);
         assert_eq!(none.shown.warnings, PickWarnings::default());
         assert!(lightness.shown.settings.is_empty());
     }
@@ -1225,9 +1212,6 @@ fn the_reference_picker_measures_the_area_s_lightness_and_writes_nothing() {
             panic!("{:?}", measured.shown.settings)
         };
         assert!((f64::from(l) - expected).abs() < 1e-3, "{l} for {expected}");
-        // Its patch is the input's, as Exposure's picker shows it.
-        let input = pick(&image, rgb, &values, &toward(50.0));
-        assert_eq!(measured.shown.patch, input.shown.patch);
         // Toward it on the same photo, Exposure stays where it is.
         let back = pick(&image, rgb, &values, &toward_reference(Some(l)));
         let written = back.writes.get("exposure").map_or(exposure, |v| match v {

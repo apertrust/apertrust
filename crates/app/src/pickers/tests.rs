@@ -2196,7 +2196,7 @@ fn a_picker_drag_past_the_edge_moves_the_view() {
 }
 
 /// A pick that gives a setting back hands it to the app once: the readings after it
-/// carry the same pick. Its input patch stays as the picker turns off.
+/// carry the same pick.
 #[test]
 fn a_setting_a_pick_gives_back_is_handed_to_the_app_once() {
     let mut picked = Picked::default();
@@ -2206,8 +2206,33 @@ fn a_setting_a_pick_gives_back_is_handed_to_the_app_once() {
         Some(("exposure", vec![("lightness", ControlValue::Number(61.0))]))
     );
     assert_eq!(picked.apply(Some(&reading)), None);
-    picked.apply(None);
-    assert_eq!(picked.patch("exposure").map(|p| p.lch[0]), Some(45.2));
+}
+
+/// Exposure's reading with the warnings of a pick that fell short of its target at L
+/// `reached`, measured by the commands up to number `through`.
+fn warned(through: u64, reached: f32) -> apertrust_engine::session::PickerReading {
+    use apertrust_tools::pick::{PickWarnings, Short};
+    let mut reading = exposure_reading();
+    reading.through = through;
+    let shown = reading.tool.as_mut().unwrap().picked.as_mut().unwrap();
+    shown.warnings = PickWarnings {
+        clipped: true,
+        short: Some(Short {
+            exposure: 18.0,
+            reached,
+            target: 50.0,
+            black: false,
+        }),
+    };
+    reading
+}
+
+/// The L Exposure's last pick fell short at, which `warned` sets, while its warnings show.
+fn reached(picked: &Picked) -> Option<f32> {
+    picked
+        .warnings("exposure")?
+        .short
+        .map(|short| short.reached)
 }
 
 /// A pick measured before a Clear Reference, still on its way, hands no reference back
@@ -2217,13 +2242,13 @@ fn a_setting_a_pick_gives_back_is_handed_to_the_app_once() {
 fn a_pick_measured_before_a_clear_hands_no_setting_back() {
     let mut picked = Picked::default();
     picked.settings_cleared("exposure", 5);
-    let before = apertrust_engine::session::PickerReading {
-        through: 4,
-        ..exposure_reading()
-    };
+    let before = warned(4, 12.0);
     assert_eq!(picked.apply(Some(&before)), None);
-    // Its patch still shows, as the clear takes no patch away.
-    assert_eq!(picked.patch("exposure").map(|p| p.lch[0]), Some(45.2));
+    // Its warnings still show, as the clear takes none away, and stay as the picker turns
+    // off.
+    assert_eq!(reached(&picked), Some(12.0));
+    picked.apply(None);
+    assert_eq!(reached(&picked), Some(12.0));
     let mut after = exposure_reading();
     after.through = 5;
     let shown = after.tool.as_mut().unwrap().picked.as_mut().unwrap();
@@ -2247,16 +2272,16 @@ fn a_pick_measured_before_a_clear_hands_no_setting_back() {
     );
 }
 
-/// The input patch goes as darktable's `gui_update` zeroes it (`exposure.c:707-710`):
+/// The warnings go as darktable's `gui_update` zeroes what a pick showed (`exposure.c:707-710`):
 /// at undo, redo, a move through history, the edit's reset, and Compress, Truncate and
 /// Discard History, and at the tool's own reset, never another's, nor an edit of a
 /// control.
 #[test]
-fn the_input_patch_goes_as_the_tool_s_values_change_from_outside_a_pick() {
+fn the_warnings_go_as_the_tool_s_values_change_from_outside_a_pick() {
     use apertrust_engine::session::{Command, StepId};
     let picked = || {
         let mut picked = Picked::default();
-        picked.apply(Some(&exposure_reading()));
+        picked.apply(Some(&warned(3, 12.0)));
         picked
     };
     let tool = |tool: &str| Command::ResetTool {
@@ -2287,18 +2312,18 @@ fn the_input_patch_goes_as_the_tool_s_values_change_from_outside_a_pick() {
     ] {
         let mut picked = picked();
         picked.sent(5, Picked::clears(&command));
-        assert_eq!(picked.patch("exposure").is_some(), kept, "{command:?}");
+        assert_eq!(reached(&picked).is_some(), kept, "{command:?}");
     }
 }
 
-/// The patch an undo took away stays away: the readings after it carry the same pick
+/// The warnings an undo took away stay away: the readings after it carry the same pick
 /// again, and a pick measured before the undo, still on its way as it was sent, shows
 /// none; the next pick measured after it does.
 #[test]
-fn a_patch_taken_away_is_not_brought_back_by_a_pick_from_before() {
+fn warnings_taken_away_are_not_brought_back_by_a_pick_from_before() {
     use apertrust_engine::session::Command;
     let mut picked = Picked::default();
-    let first = exposure_reading();
+    let first = warned(3, 12.0);
     picked.apply(Some(&first));
     picked.sent(5, Picked::clears(&Command::Undo));
     // The same pick, carried by every reading after it.
@@ -2307,21 +2332,13 @@ fn a_patch_taken_away_is_not_brought_back_by_a_pick_from_before() {
         ..first.clone()
     };
     picked.apply(Some(&again));
-    assert!(picked.patch("exposure").is_none());
+    assert!(reached(&picked).is_none());
     // Another pick, measured before the undo.
-    let picked_as = |through: u64, lightness: f32| {
-        let mut reading = first.clone();
-        reading.through = through;
-        let tool = reading.tool.as_mut().unwrap();
-        let shown = tool.picked.as_mut().unwrap();
-        shown.patch.as_mut().unwrap().lch[0] = lightness;
-        reading
-    };
-    picked.apply(Some(&picked_as(4, 30.0)));
-    assert!(picked.patch("exposure").is_none());
+    picked.apply(Some(&warned(4, 30.0)));
+    assert!(reached(&picked).is_none());
     // One measured after it.
-    picked.apply(Some(&picked_as(7, 60.0)));
-    assert_eq!(picked.patch("exposure").map(|p| p.lch[0]), Some(60.0));
+    picked.apply(Some(&warned(7, 60.0)));
+    assert_eq!(reached(&picked), Some(60.0));
     // A tool's reset takes only its own.
     picked.sent(
         8,
@@ -2329,13 +2346,13 @@ fn a_patch_taken_away_is_not_brought_back_by_a_pick_from_before() {
             tool: "tone_mapping".to_owned(),
         }),
     );
-    picked.apply(Some(&picked_as(7, 61.0)));
-    assert_eq!(picked.patch("exposure").map(|p| p.lch[0]), Some(61.0));
+    picked.apply(Some(&warned(7, 61.0)));
+    assert_eq!(reached(&picked), Some(61.0));
     // A preset applied, inside its step, takes its own tool's away.
     let preset = crate::presets::apply("exposure", "Bright", Default::default());
     assert_eq!(Picked::clears(&preset), Some(Some("exposure".to_owned())));
     picked.sent(9, Picked::clears(&preset));
-    assert!(picked.patch("exposure").is_none());
+    assert!(reached(&picked).is_none());
     // A step changing two tools takes every tool's, not the first's alone.
     let reset = |tool: &str| Command::ResetTool {
         tool: tool.to_owned(),

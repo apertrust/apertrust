@@ -39,7 +39,7 @@ use crate::definition::{
 };
 use crate::mapping::{Map, Mapping};
 use crate::photo_modes::{Mark, OperationGesture, PlaceRead, Shape, Stage, Style};
-use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
+use crate::pick::{PickKeys, Picked, Reading, Shown, Stats};
 use crate::transfer::{Linear, Transfer};
 use crate::{
     Base, ControlValue, Controls, Owned, ProcessingTool, PublishedValues, Setting, ToolValues,
@@ -89,14 +89,13 @@ use crate::{
 /// - three colour pickers (decision 79), each reading the exposure operation, as darktable's
 ///   tools pick ([`ProcessingTool::pick`]): `brightness`, on brightness's quad, an area
 ///   read at exposure's output, which moves brightness by what brings the area's mean to 18
-///   % grey, darktable's Exposure correction in short, and shows the area's patch;
+///   % grey, darktable's Exposure correction in short;
 ///   `spread`, a point or an area read at exposure's input, denoised, which sets grain to
 ///   the spread from the area's minimum to its maximum in percent, of the channel shown,
 ///   `red`, `green` or `blue`, else of the three's widest, and with `shift` held coarse
 ///   grain, with `command` fine, writing nothing for a reading that equals the tool's last,
 ///   as RGB levels' picks; and `show`, a point or an area read at exposure's input and
-///   output, kept on as the tool changes, which writes nothing and shows the output's
-///   patch, as RGB curve's show colour;
+///   output, kept on as the tool changes, which writes nothing, as RGB curve's show colour;
 /// - `nudge`, an Adjust photo mode on the exposure operation, as Straighten is on rotate and
 ///   perspective's (decision 124): a drag moves brightness by 4 EV across the operation's
 ///   output, a step past its range writing nothing, and its secondary drag is no gesture
@@ -557,7 +556,7 @@ impl ProcessingTool for Sample {
                 // Not finite where the mean is 0 or less, which the session drops.
                 let ev = values.number("brightness") + (MID_GREY / grey(&output)).log2();
                 writes.set("brightness", ControlValue::Number(ev));
-                patch(&output)
+                Shown::default()
             }
             "spread" => {
                 if last == Some(reading) {
@@ -579,7 +578,10 @@ impl ProcessingTool for Sample {
                 }
                 Shown::default()
             }
-            "show" => patch(&reading.output?),
+            "show" => {
+                reading.output?;
+                Shown::default()
+            }
             _ => return None,
         };
         Some(Picked { writes, shown })
@@ -592,20 +594,6 @@ const MID_GREY: f32 = 0.18;
 /// The mean of a reading's first three channels: a stand-in for luminance.
 fn grey(stats: &Stats) -> f32 {
     (stats.mean[0] + stats.mean[1] + stats.mean[2]) / 3.0
-}
-
-/// A patch of a reading's mean, as it is: [`Sample`] shows no colour management, only that
-/// a pick shows something. Its L is its [`grey`] in percent, with no chroma.
-fn patch(stats: &Stats) -> Shown {
-    let [r, g, b, _] = stats.mean.map(|v| v.clamp(0.0, 1.0));
-    Shown {
-        patch: Some(Patch {
-            srgb: [r, g, b],
-            lch: [100.0 * grey(stats), 0.0, 0.0],
-        }),
-        settings: Vec::new(),
-        ..Shown::default()
-    }
 }
 
 /// [`Sample`] with follow writes (decision 27), as Colour calibration's illuminant writes

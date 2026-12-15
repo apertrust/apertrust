@@ -280,7 +280,7 @@ darktable's colour pickers and its Colour picker, one API (decision 79; [pickers
 - [x] 79.4 The design system's on-photo overlay primitives, one language for every mark on the photo, before any mark is drawn.
 - [x] 79.5 The picker button and the picker's marks in the design system.
 - [x] 79.6 The app: quads and picker rows, the marks over the photo, the viewer bar's words, the pointer, the keys and focus, the live region.
-- [x] 79.7 Exposure's picker: its pick and its settings in settings; the design system's patches with their L readout.
+- [x] 79.7 Exposure's picker: its pick and its settings in settings.
 - [x] 79.8 White balance's picker: Light's ◎ and Pick an area… turn it on, its pick makes the area neutral where every mean is above darktable's 0.001 floor and every coefficient inside 0 to 8, and once history is read again it reads what the coefficients match, user modified for most picks.
 - [x] 79.9 Colour calibration's picker: the readout row with the CCT and the light's colour, its Picker group live and kept in settings, its closed group's dot, its pick toward the group's target and a reference picker that measures.
 - [x] 79.10 Colour balance's six pickers: the four hues', the area's opposite colour or with Ctrl its own, with its chroma, and the white and contrast grey fulcrums'.

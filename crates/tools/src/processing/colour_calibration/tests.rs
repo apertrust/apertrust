@@ -831,8 +831,8 @@ fn a_correction_pick_is_darktable_s_illuminant() {
     println!("correction: at most {worst:.2e} off darktable's x and y");
 }
 
-/// Toward a Reference with none set, or only part of one, the pick shows the area's patch
-/// and writes nothing: the picker is not ready ([`ProcessingTool::picker_ready`]).
+/// Toward a Reference with none set, or only part of one, the pick writes nothing: the
+/// picker is not ready ([`ProcessingTool::picker_ready`]).
 #[test]
 fn a_pick_toward_a_missing_reference_writes_nothing() {
     let values = ColourCalibration.defaults(&ImageContext::full(8, 8));
@@ -846,7 +846,6 @@ fn a_pick_toward_a_missing_reference_writes_nothing() {
         let picked = picked([0.3, 0.2, 0.1], &values, &settings);
         assert!(picked.writes.is_empty(), "{settings:?}");
         assert!(picked.shown.settings.is_empty());
-        assert!(picked.shown.patch.is_some());
     }
 }
 
@@ -890,7 +889,6 @@ fn the_reference_picker_hands_back_the_target_the_area_renders_at() {
     };
     let own = measure(&pipeline, area, &[]);
     assert!(own.writes.is_empty());
-    let lch = own.shown.patch.unwrap().lch;
     let numbers = |settings: &[(&str, ControlValue)]| -> Vec<f32> {
         (settings.iter())
             .map(|(_, value)| match value {
@@ -901,10 +899,17 @@ fn the_reference_picker_hands_back_the_target_the_area_renders_at() {
     };
     let ids: Vec<&str> = own.shown.settings.iter().map(|(id, _)| *id).collect();
     assert_eq!(ids, [REFERENCE_LIGHTNESS, REFERENCE_HUE, REFERENCE_CHROMA]);
-    // The patch's L, C and h, the setting's L, h and c.
-    let got = numbers(&own.shown.settings);
-    for (got, want) in got.iter().zip([lch[0], lch[2], lch[1]]) {
-        assert!((got - want).abs() < 0.1, "{got:?} {lch:?}");
+    // The area's own L, C and h, h in degrees from 0 to 360, the setting's L, h and c; a
+    // blue area's hue is a negative angle, taken from a whole turn.
+    for area in [area, [0.05, 0.1, 0.4]] {
+        let xyz = apply(&WorkingProfile::linear_rec2020().rgb_to_xyz_d50, area);
+        let lab = xyz_to_lab_d50(xyz);
+        let hue = lab[2].atan2(lab[1]).to_degrees().rem_euclid(360.0);
+        let lch = [lab[0], lab[1].hypot(lab[2]), hue];
+        let got = numbers(&measure(&pipeline, area, &[]).shown.settings);
+        for (got, want) in got.iter().zip([lch[0], lch[2], lch[1]]) {
+            assert!((got - want).abs() < 0.1, "{got:?} {lch:?}");
+        }
     }
     // The correction's light, then measured with it: the target back, the Mixer included
     // or not.
@@ -953,24 +958,12 @@ fn picked_at_lightness(
     (picked(area, values, settings), area)
 }
 
-/// The input patch: the area as sRGB, clamped, with its LCh of Lab D50, h in degrees
-/// from 0 to 360; and a picker the tool lacks picks nothing.
+/// A picker the tool lacks picks nothing.
 #[test]
-fn the_input_patch_is_the_area_in_srgb_and_lch() {
+fn a_picker_the_tool_lacks_picks_nothing() {
     let image = ImageContext::full(8, 8);
     let values = ColourCalibration.defaults(&image);
     let area = [0.3, 0.2, 0.1];
-    let patch = picked(area, &values, &[]).shown.patch.unwrap();
-    let xyz = apply(&WorkingProfile::linear_rec2020().rgb_to_xyz_d50, area);
-    let lab = xyz_to_lab_d50(xyz);
-    assert_eq!(patch.srgb, xyz_d50_to_srgb(xyz).map(|c| c.clamp(0.0, 1.0)));
-    assert_eq!(patch.lch[0], lab[0]);
-    assert!((patch.lch[1] - lab[1].hypot(lab[2])).abs() < 1e-5);
-    let hue = lab[2].atan2(lab[1]).to_degrees().rem_euclid(360.0);
-    assert!((patch.lch[2] - hue).abs() < 1e-3, "{patch:?}");
-    // A blue area's hue, a negative angle, taken from a whole turn.
-    let blue = picked([0.05, 0.1, 0.4], &values, &[]).shown.patch.unwrap();
-    assert!((180.0..360.0).contains(&blue.lch[2]), "{blue:?}");
     let none = ColourCalibration.pick(
         "spot",
         &flat(area),

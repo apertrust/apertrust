@@ -62,7 +62,6 @@ mod jobs;
 mod learn;
 mod line_row;
 mod marker;
-mod patches;
 mod photo_frame;
 mod picker;
 mod plate;
@@ -142,7 +141,6 @@ pub use jobs::{
 pub use learn::{Learn, LearnGroup, LearnLink};
 pub use line_row::{EndAction, EndItem, LineAction, LineReadout, LineRow, LineStart};
 pub use marker::{Marker, marker, set_marker};
-pub use patches::{Patch, Patches};
 pub use photo_frame::{
     CAPTION_GAP, CAPTION_HEIGHT, CaptionCentre, CaptionFit, CaptionMark, CaptionName,
     CaptionOutput, CaptionTips, Margin, PhotoCaption, PhotoFrame, Placed, middle_cut,

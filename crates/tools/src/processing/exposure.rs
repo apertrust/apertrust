@@ -62,7 +62,7 @@ use crate::definition::{
     Picker, PickerKind, ProcessingDefinition, Reset, Row, SettingRow, Slider, Space, Surface, Tab,
     ToolCursor, ToolDefinition, Track, Unit,
 };
-use crate::pick::{Patch, PickKeys, PickWarnings, Picked, Reading, Short, Shown};
+use crate::pick::{PickKeys, PickWarnings, Picked, Reading, Short, Shown};
 use crate::transfer::Transfer;
 use crate::{
     AutoAdjust, Base, ControlValue, Controls, LabelValue, Owned, ProcessingTool, Reason, Setting,
@@ -598,10 +598,9 @@ impl ProcessingTool for Exposure {
     /// darktable's `color_picker_apply`, its `_auto_set_exposure` (`exposure.c:866-965`),
     /// on the area's mean at Exposure's input, read through the pipe's input profile to
     /// XYZ D50, darktable's `matrix_in`, the profile the edit chose
-    /// ([`Reading::input_profile`]), and made grey of its lightness: the input patch and its
-    /// L, then darktable's correction toward Picker target's lightness,
-    /// `tools.exposure.picker_target` (decision 88): L 50 for Middle grey, darktable's default,
-    /// or `tools.exposure.lightness` for Lightness.
+    /// ([`Reading::input_profile`]), and made grey of its lightness: darktable's correction
+    /// toward Picker target's lightness, `tools.exposure.picker_target` (decision 88): L 50
+    /// for Middle grey, darktable's default, or `tools.exposure.lightness` for Lightness.
     ///
     /// - The exposure `−log2(Y / Y_target)`, `Y_target` the grey of the target lightness,
     ///   plus the camera's bias where Undo exposure compensation is on and less the
@@ -611,9 +610,9 @@ impl ProcessingTool for Exposure {
     ///   returns; a black at or above the new white goes 0.01 below it (`:763-779`),
     ///   written as Black level correction over the photo's own black.
     /// - darktable bounds neither: the session holds them to their ranges, and leaves out
-    ///   a target lightness of 0's, which is not finite, showing the patch still.
-    /// - **Reference:** toward `tools.exposure.reference_lightness`; with none set, the
-    ///   patch alone and nothing written, the picker not being ready
+    ///   a target lightness of 0's, which is not finite.
+    /// - **Reference:** toward `tools.exposure.reference_lightness`; with none set, nothing
+    ///   written, the picker not being ready
     ///   ([`ProcessingTool::picker_ready`]).
     ///
     /// The reference row's picker, `reference`, takes darktable's measure mode's
@@ -642,10 +641,6 @@ impl ProcessingTool for Exposure {
         let lightness = xyz_to_lab_d50(xyz)[0];
         let grey = lab_to_xyz_d50([lightness, 0.0, 0.0]);
         let mut shown = Shown {
-            patch: Some(Patch {
-                srgb: apertrust_color::xyz_d50_to_srgb(grey).map(|c| c.clamp(0.0, 1.0)),
-                lch: [lightness, 0.0, 0.0],
-            }),
             settings: Vec::new(),
             warnings: PickWarnings::default(),
             curve: None,

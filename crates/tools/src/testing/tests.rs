@@ -331,7 +331,6 @@ fn the_sample_s_pickers_write_its_controls_from_a_reading() {
     let grey = reading([0.1; 3], Some([0.09; 3]));
     let picked = pick("brightness", &grey, None, None, keys).unwrap();
     assert_eq!(picked.writes.number("brightness"), 1.5);
-    assert_eq!(picked.shown.patch.unwrap().srgb, [0.09; 3]);
     // With no output read, it has nothing to pick from.
     let input_only = reading([0.1; 3], None);
     assert_eq!(pick("brightness", &input_only, None, None, keys), None);
@@ -357,11 +356,10 @@ fn the_sample_s_pickers_write_its_controls_from_a_reading() {
     assert_eq!(spread(None, command).writes.choice("size"), 0);
     // Nothing for a reading that equals the tool's last, as RGB levels'.
     assert_eq!(pick("spread", &warm, None, Some(&warm), keys), None);
-    // Show writes nothing and shows the output's patch.
+    // Show writes nothing.
     let both = reading([0.1; 3], Some([0.2, 0.4, 0.6]));
     let shown = pick("show", &both, None, None, keys).unwrap();
     assert!(shown.writes.is_empty());
-    assert_eq!(shown.shown.patch.unwrap().srgb, [0.2, 0.4, 0.6]);
     // A picker it lacks, and a tool's provided pick, give nothing.
     assert_eq!(pick("contrast", &both, None, None, keys), None);
     let provided = Faulty.pick("show", &both, &values, &image, &[], None, None, keys);

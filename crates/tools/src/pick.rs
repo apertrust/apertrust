@@ -124,8 +124,6 @@ pub struct Picked {
 /// What the tool's panel shows of a reading.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Shown {
-    /// The input patch, where the tool shows one.
-    pub patch: Option<Patch>,
     /// The tool's settings measure mode set, as darktable's measure mode writes its target
     /// sliders; the client keeps them in its settings.
     #[serde(deserialize_with = "apertrust_base::wire::id::pairs")]
@@ -179,8 +177,9 @@ pub struct Short {
     pub black: bool,
 }
 
-/// A patch of picked colour, as Exposure and Colour calibration show the area they read.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// A patch of colour as the screen shows it, from its CIE LCh: the grey of a target's
+/// lightness, a reference's colour.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Patch {
     /// Its colour for the screen: sRGB, encoded, each channel 0 to 1.
     pub srgb: [f32; 3],
