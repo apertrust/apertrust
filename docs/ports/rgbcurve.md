@@ -110,7 +110,7 @@ flowchart TD
     Q -- no --> U[pixel unchanged]
 ```
 
-The kernel (`slang/rgbcurve.slang`) does the same with `C(v) = v < x₀ ? clamp(H(max(v, x_first)), 0, 1) : y₀ · (v/x₀)^g`, H the cubic Hermite segment v falls in: flat at the first node's y below it, clamped to [0, 1] as darktable clamps its table. The segment, the side of the last node, the norm and the mode are found first (`locate_pixel`), outside the differentiable function, which gets them as arguments.
+The kernel (`slang/rgbcurve.slang`) does the same with `C(v) = v < x₀ ? clamp(H(max(v, x_first)), 0, 1) : y₀ · (v/x₀)^g`, H the cubic Hermite segment v falls in: flat at the first node's y below it, clamped to [0, 1] as darktable clamps its table. The segment, the sides of the first and the last node, the norm and the mode are found first (`locate_pixel`), outside the differentiable function, which gets them as arguments.
 
 ## Neighbourhood and scale
 
@@ -216,14 +216,16 @@ Results, Apple M4, step 1e-3, relative error of reverse mode against central fin
 | `rgbcurve-norm` | 1.3e-5 | 4.7e-5 | 1.3e-5 | 1.3e-5 | 1.7e-7 |
 | `rgbcurve-power` | 2.0e-6 | 4.3e-6 | 2.2e-5 | 8.7e-5 | 1.4e-7 |
 
-With `--synthetic`, every slot passes at 1.2e-4 or better and forward and reverse agree within 2.5e-7, except `rgbcurve-max`'s R5 tangent at 2.8e-3. That gap is the finite differences' own. Every pixel is off by the same 6e-5, since adding ±1e-3 to a tangent near 1.5 in f32 moves it by 1e-3 ± 6e-8, and the knot's two segments pull in opposite directions, so the total nearly cancels and the relative error grows. It shrinks as the step grows (1.4e-2 at 1e-4, 2.3e-4 at 1e-2), as such an error does.
+With `--synthetic`, every slot passes at 1.2e-4 or better and forward and reverse agree within 2.5e-7, the Curves cases' too, except `rgbcurve-max`'s R5 tangent at 2.8e-3. That gap is the finite differences' own. Every pixel is off by the same 6e-5, since adding ±1e-3 to a tangent near 1.5 in f32 moves it by 1e-3 ± 6e-8, and the knot's two segments pull in opposite directions, so the total nearly cancels and the relative error grows. It shrinks as the step grows (1.4e-2 at 1e-4, 2.3e-4 at 1e-2), as such an error does.
 
 Known non-smooth spots, where finite differences straddle a kink, and what an optimiser would use instead, with `s(t) = log(1 + e^{kt}) / k` a softplus of sharpness k (around 10³ for values in [0, 1]):
 
 - **The clamp to [0, 1]** stops the derivative where a spline overshoots: `y − s(y − 1) + s(−y)` instead.
 - **Flat below the first knot** (`max(v, x_first)`): `x_first + s(v − x_first)` instead.
 - **The change to the extrapolation at the last knot** is continuous in value, not in slope: a smoothstep blend of the cubic and the power law over a band of a few table steps around the knot.
-- **A knot's x crossing pixels' values** moves them to the next segment. The curve is continuous there and only its slope with respect to x jumps, so an optimiser needs nothing smoother.
+- **A knot's x crossing pixels' values** moves them to the next segment. With the knot's tangent held, the curve's value is continuous there, and so is its derivative with respect to the knot's x, minus the tangent on both sides; only the second derivative jumps, so an optimiser needs nothing smoother.
+
+A value exactly on a knot takes the segment that starts there, and the kernel floors a value below the first knot by the point's side, found with the segment, rather than by `max(v, a.x)` against its segment's start knot: that `max` ties at every knot a value sits exactly on, and at a tie Slang's `max` gives each argument half the derivative, which would halve the derivative with respect to the knot's x of every value on it. `curves-rgb`'s R2 x, its knot at 0.6, has 739 of the sweep's channels exactly on it, 363 each at level 1 and saturation 0.4 and at level 2 and saturation 0.7: halving each one's −0.854, minus the knot's tangent, would put the total 739 × 0.427 = 315 off, a relative error of 1.6e-2. It passes at 1.8e-7.
 
 ## Results
 
