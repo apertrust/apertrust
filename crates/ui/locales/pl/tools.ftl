@@ -185,11 +185,15 @@ tool-tone_mapping-control-method-option-sigmoid-promise = Sigmoida: jedna gładk
 tool-tone_mapping-control-method-option-agx = AgX
 tool-tone_mapping-control-method-option-agx-promise = AgX: naturalne światła i kolory, domyślna (darktable: agx)
 tool-tone_mapping-tab-agx_tones = Tony
+tool-tone_mapping-tab-agx_tones-promise = Jak krzywa rozkłada światło zdjęcia: dopasowanie, kontrast, punkty bieli i czerni, zaokrąglenia, wygląd i kształt krzywej (darktable: ustawienia)
 tool-tone_mapping-tab-agx_colours = Kolory
-tool-tone_mapping-tab-sigmoid_page = Sigmoida
+tool-tone_mapping-tab-agx_colours-promise = Jak traktowane są jasne kolory: styl kolorów oraz wygaszenie i przesunięcie odcienia każdego koloru przed krzywą i po niej (darktable: barwy podstawowe)
+tool-tone_mapping-tab-sigmoid_tones = Tony
+tool-tone_mapping-tab-sigmoid_tones-promise = Jak krzywa rozkłada światło zdjęcia: jej kontrast, jej balans oraz biel i czerń ekranu (darktable: kontrast, nachylenie, luminancja ekranu)
+tool-tone_mapping-tab-sigmoid_colours = Kolory
+tool-tone_mapping-tab-sigmoid_colours-promise = Jak traktowane są jasne kolory: wyblaknięcie do bieli lub zachowanie koloru oraz wygaszenie i przesunięcie odcienia każdego koloru (darktable: przetwarzanie koloru, ochrona odcieni (hue), barwy podstawowe)
 tool-tone_mapping-collapsible-agx_look = Wygląd
 tool-tone_mapping-collapsible-agx_curve = Krzywa
-tool-tone_mapping-collapsible-agx_per_colour = Dla każdego koloru
 tool-tone_mapping-group-agx_before_curve = Przed krzywą
 tool-tone_mapping-group-agx_after_curve = Po krzywej
 # Fit to photo's line: darktable's auto tune levels, its picker setting both points.
@@ -353,9 +357,8 @@ tool-tone_mapping-control-agx_base_primaries-option-display_p3 = Display P3
 tool-tone_mapping-control-agx_base_primaries-option-adobe_rgb = Adobe RGB (kompatybilny)
 tool-tone_mapping-control-agx_base_primaries-option-srgb = sRGB
 
-# Metoda Sigmoid (decyzja 146, docs/tools/sigmoid.md): jedna strona, jej słowa to słowa AgX
+# Metoda Sigmoid (decyzja 146, docs/tools/sigmoid.md): dwie karty, jej słowa to słowa AgX
 # tam, gdzie znaczą to samo; słowo darktable z pl.po w każdej podpowiedzi.
-tool-tone_mapping-collapsible-sigmoid_per_colour = Dla każdego koloru
 tool-tone_mapping-collapsible-sigmoid_output = Wyjście
 tool-tone_mapping-control-sigmoid_contrast-label = Kontrast
 tool-tone_mapping-control-sigmoid_contrast-full = Kontrast

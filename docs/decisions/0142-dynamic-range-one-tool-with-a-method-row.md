@@ -24,7 +24,7 @@ AgX is the only tone mapper ported as a tool. Sigmoid's and filmic rgb's operati
 - **The segments are sized to their names,** the spare room shared; at the Tools panel's narrowest, 240 points, their padding tightens to 5 points, and where a translation makes the names too long for the room the row falls back to a list (planned).
 - **Spektrafilm's segment** is dimmed until its film data is downloaded, its tooltip saying so (planned with its port).
 
-**Under the Method row, the chosen method's page and nothing else.** AgX's is decision [0141](0141-agxs-page-as-redesigned-tones-and-colours.md)'s, its two tabs Tones and Colours; Sigmoid's decision [0146](0146-sigmoids-page-one-page-and-two-closed-groups.md)'s, one page with two closed groups.
+**Under the Method row, the chosen method's page and nothing else.** AgX's is decision [0141](0141-agxs-page-as-redesigned-tones-and-colours.md)'s, its two tabs Tones and Colours; Sigmoid's decision [0146](0146-sigmoids-page-tones-and-colours.md)'s, the same two tabs, so a switch of method reads the same; the tab selected stays across a switch.
 
 **How `method` is held: a control of the tool alone** ([0126](0126-controls-of-a-tool-alone-and-controls-with-no-row.md)).
 
@@ -78,7 +78,7 @@ The tool's version stays 1. Before the first release the renames, `agx` to `tone
 - **The steps,** one pull request each, a commit per piece, each reviewed before the next:
   1. This record and the docs.
   2. The tool: `tone_mapping` in place of `agx`, the Method row of one segment, `method` a control of the tool alone, AgX's ids under `agx_`, the words in the four languages, the workspaces' tool lists, `pipeline --off tone_mapping`, the frame and definition tests; then every doc that describes the built tool by its old ids (`docs/crates.md`, `docs/gui.md`, `docs/history.md`, `docs/pickers.md`, `docs/testing.md`, `docs/session-protocol.md`).
-  3. With Sigmoid, the second method: switching, the plan leaving out the methods not chosen, a tab per method and presets under method headings, built; the segments' narrow fallback planned.
+  3. With Sigmoid, the second method: switching, the plan leaving out the methods not chosen, each method's page with the two tabs Tones and Colours, and presets under method headings, built; the segments' narrow fallback planned.
   4. Planned: darktable's other tone mappers imported as the method, and the Default tone mapper setting.
   5. Planned, before the first release: the rename to Dynamic range, `dynamic_range`, its words and Find Tool…'s aliases, and every doc and id that names the tool (#1652).
 - **Unchanged:** the `agx` operation, its parameters, every golden case and every render.

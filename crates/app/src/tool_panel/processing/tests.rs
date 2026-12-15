@@ -2635,7 +2635,6 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
         tool: "tone_mapping",
         tab: 1,
     });
-    harness.state_mut().groups.insert("agx_per_colour", true);
     harness.run();
     assert!(!disabled(&harness, Role::ComboBox, "Colour style"));
     assert!(!disabled(&harness, Role::Button, "Copy from before"));

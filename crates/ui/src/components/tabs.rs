@@ -39,6 +39,8 @@ pub struct Tabs<'a> {
     disabled_tip: &'a str,
     /// The tabs that show a dot after their name, by index.
     marked: &'a [usize],
+    /// Each tab's tooltip, by index, empty for none.
+    tips: &'a [&'a str],
     /// How far the row reaches out before the content's edge (see [`Tabs::hang`]).
     hang: f32,
 }
@@ -59,6 +61,7 @@ impl<'a> Tabs<'a> {
             disabled: &[],
             disabled_tip: "",
             marked: &[],
+            tips: &[],
             hang: 0.0,
         }
     }
@@ -83,6 +86,13 @@ impl<'a> Tabs<'a> {
     /// name, as a closed group shows after its title, and "set" to screen readers.
     pub fn marked(mut self, tabs: &'a [usize]) -> Self {
         self.marked = tabs;
+        self
+    }
+
+    /// Each tab's tooltip, by index, translated, saying what the tab holds; empty, or
+    /// past the list's end, for none. A shrunk tab's tooltip says its name whole first.
+    pub fn tips(mut self, tips: &'a [&'a str]) -> Self {
+        self.tips = tips;
         self
     }
 
@@ -206,11 +216,14 @@ impl<'a> Tabs<'a> {
                 ui.ctx()
                     .accesskit_node_builder(response.id, |node| node.set_description(set.clone()));
             }
-            let response = match (enabled, elided) {
-                (true, false) => response,
-                (true, true) => response.tip(name),
-                (false, false) => response.tip(self.disabled_tip),
-                (false, true) => response.tip(format!("{name}\n{}", self.disabled_tip)),
+            let tip = self.tips.get(i).copied().filter(|tip| !tip.is_empty());
+            let response = match (enabled, elided, tip) {
+                (true, false, None) => response,
+                (true, false, Some(tip)) => response.tip(tip),
+                (true, true, None) => response.tip(name),
+                (true, true, Some(tip)) => response.tip(format!("{name}\n{tip}")),
+                (false, false, _) => response.tip(self.disabled_tip),
+                (false, true, _) => response.tip(format!("{name}\n{}", self.disabled_tip)),
             };
             if enabled && response.clicked() && !on {
                 chosen = Some(i);

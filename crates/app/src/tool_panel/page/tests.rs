@@ -95,9 +95,7 @@ fn every_collapsible_group_keeps_its_id() {
             ("metadata", "status"),
             ("tone_mapping", "agx_curve"),
             ("tone_mapping", "agx_look"),
-            ("tone_mapping", "agx_per_colour"),
             ("tone_mapping", "sigmoid_output"),
-            ("tone_mapping", "sigmoid_per_colour"),
             ("white_balance", "raw_multipliers"),
         ]
     );

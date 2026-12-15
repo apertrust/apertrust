@@ -16,17 +16,16 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Sigmoid, Tone mapping's second method (decisions 142 and 146; `docs/tools/sigmoid.md`):
-//! darktable's sigmoid as the user edits with it, on a page of Apertrust's own, one page
-//! with no tabs, each of its ids under the method's prefix, `sigmoid_`.
+//! darktable's sigmoid as the user edits with it, on a page of Apertrust's own, AgX's two
+//! tabs, each of its ids under the method's prefix, `sigmoid_`.
 //!
-//! - The read-only strip of the curve ([`Widget::SigmoidCurve`], [`strip`]), Apertrust's
-//!   own, since darktable draws no graph for sigmoid.
-//! - Contrast, Contrast balance and Bright colours, then while Bright colours is Fade to
-//!   white, darktable's per channel, Keep hues and the closed group Per colour: each
-//!   primary's fade and hue shift on AgX's painted tracks of its purity and hue
-//!   ([`Track::AgxPurity`], [`Track::AgxHue`]), where darktable paints one stop of the
-//!   colour, Restore and Base primaries.
-//! - Output, closed: Output white and Output black.
+//! - **Tones** ([`TONES`]): the read-only strip of the curve ([`Widget::SigmoidCurve`],
+//!   [`strip`]), Apertrust's own, since darktable draws no graph for sigmoid; Contrast,
+//!   Contrast balance; then Output, closed: Output white and Output black.
+//! - **Colours** ([`COLOURS`]): Bright colours, then while it is Fade to white, darktable's
+//!   per channel, Keep hues, each primary's fade and hue shift on AgX's painted tracks of
+//!   its purity and hue ([`Track::AgxPurity`], [`Track::AgxHue`]), where darktable paints
+//!   one stop of the colour, Restore and Base primaries, in no group.
 //!
 //! Each control is shown as darktable's slider shows its parameter, through the method's
 //! mapping table ([`MAPPING`]): the fades and Restore as percentages of darktable's
@@ -36,7 +35,7 @@
 //! only while its control is off it.
 //!
 //! Its parts are here, joined into Tone mapping's definition (`super::DEFINITION`): its
-//! controls after AgX's, its page a tab of its own, shown while Method holds `sigmoid`
+//! controls after AgX's, its two tabs, shown while Method holds `sigmoid`
 //! ([`super::ToneMapping`]'s `tabs`), its table the tool's mapping table, which the binding
 //! binds while Sigmoid is chosen.
 
@@ -137,7 +136,7 @@ const fn hue_shift(id: &'static str) -> Control {
     )
 }
 
-/// The controls in the page's order: darktable's hard ranges in the units its sliders
+/// The controls, darktable's hard ranges in the units its sliders
 /// show, its defaults (`dt_iop_sigmoid_params_t`).
 pub static CONTROLS: [Control; 14] = [
     number(CONTRAST, (0.1, 10.0), 1.0, 0.01, 1.5, None),
@@ -262,10 +261,8 @@ const fn hue_shift_row(control: &'static str, primary: Primary) -> Row {
     )
 }
 
-/// The one page: the strip, Contrast, Contrast balance, Bright colours, then with Fade to
-/// white Keep hues and Per colour, closed at first, as darktable's `gui_changed` shows
-/// them; then Output, closed at first.
-pub static PAGE: [Row; 6] = [
+/// Tones: the strip, Contrast, Contrast balance, then Output, closed at first.
+pub static TONES: [Row; 4] = [
     // Read-only, drawn from all the tool's values (decision 146).
     Row::Custom {
         widget: Widget::SigmoidCurve,
@@ -273,6 +270,21 @@ pub static PAGE: [Row; 6] = [
     },
     Row::Slider(Slider::new(CONTRAST).soft(0.7, 3.0).decimals(3)),
     Row::slider(CONTRAST_BALANCE),
+    // darktable's display luminance.
+    Row::Group(Group {
+        id: "sigmoid_output",
+        kind: GroupKind::Collapsible,
+        rows: &[
+            Row::soft_slider(OUTPUT_WHITE, 50.0, 100.0),
+            Row::Slider(Slider::new(OUTPUT_BLACK).soft(0.0, 1.0).decimals(4)),
+        ],
+    }),
+];
+
+/// Colours: Bright colours, first so the tab never empties, then with Fade to white Keep
+/// hues, each colour's fade and hue shift, Restore and Base primaries, as darktable's
+/// `gui_changed` shows them.
+pub static COLOURS: [Row; 2] = [
     Row::Choice {
         control: BRIGHT_COLOURS,
         style: ChoiceStyle::List,
@@ -284,36 +296,21 @@ pub static PAGE: [Row; 6] = [
         is: &[FADE_TO_WHITE],
         rows: &[
             Row::slider(KEEP_HUES),
-            Row::Group(Group {
-                id: "sigmoid_per_colour",
-                kind: GroupKind::Collapsible,
-                rows: &[
-                    fade_row("sigmoid_red_fade", Primary::Red),
-                    hue_shift_row("sigmoid_red_hue_shift", Primary::Red),
-                    fade_row("sigmoid_green_fade", Primary::Green),
-                    hue_shift_row("sigmoid_green_hue_shift", Primary::Green),
-                    fade_row("sigmoid_blue_fade", Primary::Blue),
-                    hue_shift_row("sigmoid_blue_hue_shift", Primary::Blue),
-                    Row::Slider(Slider::new(RESTORE).decimals(0)),
-                    // Last, as on AgX's Per colour.
-                    Row::Choice {
-                        control: BASE_PRIMARIES,
-                        style: ChoiceStyle::List,
-                        end: &[],
-                    },
-                ],
-            }),
+            fade_row("sigmoid_red_fade", Primary::Red),
+            hue_shift_row("sigmoid_red_hue_shift", Primary::Red),
+            fade_row("sigmoid_green_fade", Primary::Green),
+            hue_shift_row("sigmoid_green_hue_shift", Primary::Green),
+            fade_row("sigmoid_blue_fade", Primary::Blue),
+            hue_shift_row("sigmoid_blue_hue_shift", Primary::Blue),
+            Row::Slider(Slider::new(RESTORE).decimals(0)),
+            // Last, as on AgX's Colours.
+            Row::Choice {
+                control: BASE_PRIMARIES,
+                style: ChoiceStyle::List,
+                end: &[],
+            },
         ],
     },
-    // darktable's display luminance.
-    Row::Group(Group {
-        id: "sigmoid_output",
-        kind: GroupKind::Collapsible,
-        rows: &[
-            Row::soft_slider(OUTPUT_WHITE, 50.0, 100.0),
-            Row::Slider(Slider::new(OUTPUT_BLACK).soft(0.0, 1.0).decimals(4)),
-        ],
-    }),
 ];
 
 /// The curve the operation renders while the tool's controls hold `values`: of Contrast,

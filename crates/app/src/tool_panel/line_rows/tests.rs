@@ -217,7 +217,7 @@ fn copy_from_before_is_sent_as_one_change() {
     assert!(viewing.is_empty());
 }
 
-/// AgX's Colours tab in `which`, Per colour open, its changes shown as the app's mirror
+/// AgX's Colours tab in `which`, its changes shown as the app's mirror
 /// shows them.
 fn primaried(which: Builtin) -> Harness<'static, Toned> {
     let mut harness = harness()
@@ -367,9 +367,9 @@ fn match_exposure_sets_the_range_from_exposure_s_effective_exposure() {
 }
 
 /// On AgX's Tones tab, Tab meets Fit to photo's picker and no button for Match Exposure
-/// after it: the next stop is White point's.
+/// after it: the next stop is Contrast's, the first slider under the line.
 #[test]
-fn tab_meets_fit_to_photo_s_picker_then_white_point() {
+fn tab_meets_fit_to_photo_s_picker_then_contrast() {
     let mut harness = toned(Builtin::Dark);
     let mut met = Vec::new();
     for _ in 0..20 {
@@ -382,7 +382,7 @@ fn tab_meets_fit_to_photo_s_picker_then_white_point() {
         .iter()
         .position(|label| label == "Fit to photo: pick from the photo")
         .unwrap_or_else(|| panic!("{met:?}"));
-    assert!(met[at + 1].ends_with("White point"), "{met:?}");
+    assert!(met[at + 1].ends_with("contrast"), "{met:?}");
     assert!(
         !met.iter().any(|label| label == "Match Exposure"),
         "{met:?}"
