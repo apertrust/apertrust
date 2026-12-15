@@ -185,7 +185,8 @@ impl Engine {
     /// [`PhotoModeCommand::Pointer`] for the reading Adjust photo mode on (decision 139):
     /// its pointer's place at `at`, in the photo's coordinates, kept in the original
     /// image's; none as it leaves the photo, and with no photo open. View state: measured
-    /// after the turn's commands, nothing rendered or written.
+    /// after the turn's commands, nothing written, and nothing rendered but the frame that
+    /// builds the pipeline again after `FreeMemory` (`render_freed`).
     fn pointer_at(&mut self, at: Option<[f32; 2]>) -> Result<PickerEffect, SessionError> {
         self.photo_modes.pointer = match at {
             Some(at) if self.open.is_some() => Some(self.geometries()?.back(at)),

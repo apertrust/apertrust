@@ -19,7 +19,7 @@
 //! the open photo's zoomed detail goes, and its fitted pipeline is trimmed to its kernels
 //! and the raw stage's output; the frame shown stays in its display buffers.
 
-use super::Engine;
+use super::{Engine, Event};
 use crate::pipeline;
 
 impl Engine {
@@ -77,5 +77,24 @@ impl Engine {
             pipeline::mebibytes(held - kept + detail),
             pipeline::mebibytes(kept)
         );
+    }
+
+    /// With the memory freed, a reading `due` with no change to the edit, a tool's picker
+    /// turned on or moved or a reading photo mode's place moved, is measured by the frame
+    /// that builds the pipeline again from the raw stage's output it kept: that frame
+    /// rendered and sent. Whether it was.
+    pub(super) fn render_freed(&mut self, due: bool, events: &mut Vec<Event>) -> bool {
+        let freed = (self.open.as_ref()).is_some_and(|open| {
+            open.viewport.pipeline.is_none() && open.viewport.trimmed.is_some()
+        });
+        if !freed || !due {
+            return false;
+        }
+        match self.render(std::time::Instant::now(), false, events) {
+            Ok(Some(frame)) => events.push(Event::Frame(frame)),
+            Ok(None) => {}
+            Err(error) => events.push(Event::Failed(error)),
+        }
+        true
     }
 }
