@@ -524,6 +524,8 @@ pub(super) fn readout_words(page: &Page, tool: &str, def: &ReadoutDef) -> Option
         let mut args = Args::new();
         if let Some(value) = value {
             args.set("value", page.words.format_number(value, decimals, false));
+            // For a message that writes it signed, as `SIGNED($number, …)`.
+            args.set("number", value);
         }
         let [text, _] = messages::readout(tool, def.id, id);
         page.words.text_with(&text, Some(&args))

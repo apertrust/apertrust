@@ -1174,15 +1174,15 @@ tool-tone_equalizer-view-zones-promise = Pokazuje strefy na zdjęciu zamiast wyn
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: strefy
 tool-tone_equalizer-cursor-adjust_on_the_photo = Dostosuj na zdjęciu
 tool-tone_equalizer-cursor-adjust_on_the_photo-how = Wskaż ton, aby zobaczyć go na wykresie; przewijaj, aby podnieść lub obniżyć tony pod wskaźnikiem. Kliknij, aby ustalić ton, a potem ↑ ↓ podnoszą lub obniżają go. Esc kończy tryb.
-tool-tone_equalizer-readout-zone-ev = Strefa { $value } EV
+tool-tone_equalizer-readout-zone-ev = Strefa { SIGNED($number, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
 tool-tone_equalizer-readout-zone-ev-promise = Strefa pod wskaźnikiem na wykresie lub zdjęciu albo w miejscu ustalonym kliknięciem.
 tool-tone_equalizer-readout-zone-none = Strefa –
 tool-tone_equalizer-readout-zone-none-promise = Wskaż wykres albo, z włączonym „Dostosuj na zdjęciu”, zdjęcie, aby odczytać strefę.
-tool-tone_equalizer-readout-change-ev = Zmiana { $value } EV
+tool-tone_equalizer-readout-change-ev = Zmiana { SIGNED($number, minimumFractionDigits: 2, maximumFractionDigits: 2) } EV
 tool-tone_equalizer-readout-change-ev-promise = O ile pasma podnoszą lub obniżają tony w tej strefie.
 tool-tone_equalizer-readout-change-none = Zmiana –
 tool-tone_equalizer-readout-change-none-promise = Wskaż wykres albo, z włączonym „Dostosuj na zdjęciu”, zdjęcie, aby odczytać, o ile pasma zmieniają tam tony.
-tool-tone_equalizer-mark-zone = { NUMBER($zone, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
+tool-tone_equalizer-mark-zone = { SIGNED($zone, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
 tool-tone_equalizer-mark-none = –
 
 ## Balans kolorów (docs/tools/colour-balance.md): terminy z polskiego tłumaczenia
