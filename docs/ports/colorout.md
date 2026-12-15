@@ -31,7 +31,9 @@ The matrix is XYZ D50 → output RGB after working RGB → XYZ D50, both from lc
 
 ## Per pixel (`process`)
 
-`out = curve(M · in)`: for sRGB, darktable's parametric curve (2.4, 1/1.055, 0.055/1.055, 1/12.92, 0.04045) inverted, `12.92 x` up to 0.0031308 and `1.055 x^(1/2.4) − 0.055` above; negative values clip to 0, as darktable's table does. Linear profiles have no curve.
+`out = curve(M · in)`: for sRGB, darktable's parametric curve (2.4, 1/1.055, 0.055/1.055, 1/12.92, 0.04045) inverted, `12.92 x` up to 0.0031308 and `1.055 x^(1/2.4) − 0.055` above; negative values clip to 0, as darktable's table does. Linear profiles have no curve. Alpha passes through.
+
+**The live frame's gamut marks:** in the live frame's plans alone, where the session sets `ImageContext::marks_gamut`, the fourth channel is 1 where a channel of `M · in` is below 0, a colour outside the output profile's gamut, which sRGB's curve clips to 0 and a linear profile keeps, and 0 elsewhere; the colour is the same to the bit. The Viewer's out of gamut overlay reads it (`docs/gui.md`, The scopes). Its word in the parameters, after `curve`, was their padding, so an export's, a thumbnail's, a still's and the golden harness's parameters, keys and output are as they were.
 
 ## Deliberate differences
 
@@ -39,11 +41,12 @@ The matrix is XYZ D50 → output RGB after working RGB → XYZ D50, both from lc
 - **No Lab before colorout.**
 - **Only sRGB and linear Rec2020 and Rec709.**
 - **No derivatives:** colorout has no continuous parameters.
+- **The live frame's gamut marks,** which darktable's colorout does not write: darktable's gamut check (`DT_PROFILE_GAMUTCHECK`) paints those colours in the display pipe instead, checking against the softproof profile, sRGB by default, where Apertrust checks against the edit's output profile, and Apertrust's Viewer draws its overlay from the mark, the colour unchanged.
 - **The viewport's output profile is the edit's, never the display's** (decision 26, principle 2): darktable's darkroom publishes the display's profile as the pipe's, so filmic rgb and AgX's "export profile" map against the display there. Apertrust's viewport and stills keep the edit's profile, so the screen computes what the export does, and the display colour path converts from it.
 - **The output profile's XYZ D50 to RGB matrix is inverted in f64:** `xyz_d50_to_rgb` is the f64 inverse of the profile's RGB to XYZ D50, rounded to f32, where darktable inverts the f32 matrix with `mat3SSEinv` (`_colorspaces_get_matrix_from_profile`), so the two can differ in their last bits.
 
 ## Test plan
 
-- **Unit tests:** sRGB keeps white and has the curve; Rec2020's red lies outside sRGB; linear Rec2020 out is the identity; what is not ported; each ported type's `output_profile` matrices invert each other, both ways, within 4 f32 epsilons (the largest error 1.2e-7); a type without a matrix, Lab, reports sRGB's.
-- **In the engine:** every `prepare` sees colorout's profile, in the export and viewport pipes, and a plan without colorout sees `None`; changing `type` changes it (`crates/engine/tests/pipeline.rs`); every part of a tiled export, before its tiles and in a first round, sees the whole export's (`crates/engine/tests/tiles.rs`).
+- **Unit tests:** sRGB keeps white and has the curve; Rec2020's red lies outside sRGB; linear Rec2020 out is the identity; only the live frame's parameters mark the gamut, an export's keeping their bytes; each ported type's `output_profile` matrices invert each other, both ways, within 4 f32 epsilons (the largest error 1.2e-7); a type without a matrix, Lab, reports sRGB's.
+- **In the engine:** every `prepare` sees colorout's profile, in the export and viewport pipes, and a plan without colorout sees `None`; changing `type` changes it; through sRGB, the live frame marks Rec2020's primaries and a red too bright as outside, its colour the export's to the bit, while the export clips them to 0 and passes alpha through (`crates/engine/tests/pipeline.rs`); the session's live frame marks a photo's colours once its red is mixed out of gamut, and the photo's own context marks nothing (`session/tests/frames.rs`); every part of a tiled export, before its tiles and in a first round, sees the whole export's (`crates/engine/tests/tiles.rs`).
 - **Planned:** a golden check against darktable's export with an sRGB profile.

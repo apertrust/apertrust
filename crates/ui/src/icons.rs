@@ -246,7 +246,7 @@ pub enum Icon {
     /// The scopes' clipping overlays: shadows at black, highlights at white.
     ClipShadows,
     ClipHighlights,
-    /// Clipping warnings, both overlays on the photo: the Toolbar's button (decision 92).
+    /// Clipping warnings, the overlays on the photo: the Toolbar's button (decision 92).
     ClipWarnings,
     /// The window's caption buttons, where the app draws them: minimise, maximise,
     /// restore a maximised window, close, as Windows draws its own.

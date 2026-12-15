@@ -103,7 +103,7 @@ The overflow always keeps 24 points of them. On Windows the hit map's `HTCAPTION
 
 **An action may have a list of its own beside it on the Toolbar,** where its face runs the whole action and the list holds what is worth setting alone: the parts to turn on or off, or the choices of how it works. Built for Clipping warnings, Guides and Auto adjust (143).
 
-- **Clipping warnings'** face turns the highlight and the shadow overlays on or off together, pressed only while both are on, and its list turns each alone.
+- **Clipping warnings'** face turns the highlight, shadow and out of gamut overlays on or off together, pressed only while all three are on, and its list turns each alone.
 - **Guides'** face turns the guides on or off, as darktable's guides button does, and its list chooses their type: the ten guide types of darktable's reference release (`src/gui/guides.c`), one checked, Grid, Rules of thirds, Metering, Perspective, Diagonal method, Harmonious triangles, Golden sections, Golden spiral, Golden spiral sections and Golden mean (all guides); a separator; then Flip ▸, None, Horizontally, Vertically and Both, one checked, drawn disabled, saying why, while the type is one darktable never flips. Choosing a type turns the guides on. The type and the flip are the settings `guides.type` and `guides.flip`, at darktable's defaults, Rules of thirds and None. `guides` is one of the app's own actions, placeable with an icon of its own and checked while on, by default right of the cursors' well, a space before Copy edit, and not on the viewer bar; the viewer bar's Overlays list holds it too, one state (133).
 - **Auto adjust's** list holds one check item for each tool with an auto adjust (143).
 
