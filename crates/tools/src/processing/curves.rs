@@ -272,6 +272,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     options!(GREEN, GREEN_SHAPE, CHANNELS_MIDDLE_GREY),
                     options!(BLUE, BLUE_SHAPE, CHANNELS_MIDDLE_GREY),
                 ],
+                ..Group::NONE
             }),
         ],
         reset: Reset::Tool,

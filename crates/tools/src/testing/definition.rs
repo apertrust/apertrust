@@ -94,6 +94,7 @@ pub(crate) static ROWS: &[Row] = &[
                 controls: &["curve"],
             },
         ],
+        ..Group::NONE
     }),
 ];
 
@@ -191,6 +192,7 @@ pub(crate) const FINE_TUNING: Row = Row::Group(Group {
             rows: &[Row::Slider(Slider::new("radius"))],
         },
     ],
+    ..Group::NONE
 });
 
 static PAGE_TABS: &[Tab] = &[
@@ -306,6 +308,17 @@ pub(crate) fn group(id: &'static str, kind: GroupKind, rows: &[Row]) -> Row {
         id,
         kind,
         rows: Box::leak(rows.to_vec().into_boxed_slice()),
+        ..Group::NONE
+    })
+}
+
+/// A group of `kind` called `id`, holding `rows`, with `ends` at its header's end.
+pub(crate) fn group_ending(id: &'static str, kind: GroupKind, rows: &[Row], ends: &[End]) -> Row {
+    Row::Group(Group {
+        id,
+        kind,
+        rows: Box::leak(rows.to_vec().into_boxed_slice()),
+        ends: Box::leak(ends.to_vec().into_boxed_slice()),
     })
 }
 

@@ -217,6 +217,7 @@ static ROWS: [Row; 4] = [
         id: "manual_perspective",
         kind: GroupKind::Collapsible,
         rows: &MANUAL_PERSPECTIVE,
+        ..Group::NONE
     }),
 ];
 

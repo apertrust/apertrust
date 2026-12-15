@@ -65,6 +65,7 @@ const fn group(id: &'static str, rows: &'static [Row]) -> Row {
         id,
         kind: GroupKind::Collapsible,
         rows,
+        ..Group::NONE
     })
 }
 

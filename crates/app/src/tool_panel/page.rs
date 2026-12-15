@@ -726,7 +726,7 @@ fn group_row(
     changes: &mut Vec<Change>,
 ) {
     let tool = page.definition().id;
-    let Group { id, kind, rows } = *group;
+    let Group { id, kind, rows, .. } = *group;
     let title = page.title(id, kind);
     let options = kind == GroupKind::Options;
     if kind == GroupKind::Plain {

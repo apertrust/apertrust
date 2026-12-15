@@ -16,7 +16,8 @@
 
 use super::*;
 use crate::{
-    ActionEnd, ChoiceStyle, Computed, Curve, End, Face, Group, SettingRow, Slider, Track, Word,
+    ActionEnd, ButtonIcon, ChoiceStyle, ComputeEnd, Computed, Curve, End, Face, Group, SettingRow,
+    Slider, Track, Word,
 };
 
 /// A row that edits nothing, Scopes' graph.
@@ -132,6 +133,7 @@ fn a_utility_holds_settings_groups_and_custom_rows() {
                 id: "lines",
                 kind: GroupKind::Plain,
                 rows: &[GRAPH_ROW],
+                ..Group::NONE
             })],
         },
         Row::Group(Group {
@@ -141,6 +143,7 @@ fn a_utility_holds_settings_groups_and_custom_rows() {
                 widget: Widget::Scopes,
                 controls: &[],
             }],
+            ..Group::NONE
         }),
     ]);
     assert_eq!(utility.check(), Ok(()));
@@ -338,6 +341,7 @@ fn a_row_that_edits_is_refused() {
                     control: "on",
                     end: &[],
                 }],
+                ..Group::NONE
             })],
             "on",
         ),
@@ -362,6 +366,7 @@ fn its_page_is_one_untitled_tab_its_ids_once_and_its_menus_a_tool_s() {
         id: "one",
         kind: GroupKind::Plain,
         rows: &[GRAPH_ROW],
+        ..Group::NONE
     });
     let twice = with(&[ONE, ONE]);
     assert_eq!(twice.check(), Err(DefinitionError::DuplicateGroup("one")));
@@ -369,6 +374,7 @@ fn its_page_is_one_untitled_tab_its_ids_once_and_its_menus_a_tool_s() {
         id: "empty",
         kind: GroupKind::Plain,
         rows: &[],
+        ..Group::NONE
     })]);
     assert_eq!(empty.check(), Err(DefinitionError::EmptyGroup("empty")));
     let nested = with(&[Row::Group(Group {
@@ -378,7 +384,9 @@ fn its_page_is_one_untitled_tab_its_ids_once_and_its_menus_a_tool_s() {
             id: "inner",
             kind: GroupKind::Collapsible,
             rows: &[],
+            ..Group::NONE
         })],
+        ..Group::NONE
     })]);
     assert_eq!(nested.check(), Err(DefinitionError::GroupInGroup("inner")));
     let settings = with(&[Row::Setting(GRAPH), Row::Setting(GRAPH)]);
@@ -408,6 +416,7 @@ fn its_page_is_one_untitled_tab_its_ids_once_and_its_menus_a_tool_s() {
             id: "more",
             kind: GroupKind::Collapsible,
             rows: &[Row::Setting(GRAPH)],
+            ..Group::NONE
         })],
     }]);
     assert_eq!(hides_itself.check(), follows);
@@ -639,6 +648,7 @@ fn a_utility_s_facts_are_each_once_and_its_tips_its_groups() {
         id: "camera",
         kind: GroupKind::Collapsible,
         rows: &[MAKE],
+        ..Group::NONE
     });
     let mut tipped = with(&[CAMERA]);
     tipped.tips = &[("camera", "sample-camera-tip")];
@@ -669,11 +679,29 @@ fn a_utility_declares_no_options_group() {
         id: "more",
         kind: GroupKind::Options,
         rows: &[Row::Setting(GRAPH)],
+        ..Group::NONE
     })];
     assert_eq!(
         with(ROWS).check(),
         Err(DefinitionError::UtilityOptions("more"))
     );
+}
+
+/// A utility's group carries no buttons on its header, which its page never draws
+/// (decision 100).
+#[test]
+fn a_utility_s_group_carries_no_end_items() {
+    const ROWS: &[Row] = &[Row::Group(Group {
+        id: "more",
+        kind: GroupKind::Collapsible,
+        rows: &[Row::Setting(GRAPH)],
+        ends: &[End::Compute(ComputeEnd {
+            id: "fit",
+            face: Face::Icon(ButtonIcon::Straighten),
+            unported: false,
+        })],
+    })];
+    assert_eq!(with(ROWS).check(), Err(DefinitionError::GroupEnd("more")));
 }
 
 /// Its titles and the groups open at first are its page's own.
@@ -684,11 +712,13 @@ fn its_titles_and_open_groups_are_its_page_s() {
             id: "first",
             kind: GroupKind::Plain,
             rows: &[GRAPH_ROW],
+            ..Group::NONE
         }),
         Row::Group(Group {
             id: "more",
             kind: GroupKind::Collapsible,
             rows: &[Row::Setting(GRAPH)],
+            ..Group::NONE
         }),
     ];
     let mut titled = with(ROWS);
@@ -727,6 +757,7 @@ fn its_titles_and_open_groups_are_its_page_s() {
         id: "later",
         kind: GroupKind::Collapsible,
         rows: &[],
+        ..Group::NONE
     })];
     assert_eq!(with(PLACEHOLDER).check(), Ok(()));
     let mut empty = with(PLACEHOLDER);
@@ -739,11 +770,13 @@ fn its_titles_and_open_groups_are_its_page_s() {
             id: "more",
             kind: GroupKind::Plain,
             rows: &[GRAPH_ROW],
+            ..Group::NONE
         }),
         Row::Group(Group {
             id: "more",
             kind: GroupKind::Collapsible,
             rows: &[Row::Setting(GRAPH)],
+            ..Group::NONE
         }),
     ]);
     assert_eq!(shared.check(), Err(DefinitionError::DuplicateGroup("more")));

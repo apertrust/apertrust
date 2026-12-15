@@ -278,6 +278,7 @@ pub static TONES: [Row; 4] = [
             Row::soft_slider(OUTPUT_WHITE, 50.0, 100.0),
             Row::Slider(Slider::new(OUTPUT_BLACK).soft(0.0, 1.0).decimals(4)),
         ],
+        ..Group::NONE
     }),
 ];
 

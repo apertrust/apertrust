@@ -295,6 +295,7 @@ pub const EXPORT: UtilityDefinition = UtilityDefinition {
                             &ON_CONFLICT,
                         ),
                     ],
+                    ..Group::NONE
                 }),
                 Row::Group(Group {
                     id: "format_options",
@@ -338,6 +339,7 @@ pub const EXPORT: UtilityDefinition = UtilityDefinition {
                             ],
                         },
                     ],
+                    ..Group::NONE
                 }),
                 Row::Group(Group {
                     id: "global",
@@ -394,6 +396,7 @@ pub const EXPORT: UtilityDefinition = UtilityDefinition {
                         ),
                         setting("style", None, choice(&["none"], 0), &STYLE),
                     ],
+                    ..Group::NONE
                 }),
                 // Drawn disabled, closed, until metadata in exports is built.
                 Row::Group(Group {
@@ -405,6 +408,7 @@ pub const EXPORT: UtilityDefinition = UtilityDefinition {
                         ControlKind::Bool { default: false },
                         &NOTES,
                     )],
+                    ..Group::NONE
                 }),
                 custom(Widget::ExportLater),
                 custom(Widget::ExportEnd),

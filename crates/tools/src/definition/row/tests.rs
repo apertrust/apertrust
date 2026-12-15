@@ -15,9 +15,12 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    ButtonIcon, DefinitionError, End, Face, Group, GroupKind, LineStart, Row, Slider,
+    ButtonIcon, ComputeEnd, DefinitionError, End, Face, Group, GroupKind, LineStart,
+    OperationReadout, ProcessingDefinition, Row, Slider, ViewEnd,
 };
-use crate::testing::definition::{CONTRAST, action, group, line, page, page_ending, with_mode};
+use crate::testing::definition::{
+    CONTRAST, action, group, group_ending, line, page, page_ending, with_mode,
+};
 
 #[test]
 fn a_group_holds_its_rows_whatever_its_kind() {
@@ -124,6 +127,98 @@ fn an_empty_plain_group_is_refused() {
         page(with_mode(&rows)).check(),
         Err(DefinitionError::EmptyGroup("empty"))
     );
+}
+
+/// A wand: a compute at a group's header, built over the tool's readout.
+const WAND: End = End::Compute(ComputeEnd {
+    id: "fit",
+    face: Face::Icon(ButtonIcon::Straighten),
+    unported: false,
+});
+
+/// A page ending with `group`, whose tool declares the readout a built compute works from.
+fn reading(group: Row) -> ProcessingDefinition {
+    ProcessingDefinition {
+        readouts: &[OperationReadout {
+            id: "mask_histogram",
+            operation: "toneequal",
+        }],
+        ..page_ending(&[group])
+    }
+}
+
+/// A group's end items are the header's buttons, declared as a line's are: a compute among
+/// the tool's computes, its action among the tool's own actions and its words.
+#[test]
+fn a_group_s_compute_end_counts_among_the_tool_s_computes() {
+    for kind in [GroupKind::Collapsible, GroupKind::Options] {
+        let wand = group_ending("fit", kind, CONTRAST, &[WAND]);
+        assert_eq!(wand.end(), [WAND], "{kind:?}");
+        let definition = reading(wand);
+        assert_eq!(definition.check(), Ok(()), "{kind:?}");
+        assert_eq!(
+            definition.computes().collect::<Vec<_>>(),
+            ["fit"],
+            "{kind:?}"
+        );
+        assert_eq!(definition.own_actions(), [("fit", false)], "{kind:?}");
+        assert_eq!(definition.action_ids(), [("fit", false)], "{kind:?}");
+        // Its words are an action's, `tool-<tool>-action-<id>-…`, from which the app's
+        // registry makes `tool-<tool>-<id>`.
+        let words = crate::messages::of(&definition);
+        for id in [
+            "tool-page-action-fit-label",
+            "tool-page-action-fit-full",
+            "tool-page-action-fit-promise",
+        ] {
+            assert!(words.iter().any(|w| w == id), "{kind:?}: {id}: {words:?}");
+        }
+    }
+}
+
+/// A compute not ported is an action too, and is no compute the session runs.
+#[test]
+fn a_group_s_unported_compute_is_an_action_the_session_does_not_run() {
+    let End::Compute(compute) = WAND else {
+        unreachable!()
+    };
+    let wand = End::Compute(ComputeEnd {
+        unported: true,
+        ..compute
+    });
+    let definition = page_ending(&[group_ending("fit", GroupKind::Options, CONTRAST, &[wand])]);
+    assert_eq!(definition.check(), Ok(()));
+    assert_eq!(definition.computes().count(), 0);
+    assert_eq!(definition.own_actions(), [("fit", true)]);
+}
+
+/// A group's view is a view of the tool's, found as a line's is.
+#[test]
+fn a_group_s_view_end_is_one_of_the_tool_s_views() {
+    let eye = End::View(ViewEnd {
+        id: "zones",
+        operation: "toneequal",
+    });
+    let definition = page_ending(&[group_ending(
+        "fit",
+        GroupKind::Collapsible,
+        CONTRAST,
+        &[eye],
+    )]);
+    assert_eq!(definition.check(), Ok(()));
+    assert_eq!(definition.views_shown().count(), 1);
+    assert!(definition.view_shown("zones").is_some());
+}
+
+/// A group with no ends, as every group is declared with `..Group::NONE`, adds nothing.
+#[test]
+fn a_group_with_no_ends_adds_none() {
+    let plain = group("tuning", GroupKind::Collapsible, CONTRAST);
+    assert!(plain.end().is_empty());
+    assert!(Group::NONE.ends.is_empty());
+    let definition = page_ending(&[plain]);
+    assert_eq!(definition.computes().count(), 0);
+    assert!(definition.own_actions().is_empty());
 }
 
 /// What each shape of row shows: a line its control at its start and its pickers, a

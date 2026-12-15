@@ -135,6 +135,13 @@ pub enum DefinitionError {
     UtilityOptions(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the plain group {0} has no rows")]
     EmptyGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// A group's end items that cannot be there (decision 100): any on a plain group, whose
+    /// title is no button, or one on a collapsible or options group other than a compute or a
+    /// view, the only ends a group's header draws.
+    #[error(
+        "the group {0} has end items it cannot have: a compute or a view on a processing tool's collapsible or options group only"
+    )]
+    GroupEnd(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two settings are called {0}")]
     DuplicateSetting(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two actions are called {0}")]
@@ -245,7 +252,7 @@ pub enum DefinitionError {
     #[error("a line holds no end item, or a warning line no warning")]
     EmptyLine,
     #[error(
-        "the row {0} has end items not drawn there yet: a choice and a setting take none, a slider's is a picker, a warning, a mode or a view, and a view is a line's or a slider's"
+        "the row {0} has end items not drawn there yet: a choice and a setting take none, a slider's is a picker, a warning, a mode or a view, and a view is a line's, a slider's or a group's"
     )]
     EndNotDrawn(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(

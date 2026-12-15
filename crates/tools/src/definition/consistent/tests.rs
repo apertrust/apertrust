@@ -25,8 +25,8 @@ use crate::definition::{
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
-    PAGE_CONTROLS, ROWS, action, action_line, button, coordinate, group, line, page, page_ending,
-    with_mode,
+    PAGE_CONTROLS, ROWS, action, action_line, button, coordinate, group, group_ending, line, page,
+    page_ending, with_mode,
 };
 use crate::values::ControlValue;
 
@@ -401,6 +401,7 @@ fn a_mode_holds_rows_and_a_group_may_have_none_yet() {
             id: "empty",
             kind: GroupKind::Collapsible,
             rows: &[],
+            ..Group::NONE
         }),
     ];
     assert_eq!(page(with_mode(EMPTY_GROUP)).check(), Ok(()));
@@ -544,6 +545,7 @@ fn a_tool_s_settings_are_rows_of_no_control_each_once_and_whole() {
                 end: &[],
             }),
         ])),
+        ..Group::NONE
     });
     let rows = [Row::Slider(Slider::new("contrast")), checker];
     assert_eq!(page(with_mode(&rows)).check(), Ok(()));
@@ -952,6 +954,7 @@ fn a_picker_is_in_exactly_one_row_a_slider_s_end_or_a_line() {
         id: "auto_tune",
         kind: GroupKind::Plain,
         rows: &[CONTRAST],
+        ..Group::NONE
     });
     assert_eq!(
         picking(&[LEVEL], &[label, row]),
@@ -1149,6 +1152,7 @@ fn a_line_and_a_toggle_take_end_items_of_any_shape() {
                 rows: &[Row::Slider(Slider::new("radius"))],
             },
         ],
+        ..Group::NONE
     });
     let toggled = ProcessingDefinition {
         tool: ToolDefinition {
@@ -1781,6 +1785,7 @@ fn rows_follow_a_choice_setting_for_options_it_has_and_hold_no_control() {
         id: "checker",
         kind: GroupKind::Collapsible,
         rows: Box::leak(Box::new([Row::Setting(CHART), row.clone()])),
+        ..Group::NONE
     });
     let rows = [Row::Slider(Slider::new("contrast")), grouped];
     assert_eq!(page(with_mode(&rows)).check(), Ok(()));
@@ -1825,6 +1830,7 @@ fn rows_follow_a_choice_setting_for_options_it_has_and_hold_no_control() {
         id: "checker",
         kind: GroupKind::Collapsible,
         rows: Box::leak(Box::new([Row::Setting(CHART)])),
+        ..Group::NONE
     });
     let rows = [
         Row::Slider(Slider::new("contrast")),
@@ -2751,6 +2757,7 @@ const fn wheel(id: &'static str, controls: &'static [Row]) -> Row {
         id,
         kind: GroupKind::Plain,
         rows: controls,
+        ..Group::NONE
     })
 }
 
@@ -3216,6 +3223,82 @@ fn a_view_is_a_line_s_end_with_an_id_of_its_own() {
     assert_eq!(
         picking(&[], &[contrast(), twice]),
         Err(DefinitionError::DuplicateViewEnd("zones"))
+    );
+}
+
+/// A group's header draws a compute and a view alone, on a collapsible or options group: any
+/// other end, and any end on a plain group, whose title is no button, is refused. A compute
+/// takes an id of its own among the tool's actions.
+#[test]
+fn a_group_s_header_holds_a_compute_or_a_view_on_a_collapsible_or_options_group_alone() {
+    let wand = End::Compute(ComputeEnd {
+        id: "fit",
+        face: Face::Icon(ButtonIcon::Straighten),
+        unported: true,
+    });
+    let eye = End::View(ViewEnd {
+        id: "zones",
+        operation: "toneequal",
+    });
+    let mode = End::Mode(ModeEnd {
+        id: "straighten",
+        icon: ButtonIcon::Straighten,
+        unported: true,
+    });
+    for kind in [GroupKind::Collapsible, GroupKind::Options] {
+        let ends = |ends: &[End]| page_ending(&[group_ending("fit", kind, CONTRAST, ends)]);
+        assert_eq!(ends(&[wand, eye]).check(), Ok(()), "{kind:?}");
+        for end in [
+            End::Picker("level"),
+            action("rotate", Face::Text, true),
+            End::Warning("flat"),
+            mode,
+            End::Show("white_balance"),
+        ] {
+            assert_eq!(
+                ends(&[wand, end]).check(),
+                Err(DefinitionError::GroupEnd("fit")),
+                "{kind:?}: {end:?}"
+            );
+        }
+    }
+    for end in [wand, eye] {
+        let plain = page_ending(&[group_ending("fit", GroupKind::Plain, CONTRAST, &[end])]);
+        assert_eq!(
+            plain.check(),
+            Err(DefinitionError::GroupEnd("fit")),
+            "{end:?}"
+        );
+    }
+    // The id is an action's, once among the tool's actions, and snake_case.
+    let twice = group_ending("fit", GroupKind::Options, CONTRAST, &[wand, wand]);
+    assert_eq!(
+        page_ending(&[twice]).check(),
+        Err(DefinitionError::DuplicateAction("fit"))
+    );
+    let shared = group_ending("fit", GroupKind::Options, CONTRAST, &[wand]);
+    let line = line(
+        LineStart::Label("structure"),
+        None,
+        &[action("fit", Face::Text, true)],
+    );
+    assert_eq!(
+        page_ending(&[line, shared]).check(),
+        Err(DefinitionError::DuplicateAction("fit"))
+    );
+    // A built compute works from a readout its tool declares, as a line's does.
+    let built = End::Compute(ComputeEnd {
+        unported: false,
+        ..ComputeEnd {
+            id: "fit",
+            face: Face::Text,
+            unported: true,
+        }
+    });
+    let built = group_ending("fit", GroupKind::Options, CONTRAST, &[built]);
+    assert_eq!(
+        page_ending(std::slice::from_ref(&built)).check(),
+        Err(DefinitionError::EndNotBuilt("fit"))
     );
 }
 

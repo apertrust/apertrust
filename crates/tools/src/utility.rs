@@ -153,6 +153,9 @@ impl UtilityDefinition {
                     if group.kind == GroupKind::Options {
                         return Err(DefinitionError::UtilityOptions(group.id));
                     }
+                    if !group.ends.is_empty() {
+                        return Err(DefinitionError::GroupEnd(group.id));
+                    }
                     if group.kind == GroupKind::Collapsible {
                         seen.collapsible.insert(group.id);
                         if group.rows.is_empty() {
