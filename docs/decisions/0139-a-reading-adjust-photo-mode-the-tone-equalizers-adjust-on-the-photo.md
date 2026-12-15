@@ -114,7 +114,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 - **The scroll over the photo** while a mode that takes it is on:
   - The plain scroll and Shift+scroll are the mode's, Shift its coarse step, darktable's. They no longer pan.
   - Ctrl+scroll (Cmd+scroll on the Mac) and the pinch still zoom.
-  - A held, Pan and Alt with the arrows still pan.
+  - A held and Alt with the arrows still pan.
   - Over the Viewer around the photo the scroll pans as ever.
   - The fine step comes from the keys alone, since Ctrl+scroll stays the zoom.
   - Every other cursor and photo mode keeps the scroll for panning ([cursors.md](../cursors.md#on-the-photo)).
