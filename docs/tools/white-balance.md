@@ -427,7 +427,7 @@ flowchart LR
    - Files: `crates/raw/src/identity.rs`, `crates/raw/src/lib.rs`, `crates/raw/tests/corpus/expected.txt`.
    - Out of scope: the presets in the image context, the denoise crate.
 3. **The presets in the image context** (built): `apertrust_plugin::WhiteBalancePreset` and `Camera::white_balance_presets: Arc<[WhiteBalancePreset]>`, empty by default and where serde finds none, copied entry for entry by `apertrust-engine::raw::image_context`, every `Camera` built in tests given it; a test holds the copy.
-4. **The operation's fallback** (built): `apertrust_color::as_shot_multipliers` taking the camera's first preset entry, the operation's `defaults` and the tool's `as_shot_coefficients` passing it; the tool's `daylight` doc comment corrected; `docs/ports/temperature.md` exact. Tests: W13, and the operation's own.
+4. **The operation's fallback** (built): `apertrust_color::as_shot_multipliers` taking the camera's first preset entry, the operation's `defaults` and the tool's both taking it from `apertrust_color::as_shot_coefficients`; the tool's `daylight` doc comment corrected; `docs/ports/temperature.md` exact. Tests: W13, and the operation's own.
 5. **Preset rows with a photo's options** ([engine.md](../engine.md#a-photos-options)). Built.
    - Deliver in `apertrust-tools` `PresetRow::listed`, `ProcessingTool::listed` with its `Listed` entries and their labels, `light` and the provided `matching` over listed ids, an option writing some of the row's controls, and `ProcessingDefinition::check` taking a row with no options of its own where it lists; `testing::Sample` gaining listed entries, the worked example.
    - Out of scope: the session, the panel, White balance's presets.
