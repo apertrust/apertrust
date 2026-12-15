@@ -17,15 +17,15 @@
 use crate::definition::{
     ButtonIcon, DefinitionError, End, Face, Group, GroupKind, LineStart, Row, Slider,
 };
-use crate::testing::definition::{CONTRAST, action, group, line, page, with_mode};
+use crate::testing::definition::{CONTRAST, action, group, line, page, page_ending, with_mode};
 
 #[test]
 fn a_group_holds_its_rows_whatever_its_kind() {
-    for kind in [GroupKind::Plain, GroupKind::Collapsible] {
+    for kind in [GroupKind::Plain, GroupKind::Collapsible, GroupKind::Options] {
         let held = group("tuning", kind, CONTRAST);
         assert_eq!(held.rows().len(), 1, "{kind:?}");
         assert!(held.controls().is_empty(), "{kind:?}");
-        let definition = page(with_mode(std::slice::from_ref(&held)));
+        let definition = page_ending(std::slice::from_ref(&held));
         assert_eq!(definition.check(), Ok(()), "{kind:?}");
         // Its rows are listed after it, the control shown once, inside it.
         let rows: Vec<&Row> = definition.rows().collect();
@@ -54,6 +54,44 @@ fn a_collapsible_group_inside_another_is_refused() {
             "{kind:?}"
         );
     }
+}
+
+#[test]
+fn an_options_group_inside_another_group_is_refused() {
+    // As a collapsible one is, whatever the outer kind, and at any depth.
+    let inner = group("inner", GroupKind::Options, CONTRAST);
+    let mode = Row::When {
+        control: "mode",
+        is: &["bilateral"],
+        rows: Box::leak(Box::new([inner.clone()])),
+    };
+    for kind in [GroupKind::Plain, GroupKind::Collapsible, GroupKind::Options] {
+        for rows in [std::slice::from_ref(&inner), std::slice::from_ref(&mode)] {
+            let outer = group("outer", kind, rows);
+            assert_eq!(
+                page_ending(&[outer]).check(),
+                Err(DefinitionError::GroupInGroup("inner")),
+                "{kind:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_collapsible_group_inside_an_options_group_is_refused() {
+    let inner = group("inner", GroupKind::Collapsible, CONTRAST);
+    let outer = group("outer", GroupKind::Options, &[inner]);
+    assert_eq!(
+        page_ending(&[outer]).check(),
+        Err(DefinitionError::GroupInGroup("inner"))
+    );
+}
+
+#[test]
+fn a_plain_group_inside_an_options_group_is_allowed() {
+    let plain = group("target", GroupKind::Plain, CONTRAST);
+    let outer = group("details", GroupKind::Options, &[plain]);
+    assert_eq!(page_ending(&[outer]).check(), Ok(()));
 }
 
 #[test]

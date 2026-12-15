@@ -279,6 +279,20 @@ pub(crate) fn page(rows: &'static [Row]) -> ProcessingDefinition {
     }
 }
 
+/// [`page`] with its rows after the tabs moved into the first tab's, where `rows` follow
+/// them, so a tab's page ends with `rows`, as the rows of options groups are checked.
+pub(crate) fn page_ending(rows: &[Row]) -> ProcessingDefinition {
+    let mask = Row::Toggle {
+        control: "mask",
+        end: &[],
+    };
+    let mut all = vec![MODE.clone(), Row::Slider(Slider::new("detail")), mask];
+    all.extend(rows.iter().cloned());
+    let mut definition = page(Box::leak(all.into_boxed_slice()));
+    definition.tool.after = &[];
+    definition
+}
+
 /// `rows` with the mode and the rows `contrast` needs around them.
 pub(crate) fn with_mode(rows: &[Row]) -> &'static [Row] {
     let mut all = vec![MODE.clone(), Row::Slider(Slider::new("detail"))];

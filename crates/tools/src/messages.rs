@@ -90,11 +90,12 @@ pub fn collapsible(tool: &str, group: &str) -> String {
 }
 
 /// The title of the group `group` of the kind `kind` (decision 100): a plain group's
-/// ([`group`]) or a collapsible one's ([`collapsible`]).
+/// ([`group`]) or a collapsible or options one's ([`collapsible`]), so a collapsible group
+/// moved into the options renames no message.
 pub fn group_title(tool: &str, group: &str, kind: GroupKind) -> String {
     match kind {
         GroupKind::Plain => self::group(tool, group),
-        GroupKind::Collapsible => collapsible(tool, group),
+        GroupKind::Collapsible | GroupKind::Options => collapsible(tool, group),
     }
 }
 

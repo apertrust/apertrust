@@ -25,7 +25,8 @@ use crate::definition::{
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
-    PAGE_CONTROLS, ROWS, action, action_line, button, coordinate, group, line, page, with_mode,
+    PAGE_CONTROLS, ROWS, action, action_line, button, coordinate, group, line, page, page_ending,
+    with_mode,
 };
 use crate::values::ControlValue;
 
@@ -3591,4 +3592,90 @@ fn rows_follow_a_tab_of_the_strip() {
         Err(DefinitionError::TabCondition("missing"))
     );
     assert_eq!(follow("hue", &[]), Err(DefinitionError::Empty("hue")));
+}
+
+#[test]
+fn options_groups_come_last_in_their_tab() {
+    let details = group("details", GroupKind::Options, CONTRAST);
+    let ranges = group("ranges", GroupKind::Options, &[action_line!("auto")]);
+    // One, or several together, after the tab's other rows; a tab is its own page, so
+    // the second tab's closed group after the first's options is no fault.
+    assert_eq!(page_ending(std::slice::from_ref(&details)).check(), Ok(()));
+    let both = [details.clone(), ranges.clone()];
+    assert_eq!(page_ending(&both).check(), Ok(()));
+    // A row or a feature group after one is the first fault, named.
+    let main = Row::Slider(Slider::new("contrast"));
+    let before = [
+        group("details", GroupKind::Options, &[action_line!("auto")]),
+        main,
+    ];
+    assert_eq!(
+        page_ending(&before).check(),
+        Err(DefinitionError::OptionsNotLast("contrast"))
+    );
+    let feature = group("feature", GroupKind::Collapsible, CONTRAST);
+    let after = [details.clone(), feature, ranges.clone()];
+    assert_eq!(
+        page_ending(&after).check(),
+        Err(DefinitionError::OptionsNotLast("feature"))
+    );
+    // A setting is named by its own id.
+    let setting = [details.clone(), Row::Setting(CHART)];
+    assert_eq!(
+        page_ending(&setting).check(),
+        Err(DefinitionError::OptionsNotLast(CHART.id))
+    );
+    // A plain group is a row too.
+    let plain = group("plain", GroupKind::Plain, CONTRAST);
+    let after = [ranges, plain, details];
+    assert_eq!(
+        page_ending(&after).check(),
+        Err(DefinitionError::OptionsNotLast("plain"))
+    );
+}
+
+#[test]
+fn the_rows_of_a_mode_count_in_place_among_the_last_ones() {
+    let details = group("details", GroupKind::Options, &[action_line!("auto")]);
+    let mode = Row::When {
+        control: "mode",
+        is: &["bilateral"],
+        rows: CONTRAST,
+    };
+    assert_eq!(
+        page_ending(&[details, mode]).check(),
+        Err(DefinitionError::OptionsNotLast("contrast"))
+    );
+}
+
+#[test]
+fn the_rows_before_and_after_the_tabs_are_part_of_each_tab_s_page() {
+    // `page`'s `after` row, the mask toggle, follows an options group ending a tab, on
+    // that tab alone.
+    let details = group("details", GroupKind::Options, CONTRAST);
+    assert_eq!(
+        page(with_mode(std::slice::from_ref(&details))).check(),
+        Err(DefinitionError::OptionsNotLast("mask"))
+    );
+    // Options groups of the `after` rows themselves, as the Colour equalizer's, pass on
+    // every tab, a collapsible group on the other tab before them included.
+    let mut ending = page(with_mode(&[]));
+    ending.tool.after = Box::leak(Box::new([
+        Row::Toggle {
+            control: "mask",
+            end: &[],
+        },
+        group("details", GroupKind::Options, CONTRAST),
+    ]));
+    assert_eq!(ending.check(), Ok(()));
+    // Rows before the tabs come first, so an options group there is followed by the tab's.
+    let mut first = page(with_mode(&[]));
+    first.tool.before = Box::leak(Box::new([
+        group("details", GroupKind::Options, &[action_line!("auto")]),
+        Row::Slider(Slider::new("amount")),
+    ]));
+    assert_eq!(
+        first.check(),
+        Err(DefinitionError::OptionsNotLast("amount"))
+    );
 }

@@ -122,9 +122,17 @@ pub enum DefinitionError {
     #[error("two groups, or a group and a line of pickers' label, are called {0}")]
     DuplicateGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
-        "the group {0} is inside a group it cannot be in: only a plain group sits inside another group, a collapsible one"
+        "the group {0} is inside a group it cannot be in: only a plain group sits inside another group, a collapsible or options one"
     )]
     GroupInGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// A row after an options group in its tab that is no options group (decision 100),
+    /// named by its id: the first row that breaks it, a group's by its id, another row's by
+    /// the control or setting it shows, or `row`.
+    #[error("{0} follows an options group, which come last in a tab")]
+    OptionsNotLast(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// An options group in a utility, which has none yet (decision 100).
+    #[error("the options group {0} is in a utility, which declares none")]
+    UtilityOptions(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the plain group {0} has no rows")]
     EmptyGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two settings are called {0}")]
