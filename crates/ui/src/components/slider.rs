@@ -274,7 +274,7 @@ impl SliderCurve {
     /// `step` each, or on the log curve darktable's ratio of the value, `value ·
     /// (0.97^(−steps) − 1)` in f32 as `_slider_add_step` computes it, so a step up from 10
     /// moves as far in proportion as one from 1000, and a value of 0 never moves.
-    fn moved(self, value: f64, steps: f64, step: f64) -> f64 {
+    pub(crate) fn moved(self, value: f64, steps: f64, step: f64) -> f64 {
         match self {
             SliderCurve::Log10 => {
                 let ratio = 0.97f32.powf(-(steps as f32)) - 1.0;

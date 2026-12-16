@@ -57,6 +57,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::accesskit::{HasPopup, Orientation, Role};
+use egui::os::OperatingSystem;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{
     Area, Color32, Context, Event, FontFamily, FontId, Frame, Id, Key, Order, Pos2, RawInput, Rect,
@@ -66,8 +67,8 @@ use egui::{
 use super::{Answer, Entry, Item, Kind, Request, Service, Submenu, filter, grid, slider, words};
 use crate::Tip as _;
 use crate::access_key::underlined;
-use crate::components::group_label_text;
-use crate::{Icon, Mode, Theme, fonts, theme};
+use crate::components::{group_label_text, key_scale};
+use crate::{Icon, Mode, Theme, fonts, theme, translator};
 
 /// How long the pointer rests on a line before its submenu opens, or another closes.
 const PAUSE: f64 = 0.2;
@@ -399,39 +400,52 @@ fn take_keys(ctx: &Context, input: &mut RawInput) {
         with(ctx, |popups| popups.close(id, Answer::Dismissed));
         return;
     }
+    let os = ctx.os();
+    let slider = open.request.kind == Kind::Slider;
     // What a press with Alt typed stays with it, the app's, so Alt with a menu's access key
     // is read by the letter the layout typed, as ф on a Ukrainian keyboard.
     let mut after_alt = false;
     let (mine, others) = std::mem::take(&mut input.events)
         .into_iter()
         .partition::<Vec<_>, _>(|event| {
-            let ours = is_ours(event) && !(after_alt && matches!(event, Event::Text(_)));
+            let ours = if slider {
+                slider_is_ours(event, os)
+            } else {
+                is_ours(event)
+            } && !(after_alt && matches!(event, Event::Text(_)));
             after_alt =
                 matches!(event, Event::Key { pressed: true, modifiers, .. } if modifiers.alt);
             ours
         });
     input.events = others;
-    if mine.is_empty() {
+    // An app's key, which a slider popup leaves in the input, closes it, putting the value
+    // back, before the app runs it (decision 42).
+    let app_key = slider && input.events.iter().any(is_app_key);
+    if mine.is_empty() && !app_key {
         return;
     }
-    let closing = keys(&mut open, mine);
+    let mut closing = if mine.is_empty() {
+        None
+    } else {
+        keys(ctx, &mut open, mine)
+    };
+    if closing.is_none()
+        && app_key
+        && let Some(state) = &open.slider
+    {
+        closing = Some((state.cancelled(), true));
+    }
     settle(ctx, id, open, closing);
 }
 
 /// What `events`, the popup's keys, do to it, in order.
-fn keys(open: &mut Open, events: Vec<Event>) -> Option<Closing> {
+fn keys(ctx: &Context, open: &mut Open, events: Vec<Event>) -> Option<Closing> {
     open.hover = None;
     if open.request.kind == Kind::Slider {
-        let state = open.slider.as_ref()?;
-        return events.into_iter().find_map(|event| match event {
-            Event::Key {
-                key,
-                pressed: true,
-                repeat: false,
-                ..
-            } => state.key(key).map(|answer| (answer, true)),
-            _ => None,
-        });
+        return open
+            .slider
+            .as_mut()?
+            .keys(events, ctx.os(), &translator(ctx));
     }
     if open.request.kind == Kind::Dropdown {
         return dropdown_keys(open, events);
@@ -639,6 +653,36 @@ fn is_ours(event: &Event) -> bool {
         Event::Text(_) => true,
         _ => false,
     }
+}
+
+/// Whether a slider popup takes `event` (`docs/gui.md`, The slider popup): text and
+/// pastes, and a key but the F-keys with no Ctrl, Cmd or Alt; the arrows with Shift or the
+/// finer modifier (Ctrl, Option on the Mac) too, and Page Up and Down, Home and End but
+/// with Ctrl or Cmd, which stay the app's.
+fn slider_is_ours(event: &Event, os: OperatingSystem) -> bool {
+    match event {
+        Event::Key {
+            key,
+            pressed: true,
+            modifiers,
+            ..
+        } => match key {
+            Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight => {
+                key_scale(os, *modifiers).is_some()
+            }
+            Key::PageUp | Key::PageDown | Key::Home | Key::End => {
+                key_scale(os, *modifiers).is_some() && !(modifiers.command || modifiers.ctrl)
+            }
+            _ => is_ours(event),
+        },
+        Event::Text(_) | Event::Paste(_) => true,
+        _ => false,
+    }
+}
+
+/// Whether `event`, left in the input by a slider popup, is a key press the app acts on.
+fn is_app_key(event: &Event) -> bool {
+    matches!(event, Event::Key { pressed: true, .. })
 }
 
 /// F1 to F35.

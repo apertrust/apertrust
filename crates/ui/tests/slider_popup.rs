@@ -23,7 +23,7 @@ use apertrust_ui::components::{SliderAction, SliderRow};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme, Tip as _};
 use egui::accesskit::Role;
-use egui::{Event, Modifiers, PointerButton, Pos2, pos2, vec2};
+use egui::{Event, Key, Modifiers, PointerButton, Pos2, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
@@ -33,21 +33,36 @@ struct Exposure {
     /// Where the row begins.
     row: Pos2,
     actions: Vec<SliderAction>,
+    /// The unit's message, if the row has one.
+    unit: Option<&'static str>,
+    /// How many times a Z was pressed that the popup left to the app.
+    z_pressed: usize,
 }
 
 fn exposure() -> Harness<'static, Exposure> {
+    exposure_in(Locale::EnGb, None)
+}
+
+fn exposure_in(locale: Locale, unit: Option<&'static str>) -> Harness<'static, Exposure> {
     let mut harness = harness()
         .with_size(vec2(400.0, 300.0))
-        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .with_context_setup(move |ctx| {
+            apertrust_ui::install(ctx, Theme::default());
+            apertrust_ui::set_locale(ctx, locale);
+        })
         .build_ui_state(
             |ui, state: &mut Exposure| {
                 ui.add_space(100.0);
                 ui.set_max_width(160.0);
                 state.row = ui.cursor().min;
-                let action = SliderRow::new("Exposure", state.value, -4.0..=4.0)
+                state.z_pressed += usize::from(ui.input(|i| i.key_pressed(Key::Z)));
+                let mut row = SliderRow::new("Exposure", state.value, -4.0..=4.0)
                     .step(0.01)
-                    .decimals(2)
-                    .show(ui);
+                    .decimals(2);
+                if let Some(unit) = state.unit {
+                    row = row.unit(unit);
+                }
+                let action = row.show(ui);
                 if let Some(action) = action {
                     match action {
                         SliderAction::Set { value, .. } | SliderAction::Cancel { value } => {
@@ -64,6 +79,8 @@ fn exposure() -> Harness<'static, Exposure> {
                 value: 1.0,
                 row: Pos2::ZERO,
                 actions: Vec::new(),
+                unit,
+                z_pressed: 0,
             },
         );
     harness.run();
@@ -390,6 +407,11 @@ fn a_disabled_row_opens_nothing() {
 /// The popup open over `value` of Exposure, the pointer on its track, `row_y` points down
 /// the window, in the theme `which` and the language `locale`.
 fn photograph(which: Builtin, locale: Locale, row_y: f32, name: &str) {
+    photograph_typed(which, locale, row_y, name, "");
+}
+
+/// The popup with `typed` typed into it: the number large, the cursor after it.
+fn photograph_typed(which: Builtin, locale: Locale, row_y: f32, name: &str, typed: &str) {
     let mut harness = harness()
         .with_size(vec2(320.0, 300.0))
         .with_context_setup(move |ctx| {
@@ -423,6 +445,10 @@ fn photograph(which: Builtin, locale: Locale, row_y: f32, name: &str) {
     harness.run();
     harness.hover_at(at + vec2(30.0, 40.0));
     harness.run();
+    if !typed.is_empty() {
+        harness.event(Event::Text(typed.to_owned()));
+        harness.run();
+    }
     harness.snapshot(name);
 }
 
@@ -439,6 +465,28 @@ fn the_popup_in_the_light_theme() {
 #[test]
 fn the_popup_in_the_pseudo_locale() {
     photograph(Builtin::Dark, Locale::Pseudo, 60.0, "slider-popup-pseudo");
+}
+
+#[test]
+fn a_number_typed_is_drawn_large_with_the_cursor_after_it() {
+    photograph_typed(
+        Builtin::Dark,
+        Locale::EnGb,
+        60.0,
+        "slider-popup-typing-dark",
+        "-1.25",
+    );
+}
+
+#[test]
+fn a_number_typed_in_the_pseudo_locale() {
+    photograph_typed(
+        Builtin::Dark,
+        Locale::Pseudo,
+        60.0,
+        "slider-popup-typing-pseudo",
+        "0.5",
+    );
 }
 
 /// A row near the window's bottom: the popup moves up to stay whole.
@@ -523,4 +571,241 @@ fn while_the_popup_is_open_no_control_outside_it_shows_a_tooltip() {
     assert!(!open(&harness), "the popup closes");
     hover(&mut harness);
     assert!(tip_shown(&harness), "once the popup closes");
+}
+
+/// A key pressed and let go in one frame, with `modifiers` held.
+fn press(harness: &mut Harness<'_, Exposure>, key: Key, modifiers: Modifiers) {
+    for pressed in [true, false] {
+        harness.event(Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers,
+        });
+    }
+    harness.run();
+}
+
+/// Types `text` as the keyboard does.
+fn type_text(harness: &mut Harness<'_, Exposure>, text: &str) {
+    harness.event(Event::Text(text.to_owned()));
+    harness.run();
+}
+
+fn last(harness: &Harness<'_, Exposure>) -> Option<SliderAction> {
+    harness.state().actions.last().cloned()
+}
+
+#[test]
+fn the_arrows_step_live_with_shift_ten_and_ctrl_a_tenth() {
+    let mut harness = exposure();
+    open(&mut harness);
+    press(&mut harness, Key::ArrowUp, Modifiers::NONE);
+    assert_eq!(harness.state().value, 1.01);
+    assert!(matches!(
+        last(&harness),
+        Some(SliderAction::Set { done: false, .. })
+    ));
+    press(&mut harness, Key::ArrowRight, Modifiers::SHIFT);
+    assert!((harness.state().value - 1.11).abs() < 1e-9);
+    press(&mut harness, Key::ArrowDown, Modifiers::NONE);
+    press(&mut harness, Key::ArrowLeft, Modifiers::NONE);
+    assert!((harness.state().value - 1.09).abs() < 1e-9);
+    // A tenth of the step is under the last decimal shown, so it moves that far.
+    press(&mut harness, Key::ArrowUp, Modifiers::CTRL);
+    assert!((harness.state().value - 1.10).abs() < 1e-9);
+    assert!(is_open(&harness));
+}
+
+#[test]
+fn page_up_and_down_step_and_home_and_end_reach_the_span_s_ends() {
+    let mut harness = exposure();
+    open(&mut harness);
+    press(&mut harness, Key::PageUp, Modifiers::NONE);
+    assert_eq!(harness.state().value, 1.01);
+    press(&mut harness, Key::PageDown, Modifiers::NONE);
+    press(&mut harness, Key::PageDown, Modifiers::NONE);
+    assert!((harness.state().value - 0.99).abs() < 1e-9);
+    press(&mut harness, Key::Home, Modifiers::NONE);
+    assert_eq!(harness.state().value, -4.0);
+    press(&mut harness, Key::End, Modifiers::NONE);
+    assert_eq!(harness.state().value, 4.0);
+    // Held to the span: one more step up goes nowhere.
+    press(&mut harness, Key::ArrowUp, Modifiers::NONE);
+    assert_eq!(harness.state().value, 4.0);
+}
+
+/// Types `text`, presses Enter, and says what the row's value is and whether it closed.
+fn typed_then_enter(locale: Locale, text: &str) -> (f64, bool) {
+    let mut harness = exposure_in(locale, None);
+    open(&mut harness);
+    type_text(&mut harness, text);
+    press(&mut harness, Key::Enter, Modifiers::NONE);
+    (harness.state().value, !is_open(&harness))
+}
+
+#[test]
+fn typing_takes_a_number_only() {
+    // Letters, a second separator and a minus past the start are dropped as typed.
+    assert_eq!(typed_then_enter(Locale::EnGb, "a1b.5.-"), (1.5, true));
+    assert_eq!(typed_then_enter(Locale::EnGb, "2-"), (2.0, true));
+    assert_eq!(typed_then_enter(Locale::EnGb, "\u{2212}2"), (-2.0, true));
+    // A comma is a separator in Ukrainian and Polish, and nothing in English.
+    assert_eq!(typed_then_enter(Locale::Uk, "0,2"), (0.2, true));
+    assert_eq!(typed_then_enter(Locale::Pl, "0,2"), (0.2, true));
+    assert_eq!(typed_then_enter(Locale::EnGb, "0,2"), (2.0, true));
+}
+
+#[test]
+fn enter_sets_the_typed_number_rounded_and_clamped() {
+    let mut harness = exposure();
+    open(&mut harness);
+    type_text(&mut harness, "1.239");
+    press(&mut harness, Key::Enter, Modifiers::NONE);
+    assert!(!is_open(&harness));
+    assert_eq!(harness.state().value, 1.24);
+    assert!(matches!(
+        last(&harness),
+        Some(SliderAction::Set { done: true, .. })
+    ));
+    assert_eq!(typed_then_enter(Locale::EnGb, "99"), (4.0, true));
+    assert_eq!(typed_then_enter(Locale::EnGb, "-99"), (-4.0, true));
+    // Never -0.
+    let (zero, _) = typed_then_enter(Locale::EnGb, "-0");
+    assert!(zero == 0.0 && zero.is_sign_positive(), "{zero:?}");
+}
+
+#[test]
+fn enter_with_no_digit_keeps_the_current_value() {
+    for text in ["", "-", ".", "-."] {
+        let mut harness = exposure();
+        open(&mut harness);
+        type_text(&mut harness, text);
+        press(&mut harness, Key::Enter, Modifiers::NONE);
+        assert!(!is_open(&harness), "{text:?}");
+        assert_eq!(harness.state().value, 1.0, "{text:?}");
+        assert!(harness.state().actions.is_empty(), "{text:?}");
+    }
+    // After a step, it keeps that one.
+    let mut harness = exposure();
+    open(&mut harness);
+    press(&mut harness, Key::ArrowUp, Modifiers::NONE);
+    type_text(&mut harness, "-");
+    press(&mut harness, Key::Enter, Modifiers::NONE);
+    assert!(!is_open(&harness));
+    assert_eq!(harness.state().value, 1.01);
+    assert!(matches!(
+        last(&harness),
+        Some(SliderAction::Set { done: true, .. })
+    ));
+}
+
+#[test]
+fn backspace_and_delete_remove_the_last_character() {
+    let mut harness = exposure();
+    open(&mut harness);
+    type_text(&mut harness, "12");
+    press(&mut harness, Key::Backspace, Modifiers::NONE);
+    press(&mut harness, Key::Delete, Modifiers::NONE);
+    // Nothing is left of "12": what follows is the whole number.
+    type_text(&mut harness, "3");
+    press(&mut harness, Key::Enter, Modifiers::NONE);
+    assert_eq!(harness.state().value, 3.0);
+}
+
+#[test]
+fn tab_does_nothing() {
+    let mut harness = exposure();
+    open(&mut harness);
+    press(&mut harness, Key::Tab, Modifiers::NONE);
+    press(&mut harness, Key::Tab, Modifiers::SHIFT);
+    assert!(is_open(&harness));
+    assert_eq!(harness.state().value, 1.0);
+    assert!(harness.state().actions.is_empty());
+}
+
+#[test]
+fn paste_takes_a_number_whole_or_nothing() {
+    let paste = |harness: &mut Harness<'_, Exposure>, text: &str| {
+        harness.event(Event::Paste(text.to_owned()));
+        harness.run();
+    };
+    // "-0,25" in English has a comma no number takes: nothing of it is typed.
+    let mut harness = exposure();
+    open(&mut harness);
+    paste(&mut harness, "\u{2212}0,25");
+    press(&mut harness, Key::Enter, Modifiers::NONE);
+    assert_eq!(harness.state().value, 1.0);
+    // The spaces round a number are not part of it.
+    let mut harness = exposure();
+    open(&mut harness);
+    paste(&mut harness, " 2.5 ");
+    press(&mut harness, Key::Enter, Modifiers::NONE);
+    assert_eq!(harness.state().value, 2.5);
+    // Added after what is typed only where all of it is taken there.
+    let mut harness = exposure();
+    open(&mut harness);
+    type_text(&mut harness, "2");
+    paste(&mut harness, "-1");
+    press(&mut harness, Key::Enter, Modifiers::NONE);
+    assert_eq!(harness.state().value, 2.0);
+    // In Polish the comma is the separator.
+    let mut harness = exposure_in(Locale::Pl, None);
+    open(&mut harness);
+    paste(&mut harness, "\u{2212}0,25");
+    press(&mut harness, Key::Enter, Modifiers::NONE);
+    assert_eq!(harness.state().value, -0.25);
+}
+
+#[test]
+fn an_app_key_closes_it_putting_the_value_back_then_runs() {
+    let mut harness = exposure();
+    open(&mut harness);
+    press(&mut harness, Key::ArrowUp, Modifiers::NONE);
+    assert_eq!(harness.state().value, 1.01);
+    press(&mut harness, Key::Z, Modifiers::CTRL);
+    assert!(!is_open(&harness));
+    assert_eq!(harness.state().value, 1.0);
+    assert!(matches!(last(&harness), Some(SliderAction::Cancel { .. })));
+    // The key was not eaten: the app, here the row's frame, still saw it, once.
+    assert_eq!(harness.state().z_pressed, 1);
+    // An F-key, and Alt with an arrow, are the app's too.
+    for (key, modifiers) in [(Key::F5, Modifiers::NONE), (Key::ArrowUp, Modifiers::ALT)] {
+        let mut harness = exposure();
+        open(&mut harness);
+        press(&mut harness, key, modifiers);
+        assert!(!is_open(&harness), "{key:?}");
+        assert_eq!(harness.state().value, 1.0, "{key:?}");
+    }
+}
+
+#[test]
+fn screen_readers_hear_a_spin_button_with_its_range_and_keys() {
+    let mut harness = exposure_in(Locale::EnGb, Some("unit-ev-value"));
+    open(&mut harness);
+    let spin = harness.get_by_role_and_label(Role::SpinButton, "Exposure, in EV");
+    let node = spin.accesskit_node();
+    assert_eq!(node.numeric_value(), Some(1.0));
+    assert_eq!(node.min_numeric_value(), Some(-4.0));
+    assert_eq!(node.max_numeric_value(), Some(4.0));
+    assert_eq!(node.value().as_deref(), Some("+1.00 EV"));
+    let keys = node.description().expect("the keys are described");
+    assert!(keys.contains("Type a value") && keys.contains("Esc puts it back"));
+    // Without a unit, the control's name alone.
+    let mut harness = exposure();
+    open(&mut harness);
+    harness.get_by_role_and_label(Role::SpinButton, "Exposure");
+}
+
+#[test]
+fn each_step_is_announced_politely() {
+    let mut harness = exposure();
+    open(&mut harness);
+    assert!(harness.query_by_role(Role::Label).is_none());
+    for heard in ["+1.01", "+1.02"] {
+        press(&mut harness, Key::ArrowUp, Modifiers::NONE);
+        let node = harness.get_by_role_and_label(Role::Label, heard);
+        assert_eq!(node.accesskit_node().live(), egui::accesskit::Live::Polite);
+    }
 }

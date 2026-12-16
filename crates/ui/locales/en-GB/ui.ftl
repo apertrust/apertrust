@@ -504,6 +504,10 @@ slider-before-match = Before Match: { $value }
 # the Mac the key is Return, as its keyboard names it.
 slider-value-tip = Click the value to type one. Right-click, or press Enter on the slider, to fine-tune.
 slider-value-tip-mac = Click the value to type one. Right-click, or press Return on the slider, to fine-tune.
+# The slider popup's description for screen readers: its keys; on the Mac Option is the
+# finer modifier and Return the key that sets.
+slider-popup-keys = Move the pointer down for finer steps. Type a value. The arrows step, with Shift ten steps and Ctrl a tenth. Enter sets it, Esc puts it back.
+slider-popup-keys-mac = Move the pointer down for finer steps. Type a value. The arrows step, with Shift ten steps and Option a tenth. Return sets it, Esc puts it back.
 
 ## Themes
 

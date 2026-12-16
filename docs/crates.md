@@ -1424,7 +1424,7 @@ In `crates/ui/src/components`. Each reports its role, full name and value to Acc
 
 From decision 42 ([docs/gui.md](gui.md), Slider values and choices):
 
-- darktable's fine-control popup as the popup service's `Kind::Slider`, drawn on every platform, opened by Enter, a right-click, Shift+F10 or the Menu key, with `SliderAction::Cancel` on its cancel;
+- darktable's fine-control popup as the popup service's `Kind::Slider`, drawn on every platform, opened by Enter, a right-click, Shift+F10 or the Menu key, with `SliderAction::Cancel` on its cancel, its keys the service plugin's (the arrows, Page Up and Down, Home and End, a typed or pasted number, Enter and Esc; an app key closes it), and a spin button with a polite live region for screen readers;
 - `Choice`'s list as the service's dropdown, with darktable's type-to-filter.
 
 From decision 79 ([pickers.md](pickers.md)): the Colour picker's rows (79.16) and stored samples' marks.

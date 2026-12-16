@@ -389,6 +389,8 @@ field-value-in = { $control }, w { $unit }
 slider-before-match = Przed Dopasowaniem: { $value }
 slider-value-tip = Kliknij wartość, aby ją wpisać. Kliknij prawym przyciskiem lub naciśnij Enter na suwaku, aby dostroić.
 slider-value-tip-mac = Kliknij wartość, aby ją wpisać. Kliknij prawym przyciskiem lub naciśnij Return na suwaku, aby dostroić.
+slider-popup-keys = Przesuń wskaźnik w dół, aby uzyskać drobniejsze kroki. Wpisz wartość. Strzałki zmieniają wartość o krok, z Shift o dziesięć kroków, a z Ctrl o jedną dziesiątą. Enter ustawia wartość, Esc przywraca poprzednią.
+slider-popup-keys-mac = Przesuń wskaźnik w dół, aby uzyskać drobniejsze kroki. Wpisz wartość. Strzałki zmieniają wartość o krok, z Shift o dziesięć kroków, a z Option o jedną dziesiątą. Return ustawia wartość, Esc przywraca poprzednią.
 
 ## Motywy
 
