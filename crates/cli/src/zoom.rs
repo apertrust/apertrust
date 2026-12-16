@@ -31,7 +31,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use apertrust_engine::gpu::GpuContext;
-use apertrust_engine::session::{Command, Event, Frame, Session, SessionError, View, ViewScale};
+use apertrust_engine::session::{
+    Command, Event, Frame, Session, SessionError, Values, View, ViewScale,
+};
 use apertrust_engine::settings as engine;
 use apertrust_engine::sidecar;
 use apertrust_export::{Format, png};
@@ -130,6 +132,40 @@ impl Drag {
     }
 }
 
+/// Where the frames that answer a command must render, as the view says.
+#[derive(Clone, Copy)]
+enum Zoomed {
+    /// The scale the detail renders at, worked out once from the fitted extent, `None`
+    /// where the view stays at Fit: for a command that leaves the extent as it is.
+    At(Option<f64>),
+    /// Worked out from each frame's own extent, as a geometry drag moves it, so a drag that
+    /// crosses Fit expects the fitted frame, or the detail, from where it does.
+    Of { bounds: (u32, u32), view: View },
+}
+
+impl Zoomed {
+    /// The scale `frame` must render at where it answers a zoomed view: `None` where the
+    /// view stays at Fit.
+    fn render(self, frame: &Frame) -> Option<f64> {
+        match self {
+            Zoomed::At(render) => render,
+            Zoomed::Of { bounds, view } => render_at(frame.place.extent, bounds, &view),
+        }
+    }
+}
+
+/// The scale the detail renders `view` of the photo whose output image is `extent` at,
+/// `None` where the view stays at Fit.
+fn render_at(extent: [u32; 2], bounds: (u32, u32), view: &View) -> Option<f64> {
+    apertrust_engine::view::zoomed(extent, bounds, view).map(|zoomed| zoomed.render)
+}
+
+impl From<Option<f64>> for Zoomed {
+    fn from(render: Option<f64>) -> Zoomed {
+        Zoomed::At(render)
+    }
+}
+
 /// The session, as this harness drives it.
 struct Client {
     session: Session,
@@ -176,21 +212,13 @@ impl Client {
                     for tool in &values.tools {
                         self.enabled.insert(tool.tool.to_string(), tool.enabled);
                     }
-                    let control = (values.tools.iter())
-                        .filter(|tool| tool.tool == EXPOSURE.0)
-                        .flat_map(|tool| &tool.controls)
-                        .find(|control| control.control == EXPOSURE.1);
-                    if let Some(ControlValue::Number(ev)) = control.map(|c| &c.value) {
-                        self.exposure = Some(*ev);
+                    if let Some(ev) = number(&values, EXPOSURE.0, EXPOSURE.1) {
+                        self.exposure = Some(ev);
                     }
-                    if let Some((tool, name, value)) = &mut self.dragged {
-                        let control = (values.tools.iter())
-                            .filter(|state| state.tool == tool.as_str())
-                            .flat_map(|state| &state.controls)
-                            .find(|control| control.control == name.as_str());
-                        if let Some(ControlValue::Number(number)) = control.map(|c| &c.value) {
-                            *value = Some(*number);
-                        }
+                    if let Some((tool, name, value)) = &mut self.dragged
+                        && let Some(current) = number(&values, tool, name)
+                    {
+                        *value = Some(current);
                     }
                 }
                 Event::Failed(SessionError::Stopped) => bail!("the engine stopped"),
@@ -221,24 +249,25 @@ impl Client {
 
     /// [`Self::answered`] for a command that renders: an error where its turn published no
     /// frame.
-    fn answers(&mut self, sent: u64, zoomed: Option<f64>) -> Result<(Frame, Option<Frame>)> {
+    fn answers(&mut self, sent: u64, zoomed: impl Into<Zoomed>) -> Result<(Frame, Option<Frame>)> {
         self.answered(sent, zoomed)?
             .context("no frame: the command left the photo as shown")
     }
 
     /// The frames that answer the command numbered `sent`, among those arrived since
     /// [`Self::frames`] was last emptied, waiting two minutes at most: the first to include
-    /// it, and zoomed, the detail rendering at `zoomed`, where that one is the detail's
-    /// alone, the fitted frame that follows it, its overview; none follows a fitted frame
-    /// standing in for a pending detail (decision 99). `None` where its turn told its values
-    /// and published no frame, its plan the one shown, as a tool turned on at its defaults
-    /// may leave it. An error where the frame stayed at Fit, the detail unable to render the
-    /// edit, which no later frame changes.
+    /// it, and zoomed, the detail rendering at the scale `zoomed` gives for that frame,
+    /// where that one is the detail's alone, the fitted frame that follows it, its
+    /// overview; none follows a fitted frame standing in for a pending detail (decision
+    /// 99). `None` where its turn told its values and published no frame, its plan the one
+    /// shown, as a tool turned on at its defaults may leave it. An error where the frame
+    /// stayed at Fit, the detail unable to render the edit, which no later frame changes.
     fn answered(
         &mut self,
         sent: u64,
-        zoomed: Option<f64>,
+        zoomed: impl Into<Zoomed>,
     ) -> Result<Option<(Frame, Option<Frame>)>> {
+        let zoomed = zoomed.into();
         let deadline = Instant::now() + Duration::from_secs(120);
         // Whether the values that include `sent` came with no frame after the last look:
         // a turn's frame follows its values, so one more look takes it in where its events
@@ -247,13 +276,14 @@ impl Client {
         loop {
             let mut answering = (self.frames.iter()).filter(|(frame, _)| frame.through >= sent);
             if let Some((first, _)) = answering.next() {
-                if zoomed.is_some_and(|render| render != first.place.scale) && !first.detail_pending
+                let render = zoomed.render(first);
+                if render.is_some_and(|render| render != first.place.scale) && !first.detail_pending
                 {
                     bail!(
                         "the frame stayed at Fit: the zoomed view cannot render the edit (-d pipe says why)"
                     );
                 }
-                if zoomed.is_none() || first.overview.is_some() || first.detail_pending {
+                if render.is_none() || first.overview.is_some() || first.detail_pending {
                     return Ok(Some((first.clone(), None)));
                 }
                 if let Some((fitted, _)) = answering.find(|(frame, _)| frame.overview.is_some()) {
@@ -303,6 +333,26 @@ impl Client {
             done,
         })
     }
+}
+
+/// The value of `tool`'s number control `control` in `values`, `None` where the session
+/// reports no such control or it is no number.
+fn number(values: &Values, tool: &str, control: &str) -> Option<f32> {
+    let control = (values.tools.iter())
+        .filter(|state| state.tool == tool)
+        .flat_map(|state| &state.controls)
+        .find(|state| state.control == control)?;
+    match control.value {
+        ControlValue::Number(number) => Some(number),
+        _ => None,
+    }
+}
+
+/// Whether the drag already starts as the session shows it: its tool reported on and its
+/// control reported at `from`. A tool that is off holds `from` without rendering it, and
+/// the first timed step would turn it on.
+fn starts_at_from(on: bool, value: Option<f32>, from: f32) -> bool {
+    on && value == Some(from)
 }
 
 /// The GPU time of `frame`'s render, its passes' times added up, in milliseconds: where
@@ -546,8 +596,8 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         }
         Some(_) | None => saved,
     };
-    // The drag's start, its control at FROM, untimed, where the saved edit has it
-    // elsewhere: its frame the fitted one from then on, as FROM may move the extent.
+    // The drag's start, its control at FROM and its tool on, untimed, where the saved edit
+    // has it otherwise: its frame the fitted one from then on, as FROM may move the extent.
     if let Some(drag) = &options.drag {
         if client.view_only {
             bail!(
@@ -555,7 +605,8 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
             );
         }
         let saved = client.dragged.as_ref().and_then(|(.., value)| *value);
-        if saved != Some(drag.change.from) {
+        let on = client.enabled.get(&drag.tool).copied().unwrap_or(false);
+        if !starts_at_from(on, saved, drag.change.from) {
             let sent = client.set((&drag.tool, &drag.control), drag.change.from, true);
             (fitted, _) = client.frame(sent)?;
         }
@@ -612,8 +663,7 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
 
     // The scale the detail renders at in the view the pans and the pinch left, zoomed past
     // Fit.
-    let render = apertrust_engine::view::zoomed(fitted.place.extent, options.bounds, &left)
-        .map(|zoomed| zoomed.render);
+    let render = render_at(fitted.place.extent, options.bounds, &left);
 
     // --toggle's tool on, untimed, before the changes, which then run its rounds.
     let toggle = options.toggle.as_deref().filter(|_| !client.view_only);
@@ -644,6 +694,17 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     if client.view_only && options.changes > 0 {
         println!("No changes timed: the photo is open for viewing only.");
     }
+    // A drag moves the extent, so each frame says what it must render at; Exposure's
+    // changes leave it as it is.
+    let expected = match &options.drag {
+        Some(_) => Zoomed::Of {
+            bounds: options.bounds,
+            view: left,
+        },
+        None => Zoomed::At(render),
+    };
+    // Whether the latest step's frame is a zoomed one, to say where a drag crosses Fit.
+    let mut shown_zoomed = render.is_some();
     for change in 1..=changes {
         let ev = base + if change % 2 == 1 { step } else { 0.0 };
         client.frames.clear();
@@ -655,8 +716,21 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
             ),
             None => client.set(EXPOSURE, ev, options.done),
         };
-        let (frame, fitted) = client.answers(last, render)?;
+        let (frame, fitted) = client.answers(last, expected)?;
         (dragged, pending) = (ev, frame.detail_pending);
+        if options.drag.is_some() && expected.render(&frame).is_some() != shown_zoomed {
+            shown_zoomed = !shown_zoomed;
+            let line = format!(
+                "zoom: change {change}: the drag crosses Fit: the view now shows {}",
+                if shown_zoomed {
+                    "a zoomed frame"
+                } else {
+                    "the fitted frame"
+                }
+            );
+            tracing::debug!(target: "perf", "{line}");
+            println!("{line}");
+        }
         let after = match &fitted {
             Some(fitted) => format!(
                 "; the fitted frame after it {:.2} ms to it, GPU {:.2} ms",
@@ -712,7 +786,7 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     if let Some(drag) = options.drag.as_ref().filter(|_| changes > 0) {
         client.frames.clear();
         last = client.set((&drag.tool, &drag.control), drag.change.to, true);
-        let line = match client.answered(last, render)? {
+        let line = match client.answered(last, expected)? {
             Some((frame, fitted)) => {
                 let after = fitted.map_or_else(String::new, |fitted| {
                     format!(
@@ -811,3 +885,6 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
