@@ -20,10 +20,9 @@
 // for a readout whose manifest declares N.
 module readout;
 
-// A place's kind, ReadoutPlace::MISSED, POINT and AREA.
+// A place's kind, ReadoutPlace::MISSED and POINT.
 public static const uint PLACE_MISSED = 0;
 public static const uint PLACE_POINT = 1;
-public static const uint PLACE_AREA = 2;
 
 // One place, ReadoutPlace::words: a box in the operation's input pixels at the pipe's
 // scale, as the input buffer holds them.

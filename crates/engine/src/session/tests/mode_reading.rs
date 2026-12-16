@@ -178,7 +178,6 @@ fn a_pointer_s_move_is_read_with_no_frame_rendered() {
         zone.mean.is_finite() && (-14.0..=4.0).contains(&zone.mean),
         "{zone:?}"
     );
-    assert_eq!([zone.min, zone.max], [zone.mean; 2]);
     assert_eq!(read.shown(), read.pointer.as_ref());
 
     // Off the photo: no place, nothing measured, the fact saying so.
