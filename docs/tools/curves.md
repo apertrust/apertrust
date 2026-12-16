@@ -6,7 +6,7 @@ It is darktable's rgb curve in the first pass (decision 2), a darktable tool wit
 
 It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before RGB levels and the tone mapper (decision 22): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
 
-**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers, Point and Area, under the curve, each reading the tab shown and marking its reading on the curve, and the Input and Output readout, and darktable's presets, built in ([Presets](#presets)). Planned: the histogram, and the import of darktable's edits (decision 51).
+**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, an options group, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers, Point and Area, under the curve, each reading the tab shown and marking its reading on the curve, and the Input and Output readout, and darktable's presets, built in ([Presets](#presets)). Planned: the histogram, and the import of darktable's edits (decision 51).
 
 - Its tab is the Default workspace's Adjust, after Haze removal and before RGB levels (decision 38).
 - A tolerance marked proposed is open.
@@ -59,7 +59,7 @@ It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve
 
 ### Options
 
-A closed group under the pickers on every tab, two rows:
+An options group (decision 100), closed, marked with a cog and last under the pickers on every tab, two rows. It keeps the title Options, which is Apertrust's own, darktable's rgb curve having no such section:
 
 | Curves | darktable | Default | Belongs to |
 | --- | --- | --- | --- |
@@ -197,6 +197,6 @@ T4's bound with sum and norm is kept in an ignored test; CI checks T4 with the f
 
 ## Phases
 
-- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values, and its pickers, read at each tab's instance in its tone, marked on the curve, the point chosen, and the readout; rows T0, T1, T4 to T8, T11, T16, T17, T21 to T27 and T29 ([Results](#results)); darktable's presets, built in.
+- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, an options group, its mapping table and `rgbcurve`'s decoder of darktable's values, and its pickers, read at each tab's instance in its tone, marked on the curve, the point chosen, and the readout; rows T0, T1, T4 to T8, T11, T16, T17, T21 to T27 and T29 ([Results](#results)); darktable's presets, built in.
 - **Planned:** the histogram, with T28; the import of darktable's edits as above (decision 51).
 - **Phase 4:** layers, with T20.

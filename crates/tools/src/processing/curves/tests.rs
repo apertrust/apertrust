@@ -81,6 +81,23 @@ const COMPRESSION: [[f32; 2]; 6] = [
 ];
 
 #[test]
+fn its_options_are_an_options_group_last_on_every_tab() {
+    DEFINITION.check().unwrap();
+    let group = DEFINITION.tool.after.iter().find_map(|row| match row {
+        Row::Group(group) => Some(group),
+        _ => None,
+    });
+    let group = group.expect("a group after the tabs");
+    assert_eq!((group.id, group.kind), ("options", GroupKind::Options));
+    assert!(matches!(DEFINITION.tool.after.last(), Some(Row::Group(last)) if last.id == "options"));
+    // Its title is a collapsible group's, so its name is as before.
+    assert_eq!(
+        crate::messages::group_title("curves", group.id, group.kind),
+        "tool-curves-collapsible-options"
+    );
+}
+
+#[test]
 fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     Curves.definition().check().unwrap();
     let (accepted, rejected) = check::accept(&[&Curves], OPERATIONS);
