@@ -19,10 +19,10 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 - **The line of Adjust on the photo** ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)), under the bands or the graph: the photo mode's button in both views and, in the graph's alone, Zone and Change before it, since they report what the graph marks.
 - **Curve smoothing,** under the bands in both views.
 
-**Zones,** the options group `zones`, with **Fit zones** and **Show zones** on its header, its `ends` ([0100](0100-groups-plain-and-collapsible-one-parent.md), [0107](0107-packed-lines-one-line-row-with-end-items.md)): Fit zones a wand, Show zones an eye, both working with the group closed. Its rows, top to bottom:
+**Zones,** the options group `zones`, with **Fit zones** and **Show zones** on its header, its `ends` ([0100](0100-groups-plain-and-collapsible-one-parent.md), [0107](0107-packed-lines-one-line-row-with-end-items.md)): Fit zones a wand, Show zones an eye, both working with the group closed; Zone shift and Zone spread each carry a wand of their own, below. Its rows, top to bottom:
 
 1. **The zones' histogram,** a read-only strip over the nine bands, −8 to 0 EV: the bands' graph's histogram drawn alone, with no curve or nodes, the same readout and the same warning signs. It shows while the bands are sliders only, since the graph draws the same histogram behind the bands.
-2. **Zone shift** (`exposure_boost`) and **Zone spread** (`contrast_boost`), right under the strip, so a manual fit can be watched as it moves.
+2. **Zone shift** (`exposure_boost`) and **Zone spread** (`contrast_boost`), right under the strip, so a fit can be watched as it moves, each with its own wand.
 3. **Preserve details** (`details`): Off, Half, Full, then Half, guided and Full, guided, darktable's no, averaged EIGF, EIGF, averaged guided filter and guided filter. The two guided ones are not ported: drawn disabled and refused, as now.
 4. **Smoothing size** (`blending`), **Follow edges** (`feathering`), **Brightness from** (`method`, its options keeping their names, each explained in its tooltip), **Smoothing passes** (`iterations`) and **Zone steps** (`quantization`).
 
@@ -30,9 +30,11 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 
 **Fit zones** is darktable's two wands, auto-adjust the average exposure and auto-adjust the contrast, as one change and one history step: Zone shift first, then Zone spread from the shifted zones. Where Zone spread is hidden (Off and Half), it sets Zone shift alone, since darktable's contrast wand can be pressed only where its row shows. It is a `Compute` end item, a wand, on the group's header ([0107](0107-packed-lines-one-line-row-with-end-items.md)), worked out from the zones' histogram.
 
+**Fit zone shift and Fit zone spread** are darktable's two wands each on its own slider, `Compute` end items on Zone shift's row and Zone spread's: auto-adjust the average exposure writes Zone shift alone, auto-adjust the contrast writes Zone spread alone, each from the zones as they are now and each one history step. Zone spread's wand goes with its row, so only where Preserve details is a Full option. They sit beside Fit zones, not in its place.
+
 **Show zones** is a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)) on the group's header, an eye: it shows the zones on the photo in place of the render, darktable's display exposure mask. It is view state: never stored, no history step, one view across the edit. It needs the tool on, as Fit zones does, where darktable's toggle turns the module on. Built.
 
-**The zones' histogram** is the operation's `mask_histogram` readout ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)): 256 bins over −8 to 0 EV and the 5th and 95th percentiles. The bands' graph and the Zones strip draw the same reading, which the app asks for while the section is open, since Fit zones computes from it with the group closed.
+**The zones' histogram** is the operation's `mask_histogram` readout ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)): 256 bins over −8 to 0 EV and the 5th and 95th percentiles. The bands' graph and the Zones strip draw the same reading, which the app asks for while the section is open, since Fit zones computes from it with the group closed and the sliders' wands with it open.
 
 **The warning,** where the zones' 5th percentile lies below −7.9 EV or their 95th above −0.1 EV, shows on the graph and on the strip with darktable's sign. Its tooltip says which end and names the fix: "The photo's shadows go past the −8 EV band; Fit zones, in Zones, fits the zones to the bands", and the same for the highlights past the +0 EV band.
 
@@ -56,7 +58,7 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 - `smoothing` becomes `curve_smoothing`, `exposure_boost` `zone_shift`, `contrast_boost` `zone_spread`, `blending` `smoothing_size`, `feathering` `follow_edges`, `iterations` `smoothing_passes` and `quantization` `zone_steps`;
 - `method` becomes `brightness_from`, its option `hsv_value` `hsv_value_rgb_max`, the others as they are;
 - `details` becomes `preserve_details`, its options `none`, `averaged_eigf`, `eigf`, `averaged_guided_filter` and `guided_filter` `off`, `half`, `full`, `half_guided` and `full_guided`;
-- Fit zones is the action `fit_zones`, and Show zones the view `zones`, named by what it shows.
+- Fit zones is the action `fit_zones`, the sliders' wands the actions `fit_zone_shift` and `fit_zone_spread`, and Show zones the view `zones`, named by what it shows.
 
 The operation and its parameters keep darktable's names (`--param toneequal.exposure_boost`).
 
@@ -67,7 +69,7 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 | simple, advanced (tabs) | the page, no tab |
 | masking (tab) | Zones, a group |
 | display exposure mask | Show zones |
-| the mask exposure and contrast wands | Fit zones |
+| the mask exposure and contrast wands | Fit zones, both as one change; Fit zone shift and Fit zone spread, one on each slider |
 | mask exposure compensation | Zone shift |
 | mask contrast compensation | Zone spread |
 | preserve details: no, averaged EIGF, EIGF, averaged guided filter, guided filter | Off, Half, Full, Half, guided, Full, guided |
@@ -84,7 +86,7 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 1. This record and the docs.
 2. Built: the page: the bands and the Zones group, the rows moved, renamed, ordered and shown as above, the ids renamed, the words in British English, American English, Ukrainian and Polish, the band graph's warnings without "mask", and the Show as switch with the page its first user. The switch may come first as a pull request of its own.
 3. Built: the zones' histogram: the `mask_histogram` readout, drawn on the bands' graph and the Zones strip with the warnings.
-4. Built: Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
+4. Built: Fit zones, Fit zone shift and Fit zone spread, the `Compute` end items over that readout, and the warnings' tooltip naming Fit zones.
 5. Built: Show zones, the `View` end item and the Viewer's view of the zones.
 6. Built: Adjust on the photo: the pointer's zone, scrolling on the photo, a fixed point and ↑ ↓ ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)).
 
@@ -95,7 +97,7 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 - **Two tabs, Tones and Zones:** Zones is an occasional set-up that changes how the tool computes, not what it does to the photo, which is an options group's place ([0100](0100-groups-plain-and-collapsible-one-parent.md)); a tab for it hides the histogram and its warnings from the bands, and leaves the Show as switch disabled there.
 - **A lone tab "Tones"** for the switch's strip: a tab that switches to nothing and repeats the tool's name. The switch only in ⋯ hides the graph; a title row over the bands cannot carry buttons as a group's header does.
 - **The compensations on Tones,** where darktable puts them: they move the zones, not the tones, and belong beside the strip that shows them moving.
-- **Fit zones as two buttons,** darktable's two wands: the spread depends on the shift, and a person wants both; one press is one step.
+- **Two buttons in place of Fit zones,** darktable's two wands: the spread depends on the shift, and a person wants both in one step. The slider wands sit beside Fit zones, not in its place.
 - **The histogram on the bands only:** fitting the zones then means opening the group and looking away from it to see the result.
 - **Show zones as a row on the page,** as darktable's toggle: the zones are set up in Zones, and a toggle on the page is one more row above the bands; on Zones' header it works with the group closed.
 - **The view choice per tab or in the edit:** a view stores nothing, and a choice per tab makes the same bands open differently on two tabs.
