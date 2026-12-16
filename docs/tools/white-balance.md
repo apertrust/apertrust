@@ -217,7 +217,7 @@ In the session that made it, a pick reads "Pick an area…" and an Auto "Auto". 
 
 - Light reads From Colour calibration, listed first and only then (`PresetLayout::only_matching`), applying nothing.
 - Temperature, Tint and the coefficients keep their numbers, disabled, their tooltip "The light is set in Colour calibration. These values only prepare the raw for demosaic."
-- As shot, Custom and Calibration reference stay enabled; Auto, Pick an area…, the presets and ◎ are disabled, and ◎'s cursor on the Toolbar cannot be chosen, saying why.
+- As shot, Custom and Calibration reference stay enabled; Auto, Pick an area…, the presets and ◎ are disabled, Pick an area… and ◎ with the same reason, that the light is set in Colour calibration, and ◎'s cursor on the Toolbar cannot be chosen, saying why.
 - Choosing Light › From White balance in Colour calibration hands the light back. White balance never writes Colour calibration's illuminant.
 - How it is known: each `channelmixerrgb` instance says where it takes its light (`Operation::cat_source`, darktable's `_cat_proxy_source`), the session puts the most of them in the image context it hands the tools (`ImageContext::cat_source`, darktable's `_cat_source`), and White balance's `available`, `unavailable`, `matching` and `preset` read it. The session reports each disabled row's reason (`ToolState::unavailable`), a picker's availability with the actions (`ToolState::actions`) and the camera presets it cannot apply (`PresetState::listed_unavailable`).
 

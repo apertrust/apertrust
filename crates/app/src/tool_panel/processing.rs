@@ -22,13 +22,13 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_engine::session::{
-    ControlValue, LabelValue, Listed, ListedLabel, Mark, PhotoModeRef, ToolState,
+    ControlValue, LabelValue, Listed, ListedLabel, Mark, PhotoModeRef, PresetState, ToolState,
 };
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{
     ActionEnd, AutoAdjust, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, LineStart,
-    OpensIn, ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit, Widget,
-    check, messages,
+    OpensIn, PresetRow, ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit,
+    Widget, check, messages,
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
@@ -786,6 +786,60 @@ fn computed_row(
     row.show(ui);
 }
 
+/// The picker an option of `row` turns on (`PresetRow::pickers`), if it is one that does.
+fn picker_of(row: &PresetRow, option: &str) -> Option<&'static str> {
+    (row.pickers.iter())
+        .find(|(turning, _)| *turning == option)
+        .map(|&(_, picker)| picker)
+}
+
+/// The list positions of a preset row that cannot be chosen now, and the reason of each
+/// that gives one of its own. `order[i]` is what the list's option `i` is among `options`, the
+/// row's own, and the photo's listed ones after them. An option that turns a picker on is
+/// disabled as its button is, with the reason the button gives ([`Page::picker_blocked`]):
+/// the pickers off, or the tool refusing the picker, as White balance's while Colour
+/// calibration sets the light. The positions are the first list, the reasons the second;
+/// the others disabled say "Not available for this photo".
+fn disabled_options(
+    page: &Page,
+    row: &PresetRow,
+    shown: &PresetState,
+    options: &[&'static str],
+    order: &[usize],
+) -> (Vec<usize>, Vec<(usize, String)>) {
+    let own = options.len();
+    let tool = page.tool.definition().tool.id;
+    // `Some(None)`: the picker is disabled with no reason of its own.
+    let picker_stopped = |option: &str| {
+        let picker = picker_of(row, option)?;
+        match page.pickers.drawn.contains(&tool) {
+            true => page.picker_blocked(picker),
+            false => Some(None),
+        }
+    };
+    let mut unavailable = Vec::new();
+    let mut reasons = Vec::new();
+    for (i, &at) in order.iter().enumerate() {
+        match options.get(at) {
+            Some(option) => match picker_stopped(option) {
+                Some(Some(why)) => reasons.push((i, why)),
+                Some(None) => unavailable.push(i),
+                None if !shown.available.contains(option) => unavailable.push(i),
+                None => {}
+            },
+            // A listed one the photo cannot have now, as White balance's camera presets
+            // while Colour calibration sets the light.
+            None => {
+                let listed = &shown.listed[at - own];
+                if !page.editable || shown.listed_unavailable.contains(&listed.id) {
+                    unavailable.push(i);
+                }
+            }
+        }
+    }
+    (unavailable, reasons)
+}
+
 /// A preset row (decision 2), Blended as a tool's choice: it shows the option the
 /// session reports the controls hold, or Custom, which the list never offers; the options
 /// this photo cannot have are listed disabled. After its own options, or before the one
@@ -798,7 +852,8 @@ fn computed_row(
 /// An option that turns a picker on (`PresetRow::pickers`), White balance's From image
 /// area, asks for its picker as an area, as a press on its button would, and nothing while
 /// that picker is on, as darktable presses the button only when it is not active
-/// (`temperature.c:1816-1822`); it is disabled where its picker cannot be pressed.
+/// (`temperature.c:1816-1822`); it is disabled where its picker cannot be pressed, saying
+/// why as its button does.
 fn preset_row(
     ui: &mut egui::Ui,
     page: &Page,
@@ -869,34 +924,11 @@ fn preset_row(
         }
         None => words.text(messages::PRESET_CUSTOM),
     };
-    let picker_of = |option: &str| {
-        (row.pickers.iter())
-            .find(|(turning, _)| *turning == option)
-            .map(|&(_, picker)| picker)
-    };
-    let pickers = page.pickers;
-    let can_pick = pickers.enabled && pickers.drawn.contains(&tool);
-    let unavailable: Vec<usize> = (0..order.len())
-        .filter(|&i| match options.get(order[i]) {
-            Some(option) => {
-                !shown.available.contains(option) || (picker_of(option).is_some() && !can_pick)
-            }
-            // A listed one the photo cannot have now, as White balance's camera presets
-            // while Colour calibration sets the light.
-            None => {
-                let listed = &shown.listed[order[i] - own];
-                !page.editable || shown.listed_unavailable.contains(&listed.id)
-            }
-        })
+    let (unavailable, picker_reasons) = disabled_options(page, row, shown, &options, &order);
+    let picker_reasons: Vec<(usize, &str)> = (picker_reasons.iter())
+        .map(|(i, why)| (*i, why.as_str()))
         .collect();
-    // An option that turns a picker on, disabled as its picker is, says why as its button
-    // would: the photo opening, or open for viewing only.
-    let picker_disabled = (options.iter())
-        .any(|option| picker_of(option).is_some() && shown.available.contains(option) && !can_pick);
-    let unavailable_tip = match pickers.why {
-        Some(why) if picker_disabled => why.to_owned(),
-        _ => words.text("preset-option-unavailable"),
-    };
+    let unavailable_tip = words.text("preset-option-unavailable");
     let matching = shown.matching.as_deref().and_then(|matching| {
         let listed = || (shown.listed.iter()).position(|listed| listed.id == matching);
         (options.iter().position(|&option| option == matching))
@@ -921,6 +953,7 @@ fn preset_row(
         .none_chosen(&custom)
         .option_tips(&tips)
         .disabled_options(&unavailable, &unavailable_tip)
+        .disabled_reasons(&picker_reasons)
         .enabled(enabled);
     if !row.typed.is_empty() {
         chosen = chosen.typed(refused.as_deref());
@@ -961,10 +994,10 @@ fn preset_row(
             }
             return;
         };
-        match picker_of(option) {
+        match picker_of(row, option) {
             Some(picker) => {
                 let this = PhotoModeRef::Tool { tool, mode: picker };
-                if pickers.on != Some(this) {
+                if page.pickers.on != Some(this) {
                     let on = PickerAction::On { area: true };
                     changes.push(page.pressed(ui, picker, on));
                 }
