@@ -471,3 +471,68 @@ fn a_warning_start_says_its_words_before_its_end_item() {
         [LineAction::End(0, EndAction::Pressed)]
     );
 }
+
+/// A spread line (`LineStart::Spread`) draws each picker after its label: the first label at
+/// the line's left edge, the last button at its right, the gaps between the three equal at
+/// any width, and a press on each reports its index.
+#[test]
+fn a_spread_line_puts_each_picker_after_its_label_across_the_line() {
+    for width in [296.0, 400.0] {
+        let mut harness = harness()
+            .with_size(egui::vec2(width, 40.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+            .build_ui_state(
+                |ui, pressed: &mut Vec<LineAction>| {
+                    let names = ["Pick black", "Pick grey", "Pick white"];
+                    let line = LineRow::new(
+                        LineStart::Spread(vec!["Black", "Grey", "White"]),
+                        names
+                            .iter()
+                            .map(|name| EndItem::Picker(PickerButton::new(name, false)))
+                            .collect(),
+                    )
+                    .show(ui);
+                    pressed.extend(line);
+                },
+                Vec::new(),
+            );
+        harness.run();
+        let words = ["Black", "Grey", "White"].map(|word| harness.get_by_label(word).rect());
+        let buttons = ["Pick black", "Pick grey", "Pick white"]
+            .map(|name| harness.get_by_role_and_label(Role::Button, name).rect());
+        let row = harness.get_by_label("Black").rect().left();
+        assert!(
+            row < 12.0,
+            "{width}: the first word at the line's left edge"
+        );
+        for (word, button) in words.iter().zip(&buttons) {
+            assert!(word.right() <= button.left() + 0.5, "{width}");
+        }
+        assert!(
+            (buttons[2].right() - (width - row)).abs() < 1.0,
+            "{width}: {} against {}",
+            buttons[2].right(),
+            width - row
+        );
+        let gaps = [
+            words[1].left() - buttons[0].right(),
+            words[2].left() - buttons[1].right(),
+        ];
+        assert!((gaps[0] - gaps[1]).abs() < 1.5, "{width}: {gaps:?}");
+        for (index, name) in ["Pick black", "Pick grey", "Pick white"]
+            .into_iter()
+            .enumerate()
+        {
+            harness.get_by_role_and_label(Role::Button, name).click();
+            harness.run();
+            assert_eq!(
+                harness.state().last(),
+                Some(&LineAction::End(
+                    index,
+                    EndAction::Picker(PickerAction::On { area: false })
+                )),
+                "{width}: {name}"
+            );
+        }
+    }
+}

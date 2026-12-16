@@ -468,6 +468,15 @@ impl ProcessingDefinition {
                             }
                         }
                     }
+                    // A spread line draws labelled pickers: no other end item, no one-shot.
+                    if matches!(start, LineStart::Spread)
+                        && !end.iter().all(|item| match item {
+                            End::Picker(id) => self.picker(id).is_some_and(|p| p.once.is_none()),
+                            _ => false,
+                        })
+                    {
+                        return Err(DefinitionError::SpreadLine);
+                    }
                     // A line's label shares a plain group's words, so its id is one.
                     if let LineStart::Label(id) = start {
                         if !is_id(id) {

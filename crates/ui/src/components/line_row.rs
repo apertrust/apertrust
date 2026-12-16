@@ -64,6 +64,11 @@ pub enum LineStart<'a> {
         text: &'a str,
         tip: &'a str,
     },
+    /// Nothing at the start, the end items spread across the whole line: the first at its
+    /// left edge, the last at its right and any others evenly between, each after its
+    /// translated label, the one at its index, as Levels' Black, Grey and White pickers
+    /// under the graph.
+    Spread(Vec<&'a str>),
 }
 
 /// One readout of [`LineStart::Readouts`].
@@ -168,6 +173,9 @@ impl<'a> LineRow<'a> {
             vec2(ui.available_width(), t.sizes.panel_line),
             Sense::hover(),
         );
+        if let LineStart::Spread(labels) = self.start {
+            return show_spread(ui, row, labels, self.end);
+        }
         let width = end_width(ui, &self.end);
         let ends = Rect::from_min_max(pos2(row.right() - width, row.top()), row.max);
         // The start takes what the end items leave, a group's gap before them.
@@ -187,7 +195,7 @@ impl<'a> LineRow<'a> {
                 .layout(Layout::left_to_right(Align::Center)),
         );
         match self.start {
-            LineStart::None => {}
+            LineStart::None | LineStart::Spread(_) => {}
             LineStart::Label(text) => {
                 inside.add(Label::new(text).selectable(false).truncate());
             }
@@ -240,6 +248,42 @@ impl<'a> LineRow<'a> {
         }
         action
     }
+}
+
+/// The end items of a [`LineStart::Spread`] line across `row`, each after its label, the
+/// gaps between them equal, none where they fill it: the first item's label at the line's
+/// left edge and the last item's button at its right.
+fn show_spread(
+    ui: &mut Ui,
+    row: Rect,
+    labels: Vec<&str>,
+    items: Vec<EndItem>,
+) -> Option<LineAction> {
+    let t = theme(ui.ctx());
+    let widths: Vec<f32> = (items.iter().zip(&labels))
+        .map(|(item, label)| {
+            text_width(ui, label) + t.spacing.xs + end_width(ui, std::slice::from_ref(item))
+        })
+        .collect();
+    let spare = (row.width() - widths.iter().sum::<f32>()).max(0.0);
+    let gap = spare / (items.len().max(2) - 1) as f32;
+    let mut action = None;
+    let mut left = row.left();
+    for (index, ((item, label), width)) in items.into_iter().zip(labels).zip(widths).enumerate() {
+        let place = Rect::from_min_size(pos2(left, row.top()), vec2(width, row.height()));
+        let mut inside = ui.new_child(
+            UiBuilder::new()
+                .max_rect(place)
+                .layout(Layout::left_to_right(Align::Center)),
+        );
+        inside.spacing_mut().item_spacing.x = t.spacing.xs;
+        inside.add(Label::new(label).selectable(false));
+        if let Some((_, pressed)) = show_end(&mut inside, vec![item]) {
+            action = Some(LineAction::End(index, pressed));
+        }
+        left += width + gap;
+    }
+    action
 }
 
 /// One readout of a line's start, from where `ui` is: its text at a place as wide as its

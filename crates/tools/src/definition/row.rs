@@ -433,6 +433,12 @@ pub enum LineStart {
     /// its value in a fixed box (`docs/tools/curves.md`, Under the curve). Its words are
     /// the app's, `curve-readout-input` and `-output`.
     CurveReadout,
+    /// Nothing at the start; the end items, all pickers, are spread across the whole line,
+    /// the first at its left edge, the last at its right and any others evenly between,
+    /// each its label then its button, as Levels' Black, Grey and White under the graph
+    /// (`docs/tools/levels.md`, The pickers). Each picker's label is its words'
+    /// (`tool-<tool>-picker-<picker>-label`).
+    Spread,
 }
 
 /// What sits at a row's end (decision 107), a closed list; the next steps add the other
