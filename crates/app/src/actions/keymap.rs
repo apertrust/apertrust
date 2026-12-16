@@ -23,6 +23,14 @@ use eframe::egui::{Key, Modifiers, os::OperatingSystem};
 
 use super::{ActionId, Registry, Scope, Shortcut};
 
+/// The operating systems a default key is checked on, each of which has its own matching
+/// rules ([`conflict`]): the Mac, Windows and the rest.
+pub const PLATFORMS: [OperatingSystem; 3] = [
+    OperatingSystem::Mac,
+    OperatingSystem::Windows,
+    OperatingSystem::Nix,
+];
+
 /// Each action's keys: the platform's defaults, with the user's own from settings in
 /// their place.
 #[derive(Clone, Debug)]

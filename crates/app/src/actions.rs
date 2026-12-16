@@ -66,7 +66,7 @@ pub use alt_alone::AltAlone;
 pub use dispatch::{Focus, field_keys, read, read_from_dialog};
 pub use focus::{focusable, next_region, next_widget, set_viewer_bar, tab, viewer_focused};
 pub use intern::intern;
-pub use keymap::{Bound, Keymap};
+pub use keymap::{Bound, Keymap, PLATFORMS, conflict};
 pub(crate) use registry::declared;
 #[cfg(test)]
 pub use registry::{ACTIONS, SCALES, tool_actions};

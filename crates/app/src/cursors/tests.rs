@@ -55,8 +55,8 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
     );
 }
 
-/// A cursor declared twice by one owner, a key on two cursors and a group's settings
-/// declared twice are refused.
+/// A cursor declared twice by one owner, a key on two cursors, also where the keys are one
+/// press on a platform, and a group's settings declared twice are refused.
 #[test]
 fn the_registry_refuses_what_does_not_hold_together() {
     struct Twice;
@@ -86,6 +86,29 @@ fn the_registry_refuses_what_does_not_hold_together() {
     }
     let refused = Registry::new(&[&OnK], apertrust_tools::TOOLS).err();
     assert_eq!(refused, Some(RegistryError::Key("K")));
+    // Two keys that are one press on a platform are on two cursors: a Mac's Control+E and
+    // Cmd+E, one key off the Mac.
+    struct OnControlE;
+    impl CursorOwner for OnControlE {
+        fn cursors(&self) -> &'static [CursorDef] {
+            const CONTROL: CursorDef = CursorDef {
+                id: "control",
+                key: Some("Meta+E"),
+                ..SELECT
+            };
+            const COMMAND: CursorDef = CursorDef {
+                id: "command",
+                key: Some("Ctrl+E"),
+                ..SELECT
+            };
+            &[CONTROL, COMMAND]
+        }
+        fn ready(&self, _: &str, _: &Context) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let refused = Registry::new(&[&OnControlE], &[]).err();
+    assert_eq!(refused, Some(RegistryError::Key("Ctrl+E")));
     struct Settings;
     impl CursorOwner for Settings {
         fn cursors(&self) -> &'static [CursorDef] {

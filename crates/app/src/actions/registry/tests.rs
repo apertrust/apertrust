@@ -617,7 +617,7 @@ fn the_scale_steps_in_tenths_within_its_range() {
 #[test]
 fn a_tool_s_default_shortcut_is_its_action_s_key_and_no_other_s() {
     use apertrust_tools::testing::Keyed;
-    let made = tool_actions_of(&[&Keyed], &[]).expect("X is no other action's");
+    let made = tool_actions_of(&[&Keyed], &[], &PLATFORMS).expect("X is no other action's");
     let boost = (made.iter())
         .find(|action| action.id.0 == "tool-keyed-boost")
         .expect("Keyed's button");
@@ -626,8 +626,56 @@ fn a_tool_s_default_shortcut_is_its_action_s_key_and_no_other_s() {
         .collect();
     assert_eq!(keys, [(Shortcut::parse("X").expect("X"), Platforms::All)]);
     let refused = Some(KeyError::Taken("X"));
-    assert_eq!(tool_actions_of(&[&Keyed, &Keyed], &[]).err(), refused);
-    assert_eq!(tool_actions_of(&[&Keyed], &made).err(), refused);
+    assert_eq!(
+        tool_actions_of(&[&Keyed, &Keyed], &[], &PLATFORMS).err(),
+        refused
+    );
+    assert_eq!(tool_actions_of(&[&Keyed], &made, &PLATFORMS).err(), refused);
+}
+
+/// A tool's default key is refused where it is one press with another action's on a
+/// platform, not only where the two read the same: a Mac's Control+E beside an action's
+/// Cmd+E is one press off the Mac, two keys on it. Each platform is checked on its own, the
+/// built-in tools' on all of them, and a key an action has on the Mac alone never clashes
+/// off it.
+#[test]
+fn a_tool_s_default_key_is_refused_where_it_is_one_press_on_a_platform() {
+    use apertrust_tools::testing::KeyedControl;
+    let beside = |on: Platforms| Action {
+        id: ActionId("beside"),
+        message: "beside",
+        keys: Cow::Owned(vec![command(Key::E).only(on)]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: always,
+        emits: Emit::Later,
+    };
+    let refused = Some(KeyError::Taken("Meta+E"));
+    for (os, expected) in [
+        (OperatingSystem::Mac, None),
+        (OperatingSystem::Windows, refused.clone()),
+        (OperatingSystem::Nix, refused.clone()),
+    ] {
+        let taken = [beside(Platforms::All)];
+        let made = tool_actions_of(&[&KeyedControl], &taken, &[os]);
+        assert_eq!(made.err(), expected, "{os:?}");
+    }
+    // Over every platform, one clash is enough.
+    let taken = [beside(Platforms::All)];
+    assert_eq!(
+        tool_actions_of(&[&KeyedControl], &taken, &PLATFORMS).err(),
+        refused
+    );
+    // An action's key on the Mac alone never clashes off it, and on it the keys differ.
+    let taken = [beside(Platforms::Mac)];
+    assert!(tool_actions_of(&[&KeyedControl], &taken, &PLATFORMS).is_ok());
+    // A tool's key beside another tool's is checked the same way.
+    let twice = tool_actions_of(
+        &[&KeyedControl, &KeyedControl],
+        &[],
+        &[OperatingSystem::Nix],
+    );
+    assert_eq!(twice.err(), refused);
 }
 
 /// Decisions 91 and 107: every built tool's own actions are registry actions, one for

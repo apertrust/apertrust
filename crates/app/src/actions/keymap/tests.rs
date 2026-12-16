@@ -20,11 +20,12 @@ use super::*;
 use crate::actions::{ACTIONS, View};
 use crate::testing::actions::{PLATFORMS, key, overrides, registry};
 
-/// Every pair of default keys of different actions, in `scopes`, that one press can be.
+/// Every pair of default keys of different actions, in `scopes`, that one press can be: the
+/// declared actions' and those made as the app starts, the tools' own and the cursors'.
 fn conflicts(os: OperatingSystem, scopes: [Scope; 2]) -> HashSet<(ActionId, ActionId)> {
     let keymap = Keymap::defaults(registry(), os);
-    let keys: Vec<(ActionId, Scope, Shortcut)> = ACTIONS
-        .iter()
+    let keys: Vec<(ActionId, Scope, Shortcut)> = registry()
+        .all()
         .flat_map(|a| keymap.keys(a.id).iter().map(|k| (a.id, a.scope, *k)))
         .filter(|(_, scope, _)| scopes.contains(scope))
         .collect();

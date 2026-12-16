@@ -26,7 +26,7 @@ use apertrust_ui::components::{
 };
 use apertrust_ui::guides::{Guide, GuideFlip};
 use apertrust_ui::{Background, Icon};
-use eframe::egui::{Key, Modifiers};
+use eframe::egui::{Key, Modifiers, os::OperatingSystem};
 
 use crate::help::Feedback;
 use crate::rating::Rate;
@@ -34,8 +34,8 @@ use crate::zoom::{Direction, Scale, ZoomStep};
 
 use super::shortcut::{bind, command, command_shift, plain};
 use super::{
-    ActionId, Binding, ClipWarning, Emit, Intent, JobItem, Placing, Platforms, Scope, SectionMove,
-    Shortcut, State, StepItem, Trigger, View, intern, scopes,
+    ActionId, Binding, ClipWarning, Emit, Intent, JobItem, PLATFORMS, Placing, Platforms, Scope,
+    SectionMove, Shortcut, State, StepItem, Trigger, View, conflict, intern, scopes,
 };
 
 /// An action, as the registry declares it.
@@ -2385,7 +2385,7 @@ impl Default for Registry {
 pub fn tool_actions() -> Vec<Action> {
     let cursors = cursor_actions();
     let taken = ACTIONS.iter().chain(&cursors);
-    tool_actions_of(apertrust_tools::TOOLS, taken)
+    tool_actions_of(apertrust_tools::TOOLS, taken, &PLATFORMS)
         .expect("each built-in tool's default key is one the app reads and no other action's")
 }
 
@@ -2402,13 +2402,17 @@ pub enum KeyError {
 /// `tools`' own actions as registry actions, as [`tool_actions`] makes the built-in
 /// tools', each tool's default shortcuts read into its action's keys: refused where the app
 /// cannot read one, or where another action takes its key already, one of `taken` or one
-/// made before it, as the cursors' registry refuses a key on two cursors.
+/// made before it, as the cursors' registry refuses a key on two cursors. A key another
+/// action takes is one that is one press with it ([`conflict`]) on any of `platforms` the
+/// other's key belongs to, so a tool's Ctrl+E is refused beside an action's Cmd+E off the
+/// Mac; the built-in tools' are checked on every platform ([`PLATFORMS`]).
 fn tool_actions_of<'a>(
     tools: &[&'static dyn ProcessingTool],
     taken: impl IntoIterator<Item = &'a Action>,
+    platforms: &[OperatingSystem],
 ) -> Result<Vec<Action>, KeyError> {
-    let mut keys: Vec<Shortcut> = (taken.into_iter())
-        .flat_map(|action| action.keys.iter().map(|binding| binding.shortcut))
+    let mut keys: Vec<Binding> = (taken.into_iter())
+        .flat_map(|action| action.keys.iter().copied())
         .collect();
     let mut made = Vec::new();
     for (definition, action, runs) in own_actions_of(tools) {
@@ -2416,14 +2420,19 @@ fn tool_actions_of<'a>(
         let mut bindings = Vec::new();
         for shortcut in (definition.tool.shortcuts.iter()).filter(|s| s.action == action) {
             let read = Shortcut::parse(shortcut.key).ok_or(KeyError::Unreadable(shortcut.key))?;
-            if keys.contains(&read) {
-                return Err(KeyError::Taken(shortcut.key));
-            }
-            keys.push(read);
-            bindings.push(Binding {
+            let binding = Binding {
                 shortcut: read,
                 on: Platforms::All,
-            });
+            };
+            let one_press = |taken: &Binding| {
+                (platforms.iter())
+                    .any(|&os| taken.applies(os) && conflict(read, taken.shortcut, os))
+            };
+            if keys.iter().any(one_press) {
+                return Err(KeyError::Taken(shortcut.key));
+            }
+            keys.push(binding);
+            bindings.push(binding);
         }
         let [_, full, _] = apertrust_tools::messages::action(tool, action);
         let emits = match runs {

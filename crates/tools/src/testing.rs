@@ -1114,6 +1114,28 @@ impl ProcessingTool for Mapped {
     }
 }
 
+/// The page of [`Keyed`] and [`KeyedControl`]: a flag and one button, `boost`.
+static BOOST_TABS: [Tab; 1] = [Tab {
+    id: None,
+    rows: &[
+        Row::Toggle {
+            control: "boosted",
+            end: &[],
+        },
+        Row::Line {
+            start: LineStart::None,
+            readouts: &[],
+            end: &[End::Action(ActionEnd {
+                id: "boost",
+                face: Face::Text,
+                menu: &[],
+                reads: &[],
+                unported: false,
+            })],
+        },
+    ],
+}];
+
 /// A tool with one button, `boost`, on its default shortcut X (decision 98), for the tests
 /// that the app's registry makes the key its action's and refuses one another action
 /// takes. Its one control, `boosted`, a flag, binds nothing; it owns nothing.
@@ -1125,29 +1147,7 @@ static KEYED: ProcessingDefinition = ProcessingDefinition {
             action: "boost",
             key: "X",
         }],
-        ..ToolDefinition::processing(
-            "keyed",
-            &[Tab {
-                id: None,
-                rows: &[
-                    Row::Toggle {
-                        control: "boosted",
-                        end: &[],
-                    },
-                    Row::Line {
-                        start: LineStart::None,
-                        readouts: &[],
-                        end: &[End::Action(ActionEnd {
-                            id: "boost",
-                            face: Face::Text,
-                            menu: &[],
-                            reads: &[],
-                            unported: false,
-                        })],
-                    },
-                ],
-            }],
-        )
+        ..ToolDefinition::processing("keyed", &BOOST_TABS)
     },
     controls: &[Control::flag("boosted", false)],
     ..FAULTY
@@ -1156,6 +1156,37 @@ static KEYED: ProcessingDefinition = ProcessingDefinition {
 impl ProcessingTool for Keyed {
     fn definition(&self) -> &'static ProcessingDefinition {
         &KEYED
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        &[]
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
+    }
+}
+
+/// [`Keyed`] on Meta+E, a Mac's Control+E, a key that is one press with the app's Cmd+E off
+/// the Mac, for the tests that the registry refuses a key by each platform's own matching
+/// rules.
+pub struct KeyedControl;
+
+static KEYED_CONTROL: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        shortcuts: &[ShortcutDef {
+            action: "boost",
+            key: "Meta+E",
+        }],
+        ..ToolDefinition::processing("keyed_control", &BOOST_TABS)
+    },
+    controls: &[Control::flag("boosted", false)],
+    ..FAULTY
+};
+
+impl ProcessingTool for KeyedControl {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &KEYED_CONTROL
     }
 
     fn owns(&self) -> &'static [Owned] {
