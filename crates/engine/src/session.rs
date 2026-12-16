@@ -2415,12 +2415,14 @@ impl Open {
     /// a tool `Hide` hides as if reset, the photo's own at auto (decision 99); not turned
     /// at all while the tool is off, its operation left out (decision 115).
     fn orientation(&self) -> crate::view::Orientation {
-        use apertrust_tools::processing::orientation::{FLIP, ORIENTATION, Orientation};
+        use apertrust_tools::processing::orientation::{ORIENTATION, Orientation, TRANSFORM};
         let shown = self.shown();
         if !shown.is_on(&Orientation) {
             return crate::view::Orientation::default();
         }
-        let choice = shown.tool(FLIP).and_then(|tool| tool.choice(ORIENTATION));
+        let choice = shown
+            .tool(ORIENTATION)
+            .and_then(|tool| tool.choice(TRANSFORM));
         crate::view::Orientation::shown(choice.unwrap_or(0), &self.image)
     }
 

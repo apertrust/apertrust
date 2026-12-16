@@ -281,12 +281,12 @@ pub fn aspect_words([long, short]: [i32; 2], tall: bool) -> MarkWords {
         .find(|(_, terms)| *terms == [long, short])
         .map(|(id, _)| *id);
     let [long, short] = match option {
-        Some("print_10_8") => [6, 5],
-        Some("ratio_45_35") => [9, 7],
-        Some("letter") => [22, 17],
-        Some("panorama") => [3, 1],
-        Some(symbol @ ("iso_216" | "golden_cut")) => {
-            let id = if symbol == "iso_216" {
+        Some("ratio_6_5") => [6, 5],
+        Some("ratio_9_7") => [9, 7],
+        Some("ratio_22_17") => [22, 17],
+        Some("ratio_3_1") => [3, 1],
+        Some(symbol @ ("ratio_sqrt2_1" | "ratio_phi_1")) => {
+            let id = if symbol == "ratio_sqrt2_1" {
                 "tool-crop-frame-root-two"
             } else {
                 "tool-crop-frame-golden"

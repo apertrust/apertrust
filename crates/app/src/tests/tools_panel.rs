@@ -195,9 +195,9 @@ fn a_picker_turns_off_as_one_tool_at_a_time_closes_its_tool() {
 fn a_reveal_closes_its_tab_s_others_and_find_tool_follows_one_tool_at_a_time() {
     for on in [true, false] {
         let mut shell = one_tool_at_a_time(on);
-        shell.reveal("vignette", &egui::Context::default());
+        shell.reveal("vignetting", &egui::Context::default());
         assert_eq!(shown_id(&shell), "effects");
-        assert!(shell.section_open(processing("vignette")));
+        assert!(shell.section_open(processing("vignetting")));
         assert_eq!(four_open(&shell), [true, false, false, false], "{on}");
     }
 

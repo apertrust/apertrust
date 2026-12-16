@@ -61,13 +61,25 @@ pub struct HighlightReconstruction;
 /// The operation it drives.
 const HIGHLIGHTS: &str = "highlights";
 
-/// The method, by the operation's choice ids, in the order darktable lists them for a
+/// The method's option ids, each its label's words, in the order darktable lists them for a
 /// Bayer raw: from inpaint opposed to guided laplacians in its enum's declaration order.
 /// darktable lists reconstruct colour, its enum's last, for no sensor.
-pub const METHODS: [&str; 5] = ["opposed", "lch", "clip", "segments", "laplacian"];
+pub const METHODS: [&str; 5] = [
+    "inpaint_opposed",
+    "reconstruct_in_lch",
+    "clip_highlights",
+    "segmentation_based",
+    "guided_laplacians",
+];
 
 /// The clipping threshold.
-pub const CLIP: &str = "clip";
+pub const CLIP: &str = "clipping_threshold";
+
+/// The operation's parameter the threshold binds, darktable's.
+const CLIP_PARAM: &str = "clip";
+
+/// The operation's parameter the method binds.
+const MODE_PARAM: &str = "mode";
 
 /// darktable's rebuild modes, in its enum's declaration order.
 const REBUILDS: [&str; 7] = [
@@ -112,11 +124,16 @@ const fn unported_choice(
 /// is `unported`.
 static CONTROLS: [Control; 10] = [
     Control {
-        id: "mode",
+        id: "method",
         kind: ControlKind::Choice {
             options: &METHODS,
             default: 0,
-            unported: &["lch", "clip", "segments", "laplacian"],
+            unported: &[
+                "reconstruct_in_lch",
+                "clip_highlights",
+                "segmentation_based",
+                "guided_laplacians",
+            ],
         },
         unit: None,
         unported: false,
@@ -127,15 +144,22 @@ static CONTROLS: [Control; 10] = [
     Control::number("combine", (0.0, 8.0), 0.1, 2.0, None).unported(),
     // 0 % to 100 %, darktable's 40 %; darktable steps it by 1 %.
     Control::number("candidating", (0.0, 100.0), 1.0, 40.0, Some(Unit::Percent)).unported(),
-    unported_choice("recovery", &REBUILDS, 0),
+    unported_choice("rebuild", &REBUILDS, 0),
     Control::number("strength", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)).unported(),
     // 0 to 0.5 with three decimals; darktable steps it by 0.005.
     Control::number("noise_level", (0.0, 0.5), 0.005, 0.0, None).unported(),
     // A whole number, 1 to 256, darktable's 30.
     Control::number("iterations", (1.0, 256.0), 1.0, 30.0, None).unported(),
-    Control::number("solid_color", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)).unported(),
+    Control::number(
+        "inpaint_flat_colour",
+        (0.0, 100.0),
+        1.0,
+        0.0,
+        Some(Unit::Percent),
+    )
+    .unported(),
     // darktable's 128 px (slow).
-    unported_choice("scales", &DIAMETERS, 6),
+    unported_choice("diameter_of_reconstruction", &DIAMETERS, 6),
 ];
 
 /// A slider with no decimals.
@@ -148,12 +172,12 @@ const NOISE_LEVEL: Row = Row::Slider(Slider::new("noise_level").decimals(3));
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "highlights",
+        id: "highlight_reconstruction",
         tabs: &[Tab {
             id: None,
             rows: &[
                 Row::Choice {
-                    control: "mode",
+                    control: "method",
                     style: ChoiceStyle::List,
                     end: &[],
                 },
@@ -162,18 +186,18 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 // `gui_changed`: segmentation based shows combine, candidating and rebuild,
                 // and a rebuild mode strength and noise level.
                 Row::When {
-                    control: "mode",
-                    is: &["segments"],
+                    control: "method",
+                    is: &["segmentation_based"],
                     rows: &[
                         whole("combine"),
                         whole("candidating"),
                         Row::Choice {
-                            control: "recovery",
+                            control: "rebuild",
                             style: ChoiceStyle::List,
                             end: &[],
                         },
                         Row::When {
-                            control: "recovery",
+                            control: "rebuild",
                             is: &[
                                 "generic",
                                 "flat_generic",
@@ -189,14 +213,14 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 // Guided laplacians, on a Bayer raw, shows noise level, iterations, a flat
                 // colour and the diameter.
                 Row::When {
-                    control: "mode",
-                    is: &["laplacian"],
+                    control: "method",
+                    is: &["guided_laplacians"],
                     rows: &[
                         NOISE_LEVEL,
                         whole("iterations"),
-                        whole("solid_color"),
+                        whole("inpaint_flat_colour"),
                         Row::Choice {
-                            control: "scales",
+                            control: "diameter_of_reconstruction",
                             style: ChoiceStyle::List,
                             end: &[],
                         },
@@ -248,7 +272,10 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 
 /// Every parameter of `highlights`, the method and the threshold: the tool is
 /// darktable's and owns them all.
-static OWNS: [Owned; 2] = [Owned::new(HIGHLIGHTS, "mode"), Owned::new(HIGHLIGHTS, CLIP)];
+static OWNS: [Owned; 2] = [
+    Owned::new(HIGHLIGHTS, MODE_PARAM),
+    Owned::new(HIGHLIGHTS, CLIP_PARAM),
+];
 
 impl ProcessingTool for HighlightReconstruction {
     fn definition(&self) -> &'static ProcessingDefinition {
@@ -288,7 +315,7 @@ impl ProcessingTool for HighlightReconstruction {
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
         values
             .number(CLIP)
-            .map(|clip| Setting::new(HIGHLIGHTS, CLIP, Value::Float(clip)))
+            .map(|clip| Setting::new(HIGHLIGHTS, CLIP_PARAM, Value::Float(clip)))
             .into_iter()
             .collect()
     }

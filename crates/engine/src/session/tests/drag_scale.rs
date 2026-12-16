@@ -22,7 +22,9 @@
 //! lowered; the scopes count a lowered frame, and a tool's picker measures nothing in it.
 //! Without timestamp queries no drag is lowered, and the tests that need one stop there.
 
-use apertrust_tools::processing::rotate_and_perspective::{ASHIFT, RotateAndPerspective};
+use apertrust_tools::processing::rotate_and_perspective::{
+    ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
+};
 
 use super::*;
 use crate::pipeline::Lowering;
@@ -371,7 +373,7 @@ fn two_drags_in_a_row_each_lower_and_a_release_batched_with_the_next_renders_fit
 #[test]
 fn a_lowered_geometry_drag_holds_the_lowered_scale() {
     let rotate = |degrees: f32, done: bool| Command::SetControl {
-        tool: ASHIFT.to_owned(),
+        tool: ROTATE_AND_PERSPECTIVE.to_owned(),
         control: "rotation".to_owned(),
         value: ControlValue::Number(degrees),
         done,

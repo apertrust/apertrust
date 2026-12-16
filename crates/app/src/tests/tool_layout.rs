@@ -45,7 +45,7 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     let hidden = shell.shown_tab().unwrap();
     assert_eq!(hidden.order, shell.workspace.shown.shown.hidden);
-    assert!(hidden.holds("vignette") && !hidden.holds("exposure"));
+    assert!(hidden.holds("vignetting") && !hidden.holds("exposure"));
     assert!(!hidden.holds(export::ID));
     let state = shell.state(&ctx, false, false);
     let shows = state.checked.contains(ActionId::SHOW_HIDDEN_TOOLS);
@@ -126,7 +126,7 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     assert_eq!(shell.state(&ctx, false, false).hidden_tab, None);
     // With Show Hidden Tools on, the Hidden tab is there already, and chosen.
     let mut shell = essentials(&folder, true);
-    shell.reveal("vignette", &ctx);
+    shell.reveal("vignetting", &ctx);
     assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     shell.reveal("exposure", &ctx);
     assert_eq!(shell.state(&ctx, false, false).hidden_tab, Some(false));
@@ -160,12 +160,12 @@ fn the_dot_names_the_hidden_tools_that_change_the_photo() {
     assert!(shell.hidden_changing(mirror.edited()).is_empty());
     mirror.apply(Event::Values(edited(&[
         "exposure",
-        "vignette",
-        "highlights",
+        "vignetting",
+        "highlight_reconstruction",
     ])));
     assert_eq!(
         shell.hidden_changing(mirror.edited()),
-        ["highlights", "vignette"]
+        ["highlight_reconstruction", "vignetting"]
     );
     let ctx = egui::Context::default();
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
@@ -203,7 +203,7 @@ fn the_dot_leaves_out_a_hidden_tool_turned_off_with_its_values() {
     let vignette = |on: bool| {
         let mut values = photo_values(0.0, 2);
         let state = (values.tools.iter_mut())
-            .find(|state| state.tool == "vignette")
+            .find(|state| state.tool == "vignetting")
             .unwrap();
         assert!(!state.always_on);
         (state.edited, state.enabled) = (true, on);
@@ -213,7 +213,7 @@ fn the_dot_leaves_out_a_hidden_tool_turned_off_with_its_values() {
     mirror.apply(Event::Values(vignette(false)));
     assert!(shell.hidden_changing(mirror.edited()).is_empty());
     mirror.apply(Event::Values(vignette(true)));
-    assert_eq!(shell.hidden_changing(mirror.edited()), ["vignette"]);
+    assert_eq!(shell.hidden_changing(mirror.edited()), ["vignetting"]);
 }
 
 /// A hidden tool on by default changes the photo while the edit holds it off, at its
@@ -259,8 +259,8 @@ fn the_tools_panel_s_options_show_hidden_tools_and_carry_the_dot() {
     harness.state_mut().shell.open_workspace(workspace);
     let mut values = photo_values(0.0, 2);
     for state in &mut values.tools {
-        state.edited = state.tool == "vignette";
-        state.enabled |= state.tool == "vignette";
+        state.edited = state.tool == "vignetting";
+        state.enabled |= state.tool == "vignetting";
     }
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
@@ -427,7 +427,7 @@ fn the_hidden_tab_and_the_dot() {
                         let panel = theme(&ctx).colors.panel;
                         ui.painter().rect_filled(ui.max_rect(), 0.0, panel);
                         let state = shell.state(&ctx, true, false);
-                        let changing = shell.hidden_changing(&["exposure", "vignette"]);
+                        let changing = shell.hidden_changing(&["exposure", "vignetting"]);
                         let _ = shell.tab_bar(ui, &state, &changing);
                     },
                     shell,
@@ -455,7 +455,7 @@ fn a_rocker_s_click_is_said_politely() {
     apertrust_ui::install(&ctx, Theme::default());
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
     let set = Change::Set {
-        tool: "vignette",
+        tool: "vignetting",
         control: "brightness",
         value: ControlValue::Number(-0.2),
         done: true,
@@ -467,7 +467,7 @@ fn a_rocker_s_click_is_said_politely() {
         (false, "Vignetting turned off"),
     ] {
         let enable = Change::Enable {
-            tool: "vignette",
+            tool: "vignetting",
             on,
         };
         shell.say_change(&enable, &ctx);
@@ -497,7 +497,7 @@ fn alt_arrows_move_a_focused_header_in_its_list() {
     let folder = crate::testing::settings::Folder::new("layout-alt-arrows");
     let mut harness = effects_tab(&folder);
     let before = effects_order(&harness);
-    assert_eq!(before[0], "vignette");
+    assert_eq!(before[0], "vignetting");
     harness
         .get_by_role_and_label(Role::Button, "Vignetting")
         .focus();
@@ -505,7 +505,7 @@ fn alt_arrows_move_a_focused_header_in_its_list() {
     harness.key_press_modifiers(Modifiers::ALT, Key::ArrowDown);
     harness.run();
     let after = effects_order(&harness);
-    assert_eq!(after[..2], [before[1], "vignette"]);
+    assert_eq!(after[..2], [before[1], "vignetting"]);
     let of = before.len() + 1;
     assert_eq!(
         announced(&harness),
@@ -598,7 +598,7 @@ fn the_layout_s_actions_run_where_they_can() {
     assert!(!can(&export, ActionId::SECTION_HIDE));
     assert!(can(&export, ActionId::SECTION_PIN));
     // Hidden: only to a tab.
-    let vignette = state(&shell, "vignette");
+    let vignette = state(&shell, "vignetting");
     assert!(vignette.section.unwrap().hidden);
     for id in [
         ActionId::SECTION_PIN,
@@ -617,8 +617,15 @@ fn the_layout_s_actions_run_where_they_can() {
     };
     assert!(!can(&modal, ActionId::SECTION_PIN));
     // Shown in its first default tab the workspace has, else the first tab.
-    shell.run_on_section("vignette", ActionId::SECTION_SHOW, &vignette, &ctx);
-    assert!(shell.workspace.shown.tab(photos).unwrap().holds("vignette"));
+    shell.run_on_section("vignetting", ActionId::SECTION_SHOW, &vignette, &ctx);
+    assert!(
+        shell
+            .workspace
+            .shown
+            .tab(photos)
+            .unwrap()
+            .holds("vignetting")
+    );
     assert_eq!(shell.workspace.announced, "Vignetting shown in Photos");
     // In the Default workspace, a disabled tab takes nothing.
     shell.open_workspace(workspaces::Workspace::builtin_default());
@@ -671,13 +678,13 @@ fn screen_readers_move_a_tool_from_its_header() {
     );
     request(&mut harness, "Remove Tool");
     assert_eq!(announced(&harness), "Vignetting hidden");
-    assert!(harness.state().shell.workspace.shown.hides("vignette"));
+    assert!(harness.state().shell.workspace.shown.hides("vignetting"));
     harness.state_mut().shell.choose_hidden();
     harness.run();
     assert_eq!(named(custom(&harness)), ["Show Tool in Tab"]);
     request(&mut harness, "Show Tool in Tab");
     assert_eq!(announced(&harness), "Vignetting shown in Effects");
-    assert!(!harness.state().shell.workspace.shown.hides("vignette"));
+    assert!(!harness.state().shell.workspace.shown.hides("vignetting"));
     assert!(harness.state().commands().is_empty());
 }
 
@@ -888,7 +895,7 @@ fn a_reveal_wins_over_a_move_s_focus() {
     let shell = &mut harness.state_mut().shell;
     shell.run_on_section("grain", ActionId::SECTION_PIN, &state, &ctx);
     assert_eq!(shell.workspace.focus_section, Some("grain"));
-    shell.reveal("vignette", &ctx);
+    shell.reveal("vignetting", &ctx);
     assert_eq!(shell.workspace.focus_section, None);
     harness.run();
     harness.run();
@@ -1068,7 +1075,7 @@ fn a_switch_forgets_the_focused_header() {
     let ctx = harness.ctx.clone();
     assert_eq!(harness.state().shell.focused_section(&ctx), Some("grain"));
     let shell = &mut harness.state_mut().shell;
-    shell.workspace.focus_section = Some("vignette");
+    shell.workspace.focus_section = Some("vignetting");
     shell.workspace.focus_tab = Some(1);
     shell.switch_workspace(workspaces::ESSENTIALS);
     assert_eq!(shell.focused_section(&ctx), None);
@@ -1116,7 +1123,7 @@ fn a_newer_file_found_by_a_write_is_said_and_never_written() {
     // The session's moves still work; the file stays the newer build's.
     let state = harness.state().shell.state(&ctx, false, false);
     let shell = &mut harness.state_mut().shell;
-    shell.run_on_section("vignette", ActionId::SECTION_PIN, &state, &ctx);
+    shell.run_on_section("vignetting", ActionId::SECTION_PIN, &state, &ctx);
     assert_eq!(shell.workspace.announced, "Vignetting pinned in Effects");
     shell.workspace.files.flush();
     let file = std::fs::read_to_string(files.join("default.toml")).unwrap();
@@ -1148,7 +1155,7 @@ fn a_hidden_tool_leaves_the_focus_to_its_neighbour() {
         harness.run();
         harness.run();
     };
-    assert_eq!(order[..2], ["vignette", "grain"]);
+    assert_eq!(order[..2], ["vignetting", "grain"]);
     hide(&mut harness, "Vignetting");
     assert!(focused(&harness, "Grain"));
     // The last: the one before it.
@@ -1227,7 +1234,7 @@ fn a_newer_build_s_workspace_warns_once_at_its_first_move() {
     let newer = "version = 2\n[[tabs]]\nid = \"photos\"\nicon = \"folder\"\n\
                  [[tabs]]\nid = \"effects\"\nicon = \"effect\"\n\
                  [order]\nphotos = [\"collections\", \"export\"]\n\
-                 effects = [\"vignette\", \"grain\"]\n";
+                 effects = [\"vignetting\", \"grain\"]\n";
     std::fs::write(files.join("default.toml"), newer).unwrap();
     let mut harness = tools_panel(&folder);
     let (workspaces, _) = workspaces::Workspaces::read(Some(&files));
@@ -1291,7 +1298,7 @@ fn a_newer_build_s_warning_is_never_said_in_another_workspace() {
     let files = folder.0.join("workspaces");
     std::fs::create_dir_all(&files).unwrap();
     let newer = "version = 2\n[[tabs]]\nid = \"effects\"\nicon = \"effect\"\n\
-                 [order]\neffects = [\"vignette\", \"grain\"]\n";
+                 [order]\neffects = [\"vignetting\", \"grain\"]\n";
     std::fs::write(files.join("default.toml"), newer).unwrap();
     let mut harness = tools_panel(&folder);
     let (workspaces, _) = workspaces::Workspaces::read(Some(&files));
@@ -1322,7 +1329,7 @@ fn a_newer_build_s_warning_is_never_said_in_another_workspace() {
     // a switch after it.
     let shell = &mut harness.state_mut().shell;
     shell.switch_workspace(workspaces::DEFAULT);
-    shell.run_on_section("vignette", ActionId::SECTION_PIN, &state, &ctx);
+    shell.run_on_section("vignetting", ActionId::SECTION_PIN, &state, &ctx);
     harness.step();
     let said = format!("Vignetting pinned in Effects\n{warning}");
     assert_eq!(harness.state().shell.workspace.said, said);
@@ -1362,7 +1369,7 @@ fn a_move_writes_the_workspace_s_file_alone() {
     let file = folder.0.join("workspaces").join("default.toml");
     let (written, _) = workspaces::read(&file);
     let written = written.expect("the workspace's file");
-    assert!(written.hidden.iter().any(|tool| tool == "vignette"));
+    assert!(written.hidden.iter().any(|tool| tool == "vignetting"));
 }
 
 /// `tool`'s ⋯ opened, `title` its header's title.
@@ -1447,7 +1454,7 @@ fn a_tool_s_options_end_with_the_layout_s_items() {
     harness.run();
     let shell = &harness.state().shell;
     let raw = shell.workspace.shown.position("raw").unwrap();
-    assert!(shell.workspace.shown.tab(raw).unwrap().holds("vignette"));
+    assert!(shell.workspace.shown.tab(raw).unwrap().holds("vignetting"));
     assert_eq!(shell.workspace.announced, "Vignetting moved to Raw");
     assert!(harness.state().commands().is_empty());
     // Pinned, Pin Tool is Unpin Tool.
@@ -1482,10 +1489,10 @@ fn move_tool_up_and_down_rest_at_their_list_s_ends() {
     let folder = crate::testing::settings::Folder::new("layout-up-down-ends");
     let harness = effects_tab(&folder);
     let shell = &harness.state().shell;
-    assert_eq!(effects_order(&harness), ["vignette", "grain", "soften"]);
+    assert_eq!(effects_order(&harness), ["vignetting", "grain", "soften"]);
     let tip = |words: &str| Some(words.to_owned());
     assert_eq!(
-        up_and_down(shell, "vignette"),
+        up_and_down(shell, "vignetting"),
         [
             (false, tip("Vignetting is already at the top")),
             (true, None),
@@ -1540,7 +1547,7 @@ fn move_tool_up_and_down_in_options_move_as_the_keys_do() {
     by_keys.key_press_modifiers(Modifiers::ALT, Key::ArrowDown);
     by_keys.run();
     let moved = effects_order(&by_menu);
-    assert_eq!(moved, [before[1], "vignette", before[2]]);
+    assert_eq!(moved, [before[1], "vignetting", before[2]]);
     assert_eq!(moved, effects_order(&by_keys));
     let said = announced(&by_menu);
     assert_eq!(said, format!("Vignetting moved to 3 of {of} in Effects"));
@@ -1634,7 +1641,7 @@ fn a_hidden_tool_s_options_hold_show_tool_in_tab_alone() {
     let ctx = egui::Context::default();
     let state = harness.state().shell.state(&ctx, false, false);
     let shell = &mut harness.state_mut().shell;
-    shell.run_on_section("vignette", ActionId::SECTION_HIDE, &state, &ctx);
+    shell.run_on_section("vignetting", ActionId::SECTION_HIDE, &state, &ctx);
     shell.choose_hidden();
     harness.run();
     open_options(&mut harness, "Vignetting");
@@ -1655,7 +1662,7 @@ fn a_hidden_tool_s_options_hold_show_tool_in_tab_alone() {
         .get_by_role_and_label(Role::MenuItem, "Effects")
         .click();
     harness.run();
-    assert!(!harness.state().shell.workspace.shown.hides("vignette"));
+    assert!(!harness.state().shell.workspace.shown.hides("vignetting"));
     assert_eq!(
         harness.state().shell.workspace.announced,
         "Vignetting shown in Effects"
@@ -1764,8 +1771,8 @@ fn add_tool_on_another_tab_s_icon_adds_to_that_tab() {
         .get_by_role_and_label(Role::MenuItem, "Vignetting")
         .click();
     harness.run();
-    added_here(&harness, "vignette", "adjust");
-    assert!(!effects_order(&harness).contains(&"vignette"));
+    added_here(&harness, "vignetting", "adjust");
+    assert!(!effects_order(&harness).contains(&"vignetting"));
     // The empty end: the tab shown, Adjust.
     let options = harness.get_by_label("Tab options").rect();
     right_click_at(
@@ -1973,7 +1980,7 @@ fn the_layout_s_items_are_photographed() {
                 assert!(shell.workspace.shown.apply(&info));
                 let ctx = egui::Context::default();
                 let state = shell.state(&ctx, false, false);
-                shell.run_on_section("vignette", ActionId::SECTION_HIDE, &state, &ctx);
+                shell.run_on_section("vignetting", ActionId::SECTION_HIDE, &state, &ctx);
                 shell.choose_hidden();
             }
             harness.run();

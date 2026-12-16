@@ -368,7 +368,8 @@ fn kept() -> impl Iterator<Item = (&'static str, &'static str, Kept, &'static dy
 }
 
 /// `tool`'s numbers the settings declare that no row of `shown` shows, each kept as a
-/// whole number: Crop's last aspect, `tools.crop.ratio_d` and `_n`.
+/// whole number: Crop's last aspect, `tools.crop.aspect_first_term` and
+/// `aspect_second_term`.
 fn unshown(
     tool: &'static str,
     shown: &[(&'static str, &'static str, Kept, &'static dyn Declared)],

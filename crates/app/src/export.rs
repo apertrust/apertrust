@@ -1978,16 +1978,16 @@ fn size_line(
 /// darktable's twelve export profiles in its order, by the Output colour profile tool's
 /// messages for them.
 const PROFILES: [&str; 12] = [
-    "tool-colorout-control-type-option-srgb",
-    "tool-colorout-control-type-option-adobe_rgb",
-    "tool-colorout-control-type-option-lin_rec709",
-    "tool-colorout-control-type-option-rec709",
-    "tool-colorout-control-type-option-lin_rec2020",
-    "tool-colorout-control-type-option-pq_rec2020",
-    "tool-colorout-control-type-option-hlg_rec2020",
-    "tool-colorout-control-type-option-pq_p3",
-    "tool-colorout-control-type-option-hlg_p3",
-    "tool-colorout-control-type-option-display_p3",
-    "tool-colorout-control-type-option-prophoto_rgb",
-    "tool-colorout-control-type-option-brg",
+    "tool-output_colour_profile-control-export_profile-option-srgb",
+    "tool-output_colour_profile-control-export_profile-option-adobe_rgb",
+    "tool-output_colour_profile-control-export_profile-option-linear_rec709_rgb",
+    "tool-output_colour_profile-control-export_profile-option-rec709_rgb",
+    "tool-output_colour_profile-control-export_profile-option-linear_rec2020_rgb",
+    "tool-output_colour_profile-control-export_profile-option-pq_rec2020_rgb",
+    "tool-output_colour_profile-control-export_profile-option-hlg_rec2020_rgb",
+    "tool-output_colour_profile-control-export_profile-option-pq_p3_rgb",
+    "tool-output_colour_profile-control-export_profile-option-hlg_p3_rgb",
+    "tool-output_colour_profile-control-export_profile-option-display_p3_rgb",
+    "tool-output_colour_profile-control-export_profile-option-linear_prophoto_rgb",
+    "tool-output_colour_profile-control-export_profile-option-brg",
 ];

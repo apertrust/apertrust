@@ -67,12 +67,12 @@ pub fn iso(scale: f32) -> f32 {
 /// what a key steps by here.
 static CONTROLS: [Control; 3] = [
     // 20 to 6400 ISO, darktable's 1600 the default; darktable steps it by 50 ISO.
-    Control::number("scale", (20.0, 6400.0), 50.0, 1600.0, Some(Unit::Iso)),
+    Control::number("coarseness", (20.0, 6400.0), 50.0, 1600.0, Some(Unit::Iso)),
     // 0 % to 100 %, darktable's 25 % the default; darktable steps it by 1 %.
     Control::number("strength", (0.0, 100.0), 1.0, 25.0, Some(Unit::Percent)),
     // 0 % to 100 %, darktable's 100 % the default; darktable steps it by 1 %.
     Control::number(
-        "midtones_bias",
+        "mid_tones_bias",
         (0.0, 100.0),
         1.0,
         100.0,
@@ -87,11 +87,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             id: None,
             rows: &[
                 // darktable's `dt_bauhaus_slider_set_digits(g->scale, 0)`: "1600 ISO".
-                Row::Slider(Slider::new("scale").decimals(0)),
+                Row::Slider(Slider::new("coarseness").decimals(0)),
                 // Two decimals, as `dt_bauhaus_slider_from_params` gives a range of 100:
                 // "25.00%".
                 Row::Slider(Slider::new("strength")),
-                Row::Slider(Slider::new("midtones_bias")),
+                Row::Slider(Slider::new("mid_tones_bias")),
             ],
         }],
     ),
@@ -147,13 +147,13 @@ impl ProcessingTool for Grain {
     /// default, which is the same value.
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
         let mut settings = Vec::new();
-        if let Some(iso) = values.number("scale") {
+        if let Some(iso) = values.number("coarseness") {
             settings.push(Setting::new(GRAIN, "scale", Value::Float(scale(iso))));
         }
         if let Some(strength) = values.number("strength") {
             settings.push(Setting::new(GRAIN, "strength", Value::Float(strength)));
         }
-        if let Some(bias) = values.number("midtones_bias") {
+        if let Some(bias) = values.number("mid_tones_bias") {
             settings.push(Setting::new(GRAIN, "midtones_bias", Value::Float(bias)));
         }
         settings
@@ -218,9 +218,18 @@ mod tests {
             .rows()
             .flat_map(|row| row.controls().iter().copied())
             .collect();
-        assert_eq!(shown, ["scale", "strength", "midtones_bias"]);
+        assert_eq!(shown, ["coarseness", "strength", "mid_tones_bias"]);
         let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
         assert_eq!(controls, shown);
+    }
+
+    /// The operation's parameter a control binds, darktable's name.
+    fn param_of(control: &str) -> &str {
+        match control {
+            "coarseness" => "scale",
+            "mid_tones_bias" => "midtones_bias",
+            other => other,
+        }
     }
 
     /// The sweep leaves the coarseness and the bias at the strength's default, where they
@@ -244,12 +253,12 @@ mod tests {
                 min: low,
                 max: high,
                 default: untouched,
-            } = schema.param(control.id).unwrap().kind
+            } = schema.param(param_of(control.id)).unwrap().kind
             else {
                 panic!("{} is a float", control.id);
             };
             let bound = |shown: f32| match control.id {
-                "scale" => scale(shown),
+                "coarseness" => scale(shown),
                 _ => shown,
             };
             assert_eq!(bound(min).to_bits(), low.to_bits(), "{}", control.id);
@@ -291,11 +300,11 @@ mod tests {
     #[test]
     fn each_control_sets_its_parameter_alone() {
         assert_eq!(
-            bind(&[("scale", 3200.0)]),
+            bind(&[("coarseness", 3200.0)]),
             [Setting::new(GRAIN, "scale", Value::Float(scale(3200.0)))]
         );
         assert_eq!(
-            bind(&[("midtones_bias", 0.0)]),
+            bind(&[("mid_tones_bias", 0.0)]),
             [Setting::new(GRAIN, "midtones_bias", Value::Float(0.0))]
         );
         assert_eq!(
@@ -316,11 +325,11 @@ mod tests {
             }
             Grain.migrate(1, values)
         };
-        let on = v1(&[("strength", 37.3), ("scale", 800.0)]);
+        let on = v1(&[("strength", 37.3), ("coarseness", 800.0)]);
         assert!(on.enabled());
         assert_eq!(on.number("strength"), Some(37.3));
-        assert_eq!(on.number("scale"), Some(800.0));
-        for set in [&[("scale", 3200.0)][..], &[("strength", 0.0)], &[]] {
+        assert_eq!(on.number("coarseness"), Some(800.0));
+        for set in [&[("coarseness", 3200.0)][..], &[("strength", 0.0)], &[]] {
             let off = v1(set);
             assert!(!off.enabled(), "{set:?}");
             assert_eq!(off.values().count(), 0, "{set:?}");
@@ -331,9 +340,9 @@ mod tests {
     #[test]
     fn the_coarseness_binds_as_darktable_s_slider_converts_iso() {
         let settings = bind(&[
-            ("scale", 800.0),
+            ("coarseness", 800.0),
             ("strength", 37.3),
-            ("midtones_bias", 52.7),
+            ("mid_tones_bias", 52.7),
         ]);
         assert_eq!(
             value(&settings, "scale"),
@@ -352,11 +361,11 @@ mod tests {
     /// its parameters' units: `docs/tools/grain.md`'s slider table.
     const DARKTABLE: [DarktableSlider; 3] = [
         // `dt_bauhaus_slider_set_factor(g->scale, GRAIN_SCALE_FACTOR)`, no digits, " ISO".
-        DarktableSlider::new("scale", SCALE, 0).shown_as(213.2, 0.0),
+        DarktableSlider::new("coarseness", SCALE, 0).shown_as(213.2, 0.0),
         // `dt_bauhaus_slider_set_format(…, "%")` over a hard maximum of 100, beyond ±10,
         // so no factor of 100 and the two digits `dt_bauhaus_slider_from_params` gives.
         DarktableSlider::new("strength", (0.0, 100.0), 2),
-        DarktableSlider::new("midtones_bias", (0.0, 100.0), 2),
+        DarktableSlider::new("mid_tones_bias", (0.0, 100.0), 2),
     ];
 
     #[test]
@@ -366,9 +375,9 @@ mod tests {
         assert!(differences.is_empty(), "{differences:#?}");
         // darktable's defaults, its params' introspection defaults.
         let defaults = DEFINITION.defaults();
-        assert_eq!(defaults.number("scale"), 1600.0);
+        assert_eq!(defaults.number("coarseness"), 1600.0);
         assert_eq!(defaults.number("strength"), 25.0);
-        assert_eq!(defaults.number("midtones_bias"), 100.0);
+        assert_eq!(defaults.number("mid_tones_bias"), 100.0);
         // The factor darktable's coarseness shows by is the one the binding undoes.
         assert_eq!(DARKTABLE[0].factor, SCALE_FACTOR);
         assert_eq!(scale(iso(SCALE.1)), SCALE.1);

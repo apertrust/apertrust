@@ -85,20 +85,22 @@ fn a_change_re_plans_the_viewport_and_a_plan_with_no_warp_keeps_its_keys() {
 /// from the warp on, the operations before it keeping theirs.
 #[test]
 fn a_change_moves_the_keys_of_a_warp_and_the_operations_after_it_alone() {
-    use apertrust_tools::processing::rotate_and_perspective::{ASHIFT, RotateAndPerspective};
+    use apertrust_tools::processing::rotate_and_perspective::{
+        ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
+    };
     static WARPING: &[&dyn ProcessingTool] = &[&RotateAndPerspective];
     let path = scratch("warp-keys");
     let mut driven = Driven::new(WARPING);
     driven.open(&path);
     let rotate = Command::SetControl {
-        tool: ASHIFT.to_owned(),
+        tool: ROTATE_AND_PERSPECTIVE.to_owned(),
         control: "rotation".to_owned(),
         value: ControlValue::Number(3.0),
         done: true,
     };
     assert!(failures(&driven.run([rotate])).is_empty());
     let bicubic = keyed(&driven);
-    let at = bicubic.iter().position(|(id, _)| *id == ASHIFT);
+    let at = bicubic.iter().position(|(id, _)| *id == "ashift");
     let at = at.expect("the rotation warps");
 
     let events = driven.run([Command::WarpInterpolator(WarpInterpolator::Lanczos3)]);

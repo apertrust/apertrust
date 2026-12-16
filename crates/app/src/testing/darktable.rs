@@ -162,7 +162,7 @@ fn lomo() -> Preset {
     use Dt::Number;
     Preset {
         id: "lomo",
-        tool: "vignette",
+        tool: "vignetting",
         params: vec![
             ("scale", Number(40.0)),
             ("falloff_scale", Number(100.0)),
@@ -1075,7 +1075,7 @@ pub fn tool(id: &str) -> &'static dyn ProcessingTool {
 /// filter as Follow colour areas; Exposure's black as Black level correction, its offset
 /// over a colour raw's own black ([`COLOUR_RAW_BLACK`]), and its bias compensation as Undo
 /// exposure compensation; the tone equalizer's by its `PARAMS`, its σ as Curve smoothing;
-/// and vignetting's by name, as they are. AgX's pivot is read with its range
+/// and vignetting's and exposure's by the controls' words. AgX's pivot is read with its range
 /// ([`controls`]).
 pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlValue) {
     let definition = tool(tool_id).definition();
@@ -1125,8 +1125,20 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
             (found.map_or(param, |(control, _)| *control), 1.0)
         }
         "exposure" => match param {
-            "black" => ("black_level", 1.0),
-            "compensate_exposure_bias" => ("camera_bias", 1.0),
+            "black" => ("black_level_correction", 1.0),
+            "compensate_exposure_bias" => ("undo_exposure_compensation", 1.0),
+            "compensate_hilite_pres" => ("undo_highlight_protection", 1.0),
+            "deflicker_percentile" => ("meter_at", 1.0),
+            "deflicker_target_level" => ("place_at", 1.0),
+            param => (param, 1.0),
+        },
+        "vignetting" => match param {
+            "scale" => ("fall_off_start", 1.0),
+            "falloff_scale" => ("fall_off_radius", 1.0),
+            "center_x" => ("horizontal_centre", 1.0),
+            "center_y" => ("vertical_centre", 1.0),
+            "autoratio" => ("automatic_ratio", 1.0),
+            "whratio" => ("width_height_ratio", 1.0),
             param => (param, 1.0),
         },
         _ => (param, 1.0),

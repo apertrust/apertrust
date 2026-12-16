@@ -61,15 +61,39 @@ const STRENGTHS: [&str; 2] = ["brightness", "saturation"];
 /// `16bit`: darktable's off, 8-bit output and 16-bit output, an option's id starting
 /// with a letter. The binding sets none while the noises are not ported; their port
 /// brings the map from each option to the operation's choice at its place.
-pub const DITHERING: [&str; 3] = ["off", "output_8bit", "output_16bit"];
+pub const DITHERING: [&str; 3] = ["off", "output_8_bit", "output_16_bit"];
+
+/// The operation's parameter of each control whose id differs from it, darktable's name.
+const PARAMS: [(&str, &str); 6] = [
+    ("fall_off_start", "scale"),
+    ("fall_off_radius", "falloff_scale"),
+    ("horizontal_centre", "center_x"),
+    ("vertical_centre", "center_y"),
+    ("automatic_ratio", "autoratio"),
+    ("width_height_ratio", "whratio"),
+];
+
+/// The operation's parameter `control` binds.
+fn param_of(control: &'static str) -> &'static str {
+    PARAMS
+        .iter()
+        .find_map(|&(id, param)| (id == control).then_some(param))
+        .unwrap_or(control)
+}
 
 /// darktable's hard ranges, steps and defaults, its params' introspection defaults. Each
 /// step is what its slider steps by, `dt_bauhaus_slider_get_step` over its whole range,
 /// since it sets no soft range.
 static CONTROLS: [Control; 10] = [
-    Control::number("scale", (0.0, 200.0), 1.0, 80.0, Some(Unit::Percent)),
     Control::number(
-        "falloff_scale",
+        "fall_off_start",
+        (0.0, 200.0),
+        1.0,
+        80.0,
+        Some(Unit::Percent),
+    ),
+    Control::number(
+        "fall_off_radius",
         (0.0, 200.0),
         1.0,
         50.0,
@@ -77,17 +101,17 @@ static CONTROLS: [Control; 10] = [
     ),
     Control::number("brightness", (-1.0, 1.0), 0.01, -0.5, None),
     Control::number("saturation", (-1.0, 1.0), 0.01, -0.5, None),
-    Control::number("center_x", (-1.0, 1.0), 0.01, 0.0, None),
-    Control::number("center_y", (-1.0, 1.0), 0.01, 0.0, None),
+    Control::number("horizontal_centre", (-1.0, 1.0), 0.01, 0.0, None),
+    Control::number("vertical_centre", (-1.0, 1.0), 0.01, 0.0, None),
     Control::number("shape", (0.0, 5.0), 0.05, 1.0, None),
-    Control::flag("autoratio", false),
-    Control::number("whratio", (0.0, 2.0), 0.01, 1.0, None),
+    Control::flag("automatic_ratio", false),
+    Control::number("width_height_ratio", (0.0, 2.0), 0.01, 1.0, None),
     Control {
         id: "dithering",
         kind: ControlKind::Choice {
             options: &DITHERING,
             default: 0,
-            unported: &["output_8bit", "output_16bit"],
+            unported: &["output_8_bit", "output_16_bit"],
         },
         unit: None,
         unported: false,
@@ -96,28 +120,28 @@ static CONTROLS: [Control; 10] = [
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: VIGNETTE,
+        id: "vignetting",
         tabs: &[Tab {
             id: None,
             rows: &[
                 // The radii with two decimals, as `dt_bauhaus_slider_from_params` gives
                 // them; brightness and saturation with three, as `gui_init` sets them.
-                Row::Slider(Slider::new("scale")),
-                Row::Slider(Slider::new("falloff_scale")),
+                Row::Slider(Slider::new("fall_off_start")),
+                Row::Slider(Slider::new("fall_off_radius")),
                 Row::Slider(Slider::new("brightness").decimals(3)),
                 Row::Slider(Slider::new("saturation").decimals(3)),
                 Row::Group(Group {
                     id: "position_form",
                     kind: GroupKind::Plain,
                     rows: &[
-                        Row::Slider(Slider::new("center_x").decimals(3)),
-                        Row::Slider(Slider::new("center_y").decimals(3)),
+                        Row::Slider(Slider::new("horizontal_centre").decimals(3)),
+                        Row::Slider(Slider::new("vertical_centre").decimals(3)),
                         Row::Slider(Slider::new("shape")),
                         Row::Toggle {
-                            control: "autoratio",
+                            control: "automatic_ratio",
                             end: &[],
                         },
-                        Row::Slider(Slider::new("whratio").decimals(3)),
+                        Row::Slider(Slider::new("width_height_ratio").decimals(3)),
                         Row::Choice {
                             control: "dithering",
                             style: ChoiceStyle::List,
@@ -195,7 +219,7 @@ impl ProcessingTool for Vignetting {
         &OWNS
     }
 
-    /// Each control off its default sets its parameter of the same name, as it is; a
+    /// Each control off its default sets its parameter, as it is; a
     /// control at its default leaves its parameter at the operation's default, which is
     /// the same value. Dithering takes only its default, off, the operation's.
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
@@ -207,7 +231,7 @@ impl ProcessingTool for Vignetting {
                     ControlValue::Bool(on) => Value::Bool(on),
                     _ => return None,
                 };
-                Some(Setting::new(VIGNETTE, control.id, value))
+                Some(Setting::new(VIGNETTE, param_of(control.id), value))
             })
             .collect()
     }
@@ -237,7 +261,7 @@ impl ProcessingTool for Vignetting {
     /// the vignette's ratio the image's: darktable's `gui_changed`,
     /// `gtk_widget_set_sensitive(g->whratio, !p->autoratio)` (decision 30).
     fn available(&self, control: &str, values: &Controls, _image: &ImageContext) -> bool {
-        control != "whratio" || !values.flag("autoratio")
+        control != "width_height_ratio" || !values.flag("automatic_ratio")
     }
 }
 
@@ -288,15 +312,15 @@ mod tests {
             .flat_map(|row| row.controls().iter().copied())
             .collect();
         let order = [
-            "scale",
-            "falloff_scale",
+            "fall_off_start",
+            "fall_off_radius",
             "brightness",
             "saturation",
-            "center_x",
-            "center_y",
+            "horizontal_centre",
+            "vertical_centre",
             "shape",
-            "autoratio",
-            "whratio",
+            "automatic_ratio",
+            "width_height_ratio",
             "dithering",
         ];
         assert_eq!(shown, order);
@@ -338,7 +362,7 @@ mod tests {
                 min: low,
                 max: high,
                 default: darktable,
-            } = schema.param(control.id).unwrap().kind
+            } = schema.param(param_of(control.id)).unwrap().kind
             else {
                 panic!("{} is a float", control.id);
             };
@@ -366,14 +390,14 @@ mod tests {
     /// None has a soft range, a factor or an offset: `dt_bauhaus_slider_set_format`'s
     /// "%" multiplies by nothing on a range that passes 10.
     const DARKTABLE: [DarktableSlider; 8] = [
-        DarktableSlider::new("scale", (0.0, 200.0), 2),
-        DarktableSlider::new("falloff_scale", (0.0, 200.0), 2),
+        DarktableSlider::new("fall_off_start", (0.0, 200.0), 2),
+        DarktableSlider::new("fall_off_radius", (0.0, 200.0), 2),
         DarktableSlider::new("brightness", (-1.0, 1.0), 3),
         DarktableSlider::new("saturation", (-1.0, 1.0), 3),
-        DarktableSlider::new("center_x", (-1.0, 1.0), 3),
-        DarktableSlider::new("center_y", (-1.0, 1.0), 3),
+        DarktableSlider::new("horizontal_centre", (-1.0, 1.0), 3),
+        DarktableSlider::new("vertical_centre", (-1.0, 1.0), 3),
         DarktableSlider::new("shape", (0.0, 5.0), 2),
-        DarktableSlider::new("whratio", (0.0, 2.0), 3),
+        DarktableSlider::new("width_height_ratio", (0.0, 2.0), 3),
     ];
 
     #[test]
@@ -401,7 +425,7 @@ mod tests {
     fn each_control_off_its_default_binds_its_parameter_as_it_is() {
         // A radius alone sets only itself: vignetting is switched, so the session plans
         // the operation while the tool is on.
-        let settings = bind(&[("scale", ControlValue::Number(40.0))]);
+        let settings = bind(&[("fall_off_start", ControlValue::Number(40.0))]);
         assert_eq!(
             settings,
             [Setting::new(VIGNETTE, "scale", Value::Float(40.0))]
@@ -410,9 +434,9 @@ mod tests {
         let settings = bind(&[
             ("brightness", ControlValue::Number(-0.968)),
             ("saturation", ControlValue::Number(0.0)),
-            ("center_y", ControlValue::Number(0.13)),
-            ("autoratio", ControlValue::Bool(true)),
-            ("whratio", ControlValue::Number(1.172)),
+            ("vertical_centre", ControlValue::Number(0.13)),
+            ("automatic_ratio", ControlValue::Bool(true)),
+            ("width_height_ratio", ControlValue::Number(1.172)),
         ]);
         assert_eq!(value(&settings, "brightness"), Some(Value::Float(-0.968)));
         assert_eq!(value(&settings, "saturation"), Some(Value::Float(0.0)));
@@ -438,14 +462,14 @@ mod tests {
         };
         let on = v1(&[
             ("saturation", ControlValue::Number(0.3)),
-            ("scale", ControlValue::Number(40.0)),
+            ("fall_off_start", ControlValue::Number(40.0)),
         ]);
         assert!(on.enabled());
         assert_eq!(on.number("saturation"), Some(0.3));
         assert_eq!(on.number("brightness"), Some(0.0));
-        assert_eq!(on.number("scale"), Some(40.0));
+        assert_eq!(on.number("fall_off_start"), Some(40.0));
         for set in [
-            &[("scale", ControlValue::Number(40.0))][..],
+            &[("fall_off_start", ControlValue::Number(40.0))][..],
             &[("brightness", ControlValue::Number(0.0))],
             &[],
         ] {
@@ -463,13 +487,16 @@ mod tests {
         let available =
             |values: &Controls, control: &str| Vignetting.available(control, values, &image);
         assert!(CONTROLS.iter().all(|c| available(&values, c.id)));
-        values.set("whratio", ControlValue::Number(1.6));
-        values.set("autoratio", ControlValue::Bool(true));
+        values.set("width_height_ratio", ControlValue::Number(1.6));
+        values.set("automatic_ratio", ControlValue::Bool(true));
         for control in &CONTROLS {
-            assert_eq!(available(&values, control.id), control.id != "whratio");
+            assert_eq!(
+                available(&values, control.id),
+                control.id != "width_height_ratio"
+            );
         }
-        values.set("autoratio", ControlValue::Bool(false));
-        assert!(available(&values, "whratio"));
+        values.set("automatic_ratio", ControlValue::Bool(false));
+        assert!(available(&values, "width_height_ratio"));
     }
 
     #[test]

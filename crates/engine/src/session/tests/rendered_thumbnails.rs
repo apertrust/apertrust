@@ -110,7 +110,7 @@ fn large_with_haze(driven: &mut Driven, path: &Path) -> PathBuf {
 
 fn haze(value: f32, done: bool) -> Command {
     Command::SetControl {
-        tool: "hazeremoval".into(),
+        tool: "haze_removal".into(),
         control: "strength".into(),
         value: ControlValue::Number(value),
         done,

@@ -49,11 +49,16 @@ use apertrust_engine::edit::{self, Edit, EditError};
 use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, Operation, Value};
-use apertrust_tools::processing::rotate_and_perspective::{ASHIFT, MARGINS, RotateAndPerspective};
+use apertrust_tools::processing::rotate_and_perspective::{
+    MARGINS, ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
+};
 use apertrust_tools::{ControlValue, ProcessingTool, Row, TOOLS};
 
 use common::{Bench, exact, small_raw, sweep};
 use switched::{Frame, Rows};
+
+/// The operation it drives.
+const ASHIFT: &str = "ashift";
 
 const TOOL: &RotateAndPerspective = &RotateAndPerspective;
 
@@ -89,11 +94,15 @@ fn reset_following(edit: &mut Edit, control: &str, image: &ImageContext) {
 
 /// The margins the edit stores, the defaults where it holds none.
 fn stored(edit: &Edit) -> [f32; 4] {
-    let values = edit.tool(ASHIFT);
+    let values = edit.tool(ROTATE_AND_PERSPECTIVE);
     MARGINS.map(|id| {
-        values
-            .and_then(|values| values.number(id))
-            .unwrap_or(if id == "cl" || id == "ct" { 0.0 } else { 1.0 })
+        values.and_then(|values| values.number(id)).unwrap_or(
+            if id == "left_edge" || id == "top_edge" {
+                0.0
+            } else {
+                1.0
+            },
+        )
     })
 }
 
@@ -164,16 +173,21 @@ fn j1_on_at_its_defaults_ashift_stays_out_of_the_plan() {
 /// specific model at 100 mm with an aspect of 1.2; margins of test `ashift-crop`'s.
 const MOVES: [&[(&str, f32)]; 6] = [
     &[("rotation", -1.14), ("rotation", 0.0), ("rotation", -1.14)],
-    &[("lensshift_v", 0.087)],
-    &[("lensshift_h", -0.111)],
+    &[("lens_shift_vertical", 0.087)],
+    &[("lens_shift_horizontal", -0.111)],
     &[("shear", 0.06)],
     &[
-        ("mode", 1.0),
-        ("f_length", 100.0),
-        ("aspect", 1.2),
-        ("lensshift_v", 0.3),
+        ("lens_model", 1.0),
+        ("focal_length", 100.0),
+        ("aspect_adjust", 1.2),
+        ("lens_shift_vertical", 0.3),
     ],
-    &[("cl", 0.05), ("cr", 0.93), ("ct", 0.04), ("cb", 0.97)],
+    &[
+        ("left_edge", 0.05),
+        ("right_edge", 0.93),
+        ("top_edge", 0.04),
+        ("bottom_edge", 0.97),
+    ],
 ];
 
 #[test]
@@ -190,8 +204,8 @@ fn j2_and_j3_on_the_90d() {
 // J3: the order controls were set in.
 
 const PAIRS: [[(&str, f32); 2]; 2] = [
-    [("rotation", -2.0), ("lensshift_v", 0.3)],
-    [("shear", 0.1), ("cropmode", 2.0)],
+    [("rotation", -2.0), ("lens_shift_vertical", 0.3)],
+    [("shear", 0.1), ("automatic_cropping", 2.0)],
 ];
 
 #[test]
@@ -206,7 +220,7 @@ fn j3_the_margins_are_the_same_whichever_control_came_first() {
     let image = photo();
     for [first, second] in PAIRS {
         let value = |(control, value): (&str, f32)| match control {
-            "cropmode" => ControlValue::Choice(value as u32),
+            "automatic_cropping" => ControlValue::Choice(value as u32),
             _ => number(value),
         };
         let mut one = Edit::default();
@@ -247,19 +261,29 @@ fn j7_the_margins_are_the_crop_fit_s() {
     set_following(&mut edit, "rotation", number(3.0), &image);
     let fit = crop(&generic(3.0, 0.0, 0.0), 1500, 1000, Fit::Largest).unwrap();
     assert_eq!(stored(&edit), [fit.cl, fit.cr, fit.ct, fit.cb]);
-    set_following(&mut edit, "cropmode", ControlValue::Choice(2), &image);
+    set_following(
+        &mut edit,
+        "automatic_cropping",
+        ControlValue::Choice(2),
+        &image,
+    );
     let fit = crop(&generic(3.0, 0.0, 0.0), 1500, 1000, Fit::Original).unwrap();
     assert_eq!(stored(&edit), [fit.cl, fit.cr, fit.ct, fit.cb]);
-    set_following(&mut edit, "cropmode", ControlValue::Choice(0), &image);
+    set_following(
+        &mut edit,
+        "automatic_cropping",
+        ControlValue::Choice(0),
+        &image,
+    );
     assert_eq!(stored(&edit), [0.0, 1.0, 0.0, 1.0]);
     // Both lens shifts at their soft ends.
     let mut edit = Edit::default();
-    set_following(&mut edit, "lensshift_v", number(1.0), &image);
-    set_following(&mut edit, "lensshift_h", number(-1.0), &image);
+    set_following(&mut edit, "lens_shift_vertical", number(1.0), &image);
+    set_following(&mut edit, "lens_shift_horizontal", number(-1.0), &image);
     let fit = crop(&generic(0.0, 1.0, -1.0), 1500, 1000, Fit::Largest).unwrap();
     assert_eq!(stored(&edit), [fit.cl, fit.cr, fit.ct, fit.cb]);
     // A reset is a change with its follow writes: the margins refit for what is left.
-    reset_following(&mut edit, "lensshift_h", &image);
+    reset_following(&mut edit, "lens_shift_horizontal", &image);
     let fit = crop(&generic(0.0, 1.0, 0.0), 1500, 1000, Fit::Largest).unwrap();
     assert_eq!(stored(&edit), [fit.cl, fit.cr, fit.ct, fit.cb]);
 }
@@ -271,15 +295,25 @@ fn j7_the_margins_are_the_crop_fit_s() {
 fn j7_a_failed_fit_stores_full_margins_and_the_crop_mode_off() {
     let image = photo();
     let mut edit = Edit::default();
-    set_following(&mut edit, "lensshift_v", number(2.0), &image);
-    set_following(&mut edit, "lensshift_h", number(2.0), &image);
+    set_following(&mut edit, "lens_shift_vertical", number(2.0), &image);
+    set_following(&mut edit, "lens_shift_horizontal", number(2.0), &image);
     set_following(&mut edit, "shear", number(0.5), &image);
-    let values = edit.tool(ASHIFT).unwrap();
-    assert_eq!(values.choice("cropmode"), Some(0));
+    let values = edit.tool(ROTATE_AND_PERSPECTIVE).unwrap();
+    assert_eq!(values.choice("automatic_cropping"), Some(0));
     assert_eq!(stored(&edit), [0.0, 1.0, 0.0, 1.0]);
     // Choosing Largest area again fails again: the choice itself falls back to off.
-    set_following(&mut edit, "cropmode", ControlValue::Choice(1), &image);
-    assert_eq!(edit.tool(ASHIFT).unwrap().choice("cropmode"), Some(0));
+    set_following(
+        &mut edit,
+        "automatic_cropping",
+        ControlValue::Choice(1),
+        &image,
+    );
+    assert_eq!(
+        edit.tool(ROTATE_AND_PERSPECTIVE)
+            .unwrap()
+            .choice("automatic_cropping"),
+        Some(0)
+    );
     assert_eq!(stored(&edit), [0.0, 1.0, 0.0, 1.0]);
 }
 
@@ -292,7 +326,7 @@ fn j9_the_lens_model_s_rows_follow_the_lens_model() {
     let definition = TOOL.definition();
     let specifics = definition.rows().find_map(|row| match row {
         Row::When {
-            control: "mode",
+            control: "lens_model",
             is,
             rows,
         } => Some((*is, *rows)),
@@ -301,7 +335,7 @@ fn j9_the_lens_model_s_rows_follow_the_lens_model() {
     let (is, rows) = specifics.expect("a mode's rows");
     assert_eq!(is, ["specific"]);
     let shown: Vec<&str> = rows.iter().flat_map(|r| r.controls().to_vec()).collect();
-    assert_eq!(shown, ["f_length", "crop_factor", "aspect"]);
+    assert_eq!(shown, ["focal_length", "crop_factor", "aspect_adjust"]);
     let image = photo();
     let committed = |edit: &Edit| {
         let params = switched::bound(edit, ASHIFT, &image).unwrap();
@@ -314,7 +348,11 @@ fn j9_the_lens_model_s_rows_follow_the_lens_model() {
     let mut generic = Edit::default();
     set_following(&mut generic, "rotation", number(2.0), &image);
     let before = committed(&generic);
-    for (control, value) in [("f_length", 200.0), ("crop_factor", 2.0), ("aspect", 1.5)] {
+    for (control, value) in [
+        ("focal_length", 200.0),
+        ("crop_factor", 2.0),
+        ("aspect_adjust", 1.5),
+    ] {
         set_following(&mut generic, control, number(value), &image);
     }
     assert_eq!(committed(&generic), before);

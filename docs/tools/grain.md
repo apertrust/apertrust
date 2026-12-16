@@ -24,13 +24,13 @@ Each control is one `grain` parameter, shown as darktable's slider shows it: the
 
 The binding goes back as darktable's slider does, `value / factor` in f32 with darktable's f32 factor. So 20, 1600 and 6400 ISO bind darktable's minimum, default and maximum bit for bit, a whole ISO binds the quotient darktable's slider computes for it, and the golden cases' values bind their fields (row G4).
 
-Each range is darktable's hard range in the unit shown, and each track spans it, as darktable sets no soft range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the range, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names until decision 136's rename, planned, gives them the labels' words.
+Each range is darktable's hard range in the unit shown, and each track spans it, as darktable sets no soft range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the range, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are the labels' words in snake_case (decision 136), bound to darktable's parameter names (`coarseness` is `scale`, `mid_tones_bias` `midtones_bias`).
 
 | Control | Parameter | Shown as | Range | Track's span | Step | Default |
 | --- | --- | --- | --- | --- | --- | --- |
-| Coarseness (`scale`) | `scale` | ISO, 213.2 × `scale` | 20 to 6400 ISO (0.0938 to 30.02) | the range | 50 ISO | 1600 ISO (7.505), darktable's |
+| Coarseness (`coarseness`) | `scale` | ISO, 213.2 × `scale` | 20 to 6400 ISO (0.0938 to 30.02) | the range | 50 ISO | 1600 ISO (7.505), darktable's |
 | Strength (`strength`) | `strength` | % | 0 % to 100 % | the range | 1 % | 25 %, darktable's |
-| Mid-tones bias (`midtones_bias`) | `midtones_bias` | % | 0 % to 100 % | the range | 1 % | 100 %, darktable's |
+| Mid-tones bias (`mid_tones_bias`) | `midtones_bias` | % | 0 % to 100 % | the range | 1 % | 100 %, darktable's |
 
 The coarseness sets the grain's size, as a film's speed; the strength how much it moves lightness; the mid-tones bias how much the paper response makes it fall off towards black and white. The promises, the tooltips, are darktable's in British English: "The grain size (~ISO of the film).", "The strength of applied grain." and darktable's sentence on the paper response for the bias.
 
@@ -115,7 +115,7 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's parameter names, `scale` for the coarseness among them.
+- **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters, darktable's names: `coarseness` is `scale` and `mid_tones_bias` `midtones_bias`.
 - **The coarseness's unit:** stored in ISO, as shown, the binding dividing by darktable's f32 factor in f32, as darktable's slider does.
   - A drag rounds to the ISO shown as `roundf(base · value) / base`, `base` the f32 213.2 (`_slider_set_normalized`). A typed value takes the same rounding, `dt_bauhaus_slider_set_val` setting `value / factor` through `_slider_set_normalized` too, both in f32.
   - With no digits a whole ISO rounds to itself, so the binding's `value / factor` is the quotient darktable's slider stores for it, before its round trip through the track's position, and every golden case's value round-trips bit for bit.

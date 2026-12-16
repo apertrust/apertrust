@@ -43,25 +43,33 @@ use crate::{
 
 pub struct Orientation;
 
-/// The operation it drives, and the tool's id.
-pub const FLIP: &str = "flip";
-
-/// The control, the operation's parameter, darktable's `orientation`.
+/// The tool's id.
 pub const ORIENTATION: &str = "orientation";
 
+/// The operation it drives.
+const FLIP: &str = "flip";
+
+/// The control, Transform: darktable's stored orientation, the operation's parameter
+/// `orientation` (`ORIENTATION_PARAM`).
+pub const TRANSFORM: &str = "transform";
+
+/// The operation's parameter Transform binds.
+const ORIENTATION_PARAM: &str = "orientation";
+
 /// darktable's `dt_image_orientation_t` values, from -1, as the operation's choices name
-/// them (`apertrust_operations::flip::ORIENTATIONS`): autodetect, no rotation, flip
-/// vertically, flip horizontally, rotate 180°, transpose, rotate -90°, rotate 90° and
+/// them (`apertrust_operations::flip::ORIENTATIONS`, which names the first, second, seventh
+/// and eighth `auto`, `none`, `rotate_cw_90` and `rotate_ccw_90`): autodetect, no rotation,
+/// flip vertically, flip horizontally, rotate 180°, transpose, rotate −90°, rotate 90° and
 /// transverse. The option at index `i` is darktable's value `i - 1`.
 pub const ORIENTATIONS: [&str; 9] = [
-    "auto",
-    "none",
+    "autodetect",
+    "no_rotation",
     "flip_vertically",
     "flip_horizontally",
     "rotate_180",
     "transpose",
-    "rotate_cw_90",
-    "rotate_ccw_90",
+    "rotate_minus_90",
+    "rotate_90",
     "transverse",
 ];
 
@@ -75,7 +83,7 @@ pub const ACTIONS: [&str; 4] = [
 
 /// The stored orientation, auto by default, darktable's `reload_defaults`.
 static CONTROLS: [Control; 1] = [Control {
-    id: ORIENTATION,
+    id: TRANSFORM,
     kind: ControlKind::Choice {
         options: &ORIENTATIONS,
         default: 0,
@@ -98,12 +106,12 @@ const fn button(id: &'static str, icon: ButtonIcon) -> End {
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: FLIP,
+        id: ORIENTATION,
         tabs: &[Tab {
             id: None,
             rows: &[
                 Row::Line {
-                    start: LineStart::Control(ORIENTATION),
+                    start: LineStart::Control(TRANSFORM),
                     readouts: &[],
                     end: &[
                         button(ACTIONS[0], ButtonIcon::RotateLeft),
@@ -128,7 +136,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             section: Section::VIEW,
             order: 200,
             entry: MenuEntry::Submenu {
-                title: "tool-flip-title",
+                title: "tool-orientation-title",
                 actions: &ACTIONS,
             },
         }],
@@ -178,7 +186,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     readouts: &[],
 };
 
-static OWNS: [Owned; 1] = [Owned::new(FLIP, ORIENTATION)];
+static OWNS: [Owned; 1] = [Owned::new(FLIP, ORIENTATION_PARAM)];
 
 impl ProcessingTool for Orientation {
     fn definition(&self) -> &'static ProcessingDefinition {
@@ -193,9 +201,9 @@ impl ProcessingTool for Orientation {
     /// auto.
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
         values
-            .choice(ORIENTATION)
+            .choice(TRANSFORM)
             .filter(|&choice| choice != 0)
-            .map(|choice| Setting::new(FLIP, ORIENTATION, Value::Choice(choice)))
+            .map(|choice| Setting::new(FLIP, ORIENTATION_PARAM, Value::Choice(choice)))
             .into_iter()
             .collect()
     }
@@ -213,13 +221,13 @@ impl ProcessingTool for Orientation {
         _: &PublishedValues,
         image: &ImageContext,
     ) -> Option<Controls> {
-        let shown = match values.get(ORIENTATION) {
+        let shown = match values.get(TRANSFORM) {
             Some(ControlValue::Choice(choice)) => *choice,
             _ => 0,
         };
         let turned = turn(action, shown_bits(shown, image))?;
         let mut writes = Controls::new();
-        writes.set(ORIENTATION, ControlValue::Choice(u32::from(turned) + 1));
+        writes.set(TRANSFORM, ControlValue::Choice(u32::from(turned) + 1));
         Some(writes)
     }
 }
@@ -298,14 +306,22 @@ mod tests {
     #[test]
     fn its_options_are_the_operation_s_and_it_owns_its_parameter() {
         let schema = operation::Flip.schema();
-        let Kind::Choice { choices, default } = schema.param(ORIENTATION).unwrap().kind else {
+        let Kind::Choice { choices, default } = schema.param(ORIENTATION_PARAM).unwrap().kind
+        else {
             panic!("the orientation is a choice");
         };
-        assert_eq!(choices, ORIENTATIONS);
+        // The same nine in the same order, darktable's values; the four options whose
+        // labels differ from the operation's names are its `auto`, `none`, `rotate_cw_90`
+        // and `rotate_ccw_90`.
         assert_eq!(choices, operation::ORIENTATIONS);
+        let renamed = [0, 1, 6, 7];
+        assert_eq!(choices.len(), ORIENTATIONS.len());
+        for (index, (ours, theirs)) in ORIENTATIONS.iter().zip(choices).enumerate() {
+            assert_eq!(ours == theirs, !renamed.contains(&index), "{ours}");
+        }
         assert_eq!(default, 0);
         let params: Vec<&str> = schema.params.iter().map(|p| p.name).collect();
-        assert_eq!(params, [ORIENTATION]);
+        assert_eq!(params, [ORIENTATION_PARAM]);
     }
 
     /// Row F3: auto writes nothing; every other option writes the operation's choice of
@@ -316,11 +332,11 @@ mod tests {
             let base = Base::new(OPERATIONS, &image);
             for (index, _) in ORIENTATIONS.iter().enumerate() {
                 let mut values = ToolValues::new();
-                values.set(ORIENTATION, ControlValue::Choice(index as u32));
+                values.set(TRANSFORM, ControlValue::Choice(index as u32));
                 let values = values.off_defaults(&Orientation.defaults(&image));
                 let written = Orientation.bind(&values, &image, &base);
                 let expected = (index != 0)
-                    .then(|| Setting::new(FLIP, ORIENTATION, Value::Choice(index as u32)));
+                    .then(|| Setting::new(FLIP, ORIENTATION_PARAM, Value::Choice(index as u32)));
                 assert_eq!(written, expected.into_iter().collect::<Vec<_>>());
             }
         }
@@ -342,7 +358,7 @@ mod tests {
         else {
             panic!("{rows:?}");
         };
-        assert_eq!(*control, ORIENTATION);
+        assert_eq!(*control, TRANSFORM);
         let ids: Vec<&str> = end.iter().map(End::id).collect();
         assert_eq!(ids, ACTIONS);
     }
@@ -411,12 +427,12 @@ mod tests {
                 // Shown as itself, or as auto on a photo whose EXIF gives it.
                 for (choice, image) in [(u32::from(bits) + 1, photo(0)), (0, photo(bits))] {
                     let mut values = Orientation.defaults(&image);
-                    values.set(ORIENTATION, ControlValue::Choice(choice));
+                    values.set(TRANSFORM, ControlValue::Choice(choice));
                     let read = PublishedValues::new();
                     let writes = Orientation.action(action, &values, &read, &image).unwrap();
                     let expected = u32::from(darktable(action, bits)) + 1;
                     assert_eq!(
-                        writes.get(ORIENTATION),
+                        writes.get(TRANSFORM),
                         Some(&ControlValue::Choice(expected)),
                         "{action} on {choice}"
                     );

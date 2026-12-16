@@ -54,13 +54,17 @@ pub struct Demosaic;
 /// The operation it drives.
 const DEMOSAIC: &str = "demosaic";
 
-/// The method's control, the operation's parameter.
-const METHOD: &str = "demosaicing_method";
+/// The method's control.
+const METHOD: &str = "method";
+
+/// The operation's parameter the method binds.
+const METHOD_PARAM: &str = "demosaicing_method";
 
 /// darktable's demosaicing methods, in the order its lists give them: a Bayer sensor's
 /// nine, an X-Trans sensor's seven, then a monochrome sensor's one; a Bayer4 sensor's
-/// are VNG4 and the two Bayer passthroughs. Each id is the operation's choice of that
-/// name, X-Trans's passthroughs apart from Bayer's.
+/// are VNG4 and the two Bayer passthroughs. Each id is its label's, X-Trans's
+/// passthroughs apart from Bayer's (`OPERATION_CHOICES` names the operation's choice of
+/// each).
 pub const METHODS: [&str; 17] = [
     "ppg",
     "amaze",
@@ -69,15 +73,15 @@ pub const METHODS: [&str; 17] = [
     "lmmse",
     "rcd_dual",
     "amaze_dual",
-    "passthrough_monochrome",
-    "photosite_color",
+    "passthrough",
+    "photosite_colour",
     "vng",
-    "markesteijn",
-    "markesteijn_3",
-    "fdc",
-    "markesteijn_3_dual",
-    "passthrough_monochrome_xtrans",
-    "photosite_color_xtrans",
+    "markesteijn_1_pass",
+    "markesteijn_3_pass",
+    "frequency_domain_chroma",
+    "markesteijn_3_pass_dual",
+    "passthrough_x_trans",
+    "photosite_colour_x_trans",
     "monochrome",
 ];
 
@@ -89,9 +93,30 @@ const UNPORTED_METHODS: [&str; 15] = [
     "lmmse",
     "rcd_dual",
     "amaze_dual",
+    "passthrough",
+    "photosite_colour",
+    "vng",
+    "markesteijn_3_pass",
+    "frequency_domain_chroma",
+    "markesteijn_3_pass_dual",
+    "passthrough_x_trans",
+    "photosite_colour_x_trans",
+    "monochrome",
+];
+
+/// The operation's choice of each of [`METHODS`], in the same order, darktable's names.
+const OPERATION_CHOICES: [&str; 17] = [
+    "ppg",
+    "amaze",
+    "vng4",
+    "rcd",
+    "lmmse",
+    "rcd_dual",
+    "amaze_dual",
     "passthrough_monochrome",
     "photosite_color",
     "vng",
+    "markesteijn",
     "markesteijn_3",
     "fdc",
     "markesteijn_3_dual",
@@ -124,7 +149,7 @@ const OPERATION_METHODS: [&str; 17] = [
 ];
 
 /// The methods dual threshold shows for: darktable's dual ones (`isdual`).
-const DUAL: [&str; 3] = ["rcd_dual", "amaze_dual", "markesteijn_3_dual"];
+const DUAL: [&str; 3] = ["rcd_dual", "amaze_dual", "markesteijn_3_pass_dual"];
 
 /// The methods colour smoothing shows for: every method but the passthroughs, the dual
 /// ones and a monochrome sensor's.
@@ -135,9 +160,9 @@ const SMOOTHED: [&str; 9] = [
     "rcd",
     "lmmse",
     "vng",
-    "markesteijn",
-    "markesteijn_3",
-    "fdc",
+    "markesteijn_1_pass",
+    "markesteijn_3_pass",
+    "frequency_domain_chroma",
 ];
 
 /// The methods match greens shows for: a Bayer sensor's, but its passthroughs.
@@ -162,29 +187,41 @@ const SHARPENED: [&str; 13] = [
     "rcd_dual",
     "amaze_dual",
     "vng",
-    "markesteijn",
-    "markesteijn_3",
-    "fdc",
-    "markesteijn_3_dual",
+    "markesteijn_1_pass",
+    "markesteijn_3_pass",
+    "frequency_domain_chroma",
+    "markesteijn_3_pass_dual",
     "monochrome",
 ];
 
-/// Colour smoothing's options, the operation's choices: disabled, then once to five
-/// times.
-const SMOOTHING: [&str; 6] = ["off", "once", "twice", "three", "four", "five"];
+/// Colour smoothing's options: disabled, then once to five times (the operation's `off`,
+/// `once`, `twice`, `three`, `four` and `five`).
+const SMOOTHING: [&str; 6] = [
+    "disabled",
+    "once",
+    "twice",
+    "three_times",
+    "four_times",
+    "five_times",
+];
 
-/// Match greens' options, the operation's choices: disabled, local average, full average,
-/// full and local average.
-const GREENS: [&str; 4] = ["no", "local", "full", "both"];
+/// Match greens' options: disabled, local average, full average, full and local average
+/// (the operation's `no`, `local`, `full` and `both`).
+const GREENS: [&str; 4] = [
+    "disabled",
+    "local_average",
+    "full_average",
+    "full_and_local_average",
+];
 
-/// LMMSE refine's options, each the operation's choice at its place, whose `3x_median`,
-/// `refine_medians` and `2x_refine_medians` start with a digit, which an id cannot.
+/// LMMSE refine's options, each the operation's choice at its place, whose `3x_median`
+/// starts with a digit, which an id cannot.
 const REFINE: [&str; 5] = [
     "basic",
     "median",
     "median_3x",
-    "refine_medians",
-    "refine_2x_medians",
+    "refine_and_medians",
+    "refine_2x_and_medians",
 ];
 
 /// darktable's parameters, in `gui_init`'s order, with their ranges and defaults; contrast
@@ -204,8 +241,8 @@ static CONTROLS: [Control; 12] = [
         unit: None,
         unported: false,
     },
-    Control::number("dual_thrs", (0.0, 1.0), 0.01, 0.2, None).unported(),
-    Control::number("median_thrs", (0.0, 1.0), 0.01, 0.0, None).unported(),
+    Control::number("dual_threshold", (0.0, 1.0), 0.01, 0.2, None).unported(),
+    Control::number("edge_threshold", (0.0, 1.0), 0.01, 0.0, None).unported(),
     Control {
         id: "lmmse_refine",
         kind: ControlKind::Choice {
@@ -217,31 +254,31 @@ static CONTROLS: [Control; 12] = [
         unported: true,
     },
     Control {
-        id: "color_smoothing",
+        id: "colour_smoothing",
         kind: ControlKind::Choice {
             options: &SMOOTHING,
             default: 0,
-            unported: &["once", "twice", "three", "four", "five"],
+            unported: &["once", "twice", "three_times", "four_times", "five_times"],
         },
         unit: None,
         unported: false,
     },
     Control {
-        id: "green_eq",
+        id: "match_greens",
         kind: ControlKind::Choice {
             options: &GREENS,
             default: 0,
-            unported: &["local", "full", "both"],
+            unported: &["local_average", "full_average", "full_and_local_average"],
         },
         unit: None,
         unported: false,
     },
-    Control::flag("cs_enabled", false).unported(),
-    Control::number("cs_iter", (1.0, 25.0), 1.0, 8.0, None).unported(),
-    Control::number("cs_radius", (0.0, 1.5), 0.01, 0.0, Some(Unit::Pixels)).unported(),
-    Control::number("cs_thrs", (0.0, 1.0), 0.01, 0.4, None).unported(),
-    Control::number("cs_boost", (0.0, 1.5), 0.01, 0.0, Some(Unit::Pixels)).unported(),
-    Control::number("cs_center", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)).unported(),
+    Control::flag("capture_sharpen", false).unported(),
+    Control::number("iterations", (1.0, 25.0), 1.0, 8.0, None).unported(),
+    Control::number("radius", (0.0, 1.5), 0.01, 0.0, Some(Unit::Pixels)).unported(),
+    Control::number("contrast_sensitivity", (0.0, 1.0), 0.01, 0.4, None).unported(),
+    Control::number("corner_boost", (0.0, 1.5), 0.01, 0.0, Some(Unit::Pixels)).unported(),
+    Control::number("sharp_centre", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)).unported(),
 ];
 
 /// darktable's collapsible section of capture sharpening's controls, shown while capture
@@ -252,11 +289,11 @@ const CAPTURE: Row = Row::Group(Group {
     id: "capture_sharpen_controls",
     kind: GroupKind::Collapsible,
     rows: &[
-        Row::Slider(Slider::new("cs_iter").decimals(0)),
-        Row::Slider(Slider::new("cs_radius")),
-        Row::Slider(Slider::new("cs_thrs")),
-        Row::Slider(Slider::new("cs_boost")),
-        Row::Slider(Slider::new("cs_center").decimals(0)),
+        Row::Slider(Slider::new("iterations").decimals(0)),
+        Row::Slider(Slider::new("radius")),
+        Row::Slider(Slider::new("contrast_sensitivity")),
+        Row::Slider(Slider::new("corner_boost")),
+        Row::Slider(Slider::new("sharp_centre").decimals(0)),
     ],
     ..Group::NONE
 });
@@ -275,12 +312,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 Row::When {
                     control: METHOD,
                     is: &DUAL,
-                    rows: &[Row::Slider(Slider::new("dual_thrs"))],
+                    rows: &[Row::Slider(Slider::new("dual_threshold"))],
                 },
                 Row::When {
                     control: METHOD,
                     is: &["ppg"],
-                    rows: &[Row::Slider(Slider::new("median_thrs").decimals(3))],
+                    rows: &[Row::Slider(Slider::new("edge_threshold").decimals(3))],
                 },
                 Row::When {
                     control: METHOD,
@@ -295,7 +332,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     control: METHOD,
                     is: &SMOOTHED,
                     rows: &[Row::Choice {
-                        control: "color_smoothing",
+                        control: "colour_smoothing",
                         style: ChoiceStyle::List,
                         end: &[],
                     }],
@@ -304,7 +341,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     control: METHOD,
                     is: &BAYER,
                     rows: &[Row::Choice {
-                        control: "green_eq",
+                        control: "match_greens",
                         style: ChoiceStyle::List,
                         end: &[],
                     }],
@@ -314,11 +351,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     is: &SHARPENED,
                     rows: &[
                         Row::Toggle {
-                            control: "cs_enabled",
+                            control: "capture_sharpen",
                             end: &[],
                         },
                         Row::When {
-                            control: "cs_enabled",
+                            control: "capture_sharpen",
                             is: &["true"],
                             rows: &[CAPTURE],
                         },
@@ -363,7 +400,7 @@ static OWNS: [Owned; 12] = [
     Owned::new(DEMOSAIC, "green_eq"),
     Owned::new(DEMOSAIC, "median_thrs"),
     Owned::new(DEMOSAIC, "color_smoothing"),
-    Owned::new(DEMOSAIC, METHOD),
+    Owned::new(DEMOSAIC, METHOD_PARAM),
     Owned::new(DEMOSAIC, "lmmse_refine"),
     Owned::new(DEMOSAIC, "dual_thrs"),
     Owned::new(DEMOSAIC, "cs_radius"),
@@ -407,7 +444,7 @@ impl Sensor {
         match self {
             Sensor::Bayer => &METHODS[..9],
             Sensor::XTrans => &METHODS[9..16],
-            Sensor::Bayer4 => &["vng4", "passthrough_monochrome", "photosite_color"],
+            Sensor::Bayer4 => &["vng4", "passthrough", "photosite_colour"],
             Sensor::Monochrome => &["monochrome"],
         }
     }
@@ -417,7 +454,7 @@ impl Sensor {
     fn default_method(self) -> &'static str {
         match self {
             Sensor::Bayer => "rcd",
-            Sensor::XTrans => "markesteijn",
+            Sensor::XTrans => "markesteijn_1_pass",
             Sensor::Bayer4 => "vng4",
             Sensor::Monochrome => "monochrome",
         }
@@ -469,10 +506,12 @@ impl ProcessingTool for Demosaic {
     /// The method, written by the operation's name for it, once off the photo's own. The
     /// other controls take only their defaults, the operation's, so it sets none of them.
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
-        let chosen = values.choice(METHOD).and_then(|i| METHODS.get(i as usize));
+        let chosen = values
+            .choice(METHOD)
+            .and_then(|i| OPERATION_CHOICES.get(i as usize));
         chosen
             .and_then(|name| OPERATION_METHODS.iter().position(|m| m == name))
-            .map(|index| Setting::new(DEMOSAIC, METHOD, Value::Choice(index as u32)))
+            .map(|index| Setting::new(DEMOSAIC, METHOD_PARAM, Value::Choice(index as u32)))
             .into_iter()
             .collect()
     }

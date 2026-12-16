@@ -126,7 +126,7 @@ const PRESETS: &[(&str, Builtin)] = &[
     preset!("metadata", "everything"),
     preset!("metadata", "iptc-for-agencies"),
     preset!("exposure", "magic-lantern-defaults"),
-    preset!("vignette", "lomo"),
+    preset!("vignetting", "lomo"),
     preset!("colour_balance", "standard-colour"),
     preset!("colour_balance", "natural-colour"),
     preset!("colour_balance", "vibrant-colour"),

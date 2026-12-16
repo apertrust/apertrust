@@ -439,9 +439,9 @@ fn a_hidden_action_s_keys_cannot_be_changed() {
 #[test]
 fn a_tool_s_action_takes_keys_from_settings() {
     let os = OperatingSystem::Nix;
-    let rotate = registry().named("tool-flip-rotate_cw").unwrap().id;
+    let rotate = registry().named("tool-orientation-rotate_cw").unwrap().id;
     assert!(Keymap::defaults(registry(), os).keys(rotate).is_empty());
-    let wanted = overrides(&[("tool-flip-rotate_cw", &["Ctrl+Alt+R"])]);
+    let wanted = overrides(&[("tool-orientation-rotate_cw", &["Ctrl+Alt+R"])]);
     let (keymap, warnings) = Keymap::load(registry(), os, &wanted);
     assert!(warnings.is_empty(), "{warnings:?}");
     let key = Shortcut::parse("Ctrl+Alt+R").unwrap();
@@ -451,7 +451,7 @@ fn a_tool_s_action_takes_keys_from_settings() {
     let (keymap, warnings) = Keymap::load(
         registry(),
         os,
-        &overrides(&[("tool-flip-rotate_cw", &["Ctrl+Z"])]),
+        &overrides(&[("tool-orientation-rotate_cw", &["Ctrl+Z"])]),
     );
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(keymap.keys(rotate).is_empty());

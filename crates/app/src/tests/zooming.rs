@@ -874,7 +874,9 @@ fn turning() -> (Shell, Mirror) {
 /// showing the photo's own orientation, moves it as a turn does. The scale stays.
 #[test]
 fn a_quarter_turn_at_200_keeps_the_centre_s_scene_point() {
-    use apertrust_tools::processing::orientation::{ACTIONS, FLIP, ORIENTATION, shown_bits, turn};
+    use apertrust_tools::processing::orientation::{
+        ACTIONS, ORIENTATION, TRANSFORM, shown_bits, turn,
+    };
     // The point of the unturned photo the centre shows in the orientation of `bits`.
     let scene = |centre, bits| {
         let none = zoom::Orientation::default();
@@ -892,7 +894,7 @@ fn a_quarter_turn_at_200_keeps_the_centre_s_scene_point() {
                 assert_eq!(shell.zoom.zoomed, at, "{case}");
                 let to = turn(action, start).expect("a button");
                 let choice = ControlValue::Choice(u32::from(to) + 1);
-                let (tool, control) = (FLIP, ORIENTATION);
+                let (tool, control) = (ORIENTATION, TRANSFORM);
                 let pending = Pending::Control {
                     tool,
                     control,
@@ -1067,7 +1069,7 @@ fn the_zoom_s_centre_turns_with_what_the_session_reports() {
 
 #[test]
 fn two_turns_in_flight_keep_the_centre_s_scene_point() {
-    use apertrust_tools::processing::orientation::{FLIP, ORIENTATION, turn};
+    use apertrust_tools::processing::orientation::{ORIENTATION, TRANSFORM, turn};
     for (pan, ends) in [(0.0, [0.2, 0.5]), (600.0, [0.2, 0.35])] {
         let (mut shell, mut mirror) = turning();
         let at = zoomed_to(zoom::Scale::Factor(1.0), [0.8, 0.5]);
@@ -1077,7 +1079,7 @@ fn two_turns_in_flight_keep_the_centre_s_scene_point() {
         let second = turn("rotate_cw", first).expect("a button");
         for (number, bits) in [(4, first), (5, second)] {
             let value = ControlValue::Choice(u32::from(bits) + 1);
-            let (tool, control) = (FLIP, ORIENTATION);
+            let (tool, control) = (ORIENTATION, TRANSFORM);
             mirror.pend(
                 number,
                 Pending::Control {

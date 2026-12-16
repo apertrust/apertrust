@@ -161,7 +161,7 @@ fn crop_s_custom_terms_are_never_grouped() {
         let mut args = Args::new();
         args.set("d", 7071.0);
         args.set("n", 5000.0);
-        Translator::new(locale).text_with("tool-crop-preset-aspect-custom", Some(&args))
+        Translator::new(locale).text_with("tool-crop-preset-aspect_ratio-custom", Some(&args))
     };
     for locale in [Locale::EnGb, Locale::Uk, Locale::Pl] {
         assert_eq!(custom(locale), "7071:5000", "{locale:?}");

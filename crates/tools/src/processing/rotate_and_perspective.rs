@@ -24,12 +24,13 @@
 //! It drives `ashift`, which an unedited photo does not run, and is switched (decision
 //! 32): off until a command writes a control, then on with darktable's defaults, the
 //! focal length and crop factor the photo's. It owns every parameter of `ashift`, each a
-//! control under darktable's field name, but `orthocorr`, Lens dependence, which darktable
+//! control, but `orthocorr`, Lens dependence, which darktable
 //! never shows, fixed at 100. Rotation is stored as its slider shows it and negated into
 //! the parameter, darktable's factor of −1. Automatic cropping is the tool's alone
 //! (decision 126), binding nothing.
 //!
-//! Every change of a control refits the crop margins, `cl`, `cr`, `ct` and `cb`, controls
+//! Every change of a control refits the crop margins, Left edge, Right edge, Top edge and
+//! Bottom edge, controls
 //! with no row, as darktable's `gui_changed` runs `do_crop` (`ashift.c:5273-5297`): its
 //! follow writes, through [`apertrust_color::perspective::crop`] on the input's extent
 //! scaled to a longer side of 1500 pixels, a failed fit giving full margins and Automatic
@@ -59,8 +60,11 @@ use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolVa
 
 pub struct RotateAndPerspective;
 
-/// The operation it drives, and the tool's id.
-pub const ASHIFT: &str = "ashift";
+/// The tool's id.
+pub const ROTATE_AND_PERSPECTIVE: &str = "rotate_and_perspective";
+
+/// The operation it drives.
+const ASHIFT: &str = "ashift";
 
 /// Automatic cropping's options, darktable's `dt_iop_ashift_crop_t`: off, largest area
 /// and original format.
@@ -75,7 +79,24 @@ pub const STRAIGHTEN: &str = "straighten";
 const SPECIFIC: u32 = 1;
 
 /// The margins, written by the follow writes alone.
-pub const MARGINS: [&str; 4] = ["cl", "cr", "ct", "cb"];
+pub const MARGINS: [&str; 4] = ["left_edge", "right_edge", "top_edge", "bottom_edge"];
+
+/// Each control that binds a parameter, with the parameter, darktable's field name; the
+/// fixed lens dependence has none.
+const BOUND: [(&str, &str); 12] = [
+    ("rotation", "rotation"),
+    ("lens_shift_vertical", "lensshift_v"),
+    ("lens_shift_horizontal", "lensshift_h"),
+    ("shear", "shear"),
+    ("focal_length", "f_length"),
+    ("crop_factor", "crop_factor"),
+    ("aspect_adjust", "aspect"),
+    ("lens_model", "mode"),
+    ("left_edge", "cl"),
+    ("right_edge", "cr"),
+    ("top_edge", "ct"),
+    ("bottom_edge", "cb"),
+];
 
 /// darktable's `log2_curve` for the aspect adjust's slider (`ashift.c:5844-5856`): a
 /// value's place along the track.
@@ -95,7 +116,7 @@ fn log2_get(place: f32) -> f32 {
 static CONTROLS: [Control; 13] = [
     Control::number("rotation", (-180.0, 180.0), 0.1, 0.0, Some(Unit::Degrees)),
     Control {
-        id: "cropmode",
+        id: "automatic_cropping",
         kind: ControlKind::Choice {
             options: &CROP_MODES,
             default: LARGEST_AREA,
@@ -104,11 +125,11 @@ static CONTROLS: [Control; 13] = [
         unit: None,
         unported: false,
     },
-    Control::number("lensshift_v", (-2.0, 2.0), 0.01, 0.0, None),
-    Control::number("lensshift_h", (-2.0, 2.0), 0.01, 0.0, None),
+    Control::number("lens_shift_vertical", (-2.0, 2.0), 0.01, 0.0, None),
+    Control::number("lens_shift_horizontal", (-2.0, 2.0), 0.01, 0.0, None),
     Control::number("shear", (-0.5, 0.5), 0.001, 0.0, None),
     Control {
-        id: "mode",
+        id: "lens_model",
         kind: ControlKind::Choice {
             options: &MODES,
             default: 0,
@@ -118,30 +139,30 @@ static CONTROLS: [Control; 13] = [
         unported: false,
     },
     Control::number(
-        "f_length",
+        "focal_length",
         (1.0, 2000.0),
         1.0,
         DEFAULT_F_LENGTH,
         Some(Unit::Millimetres),
     ),
     Control::number("crop_factor", (0.5, 10.0), 0.01, 1.0, None),
-    Control::number("aspect", (0.5, 2.0), 0.01, 1.0, None),
-    Control::number("cl", (0.0, 1.0), 0.01, 0.0, None),
-    Control::number("cr", (0.0, 1.0), 0.01, 1.0, None),
-    Control::number("ct", (0.0, 1.0), 0.01, 0.0, None),
-    Control::number("cb", (0.0, 1.0), 0.01, 1.0, None),
+    Control::number("aspect_adjust", (0.5, 2.0), 0.01, 1.0, None),
+    Control::number("left_edge", (0.0, 1.0), 0.01, 0.0, None),
+    Control::number("right_edge", (0.0, 1.0), 0.01, 1.0, None),
+    Control::number("top_edge", (0.0, 1.0), 0.01, 0.0, None),
+    Control::number("bottom_edge", (0.0, 1.0), 0.01, 1.0, None),
 ];
 
 /// darktable's lens model's rows, its `specifics` box, shown for the specific model alone.
 static SPECIFICS: [Row; 3] = [
     Row::Slider(
-        Slider::new("f_length")
+        Slider::new("focal_length")
             .soft(10.0, 1000.0)
             .decimals(0)
             .curve(Curve::Log10),
     ),
     Row::Slider(Slider::new("crop_factor").soft(1.0, 2.0)),
-    Row::Slider(Slider::new("aspect").curve(Curve::Custom {
+    Row::Slider(Slider::new("aspect_adjust").curve(Curve::Custom {
         set: log2_set,
         get: log2_get,
     })),
@@ -150,25 +171,25 @@ static SPECIFICS: [Row; 3] = [
 /// darktable's collapsible section, `plugins/darkroom/ashift/expand_values`.
 static MANUAL_PERSPECTIVE: [Row; 5] = [
     Row::Slider(
-        Slider::new("lensshift_v")
+        Slider::new("lens_shift_vertical")
             .soft(-1.0, 1.0)
             .decimals(3)
             .turned(),
     ),
     Row::Slider(
-        Slider::new("lensshift_h")
+        Slider::new("lens_shift_horizontal")
             .soft(-1.0, 1.0)
             .decimals(3)
             .turned(),
     ),
     Row::Slider(Slider::new("shear").soft(-0.2, 0.2).decimals(3)),
     Row::Choice {
-        control: "mode",
+        control: "lens_model",
         style: ChoiceStyle::List,
         end: &[],
     },
     Row::When {
-        control: "mode",
+        control: "lens_model",
         is: &["specific"],
         rows: &SPECIFICS,
     },
@@ -195,7 +216,7 @@ static ROWS: [Row; 4] = [
             })),
     ),
     Row::Choice {
-        control: "cropmode",
+        control: "automatic_cropping",
         style: ChoiceStyle::List,
         end: &[],
     },
@@ -241,7 +262,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         cursors: &[STRAIGHTEN_CURSOR],
         ..ToolDefinition::processing(
-            ASHIFT,
+            ROTATE_AND_PERSPECTIVE,
             &[Tab {
                 id: None,
                 rows: &ROWS,
@@ -287,23 +308,23 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // The margins, in no row, and the crop mode, set off by a failed fit (decision 126).
     followed: &[
         Followed {
-            control: "cl",
+            control: "left_edge",
             rewrite: Rewrite::Never,
         },
         Followed {
-            control: "cr",
+            control: "right_edge",
             rewrite: Rewrite::Never,
         },
         Followed {
-            control: "ct",
+            control: "top_edge",
             rewrite: Rewrite::Never,
         },
         Followed {
-            control: "cb",
+            control: "bottom_edge",
             rewrite: Rewrite::Never,
         },
         Followed {
-            control: "cropmode",
+            control: "automatic_cropping",
             rewrite: Rewrite::Fallback("off"),
         },
     ],
@@ -343,14 +364,14 @@ const ORTHOCORR: f32 = 100.0;
 fn params(values: &Controls) -> Params {
     Params {
         rotation: -values.number("rotation"),
-        lensshift_v: values.number("lensshift_v"),
-        lensshift_h: values.number("lensshift_h"),
+        lensshift_v: values.number("lens_shift_vertical"),
+        lensshift_h: values.number("lens_shift_horizontal"),
         shear: values.number("shear"),
-        specific: values.choice("mode") == SPECIFIC,
-        f_length: values.number("f_length"),
+        specific: values.choice("lens_model") == SPECIFIC,
+        f_length: values.number("focal_length"),
         crop_factor: values.number("crop_factor"),
         orthocorr: ORTHOCORR,
-        aspect: values.number("aspect"),
+        aspect: values.number("aspect_adjust"),
     }
 }
 
@@ -378,7 +399,7 @@ fn fit_extent(width: u32, height: u32) -> [u32; 2] {
 /// image's extent scaled so its longer side is 1500 pixels, never up, a deliberate
 /// difference from darktable's preview buffer, whose size depends on the window.
 fn margins(values: &Controls, image: &ImageContext) -> Option<Margins> {
-    let fit = match values.choice("cropmode") {
+    let fit = match values.choice("automatic_cropping") {
         OFF => return Some(Margins::FULL),
         LARGEST_AREA => Fit::Largest,
         _ => Fit::Original,
@@ -400,7 +421,7 @@ impl ProcessingTool for RotateAndPerspective {
             camera.map_or(0.0, |c| c.focal_length),
             camera.map_or(0.0, |c| c.crop_factor),
         );
-        defaults.set("f_length", ControlValue::Number(f_length));
+        defaults.set("focal_length", ControlValue::Number(f_length));
         defaults.set("crop_factor", ControlValue::Number(crop_factor));
         defaults
     }
@@ -413,18 +434,19 @@ impl ProcessingTool for RotateAndPerspective {
         &FIXED
     }
 
-    /// Each control off its default sets its parameter of the same name, as it is, but
-    /// Rotation, negated, darktable's factor of −1; Automatic cropping sets nothing.
+    /// Each control off its default sets its parameter, as it is, but Rotation, negated,
+    /// darktable's factor of −1; Automatic cropping sets nothing.
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
-        OWNS.iter()
-            .filter_map(|owned| {
-                let value = match (owned.param, values.get(owned.param)?) {
+        BOUND
+            .iter()
+            .filter_map(|&(control, param)| {
+                let value = match (control, values.get(control)?) {
                     ("rotation", ControlValue::Number(value)) => Value::Float(-value),
                     (_, ControlValue::Number(value)) => Value::Float(*value),
                     (_, ControlValue::Choice(value)) => Value::Choice(*value),
                     _ => return None,
                 };
-                Some(Setting::new(ASHIFT, owned.param, value))
+                Some(Setting::new(ASHIFT, param, value))
             })
             .collect()
     }
@@ -444,7 +466,7 @@ impl ProcessingTool for RotateAndPerspective {
             writes.set(id, ControlValue::Number(value));
         }
         if found.is_none() {
-            writes.set("cropmode", ControlValue::Choice(OFF));
+            writes.set("automatic_cropping", ControlValue::Choice(OFF));
         }
         writes
     }

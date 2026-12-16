@@ -290,7 +290,7 @@ fn photo_s(end: usize) -> History {
                 None,
                 vec![
                     number("exposure", 0.7, 1.5),
-                    number("black_level", 0.0, 0.01),
+                    number("black_level_correction", 0.0, 0.01),
                 ],
             )],
         ),
@@ -704,7 +704,7 @@ fn a_value_reads_as_its_row_writes_it_and_a_tool_this_build_lacks_by_its_name() 
     };
     assert_eq!(words(&choice), value("Mode", "Automatic", "Manual"));
     let flag = ControlChange {
-        control: "camera_bias",
+        control: "undo_exposure_compensation",
         before: ControlValue::Bool(true),
         after: ControlValue::Bool(false),
         mark: [None, None],
@@ -1198,7 +1198,7 @@ fn the_rocker_is_on_a_step_up_to_the_end_alone() {
 #[test]
 fn a_tool_s_lines_are_struck_through_while_it_is_off() {
     let steps = (1..=4)
-        .map(|n| step(n, &[if n % 2 == 0 { "grain" } else { "vignette" }], None))
+        .map(|n| step(n, &[if n % 2 == 0 { "grain" } else { "vignetting" }], None))
         .collect();
     let mut harness = scene(
         Theme::default(),
@@ -2176,8 +2176,8 @@ fn a_crop_step_says_its_size() {
     state.stage = Some([6000, 4000]);
     for control in &mut state.controls {
         control.value = match control.control {
-            "cx" => ControlValue::Number(10.0),
-            "cy" => ControlValue::Number(5.0),
+            "left" => ControlValue::Number(10.0),
+            "top" => ControlValue::Number(5.0),
             // Freehand, so nothing is aligned to an aspect.
             RATIO_D | RATIO_N => ControlValue::Number(0.0),
             _ => continue,
@@ -2195,9 +2195,9 @@ fn a_crop_step_says_its_size() {
     let history = History {
         through: 3,
         steps: vec![
-            crop(1, "cx", 10.0),
+            crop(1, "left", 10.0),
             made(2, StepSource::You, None, vec![exposure]),
-            crop(3, "cy", 5.0),
+            crop(3, "top", 5.0),
         ],
         end: 3,
         undo: None,
@@ -2286,7 +2286,7 @@ fn a_line_says_what_changed_and_which_way() {
     // Several: how many, in each language.
     let two = vec![
         number("exposure", 0.7, 1.2),
-        number("black_level", 0.0, 0.01),
+        number("black_level_correction", 0.0, 0.01),
     ];
     assert_eq!(said("exposure", two.clone()), shown("2 controls"));
     let step = made(1, StepSource::You, None, vec![change_of("exposure", two)]);
@@ -2534,7 +2534,7 @@ fn styled(end: usize) -> History {
             Some(0xb1),
             StepSource::Style,
             warm(),
-            one("vignette", "brightness", 0.0, -0.2),
+            one("vignetting", "brightness", 0.0, -0.2),
         ),
         dated(
             0xc6,

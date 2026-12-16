@@ -25,7 +25,7 @@ const SPOT: PhotoModeRef = PhotoModeRef::Tool {
     mode: "spot",
 };
 const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
-    tool: "ashift",
+    tool: "rotate_and_perspective",
     mode: "straighten",
 };
 
@@ -253,12 +253,12 @@ fn straighten_s_marks_in_the_light_theme() {
 fn crop_frame() -> Vec<apertrust_engine::session::photo_modes::Mark> {
     use crate::testing::tool_panel::{crop, crop_photo};
     let set = [
-        ("ratio_d", 3.0),
-        ("ratio_n", 2.0),
-        ("cx", 10.0),
-        ("cw", 10.0),
-        ("cy", 10.0),
-        ("ch", 10.0),
+        ("aspect_first_term", 3.0),
+        ("aspect_second_term", 2.0),
+        ("left", 10.0),
+        ("right", 10.0),
+        ("top", 10.0),
+        ("bottom", 10.0),
     ];
     let values = crate::mirror::pending::values(&crop(&set));
     apertrust_tools::processing::crop::on_photo::marks(Some(&values), &crop_photo())

@@ -251,7 +251,7 @@ fn z8_version_1_s_edits_bind_what_they_bound() {
         (&[(STRENGTH, "-0.35")], -0.35, 0.2),
         (&[(STRENGTH, "0.2")], 0.2, 0.2),
     ] {
-        let edit = switched::version_1(HAZEREMOVAL, saved);
+        let edit = switched::version_1("haze_removal", saved);
         assert!(edit.is_on(&HazeRemoval), "{saved:?}");
         let params = switched::bound(&edit, HAZEREMOVAL, &image).expect("planned");
         let schema = apertrust_operations::operation(HAZEREMOVAL)
@@ -261,7 +261,7 @@ fn z8_version_1_s_edits_bind_what_they_bound() {
         assert_eq!(bound, Settings { strength, distance }, "{saved:?}");
     }
     for saved in [&[(DISTANCE, "0.8")][..], &[(STRENGTH, "0")], &[]] {
-        let edit = switched::version_1(HAZEREMOVAL, saved);
+        let edit = switched::version_1("haze_removal", saved);
         assert!(!edit.is_on(&HazeRemoval), "{saved:?}");
         assert!(edit.is_empty(), "{saved:?}");
         assert!(

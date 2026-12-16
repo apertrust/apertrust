@@ -22,14 +22,14 @@ It drives one operation, `soften` ([../ports/soften.md](../ports/soften.md)), wh
 
 Each control is one `soften` parameter, shown as darktable's slider shows it, as it is, with two decimals: the size, the saturation and the mix as percentages, the brightness in EV. The binding passes each as it is.
 
-Each range is darktable's hard range, and each track spans it, as darktable sets no soft range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the range, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names, the mix's `amount`, until decision 136's rename, planned, gives them the labels' words.
+Each range is darktable's hard range, and each track spans it, as darktable sets no soft range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the range, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are the labels' words in snake_case (decision 136), the mix's `mix` bound to `amount`.
 
 | Control | Parameter | Shown as | Range | Track's span | Step | Default |
 | --- | --- | --- | --- | --- | --- | --- |
 | Size (`size`) | `size` | % | 0 % to 100 % | the range | 1 % | 50 %, darktable's |
 | Saturation (`saturation`) | `saturation` | % | 0 % to 100 % | the range | 1 % | 100 %, darktable's |
 | Brightness (`brightness`) | `brightness` | EV | −2 to +2 EV | the range | 0.01 EV | +0.33 EV, darktable's |
-| Mix (`amount`) | `amount` | % | 0 % to 100 % | the range | 1 % | 50 %, darktable's |
+| Mix (`mix`) | `amount` | % | 0 % to 100 % | the range | 1 % | 50 %, darktable's |
 
 Soften mixes a blurred copy of the photo into it, the Orton effect:
 
@@ -37,7 +37,7 @@ Soften mixes a blurred copy of the photo into it, the Orton effect:
 - the saturation and the brightness scale the copy's HSL saturation and lightness before the blur;
 - the mix is the copy's weight.
 
-The promises, the tooltips, are darktable's in British English: "The size of blur.", "The saturation of blur.", "The brightness of blur." and "The mix of effect.". A script sends `SetControl { tool: "soften", control: "amount", value: 50, done: true }`, and `apertrust-cli edit --set soften.amount=50` does the same.
+The promises, the tooltips, are darktable's in British English: "The size of blur.", "The saturation of blur.", "The brightness of blur." and "The mix of effect.". A script sends `SetControl { tool: "soften", control: "mix", value: 50, done: true }`, and `apertrust-cli edit --set soften.mix=50` does the same.
 
 **Off until a control is written** (rule 4 of [README.md](README.md)). Every control starts at darktable's default, the operation's own, so the binding sets each only while it is off it. A mix of 0, once on, returns the operation's input (`docs/ports/soften.md`, Tool binding notes).
 
@@ -118,7 +118,7 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's parameter names, `amount` for the mix among them.
+- **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters, darktable's names: `mix` is `amount`.
 - **Switched** (decision 32): off until a control is written, every default darktable's.
 - **What binds while the tool is on:** each control only while off its default, which is the operation's own, bit for bit.
 - **Ranges, tracks, steps and decimals:** darktable's: its hard ranges, the tracks over them, as darktable sets no soft range, its computed steps, 1 % and 0.01 EV, and two decimals.

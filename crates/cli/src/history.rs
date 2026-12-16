@@ -32,7 +32,7 @@ use anyhow::{Context, Result, bail};
 use apertrust_engine::edit::Edit;
 use apertrust_engine::history::{
     Clock, Described, HistoryStep, Log, MachineId, Note, StepSource, advance, default_tools,
-    latest, on_by_default,
+    latest, module_of, on_by_default,
 };
 use apertrust_engine::sidecar::{self, Reason, ViewOnly};
 use apertrust_library::clock::format_when;
@@ -582,13 +582,14 @@ fn rows(steps: &[Arc<HistoryStep>], end: usize) -> Vec<Row> {
 fn undone(steps: &[Arc<HistoryStep>], end: usize) -> String {
     let (before, after) = steps.split_at(end);
     let held: Vec<&str> = (before.iter().flat_map(|step| &step.changes))
-        .map(|change| change.tool.as_ref())
+        .map(|change| module_of(&change.tool))
         .collect();
     let kept = (after.iter())
         .filter(|step| {
             !step.changes.is_empty()
                 && (step.changes.iter()).all(|change| {
-                    on_by_default(&change.tool) && !held.contains(&change.tool.as_ref())
+                    let module = module_of(&change.tool);
+                    on_by_default(module) && !held.contains(&module)
                 })
         })
         .count();

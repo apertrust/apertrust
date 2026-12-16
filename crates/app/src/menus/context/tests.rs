@@ -614,10 +614,10 @@ fn the_photo_s_and_a_thumbnail_s_menus_hold_reset_export_and_background_in_order
     assert_eq!(
         buttons,
         [
-            "tool-flip-rotate_ccw",
-            "tool-flip-rotate_cw",
-            "tool-flip-flip_horizontally",
-            "tool-flip-flip_vertically"
+            "tool-orientation-rotate_ccw",
+            "tool-orientation-rotate_cw",
+            "tool-orientation-flip_horizontally",
+            "tool-orientation-flip_vertically"
         ]
     );
     // On a photo open for viewing only, neither Reset, the rating nor Orientation's

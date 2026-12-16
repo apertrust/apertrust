@@ -261,7 +261,7 @@ fn a_value_set_stays_until_a_report_includes_it() {
         hidden: false,
         view: None,
         controls: vec![
-            control("black_level", black, black_mark),
+            control("black_level_correction", black, black_mark),
             control("exposure", exposure, exposure_mark),
         ],
         presets: Vec::new(),
@@ -289,7 +289,7 @@ fn a_value_set_stays_until_a_report_includes_it() {
         |report, pending: &mut Vec<_>| reported(report, pending, apertrust_tools::TOOLS, &image);
     let set_black = |value| Pending::Control {
         tool: "exposure",
-        control: "black_level",
+        control: "black_level_correction",
         value: ControlValue::Number(value),
     };
     // A drag sent commands 4 to 6, then Delete reset exposure as command 7; the engine
@@ -949,7 +949,7 @@ fn the_mirror_follows_the_photo_mode_on_of_either_kind() {
         mode: "spot",
     };
     let straighten = PhotoModeRef::Tool {
-        tool: "ashift",
+        tool: "rotate_and_perspective",
         mode: "straighten",
     };
     let told = |through, on: Option<(PhotoModeRef, PhotoModeKind)>| Event::PhotoMode {
@@ -1882,7 +1882,7 @@ fn a_real_session_s_reopened_photo_shows_its_steps_in_the_history_tab() {
     )
     .len();
     live.session.send(set("exposure", 1.0));
-    live.session.send(set("black_level", 0.01));
+    live.session.send(set("black_level_correction", 0.01));
     live.until(|m| m.history.as_ref().is_some_and(|h| h.steps.len() == n + 2));
     let ids: Vec<_> = (live.mirror.history.as_ref().unwrap().steps.iter())
         .map(|step| step.id)
@@ -1963,7 +1963,7 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
     )
     .len();
     live.session.send(set("exposure", 1.0));
-    live.session.send(set("black_level", 0.01));
+    live.session.send(set("black_level_correction", 0.01));
     live.until(|m| m.history.as_ref().is_some_and(|h| h.steps.len() == n + 2));
     assert!(live.mirror.takes_edits());
     let history = live.mirror.history.clone().expect("the photo's history");
@@ -2034,7 +2034,7 @@ fn a_plain_click_on_a_step_takes_a_real_session_s_edit_back_to_it() {
     live.session.send(go_to);
     live.until(|m| m.history.as_ref().is_some_and(|h| h.end == n + 1));
     assert_eq!(live.exposure("exposure"), Some(ControlValue::Number(1.0)));
-    assert_eq!(live.exposure("black_level"), Some(before));
+    assert_eq!(live.exposure("black_level_correction"), Some(before));
     // Shift-click: the tool, and no step gone to.
     harness.state_mut().actions.clear();
     harness.run();

@@ -40,7 +40,7 @@ fn cool(amount: f32) -> Command {
         name: "Cool film".to_owned(),
         file: "Cool film.apstyle".to_owned(),
         mode: StyleMode::Append,
-        tools: vec![("soften".to_owned(), on("amount", amount))],
+        tools: vec![("soften".to_owned(), on("mix", amount))],
         photos: Vec::new(),
     }
 }
@@ -386,7 +386,7 @@ fn a_file_changed_between_its_read_and_its_write_is_read_again() {
     // Another program's edit, Vignetting on, written after the job read the file.
     let mut edit = Edit::default();
     let image = testing::image();
-    (edit.set_tool(&Vignetting, &on("scale", 50.0), &image)).unwrap();
+    (edit.set_tool(&Vignetting, &on("fall_off_start", 50.0), &image)).unwrap();
     let xml = sidecar::to_xml(&edit, OPERATIONS, TOOLS, BUILD);
     std::fs::write(sidecar::path_for(&others[0]), xml).unwrap();
     driven.engine.batches.routes.push(route);
@@ -401,7 +401,7 @@ fn a_file_changed_between_its_read_and_its_write_is_read_again() {
     assert_eq!((changed, skipped.len()), (&others, 0));
     let log = saved_log(&others[0]);
     let fold = log.fold();
-    assert!(fold.tool("vignette").is_some(), "{log:?}");
+    assert!(fold.tool("vignetting").is_some(), "{log:?}");
     assert!(fold.tool("grain").is_some(), "{log:?}");
     assert_eq!(batches(&log).len(), 1);
     remove(&active);
@@ -423,7 +423,7 @@ fn the_active_photo_alone_ends_in_the_turn_and_a_refusal_skips_it() {
         name: "Odd".to_owned(),
         file: "Odd.apstyle".to_owned(),
         mode: StyleMode::Append,
-        tools: vec![("nothing".to_owned(), on("amount", 1.0))],
+        tools: vec![("nothing".to_owned(), on("mix", 1.0))],
         photos: vec![active.clone()],
     };
     let events = driven.run([refused]);
@@ -511,7 +511,7 @@ fn batch_jobs_run_one_at_a_time_in_the_order_sent() {
         name: "Faded".to_owned(),
         file: "Faded.apstyle".to_owned(),
         mode: StyleMode::Append,
-        tools: vec![("soften".to_owned(), on("amount", 20.0))],
+        tools: vec![("soften".to_owned(), on("mix", 20.0))],
         photos: others.clone(),
     };
     driven.run([faded]);
@@ -647,7 +647,7 @@ fn a_photo_changed_since_keeps_the_batch_and_undo_batch_works_from_any_photo() {
     driven.open(&others[0]);
     driven.run([Command::SetTool {
         tool: "soften".to_owned(),
-        values: on("amount", 10.0),
+        values: on("mix", 10.0),
     }]);
     driven.open(&active);
     driven.writes();
@@ -735,7 +735,7 @@ fn undo_batch_catches_a_later_batch_up_first() {
         name: "Faded".to_owned(),
         file: "Faded.apstyle".to_owned(),
         mode: StyleMode::Append,
-        tools: vec![("soften".to_owned(), on("amount", 20.0))],
+        tools: vec![("soften".to_owned(), on("mix", 20.0))],
         photos: others.clone(),
     }]);
     let faded = driven.engine.batches.remembered.back().unwrap().batch.id;
@@ -860,7 +860,7 @@ fn an_undo_s_write_landing_as_its_photo_opens_is_reached() {
     driven.open(&others[0]);
     let events = driven.run([Command::SetTool {
         tool: "soften".to_owned(),
-        values: on("amount", 10.0),
+        values: on("mix", 10.0),
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
     driven.engine.batches.routes.push(route);
@@ -972,7 +972,7 @@ fn a_take_back_made_as_its_batch_writes_a_photo_lands_there_before_an_edit() {
     }
     let events = driven.run([Command::SetTool {
         tool: "soften".to_owned(),
-        values: on("amount", 10.0),
+        values: on("mix", 10.0),
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let mut heard = match held {
@@ -1039,7 +1039,7 @@ fn a_close_waits_for_its_own_photo_s_writes_alone() {
     driven.engine.take_routes();
     let events = driven.run([Command::SetTool {
         tool: "soften".to_owned(),
-        values: on("amount", 10.0),
+        values: on("mix", 10.0),
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
     drop(permit);
@@ -1123,7 +1123,7 @@ fn a_waiting_batch_starts_after_the_one_before_is_cancelled() {
         name: "Faded".to_owned(),
         file: "Faded.apstyle".to_owned(),
         mode: StyleMode::Append,
-        tools: vec![("soften".to_owned(), on("amount", 20.0))],
+        tools: vec![("soften".to_owned(), on("mix", 20.0))],
         photos: others.clone(),
     };
     driven.run([faded]);
@@ -1300,7 +1300,7 @@ fn a_batch_cancelled_while_queued_lets_the_next_run() {
         name: "Faded".to_owned(),
         file: "Faded.apstyle".to_owned(),
         mode: StyleMode::Append,
-        tools: vec![("soften".to_owned(), on("amount", 20.0))],
+        tools: vec![("soften".to_owned(), on("mix", 20.0))],
         photos: second.clone(),
     };
     driven.run([faded]);
@@ -1349,7 +1349,7 @@ fn a_waiting_batch_taken_back_never_reaches_a_photo() {
         name: "Faded".to_owned(),
         file: "Faded.apstyle".to_owned(),
         mode: StyleMode::Append,
-        tools: vec![("soften".to_owned(), on("amount", 20.0))],
+        tools: vec![("soften".to_owned(), on("mix", 20.0))],
         photos: second.clone(),
     };
     driven.run([faded]);
@@ -1405,7 +1405,7 @@ fn a_cancelled_batch_catches_up_no_photo() {
     driven.open(&others[2]);
     driven.run([Command::SetTool {
         tool: "soften".to_owned(),
-        values: on("amount", 10.0),
+        values: on("mix", 10.0),
     }]);
     let open = driven.engine.open.as_ref().unwrap();
     assert!(batches(open.history.log()).is_empty());
@@ -1439,7 +1439,7 @@ fn redo_names_the_photos_the_undo_took_back() {
     driven.open(&others[1]);
     driven.run([Command::SetTool {
         tool: "soften".to_owned(),
-        values: on("amount", 10.0),
+        values: on("mix", 10.0),
     }]);
     driven.open(&active);
     driven.run([Command::Undo]);
@@ -1739,7 +1739,7 @@ fn landed_as_it_opens(
     }
     let events = driven.run([Command::SetTool {
         tool: "soften".to_owned(),
-        values: on("amount", 10.0),
+        values: on("mix", 10.0),
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
     driven.engine.batches.routes.extend(held);
@@ -2055,7 +2055,7 @@ fn undo_batch_takes_a_rating_back_under_a_later_edit() {
     let batch = *batch;
     driven.run([Command::SetTool {
         tool: "soften".to_owned(),
-        values: on("amount", 10.0),
+        values: on("mix", 10.0),
     }]);
     let events = driven.run([Command::UndoBatch { batch }]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -2884,7 +2884,7 @@ fn fields_taken_back_under_an_edit_as_the_session_ends(
     let batch = *batch;
     driven.run([Command::SetTool {
         tool: "soften".to_owned(),
-        values: on("amount", 10.0),
+        values: on("mix", 10.0),
     }]);
     driven
         .engine
@@ -2944,7 +2944,7 @@ fn a_rating_taken_back_by_a_job_still_queued_as_the_session_ends() {
     let batch = *batch;
     driven.run([Command::SetTool {
         tool: "soften".to_owned(),
-        values: on("amount", 10.0),
+        values: on("mix", 10.0),
     }]);
     // Every worker held, so the take-back's job waits behind them.
     let (told, _heard) = Heard::start();

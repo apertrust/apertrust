@@ -209,10 +209,10 @@ fn every_followed_action_exists() {
     assert_eq!(
         followed,
         [
-            ("crop", "flip", "rotate_ccw"),
-            ("crop", "flip", "rotate_cw"),
-            ("crop", "flip", "flip_horizontally"),
-            ("crop", "flip", "flip_vertically"),
+            ("crop", "orientation", "rotate_ccw"),
+            ("crop", "orientation", "rotate_cw"),
+            ("crop", "orientation", "flip_horizontally"),
+            ("crop", "orientation", "flip_vertically"),
         ]
     );
 }
@@ -231,9 +231,12 @@ fn every_built_in_tool_is_accepted() {
 #[test]
 fn every_built_in_tool_s_rows_keep_their_kinds() {
     const KINDS: &[(&str, &str)] = &[
-        ("rawprepare", "slider slider slider slider slider choice"),
         (
-            "highlights",
+            "raw_black_white_point",
+            "slider slider slider slider slider choice",
+        ),
+        (
+            "highlight_reconstruction",
             "choice slider when slider slider choice when slider slider when slider \
              slider slider choice",
         ),
@@ -242,7 +245,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             "choice when slider when slider when choice when choice when choice when \
              toggle when group slider slider slider slider slider",
         ),
-        ("colorin", "choice choice choice"),
+        ("input_colour_profile", "choice choice choice"),
         (
             "dynamic_range",
             "choice custom pickers slider slider+picker slider+picker slider slider group \
@@ -252,16 +255,16 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
              slider slider slider slider choice custom slider slider group slider slider \
              choice when slider slider slider slider slider slider slider slider choice",
         ),
-        ("colorout", "choice"),
+        ("output_colour_profile", "choice"),
         (
             "white_balance",
             "preset slider slider warning group slider slider slider toggle",
         ),
         (
-            "ashift",
+            "rotate_and_perspective",
             "slider choice pickers group slider slider slider choice when slider slider slider",
         ),
-        ("flip", "buttons guides"),
+        ("orientation", "buttons guides"),
         (
             "exposure",
             "choice when toggle toggle slider+picker pick_warnings when slider slider computed \
@@ -300,7 +303,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             "custom custom custom custom custom pickers group when_tab choice toggle when_tab choice \
              toggle when_tab choice toggle when_tab choice toggle when_tab choice toggle",
         ),
-        ("hazeremoval", "slider slider"),
+        ("haze_removal", "slider slider"),
         (
             "primaries",
             "slider slider slider slider slider slider slider slider",
@@ -308,7 +311,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ("grain", "slider slider slider"),
         ("soften", "slider slider slider slider"),
         (
-            "vignette",
+            "vignetting",
             "slider slider slider slider group slider slider slider toggle slider choice",
         ),
         (
@@ -450,7 +453,7 @@ fn the_built_in_tools_declare_their_picker_cursors() {
         cursors,
         [
             ("white_balance", "spot", "spot", Some("K")),
-            ("ashift", "straighten", "straighten", None),
+            ("rotate_and_perspective", "straighten", "straighten", None),
             ("exposure", "exposure", "exposure", None),
             ("exposure", "reference", "reference", None),
             ("colour_calibration", "light", "light", None),
@@ -501,8 +504,8 @@ fn the_built_in_tools_declare_their_picker_cursors() {
 #[test]
 fn the_built_in_tools_offer_their_toolbar_items() {
     let expected: [(&str, &str, Option<&str>); 11] = [
-        ("flip", "rotate_ccw", None),
-        ("flip", "rotate_cw", None),
+        ("orientation", "rotate_ccw", None),
+        ("orientation", "rotate_cw", None),
         ("history", "reset", Some("reset")),
         ("history", "undo", Some("undo")),
         ("history", "redo", Some("redo")),
@@ -561,18 +564,18 @@ fn the_built_in_tools_offer_their_toolbar_items() {
 /// copy-safe and not in styles (`docs/tools/tones.md`).
 #[test]
 fn the_built_in_tools_carry_darktable_s_copy_and_style_flags() {
-    let unsafe_to_copy = ["flip", "rawprepare", "white_balance"];
+    let unsafe_to_copy = ["orientation", "raw_black_white_point", "white_balance"];
     let in_styles = [
         "dynamic_range",
         "colour_calibration",
         "colour_balance",
         "colour_equalizer",
         "tone_equalizer",
-        "hazeremoval",
+        "haze_removal",
         "primaries",
         "grain",
         "soften",
-        "vignette",
+        "vignetting",
     ];
     for tool in TOOLS {
         let definition = tool.definition();
@@ -619,7 +622,7 @@ fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
         let definition = tool.definition();
         assert_eq!(
             definition.follows_turn(),
-            definition.tool.id == "ashift",
+            definition.tool.id == "rotate_and_perspective",
             "{}",
             definition.tool.id
         );
@@ -631,31 +634,36 @@ fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
 /// does not run; Curves, darktable's rgbcurve, among them; and Tones, a tool over
 /// an operation of Apertrust's own, switched by decision 131.
 const SWITCHED: [&str; 12] = [
-    "ashift",
+    "rotate_and_perspective",
     "tone_equalizer",
     "colour_balance",
     "colour_equalizer",
     "curves",
-    "hazeremoval",
+    "haze_removal",
     "primaries",
     "grain",
     "soften",
-    "vignette",
+    "vignetting",
     "crop",
     "tones",
 ];
 
 /// The always-on tools (decision 115): the modules darktable sets `hide_enable_button` on
 /// for a colour raw, rawprepare, demosaic, colorin and colorout.
-const ALWAYS_ON: [&str; 4] = ["rawprepare", "demosaic", "colorin", "colorout"];
+const ALWAYS_ON: [&str; 4] = [
+    "raw_black_white_point",
+    "demosaic",
+    "input_colour_profile",
+    "output_colour_profile",
+];
 
 /// The tools on by default (decision 115): the modules darktable has `default_enabled` on
 /// a raw, temperature, highlights and flip, and those its scene-referred workflow's
 /// auto-applied presets turn on, exposure, channelmixerrgb and the tone mapper.
 const ON_BY_DEFAULT: [&str; 6] = [
     "white_balance",
-    "highlights",
-    "flip",
+    "highlight_reconstruction",
+    "orientation",
     "exposure",
     "colour_calibration",
     "dynamic_range",
@@ -1247,8 +1255,8 @@ fn an_exempt_view_s_coordinates_keep_its_controls_in_their_ranges() {
 #[test]
 fn only_exposure_s_camera_rows_are_ever_hidden() {
     let hiding = [
-        ("exposure", "camera_bias"),
-        ("exposure", "compensate_hilite_pres"),
+        ("exposure", "undo_exposure_compensation"),
+        ("exposure", "undo_highlight_protection"),
     ];
     for tool in TOOLS {
         let definition = tool.definition();

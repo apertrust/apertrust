@@ -472,7 +472,7 @@ fn refused_moves_leave_the_file_as_it_is() {
     // A newer Apertrust's: a tool this build lacks.
     let photo = Photo::edited("newer");
     let xml = String::from_utf8(photo.bytes()).unwrap().replacen(
-        "apertrust:tool=\"rawprepare\"",
+        "apertrust:tool=\"raw_black_white_point\"",
         "apertrust:tool=\"lens2\"",
         1,
     );
@@ -694,7 +694,7 @@ fn tool(id: &'static str, controls: &[(&'static str, Option<(f32, f32)>)]) -> To
 /// theirs, what each step changed, a version 1 step's unknown time, and Original.
 #[test]
 fn the_listing_says_what_each_step_changed_newest_first() {
-    let defaults = ["rawprepare", "demosaic", "exposure"]
+    let defaults = ["raw_black_white_point", "demosaic", "exposure"]
         .map(|id| told(StepSource::Default, 0, vec![tool(id, &[])]));
     let mut batch = [
         told(
@@ -754,7 +754,7 @@ fn the_listing_says_what_each_step_changed_newest_first() {
   1–3  defaults: 3 tools every photo runs
     3    exposure                              2026-11-14 10:00
     2    demosaic                              2026-11-14 10:00
-    1    rawprepare                            2026-11-14 10:00
+    1    raw_black_white_point                 2026-11-14 10:00
     0  Original
 "
     );

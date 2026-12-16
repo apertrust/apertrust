@@ -641,13 +641,13 @@ fn the_default_tools_are_darktable_s_for_a_new_raw_in_its_history_order() {
     assert_eq!(
         lines[..7],
         [
-            "rawprepare",
+            "raw_black_white_point",
             "demosaic",
-            "colorin",
-            "colorout",
+            "input_colour_profile",
+            "output_colour_profile",
             "white_balance",
-            "highlights",
-            "flip"
+            "highlight_reconstruction",
+            "orientation"
         ]
     );
     // Then those darktable's workflow auto-applies, in the pipe's order; Curves, which
@@ -734,7 +734,7 @@ fn a_new_photo_s_default_steps_hold_the_default_tone_mapper_s_method() {
 #[test]
 fn a_later_build_s_new_default_tool_adds_no_step() {
     let defaults = defaults();
-    let added = "flip";
+    let added = "orientation";
     let earlier: Vec<&str> = (defaults.iter().copied())
         .filter(|tool| *tool != added)
         .collect();
@@ -778,13 +778,13 @@ fn the_end_within_the_default_steps_applies_the_first_k() {
     let mut log = Log::default();
     log.add_defaults(&defaults, Clock::at(1, None, MachineId::UNKNOWN));
     let on = [
-        "rawprepare",
+        "raw_black_white_point",
         "demosaic",
-        "colorin",
-        "colorout",
+        "input_colour_profile",
+        "output_colour_profile",
         "white_balance",
-        "highlights",
-        "flip",
+        "highlight_reconstruction",
+        "orientation",
     ];
     for end in 0..=defaults.len() {
         let expected: BTreeSet<String> = (defaults[end..].iter())
@@ -817,13 +817,18 @@ fn auto_applied() -> BTreeSet<String> {
 fn a_change_within_the_default_steps_drops_the_later_ones() {
     let mut log = Log::default();
     log.add_defaults(
-        &["white_balance", "highlights", "exposure", "dynamic_range"],
+        &[
+            "white_balance",
+            "highlight_reconstruction",
+            "exposure",
+            "dynamic_range",
+        ],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     // The person's change of Highlight reconstruction, which no step up to the end holds.
     let highlights = Step {
         change: Change::Entry(Entry::Tool {
-            tool: "highlights".to_owned(),
+            tool: "highlight_reconstruction".to_owned(),
             values: brightened(0.2).tools["sample"].clone(),
         }),
         ..step(10, Change::None)
@@ -841,7 +846,12 @@ fn a_change_within_the_default_steps_drops_the_later_ones() {
     // Exposure's, AgX's and Sample's dropped.
     assert_eq!(
         tools_of(&log),
-        ["white_balance", "highlights", "highlights", "grain"]
+        [
+            "white_balance",
+            "highlight_reconstruction",
+            "highlight_reconstruction",
+            "grain"
+        ]
     );
     assert_eq!((log.end(), log.defaults()), (4, 2));
     assert_eq!(log.fold().unapplied, auto_applied());
@@ -879,7 +889,7 @@ fn a_change_within_the_default_steps_drops_the_later_ones() {
 fn a_change_keeps_an_on_by_default_module_s_parameters_after_the_end() {
     let mut log = Log::default();
     log.add_defaults(
-        &["highlights", "exposure"],
+        &["highlight_reconstruction", "exposure"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     let params = |id: u64, operation: &str| Step {
@@ -896,7 +906,7 @@ fn a_change_keeps_an_on_by_default_module_s_parameters_after_the_end() {
     log.add(step(12, changed(&Edit::default(), &brightened(0.5))));
     assert_eq!(
         tools_of(&log),
-        ["highlights", "flip", "highlights", "sample"]
+        ["highlight_reconstruction", "flip", "highlights", "sample"]
     );
     // With Highlight reconstruction's default step up to the end, its parameters' step goes.
     log.set_end(1);
@@ -1261,7 +1271,7 @@ fn replay_lays_the_session_s_change_of_the_list_on_the_newer_one() {
             style_tool("soften", None, Some(5.0)),
         ],
     );
-    let b = style("B", vec![style_tool("vignette", None, Some(3.0))]);
+    let b = style("B", vec![style_tool("vignetting", None, Some(3.0))]);
     // The session applies A on grain alone, from 9, which it held, to 2.
     let ours = style("A", vec![style_tool("grain", Some(9.0), Some(2.0))]);
     let stepped: BTreeSet<String> = ["grain".to_owned()].into();
@@ -1372,5 +1382,24 @@ fn a_step_id_is_sixteen_hex_digits() {
             serde_json::from_str::<BatchId>(refused).is_err(),
             "{refused}"
         );
+    }
+}
+
+/// A step of an operation's unowned parameters is its tool's module, found from the tools'
+/// own declarations; a tool's id, or an operation no tool owns, is its own.
+#[test]
+fn an_operation_is_the_module_of_the_tool_that_owns_it() {
+    for (name, module) in [
+        ("rawprepare", "raw_black_white_point"),
+        ("temperature", "white_balance"),
+        ("highlights", "highlight_reconstruction"),
+        ("colorin", "input_colour_profile"),
+        ("colorout", "output_colour_profile"),
+        ("flip", "orientation"),
+        ("exposure", "exposure"),
+        ("orientation", "orientation"),
+        ("no_such_operation", "no_such_operation"),
+    ] {
+        assert_eq!(module_of(name), module, "{name}");
     }
 }

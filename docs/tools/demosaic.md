@@ -25,19 +25,19 @@ Only RCD and Markesteijn 1-pass are ported, with colour smoothing and match gree
 
 | Control | Parameter | Shown as | Range | Step | Decimals | Default | Shows | Ported |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Method (`demosaicing_method`) | `demosaicing_method` | a list of the sensor's methods, of darktable's 17 (below) | | | | The photo's, darktable's `reload_defaults`: RCD for a Bayer sensor, Markesteijn 1-pass for an X-Trans one, VNG4 for a Bayer4 one, Monochrome for a monochrome one | Always | RCD and Markesteijn 1-pass |
-| Dual threshold (`dual_thrs`) | `dual_thrs` | a number | 0 to 1 | 0.01 | 2 | 0.2 | The dual methods | No |
-| Edge threshold (`median_thrs`) | `median_thrs` | a number | 0 to 1 | 0.01 | 3 | 0 | PPG | No |
+| Method (`method`) | `demosaicing_method` | a list of the sensor's methods, of darktable's 17 (below) | | | | The photo's, darktable's `reload_defaults`: RCD for a Bayer sensor, Markesteijn 1-pass for an X-Trans one, VNG4 for a Bayer4 one, Monochrome for a monochrome one | Always | RCD and Markesteijn 1-pass |
+| Dual threshold (`dual_threshold`) | `dual_thrs` | a number | 0 to 1 | 0.01 | 2 | 0.2 | The dual methods | No |
+| Edge threshold (`edge_threshold`) | `median_thrs` | a number | 0 to 1 | 0.01 | 3 | 0 | PPG | No |
 | LMMSE refine (`lmmse_refine`) | `lmmse_refine` | a list: Basic, Median, 3x median, Refine & medians, 2x refine + medians | | | | Median | LMMSE | No |
-| Colour smoothing (`color_smoothing`) | `color_smoothing` | a list: Disabled, Once to Five times | | | | Disabled | Every method but the passthroughs, the dual methods and a monochrome sensor's | Disabled only |
-| Match greens (`green_eq`) | `green_eq` | a list: Disabled, Local average, Full average, Full and local average | | | | Disabled | A Bayer sensor's methods but its passthroughs | Disabled only |
-| Capture sharpen (`cs_enabled`) | `cs_enabled` | a toggle | off or on | | | Off | Every method but the passthroughs | No |
+| Colour smoothing (`colour_smoothing`) | `color_smoothing` | a list: Disabled, Once to Five times | | | | Disabled | Every method but the passthroughs, the dual methods and a monochrome sensor's | Disabled only |
+| Match greens (`match_greens`) | `green_eq` | a list: Disabled, Local average, Full average, Full and local average | | | | Disabled | A Bayer sensor's methods but its passthroughs | Disabled only |
+| Capture sharpen (`capture_sharpen`) | `cs_enabled` | a toggle | off or on | | | Off | Every method but the passthroughs | No |
 | *Capture sharpen controls*, a collapsible group | | | | | | | While Capture sharpen is on | |
-| Iterations (`cs_iter`) | `cs_iter` | a whole number | 1 to 25 | 1 | 0 | 8 | | No |
-| Radius (`cs_radius`) | `cs_radius` | px | 0 to 1.5 px | 0.01 px | 2 | 0 px | | No |
-| Contrast sensitivity (`cs_thrs`) | `cs_thrs` | a number | 0 to 1 | 0.01 | 2 | 0.4, the operation's | | No |
-| Corner boost (`cs_boost`) | `cs_boost` | px | 0 to 1.5 px | 0.01 px | 2 | 0 px | | No |
-| Sharp centre (`cs_center`) | `cs_center` | %, × 100 | 0 % to 100 % | 1 % | 0 | 0 % | darktable's: while Corner boost is off 0 ([Gaps](#gaps)) | No |
+| Iterations (`iterations`) | `cs_iter` | a whole number | 1 to 25 | 1 | 0 | 8 | | No |
+| Radius (`radius`) | `cs_radius` | px | 0 to 1.5 px | 0.01 px | 2 | 0 px | | No |
+| Contrast sensitivity (`contrast_sensitivity`) | `cs_thrs` | a number | 0 to 1 | 0.01 | 2 | 0.4, the operation's | | No |
+| Corner boost (`corner_boost`) | `cs_boost` | px | 0 to 1.5 px | 0.01 px | 2 | 0 px | | No |
+| Sharp centre (`sharp_centre`) | `cs_center` | %, × 100 | 0 % to 100 % | 1 % | 0 | 0 % | darktable's: while Corner boost is off 0 ([Gaps](#gaps)) | No |
 
 ### The method
 
@@ -50,7 +50,7 @@ The method lists darktable's methods in the order its lists give them:
 | Bayer4, three | VNG4 and the two Bayer passthroughs |
 | Monochrome, one | Monochrome |
 
-Until decision 136's rename, planned, each option's id is the operation's choice of that name, X-Trans's passthroughs `passthrough_monochrome_xtrans` and `photosite_color_xtrans`, and the binding writes the operation's choice by its name. The definition holds all seventeen, so an edit means the same on every photo. The method lists the sensor's alone, as darktable's four comboboxes do, one shown per sensor (`ProcessingTool::options`, decision 30).
+Each option's id is its label's words (decision 136), X-Trans's passthroughs `passthrough_x_trans` and `photosite_colour_x_trans`, and the binding writes the operation's choice by a table in the tool. The definition holds all seventeen, so an edit means the same on every photo. The method lists the sensor's alone, as darktable's four comboboxes do, one shown per sensor (`ProcessingTool::options`, decision 30).
 
 The method is live, its unported methods drawn disabled, as Exposure's Mode lists its automatic option. On a monochrome sensor, listing only the method it holds, it is unavailable (decision 30), though the engine renders no such raw. A raw with no colour filters is taken as darktable's monochrome sraw; a linear raw has none either, and the image context cannot yet tell the two apart (`docs/ports/demosaic.md`, Open questions).
 
@@ -155,8 +155,8 @@ Where the tool's defaults are not darktable's, following the operation's (`docs/
 
 ## Design choices
 
-- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, the operation's parameter names, `demosaicing_method`, `color_smoothing`, `green_eq` and `cs_center` among them.
-- **Option ids:** the operation's choices by name, but LMMSE refine's three that start with a digit, `median_3x`, `refine_medians` and `refine_2x_medians`, each at the operation's place.
+- **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters, darktable's names (`method` is `demosaicing_method`, `colour_smoothing` `color_smoothing`, `match_greens` `green_eq`, `sharp_centre` `cs_center`).
+- **Option ids:** the labels' words (decision 136), bound to the operation's choices by a table in the tool; LMMSE refine's `median_3x`, `refine_and_medians` and `refine_2x_and_medians` start with a word, as ids must.
 - **The method's list:** the sensor's methods, as darktable's comboboxes list them (decision 30), the method live and unavailable only on a monochrome sensor. Each list holds its default:
   - A raw with no colour filters is taken as darktable's monochrome sraw, so the operation's default for it is darktable's Monochrome, though a linear raw has none either and takes RCD in darktable (`docs/ports/demosaic.md`, Open questions).
   - A raw of four colours takes darktable's VNG4, whatever its pattern's size.

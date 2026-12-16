@@ -123,12 +123,12 @@ const MOVES: [&[(&str, f32)]; 6] = [
     &[("strength", 0.0)],
     &[("strength", 26.0)],
     &[("strength", 25.0)],
-    &[("scale", 1650.0)],
-    &[("midtones_bias", 99.0)],
+    &[("coarseness", 1650.0)],
+    &[("mid_tones_bias", 99.0)],
     &[
-        ("scale", 3200.0),
+        ("coarseness", 3200.0),
         ("strength", 71.3),
-        ("midtones_bias", 83.0),
+        ("mid_tones_bias", 83.0),
     ],
 ];
 
@@ -140,8 +140,8 @@ fn g2_a_control_moved_and_reset_renders_as_on_and_the_tool_reset_as_no_edit() {
 // G3: the order controls were set in.
 
 const PAIRS: [[(&str, f32); 2]; 2] = [
-    [("strength", 25.0), ("scale", 800.0)],
-    [("midtones_bias", 52.7), ("strength", 37.3)],
+    [("strength", 25.0), ("coarseness", 800.0)],
+    [("mid_tones_bias", 52.7), ("strength", 37.3)],
 ];
 
 #[test]
@@ -214,9 +214,9 @@ fn g4_the_golden_cases_values_bind_to_darktable_s_parameters_bit_for_bit() {
             ("midtones_bias", bias),
         ];
         let edit = ROWS.edit_of(&[
-            ("scale", iso(field(1))),
+            ("coarseness", iso(field(1))),
             ("strength", field(2)),
-            ("midtones_bias", bias),
+            ("mid_tones_bias", bias),
         ]);
 
         let params = bound(&edit);
@@ -256,7 +256,7 @@ fn g4_the_golden_cases_values_bind_to_darktable_s_parameters_bit_for_bit() {
         }
 
         let shown = iso(field(1)).round();
-        let rounded = bound(&ROWS.edit_of(&[("scale", shown), ("strength", field(2))]));
+        let rounded = bound(&ROWS.edit_of(&[("coarseness", shown), ("strength", field(2))]));
         let Some(Value::Float(scale)) = rounded.get("scale") else {
             panic!("{name}: scale");
         };
@@ -298,15 +298,15 @@ fn g7_version_1_s_edits_bind_what_they_bound() {
     };
     for (saved, bound) in [
         (
-            &[("strength", "37.3"), ("scale", "800")][..],
+            &[("strength", "37.3"), ("coarseness", "800")][..],
             &[("strength", 37.3), ("scale", scale(800.0))][..],
         ),
         (
-            &[("strength", "25"), ("midtones_bias", "52.7")],
+            &[("strength", "25"), ("mid_tones_bias", "52.7")],
             &[("strength", 25.0), ("midtones_bias", 52.7)],
         ),
         (
-            &[("midtones_bias", "0"), ("strength", "100")],
+            &[("mid_tones_bias", "0"), ("strength", "100")],
             &[("midtones_bias", 0.0), ("strength", 100.0)],
         ),
     ] {
@@ -319,7 +319,7 @@ fn g7_version_1_s_edits_bind_what_they_bound() {
             "{saved:?}"
         );
     }
-    for saved in [&[("scale", "3200")][..], &[("strength", "0")], &[]] {
+    for saved in [&[("coarseness", "3200")][..], &[("strength", "0")], &[]] {
         let edit = switched::version_1(GRAIN, saved);
         assert!(!edit.is_on(&Grain), "{saved:?}");
         assert!(edit.is_empty(), "{saved:?}");
@@ -331,7 +331,7 @@ fn g7_version_1_s_edits_bind_what_they_bound() {
         .all()
         .unwrap()
         .len();
-    let off = switched::version_1(GRAIN, &[("strength", "0"), ("scale", "3200")]);
+    let off = switched::version_1(GRAIN, &[("strength", "0"), ("coarseness", "3200")]);
     let planned = edit::instances(&off, OPERATIONS, TOOLS, &image)
         .all()
         .unwrap();

@@ -464,8 +464,8 @@ fn an_area_stays_on_its_part_of_the_scene_through_every_orientation() {
     let mut driven = Driven::new(&[&Sample, &Orientation]);
     driven.open(&path);
     let orient = |choice: u32| Command::SetControl {
-        tool: "flip".to_owned(),
-        control: "orientation".to_owned(),
+        tool: "orientation".to_owned(),
+        control: "transform".to_owned(),
         value: ControlValue::Choice(choice),
         done: true,
     };
@@ -689,8 +689,8 @@ fn a_tool_picker_applies_its_first_reading_and_each_move_never_an_edit_upstream(
     // A turn upstream moves what exposure reads under the area: measured and sent, never
     // applied, so the pick never feeds on its own write.
     let events = driven.run([Command::SetControl {
-        tool: "flip".to_owned(),
-        control: "orientation".to_owned(),
+        tool: "orientation".to_owned(),
+        control: "transform".to_owned(),
         value: ControlValue::Choice(6),
         done: true,
     }]);
@@ -2417,6 +2417,16 @@ fn synthetic_with_a_camera_s_matrix(path: &Path) -> Result<(Metadata, Mosaic), S
     Ok((metadata, mosaic))
 }
 
+/// The Input colour profile tool's option for one of colorin's choices.
+fn input_profile_id(choice: &str) -> &'static str {
+    match choice {
+        "standard_matrix" => "standard_colour_matrix",
+        "lin_rec709" => "linear_rec709_rgb",
+        "lin_rec2020" => "linear_rec2020_rgb",
+        other => panic!("no option for {other}"),
+    }
+}
+
 /// The photo with [`CAMERA_S_MATRIX`] opened as `path`, Input colour profile set to
 /// `profile`, and Exposure's picker turned on and its reading applied: the session and
 /// the events of the pick.
@@ -2427,11 +2437,16 @@ fn picked_through(profile: &str, path: &Path) -> (Driven, Vec<Event>) {
     driven.engine.load = loading(synthetic_with_a_camera_s_matrix);
     driven.open(path);
     let image = &driven.engine.open.as_ref().unwrap().image;
-    assert!(InputColourProfile.options("type", image).contains(&profile));
-    let at = INPUT_PROFILES.iter().position(|o| *o == profile).unwrap();
+    let id = input_profile_id(profile);
+    assert!(
+        InputColourProfile
+            .options("input_profile", image)
+            .contains(&id)
+    );
+    let at = INPUT_PROFILES.iter().position(|o| *o == id).unwrap();
     let events = driven.run([Command::SetControl {
-        tool: "colorin".to_owned(),
-        control: "type".to_owned(),
+        tool: "input_colour_profile".to_owned(),
+        control: "input_profile".to_owned(),
         value: ControlValue::Choice(at as u32),
         done: true,
     }]);
@@ -2480,11 +2495,11 @@ fn a_reading_follows_the_input_profile_changed_under_it() {
     let (mut driven, _) = picked_through("lin_rec709", &path);
     let at = INPUT_PROFILES
         .iter()
-        .position(|o| *o == "standard_matrix")
+        .position(|o| *o == "standard_colour_matrix")
         .unwrap();
     let mut events = driven.run([Command::SetControl {
-        tool: "colorin".to_owned(),
-        control: "type".to_owned(),
+        tool: "input_colour_profile".to_owned(),
+        control: "input_profile".to_owned(),
         value: ControlValue::Choice(at as u32),
         done: true,
     }]);
@@ -2530,8 +2545,8 @@ fn exposure_s_pick_reads_through_the_input_profile_the_edit_chose() {
         // darktable's correction toward L 50, the grey `((50 + 16) / 116)³`, plus what the
         // operation takes off at Exposure's defaults.
         let defaults = Exposure.defaults(image);
-        let camera = defaults.flag("camera_bias");
-        let highlights = defaults.flag("compensate_hilite_pres");
+        let camera = defaults.flag("undo_exposure_compensation");
+        let highlights = defaults.flag("undo_highlight_protection");
         let taken_off = exposure::taken_off(image, camera, highlights);
         let target = ((50.0_f64 + 16.0) / 116.0).powi(3);
         let expected = -(y / target).log2() + f64::from(taken_off);
@@ -2593,7 +2608,7 @@ fn a_pick_ends_a_slider_s_gesture_as_a_step_of_its_own_source() {
     driven.writes();
     driven.run([Command::SetControl {
         tool: "soften".to_owned(),
-        control: "amount".to_owned(),
+        control: "mix".to_owned(),
         value: ControlValue::Number(70.0),
         done: false,
     }]);
@@ -2651,7 +2666,7 @@ fn a_tool_picker_applies_no_reading_while_a_tool_is_hidden() {
     let file = std::fs::read(&sidecar).unwrap();
     let edit = driven.engine.open.as_ref().unwrap().edit.clone();
     // Hidden: the picker stays on.
-    let hidden = driven.run([hide("flip", true)]);
+    let hidden = driven.run([hide("orientation", true)]);
     assert!(failures(&hidden).is_empty(), "{hidden:?}");
     assert_eq!(end(&hidden), None);
     // A move measures and applies nothing, writing nothing.
@@ -2672,14 +2687,14 @@ fn a_tool_picker_applies_no_reading_while_a_tool_is_hidden() {
         "{refused:?}"
     );
     // Shown again: the moved area's reading applies.
-    let shown = driven.run([hide("flip", false)]);
+    let shown = driven.run([hide("orientation", false)]);
     assert!(failures(&shown).is_empty(), "{shown:?}");
     let picked = driven.picked();
     let after = number(values(&picked), "sample", "brightness");
     assert!((after - before).abs() > 1e-4, "{before} then {after}");
     assert_ne!(driven.engine.open.as_ref().unwrap().edit, edit);
     // The Colour picker's turns on while a tool is hidden.
-    driven.run([hide("flip", true)]);
+    driven.run([hide("orientation", true)]);
     let reading = driven.reading([on(false)]);
     assert_eq!(reading.mode, PhotoModeRef::ColourPicker);
     remove(&path);
@@ -3352,12 +3367,12 @@ fn a_one_shot_pick_is_refused_with_on_s_reasons() {
         assert!(!driven.engine.pickers.on());
     }
     // While `Hide` hides a tool.
-    driven.run([hide("flip", true)]);
+    driven.run([hide("orientation", true)]);
     assert_eq!(
         refused(&driven.run([once("sample", "brightness", at)])),
         "Hidden"
     );
-    driven.run([hide("flip", false)]);
+    driven.run([hide("orientation", false)]);
     assert!(driven.picked().is_empty());
     assert_eq!(sources(&driven), before);
     assert!(written(&driven.writes()).is_empty());
@@ -3409,8 +3424,8 @@ fn a_one_shot_pick_maps_its_region_through_the_geometry() {
     };
     let upright = input(&mut driven, [0.3, 0.45]);
     let turned = driven.run([Command::SetControl {
-        tool: "flip".to_owned(),
-        control: "orientation".to_owned(),
+        tool: "orientation".to_owned(),
+        control: "transform".to_owned(),
         value: ControlValue::Choice(6),
         done: true,
     }]);

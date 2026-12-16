@@ -35,12 +35,12 @@ const LANDSCAPE: &str = "Landscape: click for portrait (X)";
 
 /// Crop at 3:2, 10 % from each edge of a 6000 × 4000 photo.
 const AT_3_2: [(&str, f32); 6] = [
-    ("ratio_d", 3.0),
-    ("ratio_n", 2.0),
-    ("cx", 10.0),
-    ("cw", 10.0),
-    ("cy", 10.0),
-    ("ch", 10.0),
+    ("aspect_first_term", 3.0),
+    ("aspect_second_term", 2.0),
+    ("left", 10.0),
+    ("right", 10.0),
+    ("top", 10.0),
+    ("bottom", 10.0),
 ];
 
 /// The bench with Crop's section open, first in the Geometry tab, the photo open from its
@@ -79,7 +79,7 @@ fn report_new(harness: &mut Harness<'static, Bench>) {
     harness.run();
 }
 
-/// The last aspect the app keeps, `ratio_d` then `ratio_n`.
+/// The last aspect the app keeps, `aspect_first_term` then `aspect_second_term`.
 fn remembered(harness: &Harness<'static, Bench>) -> [Option<ControlValue>; 2] {
     let settings = &harness.state().shell.tool_settings;
     [RATIO_D, RATIO_N].map(|term| settings.get(CROP, term).cloned())
@@ -183,7 +183,7 @@ fn an_aspect_option_is_one_change() {
     choose_aspect(&mut harness, "16:9, HDTV");
     let chosen = Command::ApplyPreset {
         tool: CROP.to_owned(),
-        preset: "aspect".to_owned(),
+        preset: "aspect_ratio".to_owned(),
         option: "ratio_16_9".to_owned(),
     };
     assert_eq!(harness.state_mut().take_commands(), [chosen]);
@@ -197,7 +197,7 @@ fn an_aspect_option_is_one_change() {
 #[test]
 fn custom_shows_its_terms() {
     let mut set = AT_3_2;
-    (set[0], set[1]) = (("ratio_d", 173.0), ("ratio_n", 10.0));
+    (set[0], set[1]) = (("aspect_first_term", 173.0), ("aspect_second_term", 10.0));
     let harness = crop_bench(&set);
     let row = harness.get_by_role_and_label(Role::ComboBox, ASPECT_ROW);
     let shown = row.accesskit_node().value();
@@ -211,7 +211,11 @@ fn a_typed_ratio_is_one_change() {
     let mut harness = crop_bench(&AT_3_2);
     type_in_aspect(&mut harness, "7:4");
     let typed = Crop
-        .typed("aspect", "7:4", &crate::testing::tool_panel::crop_photo())
+        .typed(
+            "aspect_ratio",
+            "7:4",
+            &crate::testing::tool_panel::crop_photo(),
+        )
         .unwrap();
     assert_eq!(harness.state().commands(), [set_together(&typed)]);
     assert_eq!(remembered(&harness), kept([7.0, 4.0]));
@@ -237,7 +241,7 @@ fn a_refused_ratio_sends_nothing_and_says_darktable_s_words() {
         type_in_aspect(&mut harness, text);
         assert_eq!(harness.state().commands(), [], "{text}");
         assert_eq!(
-            harness.state().panels.refused(CROP, "aspect"),
+            harness.state().panels.refused(CROP, "aspect_ratio"),
             Some(Typed(why)),
             "{text}"
         );
@@ -274,7 +278,11 @@ fn the_flip_s_button_and_x_each_send_one_change() {
 /// In Freehand the flip's button is drawn disabled and X sends nothing (X13).
 #[test]
 fn in_freehand_the_flip_sends_nothing() {
-    let freehand = [("ratio_d", 0.0), ("ratio_n", 0.0), ("cx", 10.0)];
+    let freehand = [
+        ("aspect_first_term", 0.0),
+        ("aspect_second_term", 0.0),
+        ("left", 10.0),
+    ];
     let mut harness = crop_bench(&freehand);
     let button = harness.get_by_role_and_label(Role::Button, LANDSCAPE);
     assert!(button.accesskit_node().is_disabled());
@@ -313,12 +321,12 @@ fn a_size_typed_is_one_change() {
 #[test]
 fn a_size_typed_while_off_starts_from_the_whole_photo() {
     let kept = [
-        ("ratio_d", 3.0),
-        ("ratio_n", 2.0),
-        ("cx", 30.0),
-        ("cw", 10.0),
-        ("cy", 10.0),
-        ("ch", 10.0),
+        ("aspect_first_term", 3.0),
+        ("aspect_second_term", 2.0),
+        ("left", 30.0),
+        ("right", 10.0),
+        ("top", 10.0),
+        ("bottom", 10.0),
     ];
     let mut harness = crop_bench(&kept);
     let mut values = photo_values(0.0, harness.state().record.count());
@@ -329,7 +337,7 @@ fn a_size_typed_while_off_starts_from_the_whole_photo() {
     harness.state().queue(Event::Values(values));
     harness.run();
     crate::crop::remember(&mut harness.state_mut().shell.tool_settings, [1, 1]);
-    let defaults = shown(&[("ratio_d", 3.0), ("ratio_n", 2.0)]);
+    let defaults = shown(&[("aspect_first_term", 3.0), ("aspect_second_term", 2.0)]);
     let image = crate::testing::tool_panel::crop_photo();
     let writes = Crop.field("width", 3000.0, &defaults, &image).unwrap();
     let width = harness.get_by(|node| {
@@ -350,7 +358,7 @@ fn a_size_typed_while_off_starts_from_the_whole_photo() {
 /// turn on with it.
 #[test]
 fn a_freehand_width_typed_while_off_keeps_the_whole_height() {
-    let kept = [("cy", 10.0), ("ch", 10.0)];
+    let kept = [("top", 10.0), ("bottom", 10.0)];
     let mut harness = crop_bench(&kept);
     crate::crop::remember(&mut harness.state_mut().shell.tool_settings, [0, 0]);
     let mut values = photo_values(0.0, harness.state().record.count());
@@ -374,7 +382,7 @@ fn a_freehand_width_typed_while_off_keeps_the_whole_height() {
     let [Command::SetControls { values, .. }] = &sent[..] else {
         panic!("one SetControls: {sent:?}");
     };
-    for margin in ["cy", "ch"] {
+    for margin in ["top", "bottom"] {
         let written = values.iter().find(|(control, _)| control == margin);
         assert_eq!(
             written.map(|(_, value)| value),
@@ -389,7 +397,7 @@ fn a_freehand_width_typed_while_off_keeps_the_whole_height() {
 /// photo's Left moved at 3:2.
 #[test]
 fn a_new_crop_starts_at_the_last_aspect_chosen() {
-    let mut harness = crop_bench(&[("ratio_d", 16.0), ("ratio_n", 9.0)]);
+    let mut harness = crop_bench(&[("aspect_first_term", 16.0), ("aspect_second_term", 9.0)]);
     choose_aspect(&mut harness, "3:2, 35mm");
     assert_eq!(remembered(&harness), kept([3.0, 2.0]));
     report_new(&mut harness);
@@ -411,7 +419,7 @@ fn a_new_crop_starts_at_the_last_aspect_chosen() {
     assert_eq!((*source, note), (StepSource::You, &None));
     assert_eq!(commands[..2], terms_first([3.0, 2.0]));
     assert!(
-        matches!(&commands[2..], [Command::SetControl { control, .. }] if control == "cx"),
+        matches!(&commands[2..], [Command::SetControl { control, .. }] if control == "left"),
         "{commands:?}"
     );
 }
@@ -428,7 +436,7 @@ fn a_reset_on_a_new_crop_sends_no_terms_and_leaves_it_off() {
     harness.run();
     let reset = Command::ResetControl {
         tool: CROP.to_owned(),
-        control: "cx".to_owned(),
+        control: "left".to_owned(),
     };
     assert_eq!(harness.state_mut().take_commands(), [reset]);
     assert!(!crop_state(&harness).enabled);
@@ -443,7 +451,7 @@ fn a_new_crop_is_shown_at_the_remembered_aspect() {
     assert_eq!(aspect_shown(&harness).as_deref(), Some("3:2, 35mm"));
     report_new(&mut harness);
     assert_eq!(aspect_shown(&harness).as_deref(), Some("Original image"));
-    let terms = [("ratio_d", 9.0), ("ratio_n", 7.0)];
+    let terms = [("aspect_first_term", 9.0), ("aspect_second_term", 7.0)];
     for (term, value) in terms {
         let value = ControlValue::Number(value);
         harness
@@ -463,7 +471,7 @@ fn a_new_crop_is_shown_at_the_remembered_aspect() {
 #[test]
 fn x_flips_a_new_crop_at_the_remembered_aspect() {
     let mut harness = crop_bench(&AT_3_2);
-    for (term, value) in [("ratio_d", 3.0), ("ratio_n", 2.0)] {
+    for (term, value) in [("aspect_first_term", 3.0), ("aspect_second_term", 2.0)] {
         let value = ControlValue::Number(value);
         harness
             .state_mut()
@@ -476,12 +484,15 @@ fn x_flips_a_new_crop_at_the_remembered_aspect() {
     press_in_frame(&mut harness, Modifiers::NONE, Key::X);
     harness.run();
     let image = crate::testing::tool_panel::crop_photo();
-    let at_3_2 = shown(&[("ratio_d", 3.0), ("ratio_n", 2.0)]);
+    let at_3_2 = shown(&[("aspect_first_term", 3.0), ("aspect_second_term", 2.0)]);
     let writes = (Crop.action(FLIP, &at_3_2, &Default::default(), &image)).unwrap();
     let Command::SetControls { tool, mut values } = set_together(&writes) else {
         unreachable!("set_together sends SetControls");
     };
-    values.insert(0, ("ratio_n".to_owned(), ControlValue::Number(2.0)));
+    values.insert(
+        0,
+        ("aspect_second_term".to_owned(), ControlValue::Number(2.0)),
+    );
     let flipped = Command::SetControls { tool, values };
     assert_eq!(harness.state_mut().take_commands(), [flipped]);
 }
@@ -491,7 +502,7 @@ fn x_flips_a_new_crop_at_the_remembered_aspect() {
 #[test]
 fn an_off_crop_s_size_is_the_whole_photo() {
     let mut harness = crop_bench(&AT_3_2);
-    for (term, value) in [("ratio_d", 16.0), ("ratio_n", 9.0)] {
+    for (term, value) in [("aspect_first_term", 16.0), ("aspect_second_term", 9.0)] {
         let value = ControlValue::Number(value);
         harness
             .state_mut()
@@ -553,7 +564,7 @@ fn a_refusal_ends_as_the_next_photo_opens() {
     let mut harness = crop_bench(&AT_3_2);
     type_in_aspect(&mut harness, "0:3");
     assert_eq!(
-        harness.state().panels.refused(CROP, "aspect"),
+        harness.state().panels.refused(CROP, "aspect_ratio"),
         Some(Typed("pair"))
     );
     harness
@@ -561,5 +572,5 @@ fn a_refusal_ends_as_the_next_photo_opens() {
         .queue(Event::Opened(photo_at("/photos/b.ARW")));
     harness.run();
     report(&mut harness, &AT_3_2);
-    assert_eq!(harness.state().panels.refused(CROP, "aspect"), None);
+    assert_eq!(harness.state().panels.refused(CROP, "aspect_ratio"), None);
 }

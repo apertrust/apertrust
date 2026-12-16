@@ -91,8 +91,8 @@ pub const EFFECTIVE_EXPOSURE: &str = "effective_exposure";
 const COMPUTED_EXPOSURE: &str = "computed_exposure";
 
 /// The controls, in darktable's `gui_init` order; the page puts Exposure before the
-/// camera's rows (decision 88). Exposure, Black level correction and Compensate camera
-/// exposure keep their first ids; the others are darktable's parameter names.
+/// camera's rows (decision 88). Each id is its label's, and `bind` maps it to
+/// darktable's parameter.
 static CONTROLS: [Control; 7] = [
     Control {
         id: "mode",
@@ -105,34 +105,22 @@ static CONTROLS: [Control; 7] = [
         unported: false,
     },
     // A raw's; an image that is not one has no bias to undo (`defaults`).
-    Control::flag("camera_bias", true),
+    Control::flag("undo_exposure_compensation", true),
     // On, as darktable turns it on for a module's first instance and the operation's
     // default is; it acts only on a photo whose camera held exposure back.
-    Control::flag("compensate_hilite_pres", true),
+    Control::flag("undo_highlight_protection", true),
     // darktable's slider (decision 30): the parameter itself, over its range, ±18 EV,
     // the step darktable's over its soft range, −3 to +4 EV, which the track spans.
     // The default is the photo's ([`default_exposure`]); 0 is an image's that is not
     // a raw.
     Control::number("exposure", (-18.0, 18.0), 0.05, 0.0, Some(Unit::Ev)),
     // darktable's ranges and defaults, and the steps its sliders take.
-    Control::number(
-        "deflicker_percentile",
-        (0.0, 100.0),
-        1.0,
-        50.0,
-        Some(Unit::Percent),
-    ),
-    Control::number(
-        "deflicker_target_level",
-        (-18.0, 18.0),
-        0.1,
-        -4.0,
-        Some(Unit::Ev),
-    ),
+    Control::number("meter_at", (0.0, 100.0), 1.0, 50.0, Some(Unit::Percent)),
+    Control::number("place_at", (-18.0, 18.0), 0.1, -4.0, Some(Unit::Ev)),
     // An offset over the photo's own black (decision 22), over darktable's range, ±1, the
     // track over its soft range, ±0.1 (decision 30). [`BlackLevel`] keeps the black
     // inside darktable's ±1 and below the white the photo renders.
-    Control::number("black_level", (-1.0, 1.0), 0.001, 0.0, None),
+    Control::number("black_level_correction", (-1.0, 1.0), 0.001, 0.0, None),
 ];
 
 /// The Picker group, last on the manual page, darktable's area exposure mapping section
@@ -269,11 +257,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     is: &["manual"],
                     rows: &[
                         Row::Toggle {
-                            control: "camera_bias",
+                            control: "undo_exposure_compensation",
                             end: &[],
                         },
                         Row::Toggle {
-                            control: "compensate_hilite_pres",
+                            control: "undo_highlight_protection",
                             end: &[],
                         },
                         Row::Slider(
@@ -290,8 +278,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     control: "mode",
                     is: &["automatic"],
                     rows: &[
-                        Row::Slider(Slider::new("deflicker_percentile")),
-                        Row::Slider(Slider::new("deflicker_target_level")),
+                        Row::Slider(Slider::new("meter_at")),
+                        Row::Slider(Slider::new("place_at")),
                         // darktable's "computed EC", `%.2f EV`.
                         Row::Computed(Computed {
                             id: COMPUTED_EXPOSURE,
@@ -301,7 +289,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         }),
                     ],
                 },
-                Row::Slider(Slider::new("black_level").decimals(4).soft(-0.1, 0.1)),
+                Row::Slider(
+                    Slider::new("black_level_correction")
+                        .decimals(4)
+                        .soft(-0.1, 0.1),
+                ),
                 // The picker's settings, last on the manual page and closed (decision 88).
                 Row::When {
                     control: "mode",
@@ -366,7 +358,7 @@ const PICKER: Picker = Picker {
     output: false,
     space: Space::Operation,
     keep: false,
-    writes: &["exposure", "black_level"],
+    writes: &["exposure", "black_level_correction"],
     settings: &[PICKER_TARGET, "lightness", REFERENCE_LIGHTNESS],
     words_by: Some(PICKER_TARGET),
     once: None,
@@ -459,7 +451,10 @@ impl ProcessingTool for Exposure {
     /// is not a raw, as the operation's own default is (`Operation::defaults`).
     fn defaults(&self, image: &ImageContext) -> Controls {
         let mut defaults = DEFINITION.defaults();
-        defaults.set("camera_bias", ControlValue::Bool(image.camera.is_some()));
+        defaults.set(
+            "undo_exposure_compensation",
+            ControlValue::Bool(image.camera.is_some()),
+        );
         defaults.set("exposure", ControlValue::Number(default_exposure(image)));
         defaults
     }
@@ -476,8 +471,8 @@ impl ProcessingTool for Exposure {
     /// to manual (decision 88).
     fn available(&self, control: &str, _: &Controls, image: &ImageContext) -> bool {
         match control {
-            "camera_bias" => camera_bias(image) != 0.0,
-            "compensate_hilite_pres" => highlight_bias(image) != 0.0,
+            "undo_exposure_compensation" => camera_bias(image) != 0.0,
+            "undo_highlight_protection" => highlight_bias(image) != 0.0,
             _ => true,
         }
     }
@@ -503,8 +498,8 @@ impl ProcessingTool for Exposure {
     /// exception to drawing a control that cannot act disabled (decision 88).
     fn visible(&self, control: &str, image: &ImageContext) -> bool {
         match control {
-            "camera_bias" => camera_bias(image) != 0.0,
-            "compensate_hilite_pres" => highlight_bias(image) != 0.0,
+            "undo_exposure_compensation" => camera_bias(image) != 0.0,
+            "undo_highlight_protection" => highlight_bias(image) != 0.0,
             _ => true,
         }
     }
@@ -516,8 +511,8 @@ impl ProcessingTool for Exposure {
     /// where the row is hidden, the value 0.
     fn label_value(&self, control: &str, image: &ImageContext) -> Option<LabelValue> {
         let (value, format) = match control {
-            "camera_bias" => (camera_bias(image), ValueFormat::Thirds),
-            "compensate_hilite_pres" => (highlight_bias(image), ValueFormat::Decimals(1)),
+            "undo_exposure_compensation" => (camera_bias(image), ValueFormat::Thirds),
+            "undo_highlight_protection" => (highlight_bias(image), ValueFormat::Decimals(1)),
             _ => return None,
         };
         (value != 0.0).then_some(LabelValue {
@@ -538,8 +533,11 @@ impl ProcessingTool for Exposure {
         if let Some(mode) = values.choice("mode") {
             settings.push(Setting::new(EXPOSURE, "mode", Value::Choice(mode)));
         }
-        for param in ["deflicker_percentile", "deflicker_target_level"] {
-            if let Some(value) = values.number(param) {
+        for (control, param) in [
+            ("meter_at", "deflicker_percentile"),
+            ("place_at", "deflicker_target_level"),
+        ] {
+            if let Some(value) = values.number(control) {
                 settings.push(Setting::new(EXPOSURE, param, Value::Float(value)));
             }
         }
@@ -550,13 +548,13 @@ impl ProcessingTool for Exposure {
             }
             None => base.flag(EXPOSURE, param),
         };
-        let compensated = flag("camera_bias", "compensate_exposure_bias");
-        let given_back = flag("compensate_hilite_pres", "compensate_hilite_pres");
+        let compensated = flag("undo_exposure_compensation", "compensate_exposure_bias");
+        let given_back = flag("undo_highlight_protection", "compensate_hilite_pres");
         let bias = taken_off(image, compensated, given_back);
         let exposure = values
             .number("exposure")
             .unwrap_or_else(|| base.float(EXPOSURE, "exposure"));
-        if let Some(level) = values.number("black_level") {
+        if let Some(level) = values.number("black_level_correction") {
             // In automatic mode the white is the one the photo's histogram gives, which the
             // operation holds the black below (decision 87): here only darktable's ±1.
             let automatic = values.choice("mode") == Some(AUTOMATIC);
@@ -590,8 +588,8 @@ impl ProcessingTool for Exposure {
             values.set(STOPS, stops);
             values.set_mark("exposure", None);
         }
-        if from < 3 && values.get("compensate_hilite_pres").is_none() {
-            values.set("compensate_hilite_pres", ControlValue::Bool(false));
+        if from < 3 && values.get("undo_highlight_protection").is_none() {
+            values.set("undo_highlight_protection", ControlValue::Bool(false));
         }
         values
     }
@@ -649,8 +647,8 @@ impl ProcessingTool for Exposure {
         let exposure = values.number("exposure");
         let bias = taken_off(
             image,
-            values.flag("camera_bias"),
-            values.flag("compensate_hilite_pres"),
+            values.flag("undo_exposure_compensation"),
+            values.flag("undo_highlight_protection"),
         );
         let mut writes = Controls::new();
         if picker == REFERENCE_PICKER.id {
@@ -681,14 +679,14 @@ impl ProcessingTool for Exposure {
         let white = exposure_to_white(-expo);
         let picked = white_to_exposure(white);
         let default = default_black(image);
-        let level = values.number("black_level");
+        let level = values.number("black_level_correction");
         if picked != exposure {
             writes.set("exposure", ControlValue::Number(picked));
             // The black the operation holds now, darktable's `p->black`.
             let held = BlackLevel::new(default, rendered_white(exposure, bias));
             if held.value(level) >= white {
                 let level = white - WHITE_MARGIN - default;
-                writes.set("black_level", ControlValue::Number(level));
+                writes.set("black_level_correction", ControlValue::Number(level));
             }
         }
         // What went wrong (decision 88): the area's L as the session writes the pick,
@@ -700,7 +698,7 @@ impl ProcessingTool for Exposure {
         if picked.is_finite() {
             let (min, max) = EXPOSURE_RANGE;
             let after_exposure = picked.clamp(min, max);
-            let after_level = match writes.get("black_level") {
+            let after_level = match writes.get("black_level_correction") {
                 Some(&ControlValue::Number(level)) => level,
                 _ => level,
             };
@@ -712,7 +710,7 @@ impl ProcessingTool for Exposure {
                     exposure: after_exposure,
                     reached: after,
                     target: target_l,
-                    black: writes.get("black_level").is_some(),
+                    black: writes.get("black_level_correction").is_some(),
                 });
             }
         }
@@ -730,8 +728,8 @@ impl ProcessingTool for Exposure {
     /// darktable caches it before its automatic exposure is worked out.
     fn publish(&self, id: &str, values: &Controls, image: &ImageContext) -> Option<f32> {
         (id == EFFECTIVE_EXPOSURE).then(|| {
-            let camera = values.flag("camera_bias");
-            let highlights = values.flag("compensate_hilite_pres");
+            let camera = values.flag("undo_exposure_compensation");
+            let highlights = values.flag("undo_highlight_protection");
             values.number("exposure") - taken_off(image, camera, highlights)
         })
     }

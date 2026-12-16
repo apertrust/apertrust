@@ -61,7 +61,6 @@ fn every_collapsible_group_keeps_its_id() {
     assert_eq!(
         kept,
         [
-            ("ashift", "manual_perspective"),
             ("colour_balance", "by_tone"),
             ("colour_balance", "hue_shift_and_contrast"),
             ("colour_balance", "tonal_ranges"),
@@ -99,6 +98,7 @@ fn every_collapsible_group_keeps_its_id() {
             ("metadata", "location"),
             ("metadata", "rights"),
             ("metadata", "status"),
+            ("rotate_and_perspective", "manual_perspective"),
             ("tone_equalizer", "zones"),
             ("white_balance", "raw_multipliers"),
         ]

@@ -978,7 +978,7 @@ fn every_event() -> Vec<Event> {
             through: 11,
             on: Some(PhotoModeOn {
                 mode: PhotoModeRef::Tool {
-                    tool: "ashift",
+                    tool: "rotate_and_perspective",
                     mode: "straighten",
                 },
                 kind: PhotoModeKind::Adjust,

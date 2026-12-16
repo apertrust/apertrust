@@ -20,6 +20,7 @@
 pub mod colour_balance;
 pub mod colour_calibration;
 pub mod colour_equalizer;
+mod colour_profiles;
 pub mod crop;
 pub mod curves;
 pub mod demosaic;

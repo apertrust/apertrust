@@ -51,19 +51,32 @@ pub struct RawBlackWhitePoint;
 const RAWPREPARE: &str = "rawprepare";
 
 /// The black levels, by parity position: darktable's `raw_black_level_separate[0]` to
-/// `[3]`, as the operation names them, so the control ids are its parameter names.
+/// `[3]`, labelled Black level 0 to 3.
 pub const BLACK: [&str; 4] = [
+    "black_level_0",
+    "black_level_1",
+    "black_level_2",
+    "black_level_3",
+];
+
+/// The white point, the raw value that becomes 1.
+pub const WHITE: &str = "white_point";
+
+/// Flat field correction: off, or the embedded GainMap, not ported.
+const FLAT_FIELD: &str = "flat_field_correction";
+
+/// The operation's parameters the levels bind, darktable's names: [`BLACK`]'s four, then
+/// [`WHITE`]'s.
+const LEVEL_PARAMS: [&str; 5] = [
     "raw_black_level_separate_0",
     "raw_black_level_separate_1",
     "raw_black_level_separate_2",
     "raw_black_level_separate_3",
+    "raw_white_point",
 ];
 
-/// The white point, the raw value that becomes 1.
-pub const WHITE: &str = "raw_white_point";
-
-/// Flat field correction: off, or the embedded GainMap, not ported.
-const FLAT_FIELD: &str = "flat_field";
+/// The operation's parameter Flat field correction binds.
+const FLAT_FIELD_PARAM: &str = "flat_field";
 
 /// The largest level, darktable's `UINT16_MAX`, the parameters' maximum.
 const MAX_LEVEL: f32 = 65535.0;
@@ -92,9 +105,9 @@ static CONTROLS: [Control; 6] = [
         id: FLAT_FIELD,
         // darktable's `dt_iop_rawprepare_flat_field_t`, as the operation's choices.
         kind: ControlKind::Choice {
-            options: &["off", "embedded"],
+            options: &["disabled", "embedded_gainmap"],
             default: 0,
-            unported: &["embedded"],
+            unported: &["embedded_gainmap"],
         },
         unit: None,
         unported: false,
@@ -108,7 +121,7 @@ const fn slider(control: &'static str) -> Row {
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition::processing(
-        "rawprepare",
+        "raw_black_white_point",
         &[Tab {
             id: None,
             rows: &[
@@ -163,12 +176,12 @@ static OWNS: [Owned; 10] = [
     Owned::new(RAWPREPARE, "top"),
     Owned::new(RAWPREPARE, "right"),
     Owned::new(RAWPREPARE, "bottom"),
-    Owned::new(RAWPREPARE, BLACK[0]),
-    Owned::new(RAWPREPARE, BLACK[1]),
-    Owned::new(RAWPREPARE, BLACK[2]),
-    Owned::new(RAWPREPARE, BLACK[3]),
-    Owned::new(RAWPREPARE, WHITE),
-    Owned::new(RAWPREPARE, FLAT_FIELD),
+    Owned::new(RAWPREPARE, LEVEL_PARAMS[0]),
+    Owned::new(RAWPREPARE, LEVEL_PARAMS[1]),
+    Owned::new(RAWPREPARE, LEVEL_PARAMS[2]),
+    Owned::new(RAWPREPARE, LEVEL_PARAMS[3]),
+    Owned::new(RAWPREPARE, LEVEL_PARAMS[4]),
+    Owned::new(RAWPREPARE, FLAT_FIELD_PARAM),
 ];
 
 /// How many of [`OWNS`] are the crop margins, which the tool fixes.
@@ -220,11 +233,12 @@ impl ProcessingTool for RawBlackWhitePoint {
         BLACK
             .into_iter()
             .chain([WHITE])
-            .filter_map(|id| {
+            .zip(LEVEL_PARAMS)
+            .filter_map(|(id, param)| {
                 let level = values.number(id)?;
                 Some(Setting::new(
                     RAWPREPARE,
-                    id,
+                    param,
                     Value::Int(level.round() as i64),
                 ))
             })
@@ -335,12 +349,12 @@ mod tests {
         assert_eq!(
             shown,
             [
-                "raw_black_level_separate_0",
-                "raw_black_level_separate_1",
-                "raw_black_level_separate_2",
-                "raw_black_level_separate_3",
-                "raw_white_point",
-                "flat_field",
+                "black_level_0",
+                "black_level_1",
+                "black_level_2",
+                "black_level_3",
+                "white_point",
+                "flat_field_correction",
             ]
         );
         let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
@@ -348,16 +362,16 @@ mod tests {
         assert!(!DEFINITION.layers && DEFINITION.auto_adjust.is_none());
     }
 
-    /// The tool owns every parameter of `rawprepare`, each level's control named as its
-    /// parameter, with the parameter's range; the crop margins have no control.
+    /// The tool owns every parameter of `rawprepare`, each level's control with its
+    /// parameter's range; the crop margins have no control.
     #[test]
     fn it_owns_every_parameter_of_the_operation_and_its_levels_ranges_are_the_schema_s() {
         let schema = Rawprepare.schema();
         let owned: Vec<&str> = OWNS.iter().map(|owned| owned.param).collect();
         let params: Vec<&str> = schema.params.iter().map(|param| param.name).collect();
         assert_eq!(owned, params);
-        assert_eq!(BLACK, PARAMS);
-        for id in BLACK.into_iter().chain([WHITE]) {
+        assert_eq!(LEVEL_PARAMS[..4], PARAMS);
+        for (id, param) in BLACK.into_iter().chain([WHITE]).zip(LEVEL_PARAMS) {
             let Some(ControlKind::Number { min, max, .. }) =
                 DEFINITION.control(id).map(|control| control.kind)
             else {
@@ -367,7 +381,7 @@ mod tests {
                 min: low,
                 max: high,
                 ..
-            } = schema.param(id).unwrap().kind
+            } = schema.param(param).unwrap().kind
             else {
                 panic!("{id} is a whole number");
             };
@@ -385,10 +399,10 @@ mod tests {
         for image in images() {
             let ours = RawBlackWhitePoint.defaults(&image);
             let theirs = operation_defaults(&image);
-            for id in BLACK.into_iter().chain([WHITE]) {
-                assert_eq!(ours.number(id) as i64, theirs.int(id), "{id}");
+            for (id, param) in BLACK.into_iter().chain([WHITE]).zip(LEVEL_PARAMS) {
+                assert_eq!(ours.number(id) as i64, theirs.int(param), "{id}");
             }
-            assert_eq!(ours.choice(FLAT_FIELD), theirs.choice(FLAT_FIELD));
+            assert_eq!(ours.choice(FLAT_FIELD), theirs.choice(FLAT_FIELD_PARAM));
         }
         let defaults = |image: &ImageContext| {
             let defaults = RawBlackWhitePoint.defaults(image);
@@ -440,15 +454,15 @@ mod tests {
         assert_eq!(
             bind(
                 &[
-                    ("raw_black_level_separate_0", 1030.0),
-                    ("raw_black_level_separate_2", 1023.0),
-                    ("raw_white_point", 16383.4),
+                    ("black_level_0", 1030.0),
+                    ("black_level_2", 1023.0),
+                    ("white_point", 16383.4),
                 ],
                 &image
             ),
             [
-                Setting::new(RAWPREPARE, BLACK[2], Value::Int(1023)),
-                Setting::new(RAWPREPARE, WHITE, Value::Int(16383)),
+                Setting::new(RAWPREPARE, LEVEL_PARAMS[2], Value::Int(1023)),
+                Setting::new(RAWPREPARE, LEVEL_PARAMS[4], Value::Int(16383)),
             ]
         );
         // Every level set, each to its own value, in the parameters' order.
@@ -460,7 +474,8 @@ mod tests {
         let settings = bind(&set, &image);
         let expected: Vec<Setting> = set
             .iter()
-            .map(|&(id, level)| Setting::new(RAWPREPARE, id, Value::Int(level as i64)))
+            .zip(LEVEL_PARAMS)
+            .map(|(&(_, level), param)| Setting::new(RAWPREPARE, param, Value::Int(level as i64)))
             .collect();
         assert_eq!(settings, expected);
     }
@@ -472,7 +487,7 @@ mod tests {
             flat_field.check(&ControlValue::Choice(1)),
             Err(crate::ControlError::Unported {
                 control: FLAT_FIELD,
-                option: "embedded"
+                option: "embedded_gainmap"
             })
         );
         assert_eq!(flat_field.check(&ControlValue::Choice(0)), Ok(()));
@@ -505,11 +520,11 @@ mod tests {
     /// `UINT16_MAX`, no digits and a step of 1, with `dt_bauhaus_slider_set_soft_max(…,
     /// 16384)`. The crop's four, shown only under darktable's preference, are not shown.
     const DARKTABLE: [DarktableSlider; 5] = [
-        DarktableSlider::whole("raw_black_level_separate_0", (0.0, 65535.0)).soft(0.0, 16384.0),
-        DarktableSlider::whole("raw_black_level_separate_1", (0.0, 65535.0)).soft(0.0, 16384.0),
-        DarktableSlider::whole("raw_black_level_separate_2", (0.0, 65535.0)).soft(0.0, 16384.0),
-        DarktableSlider::whole("raw_black_level_separate_3", (0.0, 65535.0)).soft(0.0, 16384.0),
-        DarktableSlider::whole("raw_white_point", (0.0, 65535.0)).soft(0.0, 16384.0),
+        DarktableSlider::whole("black_level_0", (0.0, 65535.0)).soft(0.0, 16384.0),
+        DarktableSlider::whole("black_level_1", (0.0, 65535.0)).soft(0.0, 16384.0),
+        DarktableSlider::whole("black_level_2", (0.0, 65535.0)).soft(0.0, 16384.0),
+        DarktableSlider::whole("black_level_3", (0.0, 65535.0)).soft(0.0, 16384.0),
+        DarktableSlider::whole("white_point", (0.0, 65535.0)).soft(0.0, 16384.0),
     ];
 
     #[test]
@@ -543,6 +558,6 @@ mod tests {
             [600, 600, 620, 620]
         );
         assert_eq!(ours.number(WHITE), 4096.0);
-        assert_eq!(operation_defaults(&image).int(WHITE), 4096);
+        assert_eq!(operation_defaults(&image).int(LEVEL_PARAMS[4]), 4096);
     }
 }

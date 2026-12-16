@@ -29,7 +29,7 @@ use crate::testing::darktable::{self, Preset};
 /// The processing tools that have presets built in, in the library's order.
 const TOOLS_WITH_BUILTINS: &[&str] = &[
     "exposure",
-    "vignette",
+    "vignetting",
     "colour_balance",
     "colour_calibration",
     "colour_equalizer",
@@ -377,7 +377,7 @@ fn a_dynamic_range_preset_keeps_the_other_method_s_values() {
         both.get("sigmoid_contrast"),
         Some(&ControlValue::Number(3.0))
     );
-    let vignette = darktable::tool("vignette").definition();
+    let vignette = darktable::tool("vignetting").definition();
     assert_eq!(
         laid_on(vignette, Some(&state), ToolValues::new()),
         ToolValues::new()
@@ -466,7 +466,7 @@ fn a_built_in_preset_is_applied_as_one_step_with_every_control() {
     let [Command::SetTool { tool, values }] = commands.as_slice() else {
         panic!("one SetTool");
     };
-    assert_eq!(tool, "vignette");
+    assert_eq!(tool, "vignetting");
     for control in Vignetting.definition().controls {
         assert!(values.get(control.id).is_some(), "{}", control.id);
     }

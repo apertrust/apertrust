@@ -76,19 +76,19 @@ fn a_button_s_writes_are_one_change() {
     let writes = |tools, tool, action, view_only| {
         action_writes(tools, &[], tool, action, &values, &image, view_only)
     };
-    let rotated = writes(orientation, "flip", "rotate_cw", false);
+    let rotated = writes(orientation, "orientation", "rotate_cw", false);
     let [(tool, rotated)] = &rotated[..] else {
         panic!("{rotated:?}");
     };
-    assert_eq!(*tool, "flip");
+    assert_eq!(*tool, "orientation");
     assert_eq!(
         rotated.iter().collect::<Vec<_>>(),
-        [("orientation", &ControlValue::Choice(6))]
+        [("transform", &ControlValue::Choice(6))]
     );
-    assert!(writes(orientation, "flip", "rotate_cw", true).is_empty());
-    assert!(writes(orientation, "flip", "spin", false).is_empty());
+    assert!(writes(orientation, "orientation", "rotate_cw", true).is_empty());
+    assert!(writes(orientation, "orientation", "spin", false).is_empty());
     assert!(writes(orientation, "exposure", "rotate_cw", false).is_empty());
-    let twice = writes(&[&Twice], "flip", "rotate_cw", false);
+    let twice = writes(&[&Twice], "orientation", "rotate_cw", false);
     let written: Vec<&str> = twice[0].1.iter().map(|(control, _)| control).collect();
     assert_eq!(written, ["first", "second"]);
 }
@@ -135,7 +135,7 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
     let changes = std::mem::take(&mut harness.state_mut().changes);
     let [
         Change::Action {
-            tool: "flip",
+            tool: "orientation",
             action: "rotate_cw",
             values,
         },
@@ -150,7 +150,7 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
         .action("rotate_cw", values, &read, &image)
         .unwrap();
     assert_eq!(
-        writes.get("orientation"),
+        writes.get("transform"),
         Some(&ControlValue::Choice(6)),
         "rotate_cw_90, darktable's 5"
     );
@@ -166,8 +166,8 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
     }
     harness.step();
     let reset = Change::Reset {
-        tool: "flip",
-        control: "orientation",
+        tool: "orientation",
+        control: "transform",
     };
     let changes = std::mem::take(&mut harness.state_mut().changes);
     assert!(changes.contains(&reset), "{changes:?}");
@@ -325,7 +325,12 @@ fn match_exposure_sets_the_range_from_exposure_s_effective_exposure() {
     camera.highlight_preservation = 0.0;
     let mut exposure = untouched(&Exposure);
     set(&mut exposure, "exposure", ControlValue::Number(1.0), None);
-    set(&mut exposure, "camera_bias", ControlValue::Bool(true), None);
+    set(
+        &mut exposure,
+        "undo_exposure_compensation",
+        ControlValue::Bool(true),
+        None,
+    );
     let states = [untouched(&DynamicRange), exposure];
     let tools: &[&dyn ProcessingTool] = &[&DynamicRange, &Exposure];
     let read = published(

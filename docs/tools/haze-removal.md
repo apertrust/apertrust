@@ -1,8 +1,8 @@
 # Haze removal
 
-Tool `hazeremoval`, version 2. It works on layers, has no Auto and is switched (decision 32).
+Tool `haze_removal`, version 2. It works on layers, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-hazeremoval-description`, [gui.md](../gui.md#the-headers-tooltip)): "Removes haze and fog, bringing back contrast and colour in distant parts of the scene. Reach for it on landscapes that look washed out."
+Its header's tooltip says what it is for (`tool-haze_removal-description`, [gui.md](../gui.md#the-headers-tooltip)): "Removes haze and fog, bringing back contrast and colour in distant parts of the scene. Reach for it on landscapes that look washed out."
 
 It is darktable's haze removal in the first pass (decision 2). darktable's page has no tabs, sections or presets, only two sliders, here in `gui_init`'s order under darktable's labels: Strength and Distance (decision 29).
 
@@ -24,7 +24,7 @@ darktable's two flags, `compatibility_mode` and `adaptive`, which `gui_changed` 
 
 ## Controls
 
-Each control is one `hazeremoval` parameter as it is: darktable's sliders show their parameters with no factor or offset. Each range is darktable's hard range, the params' `$MIN` and `$MAX`; darktable sets no soft range, so each track spans its range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names until decision 136's rename, planned, gives them the labels' words.
+Each control is one `hazeremoval` parameter as it is: darktable's sliders show their parameters with no factor or offset. Each range is darktable's hard range, the params' `$MIN` and `$MAX`; darktable sets no soft range, so each track spans its range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are the labels' words in snake_case (decision 136), which are the parameters' names too.
 
 | Control | Parameter | Range | Soft range: the track's span | Step | Decimals | Default |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ The strength says how much haze to remove, a negative strength adding haze: the 
 
 The distance says how far into the scene: the transmission never falls below t_min = exp(−distance × depth), so a smaller distance leaves the far scene alone.
 
-The promises, the tooltips, are darktable's in British English: "Amount of haze reduction." and "Limit haze removal up to a specific spatial depth." A script sends `SetControl { tool: "hazeremoval", control: "strength", value: 0.4, done: true }`, and `apertrust-cli edit --set hazeremoval.strength=0.4` does the same.
+The promises, the tooltips, are darktable's in British English: "Amount of haze reduction." and "Limit haze removal up to a specific spatial depth." A script sends `SetControl { tool: "haze_removal", control: "strength", value: 0.4, done: true }`, and `apertrust-cli edit --set haze_removal.strength=0.4` does the same.
 
 **Off until a control is written** (rule 4 of [README.md](README.md)). Both controls start at darktable's 0.2, the operation's own, so the binding writes each only while it is off it. A strength of 0, once on, changes each value by one rounding at most (the port's Deliberate differences), as darktable's does.
 
@@ -110,7 +110,7 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's parameter names, `strength` and `distance`. They are darktable's labels too.
+- **Tool and control ids:** the labels' English words in snake_case (decision 136): `haze_removal` for the tool, `strength` and `distance` for the controls, which are the operation `hazeremoval`'s parameter names too.
 - **When the operation is planned:** while the tool is on (decision 32), from the first write of a control until the tool's reset, whatever the controls hold.
 - **What binds:** each control only while off its default, darktable's 0.2, the operation's own.
 - **The distance at a strength of 0:** enabled, as darktable draws it (no `gtk_widget_set_sensitive`). `ProcessingTool::available` is kept for what darktable's own GUI disables (decision 30).

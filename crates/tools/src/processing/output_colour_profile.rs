@@ -37,9 +37,9 @@
 //! does not read: the definition holds darktable's built-in profiles alone
 //! (`docs/tools/output-colour-profile.md`, Gaps).
 
-use apertrust_color::PROFILE_TYPES;
 use apertrust_plugin::{ImageContext, Value};
 
+use super::colour_profiles::operation_index;
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, ProcessingDefinition, Reset, Row, Tab, ToolDefinition,
@@ -51,48 +51,52 @@ pub struct OutputColourProfile;
 /// The operation it drives.
 const COLOROUT: &str = "colorout";
 
-/// Export profile's control, the operation's parameter, darktable's `type`.
-const TYPE: &str = "type";
+/// Export profile's control; the operation's parameter is darktable's `type`
+/// ([`TYPE_PARAM`]).
+const TYPE: &str = "export_profile";
+
+/// The operation's parameter Export profile binds.
+const TYPE_PARAM: &str = "type";
 
 /// darktable's export profiles, in the order `dt_colorspaces_init` gives them their
 /// `out_pos`: sRGB (web-safe), Adobe RGB (compatible), linear Rec709 RGB, Rec709 RGB,
 /// linear Rec2020 RGB, PQ and HLG Rec2020 RGB, PQ and HLG P3 RGB, Display P3 RGB, linear
 /// ProPhoto RGB and BRG (for testing). darktable lists linear XYZ and Lab only while its
 /// `allow_lab_output` preference is on, off by default, so they are left out (rule 12).
-/// Each id is the operation's choice of that profile, `apertrust_color::PROFILE_TYPES`.
+/// Each id is its label's, and `colour_profiles` names the operation's choice of it.
 pub const PROFILES: [&str; 12] = [
     "srgb",
     "adobe_rgb",
-    "lin_rec709",
-    "rec709",
-    "lin_rec2020",
-    "pq_rec2020",
-    "hlg_rec2020",
-    "pq_p3",
-    "hlg_p3",
-    "display_p3",
-    "prophoto_rgb",
+    "linear_rec709_rgb",
+    "rec709_rgb",
+    "linear_rec2020_rgb",
+    "pq_rec2020_rgb",
+    "hlg_rec2020_rgb",
+    "pq_p3_rgb",
+    "hlg_p3_rgb",
+    "display_p3_rgb",
+    "linear_prophoto_rgb",
     "brg",
 ];
 
 /// The profiles the operation ports but an edit cannot choose yet: the viewport draws
 /// colorout's output as sRGB until the display path converts from the edit's profile
 /// (decision 26).
-pub const HELD_BACK: [&str; 2] = ["lin_rec709", "lin_rec2020"];
+pub const HELD_BACK: [&str; 2] = ["linear_rec709_rgb", "linear_rec2020_rgb"];
 
 /// Every profile an edit cannot choose: [`HELD_BACK`]'s two, and the nine the operation
 /// does not port.
 const UNPORTED: [&str; 11] = [
     "adobe_rgb",
-    "lin_rec709",
-    "rec709",
-    "lin_rec2020",
-    "pq_rec2020",
-    "hlg_rec2020",
-    "pq_p3",
-    "hlg_p3",
-    "display_p3",
-    "prophoto_rgb",
+    "linear_rec709_rgb",
+    "rec709_rgb",
+    "linear_rec2020_rgb",
+    "pq_rec2020_rgb",
+    "hlg_rec2020_rgb",
+    "pq_p3_rgb",
+    "hlg_p3_rgb",
+    "display_p3_rgb",
+    "linear_prophoto_rgb",
     "brg",
 ];
 
@@ -110,7 +114,7 @@ static CONTROLS: [Control; 1] = [Control {
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: COLOROUT,
+        id: "output_colour_profile",
         tabs: &[Tab {
             id: None,
             rows: &[Row::Choice {
@@ -163,7 +167,10 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 
 /// Every parameter of `colorout`: the tool is darktable's and owns them both, the
 /// output intent last, fixed ([`OutputColourProfile::fixed`]).
-static OWNS: [Owned; 2] = [Owned::new(COLOROUT, TYPE), Owned::new(COLOROUT, "intent")];
+static OWNS: [Owned; 2] = [
+    Owned::new(COLOROUT, TYPE_PARAM),
+    Owned::new(COLOROUT, "intent"),
+];
 
 impl ProcessingTool for OutputColourProfile {
     fn definition(&self) -> &'static ProcessingDefinition {
@@ -193,8 +200,8 @@ impl ProcessingTool for OutputColourProfile {
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
         let chosen = values.choice(TYPE).and_then(|i| PROFILES.get(i as usize));
         chosen
-            .and_then(|name| PROFILE_TYPES.iter().position(|p| p == name))
-            .map(|index| Setting::new(COLOROUT, TYPE, Value::Choice(index as u32)))
+            .and_then(|name| operation_index(name))
+            .map(|index| Setting::new(COLOROUT, TYPE_PARAM, Value::Choice(index)))
             .into_iter()
             .collect()
     }
@@ -202,10 +209,12 @@ impl ProcessingTool for OutputColourProfile {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_color::PROFILE_TYPES;
     use apertrust_operations::OPERATIONS;
     use apertrust_operations::colorout as operation;
     use apertrust_plugin::{ImageDesc, Kind, Operation, ParamValues};
 
+    use super::super::colour_profiles::operation_choice;
     use super::*;
     use crate::{ControlError, ControlValue, check};
 
@@ -249,15 +258,15 @@ mod tests {
         let darktable = [
             ("sRGB (web-safe)", "srgb"),
             ("Adobe RGB (compatible)", "adobe_rgb"),
-            ("linear Rec709 RGB", "lin_rec709"),
-            ("Rec709 RGB", "rec709"),
-            ("linear Rec2020 RGB", "lin_rec2020"),
-            ("PQ Rec2020 RGB", "pq_rec2020"),
-            ("HLG Rec2020 RGB", "hlg_rec2020"),
-            ("PQ P3 RGB", "pq_p3"),
-            ("HLG P3 RGB", "hlg_p3"),
-            ("Display P3 RGB", "display_p3"),
-            ("linear ProPhoto RGB", "prophoto_rgb"),
+            ("linear Rec709 RGB", "linear_rec709_rgb"),
+            ("Rec709 RGB", "rec709_rgb"),
+            ("linear Rec2020 RGB", "linear_rec2020_rgb"),
+            ("PQ Rec2020 RGB", "pq_rec2020_rgb"),
+            ("HLG Rec2020 RGB", "hlg_rec2020_rgb"),
+            ("PQ P3 RGB", "pq_p3_rgb"),
+            ("HLG P3 RGB", "hlg_p3_rgb"),
+            ("Display P3 RGB", "display_p3_rgb"),
+            ("linear ProPhoto RGB", "linear_prophoto_rgb"),
             ("BRG (for testing)", "brg"),
         ];
         let ids: Vec<&str> = darktable.iter().map(|(_, id)| *id).collect();
@@ -265,9 +274,10 @@ mod tests {
         // Each one of the operation's choices; Lab and linear XYZ, darktable's only under
         // `allow_lab_output`, none of them.
         for id in PROFILES {
-            assert!(operation::PROFILES.contains(&id), "{id}");
+            let choice = operation_choice(id).unwrap();
+            assert!(operation::PROFILES.contains(&choice), "{id}");
         }
-        assert!(!PROFILES.contains(&"lab") && !PROFILES.contains(&"xyz"));
+        assert!(!PROFILES.contains(&"lab") && !PROFILES.contains(&"linear_xyz"));
         let shown: Vec<&str> = DEFINITION
             .rows()
             .flat_map(|row| row.controls().iter().copied())
@@ -285,7 +295,7 @@ mod tests {
             OutputColourProfile.fixed(),
             [Owned::new(COLOROUT, "intent")]
         );
-        let Kind::Choice { choices, .. } = schema.param(TYPE).unwrap().kind else {
+        let Kind::Choice { choices, .. } = schema.param(TYPE_PARAM).unwrap().kind else {
             panic!("the profile is a choice");
         };
         assert_eq!(choices, PROFILE_TYPES);
@@ -296,11 +306,14 @@ mod tests {
     fn its_default_is_the_operation_s_srgb() {
         for image in images() {
             let base = Base::new(OPERATIONS, &image);
-            let Some(Value::Choice(theirs)) = base.get(COLOROUT, TYPE) else {
+            let Some(Value::Choice(theirs)) = base.get(COLOROUT, TYPE_PARAM) else {
                 panic!("the profile is a choice");
             };
             let ours = OutputColourProfile.defaults(&image).choice(TYPE);
-            assert_eq!(PROFILES[ours as usize], PROFILE_TYPES[theirs as usize]);
+            assert_eq!(
+                operation_choice(PROFILES[ours as usize]),
+                Some(PROFILE_TYPES[theirs as usize])
+            );
             assert_eq!(PROFILES[ours as usize], "srgb");
             assert_eq!(base.get(COLOROUT, "intent"), Some(Value::Choice(0)));
         }
@@ -317,7 +330,7 @@ mod tests {
     }
 
     /// Row O2: every profile, the held-back ones included, written as the operation's
-    /// choice of that name, so a profile joins the edit's choices by leaving `UNPORTED`.
+    /// choice of that profile, so a profile joins the edit's choices by leaving `UNPORTED`.
     #[test]
     fn o2_each_profile_writes_the_operation_s_choice_by_its_name() {
         for image in images() {
@@ -325,14 +338,15 @@ mod tests {
                 let written: Vec<&str> = bind(&[(TYPE, chosen(name))], &image)
                     .iter()
                     .map(|setting| {
-                        assert_eq!((setting.operation, setting.param), (COLOROUT, TYPE));
+                        assert_eq!((setting.operation, setting.param), (COLOROUT, TYPE_PARAM));
                         match setting.value {
                             Value::Choice(i) => PROFILE_TYPES[i as usize],
                             other => panic!("{other:?}"),
                         }
                     })
                     .collect();
-                let expected: &[&str] = if name == "srgb" { &[] } else { &[name] };
+                let choice = operation_choice(name).unwrap();
+                let expected: &[&str] = if name == "srgb" { &[] } else { &[choice] };
                 assert_eq!(written, expected);
             }
         }
@@ -360,15 +374,15 @@ mod tests {
         let image = ImageContext::full(4, 4);
         let prepares = |name: &str| {
             let mut values = ParamValues::new();
-            let index = PROFILE_TYPES.iter().position(|&p| p == name).unwrap();
-            values.set(TYPE, Value::Choice(index as u32));
+            let index = operation_index(name).unwrap();
+            values.set(TYPE_PARAM, Value::Choice(index));
             let params = operation::Colorout.schema().resolve(&values).unwrap();
             operation::Colorout
                 .prepare(&params, &image, &ImageDesc::rgba(4, 4))
                 .is_ok()
         };
         let ported: Vec<&str> = PROFILES.into_iter().filter(|&p| prepares(p)).collect();
-        assert_eq!(ported, ["srgb", "lin_rec709", "lin_rec2020"]);
+        assert_eq!(ported, ["srgb", "linear_rec709_rgb", "linear_rec2020_rgb"]);
         let held: Vec<&str> = UNPORTED.into_iter().filter(|&p| prepares(p)).collect();
         assert_eq!(held, HELD_BACK);
     }

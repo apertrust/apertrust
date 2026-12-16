@@ -14,10 +14,10 @@
         apertrust:tool="exposure"
         apertrust:toolVersion="3"
         apertrust:enabled="true"
-        apertrust:kept="exposure black_level"
+        apertrust:kept="exposure black_level_correction"
         apertrust:auto="compensate_camera"
         control:exposure="1.2"
-        control:black_level="-0.01"/>
+        control:black_level_correction="-0.01"/>
      </rdf:li>
     </rdf:Seq>
    </apertrust:tools>

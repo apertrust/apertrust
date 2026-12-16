@@ -55,7 +55,7 @@ use apertrust_tools::processing::crop::frame::{
 use apertrust_tools::processing::crop::{
     ASPECT, ASPECTS, CROP, Crop, FLIP, HEIGHT, RATIO_D, RATIO_N, WHOLE, WIDTH, edges, exported,
 };
-use apertrust_tools::processing::orientation::{self, ORIENTATION, Orientation};
+use apertrust_tools::processing::orientation::{self, Orientation, TRANSFORM};
 use apertrust_tools::{ControlValue, Controls, ProcessingTool, PublishedValues, TOOLS, check};
 
 use common::{Bench, exact, small_raw, sweep};
@@ -211,14 +211,14 @@ fn x1_on_at_its_defaults_the_frame_is_no_edit_s() {
 /// Each margin at 10 %; 3:2, 16:9, a typed 7:5 and 3:2 flipped, each with a margin, as no
 /// aspect changes a whole frame the sweep's size aligns already.
 const MOVES: [&[(&str, f32)]; 8] = [
-    &[("cx", 10.0)],
-    &[("cw", 10.0)],
-    &[("cy", 10.0)],
-    &[("ch", 10.0)],
-    &[(RATIO_D, 3.0), (RATIO_N, 2.0), ("cx", 10.0)],
-    &[(RATIO_D, 16.0), (RATIO_N, 9.0), ("cy", 10.0)],
-    &[(RATIO_D, 7.0), (RATIO_N, 5.0), ("cw", 10.0)],
-    &[(RATIO_D, -3.0), (RATIO_N, 2.0), ("ch", 10.0)],
+    &[("left", 10.0)],
+    &[("right", 10.0)],
+    &[("top", 10.0)],
+    &[("bottom", 10.0)],
+    &[(RATIO_D, 3.0), (RATIO_N, 2.0), ("left", 10.0)],
+    &[(RATIO_D, 16.0), (RATIO_N, 9.0), ("top", 10.0)],
+    &[(RATIO_D, 7.0), (RATIO_N, 5.0), ("right", 10.0)],
+    &[(RATIO_D, -3.0), (RATIO_N, 2.0), ("bottom", 10.0)],
 ];
 
 #[test]
@@ -235,7 +235,10 @@ fn x2_and_x3_on_the_90d() {
 // X3: the order controls were set in.
 
 /// Two margins each, in Freehand, where nothing follows.
-const PAIRS: [[(&str, f32); 2]; 2] = [[("cx", 10.0), ("cy", 20.0)], [("cw", 15.0), ("ch", 5.0)]];
+const PAIRS: [[(&str, f32); 2]; 2] = [
+    [("left", 10.0), ("top", 20.0)],
+    [("right", 15.0), ("bottom", 5.0)],
+];
 
 #[test]
 fn x3_two_margins_render_the_same_whichever_came_first() {
@@ -293,10 +296,10 @@ fn shown_controls(theirs: &ParamValues) -> Vec<(String, ControlValue)> {
         other => panic!("{name}: {other:?}"),
     };
     [
-        ("cx", shown_for(edge("cx"), false)),
-        ("cw", shown_for(edge("cw"), true)),
-        ("cy", shown_for(edge("cy"), false)),
-        ("ch", shown_for(edge("ch"), true)),
+        ("left", shown_for(edge("cx"), false)),
+        ("right", shown_for(edge("cw"), true)),
+        ("top", shown_for(edge("cy"), false)),
+        ("bottom", shown_for(edge("ch"), true)),
         (RATIO_D, term("ratio_d")),
         (RATIO_N, term("ratio_n")),
     ]
@@ -405,7 +408,7 @@ fn x8_the_flip_twice_gives_the_terms_back_and_each_press_darktable_s_frame() {
     for (width, height) in [(6000, 4000), (4000, 6000)] {
         let image = photo(width, height);
         for (option, margin) in [("ratio_3_2", 0.0), ("ratio_16_9", 30.0), ("ratio_7_5", 5.0)] {
-            let mut edit = sized(&image, Some(terms(option)), ("cx", margin));
+            let mut edit = sized(&image, Some(terms(option)), ("left", margin));
             let first = every(&edit, &image);
             let mut frames = Vec::new();
             for _ in 0..2 {
@@ -453,15 +456,15 @@ fn x8_the_flip_twice_gives_the_terms_back_and_each_press_darktable_s_frame() {
 fn x9_a_margin_never_passes_its_opposite() {
     let image = photo(6000, 4000);
     let mut edit = Edit::default();
-    set_following(&mut edit, "cw", 30.0, &image);
-    let range = TOOL.range("cx", &every(&edit, &image)).unwrap();
+    set_following(&mut edit, "right", 30.0, &image);
+    let range = TOOL.range("left", &every(&edit, &image)).unwrap();
     assert_eq!((range.min, range.max), (0.0, 69.0));
-    let refused = edit.set_control(TOOL, "cx", ControlValue::Number(80.0), &image);
+    let refused = edit.set_control(TOOL, "left", ControlValue::Number(80.0), &image);
     assert!(
         matches!(refused, Err(EditError::Control { .. })),
         "{refused:?}"
     );
-    set_following(&mut edit, "cx", 69.0, &image);
+    set_following(&mut edit, "left", 69.0, &image);
     let [left, _, right, _] = frame(&edit, &image);
     assert!(right - left >= 0.01 - 1e-6, "{left} {right}");
 
@@ -469,7 +472,7 @@ fn x9_a_margin_never_passes_its_opposite() {
         r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
         <rdf:Description rdf:about="" xmlns:apertrust="{}" xmlns:c="{}" apertrust:version="1">
         <apertrust:tools><rdf:Seq><rdf:li>
-        <rdf:Description apertrust:tool="crop" apertrust:toolVersion="1" apertrust:enabled="true" c:cx="80" c:cw="30"/>
+        <rdf:Description apertrust:tool="crop" apertrust:toolVersion="1" apertrust:enabled="true" c:left="80" c:right="30"/>
         </rdf:li></rdf:Seq></apertrust:tools></rdf:Description></rdf:RDF></x:xmpmeta>"#,
         sidecar::NAMESPACE,
         sidecar::CONTROL_NAMESPACE,
@@ -480,7 +483,7 @@ fn x9_a_margin_never_passes_its_opposite() {
     let warnings = read.clamp_read(TOOLS, &image);
     assert_eq!(warnings.len(), 2, "{warnings:?}");
     let read = every(&read, &image);
-    assert_eq!([read.number("cx"), read.number("cw")], [69.0, 19.0]);
+    assert_eq!([read.number("left"), read.number("right")], [69.0, 19.0]);
 }
 
 // X10: Size.
@@ -522,7 +525,7 @@ fn x10_size_is_the_export_s_size() {
             let mut edit = Edit::default();
             if turned {
                 let six = ControlValue::Choice(6);
-                edit.set_control(&Orientation, ORIENTATION, six, &photo)
+                edit.set_control(&Orientation, TRANSFORM, six, &photo)
                     .unwrap();
             }
             let image = for_tool(TOOL, &edit, TOOLS, OPERATIONS, &photo).into_owned();
@@ -530,7 +533,7 @@ fn x10_size_is_the_export_s_size() {
                 image.stage,
                 Some(if turned { [4000, 6000] } else { [6000, 4000] })
             );
-            sized_on(&mut edit, &image, ratio, ("cx", 12.5));
+            sized_on(&mut edit, &image, ratio, ("left", 12.5));
             let instances = edit::instances(&edit, OPERATIONS, TOOLS, &photo)
                 .all()
                 .unwrap();
@@ -568,12 +571,12 @@ fn x10_a_size_typed_sets_the_window() {
             [WIDTH, HEIGHT].map(|field| TOOL.worked(field, &every(edit, &image), &image).unwrap()),
         )
     };
-    let mut edit = sized(&image, Some(terms("ratio_16_9")), ("cx", 0.0));
+    let mut edit = sized(&image, Some(terms("ratio_16_9")), ("left", 0.0));
     let writes = TOOL.field(WIDTH, 1920.0, &every(&edit, &image), &image);
     let written: Vec<&str> = writes.unwrap().iter().map(|(margin, _)| margin).collect();
     assert_eq!(
         written,
-        ["ch", "cw", "cx", "cy"],
+        ["bottom", "left", "right", "top"],
         "at an aspect every margin"
     );
     let [width, height] = typed(&mut edit, WIDTH, 1920.0).unwrap();
@@ -583,15 +586,19 @@ fn x10_a_size_typed_sets_the_window() {
     assert!((left + right - 1.0).abs() < 2.0 / 6000.0, "{left} {right}");
     assert!((top + bottom - 1.0).abs() < 2.0 / 4000.0, "{top} {bottom}");
 
-    let mut freehand = sized(&image, None, ("cy", 10.0));
+    let mut freehand = sized(&image, None, ("top", 10.0));
     let [_, before] = typed(&mut freehand, HEIGHT, 3200.0).unwrap();
     let writes = TOOL.field(WIDTH, 3000.0, &every(&freehand, &image), &image);
     let written: Vec<&str> = writes.unwrap().iter().map(|(margin, _)| margin).collect();
-    assert_eq!(written, ["cw", "cx"], "a width writes Left and Right alone");
+    assert_eq!(
+        written,
+        ["left", "right"],
+        "a width writes Left and Right alone"
+    );
     let [width, height] = typed(&mut freehand, WIDTH, 3000.0).unwrap();
     assert_eq!((width, height), (3000.0, before));
 
-    let mut held = sized(&image, Some(terms("ratio_3_2")), ("cx", 10.0));
+    let mut held = sized(&image, Some(terms("ratio_3_2")), ("left", 10.0));
     assert_eq!(typed(&mut held, WIDTH, 9000.0).unwrap(), [6000.0, 4000.0]);
 
     for refused in [0.0, -5.0, 1.5] {
@@ -615,7 +622,7 @@ fn x11_an_aspect_option_holds_the_frame_at_it() {
         let image = photo(width, height);
         for option in ["ratio_3_2", "ratio_16_9", "original_image", "square"] {
             let mut edit = Edit::default();
-            set_following(&mut edit, "cx", 20.0, &image);
+            set_following(&mut edit, "left", 20.0, &image);
             let was = frame(&edit, &image);
             edit.apply_preset(TOOL, ASPECT, option, &image).unwrap();
             let ratio = terms(option);
@@ -680,7 +687,7 @@ fn x12_a_typed_ratio_gives_its_terms_or_why_not() {
 fn x13_the_flip_s_button_shows_the_frame_s_way_up() {
     let image = photo(6000, 4000);
     let published = PublishedValues::new();
-    let mut edit = sized(&image, Some(terms("ratio_3_2")), ("cx", 10.0));
+    let mut edit = sized(&image, Some(terms("ratio_3_2")), ("left", 10.0));
     for portrait in [false, true, false] {
         let values = every(&edit, &image);
         assert_eq!(TOOL.action_on(FLIP, &values, &image), Some(portrait));
@@ -731,7 +738,7 @@ fn x14_off_a_dng_with_a_user_crop_renders_whole() {
     let image = dng();
     assert_eq!(bound(&Edit::default(), &image), None);
     let mut edit = Edit::default();
-    set_following(&mut edit, "cx", 20.0, &image);
+    set_following(&mut edit, "left", 20.0, &image);
     edit.enable(TOOL, false).unwrap();
     assert_eq!(bound(&edit, &image), None);
     let problems = check::switched_defaults(TOOL, OPERATIONS, &image);
@@ -785,8 +792,8 @@ fn x14_turned_on_the_frame_starts_at_a_dng_s_user_crop() {
 fn x14_the_reset_brings_a_dng_s_user_crop_back_and_turns_the_tool_off() {
     let image = dng();
     let mut edit = Edit::default();
-    set_following(&mut edit, "cx", 20.0, &image);
-    set_following(&mut edit, "ch", 30.0, &image);
+    set_following(&mut edit, "left", 20.0, &image);
+    set_following(&mut edit, "bottom", 30.0, &image);
     assert_ne!(frame(&edit, &image), USER_CROP);
     edit.reset_tool(TOOL);
     assert!(!edit.is_on(TOOL));
@@ -820,13 +827,13 @@ fn x15_orientation_s_turns_keep_the_frame_on_the_same_part_of_the_photo() {
     for stage in [[6000, 4000], [4000, 6000]] {
         let image = photo(stage[0], stage[1]);
         for (ratio, margin) in [
-            (Some(terms("ratio_3_2")), ("cx", 12.0)),
-            (Some(terms("ratio_16_9")), ("cy", 7.0)),
-            (Some(terms("freehand")), ("cw", 23.0)),
-            (None, ("ch", 31.0)),
+            (Some(terms("ratio_3_2")), ("left", 12.0)),
+            (Some(terms("ratio_16_9")), ("top", 7.0)),
+            (Some(terms("freehand")), ("right", 23.0)),
+            (None, ("bottom", 31.0)),
         ] {
             let mut edit = sized(&image, ratio, margin);
-            set_following(&mut edit, "cx", 4.0, &image);
+            set_following(&mut edit, "left", 4.0, &image);
             let values = every(&edit, &image);
             let before = exported(&values, &image);
             let (aligners, exact) = match ratio {
@@ -843,7 +850,7 @@ fn x15_orientation_s_turns_keep_the_frame_on_the_same_part_of_the_photo() {
                 let after_stage = if quarter { [stage[1], stage[0]] } else { stage };
                 let turned_image = photo(after_stage[0], after_stage[1]);
                 // None where the frame comes back as it was, a mirror of a centred one.
-                let writes = (TOOL.after_action(orientation::FLIP, action, &values, &image))
+                let writes = (TOOL.after_action(orientation::ORIENTATION, action, &values, &image))
                     .unwrap_or_default();
                 let mut turned = edit.clone();
                 if !writes.is_empty() {
@@ -882,7 +889,7 @@ fn x15_a_turn_moves_a_dng_s_user_crop_with_the_photo() {
     set_together(&mut edit, &freehand, &image);
     close(frame(&edit, &image), USER_CROP, "before");
     let values = every(&edit, &image);
-    let writes = TOOL.after_action(orientation::FLIP, "rotate_cw", &values, &image);
+    let writes = TOOL.after_action(orientation::ORIENTATION, "rotate_cw", &values, &image);
     let mut turned_image = photo(4000, 6000);
     turned_image.camera = image.camera.clone();
     set_together(&mut edit, &writes.unwrap(), &turned_image);
@@ -902,7 +909,7 @@ fn x15_two_turns_bind_what_darktable_s_buttons_stored() {
         .unwrap();
     for action in ["rotate_cw", "flip_horizontally"] {
         let values = every(&edit, &image);
-        let writes = TOOL.after_action(orientation::FLIP, action, &values, &image);
+        let writes = TOOL.after_action(orientation::ORIENTATION, action, &values, &image);
         image = photo(2602, 3908);
         set_together(&mut edit, &writes.expect(action), &image);
     }
@@ -923,13 +930,13 @@ fn x15_two_turns_bind_what_darktable_s_buttons_stored() {
 #[test]
 fn x15_a_whole_frame_turns_with_no_write() {
     let image = photo(6000, 4000);
-    let mut reset = sized(&image, Some(terms("ratio_3_2")), ("cx", 10.0));
+    let mut reset = sized(&image, Some(terms("ratio_3_2")), ("left", 10.0));
     reset.reset_tool(TOOL);
     for edit in [Edit::default(), reset] {
         assert!(!edit.is_on(TOOL));
         let values = every(&edit, &image);
         for action in orientation::ACTIONS {
-            let writes = TOOL.after_action(orientation::FLIP, action, &values, &image);
+            let writes = TOOL.after_action(orientation::ORIENTATION, action, &values, &image);
             assert_eq!(writes, None, "{action}");
         }
     }

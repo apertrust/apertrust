@@ -88,7 +88,7 @@ fn brightness(events: &[Event]) -> ControlValue {
 fn amount(value: f32, done: bool) -> Command {
     Command::SetControl {
         tool: "soften".to_owned(),
-        control: "amount".to_owned(),
+        control: "mix".to_owned(),
         value: ControlValue::Number(value),
         done,
     }
@@ -589,7 +589,13 @@ fn a_newer_file_taken_in_over_default_steps_never_written_loses_no_move() {
     let mut theirs = crate::history::Log::default();
     let mut blacker = Edit::default();
     let black = ControlValue::Number(0.01);
-    (blacker.set_control(&Exposure, "black_level", black, &testing::image())).unwrap();
+    (blacker.set_control(
+        &Exposure,
+        "black_level_correction",
+        black,
+        &testing::image(),
+    ))
+    .unwrap();
     let changes = crate::history::Change::between(&Edit::default(), &blacker, &[]);
     theirs.add_change(changes, StepSource::You, None, None, clock);
     let file = sidecar::Edits::new("");
@@ -726,7 +732,13 @@ fn a_newer_file_taken_in_gets_no_default_step_never_written() {
     let mut theirs = crate::history::Log::default();
     let mut blacker = Edit::default();
     let black = ControlValue::Number(0.01);
-    (blacker.set_control(&Exposure, "black_level", black, &testing::image())).unwrap();
+    (blacker.set_control(
+        &Exposure,
+        "black_level_correction",
+        black,
+        &testing::image(),
+    ))
+    .unwrap();
     let changes = crate::history::Change::between(&Edit::default(), &blacker, &[]);
     theirs.add_change(changes, StepSource::You, None, None, clock);
     let file = sidecar::Edits::new("");
@@ -2005,7 +2017,7 @@ fn add_at(path: &Path, value: f32, clock: Clock) {
     let mut log = read.log.clone();
     let mut edit = log.fold();
     let amount = ControlValue::Number(value);
-    (edit.set_control(&Soften, "amount", amount, &testing::image())).unwrap();
+    (edit.set_control(&Soften, "mix", amount, &testing::image())).unwrap();
     let changes = crate::history::Change::between(&log.fold(), &edit, &[]);
     log.add_change(changes, StepSource::You, None, None, clock);
     let mut clocks = read.clocks().to_vec();
@@ -2024,7 +2036,7 @@ fn add_at(path: &Path, value: f32, clock: Clock) {
 
 /// Soften's amount in `values`.
 fn softened(values: &Values) -> ControlValue {
-    control(values, "soften", "amount").value.clone()
+    control(values, "soften", "mix").value.clone()
 }
 
 /// A newer file on disk, as `apertrust-cli edit` writes: the writer finds it changed and
@@ -2122,7 +2134,7 @@ fn a_newer_file_found_as_the_photo_closes_is_taken_in() {
     let read = saved(&path);
     assert_eq!(read.log.steps().len(), 3);
     let soften = &read.edit.tools["soften"];
-    assert_eq!(soften.get("amount"), Some(&ControlValue::Number(40.0)));
+    assert_eq!(soften.get("mix"), Some(&ControlValue::Number(40.0)));
     let sample = &read.edit.tools["sample"];
     assert_eq!(sample.get("size"), Some(&ControlValue::Choice(2)));
     remove(&path);
@@ -2314,7 +2326,7 @@ fn this_machine_s_other_program_s_step_is_taken_in() {
     let read = saved(&path);
     assert_eq!(read.log.steps().len(), 3);
     assert_eq!(
-        read.edit.tools["soften"].get("amount"),
+        read.edit.tools["soften"].get("mix"),
         Some(&ControlValue::Number(40.0))
     );
     remove(&path);
@@ -2342,7 +2354,7 @@ fn a_cancel_after_another_program_s_write_takes_its_file_in() {
     driven.writes();
     let read = saved(&path);
     assert_eq!(
-        read.edit.tools["soften"].get("amount"),
+        read.edit.tools["soften"].get("mix"),
         Some(&ControlValue::Number(40.0))
     );
     assert_eq!(
@@ -2397,7 +2409,7 @@ fn an_unreadable_newer_file_is_never_written_over() {
     let sample = &read.edit.tools["sample"];
     assert_eq!(sample.get("grain"), Some(&ControlValue::Number(40.0)));
     assert_eq!(
-        read.edit.tools["soften"].get("amount"),
+        read.edit.tools["soften"].get("mix"),
         Some(&ControlValue::Number(40.0))
     );
     remove(&path);
@@ -2633,7 +2645,7 @@ fn rewrite_elsewhere(path: &Path, steps: &[usize], end: usize) {
     let mut log = crate::history::Log::from_steps(kept, end);
     let mut edit = log.fold();
     let amount = ControlValue::Number(40.0);
-    (edit.set_control(&Soften, "amount", amount, &testing::image())).unwrap();
+    (edit.set_control(&Soften, "mix", amount, &testing::image())).unwrap();
     let changes = crate::history::Change::between(&log.fold(), &edit, &[]);
     let last = (read.log.steps().iter().map(|step| step.clock))
         .max()
@@ -2974,7 +2986,7 @@ fn moved_elsewhere(path: &Path, end: usize, add: bool) {
     if add {
         let mut edit = log.fold();
         let amount = ControlValue::Number(40.0);
-        (edit.set_control(&Soften, "amount", amount, &testing::image())).unwrap();
+        (edit.set_control(&Soften, "mix", amount, &testing::image())).unwrap();
         let changes = crate::history::Change::between(&log.fold(), &edit, &[]);
         log.add_change(changes, StepSource::You, None, None, clock);
     }
@@ -4012,7 +4024,7 @@ fn a_tool_turned_off_is_saved_off_with_its_values() {
     let soften = state(&reopened, "soften");
     assert!(!soften.always_on && !soften.enabled && soften.edited);
     assert_eq!(
-        control(values(&reopened), "soften", "amount").value,
+        control(values(&reopened), "soften", "mix").value,
         ControlValue::Number(40.0)
     );
     remove(&path);

@@ -387,14 +387,14 @@ fn a_control_that_cannot_act_on_the_photo_is_reported_unavailable() {
     let events = driven.open(&path);
     let values = values(&events);
     // The synthetic raw records no exposure bias, so there is none to undo.
-    assert!(!control(values, "exposure", "camera_bias").available);
+    assert!(!control(values, "exposure", "undo_exposure_compensation").available);
     assert!(control(values, "exposure", "exposure").available);
-    assert!(control(values, "exposure", "black_level").available);
+    assert!(control(values, "exposure", "black_level_correction").available);
     // Nor does its camera hold exposure back in a highlight-preserving mode.
-    assert!(!control(values, "exposure", "compensate_hilite_pres").available);
+    assert!(!control(values, "exposure", "undo_highlight_protection").available);
     // Automatic mode's controls act on a raw.
     assert!(control(values, "exposure", "mode").available);
-    assert!(control(values, "exposure", "deflicker_percentile").available);
+    assert!(control(values, "exposure", "meter_at").available);
     remove(&path);
 }
 
@@ -407,7 +407,7 @@ fn the_photo_says_which_rows_show_and_the_values_after_their_labels() {
     let path = scratch("camera-rows");
     let mut driven = Driven::new(&[&Exposure]);
     let events = driven.open(&path);
-    let camera = ["camera_bias", "compensate_hilite_pres"];
+    let camera = ["undo_exposure_compensation", "undo_highlight_protection"];
     for state in &values(&events).tools[0].controls {
         assert_eq!(state.visible, !camera.contains(&state.control), "{state:?}");
         assert_eq!(state.label_value, None, "{state:?}");
@@ -418,8 +418,8 @@ fn the_photo_says_which_rows_show_and_the_values_after_their_labels() {
     for state in &report.tools[0].controls {
         assert!(state.visible, "{state:?}");
     }
-    let bias = control(report, "exposure", "camera_bias").label_value;
-    let given_back = control(report, "exposure", "compensate_hilite_pres").label_value;
+    let bias = control(report, "exposure", "undo_exposure_compensation").label_value;
+    let given_back = control(report, "exposure", "undo_highlight_protection").label_value;
     assert_eq!(
         bias,
         Some(LabelValue {
@@ -439,18 +439,18 @@ fn the_photo_says_which_rows_show_and_the_values_after_their_labels() {
     // Read once as the photo opened, they stay through a change.
     let events = driven.run([Command::SetControl {
         tool: "exposure".to_owned(),
-        control: "camera_bias".to_owned(),
+        control: "undo_exposure_compensation".to_owned(),
         value: ControlValue::Bool(false),
         done: true,
     }]);
-    let state = control(values(&events), "exposure", "camera_bias");
+    let state = control(values(&events), "exposure", "undo_exposure_compensation");
     assert!(state.visible);
     assert_eq!(state.label_value, bias);
     // And through an undo and a move to the history's start.
     for command in [Command::Undo, Command::GoTo { step: None }] {
         let events = driven.run([command]);
         assert!(failures(&events).is_empty(), "{events:?}");
-        let state = control(values(&events), "exposure", "camera_bias");
+        let state = control(values(&events), "exposure", "undo_exposure_compensation");
         assert_eq!(state.value, ControlValue::Bool(true));
         assert!(state.visible);
         assert_eq!(state.label_value, bias);
@@ -475,9 +475,13 @@ fn the_decode_s_context_says_which_rows_show() {
         })
         .collect();
     // The metadata's values first, with no bias: hidden.
-    let first = control(reports[0], "exposure", "camera_bias");
+    let first = control(reports[0], "exposure", "undo_exposure_compensation");
     assert!(!first.visible && first.label_value.is_none(), "{first:?}");
-    let live = control(reports[reports.len() - 1], "exposure", "camera_bias");
+    let live = control(
+        reports[reports.len() - 1],
+        "exposure",
+        "undo_exposure_compensation",
+    );
     assert!(live.visible, "{live:?}");
     assert_eq!(live.label_value.map(|label| label.value), Some(-2.0 / 3.0));
     let revised = events
@@ -607,7 +611,7 @@ fn automatic_mode_reports_the_exposure_it_computes_with_the_values() {
     );
     let first = computed(&events).expect("computed in automatic mode");
     assert!(first.is_finite());
-    let events = driven.run([set("deflicker_target_level", ControlValue::Number(-2.0))]);
+    let events = driven.run([set("place_at", ControlValue::Number(-2.0))]);
     let second = computed(&events).expect("computed in automatic mode");
     assert!((second - first - 2.0).abs() < 1e-5, "{first} then {second}");
     // Back in manual mode the computed value is hidden, none.
@@ -1046,7 +1050,7 @@ fn the_lens_shifts_labels_swap_where_the_photo_is_turned_a_quarter_after_the_too
         let index = ORIENTATIONS.iter().position(|o| *o == orientation).unwrap();
         edit.set_control(
             &Orientation,
-            "orientation",
+            "transform",
             ControlValue::Choice(index as u32),
             &image,
         )
@@ -1060,13 +1064,13 @@ fn the_lens_shifts_labels_swap_where_the_photo_is_turned_a_quarter_after_the_too
             &[
                 "flip_vertically",
                 "flip_horizontally",
-                "rotate_cw_90",
-                "rotate_ccw_90",
+                "rotate_minus_90",
+                "rotate_90",
             ][..],
         ),
         (
             [300, 100],
-            &["transpose", "rotate_cw_90", "rotate_ccw_90", "transverse"][..],
+            &["transpose", "rotate_minus_90", "rotate_90", "transverse"][..],
         ),
     ] {
         for orientation in &ORIENTATIONS[1..] {
@@ -1120,22 +1124,22 @@ fn the_values_report_the_turn_after_a_tool_that_asks_for_it() {
         let state = values(events).tools.iter().find(|t| t.tool == tool);
         state.expect("the tool's state").turned
     };
-    assert!(!turned(&opened, "ashift"));
+    assert!(!turned(&opened, "rotate_and_perspective"));
     let orientation = |option: &str| {
         let at = ORIENTATIONS.iter().position(|o| *o == option).unwrap();
         Command::SetControl {
-            tool: "flip".to_owned(),
-            control: "orientation".to_owned(),
+            tool: "orientation".to_owned(),
+            control: "transform".to_owned(),
             value: ControlValue::Choice(at as u32),
             done: true,
         }
     };
-    let events = driven.run([orientation("rotate_cw_90")]);
-    assert!(turned(&events, "ashift"));
-    assert!(!turned(&events, "hazeremoval"));
-    assert!(!turned(&events, "flip"));
+    let events = driven.run([orientation("rotate_minus_90")]);
+    assert!(turned(&events, "rotate_and_perspective"));
+    assert!(!turned(&events, "haze_removal"));
+    assert!(!turned(&events, "orientation"));
     let events = driven.run([orientation("rotate_180")]);
-    assert!(!turned(&events, "ashift"));
+    assert!(!turned(&events, "rotate_and_perspective"));
     remove(&path);
 }
 
@@ -1244,8 +1248,8 @@ fn a_tool_s_stage_is_the_edit_s_while_orientation_is_hidden() {
             .stage
     };
     let events = driven.run([Command::SetControl {
-        tool: "flip".to_owned(),
-        control: "orientation".to_owned(),
+        tool: "orientation".to_owned(),
+        control: "transform".to_owned(),
         // rotate_cw_90, a quarter turn.
         value: ControlValue::Choice(6),
         done: true,
@@ -1253,7 +1257,7 @@ fn a_tool_s_stage_is_the_edit_s_while_orientation_is_hidden() {
     assert!(failures(&events).is_empty(), "{events:?}");
     assert_eq!(stage(&events), Some([62, 84]));
     let events = driven.run([Command::Hide {
-        tool: "flip".to_owned(),
+        tool: "orientation".to_owned(),
         hidden: true,
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");

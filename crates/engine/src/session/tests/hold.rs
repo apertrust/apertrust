@@ -19,7 +19,9 @@
 //! drag's release, its cancel, another command, a resize or another photo ends it; zoomed,
 //! the detail's hold beside it, its frames at the zoom's scale, until the release.
 
-use apertrust_tools::processing::rotate_and_perspective::{ASHIFT, RotateAndPerspective};
+use apertrust_tools::processing::rotate_and_perspective::{
+    ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
+};
 
 use super::*;
 use crate::view::{View, ViewScale};
@@ -31,7 +33,7 @@ const BOUNDS: (u32, u32) = (40, 40);
 
 fn rotate(degrees: f32, done: bool) -> Command {
     Command::SetControl {
-        tool: ASHIFT.to_owned(),
+        tool: ROTATE_AND_PERSPECTIVE.to_owned(),
         control: "rotation".to_owned(),
         value: ControlValue::Number(degrees),
         done,
@@ -51,7 +53,7 @@ fn detail_held(driven: &Driven) -> Option<f64> {
 #[test]
 fn a_geometry_drag_at_fit_holds_the_scale_on_screen_until_it_ends() {
     let shear = Command::SetControl {
-        tool: ASHIFT.to_owned(),
+        tool: ROTATE_AND_PERSPECTIVE.to_owned(),
         control: "shear".to_owned(),
         value: ControlValue::Number(0.01),
         done: true,
@@ -67,7 +69,7 @@ fn a_geometry_drag_at_fit_holds_the_scale_on_screen_until_it_ends() {
         (
             "a cancel",
             Command::CancelGesture {
-                tool: ASHIFT.to_owned(),
+                tool: ROTATE_AND_PERSPECTIVE.to_owned(),
             },
             BOUNDS,
         ),

@@ -361,7 +361,12 @@ fn a_run_of_notches_is_completed_changes_of_one_control() {
 #[test]
 fn a_choice_row_s_marker_releases_and_keeps_its_control() {
     let mut kept = untouched(&HighlightReconstruction);
-    set(&mut kept, "mode", ControlValue::Choice(0), Some(Mark::Kept));
+    set(
+        &mut kept,
+        "method",
+        ControlValue::Choice(0),
+        Some(Mark::Kept),
+    );
     let mut harness = panel(&HighlightReconstruction, kept);
     harness.run();
     let marked = |harness: &Harness<'_, Panel>| {
@@ -375,8 +380,8 @@ fn a_choice_row_s_marker_releases_and_keeps_its_control() {
     harness.get_by_label("Keep Method").click();
     harness.run();
     let keep = |kept| Change::Keep {
-        tool: "highlights",
-        control: "mode",
+        tool: "highlight_reconstruction",
+        control: "method",
         kept,
     };
     assert_eq!(harness.state().changes, [keep(false), keep(true)]);
@@ -601,17 +606,17 @@ fn rows_the_photo_hides_are_not_drawn() {
 fn a_label_s_value_is_written_in_the_language_s_numbers() {
     let words = Translator::new(apertrust_ui::i18n::Locale::Uk);
     let given_back = Exposure
-        .label_value("compensate_hilite_pres", &camera_photo())
+        .label_value("undo_highlight_protection", &camera_photo())
         .unwrap();
     assert_eq!(
-        label_value(&words, "exposure", "compensate_hilite_pres", &given_back),
+        label_value(&words, "exposure", "undo_highlight_protection", &given_back),
         "+1,0 EV"
     );
     let bias = Exposure
-        .label_value("camera_bias", &camera_photo())
+        .label_value("undo_exposure_compensation", &camera_photo())
         .unwrap();
     assert_eq!(
-        label_value(&words, "exposure", "camera_bias", &bias),
+        label_value(&words, "exposure", "undo_exposure_compensation", &bias),
         "−⅔ EV"
     );
 }
@@ -621,7 +626,7 @@ fn a_control_that_cannot_change_the_photo_is_disabled() {
     let mut state = untouched(&Exposure);
     on_photo(&Exposure, &mut state, &camera_photo());
     for control in &mut state.controls {
-        control.available = control.control != "camera_bias";
+        control.available = control.control != "undo_exposure_compensation";
     }
     let mut harness = panel(&Exposure, state);
     harness.run();
@@ -642,7 +647,7 @@ fn a_control_that_cannot_change_the_photo_is_disabled() {
         harness.state().changes,
         [Change::Set {
             tool: "exposure",
-            control: "camera_bias",
+            control: "undo_exposure_compensation",
             value: ControlValue::Bool(false),
             done: true
         }]
@@ -2296,15 +2301,25 @@ fn vignetting_s_ratio_is_drawn_disabled_while_automatic_ratio_is_on() {
     let at = ControlValue::Number(1.5);
     let reported = |autoratio: bool| {
         let mut state = untouched(&Vignetting);
-        set(&mut state, "whratio", at.clone(), Some(Mark::Kept));
+        set(
+            &mut state,
+            "width_height_ratio",
+            at.clone(),
+            Some(Mark::Kept),
+        );
         let mark = autoratio.then_some(Mark::Kept);
-        set(&mut state, "autoratio", ControlValue::Bool(autoratio), mark);
+        set(
+            &mut state,
+            "automatic_ratio",
+            ControlValue::Bool(autoratio),
+            mark,
+        );
         report_availability(&Vignetting, &mut state);
         state
     };
     let ratio = |harness: &Harness<'_, Panel>| {
         let row = harness.get_by_role_and_label(Role::Slider, RATIO);
-        let shown = control(&harness.state().state, "whratio")
+        let shown = control(&harness.state().state, "width_height_ratio")
             .unwrap()
             .value
             .clone();
@@ -2324,8 +2339,8 @@ fn vignetting_s_ratio_is_drawn_disabled_while_automatic_ratio_is_on() {
     // keeping its value, and so after the session's report.
     toggle(&mut harness);
     let autoratio = |on| Change::Set {
-        tool: "vignette",
-        control: "autoratio",
+        tool: "vignetting",
+        control: "automatic_ratio",
         value: ControlValue::Bool(on),
         done: true,
     };
@@ -2372,12 +2387,12 @@ fn demosaic_draws_darktable_s_rows_for_the_photo_s_method() {
         let shown = state
             .controls
             .iter_mut()
-            .find(|c| c.control == "demosaicing_method")
+            .find(|c| c.control == "method")
             .unwrap();
         // The photo's method and options, as the session reports them.
-        shown.value = defaults.get("demosaicing_method").unwrap().clone();
+        shown.value = defaults.get("method").unwrap().clone();
         shown.default = shown.value.clone();
-        shown.options = Demosaic.options("demosaicing_method", photo);
+        shown.options = Demosaic.options("method", photo);
         let mut harness = panel(&Demosaic, state);
         harness.set_size(egui::vec2(400.0, 400.0));
         harness.run();
@@ -2435,11 +2450,11 @@ fn demosaic_draws_darktable_s_rows_for_the_photo_s_method() {
     let shown = state
         .controls
         .iter_mut()
-        .find(|c| c.control == "demosaicing_method")
+        .find(|c| c.control == "method")
         .unwrap();
     let markesteijn = Demosaic.defaults(&x_trans);
-    shown.value = markesteijn.get("demosaicing_method").unwrap().clone();
-    shown.options = Demosaic.options("demosaicing_method", &bayer);
+    shown.value = markesteijn.get("method").unwrap().clone();
+    shown.options = Demosaic.options("method", &bayer);
     let mut harness = panel(&Demosaic, state);
     harness.set_size(egui::vec2(400.0, 400.0));
     harness.run();
@@ -2542,11 +2557,11 @@ fn input_colour_profile_draws_darktable_s_three_lists() {
     harness.run();
     let lin_rec709 = apertrust_tools::processing::input_colour_profile::INPUT_PROFILES
         .iter()
-        .position(|&p| p == "lin_rec709")
+        .position(|&p| p == "linear_rec709_rgb")
         .unwrap();
     let chosen = Change::Set {
-        tool: "colorin",
-        control: "type",
+        tool: "input_colour_profile",
+        control: "input_profile",
         value: ControlValue::Choice(lin_rec709 as u32),
         done: true,
     };
@@ -2573,8 +2588,8 @@ fn input_colour_profile_draws_darktable_s_three_lists() {
     harness.get_by_label("Adobe RGB (compatible)").click();
     harness.run();
     let clipped = Change::Set {
-        tool: "colorin",
-        control: "normalize",
+        tool: "input_colour_profile",
+        control: "gamut_clipping",
         value: ControlValue::Choice(2),
         done: true,
     };
@@ -3221,7 +3236,7 @@ fn photograph(which: Builtin, locale: Locale, name: &str) {
     let mut black = kept.clone();
     set(
         &mut black,
-        "black_level",
+        "black_level_correction",
         ControlValue::Number(0.01),
         Some(Mark::Kept),
     );
@@ -3698,12 +3713,12 @@ fn photograph_crop(
 ) {
     use apertrust_tools::processing::crop::Crop;
     let state = crate::testing::tool_panel::crop(&[
-        ("ratio_d", 3.0),
-        ("ratio_n", 2.0),
-        ("cx", 10.0),
-        ("cw", 10.0),
-        ("cy", 10.0),
-        ("ch", 10.0),
+        ("aspect_first_term", 3.0),
+        ("aspect_second_term", 2.0),
+        ("left", 10.0),
+        ("right", 10.0),
+        ("top", 10.0),
+        ("bottom", 10.0),
     ]);
     let height = if open { 260.0 } else { 160.0 };
     let mut harness = harness()
@@ -3794,7 +3809,7 @@ fn rotate_and_perspective_draws_straighten_built_and_its_structure_line_disabled
     );
     // Straighten: on, then, lit while on, off.
     let straighten = PhotoModeRef::Tool {
-        tool: "ashift",
+        tool: "rotate_and_perspective",
         mode: "straighten",
     };
     let lit = |harness: &Harness<'_, _>| {
@@ -3812,7 +3827,7 @@ fn rotate_and_perspective_draws_straighten_built_and_its_structure_line_disabled
         harness.state().changes.clone()
     };
     let change = |action| Change::PhotoMode {
-        tool: "ashift",
+        tool: "rotate_and_perspective",
         picker: "straighten",
         action,
         keys: PickKeys::default(),
@@ -3907,7 +3922,7 @@ fn rotate_and_perspective_s_lens_shifts_swap_their_labels_on_a_turned_photo() {
                 "Lens shift (vertical)".to_owned(),
                 "Lens shift (horizontal)".to_owned()
             ],
-            Some("lensshift_v")
+            Some("lens_shift_vertical")
         )
     );
     assert_eq!(
@@ -3917,7 +3932,7 @@ fn rotate_and_perspective_s_lens_shifts_swap_their_labels_on_a_turned_photo() {
                 "Lens shift (horizontal)".to_owned(),
                 "Lens shift (vertical)".to_owned()
             ],
-            Some("lensshift_v")
+            Some("lens_shift_vertical")
         )
     );
 }

@@ -31,7 +31,7 @@ use apertrust_ui::{Locale, Translator};
 /// purpose, input, process and output, as `dt_iop_set_description` is given them.
 const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
     (
-        "rawprepare",
+        "raw_black_white_point",
         "rawprepare.c",
         [
             "mandatory",
@@ -41,7 +41,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "highlights",
+        "highlight_reconstruction",
         "highlights.c",
         [
             "corrective",
@@ -71,7 +71,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "colorin",
+        "input_colour_profile",
         "colorin.c",
         [
             "mandatory",
@@ -81,7 +81,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "colorout",
+        "output_colour_profile",
         "colorout.c",
         [
             "mandatory",
@@ -101,7 +101,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "ashift",
+        "rotate_and_perspective",
         "ashift.c",
         [
             "corrective or creative",
@@ -111,7 +111,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "flip",
+        "orientation",
         "flip.c",
         [
             "corrective",
@@ -182,7 +182,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "hazeremoval",
+        "haze_removal",
         "hazeremoval.c",
         [
             "corrective",
@@ -222,7 +222,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "vignette",
+        "vignetting",
         "vignette.c",
         [
             "creative",
@@ -397,8 +397,8 @@ fn the_plain_words_are_the_designed_ones_for_the_tools_shown() {
         ),
         ("tone_equalizer", Kind::FixesAndShapes, WorksOn::Scene),
         ("colour_calibration", Kind::FixesOrCreates, WorksOn::Scene),
-        ("highlights", Kind::Fixes, WorksOn::Raw),
-        ("vignette", Kind::Creates, WorksOn::Display),
+        ("highlight_reconstruction", Kind::Fixes, WorksOn::Raw),
+        ("vignetting", Kind::Creates, WorksOn::Display),
         ("grain", Kind::Creates, WorksOn::Display),
     ];
     for (id, kind, place) in expected {

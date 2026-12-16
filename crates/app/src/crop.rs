@@ -15,8 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Crop's last aspect (`docs/tools/crop.md`, The last aspect): the terms an Aspect option
-//! or a typed ratio last chose, kept in `tools.crop.ratio_d` and `_n` across photos as
-//! darktable keeps them in its darktablerc, by their magnitudes, so the flip is never
+//! or a typed ratio last chose, kept in `tools.crop.aspect_first_term` and
+//! `aspect_second_term` across photos as darktable keeps them in its darktablerc, by
+//! their magnitudes, so the flip is never
 //! remembered (`crop.c:1031-1032`). A crop at −1:−1, a new one, is shown at them, and its
 //! first write starts with them, as darktable's `gui_update` writes them in before any
 //! callback runs (`crop.c:1135-1139`). They start at 1:0, the original image, and the
@@ -42,7 +43,7 @@ use crate::mirror::Mirror;
 use crate::mirror::pending::{Pending, values};
 use crate::settings::ToolSettings;
 
-/// The terms remembered, `ratio_d` then `ratio_n`.
+/// The terms remembered, `aspect_first_term` then `aspect_second_term`.
 pub(crate) fn remembered(settings: &ToolSettings) -> [f32; 2] {
     let mut terms = ORIGINAL.map(|term| term as f32);
     for (term, value) in REMEMBERED.into_iter().zip(&mut terms) {

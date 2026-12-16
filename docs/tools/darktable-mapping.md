@@ -16,56 +16,56 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 
 ## Tools
 
-- [Raw black/white point (`rawprepare`) — darktable's rawprepare](#raw-blackwhite-point-rawprepare--darktables-rawprepare)
-- [Highlight reconstruction (`highlights`) — darktable's highlights](#highlight-reconstruction-highlights--darktables-highlights)
+- [Raw black/white point (`raw_black_white_point`) — darktable's rawprepare](#raw-blackwhite-point-raw_black_white_point--darktables-rawprepare)
+- [Highlight reconstruction (`highlight_reconstruction`) — darktable's highlights](#highlight-reconstruction-highlight_reconstruction--darktables-highlights)
 - [Demosaic (`demosaic`) — darktable's demosaic](#demosaic-demosaic--darktables-demosaic)
-- [Input colour profile (`colorin`) — darktable's colorin](#input-colour-profile-colorin--darktables-colorin)
+- [Input colour profile (`input_colour_profile`) — darktable's colorin](#input-colour-profile-input_colour_profile--darktables-colorin)
 - [Dynamic range (`dynamic_range`) — darktable's agx, sigmoid](#dynamic-range-dynamic_range--darktables-agx-sigmoid)
-- [Output colour profile (`colorout`) — darktable's colorout](#output-colour-profile-colorout--darktables-colorout)
+- [Output colour profile (`output_colour_profile`) — darktable's colorout](#output-colour-profile-output_colour_profile--darktables-colorout)
 - [White balance (`white_balance`) — darktable's temperature](#white-balance-white_balance--darktables-temperature)
-- [Rotate and perspective (`ashift`) — darktable's ashift](#rotate-and-perspective-ashift--darktables-ashift)
-- [Orientation (`flip`) — darktable's flip](#orientation-flip--darktables-flip)
+- [Rotate and perspective (`rotate_and_perspective`) — darktable's ashift](#rotate-and-perspective-rotate_and_perspective--darktables-ashift)
+- [Orientation (`orientation`) — darktable's flip](#orientation-orientation--darktables-flip)
 - [Exposure (`exposure`) — darktable's exposure](#exposure-exposure--darktables-exposure)
 - [Colour calibration (`colour_calibration`) — darktable's channelmixerrgb](#colour-calibration-colour_calibration--darktables-channelmixerrgb)
 - [Tone equalizer (`tone_equalizer`) — darktable's toneequal](#tone-equalizer-tone_equalizer--darktables-toneequal)
 - [Colour balance (`colour_balance`) — darktable's colorbalancergb](#colour-balance-colour_balance--darktables-colorbalancergb)
 - [Colour equalizer (`colour_equalizer`) — darktable's colorequal](#colour-equalizer-colour_equalizer--darktables-colorequal)
 - [Curves (`curves`) — darktable's rgbcurve](#curves-curves--darktables-rgbcurve)
-- [Haze removal (`hazeremoval`) — darktable's hazeremoval](#haze-removal-hazeremoval--darktables-hazeremoval)
+- [Haze removal (`haze_removal`) — darktable's hazeremoval](#haze-removal-haze_removal--darktables-hazeremoval)
 - [Primaries (`primaries`) — darktable's primaries](#primaries-primaries--darktables-primaries)
 - [Grain (`grain`) — darktable's grain](#grain-grain--darktables-grain)
 - [Soften (`soften`) — darktable's soften](#soften-soften--darktables-soften)
-- [Vignetting (`vignette`) — darktable's vignette](#vignetting-vignette--darktables-vignette)
+- [Vignetting (`vignetting`) — darktable's vignette](#vignetting-vignetting--darktables-vignette)
 - [Crop (`crop`) — darktable's crop](#crop-crop--darktables-crop)
 - [Tones (`tones`) — no darktable module](#tones-tones--no-darktable-module)
 
-### Raw black/white point (`rawprepare`) — darktable's rawprepare
+### Raw black/white point (`raw_black_white_point`) — darktable's rawprepare
 
 Operations: `rawprepare`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Black level 0 (`raw_black_level_separate_0`) | `rawprepare.raw_black_level_separate_0` | same value |
-| Black level 1 (`raw_black_level_separate_1`) | `rawprepare.raw_black_level_separate_1` | same value |
-| Black level 2 (`raw_black_level_separate_2`) | `rawprepare.raw_black_level_separate_2` | same value |
-| Black level 3 (`raw_black_level_separate_3`) | `rawprepare.raw_black_level_separate_3` | same value |
-| White point (`raw_white_point`) | `rawprepare.raw_white_point` | same value |
+| Black level 0 (`black_level_0`) | `rawprepare.raw_black_level_separate_0` | same value |
+| Black level 1 (`black_level_1`) | `rawprepare.raw_black_level_separate_1` | same value |
+| Black level 2 (`black_level_2`) | `rawprepare.raw_black_level_separate_2` | same value |
+| Black level 3 (`black_level_3`) | `rawprepare.raw_black_level_separate_3` | same value |
+| White point (`white_point`) | `rawprepare.raw_white_point` | same value |
 
-Only their default ported: Flat field correction (`flat_field`).
+Only their default ported: Flat field correction (`flat_field_correction`).
 
 Fixed: `rawprepare.left`, `rawprepare.top`, `rawprepare.right`, `rawprepare.bottom`.
 
 Owned, moved by no control probed alone: `rawprepare.flat_field`.
 
-### Highlight reconstruction (`highlights`) — darktable's highlights
+### Highlight reconstruction (`highlight_reconstruction`) — darktable's highlights
 
 Operations: `highlights`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Clipping threshold (`clip`) | `highlights.clip` | same value |
+| Clipping threshold (`clipping_threshold`) | `highlights.clip` | same value |
 
-Only their default ported: Method (`mode`), Combine (`combine`), Candidating (`candidating`), Rebuild (`recovery`), Strength (`strength`), Noise level (`noise_level`), Iterations (`iterations`), Inpaint a flat colour (`solid_color`), Diameter of reconstruction (`scales`).
+Only their default ported: Method (`method`), Combine (`combine`), Candidating (`candidating`), Rebuild (`rebuild`), Strength (`strength`), Noise level (`noise_level`), Iterations (`iterations`), Inpaint a flat colour (`inpaint_flat_colour`), Diameter of reconstruction (`diameter_of_reconstruction`).
 
 Owned, moved by no control probed alone: `highlights.mode`.
 
@@ -75,7 +75,7 @@ Operations: `demosaic`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Method (`demosaicing_method`) | `demosaic.demosaicing_method` | one of: |
+| Method (`method`) | `demosaic.demosaicing_method` | one of: |
 | ↳ PPG (`ppg`) | | not ported |
 | ↳ AMaZE (`amaze`) | | not ported |
 | ↳ VNG4 (`vng4`) | | not ported |
@@ -83,53 +83,53 @@ Operations: `demosaic`.
 | ↳ LMMSE (`lmmse`) | | not ported |
 | ↳ RCD (dual) (`rcd_dual`) | | not ported |
 | ↳ AMaZE (dual) (`amaze_dual`) | | not ported |
-| ↳ Passthrough (monochrome) (`passthrough_monochrome`) | | not ported |
-| ↳ Photosite colour (debug) (`photosite_color`) | | not ported |
+| ↳ Passthrough (monochrome) (`passthrough`) | | not ported |
+| ↳ Photosite colour (debug) (`photosite_colour`) | | not ported |
 | ↳ VNG (`vng`) | | not ported |
-| ↳ Markesteijn 1-pass (`markesteijn`) | | `markesteijn` |
-| ↳ Markesteijn 3-pass (`markesteijn_3`) | | not ported |
-| ↳ Frequency domain chroma (`fdc`) | | not ported |
-| ↳ Markesteijn 3-pass (dual) (`markesteijn_3_dual`) | | not ported |
-| ↳ Passthrough (monochrome) (`passthrough_monochrome_xtrans`) | | not ported |
-| ↳ Photosite colour (debug) (`photosite_color_xtrans`) | | not ported |
+| ↳ Markesteijn 1-pass (`markesteijn_1_pass`) | | `markesteijn` |
+| ↳ Markesteijn 3-pass (`markesteijn_3_pass`) | | not ported |
+| ↳ Frequency domain chroma (`frequency_domain_chroma`) | | not ported |
+| ↳ Markesteijn 3-pass (dual) (`markesteijn_3_pass_dual`) | | not ported |
+| ↳ Passthrough (monochrome) (`passthrough_x_trans`) | | not ported |
+| ↳ Photosite colour (debug) (`photosite_colour_x_trans`) | | not ported |
 | ↳ Monochrome (`monochrome`) | | not ported |
 
-Only their default ported: Dual threshold (`dual_thrs`), Edge threshold (`median_thrs`), LMMSE refine (`lmmse_refine`), Colour smoothing (`color_smoothing`), Match greens (`green_eq`), Capture sharpen (`cs_enabled`), Iterations (`cs_iter`), Radius (`cs_radius`), Contrast sensitivity (`cs_thrs`), Corner boost (`cs_boost`), Sharp centre (`cs_center`).
+Only their default ported: Dual threshold (`dual_threshold`), Edge threshold (`edge_threshold`), LMMSE refine (`lmmse_refine`), Colour smoothing (`colour_smoothing`), Match greens (`match_greens`), Capture sharpen (`capture_sharpen`), Iterations (`iterations`), Radius (`radius`), Contrast sensitivity (`contrast_sensitivity`), Corner boost (`corner_boost`), Sharp centre (`sharp_centre`).
 
 Owned, moved by no control probed alone: `demosaic.green_eq`, `demosaic.median_thrs`, `demosaic.color_smoothing`, `demosaic.lmmse_refine`, `demosaic.dual_thrs`, `demosaic.cs_radius`, `demosaic.cs_thrs`, `demosaic.cs_boost`, `demosaic.cs_iter`, `demosaic.cs_center`, `demosaic.cs_enabled`.
 
-### Input colour profile (`colorin`) — darktable's colorin
+### Input colour profile (`input_colour_profile`) — darktable's colorin
 
 Operations: `colorin`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Input profile (`type`) | `colorin.type` | one of: |
+| Input profile (`input_profile`) | `colorin.type` | one of: |
 | ↳ Embedded matrix (`embedded_matrix`) | | `embedded_matrix` |
-| ↳ Standard colour matrix (`standard_matrix`) | | `standard_matrix` |
+| ↳ Standard colour matrix (`standard_colour_matrix`) | | `standard_matrix` |
 | ↳ sRGB (`srgb`) | | not ported |
 | ↳ Adobe RGB (compatible) (`adobe_rgb`) | | not ported |
-| ↳ Linear Rec709 RGB (`lin_rec709`) | | `lin_rec709` |
-| ↳ Rec709 RGB (`rec709`) | | not ported |
-| ↳ Linear Rec2020 RGB (`lin_rec2020`) | | `lin_rec2020` |
-| ↳ PQ Rec2020 RGB (`pq_rec2020`) | | not ported |
-| ↳ HLG Rec2020 RGB (`hlg_rec2020`) | | not ported |
-| ↳ PQ P3 RGB (`pq_p3`) | | not ported |
-| ↳ HLG P3 RGB (`hlg_p3`) | | not ported |
-| ↳ Display P3 RGB (`display_p3`) | | not ported |
-| ↳ Linear ProPhoto RGB (`prophoto_rgb`) | | not ported |
-| ↳ Linear XYZ (`xyz`) | | not ported |
+| ↳ Linear Rec709 RGB (`linear_rec709_rgb`) | | `lin_rec709` |
+| ↳ Rec709 RGB (`rec709_rgb`) | | not ported |
+| ↳ Linear Rec2020 RGB (`linear_rec2020_rgb`) | | `lin_rec2020` |
+| ↳ PQ Rec2020 RGB (`pq_rec2020_rgb`) | | not ported |
+| ↳ HLG Rec2020 RGB (`hlg_rec2020_rgb`) | | not ported |
+| ↳ PQ P3 RGB (`pq_p3_rgb`) | | not ported |
+| ↳ HLG P3 RGB (`hlg_p3_rgb`) | | not ported |
+| ↳ Display P3 RGB (`display_p3_rgb`) | | not ported |
+| ↳ Linear ProPhoto RGB (`linear_prophoto_rgb`) | | not ported |
+| ↳ Linear XYZ (`linear_xyz`) | | not ported |
 | ↳ Lab (`lab`) | | not ported |
-| ↳ Linear infrared BGR (`infrared`) | | not ported |
+| ↳ Linear infrared BGR (`linear_infrared_bgr`) | | not ported |
 | ↳ BRG (for testing) (`brg`) | | not ported |
-| Gamut clipping (`normalize`) | `colorin.normalize` | one of: |
+| Gamut clipping (`gamut_clipping`) | `colorin.normalize` | one of: |
 | ↳ Off (`off`) | | `off` |
 | ↳ sRGB (`srgb`) | | `srgb` |
 | ↳ Adobe RGB (compatible) (`adobe_rgb`) | | `adobe_rgb` |
-| ↳ Linear Rec709 RGB (`lin_rec709`) | | `lin_rec709` |
-| ↳ Linear Rec2020 RGB (`lin_rec2020`) | | `lin_rec2020` |
+| ↳ Linear Rec709 RGB (`linear_rec709_rgb`) | | `lin_rec709` |
+| ↳ Linear Rec2020 RGB (`linear_rec2020_rgb`) | | `lin_rec2020` |
 
-Only their default ported: Working profile (`type_work`).
+Only their default ported: Working profile (`working_profile`).
 
 Fixed: `colorin.intent`, `colorin.blue_mapping`.
 
@@ -208,14 +208,14 @@ Operations: `agx`, `sigmoid`.
 
 Moving no operation parameter when set alone: Method (`method`), Fit margin (`agx_fit_margin`).
 
-### Output colour profile (`colorout`) — darktable's colorout
+### Output colour profile (`output_colour_profile`) — darktable's colorout
 
 Operations: `colorout`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
 
-Only their default ported: Export profile (`type`).
+Only their default ported: Export profile (`export_profile`).
 
 Fixed: `colorout.intent`.
 
@@ -246,46 +246,46 @@ Only their default ported: Emerald (`emerald`).
 
 Owned, moved by no control probed alone: `temperature.various`.
 
-### Rotate and perspective (`ashift`) — darktable's ashift
+### Rotate and perspective (`rotate_and_perspective`) — darktable's ashift
 
 Operations: `ashift`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
 | Rotation (`rotation`) | `ashift.rotation` | -110 → 110; 110 → -110 |
-| Lens shift (vertical) (`lensshift_v`) | `ashift.lensshift_v` | same value |
-| Lens shift (horizontal) (`lensshift_h`) | `ashift.lensshift_h` | same value |
+| Lens shift (vertical) (`lens_shift_vertical`) | `ashift.lensshift_v` | same value |
+| Lens shift (horizontal) (`lens_shift_horizontal`) | `ashift.lensshift_h` | same value |
 | Shear (`shear`) | `ashift.shear` | same value |
-| Lens model (`mode`) | `ashift.mode` | one of: |
+| Lens model (`lens_model`) | `ashift.mode` | one of: |
 | ↳ Generic (`generic`) | | `generic` |
 | ↳ Specific (`specific`) | | `specific` |
-| Focal length (`f_length`) | `ashift.f_length` | same value |
+| Focal length (`focal_length`) | `ashift.f_length` | same value |
 | Crop factor (`crop_factor`) | `ashift.crop_factor` | same value |
-| Aspect adjust (`aspect`) | `ashift.aspect` | same value |
-| Left edge (`cl`) | `ashift.cl` | same value |
-| Right edge (`cr`) | `ashift.cr` | same value |
-| Top edge (`ct`) | `ashift.ct` | same value |
-| Bottom edge (`cb`) | `ashift.cb` | same value |
+| Aspect adjust (`aspect_adjust`) | `ashift.aspect` | same value |
+| Left edge (`left_edge`) | `ashift.cl` | same value |
+| Right edge (`right_edge`) | `ashift.cr` | same value |
+| Top edge (`top_edge`) | `ashift.ct` | same value |
+| Bottom edge (`bottom_edge`) | `ashift.cb` | same value |
 
-Moving no operation parameter when set alone: Automatic cropping (`cropmode`).
+Moving no operation parameter when set alone: Automatic cropping (`automatic_cropping`).
 
 Fixed: `ashift.orthocorr`.
 
-### Orientation (`flip`) — darktable's flip
+### Orientation (`orientation`) — darktable's flip
 
 Operations: `flip`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Transform (`orientation`) | `flip.orientation` | one of: |
-| ↳ Autodetect (`auto`) | | `auto` |
-| ↳ No rotation (`none`) | | `none` |
+| Transform (`transform`) | `flip.orientation` | one of: |
+| ↳ Autodetect (`autodetect`) | | `auto` |
+| ↳ No rotation (`no_rotation`) | | `none` |
 | ↳ Flip vertically (`flip_vertically`) | | `flip_vertically` |
 | ↳ Flip horizontally (`flip_horizontally`) | | `flip_horizontally` |
 | ↳ Rotate 180° (`rotate_180`) | | `rotate_180` |
 | ↳ Transpose (`transpose`) | | `transpose` |
-| ↳ Rotate −90° (`rotate_cw_90`) | | `rotate_cw_90` |
-| ↳ Rotate 90° (`rotate_ccw_90`) | | `rotate_ccw_90` |
+| ↳ Rotate −90° (`rotate_minus_90`) | | `rotate_cw_90` |
+| ↳ Rotate 90° (`rotate_90`) | | `rotate_ccw_90` |
 | ↳ Transverse (`transverse`) | | `transverse` |
 
 ### Exposure (`exposure`) — darktable's exposure
@@ -297,12 +297,12 @@ Operations: `exposure`.
 | Mode (`mode`) | `exposure.mode` | one of: |
 | ↳ Manual (`manual`) | | `manual` |
 | ↳ Automatic (`automatic`) | | `automatic` |
-| Undo exposure compensation (`camera_bias`) | `exposure.compensate_exposure_bias` | same value |
-| Undo highlight protection (`compensate_hilite_pres`) | `exposure.compensate_hilite_pres` | same value |
+| Undo exposure compensation (`undo_exposure_compensation`) | `exposure.compensate_exposure_bias` | same value |
+| Undo highlight protection (`undo_highlight_protection`) | `exposure.compensate_hilite_pres` | same value |
 | Exposure (`exposure`) | `exposure.exposure` | same value |
-| Meter at (`deflicker_percentile`) | `exposure.deflicker_percentile` | same value |
-| Place at (`deflicker_target_level`) | `exposure.deflicker_target_level` | same value |
-| Black level correction (`black_level`) | `exposure.black` | -0.6 → -0.600244; 0.6 → 0.599756 |
+| Meter at (`meter_at`) | `exposure.deflicker_percentile` | same value |
+| Place at (`place_at`) | `exposure.deflicker_target_level` | same value |
+| Black level correction (`black_level_correction`) | `exposure.black` | -0.6 → -0.600244; 0.6 → 0.599756 |
 
 ### Colour calibration (`colour_calibration`) — darktable's channelmixerrgb
 
@@ -572,7 +572,7 @@ Operations: `rgbcurve`.
 
 Owned, moved by no control probed alone: `rgbcurve.curve_nodes_0_0_x`, `rgbcurve.curve_nodes_0_0_y`, `rgbcurve.curve_nodes_0_3_x`, `rgbcurve.curve_nodes_0_3_y`, `rgbcurve.curve_nodes_0_4_x`, `rgbcurve.curve_nodes_0_4_y`, `rgbcurve.curve_nodes_0_5_x`, `rgbcurve.curve_nodes_0_5_y`, `rgbcurve.curve_nodes_0_6_x`, `rgbcurve.curve_nodes_0_6_y`, `rgbcurve.curve_nodes_0_7_x`, `rgbcurve.curve_nodes_0_7_y`, `rgbcurve.curve_nodes_0_8_x`, `rgbcurve.curve_nodes_0_8_y`, `rgbcurve.curve_nodes_0_9_x`, `rgbcurve.curve_nodes_0_9_y`, `rgbcurve.curve_nodes_0_10_x`, `rgbcurve.curve_nodes_0_10_y`, `rgbcurve.curve_nodes_0_11_x`, `rgbcurve.curve_nodes_0_11_y`, `rgbcurve.curve_nodes_0_12_x`, `rgbcurve.curve_nodes_0_12_y`, `rgbcurve.curve_nodes_0_13_x`, `rgbcurve.curve_nodes_0_13_y`, `rgbcurve.curve_nodes_0_14_x`, `rgbcurve.curve_nodes_0_14_y`, `rgbcurve.curve_nodes_0_15_x`, `rgbcurve.curve_nodes_0_15_y`, `rgbcurve.curve_nodes_0_16_x`, `rgbcurve.curve_nodes_0_16_y`, `rgbcurve.curve_nodes_0_17_x`, `rgbcurve.curve_nodes_0_17_y`, `rgbcurve.curve_nodes_0_18_x`, `rgbcurve.curve_nodes_0_18_y`, `rgbcurve.curve_nodes_0_19_x`, `rgbcurve.curve_nodes_0_19_y`, `rgbcurve.curve_nodes_1_0_x`, `rgbcurve.curve_nodes_1_0_y`, `rgbcurve.curve_nodes_1_1_x`, `rgbcurve.curve_nodes_1_1_y`, `rgbcurve.curve_nodes_1_2_x`, `rgbcurve.curve_nodes_1_2_y`, `rgbcurve.curve_nodes_1_3_x`, `rgbcurve.curve_nodes_1_3_y`, `rgbcurve.curve_nodes_1_4_x`, `rgbcurve.curve_nodes_1_4_y`, `rgbcurve.curve_nodes_1_5_x`, `rgbcurve.curve_nodes_1_5_y`, `rgbcurve.curve_nodes_1_6_x`, `rgbcurve.curve_nodes_1_6_y`, `rgbcurve.curve_nodes_1_7_x`, `rgbcurve.curve_nodes_1_7_y`, `rgbcurve.curve_nodes_1_8_x`, `rgbcurve.curve_nodes_1_8_y`, `rgbcurve.curve_nodes_1_9_x`, `rgbcurve.curve_nodes_1_9_y`, `rgbcurve.curve_nodes_1_10_x`, `rgbcurve.curve_nodes_1_10_y`, `rgbcurve.curve_nodes_1_11_x`, `rgbcurve.curve_nodes_1_11_y`, `rgbcurve.curve_nodes_1_12_x`, `rgbcurve.curve_nodes_1_12_y`, `rgbcurve.curve_nodes_1_13_x`, `rgbcurve.curve_nodes_1_13_y`, `rgbcurve.curve_nodes_1_14_x`, `rgbcurve.curve_nodes_1_14_y`, `rgbcurve.curve_nodes_1_15_x`, `rgbcurve.curve_nodes_1_15_y`, `rgbcurve.curve_nodes_1_16_x`, `rgbcurve.curve_nodes_1_16_y`, `rgbcurve.curve_nodes_1_17_x`, `rgbcurve.curve_nodes_1_17_y`, `rgbcurve.curve_nodes_1_18_x`, `rgbcurve.curve_nodes_1_18_y`, `rgbcurve.curve_nodes_1_19_x`, `rgbcurve.curve_nodes_1_19_y`, `rgbcurve.curve_nodes_2_0_x`, `rgbcurve.curve_nodes_2_0_y`, `rgbcurve.curve_nodes_2_1_x`, `rgbcurve.curve_nodes_2_1_y`, `rgbcurve.curve_nodes_2_2_x`, `rgbcurve.curve_nodes_2_2_y`, `rgbcurve.curve_nodes_2_3_x`, `rgbcurve.curve_nodes_2_3_y`, `rgbcurve.curve_nodes_2_4_x`, `rgbcurve.curve_nodes_2_4_y`, `rgbcurve.curve_nodes_2_5_x`, `rgbcurve.curve_nodes_2_5_y`, `rgbcurve.curve_nodes_2_6_x`, `rgbcurve.curve_nodes_2_6_y`, `rgbcurve.curve_nodes_2_7_x`, `rgbcurve.curve_nodes_2_7_y`, `rgbcurve.curve_nodes_2_8_x`, `rgbcurve.curve_nodes_2_8_y`, `rgbcurve.curve_nodes_2_9_x`, `rgbcurve.curve_nodes_2_9_y`, `rgbcurve.curve_nodes_2_10_x`, `rgbcurve.curve_nodes_2_10_y`, `rgbcurve.curve_nodes_2_11_x`, `rgbcurve.curve_nodes_2_11_y`, `rgbcurve.curve_nodes_2_12_x`, `rgbcurve.curve_nodes_2_12_y`, `rgbcurve.curve_nodes_2_13_x`, `rgbcurve.curve_nodes_2_13_y`, `rgbcurve.curve_nodes_2_14_x`, `rgbcurve.curve_nodes_2_14_y`, `rgbcurve.curve_nodes_2_15_x`, `rgbcurve.curve_nodes_2_15_y`, `rgbcurve.curve_nodes_2_16_x`, `rgbcurve.curve_nodes_2_16_y`, `rgbcurve.curve_nodes_2_17_x`, `rgbcurve.curve_nodes_2_17_y`, `rgbcurve.curve_nodes_2_18_x`, `rgbcurve.curve_nodes_2_18_y`, `rgbcurve.curve_nodes_2_19_x`, `rgbcurve.curve_nodes_2_19_y`, `rgbcurve.curve_num_nodes_1`, `rgbcurve.curve_num_nodes_2`, `rgbcurve.curve_type_1`, `rgbcurve.curve_type_2`, `rgbcurve.curve_autoscale`, `rgbcurve.curve_nodes_0_0_x` of instance 1, `rgbcurve.curve_nodes_0_0_y` of instance 1, `rgbcurve.curve_nodes_0_3_x` of instance 1, `rgbcurve.curve_nodes_0_3_y` of instance 1, `rgbcurve.curve_nodes_0_4_x` of instance 1, `rgbcurve.curve_nodes_0_4_y` of instance 1, `rgbcurve.curve_nodes_0_5_x` of instance 1, `rgbcurve.curve_nodes_0_5_y` of instance 1, `rgbcurve.curve_nodes_0_6_x` of instance 1, `rgbcurve.curve_nodes_0_6_y` of instance 1, `rgbcurve.curve_nodes_0_7_x` of instance 1, `rgbcurve.curve_nodes_0_7_y` of instance 1, `rgbcurve.curve_nodes_0_8_x` of instance 1, `rgbcurve.curve_nodes_0_8_y` of instance 1, `rgbcurve.curve_nodes_0_9_x` of instance 1, `rgbcurve.curve_nodes_0_9_y` of instance 1, `rgbcurve.curve_nodes_0_10_x` of instance 1, `rgbcurve.curve_nodes_0_10_y` of instance 1, `rgbcurve.curve_nodes_0_11_x` of instance 1, `rgbcurve.curve_nodes_0_11_y` of instance 1, `rgbcurve.curve_nodes_0_12_x` of instance 1, `rgbcurve.curve_nodes_0_12_y` of instance 1, `rgbcurve.curve_nodes_0_13_x` of instance 1, `rgbcurve.curve_nodes_0_13_y` of instance 1, `rgbcurve.curve_nodes_0_14_x` of instance 1, `rgbcurve.curve_nodes_0_14_y` of instance 1, `rgbcurve.curve_nodes_0_15_x` of instance 1, `rgbcurve.curve_nodes_0_15_y` of instance 1, `rgbcurve.curve_nodes_0_16_x` of instance 1, `rgbcurve.curve_nodes_0_16_y` of instance 1, `rgbcurve.curve_nodes_0_17_x` of instance 1, `rgbcurve.curve_nodes_0_17_y` of instance 1, `rgbcurve.curve_nodes_0_18_x` of instance 1, `rgbcurve.curve_nodes_0_18_y` of instance 1, `rgbcurve.curve_nodes_0_19_x` of instance 1, `rgbcurve.curve_nodes_0_19_y` of instance 1, `rgbcurve.curve_nodes_1_0_x` of instance 1, `rgbcurve.curve_nodes_1_0_y` of instance 1, `rgbcurve.curve_nodes_1_1_x` of instance 1, `rgbcurve.curve_nodes_1_1_y` of instance 1, `rgbcurve.curve_nodes_1_2_x` of instance 1, `rgbcurve.curve_nodes_1_2_y` of instance 1, `rgbcurve.curve_nodes_1_3_x` of instance 1, `rgbcurve.curve_nodes_1_3_y` of instance 1, `rgbcurve.curve_nodes_1_4_x` of instance 1, `rgbcurve.curve_nodes_1_4_y` of instance 1, `rgbcurve.curve_nodes_1_5_x` of instance 1, `rgbcurve.curve_nodes_1_5_y` of instance 1, `rgbcurve.curve_nodes_1_6_x` of instance 1, `rgbcurve.curve_nodes_1_6_y` of instance 1, `rgbcurve.curve_nodes_1_7_x` of instance 1, `rgbcurve.curve_nodes_1_7_y` of instance 1, `rgbcurve.curve_nodes_1_8_x` of instance 1, `rgbcurve.curve_nodes_1_8_y` of instance 1, `rgbcurve.curve_nodes_1_9_x` of instance 1, `rgbcurve.curve_nodes_1_9_y` of instance 1, `rgbcurve.curve_nodes_1_10_x` of instance 1, `rgbcurve.curve_nodes_1_10_y` of instance 1, `rgbcurve.curve_nodes_1_11_x` of instance 1, `rgbcurve.curve_nodes_1_11_y` of instance 1, `rgbcurve.curve_nodes_1_12_x` of instance 1, `rgbcurve.curve_nodes_1_12_y` of instance 1, `rgbcurve.curve_nodes_1_13_x` of instance 1, `rgbcurve.curve_nodes_1_13_y` of instance 1, `rgbcurve.curve_nodes_1_14_x` of instance 1, `rgbcurve.curve_nodes_1_14_y` of instance 1, `rgbcurve.curve_nodes_1_15_x` of instance 1, `rgbcurve.curve_nodes_1_15_y` of instance 1, `rgbcurve.curve_nodes_1_16_x` of instance 1, `rgbcurve.curve_nodes_1_16_y` of instance 1, `rgbcurve.curve_nodes_1_17_x` of instance 1, `rgbcurve.curve_nodes_1_17_y` of instance 1, `rgbcurve.curve_nodes_1_18_x` of instance 1, `rgbcurve.curve_nodes_1_18_y` of instance 1, `rgbcurve.curve_nodes_1_19_x` of instance 1, `rgbcurve.curve_nodes_1_19_y` of instance 1, `rgbcurve.curve_nodes_2_0_x` of instance 1, `rgbcurve.curve_nodes_2_0_y` of instance 1, `rgbcurve.curve_nodes_2_1_x` of instance 1, `rgbcurve.curve_nodes_2_1_y` of instance 1, `rgbcurve.curve_nodes_2_2_x` of instance 1, `rgbcurve.curve_nodes_2_2_y` of instance 1, `rgbcurve.curve_nodes_2_3_x` of instance 1, `rgbcurve.curve_nodes_2_3_y` of instance 1, `rgbcurve.curve_nodes_2_4_x` of instance 1, `rgbcurve.curve_nodes_2_4_y` of instance 1, `rgbcurve.curve_nodes_2_5_x` of instance 1, `rgbcurve.curve_nodes_2_5_y` of instance 1, `rgbcurve.curve_nodes_2_6_x` of instance 1, `rgbcurve.curve_nodes_2_6_y` of instance 1, `rgbcurve.curve_nodes_2_7_x` of instance 1, `rgbcurve.curve_nodes_2_7_y` of instance 1, `rgbcurve.curve_nodes_2_8_x` of instance 1, `rgbcurve.curve_nodes_2_8_y` of instance 1, `rgbcurve.curve_nodes_2_9_x` of instance 1, `rgbcurve.curve_nodes_2_9_y` of instance 1, `rgbcurve.curve_nodes_2_10_x` of instance 1, `rgbcurve.curve_nodes_2_10_y` of instance 1, `rgbcurve.curve_nodes_2_11_x` of instance 1, `rgbcurve.curve_nodes_2_11_y` of instance 1, `rgbcurve.curve_nodes_2_12_x` of instance 1, `rgbcurve.curve_nodes_2_12_y` of instance 1, `rgbcurve.curve_nodes_2_13_x` of instance 1, `rgbcurve.curve_nodes_2_13_y` of instance 1, `rgbcurve.curve_nodes_2_14_x` of instance 1, `rgbcurve.curve_nodes_2_14_y` of instance 1, `rgbcurve.curve_nodes_2_15_x` of instance 1, `rgbcurve.curve_nodes_2_15_y` of instance 1, `rgbcurve.curve_nodes_2_16_x` of instance 1, `rgbcurve.curve_nodes_2_16_y` of instance 1, `rgbcurve.curve_nodes_2_17_x` of instance 1, `rgbcurve.curve_nodes_2_17_y` of instance 1, `rgbcurve.curve_nodes_2_18_x` of instance 1, `rgbcurve.curve_nodes_2_18_y` of instance 1, `rgbcurve.curve_nodes_2_19_x` of instance 1, `rgbcurve.curve_nodes_2_19_y` of instance 1, `rgbcurve.curve_num_nodes_1` of instance 1, `rgbcurve.curve_num_nodes_2` of instance 1, `rgbcurve.curve_type_1` of instance 1, `rgbcurve.curve_type_2` of instance 1, `rgbcurve.curve_autoscale` of instance 1, `rgbcurve.curve_nodes_0_0_x` of instance 2, `rgbcurve.curve_nodes_0_0_y` of instance 2, `rgbcurve.curve_nodes_0_3_x` of instance 2, `rgbcurve.curve_nodes_0_3_y` of instance 2, `rgbcurve.curve_nodes_0_4_x` of instance 2, `rgbcurve.curve_nodes_0_4_y` of instance 2, `rgbcurve.curve_nodes_0_5_x` of instance 2, `rgbcurve.curve_nodes_0_5_y` of instance 2, `rgbcurve.curve_nodes_0_6_x` of instance 2, `rgbcurve.curve_nodes_0_6_y` of instance 2, `rgbcurve.curve_nodes_0_7_x` of instance 2, `rgbcurve.curve_nodes_0_7_y` of instance 2, `rgbcurve.curve_nodes_0_8_x` of instance 2, `rgbcurve.curve_nodes_0_8_y` of instance 2, `rgbcurve.curve_nodes_0_9_x` of instance 2, `rgbcurve.curve_nodes_0_9_y` of instance 2, `rgbcurve.curve_nodes_0_10_x` of instance 2, `rgbcurve.curve_nodes_0_10_y` of instance 2, `rgbcurve.curve_nodes_0_11_x` of instance 2, `rgbcurve.curve_nodes_0_11_y` of instance 2, `rgbcurve.curve_nodes_0_12_x` of instance 2, `rgbcurve.curve_nodes_0_12_y` of instance 2, `rgbcurve.curve_nodes_0_13_x` of instance 2, `rgbcurve.curve_nodes_0_13_y` of instance 2, `rgbcurve.curve_nodes_0_14_x` of instance 2, `rgbcurve.curve_nodes_0_14_y` of instance 2, `rgbcurve.curve_nodes_0_15_x` of instance 2, `rgbcurve.curve_nodes_0_15_y` of instance 2, `rgbcurve.curve_nodes_0_16_x` of instance 2, `rgbcurve.curve_nodes_0_16_y` of instance 2, `rgbcurve.curve_nodes_0_17_x` of instance 2, `rgbcurve.curve_nodes_0_17_y` of instance 2, `rgbcurve.curve_nodes_0_18_x` of instance 2, `rgbcurve.curve_nodes_0_18_y` of instance 2, `rgbcurve.curve_nodes_0_19_x` of instance 2, `rgbcurve.curve_nodes_0_19_y` of instance 2, `rgbcurve.curve_nodes_1_0_x` of instance 2, `rgbcurve.curve_nodes_1_0_y` of instance 2, `rgbcurve.curve_nodes_1_3_x` of instance 2, `rgbcurve.curve_nodes_1_3_y` of instance 2, `rgbcurve.curve_nodes_1_4_x` of instance 2, `rgbcurve.curve_nodes_1_4_y` of instance 2, `rgbcurve.curve_nodes_1_5_x` of instance 2, `rgbcurve.curve_nodes_1_5_y` of instance 2, `rgbcurve.curve_nodes_1_6_x` of instance 2, `rgbcurve.curve_nodes_1_6_y` of instance 2, `rgbcurve.curve_nodes_1_7_x` of instance 2, `rgbcurve.curve_nodes_1_7_y` of instance 2, `rgbcurve.curve_nodes_1_8_x` of instance 2, `rgbcurve.curve_nodes_1_8_y` of instance 2, `rgbcurve.curve_nodes_1_9_x` of instance 2, `rgbcurve.curve_nodes_1_9_y` of instance 2, `rgbcurve.curve_nodes_1_10_x` of instance 2, `rgbcurve.curve_nodes_1_10_y` of instance 2, `rgbcurve.curve_nodes_1_11_x` of instance 2, `rgbcurve.curve_nodes_1_11_y` of instance 2, `rgbcurve.curve_nodes_1_12_x` of instance 2, `rgbcurve.curve_nodes_1_12_y` of instance 2, `rgbcurve.curve_nodes_1_13_x` of instance 2, `rgbcurve.curve_nodes_1_13_y` of instance 2, `rgbcurve.curve_nodes_1_14_x` of instance 2, `rgbcurve.curve_nodes_1_14_y` of instance 2, `rgbcurve.curve_nodes_1_15_x` of instance 2, `rgbcurve.curve_nodes_1_15_y` of instance 2, `rgbcurve.curve_nodes_1_16_x` of instance 2, `rgbcurve.curve_nodes_1_16_y` of instance 2, `rgbcurve.curve_nodes_1_17_x` of instance 2, `rgbcurve.curve_nodes_1_17_y` of instance 2, `rgbcurve.curve_nodes_1_18_x` of instance 2, `rgbcurve.curve_nodes_1_18_y` of instance 2, `rgbcurve.curve_nodes_1_19_x` of instance 2, `rgbcurve.curve_nodes_1_19_y` of instance 2, `rgbcurve.curve_nodes_2_0_x` of instance 2, `rgbcurve.curve_nodes_2_0_y` of instance 2, `rgbcurve.curve_nodes_2_3_x` of instance 2, `rgbcurve.curve_nodes_2_3_y` of instance 2, `rgbcurve.curve_nodes_2_4_x` of instance 2, `rgbcurve.curve_nodes_2_4_y` of instance 2, `rgbcurve.curve_nodes_2_5_x` of instance 2, `rgbcurve.curve_nodes_2_5_y` of instance 2, `rgbcurve.curve_nodes_2_6_x` of instance 2, `rgbcurve.curve_nodes_2_6_y` of instance 2, `rgbcurve.curve_nodes_2_7_x` of instance 2, `rgbcurve.curve_nodes_2_7_y` of instance 2, `rgbcurve.curve_nodes_2_8_x` of instance 2, `rgbcurve.curve_nodes_2_8_y` of instance 2, `rgbcurve.curve_nodes_2_9_x` of instance 2, `rgbcurve.curve_nodes_2_9_y` of instance 2, `rgbcurve.curve_nodes_2_10_x` of instance 2, `rgbcurve.curve_nodes_2_10_y` of instance 2, `rgbcurve.curve_nodes_2_11_x` of instance 2, `rgbcurve.curve_nodes_2_11_y` of instance 2, `rgbcurve.curve_nodes_2_12_x` of instance 2, `rgbcurve.curve_nodes_2_12_y` of instance 2, `rgbcurve.curve_nodes_2_13_x` of instance 2, `rgbcurve.curve_nodes_2_13_y` of instance 2, `rgbcurve.curve_nodes_2_14_x` of instance 2, `rgbcurve.curve_nodes_2_14_y` of instance 2, `rgbcurve.curve_nodes_2_15_x` of instance 2, `rgbcurve.curve_nodes_2_15_y` of instance 2, `rgbcurve.curve_nodes_2_16_x` of instance 2, `rgbcurve.curve_nodes_2_16_y` of instance 2, `rgbcurve.curve_nodes_2_17_x` of instance 2, `rgbcurve.curve_nodes_2_17_y` of instance 2, `rgbcurve.curve_nodes_2_18_x` of instance 2, `rgbcurve.curve_nodes_2_18_y` of instance 2, `rgbcurve.curve_nodes_2_19_x` of instance 2, `rgbcurve.curve_nodes_2_19_y` of instance 2, `rgbcurve.preserve_colors` of instance 2.
 
-### Haze removal (`hazeremoval`) — darktable's hazeremoval
+### Haze removal (`haze_removal`) — darktable's hazeremoval
 
 Operations: `hazeremoval`.
 
@@ -602,9 +602,9 @@ Operations: `grain`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Coarseness (`scale`) | `grain.scale` | 1300 → 6.097561; 3200 → 15.009381; 5100 → 23.921202 |
+| Coarseness (`coarseness`) | `grain.scale` | 1300 → 6.097561; 3200 → 15.009381; 5100 → 23.921202 |
 | Strength (`strength`) | `grain.strength` | same value |
-| Mid-tones bias (`midtones_bias`) | `grain.midtones_bias` | same value |
+| Mid-tones bias (`mid_tones_bias`) | `grain.midtones_bias` | same value |
 
 ### Soften (`soften`) — darktable's soften
 
@@ -615,23 +615,23 @@ Operations: `soften`.
 | Size (`size`) | `soften.size` | same value |
 | Saturation (`saturation`) | `soften.saturation` | same value |
 | Brightness (`brightness`) | `soften.brightness` | same value |
-| Mix (`amount`) | `soften.amount` | same value |
+| Mix (`mix`) | `soften.amount` | same value |
 
-### Vignetting (`vignette`) — darktable's vignette
+### Vignetting (`vignetting`) — darktable's vignette
 
 Operations: `vignette`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Fall-off start (`scale`) | `vignette.scale` | same value |
-| Fall-off radius (`falloff_scale`) | `vignette.falloff_scale` | same value |
+| Fall-off start (`fall_off_start`) | `vignette.scale` | same value |
+| Fall-off radius (`fall_off_radius`) | `vignette.falloff_scale` | same value |
 | Brightness (`brightness`) | `vignette.brightness` | same value |
 | Saturation (`saturation`) | `vignette.saturation` | same value |
-| Horizontal centre (`center_x`) | `vignette.center_x` | same value |
-| Vertical centre (`center_y`) | `vignette.center_y` | same value |
+| Horizontal centre (`horizontal_centre`) | `vignette.center_x` | same value |
+| Vertical centre (`vertical_centre`) | `vignette.center_y` | same value |
 | Shape (`shape`) | `vignette.shape` | same value |
-| Automatic ratio (`autoratio`) | `vignette.autoratio` | same value |
-| Width/height ratio (`whratio`) | `vignette.whratio` | same value |
+| Automatic ratio (`automatic_ratio`) | `vignette.autoratio` | same value |
+| Width/height ratio (`width_height_ratio`) | `vignette.whratio` | same value |
 
 Only their default ported: Dithering (`dithering`).
 
@@ -643,12 +643,12 @@ Operations: `crop`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Left (`cx`) | `crop.cx` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
-| Right (`cw`) | `crop.cw` | 20 → 0.8; 50 → 0.5; 79 → 0.21 |
-| Top (`cy`) | `crop.cy` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
-| Bottom (`ch`) | `crop.ch` | 20 → 0.8; 50 → 0.5; 79 → 0.21 |
-| Aspect's first term (`ratio_d`) | `crop.ratio_d` | same value |
-| Aspect's second term (`ratio_n`) | `crop.ratio_n` | same value |
+| Left (`left`) | `crop.cx` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Right (`right`) | `crop.cw` | 20 → 0.8; 50 → 0.5; 79 → 0.21 |
+| Top (`top`) | `crop.cy` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Bottom (`bottom`) | `crop.ch` | 20 → 0.8; 50 → 0.5; 79 → 0.21 |
+| Aspect's first term (`aspect_first_term`) | `crop.ratio_d` | same value |
+| Aspect's second term (`aspect_second_term`) | `crop.ratio_n` | same value |
 
 ### Tones (`tones`) — no darktable module
 

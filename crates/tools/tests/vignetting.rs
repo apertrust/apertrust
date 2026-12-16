@@ -234,28 +234,31 @@ fn v1_on_the_corpus() {
 fn moves() -> [Vec<(&'static str, ControlValue)>; 7] {
     [
         vec![("brightness", number(-0.5))],
-        vec![("scale", number(40.0))],
-        vec![("saturation", number(0.3)), ("scale", number(40.0))],
+        vec![("fall_off_start", number(40.0))],
         vec![
-            ("falloff_scale", number(100.0)),
+            ("saturation", number(0.3)),
+            ("fall_off_start", number(40.0)),
+        ],
+        vec![
+            ("fall_off_radius", number(100.0)),
             ("brightness", number(-1.0)),
         ],
         vec![
-            ("center_x", number(-0.116)),
-            ("center_y", number(0.13)),
+            ("horizontal_centre", number(-0.116)),
+            ("vertical_centre", number(0.13)),
             ("shape", number(1.49)),
             ("brightness", number(0.37)),
         ],
-        vec![("autoratio", ON), ("saturation", number(-0.43))],
+        vec![("automatic_ratio", ON), ("saturation", number(-0.43))],
         vec![
-            ("scale", number(69.4)),
-            ("falloff_scale", number(32.08)),
+            ("fall_off_start", number(69.4)),
+            ("fall_off_radius", number(32.08)),
             ("brightness", number(-0.968)),
             ("saturation", number(-0.82)),
-            ("center_x", number(-0.116)),
-            ("center_y", number(0.13)),
+            ("horizontal_centre", number(-0.116)),
+            ("vertical_centre", number(0.13)),
             ("shape", number(1.49)),
-            ("whratio", number(1.172)),
+            ("width_height_ratio", number(1.172)),
         ],
     ]
 }
@@ -303,8 +306,11 @@ fn v2_a_control_moved_and_reset_renders_as_on_and_the_tool_reset_as_no_edit() {
 
 fn pairs() -> [[(&'static str, ControlValue); 2]; 3] {
     [
-        [("brightness", number(-0.6)), ("scale", number(40.0))],
-        [("saturation", number(0.3)), ("autoratio", ON)],
+        [
+            ("brightness", number(-0.6)),
+            ("fall_off_start", number(40.0)),
+        ],
+        [("saturation", number(0.3)), ("automatic_ratio", ON)],
         [("brightness", number(-0.81)), ("shape", number(3.7))],
     ]
 }
@@ -386,14 +392,14 @@ fn v4_the_golden_cases_values_bind_darktable_s_parameters_bit_for_bit() {
         assert_eq!(i32::from_le_bytes(fields[9]), 0, "{name}: dithering off");
         assert!(flag(10), "{name}: unbound");
         let set: Vec<(&str, ControlValue)> = vec![
-            ("scale", number(float(0))),
-            ("falloff_scale", number(float(1))),
+            ("fall_off_start", number(float(0))),
+            ("fall_off_radius", number(float(1))),
             ("brightness", number(float(2))),
             ("saturation", number(float(3))),
-            ("center_x", number(float(4))),
-            ("center_y", number(float(5))),
-            ("autoratio", ControlValue::Bool(flag(6))),
-            ("whratio", number(float(7))),
+            ("horizontal_centre", number(float(4))),
+            ("vertical_centre", number(float(5))),
+            ("automatic_ratio", ControlValue::Bool(flag(6))),
+            ("width_height_ratio", number(float(7))),
             ("shape", number(float(8))),
         ];
         let edit = edit_of(&set);
@@ -454,15 +460,15 @@ fn v4_the_clipped_case_is_out_of_the_tool_s_reach() {
 fn v6_the_ratio_is_unavailable_and_changes_nothing_while_automatic_ratio_is_on() {
     let (picture, image) = sweep(-0.67);
     let mut values = Vignetting.defaults(&image);
-    values.set("autoratio", ON);
-    let available = |values: &Controls| Vignetting.available("whratio", values, &image);
+    values.set("automatic_ratio", ON);
+    let available = |values: &Controls| Vignetting.available("width_height_ratio", values, &image);
     assert!(!available(&values));
     let mut bench = Bench::picture(&picture, image.clone(), Pipe::Export);
     let render = |bench: &mut Bench, autoratio: bool, whratio: f32| {
         bench.set(&[
             ("brightness", number(-0.6)),
-            ("autoratio", ControlValue::Bool(autoratio)),
-            ("whratio", number(whratio)),
+            ("automatic_ratio", ControlValue::Bool(autoratio)),
+            ("width_height_ratio", number(whratio)),
         ])
     };
     let wide = render(&mut bench, true, 0.5);
@@ -471,7 +477,7 @@ fn v6_the_ratio_is_unavailable_and_changes_nothing_while_automatic_ratio_is_on()
         same_values(&wide, &tall),
         "the ratio while automatic ratio is on"
     );
-    values.set("autoratio", ControlValue::Bool(false));
+    values.set("automatic_ratio", ControlValue::Bool(false));
     assert!(available(&values));
     let wide = render(&mut bench, false, 0.5);
     let tall = render(&mut bench, false, 1.6);
@@ -511,7 +517,7 @@ fn v8_version_1_s_edits_bind_what_they_bound() {
     };
     for (saved, bound) in [
         (
-            &[("saturation", "0.3"), ("scale", "40")][..],
+            &[("saturation", "0.3"), ("fall_off_start", "40")][..],
             &[("brightness", 0.0), ("saturation", 0.3), ("scale", 40.0)][..],
         ),
         (
@@ -531,7 +537,7 @@ fn v8_version_1_s_edits_bind_what_they_bound() {
             ],
         ),
     ] {
-        let edit = switched::version_1(VIGNETTE, saved);
+        let edit = switched::version_1("vignetting", saved);
         assert!(edit.is_on(&Vignetting), "{saved:?}");
         let params = switched::bound(&edit, VIGNETTE, &image).expect("planned");
         assert_eq!(
@@ -541,11 +547,11 @@ fn v8_version_1_s_edits_bind_what_they_bound() {
         );
     }
     for saved in [
-        &[("scale", "40"), ("autoratio", "true")][..],
+        &[("fall_off_start", "40"), ("automatic_ratio", "true")][..],
         &[("brightness", "0"), ("saturation", "0")],
         &[],
     ] {
-        let edit = switched::version_1(VIGNETTE, saved);
+        let edit = switched::version_1("vignetting", saved);
         assert!(!edit.is_on(&Vignetting), "{saved:?}");
         assert!(edit.is_empty(), "{saved:?}");
         assert!(

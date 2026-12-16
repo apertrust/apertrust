@@ -48,8 +48,13 @@ use apertrust_tools::{Base, ControlError, ControlValue, ProcessingTool, TOOLS, T
 use common::{BEFORE_THE_WORKING_SPACE, Bench, Rendered, exact, id, small_raw, sweep};
 use corpus::{CORPUS_VIEWPORT, NINETY_D, corpus_bench, each_corpus_raw, export_bench};
 
+/// The operation it drives, and the tool's id.
 const COLOROUT: &str = "colorout";
-const TYPE: &str = "type";
+const TOOL: &str = "output_colour_profile";
+
+/// The tool's control, and the operation's parameter it writes.
+const TYPE: &str = "export_profile";
+const TYPE_PARAM: &str = "type";
 
 /// What every row reads: the frame, colorout's output, from exposure on for a synthetic
 /// image.
@@ -96,7 +101,7 @@ fn rendered_profile(instances: &[Instance], image: &ImageContext) -> (&'static s
         .resolve_over(&colorout.operation.defaults(image), &colorout.params)
         .unwrap();
     (
-        PROFILE_TYPES[params.choice(TYPE) as usize],
+        PROFILE_TYPES[params.choice(TYPE_PARAM) as usize],
         params.choice("intent"),
     )
 }
@@ -120,7 +125,7 @@ fn o0_holds(bench: &mut Bench) {
     let none = bench.edit(&Edit::default(), Frame);
     let base = Base::new(OPERATIONS, &bench.image);
     for edit in untouched(&bench.image) {
-        let values = edit.tool(COLOROUT).unwrap();
+        let values = edit.tool(TOOL).unwrap();
         let values = values.off_defaults(&OutputColourProfile.defaults(&bench.image));
         assert!(
             OutputColourProfile
@@ -225,7 +230,12 @@ fn o1_holds(bench: &mut Bench) {
     }
     for name in HELD_BACK {
         let instances = bound(bench, name);
-        assert_eq!(rendered_profile(&instances, &bench.image).0, name);
+        let choice = match name {
+            "linear_rec709_rgb" => "lin_rec709",
+            "linear_rec2020_rgb" => "lin_rec2020",
+            other => panic!("{other}: no held-back profile"),
+        };
+        assert_eq!(rendered_profile(&instances, &bench.image).0, choice);
         let moved: Rendered = bench.render(&instances);
         assert!(!exact(&none, &moved), "O1, {name} on {:?}", bench.pipe);
         assert!(
@@ -287,12 +297,12 @@ fn o3_every_profile_but_srgb_is_refused() {
             .set_param(OPERATIONS, TOOLS, (COLOROUT, 0), param, value)
     };
     assert!(matches!(
-        set(TYPE, Value::Choice(lin_rec2020.unwrap() as u32)),
-        Err(EditError::Owned { tool: COLOROUT, .. })
+        set(TYPE_PARAM, Value::Choice(lin_rec2020.unwrap() as u32)),
+        Err(EditError::Owned { tool: TOOL, .. })
     ));
     assert!(matches!(
         set("intent", Value::Choice(1)),
-        Err(EditError::Fixed { tool: COLOROUT, .. })
+        Err(EditError::Fixed { tool: TOOL, .. })
     ));
 }
 

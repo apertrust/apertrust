@@ -10,18 +10,18 @@
     <rdf:Seq>
      <rdf:li>
       <rdf:Description
-        apertrust:tool="vignette"
+        apertrust:tool="vignetting"
         apertrust:toolVersion="2"
         apertrust:enabled="true"
-        control:scale="40"
-        control:falloff_scale="100"
+        control:fall_off_start="40"
+        control:fall_off_radius="100"
         control:brightness="-1"
         control:saturation="0.5"
-        control:center_x="0"
-        control:center_y="0"
+        control:horizontal_centre="0"
+        control:vertical_centre="0"
         control:shape="1"
-        control:autoratio="false"
-        control:whratio="1"
+        control:automatic_ratio="false"
+        control:width_height_ratio="1"
         control:dithering="off"/>
      </rdf:li>
     </rdf:Seq>

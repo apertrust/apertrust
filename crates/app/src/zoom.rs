@@ -582,13 +582,13 @@ pub fn chosen(action: ViewerBarAction) -> Option<ZoomStep> {
 /// of it with the same [`reoriented`] (decision 99).
 pub fn shown(values: &Values, image: &ImageContext) -> Orientation {
     let tool = (values.tools.iter())
-        .find(|state| state.tool == orientation::FLIP)
+        .find(|state| state.tool == orientation::ORIENTATION)
         .filter(|state| !state.hidden);
     if tool.is_some_and(|state| !state.enabled) {
         return Orientation::default();
     }
     let control = tool.and_then(|state| {
-        (state.controls.iter()).find(|control| control.control == orientation::ORIENTATION)
+        (state.controls.iter()).find(|control| control.control == orientation::TRANSFORM)
     });
     let choice = match control.map(|control| &control.value) {
         Some(ControlValue::Choice(choice)) => *choice,

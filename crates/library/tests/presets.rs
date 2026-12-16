@@ -53,7 +53,7 @@ fn bright_interiors() -> Stored {
     let mut entry = tool(
         "exposure",
         "3",
-        &[("exposure", "1.2"), ("black_level", "-0.01")],
+        &[("exposure", "1.2"), ("black_level_correction", "-0.01")],
     );
     if let Entry::Tool {
         kept,
@@ -62,7 +62,7 @@ fn bright_interiors() -> Stored {
         ..
     } = &mut entry
     {
-        *kept = vec!["exposure".to_owned(), "black_level".to_owned()];
+        *kept = vec!["exposure".to_owned(), "black_level_correction".to_owned()];
         *auto = vec!["compensate_camera".to_owned()];
         *enabled = Some("true".to_owned());
     }
@@ -92,7 +92,7 @@ fn film_look() -> Stored {
     stored
         .entries
         .push(tool("grain", "2", &[("strength", "0.25")]));
-    stored.entries.push(tool("vignette", "1", &[]));
+    stored.entries.push(tool("vignetting", "1", &[]));
     stored
 }
 
@@ -264,7 +264,7 @@ fn a_control_twice_parks_the_file() {
     for (name, last, twice, field) in [
         (
             "bright-interiors.appreset",
-            r#"control:black_level="-0.01"/>"#,
+            r#"control:black_level_correction="-0.01"/>"#,
             "<control:exposure>2</control:exposure>",
             "control:exposure",
         ),
@@ -618,7 +618,7 @@ fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
             "exposure",
             &[("magic-lantern-defaults", "Magic Lantern defaults")],
         ),
-        ("vignette", &[("lomo", "Lomo")]),
+        ("vignetting", &[("lomo", "Lomo")]),
         (
             "colour_balance",
             &[

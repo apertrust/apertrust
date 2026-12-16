@@ -34,12 +34,12 @@ const EXTENT: [u32; 2] = [6000, 4000];
 
 /// Crop at 3:2, 10 % from each edge.
 const AT_3_2: [(&str, f32); 6] = [
-    ("ratio_d", 3.0),
-    ("ratio_n", 2.0),
-    ("cx", 10.0),
-    ("cw", 10.0),
-    ("cy", 10.0),
-    ("ch", 10.0),
+    ("aspect_first_term", 3.0),
+    ("aspect_second_term", 2.0),
+    ("left", 10.0),
+    ("right", 10.0),
+    ("top", 10.0),
+    ("bottom", 10.0),
 ];
 
 /// The `On` the cursor, its key and the Crop button send: nothing of a picker's.
@@ -320,7 +320,7 @@ fn another_tool_s_change_leaves_the_frame_and_crop_s_own_keep_it() {
     told_frame(&mut harness, &AT_3_2);
     harness.state_mut().forget_sent();
     let values = harness.state().mirror.values.clone();
-    let rotate = crate::app::edit::tool_action_change(&values, "flip", "rotate_cw");
+    let rotate = crate::app::edit::tool_action_change(&values, "orientation", "rotate_cw");
     harness.state_mut().change(rotate, &ctx);
     harness.run();
     assert_eq!(
@@ -333,7 +333,7 @@ fn another_tool_s_change_leaves_the_frame_and_crop_s_own_keep_it() {
     harness.state_mut().forget_sent();
     let margin = Change::Set {
         tool: CROP,
-        control: "cx",
+        control: "left",
         value: ControlValue::Number(12.0),
         done: true,
     };
@@ -822,7 +822,7 @@ fn the_frame_names_each_aspect_as_its_list_does() {
         let words = Translator::new(locale);
         // Past Freehand, the original image and Square, which go by their names.
         for (id, terms) in &ASPECTS[3..] {
-            let option = words.text(&format!("tool-crop-preset-aspect-option-{id}"));
+            let option = words.text(&format!("tool-crop-preset-aspect_ratio-option-{id}"));
             let ratio = option.split(", ").next().unwrap_or_default();
             assert_eq!(
                 said(&words, on_photo::aspect_words(*terms, false)),
@@ -856,12 +856,12 @@ fn the_frame_s_words_follow_a_drag() {
     harness.run();
     assert_eq!(gestures(&mut harness).len(), 1);
     let smaller = [
-        ("ratio_d", 3.0),
-        ("ratio_n", 2.0),
-        ("cx", 20.0),
-        ("cw", 20.0),
-        ("cy", 20.0),
-        ("ch", 20.0),
+        ("aspect_first_term", 3.0),
+        ("aspect_second_term", 2.0),
+        ("left", 20.0),
+        ("right", 20.0),
+        ("top", 20.0),
+        ("bottom", 20.0),
     ];
     told_frame(&mut harness, &smaller);
     let state = crate::testing::tool_panel::crop(&smaller);

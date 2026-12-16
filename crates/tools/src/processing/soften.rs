@@ -43,11 +43,17 @@ pub struct Soften;
 /// The operation it drives.
 const SOFTEN: &str = "soften";
 
+/// The operation's parameter `control` binds: the mix is darktable's `amount`, the others
+/// have its own name.
+fn param_of(control: &'static str) -> &'static str {
+    if control == "mix" { "amount" } else { control }
+}
+
 /// darktable's hard ranges are the controls', in the units its sliders show, and their
-/// tracks span them, as darktable sets no soft range. The ids are darktable's parameter
-/// names, the mix's `amount`, and the defaults darktable's, its params' introspection
-/// defaults. Each step is what darktable's slider steps by over its range
-/// (`dt_bauhaus_slider_get_step`), and what a key steps by here.
+/// tracks span them, as darktable sets no soft range. The ids are their labels', and the
+/// defaults darktable's, its params' introspection defaults. Each step is what darktable's
+/// slider steps by over its range (`dt_bauhaus_slider_get_step`), and what a key steps by
+/// here.
 static CONTROLS: [Control; 4] = [
     // 0 % to 100 %, darktable's 50 % the default; darktable steps it by 1 %.
     Control::number("size", (0.0, 100.0), 1.0, 50.0, Some(Unit::Percent)),
@@ -57,7 +63,7 @@ static CONTROLS: [Control; 4] = [
     // hundredth of its larger end, 2, to the power of ten below.
     Control::number("brightness", (-2.0, 2.0), 0.01, 0.33, Some(Unit::Ev)),
     // 0 % to 100 %, darktable's 50 % the default; darktable steps it by 1 %.
-    Control::number("amount", (0.0, 100.0), 1.0, 50.0, Some(Unit::Percent)),
+    Control::number("mix", (0.0, 100.0), 1.0, 50.0, Some(Unit::Percent)),
 ];
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
@@ -71,7 +77,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 Row::Slider(Slider::new("size")),
                 Row::Slider(Slider::new("saturation")),
                 Row::Slider(Slider::new("brightness")),
-                Row::Slider(Slider::new("amount")),
+                Row::Slider(Slider::new("mix")),
             ],
         }],
     ),
@@ -130,7 +136,11 @@ impl ProcessingTool for Soften {
             .iter()
             .filter_map(|control| {
                 let value = values.number(control.id)?;
-                Some(Setting::new(SOFTEN, control.id, Value::Float(value)))
+                Some(Setting::new(
+                    SOFTEN,
+                    param_of(control.id),
+                    Value::Float(value),
+                ))
             })
             .collect()
     }
@@ -142,7 +152,7 @@ impl ProcessingTool for Soften {
         if from >= 2 {
             return values;
         }
-        let rendered = values.number("amount").is_some_and(|mix| mix != 0.0);
+        let rendered = values.number("mix").is_some_and(|mix| mix != 0.0);
         switched_from(values, rendered)
     }
 }
@@ -187,7 +197,7 @@ mod tests {
             .rows()
             .flat_map(|row| row.controls().iter().copied())
             .collect();
-        assert_eq!(shown, ["size", "saturation", "brightness", "amount"]);
+        assert_eq!(shown, ["size", "saturation", "brightness", "mix"]);
         let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
         assert_eq!(controls, shown);
     }
@@ -213,7 +223,7 @@ mod tests {
                 min: low,
                 max: high,
                 default: untouched,
-            } = schema.param(control.id).unwrap().kind
+            } = schema.param(param_of(control.id)).unwrap().kind
             else {
                 panic!("{} is a float", control.id);
             };
@@ -222,7 +232,7 @@ mod tests {
         }
         // The mix alone sets only itself; the others take the operation's defaults.
         assert_eq!(
-            bind(&[("amount", 75.0)]),
+            bind(&[("mix", 75.0)]),
             [Setting::new(SOFTEN, "amount", Value::Float(75.0))]
         );
         let image = crate::testing::image();
@@ -252,11 +262,11 @@ mod tests {
             ("size", 0.0),
             ("saturation", 0.0),
             ("brightness", -2.0),
-            ("amount", 0.0),
+            ("mix", 0.0),
         ] {
             assert_eq!(
                 bind(&[(control, value)]),
-                [Setting::new(SOFTEN, control, Value::Float(value))]
+                [Setting::new(SOFTEN, param_of(control), Value::Float(value))]
             );
         }
     }
@@ -273,11 +283,11 @@ mod tests {
             }
             Soften.migrate(1, values)
         };
-        let on = v1(&[("amount", 35.0), ("size", 33.0)]);
+        let on = v1(&[("mix", 35.0), ("size", 33.0)]);
         assert!(on.enabled());
-        assert_eq!(on.number("amount"), Some(35.0));
+        assert_eq!(on.number("mix"), Some(35.0));
         assert_eq!(on.number("size"), Some(33.0));
-        for set in [&[("size", 100.0)][..], &[("amount", 0.0)], &[]] {
+        for set in [&[("size", 100.0)][..], &[("mix", 0.0)], &[]] {
             let off = v1(set);
             assert!(!off.enabled(), "{set:?}");
             assert_eq!(off.values().count(), 0, "{set:?}");
@@ -295,7 +305,7 @@ mod tests {
         // " EV".
         DarktableSlider::new("brightness", (-2.0, 2.0), 2),
         // `$DESCRIPTION: "mix"`.
-        DarktableSlider::new("amount", (0.0, 100.0), 2),
+        DarktableSlider::new("mix", (0.0, 100.0), 2),
     ];
 
     #[test]
