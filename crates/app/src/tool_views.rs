@@ -29,6 +29,13 @@ use eframe::egui::{self, Align2, Pos2, vec2};
 
 use crate::App;
 
+/// A View asked for, with the open it was asked on ([`PhotoState::open`](crate::mirror::PhotoState::open)): the session
+/// ends a view as the photo changes, so one asked on another photo is not sent again.
+pub(crate) struct ViewAsked {
+    open: Option<u64>,
+    view: ViewRef,
+}
+
 impl App {
     /// The View `view` of `tool` turned on, with the theme's checkerboard at the screen's
     /// scale ([`checkerboard`]), or with `None` the one on turned off: view state, never
@@ -39,18 +46,27 @@ impl App {
             view: view.to_owned(),
             checkerboard: checkerboard(ctx),
         });
-        self.view_asked = view.clone();
+        self.view_asked = view.clone().map(|view| ViewAsked {
+            open: self.mirror.photo.open(),
+            view,
+        });
         self.session.send(Command::ShowView(view));
     }
 
     /// The View last asked for sent again where the theme or the screen's scale has changed
     /// its checkerboard since, while the session reports a view on, which it otherwise
     /// keeps. It is the view asked, not the one reported, which a switch not yet reported
-    /// leaves at the eye before.
+    /// leaves at the eye before, and only on the photo it was asked on: another photo
+    /// asked for ends it, the session's values still the photo left's until its own come.
     pub(crate) fn follow_checkerboard(&mut self, ctx: &egui::Context) {
         let Some(asked) = &self.view_asked else {
             return;
         };
+        if asked.open != self.mirror.photo.open() {
+            self.view_asked = None;
+            return;
+        }
+        let asked = &asked.view;
         if on(&self.mirror.values).is_none() || asked.checkerboard == checkerboard(ctx) {
             return;
         }
