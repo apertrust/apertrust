@@ -39,7 +39,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_plugin::{Format, ImageContext, ImageDesc};
+use apertrust_plugin::{Format, ImageContext, ImageDesc, Operation};
 use apertrust_tools::pick::Picked;
 use apertrust_tools::{ControlValue, Controls, Picker, PickerKind, Space};
 
@@ -144,6 +144,10 @@ struct OnTool {
     /// The weights of the tone it reads as the fourth channel there, for a `Space::Tone`
     /// picker (`ProcessingTool::tone`).
     tone: Option<[f32; 3]>,
+    /// Whether it reads where its operation would run while none of its instances does:
+    /// for a switched tool that plans none while on at its defaults
+    /// (`ProcessingTool::planned_while_on`, Levels'; decision 150).
+    unplanned: bool,
     /// What its last measurement at the operation read: [`Probing::key`].
     measured: Option<u64>,
     /// The next reading to apply, with the command that asked for it.
@@ -538,17 +542,20 @@ pub(super) fn probing(
     pickers: &mut Pickers,
     plan: &Plan,
     instances: &[Instance],
+    operations: &[&dyn Operation],
     image: &ImageContext,
     through: u64,
 ) -> Option<Probing> {
     let active = pickers.active?;
     let on = active.tool?;
     let operation = on.picker.operation;
+    let order = order_of(operations, on.unplanned);
     let planned = (plan.operations.iter()).map(|planned| (planned.id, planned.instance));
-    let op = place(planned, operation, on.instance).filter(|&op| op < plan.operations.len())?;
+    let op = place(planned, operation, on.instance, order.as_deref())
+        .filter(|&op| op < plan.operations.len())?;
     let bound =
         (instances.iter()).map(|instance| (instance.operation.manifest().id, instance.number));
-    let before = place(bound, operation, on.instance)?;
+    let before = place(bound, operation, on.instance, order.as_deref())?;
     // A one-shot pick measures for its one reading alone.
     if active.once.is_some() && on.due.is_none() {
         return None;
@@ -865,9 +872,11 @@ impl Engine {
             // picker turns on (decision 124).
             let bound = edit::instances(&edit, self.operations, &self.tools, &open.image);
             let (instance, tone) = read_at(found, declared, channel);
+            let unplanned = found.definition().switched && !found.planned_while_on();
             let numbered = (bound.instances.iter())
                 .map(|instance| (instance.operation.manifest().id, instance.number));
-            if place(numbered, declared.operation, instance).is_none() {
+            let order = order_of(self.operations, unplanned);
+            if place(numbered, declared.operation, instance, order.as_deref()).is_none() {
                 return Err(SessionError::UnknownPhotoMode);
             }
             turned = Some(Geometries::of(&bound.instances, &open.image)?);
@@ -929,6 +938,7 @@ impl Engine {
                     channel,
                     instance,
                     tone,
+                    unplanned,
                     measured: None,
                     // Its first reading is applied, darktable's forced `changed`.
                     due: Some(Due {
@@ -1378,6 +1388,7 @@ impl Engine {
             &mut self.pickers,
             pipeline.plan(),
             &bound.instances,
+            self.operations,
             &live,
             through,
         );
@@ -1945,15 +1956,19 @@ fn read_at(
 /// Where instance `number` of `operation` reads among `planned`, each an operation's id
 /// and its instance's number in the order they run: its own index where it runs, else the
 /// index of the first after it, whose input is its input at its place whether or not it
-/// runs (decision 140), past the last where none follows. `None` where no instance of the
-/// operation runs.
+/// runs (decision 140), past the last where none follows. Where no instance of the
+/// operation runs, `None`, but with `order`, the ids of every operation in the order they
+/// run ([`order_of`]), the index of the first planned operation after it in that order,
+/// past the last where none follows: its input is what the operation would read.
 pub(super) fn place<'a>(
     planned: impl Iterator<Item = (&'a str, u32)>,
     operation: &str,
     number: u32,
+    order: Option<&[&str]>,
 ) -> Option<usize> {
+    let planned: Vec<(&str, u32)> = planned.collect();
     let mut after = None;
-    for (i, (id, n)) in planned.enumerate() {
+    for (i, &(id, n)) in planned.iter().enumerate() {
         if id == operation {
             if n >= number {
                 return Some(i);
@@ -1961,7 +1976,21 @@ pub(super) fn place<'a>(
             after = Some(i + 1);
         }
     }
-    after
+    if after.is_some() {
+        return after;
+    }
+    let rank = |id: &str| order?.iter().position(|found| *found == id);
+    let at = rank(operation)?;
+    let later = planned
+        .iter()
+        .position(|&(id, _)| rank(id).is_some_and(|r| r > at));
+    Some(later.unwrap_or(planned.len()))
+}
+
+/// The order operations run in, their ids, for a picker that reads where its operation
+/// would run ([`OnTool::unplanned`]); `None` for any other, whose operation must run.
+fn order_of<'a>(operations: &[&'a dyn Operation], unplanned: bool) -> Option<Vec<&'a str>> {
+    unplanned.then(|| operations.iter().map(|op| op.manifest().id).collect())
 }
 
 /// What a reading at the operation waiting for a staging buffer passes on to the newer one
