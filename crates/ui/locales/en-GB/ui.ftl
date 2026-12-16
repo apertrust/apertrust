@@ -2328,6 +2328,18 @@ equalizer-overflows-highlights = The photo's highlights go past the +0 EV band; 
 equalizer-overflows-both = The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band; Fit zones, in Zones, fits the zones to the bands.
 zones-strip-name = { $tool }, zones' histogram
 
+## The levels graph, darktable's rgb levels; $tool is the tool's title, $tab the tab's
+
+# The graph's full name, for screen readers.
+levels-graph-name = { $tool }, { $tab }
+# The chosen handle's value at the graph's top right: its short name, then its place in
+# the range in percent to a tenth.
+levels-graph-value = { $name } { $value }%
+# What the keys do, for screen readers, with the keys spelt as printed on them.
+levels-graph-keys = Tab chooses a handle and the arrow keys move it: Shift for larger steps, Ctrl for finer ones. Double-click puts the levels back.
+# The same on a Mac, whose finer step is Option's.
+levels-graph-keys-mac = Tab chooses a handle and the arrow keys move it: Shift for larger steps, Option for finer ones. Double-click puts the levels back.
+
 ## Colour balance's graph of its three zones' weights over brightness
 
 # Its full name, what screen readers say.

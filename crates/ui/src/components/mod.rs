@@ -62,6 +62,7 @@ mod icon_button;
 mod input_hover;
 mod jobs;
 mod learn;
+mod levels_graph;
 mod line_row;
 mod marker;
 mod photo_frame;
@@ -147,6 +148,7 @@ pub use jobs::{
     RowMenu, failure_line, kind_icon,
 };
 pub use learn::{Learn, LearnGroup, LearnLink};
+pub use levels_graph::{LevelsAction, LevelsGraph};
 pub use line_row::{EndAction, EndItem, LineAction, LineReadout, LineRow, LineStart};
 pub use marker::{Marker, marker, set_marker};
 pub use photo_frame::{

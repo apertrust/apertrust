@@ -20,7 +20,8 @@
 
 use apertrust_ui::components::settings::Slider;
 use apertrust_ui::components::{
-    Curve, Equalizer, Fact, FactCut, FactList, HueCurve, SliderRow, TextField, ValueField,
+    Curve, Equalizer, Fact, FactCut, FactList, HueCurve, LevelsGraph, SliderRow, TextField,
+    ValueField,
 };
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Theme, install};
@@ -80,7 +81,7 @@ struct Case {
     show: fn(&mut egui::Ui) -> bool,
 }
 
-const CASES: [Case; 11] = [
+const CASES: [Case; 12] = [
     Case {
         role: Role::Slider,
         name: "Exposure",
@@ -116,6 +117,17 @@ const CASES: [Case; 11] = [
         show: |ui| {
             let curve = Curve::new("Curves, Luma", &POINTS).levels(0.0, 1.0);
             curve.show(ui).is_some()
+        },
+    },
+    Case {
+        role: Role::Slider,
+        name: "Luma grey",
+        key: Key::ArrowRight,
+        job: Job::Reports,
+        show: |ui| {
+            let names = ["Luma black", "Luma grey", "Luma white"];
+            let graph = LevelsGraph::new("Levels, Luma", [0.0, 0.5, 1.0], names, names);
+            graph.show(ui).is_some()
         },
     },
     Case {
