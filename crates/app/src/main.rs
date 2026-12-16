@@ -145,11 +145,11 @@ use apertrust_display::ColorSpace;
 use apertrust_engine::gpu::{self, GpuContext, SubmitGate};
 use apertrust_engine::session::library::RawThumbnails;
 use apertrust_engine::session::{
-    BatchId, CacheOptions, Command, LibraryCommand, Places, Session, StyleMode, ViewOnly,
+    BatchId, CacheOptions, Command, LibraryCommand, Places, Session, StyleMode, ViewOnly, ViewRef,
 };
 use apertrust_engine::sidecar::Reason;
 use apertrust_engine::view::Placement;
-use apertrust_plugin::{Checkerboard, WarpInterpolator};
+use apertrust_plugin::WarpInterpolator;
 use apertrust_tools::ToolDefinition;
 use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_ui::components::{
@@ -396,10 +396,10 @@ struct App {
     /// The number of the open photo the last frame saw ([`PhotoState::open`]), so a drag
     /// ends as it changes ([`let_go_on_switch`]).
     open_seen: Option<u64>,
-    /// The checkerboard the last `ShowView` that turned a view on carried
-    /// ([`App::show_view`]), sent again as the theme or the scale changes it
+    /// The view the last `ShowView` that turned one on asked for ([`App::show_view`]), sent
+    /// again as the theme or the scale changes its checkerboard
     /// ([`App::follow_checkerboard`]).
-    view_checkerboard: Option<Checkerboard>,
+    view_asked: Option<ViewRef>,
     /// The folders the app started with, which Settings › Storage shows.
     storage_folders: storage::Folders,
     /// What Settings › Storage was last handed, so it is handed again only when it changes.
@@ -1266,7 +1266,7 @@ impl App {
             cards_watched: None,
             focused: true,
             open_seen: None,
-            view_checkerboard: None,
+            view_asked: None,
             storage_folders,
             storage_shown: storage::View::default(),
             hardware,

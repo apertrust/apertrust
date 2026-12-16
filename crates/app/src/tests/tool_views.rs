@@ -17,6 +17,8 @@
 //! The View through the app's frame (decision 107, rule 6): Esc, Select's key, turns the
 //! one on off.
 
+use apertrust_engine::session::ViewRef;
+use apertrust_plugin::Checkerboard;
 use apertrust_ui::{Theme, set_theme};
 
 use super::*;
@@ -74,16 +76,30 @@ fn eye_on() -> Harness<'static, Bench> {
     harness
 }
 
-/// The checkerboards the app sent with the view on since the test last looked.
-fn checkerboards_sent(harness: &mut Harness<'_, Bench>) -> Vec<Checkerboard> {
+/// The views the app sent on since the test last looked.
+fn views_sent(harness: &mut Harness<'_, Bench>) -> Vec<ViewRef> {
     (harness.state_mut().take_commands().into_iter())
         .filter_map(|command| {
-            let Command::ShowView(Some(view)) = command else {
+            let Command::ShowView(view) = command else {
                 return None;
             };
-            Some(view.checkerboard)
+            view
         })
         .collect()
+}
+
+/// The checkerboards the app sent with the view on since the test last looked.
+fn checkerboards_sent(harness: &mut Harness<'_, Bench>) -> Vec<Checkerboard> {
+    (views_sent(harness).into_iter())
+        .map(|view| view.checkerboard)
+        .collect()
+}
+
+/// A theme whose checkerboard differs from the default's.
+fn another_checkerboard() -> Theme {
+    let mut look = Theme::default();
+    look.colors.checkerboard_light = egui::Color32::from_rgb(10, 20, 30);
+    look
 }
 
 /// A change of theme or of the screen's scale while an eye is on sends the view again
@@ -95,9 +111,7 @@ fn the_view_on_follows_the_checkerboard() {
     assert_eq!(checkerboards_sent(&mut harness), Vec::new(), "no change");
 
     let ctx = harness.ctx.clone();
-    let mut look = Theme::default();
-    look.colors.checkerboard_light = egui::Color32::from_rgb(10, 20, 30);
-    set_theme(&ctx, look);
+    set_theme(&ctx, another_checkerboard());
     harness.run();
     let after_theme = checkerboards_sent(&mut harness);
     assert_eq!(after_theme.len(), 1, "the theme's change");
@@ -126,12 +140,30 @@ fn a_checkerboard_change_after_esc_sends_no_view_on() {
     harness.key_press(Key::Escape);
     harness.run();
     let ctx = harness.ctx.clone();
-    let mut look = Theme::default();
-    look.colors.checkerboard_light = egui::Color32::from_rgb(10, 20, 30);
-    set_theme(&ctx, look);
+    set_theme(&ctx, another_checkerboard());
     harness.run();
     let views: Vec<Command> = (harness.state_mut().take_commands().into_iter())
         .filter(|command| matches!(command, Command::ShowView(_)))
         .collect();
     assert_eq!(views, vec![Command::ShowView(None)]);
+}
+
+/// An eye pressed while another is on and reported, a change of theme before the session
+/// reports the switch sends the eye pressed again, never the one the mirror still shows.
+#[test]
+fn a_checkerboard_change_before_an_eye_switch_is_reported_sends_the_new_eye() {
+    let mut harness = eye_on();
+    let ctx = harness.ctx.clone();
+    harness
+        .state_mut()
+        .at_frame_end(move |app| app.show_view("colour_balance", Some("highlights"), &ctx));
+    harness.run();
+    harness.state_mut().forget_sent();
+    let ctx = harness.ctx.clone();
+    set_theme(&ctx, another_checkerboard());
+    harness.run();
+    let views = views_sent(&mut harness);
+    let eyes: Vec<_> = views.iter().map(|view| view.view.as_str()).collect();
+    assert_eq!(eyes, ["highlights"], "the mirror still shows shadows");
+    assert_eq!(views[0].checkerboard.light, [10, 20, 30]);
 }
