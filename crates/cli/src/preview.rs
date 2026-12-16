@@ -66,9 +66,10 @@ pub struct Args {
     /// the release timed apart, at the fitted scale. The drag starts with each change at
     /// FROM, rendered untimed, an operation the edit leaves out joining the plan at its
     /// defaults. Repeat to move several together; one whose FROM is its TO holds the
-    /// parameter there. With --zoom, once, a tool's number control of the same name, such
-    /// as ashift.rotation, dragged through the session as the app's slider drags it, in
-    /// place of the exposure changes there, its release timed where it renders.
+    /// parameter there. With --zoom, once, the number control of the tool that owns the
+    /// parameter, of the parameter's name, such as Rotate and perspective's rotation for
+    /// ashift.rotation, dragged through the session as the app's slider drags it, in place
+    /// of the exposure changes there, its release timed where it renders.
     #[arg(
         long = "change",
         value_name = "OPERATION.PARAM=FROM:TO",

@@ -96,7 +96,7 @@ stateDiagram-v2
 ### Measuring
 
 - **Under `-d perf`** the engine's line for each live frame adds its latency (`Frame::latency_ms`, from the first command it answers to its publication) and its scale, a lowered one marked, so a drag in the app gives its input-to-frame latency and its frame rate.
-- **`apertrust-cli -d perf preview FILE --zoom 0.1 --changes N --change TOOL.CONTROL=FROM:TO`** drives the drag through the session at Fit (a factor below Fit's is Fit) and prints each step's latency and scale, then the release's.
+- **`apertrust-cli -d perf preview FILE --zoom 0.1 --changes N --change OPERATION.PARAM=FROM:TO`** drives the drag through the session at Fit (a factor below Fit's is Fit) and prints each step's latency and scale, then the release's.
 - **Each pull request reports,** for the colour equalizer's drag on the 7R V at 2400×1600 and #702's workload at 1424×1899, before and after: the median and 95th percentile input-to-frame latency, the frame rate (frames over the drag's time, in the app under `-d perf`), the release's final-frame latency, the scale chosen and the passes still over the budget at it. On the M4 for development, the Radeon 780M for acceptance. An Exposure drag stays at the fitted scale.
 - **Measured, the second pull request.** On the M4 (Metal), the 7R V's 61 MP raw at 2400×1600, 20 steps and the release, three runs each, before and after, a release build each in its own folder; the before runs' spread is the GPU's, the first run of each set cooler than the next two:
 
