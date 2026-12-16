@@ -8,7 +8,7 @@ It is darktable's color balance rgb in the first pass (decision 2), a darktable 
 
 It drives one operation, `colorbalancergb` ([../ports/colorbalancergb.md](../ports/colorbalancergb.md)). An unedited photo does not run it: it is planned while the tool is on, as in darktable, where color balance rgb is off until the user turns it on (decision 32). The tool owns every one of the operation's parameters; none is fixed.
 
-**Status:** built, in `crates/tools/src/processing/colour_balance.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, after RGB levels and before Colour equalizer, in [README.md](README.md)'s order (decision 38).
+**Status:** built, in `crates/tools/src/processing/colour_balance.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, after Levels and before Colour equalizer, in [README.md](README.md)'s order (decision 38).
 
 - Its rows are tests in `crates/tools/tests/colour_balance.rs`; [Results](#results) gives what they measured.
 - Its six pickers, on the four hues and the two fulcrums, are darktable's `color_picker_apply` ([The pickers](#the-pickers); decision 79's 79.10), and Fit white point is the white fulcrum's, declared one-shot ([Fit white point](#fit-white-point)).

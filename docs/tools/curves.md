@@ -4,11 +4,11 @@ Tool `curves` (decisions 135, 136 and 140), version 1. It works on layers and ha
 
 It is darktable's rgb curve in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decision 131): five tabs, Luma, RGB, Red, Green and Blue, whose curves all apply at once, so darktable's Mode choice goes ([The page](#the-page)). Its processing and stored values are darktable's, instance by instance. The wireframe's board draws it (Simple tools · 8 · Curves).
 
-It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before RGB levels and the tone mapper (decision 22), or, planned, right after the tone mapper, at working 46.2, as its Works on chooses (decision 151; [Options](#options)): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
+It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before Levels' rgb levels and the tone mapper (decision 22), or, planned, right after the tone mapper, at working 46.2, as its Works on chooses (decision 151; [Options](#options)): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
 
 **Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, an options group, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers, Point and Area, under the curve, each reading the tab shown and marking its reading on the curve, and the Input and Output readout, the histograms behind the curve, and darktable's presets, built in ([Presets](#presets)). Planned: the import of darktable's edits (decision 51).
 
-- Its tab is the Complete workspace's Adjust, after Haze removal and before RGB levels (decision 38).
+- Its tab is the Complete workspace's Adjust, after Haze removal and before Levels (decision 38).
 - A tolerance marked proposed is open.
 - Measures and test images are in [README.md](README.md).
 

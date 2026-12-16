@@ -7,7 +7,7 @@
 darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), works like this:
 
 - **Each picker declares its kinds** (`DT_COLOR_PICKER_POINT`, `_AREA` or both).
-  - Every picker that writes to the edit takes exactly one kind. White balance, Exposure, Colour calibration, Colour balance, AgX and rgb curve's create curve take an area; RGB levels takes a point.
+  - Every picker that writes to the edit takes exactly one kind. White balance, Exposure, Colour calibration, Colour balance, AgX and rgb curve's create curve take an area; Levels takes a point.
   - Every picker that takes both kinds only shows a value: the color picker utility, rgb curve's show colour, and later the colour equalizer's hue and blending's show colour.
 - **Ctrl-click switches every picker in its code.** Ctrl-click on the photo, new in 5.6, switches point and area whatever the picker declares (`darkroom.c:4017-4034`). Its manual limits it to "modules where both modes are available".
 - **A point is one pixel** (`color_picker.c:444-446`). Apertrust reads the raw stage at full resolution ([0063](0063-departures-from-darktable-and-views-below-full-scale.md)), so a point on White balance is one photosite, a single CFA colour, and its pick has no meaning.
@@ -30,7 +30,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
      - a drag from empty photo draws an area;
      - a press within 6 points of a corner resizes the area from the opposite corner;
      - it never becomes a point.
-   - **A point picker** (RGB levels' black, grey and white, Curves' Point, under its curve): a click sets the point and a drag moves it. It never becomes an area.
+   - **A point picker** (Levels' black, grey and white, Curves' Point, under its curve): a click sets the point and a drag moves it. It never becomes an area.
    - **A picker that takes both kinds** (the Colour picker; later the Colour equalizer's hue and blending's show colour):
      - a click picks a point;
      - a drag draws an area;
