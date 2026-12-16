@@ -126,7 +126,7 @@ pub trait UtilityTool {
         None
     }
 
-    /// Default settings, a built-in preset or the person's in `folder`, `item`, applied to
+    /// A built-in preset or the person's in `folder`, `item`, applied to
     /// its settings with no history step: a utility edits no photo (decision 106). Returns
     /// the name of the person's preset applied, which Update, Rename… and Delete… then act
     /// on; one that cannot be applied changes nothing.

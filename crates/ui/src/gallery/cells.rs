@@ -105,7 +105,7 @@ pub(super) fn sheet(
     .show(ui, |ui, returned| {
         let rows = &mut demo.rows;
         Section::new("Import", true)
-            .utility_reset("Default settings")
+            .utility_reset("Reset import settings")
             .reset(false)
             .utility_presets("Import presets")
             .presets(false)

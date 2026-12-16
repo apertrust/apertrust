@@ -211,7 +211,6 @@ preset-option-unavailable = Not available for this photo
 
 ## A tool's presets: the pull-down its header's presets button opens, and its dialogs
 
-presets-default = Default settings
 presets-save = Save as Preset…
 # Shown while the tool's values differ from the preset chosen last: $name is its name.
 presets-update = Update “{ $name }”
@@ -2135,6 +2134,8 @@ history-clear-style = Clear { $style }
 # An edit copied from another photo and applied, $photo that photo's file name.
 history-applied-from = Applied from { $photo }
 history-styles-applied = Styles applied
+# A step noted before the presets' pull-down lost Default settings, which sidecars still
+# hold; new steps no longer use it.
 history-default-settings = Default settings
 # The History section's options (⋯), as items, each with its tip: Compress History,
 # Truncate History, Create a Style… and Discard History…'s tip.

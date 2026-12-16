@@ -142,7 +142,6 @@ preset-option-unavailable = Недоступно для цього знімка
 
 ## A tool's presets
 
-presets-default = Типові налаштування
 presets-save = Зберегти як шаблон…
 presets-update = Оновити «{ $name }»
 presets-rename = Перейменувати…
@@ -1683,6 +1682,8 @@ history-style = Стиль { $style }
 history-clear-style = Прибрати { $style }
 history-applied-from = Застосовано з { $photo }
 history-styles-applied = Застосовані стилі
+# A step noted before the presets' pull-down lost Default settings, which sidecars still
+# hold; new steps no longer use it.
 history-default-settings = Типові налаштування
 history-options-compress = Стиснути історію
 history-options-truncate = Обрізати історію

@@ -559,11 +559,12 @@ fn closing_a_group_writes_the_groups_open() {
 }
 
 #[test]
-fn essentials_shows_its_rows_alone_and_default_settings_puts_them_back() {
+fn essentials_shows_its_rows_alone_and_its_reset_puts_them_back() {
     let mut harness = drawn(Builtin::Dark, 320.0, scene(Some(photo())));
     harness.run();
     harness.get_by_label("Metadata presets").click();
     harness.run();
+    assert!(harness.query_by_label("Default settings").is_none());
     harness.get_by_label("Essentials").click();
     harness.run();
     assert!(fact_named(&harness, "Aperture:"));
@@ -576,7 +577,9 @@ fn essentials_shows_its_rows_alone_and_default_settings_puts_them_back() {
         essentials.accesskit_node().toggled(),
         Some(egui::accesskit::Toggled::True)
     );
-    harness.get_by_label("Default settings").click();
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, RESET).click();
     harness.run();
     assert_eq!(*harness.state().tool.view(), View::default());
     assert!(fact_named(&harness, "Folder:"));
@@ -590,23 +593,6 @@ fn reset_disabled(harness: &Harness<'_, Scene>) -> bool {
         .get_by_role_and_label(Role::Button, RESET)
         .accesskit_node()
         .is_disabled()
-}
-
-/// ↺ puts the default view back, as the preset of no settings gave it.
-#[test]
-fn its_reset_puts_the_default_view_back() {
-    let mut harness = drawn(Builtin::Dark, 320.0, scene(Some(photo())));
-    harness.run();
-    harness.get_by_label("Metadata presets").click();
-    harness.run();
-    harness.get_by_label("Essentials").click();
-    harness.run();
-    assert_ne!(*harness.state().tool.view(), View::default());
-    assert!(!fact_named(&harness, "Folder:"));
-    harness.get_by_role_and_label(Role::Button, RESET).click();
-    harness.run();
-    assert_eq!(*harness.state().tool.view(), View::default());
-    assert!(fact_named(&harness, "Folder:"));
 }
 
 /// ↺ rests while the view is the default one, and wakes once a preset changes it.

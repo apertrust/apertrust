@@ -81,12 +81,10 @@ fn the_pull_down_lists_no_group_first_then_each_group_built_in_then_own() {
         own("Portraits | Warm", true),
         own("Family | Soft", false),
     ];
-    let entries = pull_down(false, [builtins, own], &menu, &words);
+    let entries = pull_down([builtins, own], &menu, &words);
     assert_eq!(
         shape(&entries),
         [
-            "Default settings",
-            "-",
             "Plain built-in",
             "# Family",
             " Soft",
@@ -131,7 +129,6 @@ fn update_names_a_grouped_preset_whole() {
         alerts: true,
     };
     let entries = pull_down(
-        false,
         [Vec::new(), vec![own("Portraits | Warm", false)]],
         &menu,
         &words,
@@ -201,7 +198,7 @@ fn a_heading_takes_no_click_and_no_focus() {
             .accesskit_node()
             .is_focused()
     );
-    // The keys start on Default settings and pass over the heading, each step on an item.
+    // The keys start on the first item and pass over the heading, each step on an item.
     let mut focused = Vec::new();
     for _ in 0..3 {
         harness.key_press(egui::Key::ArrowDown);
@@ -215,11 +212,7 @@ fn a_heading_takes_no_click_and_no_focus() {
     }
     assert_eq!(
         focused,
-        [
-            ["Magic Lantern defaults"],
-            ["Night street"],
-            ["Portraits, Cool"]
-        ]
+        [["Night street"], ["Portraits, Cool"], ["Portraits, Warm"]]
     );
     let heading = harness.get_by_role_and_label(Role::Heading, "Portraits");
     assert!(!heading.accesskit_node().is_focused());

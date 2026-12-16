@@ -453,10 +453,7 @@ fn a_utility_s_presets_menu_opens_and_reports_the_item_chosen() {
                     .utility_presets("Export presets")
                     .presets(true)
                     .presets_menu(|| {
-                        vec![
-                            Item::new("preset-default", "Default settings").into(),
-                            Item::new("preset-builtin:for-sharing", "For sharing").into(),
-                        ]
+                        vec![Item::new("preset-builtin:for-sharing", "For sharing").into()]
                     })
                     .options(false)
                     .show(ui, |_| {});

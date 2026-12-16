@@ -24,7 +24,8 @@
 //! - **Its view** ([`View`]), which rows show and which groups are open, is three settings,
 //!   `metadata.shown`, `metadata.hidden` and `metadata.open`, kept against the
 //!   declaration; ＋ shows or hides one row, and its presets, the built-in three and the
-//!   person's, hold the view and nothing else.
+//!   person's, hold the view and nothing else. Its ↺ puts the default view back, keeping
+//!   what `--conf` gives, and rests while it is the one shown.
 //! - **Its ⋯** holds Copy Information, Copy Coordinates and Clear Metadata Fields…, its own
 //!   items until decision 98's generated actions; the last asks first (`alerts.rs`), then
 //!   clears every field of the IPTC groups but Notes on the photos described, one batch.
@@ -347,18 +348,17 @@ impl Metadata {
 
     /// Applies a Metadata preset whose settings are `settings` (decision 106), with no
     /// history step: the view it gives over the defaults, but the settings `--conf` gives,
-    /// which keep theirs. Default settings is the preset of none.
+    /// which keep theirs. The preset of none is the default view, which ↺ puts back.
     pub fn apply(&mut self, settings: &Settings) {
         self.view = self.kept(View::from_settings(settings));
     }
 
-    /// Default settings, a built-in preset or the person's in `folder`, `item`, applied
+    /// A built-in preset or the person's in `folder`, `item`, applied
     /// ([`Self::apply`]); the name of the person's preset applied, which Update, Rename… and
     /// Delete… then act on. One that cannot be applied changes nothing, with a warning under
     /// `-d settings`.
     pub fn apply_item(&mut self, folder: &Path, item: &PresetItem) -> Option<String> {
         let (settings, own) = match item {
-            PresetItem::Default => (Some(Vec::new()), None),
             PresetItem::Builtin(id) => {
                 let builtins = presets::builtins(ID).into_iter();
                 let found = builtins.into_iter().find(|(own, _)| own == id);
@@ -1575,8 +1575,8 @@ impl UtilityTool for Metadata {
         }
     }
 
-    /// Its presets' pull-down ([`presets::pull_down`]): Default settings, then Essentials,
-    /// Everything and IPTC for agencies, then the person's, ✓ on each whose view this is.
+    /// Its presets' pull-down ([`presets::pull_down`]): Essentials, Everything and IPTC for
+    /// agencies, then the person's, ✓ on each whose view this is.
     fn presets(&self, menu: &Menu) -> Option<crate::tool_panel::utility::Presets> {
         let (menu, view, given) = (menu.clone(), self.view.clone(), self.given.clone());
         let builtins = self.builtins.clone();
@@ -1600,8 +1600,7 @@ impl UtilityTool for Metadata {
                     name: preset.name,
                 })
                 .collect();
-            let at_defaults = holds(View::default());
-            presets::pull_down(at_defaults, [builtins, own], &menu, words)
+            presets::pull_down([builtins, own], &menu, words)
         }))
     }
 }

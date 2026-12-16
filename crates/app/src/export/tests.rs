@@ -2578,7 +2578,7 @@ fn save(folder: &Path, export: &Export, name: &str) -> PathBuf {
 }
 
 #[test]
-fn the_pull_down_lists_default_settings_the_two_built_in_then_the_person_s() {
+fn the_pull_down_lists_the_two_built_in_then_the_person_s() {
     let folder = presets_folder("list");
     let mut export = home(Values::default());
     let full =
@@ -2586,7 +2586,6 @@ fn the_pull_down_lists_default_settings_the_two_built_in_then_the_person_s() {
     assert_eq!(
         listed(&export, &folder, None),
         [
-            full("Default settings", Some(true), true),
             full("For sharing", Some(false), true),
             full("Full size JPEG", Some(false), true),
             full("Save as Preset…", None, true),
@@ -2601,7 +2600,6 @@ fn the_pull_down_lists_default_settings_the_two_built_in_then_the_person_s() {
     assert_eq!(
         texts,
         [
-            "Default settings",
             "For sharing",
             "Full size JPEG",
             "Web",
@@ -2611,11 +2609,11 @@ fn the_pull_down_lists_default_settings_the_two_built_in_then_the_person_s() {
         ]
     );
     // ✓ on each the settings match: the built-in and the preset saved from it.
-    let checked: Vec<bool> = items[..4]
+    let checked: Vec<bool> = items[..3]
         .iter()
         .map(|(_, c, _)| *c == Some(true))
         .collect();
-    assert_eq!(checked, [false, false, true, true]);
+    assert_eq!(checked, [false, true, true]);
     let _ = std::fs::remove_dir_all(&folder);
 }
 
@@ -2755,9 +2753,9 @@ fn save_update_rename_and_delete_a_person_s_preset() {
     presets::delete_settings(&folder, ID, "Forum").unwrap();
     export.set_presets(presets::read_settings(&folder, ID));
     assert_eq!(export.preset_name(&words), "Custom");
-    // A new preset may not take a built-in's name as shown, nor Default settings'.
+    // A new preset may not take a built-in's name as shown.
     let taken = presets::taken_settings(&folder, ID, &words);
-    assert_eq!(taken, ["For sharing", "Full size JPEG", "Default settings"]);
+    assert_eq!(taken, ["For sharing", "Full size JPEG"]);
     let _ = std::fs::remove_dir_all(&folder);
 }
 

@@ -23,15 +23,14 @@ use std::path::Path;
 
 use eframe::egui;
 
-use crate::mirror::pending::Pending;
 use crate::{App, alerts, dialog_host, presets, tool_panel};
 
 impl App {
     /// What an item of `tool`'s presets does (decision 106; `presets.rs`): for a processing
-    /// tool, Default settings and a preset applied as one history step each; for a utility
-    /// the app holds whose presets are of its settings, as Export's and the Metadata tool's,
-    /// Default settings, a built-in preset and the person's applied to its settings with no
-    /// history step ([`App::utility_preset`]); for both, Save as Preset… and Rename… their
+    /// tool, a preset applied as one history step; for a utility the app holds whose
+    /// presets are of its settings, as Export's and the Metadata tool's, a built-in preset
+    /// or the person's applied to its settings with no history step
+    /// ([`App::utility_preset`]); for both, Save as Preset… and Rename… their
     /// dialog, Update and Delete their alert first. A preset that has gone or is parked by
     /// the time it is chosen is not applied.
     pub(crate) fn preset(&mut self, tool: &'static str, item: presets::Item, ctx: &egui::Context) {
@@ -49,7 +48,7 @@ impl App {
                 presets::Item::Update(_) | presets::Item::Delete(_) => {
                     self.ask_preset(tool, item, ctx);
                 }
-                presets::Item::Default | presets::Item::Builtin(_) | presets::Item::Apply(_) => {
+                presets::Item::Builtin(_) | presets::Item::Apply(_) => {
                     self.utility_preset(&folder, tool, &item);
                 }
             }
@@ -66,10 +65,6 @@ impl App {
             .iter()
             .find(|state| state.tool == tool);
         match item {
-            presets::Item::Default => {
-                let number = self.send_edit(presets::default_settings(tool), ctx);
-                self.pend(number, Pending::ResetTool { tool });
-            }
             presets::Item::Apply(name) => match presets::find(&folder, found, &name) {
                 Some(presets::Listed {
                     values: Ok(values), ..
@@ -136,8 +131,8 @@ impl App {
         }
     }
 
-    /// Default settings, a built-in preset or the person's in `folder`, `item`, applied to
-    /// the settings of `tool`, a utility the app holds ([`UtilityTool::apply_preset`]), kept
+    /// A built-in preset or the person's in `folder`, `item`, applied to the settings of
+    /// `tool`, a utility the app holds ([`UtilityTool::apply_preset`]), kept
     /// by the shell as a row's change is, with no history step: a utility edits no photo
     /// (decision 106). The person's preset applied is then the one Update, Rename… and
     /// Delete… act on.

@@ -142,7 +142,6 @@ preset-option-unavailable = Niedostępne dla tego zdjęcia
 
 ## A tool's presets
 
-presets-default = Ustawienia domyślne
 presets-save = Zapisz jako preset…
 presets-update = Zaktualizuj „{ $name }”
 presets-rename = Zmień nazwę…
@@ -1688,6 +1687,8 @@ history-style = Styl { $style }
 history-clear-style = Usuń { $style }
 history-applied-from = Zastosowano z { $photo }
 history-styles-applied = Zastosowane style
+# A step noted before the presets' pull-down lost Default settings, which sidecars still
+# hold; new steps no longer use it.
 history-default-settings = Ustawienia domyślne
 history-options-compress = Kompresuj historię
 history-options-truncate = Przytnij historię

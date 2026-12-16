@@ -144,14 +144,14 @@ fn opened(harness: &mut Harness<'_, Panel>) {
     harness.run();
 }
 
-/// With no files, the pull-down holds Default settings and Exposure's built-in preset.
+/// With no files, the pull-down holds Exposure's built-in preset and Save as Preset…, and
+/// no Default settings: the header's ↺ is the way back to the defaults.
 #[test]
-fn the_button_opens_default_settings_and_the_built_ins_with_no_files() {
+fn the_button_opens_the_built_ins_and_save_with_no_files() {
     let folder = scratch("none");
     let mut harness = panel(Builtin::Dark, &folder, untouched());
     opened(&mut harness);
-    let default = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Default settings");
-    assert_eq!(default.accesskit_node().toggled(), Some(Toggled::True));
+    assert!(harness.query_by_label("Default settings").is_none());
     let builtin = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Magic Lantern defaults");
     assert_eq!(builtin.accesskit_node().toggled(), Some(Toggled::False));
     harness.get_by_role_and_label(Role::MenuItem, "Save as Preset…");
@@ -164,14 +164,14 @@ fn the_button_opens_default_settings_and_the_built_ins_with_no_files() {
     let button = harness.get_by_role_and_label(Role::Button, "Exposure presets");
     assert_eq!(button.accesskit_node().data().is_expanded(), Some(true));
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "Default settings")
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Magic Lantern defaults")
         .click();
     harness.run();
     assert_eq!(
         harness.state().changes,
         [Change::Preset {
             tool: "exposure",
-            item: Item::Default
+            item: Item::Builtin("magic-lantern-defaults".to_owned())
         }]
     );
     let _ = fs::remove_dir_all(&folder);
@@ -198,7 +198,7 @@ fn save_as_preset_writes_the_tool_s_values() {
     let folder = scratch("save");
     let words = Translator::new(Locale::EnGb);
     let taken = taken(&folder, &Exposure, &words);
-    assert_eq!(taken, ["Magic Lantern defaults", "Default settings"]);
+    assert_eq!(taken, ["Magic Lantern defaults"]);
     let name = free_name("Exposure", 1, &taken, &words);
     assert_eq!(name, "Exposure 1");
     let dialog = NameDialog::save("exposure", "Exposure".to_owned(), taken, name);
@@ -246,7 +246,7 @@ fn save_as_preset_writes_the_tool_s_values() {
 
 #[test]
 fn a_name_taken_or_empty_disables_save_and_says_why() {
-    let taken = vec!["Bright".to_owned(), "Default settings".to_owned()];
+    let taken = vec!["Bright".to_owned()];
     let dialog = NameDialog::save(
         "exposure",
         "Exposure".to_owned(),
@@ -283,7 +283,6 @@ fn a_preset_is_checked_until_a_slider_moves_and_update_shows() {
     let held = items(&folder, &exposed(1.2), Some("Bright"));
     assert_eq!(checked(&held, "Bright"), Some(true));
     assert_eq!(checked(&held, "Dim"), Some(false));
-    assert_eq!(checked(&held, "Default settings"), Some(false));
     assert!(held.iter().all(|item| !item.0.starts_with("Update")));
     // A slider moved: no ✓, and Update for the preset chosen last.
     let moved = items(&folder, &exposed(0.5), Some("Bright"));
@@ -292,7 +291,6 @@ fn a_preset_is_checked_until_a_slider_moves_and_update_shows() {
     assert_eq!(
         words,
         [
-            "Default settings",
             "Magic Lantern defaults",
             "Bright",
             "Dim",
@@ -455,7 +453,7 @@ fn a_switched_tool_s_preset_matches_only_while_it_is_on() {
 #[test]
 fn an_item_s_id_reads_back() {
     for item in [
-        Item::Default,
+        Item::Builtin("lomo".to_owned()),
         Item::Apply("Bright: interiors".to_owned()),
         Item::Save,
         Item::Update("a".to_owned()),
@@ -465,6 +463,25 @@ fn an_item_s_id_reads_back() {
         assert_eq!(Item::of(&item.id()), Some(item));
     }
     assert_eq!(Item::of("reset"), None);
+    // Default settings is no item any more: the header's ↺ resets.
+    assert_eq!(Item::of("preset-default"), None);
+}
+
+/// A tool with no built-in presets and no files of the person's has Save as Preset… first
+/// in its pull-down, with no line before it.
+#[test]
+fn with_no_built_ins_and_no_files_the_pull_down_opens_with_save_as_preset() {
+    let words = Translator::new(Locale::EnGb);
+    let menu = Menu {
+        folder: scratch("empty"),
+        chosen: None,
+        alerts: true,
+    };
+    let entries = pull_down([Vec::new(), Vec::new()], &menu, &words);
+    match entries.first() {
+        Some(MenuEntry::Item(item)) => assert_eq!(Item::of(&item.id), Some(Item::Save)),
+        other => panic!("Save as Preset… first, got {other:?}"),
+    }
 }
 
 /// Through a real session: a preset applied is one step, noted with its name, and Undo
