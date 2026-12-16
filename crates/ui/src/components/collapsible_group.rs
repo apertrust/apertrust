@@ -38,7 +38,7 @@
 //!   disabled, as a tab with no rows is ([`CollapsibleGroup::disabled`]): its title and
 //!   chevron dimmed, closed whatever the caller keeps, its tooltip saying it is to come,
 //!   reporting no toggle, and to screen readers a disabled button.
-//! - An options group, a tool's own settings (decision 100), is marked with Lucide's cog
+//! - An options group, a tool's own settings (decision 100), carries a mark
 //!   before its title ([`CollapsibleGroup::options`]): at the header's icon buttons' size,
 //!   3 points from it, in the title's colour, part of the row, so a press on it opens or
 //!   closes the group as a press on the title does. To screen readers the button is named
@@ -79,8 +79,8 @@ use crate::{Icon, theme, translator};
 /// The dot after the title of a closed group with controls set.
 const DOT_RADIUS: f32 = 2.5;
 
-/// The space between an options group's cog and its title.
-const COG_GAP: f32 = 3.0;
+/// The space between an options group's mark and its title.
+const MARK_GAP: f32 = 3.0;
 
 pub struct CollapsibleGroup<'a> {
     title: &'a str,
@@ -95,7 +95,7 @@ pub struct CollapsibleGroup<'a> {
     warning: Option<(&'a str, Vec<Entry>)>,
     /// What it says after its title while closed.
     summary: Option<&'a str>,
-    /// Whether it is an options group, marked with a cog.
+    /// Whether it is an options group, which draws a mark before its title.
     options: bool,
     /// The buttons at the header's right end.
     ends: Vec<EndItem<'a>>,
@@ -139,7 +139,7 @@ impl<'a> CollapsibleGroup<'a> {
         self
     }
 
-    /// Marks the group as an options group when `on` (decision 100): the cog before its
+    /// Marks the group as an options group when `on` (decision 100): the mark before its
     /// title, "options" said after its name and "Options:" before its tooltip. Nothing else
     /// of the row changes.
     pub fn options(mut self, on: bool) -> Self {
@@ -275,17 +275,17 @@ impl<'a> CollapsibleGroup<'a> {
             let end = places.limit;
             let dot = !open && self.set > 0;
             let dot_room = if dot { 2.0 * DOT_RADIUS + gap } else { 0.0 };
-            // An options group's cog, at its icon's size, then 3 points.
-            let cog = self.options.then(|| Icon::Cog.size());
-            let start = row.left() + cog.map_or(0.0, |side| side + COG_GAP);
+            // An options group's mark, at its icon's size, then 3 points.
+            let mark = self.options.then(|| Icon::OptionsGroup.size());
+            let start = row.left() + mark.map_or(0.0, |side| side + MARK_GAP);
             // The title takes what the shortest hairline, the dot and the gaps leave.
             let room = end - gap - t.spacing.l - gap - dot_room - start;
             let galley = painter.layout_job(group_label_text(&t, title, room.max(0.0), colour));
             let mut x = start + galley.size().x + gap;
-            if let Some(side) = cog {
+            if let Some(side) = mark {
                 let at =
                     Rect::from_center_size(pos2(row.left() + side / 2.0, middle), vec2(side, side));
-                Icon::Cog.paint(painter, at, colour);
+                Icon::OptionsGroup.paint(painter, at, colour);
             }
             painter.galley(pos2(start, middle - galley.size().y / 2.0), galley, colour);
             if dot {

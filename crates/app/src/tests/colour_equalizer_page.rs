@@ -50,9 +50,9 @@ fn curve_smoothing_shows_on_the_hue_tab_only() {
 }
 
 /// Its Options group is an options group (decision 100): closed at first, named "Options,
-/// options" to a screen reader, its title after a cog, and a press on the cog opens it.
+/// options" to a screen reader, its title after its mark, and a press on the mark opens it.
 #[test]
-fn its_options_group_is_marked_with_a_cog_and_a_press_on_it_opens_the_group() {
+fn its_options_group_is_marked_and_a_press_on_it_opens_the_group() {
     let mut harness = opened("Hue");
     let row = harness
         .get_by_role_and_label(Role::Button, "Options, options")
@@ -62,8 +62,8 @@ fn its_options_group_is_marked_with_a_cog_and_a_press_on_it_opens_the_group() {
             .query_by_role_and_label(Role::Slider, "White point")
             .is_none()
     );
-    // The title starts after the cog, where a plain collapsible group's would start at
-    // the row's start; the cog's size and its 3 points are the `options-groups` snapshot's
+    // The title starts after the mark, where a plain collapsible group's would start at
+    // the row's start; the mark's size and its 3 points are the `options-groups` snapshot's
     // (`crates/ui/tests/components.rs`).
     let title = harness
         .output()

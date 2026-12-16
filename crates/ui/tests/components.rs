@@ -3896,22 +3896,22 @@ fn options_groups(locale: Locale) -> Harness<'static, Options> {
         )
 }
 
-/// An options group's header, closed and open, with a control set and none: the cog before
+/// An options group's header, closed and open, with a control set and none: the mark before
 /// the title, in the title's colour, then the dot while closed.
 #[test]
-fn an_options_group_s_header_is_marked_with_a_cog() {
+fn an_options_group_s_header_is_marked() {
     let mut harness = options_groups(Locale::EnGb);
     harness.state_mut().open = [false, false, true, true];
     harness.run();
     harness.snapshot("options-groups");
 }
 
-/// The cog is the title's own: at its icon's 14 points, 3 points before the title, which
-/// moves by them from where a plain collapsible group's starts; a press on the cog opens
+/// The mark is the title's own: at its icon's 14 points, 3 points before the title, which
+/// moves by them from where a plain collapsible group's starts; a press on the mark opens
 /// the group as one on the title does, and a second closes it.
 #[test]
-fn a_press_on_an_options_group_s_cog_opens_it_and_the_title_starts_after_it() {
-    let cap = Icon::Cog.size();
+fn a_press_on_an_options_group_s_mark_opens_it_and_the_title_starts_after_it() {
+    let cap = Icon::OptionsGroup.size();
     let mut harness = options_groups(Locale::EnGb);
     harness.run();
     let row = harness

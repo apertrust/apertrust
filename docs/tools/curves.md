@@ -59,7 +59,7 @@ It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve
 
 ### Options
 
-An options group (decision 100), closed, marked with a cog and last under the pickers on every tab, two rows. It keeps the title Options, which is Apertrust's own, darktable's rgb curve having no such section:
+An options group (decision 100), closed and last under the pickers on every tab, two rows. It keeps the title Options, which is Apertrust's own, darktable's rgb curve having no such section:
 
 | Curves | darktable | Default | Belongs to |
 | --- | --- | --- | --- |
