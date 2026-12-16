@@ -37,15 +37,15 @@ const CHEVRON: &str = "Overlays options";
 
 /// What the bar is drawn from, and what it reported.
 struct Bench {
-    /// Guides, the highlight clipping warning and the shadow one.
-    on: [bool; 3],
+    /// Guides, the highlight clipping warning, the shadow one and the out of gamut one.
+    on: [bool; 4],
     /// Whether a photo is live.
     enabled: bool,
     reported: Vec<ViewerBarAction>,
 }
 
 impl Bench {
-    fn new(on: [bool; 3]) -> Self {
+    fn new(on: [bool; 4]) -> Self {
         Bench {
             on,
             enabled: true,
@@ -132,11 +132,12 @@ fn lines(harness: &Harness<'_, Bench>) -> Vec<(String, Role, Option<Toggled>)> {
 #[test]
 fn the_face_is_pressed_while_any_overlay_shows() {
     for (on, pressed) in [
-        ([false; 3], Toggled::False),
-        ([true, false, false], Toggled::True),
-        ([false, true, false], Toggled::True),
-        ([false, false, true], Toggled::True),
-        ([true; 3], Toggled::True),
+        ([false; 4], Toggled::False),
+        ([true, false, false, false], Toggled::True),
+        ([false, true, false, false], Toggled::True),
+        ([false, false, true, false], Toggled::True),
+        ([false, false, false, true], Toggled::True),
+        ([true; 4], Toggled::True),
     ] {
         let mut harness = standard(Bench::new(on));
         harness.run();
@@ -158,7 +159,7 @@ fn the_face_is_pressed_while_any_overlay_shows() {
 /// A press on the face reports `Overlays` and opens no list.
 #[test]
 fn the_face_reports_its_click_and_opens_no_list() {
-    let mut harness = standard(Bench::new([true, false, false]));
+    let mut harness = standard(Bench::new([true, false, false, false]));
     harness.run();
     harness.get_by_role_and_label(Role::Button, FACE).click();
     harness.run();
@@ -167,16 +168,17 @@ fn the_face_reports_its_click_and_opens_no_list() {
 }
 
 /// The list holds each overlay as a checked item, its parts under it: Guides with its type
-/// and flip, a line, Clipping warnings, checked while both warnings are on, with
-/// Highlights and Shadows, each checked while its own is.
+/// and flip, a line, Clipping warnings, checked while all three warnings are on, with
+/// Highlights, Shadows and Out of gamut, each checked while its own is.
 #[test]
 fn the_list_holds_each_overlay_with_its_parts_under_it() {
     let check = |on: bool| Some(if on { Toggled::True } else { Toggled::False });
     for on in [
-        [false; 3],
-        [true, true, false],
-        [false, false, true],
-        [true; 3],
+        [false; 4],
+        [true, true, true, false],
+        [false, false, true, true],
+        [false, true, true, true],
+        [true; 4],
     ] {
         let mut harness = standard(Bench::new(on));
         harness.run();
@@ -184,7 +186,7 @@ fn the_list_holds_each_overlay_with_its_parts_under_it() {
         assert!(list_open(&harness), "{on:?}");
         let expanded = harness.get_by_role_and_label(Role::Button, CHEVRON);
         assert_eq!(expanded.accesskit_node().data().is_expanded(), Some(true));
-        let both = on[1] && on[2];
+        let all = on[1] && on[2] && on[3];
         assert_eq!(
             lines(&harness),
             [
@@ -194,7 +196,7 @@ fn the_list_holds_each_overlay_with_its_parts_under_it() {
                 (
                     "Clipping warnings".to_owned(),
                     Role::MenuItemCheckBox,
-                    check(both)
+                    check(all)
                 ),
                 (
                     "Highlights".to_owned(),
@@ -202,6 +204,11 @@ fn the_list_holds_each_overlay_with_its_parts_under_it() {
                     check(on[1])
                 ),
                 ("Shadows".to_owned(), Role::MenuItemCheckBox, check(on[2])),
+                (
+                    "Out of gamut".to_owned(),
+                    Role::MenuItemCheckBox,
+                    check(on[3])
+                ),
             ],
             "{on:?}"
         );
@@ -216,6 +223,7 @@ fn the_list_holds_each_overlay_with_its_parts_under_it() {
         assert_eq!(keys("Guides").as_deref(), Some("G"), "{on:?}");
         assert_eq!(keys("Clipping warnings").as_deref(), Some("J"), "{on:?}");
         assert_eq!(keys("Highlights"), None, "{on:?}");
+        assert_eq!(keys("Out of gamut"), None, "{on:?}");
     }
 }
 
@@ -227,8 +235,9 @@ fn a_choice_reports_the_item_s_id() {
         ("Clipping warnings", "clipping"),
         ("Highlights", "clipping-highlights"),
         ("Shadows", "clipping-shadows"),
+        ("Out of gamut", "clipping-gamut"),
     ] {
-        let mut harness = standard(Bench::new([false; 3]));
+        let mut harness = standard(Bench::new([false; 4]));
         harness.run();
         open_list(&mut harness);
         harness
@@ -266,7 +275,7 @@ fn type_and_flip_open_their_choices() {
             "guides-flip-both",
         ),
     ] {
-        let mut harness = standard(Bench::new([true, false, false]));
+        let mut harness = standard(Bench::new([true, false, false, false]));
         harness.run();
         open_list(&mut harness);
         harness.get_by_role_and_label(Role::MenuItem, line).click();
@@ -345,7 +354,7 @@ fn the_parts_are_indented_one_level() {
 #[test]
 fn the_list_opens_from_the_keyboard() {
     for key in [Key::ArrowDown, Key::Enter, Key::Space] {
-        let mut harness = standard(Bench::new([false; 3]));
+        let mut harness = standard(Bench::new([false; 4]));
         harness.run();
         harness
             .get_by_role_and_label(Role::Button, "Proof margin")
@@ -373,7 +382,7 @@ fn the_list_opens_from_the_keyboard() {
 fn the_split_button_has_the_toolbar_list_s_measures() {
     for (mode, side, chevron) in [(Mode::Standard, 28.0, 11.0), (Mode::Touch, 44.0, 44.0)] {
         let mut harness = bar(
-            Bench::new([false; 3]),
+            Bench::new([false; 4]),
             Builtin::Dark,
             mode,
             600.0,
@@ -401,7 +410,7 @@ fn the_split_button_has_the_toolbar_list_s_measures() {
 /// closes a popup.
 #[test]
 fn a_press_on_the_face_closes_the_list_and_runs_the_face() {
-    let mut harness = standard(Bench::new([true, false, false]));
+    let mut harness = standard(Bench::new([true, false, false, false]));
     harness.run();
     open_list(&mut harness);
     assert!(list_open(&harness));
@@ -420,7 +429,7 @@ fn a_press_on_the_face_closes_the_list_and_runs_the_face() {
 fn both_are_disabled_until_a_photo_is_live() {
     let mut harness = standard(Bench {
         enabled: false,
-        ..Bench::new([false; 3])
+        ..Bench::new([false; 4])
     });
     harness.run();
     for name in [FACE, CHEVRON] {
@@ -436,7 +445,7 @@ fn both_are_disabled_until_a_photo_is_live() {
 /// With a photo live, the list left open as the button is disabled closes.
 #[test]
 fn a_list_open_as_the_button_is_disabled_closes() {
-    let mut harness = standard(Bench::new([true, false, false]));
+    let mut harness = standard(Bench::new([true, false, false, false]));
     harness.run();
     open_list(&mut harness);
     assert!(list_open(&harness));
@@ -449,7 +458,7 @@ fn a_list_open_as_the_button_is_disabled_closes() {
 #[test]
 fn a_control_click_on_the_chevron_opens_the_list_on_the_mac() {
     let mut harness = bar(
-        Bench::new([false; 3]),
+        Bench::new([false; 4]),
         Builtin::Dark,
         Mode::Standard,
         600.0,
@@ -475,11 +484,11 @@ fn a_control_click_on_the_chevron_opens_the_list_on_the_mac() {
 fn the_face_off_and_disabled_are_photographed() {
     let mut results = SnapshotResults::new();
     for (bench, state) in [
-        (Bench::new([false; 3]), "off"),
+        (Bench::new([false; 4]), "off"),
         (
             Bench {
                 enabled: false,
-                ..Bench::new([false; 3])
+                ..Bench::new([false; 4])
             },
             "disabled",
         ),
@@ -507,7 +516,7 @@ fn the_button_and_its_list_are_photographed() {
     let mut results = SnapshotResults::new();
     for (which, theme) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
         let mut harness = bar(
-            Bench::new([true, true, false]),
+            Bench::new([true, true, false, false]),
             which,
             Mode::Standard,
             420.0,

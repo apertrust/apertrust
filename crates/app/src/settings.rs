@@ -119,7 +119,7 @@
 //! closed, the others starting closed (decision 29). A tool's tabs shown as a graph, not
 //! as sliders, are kept by the tool's id, only those the user chose (decision 137). The scopes' view is kept by part:
 //! the graph, the scale (`linear` or `logarithmic`), the channels shown and whether each
-//! clipping overlay is on, each once the user changes it. So is the Browser's: the
+//! clipping overlay, out of gamut's too, is on, each once the user changes it. So is the Browser's: the
 //! sort's key and direction, the thumbnails' size, where it is, whether it is shown, the
 //! rows it shows at the bottom and the columns at a side, each a whole number, whether the
 //! thumbnails show their captions and whether each fills its square (`docs/gui.md`, The
@@ -500,6 +500,7 @@ impl Default for Settings {
                 channels: Channel::ALL.map(|channel| channels.contains(&channel)),
                 shadow_clipping: SCOPES_SHADOW_CLIPPING.default(),
                 highlight_clipping: SCOPES_HIGHLIGHT_CLIPPING.default(),
+                gamut_clipping: SCOPES_GAMUT_CLIPPING.default(),
             },
             browser: BrowserSettings::default(),
             keys: BTreeMap::new(),
@@ -585,6 +586,7 @@ impl Settings {
                 channels: Channel::ALL.map(|channel| shown.contains(&channel)),
                 shadow_clipping: store.get(&SCOPES_SHADOW_CLIPPING),
                 highlight_clipping: store.get(&SCOPES_HIGHLIGHT_CLIPPING),
+                gamut_clipping: store.get(&SCOPES_GAMUT_CLIPPING),
             },
             browser: BrowserSettings {
                 sort: Sort {
@@ -795,6 +797,9 @@ impl Settings {
         }
         if view.highlight_clipping != before.highlight_clipping {
             store.set(&SCOPES_HIGHLIGHT_CLIPPING, view.highlight_clipping);
+        }
+        if view.gamut_clipping != before.gamut_clipping {
+            store.set(&SCOPES_GAMUT_CLIPPING, view.gamut_clipping);
         }
         let (browser, before) = (s.browser, was.browser);
         if browser.sort.key != before.sort.key {

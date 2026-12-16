@@ -58,7 +58,7 @@ fn the_view_matches_the_shader_s_layout() {
             ("convert", std::mem::offset_of!(View, convert) as u32),
             ("highlights", std::mem::offset_of!(View, highlights) as u32),
             ("shadows", std::mem::offset_of!(View, shadows) as u32),
-            ("padding", std::mem::offset_of!(View, padding) as u32),
+            ("gamut", std::mem::offset_of!(View, gamut) as u32),
             (
                 "highlight_colour",
                 std::mem::offset_of!(View, highlight_colour) as u32
@@ -66,6 +66,10 @@ fn the_view_matches_the_shader_s_layout() {
             (
                 "shadow_colour",
                 std::mem::offset_of!(View, shadow_colour) as u32
+            ),
+            (
+                "gamut_colour",
+                std::mem::offset_of!(View, gamut_colour) as u32
             ),
         ]
     );
@@ -471,7 +475,7 @@ fn clipping(view: ScopeView) -> Clipping {
     Clipping::of(view, &theme.colors, true)
 }
 
-/// A view with both overlays on.
+/// A view with the highlight and shadow overlays on, out of gamut's off.
 fn both_on() -> ScopeView {
     ScopeView {
         shadow_clipping: true,
@@ -624,12 +628,117 @@ fn the_scaled_paths_mark_each_frame_pixel_before_mixing() {
     }
 }
 
+/// A view with all three overlays on.
+fn all_on() -> ScopeView {
+    ScopeView {
+        gamut_clipping: true,
+        ..both_on()
+    }
+}
+
+/// What a frame pixel is, the one thing at most it can be (`viewport.wgsl`, `clip_class`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mark {
+    Nothing,
+    Highlight,
+    Shadow,
+    Gamut,
+}
+
+/// Frame pixels, each a colour in the output profile, whether colorout marked it outside the
+/// profile's gamut, and the one thing it is. Through sRGB, whose curve clips a channel below
+/// 0 to 0: inside, at exactly 0 inside, above 1 on one, two and three channels, at exactly
+/// 1, a channel clipped as well as above 1, all three clipped, and one or two clipped, the
+/// colours out of gamut. Through a linear profile, which keeps them below 0: one below 0 as
+/// well as above 1, all three below 0, and one or two below 0. No channel falls on a half
+/// 8-bit step, which a GPU may round either way.
+const GAMUT_TABLE: [([f32; 3], bool, Mark); 16] = [
+    ([0.2, 0.4, 0.6], false, Mark::Nothing),
+    ([0.0, 0.4, 0.6], false, Mark::Nothing),
+    ([1.2, 0.4, 0.2], false, Mark::Highlight),
+    ([1.2, 1.6, 0.4], false, Mark::Highlight),
+    ([1.2, 1.4, 1.8], false, Mark::Highlight),
+    ([1.0, 1.0, 1.0], false, Mark::Highlight),
+    ([1.2, 0.4, 0.0], true, Mark::Highlight),
+    ([0.0, 0.0, 0.0], true, Mark::Shadow),
+    ([0.0, 0.4, 0.6], true, Mark::Gamut),
+    ([0.0, 0.0, 0.6], true, Mark::Gamut),
+    ([1.0, -0.2, -0.4], true, Mark::Highlight),
+    ([-0.2, -0.4, -0.6], true, Mark::Shadow),
+    ([0.0, 0.0, 0.0], false, Mark::Shadow),
+    ([-0.2, 0.4, 0.6], true, Mark::Gamut),
+    ([-0.2, -0.4, 0.6], true, Mark::Gamut),
+    ([-0.2, 0.0, 0.6], true, Mark::Gamut),
+];
+
+/// Each colour of [`GAMUT_TABLE`] is one of highlights, shadows, out of gamut or nothing,
+/// whichever overlays are on: marked in its own overlay's colour where that is on, and shown
+/// clamped for display where it is not, never marked as another thing.
+#[test]
+fn a_colour_is_one_thing_whichever_overlays_are_on() {
+    let colors = apertrust_ui::Theme::builtin(apertrust_ui::Builtin::Dark).colors;
+    let on = |highlights, shadows, gamut| ScopeView {
+        highlight_clipping: highlights,
+        shadow_clipping: shadows,
+        gamut_clipping: gamut,
+        ..ScopeView::default()
+    };
+    let sets = [
+        (on(true, true, true), "all three"),
+        (on(false, false, false), "none"),
+        (on(true, false, false), "highlights alone"),
+        (on(false, true, false), "shadows alone"),
+        (on(false, false, true), "out of gamut alone"),
+    ];
+    let pixel = |x: u32, y: u32| {
+        let ([r, g, b], outside, _) = GAMUT_TABLE[(y * 4 + x) as usize];
+        [r, g, b, if outside { 1.0 } else { 0.0 }]
+    };
+    for (format, step) in FORMATS {
+        for (view, what) in sets {
+            let target = render_shown(
+                format,
+                [4, 4],
+                [4, 4],
+                exact([0.0, 0.0]),
+                clipping(view),
+                pixel,
+            );
+            for (i, ([r, g, b], _, mark)) in GAMUT_TABLE.into_iter().enumerate() {
+                let marked = match mark {
+                    Mark::Nothing => None,
+                    Mark::Highlight => view.highlight_clipping.then_some(colors.clip_highlights),
+                    Mark::Shadow => view.shadow_clipping.then_some(colors.clip_shadows),
+                    Mark::Gamut => view.gamut_clipping.then_some(colors.clip_gamut),
+                };
+                let expected = marked.map_or_else(
+                    || {
+                        [r, g, b]
+                            .map(|v| unorm(v.clamp(0.0, 1.0)))
+                            .into_iter()
+                            .chain([255])
+                            .collect()
+                    },
+                    |c| rgb(c).to_vec(),
+                );
+                let at = (2 + i / 4) * 12 + 3 + i % 4;
+                assert_near(
+                    &target[at..=at],
+                    &[expected.try_into().expect("four bytes")],
+                    step,
+                    &format!("{what} in {format:?}: {:?} is {mark:?}", [r, g, b]),
+                );
+            }
+        }
+    }
+}
+
 /// `Clipping::of` gives no overlay before the photo is live (decision 77), then each one
 /// the view turns on, in the theme's colour.
 #[test]
 fn clipping_of_gives_nothing_before_live() {
     let colors = apertrust_ui::Theme::builtin(apertrust_ui::Builtin::Dark).colors;
-    assert_eq!(Clipping::of(both_on(), &colors, false), Clipping::default());
+    assert_eq!(Clipping::of(all_on(), &colors, false), Clipping::default());
     let highlights = ScopeView {
         shadow_clipping: false,
         ..both_on()
@@ -639,6 +748,19 @@ fn clipping_of_gives_nothing_before_live() {
         Clipping {
             highlights: Some(colors.clip_highlights),
             shadows: None,
+            gamut: None,
+        }
+    );
+    let gamut = ScopeView {
+        gamut_clipping: true,
+        ..ScopeView::default()
+    };
+    assert_eq!(
+        Clipping::of(gamut, &colors, true),
+        Clipping {
+            highlights: None,
+            shadows: None,
+            gamut: Some(colors.clip_gamut),
         }
     );
 }

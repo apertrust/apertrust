@@ -29,6 +29,7 @@ How does Apertrust turn camera RGB into its working space and the working space 
 - **An export:** the edit's profile, or the export's chosen one, which overrides colorout's `type` for that export only, never the edit (planned with the export dialog's profile and the CLI's). AgX's "export profile" then reads the edit's own profile, as darktable's does.
 - **The viewport and stills:** the edit's output profile, never the display's, so the screen soft-proofs the export and the viewport computes what the export does. The app converts colorout's output to the display on the way to the screen (below). Until it converts from any profile, the Output colour profile tool lets an edit choose only sRGB.
 - **The scopes** are counted from the frame in the output profile, never the display's, so a display's profile changes none of them.
+- **The live frame's gamut mark:** in the live frame's plans alone (`ImageContext::marks_gamut`, set by the session's live context), colorout writes 1 in the pixel's fourth channel where a channel of its linear output is below 0, a colour the output profile can't hold, and 0 elsewhere, the colour unchanged; the Viewer's Out of gamut overlay reads it. An export's, a thumbnail's and a still's parameters keep their bytes and cache keys, and the scopes and pickers read the same RGB.
 
 **Display colour, in two tiers behind one abstraction:**
 
@@ -60,6 +61,7 @@ How does Apertrust turn camera RGB into its working space and the working space 
 - The engine reading colorout's parameters by id, or the client choosing the profile: either can disagree with colorout.
 - For the input profile, Exposure's pick repeating colorin's rule in `apertrust-tools`, or reading Input colour profile's choice as another tool's published fact (decision 107): a second copy of the profiles' matrices, or a fact that is a choice rather than a number.
 - The display profile in the viewport, as darktable's darkroom has it: differs between displays and from the export.
+- For the gamut mark, an sRGB curve that keeps the sign in the live frame: the scopes and pickers read that frame and would change; or the mark in every viewport pipe: thumbnails' cache keys would change.
 - The working profile everywhere: up to 10 ΔE2000 from darktable's sRGB export with filmic's gamut mapping.
 - A single display path: no HDR, or no X11.
 - **The display conversion at each source** (theme colours on the CPU, images as they are uploaded, the photo in its shader): about 32 files compute colours outside the theme, each converted by hand, and a missed one shows only on a wide-gamut display, silently.

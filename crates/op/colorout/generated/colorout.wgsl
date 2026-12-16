@@ -37,6 +37,7 @@ struct ColoroutParams_std140_0
 {
     @align(16) rows_0 : array<vec4<f32>, i32(3)>,
     @align(16) curve_0 : u32,
+    @align(4) marks_0 : u32,
 };
 
 struct Params_std140_0
@@ -65,40 +66,66 @@ fn srgb_0( v_0 : f32) -> f32
     return _S2;
 }
 
-fn colorout_1( _S3 : vec3<f32>) -> vec3<f32>
+fn to_output_0( _S3 : vec3<f32>) -> vec3<f32>
 {
-    var _S4 : f32 = dot(params_0.colorout_0.rows_0[i32(0)].xyz, _S3);
-    var _S5 : f32 = dot(params_0.colorout_0.rows_0[i32(1)].xyz, _S3);
-    var _S6 : f32 = dot(params_0.colorout_0.rows_0[i32(2)].xyz, _S3);
-    var linear_0 : vec3<f32> = vec3<f32>(_S4, _S5, _S6);
+    return vec3<f32>(dot(params_0.colorout_0.rows_0[i32(0)].xyz, _S3), dot(params_0.colorout_0.rows_0[i32(1)].xyz, _S3), dot(params_0.colorout_0.rows_0[i32(2)].xyz, _S3));
+}
+
+fn outside_0( _S4 : vec3<f32>) -> f32
+{
+    var _S5 : f32;
+    if((any((((to_output_0(_S4)) < vec3<f32>(0.0f))))))
+    {
+        _S5 = 1.0f;
+    }
+    else
+    {
+        _S5 = 0.0f;
+    }
+    return _S5;
+}
+
+fn colorout_1( _S6 : vec3<f32>) -> vec3<f32>
+{
+    var _S7 : vec3<f32> = to_output_0(_S6);
     if((params_0.colorout_0.curve_0) == u32(0))
     {
-        return linear_0;
+        return _S7;
     }
-    return vec3<f32>(srgb_0(_S4), srgb_0(_S5), srgb_0(_S6));
+    return vec3<f32>(srgb_0(_S7.x), srgb_0(_S7.y), srgb_0(_S7.z));
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) id_0 : vec3<u32>)
 {
-    var _S7 : u32 = id_0.x;
-    var _S8 : bool;
-    if((_S7 >= (params_0.pass_0.width_0)))
+    var _S8 : u32 = id_0.x;
+    var _S9 : bool;
+    if((_S8 >= (params_0.pass_0.width_0)))
     {
-        _S8 = true;
+        _S9 = true;
     }
     else
     {
-        _S8 = ((id_0.y) >= (params_0.pass_0.height_0));
+        _S9 = ((id_0.y) >= (params_0.pass_0.height_0));
     }
-    if(_S8)
+    if(_S9)
     {
         return;
     }
-    var i_0 : u32 = id_0.y * params_0.pass_0.width_0 + _S7;
+    var i_0 : u32 = id_0.y * params_0.pass_0.width_0 + _S8;
     var pixel_0 : vec4<f32> = input_0[i_0];
     var rgb_0 : vec3<f32> = pixel_0.xyz;
+    var alpha_0 : f32;
+    if((params_0.colorout_0.marks_0) != u32(0))
+    {
+        alpha_0 = outside_0(rgb_0);
+    }
+    else
+    {
+        alpha_0 = pixel_0.w;
+    }
+    var rgb_1 : vec3<f32> = rgb_0;
     var k_0 : u32 = u32(0);
     loop
     {
@@ -109,12 +136,12 @@ fn main(@builtin(global_invocation_id) id_0 : vec3<u32>)
         {
             break;
         }
-        var _S9 : vec3<f32> = colorout_1(rgb_0);
-        var _S10 : u32 = k_0 + u32(1);
-        rgb_0 = _S9;
-        k_0 = _S10;
+        var _S10 : vec3<f32> = colorout_1(rgb_1);
+        var _S11 : u32 = k_0 + u32(1);
+        rgb_1 = _S10;
+        k_0 = _S11;
     }
-    output_0[i_0] = vec4<f32>(rgb_0, pixel_0.w);
+    output_0[i_0] = vec4<f32>(rgb_1, alpha_0);
     return;
 }
 

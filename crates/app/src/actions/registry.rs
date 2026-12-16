@@ -2095,12 +2095,12 @@ pub static ACTIONS: &[Action] = &[
         Background::White,
     ),
     // View › Clipping Warnings on J, then each overlay alone, with no keys: the Toolbar
-    // list's items, placeable for a key in Settings.
+    // list's items, placeable for a key in Settings. Out of gamut has no corner toggle.
     clipping(
         ActionId::CLIPPING,
         "action-clipping",
         &[plain(Key::J)],
-        ClipWarning::Both,
+        ClipWarning::All,
     ),
     clipping(
         ActionId::CLIPPING_HIGHLIGHTS,
@@ -2113,6 +2113,12 @@ pub static ACTIONS: &[Action] = &[
         "action-clipping-shadows",
         &[],
         ClipWarning::Shadows,
+    ),
+    clipping(
+        ActionId::CLIPPING_GAMUT,
+        "action-clipping-gamut",
+        &[],
+        ClipWarning::Gamut,
     ),
     // The Toolbar's Auto adjust (decision 143): every checked tool's auto adjust at once, one
     // change. No default key; the App's fact says whether a photo is live and a checked tool

@@ -774,6 +774,7 @@ fn every_message_formats_without_errors() {
             args.set("flip", "None");
             args.set("second", "highlights");
             args.set("third", "shadows");
+            args.set("fourth", "out of gamut");
             // Crop's Custom aspect: its terms and their ratio.
             args.set("d", 7071);
             args.set("n", 5000);

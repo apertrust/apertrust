@@ -16,14 +16,16 @@
 
 //! The pipeline on a GPU adapter, hardware or software: real operations give exactly
 //! what their kernels give alone, and mosaics, size changes, explicit bindings and
-//! scratch buffers reach the kernels as planned. And, without one, the pipe's output
+//! scratch buffers reach the kernels as planned, and the live frame marks the colours
+//! outside the output profile's gamut, an export unchanged. And, without one, the pipe's output
 //! profile reaching every operation's `prepare`, and the planner telling a whole-image
 //! operation its whole image at the pipe's scale, after an export's resample its output.
 
 use std::sync::Mutex;
 
 use apertrust_color::{
-    PROFILE_D65, REC2020_PRIMARIES, SRGB_PRIMARIES, inverse_d, profile_rgb_to_xyz_d50, to_f32,
+    PROFILE_D65, REC2020_PRIMARIES, SRGB_PRIMARIES, inverse_d, mul_d, profile_rgb_to_xyz_d50,
+    srgb_transfer, to_f32,
 };
 use apertrust_engine::compute::{GpuImage, ImageKernel};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
@@ -683,6 +685,94 @@ fn colorout_s_type_changes_the_output_profile_prepare_sees() {
     let (_, prepared) = witnessed(Some("lin_rec2020"), Pipe::Export);
     assert_eq!(prepared, [Some(profile(REC2020_PRIMARIES))]);
     assert_ne!(profile(REC2020_PRIMARIES), profile(SRGB_PRIMARIES));
+}
+
+/// Working-space colours, linear Rec2020, and whether each lies outside sRGB's gamut: a
+/// colour inside, Rec2020's red, green and blue, a red too bright as well, black, grey,
+/// white and a colour above 1 inside.
+const GAMUT: [([f32; 3], bool); 9] = [
+    ([0.2, 0.3, 0.4], false),
+    ([0.5, 0.0, 0.0], true),
+    ([0.0, 0.5, 0.0], true),
+    ([0.0, 0.0, 0.5], true),
+    ([2.0, 0.1, 0.1], true),
+    ([0.0, 0.0, 0.0], false),
+    ([0.18, 0.18, 0.18], false),
+    ([1.0, 1.0, 1.0], false),
+    ([1.5, 1.2, 1.1], false),
+];
+
+/// Colorout's output of the [`GAMUT`] colours, each three times down, through sRGB in
+/// `pipe` with `image`'s context.
+fn colorout_of_gamut(gpu: &GpuContext, pipe: Pipe, image: &ImageContext) -> Vec<[f32; 4]> {
+    let (width, height) = (GAMUT.len() as u32, 3);
+    let source: Vec<[f32; 4]> = (0..height)
+        .flat_map(|_| GAMUT.map(|([r, g, b], _)| [r, g, b, 0.25]))
+        .collect();
+    let index = PROFILES.iter().position(|&p| p == "srgb").unwrap() as u32;
+    let mut params = ParamValues::new();
+    params.set("type", Value::Choice(index));
+    let instances = [Instance {
+        operation: &Colorout,
+        params,
+        number: 0,
+    }];
+    let input = ImageDesc::rgba(width, height);
+    let plan = pipeline::plan(&instances, image, input, pipe, &Limits::NONE).unwrap();
+    let input = GpuImage::upload(gpu, width, height, &source).unwrap();
+    let mut pipeline = pollster::block_on(Pipeline::new(gpu, plan, input)).unwrap();
+    pipeline.render(gpu).unwrap();
+    pipeline.output().download(gpu).unwrap()
+}
+
+/// sRGB's output profile clips a channel below 0 to 0: an export keeps that and passes
+/// alpha through, while the live frame, the same colours bit for bit, marks in its fourth
+/// channel each colour outside the gamut, which the Viewer's overlay reads.
+#[test]
+fn the_live_frame_marks_what_srgb_clips_and_the_export_is_unchanged() {
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
+        .expect("a GPU adapter, hardware or software");
+    let (width, height) = (GAMUT.len() as u32, 3);
+    let export = colorout_of_gamut(&gpu, Pipe::Export, &ImageContext::full(width, height));
+    let live = ImageContext {
+        marks_gamut: true,
+        ..ImageContext::full(width, height)
+    };
+    let viewport = colorout_of_gamut(&gpu, Pipe::Viewport { width, height }, &live);
+    assert_eq!(viewport.len(), export.len());
+
+    // Rec2020 to sRGB's linear RGB, in f64, for which channels the curve clips.
+    let to_xyz = profile_rgb_to_xyz_d50(PROFILE_D65, REC2020_PRIMARIES);
+    let to_srgb = mul_d(
+        &inverse_d(&profile_rgb_to_xyz_d50(PROFILE_D65, SRGB_PRIMARIES)),
+        &to_xyz,
+    );
+    for (i, (ours, theirs)) in viewport.iter().zip(&export).enumerate() {
+        let (rgb, outside) = GAMUT[i % GAMUT.len()];
+        let linear = to_srgb.map(|row| (0..3).map(|c| row[c] * f64::from(rgb[c])).sum::<f64>());
+        assert_eq!(
+            linear.iter().any(|&v| v < -1e-6),
+            outside,
+            "{rgb:?}: {linear:?}"
+        );
+        // The export: clipped at 0 where the linear value is below it, alpha passed through.
+        for c in 0..3 {
+            if linear[c] < -1e-6 {
+                assert_eq!(theirs[c], 0.0, "{rgb:?}: {theirs:?}");
+            } else {
+                let expected = srgb_transfer(linear[c].max(0.0) as f32);
+                assert!((theirs[c] - expected).abs() < 1e-4, "{rgb:?}: {theirs:?}");
+            }
+        }
+        assert_eq!(theirs[3], 0.25, "{rgb:?}");
+        // The live frame: the export's colour to the bit, and its mark.
+        assert_eq!(
+            ours[..3].iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            theirs[..3].iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            "{rgb:?}: {ours:?} != {theirs:?}"
+        );
+        assert_eq!(ours[3], if outside { 1.0 } else { 0.0 }, "{rgb:?}");
+    }
 }
 
 #[test]

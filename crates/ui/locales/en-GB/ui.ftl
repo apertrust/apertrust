@@ -915,8 +915,10 @@ overlays-flip = Flip: { $flip }
 overlays-name-guides = guides
 overlays-name-highlights = highlights
 overlays-name-shadows = shadows
+overlays-name-gamut = out of gamut
 overlays-and-two = { $first } and { $second }
 overlays-and-three = { $first }, { $second } and { $third }
+overlays-and-four = { $first }, { $second }, { $third } and { $fourth }
 overlays-hidden = { $overlays } hidden
 overlays-brought-back = { $overlays } shown
 guides-show-label = Show guides
@@ -1955,12 +1957,14 @@ action-background-dark = Dark
 action-background-medium = Medium
 action-background-light = Light
 action-background-white = White
-# View › Clipping Warnings, J: both of the photo's clipping overlays on or off; then each
-# alone, the Toolbar list's items.
+# View › Clipping Warnings, J: all three of the photo's clipping overlays on or off; then each
+# alone, the Toolbar list's items, with what Out of gamut marks in its tip.
 action-clipping = Clipping warnings
     .toolbar = Clipping
 action-clipping-highlights = Highlights
 action-clipping-shadows = Shadows
+action-clipping-gamut = Out of gamut
+action-clipping-gamut-tip = Colours the export’s profile can’t hold: too saturated, though not too bright or too dark. Dynamic range’s colour rows, Colour balance’s saturation or Colour calibration’s gamut compression bring them in.
 # View › Guides (decision 92): Guides on or off, darktable's guide types, its flips.
 action-guides = Guides
     .toolbar = Guides
@@ -1982,8 +1986,8 @@ action-guides-flip-both = Both
 guides-flip-unavailable = Only harmonious triangles and the golden guides flip
 # The chevron beside Guides on the Toolbar, opening its list: the guide types and Flip.
 toolbar-guides-options = Guides options
-# The chevron beside Clipping warnings on the Toolbar, opening its list: Highlights and
-# Shadows.
+# The chevron beside Clipping warnings on the Toolbar, opening its list: Highlights,
+# Shadows and Out of gamut.
 toolbar-clipping-options = Clipping warnings options
 # Auto adjust on the Toolbar (decision 143; docs/gui.md, Auto adjust): its words, its
 # chevron's name, which opens the list of tools it runs, and why it cannot run: no photo is

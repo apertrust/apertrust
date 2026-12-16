@@ -1547,8 +1547,10 @@ pub struct ControlState {
     pub label_value: Option<LabelValue>,
 }
 
-/// A rendered frame: RGBA `f32` in the output profile's encoding, rows top to bottom,
-/// in a storage buffer the session never writes again while it is the latest frame.
+/// A rendered frame: RGBA `f32` in the output profile's encoding, its fourth channel
+/// colorout's mark of a colour outside the output profile's gamut, 1 or 0
+/// (`ImageContext::marks_gamut`), rows top to bottom, in a storage buffer the session
+/// never writes again while it is the latest frame.
 #[derive(Debug, Clone)]
 pub struct Frame {
     pub buffer: wgpu::Buffer,
@@ -1580,9 +1582,9 @@ pub struct Frame {
     pub detail_pending: bool,
 }
 
-/// The fitted viewport's frame beside a zoomed one ([`Frame::overview`]): RGBA `f32`, as a
-/// frame is, in a storage buffer the session never writes again while it is the latest
-/// frame's overview.
+/// The fitted viewport's frame beside a zoomed one ([`Frame::overview`]): RGBA `f32`, its
+/// fourth channel the gamut mark, as a frame is, in a storage buffer the session never
+/// writes again while it is the latest frame's overview.
 #[derive(Debug, Clone)]
 pub struct Overview {
     pub buffer: wgpu::Buffer,

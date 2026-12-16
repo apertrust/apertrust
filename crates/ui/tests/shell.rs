@@ -244,7 +244,7 @@ fn the_actions_come_first_in_order_and_saved_last() {
 }
 
 /// The default list with Clipping warnings placed after Guides, as a person may place it
-/// (it is out of the default list, decision 133), its chevron's list both overlays off.
+/// (it is out of the default list, decision 133), its chevron's list all three overlays off.
 fn with_clipping(ctx: &egui::Context) -> Vec<ToolbarEntry> {
     let words = Translator::new(Locale::EnGb);
     let mut entries = toolbar_entries(ctx, &[]);
@@ -253,7 +253,7 @@ fn with_clipping(ctx: &egui::Context) -> Vec<ToolbarEntry> {
         .expect("Guides");
     let face = ToolbarButton::new("clipping", Icon::ClipWarnings, "Clipping warnings")
         .label("Clipping warnings");
-    let button = clipping(face, &words, [false; 2]);
+    let button = clipping(face, &words, [false; 3]);
     entries.insert(guides + 1, ToolbarEntry::Button(button));
     entries
 }
