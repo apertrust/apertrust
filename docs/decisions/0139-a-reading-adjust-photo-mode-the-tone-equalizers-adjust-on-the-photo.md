@@ -34,17 +34,14 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 ### The reading on the GPU
 
 - **A readout that takes places** ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)): its operation's manifest lists it with how many places one pass reads. `Manifest::readouts` entries become `ReadoutDecl { id, places }`, 0 for a whole-image readout such as `mask_histogram`.
-- **Its pass** binds `Resource::ReadoutPlaces`, a uniform block the engine writes. Each place is a box in the operation's input pixels at the pipe's scale, with its kind:
+- **Its pass** binds `Resource::ReadoutPlaces`, a uniform block the engine writes. A readout takes points alone. Each place is in the operation's input pixels at the pipe's scale, with its kind:
   - a point is the pixel it falls in;
-  - an area is darktable's picker box, at least one pixel, which the interface takes though the Tone equalizer's mode sends points alone;
   - a place that misses the image is marked so, and reads nothing.
 - **The places' bytes join the readout's key,** a whole-image result's key ([0015](0015-whole-image-passes.md)). So a new place counts again, and a band's change does not.
-- **The pass's size and words** cover its largest place, the whole input, as `prepare` gives them. Its invocations outside every place do no work, still reaching the reduction's barriers.
-- **`Operation::readout`** decodes the words into `ReadoutValue::Places(Vec<Option<PlaceStats>>)`, one per place, in order. `PlaceStats { mean, min, max }` is in the readout's unit. The decode adds up the pass's partials in a fixed order and touches no pixel, as the histogram's percentiles do.
+- **The pass's size and words** are `prepare`'s: `mask_at` runs one invocation a place.
+- **`Operation::readout`** decodes the words into `ReadoutValue::Places(Vec<Option<PlaceStats>>)`, one per place, in order. `PlaceStats { mean }` is in the readout's unit. The decode touches no pixel, as the histogram's percentiles do.
 - **`toneequal`'s `mask_at`**, two places, the pointer's and the fixed one: a `mask_at` entry point in `toneequal.slang`. It computes each pixel's mask with `mask_value`, as `main` and `mask_histogram` compute it: after Zone shift, Zone spread and the EIGF smoothing, from the operation's input and its whole-image results.
-  - **A point** is darktable's `get_luminance_from_buffer`: the 3 × 3 Gaussian of the mask round the pixel, the edges clamped as darktable clamps them. The decode takes its `log2`.
-  - **An area** gives the least, mean and greatest of its pixels' zones, `log2` of each pixel's mask. The mode fixes no area ([Options considered](#options-considered)).
-  - The mean, minimum and maximum come from per-workgroup partials, which the decode folds in a fixed order.
+  - **Each point** is darktable's `get_luminance_from_buffer`: the 3 × 3 Gaussian of the mask round the pixel, the edges clamped as darktable clamps them. The decode takes its `log2`.
 - **Where and when, the pickers' path** ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md); [pickers.md](../pickers.md#when-it-runs)):
   - **Where:** the fitted viewport pipe alone, at every zoom, never in an export, a tile or a still.
   - **`On`** makes the operation the edited instance, its input captured into the edit cache, as a picker's `On` does.
@@ -144,6 +141,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - An area does nothing a point cannot: a scroll or ↑ ↓ on it moves the bands at its average zone, as a point at that tone does.
   - Its range readout, "−1.8 to −0.4 EV", is what the zones' histogram and Show zones already show.
   - It is one gesture more to learn, where a drag on the photo is left free.
+- **The readouts' area path kept,** a place that is an area, its least, mean and greatest, for a tool that may read an area later: not chosen, since no tool or plan needs it, and it can return with its first user.
 - **The mask kept as an image in the viewport,** darktable's `thumb_preview_buf`, each move a probe of it:
   - 15 MB at 2400×1600 while the mode is on, and a full-image pass each time the mask's key changes.
   - A second path beside the readouts' and the pickers'.
@@ -177,7 +175,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - The band graph's drag calls it through the app, the `Equalizer` widget taking it as its step, as it takes `settle` now, so the drag and the scroll are one rule.
   - The cursor's greys are one function of the overlay.
 - **Tests:**
-  - `mask_at` at a point against darktable's 3 × 3 read of a CPU mask, and an area's least, mean and greatest against a CPU count, on every adapter, CI's software GPUs included.
+  - `mask_at` at a point against darktable's 3 × 3 read of a CPU mask, on every adapter, CI's software GPUs included.
   - A key with places, a band change counting nothing, and a moved place a sample-only render.
   - In the session: places kept through a rotation, a scroll waiting for its reading, the first scroll while off turning the tool on, and a run of scrolls one step that Undo takes back whole.
   - The tool's write against darktable's bands for a table of zones, steps and smoothings.
