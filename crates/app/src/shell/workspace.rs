@@ -1064,7 +1064,6 @@ impl Shell {
         let mut last = Vec::new();
         menus::add_help(&mut last, ActionId::HELP, self.bound(), state, &words);
         match TabBar::new(&tabs, chosen, self.tab_names_shown())
-            .customise(false)
             .items(items)
             .last(last)
             .dot(says.as_deref())
@@ -1090,7 +1089,7 @@ impl Shell {
                 self.open_tab_menu(&ctx, asked.tab, asked.at, asked.opener);
                 None
             }
-            Some(TabBarAction::Customise) | None => None,
+            None => None,
         }
     }
 

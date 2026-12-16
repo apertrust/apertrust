@@ -6,7 +6,6 @@
 ## The Tools panel's tabs
 
 tab-color = Color
-panel-customise-tabs = Customize tabs…
 
 ## The Styles tool
 
@@ -78,6 +77,7 @@ about-licence = License
 ## The menus' titles
 
 menu-colour-label = Color Label
+menu-customise-workspace = Customize Workspace…
 menu-minimise = Minimize
 
 ## The scopes

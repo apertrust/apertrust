@@ -103,7 +103,6 @@ tools-panel-tabs = Tools panel tabs
 panel-more-tabs = More tabs
 panel-tab-options = Tab options
 panel-show-tab-names = Show tab names
-panel-customise-tabs = Customise tabs…
 tools-panel-width = Tools panel width
 # The Tools panel as a bottom sheet in Touch mode's portrait: its handle's name, and the
 # heights it rests at, which screen readers hear as the handle's value.
@@ -2014,6 +2013,7 @@ menu-help = &Help
 # Submenus of View.
 menu-tools-panel-tab = Tools Panel Tab
 menu-workspace = Workspace
+menu-customise-workspace = Customise Workspace…
 # View › Panels: the panels' own items, the Toolbar's among them (decision 92).
 menu-panels = Panels
 # A tool's ⋯, its layout items (decisions 83 and 96): its tabs by name under each.

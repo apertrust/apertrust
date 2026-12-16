@@ -128,6 +128,9 @@ impl ActionId {
     pub const JOB_SHOW_IN_FOLDER: ActionId = ActionId("job-show-in-folder");
     pub const JOB_COPY_ERROR: ActionId = ActionId("job-copy-error");
     pub const SETTINGS: ActionId = ActionId("settings");
+    /// Workspace ▸ › Customise Workspace…: the visual editor for workspaces (decision 96),
+    /// the last item of the submenu View › Workspace and the Tools panel's ⋮ share.
+    pub const CUSTOMISE_WORKSPACE: ActionId = ActionId("customise-workspace");
     pub const OPEN: ActionId = ActionId("open");
     pub const OPEN_FOLDER: ActionId = ActionId("open-folder");
     /// File › Open Recent's items by place, newest first, whatever they hold.
@@ -551,6 +554,8 @@ pub enum Intent {
     /// The workspace's file's `toolbar` list taken out, the Toolbar its build's default
     /// again (decision 92); while customising, the draft made the default.
     ResetToolbar,
+    /// Customise Workspace…: the visual editor for workspaces opened (decision 96).
+    CustomiseWorkspace,
     /// The main window into the Toolbar's customise mode (decision 92).
     CustomiseToolbar,
     /// The customise mode's selected item one place to the start, or to the end; taken out;

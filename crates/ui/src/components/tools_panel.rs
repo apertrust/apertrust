@@ -34,10 +34,10 @@
 //!
 //! ⋮ holds the app's items first, registry actions such as Show Hidden Tools and
 //! Workspace ▸, a line, then the tab bar's own, Show tab names, disabled in Touch mode,
-//! which always shows the names (decision 94), and Customise tabs…, then the app's last
-//! items, Help, a line before them (decision 97). It may
-//! carry a dot, `accent` and 6 points, at its top end, saying why in its tooltip, to screen
-//! readers as its description and once, politely, as the dot appears (decision 96).
+//! which always shows the names (decision 94), then the app's last items, Help, a line
+//! before them (decision 97). It may carry a dot, `accent` and 6 points, at its top end,
+//! saying why in its tooltip, to screen readers as its description and once, politely, as
+//! the dot appears (decision 96).
 //!
 //! Find Tool… puts [`FindBar`] in the tab bar's place, at its height, while the app lists
 //! the tools found under it, each a section saying where it lives ([`Section::found`]).
@@ -87,7 +87,6 @@ pub struct PanelTab<'a> {
 pub enum TabBarAction {
     Select(usize),
     ShowNames(bool),
-    Customise,
     /// One of the app's items in ⋮ ([`TabBar::items`]) was chosen: its id.
     Chosen(String),
     /// The tab bar's menu was asked for: the app builds it (decision 96).
@@ -113,7 +112,6 @@ pub struct TabBar<'a> {
     tabs: &'a [PanelTab<'a>],
     selected: usize,
     names: bool,
-    customise: bool,
     items: Vec<Entry>,
     last: Vec<Entry>,
     dot: Option<&'a str>,
@@ -123,7 +121,6 @@ pub struct TabBar<'a> {
 
 /// The ids of ⋮'s own items, which no item of the app's takes.
 const NAMES: &str = "apertrust-ui tab bar names";
-const CUSTOMISE: &str = "apertrust-ui tab bar customise";
 
 const GAP: f32 = 2.0;
 const MORE: f32 = 28.0;
@@ -145,7 +142,6 @@ impl<'a> TabBar<'a> {
             tabs,
             selected,
             names,
-            customise: true,
             items: Vec::new(),
             last: Vec::new(),
             dot: None,
@@ -158,12 +154,6 @@ impl<'a> TabBar<'a> {
     /// where it is drawn disabled, as a tab emptied of its tools is.
     pub fn focus(mut self, tab: Option<usize>) -> Self {
         self.focus = tab;
-        self
-    }
-
-    /// Whether Customise tabs… can run; it is shown disabled when not.
-    pub fn customise(mut self, enabled: bool) -> Self {
-        self.customise = enabled;
         self
     }
 
@@ -423,11 +413,6 @@ impl<'a> TabBar<'a> {
                     .tip(tr(ui.ctx(), "setting-tools-panel-tab-names-touch"));
             }
             entries.push(names.into());
-            entries.push(
-                Item::new(CUSTOMISE, tr(ui.ctx(), "panel-customise-tabs"))
-                    .enabled(self.customise)
-                    .into(),
-            );
             if !last.is_empty() {
                 entries.push(Entry::Separator);
                 entries.extend(last);
@@ -436,7 +421,6 @@ impl<'a> TabBar<'a> {
         });
         match chosen {
             Some(id) if id == NAMES => action = Some(TabBarAction::ShowNames(!self.names)),
-            Some(id) if id == CUSTOMISE => action = Some(TabBarAction::Customise),
             Some(id) => action = Some(TabBarAction::Chosen(id)),
             None => {}
         }

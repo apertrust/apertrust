@@ -86,6 +86,7 @@ impl Shell {
             Intent::ShowLog => self.ask(Ask::ShowLog),
             Intent::ShowJobs => self.ask(Ask::ShowJobs),
             Intent::Settings => self.ask(Ask::Settings),
+            Intent::CustomiseWorkspace => self.ask(Ask::CustomiseWorkspace),
             Intent::Open => self.ask(Ask::Open),
             Intent::OpenFolder => self.ask(Ask::OpenFolder),
             // The folder its item showed, though the list has changed since.

@@ -557,7 +557,7 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
                     checked,
                     ..
                 } => (id.0, words.as_str(), shown.enabled, *checked),
-                Listed::Separator => panic!("a line"),
+                Listed::Separator => ("-", "-", false, None),
             })
             .collect();
         assert_eq!(
@@ -566,6 +566,9 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
                 ("workspace-default", "Default", true, Some(false)),
                 ("workspace-essentials", "Essentials", true, Some(false)),
                 ("workspace-travel", "Travel", true, Some(true)),
+                // A line, then Customise Workspace…, last.
+                ("-", "-", false, None),
+                ("customise-workspace", "Customise Workspace…", false, None),
             ],
             "{os:?}"
         );
@@ -587,7 +590,7 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
             .iter()
             .map(|listed| match listed {
                 Listed::Item { id, shown, .. } => (id.0, shown.enabled),
-                Listed::Separator => panic!("a line"),
+                Listed::Separator => ("-", false),
             })
             .collect();
         assert_eq!(
@@ -596,6 +599,8 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
                 ("workspace-default", false),
                 ("workspace-essentials", false),
                 ("workspace-travel", false),
+                ("-", false),
+                ("customise-workspace", false),
             ],
             "{os:?}"
         );

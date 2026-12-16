@@ -45,6 +45,8 @@ impl App {
                 let help_why = help::why_not(&self.shell.help, ctx);
                 open_settings(&mut self.dialogs, &self.keeper, shown, at, help_why, ctx);
             }
+            // Answered once its dialog is built.
+            Ask::CustomiseWorkspace => {}
             Ask::ShowJobs => self.show_jobs(ctx),
             Ask::ExportAgain => self.export_again(ctx),
             Ask::Task(content) => {
