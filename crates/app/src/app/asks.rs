@@ -19,7 +19,7 @@
 
 use eframe::egui;
 
-use crate::app::dialogs::open_settings;
+use crate::app::dialogs::{open_customise_workspace, open_settings};
 use crate::shell::Ask;
 use crate::{App, dialogs, help, jobs, log_window, rating, selection, task};
 
@@ -45,8 +45,9 @@ impl App {
                 let help_why = help::why_not(&self.shell.help, ctx);
                 open_settings(&mut self.dialogs, &self.keeper, shown, at, help_why, ctx);
             }
-            // Answered once its dialog is built.
-            Ask::CustomiseWorkspace => {}
+            Ask::CustomiseWorkspace => {
+                open_customise_workspace(&mut self.dialogs, &self.shell, ctx)
+            }
             Ask::ShowJobs => self.show_jobs(ctx),
             Ask::ExportAgain => self.export_again(ctx),
             Ask::Task(content) => {

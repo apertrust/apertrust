@@ -33,8 +33,8 @@ use crate::actions::{ActionId, Emit, Intent, SectionMove, State};
 use crate::settings::Settings;
 use crate::tool_panel::Change;
 use crate::{
-    Shell, actions, cursors, declaration, dialog_host, export, find, help, menus, pickers,
-    tool_panel, workspaces, zoom,
+    Shell, actions, cursors, customise_workspace, declaration, dialog_host, export, find, help,
+    menus, pickers, tool_panel, workspaces, zoom,
 };
 
 /// The workspace as the Tools panel shows it (decision 96; `docs/gui.md`, Workspaces): the
@@ -431,6 +431,45 @@ impl Shell {
         ctx.request_repaint();
     }
 
+    /// Takes in what Customise Workspace's Done wrote (decision 96): the workspace arranged,
+    /// as a move of the Tools panel's ⋯ is taken in ([`Shell::move_section`]), its file
+    /// written once the layout has stood still. A workspace other than the one shown is
+    /// changed in the list the app keeps, its file written the same way. The tab shown stays
+    /// the same tab where it is still there.
+    pub(crate) fn workspace_customised(
+        &mut self,
+        written: customise_workspace::Written,
+        ctx: &egui::Context,
+    ) {
+        let customise_workspace::Written { workspace, change } = written;
+        ctx.request_repaint();
+        let now = Instant::now();
+        if workspace != self.workspace.shown.id {
+            let (mut other, _) = self.workspace.workspaces.open(&workspace);
+            if other.apply(&change) {
+                self.workspace.workspaces.keep(&other);
+                self.workspace.files.moved(&other, change, now);
+            }
+            return;
+        }
+        let shown = &mut self.workspace.shown;
+        let tab = shown
+            .tab(self.workspace.panel_tab)
+            .map(|tab| tab.id.clone());
+        if !shown.apply(&change) {
+            return;
+        }
+        let place = tab.and_then(|tab| shown.position(&tab));
+        self.workspace.panel_tab = place.unwrap_or_else(|| shown.opening());
+        self.workspace.workspaces.keep(&self.workspace.shown);
+        self.workspace.newer_shown |= self.workspace.shown.newer;
+        self.workspace
+            .files
+            .moved(&self.workspace.shown, change, now);
+        // The tabs may be others now: nothing of the tab left counts as drawn.
+        self.left_tab();
+    }
+
     /// The one line saying the workspace shown keeps no change, its file a newer
     /// Apertrust's, the first time this run (decision 96): shown over the Tools panel's
     /// sections until another workspace is, and its words for screen readers to hear.
@@ -539,7 +578,13 @@ impl Shell {
                 }
             }
             workspaces::Move::Hide { .. } => "section-hidden",
-            workspaces::Move::Toolbar(_) | workspaces::Move::ResetToolbar => return String::new(),
+            // Made in the Toolbar's customise mode or the editor's dialog, which say their own.
+            workspaces::Move::Add { .. }
+            | workspaces::Move::Remove { .. }
+            | workspaces::Move::Arrange(_)
+            | workspaces::Move::Toolbar(_)
+            | workspaces::Move::ResetToolbar
+            | workspaces::Move::Restore => return String::new(),
         };
         words.text_with(message, Some(&args))
     }
@@ -1319,7 +1364,7 @@ impl Shell {
 
 /// The name `tab` shows, in the interface's language: a tab a build knows by its message,
 /// one of a person's own as its file writes it.
-fn tab_name(ctx: &egui::Context, tab: &workspaces::Tab) -> String {
+pub(crate) fn tab_name(ctx: &egui::Context, tab: &workspaces::Tab) -> String {
     match &tab.title {
         workspaces::Title::Message(message) => tr(ctx, message),
         workspaces::Title::Own(title) => title.clone(),

@@ -853,7 +853,7 @@ impl<C: SheetContent + 'static> Dialog for Sheet<C> {
                 ui.add_space(t.spacing.s);
                 let (button, able) = content.button(&words);
                 let cancel = words.text("alert-cancel");
-                (buttons(ui, [(&button, able), (&cancel, true)]), enter)
+                (buttons(ui, &[(&button, able), (&cancel, true)]), enter)
             })
             .inner;
         let confirmed = pressed == Some(0) || enter && content.button(&words).1;
@@ -923,18 +923,21 @@ impl SheetContent for NameDialog {
     }
 }
 
-/// The dialog's two buttons at the end of a row, in the platform's order, the first the
-/// default, each `(words, enabled)`, a target high at least: returns which was clicked.
+/// A dialog's buttons at the end of a row, in the platform's order, the first the default
+/// and the second the cancel, each `(words, enabled)`, a target high at least: returns which
+/// was clicked.
 /// Their width is the last pass's, as `dialog_host::buttons` measures it.
-fn buttons(ui: &mut egui::Ui, buttons: [(&str, bool); 2]) -> Option<usize> {
+pub(crate) fn buttons(ui: &mut egui::Ui, buttons: &[(&str, bool)]) -> Option<usize> {
     let id = ui.make_persistent_id("preset buttons");
     let width: Option<f32> = ui.data(|d| d.get_temp(id));
     let mut clicked = None;
+    let t = theme(ui.ctx());
     let row = ui.horizontal(|ui| {
+        // The gap the sheet's rows have, whatever the caller's ui has.
+        ui.spacing_mut().item_spacing.x = t.spacing.s;
         ui.add_space((ui.available_width() - width.unwrap_or(0.0)).max(0.0));
         let start = ui.cursor().min.x;
         // A target high at least, 44 in Touch mode.
-        let t = theme(ui.ctx());
         let high = t.sizes.target_of(t.sizes.control);
         for i in ButtonOrder::platform().arrange(buttons.len(), 0, Some(1)) {
             let (words, enabled) = buttons[i];

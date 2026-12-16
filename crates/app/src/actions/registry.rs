@@ -856,8 +856,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        // Drawn disabled until its dialog is built.
-        available: |_| false,
+        available: |state| on_main_window(state) && no_modal_dialog(state),
         emits: Emit::Intent(Intent::CustomiseWorkspace),
     },
     // Raws, opening their folder with the first active (`docs/gui.md`, The menu bar, File).

@@ -34,6 +34,7 @@ use super::{
     ToolbarEntry, action_icon, between, label_square,
 };
 use crate::Tip as _;
+use crate::components::reorder::LIFT;
 use crate::components::{Button, CursorWell, focus_ring, keep_keys, menu_asked_of};
 use crate::pointer::{self, Pointer};
 use crate::touch::{self, Secondary};
@@ -172,8 +173,6 @@ const PLATE: f32 = 36.0;
 /// A plate's radius, and its inset from its slot at each side.
 const RADIUS: f32 = 5.0;
 const INSET: f32 = 2.0;
-/// How far a press moves before it lifts its entry.
-const LIFT: f32 = 6.0;
 /// A flexible space's tile is at least this wide.
 const FLEXIBLE: f32 = 40.0;
 /// The wiggle's reach either way, in points, and its cycles.

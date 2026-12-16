@@ -78,6 +78,7 @@ about-licence = License
 
 menu-colour-label = Color Label
 menu-customise-workspace = Customize Workspace…
+customise-workspace-title = Customize Workspace
 menu-minimise = Minimize
 
 ## The scopes

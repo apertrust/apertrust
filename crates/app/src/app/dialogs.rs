@@ -28,8 +28,9 @@ use crate::opening::lands;
 use crate::settings::Keeper;
 use crate::shell::Ask;
 use crate::{
-    App, Shell, actions, apply_settings, dialog_host, dialogs, hardware, jobs, log_window, presets,
-    recovery, reveal, settings, settings_dialog, start, storage, styles, task,
+    App, Shell, actions, apply_settings, customise_workspace, customise_workspace_dialog,
+    dialog_host, dialogs, hardware, jobs, log_window, presets, recovery, reveal, settings,
+    settings_dialog, start, storage, styles, task,
 };
 
 impl App {
@@ -268,6 +269,21 @@ pub(crate) fn open_settings(
     dialogs.open(settings, at, ctx);
 }
 
+/// Opens Customise Workspace in the dialog host, over a draft of the workspace shown
+/// (decision 96).
+pub(crate) fn open_customise_workspace(
+    dialogs: &mut dialog_host::AppDialogs,
+    shell: &Shell,
+    ctx: &egui::Context,
+) {
+    let draft = customise_workspace::Draft::new(
+        shell.workspace.workspaces.clone(),
+        &shell.workspace.shown.id,
+    );
+    let window = customise_workspace_dialog::CustomiseWorkspace::new(draft);
+    dialogs.open(window, None, ctx);
+}
+
 /// What the dialogs bring before each of the main window's frames, `ctx`'s, as
 /// `App::logic` takes it: what the user changed in Settings, for the keeper to keep and
 /// the shell to show (`Taken::settings`), and where Settings' window was left, kept for
@@ -290,6 +306,7 @@ pub(crate) fn take_dialogs(
     let mut styles = Vec::new();
     let mut renamed = Vec::new();
     let mut tasks = Vec::new();
+    let mut workspaces = Vec::new();
     for output in dialogs.outputs() {
         match output {
             dialog_host::Output::Keys(keys) => actions.extend(actions::read_from_dialog(
@@ -328,6 +345,7 @@ pub(crate) fn take_dialogs(
                 copy,
             } => renamed.push((from, file, to, copy)),
             dialog_host::Output::Task(task, asked) => tasks.push((task, asked)),
+            dialog_host::Output::Workspace(written) => workspaces.push(written),
         }
     }
     let held = hold_close(ctx, dialogs);
@@ -344,6 +362,7 @@ pub(crate) fn take_dialogs(
         styles,
         renamed,
         tasks,
+        workspaces,
         actions,
     }
 }
@@ -371,6 +390,8 @@ pub(crate) struct Taken {
     pub(crate) renamed: Vec<(String, String, String, bool)>,
     /// What each task window asked, by the task's id, in order (decision 113).
     pub(crate) tasks: Vec<(&'static str, task::Asked)>,
+    /// What Customise Workspace's Done wrote, in order (decision 96).
+    pub(crate) workspaces: Vec<crate::customise_workspace::Written>,
     /// The actions the app's keys asked for in a dialog's own window, in order.
     pub(crate) actions: Vec<ActionId>,
 }

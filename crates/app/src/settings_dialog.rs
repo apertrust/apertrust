@@ -620,12 +620,7 @@ impl Settings {
         let gpu = self.hardware_frame(&ctx);
         // The rows take the tallest the window may be less what the frame strip, the toolbar
         // and the footer take, on every page, and scroll under the toolbar past it.
-        let strip = if crate::dialog_host::framed(&ctx) {
-            crate::dialog_host::FRAME
-        } else {
-            0.0
-        };
-        let room = tallest(&ctx) - strip - (ui.cursor().min.y - top) - self.bottom(&ctx, &t);
+        let room = height(&ctx) - (ui.cursor().min.y - top) - self.bottom(&ctx, &t);
         let room = room.max(t.sizes.row);
         apertrust_ui::components::quiet_scroll(
             ui,
@@ -763,12 +758,8 @@ impl Settings {
         let from = ui.cursor().min.y;
         let help = HelpButton::new(self.help_why_not.as_deref());
         let close = tr(ui.ctx(), "settings-close");
-        let hairline = |ui: &mut Ui| {
-            let (line, _) = ui.allocate_exact_size(vec2(WIDTH, t.shape.hairline), Sense::hover());
-            ui.painter().rect_filled(line, 0.0, t.colors.separator);
-        };
         if self.close_button {
-            hairline(ui);
+            hairline(ui, t, WIDTH);
         }
         let pressed = egui::Frame::NONE
             .inner_margin(egui::Margin::same(t.spacing.l as i8))
@@ -1016,12 +1007,19 @@ struct Shown {
     restart: bool,
 }
 
+/// The hairline across `width`, `separator` coloured, which a footer starts
+/// with.
+pub(crate) fn hairline(ui: &mut Ui, t: &Theme, width: f32) {
+    let (line, _) = ui.allocate_exact_size(vec2(width, t.shape.hairline), Sense::hover());
+    ui.painter().rect_filled(line, 0.0, t.colors.separator);
+}
+
 /// A group's title, `name`, on a line of its own across `content`, drawn as a tool's group
 /// titles are (`group_label_text`: 11-point Medium capitals, a little apart, in
 /// `text_secondary`), centred on the line, then a `divider` hairline to the line's end. No
 /// chevron: a page's groups are always open. The line is a row high (`sizes.row`), and a
 /// tool's one-line row (`sizes.panel_line`) at least, 48 in Touch mode.
-fn group_title(ui: &mut Ui, t: &Theme, name: &str, content: f32) {
+pub(crate) fn group_title(ui: &mut Ui, t: &Theme, name: &str, content: f32) {
     let high = t.sizes.row.max(t.sizes.panel_line);
     let (line, response) = ui.allocate_exact_size(vec2(content, high), Sense::hover());
     let colour = t.colors.text_secondary;
@@ -1062,6 +1060,18 @@ fn find_in_frame(ctx: &egui::Context, t: &Theme) -> bool {
 fn tallest(ctx: &egui::Context) -> f32 {
     let screen = ctx.input(|i| i.viewport().monitor_size);
     TALLEST.min(screen.map_or(f32::INFINITY, |size| size.y - SCREEN_MARGIN))
+}
+
+/// The height a dialog's content has in its window: [`tallest`] less the frame strip the host
+/// draws above it ([`crate::dialog_host::framed`]), which Settings and Customise Workspace
+/// both fill.
+pub(crate) fn height(ctx: &egui::Context) -> f32 {
+    let strip = if crate::dialog_host::framed(ctx) {
+        crate::dialog_host::FRAME
+    } else {
+        0.0
+    };
+    tallest(ctx) - strip
 }
 
 /// A group's title: its words, `settings-group-<group>`; Storage's two built by hand are in

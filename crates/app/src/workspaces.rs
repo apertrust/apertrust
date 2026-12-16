@@ -41,10 +41,13 @@
 //!   defaults then applying, or a person's own not listed; a newer version's is read for
 //!   what this build knows and never overwritten.
 //! - **The moves,** [`Move`] (decision 96, step 4): a tool one place up or down in its
-//!   list, pinned or unpinned, moved to another tab, hidden or shown in a tab, display
-//!   order only, and the Toolbar's list as it now is, or taken out by Reset Toolbar
-//!   (decision 92), applied to the layout as its file will be written
-//!   ([`Layout::settled`], [`Layout::apply`], [`Workspace::apply`]), never per frame.
+//!   list, pinned or unpinned, moved to another tab, added to a tab or taken out of one,
+//!   hidden or shown in a tab, display order only, and the Toolbar's list as it now is, or
+//!   taken out by Reset Toolbar (decision 92), applied to the layout as its file will be
+//!   written ([`Layout::settled`], [`Layout::apply`], [`Workspace::apply`]), never per
+//!   frame. The visual editor's Done is one move, [`Move::Arrange`]: the tabs as arranged
+//!   and the layout they show, or [`Move::Restore`] after Restore Defaults with nothing
+//!   changed since, which deletes a built-in workspace's file.
 //! - **Writing** a workspace's file, [`files`]: the moves written whole through the safe
 //!   write once the layout has stood still for a second, at once on a switch and on exit,
 //!   each write applying them to the file as it is on disk then.
@@ -101,7 +104,7 @@ pub fn builtin_ids() -> impl Iterator<Item = &'static str> {
 }
 
 /// The tools that stay in every workspace: Export is never hidden (decision 90).
-const EXPORT: &str = "export";
+pub(crate) const EXPORT: &str = "export";
 
 /// Scopes, which measures the photo for the tools beside it: a tab holding it alone has
 /// nothing to work with yet, as Detail until its first tool (decision 38).
@@ -407,6 +410,13 @@ fn known_tabs() -> Vec<(String, Option<String>)> {
     tabs
 }
 
+/// The message of the tab `id` a build knows, `tab-<id>`, which names it in the interface's
+/// language while its file gives it no title.
+pub fn tab_message(id: &str) -> Option<String> {
+    let known = known_tabs().into_iter().any(|(known, _)| known == id);
+    known.then(|| format!("tab-{id}"))
+}
+
 /// The icon `name` names, if `apertrust-ui` has one by that name.
 pub fn icon(name: &str) -> Option<Icon> {
     Icon::ALL.into_iter().find(|icon| icon.name() == name)
@@ -582,8 +592,21 @@ pub fn resolve(
     (shown, warnings)
 }
 
+/// A workspace as the visual editor leaves it (decision 96): the tabs in order as the file
+/// lists them, and the layout those tabs show, each tab's lists and the tools hidden.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Arranged {
+    /// The tabs shown, in order, each with the title and icon the file writes for it.
+    pub tabs: Vec<TabEntry>,
+    pub shown: Shown,
+    /// The ids of the tabs the editor took away since it was opened, Restore Defaults
+    /// among them: no longer shown, and not kept with the tabs the file lists that were
+    /// never shown.
+    pub dropped: Vec<String>,
+}
+
 /// A change a person makes to a workspace's layout (decisions 83 and 96): display order
-/// only, never the edit, and never a tab added or taken away. It names its tool and tabs by
+/// only, never the edit. It names its tool and tabs by
 /// id, so a write applies it to the file as it is on disk then, a hand edit made meanwhile
 /// kept ([`files`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -604,8 +627,20 @@ pub enum Move {
         from: Option<String>,
         to: String,
     },
+    /// Into the end of the tab's scrolling list, or where [`landing`] puts it, taken from no
+    /// other tab and out of `hidden`: a tool in two tabs; nothing where the tab holds it
+    /// already.
+    Add { tool: &'static str, tab: String },
+    /// Out of the tab `tab` alone, into `hidden` where no other tab shown holds it; never
+    /// Export.
+    Remove { tool: &'static str, tab: String },
     /// Out of every tab into `hidden`, its edit staying and still processed; never Export.
     Hide { tool: &'static str },
+    /// The visual editor's Done (decision 96): the tabs as arranged, new, renamed or in
+    /// another order, with each tab's lists and the tools hidden, written over the file's.
+    /// Ids this build does not know keep their places, and tabs the file lists that are not
+    /// shown stay after them.
+    Arrange(Box<Arranged>),
     /// The Toolbar's list as it now is (decision 92), the whole list, ids this build does
     /// not know in their places, written over the file's `toolbar`; its tabs and every
     /// other key stay as the file has them.
@@ -613,10 +648,16 @@ pub enum Move {
     /// Reset Toolbar (decision 92): the file's `toolbar` list taken out, so the Toolbar
     /// follows each build's default again; every other key stays as the file has it.
     ResetToolbar,
+    /// The visual editor's Restore Defaults, then Done, with nothing changed after it
+    /// (decision 96): a built-in workspace follows its bundled file again, its own file
+    /// deleted by the writer, which drops the moves before it and applies the ones after
+    /// to the bundled file. In memory it puts the bundled layout back
+    /// ([`Workspace::apply`]); [`Layout::apply`] does nothing with it.
+    Restore,
 }
 
 impl Move {
-    /// The tool it moves; none for the Toolbar's list.
+    /// The tool it moves; none for the Toolbar's list and an arrangement.
     pub fn tool(&self) -> Option<&'static str> {
         match self {
             Move::Up { tool, .. }
@@ -624,8 +665,10 @@ impl Move {
             | Move::Pin { tool, .. }
             | Move::Unpin { tool, .. }
             | Move::ToTab { tool, .. }
+            | Move::Add { tool, .. }
+            | Move::Remove { tool, .. }
             | Move::Hide { tool } => Some(tool),
-            Move::Toolbar(_) | Move::ResetToolbar => None,
+            Move::Arrange(_) | Move::Toolbar(_) | Move::ResetToolbar | Move::Restore => None,
         }
     }
 }
@@ -898,6 +941,27 @@ impl Layout {
                 list.insert(at, (*tool).to_owned());
                 true
             }
+            Move::Add { tool, tab } => {
+                if !shown(tab) || self.find(tab, tool).is_some() {
+                    return false;
+                }
+                self.hidden.retain(|id| id != tool);
+                let list = self.list(false, tab);
+                let at = landing(list, tool, known);
+                list.insert(at, (*tool).to_owned());
+                true
+            }
+            Move::Remove { tool, tab } => {
+                if *tool == EXPORT || !shown(tab) {
+                    return false;
+                }
+                let moved = self.take_out(Some(tab), tool);
+                let elsewhere = shown_ids.iter().any(|id| self.find(id, tool).is_some());
+                if moved && !elsewhere && !self.hidden.iter().any(|id| id == tool) {
+                    self.hidden.push((*tool).to_owned());
+                }
+                moved
+            }
             Move::Hide { tool } => {
                 if *tool == EXPORT {
                     return false;
@@ -909,13 +973,58 @@ impl Layout {
                 }
                 moved
             }
+            Move::Arrange(arranged) => {
+                let mut layout = self.settled(&arranged.shown, known);
+                let ids: Vec<&str> = arranged.tabs.iter().map(|tab| tab.id.as_str()).collect();
+                let kept = self.tabs.iter().filter(|tab| {
+                    !ids.contains(&tab.id.as_str()) && !arranged.dropped.contains(&tab.id)
+                });
+                layout.tabs = arranged.tabs.iter().chain(kept).cloned().collect();
+                let moved = layout != *self;
+                *self = layout;
+                moved
+            }
             Move::Toolbar(list) => {
                 let moved = self.toolbar.as_ref() != Some(list);
                 self.toolbar = Some(list.clone());
                 moved
             }
             Move::ResetToolbar => self.toolbar.take().is_some(),
+            // The workspace's own layout is put back by `Workspace::apply`, which knows its
+            // id, and its file deleted by the writer.
+            Move::Restore => false,
         }
+    }
+
+    /// Writes the tabs into `table`, a workspace's file as read, where a move arranged them
+    /// ([`Move::Arrange`]): each tab's `id`, its `title` where it has one and its `icon`
+    /// where it differs from what a build gives the tab's id, a key of its own this build
+    /// does not know kept; the rest of the file stays as it is.
+    pub fn write_tabs_into(&self, table: &mut Table) {
+        let written: Vec<Table> = table
+            .get("tabs")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|tab| tab.as_table().cloned())
+            .collect();
+        let given = known_tabs();
+        let tabs = self.tabs.iter().map(|tab| {
+            let was = |entry: &&Table| entry.get("id").and_then(Value::as_str) == Some(&tab.id);
+            let mut entry = written.iter().find(was).cloned().unwrap_or_default();
+            entry.insert("id".into(), tab.id.clone().into());
+            let mut set = |key: &str, value: Option<&String>| match value {
+                Some(value) => _ = entry.insert(key.into(), value.clone().into()),
+                None => _ = entry.remove(key),
+            };
+            set("title", tab.title.as_ref());
+            let built = given
+                .iter()
+                .any(|(id, icon)| *id == tab.id && *icon == tab.icon);
+            set("icon", tab.icon.as_ref().filter(|_| !built));
+            Value::Table(entry)
+        });
+        table.insert("tabs".into(), Value::Array(tabs.collect()));
     }
 
     /// Writes what a move changes into `table`, a workspace's file as read, the rest of it
@@ -1053,6 +1162,9 @@ pub struct Listed {
     /// Its file as read, or a built-in's defaults with no `toolbar` where it has none.
     pub layout: Layout,
     pub builtin: bool,
+    /// Whether it has a file: a person's own always, a built-in's once read from one or
+    /// changed, until a restore deletes it ([`Move::Restore`]).
+    pub file: bool,
     /// Whether its file is a newer build's, as read or as a write found it since
     /// ([`Workspaces::mark_newer`]).
     pub newer: bool,
@@ -1097,6 +1209,7 @@ impl Workspaces {
                 ..Layout::defaults(id).expect("built in")
             },
             builtin: true,
+            file: false,
             newer: false,
         });
         Workspaces {
@@ -1115,6 +1228,7 @@ impl Workspaces {
         for listed in &mut workspaces.listed {
             if let Some(layout) = read_in(folder, &listed.id, &mut warnings) {
                 listed.newer = layout.version > VERSION;
+                listed.file = true;
                 listed.layout = layout;
             }
         }
@@ -1126,6 +1240,7 @@ impl Workspaces {
                     newer: layout.version > VERSION,
                     layout,
                     builtin: false,
+                    file: true,
                 });
             }
         }
@@ -1160,6 +1275,7 @@ impl Workspaces {
             id: listed.id.clone(),
             layout: listed.layout.clone(),
             builtin: listed.builtin,
+            file: listed.file,
             newer: listed.newer,
             hidden_tab: hidden_tab(&shown),
             shown,
@@ -1172,6 +1288,7 @@ impl Workspaces {
         let listed = self.listed.iter_mut().find(|l| l.id == workspace.id);
         if let Some(listed) = listed {
             listed.layout = workspace.layout.clone();
+            listed.file = workspace.file;
         }
     }
 
@@ -1231,6 +1348,8 @@ pub struct Workspace {
     pub layout: Layout,
     /// Whether it is built in, Default or Essentials.
     pub builtin: bool,
+    /// Whether it has a file ([`Listed::file`]), which Restore Defaults deletes.
+    pub file: bool,
     /// Whether its file is a newer build's, which this build never overwrites.
     pub newer: bool,
     pub shown: Shown,
@@ -1409,15 +1528,29 @@ impl Workspace {
     /// [`Layout::apply`]), and works out the layout shown again: whether anything moved.
     pub fn apply(&mut self, change: &Move) -> bool {
         let known = known();
-        let mut layout = self.layout.settled(&self.shown, &known);
-        if !layout.apply(change, &known) {
-            return false;
-        }
+        let layout = if *change == Move::Restore {
+            // Its bundled file, as a first write starts from it, with no `toolbar`: a
+            // person's own has none, so nothing moves.
+            if !self.builtin {
+                return false;
+            }
+            Layout {
+                toolbar: None,
+                ..Layout::defaults(&self.id).expect("built in")
+            }
+        } else {
+            let mut layout = self.layout.settled(&self.shown, &known);
+            if !layout.apply(change, &known) {
+                return false;
+            }
+            layout
+        };
         let defaults = defaults_of(&self.id, self.builtin);
         let (shown, _) = resolve(&layout, &[&defaults], &known);
         self.hidden_tab = hidden_tab(&shown);
         self.shown = shown;
         self.layout = layout;
+        self.file = *change != Move::Restore;
         true
     }
 

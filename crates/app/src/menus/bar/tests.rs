@@ -568,7 +568,7 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
                 ("workspace-travel", "Travel", true, Some(true)),
                 // A line, then Customise Workspace…, last.
                 ("-", "-", false, None),
-                ("customise-workspace", "Customise Workspace…", false, None),
+                ("customise-workspace", "Customise Workspace…", true, None),
             ],
             "{os:?}"
         );
