@@ -167,3 +167,20 @@ fn a_checkerboard_change_before_an_eye_switch_is_reported_sends_the_new_eye() {
     assert_eq!(eyes, ["highlights"], "the mirror still shows shadows");
     assert_eq!(views[0].checkerboard.light, [10, 20, 30]);
 }
+
+/// Another photo asked for while an eye is on and the session's values are still the
+/// photo left's: a change of theme sends no view, since the new photo would take it.
+#[test]
+fn a_checkerboard_change_while_another_photo_opens_sends_no_view() {
+    let mut harness = eye_on();
+    harness
+        .state_mut()
+        .mirror
+        .opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    harness.run();
+    harness.state_mut().forget_sent();
+    let ctx = harness.ctx.clone();
+    set_theme(&ctx, another_checkerboard());
+    harness.run();
+    assert_eq!(views_sent(&mut harness), Vec::new());
+}

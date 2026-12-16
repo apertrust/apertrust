@@ -145,7 +145,7 @@ use apertrust_display::ColorSpace;
 use apertrust_engine::gpu::{self, GpuContext, SubmitGate};
 use apertrust_engine::session::library::RawThumbnails;
 use apertrust_engine::session::{
-    BatchId, CacheOptions, Command, LibraryCommand, Places, Session, StyleMode, ViewOnly, ViewRef,
+    BatchId, CacheOptions, Command, LibraryCommand, Places, Session, StyleMode, ViewOnly,
 };
 use apertrust_engine::sidecar::Reason;
 use apertrust_engine::view::Placement;
@@ -399,7 +399,7 @@ struct App {
     /// The view the last `ShowView` that turned one on asked for ([`App::show_view`]), sent
     /// again as the theme or the scale changes its checkerboard
     /// ([`App::follow_checkerboard`]).
-    view_asked: Option<ViewRef>,
+    view_asked: Option<tool_views::ViewAsked>,
     /// The folders the app started with, which Settings › Storage shows.
     storage_folders: storage::Folders,
     /// What Settings › Storage was last handed, so it is handed again only when it changes.
