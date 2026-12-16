@@ -615,8 +615,11 @@ impl Engine {
             let (sampled, error) = self.caught(|engine| {
                 let pipeline =
                     (engine.open.as_mut()).and_then(|open| open.viewport.pipeline.as_mut());
-                pipeline
-                    .is_some_and(|pipeline| pipeline.sample(&engine.gpu, op, output, |_, _, _| {}))
+                let sampled = pipeline
+                    .is_some_and(|pipeline| pipeline.sample(&engine.gpu, op, output, |_, _, _| {}));
+                #[cfg(test)]
+                Self::poison(engine.seams.poison.as_ref(), &engine.gpu, false, sampled);
+                sampled
             });
             if let Some(error) = error {
                 // A count the GPU refused: the readouts off, the next frame rendered from

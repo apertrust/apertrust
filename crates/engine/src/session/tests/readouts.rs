@@ -301,6 +301,43 @@ fn a_gpu_error_with_a_count_renders_again_without_readouts_and_fails_them_once()
     remove(&path);
 }
 
+/// A sample-only render, counting a readout asked with no count at its key, that fails: no
+/// frame, `SessionError::Readouts` reported once and the readouts off for the session, the
+/// viewport's pipeline let go, so the next frame is rendered from scratch, with no count
+/// and no failure.
+#[test]
+fn a_gpu_error_in_a_sample_only_count_fails_the_readouts_once() {
+    let path = scratch("readouts-sample-fails");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    driven.run([equalize(BAND, ControlValue::Number(1.0), true)]);
+    driven.engine.seams.poison = Some(Poison::WithCount);
+    let events = driven.run([mask_histogram()]);
+    assert!(
+        matches!(failures(&events)[..], [SessionError::Readouts(_)]),
+        "{events:?}"
+    );
+    assert!(!framed(&events) && read(&events).is_empty(), "{events:?}");
+    assert!(driven.readout_readings().is_empty());
+    let open = driven.engine.open.as_ref().expect("the photo open");
+    assert!(open.viewport.pipeline.is_none(), "the pipeline let go");
+    // Off for the session: the next frame has no count to fail with, nor does the readout
+    // asked again.
+    let events = driven.run([set("brightness", ControlValue::Number(0.5), true)]);
+    assert!(
+        framed(&events) && failures(&events).is_empty() && read(&events).is_empty(),
+        "{events:?}"
+    );
+    driven.run([Command::Readouts(Vec::new())]);
+    let events = driven.run([mask_histogram()]);
+    assert!(
+        failures(&events).is_empty() && read(&events).is_empty(),
+        "{events:?}"
+    );
+    assert!(driven.readout_readings().is_empty());
+    remove(&path);
+}
+
 /// A readout no tool declares is refused, the others counted.
 #[test]
 fn a_readout_no_tool_declares_is_refused() {
