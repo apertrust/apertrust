@@ -1,8 +1,8 @@
 # Rotate and perspective
 
-Tool `ashift`, version 1. It works on the background only and is switched (decision 32).
+Tool `rotate_and_perspective`, version 1. It works on the background only and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-ashift-description`, [gui.md](../gui.md#the-headers-tooltip)): "Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back." An Apertrust draft; darktable's module description is "rotate or distort perspective", "corrective or creative".
+Its header's tooltip says what it is for (`tool-rotate_and_perspective-description`, [gui.md](../gui.md#the-headers-tooltip)): "Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back." An Apertrust draft; darktable's module description is "rotate or distort perspective", "corrective or creative".
 
 It is darktable's rotate and perspective in the first pass (decision 2), one page with no tabs in its own order, a deliberate departure from `gui_init`'s: the structure a person draws first, the sliders it sets after. Its tab is the Default workspace's Geometry, after Crop and before Orientation (decision 38). Find Tool matches darktable's aliases too, "rotation|keystone|distortion|crop|reframe" (`ashift.c:116-119`).
 
@@ -23,20 +23,20 @@ One page, in this order (#135's Scope; the wireframe's [Rotate and perspective b
 | Control | Parameter | Shown as | Range | Soft range | Step | Decimals | Default | When |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rotation (`rotation`), its end item Straighten, a `Mode` | `rotation` | degrees, times −1 | −180° to 180° | −10° to 10° | 0.1° | 2 | 0° | always |
-| Automatic cropping (`cropmode`) | none: the tool's alone | a list: Off, Largest area, Original format | | | | | Largest area | always |
+| Automatic cropping (`automatic_cropping`) | none: the tool's alone | a list: Off, Largest area, Original format | | | | | Largest area | always |
 | *Structure*, a line row: Vertical, Horizontal and Rectangle, each a `Mode`, then Auto, a `Compute` | none | icon buttons; Auto a text button, its word (the board's icon beside it planned) | | | | | none chosen | always; drawn disabled until the 0.2 follow-up, each tooltip its words, then "Coming in a later version." |
 | *Manual perspective*, a collapsible group, closed at first, holding the rows after it | | | | | | | | always |
-| Lens shift (vertical) (`lensshift_v`) | `lensshift_v` | a number | −2 to 2 | −1 to 1 | 0.01 | 3 | 0 | always |
-| Lens shift (horizontal) (`lensshift_h`) | `lensshift_h` | a number | −2 to 2 | −1 to 1 | 0.01 | 3 | 0 | always |
+| Lens shift (vertical) (`lens_shift_vertical`) | `lensshift_v` | a number | −2 to 2 | −1 to 1 | 0.01 | 3 | 0 | always |
+| Lens shift (horizontal) (`lens_shift_horizontal`) | `lensshift_h` | a number | −2 to 2 | −1 to 1 | 0.01 | 3 | 0 | always |
 | Shear (`shear`) | `shear` | a number | −0.5 to 0.5 | −0.2 to 0.2 | 0.001 | 3 | 0 | always |
-| Lens model (`mode`) | `mode` | a list: Generic, Specific | | | | | Generic | always |
-| Focal length (`f_length`) | `f_length` | mm, on darktable's log curve | 1 to 2000 mm | 10 to 1000 mm | 3% of the value | 0 | the photo's, else 28 mm | Specific (`Row::When`) |
+| Lens model (`lens_model`) | `mode` | a list: Generic, Specific | | | | | Generic | always |
+| Focal length (`focal_length`) | `f_length` | mm, on darktable's log curve | 1 to 2000 mm | 10 to 1000 mm | 3% of the value | 0 | the photo's, else 28 mm | Specific (`Row::When`) |
 | Crop factor (`crop_factor`) | `crop_factor` | a number | 0.5 to 10 | 1 to 2 | 0.01 | 2 | the photo's, else 1 | Specific |
-| Aspect adjust (`aspect`) | `aspect` | a number, on darktable's `log2_curve` | 0.5 to 2 | none | 0.01 | 2 | 1 | Specific |
+| Aspect adjust (`aspect_adjust`) | `aspect` | a number, on darktable's `log2_curve` | 0.5 to 2 | none | 0.01 | 2 | 1 | Specific |
 
 **Controls with no row:**
 
-- **The margins** `cl`, `cr`, `ct` and `cb`, fractions of the output's width and height, written only by the follow writes and the crop drag, which `check` accepts for a control the tool's `follow` writes, declared in `ProcessingDefinition::followed` (decision 126).
+- **The margins** `left_edge`, `right_edge`, `top_edge` and `bottom_edge`, fractions of the output's width and height, written only by the follow writes and the crop drag, which `check` accepts for a control the tool's `follow` writes, declared in `ProcessingDefinition::followed` (decision 126).
 - **The lines** `last_drawn_lines`, `last_drawn_lines_count` and `last_quad_lines`, the structure cursors' lines in the original image's coordinates, stored in the edit and bound to nothing (decision 126); the 0.2 follow-up's ([port](../ports/ashift.md#open-questions), 2).
 - **Lens dependence** (`orthocorr`), fixed at 100, darktable's default: `--param` and `Command::Set` refuse it, as every parameter of an operation an unedited photo does not run (`EditError::Optional`).
 
@@ -44,11 +44,11 @@ One page, in this order (#135's Scope; the wireframe's [Rotate and perspective b
 
 **The lens model's rows.** Focal length, Crop factor and Aspect adjust show only for the Specific model, as darktable's `specifics` box (`ashift.c:5295`, `5651`). In the Generic model the operation reads none of the three ([port](../ports/ashift.md#parameters)).
 
-**The lens shifts' labels swap** by darktable's test, reproduced: Lens shift (vertical) reads Lens shift (horizontal) and the other way round while `isflipped` holds (`ashift.c:3452-3476`, `5792-5819`). The test maps the tool's input diagonal, (0, 0) to (W, H), through every later geometry, Orientation's turn and mirror, and holds where the angle α between it and its image is within 90° ± 45°, `|((α + π) mod π) − π/2| < π/4`. So on a 3:2 photo the quarter turns and both mirrors swap them, and transpose, transverse and the half turn do not; past an aspect of 1 + √2, about 2.414:1, the mirrors no longer swap them and transpose and transverse do. Until a photo's first render, the photo's orientation decides, as darktable's `reload_defaults` does (5699-5708): only a quarter turn, clockwise or anticlockwise, swaps them. Their ids stay `lensshift_v` and `lensshift_h`. Built: the session reports the turn with the tool's state (`ToolState::turned`), from the plan's geometries after `ashift`, the photo's own quarter turn where they cannot be worked out and in the app's state before the session's first report (`turned_by_exif`); each slider declared `Slider::turned` reads `tool-ashift-control-<control>-label-turned` and `-full-turned` then.
+**The lens shifts' labels swap** by darktable's test, reproduced: Lens shift (vertical) reads Lens shift (horizontal) and the other way round while `isflipped` holds (`ashift.c:3452-3476`, `5792-5819`). The test maps the tool's input diagonal, (0, 0) to (W, H), through every later geometry, Orientation's turn and mirror, and holds where the angle α between it and its image is within 90° ± 45°, `|((α + π) mod π) − π/2| < π/4`. So on a 3:2 photo the quarter turns and both mirrors swap them, and transpose, transverse and the half turn do not; past an aspect of 1 + √2, about 2.414:1, the mirrors no longer swap them and transpose and transverse do. Until a photo's first render, the photo's orientation decides, as darktable's `reload_defaults` does (5699-5708): only a quarter turn, clockwise or anticlockwise, swaps them. Their ids stay `lensshift_v` and `lensshift_h`. Built: the session reports the turn with the tool's state (`ToolState::turned`), from the plan's geometries after `ashift`, the photo's own quarter turn where they cannot be worked out and in the app's state before the session's first report (`turned_by_exif`); each slider declared `Slider::turned` reads `tool-rotate_and_perspective-control-<control>-label-turned` and `-full-turned` then.
 
 **Presets:** none. darktable's module has no `init_presets`.
 
-**Commands.** A script sends `SetControl { tool: "ashift", control: "rotation", value: -1.14, done: true }`, the value as shown, the binding writing darktable's 1.14; `apertrust-cli edit --set ashift.rotation=-1.14` sets the same control, with the follow writes below. The cursors' and Apply's writes are `SetControl`s too, a drag's steps one change and its release one history step, merging with the change before it as any control's change does.
+**Commands.** A script sends `SetControl { tool: "rotate_and_perspective", control: "rotation", value: -1.14, done: true }`, the value as shown, the binding writing darktable's 1.14; `apertrust-cli edit --set rotate_and_perspective.rotation=-1.14` sets the same control, with the follow writes below. The cursors' and Apply's writes are `SetControl`s too, a drag's steps one change and its release one history step, merging with the change before it as any control's change does.
 
 ## Follow writes
 
@@ -183,22 +183,22 @@ The 0.2 follow-up (#526): drawn disabled in 0.1.
 - **Keyboard:** Tab moves the focus through the ends and Apply; the arrows move a focused end one screen pixel, ten with Shift; Enter applies.
 - **The viewer bar:** "Vertical · drag each end onto an edge that should be upright · Apply or Enter fits · Esc leaves"; Horizontal's "both lines on edges that should be level"; Rectangle's "drag each corner onto the facade's corner · Apply or Enter fits both directions".
 
-**Auto**, on the Structure row, is no cursor: it finds lines as darktable's structure detection does and fits the kind chosen, or the one used last, its icon showing which (Vertical on a new photo); one history step, nothing on the photo to place. Ctrl adds darktable's edge enhancement, Shift its detail enhancement, both both. The Photo menu's Auto › Rotate and perspective runs `tool-ashift-auto_vertical`.
+**Auto**, on the Structure row, is no cursor: it finds lines as darktable's structure detection does and fits the kind chosen, or the one used last, its icon showing which (Vertical on a new photo); one history step, nothing on the photo to place. Ctrl adds darktable's edge enhancement, Shift its detail enhancement, both both. The Photo menu's Auto › Rotate and perspective runs `tool-rotate_and_perspective-auto_vertical`.
 
 ### Screen readers and actions
 
 | Element | Name | Description, or action id |
 | --- | --- | --- |
-| Rotation | Rotation, 0.00 degrees | A slider; `tool-ashift-control-rotation`; on the Mac Option+[, Option+] and Option+R, darktable's Alt keys; on Windows and Linux Ctrl+[, Ctrl+] and Ctrl+R (decision 98) |
-| Straighten | Straighten | A toggle, pressed while its cursor is chosen; `tool-ashift-cursor-straighten` |
-| Automatic cropping | Automatic cropping, Largest area | A list; `tool-ashift-control-cropmode` |
-| Vertical, Horizontal, Rectangle | Vertical, a cursor, not chosen | Toggles, each its cursor's door; `tool-ashift-cursor-vertical`, `-horizontal`, `-rectangle` |
-| Auto | Auto, vertical | `tool-ashift-auto`, on the current kind; `tool-ashift-auto_vertical`, `_horizontal`, `_rectangle`; each with Ctrl `_edges`, Shift `_detail`, both `_edges_detail` |
-| Manual perspective's rows | Lens shift (vertical), and the rest | `tool-ashift-control-lensshift_v`, `-lensshift_h`, `-shear`, `-mode`, `-f_length`, `-crop_factor`, `-aspect` |
+| Rotation | Rotation, 0.00 degrees | A slider; `tool-rotate_and_perspective-control-rotation`; on the Mac Option+[, Option+] and Option+R, darktable's Alt keys; on Windows and Linux Ctrl+[, Ctrl+] and Ctrl+R (decision 98) |
+| Straighten | Straighten | A toggle, pressed while its cursor is chosen; `tool-rotate_and_perspective-cursor-straighten` |
+| Automatic cropping | Automatic cropping, Largest area | A list; `tool-rotate_and_perspective-control-automatic_cropping` |
+| Vertical, Horizontal, Rectangle | Vertical, a cursor, not chosen | Toggles, each its cursor's door; `tool-rotate_and_perspective-cursor-vertical`, `-horizontal`, `-rectangle` |
+| Auto | Auto, vertical | `tool-rotate_and_perspective-auto`, on the current kind; `tool-rotate_and_perspective-auto_vertical`, `_horizontal`, `_rectangle`; each with Ctrl `_edges`, Shift `_detail`, both `_edges_detail` |
+| Manual perspective's rows | Lens shift (vertical), and the rest | `tool-rotate_and_perspective-control-lens_shift_vertical`, `-lens_shift_horizontal`, `-shear`, `-lens_model`, `-focal_length`, `-crop_factor`, `-aspect_adjust` |
 | A line | Vertical line 1 | Its ends focusable while its cursor is chosen |
 | An end | Vertical line 1, top end | The arrows move it; Horizontal's "left end", Rectangle's "top-left corner" |
-| Apply | Apply, fit vertical | `tool-ashift-apply`; Ctrl `tool-ashift-apply_rotation`; Shift `tool-ashift-apply_lensshift`; Rectangle's Ctrl+Shift `tool-ashift-apply_rotation_lensshift`; Enter |
-| Photo › Auto › Rotate and perspective | Rotate and perspective | A menu item; runs `tool-ashift-auto_vertical` |
+| Apply | Apply, fit vertical | `tool-rotate_and_perspective-apply`; Ctrl `tool-rotate_and_perspective-apply_rotation`; Shift `tool-rotate_and_perspective-apply_lensshift`; Rectangle's Ctrl+Shift `tool-rotate_and_perspective-apply_rotation_lensshift`; Enter |
+| Photo › Auto › Rotate and perspective | Rotate and perspective | A menu item; runs `tool-rotate_and_perspective-auto_vertical` |
 
 darktable's own mouse actions map to these gestures in the [port](../ports/ashift.md#tool-binding-notes).
 
@@ -236,7 +236,7 @@ Their options are in the [port's](../ports/ashift.md#open-questions):
 
 ## Design choices
 
-- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's params field names, `rotation`, `lensshift_v`, `cropmode`, `f_length` and the rest.
+- **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters, darktable's names (`automatic_cropping` is `cropmode`, `lens_shift_vertical` `lensshift_v`, `lens_shift_horizontal` `lensshift_h`, `lens_model` `mode`, `focal_length` `f_length`, `aspect_adjust` `aspect`, and the margins `left_edge`, `right_edge`, `top_edge` and `bottom_edge` `cl`, `cr`, `ct` and `cb`).
 - **Switched** (decision 32): off until a control is written; on, darktable's new instance, the focal length and crop factor the photo's and Automatic cropping Largest area on every new edit, never remembered per computer.
 - **The margins** are controls with no row, written by follow writes and the crop drag, so the edit stores what the export crops, as darktable's history does.
 - **The order:** the structure first, the sliders it sets after, a deliberate departure from `gui_init`'s.

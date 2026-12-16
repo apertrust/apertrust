@@ -150,7 +150,7 @@ darktable's actions for the module (decision 98), with their Apertrust ids:
 | `aspect` | none | `tool-crop-preset_row-aspect` |
 | the aspect's quad, `flip` | none | `tool-crop-flip`, on X, Apertrust's own default |
 | `margins`, the collapsible section | none | its group's action, with decision 98's widget actions |
-| `left`, `right`, `top`, `bottom` | none | `tool-crop-control-cx`, `-cw`, `-cy`, `-ch` |
+| `left`, `right`, `top`, `bottom` | none | `tool-crop-control-left`, `-right`, `-top`, `-bottom` |
 | `mouse_actions`: drag on the borders, Shift+drag keeping the ratio | | the Crop cursor's gestures: a drag on a corner or an edge, Shift scaling about the centre (`crop/on_photo.rs`) |
 
 ## Gradients

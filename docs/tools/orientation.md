@@ -1,8 +1,8 @@
 # Orientation
 
-Tool `flip`, version 1. It works on the background only and has no Auto.
+Tool `orientation`, version 1. It works on the background only and has no Auto.
 
-Its header's tooltip says what it is for (`tool-flip-description`, [gui.md](../gui.md#the-headers-tooltip)): "Turns the photo a quarter turn at a time, or mirrors it. Reach for it when a photo shows on its side."
+Its header's tooltip says what it is for (`tool-orientation-description`, [gui.md](../gui.md#the-headers-tooltip)): "Turns the photo a quarter turn at a time, or mirrors it. Reach for it when a photo shows on its side."
 
 It is darktable's orientation in the first pass (decision 2), its page as darktable draws it: no tabs, sections or sliders, its transform label, a reset label of the stored orientation, with darktable's four buttons on the same line, rotate 90° anticlockwise, rotate 90° clockwise, flip horizontally and flip vertically (`gui_init`, `flip.c:596`), and under it darktable's guides widget, show guides with the global guide settings button at its end (`dt_guides_init_module_widget`, `src/gui/guides.c`). Its tab is the Default workspace's Geometry, after Rotate and perspective and before Lens correction (decision 38); Essentials has it in Adjust, before Crop, which is last (decision 96).
 
@@ -18,9 +18,9 @@ It drives one operation, `flip` (camera RGB 16, [../ports/flip.md](../ports/flip
 
 | Control | Parameter | Shown as | Default | Ported |
 | --- | --- | --- | --- | --- |
-| Transform (`orientation`) | `orientation` | a line row starting with the control (`Row::Line`, `LineStart::Control`): the label, a double-click resetting it, and darktable's four buttons, icon `Action` end items | Autodetect, darktable's `reload_defaults`, on every photo | every value |
+| Transform (`transform`) | `orientation` | a line row starting with the control (`Row::Line`, `LineStart::Control`): the label, a double-click resetting it, and darktable's four buttons, icon `Action` end items | Autodetect, darktable's `reload_defaults`, on every photo | every value |
 
-**The stored orientation** is darktable's `dt_image_orientation_t` from -1 (`src/common/image.h`), its options the operation's choices of the same index: `auto` (autodetect), `none`, `flip_vertically`, `flip_horizontally`, `rotate_180`, `transpose`, `rotate_cw_90`, `rotate_ccw_90` and `transverse`, by darktable's `$DESCRIPTION`s. The binding writes it once off auto. darktable shows it only as the photo itself; so does the panel, with no list.
+**The stored orientation** is darktable's `dt_image_orientation_t` from -1 (`src/common/image.h`), its options, one to each of the operation's choices in order: `autodetect`, `no_rotation`, `flip_vertically`, `flip_horizontally`, `rotate_180`, `transpose`, `rotate_minus_90`, `rotate_90` and `transverse`, by darktable's `$DESCRIPTION`s. The binding writes it once off auto. darktable shows it only as the photo itself; so does the panel, with no list.
 
 **darktable's buttons**, inline after the label, each an action (`ProcessingTool::action`) that writes the orientation from the one shown, auto read as the photo's own, as darktable's do, a `SetControls` of the orientation, one change and one history step:
 
@@ -41,7 +41,7 @@ Each tooltip and screen-reader name is the button's full name, darktable's `rota
 
 **Commands.**
 
-- The buttons send `SetControls { tool: "flip", values: [("orientation", …)] }`, the value their action computes, with Crop on and its frame moved a `Step` of it and Crop's `SetControls`; a script sends the same, or `SetControl`, and `apertrust-cli edit --set flip.orientation=rotate_cw_90` does too, neither moving Crop's frame.
+- The buttons send `SetControls { tool: "orientation", values: [("transform", …)] }`, the value their action computes, with Crop on and its frame moved a `Step` of it and Crop's `SetControls`; a script sends the same, or `SetControl`, and `apertrust-cli edit --set orientation.transform=rotate_minus_90` does too, neither moving Crop's frame.
 - `--param flip.orientation=…` is refused, since the tool owns it.
 
 **Presets:** none of darktable's are built in. darktable's are auto (its auto-applied preset, the tool's default), no rotation, flip horizontally, flip vertically, rotate by -90 degrees, rotate by 90 degrees and rotate by 180 degrees (`init_presets`), each one stored orientation: auto is Reset, and every other is two presses of the buttons at most, which also move Crop's frame with the photo where a preset would not, so they add nothing a person needs (`docs/ports/flip.md`, Tool binding notes). The header's presets hold the person's own. darktable's header shows "auto" after the module's name while the auto preset's orientation applies; Apertrust's section header shows no such label yet.
@@ -75,7 +75,7 @@ Off, the photo shows unturned whatever option the tool keeps, and the view follo
 | Off | The tool turned off | At its defaults; holding every value it can move | The plan's instances and cache keys; the frame | As the default pipeline without its operations | Exact | The small raw through the export and the viewport; every corpus raw (instances and keys) |
 | Off and on again | The tool turned off, then on | Holding every value it can move | Frame | As before it was turned off | Exact | The small raw through the export and the viewport |
 | Reset when off | The tool's reset while it is off | Holding values | Frame | As no edit, the tool on | Exact | The small raw through the export and the viewport |
-| darktable's match off | The tool turned off | At its defaults | Frame, ΔE2000 against darktable-cli with `flip` disabled in its history | The whole pipeline's bound (decision 62) | Mean ≤ 0.01; ≤ 0.01% over 2.3 | Fujifilm X100VI, `DSCF0074.RAF`, turned 270° (`apertrust-golden pipeline --off flip`) |
+| darktable's match off | The tool turned off | At its defaults | Frame, ΔE2000 against darktable-cli with `flip` disabled in its history | The whole pipeline's bound (decision 62) | Mean ≤ 0.01; ≤ 0.01% over 2.3 | Fujifilm X100VI, `DSCF0074.RAF`, turned 270° (`apertrust-golden pipeline --off orientation`) |
 
 Results: Off, Off and on again and Reset when off hold exactly on the small raw through the export and the viewport (`off_renders_as_the_default_pipeline_without_its_operations`); their corpus run, `off_on_the_corpus`, waits for the corpus helper to skip the samples rawler cannot decode. darktable's match off holds: mean 0.001, max 13.68, 0.0004% over 2.3; turning the tool off moves Apertrust's own render by not turned, 7728×5152 ([testing.md](../testing.md#tools-on-by-default-turned-off)).
 
@@ -97,7 +97,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/orientation.rs` and the 
 
 - **No tabs:** the Transform row, its label and darktable's four buttons inline, then Show guides with the guide settings button at its end, drawn disabled.
 - **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then the layout's items.
-- **In the photo's right-click menu** (decision 91; [gui.md](../gui.md#context-menus)): Orientation ▸, after Background ▸ (`VIEW`, 200), holding its four buttons in their order, each the registry's `tool-flip-<button>` with its full name, as Rotate 90° clockwise is `tool-flip-rotate_cw`. It is hidden while the photo takes no edits, and shown disabled while the photo waits to go live.
+- **In the photo's right-click menu** (decision 91; [gui.md](../gui.md#context-menus)): Orientation ▸, after Background ▸ (`VIEW`, 200), holding its four buttons in their order, each the registry's `tool-orientation-<button>` with its full name, as Rotate 90° clockwise is `tool-orientation-rotate_cw`. It is hidden while the photo takes no edits, and shown disabled while the photo waits to go live.
 
 ## Gaps
 

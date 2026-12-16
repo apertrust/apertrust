@@ -1,8 +1,8 @@
 # Input colour profile
 
-Tool `colorin`, version 1. It works on the background only and has no Auto.
+Tool `input_colour_profile`, version 1. It works on the background only and has no Auto.
 
-Its header's tooltip says what it is for (`tool-colorin-description`, [gui.md](../gui.md#the-headers-tooltip)): "Takes the camera’s colours into the colour space every later tool works in. Usually left at the camera’s own matrix."
+Its header's tooltip says what it is for (`tool-input_colour_profile-description`, [gui.md](../gui.md#the-headers-tooltip)): "Takes the camera’s colours into the colour space every later tool works in. Usually left at the camera’s own matrix."
 
 It is darktable's input color profile in the first pass (decision 2). darktable's page has no tabs, sections or presets, and shows three controls in its `gui_init`'s order, Input profile, Working profile and Gamut clipping, here under their labels in British English (decision 29). Its tab is the Default workspace's Raw, after Demosaic and before Output colour profile (decision 38; [README.md](README.md), Raw); Essentials hides it.
 
@@ -18,9 +18,9 @@ It drives one operation, `colorin` (camera RGB 28, [../ports/colorin.md](../port
 
 | Control | Parameter | Shown as | Default | Ported |
 | --- | --- | --- | --- | --- |
-| Input profile (`type`) | `type` | a list: the photo's own matrix, then darktable's fifteen built-in input profiles (below) | the photo's, colorin's and darktable's `reload_defaults`: the embedded matrix on a DNG whose image context holds its own, the standard colour matrix on another colour raw, linear Rec2020 RGB otherwise | the photo's own matrix, linear Rec709 RGB and linear Rec2020 RGB |
-| Working profile (`type_work`) | `type_work` | a list of darktable's eleven working profiles (below) | linear Rec2020 RGB, darktable's `$DEFAULT` and the operation's | linear Rec2020 RGB alone; unavailable |
-| Gamut clipping (`normalize`) | `normalize` | a list: Off, sRGB, Adobe RGB (compatible), linear Rec709 RGB, linear Rec2020 RGB, `dt_iop_color_normalize_t`'s `$DESCRIPTION`s | Off, darktable's `$DEFAULT` | all five |
+| Input profile (`input_profile`) | `type` | a list: the photo's own matrix, then darktable's fifteen built-in input profiles (below) | the photo's, colorin's and darktable's `reload_defaults`: the embedded matrix on a DNG whose image context holds its own, the standard colour matrix on another colour raw, linear Rec2020 RGB otherwise | the photo's own matrix, linear Rec709 RGB and linear Rec2020 RGB |
+| Working profile (`working_profile`) | `type_work` | a list of darktable's eleven working profiles (below) | linear Rec2020 RGB, darktable's `$DEFAULT` and the operation's | linear Rec2020 RGB alone; unavailable |
+| Gamut clipping (`gamut_clipping`) | `normalize` | a list: Off, sRGB, Adobe RGB (compatible), linear Rec709 RGB, linear Rec2020 RGB, `dt_iop_color_normalize_t`'s `$DESCRIPTION`s | Off, darktable's `$DEFAULT` | all five |
 
 **Input profile** lists the photo's own matrix first, as darktable's `update_profile_list` does:
 
@@ -35,11 +35,11 @@ Then darktable's built-in input profiles, in the order `dt_colorspaces_init` giv
 
 Working profile has one value an edit can choose, its default, so it changes nothing on any photo: it is unavailable (`ProcessingTool::available`, decision 30), its box drawn disabled at it, as Output colour profile's Export profile is.
 
-Until decision 136's rename, planned, each option's id is the operation's choice of that name (`apertrust_color::PROFILE_TYPES` for the two profiles, colorin's `normalize` choices for gamut clipping), and the binding writes the operation's choice by its name.
+Each option's id is its label's words (decision 136): `embedded_matrix`, `standard_colour_matrix`, `srgb`, `adobe_rgb`, `linear_rec709_rgb`, `rec709_rgb`, `linear_rec2020_rgb`, `pq_rec2020_rgb`, `hlg_rec2020_rgb`, `pq_p3_rgb`, `hlg_p3_rgb`, `display_p3_rgb`, `linear_prophoto_rgb`, `linear_xyz`, `lab`, `linear_infrared_bgr` and `brg`; Gamut clipping's are `off`, `srgb`, `adobe_rgb`, `linear_rec709_rgb` and `linear_rec2020_rgb`. The binding writes the operation's choice of each (`apertrust_color::PROFILE_TYPES`, darktable's names) by a table the colour profile tools share.
 
 **Commands.**
 
-- A script sends `SetControl { tool: "colorin", control: "type", value: … }`, and `apertrust-cli edit --set colorin.type=lin_rec709` does the same; `--set colorin.type=srgb` is refused as not ported, and `--set colorin.type=embedded_matrix` on a raw that is not such a DNG as not listed (decision 30).
+- A script sends `SetControl { tool: "input_colour_profile", control: "input_profile", value: … }`, and `apertrust-cli edit --set input_colour_profile.input_profile=linear_rec709_rgb` does the same; `--set input_colour_profile.input_profile=srgb` is refused as not ported, and `--set input_colour_profile.input_profile=embedded_matrix` on a raw that is not such a DNG as not listed (decision 30).
 - `--param colorin.type=…`, `colorin.type_work` and `colorin.normalize` are refused, since the tool owns them, and `colorin.intent` and `colorin.blue_mapping` as fixed by the tool.
 - An edit that holds one of colorin's parameters as an operation parameter, as an edit from before the tool could, through `--param` or `Command::Set`, loses it with a warning when it is read ("the tool colorin owns it now; left out"), and stays editable.
 
@@ -102,8 +102,8 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, `type`, `type_work` and `normalize`, the operation's parameters and darktable's params fields.
-- **Option ids:** the operation's choices by name, so the binding needs no table of its own.
+- **Tool and control ids:** the labels' English words in snake_case (decision 136); the operation is `colorin`, its parameters `type`, `type_work` and `normalize`, which the tool's bindings write.
+- **Option ids:** the labels' words, bound to the operation's choices by the table the two colour profile tools share (`processing/colour_profiles.rs`).
 - **The lists:** darktable's, in its order, less what no photo in Apertrust can list ([Gaps](#gaps), 1 and 2).
 - **Input profile's default** is colorin's for the photo, which this crate cannot call, so it repeats colorin's rule; I5 holds the two together.
 - **The promises:** Input profile "The colour profile the camera's colours are read in.", Working profile "The colour space every tool after this one works in.", since darktable's tooltips name folders Apertrust does not read and would promise files; Gamut clipping's is darktable's tooltip, "Confine Lab values to gamut of RGB colour space."

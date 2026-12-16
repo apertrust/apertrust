@@ -65,8 +65,8 @@ The items declared:
 | Apply edit | `apply-edit` | History | `apply` |
 | Copy or Apply Parts… | `copy-apply-parts` | History | `copy` |
 | Collections | `show-collections` | Collections | `library` |
-| Rotate 90° anticlockwise | `tool-flip-rotate_ccw` | Orientation | its button's, `rotate-left` |
-| Rotate 90° clockwise | `tool-flip-rotate_cw` | Orientation | its button's, `rotate-right` |
+| Rotate 90° anticlockwise | `tool-orientation-rotate_ccw` | Orientation | its button's, `rotate-left` |
+| Rotate 90° clockwise | `tool-orientation-rotate_cw` | Orientation | its button's, `rotate-right` |
 
 The app's own, with the icons the registry gives them: `browser` (`browser-left`, `browser-right` or `browser-bottom` as Browser Position puts the Browser, three thumbnails in its strip, filled while it shows; [0037](0037-one-view-the-photos-tab.md)), `browser-grid` (`browser-grid` or `browser-grid-left` as Tools Panel Position puts the Tools panel, a grid of six thumbnails in the room beside its column, filled while Grid is on; View › Grid, Shift+G; [0037](0037-one-view-the-photos-tab.md), [gui.md](../gui.md#grid)), `tools-panel` (`tools-panel-right` or `tools-panel-left` as Tools Panel Position puts the Tools panel, two sliders in its column, filled while it shows; View › Panels › Tools, no default key; [gui.md](../gui.md#hiding-the-tools-panel)), `import` (`import`, until the Import tool), `guides` (`guides`), `clipping` (`clip-warnings`), `open` (`photo`), `open-folder` (`folder-open`), `settings` (`settings`), `full-screen` (`maximise`), `zoom-100` (`zoom-in`), `zoom-fit` (`zoom-out`), `show-jobs` (`process`), `next-photo` (`chevron`), `previous-photo` (`back`) and `learn` (`learn`, Lucide's book-open), which opens its panel of the Apertrust Guide's main places under its button ([0097](0097-help-topics-and-the-apertrust-guide.md), [gui.md](../gui.md#learn)).
 

@@ -1,8 +1,8 @@
 # Output colour profile
 
-Tool `colorout`, version 1. It works on the background only and has no Auto.
+Tool `output_colour_profile`, version 1. It works on the background only and has no Auto.
 
-Its header's tooltip says what it is for (`tool-colorout-description`, [gui.md](../gui.md#the-headers-tooltip)): "Converts the finished picture into the colours of the file you export. Usually left at sRGB, which suits screens and the web."
+Its header's tooltip says what it is for (`tool-output_colour_profile-description`, [gui.md](../gui.md#the-headers-tooltip)): "Converts the finished picture into the colours of the file you export. Usually left at sRGB, which suits screens and the web."
 
 It is darktable's output color profile in the first pass (decision 2). darktable's page has no tabs, sections or presets, and shows one control, Export profile, here under its label in British English (decision 29). Its tab is the Default workspace's Raw, last, after Input colour profile (decision 38; [README.md](README.md), Raw).
 
@@ -18,9 +18,9 @@ It drives one operation, `colorout` (display 70, [../ports/colorout.md](../ports
 
 | Control | Parameter | Shown as | Default | Ported |
 | --- | --- | --- | --- | --- |
-| Export profile (`type`) | `type` | a list of darktable's twelve export profiles (below) | sRGB (web-safe), darktable's `$DEFAULT` and the operation's, on every photo | sRGB; linear Rec709 and linear Rec2020 ported by the operation but held back (below); unavailable |
+| Export profile (`export_profile`) | `type` | a list of darktable's twelve export profiles (below) | sRGB (web-safe), darktable's `$DEFAULT` and the operation's, on every photo | sRGB; linear Rec709 and linear Rec2020 ported by the operation but held back (below); unavailable |
 
-**The list** is darktable's export profiles, in the order `dt_colorspaces_init` numbers them (`src/common/colorspaces.c`, their `out_pos`), under darktable's names: sRGB (web-safe), Adobe RGB (compatible), Linear Rec709 RGB, Rec709 RGB, Linear Rec2020 RGB, PQ Rec2020 RGB, HLG Rec2020 RGB, PQ P3 RGB, HLG P3 RGB, Display P3 RGB, Linear ProPhoto RGB and BRG (for testing). Until decision 136's rename, planned, each option's id is the operation's choice of that profile (`apertrust_color::PROFILE_TYPES`: `srgb`, `adobe_rgb`, `lin_rec709`, `rec709`, `lin_rec2020`, `pq_rec2020`, `hlg_rec2020`, `pq_p3`, `hlg_p3`, `display_p3`, `prophoto_rgb`, `brg`), and the binding writes the operation's choice by its name.
+**The list** is darktable's export profiles, in the order `dt_colorspaces_init` numbers them (`src/common/colorspaces.c`, their `out_pos`), under darktable's names: sRGB (web-safe), Adobe RGB (compatible), Linear Rec709 RGB, Rec709 RGB, Linear Rec2020 RGB, PQ Rec2020 RGB, HLG Rec2020 RGB, PQ P3 RGB, HLG P3 RGB, Display P3 RGB, Linear ProPhoto RGB and BRG (for testing). Each option's id is its label's words in snake_case (`srgb`, `adobe_rgb`, `linear_rec709_rgb`, `rec709_rgb`, `linear_rec2020_rgb`, `pq_rec2020_rgb`, `hlg_rec2020_rgb`, `pq_p3_rgb`, `hlg_p3_rgb`, `display_p3_rgb`, `linear_prophoto_rgb`, `brg`), decision 136, and the binding writes the operation's choice of it through the table the two colour profile tools share.
 
 Linear XYZ and Lab, which darktable lists only while its `allow_lab_output` preference is on, off by default, are left out (rule 12). darktable lists every built-in profile on every photo, so the list does not follow the photo.
 
@@ -32,7 +32,7 @@ A disabled box does not open, so its list is not seen until the control is avail
 
 **Commands.**
 
-- A script sends `SetControl { tool: "colorout", control: "type", value: … }`, and `apertrust-cli edit --set colorout.type=srgb` does the same; `--set colorout.type=lin_rec2020` is refused as not ported.
+- A script sends `SetControl { tool: "output_colour_profile", control: "export_profile", value: … }`, and `apertrust-cli edit --set output_colour_profile.export_profile=srgb` does the same; `--set output_colour_profile.export_profile=linear_rec2020_rgb` is refused as not ported.
 - `--param colorout.type=…` is refused, since the tool owns it, and `--param colorout.intent=…` as fixed by the tool.
 - An edit holding a `colorout` value at operation level, under `param:`, loses it with a warning when it is read, and it is gone from the file after its next save.
 
@@ -94,9 +94,9 @@ What darktable's page has or does that the panel does not yet:
 ## Design choices
 
 - **The held-back profiles:** linear Rec709 and linear Rec2020 are refused as commands and the control is unavailable until the display path converts from the edit's profile, as decision 26 orders. Otherwise the viewport, the scopes and the CLI's sRGB-tagged PNG would show and save a linear profile's values as sRGB.
-- **Allowing the linear profiles raises the tool's version,** so an older build, which still holds them back, opens an edit holding `lin_rec2020` or `lin_rec709` for viewing only (decision 48). Without the raise, such a build would leave the value out with a warning as not ported (`sidecar`'s `an_option_not_ported_is_left_out_with_a_warning`), render sRGB, and drop the profile at its next save.
-- **Control id:** `type`, the operation's parameter and darktable's params field, so `--set` and scripts name what darktable's history names.
-- **Option ids:** the operation's choices by name, `apertrust_color::PROFILE_TYPES`, so the binding needs no table of its own.
+- **Allowing the linear profiles raises the tool's version,** so an older build, which still holds them back, opens an edit holding `linear_rec2020_rgb` or `linear_rec709_rgb` for viewing only (decision 48). Without the raise, such a build would leave the value out with a warning as not ported (`sidecar`'s `an_option_not_ported_is_left_out_with_a_warning`), render sRGB, and drop the profile at its next save.
+- **Tool and control ids:** the labels' words in snake_case (decision 136), `output_colour_profile` and `export_profile`; the operation is `colorout`, its parameter `type`. The options are `srgb`, `adobe_rgb`, `linear_rec709_rgb`, `rec709_rgb`, `linear_rec2020_rgb`, `pq_rec2020_rgb`, `hlg_rec2020_rgb`, `pq_p3_rgb`, `hlg_p3_rgb`, `display_p3_rgb`, `linear_prophoto_rgb` and `brg`, bound to the operation's choices by the table the colour profile tools share.
+- **Option ids:** the labels' words, bound to the operation's choices (`apertrust_color::PROFILE_TYPES`) by the table the two colour profile tools share (`processing/colour_profiles.rs`).
 - **The list:** darktable's twelve built-in export profiles in its order. Lab and linear XYZ are left out, as darktable's preference leaves them out (rule 12); ICC files are a gap.
 - **The promise:** "The colour profile the image is exported in.", since darktable's tooltip names folders Apertrust does not read and would promise files.
 - **Rows:** O0 to O5. No first step, since every photo runs colorout, and no order row, since there is one control. O1 binds the held-back profiles directly, so their binding is tested before they are choosable.

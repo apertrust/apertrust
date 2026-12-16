@@ -359,17 +359,17 @@ Not shown: Lens dependence (`orthocorr`, never shown), darktable's "perspective"
 
 **No presets:** darktable's module has no `init_presets`.
 
-**Actions and default shortcuts** (decision 98), each `tool-ashift-…`:
+**Actions and default shortcuts** (decision 98), each `tool-rotate_and_perspective-…`:
 
 | Action | Id | darktable's | Default keys |
 | --- | --- | --- | --- |
-| The Rotation slider | `tool-ashift-control-rotation` | `rotation`'s shortcuts (5966-5969): Alt+[ up, Alt+] down, Alt+R the slider's default effect | on the Mac Option+[, Option+] and Option+R, darktable's; on Windows and Linux Ctrl+[, Ctrl+] and Ctrl+R, where Alt with a letter opens the menus (decision 98, deviations 10 and 21; roadmap Phase 2, step 9) |
-| Every other control | `tool-ashift-control-<id>` | the module's sliders and comboboxes | none |
-| The Straighten cursor | `tool-ashift-cursor-straighten` | the right-drag on the photo | none |
-| The Vertical, Horizontal and Rectangle cursors | `tool-ashift-cursor-vertical`, `-horizontal`, `-rectangle` | structure's lines and rectangle (6139-6144) | none |
-| Apply, the chosen structure cursor's fit of its own direction | `tool-ashift-apply`; Ctrl `tool-ashift-apply_rotation`; Shift `tool-ashift-apply_lensshift`; Rectangle's Ctrl+Shift `tool-ashift-apply_rotation_lensshift` | fit's vertical, horizontal and both with their modifiers (6133-6138, 5323-5467) | Enter, while a structure cursor is chosen |
-| Auto, finding lines and fitting the current kind | `tool-ashift-auto`, with `_edges` (Ctrl), `_detail` (Shift) and `_edges_detail` (Ctrl+Shift) | structure's auto with its modifiers (5469-5537) | none |
-| Auto of a kind | `tool-ashift-auto_vertical`, `_horizontal`, `_rectangle`, each with `_edges`, `_detail` and `_edges_detail` | the same, then fit vertical, horizontal or both | none |
+| The Rotation slider | `tool-rotate_and_perspective-control-rotation` | `rotation`'s shortcuts (5966-5969): Alt+[ up, Alt+] down, Alt+R the slider's default effect | on the Mac Option+[, Option+] and Option+R, darktable's; on Windows and Linux Ctrl+[, Ctrl+] and Ctrl+R, where Alt with a letter opens the menus (decision 98, deviations 10 and 21; roadmap Phase 2, step 9) |
+| Every other control | `tool-rotate_and_perspective-control-<id>` | the module's sliders and comboboxes | none |
+| The Straighten cursor | `tool-rotate_and_perspective-cursor-straighten` | the right-drag on the photo | none |
+| The Vertical, Horizontal and Rectangle cursors | `tool-rotate_and_perspective-cursor-vertical`, `-horizontal`, `-rectangle` | structure's lines and rectangle (6139-6144) | none |
+| Apply, the chosen structure cursor's fit of its own direction | `tool-rotate_and_perspective-apply`; Ctrl `tool-rotate_and_perspective-apply_rotation`; Shift `tool-rotate_and_perspective-apply_lensshift`; Rectangle's Ctrl+Shift `tool-rotate_and_perspective-apply_rotation_lensshift` | fit's vertical, horizontal and both with their modifiers (6133-6138, 5323-5467) | Enter, while a structure cursor is chosen |
+| Auto, finding lines and fitting the current kind | `tool-rotate_and_perspective-auto`, with `_edges` (Ctrl), `_detail` (Shift) and `_edges_detail` (Ctrl+Shift) | structure's auto with its modifiers (5469-5537) | none |
+| Auto of a kind | `tool-rotate_and_perspective-auto_vertical`, `_horizontal`, `_rectangle`, each with `_edges`, `_detail` and `_edges_detail` | the same, then fit vertical, horizontal or both | none |
 
 None of the cursors has a default key; a person may assign one in Settings › Shortcuts. Each modifier variant is an action of its own (decision 107, rule 5).
 

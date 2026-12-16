@@ -290,7 +290,7 @@ GPU tests need an adapter; a software one (lavapipe, WARP) counts.
 
 ## 5. The tool
 
-A processing tool lives in `apertrust-tools` (`crates/tools`), which never depends on egui, wgpu, the engine or an operation crate: it names operations and parameters by id. Its source and tests are named by its English name, and its id, its controls' and its options' are their English labels in snake_case (decision 136; [tools/README.md](../tools/README.md#the-rules), rule 1). The tools built so far keep darktable's names until that decision's rename, planned, as Vignetting's `vignette` below:
+A processing tool lives in `apertrust-tools` (`crates/tools`), which never depends on egui, wgpu, the engine or an operation crate: it names operations and parameters by id. Its source and tests are named by its English name, and its id, its controls' and its options' are their English labels in snake_case (decision 136; [tools/README.md](../tools/README.md#the-rules), rule 1). Vignetting's, below, is `vignetting`, over the operation `vignette`:
 
 | What | Path |
 | --- | --- |
@@ -304,11 +304,11 @@ A tool is static data, a `ProcessingDefinition` wrapping the `ToolDefinition` ev
 
 ```rust
 static CONTROLS: [Control; 10] = [
-    Control::number("scale", (0.0, 200.0), 1.0, 80.0, Some(Unit::Percent)),
+    Control::number("fall_off_start", (0.0, 200.0), 1.0, 80.0, Some(Unit::Percent)),
     Control::number("brightness", (-1.0, 1.0), 0.01, -0.5, None),
     // …
     Control {
-        id: "autoratio",
+        id: "automatic_ratio",
         kind: ControlKind::Bool { default: false },
         unit: None,
         unported: false,
@@ -317,16 +317,16 @@ static CONTROLS: [Control; 10] = [
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "vignette",
+        id: "vignetting",
         tabs: &[Tab {
             id: None,
             rows: &[
-                Row::Slider(Slider::new("scale")),
+                Row::Slider(Slider::new("fall_off_start")),
                 Row::Slider(Slider::new("brightness").decimals(3)),
                 Row::Group(Group {
                     id: "position_form",
                     kind: GroupKind::Plain,
-                    rows: &[/* … */ Row::Toggle { control: "autoratio", end: &[] }],
+                    rows: &[/* … */ Row::Toggle { control: "automatic_ratio", end: &[] }],
                 }),
             ],
         }],
@@ -352,7 +352,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 };
 ```
 
-- **Controls** are what an edit stores, with the tool's `version`; **rows** are how the page draws them ([section 6](#6-the-tools-page)). `Control::number` and `Control::flag` build a number and a switch, `.unported()` one whose parameter is not ported; `Row::slider` and `Row::soft_slider` a plain slider row and one with darktable's soft range.
+- **Controls** are what an edit stores, with the tool's `version`, each named by its label's words (decision 136) and bound to an operation parameter, darktable's name (`fall_off_start` is `scale`), by a small function, `param_of`; **rows** are how the page draws them ([section 6](#6-the-tools-page)). `Control::number` and `Control::flag` build a number and a switch, `.unported()` one whose parameter is not ported; `Row::slider` and `Row::soft_slider` a plain slider row and one with darktable's soft range.
 - **`switched`:** on for a tool darktable leaves off on a new photo ([section 1](#how-they-meet)).
 - **`always_on`:** on for a tool darktable gives no on/off button (`hide_enable_button`), as Raw black/white point, Demosaic and the colour profiles; a tool with neither is on by default (decision 115).
 - **The rest** (preset rows, lossless views, pickers, menus and Toolbar items) are empty until the tool has one; [engine.md](../engine.md#the-tool-layer) and [tools/README.md](../tools/README.md#the-rules) say when each applies.
@@ -361,7 +361,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 
 ```rust
 static OWNS: [Owned; 11] = [
-    Owned::new("vignette", "scale"),
+    Owned::new(VIGNETTE, "scale"),
     // … every parameter the tool owns, `unbound` among them, which has no control
 ];
 
@@ -378,7 +378,7 @@ impl ProcessingTool for Vignetting {
                     ControlValue::Bool(on) => Value::Bool(on),
                     _ => return None,
                 };
-                Some(Setting::new("vignette", control.id, value))
+                Some(Setting::new(VIGNETTE, param_of(control.id), value))
             })
             .collect()
     }
@@ -407,7 +407,7 @@ cargo test -p apertrust-tools --test vignetting   # the invariant rows
 The Default workspace's tabs and their order are data, in `data/workspaces/default.toml`. Add the tool's id to its tab's list under `[order]`, at the place [tools/README.md](../tools/README.md#the-tools-by-tab) gives it:
 
 ```toml
-effects = ["vignette", "grain", "soften"]
+effects = ["vignetting", "grain", "soften"]
 ```
 
 `crates/app/src/workspaces/tests.rs` holds the file to the tabs' lists in that README.
@@ -461,8 +461,8 @@ rows: &[
         control: "mode",
         is: &["manual"],
         rows: &[
-            Row::Toggle { control: "camera_bias", end: &[] },
-            Row::Toggle { control: "compensate_hilite_pres", end: &[] },
+            Row::Toggle { control: "undo_exposure_compensation", end: &[] },
+            Row::Toggle { control: "undo_highlight_protection", end: &[] },
             Row::Slider(
                 Slider::new("exposure")
                     .decimals(3)
@@ -477,8 +477,8 @@ rows: &[
         control: "mode",
         is: &["automatic"],
         rows: &[
-            Row::Slider(Slider::new("deflicker_percentile")),
-            Row::Slider(Slider::new("deflicker_target_level")),
+            Row::Slider(Slider::new("meter_at")),
+            Row::Slider(Slider::new("place_at")),
             // …
         ],
     },
@@ -515,11 +515,11 @@ Every tool's header is drawn from its `ToolDefinition`: its title, ↺ as `reset
 A tool's words are Fluent messages in `crates/ui/locales/<locale>/tools.ftl`, with ids its definition implies, which `apertrust_tools::messages` builds: `tool-<tool>-title`, `-description`, `tool-<tool>-tab-<tab>`, `tool-<tool>-group-<group>`, `tool-<tool>-collapsible-<group>`, and for each control `tool-<tool>-control-<control>-label` (the row's short label), `-full` (what screen readers say), `-promise` (its tooltip) and `-option-<option>`. The rest are in [the locales' README](../../crates/ui/locales/README.md#adding-a-message):
 
 ```ftl
-tool-vignette-title = Vignetting
+tool-vignetting-title = Vignetting
     .search = vignetting
-tool-vignette-control-scale-label = Fall-off start
-tool-vignette-control-scale-full = Fall-off start
-tool-vignette-control-scale-promise = The radii scale of vignette for start of fall-off.
+tool-vignetting-control-fall_off_start-label = Fall-off start
+tool-vignetting-control-fall_off_start-full = Fall-off start
+tool-vignetting-control-fall_off_start-promise = The radii scale of vignette for start of fall-off.
 ```
 
 Write them in `en-GB`, the source, under darktable's labels in British spelling; translate them into `uk` and `pl` in the same change; add to `en-US` only the messages American English spells differently. `every_message_a_definition_implies_is_translated` fails on one missing, and `tools/check-ui-strings.sh` on an English literal in interface code ([gui.md](../gui.md#translation)).
@@ -550,10 +550,10 @@ The CLI reaches tools as every client does, by tool id and control id:
 
 ```sh
 # Render with the tool set, on top of the photo's saved edit
-cargo run --release -p apertrust-cli -- export photo.CR3 -o vignetted.png --set vignette.brightness=-0.8
+cargo run --release -p apertrust-cli -- export photo.CR3 -o vignetted.png --set vignetting.brightness=-0.8
 
 # Write it into photo.CR3.apxmp, then preview what the viewport renders, with timings
-cargo run --release -p apertrust-cli -- edit photo.CR3 --set vignette.brightness=-0.8 --set vignette.scale=40
+cargo run --release -p apertrust-cli -- edit photo.CR3 --set vignetting.brightness=-0.8 --set vignetting.fall_off_start=40
 cargo run --release -p apertrust-cli -- -d perf preview photo.CR3 --png preview.png
 
 # The app, the tool in its tab

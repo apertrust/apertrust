@@ -1,8 +1,8 @@
 # Raw black/white point
 
-Tool `rawprepare`, version 1. It works on the background only, as the whole raw stage does, and has no Auto.
+Tool `raw_black_white_point`, version 1. It works on the background only, as the whole raw stage does, and has no Auto.
 
-Its header's tooltip says what it is for (`tool-rawprepare-description`, [gui.md](../gui.md#the-headers-tooltip)): "Sets where black and white lie in the camera’s raw data, as the sensor recorded them. Usually left as it is: change it only with great care."
+Its header's tooltip says what it is for (`tool-raw_black_white_point-description`, [gui.md](../gui.md#the-headers-tooltip)): "Sets where black and white lie in the camera’s raw data, as the sensor recorded them. Usually left as it is: change it only with great care."
 
 It is darktable's raw black/white point in the first pass (decision 2). darktable's page has no tabs, sections or presets of its own: its four black levels and its white point in `gui_init`'s order under darktable's labels, then Flat field correction (decision 29). darktable's scene-referred preset puts it in no group, so it takes Base, last, the group darktable's other layouts give it (decision 38; [README.md](README.md), In no group).
 
@@ -24,20 +24,20 @@ Each level is one `rawprepare` parameter as it is ([Sliders against darktable](#
 - darktable's soft range, 0 to 16384, the span its track shows;
 - darktable's step, 1, what `dt_bauhaus_slider_from_params` gives an integer.
 
-Control ids are the operation's parameter names, darktable's with the array's index as a suffix, until decision 136's rename, planned, gives them the labels' words.
+Control ids are the labels' words in snake_case (decision 136); the Parameter column gives the `rawprepare` parameter each binds.
 
 | Control | Parameter | Range | Track's span | Step | Default |
 | --- | --- | --- | --- | --- | --- |
-| Black level 0 (`raw_black_level_separate_0`) | `raw_black_level_separate_0` | 0 to 65535 | 0 to 16384 | 1 | The raw's black at even rows and even columns of the sensor |
-| Black level 1 (`raw_black_level_separate_1`) | `raw_black_level_separate_1` | 0 to 65535 | 0 to 16384 | 1 | At even rows and odd columns |
-| Black level 2 (`raw_black_level_separate_2`) | `raw_black_level_separate_2` | 0 to 65535 | 0 to 16384 | 1 | At odd rows and even columns |
-| Black level 3 (`raw_black_level_separate_3`) | `raw_black_level_separate_3` | 0 to 65535 | 0 to 16384 | 1 | At odd rows and odd columns |
-| White point (`raw_white_point`) | `raw_white_point` | 0 to 65535 | 0 to 16384 | 1 | The raw's white point |
-| Flat field correction (`flat_field`) | `flat_field` | Choice: Disabled (`off`), Embedded GainMap (`embedded`), not ported | — | — | Disabled |
+| Black level 0 (`black_level_0`) | `raw_black_level_separate_0` | 0 to 65535 | 0 to 16384 | 1 | The raw's black at even rows and even columns of the sensor |
+| Black level 1 (`black_level_1`) | `raw_black_level_separate_1` | 0 to 65535 | 0 to 16384 | 1 | At even rows and odd columns |
+| Black level 2 (`black_level_2`) | `raw_black_level_separate_2` | 0 to 65535 | 0 to 16384 | 1 | At odd rows and even columns |
+| Black level 3 (`black_level_3`) | `raw_black_level_separate_3` | 0 to 65535 | 0 to 16384 | 1 | At odd rows and odd columns |
+| White point (`white_point`) | `raw_white_point` | 0 to 65535 | 0 to 16384 | 1 | The raw's white point |
+| Flat field correction (`flat_field_correction`) | `flat_field` | Choice: Disabled (`disabled`), Embedded GainMap (`embedded_gainmap`), not ported | — | — | Disabled |
 
 A black level is the black of one position of the sensor's 2×2 pattern of row and column parities, row parity × 2 + column parity, on the sensor rather than the crop (`docs/ports/rawprepare.md`, Per pixel). The operation scales each photosite to `(raw − black) / (white − black)`.
 
-A script sends `SetControl { tool: "rawprepare", control: "raw_white_point", value: 16000 }`, and `apertrust-cli edit --set rawprepare.raw_white_point=16000` does the same. `--param rawprepare.raw_white_point=16000` is refused, since the tool owns it, and `--param rawprepare.left=4` as fixed by the tool, which gives the crop no control (below). An edit that holds `rawprepare` values at operation level, under `param:`, loses them with a warning when it is read, and they are gone from the file after its next save.
+A script sends `SetControl { tool: "raw_black_white_point", control: "white_point", value: 16000 }`, and `apertrust-cli edit --set raw_black_white_point.white_point=16000` does the same. `--param rawprepare.raw_white_point=16000` is refused, since the tool owns it, and `--param rawprepare.left=4` as fixed by the tool, which gives the crop no control (below). An edit that holds `rawprepare` values at operation level, under `param:`, loses them with a warning when it is read, and they are gone from the file after its next save.
 
 **Every default is the photo's** (rule 4 of [README.md](README.md), decision 21): the operation's own default for the photo, which is darktable's `reload_defaults` over rawler's levels (decision 23).
 
@@ -147,8 +147,8 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Tool id:** `rawprepare`, darktable's operation name (rule 1).
-- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, the operation's parameter names, darktable's with the array's index as a suffix (`raw_black_level_separate_0`).
+- **Tool id:** `raw_black_white_point`, the label's words (decision 136); the operation is `rawprepare`.
+- **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters, darktable's names, by a table in the tool (`black_level_0` is `raw_black_level_separate_0`).
 - **The defaults:** the operation's for the photo, restated in the tool from the image context, as Exposure restates the camera bias's clamp. Tests hold the restatement to the operation's own on every kind of black pattern and on the corpus. `Base`, which a binding has, is not available to `ProcessingTool::defaults`.
 - **A level as a number:** a number control stepping by 1 with no decimals, bound as the nearest whole number, as the Tone equalizer's Filter diffusion is. The panel sends whole numbers, and a fractional value from a script binds as darktable's slider rounds a typed one.
 - **Flat field correction:** a choice of darktable's two options, Embedded GainMap not ported, and unavailable on every photo, since darktable shows it only for a raw with usable gain maps and rawler reads none. The control as a whole is not marked not ported (`Control::unported`), since its parameter's off value is ported.

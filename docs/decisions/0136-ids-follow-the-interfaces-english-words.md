@@ -29,7 +29,7 @@ A tool's, control's and option's id is what a person types and reads outside the
 - **darktable's words stay findable:** Find Tool… and the Tools panel's search match darktable's module names and aliases, and each tool's page maps its ids to darktable's parameters.
 - **White balance's camera presets** (`CAMERA_PRESETS`) already follow darktable's preset names.
 
-**Built:** White balance's and Colour calibration's ids, renamed with their page's labels ahead of the page, the Tone equalizer's, Colour balance's, the Colour equalizer's and AgX's, renamed with their pages', the tables' Now column giving the ids they replaced, AgX's under the tool `dynamic_range` and the prefix `agx_` of its method ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)). The other tools' ids are still darktable's; their rename is one mechanical pull request, planned (Consequences).
+**Built:** every tool's ids follow its labels, as the tables below list them, the tables' Now column giving the ids they replaced: the tool, control, option, tab and group ids, the `--set TOOL.CONTROL` names, `.apxmp`'s, the `tool-<tool>-…` action ids, the Fluent message ids of the four locales, the `tools.<tool>.*` settings keys, the workspaces', presets' and styles' files, AgX's under the tool `dynamic_range` and the prefix `agx_` of its method ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)).
 
 ### The rename
 
@@ -250,10 +250,10 @@ Tool: `exposure`, unchanged.
 
 | Control or option | Now | Becomes |
 | --- | --- | --- |
-| Compensate camera exposure | `camera_bias` | `compensate_camera_exposure` |
-| Highlight preservation mode | `compensate_hilite_pres` | `highlight_preservation_mode` |
-| Measure at | `deflicker_percentile` | `measure_at` |
-| Place it at | `deflicker_target_level` | `place_it_at` |
+| Undo exposure compensation | `camera_bias` | `undo_exposure_compensation` |
+| Undo highlight protection | `compensate_hilite_pres` | `undo_highlight_protection` |
+| Meter at | `deflicker_percentile` | `meter_at` |
+| Place at | `deflicker_target_level` | `place_at` |
 | Black level correction | `black_level` | `black_level_correction` |
 
 #### Colour calibration
@@ -379,7 +379,7 @@ Tool: `colorbalancergb` → `colour_balance`. Its labels are its page's of Apert
 
 #### Curves¹
 
-Tool: `curves`, planned, its ids decided with its page ([0135](0135-colour-balance-and-filmic-named-without-rgb.md), [0140](0140-one-tool-over-several-instances-of-one-operation.md)), not in the mechanical rename. A row repeated on several tabs takes its full name (rule 5).
+Tool: `curves`, its ids decided with its page ([0135](0135-colour-balance-and-filmic-named-without-rgb.md), [0140](0140-one-tool-over-several-instances-of-one-operation.md)). A row repeated on several tabs takes its full name (rule 5).
 
 | Control or option | Id |
 | --- | --- |
@@ -508,9 +508,9 @@ No control or option changes.
 
 ## Consequences
 
-- **Decisions 2, 4, 28, 30, 98, 134 and 135** say ids follow the labels; `docs/engine.md`, `docs/tools/README.md` and each tool page's design choices say which ids are still darktable's until the rename.
+- **Decisions 2, 4, 28, 30, 98, 134 and 135** say ids follow the labels; each tool page's controls table gives its ids and the operation parameters they bind.
 - **A redesign that relabels a tool or a control renames its ids in the same pull request,** until the first release: White balance and Colour calibration's page, the Tone equalizer's, Colour balance's, Primaries, the Colour equalizer's, Curves, AgX's and Dynamic range.
-- **The rename is one mechanical pull request,** after the White balance work in flight (its camera presets and its processing on darktable's master) merges, a commit per piece:
+- **The rename is one mechanical pull request,** a commit per piece:
   1. `apertrust-tools`: every definition's ids by the table, the `pub const` names and the bindings' maps from them to the operations' parameters; the tests and invariant tests that name ids; `apertrust_tools::messages` unchanged.
   2. `crates/ui/locales/*/tools.ftl` and `ui.ftl` in the four locales, every message id built from an id; `data/settings.schema.toml`'s `tools.<tool>.*` keys and their statics; `data/workspaces/*.toml`'s tool lists; the built-in styles in `data/styles/*.apstyle`; the app's registry defaults (`[keys]`) and any code naming a tool or control id; the CLI's examples and tests; the golden harness where it names a tool (`pipeline --off TOOL`); the corpus sidecars and test fixtures holding `.apxmp`.
   3. The docs: `docs/tools/*.md` (each page's controls table and design choices; a page's file already follows the tool's English name), `docs/crates.md`, `docs/gui.md`, `docs/engine.md`, `docs/history.md`, `docs/cursors.md`, `docs/pickers.md`, `docs/contributing/new-processing-tool.md`, the README's and AGENTS.md's examples, and the table above, which then says the rename is built.
