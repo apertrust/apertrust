@@ -1224,7 +1224,7 @@ fn curves_in(harness: &Harness<'_, Panel>, name: &str) -> Vec<Vec<egui::Pos2>> {
         .collect()
 }
 
-/// Colour balance's Zones tab opens Tonal ranges with darktable's graph of the three
+/// Colour balance's Tonal ranges group, once opened, draws darktable's graph of the three
 /// zones' weights, from the values shown: a fall-off's change pending redraws the curves
 /// it weighs at once, the shadows' and the mid-tones', and leaves the highlights' as they
 /// were. At the defaults the shadows fall across the graph and the highlights rise.
@@ -1234,7 +1234,7 @@ fn colour_balance_s_tonal_ranges_graph_follows_a_fall_off_pending() {
     let mut harness = panel(tool, untouched(tool));
     harness.set_size(egui::vec2(400.0, 1000.0));
     harness.run();
-    harness.get_by_role_and_label(Role::Tab, "Zones").click();
+    harness.state_mut().groups.insert("tonal_ranges", true);
     harness.run();
     harness.run();
     let top = |name: &str| harness.get_by_label(name).rect().top();

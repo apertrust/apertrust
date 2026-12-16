@@ -71,8 +71,9 @@ impl ProcessingDefinition {
     /// tool and reads its settings, each once, its words following a choice setting of the
     /// tool if any, and is in exactly one place: a row's end item, a reference row, or a
     /// drawn preset row's option that turns it on, an option of the row named once; a
-    /// one-shot one ([`Picker::once`]) on a line's end, an icon or a text. An auto adjust
-    /// that picks reads one of the tool's pickers ([`AutoAdjust::Pick`]); one that excludes
+    /// one-shot one ([`Picker::once`]) on a line's end or a group's header, an icon or a
+    /// text. An auto adjust that picks reads one of the tool's pickers
+    /// ([`AutoAdjust::Pick`]); one that excludes
     /// others names each other tool once, and hands back only where it picks, its
     /// control, option and reason snake_case ([`Self::auto_adjust_excludes`]). A
     /// line holds at least one end item, each action at a row's end has a snake_case id
@@ -297,10 +298,16 @@ impl ProcessingDefinition {
             {
                 return Err(DefinitionError::Widget(Widget::ColourWheels));
             }
-            // A group's header draws a compute and a view, on a collapsible or options group.
+            // A group's header draws a compute, a view and a one-shot picker, on a collapsible
+            // or options group: a picker that stays on needs an area and a mode of its own.
             if let Row::Group(group) = row
                 && (group.ends.iter()).any(|end| {
-                    group.kind == GroupKind::Plain || !matches!(end, End::Compute(_) | End::View(_))
+                    group.kind == GroupKind::Plain
+                        || !match end {
+                            End::Compute(_) | End::View(_) => true,
+                            End::Picker(id) => self.picker(id).is_some_and(|p| p.once.is_some()),
+                            End::Action(_) | End::Warning(_) | End::Mode(_) | End::Show(_) => false,
+                        }
                 })
             {
                 return Err(DefinitionError::GroupEnd(group.id));
@@ -869,10 +876,11 @@ impl ProcessingDefinition {
                     rows,
                 });
             }
-            // A one-shot picker's button is drawn on a line alone, an icon or a text.
+            // A one-shot picker's button is drawn on a line or a group's header alone, an
+            // icon or a text.
             if let Some(face) = picker.once {
                 let on_line = placed.iter().any(|placed| {
-                    matches!(placed.row, Row::Line { .. })
+                    matches!(placed.row, Row::Line { .. } | Row::Group(_))
                         && placed.row.pickers().any(|id| id == picker.id)
                 });
                 if !on_line || matches!(face, Face::Either(..)) {

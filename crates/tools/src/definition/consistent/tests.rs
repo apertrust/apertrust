@@ -3452,6 +3452,46 @@ fn a_group_s_header_holds_a_compute_or_a_view_on_a_collapsible_or_options_group_
     );
 }
 
+/// A one-shot picker (`Picker::once`) is the one picker a group's header draws, on a
+/// collapsible or options group, an icon or a text: a picker that stays on needs an area and
+/// a mode, which a header has none of, and a plain group's title is no button.
+#[test]
+fn a_group_s_header_holds_a_one_shot_picker_but_none_that_stays_on() {
+    let once = |face| Picker {
+        once: Some(face),
+        icon: None,
+        ..LEVEL
+    };
+    let header = |picker: Picker, kind| {
+        let group = group_ending("fit", kind, CONTRAST, &[End::Picker("level")]);
+        ProcessingDefinition {
+            pickers: Box::leak(Box::new([picker])),
+            ..page_ending(&[Row::Setting(CHART), group])
+        }
+        .check()
+    };
+    for kind in [GroupKind::Collapsible, GroupKind::Options] {
+        for face in [Face::Text, Face::Icon(ButtonIcon::Wand)] {
+            assert_eq!(header(once(face), kind), Ok(()), "{kind:?}: {face:?}");
+        }
+        assert_eq!(
+            header(LEVEL, kind),
+            Err(DefinitionError::GroupEnd("fit")),
+            "{kind:?}: a picker that stays on"
+        );
+    }
+    assert_eq!(
+        header(once(Face::Text), GroupKind::Plain),
+        Err(DefinitionError::GroupEnd("fit"))
+    );
+    // An icon of each of two states is an action's face alone, as on a line.
+    let either = Face::Either(ButtonIcon::Landscape, ButtonIcon::Portrait);
+    assert_eq!(
+        header(once(either), GroupKind::Options),
+        Err(DefinitionError::Once("level"))
+    );
+}
+
 /// A mode that is built turns on one of the tool's Adjust photo modes (decision 124), as
 /// Straighten's does, its cursor sharing its id; one naming none is refused, and so is a
 /// cursor of its id that turns another photo mode on.

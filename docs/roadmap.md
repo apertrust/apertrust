@@ -205,14 +205,15 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
   - [x] 5. Show zones, the `View` end item and the Viewer's view of the zones.
   - [x] 6. Adjust on the photo: the pointer's zone, a scroll raising or lowering the tones under it, a fixed tone and ↑ ↓, an Adjust photo mode that reads (decisions 124 and 139).
-- [ ] Colour balance's page as redesigned, Master, Colour grading and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 138; [tools/colour-balance.md](tools/colour-balance.md#the-page)), one pull request each:
+- [x] Colour balance's page as redesigned, Master, Colour grading and the Tonal ranges group, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 138; [tools/colour-balance.md](tools/colour-balance.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
-  - [x] 2. The page: the three tabs, the rows moved, renamed, grouped and ordered, Colour grading as sliders, the ids renamed (decision 136), the tool named Colour balance (decision 135), the words in the four languages.
+  - [x] 2. The page: the tabs, the rows moved, renamed, grouped and ordered, Colour grading as sliders, the ids renamed (decision 136), the tool named Colour balance (decision 135), the words in the four languages.
   - [x] 3. Fit white point, a one-shot pick of the white point's picker over the whole photo.
   - [x] 4. The tracks: Luminance and Chroma painted, Chroma following its wheel's Hue.
   - [x] 5. The tonal ranges' graph.
   - [x] 6. The colour wheels, and the Show as switch on Colour grading, opening in Wheels.
   - [x] 7. The Show eyes: Show shadows, Show mid-tones and Show highlights, `View` end items.
+  - [x] 8. Tonal ranges an options group under both tabs, Fit white point a wand on its header, a one-shot picker allowed on a group's header.
 - [x] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, now the AgX method's page of Dynamic range (decisions 141 and 142; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the two tabs, the rows moved, renamed, grouped and ordered, Colour adjustments drawn inverted, Match Exposure in ⋯, the ids renamed (decision 136), the words in the four languages.

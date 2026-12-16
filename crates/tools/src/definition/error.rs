@@ -138,10 +138,10 @@ pub enum DefinitionError {
     #[error("the plain group {0} has no rows")]
     EmptyGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     /// A group's end items that cannot be there (decision 100): any on a plain group, whose
-    /// title is no button, or one on a collapsible or options group other than a compute or a
-    /// view, the only ends a group's header draws.
+    /// title is no button, or one on a collapsible or options group other than a compute, a
+    /// view or a one-shot picker, the only ends a group's header draws.
     #[error(
-        "the group {0} has end items it cannot have: a compute or a view on a processing tool's collapsible or options group only"
+        "the group {0} has end items it cannot have: a compute, a view or a one-shot picker on a processing tool's collapsible or options group only"
     )]
     GroupEnd(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two settings are called {0}")]

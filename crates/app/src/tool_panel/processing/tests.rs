@@ -117,7 +117,7 @@ fn colour_balance_s_eyes_ask_for_their_views_and_again_for_none() {
         harness.state_mut().editable = editable;
         harness.set_size(egui::vec2(400.0, 900.0));
         harness.run();
-        harness.get_by_role_and_label(Role::Tab, "Zones").click();
+        harness.state_mut().groups.insert("tonal_ranges", true);
         harness.run();
         harness.run();
         harness.state_mut().changes.clear();
@@ -1846,19 +1846,25 @@ fn a_tab_whose_curve_is_bent_shows_its_dot() {
 }
 
 #[test]
-fn colour_balance_draws_its_three_tabs_master_colour_grading_and_zones() {
+fn colour_balance_draws_its_two_tabs_and_tonal_ranges_under_both() {
     let tool: &'static dyn ProcessingTool = &ColourBalance;
     let mut harness = panel(tool, untouched(tool));
     // Tall enough for By tone open above the next group's header.
     harness.set_size(egui::vec2(400.0, 1000.0));
     harness.run();
-    assert_eq!(harness.query_all_by_role(Role::Tab).count(), 3);
-    for name in ["Master", "Colour grading", "Zones"] {
+    assert_eq!(harness.query_all_by_role(Role::Tab).count(), 2);
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Tab, "Zones")
+            .is_none()
+    );
+    for name in ["Master", "Colour grading"] {
         let tab = harness.get_by_role_and_label(Role::Tab, name);
         assert!(!tab.accesskit_node().is_disabled(), "{name}");
     }
-    // Master first: Vibrance, Chroma, Saturation and Brightness, under Fit white point, a
-    // picker's button this panel draws none of (`tests/one_shot_pickers.rs` draws it).
+    // Master first: Vibrance, Chroma, Saturation and Brightness. Fit white point, the wand
+    // on Tonal ranges' header, is a picker's button this panel draws none of
+    // (`tests/one_shot_pickers.rs` draws it).
     for name in ["Vibrance", "Chroma", "Saturation", "Brightness"] {
         harness.get_by_role_and_label(Role::Slider, name);
     }
@@ -1920,28 +1926,50 @@ fn colour_balance_draws_its_three_tabs_master_colour_grading_and_zones() {
             .is_none()
     );
 
-    harness.get_by_role_and_label(Role::Tab, "Zones").click();
+    // Tonal ranges, an options group last under both tabs, closed at first, its rows out of
+    // sight; opened under Colour grading, it stays open and the same under Master.
+    fn tonal<'h>(harness: &'h Harness<'_, Panel>) -> egui_kittest::Node<'h> {
+        harness.get_by_role_and_label(Role::Button, "Tonal ranges, options")
+    }
+    assert_eq!(
+        tonal(&harness).accesskit_node().data().is_expanded(),
+        Some(false)
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(Role::ComboBox, "Saturation formula")
+            .is_none()
+    );
+    tonal(&harness).click();
     harness.run();
     harness.run();
-    let formula = harness.get_by_role_and_label(Role::ComboBox, "Saturation formula");
-    assert_eq!(formula.accesskit_node().value().as_deref(), Some("UCS 22"));
-    for name in [
-        "Shadows fall-off",
-        "Mid-tones centre",
-        "Highlights fall-off",
-    ] {
-        harness.get_by_role_and_label(Role::Slider, name);
-    }
-    // Each with its eye, drawn disabled while the tool is off.
-    for eye in ["Show shadows", "Show mid-tones", "Show highlights"] {
-        assert!(
-            harness.get_by_label(eye).accesskit_node().is_disabled(),
-            "{eye}"
-        );
-    }
-    harness.get_by_role_and_label(Role::Slider, "White point");
-    let pivot = harness.get_by_role_and_label(Role::Slider, "Contrast pivot");
-    assert_eq!(pivot.accesskit_node().value().as_deref(), Some("18.45%"));
+    let check_rows = |harness: &Harness<'_, Panel>| {
+        let formula = harness.get_by_role_and_label(Role::ComboBox, "Saturation formula");
+        assert_eq!(formula.accesskit_node().value().as_deref(), Some("UCS 22"));
+        for name in [
+            "Shadows fall-off",
+            "Mid-tones centre",
+            "Highlights fall-off",
+        ] {
+            harness.get_by_role_and_label(Role::Slider, name);
+        }
+        // Each with its eye, drawn disabled while the tool is off.
+        for eye in ["Show shadows", "Show mid-tones", "Show highlights"] {
+            assert!(
+                harness.get_by_label(eye).accesskit_node().is_disabled(),
+                "{eye}"
+            );
+        }
+        harness.get_by_role_and_label(Role::Slider, "White point");
+        let pivot = harness.get_by_role_and_label(Role::Slider, "Contrast pivot");
+        assert_eq!(pivot.accesskit_node().value().as_deref(), Some("18.45%"));
+    };
+    check_rows(&harness);
+    harness.get_by_role_and_label(Role::Tab, "Master").click();
+    harness.run();
+    harness.run();
+    check_rows(&harness);
+    harness.get_by_role_and_label(Role::Slider, "Vibrance");
     let tool = "colour_balance";
     assert_eq!(
         harness.state().changes,
@@ -1955,7 +1983,11 @@ fn colour_balance_draws_its_three_tabs_master_colour_grading_and_zones() {
                 group: "hue_shift_and_contrast"
             },
             Change::Tab { tool, tab: 1 },
-            Change::Tab { tool, tab: 2 }
+            Change::Group {
+                tool,
+                group: "tonal_ranges"
+            },
+            Change::Tab { tool, tab: 0 },
         ]
     );
 }

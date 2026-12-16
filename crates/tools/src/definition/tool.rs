@@ -417,8 +417,8 @@ pub struct Picker {
     /// For a picker declared one-shot, its button's face, an icon or its label as a text,
     /// as an action's (decision 107): a press reads the whole photo once and applies its
     /// pick (`PhotoModeCommand::Once`), the picker never left on, as Colour balance's Fit
-    /// white point. On a line's end alone, with no cursor. `None` for a picker its button
-    /// turns on and off.
+    /// white point. On a line's end or a collapsible or options group's header alone, with no
+    /// cursor. `None` for a picker its button turns on and off.
     pub once: Option<Face>,
     /// Its button's icon where it is not darktable's pipette, as Curves' Point and Area,
     /// whose crosshair and dashed square tell its two kinds apart; `None` for the pipette.
