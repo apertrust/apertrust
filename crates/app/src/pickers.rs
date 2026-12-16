@@ -48,9 +48,10 @@ use std::time::{Duration, Instant};
 
 use apertrust_engine::picker::{DEFAULT_AREA, DEFAULT_POINT};
 use apertrust_engine::session::{
-    Command, ControlValue, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region, Values,
+    Command, ControlValue, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region,
+    ToolReading, Values,
 };
-use apertrust_tools::pick::{CurveMark, PRESSED, PickWarnings, Shown};
+use apertrust_tools::pick::{CurveMark, PRESSED, PickWarnings};
 use apertrust_tools::{
     ControlKind, PickerKind, ProcessingDefinition, ProcessingTool, Row, Space, messages,
 };
@@ -212,9 +213,13 @@ impl Mirror {
 pub struct Picked {
     /// Each tool's last pick's warnings, with the picker that gave them (decision 88).
     warnings: BTreeMap<&'static str, (&'static str, PickWarnings)>,
-    /// The latest pick shown of the tool whose picker is on: every reading after it
-    /// carries it again, so its warnings and the settings it measured are taken once.
-    seen: Option<(&'static str, Shown)>,
+    /// The latest pick shown of the tool whose picker is on, its whole tool part: every
+    /// reading after it carries it again, a reading of a moved region among them until the
+    /// region's own arrives, so its warnings and the settings it measured are taken once.
+    /// The statistics tell a pick of another area from it even where both show the same,
+    /// as a clipping warning alone, so that one is taken as new after the warnings were
+    /// cleared.
+    seen: Option<(&'static str, ToolReading)>,
     /// The last command that took every tool's warnings away, by its number.
     cleared: u64,
     /// The last command that took one tool's warnings away, by its number, by tool.
@@ -253,8 +258,9 @@ impl Picked {
         let PhotoModeRef::Tool { tool, mode: picker } = reading.mode else {
             return None;
         };
-        let shown = reading.tool.as_ref()?.picked.as_ref()?;
-        let seen = (tool, shown.clone());
+        let part = reading.tool.as_ref()?;
+        let shown = part.picked.as_ref()?;
+        let seen = (tool, part.clone());
         if self.seen.as_ref() == Some(&seen) {
             return None;
         }
@@ -289,8 +295,10 @@ impl Picked {
     /// Where the latest pick of `tool`, its picker on, put the tone it read on one of its
     /// curves (`Shown::curve`), as Curves' Point and Area mark it on their tab's curve.
     pub fn curve(&self, tool: &str) -> Option<CurveMark> {
-        let (by, shown) = self.seen.as_ref()?;
-        (*by == tool).then_some(shown.curve).flatten()
+        let (by, part) = self.seen.as_ref()?;
+        (*by == tool)
+            .then_some(part.picked.as_ref()?.curve)
+            .flatten()
     }
 
     /// The warnings of `tool`'s last pick (decision 88).

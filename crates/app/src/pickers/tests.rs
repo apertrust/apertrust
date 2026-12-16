@@ -20,6 +20,7 @@ use apertrust_engine::session::{
     ControlState, FrameReading, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region,
     ToolState, Values,
 };
+use apertrust_tools::pick::Shown;
 use apertrust_tools::testing::Sample;
 use apertrust_tools::{ControlValue, ProcessingTool};
 use apertrust_ui::testing::harness;
@@ -2270,6 +2271,58 @@ fn a_pick_measured_before_a_clear_hands_no_setting_back() {
         picked.apply(Some(&same)),
         Some(("exposure", vec![("lightness", ControlValue::Number(61.0))]))
     );
+}
+
+/// A pick of another area is a new pick even where it shows what the one before showed, a
+/// clipping warning alone: after Compress History took the warning away, it shows again,
+/// while a pick measured before the Compress, of any area, shows none and hands no setting
+/// back.
+#[test]
+fn a_pick_of_another_area_shows_its_warning_again_after_compress_history() {
+    use apertrust_engine::session::Command;
+    use apertrust_tools::pick::PickWarnings;
+    // Exposure's reading of `area`, measured through `through`, with a clipping warning
+    // alone and the settings it measured, its statistics those of `measured`'s area.
+    let read = |through: u64, area: [f32; 4], measured: [f32; 4]| {
+        let mut reading = exposure_reading();
+        reading.through = through;
+        reading.region = Region::Area(area);
+        let part = reading.tool.as_mut().unwrap();
+        let stats = part.input.as_mut().unwrap();
+        stats.mean = measured;
+        let shown = part.picked.as_mut().unwrap();
+        shown.warnings = PickWarnings {
+            clipped: true,
+            short: None,
+        };
+        reading
+    };
+    let clipped = |through: u64, area: [f32; 4]| read(through, area, area);
+    let clipping = |picked: &Picked| picked.warnings("exposure").is_some_and(|w| w.clipped);
+    let mut picked = Picked::default();
+    picked.apply(Some(&clipped(3, [0.1, 0.1, 0.4, 0.4])));
+    assert!(clipping(&picked));
+    picked.settings_cleared("exposure", 5);
+    picked.sent(5, Picked::clears(&Command::Compress { up_to: None }));
+    assert!(!clipping(&picked));
+    // The same pick, carried by the reading after it, brings nothing back.
+    assert_eq!(picked.apply(Some(&clipped(6, [0.1, 0.1, 0.4, 0.4]))), None);
+    assert!(!clipping(&picked));
+    // A reading of a moved area that still carries the last pick, until its own arrives,
+    // brings nothing back either.
+    let carried = read(6, [0.5, 0.5, 0.9, 0.9], [0.1, 0.1, 0.4, 0.4]);
+    assert_eq!(picked.apply(Some(&carried)), None);
+    assert!(!clipping(&picked));
+    // A pick of another area, measured before the Compress, still on its way: no warning,
+    // no setting.
+    assert_eq!(picked.apply(Some(&clipped(4, [0.5, 0.5, 0.9, 0.9]))), None);
+    assert!(!clipping(&picked));
+    // One measured after it: its warning shows again, and its setting is handed back.
+    assert_eq!(
+        picked.apply(Some(&clipped(7, [0.2, 0.5, 0.6, 0.9]))),
+        Some(("exposure", vec![("lightness", ControlValue::Number(61.0))]))
+    );
+    assert!(clipping(&picked));
 }
 
 /// The warnings go as darktable's `gui_update` zeroes what a pick showed (`exposure.c:707-710`):
