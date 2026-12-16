@@ -5059,7 +5059,7 @@ Built (decision 137), its users the Tone equalizer's page, Colour balance's Colo
 - **Custom** is a text of its own, `Choice::none_chosen`, shown while no option is chosen and never in the list. The box is as wide as it too, so the row keeps its size.
 - **A segmented preset row** is refused by `ProcessingDefinition::check`, as an unported option in segments is: White balance's Light is a list in darktable, its button bar a row of its own, and segments would need both a disabled segment and Custom.
 - **Showing a chosen option before the session reports it:** not done. The box and the controls follow the session's report, which comes with the frame the option renders, since the option's values are the photo's and only the session has its image context. After any other change to a control the row writes, the box follows the pending values, through the tool's `matching` and `listed`, and `custom` for a row that says its own Custom (`Pending::show`).
-- **An option the photo cannot have** has the tooltip "Not available for this photo" (`preset-option-unavailable`), one for every preset row.
+- **An option the photo cannot have** has the tooltip "Not available for this photo" (`preset-option-unavailable`), one for every preset row, but for an option that turns a picker on (`PresetRow::pickers`, White balance's Pick an area…), whose tooltip is the reason its picker's button gives (`Page::picker_blocked`): the photo opening, open for viewing only, or the tool refusing the picker, as White balance's while Colour calibration sets the light.
 
 #### Options per photo
 

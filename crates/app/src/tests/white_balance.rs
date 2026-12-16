@@ -325,6 +325,40 @@ fn handed_over_light_reads_from_colour_calibration_listed_first() {
     }
 }
 
+/// While Colour calibration sets the light, Pick an area… says why it is disabled as the
+/// picker ◎ at the row's end does, that the light is set in Colour calibration; the
+/// camera's presets, disabled too, keep "Not available for this photo".
+#[test]
+fn handed_over_pick_an_area_gives_the_reason_the_picker_button_gives() {
+    const UNAVAILABLE: &str = "Not available for this photo";
+    let mut harness = handed_bench();
+    harness.set_size(egui::vec2(1280.0, 1000.0));
+    harness.run();
+    let button = harness.get_by_label_contains(PICKER_BUTTON);
+    assert!(button.accesskit_node().is_disabled());
+    button.hover();
+    harness.run();
+    harness.run();
+    assert!(harness.query_by_label_contains(HANDED_OVER).is_some());
+    harness.get_by_role_and_label(Role::ComboBox, LIGHT).hover();
+    harness.run();
+    assert!(harness.query_by_label_contains(HANDED_OVER).is_none());
+    harness.get_by_role_and_label(Role::ComboBox, LIGHT).click();
+    harness.run();
+    for (option, said, other) in [
+        ("Pick an area…", HANDED_OVER, UNAVAILABLE),
+        ("Daylight", UNAVAILABLE, HANDED_OVER),
+    ] {
+        let item = harness.get_by_role(Role::Menu).get_by_label(option);
+        assert!(item.accesskit_node().is_disabled(), "{option}");
+        item.hover();
+        harness.run();
+        harness.run();
+        assert!(harness.query_by_label_contains(said).is_some(), "{option}");
+        assert!(harness.query_by_label_contains(other).is_none(), "{option}");
+    }
+}
+
 /// While Colour calibration sets the light, Temperature, Tint and the multipliers keep
 /// their numbers but are disabled, saying why under the pointer, and the picker ◎ is
 /// disabled too, a press on it sending nothing.

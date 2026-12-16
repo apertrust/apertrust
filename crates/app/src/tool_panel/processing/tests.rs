@@ -1252,7 +1252,7 @@ const SPOT: PhotoModeRef = PhotoModeRef::Tool {
 };
 
 /// What choosing Pick an area… in White balance's Light sends, with the picker
-/// `on` and the pickers pressable unless `why` says why not.
+/// `on` and the pickers pressable unless `why` says why not, which its tooltip says.
 fn pick_an_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<Change> {
     let mut harness = panel(&WhiteBalance, untouched(&WhiteBalance));
     harness.state_mut().on = on;
@@ -1264,6 +1264,9 @@ fn pick_an_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<Chan
     harness.run();
     let option = harness.get_by_label(PICK_AN_AREA);
     assert_eq!(option.accesskit_node().is_disabled(), why.is_some());
+    if why.is_some() {
+        assert_eq!(option.accesskit_node().description().as_deref(), why);
+    }
     option.click();
     harness.run();
     harness.state().changes.clone()
