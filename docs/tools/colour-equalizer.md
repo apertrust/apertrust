@@ -21,7 +21,7 @@ It is darktable's color equalizer in the first pass (decision 2): darktable's pa
 | Contrast (the guided filter's) | Threshold sharpness | `threshold_sharpness` |
 | Saturation threshold, Effect radius | Unchanged | `saturation_threshold`, `effect_radius` |
 
-**Show as** (built; #749): a switch at the tab strip's end on all three tabs, Graph, the default, as darktable opens, or Sliders, each tab's eight nodes as rows, red to magenta, their tracks painted as darktable's sliders layout paints them ([The sliders' tracks](#the-sliders-tracks)). Both views edit the same values (decision 31); the choice is a per-tool setting, never in the edit (`[edit.show_as_sliders]`). ⋯ gains the checked item Show as Sliders. The tool lists the three tabs in `ProcessingDefinition::show_as`, each opening in its graph (`OpensIn::Second`), and each tab holds the eight sliders and the graph, of which the page draws one ([gui.md](../gui.md#show-as)).
+**Show as** (built; #749): a switch at the tab strip's end on all three tabs, Graph, the default, as darktable opens, or Sliders, each tab's eight nodes as rows, red to magenta, their tracks painted as darktable's sliders layout paints them ([The sliders' tracks](#the-sliders-tracks)). A middle-click on a tab's graph switches the view, as darktable's does. Both views edit the same values (decision 31); the choice is a per-tool setting, never in the edit (`[edit.show_as_sliders]`). ⋯ gains the checked item Show as Sliders. The tool lists the three tabs in `ProcessingDefinition::show_as`, each opening in its graph (`OpensIn::Second`), and each tab holds the eight sliders and the graph, of which the page draws one ([gui.md](../gui.md#show-as)).
 
 It drives one operation, `colorequal` ([../ports/colorequal.md](../ports/colorequal.md)), which an unedited photo does not run. The operation is planned while the tool is on, as in darktable, where color equalizer is off until the user turns it on (decision 32). The tool owns all 32 of the operation's parameters; none is fixed.
 
@@ -133,7 +133,7 @@ Measured on the Radeon 780M (RADV):
 4. **The graph's height is each node's range,** so a hue node follows the pointer. darktable's drag sets a hue node to `(0.5 − y) · 349°` (`_area_set_value`), reaching ±174.5° at the graph's edges while it draws ±180° there.
 5. **The backgrounds run with the strip.** darktable's `_init_graph_backgrounds` runs each column's hue backwards, 270° to −90°, and writes red, green and blue into cairo's `RGB24`, which holds them blue first, two faults that nearly cancel. Here each column is the strip's hue.
 6. **sRGB.** darktable paints the colours in the display's profile; they are painted in sRGB, darktable's own fallback (`dt_XYZ_to_sRGB`), until the display's colour reaches the panel.
-7. **Show as replaces darktable's middle-click on the graph,** which switches its two layouts. Show as is the switch at the tab strip's end and ⋯ › Show as Sliders. A middle-click on the graph switching it too, as in darktable, is planned (#1555); no Ctrl+click or Alt+wheel on the graph switches the view.
+7. **Show as is darktable's two layouts,** which its middle-click on the graph switches. Show as is the switch at the tab strip's end and ⋯ › Show as Sliders, and a middle-click on the graph of any of the three tabs switches it too, as in darktable, to Sliders (built, #1555); no Ctrl+click or Alt+wheel on the graph switches the view.
 
 ## To come
 

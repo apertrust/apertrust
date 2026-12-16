@@ -56,6 +56,7 @@ impl Graph {
             HueCurveAction::Move { node, value, .. } => self.nodes[*node] = *value,
             HueCurveAction::ResetNode(i) => self.nodes[*i] = 0.0,
             HueCurveAction::Reset => self.nodes = vec![0.0; 8],
+            HueCurveAction::MiddleClick => {}
         }
         self.actions.push(action);
     }
@@ -123,6 +124,26 @@ fn notch(harness: &mut Harness<'_, Graph>, up: f32) {
     };
     harness.event(event);
     harness.run_steps(12);
+}
+
+#[test]
+fn a_middle_click_is_reported_and_a_primary_click_is_not() {
+    let nodes = [0.0, 10.0, 0.0, -20.0, 0.0, 0.0, 30.0, 0.0];
+    let mut harness = graph(nodes);
+    for _ in 0..30 {
+        harness.step();
+    }
+    harness.get_by_role_and_label(Role::Group, NAME).click();
+    harness.step();
+    harness.step();
+    assert!(harness.state().actions.is_empty());
+    harness
+        .get_by_role_and_label(Role::Group, NAME)
+        .click_button_modifiers(egui::PointerButton::Middle, Modifiers::NONE);
+    harness.step();
+    harness.step();
+    assert_eq!(harness.state().actions, [HueCurveAction::MiddleClick]);
+    assert_eq!(harness.state().nodes, nodes);
 }
 
 #[test]

@@ -60,6 +60,14 @@ impl ShownAs {
     /// Each of the views, in the order the switch draws them.
     pub const ALL: [ShownAs; 2] = [ShownAs::Sliders, ShownAs::Graph];
 
+    /// The other view: where Show as's ⋯ item and a middle-click on a graph go from this one.
+    pub fn other(self) -> ShownAs {
+        match self {
+            ShownAs::Sliders => ShownAs::Graph,
+            ShownAs::Graph => ShownAs::Sliders,
+        }
+    }
+
     fn icon(self, second: SecondView) -> Icon {
         match (self, second) {
             (ShownAs::Sliders, _) => Icon::Sliders,

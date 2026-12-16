@@ -221,6 +221,7 @@ pub(super) fn equalizers(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             EqualizerAction::Move { to, .. } => demo.curves.bands.clone_from(to),
             EqualizerAction::ResetBand(i) => demo.curves.bands[*i] = 0.0,
             EqualizerAction::Reset => demo.curves.bands = vec![0.0; 9],
+            EqualizerAction::MiddleClick => {}
         }
         demo.last = format!("Tone equalizer: {action:?}");
     }
@@ -270,6 +271,7 @@ pub(super) fn hue_curve(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             HueCurveAction::Move { node, value, .. } => demo.curves.hue_nodes[*node] = *value,
             HueCurveAction::ResetNode(i) => demo.curves.hue_nodes[*i] = 0.0,
             HueCurveAction::Reset => demo.curves.hue_nodes = vec![0.0; 8],
+            HueCurveAction::MiddleClick => {}
         }
         demo.last = format!("Colour equalizer: {action:?}");
     }

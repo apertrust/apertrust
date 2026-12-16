@@ -56,6 +56,7 @@ impl Graph {
             EqualizerAction::Move { to, .. } => self.bands.clone_from(to),
             EqualizerAction::ResetBand(i) => self.bands[*i] = 0.0,
             EqualizerAction::Reset => self.bands = vec![0.0; 9],
+            EqualizerAction::MiddleClick => {}
         }
         self.actions.push(action);
     }
@@ -427,6 +428,26 @@ fn a_double_click_resets_every_band() {
     harness.step();
     assert_eq!(harness.state().actions, [EqualizerAction::Reset]);
     assert_eq!(harness.state().bands, vec![0.0; 9]);
+}
+
+#[test]
+fn a_middle_click_is_reported_and_a_primary_click_is_not() {
+    let bands = [0.5, 0.0, -0.3, 0.0, 1.0, 0.0, 0.0, 0.2, 0.0];
+    let mut harness = graph(bands);
+    for _ in 0..30 {
+        harness.step();
+    }
+    harness.get_by_role_and_label(Role::Group, NAME).click();
+    harness.step();
+    harness.step();
+    assert!(harness.state().actions.is_empty());
+    harness
+        .get_by_role_and_label(Role::Group, NAME)
+        .click_button_modifiers(egui::PointerButton::Middle, Modifiers::NONE);
+    harness.step();
+    harness.step();
+    assert_eq!(harness.state().actions, [EqualizerAction::MiddleClick]);
+    assert_eq!(harness.state().bands, bands);
 }
 
 fn press(harness: &mut Harness<'_, Graph>, modifiers: Modifiers, key: Key) {

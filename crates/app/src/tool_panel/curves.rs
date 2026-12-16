@@ -34,7 +34,7 @@ use apertrust_tools::{
 };
 use apertrust_ui::components::{
     AgxCurve, Curve, CurveAction, CurveEnd, Equalizer, EqualizerAction, HueCurve, HueCurveAction,
-    MaskHistogram, SigmoidCurve, TonalRanges, Wheel, ZonesStrip,
+    MaskHistogram, ShownAs, SigmoidCurve, TonalRanges, ZonesStrip,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Tip as _, Translator};
@@ -43,6 +43,7 @@ use eframe::egui;
 use crate::mirror::pending::{self, control};
 use crate::readouts::Readouts;
 
+use super::page::Rows as _;
 use super::processing::Page;
 use super::{Change, shown_as};
 
@@ -257,8 +258,19 @@ pub(super) fn equalizer_row(
                 .map(|&control| Change::Reset { tool: id, control });
             changes.extend(one_step(resets.collect()));
         }
+        Some(EqualizerAction::MiddleClick) => changes.extend(show_other_view(id, page.view)),
         None => {}
     }
+}
+
+/// A middle-click on a tab's graph shows the tab's other view, darktable's switch of its
+/// two layouts: the change the Show as switch makes, for a tab with two views (`view` the
+/// one it shows now); none for a tab with one.
+fn show_other_view(tool: &'static str, view: Option<ShownAs>) -> Option<Change> {
+    view.map(|shown| Change::ShowAs {
+        tool,
+        shown: shown.other(),
+    })
 }
 
 /// The tone equalizer's zones' histogram alone (`Widget::ZonesHistogram`): the histogram
@@ -465,17 +477,17 @@ const HUE_CURVE_SAMPLES: usize = 361;
 /// operation renders through them (`ProcessingTool::curve` of the first) sampled as
 /// darktable samples its graph, and the colours the tool paints (`ProcessingTool::curve_paint`).
 /// A node moved sets its control, rounded to the decimals of its own row, the release
-/// ending the gesture; a reset resets one node or all, all as one step. The tool's code
-/// runs on the UI thread, so a panic in it draws no curve and moves nothing.
+/// ending the gesture; a reset resets one node or all, all as one step; a middle-click shows
+/// the tab's other view (`view` the one it shows). The tool's code runs on the UI thread, so a
+/// panic in it draws no curve and moves nothing.
 pub(super) fn hue_curve_row(
     ui: &mut egui::Ui,
-    words: &Translator,
-    tool: &dyn ProcessingTool,
+    page: &Page<'_>,
     controls: &[&'static str],
-    state: &ToolState,
-    wheel: Wheel,
     changes: &mut Vec<Change>,
 ) {
+    let (words, tool, state) = (page.words, page.tool, page.state);
+    let (wheel, view) = (page.wheel(), page.view);
     let definition = tool.definition();
     let id = definition.tool.id;
     let shown: Option<Vec<Band>> = controls
@@ -576,6 +588,7 @@ pub(super) fn hue_curve_row(
                 .map(|&control| Change::Reset { tool: id, control });
             changes.extend(one_step(resets.collect()));
         }
+        Some(HueCurveAction::MiddleClick) => changes.extend(show_other_view(id, view)),
         None => {}
     }
 }

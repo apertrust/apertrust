@@ -148,6 +148,9 @@ pub enum EqualizerAction {
     ResetBand(usize),
     /// Every band back to its default.
     Reset,
+    /// A middle-click on the graph, which switches the tool's view as darktable's does; the
+    /// graph changes nothing.
+    MiddleClick,
 }
 
 /// Where a drag's bands settle after a step: the bands, or none where no curve fits them.
@@ -630,6 +633,7 @@ impl Graph for Tone<'_, '_> {
             },
             Report::ResetNode(i) => EqualizerAction::ResetBand(i),
             Report::Reset => EqualizerAction::Reset,
+            Report::MiddleClick => EqualizerAction::MiddleClick,
         }
     }
 }

@@ -724,6 +724,44 @@ fn colour_calibration_s_mixer_tab_holds_six_closed_groups_and_a_red_slider_write
     assert!(written, "{:?}", harness.state().commands());
 }
 
+/// A middle-click on the Tone equalizer's band graph shows Sliders, the change the switch
+/// makes, as darktable's middle-click switches its two layouts; a primary click on it shows
+/// the graph still.
+#[test]
+fn a_middle_click_on_the_tone_equalizer_s_graph_shows_sliders() {
+    // A window tall enough to show the graph.
+    let size = egui::vec2(1200.0, 3000.0);
+    let mut harness = bench_in(OperatingSystem::Mac, &Settings::default(), size, 1.0);
+    harness
+        .state_mut()
+        .shell
+        .set_section_open("tone_equalizer", true);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Graph")
+        .click();
+    harness.run();
+    harness.run();
+    let shown = |harness: &Harness<'_, Bench>| harness.state().shell.shown_as("tone_equalizer");
+    assert_eq!(shown(&harness), ShownAs::Graph);
+    harness.get_by_role_and_label(Role::Group, GRAPH).click();
+    harness.run();
+    harness.run();
+    assert_eq!(shown(&harness), ShownAs::Graph, "after a primary click");
+    harness
+        .get_by_role_and_label(Role::Group, GRAPH)
+        .click_button_modifiers(egui::PointerButton::Middle, Modifiers::NONE);
+    harness.run();
+    harness.run();
+    assert_eq!(shown(&harness), ShownAs::Sliders);
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Group, GRAPH)
+            .is_none()
+    );
+    harness.get_by_role_and_label(Role::Slider, "−8 EV, blacks");
+}
+
 /// The Tone equalizer through the app's frame: one page with no tab, the Show as switch alone
 /// on the strip's row and never disabled, turning the bands to their graph and the shell
 /// keeping it with the Zones group opened or closed.
