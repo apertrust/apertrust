@@ -809,3 +809,23 @@ fn each_step_is_announced_politely() {
         assert_eq!(node.accesskit_node().live(), egui::accesskit::Live::Polite);
     }
 }
+
+#[test]
+fn a_key_step_stays_while_the_pointer_that_led_the_value_keeps_still() {
+    let mut harness = exposure();
+    let at = open(&mut harness);
+    harness.hover_at(at + vec2(60.0, 0.0));
+    harness.run();
+    let led = harness.state().value;
+    assert!(led > 1.0, "{led}");
+    press(&mut harness, Key::ArrowUp, Modifiers::NONE);
+    let stepped = harness.state().value;
+    assert!(stepped > led, "{led} then {stepped}");
+    harness.run();
+    harness.run();
+    assert_eq!(harness.state().value, stepped);
+    // The pointer moving takes the lead back.
+    harness.hover_at(at + vec2(90.0, 0.0));
+    harness.run();
+    assert!(harness.state().value > stepped);
+}

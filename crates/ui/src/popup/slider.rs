@@ -24,7 +24,7 @@
 //! `pos`; the pure functions work in points relative to the popup's content, whose top
 //! left is the row's.
 //!
-//! Its keys are [`State::keys`]'s: the arrows and Page Up and Down step the value live,
+//! Its keys are `State::keys`': the arrows and Page Up and Down step the value live,
 //! Home and End go to the ends of the span shown, a number typed is drawn large and
 //! set by Enter, Esc puts back the value it opened with.
 
@@ -145,7 +145,9 @@ fn line_through(geometry: &Geometry, opened: f32, grid: f32, scale: f32, height:
 /// What `steps` key steps, signed and scaled by the modifiers held, move `value` to: the
 /// curve's step each, never less than the last decimal shown (darktable's `min_visible`, so
 /// a tenth of a step still moves), on the log curve rounded to the decimals, held to the
-/// span shown, as the row's own keys do.
+/// span shown, as the row's own keys do, but for a row with a reciprocal step.
+// shortcut: `Spec` carries no reciprocal step, so such a row (White balance's Temperature) steps
+// linearly here, unlike the row's own keys; upgrade when `Spec` gains the step.
 pub fn stepped(spec: &Spec, value: f64, steps: f64) -> f64 {
     let resolution = 10f64.powi(-(spec.decimals as i32));
     let mut by = spec.curve.moved(value, steps, spec.step);
@@ -317,6 +319,9 @@ pub struct State {
     /// with nothing typed, which hides the cursor.
     opened_at: f64,
     pointer_moved: bool,
+    /// A key set the value after the pointer last moved: a still pointer, even one that
+    /// has taken the lead, then leaves it until it moves again.
+    by_key: bool,
     /// Where the pointer was last frame.
     pointer: Option<Pos2>,
     /// The value as the last key step wrote it, which screen readers hear announced.
@@ -347,6 +352,7 @@ impl State {
             typed: String::new(),
             opened_at: ctx.input(|i| i.time),
             pointer_moved: false,
+            by_key: false,
             pointer: None,
             announce: None,
             spec,
@@ -437,6 +443,7 @@ impl State {
     /// it.
     fn go_to(&mut self, value: f64, tr: &Translator) {
         self.typed.clear();
+        self.by_key = true;
         self.set(value);
         self.announce = Some(self.written(tr, self.value));
     }
@@ -509,6 +516,7 @@ impl State {
                 if button == PointerButton::Primary {
                     self.active = true;
                     self.entered = true;
+                    self.by_key = false;
                     self.follow(pos);
                 }
             } else if self.active && button != PointerButton::Middle {
@@ -516,8 +524,11 @@ impl State {
             }
         }
         let at = latest?;
-        if self.pointer.is_some_and(|before| before != at) && self.typed.is_empty() {
-            self.pointer_moved = true;
+        if self.pointer.is_some_and(|before| before != at) {
+            self.by_key = false;
+            if self.typed.is_empty() {
+                self.pointer_moved = true;
+            }
         }
         self.pointer = Some(at);
         if self.frame.contains(at) {
@@ -547,7 +558,7 @@ impl State {
             self.on_the_marker = !self.spec.keyboard && off.abs() <= self.reach;
         }
         self.line = Some(off);
-        if self.active {
+        if self.active && !self.by_key {
             self.follow(at);
         }
         None
