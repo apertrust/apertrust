@@ -101,3 +101,6 @@ pub fn reorder(
     let focused = ui.input(|i| i.focused);
     (lifted && focused && to != at).then_some(to)
 }
+
+#[cfg(test)]
+mod tests;

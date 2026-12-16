@@ -140,6 +140,18 @@ impl Files {
         self.changed = Some(now);
     }
 
+    /// The moves made in the workspace `id` since the last write.
+    #[cfg(test)]
+    pub fn pending(&self, id: &str) -> &[Move] {
+        self.moved.get(id).map_or(&[], |(_, moves)| moves)
+    }
+
+    /// How many workspaces have moves waiting for the next write.
+    #[cfg(test)]
+    pub fn pending_workspaces(&self) -> usize {
+        self.moved.len()
+    }
+
     /// Looks at the layout at `now`: hands the moves to the writer once it has stood still
     /// for [`DELAY`], and otherwise says how long until it will have, for a frame then.
     pub fn poll(&mut self, now: Instant) -> Option<Duration> {

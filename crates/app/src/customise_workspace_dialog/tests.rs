@@ -1,0 +1,433 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_ui::testing::harness;
+use apertrust_ui::{Builtin, Locale, Theme};
+use egui::{Key, Modifiers};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
+use super::*;
+use crate::dialog_host;
+use crate::workspaces::Workspaces;
+
+/// The dialog as the host draws it, and what its frames asked.
+struct Bench {
+    content: CustomiseWorkspace,
+    outputs: Vec<Output>,
+    closes: usize,
+}
+
+/// The window over the workspace `id`, drawn on Linux in `which` theme and `locale`.
+fn window_of(id: &str, which: Builtin, locale: Locale) -> Harness<'static, Bench> {
+    let draft = Draft::new(Workspaces::builtin(), id);
+    let content = CustomiseWorkspace::new(draft);
+    let mut harness = harness()
+        .with_size(vec2(WIDTH + 40.0, 760.0))
+        .with_os(OperatingSystem::Nix)
+        .with_context_setup(move |ctx| {
+            apertrust_ui::install(ctx, Theme::builtin(which));
+            apertrust_ui::set_locale(ctx, locale);
+        })
+        .build_ui_state(
+            |ui, bench: &mut Bench| {
+                let drawn = dialog_host::draw(ui, &mut bench.content);
+                bench.closes += usize::from(drawn.close);
+                bench.outputs.extend(drawn.outputs);
+            },
+            Bench {
+                content,
+                outputs: Vec::new(),
+                closes: 0,
+            },
+        );
+    harness.run();
+    harness
+}
+
+#[test]
+fn the_window_in_both_themes_and_the_pseudo_locale() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (which, locale, name) in [
+        (Builtin::Dark, Locale::EnGb, "customise-workspace-dark"),
+        (Builtin::Light, Locale::EnGb, "customise-workspace-light"),
+        (Builtin::Dark, Locale::Pseudo, "customise-workspace-pseudo"),
+    ] {
+        let mut harness = window_of("essentials", which, locale);
+        harness.event(egui::Event::PointerGone);
+        harness.run();
+        harness.fit_contents();
+        harness.snapshot(name);
+        results.extend_harness(&mut harness);
+    }
+    results.unwrap();
+}
+
+fn click(harness: &mut Harness<'static, Bench>, role: egui::accesskit::Role, name: &str) {
+    harness.get_by_role_and_label(role, name).click();
+    harness.run();
+}
+
+fn button(harness: &mut Harness<'static, Bench>, name: &str) {
+    click(harness, egui::accesskit::Role::Button, name);
+}
+
+/// Done sends the draft as it stands and closes; Cancel closes and sends nothing.
+#[test]
+fn done_sends_the_arrangement_and_cancel_drops_it() {
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    button(&mut harness, "+ Add Tab");
+    assert!(harness.state().outputs.is_empty(), "nothing before Done");
+    button(&mut harness, "Done");
+    let bench = harness.state();
+    assert_eq!(bench.closes, 1);
+    let [Output::Workspace(written)] = &bench.outputs[..] else {
+        panic!("one output: {:?}", bench.outputs);
+    };
+    let (id, change) = (written.workspace.clone(), written.change.clone());
+    assert_eq!(id, "default");
+    let Move::Arrange(arranged) = change else {
+        panic!("an arrangement");
+    };
+    assert_eq!(arranged.tabs.len(), 8);
+
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    button(&mut harness, "+ Add Tab");
+    button(&mut harness, "Cancel");
+    assert_eq!(harness.state().closes, 1);
+    assert!(harness.state().outputs.is_empty());
+}
+
+/// Done with nothing changed sends nothing, and closes.
+#[test]
+fn done_with_nothing_changed_sends_nothing() {
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    button(&mut harness, "Done");
+    assert_eq!(harness.state().closes, 1);
+    assert!(harness.state().outputs.is_empty());
+}
+
+/// Choosing a tab shows its tools; a tool's pin pins it, its remove takes it out, and the
+/// tool added from Add Tool joins it.
+#[test]
+fn a_tab_s_tools_are_pinned_removed_and_added() {
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, egui::accesskit::Role::ListItem, "Geometry");
+    let tab = |harness: &Harness<'static, Bench>| {
+        let draft = harness.state().content.draft();
+        draft.tab().expect("a tab").clone()
+    };
+    assert_eq!(tab(&harness).id, "geometry");
+    let pins = harness.get_all_by_label("Pin Tool").count();
+    assert_eq!(pins, tab(&harness).order.len());
+    harness
+        .get_all_by_label("Pin Tool")
+        .nth(1)
+        .expect("a pin")
+        .click();
+    harness.run();
+    assert_eq!(tab(&harness).pinned.len(), 2, "Scopes and the second tool");
+    let before = tab(&harness).tools().count();
+    harness
+        .get_all_by_label("Remove from this tab")
+        .next()
+        .expect("a remove")
+        .click();
+    harness.run();
+    assert_eq!(tab(&harness).tools().count(), before - 1);
+    button(&mut harness, "Add Tool");
+    assert_eq!(tab(&harness).tools().count(), before);
+}
+
+/// Export stays in every workspace: its remove button is drawn disabled.
+#[test]
+fn export_cannot_be_removed() {
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, egui::accesskit::Role::ListItem, "Photos");
+    let removes: Vec<_> = harness.get_all_by_label("Remove from this tab").collect();
+    let disabled = removes
+        .iter()
+        .filter(|node| node.accesskit_node().is_disabled())
+        .count();
+    assert_eq!(disabled, 1);
+}
+
+/// Restore Defaults is disabled while the workspace is as built, and puts the tabs back.
+#[test]
+fn restore_defaults_is_for_a_changed_workspace() {
+    use egui_kittest::kittest::NodeT as _;
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let restore = harness.get_by_label("Restore Defaults");
+    assert!(restore.accesskit_node().is_disabled());
+    button(&mut harness, "+ Add Tab");
+    assert_eq!(harness.state().content.draft().tabs().len(), 8);
+    button(&mut harness, "Restore Defaults");
+    assert_eq!(harness.state().content.draft().tabs().len(), 7);
+}
+
+/// The Hidden tab lists the tools in no tab, and showing one puts it in a tab.
+#[test]
+fn hidden_tools_are_shown_in_a_tab() {
+    let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, egui::accesskit::Role::ListItem, "Hidden");
+    let hidden = harness.state().content.draft().hidden().len();
+    assert!(hidden > 0);
+    harness
+        .get_all_by_role(egui::accesskit::Role::Button)
+        .find(|node| {
+            node.accesskit_node()
+                .label()
+                .is_some_and(|l| l.starts_with("Show in "))
+        })
+        .expect("a show")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().content.draft().hidden().len(), hidden - 1);
+}
+
+/// Escape closes the window and writes nothing, the edits made dropped.
+#[test]
+fn escape_writes_nothing() {
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    button(&mut harness, "+ Add Tab");
+    assert_eq!(harness.state().content.draft().tabs().len(), 8);
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().closes, 1);
+    assert!(harness.state().outputs.is_empty());
+}
+
+/// Another workspace chosen in the Workspace choice drops the edits not yet done, and Done
+/// after it writes nothing.
+#[test]
+fn another_workspace_chosen_drops_the_edits() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    button(&mut harness, "+ Add Tab");
+    assert_eq!(harness.state().content.draft().tabs().len(), 8);
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Workspace")
+        .click();
+    harness.run();
+    let item = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Essentials (built in)");
+    item.click();
+    harness.run();
+    let draft = harness.state().content.draft();
+    assert_eq!(draft.workspace().id, "essentials");
+    assert_eq!(draft.written(), None);
+    button(&mut harness, "Done");
+    assert!(harness.state().outputs.is_empty());
+}
+
+/// Tabs added through the window stop at twelve, Add Tab then drawn disabled.
+#[test]
+fn add_tab_is_disabled_at_twelve_tabs() {
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    for _ in 7..12 {
+        assert!(
+            !harness
+                .get_by_label("+ Add Tab")
+                .accesskit_node()
+                .is_disabled()
+        );
+        button(&mut harness, "+ Add Tab");
+    }
+    assert_eq!(harness.state().content.draft().tabs().len(), 12);
+    assert!(
+        harness
+            .get_by_label("+ Add Tab")
+            .accesskit_node()
+            .is_disabled()
+    );
+    harness.get_by_label("+ Add Tab").click();
+    harness.run();
+    assert_eq!(harness.state().content.draft().tabs().len(), 12);
+}
+
+/// The tools of the tab chosen, pinned then the rest.
+fn tools(harness: &Harness<'static, Bench>) -> Vec<&'static str> {
+    let draft = harness.state().content.draft();
+    draft.tab().expect("a tab").tools().collect()
+}
+
+/// A row dragged by its grip two rows down stands two places lower; let go on its own place
+/// it stays; and Alt+↑ on the focused row moves it one.
+#[test]
+fn a_tool_is_moved_by_its_grip_or_by_alt_and_an_arrow() {
+    use egui::{Event, Modifiers, PointerButton};
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, egui::accesskit::Role::ListItem, "Geometry");
+    let before = tools(&harness);
+    let first = before[1];
+    let rect_of = |harness: &Harness<'static, Bench>, tool| {
+        let name = tool_title(&translator(&harness.ctx), tool);
+        let role = egui::accesskit::Role::ListItem;
+        harness.get_by_role_and_label(role, &name).rect()
+    };
+    let (scopes, next) = (rect_of(&harness, before[0]), rect_of(&harness, first));
+    let high = next.top() - scopes.top();
+    let grip = egui::pos2(next.left() + 8.0, next.center().y);
+    let to = grip + egui::vec2(0.0, 2.0 * high);
+    harness.hover_at(grip);
+    harness.run();
+    let press = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    harness.event(press(grip, true));
+    harness.run();
+    for step in 1..=4 {
+        harness.event(Event::PointerMoved(
+            grip + (to - grip) * (step as f32 / 4.0),
+        ));
+        harness.run();
+    }
+    harness.event(press(to, false));
+    harness.run();
+    let after = tools(&harness);
+    assert_eq!(
+        after.iter().position(|t| *t == first),
+        Some(3),
+        "{before:?} -> {after:?}"
+    );
+
+    // Alt+Up on the row focused.
+    let name = tool_title(&translator(&harness.ctx), first);
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::ListItem, &name)
+        .focus();
+    harness.run();
+    harness.key_press_modifiers(Modifiers::ALT, Key::ArrowUp);
+    harness.run();
+    let again = tools(&harness);
+    assert_eq!(again.iter().position(|t| *t == first), Some(2));
+}
+
+/// The tab rows' tops, in order.
+fn tab_tops(harness: &Harness<'static, Bench>) -> Vec<f32> {
+    let role = egui::accesskit::Role::ListItem;
+    let ctx = harness.ctx.clone();
+    let tabs = harness.state().content.draft().tabs().to_vec();
+    let top = |tab: &Tab| {
+        let name = tab_name(&ctx, tab);
+        harness.get_by_role_and_label(role, &name).rect().top()
+    };
+    tabs.iter().map(top).collect()
+}
+
+/// The pointer's press on the first tab's grip, and a move `down` points below it.
+fn grab_first_tab(harness: &mut Harness<'static, Bench>, down: f32) -> (egui::Pos2, egui::Pos2) {
+    use egui::{Event, Modifiers, PointerButton};
+    let role = egui::accesskit::Role::ListItem;
+    let ctx = harness.ctx.clone();
+    let first = harness.state().content.draft().tabs()[0].clone();
+    let rect = harness
+        .get_by_role_and_label(role, &tab_name(&ctx, &first))
+        .rect();
+    let grip = egui::pos2(rect.left() + 8.0, rect.center().y);
+    let to = grip + vec2(0.0, down);
+    harness.hover_at(grip);
+    harness.run();
+    harness.event(Event::PointerButton {
+        pos: grip,
+        button: PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run();
+    for step in 1..=4 {
+        harness.event(Event::PointerMoved(
+            grip + (to - grip) * (step as f32 / 4.0),
+        ));
+        harness.run();
+    }
+    (grip, to)
+}
+
+fn release(harness: &mut Harness<'static, Bench>, at: egui::Pos2) {
+    harness.event(egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run();
+}
+
+/// A tab dragged by its grip two pitches down, the gap between rows counted, stands two
+/// places lower.
+#[test]
+fn a_tab_is_moved_by_its_grip() {
+    let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
+    let tops = tab_tops(&harness);
+    let pitch = tops[1] - tops[0];
+    let first = harness.state().content.draft().tabs()[0].id.clone();
+    let (_, to) = grab_first_tab(&mut harness, 2.0 * pitch);
+    release(&mut harness, to);
+    let tabs = harness.state().content.draft().tabs();
+    assert_eq!(tabs[2].id, first);
+}
+
+/// Esc in the middle of a drag cancels the drag and not the window; the next Esc closes it.
+#[test]
+fn escape_cancels_a_drag_and_only_then_the_window() {
+    let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
+    let tops = tab_tops(&harness);
+    let before: Vec<String> = harness
+        .state()
+        .content
+        .draft()
+        .tabs()
+        .iter()
+        .map(|tab| tab.id.clone())
+        .collect();
+    let (_, to) = grab_first_tab(&mut harness, 2.0 * (tops[1] - tops[0]));
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().closes, 0, "the Esc was the drag's");
+    release(&mut harness, to);
+    let now: Vec<String> = harness
+        .state()
+        .content
+        .draft()
+        .tabs()
+        .iter()
+        .map(|tab| tab.id.clone())
+        .collect();
+    assert_eq!(now, before, "the drag was cancelled");
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().closes, 1);
+}
+
+/// Restore Defaults puts the tab chosen back as the workspace has it, and the Name field
+/// shows its name again, not what was typed.
+#[test]
+fn the_name_field_follows_restore_defaults() {
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let ctx = harness.ctx.clone();
+    let shown = tab_name(&ctx, harness.state().content.draft().tab().expect("a tab"));
+    harness
+        .state_mut()
+        .content
+        .take(Edit::Rename("Mine".to_owned()), &ctx);
+    harness.run();
+    assert_eq!(harness.state().content.name, "Mine");
+    button(&mut harness, "Restore Defaults");
+    assert_eq!(harness.state().content.name, shown);
+}

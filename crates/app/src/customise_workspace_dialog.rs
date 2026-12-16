@@ -100,6 +100,12 @@ impl CustomiseWorkspace {
         }
     }
 
+    /// The draft, as the edits left it.
+    #[cfg(test)]
+    pub fn draft(&self) -> &Draft {
+        &self.draft
+    }
+
     /// Takes in what a frame asked.
     fn take(&mut self, edit: Edit, ctx: &egui::Context) {
         match edit {
@@ -697,3 +703,6 @@ impl CustomiseWorkspace {
 fn footer_height(t: &Theme) -> f32 {
     t.shape.hairline + 2.0 * t.spacing.l + t.sizes.target_of(t.sizes.control)
 }
+
+#[cfg(test)]
+mod tests;
