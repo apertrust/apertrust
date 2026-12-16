@@ -22,7 +22,9 @@ use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
 use crate::tool_panel::processing::section;
 use crate::tool_panel::*;
-use apertrust_engine::session::{PhotoModeRef, PickerReading, ReadoutReading, Region, ToolReading};
+use apertrust_engine::session::{
+    PhotoModeRef, PickerReading, ReadoutReading, Region, ToolReading, ToolState,
+};
 use apertrust_plugin::{Histogram, ImageContext, Percentile, ReadoutValue};
 use apertrust_tools::pick::{CurveMark, Shown, Stats};
 use apertrust_tools::processing::colour_balance::ColourBalance;
@@ -872,6 +874,130 @@ fn fit_zones_is_disabled_while_the_tool_is_off() {
     harness.run();
     let button = harness.get_by_role_and_label(Role::Button, "Fit zones");
     assert!(!button.accesskit_node().is_disabled());
+}
+
+/// The Tone equalizer's panel with the Zones group open at a size that holds the page, the
+/// tool on and, with `reading`, the zones' reading in.
+fn zones_open(state: ToolState, reading: bool) -> Harness<'static, Panel> {
+    let mut harness = panel(&ToneEqualizer, state);
+    harness.set_size(egui::vec2(400.0, 900.0));
+    harness.state_mut().groups.insert("zones", true);
+    if reading {
+        (harness.state_mut().readouts).receive(mask_reading([-6.0, -1.0]));
+    }
+    harness.run();
+    harness.run();
+    harness
+}
+
+/// A state of the Tone equalizer, on, with Preserve details set to `filter`.
+fn equalizing(filter: &str) -> ToolState {
+    let mut state = untouched(&ToneEqualizer);
+    state.enabled = true;
+    let option = tone_equalizer::FILTERS.iter().position(|f| *f == filter);
+    let details = ControlValue::Choice(option.unwrap() as u32);
+    set(&mut state, tone_equalizer::PRESERVE_DETAILS, details, None);
+    state
+}
+
+/// Zone shift's wand and Zone spread's, on their rows with the Zones group open, each asks
+/// the session for its own compute once the zones' reading has come, Fit zone shift and Fit
+/// zone spread, never Fit zones' (decision 107).
+#[test]
+fn each_zone_slider_s_wand_asks_for_its_own_compute() {
+    for (wand, compute) in [
+        ("Fit zone shift", "fit_zone_shift"),
+        ("Fit zone spread", "fit_zone_spread"),
+    ] {
+        let mut harness = zones_open(equalizing("full"), false);
+        // Drawn disabled before the reading has come.
+        let button = harness.get_by_role_and_label(Role::Button, wand);
+        assert!(button.accesskit_node().is_disabled(), "{wand}");
+        (harness.state_mut().readouts).receive(mask_reading([-6.0, -1.0]));
+        harness.run();
+        harness.state_mut().changes.clear();
+        harness.get_by_role_and_label(Role::Button, wand).click();
+        harness.run();
+        assert_eq!(
+            harness.state().changes,
+            [Change::Compute {
+                tool: "tone_equalizer",
+                compute,
+            }],
+            "{wand}"
+        );
+    }
+}
+
+/// Each wand sits on its slider's row, on the label's line at the value's end, under the
+/// previous row, and Fit zones stays on the header above them.
+#[test]
+fn the_zone_wands_sit_on_their_sliders_rows() {
+    let harness = zones_open(equalizing("full"), true);
+    let rect = |label: &str| harness.get_by_label(label).rect();
+    let wand = |label: &str| harness.get_by_role_and_label(Role::Button, label).rect();
+    let mut above = wand("Fit zones").bottom();
+    for (slider, button) in [
+        ("Zone shift", "Fit zone shift"),
+        ("Zone spread", "Fit zone spread"),
+    ] {
+        let (row, wand) = (rect(slider), wand(button));
+        let y = wand.center().y;
+        assert!(
+            above < y && y < row.top(),
+            "{button} above {slider}'s track"
+        );
+        assert!(wand.left() > row.center().x, "{button} at the row's end");
+        above = row.bottom();
+    }
+}
+
+/// The slider wands are drawn disabled while the tool is off, though a reading has come,
+/// as Fit zones is (decision 107).
+#[test]
+fn the_zone_slider_wands_are_disabled_while_the_tool_is_off() {
+    let mut harness = zones_open(untouched(&ToneEqualizer), true);
+    for wand in ["Fit zone shift", "Fit zone spread"] {
+        let button = harness.get_by_role_and_label(Role::Button, wand);
+        assert!(button.accesskit_node().is_disabled(), "{wand}");
+    }
+    harness.state_mut().state.enabled = true;
+    harness.run();
+    for wand in ["Fit zone shift", "Fit zone spread"] {
+        let button = harness.get_by_role_and_label(Role::Button, wand);
+        assert!(!button.accesskit_node().is_disabled(), "{wand}");
+    }
+}
+
+/// Zone spread's wand goes with its row, only where Preserve details is a Full option;
+/// Zone shift's is there whatever it holds.
+#[test]
+fn zone_spread_s_wand_is_only_where_its_row_is() {
+    for (filter, spread) in [
+        ("off", false),
+        ("half", false),
+        ("half_guided", false),
+        ("full", true),
+        ("full_guided", true),
+    ] {
+        let harness = zones_open(equalizing(filter), true);
+        let drawn = |wand: &str| {
+            harness
+                .query_by_role_and_label(Role::Button, wand)
+                .is_some()
+        };
+        assert!(drawn("Fit zone shift"), "{filter}");
+        assert_eq!(drawn("Fit zone spread"), spread, "{filter}");
+        assert!(drawn("Fit zones"), "{filter}");
+    }
+}
+
+/// The open Zones group with its zones' histogram, Fit zones on its header and a wand on
+/// Zone shift's row and on Zone spread's.
+#[test]
+fn the_zones_group_draws_a_wand_on_each_zone_slider() {
+    let mut harness = zones_open(equalizing("full"), true);
+    harness.snapshot("tone-equalizer-zones-wands");
 }
 
 /// Curves' section with a curve drawn, on Luma with Area's pick marked on it and its point

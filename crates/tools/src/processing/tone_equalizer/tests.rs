@@ -250,14 +250,19 @@ fn the_zones_header_holds_fit_zones_and_show_zones_its_view() {
         End::Compute(c)
             if c.id == "fit_zones" && !c.unported && c.face == Face::Icon(ButtonIcon::Wand)
     ));
-    assert_eq!(DEFINITION.computes().collect::<Vec<_>>(), [FIT_ZONES]);
+    assert_eq!(
+        DEFINITION.computes().collect::<Vec<_>>(),
+        [FIT_ZONES, FIT_ZONE_SHIFT, FIT_ZONE_SPREAD]
+    );
     assert!(matches!(ends[1], End::View(v) if v.id == ZONES && v.operation == "toneequal"));
     assert_eq!(
         DEFINITION.views_shown().map(|v| v.id).collect::<Vec<_>>(),
         [ZONES]
     );
     // Neither is a control, so neither is stored or written.
-    assert!(DEFINITION.control("fit_zones").is_none());
+    for compute in [FIT_ZONES, FIT_ZONE_SHIFT, FIT_ZONE_SPREAD] {
+        assert!(DEFINITION.control(compute).is_none(), "{compute}");
+    }
     assert!(DEFINITION.control(ZONES).is_none());
     assert_eq!(
         DEFINITION.show_as,
@@ -582,6 +587,174 @@ fn fit_zones_sets_zone_shift_then_zone_spread_as_darktable_s_wands() {
     let values = DEFINITION.defaults();
     assert!(ToneEqualizer.apply(FIT_ZONES, &[], &values).is_none());
     assert!(ToneEqualizer.apply(ZONES, &readings, &values).is_none());
+}
+
+/// The wand of each of the two sliders, Zone shift's and Zone spread's: a built compute,
+/// drawn with the wand icon on the row it fits, the Zone spread's where Preserve details is
+/// a Full option, as the row is.
+#[test]
+fn each_zone_slider_has_its_own_wand() {
+    let wand = |control: &str, id: &str| {
+        let row = zones()
+            .rows
+            .iter()
+            .find_map(|row| match row {
+                Row::Slider(slider) if slider.control == control => Some(row),
+                Row::When { rows, .. } => rows.iter().find(|row| row.controls() == [control]),
+                _ => None,
+            })
+            .unwrap();
+        matches!(
+            row.end(),
+            [End::Compute(c)] if c.id == id && !c.unported && c.face == Face::Icon(ButtonIcon::Wand)
+        )
+    };
+    assert!(wand(ZONE_SHIFT, FIT_ZONE_SHIFT));
+    assert!(wand(ZONE_SPREAD, FIT_ZONE_SPREAD));
+    assert_eq!(FIT_ZONE_SHIFT, "fit_zone_shift");
+    assert_eq!(FIT_ZONE_SPREAD, "fit_zone_spread");
+}
+
+/// Fit zone shift is darktable's exposure wand alone: it writes Zone shift and nothing
+/// else, `log2(F · (s₁ + s₂) / (s₂ · p₅ + s₁ · p₉₅))` from the percentiles with the current
+/// compensations undone, whatever Preserve details and Zone spread hold; and it is as
+/// Fit zones' Zone shift.
+#[test]
+fn fit_zone_shift_writes_zone_shift_alone_as_darktable_s_exposure_wand() {
+    const F: f32 = 0.0625;
+    let (s1, s2) = (F - (-7.0f32).exp2(), (-1.0f32).exp2() - F);
+    let reading = mask(-9.0, -2.0);
+    let readings = [(MASK_HISTOGRAM, &reading)];
+    // At no compensation, darktable's formula on the linear percentiles.
+    let (first, last) = ((-9.0f32).exp2(), (-2.0f32).exp2());
+    let expected = (F * (s1 + s2) / (first * s2 + last * s1)).log2();
+    let at_rest = ToneEqualizer
+        .apply(FIT_ZONE_SHIFT, &readings, &shown(&[]))
+        .unwrap();
+    assert_eq!(at_rest.iter().count(), 1);
+    let Some(ControlValue::Number(shift)) = at_rest.get(ZONE_SHIFT) else {
+        panic!("{at_rest:?}");
+    };
+    assert!((shift - expected).abs() < 1e-5, "{shift} {expected}");
+    // With compensations in force, undone on the percentiles first.
+    for filter in FILTERS.iter().copied() {
+        let option = FILTERS.iter().position(|&f| f == filter).unwrap() as u32;
+        let values = shown(&[
+            (PRESERVE_DETAILS, ControlValue::Choice(option)),
+            (ZONE_SHIFT, ControlValue::Number(0.5)),
+            (ZONE_SPREAD, ControlValue::Number(-0.25)),
+        ]);
+        let writes = ToneEqualizer
+            .apply(FIT_ZONE_SHIFT, &readings, &values)
+            .unwrap();
+        assert_eq!(writes.iter().count(), 1, "{filter}");
+        let spread = if CONTRASTED.contains(&filter) {
+            -0.25
+        } else {
+            0.0
+        };
+        let want = fit::shift([-9.0, -2.0], [0.5, spread]).unwrap();
+        assert_eq!(writes.get(ZONE_SHIFT), Some(&ControlValue::Number(want)));
+        let fit_zones = ToneEqualizer.apply(FIT_ZONES, &readings, &values).unwrap();
+        assert_eq!(
+            writes.get(ZONE_SHIFT),
+            fit_zones.get(ZONE_SHIFT),
+            "{filter}"
+        );
+    }
+    assert!(
+        ToneEqualizer
+            .apply(FIT_ZONE_SHIFT, &[], &shown(&[]))
+            .is_none()
+    );
+}
+
+/// Fit zone spread is darktable's contrast wand alone: it writes Zone spread and nothing
+/// else, at the Zone shift it is given, with the guided filter's correction and EIGF's by
+/// feathering; and only where Preserve details is a Full option, as the row is.
+#[test]
+fn fit_zone_spread_writes_zone_spread_alone_as_darktable_s_contrast_wand() {
+    const F: f32 = 0.0625;
+    let (s1, s2) = (F - (-7.0f32).exp2(), (-1.0f32).exp2() - F);
+    let reading = mask(-6.0, -2.0);
+    let readings = [(MASK_HISTOGRAM, &reading)];
+    let with = |filter: &str, feathering: f32, shift: f32, spread: f32| {
+        let option = FILTERS.iter().position(|&f| f == filter).unwrap() as u32;
+        let values = shown(&[
+            (PRESERVE_DETAILS, ControlValue::Choice(option)),
+            (FOLLOW_EDGES, ControlValue::Number(feathering)),
+            (ZONE_SHIFT, ControlValue::Number(shift)),
+            (ZONE_SPREAD, ControlValue::Number(spread)),
+        ]);
+        let writes = ToneEqualizer.apply(FIT_ZONE_SPREAD, &readings, &values)?;
+        assert_eq!(writes.iter().count(), 1, "{filter}: Zone spread alone");
+        match writes.get(ZONE_SPREAD) {
+            Some(ControlValue::Number(value)) => Some(*value),
+            other => panic!("{other:?}"),
+        }
+    };
+    // darktable's formula at no compensation: the contrast added, then each filter's
+    // correction of it.
+    let (first, last) = ((-6.0f32).exp2(), (-2.0f32).exp2());
+    let added = ((first * s2 + last * s1) / (F * (last - first))).log2();
+    assert!(added > 0.0);
+    let close = |value: Option<f32>, want: f32, what: &str| {
+        let value = value.unwrap();
+        assert!((value - want).abs() < 1e-5, "{what}: {value} {want}");
+    };
+    close(
+        with("full", 10.0, 0.0, 0.0),
+        added,
+        "EIGF's feathering of 10",
+    );
+    let eigf = -0.0276 + 0.01823 * 1.0 + (0.7566 - 1.0) * added;
+    close(with("full", 1.0, 0.0, 0.0), added + eigf, "EIGF");
+    close(
+        with("full_guided", 1.0, 0.0, 0.0),
+        0.0235 + 1.1225 * added,
+        "guided",
+    );
+    // The held compensations are undone on the reading first, the Zone shift's too, which
+    // the contrast it adds is the same through: the wand writes the held Zone spread and
+    // what it adds.
+    let held = with("full", 10.0, 1.5, 0.25);
+    close(
+        held,
+        fit::spread([-6.0, -2.0], [1.5, 0.25], fit::Filter::Eigf, 10.0).unwrap(),
+        "at the held compensations",
+    );
+    close(
+        with("full", 10.0, 0.0, 0.25),
+        held.unwrap(),
+        "any Zone shift",
+    );
+    assert_ne!(held, with("full", 10.0, 0.0, 0.0));
+    // No row, so no wand, where Zone spread is hidden.
+    for filter in ["off", "half", "half_guided"] {
+        assert_eq!(with(filter, 1.0, 0.0, 0.0), None, "{filter}");
+    }
+    assert!(
+        ToneEqualizer
+            .apply(FIT_ZONE_SPREAD, &[], &shown(&[]))
+            .is_none()
+    );
+}
+
+/// Fit zones writes both sliders, as it did before the sliders had wands of their own, and
+/// each slider's wand writes what Fit zones writes to it.
+#[test]
+fn the_slider_wands_write_what_fit_zones_writes_between_them() {
+    let reading = mask(-7.5, -1.5);
+    let readings = [(MASK_HISTOGRAM, &reading)];
+    let values = shown(&[
+        (ZONE_SHIFT, ControlValue::Number(0.75)),
+        (ZONE_SPREAD, ControlValue::Number(0.3)),
+    ]);
+    let run = |compute| ToneEqualizer.apply(compute, &readings, &values).unwrap();
+    let both = run(FIT_ZONES);
+    assert_eq!(both.iter().count(), 2);
+    assert_eq!(run(FIT_ZONE_SHIFT).get(ZONE_SHIFT), both.get(ZONE_SHIFT));
+    assert_eq!(run(FIT_ZONE_SPREAD).get(ZONE_SPREAD), both.get(ZONE_SPREAD));
 }
 
 /// What Fit zones writes stays within each control's range: from Zone shift at its top,

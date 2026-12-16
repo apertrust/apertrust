@@ -250,8 +250,8 @@ mod tests {
 
     /// The tone equalizer's readout is asked for while its section is open, whichever view
     /// its bands show and whether or not its Zones group is open, whose strip is among the
-    /// page's rows either way, so the group's wand has its reading; never for a closed
-    /// section.
+    /// page's rows either way, so the group's wand and the sliders' have their reading;
+    /// never for a closed section.
     #[test]
     fn a_readout_is_asked_for_while_a_row_draws_it() {
         let tools: [&dyn ProcessingTool; 1] = [&ToneEqualizer];
