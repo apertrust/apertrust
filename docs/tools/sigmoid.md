@@ -28,7 +28,7 @@ The fades and hue shifts are painted as AgX's same sliders are ([agx.md](agx.md)
 
 ### The strip
 
-The read-only strip at the top of Tones (`Widget::SigmoidCurve`, a `Row::Custom` naming no control, so it stores nothing and sends nothing) is Apertrust's own: darktable draws no graph for sigmoid. It shows what Contrast and Contrast balance do to the highlights and shadows, which darktable's page leaves to the eye. It is AgX's strip ([agx.md](agx.md#the-strip)) for Sigmoid's curve, the same box, centre cross, histogram and line, with no labels and no dots, drawn by the design system's `SigmoidCurve` beside `AgxCurve` (`components/agx_curve.rs`).
+The read-only strip at the top of Tones (`Widget::SigmoidCurve`, a `Row::Custom` naming no control, so it stores nothing and sends nothing) is Apertrust's own: darktable draws no graph for sigmoid. It shows what Contrast and Contrast balance do to the highlights and shadows, which darktable's page leaves to the eye. It is AgX's strip ([agx.md](agx.md#the-strip)) for Sigmoid's curve, the same box, centre cross, histogram and line, with no labels and no dots, drawn by the design system's `SigmoidCurve` (`components/sigmoid_curve.rs`) beside `AgxCurve` (`components/agx_curve.rs`), the box, cross, histogram and line theirs in common (`components/strip.rs`).
 
 | What | How |
 | --- | --- |
