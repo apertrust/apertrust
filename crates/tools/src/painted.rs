@@ -19,8 +19,9 @@
 //! Primaries, which show the colour each value gives (`_paint_hue_slider`,
 //! `_paint_purity_slider` in `src/iop/primaries.c`). A track's stops are darktable's, at
 //! [`STOPS`] places evenly across the control's whole range, whatever part of it the track
-//! shows; the app cuts the part its soft range shows, as darktable's baseline does
-//! (`_draw_baseline`), as it does for Colour balance's chroma track. Plain functions of the
+//! shows; the app hands them to the slider as a ramp over the range, which places them over
+//! the span the row shows, the soft range or what a value widened it to, as darktable's
+//! baseline does (`_draw_baseline`). Plain functions of the
 //! track's definition and numbers, so the app, which draws them, needs no more.
 //!
 //! The Colour equalizer's node tracks are here too (`_draw_sliders_saturation_gradient`

@@ -87,6 +87,7 @@ mod toggle_row;
 mod tonal_ranges;
 mod toolbar;
 mod tools_panel;
+mod track_span;
 mod value_field;
 mod view_marks;
 mod viewer_bar;

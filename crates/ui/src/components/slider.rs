@@ -81,6 +81,7 @@
 //! value as it is drawn, with its unit, and are told the range a value may hold, which a
 //! value they set may reach, and step inside the track's span, as the keys do.
 
+use std::borrow::Cow;
 use std::ops::RangeInclusive;
 
 use egui::accesskit::{Action, ActionData};
@@ -94,6 +95,7 @@ use egui::{
 };
 
 use super::steps::take_presses;
+use super::track_span::over_span;
 use super::value_field::number_char;
 use super::wheel::{key_scale, notches};
 use super::{
@@ -126,12 +128,45 @@ pub fn takes_digits(ctx: &egui::Context) -> bool {
 pub enum Track {
     /// One plain line.
     Plain,
-    /// A colour band, with colour stops at fractions of its length: colour is the point
-    /// (temperature, tint, hue). These colours are data, not theme colours.
+    /// A colour band, with colour stops at fractions of the span the track shows at rest:
+    /// colour is the point (temperature, tint, hue). These colours are data, not theme
+    /// colours. A row widened past that span keeps each stop at the value it was set at,
+    /// and holds the end colours beyond them.
     Gradient(Vec<(f32, Color32)>),
+    /// A colour band whose stops sit at fractions of `domain`, a span of values in the row's
+    /// units, whatever span the track shows: where a value widens the track, the colour at
+    /// each place is that of the value there, as darktable remaps a gradient's stops from
+    /// the hard range onto the visible one (`_draw_baseline`). A row whose span is smaller
+    /// than `domain` shows the part of the band over it.
+    Ramp {
+        domain: (f64, f64),
+        stops: Vec<(f32, Color32)>,
+    },
 }
 
 impl Track {
+    /// The colour stops of the track over the span `shown`, as fractions of it, for a row
+    /// whose span at rest is `rest`; empty for a plain one.
+    pub fn stops(&self, rest: (f64, f64), shown: (f64, f64)) -> Vec<(f32, Color32)> {
+        match self {
+            Track::Plain => Vec::new(),
+            Track::Gradient(stops) => over_span(rest, stops, shown),
+            Track::Ramp { domain, stops } => over_span(*domain, stops, shown),
+        }
+    }
+
+    /// The track as it is painted over the span `shown`, for a row whose span at rest is
+    /// `rest`: a gradient whose stops are fractions of `shown`.
+    fn over(&self, rest: (f64, f64), shown: (f64, f64)) -> Cow<'_, Track> {
+        match self {
+            Track::Plain => Cow::Borrowed(self),
+            Track::Gradient(_) if shown == rest => Cow::Borrowed(self),
+            Track::Gradient(_) | Track::Ramp { .. } => {
+                Cow::Owned(Track::Gradient(self.stops(rest, shown)))
+            }
+        }
+    }
+
     /// Cool to warm, through neutral at 40%.
     pub fn temperature() -> Track {
         Track::Gradient(vec![
@@ -989,6 +1024,8 @@ impl<'a> SliderRow<'a> {
         // takes it back to the soft range.
         let (low, high) = widened((low, high), shown);
         let reset = actions.contains(&SliderAction::Reset);
+        // A painted track's stops follow the span it shows, widened or not.
+        let painted = self.track.over(rest, (low, high));
         ui.data_mut(|d| {
             if reset || (low, high) == rest {
                 d.remove::<((f64, f64), (f64, f64))>(span_id);
@@ -1087,7 +1124,7 @@ impl<'a> SliderRow<'a> {
             let shape = Line {
                 line,
                 travel,
-                track: &self.track,
+                track: &painted,
                 fill: self.fill,
                 curve: self.curve,
                 enabled: self.enabled,
@@ -1182,7 +1219,7 @@ impl<'a> SliderRow<'a> {
                 step,
                 unit: self.unit.map(str::to_owned),
                 signed,
-                track: self.track.clone(),
+                track: painted.into_owned(),
                 fill: self.fill,
                 curve: self.curve,
                 keyboard: keyed_popup && !asked,
@@ -1461,7 +1498,9 @@ pub(crate) fn paint_line(
         Track::Plain => {
             painter.rect_filled(line, t.shape.track / 2.0, fade(t.colors.slider_track));
         }
-        Track::Gradient(stops) => {
+        // A ramp is cut to the span before it is drawn (`Track::over`), so its stops are
+        // fractions of it.
+        Track::Gradient(stops) | Track::Ramp { stops, .. } => {
             painter.add(gradient(line, stops, shape.enabled));
         }
     }
@@ -1494,7 +1533,7 @@ pub(crate) fn paint_line(
         let moved = Rect::from_x_y_ranges(a.min(b)..=a.max(b), line.y_range());
         let colour = match track {
             Track::Plain => t.colors.slider_fill,
-            Track::Gradient(_) => Color32::from_white_alpha(166),
+            Track::Gradient(_) | Track::Ramp { .. } => Color32::from_white_alpha(166),
         };
         painter.rect_filled(moved, corners, fade(colour));
     }

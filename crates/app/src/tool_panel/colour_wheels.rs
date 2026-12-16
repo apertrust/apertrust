@@ -25,9 +25,7 @@
 use apertrust_color::colour_balance::{TRACK_STOPS, chroma_track};
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::{Group, GroupKind, ProcessingDefinition, Row, Slider, Widget, messages};
-use apertrust_ui::components::{
-    self as parts, ColourWheel, ColourWheels, ColourWheelsAction, SecondView,
-};
+use apertrust_ui::components::{ColourWheel, ColourWheels, ColourWheelsAction, SecondView};
 use apertrust_ui::i18n::Args;
 use eframe::egui;
 
@@ -122,10 +120,9 @@ impl Shown {
             _ => None,
         };
         let span = slider.soft.unwrap_or((band.min, band.max));
-        match track(slider.track, (band.min, band.max), span, value_of) {
-            parts::Track::Gradient(stops) => stops,
-            _ => Vec::new(),
-        }
+        let painted = track(slider.track, (band.min, band.max), span, value_of);
+        let span = (f64::from(span.0), f64::from(span.1));
+        painted.stops(span, span)
     }
 }
 
