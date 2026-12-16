@@ -1551,6 +1551,29 @@ tool-levels-control-preserve_colours-option-average_rgb = Середнє RGB
 tool-levels-control-preserve_colours-option-sum_rgb = Сума RGB
 tool-levels-control-preserve_colours-option-norm_rgb = Норма RGB
 tool-levels-control-preserve_colours-option-basic_power = Базовий степеневий
+# Піпетки під графіком (docs/tools/levels.md): три точкові піпетки darktable та його автоматичні рівні, кожна читає канал показаної вкладки, на «Яскравості» — яскравість.
+tool-levels-group-fit_to_photo = Підібрати до знімка
+tool-levels-picker-black-label = Чорний
+tool-levels-picker-black-full = Вибрати чорний
+tool-levels-picker-black-promise = Задає чорний за місцем на знімку в каналі показаної вкладки (darktable: вибрати точку чорного із зображення).
+tool-levels-picker-black-what = Клацніть місце, щоб зробити його тон чорним.
+tool-levels-picker-black-what-touch = Торкніться місця, щоб зробити його тон чорним.
+tool-levels-picker-grey-label = Сірий
+tool-levels-picker-grey-full = Вибрати сірий
+tool-levels-picker-grey-promise = Задає середній сірий за місцем на знімку в каналі показаної вкладки (darktable: вибрати точку середнього сірого із зображення).
+tool-levels-picker-grey-what = Клацніть місце, щоб зробити його тон середнім сірим.
+tool-levels-picker-grey-what-touch = Торкніться місця, щоб зробити його тон середнім сірим.
+tool-levels-picker-white-label = Білий
+tool-levels-picker-white-full = Вибрати білий
+tool-levels-picker-white-promise = Задає білий за місцем на знімку в каналі показаної вкладки (darktable: вибрати точку білого із зображення).
+tool-levels-picker-white-what = Клацніть місце, щоб зробити його тон білим.
+tool-levels-picker-white-what-touch = Торкніться місця, щоб зробити його тон білим.
+tool-levels-picker-fit_area-label = Підібрати до області
+tool-levels-picker-fit_area-full = Підібрати до області
+tool-levels-picker-fit_area-promise = Задає чорний і білий за найтемнішим і найсвітлішим тонами області, яку ви обвели, а сірий посередині, у каналі показаної вкладки. Права кнопка чи Esc зупиняє (darktable: авто-рівні з регіону).
+tool-levels-picker-whole_photo-label = Увесь знімок
+tool-levels-picker-whole_photo-full = Підібрати до всього знімка
+tool-levels-picker-whole_photo-promise = Задає чорний і білий за найтемнішим і найсвітлішим тонами знімка, а сірий посередині, у каналі показаної вкладки (darktable: авторівні).
 
 ## Видалення серпанку (docs/tools/haze-removal.md): терміни з українського перекладу
 ## darktable.

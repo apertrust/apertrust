@@ -421,19 +421,21 @@ pub const WHOLE: Region = Region::Area([0.0, 0.0, 1.0, 1.0]);
 
 /// What a press on the one-shot picker `picker`'s button sends, `keys` held: `Once` over
 /// the whole photo, with the settings its tool's pickers read as the app keeps them,
-/// `settings`, and no channel tab, as `On` would send them; never `On`, so the picker is
-/// never left on (`docs/pickers.md`, A one-shot pick).
+/// `settings`, and the channel tab it reads while its tool shows its tab `tab`
+/// ([`channel`]), as `On` would send them; never `On`, so the picker is never left on
+/// (`docs/pickers.md`, A one-shot pick).
 pub fn once(
     picker: PhotoModeRef,
     keys: PickKeys,
     settings: Vec<(&'static str, ControlValue)>,
+    channel: Option<&'static str>,
 ) -> PhotoModeCommand {
     PhotoModeCommand::Once {
         mode: picker,
         region: WHOLE,
         keys,
         settings,
-        channel: None,
+        channel,
     }
 }
 

@@ -25,6 +25,12 @@
 //!   Grey stays between black and white ([`ProcessingTool::follow`]), as darktable's
 //!   handles keep it.
 //! - **Preserve colours** is Luma's instance's norm, kept with no row (decision 126).
+//! - **The pickers** under the graph: Black, Grey and White, point pickers that set that
+//!   level of the shown tab to the spot's tone, and Fit to photo, Whole photo and Fit to an
+//!   area, which set black and white to the darkest and brightest tone and grey halfway.
+//!   Each reads the tab's channel at the input of its instance, at its place whether or not
+//!   it runs: luminance on Luma, the channel on Red, Green and Blue (decisions 79, 105
+//!   and 150).
 //!
 //! It is switched (decision 32), as darktable leaves rgb levels off on a new photo. On,
 //! each instance runs only while one of its values is off its default, Luma's too, so on
@@ -32,12 +38,15 @@
 
 use apertrust_plugin::{ImageContext, ParamValues, Value};
 
+use apertrust_color::WorkingProfile;
+
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    Control, ControlKind, Followed, ProcessingDefinition, Reset, Rewrite, Row, Tab, ToolDefinition,
-    Widget,
+    ButtonIcon, Control, ControlKind, End, Face, Followed, LineStart, Picker, PickerKind,
+    ProcessingDefinition, Reset, Rewrite, Row, Space, Tab, ToolDefinition, Widget,
 };
 use crate::mapping::{self, Map, Mapping};
+use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 pub struct Levels;
@@ -64,6 +73,17 @@ pub const GREEN_WHITE: &str = "green_white";
 pub const BLUE_BLACK: &str = "blue_black";
 pub const BLUE_GREY: &str = "blue_grey";
 pub const BLUE_WHITE: &str = "blue_white";
+
+/// The pickers under the graph (decision 150): a level's, each a point picker, and Fit to
+/// photo's two, an area and the whole photo.
+pub const BLACK_PICKER: &str = "black";
+pub const GREY_PICKER: &str = "grey";
+pub const WHITE_PICKER: &str = "white";
+pub const FIT_AREA: &str = "fit_area";
+pub const WHOLE_PHOTO: &str = "whole_photo";
+
+/// The words of the line Fit to photo's pickers sit on.
+const FIT_TO_PHOTO: &str = "fit_to_photo";
 
 /// Luma's norm, kept with no row (decision 126).
 pub const PRESERVE: &str = "preserve_colours";
@@ -114,6 +134,25 @@ struct TabLevels {
 
 const fn tab_levels(tab: &'static str, levels: [&'static str; 3]) -> TabLevels {
     TabLevels { tab, levels }
+}
+
+/// The tab `channel` names, Luma for none or another.
+fn tab_of(channel: Option<&str>) -> &'static TabLevels {
+    [&LUMA_TAB, &RED_TAB, &GREEN_TAB, &BLUE_TAB]
+        .into_iter()
+        .find(|found| Some(found.tab) == channel)
+        .unwrap_or(&LUMA_TAB)
+}
+
+/// The channel of a reading a tab's levels act on: the fourth, luminance
+/// ([`Levels::tone`]), on Luma, red, green or blue on their own tabs.
+fn reads(tab: &TabLevels) -> usize {
+    match tab.tab {
+        RED => 0,
+        GREEN => 1,
+        BLUE => 2,
+        _ => 3,
+    }
 }
 
 const LUMA_TAB: TabLevels = tab_levels(LUMA, [LUMA_BLACK, LUMA_GREY, LUMA_WHITE]);
@@ -184,6 +223,62 @@ const fn row(control: &'static str, param: &'static str, instance: u32) -> Mappi
     }
 }
 
+/// The line under the graph: Black, Grey and White, each its word then its pipette, spread
+/// across it as the board draws them.
+const LEVEL_PICKERS: Row = Row::Line {
+    start: LineStart::Spread,
+    readouts: &[],
+    end: &[
+        End::Picker(BLACK_PICKER),
+        End::Picker(GREY_PICKER),
+        End::Picker(WHITE_PICKER),
+    ],
+};
+
+/// Fit to photo: its label, then Fit to an area, a picker that stays on, and Whole photo,
+/// darktable's auto, read once.
+const FIT: Row = Row::Line {
+    start: LineStart::Label(FIT_TO_PHOTO),
+    readouts: &[],
+    end: &[End::Picker(FIT_AREA), End::Picker(WHOLE_PHOTO)],
+};
+
+/// Every level, which a pick may write: a picker writes the shown tab's three.
+const LEVELS: [&str; 12] = [
+    LUMA_BLACK,
+    LUMA_GREY,
+    LUMA_WHITE,
+    RED_BLACK,
+    RED_GREY,
+    RED_WHITE,
+    GREEN_BLACK,
+    GREEN_GREY,
+    GREEN_WHITE,
+    BLUE_BLACK,
+    BLUE_GREY,
+    BLUE_WHITE,
+];
+
+/// A picker of `rgblevels`' input, reading the shown tab's tone ([`Levels::tone`]) at its
+/// instance ([`Levels::picker_instance`]) as darktable's reads the module's input
+/// (`rgblevels.c`, `dt_color_picker_new`), writing that tab's levels.
+const fn picker(id: &'static str, kind: PickerKind) -> Picker {
+    Picker {
+        id,
+        operation: RGB_LEVELS,
+        kind,
+        denoise: false,
+        output: false,
+        space: Space::Tone,
+        keep: false,
+        writes: &LEVELS,
+        settings: &[],
+        words_by: None,
+        once: None,
+        icon: None,
+    }
+}
+
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: "levels",
@@ -194,7 +289,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             levels_tab!(BLUE, [BLUE_BLACK, BLUE_GREY, BLUE_WHITE]),
         ],
         before: &[],
-        after: &[],
+        after: &[LEVEL_PICKERS, FIT],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
@@ -237,7 +332,21 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     ],
     preset_rows: &[],
     views: &[],
-    pickers: &[],
+    // darktable's three point pickers and its auto levels (`rgblevels.c`): Whole photo's
+    // button is its auto, read once over the photo, Fit to an area's its auto region.
+    pickers: &[
+        picker(BLACK_PICKER, PickerKind::Point),
+        picker(GREY_PICKER, PickerKind::Point),
+        picker(WHITE_PICKER, PickerKind::Point),
+        Picker {
+            icon: Some(ButtonIcon::PickArea),
+            ..picker(FIT_AREA, PickerKind::Area)
+        },
+        Picker {
+            once: Some(Face::Text),
+            ..picker(WHOLE_PHOTO, PickerKind::Area)
+        },
+    ],
     // darktable's `description()` in src/iop/rgblevels.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::CorrectiveAndCreative,
@@ -399,6 +508,123 @@ impl ProcessingTool for Levels {
     fn planned_while_on(&self) -> bool {
         false
     }
+
+    /// The shown tab's instance: Luma's 0, Red, Green and Blue's 1.
+    fn picker_instance(&self, _: &str, channel: Option<&str>) -> u32 {
+        match tab_of(channel).tab {
+            LUMA => 0,
+            _ => 1,
+        }
+    }
+
+    /// Luminance on Luma, the working space's, as Luma's instance preserves it; none on Red,
+    /// Green and Blue, which read their channel.
+    fn tone(&self, _: &str, channel: Option<&str>) -> Option<[f32; 3]> {
+        (tab_of(channel).tab == LUMA).then(|| WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1])
+    }
+
+    /// darktable's `color_picker_apply` and auto levels on the shown tab (`rgblevels.c`),
+    /// each stored within 0 to 1, the parameter's:
+    ///
+    /// - **Black, Grey and White** take the tone's mean, only where it differs from the
+    ///   last pick's (`last_picked_color`): black unless it is above grey, then just under
+    ///   grey; grey only where it lies between black and white, else left; white unless it
+    ///   is below grey, then just over it.
+    /// - **Fit to an area and Whole photo** set black and white to the darkest and the
+    ///   brightest tone and grey halfway (`_auto_levels`). A range with no width writes
+    ///   nothing: its levels would be no levels.
+    fn pick(
+        &self,
+        picker: &str,
+        reading: &Reading,
+        values: &Controls,
+        _: &ImageContext,
+        _: &[(&str, ControlValue)],
+        channel: Option<&str>,
+        last: Option<&Reading>,
+        _: PickKeys,
+    ) -> Option<Picked> {
+        let tab = tab_of(channel);
+        let channel = reads(tab);
+        let before = levels_of(tab, values);
+        let after = match picker {
+            BLACK_PICKER | GREY_PICKER | WHITE_PICKER => {
+                let mean = reading.input.mean[channel];
+                if last.is_some_and(|last| last.input.mean[channel] == mean) {
+                    return None;
+                }
+                let point = [BLACK_PICKER, GREY_PICKER, WHITE_PICKER]
+                    .iter()
+                    .position(|id| *id == picker)?;
+                picked(before, point, mean)
+            }
+            FIT_AREA | WHOLE_PHOTO => {
+                fitted(reading.input.min[channel], reading.input.max[channel]).unwrap_or(before)
+            }
+            _ => return None,
+        };
+        let mut writes = Controls::new();
+        for ((id, before), after) in tab.levels.iter().zip(before).zip(after) {
+            if after != before {
+                writes.set(id, ControlValue::Number(after));
+            }
+        }
+        Some(Picked {
+            writes,
+            shown: Shown::default(),
+        })
+    }
+}
+
+/// A tab's `[black, grey, white]` once the point `point`, 0 black, 1 grey and 2 white, is
+/// picked at `mean`, as darktable's `color_picker_apply` stores it, within 0 to 1: black
+/// takes it unless it is above grey, then `FLT_EPSILON` under it; grey takes it only
+/// between black and white; white takes it unless it is below grey, then `FLT_EPSILON` over
+/// it. No other bound, so a pick can bring a level closer than [`GAP`] to another.
+pub fn picked(levels: [f32; 3], point: usize, mean: f32) -> [f32; 3] {
+    let [mut black, mut grey, mut white] = levels;
+    match point {
+        0 => {
+            black = if mean > grey {
+                grey - f32::EPSILON
+            } else {
+                mean
+            }
+        }
+        1 => {
+            if mean >= black && mean <= white {
+                grey = mean;
+            }
+        }
+        _ => {
+            white = if mean < grey {
+                grey + f32::EPSILON
+            } else {
+                mean
+            }
+        }
+    }
+    [black, grey, white].map(|level| {
+        if level.is_nan() {
+            0.0
+        } else {
+            level.clamp(0.0, 1.0)
+        }
+    })
+}
+
+/// A tab's `[black, grey, white]` fitted to a region whose darkest tone is `min` and
+/// brightest `max`, as darktable's `_auto_levels` sets them: black and white each held
+/// within 0 to 1, grey halfway. `None` for a region with no range: white at or below black.
+pub fn fitted(min: f32, max: f32) -> Option<[f32; 3]> {
+    let [black, white] = [min, max].map(|tone| {
+        if tone.is_nan() {
+            0.0
+        } else {
+            tone.clamp(0.0, 1.0)
+        }
+    });
+    (white > black).then(|| [black, (black + white) / 2.0, white])
 }
 
 /// Whether every value of `setup`'s instance in `every`, every control, is at its

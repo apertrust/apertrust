@@ -1549,6 +1549,29 @@ tool-levels-control-preserve_colours-option-average_rgb = Średnia RGB
 tool-levels-control-preserve_colours-option-sum_rgb = Suma RGB
 tool-levels-control-preserve_colours-option-norm_rgb = Norma RGB
 tool-levels-control-preserve_colours-option-basic_power = Potęga podstawowa
+# Próbniki pod wykresem (docs/tools/levels.md): trzy punktowe próbniki darktable i jego automatyczne poziomy, każdy czyta kanał pokazanej karty, na „Jasności” — jasność.
+tool-levels-group-fit_to_photo = Dopasuj do zdjęcia
+tool-levels-picker-black-label = Czerń
+tool-levels-picker-black-full = Wskaż czerń
+tool-levels-picker-black-promise = Ustawia czerń według miejsca na zdjęciu, w kanale pokazanej karty (darktable: pobierz punkt czerni z obrazu).
+tool-levels-picker-black-what = Kliknij miejsce, aby jego ton stał się czernią.
+tool-levels-picker-black-what-touch = Dotknij miejsca, aby jego ton stał się czernią.
+tool-levels-picker-grey-label = Szarość
+tool-levels-picker-grey-full = Wskaż szarość
+tool-levels-picker-grey-promise = Ustawia średnią szarość według miejsca na zdjęciu, w kanale pokazanej karty (darktable: pobierz punkt średniej szarości z obrazu).
+tool-levels-picker-grey-what = Kliknij miejsce, aby jego ton stał się średnią szarością.
+tool-levels-picker-grey-what-touch = Dotknij miejsca, aby jego ton stał się średnią szarością.
+tool-levels-picker-white-label = Biel
+tool-levels-picker-white-full = Wskaż biel
+tool-levels-picker-white-promise = Ustawia biel według miejsca na zdjęciu, w kanale pokazanej karty (darktable: pobierz punkt bieli z obrazu).
+tool-levels-picker-white-what = Kliknij miejsce, aby jego ton stał się bielą.
+tool-levels-picker-white-what-touch = Dotknij miejsca, aby jego ton stał się bielą.
+tool-levels-picker-fit_area-label = Dopasuj do obszaru
+tool-levels-picker-fit_area-full = Dopasuj do obszaru
+tool-levels-picker-fit_area-promise = Ustawia czerń i biel na najciemniejszy i najjaśniejszy ton narysowanego obszaru, a szarość pośrodku, w kanale pokazanej karty. Prawy przycisk lub Esc kończy (darktable: automatyczny region).
+tool-levels-picker-whole_photo-label = Całe zdjęcie
+tool-levels-picker-whole_photo-full = Dopasuj do całego zdjęcia
+tool-levels-picker-whole_photo-promise = Ustawia czerń i biel na najciemniejszy i najjaśniejszy ton zdjęcia, a szarość pośrodku, w kanale pokazanej karty (darktable: automatyczne poziomy).
 
 ## Usuwanie zamglenia (docs/tools/haze-removal.md): terminy z polskiego tłumaczenia
 ## darktable.
