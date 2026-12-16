@@ -18,6 +18,8 @@
 //! under every tab, and its Curve smoothing row shows in it on the Hue tab alone, as darktable's
 //! `gui_changed` shows it (`docs/tools/colour-equalizer.md`).
 
+use apertrust_ui::components::ShownAs;
+
 use super::*;
 
 /// Whether the Curve smoothing slider is drawn, with the tool's Options group open and the tab
@@ -193,5 +195,40 @@ fn each_tab_opens_in_its_graph_and_show_as_sliders_shows_its_eight_nodes() {
             harness.state().shell.shown_as("colour_equalizer"),
             apertrust_ui::components::ShownAs::Sliders
         );
+    }
+}
+
+/// A middle-click on the graph of each of the three tabs shows Sliders, the change the switch
+/// makes, as darktable's middle-click switches its two layouts, and a primary click on it
+/// shows the graph still.
+#[test]
+fn a_middle_click_on_the_graph_shows_sliders_and_a_primary_click_does_not() {
+    for tab in ["Hue", "Saturation", "Lightness"] {
+        let mut harness = opened(tab);
+        let shown =
+            |harness: &Harness<'_, Bench>| harness.state().shell.shown_as("colour_equalizer");
+        assert_eq!(shown(&harness), ShownAs::Graph, "{tab}");
+        harness.get_by_role_and_label(Role::Group, GRAPH).click();
+        harness.run();
+        harness.run();
+        assert_eq!(
+            shown(&harness),
+            ShownAs::Graph,
+            "{tab} after a primary click"
+        );
+        harness
+            .get_by_role_and_label(Role::Group, GRAPH)
+            .click_button_modifiers(egui::PointerButton::Middle, Modifiers::NONE);
+        harness.run();
+        harness.run();
+        assert_eq!(shown(&harness), ShownAs::Sliders, "{tab}");
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Group, GRAPH)
+                .is_none(),
+            "{tab}"
+        );
+        let sliders = harness.get_by_role_and_label(Role::RadioButton, "Show as Sliders");
+        assert_eq!(sliders.accesskit_node().toggled(), Some(Toggled::True));
     }
 }

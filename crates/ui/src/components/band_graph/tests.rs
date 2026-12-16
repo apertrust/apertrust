@@ -121,6 +121,7 @@ impl Graph for Test {
             Report::Set { from, to } => Report::Set { from, to },
             Report::ResetNode(i) => Report::ResetNode(i),
             Report::Reset => Report::Reset,
+            Report::MiddleClick => Report::MiddleClick,
         }
     }
 }
@@ -166,7 +167,7 @@ fn graph_with(values: [f32; 8], wraps: bool, takes_node: bool) -> Harness<'stati
                         Report::Set { to, .. } => state.values.clone_from(to),
                         Report::ResetNode(i) => state.values[*i] = 0.0,
                         Report::Reset => state.values = vec![0.0; 8],
-                        Report::Drag(()) => {}
+                        Report::Drag(()) | Report::MiddleClick => {}
                     }
                     state.reports.push(report);
                 }
@@ -342,6 +343,28 @@ fn a_double_click_resets_the_node_it_is_on_or_every_node() {
     let mut harness = graph_with(values, false, false);
     double_click(&mut harness, pos2(0.0, 0.5 - 1.0 / 8.0));
     assert_eq!(harness.state().reports, [Report::Reset]);
+}
+
+/// A middle-click on the graph is reported and changes nothing; a primary click is not
+/// reported.
+#[test]
+fn a_middle_click_is_reported_and_changes_nothing() {
+    let values = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+    let mut harness = graph(values);
+    for _ in 0..30 {
+        harness.step();
+    }
+    let node = harness.get_by_role_and_label(Role::Group, NAME);
+    node.click();
+    harness.step();
+    harness.step();
+    assert_eq!(harness.state().reports, []);
+    let node = harness.get_by_role_and_label(Role::Group, NAME);
+    node.click_button_modifiers(egui::PointerButton::Middle, Modifiers::NONE);
+    harness.step();
+    harness.step();
+    assert_eq!(harness.state().reports, [Report::MiddleClick]);
+    assert_eq!(harness.state().values, values);
 }
 
 #[test]

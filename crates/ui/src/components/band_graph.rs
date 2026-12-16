@@ -30,8 +30,9 @@
 //!   graph while none is chosen.
 //! - **Pointer:** a press focuses the graph and starts the graph's own drag, taking the node
 //!   it is on where the graph's drag takes one; a double-click resets that node, or every
-//!   node. The wheel steps the node nearest across as a slider row's wheel does
-//!   ([`BandGraph::wheel`]), never during a drag.
+//!   node; a middle-click is reported, the graph changing nothing by it (the tool panel
+//!   switches the tool's view, as darktable's does). The wheel steps the node nearest across
+//!   as a slider row's wheel does ([`BandGraph::wheel`]), never during a drag.
 //! - **Keys:** Page Up and Page Down choose the previous and the next node, Home and End the
 //!   first and the last; the arrows move the chosen one by its step (Shift ten steps, Ctrl a
 //!   tenth, Option on the Mac), up and right raising it, never by less than the last decimal
@@ -49,8 +50,8 @@
 use egui::accesskit::{Action, ActionData};
 use egui::os::OperatingSystem;
 use egui::{
-    Color32, EventFilter, Id, Key, Painter, Pos2, Rect, Response, Role, Sense, Stroke, Ui,
-    UiBuilder, Vec2, WidgetInfo, pos2,
+    Color32, EventFilter, Id, Key, Painter, PointerButton, Pos2, Rect, Response, Role, Sense,
+    Stroke, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
 };
 
 use super::curve::pressed_once;
@@ -154,15 +155,20 @@ pub(super) enum Report<A> {
     ResetNode(usize),
     /// Every node back to its default.
     Reset,
+    /// A middle-click on the graph, which darktable's switches its view with: the graph
+    /// changes nothing.
+    MiddleClick,
 }
 
 impl<A> Report<A> {
-    /// One report a frame: resetting wins, then a node's reset, then a move.
+    /// One report a frame: resetting wins, then a node's reset, then a move, then a
+    /// middle-click.
     fn rank(&self) -> u8 {
         match self {
             Report::Reset => 0,
             Report::ResetNode(_) => 1,
             Report::Drag(_) | Report::Set { .. } => 2,
+            Report::MiddleClick => 3,
         }
     }
 }
@@ -374,7 +380,8 @@ impl<'a> BandGraph<'a> {
         let on = at.and_then(|p| hit(graph, p, &values));
 
         // The pointer: a press starts the graph's drag, of the node it is on where the graph
-        // takes one; a double-click resets that node, or every node.
+        // takes one; a double-click resets that node, or every node; a middle-click is
+        // only reported.
         if self.enabled {
             let taken = on.filter(|_| graph.takes_node());
             if pressed {
@@ -385,6 +392,9 @@ impl<'a> BandGraph<'a> {
                     state.selected = taken;
                 }
                 state.drag = graph.press(ui, taken, &values);
+            }
+            if response.clicked_by(PointerButton::Middle) {
+                reports.push(Report::MiddleClick);
             }
             if response.double_clicked() {
                 state.drag = None;

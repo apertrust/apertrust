@@ -970,13 +970,10 @@ impl Shell {
             .fold(0, |bits, (at, _)| bits | 1 << at)
     }
 
-    /// Shows `tool`'s tabs with two views as the other view, as ⋯ › Show as Sliders does.
+    /// Shows `tool`'s tabs with two views as the other view, as ⋯ › Show as Sliders does and
+    /// a middle-click on their graph.
     pub(crate) fn toggle_shown_as(&mut self, tool: &str) {
-        let other = match self.shown_as(tool) {
-            components::ShownAs::Sliders => components::ShownAs::Graph,
-            components::ShownAs::Graph => components::ShownAs::Sliders,
-        };
-        self.set_shown_as(tool, other);
+        self.set_shown_as(tool, self.shown_as(tool).other());
     }
 
     /// Whether the tab bar shows the tabs' names: as `tools_panel.tab_names` says, and

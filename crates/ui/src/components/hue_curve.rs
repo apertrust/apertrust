@@ -79,6 +79,9 @@ pub enum HueCurveAction {
     ResetNode(usize),
     /// Every node back to its default.
     Reset,
+    /// A middle-click on the graph, which switches the tool's view as darktable's does; the
+    /// graph changes nothing.
+    MiddleClick,
 }
 
 pub struct HueCurve<'a> {
@@ -367,6 +370,7 @@ impl Graph for Hue<'_, '_> {
             }
             Report::ResetNode(i) => HueCurveAction::ResetNode(i),
             Report::Reset => HueCurveAction::Reset,
+            Report::MiddleClick => HueCurveAction::MiddleClick,
         }
     }
 }

@@ -629,7 +629,7 @@ impl Rows for Page<'_> {
             Row::Custom {
                 widget: Widget::HueCurve,
                 controls,
-            } => hue_curve_row(ui, words, tool, controls, state, self.wheel(), changes),
+            } => hue_curve_row(ui, self, controls, changes),
             Row::Custom {
                 widget: Widget::ColourWheels,
                 controls,
