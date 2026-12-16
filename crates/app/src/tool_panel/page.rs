@@ -746,7 +746,7 @@ fn setting_row(
     }
 }
 
-/// A collapsible group, or an options group marked with a cog (decision 100): its title,
+/// A collapsible group, or an options group, with its mark (decision 100): its title,
 /// closed or open as the app keeps it, its end items at the header's end (decision 107), and
 /// its rows while open. While closed with controls
 /// or settings set, a dot says so, and its tooltip how many, as the wireframe's "Margins:

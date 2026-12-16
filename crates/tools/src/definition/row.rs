@@ -339,7 +339,7 @@ pub enum GroupKind {
     Collapsible,
     /// A collapsible group in every way, which a processing tool declares for the rows that
     /// change how it computes rather than what it does to the photo, named by what it
-    /// holds: the panel marks it with a cog before its title, and the tool's check keeps it
+    /// holds: the panel draws a mark before its title, and the tool's check keeps it
     /// last in its tab, with any other options groups. Its title is a collapsible group's.
     Options,
 }

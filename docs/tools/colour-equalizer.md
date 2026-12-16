@@ -38,7 +38,7 @@ darktable has two layouts, which a middle-click on its graph switches (`plugins/
 
 - **Tabs:** Hue, Saturation and Lightness (darktable's Brightness), darktable's notebook, each darktable's graph of its curve's eight nodes from red to magenta ([The graph](#the-graph)), or, shown as sliders, the eight nodes as rows ([The sliders' tracks](#the-sliders-tracks)); the same eight controls either way (decision 31).
 - **Under every tab:** Range shift, the nodes' hue moved together, after the tab's graph.
-- **Options,** an options group (decision 100), marked with a cog, under every tab, last, after Range shift: White point, Curve smoothing, Follow colour areas, then Hue radius, Saturation threshold, Threshold sharpness and Effect radius, shown only while the guided filter is in use (`Row::When`). Curve smoothing shows on the Hue tab only (`Row::WhenTab`), where it acts. All as darktable's `gui_changed` shows them.
+- **Options,** an options group (decision 100), under every tab, last, after Range shift: White point, Curve smoothing, Follow colour areas, then Hue radius, Saturation threshold, Threshold sharpness and Effect radius, shown only while the guided filter is in use (`Row::When`). Curve smoothing shows on the Hue tab only (`Row::WhenTab`), where it acts. All as darktable's `gui_changed` shows them.
 
 ## The graph
 

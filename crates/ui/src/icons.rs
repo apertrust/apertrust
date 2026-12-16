@@ -148,10 +148,10 @@ pub enum Icon {
     Lock,
     /// A pencil: a photo with an edit, on its cell in the Browser.
     Edited,
-    /// A cog, Lucide's `cog`: before the title of an options group, a tool's own settings
-    /// (decision 100), at 14 points, as the header's icon buttons' icons. The Toolbar's
-    /// Settings button keeps its own gear, [`Icon::Settings`].
-    Cog,
+    /// Three tall strokes folded into a shallow >, drawn for Apertrust: before the title of
+    /// an options group, a tool's own settings (decision 100), at 14 points, as the header's
+    /// icon buttons' icons.
+    OptionsGroup,
     /// A crossed-out eye: the Tools panel's Hidden tab, which holds the tools in no tab
     /// (decision 96).
     EyeOff,
@@ -363,7 +363,7 @@ impl Icon {
         Icon::Warning,
         Icon::Lock,
         Icon::Edited,
-        Icon::Cog,
+        Icon::OptionsGroup,
         Icon::EyeOff,
         Icon::Star,
         Icon::Reject,
@@ -606,7 +606,7 @@ impl Icon {
             Icon::Warning => derived!("warning", "triangle-exclamation-point", 12.0),
             Icon::Lock => derived!("lock", "lock", 12.0),
             Icon::Edited => derived!("edited", "pencil", 12.0),
-            Icon::Cog => derived!("cog", "cog", 14.0),
+            Icon::OptionsGroup => own!("options-group", 14.0),
             Icon::EyeOff => derived!("eye-off", "eye-off", 22.0),
             Icon::Star => derived!("star", "star", 12.0),
             Icon::Reject => derived!("reject", "circle-x", 12.0),

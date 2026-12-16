@@ -324,7 +324,7 @@ pub(super) fn tool_section(ui: &mut Ui) {
                 ],
             )
             .show(ui);
-            // Options groups come last, marked with a cog: one closed with a row set, one
+            // Options groups come last, each with its mark: one closed with a row set, one
             // open (decision 100).
             CollapsibleGroup::new("Details", false)
                 .options(true)

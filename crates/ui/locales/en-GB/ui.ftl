@@ -195,7 +195,7 @@ collapsible-group-set = { $count } set
 collapsible-group-tip = { $group }: { $count } set
 
 # What screen readers hear as the name of an options group, a tool's own settings, marked
-# with a cog; $title is its title.
+# by its mark; $title is its title.
 group-options-name = { $title }, options
 # The tooltip of an options group: the word that names its kind, then its own tooltip, $tip.
 group-options-tip = Options: { $tip }
