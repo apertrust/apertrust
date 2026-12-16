@@ -33,7 +33,6 @@
 //! ([`ModeReading`]). A scroll there writes through its tool from the reading at its
 //! place, waiting for that reading where it is not current (`scroll`).
 
-use std::borrow::Cow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
@@ -769,28 +768,27 @@ fn share(at: [f32; 2], extent: [u32; 2]) -> [f32; 2] {
 
 impl Open {
     /// The image context the live frame is planned with ([`live`]).
-    pub(super) fn live_image(&self) -> Cow<'_, ImageContext> {
+    pub(super) fn live_image(&self) -> ImageContext {
         live(&self.image, self.photo_mode.as_ref(), self.view.as_ref())
     }
 }
 
 /// The image context the live frame is planned with: the photo's `image`, with the Adjust
-/// photo mode on's operation and view as `photo_mode` and the View on as `view` (decision
-/// 107); the photo's own where neither is on. Of the open photo's fields alone, so a
+/// photo mode on's operation and view as `photo_mode`, the View on as `view` (decision
+/// 107), and colorout marking the colours outside the output profile's gamut for the
+/// Viewer's overlay (`ImageContext::marks_gamut`). Of the open photo's fields alone, so a
 /// render can borrow them beside its others.
-pub(super) fn live<'a>(
-    image: &'a ImageContext,
+pub(super) fn live(
+    image: &ImageContext,
     photo_mode: Option<&PhotoModeView>,
     view: Option<&ViewOn>,
-) -> Cow<'a, ImageContext> {
-    if photo_mode.is_none() && view.is_none() {
-        return Cow::Borrowed(image);
-    }
-    Cow::Owned(ImageContext {
+) -> ImageContext {
+    ImageContext {
         photo_mode: photo_mode.cloned(),
         view: view.map(ViewOn::operation_view),
+        marks_gamut: true,
         ..image.clone()
-    })
+    }
 }
 
 mod scroll;

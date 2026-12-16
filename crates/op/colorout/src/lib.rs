@@ -19,7 +19,9 @@
 //! (`src/iop/colorout.c` with `src/common/colorspaces.c`): the working space, linear
 //! Rec2020, to the output profile, sRGB by default, through XYZ D50 as lcms builds
 //! darktable's profiles, then the profile's tone curve. Ported: sRGB, linear Rec2020 and
-//! linear Rec709. `docs/ports/colorout.md` is its spec.
+//! linear Rec709. In the live frame alone its fourth channel marks the colours outside the
+//! output profile's gamut ([`ImageContext::marks_gamut`]). `docs/ports/colorout.md` is its
+//! spec.
 
 use apertrust_color::{
     Mat3d, PROFILE_D65, REC2020_PRIMARIES, SRGB_PRIMARIES, inverse_d, mul_d,
@@ -123,7 +125,7 @@ impl Operation for Colorout {
     fn prepare(
         &self,
         params: &ParamValues,
-        _image: &ImageContext,
+        image: &ImageContext,
         input: &ImageDesc,
     ) -> Result<Prepared, NotPorted> {
         if input.format != Format::Rgba {
@@ -143,7 +145,10 @@ impl Operation for Colorout {
             }
         }
         bytes.extend_from_slice(&u32::from(curve).to_le_bytes());
-        bytes.extend_from_slice(&[0; 12]);
+        // The live frame's marks of the colours outside the gamut, 0 elsewhere: the padding
+        // the parameters had before (`ImageContext::marks_gamut`).
+        bytes.extend_from_slice(&u32::from(image.marks_gamut).to_le_bytes());
+        bytes.extend_from_slice(&[0; 8]);
         Ok(Prepared::per_pixel(input, bytes, Vec::new()))
     }
 
@@ -199,6 +204,26 @@ mod tests {
         }
         // Rec2020's red is outside sRGB: green and blue go negative.
         assert!(rows[1][0] < 0.0 && rows[2][0] < 0.0, "{rows:?}");
+    }
+
+    #[test]
+    fn only_the_live_frame_marks_the_gamut() {
+        let input = ImageDesc::rgba(4, 4);
+        let words = |image: &ImageContext| -> Vec<u32> {
+            let prepared = Colorout.prepare(&params("srgb"), image, &input).unwrap();
+            let bytes = &prepared.passes[0].params;
+            assert_eq!(bytes.len(), 64);
+            let (words, _) = bytes[48..].as_chunks::<4>();
+            words.iter().map(|&word| u32::from_le_bytes(word)).collect()
+        };
+        // Elsewhere the curve and the padding the parameters always had, so an export's
+        // parameters, and its keys, are as they were.
+        assert_eq!(words(&ImageContext::full(4, 4)), [1, 0, 0, 0]);
+        let live = ImageContext {
+            marks_gamut: true,
+            ..ImageContext::full(4, 4)
+        };
+        assert_eq!(words(&live), [1, 1, 0, 0]);
     }
 
     #[test]

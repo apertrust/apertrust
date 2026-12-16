@@ -532,13 +532,48 @@ fn a_control_moved_and_reset_renders_the_untouched_frame() {
     remove(&path);
 }
 
+/// The live frame marks in its fourth channel, 1 or 0, each colour outside the output
+/// profile's gamut, sRGB's, whose curve clips a channel below 0 to 0, for the Viewer's out
+/// of gamut overlay; the photo's own context, which thumbnails and stills plan with, does
+/// not.
+#[test]
+fn the_live_frame_marks_the_colours_outside_the_gamut() {
+    let path = scratch("gamut-marks");
+    let mut driven = Driven::new(&[&Sample]);
+    // The photo's colours, well inside sRGB's gamut, are marked as none.
+    let events = driven.open(&path);
+    let (pixels, _) = frame_pixels(&driven.gpu, &events);
+    assert!(pixels.iter().all(|p| p[3] == 0.0), "{pixels:?}");
+    // Red mixed far from green and blue, so its colours leave the gamut: each marked, its
+    // channel below 0 clipped to 0 by sRGB's curve.
+    let set = |param: &str, value| Command::Set {
+        operation: "channelmixerrgb".to_owned(),
+        param: param.to_owned(),
+        value: Value::Float(value),
+        instance: 0,
+    };
+    let events = driven.run([set("red_0", 2.0), set("red_1", -1.0), set("red_2", -1.0)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let (pixels, _) = frame_pixels(&driven.gpu, &events);
+    assert!(pixels.iter().all(|p| p[3] == 1.0), "{pixels:?}");
+    assert!(pixels.iter().all(|p| p[..3].contains(&0.0)), "{pixels:?}");
+    // The photo's own context, which its thumbnails and stills plan with, marks nothing.
+    let open = driven.engine.open.as_ref().expect("the photo open");
+    assert!(open.live_image().marks_gamut && !open.image.marks_gamut);
+    remove(&path);
+}
+
 /// What the viewport pipe renders for the raw at `exposure`, rendered directly.
 fn rendered(gpu: &GpuContext, path: &Path, exposure: Option<f32>) -> Vec<u8> {
     let decoded = apertrust_raw::decode_file(path).expect("the raw decodes");
     let input = raw::upload(gpu, &decoded)
         .expect("a mosaic")
         .expect("it uploads");
-    let image = raw::image_context(&decoded);
+    // As the live frame plans it, marking the colours outside the gamut.
+    let image = ImageContext {
+        marks_gamut: true,
+        ..raw::image_context(&decoded)
+    };
     let mut edit = Edit::default();
     if let Some(ev) = exposure {
         edit.set_param(

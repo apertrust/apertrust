@@ -19,7 +19,9 @@
 // matrix path: working RGB to the output profile's RGB by one matrix, through XYZ D50,
 // then the profile's tone curve, sRGB's or none. darktable reaches it from Lab, which
 // only rounds, and evaluates the curve from a table below 1. It has no continuous
-// parameters, so no derivatives.
+// parameters, so no derivatives. In the live frame alone its fourth channel marks the
+// colours outside the output profile's gamut, which the Viewer's overlay reads; everywhere
+// else alpha passes through.
 
 import pass;
 
@@ -29,6 +31,9 @@ struct ColoroutParams
     float4 rows[3];
     // 1 for sRGB's tone curve, 0 for none.
     uint curve;
+    // 1 to write `outside` in the fourth channel, the live frame's alone
+    // (ImageContext::marks_gamut); 0 to pass alpha through.
+    uint marks;
 };
 
 struct Params
@@ -49,13 +54,26 @@ float srgb(float v)
     return x <= 0.0031308 ? 12.92 * x : 1.055 * pow(x, 1.0 / 2.4) - 0.055;
 }
 
+// Working RGB to the output profile's linear RGB.
+float3 to_output(float3 rgb, ColoroutParams p)
+{
+    return float3(dot(p.rows[0].xyz, rgb), dot(p.rows[1].xyz, rgb), dot(p.rows[2].xyz, rgb));
+}
+
 // The per-pixel function.
 float3 colorout(float3 rgb, ColoroutParams p)
 {
-    float3 linear = float3(dot(p.rows[0].xyz, rgb), dot(p.rows[1].xyz, rgb), dot(p.rows[2].xyz, rgb));
+    float3 linear = to_output(rgb, p);
     if (p.curve == 0)
         return linear;
     return float3(srgb(linear.x), srgb(linear.y), srgb(linear.z));
+}
+
+// 1 where the colour lies outside the output profile's gamut, a channel of its linear RGB
+// below 0, which sRGB's tone curve clips to 0 and a linear profile keeps; else 0.
+float outside(float3 rgb, ColoroutParams p)
+{
+    return any(to_output(rgb, p) < 0.0) ? 1.0 : 0.0;
 }
 
 [shader("compute")]
@@ -67,7 +85,8 @@ void main(uint3 id: SV_DispatchThreadID)
     uint i = id.y * params.pass.width + id.x;
     float4 pixel = input[i];
     float3 rgb = pixel.rgb;
+    float alpha = params.colorout.marks != 0 ? outside(rgb, params.colorout) : pixel.a;
     for (uint k = 0; k < params.pass.repeat; k++)
         rgb = colorout(rgb, params.colorout);
-    output[i] = float4(rgb, pixel.a);
+    output[i] = float4(rgb, alpha);
 }

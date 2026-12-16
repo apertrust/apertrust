@@ -275,6 +275,14 @@ pub struct ImageContext {
     /// `dt_pipe_mask_display`). `None` with no View on.
     #[serde(default)]
     pub view: Option<OperationView>,
+    /// For colorout's `prepare` alone: whether the pipe's output marks the colours outside
+    /// the output profile's gamut in its fourth channel, 1 where a channel of the output's
+    /// linear RGB is below 0, which a tone curve clips to 0, else 0, for the Viewer's out of
+    /// gamut overlay (`docs/gui.md`, The scopes). Set by the session in the live frame's
+    /// plans alone, as [`Self::photo_mode`] is; `false` in an export's, a thumbnail's, a
+    /// still's and the golden harness's, whose fourth channel passes through.
+    #[serde(default)]
+    pub marks_gamut: bool,
     /// For a tool's pure functions alone, a tool that reads it
     /// (`ProcessingDefinition::reads_stage`): the size at full resolution of the stage its
     /// first operation reads, as the edit's operations before it leave the developed image
@@ -515,6 +523,7 @@ impl ImageContext {
             window: None,
             photo_mode: None,
             view: None,
+            marks_gamut: false,
             stage: None,
             applied_white_balance: AppliedWhiteBalance::NEUTRAL,
             cat_source: CatSource::None,
