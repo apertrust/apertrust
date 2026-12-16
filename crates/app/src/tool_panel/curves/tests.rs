@@ -377,7 +377,7 @@ fn resetting_the_curve_straightens_it() {
     );
 }
 
-/// Turns the Tones tab to its graph, with the switch.
+/// Turns the bands to their graph, with the switch.
 fn show_the_graph(harness: &mut Harness<'_, Panel>) {
     harness
         .get_by_role_and_label(Role::RadioButton, "Show as Graph")
@@ -386,7 +386,7 @@ fn show_the_graph(harness: &mut Harness<'_, Panel>) {
     harness.run();
 }
 
-/// The tone equalizer's section open on its Tones tab shown as a graph, its bands at
+/// The tone equalizer's section open, its bands shown as a graph, its bands at
 /// `bands`, and the graph's frame, less the room its nodes take round it.
 fn graphed(bands: [f32; 9]) -> (Harness<'static, Panel>, egui::Rect) {
     let mut state = untouched(&ToneEqualizer);
@@ -711,15 +711,14 @@ fn the_tone_equalizer_s_graph_draws_the_zones_histogram_with_its_warnings() {
     );
 }
 
-/// The Zones tab draws the same reading alone, a strip under Fit zones' line and over
-/// Zone shift, with its warnings.
+/// The Zones group draws the same reading alone, a strip under its header's Fit zones and
+/// over Zone shift, with its warnings.
 #[test]
-fn the_zones_tab_draws_the_zones_histogram_alone() {
+fn the_zones_group_draws_the_zones_histogram_alone() {
     const STRIP: &str = "Tone equalizer, zones' histogram";
     let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
     (harness.state_mut().readouts).receive(mask_reading([-6.0, -0.05]));
-    harness.run();
-    harness.get_by_role_and_label(Role::Tab, "Zones").click();
+    harness.state_mut().groups.insert("zones", true);
     harness.run();
     harness.run();
     let top = |name: &str| harness.get_by_label(name).rect().top();
@@ -803,31 +802,36 @@ fn sigmoid_s_strip_draws_the_photo_s_light_behind_its_curve() {
     assert!(histogram_inside(&harness, strip));
 }
 
-/// Fit zones runs once the zones' reading has come: drawn disabled before it, and pressed
-/// it asks the session to work Zone shift and Zone spread out from it (decision 107).
+/// Fit zones, the wand on the Zones group's header, runs once the zones' reading has come,
+/// the group open or closed: drawn disabled before it, and pressed it asks the session to
+/// work Zone shift and Zone spread out from it (decision 107), the group staying as it was.
 #[test]
 fn fit_zones_runs_once_the_zones_reading_has_come() {
-    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
-    harness.run();
-    harness.get_by_role_and_label(Role::Tab, "Zones").click();
-    harness.run();
-    harness.run();
-    let button = harness.get_by_role_and_label(Role::Button, "Fit zones");
-    assert!(button.accesskit_node().is_disabled());
-    (harness.state_mut().readouts).receive(mask_reading([-6.0, -1.0]));
-    harness.run();
-    harness.state_mut().changes.clear();
-    harness
-        .get_by_role_and_label(Role::Button, "Fit zones")
-        .click();
-    harness.run();
-    assert_eq!(
-        harness.state().changes,
-        [Change::Compute {
-            tool: "tone_equalizer",
-            compute: "fit_zones",
-        }]
-    );
+    for open in [false, true] {
+        let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+        // Tall enough for the whole page, the group's header at its foot.
+        harness.set_size(egui::vec2(400.0, 900.0));
+        harness.state_mut().groups.insert("zones", open);
+        harness.run();
+        harness.run();
+        let button = harness.get_by_role_and_label(Role::Button, "Fit zones");
+        assert!(button.accesskit_node().is_disabled(), "open {open}");
+        (harness.state_mut().readouts).receive(mask_reading([-6.0, -1.0]));
+        harness.run();
+        harness.state_mut().changes.clear();
+        harness
+            .get_by_role_and_label(Role::Button, "Fit zones")
+            .click();
+        harness.run();
+        assert_eq!(
+            harness.state().changes,
+            [Change::Compute {
+                tool: "tone_equalizer",
+                compute: "fit_zones",
+            }],
+            "open {open}"
+        );
+    }
 }
 
 /// Curves' section with a curve drawn, on Luma with Area's pick marked on it and its point

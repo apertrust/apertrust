@@ -152,8 +152,34 @@ fn every_control_has_one_row_in_the_page_s_order() {
     controls.sort_unstable();
     expected.sort_unstable();
     assert_eq!(controls, expected);
+}
+
+/// The page is one untitled tab, with no strip of tabs, whose last row is the group
+/// Zones, an options group.
+#[test]
+fn the_page_is_one_tab_ending_in_the_zones_options_group() {
     let tabs: Vec<_> = DEFINITION.tool.tabs.iter().map(|tab| tab.id).collect();
-    assert_eq!(tabs, [Some("tones"), Some("zones")]);
+    assert_eq!(tabs, [None]);
+    assert!(!DEFINITION.tool.strip());
+    let group = zones();
+    assert_eq!((group.id, group.kind), ("zones", GroupKind::Options));
+    assert!(matches!(
+        DEFINITION.tool.tabs[0].rows.last(),
+        Some(Row::Group(last)) if last.id == "zones"
+    ));
+    DEFINITION.check().unwrap();
+}
+
+/// The Zones group among the page's rows.
+fn zones() -> &'static Group {
+    DEFINITION.tool.tabs[0]
+        .rows
+        .iter()
+        .find_map(|row| match row {
+            Row::Group(group) => Some(group),
+            _ => None,
+        })
+        .expect("the Zones group")
 }
 
 /// What `show_guiding_controls` hides, by Preserve details' option: darktable's rule,
@@ -192,7 +218,7 @@ fn shown_with(rows: &[Row], option: &str, found: &mut Vec<&'static str>) {
 
 #[test]
 fn preserve_details_shows_the_filter_s_rows_as_darktable_s_guiding_controls_do() {
-    let zones = DEFINITION.tool.tabs[1].rows;
+    let zones = zones().rows;
     let mut all = Vec::new();
     for option in FILTERS {
         shown_with(zones, option, &mut all);
@@ -216,10 +242,14 @@ fn preserve_details_shows_the_filter_s_rows_as_darktable_s_guiding_controls_do()
 }
 
 #[test]
-fn the_zones_tab_holds_fit_zones_and_show_zones_its_view() {
-    let line = &DEFINITION.tool.tabs[1].rows[0];
-    let ends: Vec<_> = line.end().iter().collect();
-    assert!(matches!(ends[0], End::Compute(c) if c.id == "fit_zones" && !c.unported));
+fn the_zones_header_holds_fit_zones_and_show_zones_its_view() {
+    let ends: Vec<_> = zones().ends.iter().collect();
+    assert_eq!(ends.len(), 2);
+    assert!(matches!(
+        ends[0],
+        End::Compute(c)
+            if c.id == "fit_zones" && !c.unported && c.face == Face::Icon(ButtonIcon::Wand)
+    ));
     assert_eq!(DEFINITION.computes().collect::<Vec<_>>(), [FIT_ZONES]);
     assert!(matches!(ends[1], End::View(v) if v.id == ZONES && v.operation == "toneequal"));
     assert_eq!(
@@ -232,7 +262,7 @@ fn the_zones_tab_holds_fit_zones_and_show_zones_its_view() {
     assert_eq!(
         DEFINITION.show_as,
         [ShowAsTab {
-            tab: "tones",
+            tab: ShowAsTab::UNTITLED,
             opens_in: OpensIn::Sliders
         }]
     );

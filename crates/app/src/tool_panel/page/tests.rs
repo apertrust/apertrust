@@ -98,6 +98,7 @@ fn every_collapsible_group_keeps_its_id() {
             ("metadata", "location"),
             ("metadata", "rights"),
             ("metadata", "status"),
+            ("tone_equalizer", "zones"),
             ("white_balance", "raw_multipliers"),
         ]
     );

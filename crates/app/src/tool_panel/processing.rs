@@ -153,8 +153,7 @@ pub fn section(
     // The selected tab's two views, where it has them: the switch is lit for the view shown,
     // and drawn disabled on a tab with one.
     let rows = (drawn.tabs.get(selected)).map_or(&[][..], |tab| tab.rows);
-    let two = (drawn.tabs.get(selected).and_then(|tab| tab.id))
-        .is_some_and(|tab| definition.shows_as(tab));
+    let two = (drawn.tabs.get(selected)).is_some_and(|tab| definition.shows_as(tab.show_as_name()));
     let graph = rows.iter().find_map(|row| match row {
         Row::Custom {
             widget: Widget::Equalizer | Widget::HueCurve | Widget::ColourWheels,
@@ -215,11 +214,12 @@ pub fn section(
             .disabled_tabs(&later, &later_tip)
             .marked_tabs(&set)
             .tab_tips(&tab_tips);
-        if !definition.show_as.is_empty() {
-            section = section
-                .show_as(shown, two)
-                .second_view(colour_wheels::second_view(definition));
-        }
+    }
+    // The switch has the strip's row to itself on a tool with one untitled tab.
+    if !definition.show_as.is_empty() {
+        section = section
+            .show_as(shown, two)
+            .second_view(colour_wheels::second_view(definition));
     }
     // The rows before its tabs, above them (decision 142).
     if drawn.strip() && !drawn.before.is_empty() {

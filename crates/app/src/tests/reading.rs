@@ -656,7 +656,7 @@ fn the_pointer_over_the_graph_reads_zone_and_change() {
     harness.get_by_label(&changed);
 }
 
-/// What the Tones tab's line under the bands and the graph shows in each view, and where.
+/// What the line under the bands and the graph shows in each view, and where.
 struct Line {
     zone: bool,
     change: bool,
@@ -675,7 +675,7 @@ fn line(harness: &Harness<'_, Bench>) -> Line {
     }
 }
 
-/// Zone and Change report what the graph marks, so the Tones tab shows them in its graph
+/// Zone and Change report what the graph marks, so the page shows them in its graph
 /// view only; Adjust on the photo's button and Curve smoothing show in both, and switching
 /// the view moves neither: the button keeps its place at the line's end and its distance
 /// above Curve smoothing.

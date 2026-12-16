@@ -492,9 +492,9 @@ impl ProcessingDefinition {
                 }
                 Row::WhenView { view, .. } => {
                     // The tab of a Show as, where the view is one of its two.
-                    let offered = at.tab.is_some_and(|tab| {
-                        (self.tool.tabs.get(tab).and_then(|tab| tab.id))
-                            .is_some_and(|id| self.shows_as(id))
+                    let offered = at.page.is_some_and(|tab| {
+                        (self.tool.tabs.get(tab))
+                            .is_some_and(|tab| self.shows_as(tab.show_as_name()))
                     });
                     if !offered {
                         return Err(DefinitionError::ViewCondition(view.id()));
@@ -906,12 +906,13 @@ impl ProcessingDefinition {
     }
 
     /// Whether the tab `tab` can be shown as sliders and as a view of the tool's own
-    /// ([`Self::show_as`]): the tool has a tab strip, and the tab holds one band graph row
-    /// or colour wheels row, whose every control a slider shows on the tab too; each colour
-    /// wheel's in a plain group of its own ([`Group::wheel`]).
+    /// ([`Self::show_as`]): the tool has a tab strip, or the tab is its only one and untitled
+    /// ([`ShowAsTab::UNTITLED`]), whose strip's row holds the switch alone; and the tab holds
+    /// one band graph row or colour wheels row, whose every control a slider shows on the tab
+    /// too; each colour wheel's in a plain group of its own ([`Group::wheel`]).
     fn shows_two_views(&self, tab: &str) -> bool {
         let rows = (self.tool.tabs.iter())
-            .find(|found| found.id == Some(tab))
+            .find(|found| found.show_as_name() == tab)
             .map_or(&[][..], |found| found.rows);
         let graphs: Vec<&Row> = (rows.iter())
             .filter(|row| {
@@ -934,7 +935,7 @@ impl ProcessingDefinition {
             } => (controls.chunks(3)).all(|wheel| Group::wheel(rows, wheel).is_some()),
             _ => true,
         };
-        self.tool.strip()
+        (self.tool.strip() || tab == ShowAsTab::UNTITLED)
             && !graph.controls().is_empty()
             && (graph.controls().iter()).all(|control| shows_slider(rows, control))
             && wheels_grouped
@@ -1135,11 +1136,12 @@ impl ToolDefinition {
         let strip = self.strip();
         let tabs = self.tabs.iter().enumerate();
         let all = std::iter::once((None, self.before))
-            .chain(tabs.map(|(i, tab)| (strip.then_some(i), tab.rows)))
+            .chain(tabs.map(|(i, tab)| (Some(i), tab.rows)))
             .chain(std::iter::once((None, self.after)));
-        for (tab, rows) in all {
+        for (page, rows) in all {
             let at = Where {
-                tab,
+                tab: page.filter(|_| strip),
+                page,
                 ..Where::default()
             };
             place(rows, &at, &mut placed);
@@ -1178,6 +1180,9 @@ pub(crate) struct Placed<'d> {
 #[derive(Clone, Default)]
 pub(super) struct Where {
     tab: Option<usize>,
+    /// The tab the row is in, a lone one too, which has no strip: `None` for the rows before
+    /// and after the tabs.
+    page: Option<usize>,
     group: Option<&'static str>,
     pub(super) modes: Vec<Condition>,
     settings: Vec<Condition>,

@@ -17,8 +17,8 @@
 //! The rows of a tool's page: what a tab shows and how.
 
 use super::{
-    ChoiceStyle, DefinitionError, Field, Fields, OpensIn, Published, SettingRow, Slider, Unit,
-    Widget,
+    ChoiceStyle, DefinitionError, Field, Fields, OpensIn, Published, SettingRow, ShowAsTab, Slider,
+    Unit, Widget,
 };
 #[cfg(doc)]
 use super::{Control, FieldOf, MOST_IN_SUBMENU, PresetRow, ProcessingDefinition};
@@ -31,6 +31,17 @@ pub struct Tab {
     /// strip.
     pub id: Option<&'static str>,
     pub rows: &'static [Row],
+}
+
+impl Tab {
+    /// The name [`ProcessingDefinition::show_as`] gives the tab: its id, or
+    /// [`ShowAsTab::UNTITLED`] for a tool's only tab.
+    pub const fn show_as_name(&self) -> &'static str {
+        match self.id {
+            Some(id) => id,
+            None => ShowAsTab::UNTITLED,
+        }
+    }
 }
 
 /// How a tab shows one control, a group of rows, plain or collapsible, rows darktable shows

@@ -474,15 +474,15 @@ fn the_tone_equalizer_s_line_shows_zone_and_change_of_its_photo_mode() {
     harness.get_by_role_and_label(Role::Button, "Adjust on the photo");
 }
 
-/// A View end item, the Tone equalizer's Show zones: drawn disabled while its tool is off,
-/// pressed it asks for its view, and pressed again while on it asks for none (decision
-/// 107).
+/// A View end item, the Tone equalizer's Show zones, the eye on the Zones group's header,
+/// closed: drawn disabled while its tool is off, pressed it asks for its view, and pressed
+/// again while on it asks for none (decision 107), never opening or closing the group.
 #[test]
 fn show_zones_asks_for_its_view_and_again_for_none() {
     let press = |state: ToolState| {
         let mut harness = panel(&ToneEqualizer, state);
-        harness.run();
-        harness.get_by_role_and_label(Role::Tab, "Zones").click();
+        // Tall enough for the whole page, the group's header at its foot.
+        harness.set_size(egui::vec2(400.0, 900.0));
         harness.run();
         harness.run();
         harness.state_mut().changes.clear();

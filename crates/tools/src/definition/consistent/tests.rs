@@ -2550,7 +2550,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
 
 #[test]
 fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
-    // As the tone equalizer's Tones tab: its bands' sliders and the graph over them.
+    // As the tone equalizer's page: its bands' sliders and the graph over them.
     static BANDS: &[Row] = &[
         Row::Slider(Slider::new("exposure")),
         Row::Custom {
@@ -2678,6 +2678,23 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
             "{show_as:?}"
         );
     }
+    // A tool's one untitled tab offers it too, named by `ShowAsTab::UNTITLED`, its strip's
+    // row the switch's alone; named by an id it has none of, or beside another tab, it does
+    // not.
+    static UNTITLED: &[Tab] = &[Tab {
+        id: None,
+        rows: ONE[0].rows,
+    }];
+    static UNNAMED: &[ShowAsTab] = &[sliders(ShowAsTab::UNTITLED)];
+    assert_eq!(with(UNTITLED, UNNAMED, MENU).check(), Ok(()));
+    assert_eq!(
+        with(UNTITLED, OFFERED, &[]).check(),
+        Err(DefinitionError::ShowAs("bands"))
+    );
+    assert_eq!(
+        with(TWO, UNNAMED, &[]).check(),
+        Err(DefinitionError::ShowAs(ShowAsTab::UNTITLED))
+    );
     // Its menu names the action only where a tab offers it.
     assert_eq!(
         with(TWO, &[], MENU).check(),
@@ -2745,6 +2762,25 @@ fn rows_follow_a_view_of_a_tab_that_offers_show_as() {
         following(&each, &[]),
         Err(DefinitionError::ViewCondition("sliders"))
     );
+    // A tool's one untitled tab, which draws no strip, takes them as a titled one does,
+    // where it offers Show as.
+    let lone = |show_as: &'static [ShowAsTab]| {
+        let mut only = BANDS.to_vec();
+        only.extend(each.iter().cloned());
+        only.push(FINE_TUNING);
+        let rows = Box::leak(only.into_boxed_slice());
+        let tabs = Box::leak(Box::new([Tab { id: None, rows }]));
+        ProcessingDefinition {
+            tool: ToolDefinition { tabs, ..PAGE.tool },
+            adjust: &[TILT],
+            show_as,
+            ..PAGE
+        }
+        .check()
+    };
+    static UNNAMED: &[ShowAsTab] = &[sliders(ShowAsTab::UNTITLED)];
+    assert_eq!(lone(UNNAMED), Ok(()));
+    assert_eq!(lone(&[]), Err(DefinitionError::ViewCondition("sliders")));
     let elsewhere = ProcessingDefinition {
         tool: ToolDefinition {
             tabs: Box::leak(Box::new([

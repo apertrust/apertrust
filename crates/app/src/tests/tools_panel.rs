@@ -724,21 +724,18 @@ fn colour_calibration_s_mixer_tab_holds_six_closed_groups_and_a_red_slider_write
     assert!(written, "{:?}", harness.state().commands());
 }
 
-/// The Tone equalizer through the app's frame: two tabs, Tones and Zones; the Show as switch
-/// turning Tones to its graph and the shell keeping it; the switch disabled on Zones, which
-/// has one view, and still there as the tab changes back.
+/// The Tone equalizer through the app's frame: one page with no tab, the Show as switch alone
+/// on the strip's row and never disabled, turning the bands to their graph and the shell
+/// keeping it with the Zones group opened or closed.
 #[test]
-fn the_tone_equalizer_s_two_tabs_and_its_show_as_switch_work_in_the_frame() {
+fn the_tone_equalizer_s_one_page_and_its_show_as_switch_work_in_the_frame() {
     let mut harness = bench(OperatingSystem::Mac);
     harness
         .state_mut()
         .shell
         .set_section_open("tone_equalizer", true);
     harness.run();
-    for tab in ["Tones", "Zones"] {
-        harness.get_by_role_and_label(Role::Tab, tab);
-    }
-    for old in ["Simple", "Advanced", "Masking"] {
+    for old in ["Simple", "Advanced", "Masking", "Tones", "Zones"] {
         assert!(harness.query_by_role_and_label(Role::Tab, old).is_none());
     }
     // Sliders first, the switch lit on them.
@@ -761,25 +758,125 @@ fn the_tone_equalizer_s_two_tabs_and_its_show_as_switch_work_in_the_frame() {
     );
     harness.get_by_role_and_label(Role::Group, GRAPH);
     harness.get_by_role_and_label(Role::Slider, "Curve smoothing");
-    // Zones has one view: the switch stays, disabled, and the graph is gone.
-    harness.get_by_role_and_label(Role::Tab, "Zones").click();
-    harness.run();
-    harness.run();
-    for view in ["Show as Sliders", "Show as Graph"] {
-        let button = harness.get_by_role_and_label(Role::RadioButton, view);
-        assert!(button.accesskit_node().is_disabled(), "{view}");
-    }
+    // Zones is a group of the same page, closed at first: opened, the graph and the switch
+    // stay, live.
     assert!(
         harness
-            .query_by_role_and_label(Role::Group, GRAPH)
+            .query_by_role_and_label(Role::Slider, "Zone shift")
             .is_none()
     );
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("tone_equalizer", "zones", true);
+    harness.run();
+    harness.run();
     harness.get_by_role_and_label(Role::Slider, "Zone shift");
-    // Back on Tones the choice was kept, the switch live.
-    harness.get_by_role_and_label(Role::Tab, "Tones").click();
-    harness.run();
-    harness.run();
     harness.get_by_role_and_label(Role::Group, GRAPH);
-    let graph = harness.get_by_role_and_label(Role::RadioButton, "Show as Graph");
-    assert!(!graph.accesskit_node().is_disabled());
+    for view in ["Show as Sliders", "Show as Graph"] {
+        let button = harness.get_by_role_and_label(Role::RadioButton, view);
+        assert!(!button.accesskit_node().is_disabled(), "{view}");
+    }
+}
+
+/// The Tone equalizer's Zones group closed: Fit zones, the wand on its header, sends the
+/// session's compute once the zones' reading has come, and Show zones, the eye beside it,
+/// turns the zones view on; neither opens the group, which stays as it was (decisions 100
+/// and 107).
+#[test]
+fn the_zones_header_s_wand_and_eye_work_with_the_group_closed() {
+    use apertrust_engine::session::ReadoutReading;
+    use apertrust_plugin::{Histogram, Percentile, ReadoutValue};
+    let mut harness = bench_in(
+        OperatingSystem::Nix,
+        &Settings::default(),
+        egui::vec2(1200.0, 3000.0),
+        1.0,
+    );
+    harness.state().open_sized(EXTENT);
+    harness.state().frame_shown(EXTENT);
+    let through = harness.state().record.count();
+    // The session's values with the tool on, as the wand and the eye need, and it allowing
+    // the wand, the zones view shown as `view` says.
+    let reported = |view| {
+        let mut values = photo_values(0.0, through);
+        let state = (values.tools.iter_mut())
+            .find(|state| state.tool == "tone_equalizer")
+            .expect("the Tone equalizer among the tools");
+        state.enabled = true;
+        state.off = false;
+        state.view = view;
+        for action in &mut state.actions {
+            action.available = true;
+        }
+        values
+    };
+    harness.state().queue(Event::Values(reported(None)));
+    harness
+        .state_mut()
+        .shell
+        .set_section_open("tone_equalizer", true);
+    harness.run();
+    harness.run();
+    let closed =
+        |harness: &Harness<'_, Bench>| !harness.state().shell.group_open("tone_equalizer", "zones");
+    assert!(closed(&harness));
+    harness.state_mut().forget_sent();
+
+    // The wand waits for the zones' reading.
+    let wand = harness.get_by_role_and_label(Role::Button, "Fit zones");
+    assert!(wand.accesskit_node().is_disabled());
+    harness.state().queue(Event::Readout(ReadoutReading {
+        tool: "tone_equalizer".to_owned(),
+        readout: "mask_histogram".to_owned(),
+        through,
+        value: Some(ReadoutValue::Histogram(Histogram {
+            range: [-8.0, 0.0],
+            channels: vec![vec![10; 256]],
+            pixels: 2560,
+            percentiles: [(0.05, -6.0), (0.95, -1.0)]
+                .map(|(share, value)| Percentile { share, value })
+                .to_vec(),
+        })),
+    }));
+    harness.run();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Fit zones")
+        .click();
+    harness.run();
+    let sent = harness.state_mut().take_commands();
+    let computes: Vec<_> = sent
+        .iter()
+        .filter(|command| matches!(command, Command::Compute { .. }))
+        .collect();
+    assert_eq!(
+        computes,
+        [&Command::Compute {
+            tool: "tone_equalizer".to_owned(),
+            compute: "fit_zones".to_owned(),
+        }]
+    );
+    assert!(closed(&harness), "the wand left the group closed");
+
+    // The eye turns the zones view on.
+    harness.get_by_label("Show zones").click();
+    harness.run();
+    let shown = (harness.state_mut().take_commands().into_iter())
+        .any(|command| matches!(command, Command::ShowView(Some(_))));
+    assert!(shown, "the eye asked for the zones view");
+    assert!(closed(&harness), "the eye left the group closed");
+
+    // The view on, pressed again it asks for none.
+    harness
+        .state()
+        .queue(Event::Values(reported(Some("zones"))));
+    harness.run();
+    harness.run();
+    harness.get_by_label("Show zones").click();
+    harness.run();
+    let off = (harness.state_mut().take_commands().into_iter())
+        .any(|command| matches!(command, Command::ShowView(None)));
+    assert!(off, "the eye asked for no view");
+    assert!(closed(&harness), "the eye left the group closed");
 }

@@ -4,11 +4,11 @@ Tool `tone_equalizer`, version 2 (decision 136). It works on layers, has no Auto
 
 Its header's tooltip says what it is for (`tool-tone_equalizer-description`, [gui.md](../gui.md#the-headers-tooltip)): "Relights the scene: brightens or darkens areas by how bright they are, as if you had lit it differently. Reach for it to open shadows or hold back a bright sky."
 
-It is darktable's tone equalizer in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decisions 131 and 137): two tabs, Tones and Zones, in photographers' words ([The page](#the-page)), its processing and stored values darktable's.
+It is darktable's tone equalizer in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decisions 131 and 137): one page with no tabs, the bands, then Zones, an options group, in photographers' words ([The page](#the-page)), its processing and stored values darktable's.
 
 It drives one operation, `toneequal` ([../ports/toneequal.md](../ports/toneequal.md)), at darktable's place, camera RGB 24.0 (decision 22). An unedited photo does not run it: it is planned while the tool is on, as in darktable, where the tone equalizer is off until the user turns it on (decision 32). The tool owns every one of the operation's eighteen parameters; none is fixed.
 
-**Status:** built, in `crates/tools/src/processing/tone_equalizer.rs`, the Tones tab's graph of the bands with the zones' histogram behind it, the Zones strip, Fit zones and Show zones included. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after the tone mapper and before Local contrast, in [README.md](README.md)'s order (decision 38).
+**Status:** built, in `crates/tools/src/processing/tone_equalizer.rs`, the bands' graph with the zones' histogram behind it, the Zones group's strip, Fit zones and Show zones included. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after the tone mapper and before Local contrast, in [README.md](README.md)'s order (decision 38).
 
 - Its rows are tests in `crates/tools/tests/tone_equalizer.rs`; [Results](#results) gives what they measured.
 - The operation ports every luminance estimator and three of darktable's five filters: no filter, EIGF and averaged EIGF. The guided filter and the averaged guided filter are listed and drawn disabled until their follow-up (the spec's Planned).
@@ -22,25 +22,26 @@ It drives one operation, `toneequal` ([../ports/toneequal.md](../ports/toneequal
 
 ## The page
 
-The tone equalizer's page is the wireframe's board for the Tone equalizer, two tabs, Tones and Zones, making it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 137). Its operation, its parameters, their ranges, defaults and bindings are as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they did. Only the page is Apertrust's: names, tabs, row order, what shows where, tooltips and the zones' histogram strip. Where this page and the board differ, the board wins.
+The tone equalizer's page is the wireframe's board for the Tone equalizer, one page, the bands and then the Zones group, making it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 137). Its operation, its parameters, their ranges, defaults and bindings are as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they did. Only the page is Apertrust's: names, row order, what shows where, tooltips and the zones' histogram strip. Where this page and the board differ, the board wins.
 
-**Tones moves the bands; Zones decides which band each part of the photo answers to.** The bands are what a person edits. Zones is an occasional set-up, best done before the bands move, and the tool works without it.
+**The bands move the tones; Zones decides which band each part of the photo answers to.** The bands are what a person edits. Zones is an occasional set-up, best done before the bands move, and the tool works without it. That is how the tool computes, not what it does to the photo, so it is an options group, last on the page, closed at first, marked with the cog (decision 100).
 
-**Tones,** top to bottom:
+**The page has one untitled tab and so no tabs.** Its strip's row holds the Show as switch alone at its right end, the line stopping before it, where every tool with Show as and one untitled tab draws it (`docs/gui.md`, Show as); the header is unchanged. Its definition lists the tab as `ShowAsTab::UNTITLED`. A lone tab "Tones", which switches to nothing and repeats the tool's name, a switch only in ⋯, which hides the graph, and a title row over the bands, which a plain group cannot carry buttons on, are the ways set aside.
 
-1. **The nine bands,** −8 EV to +0 EV, with nothing above them, as sliders by default, or as the graph ([The bands' graph](#the-bands-graph)), with the zones' histogram and its warnings behind them. The Show as switch at the tab strip's end chooses the view, kept in the settings (`docs/gui.md`, Show as); Tones is its first user (`ProcessingDefinition::show_as`).
+**The bands,** top to bottom:
+
+1. **The nine bands,** −8 EV to +0 EV, with nothing above them, as sliders by default, or as the graph ([The bands' graph](#the-bands-graph)), with the zones' histogram and its warnings behind them. The Show as switch on the strip's row chooses the view, kept in the settings (`docs/gui.md`, Show as); the page is its first user (`ProcessingDefinition::show_as`).
 2. **The line of Adjust on the photo,** under the bands or the graph (decision 139): the photo mode's button in both views, and before it, in the graph's view alone, Zone and Change at fixed places, which report what the graph marks ([Adjust on the photo](#adjust-on-the-photo)).
 3. **Curve smoothing,** under the bands in both views.
 
-**Zones,** top to bottom:
+**Zones,** the options group `zones` after them, closed at first, with its cog. Its header holds two buttons, the group's `ends` (decisions 100 and 107): **Fit zones,** a wand (`End::Compute`, `ButtonIcon::Wand`), and **Show zones,** an eye (`End::View`). Both work with the group closed, Show zones drawn disabled while the tool is off and Fit zones until the zones' reading has come. Pressing either neither opens nor closes the group. Its rows, top to bottom:
 
-1. **Fit zones and Show zones,** one line row with no start, a text button for Fit zones and an eye for Show zones among its end items (decision 107), Show zones drawn disabled while the tool is off.
-2. **The zones' histogram:** a read-only strip over the nine bands, −8 to 0 EV (`Widget::ZonesHistogram`): the Tones graph's histogram drawn alone, with no curve or nodes, the same readout and the same warning signs.
-3. **Zone shift** and **Zone spread,** under the line and the strip, so a manual fit can be watched as it moves.
-4. **Preserve details:** Off, Half, Full, Half, guided and Full, guided. The two guided ones are drawn disabled and refused until the guided filters are ported.
-5. **Smoothing size and Follow edges,** under Preserve details, whose filter they set, then **Brightness from**, then **Smoothing passes and Zone steps.**
+1. **The zones' histogram:** a read-only strip over the nine bands, −8 to 0 EV (`Widget::ZonesHistogram`): the graph's histogram drawn alone, with no curve or nodes, the same readout and the same warning signs.
+2. **Zone shift** and **Zone spread,** under the strip, so a manual fit can be watched as it moves.
+3. **Preserve details:** Off, Half, Full, Half, guided and Full, guided. The two guided ones are drawn disabled and refused until the guided filters are ported.
+4. **Smoothing size and Follow edges,** under Preserve details, whose filter they set, then **Brightness from**, then **Smoothing passes and Zone steps.**
 
-On Zones the Show as switch stays in place, disabled, its tooltip "This tab has one view".
+One group for now: splitting off the filter's rows can come later.
 
 **Rows follow darktable's `show_guiding_controls`:**
 
@@ -50,15 +51,15 @@ On Zones the Show as switch stays in place, disabled, its tooltip "This tab has 
 | Half, Half, guided | Zone spread |
 | Full, Full, guided | None |
 
-The definition holds it as two `Row::When`s over Preserve details, one for the Full options and one for every filter, and a table-driven test checks every option. So the Simple tone curve and Contrast tone curve presets, which set Off, leave a short Zones tab, as darktable's do.
+The definition holds it as two `Row::When`s over Preserve details, one for the Full options and one for every filter, and a table-driven test checks every option. So the Simple tone curve and Contrast tone curve presets, which set Off, leave a short Zones group, as darktable's do.
 
-**Fit zones,** a `Compute` end item, is darktable's two wands, auto-adjust the average exposure and auto-adjust the contrast, as one change and one history step: Zone shift first, then Zone spread, both from one reading, where darktable's contrast wand reads the zones counted again after the shift; with the Full filters an approximation of darktable's two clicks (`docs/ports/toneequal.md`, Deliberate differences); with Zone spread hidden, Zone shift alone. It is worked out from the zones' histogram (decision 107), its action `fit_zones`: the app sends `Command::Compute`, and the session hands the tool's `apply` its latest reading of `mask_histogram`. It is drawn disabled until a reading has come and while the tool is off, where darktable's wands turn the module on, and the session refuses it while the reading is not current, as darktable's wands wait for the preview (`docs/engine.md`, Open questions, Auto). The values it writes are darktable's, unrounded.
+**Fit zones,** a `Compute` end item on the Zones group's header, is darktable's two wands, auto-adjust the average exposure and auto-adjust the contrast, as one change and one history step: Zone shift first, then Zone spread, both from one reading, where darktable's contrast wand reads the zones counted again after the shift; with the Full filters an approximation of darktable's two clicks (`docs/ports/toneequal.md`, Deliberate differences); with Zone spread hidden, Zone shift alone. It is worked out from the zones' histogram (decision 107), its action `fit_zones`: the app sends `Command::Compute`, and the session hands the tool's `apply` its latest reading of `mask_histogram`. It is drawn disabled until a reading has come and while the tool is off, where darktable's wands turn the module on; the app asks for the reading while the section is open, the group open or not (`crates/app/src/readouts.rs`). The session refuses it while the reading is not current, as darktable's wands wait for the preview (`docs/engine.md`, Open questions, Auto). The values it writes are darktable's, unrounded.
 
-**Show zones,** a `View` end item with the eye icon (decision 107), the view `zones`: it shows the zones on the photo in place of the render, darktable's display exposure mask (`docs/ports/toneequal.md`, Mask display), and a label at the photo's top-left corner names it, "Tone equalizer: zones". The scopes and the clipping overlay read the zones while it is on, where darktable's histogram stays on the edit. It is view state: never stored, no history step, one view across the edit (`docs/session-protocol.md`, Views). It is drawn disabled, and the session refuses it, while the tool is off or hidden, where darktable's toggle turns the module on, as Fit zones is; it turns off when pressed again, on Esc, as another photo opens, and as the tool is turned off, reset or hidden.
+**Show zones,** a `View` end item on the group's header with the eye icon (decision 107), the view `zones`: it shows the zones on the photo in place of the render, darktable's display exposure mask (`docs/ports/toneequal.md`, Mask display), and a label at the photo's top-left corner names it, "Tone equalizer: zones". The scopes and the clipping overlay read the zones while it is on, where darktable's histogram stays on the edit. It is view state: never stored, no history step, one view across the edit (`docs/session-protocol.md`, Views). It is drawn disabled, and the session refuses it, while the tool is off or hidden, where darktable's toggle turns the module on, as Fit zones is; it turns off when pressed again, on Esc, as another photo opens, and as the tool is turned off, reset or hidden.
 
-**The warning,** where the zones' 5th percentile lies below −7.9 EV or their 95th above −0.1 EV, shows on the graph and on the strip with darktable's sign, in the warning colour. Its tooltip says which end and names the fix: "The photo's shadows go past the −8 EV band; Fit zones, on the Zones tab, fits the zones to the bands", and "The photo's highlights go past the +0 EV band; …" for the other end. It is the one explanation inline; the rest are tooltips.
+**The warning,** where the zones' 5th percentile lies below −7.9 EV or their 95th above −0.1 EV, shows on the graph and on the strip with darktable's sign, in the warning colour. Its tooltip says which end and names the fix: "The photo's shadows go past the −8 EV band; Fit zones, in Zones, fits the zones to the bands", and "The photo's highlights go past the +0 EV band; …" for the other end. It is the one explanation inline; the rest are tooltips.
 
-**The tool's ⋯** holds Show as Sliders, a checked item while Tones shows its sliders, the action `show_as_sliders` (`tool-tone_equalizer-show_as_sliders`).
+**The tool's ⋯** holds Show as Sliders, a checked item while the bands show as sliders, the action `show_as_sliders` (`tool-tone_equalizer-show_as_sliders`).
 
 **Adjust on the photo,** step 6, the tool's one photo mode, reads the zone under the pointer and raises or lowers the tones there with the scroll, darktable's on-photo editing with the module focused ([Adjust on the photo](#adjust-on-the-photo); decisions 124 and 139).
 
@@ -81,8 +82,8 @@ The en-US file overrides one message, Zone steps' ("posterize", "quantization").
 **Steps,** one pull request each, each reviewed before the next, each leaving the tool usable:
 
 1. **Built:** decision 137 and this page.
-2. **Built:** the page: Tones and Zones, the rows moved, renamed, ordered and shown as above, the ids renamed ([Controls](#controls)), the words in the four languages, the band graph's warnings without "mask"; the frame and definition tests, every row in one place, Off and Half hiding their rows; and the Show as switch, the Tones tab its first user, in commits of their own.
-3. **Built:** the zones' histogram: the `mask_histogram` readout, on the Tones graph and on the Zones strip with the warnings.
+2. **Built:** the page: the bands and the Zones group, the rows moved, renamed, ordered and shown as above, the ids renamed ([Controls](#controls)), the words in the four languages, the band graph's warnings without "mask"; the frame and definition tests, every row in one place, Off and Half hiding their rows; and the Show as switch, the page its first user, in commits of their own.
+3. **Built:** the zones' histogram: the `mask_histogram` readout, on the bands' graph and on the Zones strip with the warnings.
 4. **Built:** Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
 5. **Built:** Show zones, the `View` end item and the Viewer's view of the zones.
 6. **Built:** Adjust on the photo, in the commits [below](#adjust-on-the-photo): its reading and its scroll in the engine, the graph's drag by the scroll's rule, its line, marks and overlay, and the app's part.
@@ -128,12 +129,12 @@ Each slider is darktable's ([Sliders against darktable](#sliders-against-darktab
 - Its step is darktable's, what `dt_bauhaus_slider_get_step` gives over the soft range, and 1 for Smoothing passes, a whole number.
 - Every slider shows two decimals, as darktable's do, and Smoothing passes none.
 
-Each control has its tab, label and id (decisions 136 and 137), the label in snake_case; darktable's label and tab are given beside them. Below −2 EV darktable's band names are not the bands' labels: `shadows` is the −4 EV band, labelled "mid-tones" in darktable's own words (`docs/ports/toneequal.md`, Parameters).
+Each control has its place, label and id (decisions 136 and 137), the label in snake_case; darktable's label and tab are given beside them. Where is the page, or the Zones group on it. Below −2 EV darktable's band names are not the bands' labels: `shadows` is the −4 EV band, labelled "mid-tones" in darktable's own words (`docs/ports/toneequal.md`, Parameters).
 
-| Tab | Control (id) | darktable's label and tab | Parameter | Range | Soft range (darktable's slider) | Step | Default | Shows |
+| Where | Control (id) | darktable's label and tab | Parameter | Range | Soft range (darktable's slider) | Step | Default | Shows |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tones | −8 EV, −7 EV, … −1 EV, +0 EV (`ev_minus_8` … `ev_0`) | the same, Simple | `noise`, `ultra_deep_blacks`, `deep_blacks`, `blacks`, `shadows`, `midtones`, `highlights`, `whites`, `speculars` | −2 to +2 EV each | the range | 0.01 EV | 0 | Always, as sliders or the graph |
-| Tones | Curve smoothing (`curve_smoothing`) | Curve smoothing, Advanced | `smoothing`, σ = √2^(1 + s) | −2.33 to 1.67, so σ 0.6306887 to 2.5227547 | −1 to 1, σ 1 to 2 | 0.01 | 0, σ = √2 | Always |
+| Page | −8 EV, −7 EV, … −1 EV, +0 EV (`ev_minus_8` … `ev_0`) | the same, Simple | `noise`, `ultra_deep_blacks`, `deep_blacks`, `blacks`, `shadows`, `midtones`, `highlights`, `whites`, `speculars` | −2 to +2 EV each | the range | 0.01 EV | 0 | Always, as sliders or the graph |
+| Page | Curve smoothing (`curve_smoothing`) | Curve smoothing, Advanced | `smoothing`, σ = √2^(1 + s) | −2.33 to 1.67, so σ 0.6306887 to 2.5227547 | −1 to 1, σ 1 to 2 | 0.01 | 0, σ = √2 | Always |
 | Zones | Zone shift (`zone_shift`) | Mask exposure compensation, Advanced | `exposure_boost` | −16 to +16 EV | ±4 EV | 0.05 EV | 0 | Always |
 | Zones | Zone spread (`zone_spread`) | Mask contrast compensation, Advanced | `contrast_boost` | −16 to +16 EV | ±2 EV | 0.01 EV | 0 | With Full or Full, guided, as darktable shows it; not with Off nor the Half ones, which ignore it |
 | Zones | Preserve details (`preserve_details`) | Preserve details, Masking | `details` | Off, Half, Full, Half, guided, Full, guided (`off`, `half`, `full`, `half_guided`, `full_guided`; darktable's No, Averaged EIGF, EIGF, Averaged guided filter, Guided filter); the guided ones not ported, drawn disabled and refused | — | — | Full | Always |
@@ -142,8 +143,8 @@ Each control has its tab, label and id (decisions 136 and 137), the label in sna
 | Zones | Brightness from (`brightness_from`) | Luminance estimator, Masking | `method` | RGB average, HSL lightness, HSV value / RGB max (`hsv_value_rgb_max`), RGB sum, RGB euclidean norm, RGB power norm, RGB geometric mean, all ported | — | — | RGB euclidean norm | Always |
 | Zones | Smoothing passes (`smoothing_passes`) | Filter diffusion, Masking | `iterations`, the nearest whole number | 1 to 20 | 1 to 5 | 1 | 1 | With a filter |
 | Zones | Zone steps (`zone_steps`) | Mask quantisation, Masking | `quantization` | 0 to 2 EV | the range | 0.01 EV | 0 | With a filter |
-| Zones | Fit zones (`fit_zones`), a `Compute` end item | the two wands, on the compensations, Advanced | none: it writes Zone shift and Zone spread | — | — | — | — | Always |
-| Zones | Show zones, the view `zones`, a `View` end item | Display exposure mask, under every tab | none: a view, which no edit stores (rule 10) | toggle | — | — | Off | Always |
+| Zones | Fit zones (`fit_zones`), a `Compute` end item on the group's header | the two wands, on the compensations, Advanced | none: it writes Zone shift and Zone spread | — | — | — | — | Always |
+| Zones | Show zones, the view `zones`, a `View` end item on the group's header | Display exposure mask, under every tab | none: a view, which no edit stores (rule 10) | toggle | — | — | Off | Always |
 
 ### Sliders against darktable
 
@@ -212,16 +213,16 @@ Q4 in detail: the parameters bound are the cases' bit for bit, curve smoothing's
 
 ## In the panel
 
-- **Tabs:** Tones and Zones, Tones shown at first; the tab shown is the app's for the run. Show zones, darktable's display of the exposure mask, shows under Zones alone.
-- **Tones** is the nine sliders, −8 EV at the top, each filled from 0, or the graph of the bands ([below](#the-bands-graph)), by the Show as switch at the tab strip's end, then the line of Adjust on the photo, its button in both views with Zone and Change before it in the Graph view alone ([Adjust on the photo](#adjust-on-the-photo)), then Curve smoothing. The switch is a radio group of two icon buttons, Sliders and Graph, its view kept in the settings with the tool's name (`[edit.show_as_sliders]`); the tool's ⋯ holds the same choice as the checked item Show as Sliders. On Zones it is disabled, its tooltip "This tab has one view".
-- **Zones** opens with Fit zones, a text button, and Show zones, an eye, on one line, Show zones disabled while the tool is off; then the zones' histogram, a strip with the warnings. Zone shift follows, then Zone spread, shown only with the Full options. Preserve details and Brightness from are dropdowns with every option, the two guided filters drawn disabled; Smoothing size and Follow edges follow Preserve details, and Smoothing passes and Zone steps follow Brightness from, all four hidden while Preserve details is Off, at once, as darktable hides them.
+- **No tabs:** one page. Show zones, darktable's display of the exposure mask, is on the Zones group's header, and works with the group closed.
+- **The bands** are the nine sliders, −8 EV at the top, each filled from 0, or the graph of the bands ([below](#the-bands-graph)), by the Show as switch alone on the strip's row, then the line of Adjust on the photo, its button in both views with Zone and Change before it in the Graph view alone ([Adjust on the photo](#adjust-on-the-photo)), then Curve smoothing. The switch is a radio group of two icon buttons, Sliders and Graph, its view kept in the settings with the tool's name (`[edit.show_as_sliders]`); the tool's ⋯ holds the same choice as the checked item Show as Sliders. It is never disabled: the page has one tab, which has both views.
+- **Zones** is the last group, closed at first, with the cog before its title and Fit zones, a wand, and Show zones, an eye, at the end of its header, Show zones disabled while the tool is off; open, it starts with the zones' histogram, a strip with the warnings. Zone shift follows, then Zone spread, shown only with the Full options. Preserve details and Brightness from are dropdowns with every option, the two guided filters drawn disabled; Smoothing size and Follow edges follow Preserve details, and Smoothing passes and Zone steps follow Brightness from, all four hidden while Preserve details is Off, at once, as darktable hides them.
 - **Tracks** span darktable's soft ranges, and widen to show a value typed or scripted beyond one, as darktable's do, until the row is reset.
 - **Keyboard:** every slider row is a `SliderRow`, stepping by darktable's step, Shift ten steps and Ctrl a tenth, Option on the Mac, the value rounded to the decimals shown before it is sent.
 - **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then the layout's items, Show as Sliders among them.
 
 ### The bands' graph
 
-The Tones tab's second view is darktable's graph of the bands: `Row::Custom` with `Widget::Equalizer` over the nine bands, drawn by the design system's `Equalizer` (`docs/gui.md`, The equalizer). It is a second view of the bands that stores nothing (decision 2).
+The page's second view is darktable's graph of the bands: `Row::Custom` with `Widget::Equalizer` over the nine bands, drawn by the design system's `Equalizer` (`docs/gui.md`, The equalizer). It is a second view of the bands that stores nothing (decision 2).
 
 **What it draws:**
 
@@ -246,7 +247,7 @@ Every change while the pointer moves sets the bands whose value, rounded to the 
 - Delete resets it and Shift+Delete all nine, as one `Step`.
 - Each band is a slider for screen readers, named as its own slider is.
 
-**The zones' histogram** behind the bands, with darktable's warnings where the zones overflow them, is the engine's `mask_histogram` readout (decision 19), which the app asks for while the Tones tab shows its graph or the Zones tab is selected, the tool's section open (`crates/app/src/readouts.rs`). Until a reading comes, and while the tool is off, the graph draws none and no warning. darktable's graph scales its histogram to `max_histogram`, which only grows until the mask's settings change; the widget scales each reading to its own tallest bin.
+**The zones' histogram** behind the bands, with darktable's warnings where the zones overflow them, is the engine's `mask_histogram` readout (decision 19), which the app asks for while the tool's section is open, whichever view the bands show and whether or not the Zones group is open, since Fit zones on its header computes from it (`crates/app/src/readouts.rs`). Until a reading comes, and while the tool is off, the graph draws none and no warning. darktable's graph scales its histogram to `max_histogram`, which only grows until the mask's settings change; the widget scales each reading to its own tallest bin.
 
 ## Gaps
 
@@ -260,10 +261,10 @@ What darktable's page has or does that the panel does not yet:
 - **Curve smoothing:** stored as darktable's slider shows it, `s`. The binding computes σ = √2^(1 + s) in f64, rounded once to f32, so every platform binds the same σ; the schema's limits are the slider's ends exactly, so no clamp is needed.
 - **Smoothing passes:** a number from 1 to 20 shown without decimals, bound as the nearest whole number, darktable's integer field. The definition format has no whole-number kind of control.
 - **The bands' labels and full names:** darktable's labels, "−8 EV" to "+0 EV", with its minus sign U+2212. The full name adds darktable's word for the tones, its `$DESCRIPTION` ("−8 EV, blacks"). The promise says which tones, since darktable has no tooltip.
-- **Show zones:** no control, since no edit stores a view mode (rule 10); a `View` end item, `zones`, beside Fit zones, a `Compute` end item, on the Zones tab's first line, whose row has no start.
+- **Show zones:** no control, since no edit stores a view mode (rule 10); a `View` end item, `zones`, beside Fit zones, a `Compute` end item, on the Zones group's header (`Group::ends`).
 - **The readout's row:** the band graph and the Zones strip draw the tool's one readout, the first of `ProcessingDefinition::readouts`; `Row::Custom` names no readout, as no tool has two yet.
 - **The filter's rows:** `Row::When`s over Preserve details, which sits between them: Zone spread above it for the Full options, Smoothing size and Follow edges below it, and Smoothing passes and Zone steps under Brightness from, for every filter, as darktable's `show_guiding_controls` has it.
-- **Show as:** the Tones tab lists itself in `ProcessingDefinition::show_as` and holds both views' rows, the page drawing one by the view the app keeps (decision 137; `docs/gui.md`, Show as); the Zones tab has one view. The rows of one view only are `Row::WhenView`: the line of Adjust on the photo, one for each view; Curve smoothing is outside both, so it shows in either.
+- **Show as:** the page's one untitled tab lists itself in `ProcessingDefinition::show_as`, as `ShowAsTab::UNTITLED`, and holds both views' rows, the page drawing one by the view the app keeps (decision 137; `docs/gui.md`, Show as). The rows of one view only are `Row::WhenView`: the line of Adjust on the photo, one for each view; Curve smoothing is outside both, so it shows in either.
 - **Row ids:** Q, for tone eQualizer, since E, C, B, P, T, W and H are taken.
 - **The graph's row:** `Row::Custom` with `Widget::Equalizer` over the nine bands, as decision 19 has a custom row carry a readout. It is a second view of controls that have rows of their own, which `ProcessingDefinition::check` allows beside them: one equalizer a control at most, over number controls, the equalizer the only widget allowed so until another needs it. The curve is `ProcessingTool::curve` of the first band, and the drag's reach `ProcessingTool::curve_width`, a provided method.
 - **The graph while the tool is off:** the curve its kept values give (decision 115), as on: `ProcessingTool::curve` gives the curve the operation renders with them, darktable's ripple at the defaults, Q1, as darktable's graph draws it (decision 31).

@@ -199,19 +199,19 @@ mod tests {
         }
     }
 
-    /// The tone equalizer's readout is asked for while its section is open and its tab
-    /// draws it: the Tones tab as the graph, or the Zones tab with its strip; never the
-    /// Tones tab as sliders, nor a closed section.
+    /// The tone equalizer's readout is asked for while its section is open, whichever view
+    /// its bands show and whether or not its Zones group is open, whose strip is among the
+    /// page's rows either way, so the group's wand has its reading; never for a closed
+    /// section.
     #[test]
     fn a_readout_is_asked_for_while_a_row_draws_it() {
         let tools: [&dyn ProcessingTool; 1] = [&ToneEqualizer];
-        let asked = |open: bool, tab: usize, shown: ShownAs| {
-            wanted(&tools, |_| open, defaults, at(tab), |_| shown)
-        };
-        assert_eq!(asked(true, 0, ShownAs::Graph), [mask()]);
-        assert_eq!(asked(true, 0, ShownAs::Sliders), []);
-        assert_eq!(asked(true, 1, ShownAs::Sliders), [mask()]);
-        assert_eq!(asked(false, 1, ShownAs::Graph), []);
+        let asked =
+            |open: bool, shown: ShownAs| wanted(&tools, |_| open, defaults, at(0), |_| shown);
+        assert_eq!(asked(true, ShownAs::Graph), [mask()]);
+        assert_eq!(asked(true, ShownAs::Sliders), [mask()]);
+        assert_eq!(asked(false, ShownAs::Graph), []);
+        assert_eq!(asked(false, ShownAs::Sliders), []);
     }
 
     /// Dynamic range's readout is asked for while its section is open on Tones, whose strip
