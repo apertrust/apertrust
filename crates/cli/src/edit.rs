@@ -29,7 +29,7 @@ use apertrust_plugin::{ImageContext, Operation};
 use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_tools::{Mark, ProcessingTool, ToolValues};
 
-use crate::set_flags::{ControlSet, SetFlags, read_sets, set_controls, set_params};
+use crate::set_flags::{ControlSet, SetFlags, read_sets, set_controls, set_params, tell_fell_back};
 use crate::sidecar_edit::{clamp_read, image_of, refuse_on_card, saved, stamp, write_history};
 
 /// `edit FILE` and the changes its flags make.
@@ -82,7 +82,8 @@ fn reset_control(
     let before = edit.clone();
     let staged = &session::for_tool(tool, edit, tools, operations, image);
     edit.reset_control(tool, name)?;
-    edit.follow(&before, tool, edit::written(tool, name), staged)?;
+    let fell = edit.follow(&before, tool, edit::written(tool, name), staged)?;
+    tell_fell_back(edit, tool, &fell);
     edit.clamp(&before, tools, image)?;
     Ok(())
 }
