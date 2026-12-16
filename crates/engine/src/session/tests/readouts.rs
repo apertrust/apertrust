@@ -30,6 +30,7 @@ fn mask_histogram() -> Command {
     Command::Readouts(vec![ReadoutId {
         tool: "tone_equalizer".to_owned(),
         readout: "mask_histogram".to_owned(),
+        channel: None,
     }])
 }
 
@@ -115,6 +116,7 @@ fn dynamic_range_s_histogram_counts_the_frame_with_the_tool_untouched() {
     driven.run([Command::Readouts(vec![ReadoutId {
         tool: "dynamic_range".to_owned(),
         readout: "input_histogram".to_owned(),
+        channel: None,
     }])]);
     let readings = driven.readout_readings();
     let [reading] = &readings[..] else {
@@ -143,10 +145,12 @@ fn two_operations_readouts_asked_together_are_both_counted() {
         ReadoutId {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
+            channel: None,
         },
         ReadoutId {
             tool: "dynamic_range".to_owned(),
             readout: "input_histogram".to_owned(),
+            channel: None,
         },
     ])]);
     assert!(
@@ -347,6 +351,7 @@ fn a_readout_no_tool_declares_is_refused() {
     let events = driven.run([Command::Readouts(vec![ReadoutId {
         tool: "tone_equalizer".to_owned(),
         readout: "input_histogram".to_owned(),
+        channel: None,
     }])]);
     let refused = |event: &Event| match event {
         Event::Failed(SessionError::Refused { error, .. }) => {
@@ -486,4 +491,30 @@ fn a_slider_s_wand_writes_its_own_control_alone() {
         );
         remove(&path);
     }
+}
+
+/// A readout of a tool over several instances is counted at the instance its channel reads
+/// at where it runs; else at the output of the last instance planned before it, through the
+/// operation's readout of its output; nowhere where none runs before it (decision 140).
+#[test]
+fn a_readout_is_counted_at_its_instance_s_place_whether_or_not_it_runs() {
+    use crate::session::readouts::{At, counted_at};
+    let planned = [("colorin", 0), ("rgbcurve", 0), ("rgbcurve", 2), ("agx", 0)];
+    let (input, output) = ("input_histogram", Some("output_histogram"));
+    let at = |operation, number, output| {
+        counted_at(planned.iter().copied(), operation, number, input, output)
+    };
+    let of = |instance, readout| Some(At { instance, readout });
+    assert_eq!(at("rgbcurve", 0, output), of(0, input));
+    assert_eq!(at("rgbcurve", 2, output), of(2, input));
+    // Instance 1 does not run: Luma's output, its input.
+    assert_eq!(at("rgbcurve", 1, output), of(0, "output_histogram"));
+    assert_eq!(at("rgbcurve", 3, output), of(2, "output_histogram"));
+    // With no readout of the output, nowhere.
+    assert_eq!(at("rgbcurve", 1, None), None);
+    // None before it: nowhere.
+    let later = [("rgbcurve", 1), ("rgbcurve", 2)];
+    let first = counted_at(later.iter().copied(), "rgbcurve", 0, input, output);
+    assert_eq!(first, None);
+    assert_eq!(at("exposure", 0, output), None);
 }

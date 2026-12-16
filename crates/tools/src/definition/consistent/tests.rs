@@ -3276,6 +3276,7 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
         readouts: &[OperationReadout {
             id: "mask_histogram",
             operation: "toneequal",
+            output: None,
         }],
         ..page(with_mode(&[Row::Setting(CHART), contrast(), ported]))
     };
@@ -3291,6 +3292,7 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
         readouts: &[OperationReadout {
             id: "mask_histogram",
             operation: "toneequal",
+            output: None,
         }],
         ..page(with_mode(&[Row::Setting(CHART), wanded.clone()]))
     };
@@ -3770,6 +3772,7 @@ fn a_zones_histogram_needs_a_readout_of_its_tool() {
         readouts: &[OperationReadout {
             id: "mask_histogram",
             operation: "toneequal",
+            output: None,
         }],
         ..page(with_mode(&[
             Row::Setting(CHART),

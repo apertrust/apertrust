@@ -175,6 +175,7 @@ pub fn wanted(
             wanted.push(ReadoutId {
                 tool: id.to_owned(),
                 readout: readout.id.to_owned(),
+                channel: None,
             });
         }
     }
@@ -245,6 +246,7 @@ mod tests {
         ReadoutId {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
+            channel: None,
         }
     }
 
@@ -274,6 +276,7 @@ mod tests {
         let strip = ReadoutId {
             tool: "dynamic_range".to_owned(),
             readout: "input_histogram".to_owned(),
+            channel: None,
         };
         assert_eq!(asked(true, 0), [strip]);
         assert_eq!(asked(true, 1), []);
@@ -301,6 +304,7 @@ mod tests {
         let strip = ReadoutId {
             tool: "dynamic_range".to_owned(),
             readout: "sigmoid_input_histogram".to_owned(),
+            channel: None,
         };
         let asked = |open: bool| wanted(&tools, |_| open, chosen, tab, |_| ShownAs::Sliders);
         assert_eq!(asked(true), [strip]);
@@ -325,6 +329,7 @@ mod tests {
         let reading = |pixels| ReadoutReading {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
+            channel: None,
             through: 1,
             value: Some(ReadoutValue::Histogram(Histogram {
                 range: [-8.0, 0.0],
@@ -345,6 +350,7 @@ mod tests {
         ReadoutReading {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
+            channel: None,
             through,
             value: None,
         }

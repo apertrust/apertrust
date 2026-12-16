@@ -317,7 +317,9 @@ fn ask(gpu: &GpuContext, pipeline: &mut Pipeline, places: &[ReadoutPlace]) {
 }
 
 fn key(pipeline: &Pipeline, readout: &str) -> u64 {
-    pipeline.readout_key(MANIFEST.id, readout).expect("planned")
+    pipeline
+        .readout_key(MANIFEST.id, 0, readout)
+        .expect("planned")
 }
 
 /// The pipeline of `instances` over `pixels`, `size`, the fitted viewport at the image's

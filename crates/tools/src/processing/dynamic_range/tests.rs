@@ -385,6 +385,7 @@ fn the_strip_s_histogram_is_agx_s_readout_on_the_strip_s_axis() {
     let agx = OperationReadout {
         id: INPUT_HISTOGRAM,
         operation: AGX,
+        output: None,
     };
     assert_eq!(DEFINITION.readouts[0], agx);
     assert_eq!(

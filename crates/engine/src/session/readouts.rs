@@ -15,8 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Readouts in the session (decision 19; `docs/engine.md`, Readouts): the readouts a client
-//! asks for by tool, resolved to their operations; their counts read back after the render
-//! that counted them, decoded by their operation and sent as [`Event::Readout`]; a count
+//! asks for by tool, resolved to their operations, and for a tool over several instances to
+//! the instance of the tab asked for, read at the output of the last instance planned
+//! before it where it is not planned (decision 140); their counts read back after the
+//! render that counted them, decoded by their operation and sent as [`Event::Readout`]; a count
 //! owed with no render made by a render from the newest cache point before the operation;
 //! and their failure, which turns them off for the session, never the frame.
 //!
@@ -26,6 +28,8 @@
 //! made, and mapped into the operation's input as each plan holds it ([`ModeAsk`]), counted where a place moved with no edit by a sample-only render that
 //! runs none of the operation's own passes, its readings going into the `PhotoMode` fact
 //! ([`ModeRead`]), never [`Event::Readout`].
+
+use std::cmp::Ordering;
 
 use apertrust_plugin::{ImageContext, PlaceStats, ReadoutPlace, ReadoutValue};
 use apertrust_tools::{OperationReadout, ProcessingTool};
@@ -61,6 +65,14 @@ struct Readout {
     id: ReadoutId,
     operation: &'static str,
     readout: &'static str,
+    /// The operation's readout of the same at its output, for a tool over several instances
+    /// ([`OperationReadout::output`]).
+    output: Option<&'static str>,
+    /// The instance its channel reads at (`ProcessingTool::readout_instance`).
+    instance: u32,
+    /// Where the plan last resolved counts it ([`counted_at`]): `None` while no instance
+    /// of its operation is planned.
+    at: Option<At>,
     /// Whether the client asks for it now.
     asked: bool,
     /// Whether it was asked again since the last step, its reading to be sent again.
@@ -112,19 +124,81 @@ pub(super) struct ModeRead {
     pub(super) stats: [Option<PlaceStats>; 2],
 }
 
+/// Where a plan counts a readout (decision 140): the instance planned, and its readout
+/// there, the one asked or the operation's readout of the same at its output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct At {
+    pub(super) instance: u32,
+    pub(super) readout: &'static str,
+}
+
+/// Where a plan counts `operation`'s readout `readout` of instance `number`, `output` the
+/// operation's readout of the same at its output, `planned` the plan's operations' ids and
+/// instances in the order they run (decision 140): at `number` where it runs; else at the
+/// output of the last instance planned before it, its input, through `output`; `None` where
+/// none runs before it, or one does and there is no `output`.
+pub(super) fn counted_at<'a>(
+    planned: impl Iterator<Item = (&'a str, u32)>,
+    operation: &str,
+    number: u32,
+    readout: &'static str,
+    output: Option<&'static str>,
+) -> Option<At> {
+    let mut before = None;
+    for (_, instance) in planned.filter(|&(id, _)| id == operation) {
+        match instance.cmp(&number) {
+            Ordering::Equal => return Some(At { instance, readout }),
+            Ordering::Less => before = Some(instance),
+            Ordering::Greater => {}
+        }
+    }
+    let readout = output?;
+    before.map(|instance| At { instance, readout })
+}
+
 impl Readout {
-    /// A readout asked by `id`, of `operation`'s `readout`, never counted.
+    /// A readout asked by `id`, of `operation`'s `readout` at its first instance, never
+    /// counted.
     fn new(id: ReadoutId, operation: &'static str, readout: &'static str) -> Self {
         Self {
             id,
             operation,
             readout,
+            output: None,
+            instance: 0,
+            at: Some(At {
+                instance: 0,
+                readout,
+            }),
             asked: false,
             again: false,
             key: None,
             counts: None,
             readback: None,
             sent: None,
+        }
+    }
+
+    /// Its key in `pipeline`, where the plan last resolved counts it.
+    fn key(&self, pipeline: &Pipeline) -> Option<u64> {
+        let at = self.at?;
+        pipeline.readout_key(self.operation, at.instance, at.readout)
+    }
+
+    /// Where `plan` counts it ([`counted_at`]); a count of another place, on its way or
+    /// arrived, is not of it, so it is counted again there.
+    fn resolve(&mut self, plan: &Plan) {
+        let planned = (plan.operations.iter()).map(|op| (op.id, op.instance));
+        let at = counted_at(
+            planned,
+            self.operation,
+            self.instance,
+            self.readout,
+            self.output,
+        );
+        if at != self.at {
+            (self.key, self.counts, self.readback) = (None, None, None);
+            self.at = at;
         }
     }
 }
@@ -188,6 +262,7 @@ impl Readouts {
             let id = ReadoutId {
                 tool: tool.to_owned(),
                 readout: readout.to_owned(),
+                channel: None,
             };
             self.mode = Some(ModeAsk {
                 readout: Readout::new(id, operation, readout),
@@ -273,7 +348,7 @@ impl Readouts {
         pipeline: &Pipeline,
     ) -> Option<&ModeRead> {
         let read = self.mode_read(operation, readout)?;
-        (pipeline.readout_key(operation, readout) == Some(read.key)).then_some(read)
+        (pipeline.readout_key(operation, 0, readout) == Some(read.key)).then_some(read)
     }
 
     /// The value of `tool`'s readout `declared` where its reading is current: of its
@@ -284,14 +359,20 @@ impl Readouts {
         declared: &OperationReadout,
         pipeline: &Pipeline,
     ) -> Option<&ReadoutValue> {
-        let readout = (self.readouts.iter())
-            .find(|readout| readout.id.tool == tool && readout.id.readout == declared.id)?;
-        let key = pipeline.readout_key(readout.operation, readout.readout)?;
-        let arrived = (readout.readback.as_ref()).is_none_or(|readback| !readback.pending());
-        if self.failed || !arrived || readout.key != Some(key) {
+        if self.failed {
             return None;
         }
-        readout.sent.as_ref()?.as_ref()
+        (self.readouts.iter())
+            .filter(|readout| readout.id.tool == tool && readout.id.readout == declared.id)
+            .find_map(|readout| {
+                let key = readout.key(pipeline)?;
+                let arrived =
+                    (readout.readback.as_ref()).is_none_or(|readback| !readback.pending());
+                if !arrived || readout.key != Some(key) {
+                    return None;
+                }
+                readout.sent.as_ref()?.as_ref()
+            })
     }
 
     /// The readouts a render counts, by operation and readout: those asked, the reading
@@ -309,13 +390,20 @@ impl Readouts {
             });
         (self.readouts.iter())
             .filter(|readout| readout.asked)
-            .map(|readout| Asked::whole(readout.operation, readout.readout))
+            .filter_map(|readout| {
+                let at = readout.at?;
+                Some(Asked {
+                    instance: at.instance,
+                    ..Asked::whole(readout.operation, at.readout)
+                })
+            })
             .chain(mode)
             .collect()
     }
 
     /// Asks for `asked` and no other, each resolved through the tool it names among
-    /// `tools`; the first that no tool declares, refused, the others asked.
+    /// `tools`, at the instance its channel reads at; the first that no tool declares,
+    /// refused, the others asked.
     fn ask(
         &mut self,
         asked: Vec<ReadoutId>,
@@ -328,10 +416,13 @@ impl Readouts {
         for id in asked {
             let declared = (tools.iter())
                 .find(|tool| tool.definition().tool.id == id.tool)
-                .and_then(|tool| {
-                    (tool.definition().readouts.iter()).find(|declared| declared.id == id.readout)
+                .and_then(|&tool| {
+                    let readouts = tool.definition().readouts.iter();
+                    let declared = readouts.into_iter().find(|d| d.id == id.readout)?;
+                    let channel = id.channel.as_deref();
+                    Some((declared, tool.readout_instance(declared.id, channel)))
                 });
-            let Some(declared) = declared else {
+            let Some((declared, instance)) = declared else {
                 refused.get_or_insert(SessionError::UnknownReadout {
                     tool: id.tool,
                     readout: id.readout,
@@ -345,6 +436,9 @@ impl Readouts {
                 }
                 None => self.readouts.push(Readout {
                     asked: true,
+                    output: declared.output,
+                    instance,
+                    at: None,
                     ..Readout::new(id, declared.operation, declared.id)
                 }),
             }
@@ -367,19 +461,32 @@ impl Readouts {
         }
     }
 
-    /// The readout of `operation` counting `readout`, a client's or the reading photo
-    /// mode's, with the places the mode's was last asked at.
+    /// The readouts that a count of instance `instance` of `operation` counting `readout`
+    /// is of: the reading photo mode's alone, with the places it was last asked at, where
+    /// it is; else each client's the plan last resolved there, whose asks may share it
+    /// (decision 140).
     fn counted_mut(
         &mut self,
         operation: &str,
-        readout: &str,
-    ) -> Option<(&mut Readout, Option<[ReadoutPlace; 2]>)> {
-        let found = |r: &Readout| (r.operation, r.readout) == (operation, readout);
+        instance: u32,
+        readout: &'static str,
+    ) -> Vec<(&mut Readout, Option<[ReadoutPlace; 2]>)> {
+        let at = Some(At { instance, readout });
+        let found = |r: &Readout| r.operation == operation && r.at == at;
         if let Some(mode) = self.mode.as_mut().filter(|mode| found(&mode.readout)) {
-            return Some((&mut mode.readout, Some(mode.boxes)));
+            return vec![(&mut mode.readout, Some(mode.boxes))];
         }
-        let client = self.readouts.iter_mut().find(|r| found(r))?;
-        Some((client, None))
+        (self.readouts.iter_mut())
+            .filter(|r| r.asked && found(r))
+            .map(|r| (r, None))
+            .collect()
+    }
+
+    /// Resolves each readout a client asked for to where `plan` counts it ([`counted_at`]).
+    fn resolve(&mut self, plan: &Plan) {
+        for readout in &mut self.readouts {
+            readout.resolve(plan);
+        }
     }
 
     /// Turns the readouts off for the rest of the session, reporting why once: the frames
@@ -400,8 +507,18 @@ impl Readouts {
         pipeline: &mut Pipeline,
         lowered: bool,
     ) {
+        self.resolve(pipeline.plan());
         let counting = if lowered { Vec::new() } else { self.counting() };
         pipeline.ask_readouts(gpu, &counting);
+        // A readout asked with no count of where it is counted now, whose counts there went
+        // to another ask, or to it before it moved and came back, is counted again.
+        for readout in self.readouts.iter().filter(|readout| readout.asked) {
+            if let (false, Some(at)) = (lowered, readout.at)
+                && readout.key != readout.key(pipeline)
+            {
+                pipeline.recount(readout.operation, at.instance, at.readout);
+            }
+        }
         self.recording = pipeline.owed_readout().is_some();
     }
 }
@@ -435,47 +552,40 @@ impl Engine {
         let applied = self.applied;
         let (_, error) = self.caught(|engine| {
             for counted in counted {
-                let Some((readout, mode)) =
-                    (engine.readouts).counted_mut(counted.operation, counted.readout)
-                else {
-                    continue;
-                };
-                let tag = match mode {
-                    Some(boxes) => Counted {
-                        through: applied,
-                        key: counted.key,
-                        boxes,
-                    },
-                    None => Counted {
-                        through,
-                        key: counted.key,
-                        boxes: [ReadoutPlace::Missed; 2],
-                    },
-                };
-                let bytes = counted.counts.size();
-                // A count grown past its staging buffers, as one whose size follows its
-                // operation's input does with the viewport, `mask_at`'s, gets new ones.
-                if (readout.readback.as_ref()).is_some_and(|readback| readback.size() < bytes) {
-                    readout.readback = None;
-                }
-                let readback = (readout.readback)
-                    .get_or_insert_with(|| Readback::new(&engine.gpu, counted.readout, bytes));
-                let encoder = engine
-                    .gpu
-                    .device
-                    .create_command_encoder(&Default::default());
-                let counts = &counted.counts;
-                readback.submit(
-                    &engine.gpu,
-                    encoder,
-                    tag,
-                    bytes,
-                    |encoder, staging, bytes| {
+                let gpu = &engine.gpu;
+                for (readout, mode) in (engine.readouts).counted_mut(
+                    counted.operation,
+                    counted.instance,
+                    counted.readout,
+                ) {
+                    let tag = match mode {
+                        Some(boxes) => Counted {
+                            through: applied,
+                            key: counted.key,
+                            boxes,
+                        },
+                        None => Counted {
+                            through,
+                            key: counted.key,
+                            boxes: [ReadoutPlace::Missed; 2],
+                        },
+                    };
+                    let bytes = counted.counts.size();
+                    // A count grown past its staging buffers, as one whose size follows its
+                    // operation's input does with the viewport, `mask_at`'s, gets new ones.
+                    if (readout.readback.as_ref()).is_some_and(|readback| readback.size() < bytes) {
+                        readout.readback = None;
+                    }
+                    let readback = (readout.readback)
+                        .get_or_insert_with(|| Readback::new(gpu, counted.readout, bytes));
+                    let encoder = gpu.device.create_command_encoder(&Default::default());
+                    let counts = &counted.counts;
+                    readback.submit(gpu, encoder, tag, bytes, |encoder, staging, bytes| {
                         encoder.copy_buffer_to_buffer(counts, 0, staging, 0, bytes);
-                    },
-                );
-                readout.key = Some(counted.key);
-                readout.counts = Some(counted.counts);
+                    });
+                    readout.key = Some(counted.key);
+                    readout.counts = Some(counted.counts.clone());
+                }
             }
         });
         if let Some(error) = error {
@@ -515,6 +625,7 @@ impl Engine {
                 events.push(Event::Readout(ReadoutReading {
                     tool: readout.id.tool.clone(),
                     readout: readout.id.readout.clone(),
+                    channel: readout.id.channel.clone(),
                     through,
                     value,
                 }));
@@ -566,9 +677,10 @@ impl Engine {
         if !pipeline.rendered() {
             return;
         }
+        self.readouts.resolve(pipeline.plan());
         for readout in (self.readouts.readouts.iter_mut()).filter(|readout| readout.asked) {
             let again = std::mem::take(&mut readout.again);
-            let key = pipeline.readout_key(readout.operation, readout.readout);
+            let key = readout.key(pipeline);
             let value = match (key, &readout.sent) {
                 (None, Some(None)) => continue,
                 // Its operation left the plan: a count still on its way is of the plan before.
@@ -583,6 +695,7 @@ impl Engine {
             events.push(Event::Readout(ReadoutReading {
                 tool: readout.id.tool.clone(),
                 readout: readout.id.readout.clone(),
+                channel: readout.id.channel.clone(),
                 through,
                 value,
             }));

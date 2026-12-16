@@ -142,6 +142,7 @@ fn reading(group: Row) -> ProcessingDefinition {
         readouts: &[OperationReadout {
             id: "mask_histogram",
             operation: "toneequal",
+            output: None,
         }],
         ..page_ending(&[group])
     }

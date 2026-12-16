@@ -455,6 +455,7 @@ fn a_readout_is_its_operations_and_declared_once() {
     const MASK: OperationReadout = OperationReadout {
         id: "mask_histogram",
         operation: "toneequal",
+        output: None,
     };
     assert_eq!(reading("toneequal", &[MASK]), []);
     let refused = |readout: &'static str, operation: &'static str| ToolError::ReadoutOperation {
@@ -472,6 +473,16 @@ fn a_readout_is_its_operations_and_declared_once() {
     );
     assert_eq!(
         reading("toneequal", &[MASK, MASK]),
+        [refused("mask_histogram", "toneequal")]
+    );
+    // Its output's readout, which the manifest does not declare (decision 140).
+    let no_output = OperationReadout {
+        output: Some("output_histogram"),
+        ..MASK
+    };
+    let no_output: &'static [OperationReadout] = Box::leak(Box::new([no_output]));
+    assert_eq!(
+        reading("toneequal", no_output),
         [refused("mask_histogram", "toneequal")]
     );
     // Another operation's, which the tool owns nothing of.

@@ -218,7 +218,7 @@ pub enum ToolError {
     #[error("its picker {0} reads a mosaic, which it can only in its own space and not denoised")]
     PickerMosaic(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     /// A readout of an operation the tool owns no parameter of, or that the operation's
-    /// manifest does not declare, or declared twice (decision 19).
+    /// manifest does not declare, its output's included, or declared twice (decision 19).
     #[error("its readout {readout} is no readout of {operation}'s it may declare")]
     ReadoutOperation {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
@@ -372,7 +372,13 @@ fn admit(
         let declared = operations
             .iter()
             .find(|candidate| candidate.manifest().id == operation)
-            .is_some_and(|found| found.manifest().readout(readout.id).is_some());
+            .is_some_and(|found| {
+                let manifest = found.manifest();
+                let output = readout
+                    .output
+                    .is_none_or(|id| manifest.readout(id).is_some());
+                manifest.readout(readout.id).is_some() && output
+            });
         let owned = owns.iter().any(|owned| owned.operation == operation);
         let twice = definition.readouts[..i].iter().any(|r| r.id == readout.id);
         if !declared || !owned || twice {

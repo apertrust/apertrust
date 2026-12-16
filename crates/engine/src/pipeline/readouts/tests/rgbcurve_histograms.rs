@@ -19,7 +19,8 @@
 //! count of what it reads, red, green, blue and luminance in 256 bins on the curve's axes,
 //! over the ramp and the sweep, in each of Curves' setups, with Middle grey in the centre
 //! on and off. The output's is what reads a tab whose instance is not planned (decision
-//! 140), counted on the defaults' axes whatever the instance's.
+//! 140), counted on the defaults' axes whatever the instance's. Each instance's readouts
+//! are asked by its number.
 
 use apertrust_color::WorkingProfile;
 use apertrust_operations::rgbcurve::{
@@ -28,6 +29,7 @@ use apertrust_operations::rgbcurve::{
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, ReadoutValue, Value};
 
 use super::{Asked, counts, rendered};
+use crate::compute::read_buffer;
 use crate::gpu::GpuContext;
 use crate::pipeline::{Instance, Limits, Pipe, Pipeline, plan};
 use crate::testing::gpu;
@@ -253,5 +255,46 @@ fn the_histograms_count_the_input_and_the_output_on_the_curve_s_axes() {
                 }
             }
         }
+    }
+}
+
+/// With two instances planned, each has its own readouts, asked by its number (decision
+/// 140): the second's input is the first's output, which a pipeline of the first alone
+/// makes, and none is asked of an instance not planned.
+#[test]
+fn each_instance_s_readouts_are_asked_by_its_number() {
+    let gpu = gpu();
+    let pixels = sweep();
+    let first = instance(SETUPS[0], false);
+    let second = Instance {
+        number: 2,
+        ..instance(SETUPS[2], false)
+    };
+    let alone = rendered(&gpu, std::slice::from_ref(&first), &pixels, SWEEP);
+    let between = alone.output().download(&gpu).expect("it downloads");
+    let between: Vec<[f32; 3]> = between.into_iter().map(|[r, g, b, _]| [r, g, b]).collect();
+    let mut pipeline = rendered(&gpu, &[first, second], &pixels, SWEEP);
+    let key =
+        |pipeline: &Pipeline, number| pipeline.readout_key("rgbcurve", number, INPUT_HISTOGRAM);
+    assert!(key(&pipeline, 0).is_some() && key(&pipeline, 0) != key(&pipeline, 2));
+    assert_eq!(key(&pipeline, 1), None);
+    let asked = Asked {
+        instance: 2,
+        ..Asked::whole("rgbcurve", INPUT_HISTOGRAM)
+    };
+    pipeline.ask_readouts(&gpu, &[asked]);
+    pipeline.render(&gpu).expect("it renders");
+    let counted = pipeline.take_counted();
+    let [counted] = &counted[..] else {
+        panic!("one readout counted");
+    };
+    assert_eq!((counted.instance, counted.readout), (2, INPUT_HISTOGRAM));
+    let bytes = read_buffer(&gpu, &counted.counts, counted.counts.size()).expect("read");
+    let words: Vec<u32> = (bytes.as_chunks::<4>().0.iter())
+        .map(|word| u32::from_le_bytes(*word))
+        .collect();
+    let expected = expected(&between, false);
+    for (h, (counts, pixels)) in words.chunks(HISTOGRAM_BINS).zip(&expected).enumerate() {
+        matches(counts, pixels).unwrap_or_else(|error| panic!("histogram {h}: {error}"));
     }
 }
