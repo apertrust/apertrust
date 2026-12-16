@@ -369,8 +369,11 @@ impl<'a> Curve<'a> {
         };
         let (outer, _) = ui.allocate_exact_size(vec2(side, side + strip_height), Sense::hover());
         let frame = Rect::from_min_size(outer.min, vec2(side, side));
+        // The border runs inside `ground`, a hairline wide; the plot is its line's middle, so
+        // the points at the ends sit centred on it.
+        let ground = frame.shrink(t.spacing.s);
         let plot = Plot {
-            area: frame.shrink(t.spacing.s),
+            area: ground.shrink(t.shape.hairline / 2.0),
             x: self.x_axis,
             y: self.y_axis,
         };
@@ -711,9 +714,11 @@ impl<'a> Curve<'a> {
         // Drawing.
         if ui.is_rect_visible(outer) {
             let painter = ui.painter();
+            // The border is the plot's edge, as the Tone equalizer's; the space left round
+            // it keeps the points at the ends whole.
             painter.rect(
-                frame,
-                t.shape.radius,
+                ground,
+                0.0,
                 t.colors.sunken,
                 Stroke::new(t.shape.hairline, t.colors.divider),
                 StrokeKind::Inside,
@@ -783,7 +788,7 @@ impl<'a> Curve<'a> {
             // With no point to choose, as a curve whose handles are its ends starts, the
             // plot itself shows the focus.
             if focused && state.selected.is_none() {
-                focus_ring(painter, frame, &t);
+                focus_ring(painter, ground, &t);
             }
 
             // The handles mark their inputs with the slider row's marker. The plot sits
