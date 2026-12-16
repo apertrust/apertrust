@@ -17,7 +17,8 @@
 //! The rows of a tool's page: what a tab shows and how.
 
 use super::{
-    ChoiceStyle, DefinitionError, Field, Fields, Published, SettingRow, Slider, Unit, Widget,
+    ChoiceStyle, DefinitionError, Field, Fields, OpensIn, Published, SettingRow, Slider, Unit,
+    Widget,
 };
 #[cfg(doc)]
 use super::{Control, FieldOf, MOST_IN_SUBMENU, PresetRow, ProcessingDefinition};
@@ -87,6 +88,16 @@ pub enum Row {
     /// shown on another tab or while another tab is chosen (decision 140).
     WhenTab {
         tab: &'static str,
+        rows: &'static [Row],
+    },
+    /// Rows shown only while the tool's tab shows the view `view`, among a tab that offers
+    /// Show as ([`ProcessingDefinition::show_as`]): the sliders or the second view, as the
+    /// Tone equalizer's Zone and Change, which report what its graph marks, show in the
+    /// graph alone. Otherwise they are hidden, as [`Row::When`]'s are. A control may sit in
+    /// the rows of each view, and a photo mode's end item, as its button, is declared once in
+    /// each view ([`ProcessingDefinition::check`]).
+    WhenView {
+        view: OpensIn,
         rows: &'static [Row],
     },
     /// Rows shown while one of the tool's choice settings ([`Row::Setting`]) holds one of
@@ -699,6 +710,7 @@ impl Row {
             Row::Group(_)
             | Row::When { .. }
             | Row::WhenTab { .. }
+            | Row::WhenView { .. }
             | Row::WhenSetting { .. }
             | Row::Setting(_)
             | Row::Fields(_)
@@ -759,6 +771,7 @@ impl Row {
             Row::Group(Group { rows, .. })
             | Row::When { rows, .. }
             | Row::WhenTab { rows, .. }
+            | Row::WhenView { rows, .. }
             | Row::WhenSetting { rows, .. } => rows,
             _ => &[],
         }

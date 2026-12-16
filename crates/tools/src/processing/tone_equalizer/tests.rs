@@ -92,6 +92,40 @@ fn adjust_on_the_photo_reads_the_zones_and_takes_the_scroll() {
     assert_eq!(button, Some(ButtonIcon::PickPoint));
 }
 
+/// Adjust on the photo's line is one per view (decision 139): the graph's has Zone and Change
+/// before the button, which report what the graph marks, the sliders' the button alone, and
+/// Curve smoothing, outside both, shows in either.
+#[test]
+fn the_line_of_adjust_on_the_photo_is_one_per_view() {
+    let tones = DEFINITION.tool.tabs[0].rows;
+    let line = |wanted| {
+        tones.iter().find_map(|row| match row {
+            Row::WhenView {
+                view,
+                rows: [Row::Line { readouts, end, .. }],
+            } if *view == wanted => {
+                let readouts = readouts
+                    .iter()
+                    .map(|readout| readout.id)
+                    .collect::<Vec<_>>();
+                let modes = end.iter().filter_map(End::mode).map(|mode| mode.id);
+                Some((readouts, modes.collect::<Vec<_>>()))
+            }
+            _ => None,
+        })
+    };
+    let button = vec![ADJUST_ON_THE_PHOTO];
+    assert_eq!(
+        line(OpensIn::Second),
+        Some((vec![ZONE, CHANGE], button.clone()))
+    );
+    assert_eq!(line(OpensIn::Sliders), Some((vec![], button)));
+    let smoothing = tones
+        .iter()
+        .any(|row| matches!(row, Row::Slider(s) if s.control == CURVE_SMOOTHING));
+    assert!(smoothing, "Curve smoothing is outside both views' rows");
+}
+
 #[test]
 fn every_control_has_one_row_in_the_page_s_order() {
     // The graph is a second view of the bands, which their sliders show first.
@@ -617,7 +651,7 @@ fn zone_and_change_are_a_dash_with_no_reading() {
         );
     }
     assert_eq!(ToneEqualizer.readout("cct", &values, &image, None), None);
-    // Both on the line under the bands, of Adjust on the photo, and none with the tool's
+    // Both on the line under the graph, of Adjust on the photo, and none with the tool's
     // state.
     let ids = |readouts: Vec<&ReadoutDef>| readouts.iter().map(|r| r.id).collect::<Vec<_>>();
     let readouts = DEFINITION.mode_readouts(ADJUST_ON_THE_PHOTO).collect();

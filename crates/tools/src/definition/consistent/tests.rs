@@ -2685,6 +2685,120 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
     );
 }
 
+/// Rows that follow a view (`Row::WhenView`) are on a tab that offers Show as, some, and an
+/// end item that rows of each view declare, as a photo mode's button, is declared once in
+/// each view, never twice in one nor again outside the views.
+#[test]
+fn rows_follow_a_view_of_a_tab_that_offers_show_as() {
+    const TILT: AdjustDef = AdjustDef {
+        id: "tilt",
+        operation: "exposure",
+        view: None,
+        gestures: &[],
+        secondary: &[],
+        guides: None,
+        reads: None,
+        scroll: false,
+    };
+    const MODE_LINE: Row = Row::Line {
+        start: LineStart::None,
+        readouts: &[],
+        end: &[End::Mode(ModeEnd {
+            id: "tilt",
+            icon: ButtonIcon::Straighten,
+            unported: false,
+        })],
+    };
+    static BANDS: [Row; 4] = [
+        MODE,
+        Row::Slider(Slider::new("detail")),
+        Row::Slider(Slider::new("contrast")),
+        Row::Custom {
+            widget: Widget::Equalizer,
+            controls: &["detail", "contrast"],
+        },
+    ];
+    // The tab "main" with its bands, then `rows`.
+    let following = |rows: &[Row], show_as: &'static [ShowAsTab]| {
+        let mut main = BANDS.to_vec();
+        main.extend(rows.iter().cloned());
+        let page = page(Box::leak(main.into_boxed_slice()));
+        ProcessingDefinition {
+            adjust: &[TILT],
+            show_as,
+            ..page
+        }
+        .check()
+    };
+    static OFFERED: &[ShowAsTab] = &[sliders("main")];
+    let when = |view, rows: &'static [Row]| Row::WhenView { view, rows };
+    let each = [
+        when(OpensIn::Sliders, &[MODE_LINE]),
+        when(OpensIn::Second, &[MODE_LINE]),
+    ];
+    assert_eq!(following(&each, OFFERED), Ok(()));
+    // One view's rows alone, and the other view's rows beside the same mode declared
+    // outside.
+    assert_eq!(following(&each[1..], OFFERED), Ok(()));
+    // A tab that does not offer Show as, or the wrong one, refuses them.
+    assert_eq!(
+        following(&each, &[]),
+        Err(DefinitionError::ViewCondition("sliders"))
+    );
+    let elsewhere = ProcessingDefinition {
+        tool: ToolDefinition {
+            tabs: Box::leak(Box::new([
+                Tab {
+                    id: Some("main"),
+                    rows: Box::leak(BANDS.to_vec().into_boxed_slice()),
+                },
+                Tab {
+                    id: Some("fine"),
+                    rows: Box::leak(Box::new([FINE_TUNING, each[1].clone()])),
+                },
+            ])),
+            ..PAGE.tool
+        },
+        show_as: OFFERED,
+        ..PAGE
+    };
+    assert_eq!(
+        elsewhere.check(),
+        Err(DefinitionError::ViewCondition("second"))
+    );
+    // So do the rows outside the tabs, which hold no tab of the strip.
+    let bands = page(Box::leak(BANDS.to_vec().into_boxed_slice()));
+    let outside = ProcessingDefinition {
+        tool: ToolDefinition {
+            after: Box::leak(Box::new([each[1].clone()])),
+            ..bands.tool
+        },
+        show_as: OFFERED,
+        ..bands
+    };
+    assert_eq!(
+        outside.check(),
+        Err(DefinitionError::ViewCondition("second"))
+    );
+    // With rows, as every condition's.
+    assert_eq!(
+        following(&[when(OpensIn::Second, &[])], OFFERED),
+        Err(DefinitionError::Empty("second"))
+    );
+    // The same end twice in one view, or once in a view and once outside any, is the
+    // action's id twice.
+    let twice = [each[1].clone(), when(OpensIn::Second, &[MODE_LINE])];
+    assert_eq!(
+        following(&twice, OFFERED),
+        Err(DefinitionError::DuplicateAction("tilt"))
+    );
+    let beside = [MODE_LINE, each[1].clone()];
+    assert_eq!(
+        following(&beside, OFFERED),
+        Err(DefinitionError::DuplicateAction("tilt"))
+    );
+}
+
 /// A tab offering Show as, opening in its sliders.
 const fn sliders(tab: &'static str) -> ShowAsTab {
     ShowAsTab {

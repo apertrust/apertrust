@@ -29,7 +29,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - `ProcessingDefinition::check`: a reading mode declares no secondary gestures, and `Click` and nothing else (`DefinitionError::ReadingGestures`);
   - `ProcessingDefinition::check`: a mode that takes the scroll reads (`DefinitionError::ScrollReads`);
   - `ProcessingDefinition::check`: a reading mode's cursor is in the Pick group, beside the pickers, since it reads the photo under the pointer; every other Adjust photo mode's stays in Geometry.
-- **The Tone equalizer's mode:** `AdjustDef { id: "adjust_on_the_photo", operation: "toneequal", view: None, gestures: &[Click], secondary: &[], guides: None, reads: Some("mask_at"), scroll: true }`. Its button, an `End::Mode`, ends the line under the bands or the graph, before Curve smoothing, in both views, after the line's readouts, Zone and Change. Its cursor is in the well's Pick group, with no key.
+- **The Tone equalizer's mode:** `AdjustDef { id: "adjust_on_the_photo", operation: "toneequal", view: None, gestures: &[Click], secondary: &[], guides: None, reads: Some("mask_at"), scroll: true }`. Its button, an `End::Mode`, ends the line under the bands or the graph, before Curve smoothing, in both views, declared once in each (`Row::WhenView`); the graph's line has the readouts Zone and Change before it, the sliders' none, since they report what the graph marks. Its cursor is in the well's Pick group, with no key.
 
 ### The reading on the GPU
 
