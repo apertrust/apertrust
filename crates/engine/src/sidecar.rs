@@ -131,11 +131,14 @@ impl Loaded {
 
 /// Whether a photo whose file's log is `log` starts as one never edited, on the Default
 /// tone mapper's method (decision 142): the log holds no step, as a file holding fields
-/// alone, a photo only rated or titled (decision 110), and this build may save it,
-/// `view_only` false. The session's open, an export and the CLI's `export` and `preview`
-/// all ask it.
-pub fn starts_unedited(log: &Log, view_only: bool) -> bool {
-    !view_only && log.steps().is_empty()
+/// alone, a photo only rated or titled (decision 110), and nothing in its file makes it
+/// view-only. `view_only` is why it opens for viewing only, its file's reason first: a
+/// photo view-only only because it is on a camera card (decision 85) starts unedited too,
+/// while a newer build's file or one with a [`Problem`] keeps what was read. The session's
+/// open, an export and the CLI's `export` and `preview` all ask it.
+pub fn starts_unedited(log: &Log, view_only: Option<&ViewOnly>) -> bool {
+    log.steps().is_empty()
+        && view_only.is_none_or(|view_only| matches!(view_only.reason, Reason::Card(_)))
 }
 
 /// The edit a photo starts on from its file as read, `None` for none (decision 142): one
@@ -143,7 +146,7 @@ pub fn starts_unedited(log: &Log, view_only: bool) -> bool {
 /// otherwise the edit its log folds to.
 pub fn starting_edit(loaded: Option<&Loaded>, method: Method) -> Edit {
     match loaded {
-        Some(loaded) if !starts_unedited(&loaded.log, loaded.view_only().is_some()) => {
+        Some(loaded) if !starts_unedited(&loaded.log, loaded.view_only().as_ref()) => {
             loaded.edit.clone()
         }
         Some(_) | None => Edit::unedited(method),

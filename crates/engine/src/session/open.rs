@@ -380,6 +380,10 @@ pub(crate) struct Read {
     pub edit: Edit,
     pub hash: Option<[u8; 32]>,
     pub view_only: Option<ViewOnly>,
+    /// Whether the photo starts as one never edited, on the Default tone mapper's method
+    /// ([`sidecar::starts_unedited`]), asked of its file's reason for viewing only before a
+    /// card's, which `view_only` names first.
+    pub unedited: bool,
     /// The edit's history ([`sidecar::Loaded::log`]) and its copy's clock vector.
     pub log: Log,
     pub clocks: Vec<Clock>,
@@ -704,6 +708,7 @@ fn edit(
         edit: Edit::default(),
         hash: None,
         view_only: card.clone(),
+        unedited: sidecar::starts_unedited(&Log::default(), card.as_ref()),
         log: Log::default(),
         clocks: Vec::new(),
         file: Edits::new(""),
@@ -750,6 +755,9 @@ fn edit(
         let (name, by) = (file_name(&sidecar), sidecar::writer(&view_only.build));
         tracing::warn!(target: "pipe", "view only: {name}, by {by}");
     }
+    // The file's reason decides its edit, a newer build's or a problem keeping what was
+    // read; a card's alone leaves a photo with no step unedited (decision 142).
+    let unedited = sidecar::starts_unedited(&loaded.log, view_only.as_ref().or(card.as_ref()));
     // A card's first: nothing but Import is written on it, a Discard History included.
     let view_only = card.or(view_only);
     read.clocks = loaded.clocks().to_vec();
@@ -776,6 +784,7 @@ fn edit(
         // A file holding fields alone, a photo only rated, is no edit (decision 110).
         hash: Some(library::edit_hash(xml.as_bytes())).filter(|hash| *hash != library::UNALTERED),
         view_only,
+        unedited,
         log,
         file,
         ..read
@@ -927,6 +936,7 @@ impl Engine {
             hash,
             edit,
             view_only,
+            unedited,
             log,
             clocks,
             file,
@@ -945,15 +955,15 @@ impl Engine {
             None => self.defaults(),
             Some(_) => crate::history::Defaults::default(),
         };
-        let unedited = sidecar::starts_unedited(&log, view_only.is_some());
         let mut history = history::PhotoHistory::read(log, clocks, &defaults);
         history.set_reader(&self.tools, &metadata.image);
         // A photo with no history starts on what its default steps hold: Dynamic range on
-        // the Default tone mapper's method (decision 142).
-        let edit = if unedited {
-            history.stepped().clone()
-        } else {
-            edit
+        // the Default tone mapper's method (decision 142); one open for viewing only, given
+        // none, as on a card, on that method too.
+        let edit = match (unedited, &view_only) {
+            (true, None) => history.stepped().clone(),
+            (true, Some(_)) => Edit::unedited(self.tone_mapper),
+            (false, _) => edit,
         };
         let path = (self.opening.as_ref())
             .map(|opening| opening.path.clone())
