@@ -62,7 +62,7 @@ static CONTROLS: [Control; 2] = [
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: HAZEREMOVAL,
+        id: "haze_removal",
         tabs: &[Tab {
             id: None,
             rows: &[

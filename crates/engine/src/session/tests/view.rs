@@ -418,8 +418,8 @@ fn a_photo_commits_the_view_s_clamp_once_it_is_live() {
 /// Orientation's option for darktable's flip `bits`.
 fn orient(bits: u8) -> Command {
     Command::SetControl {
-        tool: apertrust_tools::processing::orientation::FLIP.to_owned(),
-        control: apertrust_tools::processing::orientation::ORIENTATION.to_owned(),
+        tool: apertrust_tools::processing::orientation::ORIENTATION.to_owned(),
+        control: apertrust_tools::processing::orientation::TRANSFORM.to_owned(),
         value: ControlValue::Choice(u32::from(bits) + 1),
         done: true,
     }
@@ -516,7 +516,7 @@ fn a_view_in_the_batch_that_leaves_the_photo_goes_on_as_asked() {
 /// live in the orientation it then shows: no turn of the view, which stays as asked.
 #[test]
 fn an_opening_photo_s_orientation_is_no_turn() {
-    use apertrust_tools::processing::orientation::{FLIP, Orientation as Tool, turn};
+    use apertrust_tools::processing::orientation::{ORIENTATION, Orientation as Tool, turn};
     let path = scratch("zoom-turn-opening");
     let mut driven = cut(Driven::new(&[&Sample, &Tool]));
     driven.open(&path);
@@ -531,7 +531,7 @@ fn an_opening_photo_s_orientation_is_no_turn() {
     driven.run([Command::View(asked), Command::Open(path.clone())]);
     driven.pump(|_, events| events.iter().any(|e| matches!(e, Event::Opened(_))));
     driven.run([Command::Hide {
-        tool: FLIP.to_owned(),
+        tool: ORIENTATION.to_owned(),
         hidden: true,
     }]);
     assert_eq!(driven.engine.view.zoom, asked);
@@ -573,7 +573,7 @@ fn a_decode_s_own_orientation_is_no_turn() {
 #[test]
 fn an_undo_a_redo_and_the_eye_turn_the_view() {
     use crate::view::{Orientation, reoriented};
-    use apertrust_tools::processing::orientation::{FLIP, Orientation as Tool, turn};
+    use apertrust_tools::processing::orientation::{ORIENTATION, Orientation as Tool, turn};
     type Steps = fn(&mut Driven, Command, u8, u8);
     let cw = turn("rotate_cw", 0).expect("a button");
     let flip = turn("flip_horizontally", 0).expect("a button");
@@ -606,7 +606,7 @@ fn an_undo_a_redo_and_the_eye_turn_the_view() {
                 driven.run([orient(flip)]);
                 driven.run([view]);
                 driven.run([Command::Hide {
-                    tool: FLIP.to_owned(),
+                    tool: ORIENTATION.to_owned(),
                     hidden: true,
                 }]);
             },
@@ -617,12 +617,12 @@ fn an_undo_a_redo_and_the_eye_turn_the_view() {
             |driven, view, _, flip| {
                 driven.run([orient(flip)]);
                 driven.run([Command::Hide {
-                    tool: FLIP.to_owned(),
+                    tool: ORIENTATION.to_owned(),
                     hidden: true,
                 }]);
                 driven.run([view]);
                 driven.run([Command::Hide {
-                    tool: FLIP.to_owned(),
+                    tool: ORIENTATION.to_owned(),
                     hidden: false,
                 }]);
             },
@@ -635,7 +635,7 @@ fn an_undo_a_redo_and_the_eye_turn_the_view() {
                 driven.run([orient(cw)]);
                 driven.run([view]);
                 driven.run([Command::Enable {
-                    tool: FLIP.to_owned(),
+                    tool: ORIENTATION.to_owned(),
                     on: false,
                 }]);
             },
@@ -646,12 +646,12 @@ fn an_undo_a_redo_and_the_eye_turn_the_view() {
             |driven, view, cw, _| {
                 driven.run([orient(cw)]);
                 driven.run([Command::Enable {
-                    tool: FLIP.to_owned(),
+                    tool: ORIENTATION.to_owned(),
                     on: false,
                 }]);
                 driven.run([view]);
                 driven.run([Command::Enable {
-                    tool: FLIP.to_owned(),
+                    tool: ORIENTATION.to_owned(),
                     on: true,
                 }]);
             },

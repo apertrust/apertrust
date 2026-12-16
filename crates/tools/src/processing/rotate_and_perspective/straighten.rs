@@ -91,9 +91,9 @@ pub(super) fn gesture(
 /// its centre.
 fn moves_crop(values: &Controls, pressed: At) -> bool {
     let [x, y] = pressed.output;
-    values.choice("cropmode") == ORIGINAL_FORMAT
-        && (values.number("cl")..=values.number("cr")).contains(&x)
-        && (values.number("ct")..=values.number("cb")).contains(&y)
+    values.choice("automatic_cropping") == ORIGINAL_FORMAT
+        && (values.number("left_edge")..=values.number("right_edge")).contains(&x)
+        && (values.number("top_edge")..=values.number("bottom_edge")).contains(&y)
 }
 
 /// darktable's `crop_adjust` for the crop area pressed at `from` and dragged to `to`: its
@@ -101,8 +101,10 @@ fn moves_crop(values: &Controls, pressed: At) -> bool {
 /// the crop fit runs on; `None` for a rectangle under 1% of the photo.
 fn moved(values: &Controls, from: At, to: At, width: u32, height: u32) -> Option<Margins> {
     let centre = [
-        (values.number("cl") + values.number("cr")) / 2.0 + to.output[0] - from.output[0],
-        (values.number("ct") + values.number("cb")) / 2.0 + to.output[1] - from.output[1],
+        (values.number("left_edge") + values.number("right_edge")) / 2.0 + to.output[0]
+            - from.output[0],
+        (values.number("top_edge") + values.number("bottom_edge")) / 2.0 + to.output[1]
+            - from.output[1],
     ];
     let [width, height] = fit_extent(width, height);
     crop_adjust(&params(values).correction(), width, height, centre)
@@ -139,7 +141,7 @@ pub(super) fn marks(values: Option<&Controls>, under_way: Option<&OperationGestu
         marks.push(Mark {
             shape: Shape::Outline(vec![[cl, ct], [cr, ct], [cr, cb], [cl, cb]]),
             style: Style::Crop,
-            grabs: values.choice("cropmode") == ORIGINAL_FORMAT,
+            grabs: values.choice("automatic_cropping") == ORIGINAL_FORMAT,
             label: None,
             tones: None,
         });

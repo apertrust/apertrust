@@ -101,6 +101,25 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     }
 }
 
+/// The operation's parameter each control binds, darktable's names.
+fn param_of(control: &str) -> &'static str {
+    match control {
+        METHOD => METHOD_PARAM,
+        "edge_threshold" => "median_thrs",
+        "dual_threshold" => "dual_thrs",
+        "colour_smoothing" => "color_smoothing",
+        "match_greens" => "green_eq",
+        "capture_sharpen" => "cs_enabled",
+        "iterations" => "cs_iter",
+        "radius" => "cs_radius",
+        "contrast_sensitivity" => "cs_thrs",
+        "corner_boost" => "cs_boost",
+        "sharp_centre" => "cs_center",
+        "lmmse_refine" => "lmmse_refine",
+        other => panic!("{other} is no control of demosaic"),
+    }
+}
+
 #[test]
 fn its_controls_are_darktable_s_in_gui_init_s_order() {
     let shown: Vec<&str> = DEFINITION
@@ -109,17 +128,17 @@ fn its_controls_are_darktable_s_in_gui_init_s_order() {
         .collect();
     let order = [
         METHOD,
-        "dual_thrs",
-        "median_thrs",
+        "dual_threshold",
+        "edge_threshold",
         "lmmse_refine",
-        "color_smoothing",
-        "green_eq",
-        "cs_enabled",
-        "cs_iter",
-        "cs_radius",
-        "cs_thrs",
-        "cs_boost",
-        "cs_center",
+        "colour_smoothing",
+        "match_greens",
+        "capture_sharpen",
+        "iterations",
+        "radius",
+        "contrast_sensitivity",
+        "corner_boost",
+        "sharp_centre",
     ];
     assert_eq!(shown, order);
     let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
@@ -144,7 +163,7 @@ fn it_owns_every_parameter_of_the_operation_with_its_ranges_and_defaults() {
     // Each control is its parameter: the same range, and the same default but for
     // the method's, the photo's, and sharp centre in percent.
     for control in &CONTROLS {
-        let param = schema.param(control.id).unwrap();
+        let param = schema.param(param_of(control.id)).unwrap();
         match (control.kind, param.kind) {
             (
                 ControlKind::Number {
@@ -156,7 +175,7 @@ fn it_owns_every_parameter_of_the_operation_with_its_ranges_and_defaults() {
                     default: theirs,
                 },
             ) => {
-                let factor = if control.id == "cs_center" {
+                let factor = if control.id == "sharp_centre" {
                     100.0
                 } else {
                     1.0
@@ -193,11 +212,14 @@ fn it_owns_every_parameter_of_the_operation_with_its_ranges_and_defaults() {
         Kind::Choice { choices, .. } => choices,
         _ => unreachable!(),
     };
-    assert_eq!(choices("color_smoothing"), SMOOTHING);
-    assert_eq!(choices("green_eq"), GREENS);
+    assert_eq!(
+        choices("color_smoothing"),
+        ["off", "once", "twice", "three", "four", "five"]
+    );
+    assert_eq!(choices("green_eq"), ["no", "local", "full", "both"]);
     assert_eq!(choices("lmmse_refine")[..2], REFINE[..2]);
-    assert_eq!(choices(METHOD), OPERATION_METHODS);
-    let mut ours = METHODS.to_vec();
+    assert_eq!(choices(METHOD_PARAM), OPERATION_METHODS);
+    let mut ours = OPERATION_CHOICES.to_vec();
     ours.sort_unstable();
     let mut theirs = OPERATION_METHODS.to_vec();
     theirs.sort_unstable();
@@ -209,18 +231,18 @@ fn its_defaults_are_the_operation_s_for_the_photo() {
     for image in images() {
         let base = Base::new(OPERATIONS, &image);
         let defaults = Demosaic.defaults(&image);
-        let Some(Value::Choice(theirs)) = base.get(DEMOSAIC, METHOD) else {
+        let Some(Value::Choice(theirs)) = base.get(DEMOSAIC, METHOD_PARAM) else {
             panic!("the method is a choice");
         };
         assert_eq!(
-            METHODS[defaults.choice(METHOD) as usize],
+            OPERATION_CHOICES[defaults.choice(METHOD) as usize],
             OPERATION_METHODS[theirs as usize]
         );
         for control in &CONTROLS[1..] {
-            let theirs = base.get(DEMOSAIC, control.id).unwrap();
+            let theirs = base.get(DEMOSAIC, param_of(control.id)).unwrap();
             let ours = defaults.get(control.id).unwrap();
             let same = match (ours, theirs) {
-                (ControlValue::Number(v), Value::Float(w)) if control.id == "cs_center" => {
+                (ControlValue::Number(v), Value::Float(w)) if control.id == "sharp_centre" => {
                     *v == w * 100.0
                 }
                 (ControlValue::Number(v), Value::Float(w)) => *v == w,
@@ -235,7 +257,7 @@ fn its_defaults_are_the_operation_s_for_the_photo() {
     // darktable's `reload_defaults`: RCD for a Bayer sensor, Markesteijn 1-pass for an
     // X-Trans one, by darktable's values.
     let darktable = |image: &ImageContext| {
-        let name = METHODS[Demosaic.defaults(image).choice(METHOD) as usize];
+        let name = OPERATION_CHOICES[Demosaic.defaults(image).choice(METHOD) as usize];
         operation::METHODS.iter().find(|m| m.0 == name).unwrap().1
     };
     assert_eq!(darktable(&bayer()), 5);
@@ -261,21 +283,21 @@ fn the_method_writes_the_operation_s_choice_by_its_name() {
     // The other sensor's method, which the operation falls back from, as darktable's
     // `commit_params` does.
     assert_eq!(
-        bind(&[(METHOD, chosen("markesteijn"))], &bayer()),
-        [Setting::new(DEMOSAIC, METHOD, Value::Choice(9))]
+        bind(&[(METHOD, chosen("markesteijn_1_pass"))], &bayer()),
+        [Setting::new(DEMOSAIC, METHOD_PARAM, Value::Choice(9))]
     );
     assert_eq!(
         bind(&[(METHOD, chosen("rcd"))], &x_trans()),
-        [Setting::new(DEMOSAIC, METHOD, Value::Choice(5))]
+        [Setting::new(DEMOSAIC, METHOD_PARAM, Value::Choice(5))]
     );
     // Every method by its name, whatever the photo.
-    for name in METHODS {
+    for (name, choice) in METHODS.into_iter().zip(OPERATION_CHOICES) {
         let settings = bind(&[(METHOD, chosen(name))], &raw(None));
         let written = settings.iter().map(|s| match s.value {
             Value::Choice(i) => OPERATION_METHODS[i as usize],
             _ => unreachable!(),
         });
-        let expected: &[&str] = if name == "monochrome" { &[] } else { &[name] };
+        let expected: &[&str] = if name == "monochrome" { &[] } else { &[choice] };
         assert_eq!(written.collect::<Vec<_>>(), expected);
     }
 }
@@ -290,21 +312,21 @@ fn what_is_not_ported_takes_only_its_default() {
     assert_eq!(
         unported,
         [
-            "dual_thrs",
-            "median_thrs",
+            "dual_threshold",
+            "edge_threshold",
             "lmmse_refine",
-            "cs_enabled",
-            "cs_iter",
-            "cs_radius",
-            "cs_thrs",
-            "cs_boost",
-            "cs_center",
+            "capture_sharpen",
+            "iterations",
+            "radius",
+            "contrast_sensitivity",
+            "corner_boost",
+            "sharp_centre",
         ]
     );
     for control in CONTROLS.iter().filter(|control| control.unported) {
         assert_eq!(control.check(&control.default()), Ok(()));
     }
-    let cs = DEFINITION.control("cs_enabled").unwrap();
+    let cs = DEFINITION.control("capture_sharpen").unwrap();
     assert!(cs.check(&ControlValue::Bool(true)).is_err());
     // Of the methods, RCD and Markesteijn 1-pass; colour smoothing and match greens
     // only while disabled.
@@ -313,8 +335,8 @@ fn what_is_not_ported_takes_only_its_default() {
         .into_iter()
         .filter(|&m| method.check(&chosen(m)).is_ok())
         .collect();
-    assert_eq!(ported, ["rcd", "markesteijn"]);
-    for (control, options) in [("color_smoothing", 6), ("green_eq", 4)] {
+    assert_eq!(ported, ["rcd", "markesteijn_1_pass"]);
+    for (control, options) in [("colour_smoothing", 6), ("match_greens", 4)] {
         let control = DEFINITION.control(control).unwrap();
         assert!(control.check(&ControlValue::Choice(0)).is_ok());
         for i in 1..options {
@@ -327,7 +349,7 @@ fn what_is_not_ported_takes_only_its_default() {
 fn every_control_can_act_on_a_raw_and_none_on_an_image_that_is_not_one() {
     for image in images() {
         let mut values = Demosaic.defaults(&image);
-        for method in ["rcd", "markesteijn"] {
+        for method in ["rcd", "markesteijn_1_pass"] {
             values.set(METHOD, chosen(method));
             for control in &CONTROLS {
                 let available = Demosaic.available(control.id, &values, &image);
@@ -351,8 +373,8 @@ fn d5_each_sensor_lists_darktable_s_methods() {
         "lmmse",
         "rcd_dual",
         "amaze_dual",
-        "passthrough_monochrome",
-        "photosite_color",
+        "passthrough",
+        "photosite_colour",
     ];
     assert_eq!(lists(&bayer()), bayer_methods);
     assert_eq!(lists(&ImageContext::full(8, 8)), bayer_methods);
@@ -360,17 +382,17 @@ fn d5_each_sensor_lists_darktable_s_methods() {
         lists(&x_trans()),
         [
             "vng",
-            "markesteijn",
-            "markesteijn_3",
-            "fdc",
-            "markesteijn_3_dual",
-            "passthrough_monochrome_xtrans",
-            "photosite_color_xtrans",
+            "markesteijn_1_pass",
+            "markesteijn_3_pass",
+            "frequency_domain_chroma",
+            "markesteijn_3_pass_dual",
+            "passthrough_x_trans",
+            "photosite_colour_x_trans",
         ]
     );
     assert_eq!(
         lists(&bayer4()),
-        ["vng4", "passthrough_monochrome", "photosite_color"]
+        ["vng4", "passthrough", "photosite_colour"]
     );
     assert_eq!(lists(&raw(None)), ["monochrome"]);
     let method = DEFINITION.control(METHOD).unwrap();
@@ -390,7 +412,7 @@ fn d5_each_sensor_lists_darktable_s_methods() {
         );
     }
     // Every other choice lists every option.
-    for control in ["lmmse_refine", "color_smoothing", "green_eq"] {
+    for control in ["lmmse_refine", "colour_smoothing", "match_greens"] {
         assert_eq!(
             Demosaic.options(control, &x_trans()),
             Demosaic
@@ -404,7 +426,7 @@ fn d5_each_sensor_lists_darktable_s_methods() {
                 })
         );
     }
-    assert!(Demosaic.options("dual_thrs", &bayer()).is_empty());
+    assert!(Demosaic.options("dual_threshold", &bayer()).is_empty());
 }
 
 /// The controls `rows` show while the tool holds `values`, as a panel shows them:
@@ -436,15 +458,15 @@ fn d5_its_rows_follow_the_method_as_darktable_s_gui_changed_shows_them() {
         let dual = name.ends_with("_dual");
         let expected: Vec<&str> = [
             (METHOD, true),
-            ("dual_thrs", dual),
-            ("median_thrs", name == "ppg"),
+            ("dual_threshold", dual),
+            ("edge_threshold", name == "ppg"),
             ("lmmse_refine", name == "lmmse"),
-            ("color_smoothing", !passing && !dual && !mono),
+            ("colour_smoothing", !passing && !dual && !mono),
             (
-                "green_eq",
+                "match_greens",
                 !passing && !xtrans && !mono && bayer_methods.contains(&name),
             ),
-            ("cs_enabled", !passing),
+            ("capture_sharpen", !passing),
         ]
         .into_iter()
         .filter_map(|(control, shows)| shows.then_some(control))
@@ -455,10 +477,16 @@ fn d5_its_rows_follow_the_method_as_darktable_s_gui_changed_shows_them() {
         shown(DEFINITION.tool.tabs[0].rows, &values, &mut got);
         assert_eq!(got, expected, "{name}");
         // Capture sharpen on shows its controls, but where the method has none.
-        values.set("cs_enabled", ControlValue::Bool(true));
+        values.set("capture_sharpen", ControlValue::Bool(true));
         let mut on = Vec::new();
         shown(DEFINITION.tool.tabs[0].rows, &values, &mut on);
-        let group = ["cs_iter", "cs_radius", "cs_thrs", "cs_boost", "cs_center"];
+        let group = [
+            "iterations",
+            "radius",
+            "contrast_sensitivity",
+            "corner_boost",
+            "sharp_centre",
+        ];
         let more = if passing { 0 } else { group.len() };
         assert_eq!(on.len(), got.len() + more, "{name}");
     }
@@ -468,13 +496,13 @@ fn d5_its_rows_follow_the_method_as_darktable_s_gui_changed_shows_them() {
 /// `gui_init`), in its parameters' units: `docs/tools/demosaic.md`'s slider table.
 /// None has a soft range; sharp centre's "%" multiplies by 100, its range within ±10.
 const DARKTABLE: [DarktableSlider; 7] = [
-    DarktableSlider::new("dual_thrs", (0.0, 1.0), 2),
-    DarktableSlider::new("median_thrs", (0.0, 1.0), 3),
-    DarktableSlider::whole("cs_iter", (1.0, 25.0)),
-    DarktableSlider::new("cs_radius", (0.0, 1.5), 2),
-    DarktableSlider::new("cs_thrs", (0.0, 1.0), 2),
-    DarktableSlider::new("cs_boost", (0.0, 1.5), 2),
-    DarktableSlider::new("cs_center", (0.0, 1.0), 0).shown_as(100.0, 0.0),
+    DarktableSlider::new("dual_threshold", (0.0, 1.0), 2),
+    DarktableSlider::new("edge_threshold", (0.0, 1.0), 3),
+    DarktableSlider::whole("iterations", (1.0, 25.0)),
+    DarktableSlider::new("radius", (0.0, 1.5), 2),
+    DarktableSlider::new("contrast_sensitivity", (0.0, 1.0), 2),
+    DarktableSlider::new("corner_boost", (0.0, 1.5), 2),
+    DarktableSlider::new("sharp_centre", (0.0, 1.0), 0).shown_as(100.0, 0.0),
 ];
 
 #[test]

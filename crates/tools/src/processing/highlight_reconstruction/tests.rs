@@ -88,16 +88,16 @@ fn its_page_is_darktable_s_in_gui_init_s_order_on_one_untitled_tab() {
     assert_eq!(
         controls,
         [
-            "mode",
-            "clip",
+            "method",
+            "clipping_threshold",
             "combine",
             "candidating",
-            "recovery",
+            "rebuild",
             "strength",
             "noise_level",
             "iterations",
-            "solid_color",
-            "scales",
+            "inpaint_flat_colour",
+            "diameter_of_reconstruction",
         ]
     );
     // Noise level has a row for each method that shows it.
@@ -108,17 +108,17 @@ fn its_page_is_darktable_s_in_gui_init_s_order_on_one_untitled_tab() {
     assert_eq!(
         rows,
         [
-            "mode",
-            "clip",
+            "method",
+            "clipping_threshold",
             "combine",
             "candidating",
-            "recovery",
+            "rebuild",
             "strength",
             "noise_level",
             "noise_level",
             "iterations",
-            "solid_color",
-            "scales",
+            "inpaint_flat_colour",
+            "diameter_of_reconstruction",
         ]
     );
     assert!(!DEFINITION.layers && DEFINITION.auto_adjust.is_none());
@@ -147,28 +147,38 @@ fn each_method_shows_darktable_s_rows_for_it() {
     let with = |method: &str, recovery: &str| {
         let mut values = HighlightReconstruction.defaults(&image);
         let at = |list: &[&str], id: &str| list.iter().position(|o| *o == id).unwrap() as u32;
-        values.set("mode", ControlValue::Choice(at(&METHODS, method)));
-        values.set("recovery", ControlValue::Choice(at(&REBUILDS, recovery)));
+        values.set("method", ControlValue::Choice(at(&METHODS, method)));
+        values.set("rebuild", ControlValue::Choice(at(&REBUILDS, recovery)));
         let mut out = Vec::new();
         shown(DEFINITION.tool.tabs[0].rows, &values, &mut out);
         out
     };
-    for method in ["opposed", "lch", "clip"] {
-        assert_eq!(with(method, "generic"), ["mode", "clip"], "{method}");
+    for method in ["inpaint_opposed", "reconstruct_in_lch", "clip_highlights"] {
+        assert_eq!(
+            with(method, "generic"),
+            ["method", "clipping_threshold"],
+            "{method}"
+        );
     }
     assert_eq!(
-        with("segments", "off"),
-        ["mode", "clip", "combine", "candidating", "recovery"]
+        with("segmentation_based", "off"),
+        [
+            "method",
+            "clipping_threshold",
+            "combine",
+            "candidating",
+            "rebuild"
+        ]
     );
     for rebuild in &REBUILDS[1..] {
         assert_eq!(
-            with("segments", rebuild),
+            with("segmentation_based", rebuild),
             [
-                "mode",
-                "clip",
+                "method",
+                "clipping_threshold",
                 "combine",
                 "candidating",
-                "recovery",
+                "rebuild",
                 "strength",
                 "noise_level"
             ],
@@ -176,17 +186,20 @@ fn each_method_shows_darktable_s_rows_for_it() {
         );
     }
     assert_eq!(
-        with("laplacian", "generic"),
+        with("guided_laplacians", "generic"),
         [
-            "mode",
-            "clip",
+            "method",
+            "clipping_threshold",
             "noise_level",
             "iterations",
-            "solid_color",
-            "scales"
+            "inpaint_flat_colour",
+            "diameter_of_reconstruction"
         ]
     );
 }
+
+/// The operation's choice of each of [`METHODS`], in the same order: darktable's names.
+const CHOICE_OF: [&str; 5] = ["opposed", "lch", "clip", "segments", "laplacian"];
 
 /// The tool owns every parameter of `highlights`, the method's options are the
 /// operation's choices, and the threshold's range is the schema's.
@@ -196,12 +209,12 @@ fn it_owns_every_parameter_of_the_operation_and_its_ranges_are_the_schema_s() {
     let owned: Vec<&str> = OWNS.iter().map(|owned| owned.param).collect();
     let params: Vec<&str> = schema.params.iter().map(|param| param.name).collect();
     assert_eq!(owned, params);
-    for method in METHODS {
-        assert!(CHOICES.contains(&method), "{method}");
+    for choice in CHOICE_OF {
+        assert!(CHOICES.contains(&choice), "{choice}");
     }
     // darktable's reconstruct colour, `inpaint`, is listed for no sensor.
-    assert!(!METHODS.contains(&"inpaint"));
-    let Kind::Float { min, max, .. } = schema.param(CLIP).unwrap().kind else {
+    assert!(!CHOICE_OF.contains(&"inpaint"));
+    let Kind::Float { min, max, .. } = schema.param(CLIP_PARAM).unwrap().kind else {
         panic!("clip is a number");
     };
     let Some(ControlKind::Number {
@@ -225,11 +238,11 @@ fn its_defaults_are_the_operation_s_for_the_photo() {
         let theirs = operation_defaults(&image);
         assert_eq!(
             ours.number(CLIP).to_bits(),
-            theirs.float(CLIP).to_bits(),
+            theirs.float(CLIP_PARAM).to_bits(),
             "{:?}",
             image.camera.as_ref().map(|c| c.linear_response_limit)
         );
-        let method = METHODS[ours.choice("mode") as usize];
+        let method = CHOICE_OF[ours.choice("method") as usize];
         assert_eq!(CHOICES[theirs.choice("mode") as usize], method);
         assert_eq!(method, "opposed");
     }
@@ -265,7 +278,7 @@ fn the_threshold_off_its_default_sets_clip_as_it_is() {
     for clip in [0.0, 0.5, 1.0, 1.234, 2.0] {
         assert_eq!(
             bind(&[(CLIP, ControlValue::Number(clip))], &image),
-            [Setting::new(HIGHLIGHTS, CLIP, Value::Float(clip))]
+            [Setting::new(HIGHLIGHTS, CLIP_PARAM, Value::Float(clip))]
         );
     }
     assert!(bind(&[(CLIP, ControlValue::Number(0.9))], &image).is_empty());
@@ -273,13 +286,13 @@ fn the_threshold_off_its_default_sets_clip_as_it_is() {
 
 #[test]
 fn what_is_not_ported_takes_only_its_default() {
-    let mode = DEFINITION.control("mode").unwrap();
+    let mode = DEFINITION.control("method").unwrap();
     assert_eq!(mode.check(&ControlValue::Choice(0)), Ok(()));
     for (index, method) in METHODS.iter().enumerate().skip(1) {
         assert_eq!(
             mode.check(&ControlValue::Choice(index as u32)),
             Err(crate::ControlError::Unported {
-                control: "mode",
+                control: "method",
                 option: method
             })
         );
@@ -294,12 +307,12 @@ fn what_is_not_ported_takes_only_its_default() {
         [
             "combine",
             "candidating",
-            "recovery",
+            "rebuild",
             "strength",
             "noise_level",
             "iterations",
-            "solid_color",
-            "scales"
+            "inpaint_flat_colour",
+            "diameter_of_reconstruction"
         ]
     );
     for control in CONTROLS.iter().filter(|control| control.unported) {
@@ -339,7 +352,7 @@ fn its_controls_act_on_a_colour_raw_only() {
 /// reconstruction.md`'s slider table. None has a soft range.
 const DARKTABLE: [DarktableSlider; 7] = [
     // `dt_bauhaus_slider_set_digits(g->clip, 3)`.
-    DarktableSlider::new("clip", (0.0, 2.0), 3),
+    DarktableSlider::new("clipping_threshold", (0.0, 2.0), 3),
     // `dt_bauhaus_slider_set_digits(g->combine, 0)`.
     DarktableSlider::new("combine", (0.0, 8.0), 0),
     // `dt_bauhaus_slider_set_format(…, "%")` over a hard maximum within ±10, a factor
@@ -351,7 +364,7 @@ const DARKTABLE: [DarktableSlider; 7] = [
     // An int: no digits, a step of 1.
     DarktableSlider::whole("iterations", (1.0, 256.0)),
     // `"%"` takes two of `dt_bauhaus_slider_from_params`' two digits.
-    DarktableSlider::new("solid_color", (0.0, 1.0), 0).shown_as(100.0, 0.0),
+    DarktableSlider::new("inpaint_flat_colour", (0.0, 1.0), 0).shown_as(100.0, 0.0),
 ];
 
 #[test]

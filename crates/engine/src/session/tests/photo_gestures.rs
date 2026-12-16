@@ -19,9 +19,11 @@
 //! with no photo mode on that takes it; the tool's marks in the `PhotoMode` fact, mapped to
 //! the photo as the viewport shows it.
 
-use apertrust_tools::processing::orientation::{FLIP, FLIP_X, ORIENTATION, Orientation, SWAP_XY};
+use apertrust_tools::processing::orientation::{
+    FLIP_X, ORIENTATION, Orientation, SWAP_XY, TRANSFORM,
+};
 use apertrust_tools::processing::rotate_and_perspective::{
-    ASHIFT, RotateAndPerspective, STRAIGHTEN,
+    ROTATE_AND_PERSPECTIVE, RotateAndPerspective, STRAIGHTEN,
 };
 use apertrust_tools::testing::NUDGE;
 use photo_modes::{Mark, Shape, Style};
@@ -290,7 +292,7 @@ static STRAIGHTENING: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Orienta
 fn straighten_on() -> Command {
     Command::PhotoMode(PhotoModeCommand::On {
         mode: PhotoModeRef::Tool {
-            tool: ASHIFT,
+            tool: ROTATE_AND_PERSPECTIVE,
             mode: STRAIGHTEN,
         },
         area: false,
@@ -303,8 +305,8 @@ fn straighten_on() -> Command {
 /// Orientation's `bits`, darktable's `dt_image_orientation_t`.
 fn orient(bits: u8) -> Command {
     Command::SetControl {
-        tool: FLIP.to_owned(),
-        control: ORIENTATION.to_owned(),
+        tool: ORIENTATION.to_owned(),
+        control: TRANSFORM.to_owned(),
         value: ControlValue::Choice(u32::from(bits) + 1),
         done: true,
     }
@@ -312,7 +314,7 @@ fn orient(bits: u8) -> Command {
 
 fn set_ashift(control: &str, value: ControlValue) -> Command {
     Command::SetControl {
-        tool: ASHIFT.to_owned(),
+        tool: ROTATE_AND_PERSPECTIVE.to_owned(),
         control: control.to_owned(),
         value,
         done: true,
@@ -359,7 +361,7 @@ fn straighten_drag(from: [f32; 2], to: [f32; 2], secondary: bool, done: bool) ->
 }
 
 fn rotation(events: &[Event]) -> f32 {
-    match control(values(events), ASHIFT, "rotation").value {
+    match control(values(events), ROTATE_AND_PERSPECTIVE, "rotation").value {
         ControlValue::Number(number) => number,
         ref other => panic!("{other:?}"),
     }
@@ -403,7 +405,9 @@ fn straighten_s_drags_turn_the_photo_as_the_screen_shows_it() {
             history(&events).steps.last().unwrap().source,
             StepSource::You
         );
-        let cl = control(values(&events), ASHIFT, "cl").value.clone();
+        let cl = control(values(&events), ROTATE_AND_PERSPECTIVE, "cl")
+            .value
+            .clone();
         assert_ne!(cl, ControlValue::Number(0.0), "the margins follow");
 
         // Pressed beside the photo as the viewport now shows it, uncropped and turned,
@@ -511,7 +515,13 @@ fn a_drag_pressed_beside_the_crop_area_turns_the_photo_to_its_release() {
     let rotate = set_ashift("rotation", ControlValue::Number(3.0));
     let (path, mut driven, events) =
         straightening("straighten-band", 0, vec![original_format, rotate]);
-    let number = |events: &[Event], id: &str| match control(values(events), ASHIFT, id).value {
+    let number = |events: &[Event], id: &str| match control(
+        values(events),
+        ROTATE_AND_PERSPECTIVE,
+        id,
+    )
+    .value
+    {
         ControlValue::Number(number) => number,
         ref other => panic!("{other:?}"),
     };
@@ -545,7 +555,9 @@ fn a_line_of_no_length_writes_nothing() {
         let events = driven.run([straighten_drag(at, at, true, true)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         let turned = events.iter().filter_map(|event| match event {
-            Event::Values(values) => Some(&control(values, ASHIFT, "rotation").value),
+            Event::Values(values) => {
+                Some(&control(values, ROTATE_AND_PERSPECTIVE, "rotation").value)
+            }
             _ => None,
         });
         for value in turned {

@@ -54,8 +54,20 @@ use corpus::{CORPUS_VIEWPORT, NINETY_D, corpus_bench, decoded, each_corpus_raw, 
 
 const RAWPREPARE: &str = "rawprepare";
 
+/// The tool.
+const TOOL: &str = "raw_black_white_point";
+
 /// The levels, the four blacks then the white point.
 const LEVELS: [&str; 5] = [BLACK[0], BLACK[1], BLACK[2], BLACK[3], WHITE];
+
+/// The operation's parameters of [`LEVELS`].
+const PARAMS: [&str; 5] = [
+    "raw_black_level_separate_0",
+    "raw_black_level_separate_1",
+    "raw_black_level_separate_2",
+    "raw_black_level_separate_3",
+    "raw_white_point",
+];
 
 /// What every row reads: the frame, colorout's output, from the mosaic on.
 #[derive(Debug, Clone, Copy)]
@@ -122,7 +134,7 @@ fn untouched(image: &ImageContext) -> Vec<Edit> {
 
 /// Whether the tool's binding sets nothing for `edit` on the bench's photo.
 fn binds_nothing(edit: &Edit, image: &ImageContext) -> bool {
-    let values = edit.tool(RAWPREPARE).unwrap();
+    let values = edit.tool(TOOL).unwrap();
     let defaults = RawBlackWhitePoint.defaults(image);
     let base = Base::new(OPERATIONS, image);
     RawBlackWhitePoint
@@ -144,8 +156,9 @@ fn defaults_are_the_operation_s(image: &ImageContext) -> bool {
     let theirs = operation_defaults(image);
     LEVELS
         .iter()
-        .all(|level| ours.number(level) as i64 == theirs.int(level))
-        && ours.choice("flat_field") == theirs.choice("flat_field")
+        .zip(PARAMS)
+        .all(|(level, param)| ours.number(level) as i64 == theirs.int(param))
+        && ours.choice("flat_field_correction") == theirs.choice("flat_field")
 }
 
 /// R0 on one pipeline, as the session renders: no edit, then a black level one step off

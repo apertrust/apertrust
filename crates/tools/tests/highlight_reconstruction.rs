@@ -53,6 +53,9 @@ use corpus::{CORPUS_VIEWPORT, NINETY_D, corpus_bench, each_corpus_raw, export_be
 
 const HIGHLIGHTS: &str = "highlights";
 
+/// The tool.
+const TOOL: &str = "highlight_reconstruction";
+
 /// What every row reads: the frame, colorout's output, from the mosaic on.
 #[derive(Debug, Clone, Copy)]
 struct Frame;
@@ -100,7 +103,7 @@ fn untouched(image: &ImageContext) -> Vec<Edit> {
 
 /// Whether the tool's binding sets nothing for `edit` on the photo.
 fn binds_nothing(edit: &Edit, image: &ImageContext) -> bool {
-    let values = edit.tool(HIGHLIGHTS).unwrap();
+    let values = edit.tool(TOOL).unwrap();
     let defaults = HighlightReconstruction.defaults(image);
     let base = Base::new(OPERATIONS, image);
     HighlightReconstruction
@@ -121,8 +124,8 @@ fn operation_defaults(image: &ImageContext) -> ParamValues {
 fn defaults_are_the_operation_s(image: &ImageContext) -> bool {
     let ours = HighlightReconstruction.defaults(image);
     let theirs = operation_defaults(image);
-    ours.number(CLIP).to_bits() == theirs.float(CLIP).to_bits()
-        && ours.choice("mode") == 0
+    ours.number(CLIP).to_bits() == theirs.float("clip").to_bits()
+        && ours.choice("method") == 0
         && apertrust_operations::highlights::METHODS[theirs.choice("mode") as usize] == "opposed"
 }
 
@@ -329,7 +332,7 @@ fn k3_the_threshold_binds_darktable_s_parameters() {
                 .schema()
                 .resolve_over(&Highlights.defaults(&image), &instance.params)
                 .unwrap();
-            let (mode, threshold) = (params.choice("mode") as i32, params.float(CLIP));
+            let (mode, threshold) = (params.choice("mode") as i32, params.float("clip"));
             assert_eq!(
                 (mode, threshold.to_bits()),
                 (DT_OPPOSED, value.to_bits()),

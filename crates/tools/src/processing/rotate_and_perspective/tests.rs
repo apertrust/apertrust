@@ -91,14 +91,14 @@ fn its_page_is_in_the_tool_s_own_order() {
         shown,
         [
             "rotation",
-            "cropmode",
-            "lensshift_v",
-            "lensshift_h",
+            "automatic_cropping",
+            "lens_shift_vertical",
+            "lens_shift_horizontal",
             "shear",
-            "mode",
-            "f_length",
+            "lens_model",
+            "focal_length",
             "crop_factor",
-            "aspect",
+            "aspect_adjust",
         ]
     );
     let rows = DEFINITION.tool.tabs[0].rows;
@@ -121,7 +121,7 @@ fn its_page_is_in_the_tool_s_own_order() {
     assert!(matches!(
         MANUAL_PERSPECTIVE[4],
         Row::When {
-            control: "mode",
+            control: "lens_model",
             is: ["specific"],
             ..
         }
@@ -242,7 +242,7 @@ fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
         assert!(check::switched_defaults(&RotateAndPerspective, OPERATIONS, &image).is_empty());
         let defaults = RotateAndPerspective.defaults(&image);
         let theirs = ashift::defaults(&image);
-        for control in ["f_length", "crop_factor"] {
+        for control in ["focal_length", "crop_factor"] {
             assert_eq!(
                 Some(Value::Float(defaults.number(control))),
                 theirs.get(control),
@@ -261,14 +261,14 @@ fn its_sliders_are_darktable_s() {
         DarktableSlider::new("rotation", (-180.0, 180.0), 2)
             .soft(-10.0, 10.0)
             .shown_as(-1.0, 0.0),
-        DarktableSlider::new("lensshift_v", (-2.0, 2.0), 3).soft(-1.0, 1.0),
-        DarktableSlider::new("lensshift_h", (-2.0, 2.0), 3).soft(-1.0, 1.0),
+        DarktableSlider::new("lens_shift_vertical", (-2.0, 2.0), 3).soft(-1.0, 1.0),
+        DarktableSlider::new("lens_shift_horizontal", (-2.0, 2.0), 3).soft(-1.0, 1.0),
         DarktableSlider::new("shear", (-0.5, 0.5), 3).soft(-0.2, 0.2),
-        DarktableSlider::new("f_length", (1.0, 2000.0), 0)
+        DarktableSlider::new("focal_length", (1.0, 2000.0), 0)
             .soft(10.0, 1000.0)
             .curve(Curve::Log10),
         DarktableSlider::new("crop_factor", (0.5, 10.0), 2).soft(1.0, 2.0),
-        DarktableSlider::new("aspect", (0.5, 2.0), 2).curve(Curve::Custom {
+        DarktableSlider::new("aspect_adjust", (0.5, 2.0), 2).curve(Curve::Custom {
             set: log2_set,
             get: log2_get,
         }),
@@ -315,19 +315,19 @@ fn the_binding_negates_rotation_and_binds_the_rest_as_they_are() {
         bind(&[("rotation", number(3.0))]),
         [Setting::new(ASHIFT, "rotation", Value::Float(-3.0))]
     );
-    assert!(bind(&[("cropmode", ControlValue::Choice(2))]).is_empty());
+    assert!(bind(&[("automatic_cropping", ControlValue::Choice(2))]).is_empty());
     let settings = bind(&[
-        ("lensshift_v", number(0.087)),
-        ("lensshift_h", number(-0.111)),
+        ("lens_shift_vertical", number(0.087)),
+        ("lens_shift_horizontal", number(-0.111)),
         ("shear", number(0.06)),
-        ("mode", ControlValue::Choice(SPECIFIC)),
-        ("f_length", number(100.0)),
+        ("lens_model", ControlValue::Choice(SPECIFIC)),
+        ("focal_length", number(100.0)),
         ("crop_factor", number(1.6)),
-        ("aspect", number(1.25)),
-        ("cl", number(0.05)),
-        ("cr", number(0.93)),
-        ("ct", number(0.04)),
-        ("cb", number(0.97)),
+        ("aspect_adjust", number(1.25)),
+        ("left_edge", number(0.05)),
+        ("right_edge", number(0.93)),
+        ("top_edge", number(0.04)),
+        ("bottom_edge", number(0.97)),
     ]);
     assert_eq!(
         settings,
@@ -360,7 +360,10 @@ fn every_control_but_a_margin_refits_the_margins() {
     let image = photo(6000, 4000, 24.0, 1.6);
     let values = every(
         &image,
-        &[("rotation", number(-2.0)), ("lensshift_v", number(0.3))],
+        &[
+            ("rotation", number(-2.0)),
+            ("lens_shift_vertical", number(0.3)),
+        ],
     );
     let correction = Correction {
         rotation: 2.0,
@@ -374,17 +377,17 @@ fn every_control_but_a_margin_refits_the_margins() {
     let fit = crop(&correction, 1500, 1000, Fit::Largest).unwrap();
     for control in [
         "rotation",
-        "cropmode",
-        "lensshift_v",
-        "lensshift_h",
+        "automatic_cropping",
+        "lens_shift_vertical",
+        "lens_shift_horizontal",
         "shear",
-        "mode",
-        "f_length",
+        "lens_model",
+        "focal_length",
         "crop_factor",
-        "aspect",
+        "aspect_adjust",
     ] {
         let writes = RotateAndPerspective.follow(control, &values, &image);
-        assert_eq!(writes.get("cropmode"), None, "{control}");
+        assert_eq!(writes.get("automatic_cropping"), None, "{control}");
         assert_eq!(
             written(&writes),
             [fit.cl, fit.cr, fit.ct, fit.cb],
@@ -410,7 +413,7 @@ fn each_crop_mode_fits_as_darktable_s() {
         &image,
         &[
             ("rotation", number(3.0)),
-            ("cropmode", ControlValue::Choice(OFF)),
+            ("automatic_cropping", ControlValue::Choice(OFF)),
         ],
     );
     assert_eq!(
@@ -421,7 +424,7 @@ fn each_crop_mode_fits_as_darktable_s() {
         &image,
         &[
             ("rotation", number(3.0)),
-            ("cropmode", ControlValue::Choice(2)),
+            ("automatic_cropping", ControlValue::Choice(2)),
         ],
     );
     let generic = Correction {
@@ -435,16 +438,16 @@ fn each_crop_mode_fits_as_darktable_s() {
     };
     let fit = crop(&generic, 1500, 1000, Fit::Original).unwrap();
     assert_eq!(
-        written(&RotateAndPerspective.follow("cropmode", &original, &image)),
+        written(&RotateAndPerspective.follow("automatic_cropping", &original, &image)),
         [fit.cl, fit.cr, fit.ct, fit.cb]
     );
     let specific = every(
         &image,
         &[
-            ("lensshift_v", number(0.3)),
-            ("mode", ControlValue::Choice(SPECIFIC)),
-            ("f_length", number(100.0)),
-            ("aspect", number(1.25)),
+            ("lens_shift_vertical", number(0.3)),
+            ("lens_model", ControlValue::Choice(SPECIFIC)),
+            ("focal_length", number(100.0)),
+            ("aspect_adjust", number(1.25)),
         ],
     );
     let correction = Correction {
@@ -458,7 +461,7 @@ fn each_crop_mode_fits_as_darktable_s() {
     };
     let fit = crop(&correction, 1500, 1000, Fit::Largest).unwrap();
     assert_eq!(
-        written(&RotateAndPerspective.follow("aspect", &specific, &image)),
+        written(&RotateAndPerspective.follow("aspect_adjust", &specific, &image)),
         [fit.cl, fit.cr, fit.ct, fit.cb]
     );
     // The viewport's scale changes nothing: the fit is on the developed image's extent,
@@ -466,8 +469,8 @@ fn each_crop_mode_fits_as_darktable_s() {
     let mut scaled = image.clone();
     scaled.scale = 0.25;
     assert_eq!(
-        RotateAndPerspective.follow("aspect", &specific, &scaled),
-        RotateAndPerspective.follow("aspect", &specific, &image)
+        RotateAndPerspective.follow("aspect_adjust", &specific, &scaled),
+        RotateAndPerspective.follow("aspect_adjust", &specific, &image)
     );
 }
 
@@ -480,19 +483,22 @@ fn a_failed_fit_writes_full_margins_and_the_crop_mode_off() {
     let failing = every(
         &image,
         &[
-            ("lensshift_v", number(2.0)),
-            ("lensshift_h", number(2.0)),
+            ("lens_shift_vertical", number(2.0)),
+            ("lens_shift_horizontal", number(2.0)),
             ("shear", number(0.5)),
         ],
     );
     assert_eq!(margins(&failing, &image), None);
-    for control in ["shear", "cropmode"] {
+    for control in ["shear", "automatic_cropping"] {
         let writes = RotateAndPerspective.follow(control, &failing, &image);
         assert_eq!(written(&writes), [0.0, 1.0, 0.0, 1.0], "{control}");
-        assert_eq!(writes.get("cropmode"), Some(&ControlValue::Choice(OFF)));
+        assert_eq!(
+            writes.get("automatic_cropping"),
+            Some(&ControlValue::Choice(OFF))
+        );
     }
     assert_eq!(
-        DEFINITION.fallback("cropmode"),
+        DEFINITION.fallback("automatic_cropping"),
         Some(ControlValue::Choice(OFF))
     );
 }
@@ -512,8 +518,8 @@ fn its_words_follow_from_its_ids() {
         "tool-ashift-cursor-straighten",
         "tool-ashift-cursor-straighten-how",
         "tool-ashift-cursor-rectangle",
-        "tool-ashift-control-lensshift_v-label-turned",
-        "tool-ashift-control-lensshift_h-full-turned",
+        "tool-rotate_and_perspective-control-lens_shift_vertical-label-turned",
+        "tool-rotate_and_perspective-control-lens_shift_horizontal-full-turned",
         "tool-ashift-action-auto-label",
         "unit-degrees",
         "unit-millimetres",
@@ -548,7 +554,7 @@ fn the_crop_fit_runs_at_a_longer_side_of_1500_pixels() {
     let image = photo(6000, 4000, 24.0, 1.6);
     let values = every(&image, &[("rotation", number(-2.6))]);
     let writes = RotateAndPerspective.follow("rotation", &values, &image);
-    assert_eq!(writes.get("cropmode"), None);
+    assert_eq!(writes.get("automatic_cropping"), None);
     let fit = crop(&full, 1500, 1000, Fit::Largest).unwrap();
     assert_eq!(written(&writes), [fit.cl, fit.cr, fit.ct, fit.cb]);
 }

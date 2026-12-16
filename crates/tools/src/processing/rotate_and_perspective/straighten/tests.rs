@@ -43,7 +43,7 @@ fn values(rotation: f32, cropmode: u32) -> Controls {
     let image = photo();
     let mut values = RotateAndPerspective.defaults(&image);
     values.set("rotation", ControlValue::Number(rotation));
-    values.set("cropmode", ControlValue::Choice(cropmode));
+    values.set("automatic_cropping", ControlValue::Choice(cropmode));
     let follow = RotateAndPerspective.follow("rotation", &values, &image);
     for (control, value) in follow.iter() {
         values.set(control, value.clone());

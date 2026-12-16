@@ -242,16 +242,16 @@ fn a_drag_writes_every_margin() {
         &photo(),
     )
     .unwrap();
-    assert!((moved.number("cx") - 30.0).abs() < 1e-3, "{moved:?}");
-    assert!((moved.number("cw") - 10.0).abs() < 1e-3, "{moved:?}");
+    assert!((moved.number("left") - 30.0).abs() < 1e-3, "{moved:?}");
+    assert!((moved.number("right") - 10.0).abs() < 1e-3, "{moved:?}");
     let held = gesture(
         &press([0.5, 0.5], [0.6, 0.6], false, SHIFT),
         &start,
         &photo(),
     )
     .unwrap();
-    assert!((held.number("cx") - 20.0).abs() < 1e-3, "{held:?}");
-    assert!((held.number("cy") - 30.0).abs() < 1e-3, "{held:?}");
+    assert!((held.number("left") - 20.0).abs() < 1e-3, "{held:?}");
+    assert!((held.number("top") - 30.0).abs() < 1e-3, "{held:?}");
 }
 
 /// A drag outside the frame, in the darkened photo round it, grabs nothing and writes

@@ -215,14 +215,14 @@ fn set_and_reset_clamp_what_a_moved_range_leaves_outside() {
 fn set_and_reset_run_the_tool_s_follow_writes() {
     use apertrust_engine::history::{Change, Wrote};
     use apertrust_tools::processing::rotate_and_perspective::{
-        ASHIFT, MARGINS, RotateAndPerspective,
+        MARGINS, ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
     };
 
     let image = apertrust_tools::testing::image();
     let mut edit = Edit::default();
     let rotated = flags(&["ashift.rotation=2"], &[]);
     apply_on(&mut edit, &rotated, OPERATIONS, TOOLS, &image).unwrap();
-    let values = edit.tool(ASHIFT).unwrap();
+    let values = edit.tool(ROTATE_AND_PERSPECTIVE).unwrap();
     let margins = MARGINS.map(|id| values.number(id).unwrap_or(f32::NAN));
     let mut every = RotateAndPerspective.defaults(&image);
     every.set("rotation", ControlValue::Number(2.0));
@@ -230,13 +230,13 @@ fn set_and_reset_run_the_tool_s_follow_writes() {
     assert_eq!(margins, MARGINS.map(|id| fit.number(id)), "{margins:?}");
     assert!(margins[0] > 0.0 && margins[1] < 1.0, "{margins:?}");
     assert!(MARGINS.iter().all(|id| values.mark(id) == Some(Mark::Kept)));
-    let wrote = [Wrote::Tool(ASHIFT.to_owned())];
+    let wrote = [Wrote::Tool(ROTATE_AND_PERSPECTIVE.to_owned())];
     assert_eq!(Change::between(&Edit::default(), &edit, &wrote).len(), 1);
 
     let set = edit.clone();
     reset_control(&mut edit, OPERATIONS, TOOLS, "ashift.rotation", &image).unwrap();
     // The fit of no rotation, full but for float error, as the session's reset leaves it.
-    let values = edit.tool(ASHIFT).unwrap();
+    let values = edit.tool(ROTATE_AND_PERSPECTIVE).unwrap();
     assert_eq!(values.get("rotation"), None);
     let full = MARGINS.map(|id| (values.number(id)).is_none_or(|m| m < 1e-6 || m > 1.0 - 1e-6));
     assert_eq!(full, [true; 4], "{values:?}");

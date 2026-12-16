@@ -548,16 +548,16 @@ fn orientation_turned_off_shows_the_photo_unturned() {
     let image = ImageContext::full(84, 62);
     let cw = turn_bits(0);
     let state = (values.tools.iter_mut())
-        .find(|state| state.tool == orientation::FLIP)
+        .find(|state| state.tool == orientation::ORIENTATION)
         .unwrap();
     let control = (state.controls.iter_mut())
-        .find(|control| control.control == orientation::ORIENTATION)
+        .find(|control| control.control == orientation::TRANSFORM)
         .unwrap();
     control.value = ControlValue::Choice(u32::from(cw) + 1);
     state.enabled = true;
     assert_eq!(shown(&values, &image), view::Orientation::from_bits(cw));
     let state = (values.tools.iter_mut())
-        .find(|state| state.tool == orientation::FLIP)
+        .find(|state| state.tool == orientation::ORIENTATION)
         .unwrap();
     state.enabled = false;
     assert_eq!(shown(&values, &image), view::Orientation::default());

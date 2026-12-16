@@ -55,7 +55,7 @@ use apertrust_tools::processing::crop::frame::{
 use apertrust_tools::processing::crop::{
     ASPECT, ASPECTS, CROP, Crop, FLIP, HEIGHT, RATIO_D, RATIO_N, WHOLE, WIDTH, edges, exported,
 };
-use apertrust_tools::processing::orientation::{self, ORIENTATION, Orientation};
+use apertrust_tools::processing::orientation::{self, Orientation, TRANSFORM};
 use apertrust_tools::{ControlValue, Controls, ProcessingTool, PublishedValues, TOOLS, check};
 
 use common::{Bench, exact, small_raw, sweep};
@@ -522,7 +522,7 @@ fn x10_size_is_the_export_s_size() {
             let mut edit = Edit::default();
             if turned {
                 let six = ControlValue::Choice(6);
-                edit.set_control(&Orientation, ORIENTATION, six, &photo)
+                edit.set_control(&Orientation, TRANSFORM, six, &photo)
                     .unwrap();
             }
             let image = for_tool(TOOL, &edit, TOOLS, OPERATIONS, &photo).into_owned();
@@ -843,7 +843,7 @@ fn x15_orientation_s_turns_keep_the_frame_on_the_same_part_of_the_photo() {
                 let after_stage = if quarter { [stage[1], stage[0]] } else { stage };
                 let turned_image = photo(after_stage[0], after_stage[1]);
                 // None where the frame comes back as it was, a mirror of a centred one.
-                let writes = (TOOL.after_action(orientation::FLIP, action, &values, &image))
+                let writes = (TOOL.after_action(orientation::ORIENTATION, action, &values, &image))
                     .unwrap_or_default();
                 let mut turned = edit.clone();
                 if !writes.is_empty() {
@@ -882,7 +882,7 @@ fn x15_a_turn_moves_a_dng_s_user_crop_with_the_photo() {
     set_together(&mut edit, &freehand, &image);
     close(frame(&edit, &image), USER_CROP, "before");
     let values = every(&edit, &image);
-    let writes = TOOL.after_action(orientation::FLIP, "rotate_cw", &values, &image);
+    let writes = TOOL.after_action(orientation::ORIENTATION, "rotate_cw", &values, &image);
     let mut turned_image = photo(4000, 6000);
     turned_image.camera = image.camera.clone();
     set_together(&mut edit, &writes.unwrap(), &turned_image);
@@ -902,7 +902,7 @@ fn x15_two_turns_bind_what_darktable_s_buttons_stored() {
         .unwrap();
     for action in ["rotate_cw", "flip_horizontally"] {
         let values = every(&edit, &image);
-        let writes = TOOL.after_action(orientation::FLIP, action, &values, &image);
+        let writes = TOOL.after_action(orientation::ORIENTATION, action, &values, &image);
         image = photo(2602, 3908);
         set_together(&mut edit, &writes.expect(action), &image);
     }
@@ -929,7 +929,7 @@ fn x15_a_whole_frame_turns_with_no_write() {
         assert!(!edit.is_on(TOOL));
         let values = every(&edit, &image);
         for action in orientation::ACTIONS {
-            let writes = TOOL.after_action(orientation::FLIP, action, &values, &image);
+            let writes = TOOL.after_action(orientation::ORIENTATION, action, &values, &image);
             assert_eq!(writes, None, "{action}");
         }
     }

@@ -64,7 +64,12 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 fn off_its_frame_is_whole_at_its_terms() {
     let image = ImageContext::full(6000, 4000);
     let mut kept = Crop.defaults(&image);
-    for (control, value) in [("cx", 20.0), ("cw", 20.0), (RATIO_D, 3.0), (RATIO_N, 2.0)] {
+    for (control, value) in [
+        ("left", 20.0),
+        ("right", 20.0),
+        (RATIO_D, 3.0),
+        (RATIO_N, 2.0),
+    ] {
         kept.set(control, ControlValue::Number(value));
     }
     let mut off = Crop.defaults(&image);
@@ -137,16 +142,16 @@ fn it_owns_every_parameter() {
 #[test]
 fn its_sliders_are_darktable_s() {
     let darktable = [
-        DarktableSlider::new("cx", (0.0, 0.99), 2)
+        DarktableSlider::new("left", (0.0, 0.99), 2)
             .soft(0.0, 0.99)
             .shown_as(100.0, 0.0),
-        DarktableSlider::new("cw", (0.01, 1.0), 2)
+        DarktableSlider::new("right", (0.01, 1.0), 2)
             .soft(0.01, 1.0)
             .shown_as(-100.0, 100.0),
-        DarktableSlider::new("cy", (0.0, 0.99), 2)
+        DarktableSlider::new("top", (0.0, 0.99), 2)
             .soft(0.0, 0.99)
             .shown_as(100.0, 0.0),
-        DarktableSlider::new("ch", (0.01, 1.0), 2)
+        DarktableSlider::new("bottom", (0.01, 1.0), 2)
             .soft(0.01, 1.0)
             .shown_as(-100.0, 100.0),
     ];
@@ -154,20 +159,20 @@ fn its_sliders_are_darktable_s() {
     assert!(differences.is_empty(), "{differences:#?}");
     // Right at 30 %: Left's soft top is darktable's right edge less 1 %, 69 %.
     let moved = [
-        DarktableSlider::new("cx", (0.0, 0.99), 2)
+        DarktableSlider::new("left", (0.0, 0.99), 2)
             .soft(0.0, 0.69)
             .shown_as(100.0, 0.0),
-        DarktableSlider::new("cw", (0.01, 1.0), 2)
+        DarktableSlider::new("right", (0.01, 1.0), 2)
             .soft(0.01, 1.0)
             .shown_as(-100.0, 100.0),
-        DarktableSlider::new("cy", (0.0, 0.99), 2)
+        DarktableSlider::new("top", (0.0, 0.99), 2)
             .soft(0.0, 0.99)
             .shown_as(100.0, 0.0),
-        DarktableSlider::new("ch", (0.01, 1.0), 2)
+        DarktableSlider::new("bottom", (0.01, 1.0), 2)
             .soft(0.01, 1.0)
             .shown_as(-100.0, 100.0),
     ];
-    let range = Crop.range("cx", &every(&[("cw", 30.0)])).unwrap();
+    let range = Crop.range("left", &every(&[("right", 30.0)])).unwrap();
     assert_eq!((range.min, range.max, range.soft), (0.0, 69.0, (0.0, 69.0)));
     assert_eq!(range.step, moved[0].step());
 }
@@ -263,7 +268,7 @@ fn follow_writes_nothing_on_a_frame_at_its_aspect() {
 fn in_freehand_nothing_follows() {
     let image = photo(6000, 4000);
     for ratio in [[0.0, 0.0], [-1.0, -1.0]] {
-        let values = every(&[(RATIO_D, ratio[0]), (RATIO_N, ratio[1]), ("cx", 20.0)]);
+        let values = every(&[(RATIO_D, ratio[0]), (RATIO_N, ratio[1]), ("left", 20.0)]);
         for control in MARGINS.into_iter().chain([RATIO_D, RATIO_N]) {
             assert!(Crop.follow(control, &values, &image).is_empty());
         }
@@ -275,13 +280,13 @@ fn in_freehand_nothing_follows() {
 #[test]
 fn a_margin_moved_at_an_aspect_sets_the_other_two() {
     let image = photo(6000, 4000);
-    let values = every(&[(RATIO_D, 3.0), (RATIO_N, 2.0), ("cx", 20.0)]);
-    let writes = Crop.follow("cx", &values, &image);
+    let values = every(&[(RATIO_D, 3.0), (RATIO_N, 2.0), ("left", 20.0)]);
+    let writes = Crop.follow("left", &values, &image);
     let mut moved: Vec<&str> = writes.iter().map(|(control, _)| control).collect();
     moved.sort_unstable();
-    assert_eq!(moved, ["ch", "cy"]);
+    assert_eq!(moved, ["bottom", "top"]);
     // A width of 4800 at 3:2 is 3200 high, 400 from each edge of 4000: 10 %.
-    for margin in ["cy", "ch"] {
+    for margin in ["top", "bottom"] {
         assert!((writes.number(margin) - 10.0).abs() < 1e-3, "{writes:?}");
     }
 }
@@ -294,7 +299,12 @@ fn it_binds_each_margin_as_its_edge() {
     let base = Base::new(OPERATIONS, &image);
     assert!(Crop.bind(&ToolValues::new(), &image, &base).is_empty());
     let mut values = ToolValues::new();
-    for (control, value) in [("cx", 10.0), ("cw", 20.0), ("ch", 5.0), (RATIO_D, -3.0)] {
+    for (control, value) in [
+        ("left", 10.0),
+        ("right", 20.0),
+        ("bottom", 5.0),
+        (RATIO_D, -3.0),
+    ] {
         values.set(control, ControlValue::Number(value));
     }
     let values = values.off_defaults(&Crop.defaults(&image));
@@ -305,7 +315,7 @@ fn it_binds_each_margin_as_its_edge() {
             Setting::new(CROP, "cx", Value::Float(0.1)),
             Setting::new(CROP, "cw", Value::Float(0.8)),
             Setting::new(CROP, "ch", Value::Float(0.95)),
-            Setting::new(CROP, RATIO_D, Value::Int(-3)),
+            Setting::new(CROP, "ratio_d", Value::Int(-3)),
         ]
     );
 }
@@ -323,7 +333,7 @@ fn the_flip_needs_an_aspect_and_shows_the_frame_s_way_up() {
     let landscape = every(&[(RATIO_D, 3.0), (RATIO_N, 2.0)]);
     assert!(Crop.available(FLIP, &landscape, &image));
     assert_eq!(Crop.action_on(FLIP, &landscape, &image), Some(false));
-    let tall = every(&[("cx", 40.0), ("cw", 40.0)]);
+    let tall = every(&[("left", 40.0), ("right", 40.0)]);
     assert_eq!(Crop.action_on(FLIP, &tall, &image), Some(true));
 }
 
@@ -428,18 +438,18 @@ fn a_whole_frame_is_left_alone() {
     for ratio in [[-1.0, -1.0], [0.0, 0.0], [3.0, 2.0]] {
         let values = every(&[(RATIO_D, ratio[0]), (RATIO_N, ratio[1])]);
         for action in orientation::ACTIONS {
-            let writes = Crop.after_action(orientation::FLIP, action, &values, &image);
+            let writes = Crop.after_action(orientation::ORIENTATION, action, &values, &image);
             assert_eq!(writes, None, "{ratio:?} {action}");
         }
     }
-    let values = every(&[("cx", 20.0)]);
+    let values = every(&[("left", 20.0)]);
     let image = &image;
     assert_eq!(
         Crop.after_action("exposure", "rotate_cw", &values, image),
         None
     );
     assert_eq!(
-        Crop.after_action(orientation::FLIP, "spin", &values, image),
+        Crop.after_action(orientation::ORIENTATION, "spin", &values, image),
         None
     );
 }
@@ -454,14 +464,14 @@ fn after_action_writes_darktable_s_margins_unaligned() {
     let set = [
         (RATIO_D, 3.0),
         (RATIO_N, 2.0),
-        ("cx", 10.0),
-        ("cw", 30.0),
-        ("cy", 12.5),
-        ("ch", 27.5),
+        ("left", 10.0),
+        ("right", 30.0),
+        ("top", 12.5),
+        ("bottom", 27.5),
     ];
     let values = every(&set);
     let writes = Crop
-        .after_action(orientation::FLIP, "rotate_cw", &values, &image)
+        .after_action(orientation::ORIENTATION, "rotate_cw", &values, &image)
         .unwrap();
     let written: Vec<(&str, f32)> = (writes.iter())
         .map(|(control, value)| match value {
@@ -471,7 +481,12 @@ fn after_action_writes_darktable_s_margins_unaligned() {
         .collect();
     assert_eq!(
         written,
-        [("ch", 30.0), ("cw", 12.5), ("cx", 27.5), ("cy", 10.0)]
+        [
+            ("bottom", 30.0),
+            ("right", 12.5),
+            ("left", 27.5),
+            ("top", 10.0)
+        ]
     );
     // 3600 × 2400 of 6000 × 4000, turned: 2400 × 3600 of 4000 × 6000, 2:3 within the
     // window's truncation to whole pixels and the export's alignment to 2 and 3.

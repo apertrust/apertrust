@@ -40,9 +40,9 @@
 //! and the ICC files in its `color/in` and `color/out` folders, which Apertrust does not
 //! have: the definition leaves them out (`docs/tools/input-colour-profile.md`, Gaps).
 
-use apertrust_color::PROFILE_TYPES;
 use apertrust_plugin::{ImageContext, Value};
 
+use super::colour_profiles::operation_index;
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, ProcessingDefinition, Reset, Row, Tab, ToolDefinition,
@@ -54,39 +54,48 @@ pub struct InputColourProfile;
 /// The operation it drives.
 const COLORIN: &str = "colorin";
 
-/// Input profile's control, the operation's parameter, darktable's `type`.
-const TYPE: &str = "type";
+/// Input profile's control; the operation's parameter is darktable's `type` ([`TYPE_PARAM`]).
+const TYPE: &str = "input_profile";
 
-/// Working profile's control, darktable's `type_work`.
-const TYPE_WORK: &str = "type_work";
+/// Working profile's control; the parameter is darktable's `type_work`.
+const TYPE_WORK: &str = "working_profile";
 
-/// Gamut clipping's control, darktable's `normalize`.
-const NORMALIZE: &str = "normalize";
+/// Gamut clipping's control; the parameter is darktable's `normalize`.
+const NORMALIZE: &str = "gamut_clipping";
+
+/// The operation's parameter Input profile binds.
+const TYPE_PARAM: &str = "type";
+
+/// The operation's parameter Working profile binds.
+const TYPE_WORK_PARAM: &str = "type_work";
+
+/// The operation's parameter Gamut clipping binds.
+const NORMALIZE_PARAM: &str = "normalize";
 
 /// darktable's input profiles, in its list's order: the photo's own matrix, the embedded
 /// matrix of a DNG or the standard matrix from the camera table, as `update_profile_list`
 /// adds them; then the built-in profiles in the order `dt_colorspaces_init` gives them
 /// their `in_pos`: sRGB, Adobe RGB (compatible), linear Rec709 RGB, Rec709 RGB, linear
 /// Rec2020 RGB, PQ and HLG Rec2020 RGB, PQ and HLG P3 RGB, Display P3 RGB, linear ProPhoto
-/// RGB, linear XYZ, Lab, linear infrared BGR and BRG (for testing). Each id is the
-/// operation's choice of that profile, `apertrust_color::PROFILE_TYPES`.
+/// RGB, linear XYZ, Lab, linear infrared BGR and BRG (for testing). Each id is its
+/// label's, and `colour_profiles` names the operation's choice of it.
 pub const INPUT_PROFILES: [&str; 17] = [
     "embedded_matrix",
-    "standard_matrix",
+    "standard_colour_matrix",
     "srgb",
     "adobe_rgb",
-    "lin_rec709",
-    "rec709",
-    "lin_rec2020",
-    "pq_rec2020",
-    "hlg_rec2020",
-    "pq_p3",
-    "hlg_p3",
-    "display_p3",
-    "prophoto_rgb",
-    "xyz",
+    "linear_rec709_rgb",
+    "rec709_rgb",
+    "linear_rec2020_rgb",
+    "pq_rec2020_rgb",
+    "hlg_rec2020_rgb",
+    "pq_p3_rgb",
+    "hlg_p3_rgb",
+    "display_p3_rgb",
+    "linear_prophoto_rgb",
+    "linear_xyz",
     "lab",
-    "infrared",
+    "linear_infrared_bgr",
     "brg",
 ];
 
@@ -95,35 +104,35 @@ pub const INPUT_PROFILES: [&str; 17] = [
 const INPUT_UNPORTED: [&str; 13] = [
     "srgb",
     "adobe_rgb",
-    "rec709",
-    "pq_rec2020",
-    "hlg_rec2020",
-    "pq_p3",
-    "hlg_p3",
-    "display_p3",
-    "prophoto_rgb",
-    "xyz",
+    "rec709_rgb",
+    "pq_rec2020_rgb",
+    "hlg_rec2020_rgb",
+    "pq_p3_rgb",
+    "hlg_p3_rgb",
+    "display_p3_rgb",
+    "linear_prophoto_rgb",
+    "linear_xyz",
     "lab",
-    "infrared",
+    "linear_infrared_bgr",
     "brg",
 ];
 
 /// darktable's working profiles, in the order `dt_colorspaces_init` gives them their
 /// `work_pos`: sRGB (web-safe), Adobe RGB (compatible), linear Rec709 RGB, Rec709 RGB,
 /// linear Rec2020 RGB, PQ and HLG Rec2020 RGB, PQ and HLG P3 RGB, Display P3 RGB and
-/// linear ProPhoto RGB, by the operation's names.
+/// linear ProPhoto RGB.
 pub const WORKING_PROFILES: [&str; 11] = [
     "srgb",
     "adobe_rgb",
-    "lin_rec709",
-    "rec709",
-    "lin_rec2020",
-    "pq_rec2020",
-    "hlg_rec2020",
-    "pq_p3",
-    "hlg_p3",
-    "display_p3",
-    "prophoto_rgb",
+    "linear_rec709_rgb",
+    "rec709_rgb",
+    "linear_rec2020_rgb",
+    "pq_rec2020_rgb",
+    "hlg_rec2020_rgb",
+    "pq_p3_rgb",
+    "hlg_p3_rgb",
+    "display_p3_rgb",
+    "linear_prophoto_rgb",
 ];
 
 /// Every working profile but linear Rec2020, the working space the operations after it
@@ -131,20 +140,26 @@ pub const WORKING_PROFILES: [&str; 11] = [
 const WORKING_UNPORTED: [&str; 10] = [
     "srgb",
     "adobe_rgb",
-    "lin_rec709",
-    "rec709",
-    "pq_rec2020",
-    "hlg_rec2020",
-    "pq_p3",
-    "hlg_p3",
-    "display_p3",
-    "prophoto_rgb",
+    "linear_rec709_rgb",
+    "rec709_rgb",
+    "pq_rec2020_rgb",
+    "hlg_rec2020_rgb",
+    "pq_p3_rgb",
+    "hlg_p3_rgb",
+    "display_p3_rgb",
+    "linear_prophoto_rgb",
 ];
 
 /// darktable's gamut clipping, `dt_iop_color_normalize_t`'s `$DESCRIPTION`s: off, sRGB,
-/// Adobe RGB (compatible), linear Rec709 RGB and linear Rec2020 RGB, the operation's
-/// choices.
-pub const GAMUT_CLIPPING: [&str; 5] = ["off", "srgb", "adobe_rgb", "lin_rec709", "lin_rec2020"];
+/// Adobe RGB (compatible), linear Rec709 RGB and linear Rec2020 RGB, at the same places as
+/// the operation's choices.
+pub const GAMUT_CLIPPING: [&str; 5] = [
+    "off",
+    "srgb",
+    "adobe_rgb",
+    "linear_rec709_rgb",
+    "linear_rec2020_rgb",
+];
 
 /// darktable's three controls. Input profile's default is the photo's
 /// ([`InputColourProfile::defaults`]); the definition's is the standard matrix, a raw's.
@@ -183,7 +198,7 @@ static CONTROLS: [Control; 3] = [
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: COLORIN,
+        id: "input_colour_profile",
         tabs: &[Tab {
             id: None,
             rows: &[
@@ -249,11 +264,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 /// Every parameter of `colorin`, in its schema's order: the tool is darktable's and owns
 /// them all, the intent and blue mapping fixed ([`InputColourProfile::fixed`]).
 static OWNS: [Owned; 5] = [
-    Owned::new(COLORIN, TYPE),
+    Owned::new(COLORIN, TYPE_PARAM),
     Owned::new(COLORIN, "intent"),
-    Owned::new(COLORIN, NORMALIZE),
+    Owned::new(COLORIN, NORMALIZE_PARAM),
     Owned::new(COLORIN, "blue_mapping"),
-    Owned::new(COLORIN, TYPE_WORK),
+    Owned::new(COLORIN, TYPE_WORK_PARAM),
 ];
 
 /// The parameters darktable shows no widget for (rule 12).
@@ -272,7 +287,7 @@ fn camera_matrix(image: &ImageContext) -> Option<&'static str> {
         return Some("embedded_matrix");
     }
     camera.cfa.as_ref()?;
-    Some("standard_matrix")
+    Some("standard_colour_matrix")
 }
 
 fn index(options: &[&str], name: &str) -> u32 {
@@ -292,7 +307,7 @@ impl ProcessingTool for InputColourProfile {
     /// test holds the two to agree.
     fn defaults(&self, image: &ImageContext) -> Controls {
         let mut defaults = DEFINITION.defaults();
-        let profile = camera_matrix(image).unwrap_or("lin_rec2020");
+        let profile = camera_matrix(image).unwrap_or("linear_rec2020_rgb");
         defaults.set(
             TYPE,
             crate::ControlValue::Choice(index(&INPUT_PROFILES, profile)),
@@ -329,7 +344,7 @@ impl ProcessingTool for InputColourProfile {
                     if camera.embedded_matrix {
                         Some("embedded_matrix")
                     } else if camera.xyz_to_camera.is_some() || camera.cfa.is_some() {
-                        Some("standard_matrix")
+                        Some("standard_colour_matrix")
                     } else {
                         None
                     }
@@ -345,19 +360,22 @@ impl ProcessingTool for InputColourProfile {
     }
 
     /// Each choice off the photo's default, written as the operation's choice of that
-    /// name; the intent and blue mapping stay the operation's.
+    /// profile; the intent and blue mapping stay the operation's.
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
-        let profile = |control: &'static str, options: &[&'static str], choices: &[&str]| {
+        let profile = |control: &str, options: &[&'static str], param: &'static str| {
             let name = values
                 .choice(control)
                 .and_then(|i| options.get(i as usize))?;
-            let index = choices.iter().position(|c| c == name)?;
-            Some(Setting::new(COLORIN, control, Value::Choice(index as u32)))
+            let index = operation_index(name)?;
+            Some(Setting::new(COLORIN, param, Value::Choice(index)))
         };
+        let clipping = values
+            .choice(NORMALIZE)
+            .map(|index| Setting::new(COLORIN, NORMALIZE_PARAM, Value::Choice(index)));
         [
-            profile(TYPE, &INPUT_PROFILES, PROFILE_TYPES),
-            profile(NORMALIZE, &GAMUT_CLIPPING, &GAMUT_CLIPPING),
-            profile(TYPE_WORK, &WORKING_PROFILES, PROFILE_TYPES),
+            profile(TYPE, &INPUT_PROFILES, TYPE_PARAM),
+            clipping,
+            profile(TYPE_WORK, &WORKING_PROFILES, TYPE_WORK_PARAM),
         ]
         .into_iter()
         .flatten()
@@ -367,10 +385,12 @@ impl ProcessingTool for InputColourProfile {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_color::PROFILE_TYPES;
     use apertrust_operations::OPERATIONS;
     use apertrust_operations::colorin as operation;
     use apertrust_plugin::{Kind, Operation};
 
+    use super::super::colour_profiles::operation_choice;
     use super::*;
     use crate::{ControlError, ControlValue, check};
 
@@ -425,21 +445,21 @@ mod tests {
     fn its_options_are_darktable_s_in_its_order() {
         let input = [
             ("embedded matrix", "embedded_matrix"),
-            ("standard color matrix", "standard_matrix"),
+            ("standard color matrix", "standard_colour_matrix"),
             ("sRGB", "srgb"),
             ("Adobe RGB (compatible)", "adobe_rgb"),
-            ("linear Rec709 RGB", "lin_rec709"),
-            ("Rec709 RGB", "rec709"),
-            ("linear Rec2020 RGB", "lin_rec2020"),
-            ("PQ Rec2020 RGB", "pq_rec2020"),
-            ("HLG Rec2020 RGB", "hlg_rec2020"),
-            ("PQ P3 RGB", "pq_p3"),
-            ("HLG P3 RGB", "hlg_p3"),
-            ("Display P3 RGB", "display_p3"),
-            ("linear ProPhoto RGB", "prophoto_rgb"),
-            ("linear XYZ", "xyz"),
+            ("linear Rec709 RGB", "linear_rec709_rgb"),
+            ("Rec709 RGB", "rec709_rgb"),
+            ("linear Rec2020 RGB", "linear_rec2020_rgb"),
+            ("PQ Rec2020 RGB", "pq_rec2020_rgb"),
+            ("HLG Rec2020 RGB", "hlg_rec2020_rgb"),
+            ("PQ P3 RGB", "pq_p3_rgb"),
+            ("HLG P3 RGB", "hlg_p3_rgb"),
+            ("Display P3 RGB", "display_p3_rgb"),
+            ("linear ProPhoto RGB", "linear_prophoto_rgb"),
+            ("linear XYZ", "linear_xyz"),
             ("Lab", "lab"),
-            ("linear infrared BGR", "infrared"),
+            ("linear infrared BGR", "linear_infrared_bgr"),
             ("BRG (for testing)", "brg"),
         ];
         let ids: Vec<&str> = input.iter().map(|(_, id)| *id).collect();
@@ -447,21 +467,22 @@ mod tests {
         let working = [
             ("sRGB (web-safe)", "srgb"),
             ("Adobe RGB (compatible)", "adobe_rgb"),
-            ("linear Rec709 RGB", "lin_rec709"),
-            ("Rec709 RGB", "rec709"),
-            ("linear Rec2020 RGB", "lin_rec2020"),
-            ("PQ Rec2020 RGB", "pq_rec2020"),
-            ("HLG Rec2020 RGB", "hlg_rec2020"),
-            ("PQ P3 RGB", "pq_p3"),
-            ("HLG P3 RGB", "hlg_p3"),
-            ("Display P3 RGB", "display_p3"),
-            ("linear ProPhoto RGB", "prophoto_rgb"),
+            ("linear Rec709 RGB", "linear_rec709_rgb"),
+            ("Rec709 RGB", "rec709_rgb"),
+            ("linear Rec2020 RGB", "linear_rec2020_rgb"),
+            ("PQ Rec2020 RGB", "pq_rec2020_rgb"),
+            ("HLG Rec2020 RGB", "hlg_rec2020_rgb"),
+            ("PQ P3 RGB", "pq_p3_rgb"),
+            ("HLG P3 RGB", "hlg_p3_rgb"),
+            ("Display P3 RGB", "display_p3_rgb"),
+            ("linear ProPhoto RGB", "linear_prophoto_rgb"),
         ];
         let ids: Vec<&str> = working.iter().map(|(_, id)| *id).collect();
         assert_eq!(ids, WORKING_PROFILES);
         // Each one of the operation's choices.
         for id in INPUT_PROFILES.iter().chain(&WORKING_PROFILES) {
-            assert!(operation::PROFILES.contains(id), "{id}");
+            let choice = operation_choice(id).unwrap();
+            assert!(operation::PROFILES.contains(&choice), "{id}");
         }
         let shown: Vec<&str> = DEFINITION
             .rows()
@@ -477,11 +498,13 @@ mod tests {
         let params: Vec<&str> = schema.params.iter().map(|param| param.name).collect();
         assert_eq!(owned, params);
         assert_eq!(InputColourProfile.fixed(), FIXED);
-        let Kind::Choice { choices, .. } = schema.param(NORMALIZE).unwrap().kind else {
+        let Kind::Choice { choices, .. } = schema.param(NORMALIZE_PARAM).unwrap().kind else {
             panic!("gamut clipping is a choice");
         };
-        assert_eq!(choices, GAMUT_CLIPPING);
-        for param in [TYPE, TYPE_WORK] {
+        // The same five, in the same order.
+        assert_eq!(choices, operation::GAMUT_CLIPPING);
+        assert_eq!(choices.len(), GAMUT_CLIPPING.len());
+        for param in [TYPE_PARAM, TYPE_WORK_PARAM] {
             let Kind::Choice { choices, .. } = schema.param(param).unwrap().kind else {
                 panic!("{param} is a choice");
             };
@@ -494,33 +517,33 @@ mod tests {
     #[test]
     fn i5_its_defaults_are_the_operation_s_for_the_photo() {
         let expected = [
-            "standard_matrix",
+            "standard_colour_matrix",
             "embedded_matrix",
             "embedded_matrix",
-            "lin_rec2020",
-            "lin_rec2020",
+            "linear_rec2020_rgb",
+            "linear_rec2020_rgb",
         ];
         for (image, expected) in images().iter().zip(expected) {
             let base = Base::new(OPERATIONS, image);
             let ours = InputColourProfile.defaults(image);
-            for (control, options) in [
-                (TYPE, &INPUT_PROFILES[..]),
-                (TYPE_WORK, &WORKING_PROFILES[..]),
-                (NORMALIZE, &GAMUT_CLIPPING[..]),
+            for (control, param, options) in [
+                (TYPE, TYPE_PARAM, &INPUT_PROFILES[..]),
+                (TYPE_WORK, TYPE_WORK_PARAM, &WORKING_PROFILES[..]),
+                (NORMALIZE, NORMALIZE_PARAM, &GAMUT_CLIPPING[..]),
             ] {
-                let Some(Value::Choice(theirs)) = base.get(COLORIN, control) else {
+                let Some(Value::Choice(theirs)) = base.get(COLORIN, param) else {
                     panic!("{control} is a choice");
                 };
-                let choices: &[&str] = if control == NORMALIZE {
-                    &GAMUT_CLIPPING
+                if control == NORMALIZE {
+                    assert_eq!(ours.choice(control), theirs, "{control}");
                 } else {
-                    PROFILE_TYPES
-                };
-                assert_eq!(
-                    options[ours.choice(control) as usize],
-                    choices[theirs as usize],
-                    "{control}"
-                );
+                    let option = options[ours.choice(control) as usize];
+                    assert_eq!(
+                        operation_choice(option),
+                        Some(PROFILE_TYPES[theirs as usize]),
+                        "{control}"
+                    );
+                }
             }
             assert_eq!(INPUT_PROFILES[ours.choice(TYPE) as usize], expected);
             assert_eq!(base.get(COLORIN, "intent"), Some(Value::Choice(0)));
@@ -548,21 +571,31 @@ mod tests {
     }
 
     /// Row I2: every option of every choice, the unported ones included, written as the
-    /// operation's choice of its name, and nothing at the photo's default.
+    /// operation's choice of that profile, and nothing at the photo's default.
     #[test]
     fn i2_each_option_writes_the_operation_s_choice_by_its_name() {
         for image in images() {
             let defaults = InputColourProfile.defaults(&image);
-            for (control, options, choices) in [
-                (TYPE, &INPUT_PROFILES[..], PROFILE_TYPES),
-                (TYPE_WORK, &WORKING_PROFILES[..], PROFILE_TYPES),
-                (NORMALIZE, &GAMUT_CLIPPING[..], &GAMUT_CLIPPING[..]),
+            for (control, param, options, choices) in [
+                (TYPE, TYPE_PARAM, &INPUT_PROFILES[..], PROFILE_TYPES),
+                (
+                    TYPE_WORK,
+                    TYPE_WORK_PARAM,
+                    &WORKING_PROFILES[..],
+                    PROFILE_TYPES,
+                ),
+                (
+                    NORMALIZE,
+                    NORMALIZE_PARAM,
+                    &GAMUT_CLIPPING[..],
+                    operation::GAMUT_CLIPPING.as_slice(),
+                ),
             ] {
                 for &name in options {
                     let written: Vec<&str> = bind(&[(control, chosen(options, name))], &image)
                         .iter()
                         .map(|setting| {
-                            assert_eq!((setting.operation, setting.param), (COLORIN, control));
+                            assert_eq!((setting.operation, setting.param), (COLORIN, param));
                             match setting.value {
                                 Value::Choice(i) => choices[i as usize],
                                 other => panic!("{other:?}"),
@@ -570,7 +603,16 @@ mod tests {
                         })
                         .collect();
                     let default = options[defaults.choice(control) as usize];
-                    let expected: &[&str] = if name == default { &[] } else { &[name] };
+                    let choice = if control == NORMALIZE {
+                        Some(choices[index(options, name) as usize])
+                    } else {
+                        operation_choice(name)
+                    };
+                    let expected: &[&str] = if name == default {
+                        &[]
+                    } else {
+                        &[choice.unwrap()]
+                    };
                     assert_eq!(written, expected, "{control} {name}");
                 }
             }
@@ -588,12 +630,16 @@ mod tests {
                 &INPUT_PROFILES[..],
                 &[
                     "embedded_matrix",
-                    "standard_matrix",
-                    "lin_rec709",
-                    "lin_rec2020",
+                    "standard_colour_matrix",
+                    "linear_rec709_rgb",
+                    "linear_rec2020_rgb",
                 ][..],
             ),
-            (TYPE_WORK, &WORKING_PROFILES[..], &["lin_rec2020"][..]),
+            (
+                TYPE_WORK,
+                &WORKING_PROFILES[..],
+                &["linear_rec2020_rgb"][..],
+            ),
             (NORMALIZE, &GAMUT_CLIPPING[..], &GAMUT_CLIPPING[..]),
         ] {
             let found = DEFINITION.control(control).unwrap();
@@ -619,7 +665,7 @@ mod tests {
         let [raw, dng, linear_dng, monochrome, not_raw] = images();
         let builtin = &INPUT_PROFILES[2..];
         let listed = |image: &ImageContext| InputColourProfile.options(TYPE, image);
-        assert_eq!(listed(&raw)[0], "standard_matrix");
+        assert_eq!(listed(&raw)[0], "standard_colour_matrix");
         assert_eq!(&listed(&raw)[1..], builtin);
         assert_eq!(listed(&dng)[0], "embedded_matrix");
         assert_eq!(&listed(&dng)[1..], builtin);

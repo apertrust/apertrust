@@ -42,7 +42,7 @@ fn available(control: &str, image: &ImageContext) -> bool {
     let defaults = Exposure.defaults(image);
     let answer = Exposure.available(control, &defaults, image);
     let mut moved = defaults;
-    moved.set("camera_bias", ControlValue::Bool(false));
+    moved.set("undo_exposure_compensation", ControlValue::Bool(false));
     moved.set("exposure", ControlValue::Number(2.0));
     assert_eq!(
         Exposure.available(control, &moved, image),
@@ -127,12 +127,12 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
         page(),
         [
             "mode",
-            "camera_bias",
-            "compensate_hilite_pres",
+            "undo_exposure_compensation",
+            "undo_highlight_protection",
             "exposure",
-            "deflicker_percentile",
-            "deflicker_target_level",
-            "black_level",
+            "meter_at",
+            "place_at",
+            "black_level_correction",
         ]
     );
     // Every control has a row; the controls keep darktable's order.
@@ -168,8 +168,8 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
     assert_eq!(
         manual,
         [
-            "camera_bias",
-            "compensate_hilite_pres",
+            "undo_exposure_compensation",
+            "undo_highlight_protection",
             "exposure",
             "pick warnings of exposure",
         ]
@@ -317,18 +317,13 @@ fn its_mode_is_a_switch_and_it_has_no_auto() {
             row => row.controls().to_vec(),
         })
         .collect();
-    assert_eq!(
-        automatic,
-        [
-            "deflicker_percentile",
-            "deflicker_target_level",
-            COMPUTED_EXPOSURE
-        ]
-    );
+    assert_eq!(automatic, ["meter_at", "place_at", COMPUTED_EXPOSURE]);
     let black = DEFINITION
         .rows()
         .find_map(|row| match row {
-            Row::Slider(slider) if slider.control == "black_level" => Some(slider.decimals),
+            Row::Slider(slider) if slider.control == "black_level_correction" => {
+                Some(slider.decimals)
+            }
             _ => None,
         })
         .unwrap();
@@ -346,12 +341,12 @@ fn at_its_defaults_it_sets_nothing() {
     // Every control written at its default is still nothing to set.
     let defaults = [
         ("mode", ControlValue::Choice(0)),
-        ("camera_bias", ControlValue::Bool(true)),
-        ("compensate_hilite_pres", ControlValue::Bool(true)),
+        ("undo_exposure_compensation", ControlValue::Bool(true)),
+        ("undo_highlight_protection", ControlValue::Bool(true)),
         ("exposure", number(0.7)),
-        ("deflicker_percentile", number(50.0)),
-        ("deflicker_target_level", number(-4.0)),
-        ("black_level", number(0.0)),
+        ("meter_at", number(50.0)),
+        ("place_at", number(-4.0)),
+        ("black_level_correction", number(0.0)),
     ];
     assert!(bind(&defaults, &image).is_empty());
     // And each is the operation's default for a colour raw.
@@ -364,13 +359,13 @@ fn at_its_defaults_it_sets_nothing() {
 
 #[test]
 fn compensate_camera_exposure_is_off_by_default_only_for_an_image_that_is_not_a_raw() {
-    let flag = |image: &ImageContext| Exposure.defaults(image).flag("camera_bias");
+    let flag = |image: &ImageContext| Exposure.defaults(image).flag("undo_exposure_compensation");
     assert!(flag(&raw(0.0)));
     assert!(!flag(&ImageContext::full(8, 8)));
-    assert!(!available("camera_bias", &raw(0.0)));
-    assert!(available("camera_bias", &raw(-0.67)));
+    assert!(!available("undo_exposure_compensation", &raw(0.0)));
+    assert!(available("undo_exposure_compensation", &raw(-0.67)));
     assert!(available("exposure", &raw(0.0)));
-    assert!(available("black_level", &raw(0.0)));
+    assert!(available("black_level_correction", &raw(0.0)));
 }
 
 /// Its effective exposure is darktable's `commit_params` restated in f64: the exposure,
@@ -388,8 +383,8 @@ fn it_publishes_darktable_s_effective_exposure() {
                 for highlights in [false, true] {
                     for mode in [0, AUTOMATIC] {
                         let mut values = Exposure.defaults(&image);
-                        values.set("camera_bias", ControlValue::Bool(camera));
-                        values.set("compensate_hilite_pres", ControlValue::Bool(highlights));
+                        values.set("undo_exposure_compensation", ControlValue::Bool(camera));
+                        values.set("undo_highlight_protection", ControlValue::Bool(highlights));
                         values.set("exposure", number(0.45));
                         values.set("mode", ControlValue::Choice(mode));
                         let mut expected = 0.45f64;
@@ -432,25 +427,31 @@ fn highlight_preservation_mode_gives_back_what_the_camera_held_back() {
     // On on every photo, as darktable's first instance; it can act only where the
     // camera held exposure back, as darktable shows it only there.
     for image in [raw(0.0), preserving(0.0, 0.5), ImageContext::full(8, 8)] {
-        assert!(Exposure.defaults(&image).flag("compensate_hilite_pres"));
+        assert!(Exposure.defaults(&image).flag("undo_highlight_protection"));
     }
-    assert!(!available("compensate_hilite_pres", &raw(-0.67)));
-    assert!(!available("compensate_hilite_pres", &preserving(0.0, -0.5)));
+    assert!(!available("undo_highlight_protection", &raw(-0.67)));
     assert!(!available(
-        "compensate_hilite_pres",
+        "undo_highlight_protection",
+        &preserving(0.0, -0.5)
+    ));
+    assert!(!available(
+        "undo_highlight_protection",
         &ImageContext::full(8, 8)
     ));
-    assert!(available("compensate_hilite_pres", &preserving(0.0, 0.33)));
+    assert!(available(
+        "undo_highlight_protection",
+        &preserving(0.0, 0.33)
+    ));
     // Written only where set, as the operation's parameter.
     let image = preserving(-0.67, 0.5);
     assert_eq!(
         bind(
-            &[("compensate_hilite_pres", ControlValue::Bool(false))],
+            &[("undo_highlight_protection", ControlValue::Bool(false))],
             &image
         ),
         [Setting::new(
             EXPOSURE,
-            "compensate_hilite_pres",
+            "undo_highlight_protection",
             Value::Bool(false)
         )]
     );
@@ -471,8 +472,8 @@ fn highlight_preservation_mode_gives_back_what_the_camera_held_back() {
         );
         for (camera, highlights) in [(true, true), (true, false), (false, true)] {
             let set = [
-                ("camera_bias", ControlValue::Bool(camera)),
-                ("compensate_hilite_pres", ControlValue::Bool(highlights)),
+                ("undo_exposure_compensation", ControlValue::Bool(camera)),
+                ("undo_highlight_protection", ControlValue::Bool(highlights)),
             ];
             let expected = 0.7 - taken_off(&image, camera, highlights);
             assert!((effective(&set, &image) - expected).abs() < 1e-6);
@@ -498,24 +499,32 @@ fn label(control: &str, image: &ImageContext) -> Option<String> {
 
 #[test]
 fn compensate_camera_exposure_shows_only_with_a_bias_and_says_it_in_thirds() {
-    let shown = |image: &ImageContext| Exposure.visible("camera_bias", image);
+    let shown = |image: &ImageContext| Exposure.visible("undo_exposure_compensation", image);
     assert!(!shown(&raw(0.0)));
     assert!(!shown(&ImageContext::full(8, 8)));
     for (bias, written) in [(-2.0 / 3.0, "−⅔"), (-0.67, "−⅔"), (4.0 / 3.0, "+1⅓")] {
         let image = raw(bias);
         assert!(shown(&image), "{bias}");
-        assert_eq!(label("camera_bias", &image).as_deref(), Some(written));
+        assert_eq!(
+            label("undo_exposure_compensation", &image).as_deref(),
+            Some(written)
+        );
         // The value the operation takes off.
-        let value = Exposure.label_value("camera_bias", &image).unwrap();
+        let value = Exposure
+            .label_value("undo_exposure_compensation", &image)
+            .unwrap();
         assert_eq!(value.value, camera_bias(&image));
     }
     // Beyond what darktable trusts, the bias it takes off.
-    assert_eq!(label("camera_bias", &raw(-8.0)).as_deref(), Some("−5"));
+    assert_eq!(
+        label("undo_exposure_compensation", &raw(-8.0)).as_deref(),
+        Some("−5")
+    );
 }
 
 #[test]
 fn highlight_preservation_mode_shows_only_where_the_camera_held_back_and_says_how_much() {
-    let shown = |image: &ImageContext| Exposure.visible("compensate_hilite_pres", image);
+    let shown = |image: &ImageContext| Exposure.visible("undo_highlight_protection", image);
     for image in [
         raw(-0.67),
         preserving(0.0, 0.0),
@@ -528,7 +537,7 @@ fn highlight_preservation_mode_shows_only_where_the_camera_held_back_and_says_ho
         let image = preserving(-0.67, held);
         assert!(shown(&image), "{held}");
         assert_eq!(
-            label("compensate_hilite_pres", &image).as_deref(),
+            label("undo_highlight_protection", &image).as_deref(),
             Some(written)
         );
     }
@@ -537,7 +546,7 @@ fn highlight_preservation_mode_shows_only_where_the_camera_held_back_and_says_ho
         Row::When { is, rows, .. }
             if rows
                 .iter()
-                .any(|row| row.controls() == ["compensate_hilite_pres"]) =>
+                .any(|row| row.controls() == ["undo_highlight_protection"]) =>
         {
             Some(*is)
         }
@@ -550,7 +559,8 @@ fn highlight_preservation_mode_shows_only_where_the_camera_held_back_and_says_ho
 fn only_the_two_camera_rows_hide_or_carry_a_value() {
     let images = [raw(0.0), preserving(-0.67, 1.0), ImageContext::full(8, 8)];
     for control in DEFINITION.controls {
-        let camera = ["camera_bias", "compensate_hilite_pres"].contains(&control.id);
+        let camera =
+            ["undo_exposure_compensation", "undo_highlight_protection"].contains(&control.id);
         for image in &images {
             let shown = Exposure.visible(control.id, image);
             assert!(shown || camera, "{}", control.id);
@@ -566,7 +576,10 @@ fn only_the_two_camera_rows_hide_or_carry_a_value() {
     // Hidden or not, the controls keep their values and bindings: a bias of 0 binds
     // Undo exposure compensation off as it did.
     assert_eq!(
-        bind(&[("camera_bias", ControlValue::Bool(false))], &raw(0.0)),
+        bind(
+            &[("undo_exposure_compensation", ControlValue::Bool(false))],
+            &raw(0.0)
+        ),
         [Setting::new(
             EXPOSURE,
             "compensate_exposure_bias",
@@ -583,10 +596,10 @@ fn automatic_mode_its_percentile_and_target_level_set_the_operation() {
     let mode = Exposure.definition().control("mode").unwrap();
     assert!(mode.check(&ControlValue::Choice(1)).is_ok());
     for (control, value) in [
-        ("deflicker_percentile", number(0.0)),
-        ("deflicker_percentile", number(100.0)),
-        ("deflicker_target_level", number(-18.0)),
-        ("deflicker_target_level", number(18.0)),
+        ("meter_at", number(0.0)),
+        ("meter_at", number(100.0)),
+        ("place_at", number(-18.0)),
+        ("place_at", number(18.0)),
     ] {
         let control = DEFINITION.control(control).unwrap();
         assert_eq!(control.check(&value), Ok(()));
@@ -605,8 +618,8 @@ fn automatic_mode_its_percentile_and_target_level_set_the_operation() {
     let settings = bind(
         &[
             ("mode", ControlValue::Choice(1)),
-            ("deflicker_percentile", number(90.0)),
-            ("deflicker_target_level", number(-2.5)),
+            ("meter_at", number(90.0)),
+            ("place_at", number(-2.5)),
         ],
         &raw(-0.67),
     );
@@ -624,7 +637,10 @@ fn automatic_mode_its_percentile_and_target_level_set_the_operation() {
 fn automatic_mode_leaves_the_black_to_the_white_it_computes() {
     let image = raw(-0.67);
     let black = Base::new(OPERATIONS, &image).float(EXPOSURE, "black") + 0.01;
-    let level = [("exposure", number(8.0)), ("black_level", number(0.01))];
+    let level = [
+        ("exposure", number(8.0)),
+        ("black_level_correction", number(0.01)),
+    ];
     // Manual mode at +8 EV holds +0.01 below its white, 2^−8.67.
     let manual = bind(&level, &image);
     let white = rendered_white(8.0, -0.67);
@@ -671,9 +687,9 @@ fn the_computed_exposure_shows_in_automatic_mode_only() {
 /// None shows a factor; Percentile's "%" format gives none, its range above ±10.
 const DARKTABLE: [DarktableSlider; 5] = [
     DarktableSlider::new("exposure", (-18.0, 18.0), 3).soft(-3.0, 4.0),
-    DarktableSlider::new("deflicker_percentile", (0.0, 100.0), 2),
-    DarktableSlider::new("deflicker_target_level", (-18.0, 18.0), 2),
-    DarktableSlider::new("black_level", (-1.0, 1.0), 4).soft(-0.1, 0.1),
+    DarktableSlider::new("meter_at", (0.0, 100.0), 2),
+    DarktableSlider::new("place_at", (-18.0, 18.0), 2),
+    DarktableSlider::new("black_level_correction", (-1.0, 1.0), 4).soft(-0.1, 0.1),
     // Lightness, darktable's area exposure mapping's, `dt_bauhaus_slider_new_with_range`,
     // under Picker target here (decision 88).
     DarktableSlider::new("lightness", (0.0, 100.0), 1),
@@ -687,7 +703,7 @@ fn its_sliders_are_darktable_s() {
         crate::testing::slider_differences(&Exposure, &DEFINITION.defaults(), &DARKTABLE);
     assert!(differences.is_empty(), "{differences:#?}");
     // A tenth of Black level correction's step is darktable's finest, 0.0001.
-    let black = DEFINITION.control("black_level").unwrap();
+    let black = DEFINITION.control("black_level_correction").unwrap();
     let ControlKind::Number { step, .. } = black.kind else {
         unreachable!()
     };
@@ -709,7 +725,7 @@ fn its_picker_is_darktable_s() {
             kind: PickerKind::Area,
             denoise: false,
             output: false,
-            writes: &["exposure", "black_level"],
+            writes: &["exposure", "black_level_correction"],
             settings: &["picker_target", "lightness", "reference_lightness"],
         },
         // On the reference row, no slider's.
@@ -803,8 +819,8 @@ fn exposure_black_level_and_camera_bias_set_the_exposure_operation() {
     let settings = bind(
         &[
             ("exposure", number(1.0)),
-            ("black_level", number(0.01)),
-            ("camera_bias", ControlValue::Bool(false)),
+            ("black_level_correction", number(0.01)),
+            ("undo_exposure_compensation", ControlValue::Bool(false)),
         ],
         &image,
     );
@@ -820,7 +836,10 @@ fn exposure_black_level_and_camera_bias_set_the_exposure_operation() {
     // the bias compensated, 2^−8.67, so a black of +0.01 goes 0.01 below it.
     let white = rendered_white(8.0, -0.67);
     let settings = bind(
-        &[("exposure", number(8.0)), ("black_level", number(0.01))],
+        &[
+            ("exposure", number(8.0)),
+            ("black_level_correction", number(0.01)),
+        ],
         &image,
     );
     assert_eq!(
@@ -840,15 +859,15 @@ fn version_1_s_exposure_is_left_out_and_the_rest_kept() {
     let mut saved = ToolValues::new();
     saved.set("exposure", number(1.0));
     saved.set_mark("exposure", Some(crate::Mark::Kept));
-    saved.set("black_level", number(0.01));
-    saved.set("camera_bias", ControlValue::Bool(false));
+    saved.set("black_level_correction", number(0.01));
+    saved.set("undo_exposure_compensation", ControlValue::Bool(false));
     let migrated = Exposure.migrate(1, saved.clone());
     assert_eq!(migrated.get("exposure"), None);
     assert_eq!(migrated.mark("exposure"), None);
     assert_eq!(migrated.number(STOPS), Some(1.0));
     assert!(DEFINITION.control(STOPS).is_none());
-    assert_eq!(migrated.number("black_level"), Some(0.01));
-    assert_eq!(migrated.flag("camera_bias"), Some(false));
+    assert_eq!(migrated.number("black_level_correction"), Some(0.01));
+    assert_eq!(migrated.flag("undo_exposure_compensation"), Some(false));
     // Version 3's values are its own.
     assert_eq!(Exposure.migrate(3, saved.clone()), saved);
 }
@@ -860,8 +879,8 @@ fn before_version_3_highlight_preservation_mode_was_off() {
     saved.set("exposure", number(1.0));
     for from in [1, 2] {
         let migrated = Exposure.migrate(from, saved.clone());
-        assert_eq!(migrated.flag("compensate_hilite_pres"), Some(false));
-        assert_eq!(migrated.flag("camera_bias"), None);
+        assert_eq!(migrated.flag("undo_highlight_protection"), Some(false));
+        assert_eq!(migrated.flag("undo_exposure_compensation"), None);
     }
     assert_eq!(
         Exposure.migrate(2, saved.clone()).number("exposure"),
@@ -984,8 +1003,11 @@ fn its_pick_maps_the_area_to_the_target_lightness() {
         for rgb in [[0.18, 0.18, 0.18], [0.02, 0.05, 0.01], [0.7, 0.4, 0.9]] {
             for target in [18.0, 50.0, 72.5, 100.0] {
                 let set = [
-                    ("camera_bias", ControlValue::Bool(compensated)),
-                    ("compensate_hilite_pres", ControlValue::Bool(given_back)),
+                    (
+                        "undo_exposure_compensation",
+                        ControlValue::Bool(compensated),
+                    ),
+                    ("undo_highlight_protection", ControlValue::Bool(given_back)),
                 ];
                 let values = values(&image, &set);
                 let picked = pick(&image, rgb, &values, &toward(target));
@@ -1047,10 +1069,10 @@ fn its_pick_puts_a_black_at_or_above_the_new_white_darktable_s_margin_below_it()
     // A dark area: the white 2^−e is Y / Y_target, below a black of 0.5.
     let image = ImageContext::full(8, 8);
     let rgb = [0.001; 3];
-    let set = [("black_level", number(0.5))];
+    let set = [("black_level_correction", number(0.5))];
     let picked = pick(&image, rgb, &values(&image, &set), &toward(50.0));
     let white = luminance(&image, rgb) / y_of(50.0);
-    let level = picked.writes.number("black_level");
+    let level = picked.writes.number("black_level_correction");
     assert!(
         (f64::from(level) - (white - 0.01)).abs() < 1e-6,
         "{level} for {white}"
@@ -1060,12 +1082,12 @@ fn its_pick_puts_a_black_at_or_above_the_new_white_darktable_s_margin_below_it()
     let picked = pick(&image, rgb, &values(&image, &set), &toward(50.0));
     let white = 2f32.powf(-picked.writes.number("exposure"));
     assert_eq!(
-        picked.writes.number("black_level"),
+        picked.writes.number("black_level_correction"),
         white - 0.01 + 1.0 / 4096.0
     );
     // A black below the new white is left as it is.
     let picked = pick(&image, [0.5; 3], &values(&image, &set), &toward(50.0));
-    assert_eq!(picked.writes.get("black_level"), None);
+    assert_eq!(picked.writes.get("black_level_correction"), None);
 }
 
 #[test]
@@ -1111,7 +1133,7 @@ fn middle_grey_picks_exactly_what_lightness_at_50_picks() {
     ];
     for image in &images {
         for rgb in [[0.05; 3], [0.18; 3], [0.7, 0.4, 0.9], [0.001; 3]] {
-            for set in [&[][..], &[("black_level", number(0.5))][..]] {
+            for set in [&[][..], &[("black_level_correction", number(0.5))][..]] {
                 let values = values(image, set);
                 let lightness = pick(image, rgb, &values, &toward(50.0));
                 for held in [0.0, 50.0, 92.0] {
@@ -1194,7 +1216,10 @@ fn the_reference_picker_measures_the_area_s_lightness_and_writes_nothing() {
     ] {
         let set = [
             ("exposure", number(exposure)),
-            ("camera_bias", ControlValue::Bool(compensated)),
+            (
+                "undo_exposure_compensation",
+                ControlValue::Bool(compensated),
+            ),
         ];
         // Undo highlight protection is on, by default: what it gives back adds.
         let bias = if compensated {
@@ -1284,7 +1309,7 @@ fn a_pick_held_at_exposure_s_end_is_short() {
     // With a black held at or above the new white, the pick moves it too.
     let blacked = values_with_black(&image, 0.5);
     let moved = pick(&image, [1e-7; 3], &blacked, &toward(50.0));
-    assert!(moved.writes.get("black_level").is_some());
+    assert!(moved.writes.get("black_level_correction").is_some());
     assert!(moved.shown.warnings.short.unwrap().black);
     // Within the range, none.
     let within = pick(&image, [0.18; 3], &values, &toward(50.0));
@@ -1293,7 +1318,7 @@ fn a_pick_held_at_exposure_s_end_is_short() {
 
 /// Exposure's controls at `image`'s defaults with Black level correction at `level`.
 fn values_with_black(image: &ImageContext, level: f32) -> Controls {
-    values(image, &[("black_level", number(level))])
+    values(image, &[("black_level_correction", number(level))])
 }
 
 /// Clipped (decision 88): where any channel's maximum over the area reaches 0.99 × that

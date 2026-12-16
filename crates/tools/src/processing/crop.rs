@@ -67,14 +67,20 @@ pub const MODE: &str = "crop";
 pub const CROP: &str = "crop";
 
 /// The margins, each its slider's value: left, right, top and bottom, darktable's order.
-pub const MARGINS: [&str; 4] = ["cx", "cw", "cy", "ch"];
+pub const MARGINS: [&str; 4] = ["left", "right", "top", "bottom"];
 
-/// The aspect's terms, darktable's `ratio_d` and `ratio_n`.
-pub const RATIO_D: &str = "ratio_d";
-pub const RATIO_N: &str = "ratio_n";
+/// The aspect's terms, Aspect's first and second term: darktable's `ratio_d` and
+/// `ratio_n`, which are the operation's parameters.
+pub const RATIO_D: &str = "aspect_first_term";
+pub const RATIO_N: &str = "aspect_second_term";
+
+/// The operation's parameters the margins bind, as [`MARGINS`] are ordered, and the terms.
+const MARGIN_PARAMS: [&str; 4] = ["cx", "cw", "cy", "ch"];
+const RATIO_D_PARAM: &str = "ratio_d";
+const RATIO_N_PARAM: &str = "ratio_n";
 
 /// The Aspect row.
-pub const ASPECT: &str = "aspect";
+pub const ASPECT: &str = "aspect_ratio";
 
 /// The frame's way up, darktable's quad on the Aspect row.
 pub const FLIP: &str = "flip";
@@ -86,7 +92,8 @@ pub const HEIGHT: &str = "height";
 /// Show guides, a setting of the app.
 pub const SHOW_GUIDES: &str = "show_guides";
 
-/// The settings that keep the last aspect chosen, `tools.crop.ratio_d` and `_n`, no row
+/// The settings that keep the last aspect chosen, `tools.crop.aspect_first_term` and
+/// `aspect_second_term`, no row
 /// of the page: the app writes them as the Aspect row changes the aspect and reads them
 /// into a crop at −1:−1, as darktable's `gui_update` does.
 pub const REMEMBERED: [&str; 2] = [RATIO_D, RATIO_N];
@@ -110,25 +117,25 @@ pub const ASPECTS: [(&str, [i32; 2]); 22] = [
     ("freehand", [0, 0]),
     ("original_image", [1, 0]),
     ("square", [1, 1]),
-    ("print_10_8", [2445, 2032]),
+    ("ratio_6_5", [2445, 2032]),
     ("ratio_5_4", [5, 4]),
     ("ratio_14_11", [14, 11]),
-    ("ratio_45_35", [45, 35]),
-    ("letter", [110, 85]),
+    ("ratio_9_7", [45, 35]),
+    ("ratio_22_17", [110, 85]),
     ("ratio_4_3", [4, 3]),
     ("ratio_7_5", [7, 5]),
-    ("iso_216", [14_142_136, 10_000_000]),
+    ("ratio_sqrt2_1", [14_142_136, 10_000_000]),
     ("ratio_3_2", [3, 2]),
     ("ratio_16_10", [16, 10]),
-    ("golden_cut", [16_180_340, 10_000_000]),
+    ("ratio_phi_1", [16_180_340, 10_000_000]),
     ("ratio_16_9", [16, 9]),
-    ("widescreen", [185, 100]),
+    ("ratio_1_85_1", [185, 100]),
     ("ratio_2_1", [2, 1]),
-    ("cinemascope", [235, 100]),
-    ("ratio_21_9", [237, 100]),
-    ("anamorphic", [239, 100]),
-    ("xpan", [65, 24]),
-    ("panorama", [300, 100]),
+    ("ratio_2_35_1", [235, 100]),
+    ("ratio_2_37_1", [237, 100]),
+    ("ratio_2_39_1", [239, 100]),
+    ("ratio_65_24", [65, 24]),
+    ("ratio_3_1", [300, 100]),
 ];
 
 /// The original image's terms, [`ASPECTS`]' second: the last aspect's default and what the
@@ -259,7 +266,7 @@ static TURNS: [ActionRef; 4] = [
 
 const fn turn(action: &'static str) -> ActionRef {
     ActionRef {
-        tool: orientation::FLIP,
+        tool: orientation::ORIENTATION,
         action,
     }
 }
@@ -331,19 +338,19 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // (decision 126), as darktable's `_update_sliders_and_limit`.
     followed: &[
         Followed {
-            control: "cx",
+            control: "left",
             rewrite: Rewrite::Any,
         },
         Followed {
-            control: "cy",
+            control: "top",
             rewrite: Rewrite::Any,
         },
         Followed {
-            control: "cw",
+            control: "right",
             rewrite: Rewrite::Any,
         },
         Followed {
-            control: "ch",
+            control: "bottom",
             rewrite: Rewrite::Any,
         },
     ],
@@ -360,17 +367,17 @@ static OWNS: [Owned; 6] = [
     Owned::new(CROP, "cy"),
     Owned::new(CROP, "cw"),
     Owned::new(CROP, "ch"),
-    Owned::new(CROP, RATIO_N),
-    Owned::new(CROP, RATIO_D),
+    Owned::new(CROP, RATIO_N_PARAM),
+    Owned::new(CROP, RATIO_D_PARAM),
 ];
 
 /// The margin across the frame from `margin`.
 fn opposite(margin: &str) -> Option<&'static str> {
     Some(match margin {
-        "cx" => "cw",
-        "cw" => "cx",
-        "cy" => "ch",
-        "ch" => "cy",
+        "left" => "right",
+        "right" => "left",
+        "top" => "bottom",
+        "bottom" => "top",
         _ => return None,
     })
 }
@@ -531,14 +538,17 @@ impl ProcessingTool for Crop {
         }
         let [left, top, right, bottom] = edges(&shown);
         let mut settings = Vec::new();
-        for (margin, edge) in [("cx", left), ("cw", right), ("cy", top), ("ch", bottom)] {
+        let margins = [(MARGINS[0], left), (MARGINS[1], right), (MARGINS[2], top)]
+            .into_iter()
+            .chain([(MARGINS[3], bottom)]);
+        for ((margin, edge), param) in margins.zip(MARGIN_PARAMS) {
             if values.get(margin).is_some() {
-                settings.push(Setting::new(CROP, margin, Value::Float(edge)));
+                settings.push(Setting::new(CROP, param, Value::Float(edge)));
             }
         }
-        for term in [RATIO_N, RATIO_D] {
+        for (term, param) in [(RATIO_N, RATIO_N_PARAM), (RATIO_D, RATIO_D_PARAM)] {
             if let Some(value) = values.number(term) {
-                settings.push(Setting::new(CROP, term, Value::Int(value as i64)));
+                settings.push(Setting::new(CROP, param, Value::Int(value as i64)));
             }
         }
         settings
@@ -765,7 +775,7 @@ impl ProcessingTool for Crop {
         values: &Controls,
         _: &ImageContext,
     ) -> Option<Controls> {
-        if tool != orientation::FLIP {
+        if tool != orientation::ORIENTATION {
             return None;
         }
         let margins = MARGINS.map(|margin| values.number(margin));
@@ -832,10 +842,10 @@ impl ProcessingTool for Crop {
     /// Nothing where no aspect holds the frame.
     fn follow(&self, control: &str, values: &Controls, image: &ImageContext) -> Controls {
         let grab = match control {
-            "cx" => FrameGrab::LEFT,
-            "cw" => FrameGrab::RIGHT,
-            "cy" => FrameGrab::TOP,
-            "ch" => FrameGrab::BOTTOM,
+            "left" => FrameGrab::LEFT,
+            "right" => FrameGrab::RIGHT,
+            "top" => FrameGrab::TOP,
+            "bottom" => FrameGrab::BOTTOM,
             RATIO_D | RATIO_N => FrameGrab::HORIZONTAL,
             _ => return Controls::new(),
         };

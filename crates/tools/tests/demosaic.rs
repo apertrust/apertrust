@@ -45,7 +45,7 @@ use common::{Bench, exact, small_raw};
 use corpus::{CORPUS_VIEWPORT, NINETY_D, corpus_bench, each_corpus_raw, export_bench};
 
 const DEMOSAIC: &str = "demosaic";
-const METHOD: &str = "demosaicing_method";
+const METHOD: &str = "method";
 
 /// The Fujifilm X-T5, an X-Trans raw.
 const X_T5: &str = "Fujifilm/X-T5/DSCF0021.RAF";
@@ -128,9 +128,18 @@ fn methods(image: &ImageContext) -> (&'static str, &'static str) {
         .and_then(|camera| camera.cfa.as_ref())
         .is_some_and(|cfa| cfa.width == 6);
     if x_trans {
-        ("markesteijn", "rcd")
+        ("markesteijn_1_pass", "rcd")
     } else {
-        ("rcd", "markesteijn")
+        ("rcd", "markesteijn_1_pass")
+    }
+}
+
+/// The operation's choice of a ported method, darktable's name.
+fn operation_choice(method: &str) -> &'static str {
+    match method {
+        "rcd" => "rcd",
+        "markesteijn_1_pass" => "markesteijn",
+        other => panic!("{other} is no ported method"),
     }
 }
 
@@ -209,7 +218,7 @@ fn d0_on_the_corpus() {
 /// the small Bayer raw's for an X-Trans one.
 fn other_photo(image: &ImageContext) -> ImageContext {
     match methods(image).0 {
-        "markesteijn" => small_raw(-0.67).1,
+        "markesteijn_1_pass" => small_raw(-0.67).1,
         _ => small_x_trans().1,
     }
 }
@@ -241,10 +250,10 @@ fn d1_holds(bench: &mut Bench) {
         .unwrap();
     let written = apertrust_operations::demosaic::METHODS
         .iter()
-        .position(|m| m.0 == other)
+        .position(|m| m.0 == operation_choice(other))
         .unwrap();
     assert_eq!(
-        demosaic.params.get(METHOD),
+        demosaic.params.get("demosaicing_method"),
         Some(Value::Choice(written as u32))
     );
     // `exact` holds the plan's operations and cache keys, as well as the pixels.
@@ -301,7 +310,7 @@ fn d2_it_is_never_offered_on_a_layer() {
 /// 1-pass for an X-Trans sensor, RCD for a Bayer one.
 fn darktable_default(image: &ImageContext) -> u32 {
     match methods(image).0 {
-        "markesteijn" => 1025,
+        "markesteijn_1_pass" => 1025,
         _ => 5,
     }
 }
@@ -321,7 +330,7 @@ fn rendered_method(edit: &Edit, image: &ImageContext) -> u32 {
         .schema()
         .resolve_over(&demosaic.operation.defaults(image), &demosaic.params)
         .unwrap();
-    apertrust_operations::demosaic::METHODS[params.choice(METHOD) as usize].1
+    apertrust_operations::demosaic::METHODS[params.choice("demosaicing_method") as usize].1
 }
 
 /// D3: the tool's defaults are darktable's `reload_defaults` for the photo, RCD or
@@ -373,28 +382,28 @@ fn d3_on_the_corpus() {
 fn d4_what_is_not_ported_is_refused() {
     let (_, image) = small_x_trans();
     let mut edit = Edit::default();
-    edit.set_control(&Demosaic, METHOD, method("markesteijn"), &image)
+    edit.set_control(&Demosaic, METHOD, method("markesteijn_1_pass"), &image)
         .unwrap();
     let before = edit.clone();
     let mut tries: Vec<(&str, ControlValue)> = METHODS
         .iter()
-        .filter(|&&m| m != "rcd" && m != "markesteijn")
+        .filter(|&&m| m != "rcd" && m != "markesteijn_1_pass")
         .map(|&m| (METHOD, method(m)))
         .collect();
-    tries.extend((1..6).map(|i| ("color_smoothing", ControlValue::Choice(i))));
-    tries.extend((1..4).map(|i| ("green_eq", ControlValue::Choice(i))));
+    tries.extend((1..6).map(|i| ("colour_smoothing", ControlValue::Choice(i))));
+    tries.extend((1..4).map(|i| ("match_greens", ControlValue::Choice(i))));
     tries.extend([
         ("lmmse_refine", ControlValue::Choice(0)),
-        ("cs_enabled", ControlValue::Bool(true)),
+        ("capture_sharpen", ControlValue::Bool(true)),
     ]);
     for (control, (low, high)) in [
-        ("dual_thrs", (0.0, 1.0)),
-        ("median_thrs", (0.3, 1.0)),
-        ("cs_iter", (1.0, 25.0)),
-        ("cs_radius", (0.5, 1.5)),
-        ("cs_thrs", (0.0, 1.0)),
-        ("cs_boost", (0.5, 1.5)),
-        ("cs_center", (50.0, 100.0)),
+        ("dual_threshold", (0.0, 1.0)),
+        ("edge_threshold", (0.3, 1.0)),
+        ("iterations", (1.0, 25.0)),
+        ("radius", (0.5, 1.5)),
+        ("contrast_sensitivity", (0.0, 1.0)),
+        ("corner_boost", (0.5, 1.5)),
+        ("sharp_centre", (50.0, 100.0)),
     ] {
         tries.push((control, ControlValue::Number(low)));
         tries.push((control, ControlValue::Number(high)));

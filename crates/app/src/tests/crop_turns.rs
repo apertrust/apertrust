@@ -20,7 +20,7 @@
 //! writes Orientation alone; Orientation's reset moves no margin.
 
 use apertrust_tools::processing::crop::{CROP, Crop};
-use apertrust_tools::processing::orientation::{FLIP, Orientation};
+use apertrust_tools::processing::orientation::{ORIENTATION, Orientation};
 use apertrust_tools::{Controls, ProcessingTool, PublishedValues};
 
 use super::*;
@@ -41,7 +41,7 @@ fn turning_bench(set: &[(&str, f32)], on: bool) -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Nix);
     let bench = harness.state_mut();
     bench.shell.choose_tab(GEOMETRY);
-    bench.shell.set_section_open(FLIP, true);
+    bench.shell.set_section_open(ORIENTATION, true);
     bench.open_folder_at("/photos", &["a.ARW"]);
     harness.run();
     harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
@@ -51,7 +51,10 @@ fn turning_bench(set: &[(&str, f32)], on: bool) -> Harness<'static, Bench> {
     (crop.enabled, crop.off) = (on, !on);
     values.tools[at.expect("Crop among the tools")] = crop;
     // Orientation's buttons run on a live photo, as the session reports them.
-    let orientation = values.tools.iter_mut().find(|tool| tool.tool == FLIP);
+    let orientation = values
+        .tools
+        .iter_mut()
+        .find(|tool| tool.tool == ORIENTATION);
     for action in &mut orientation.expect("Orientation among the tools").actions {
         action.available = true;
     }
@@ -81,7 +84,7 @@ fn set_together(tool: &str, writes: &Controls) -> Command {
 /// Orientation's writes for `action` on the values the bench shows.
 fn turn(harness: &Harness<'static, Bench>, action: &str) -> Controls {
     let image = harness.state().mirror.photo.image();
-    let values = shown(harness, FLIP);
+    let values = shown(harness, ORIENTATION);
     (Orientation.action(action, &values, &PublishedValues::new(), &image)).unwrap()
 }
 
@@ -97,7 +100,7 @@ fn rotating_with_a_crop_on_turns_the_frame_in_the_same_change() {
     let crop_before = shown(&harness, CROP);
     let image = harness.state().mirror.photo.image();
     let margins = Crop
-        .after_action(FLIP, "rotate_cw", &crop_before, &image)
+        .after_action(ORIENTATION, "rotate_cw", &crop_before, &image)
         .unwrap();
     harness.get_by_label("Rotate 90° clockwise").click();
     harness.run();
@@ -105,7 +108,7 @@ fn rotating_with_a_crop_on_turns_the_frame_in_the_same_change() {
         source: StepSource::You,
         note: None,
         commands: vec![
-            set_together(FLIP, &orientation),
+            set_together(ORIENTATION, &orientation),
             set_together(CROP, &margins),
         ],
     };
@@ -136,7 +139,7 @@ fn a_turn_with_crop_at_unset_terms_keeps_orientation_first() {
             other => panic!("{other:?}"),
         })
         .collect();
-    assert_eq!(tools.first(), Some(&FLIP), "{commands:?}");
+    assert_eq!(tools.first(), Some(&ORIENTATION), "{commands:?}");
     assert!(tools[1..].iter().all(|tool| *tool == CROP), "{commands:?}");
 }
 
@@ -150,7 +153,7 @@ fn with_crop_off_a_turn_writes_orientation_alone() {
     harness.run();
     assert_eq!(
         harness.state_mut().take_commands(),
-        [set_together(FLIP, &orientation)]
+        [set_together(ORIENTATION, &orientation)]
     );
     let after = shown(&harness, CROP);
     let kept = ["cx", "cw", "cy", "ch"].map(|margin| after.number(margin));
@@ -167,7 +170,7 @@ fn orientation_s_reset_moves_no_margin() {
     harness.key_press(Key::Delete);
     harness.run();
     let reset = Command::ResetControl {
-        tool: FLIP.to_owned(),
+        tool: ORIENTATION.to_owned(),
         control: "orientation".to_owned(),
     };
     assert_eq!(harness.state_mut().take_commands(), [reset]);

@@ -1378,7 +1378,7 @@ fn a_tool_follows_no_action_of_its_own() {
         .check()
     };
     const OTHER: ActionRef = ActionRef {
-        tool: "flip",
+        tool: "orientation",
         action: "rotate_cw",
     };
     const OWN: ActionRef = ActionRef {

@@ -98,14 +98,14 @@ pub(super) fn oriented(
     through: u64,
     image: &apertrust_plugin::ImageContext,
 ) -> Values {
-    use apertrust_tools::processing::orientation::{FLIP, ORIENTATION, SWAP_XY, shown_bits};
+    use apertrust_tools::processing::orientation::{ORIENTATION, SWAP_XY, TRANSFORM, shown_bits};
     let mut values = photo_values(0.0, through);
     let flip = (values.tools.iter_mut())
-        .find(|state| state.tool == FLIP)
+        .find(|state| state.tool == ORIENTATION)
         .expect("Orientation");
     flip.hidden = hidden;
     for control in flip.controls.iter_mut() {
-        if control.control == ORIENTATION {
+        if control.control == TRANSFORM {
             control.value = ControlValue::Choice(choice);
         }
     }
