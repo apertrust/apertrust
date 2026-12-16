@@ -30,6 +30,7 @@ pub mod grain;
 pub mod haze_removal;
 pub mod highlight_reconstruction;
 pub mod input_colour_profile;
+pub mod levels;
 pub mod orientation;
 pub mod output_colour_profile;
 pub mod primaries;

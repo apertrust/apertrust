@@ -16,13 +16,12 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! RGB levels, ported from darktable (`src/iop/rgblevels.c`): black, grey and
-//! white points, linked or per channel, with every way of preserving colours. The Tone
-//! curve tool's black and white point handles (decision 2). See
+//! white points, linked or per channel, with every way of preserving colours. See
 //! `docs/ports/rgblevels.md`.
 //!
 //! It is in `OPERATIONS` with `default_enabled` off: an unedited photo does not run
 //! it, and the session plans it only while a tool's binding sets one of its
-//! parameters, none yet: RGB levels' tool is planned (decision 28).
+//! parameters (decision 28): Levels', as up to two instances (decision 150).
 
 mod setup;
 
@@ -30,7 +29,7 @@ pub use apertrust_color::RgbNorm;
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
     Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot as PipelineSlot, Stage,
+    ParamValues, Provenance, Schema, Slot as PipelineSlot, Stage, Value,
 };
 pub use setup::*;
 
@@ -134,6 +133,26 @@ pub fn settings(params: &ParamValues) -> Settings {
     }
 }
 
+/// The parameter values for these settings: the inverse of [`settings`]. They still
+/// need checking against the schema ([`Schema::resolve`]).
+pub fn values(settings: &Settings) -> ParamValues {
+    let mut values = ParamValues::new();
+    values.set(
+        "autoscale",
+        Value::Choice(settings.mode.to_darktable() as u32),
+    );
+    values.set(
+        "preserve_colors",
+        Value::Choice(settings.preserve_colors.to_darktable() as u32),
+    );
+    for (c, levels) in settings.levels.iter().enumerate() {
+        values.set(&format!("levels_{c}_black"), Value::Float(levels.black));
+        values.set(&format!("levels_{c}_grey"), Value::Float(levels.grey));
+        values.set(&format!("levels_{c}_white"), Value::Float(levels.white));
+    }
+    values
+}
+
 impl Operation for RgbLevels {
     fn manifest(&self) -> &'static Manifest {
         &MANIFEST
@@ -166,7 +185,6 @@ impl Operation for RgbLevels {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use apertrust_plugin::Value;
 
     #[test]
     fn schema_defaults_are_darktables() {
@@ -189,6 +207,35 @@ mod tests {
             values.set(param.name, moved);
             let changed = settings(&SCHEMA.resolve(&values).unwrap());
             assert_ne!(changed, base, "{} reaches no field", param.name);
+        }
+    }
+
+    #[test]
+    fn values_are_the_settings_inverse() {
+        let moved = Settings {
+            mode: Mode::Independent,
+            preserve_colors: RgbNorm::Power,
+            levels: [
+                Levels {
+                    black: 0.1,
+                    grey: 0.4,
+                    white: 0.9,
+                },
+                Levels {
+                    black: 0.05,
+                    grey: 0.55,
+                    white: 1.0,
+                },
+                Levels {
+                    black: 0.0,
+                    grey: 0.45,
+                    white: 0.8,
+                },
+            ],
+        };
+        for settings_ in [Settings::default(), moved] {
+            let params = SCHEMA.resolve(&values(&settings_)).unwrap();
+            assert_eq!(settings(&params), settings_);
         }
     }
 

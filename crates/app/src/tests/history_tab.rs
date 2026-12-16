@@ -636,9 +636,9 @@ fn a_tool_a_history_line_opens_is_shown_in_its_tab_open() {
     assert!(shell.section_open(&apertrust_tools::processing::grain::Grain.definition().tool));
     assert!(shell.revealing());
     shell.workspace.reveal = None;
-    // An operation no tool owns yet, rgblevels, standing for a line of unowned
+    // An operation no tool owns yet, bilat, standing for a line of unowned
     // parameters: a state made for the test.
-    shell.reveal("rgblevels", &egui::Context::default());
+    shell.reveal("bilat", &egui::Context::default());
     assert_eq!(shell.workspace.panel_tab, 4);
     assert_eq!(shell.workspace.reveal, None);
     assert!(!shell.revealing());

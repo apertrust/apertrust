@@ -220,6 +220,27 @@ tool-curves-control-preserve_colours-label = Preserve colors
 tool-curves-control-preserve_colours-full = Preserve colors in the Luma curve
 tool-curves-control-preserve_colours-promise = What the Luma curve acts on in each pixel, scaling its three channels alike so its color stays.
 
+## Levels
+
+tool-levels-description = Sets where black, middle gray and white fall, stretching the photo’s tones or shifting its mid-tones, on luminance or on each color channel. Reach for it to bring a flat photo to life or to correct a color cast.
+tool-levels-control-luma_black-promise = The tone that becomes black; anything darker turns black too. Keeps colors (darktable: black).
+tool-levels-control-luma_grey-label = Gray
+tool-levels-control-luma_grey-full = Luma gray
+tool-levels-control-luma_grey-promise = The tone that becomes middle gray: lower brightens the mid-tones, higher darkens them (darktable: gray).
+tool-levels-control-luma_white-promise = The tone that becomes white. Keeps colors (darktable: white).
+tool-levels-control-red_grey-label = Gray
+tool-levels-control-red_grey-full = Red gray
+tool-levels-control-red_grey-promise = The red that becomes middle gray’s: lower brightens the red in the mid-tones, higher darkens it (darktable: gray).
+tool-levels-control-green_grey-label = Gray
+tool-levels-control-green_grey-full = Green gray
+tool-levels-control-green_grey-promise = The green that becomes middle gray’s: lower brightens the green in the mid-tones, higher darkens it (darktable: gray).
+tool-levels-control-blue_grey-label = Gray
+tool-levels-control-blue_grey-full = Blue gray
+tool-levels-control-blue_grey-promise = The blue that becomes middle gray’s: lower brightens the blue in the mid-tones, higher darkens it (darktable: gray).
+tool-levels-control-preserve_colours-label = Preserve colors
+tool-levels-control-preserve_colours-full = Preserve colors in the Luma levels
+tool-levels-control-preserve_colours-promise = What the Luma levels act on in each pixel, scaling its three channels alike so its color stays (darktable: preserve colors).
+
 ## Grain
 
 tool-grain-control-mid_tones_bias-promise = Amount of mid-tones bias from the photographic paper response modeling. The greater the bias, the more pronounced the fall-off of the grain in shadows and highlights.

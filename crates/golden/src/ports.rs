@@ -77,8 +77,8 @@ use hazeremoval::hazeremoval_settings;
 use primaries::{PRIMARIES_GRADIENT, primaries_inputs, primaries_settings};
 use rgbcurve::{rgbcurve_gradient, rgbcurve_inputs, rgbcurve_instances, rgbcurve_prepare};
 use rgblevels::{
-    rgblevels_gradient, rgblevels_in_range, rgblevels_inputs, rgblevels_perturbed,
-    rgblevels_prepare,
+    rgblevels_gradient, rgblevels_in_range, rgblevels_inputs, rgblevels_instances,
+    rgblevels_perturbed, rgblevels_prepare,
 };
 use sigmoid::{sigmoid_gradient, sigmoid_inputs, sigmoid_prepare};
 use soften::{SOFTEN_GRADIENT, soften_settings};
@@ -155,11 +155,12 @@ pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
 
 /// The schema values of each instance of a case whose sidecar holds several instances of
 /// its module (decision 140), in their numbers' order, which the harness plans as the
-/// engine does, one after another at the operation's slot: rgb curve's two. `None` for
-/// every other case.
+/// engine does, one after another at the operation's slot: rgb curve's and rgb levels'.
+/// `None` for every other case.
 pub fn plan_instances(case: &Case) -> Result<Option<Vec<ParamValues>>> {
     match case.operation {
         "rgbcurve" => rgbcurve_instances(case),
+        "rgblevels" => rgblevels_instances(case),
         _ => Ok(None),
     }
 }
