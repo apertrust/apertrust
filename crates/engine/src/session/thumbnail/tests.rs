@@ -233,6 +233,17 @@ fn serve_raw(
     photo: &str,
     raw: RawThumbnails,
 ) -> Vec<LibraryEvent> {
+    serve_on(cached, folder, photo, raw, Method::Agx)
+}
+
+/// [`serve_raw`] under the Default tone mapper `tone_mapper`.
+fn serve_on(
+    cached: Cached<'_>,
+    folder: &Path,
+    photo: &str,
+    raw: RawThumbnails,
+    tone_mapper: Method,
+) -> Vec<LibraryEvent> {
     let events = Mutex::new(Vec::new());
     let tell = |event| events.lock().unwrap().push(event);
     let asked = Asked {
@@ -241,6 +252,7 @@ fn serve_raw(
         photo,
         size: 256,
         raw,
+        tone_mapper,
         embedded_only: false,
     };
     serve(cached, &asked, &tell, &|| false, read, facts);
@@ -404,6 +416,7 @@ fn the_picture_is_sent_before_it_is_written() {
         photo: "A.ARW",
         size: 256,
         raw: RawThumbnails::Never,
+        tone_mapper: Method::Agx,
         embedded_only: false,
     };
     let tally = Tally::new(256);
@@ -425,6 +438,7 @@ fn a_cancel_after_the_read_writes_nothing() {
         photo: "A.ARW",
         size: 256,
         raw: RawThumbnails::Never,
+        tone_mapper: Method::Agx,
         embedded_only: false,
     };
     let tally = Tally::new(256);
@@ -740,6 +754,7 @@ fn a_slow_embedded_read_does_not_downgrade_a_render_that_arrived() {
             photo: "A.ARW",
             size: 256,
             raw: RawThumbnails::Never,
+            tone_mapper: Method::Agx,
             embedded_only: false,
         },
         &|event| events.lock().unwrap().push(event),
@@ -809,7 +824,7 @@ fn a_render_that_records_its_facts_is_shown_with_no_read_of_the_raw() {
         phase_one: false,
     };
     let stamp = library::raw_stamp(&path).unwrap();
-    let version = library::unaltered_version(&recorded, &stamp, library::Origin::Rule);
+    let version = library::unaltered_version(&recorded, &stamp, library::Origin::Rule, "agx");
     let jpeg = encode(&gradient_of(32, 24)).unwrap();
     bench
         .cache
@@ -956,11 +971,12 @@ fn an_unedited_copy_of_an_edited_raw_never_shows_its_render() {
 }
 
 /// Writes a picture of 32 by 24 as the render of `photo` with no edit at 256, recording the
-/// facts `facts` gives and the raw's stamp, made by `origin`: its version, and its slot.
+/// facts `facts` gives and the raw's stamp, made by `origin` on AgX: its version, and its
+/// slot.
 fn unaltered(bench: &Bench, photo: &str, origin: Origin) -> (Vec<u8>, Vec<u8>) {
     let path = bench.folder.join(photo);
     let stamp = library::raw_stamp(&path).unwrap();
-    let version = library::unaltered_version(&facts(&path), &stamp, origin);
+    let version = library::unaltered_version(&facts(&path), &stamp, origin, "agx");
     let jpeg = encode(&gradient_of(32, 24)).unwrap();
     let slot = identity(&bench.folder, photo).slot(256);
     bench
@@ -1019,4 +1035,62 @@ fn an_opened_render_is_sent_whatever_the_setting_until_its_raw_is_replaced() {
     assert_eq!(serve(RawThumbnails::Never), (64, 48));
     let (kept, _) = bench.cache.read_any(THUMBNAILS, &slot).unwrap().unwrap();
     assert!(kept.starts_with(library::EMBEDDED), "{kept:?}");
+}
+
+/// A render of a photo with no edit made from the live photo on AgX is sent while the
+/// Default tone mapper is AgX; on Sigmoid it is as one of another raw: under never, the
+/// embedded picture is sent and written over it.
+#[test]
+fn an_opened_render_on_another_method_than_the_default_tone_mapper_s_is_replaced() {
+    let bench = Bench::new("opened-method", &["x.ARW"], Limit::Bytes(1 << 30));
+    let (version, slot) = unaltered(&bench, "x.ARW", Origin::Opened);
+    let serve = |tone_mapper| {
+        let tally = Tally::new(256);
+        let cached = bench.cached(&tally);
+        let events = serve_on(
+            cached,
+            &bench.folder,
+            "x.ARW",
+            RawThumbnails::Never,
+            tone_mapper,
+        );
+        let image = picture(&events).unwrap();
+        (image.width, image.height)
+    };
+    assert_eq!(serve(Method::Agx), (32, 24));
+    let (kept, _) = bench.cache.read_any(THUMBNAILS, &slot).unwrap().unwrap();
+    assert_eq!(kept, version);
+    assert_eq!(serve(Method::Sigmoid), (64, 48));
+    let (kept, _) = bench.cache.read_any(THUMBNAILS, &slot).unwrap().unwrap();
+    assert!(kept.starts_with(library::EMBEDDED), "{kept:?}");
+}
+
+/// A render of a photo with no edit written before renders recorded their method, the
+/// stamp last, counts as AgX's: sent on AgX, replaced on Sigmoid.
+#[test]
+fn an_opened_render_recording_no_method_counts_as_agx_s() {
+    for (tone_mapper, sent) in [(Method::Agx, (32, 24)), (Method::Sigmoid, (64, 48))] {
+        let name = format!("opened-no-method-{tone_mapper:?}");
+        let bench = Bench::new(&name, &["x.ARW"], Limit::Bytes(1 << 30));
+        let path = bench.folder.join("x.ARW");
+        let stamp = library::raw_stamp(&path).unwrap();
+        let earlier = library::unaltered_version(&facts(&path), &stamp, Origin::Opened, "");
+        assert!(earlier.ends_with(&stamp));
+        let jpeg = encode(&gradient_of(32, 24)).unwrap();
+        let slot = identity(&bench.folder, "x.ARW").slot(256);
+        (bench.cache)
+            .write(THUMBNAILS, &slot, &earlier, &jpeg)
+            .unwrap();
+        let tally = Tally::new(256);
+        let cached = bench.cached(&tally);
+        let events = serve_on(
+            cached,
+            &bench.folder,
+            "x.ARW",
+            RawThumbnails::Never,
+            tone_mapper,
+        );
+        let image = picture(&events).unwrap();
+        assert_eq!((image.width, image.height), sent, "{tone_mapper:?}");
+    }
 }

@@ -258,7 +258,8 @@ pub fn rendered_matches(version: &[u8], edit_hash: &[u8; 32]) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
     /// Made from the live photo: shown at every size, whatever `library.raw_thumbnails_from`
-    /// says, while the raw is the one it records.
+    /// says, while the raw is the one it records and the Default tone mapper the method it
+    /// was rendered on.
     Opened,
     /// Made because darktable's rule shows a render there: shown only where the rule
     /// shows one.
@@ -279,10 +280,16 @@ impl Origin {
 /// read of it decides with no look at the raw: 1 or 0 for an embedded picture, its stored
 /// width and height, the raw's width and height, each a little-endian `u32`, 1 or 0 for
 /// Phase One; then where it came from, `origin`, 1 for [`Origin::Opened`] or 0 for
-/// [`Origin::Rule`]; then the raw's [`RawStamp`] as they were read. A render whose facts
-/// could not be read is [`rendered_version`] of [`UNALTERED`] alone, so a later read looks
-/// again.
-pub fn unaltered_version(facts: &RawFacts, stamp: &RawStamp, origin: Origin) -> Vec<u8> {
+/// [`Origin::Rule`]; then the raw's [`RawStamp`] as they were read; then the id of the
+/// Dynamic range `method` it was rendered on, the Default tone mapper's (decision 142). A
+/// render whose facts could not be read is [`rendered_version`] of [`UNALTERED`] alone, so
+/// a later read looks again.
+pub fn unaltered_version(
+    facts: &RawFacts,
+    stamp: &RawStamp,
+    origin: Origin,
+    method: &str,
+) -> Vec<u8> {
     let mut version = rendered_version(&UNALTERED);
     let (width, height) = facts.embedded.unwrap_or((0, 0));
     version.push(u8::from(facts.embedded.is_some()));
@@ -292,27 +299,39 @@ pub fn unaltered_version(facts: &RawFacts, stamp: &RawStamp, origin: Origin) -> 
     version.push(u8::from(facts.phase_one));
     version.push(origin.byte());
     version.extend_from_slice(stamp);
+    version.extend_from_slice(method.as_bytes());
     version
 }
 
+/// The Dynamic range method a render of a photo with no edit counts as rendered on where its
+/// version records none, AgX's id: the method of every one written before renders recorded
+/// theirs.
+const UNRECORDED_METHOD: &[u8] = b"agx";
+
 /// The facts a rendered thumbnail of a photo with no edit records and where it came from,
-/// at the current render version and of the raw at `stamp` ([`unaltered_version`]); `None`
-/// for any other version, one of a raw since replaced or one that records none. A version
-/// written before renders recorded their origin, with no byte for it, is
-/// [`Origin::Rule`]'s.
-pub fn unaltered_facts(version: &[u8], stamp: &RawStamp) -> Option<(RawFacts, Origin)> {
+/// at the current render version, of the raw at `stamp` and rendered on the Dynamic range
+/// method `method` ([`unaltered_version`]); `None` for any other version, one of a raw since
+/// replaced, one rendered on another method or one that records none. A version written
+/// before renders recorded their origin, with no byte for it, is [`Origin::Rule`]'s; one
+/// written before they recorded their method, with nothing after the stamp, AgX's.
+pub fn unaltered_facts(
+    version: &[u8],
+    stamp: &RawStamp,
+    method: &str,
+) -> Option<(RawFacts, Origin)> {
     let recorded = version.strip_prefix(rendered_version(&UNALTERED).as_slice())?;
     let (facts, recorded) = recorded.split_at_checked(18)?;
     let (origin, recorded) = match recorded.len() {
         24 => (Origin::Rule, recorded),
-        25 => match recorded.split_first()? {
+        _ => match recorded.split_first()? {
             (0, rest) => (Origin::Rule, rest),
             (1, rest) => (Origin::Opened, rest),
             _ => return None,
         },
-        _ => return None,
     };
-    if recorded != stamp {
+    let (recorded, on) = recorded.split_at_checked(24)?;
+    let on = if on.is_empty() { UNRECORDED_METHOD } else { on };
+    if recorded != stamp || on != method.as_bytes() {
         return None;
     }
     let [present, rest @ .., phase_one] = facts else {

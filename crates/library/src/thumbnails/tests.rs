@@ -282,30 +282,33 @@ fn an_unaltered_render_records_the_raws_facts() {
             phase_one: true,
         },
     ] {
-        let version = unaltered_version(&facts, &stamp, Origin::Rule);
+        let version = unaltered_version(&facts, &stamp, Origin::Rule, "agx");
         assert!(rendered_unaltered(&version));
         assert!(!rendered_matches(&version, &UNALTERED));
         assert_eq!(
-            unaltered_facts(&version, &stamp),
+            unaltered_facts(&version, &stamp, "agx"),
             Some((facts, Origin::Rule))
         );
         let mut replaced = stamp;
         replaced[0] ^= 1;
-        assert_eq!(unaltered_facts(&version, &replaced), None);
+        assert_eq!(unaltered_facts(&version, &replaced, "agx"), None);
     }
     let plain = rendered_version(&UNALTERED);
-    assert_eq!(unaltered_facts(&plain, &stamp), None);
+    assert_eq!(unaltered_facts(&plain, &stamp, "agx"), None);
     assert!(!rendered_matches(&plain, &UNALTERED));
     let hash = crate::index::hash(b"saved sidecar bytes");
-    assert_eq!(unaltered_facts(&rendered_version(&hash), &stamp), None);
+    assert_eq!(
+        unaltered_facts(&rendered_version(&hash), &stamp, "agx"),
+        None
+    );
     let facts = RawFacts {
         embedded: None,
         raw: (1, 1),
         phase_one: false,
     };
-    let mut longer = unaltered_version(&facts, &stamp, Origin::Rule);
+    let mut longer = unaltered_version(&facts, &stamp, Origin::Rule, "agx");
     longer.push(0);
-    assert_eq!(unaltered_facts(&longer, &stamp), None);
+    assert_eq!(unaltered_facts(&longer, &stamp, "agx"), None);
 }
 
 /// A photo with no edit's render records where it came from, read back with its facts,
@@ -319,18 +322,60 @@ fn an_unaltered_version_records_its_origin() {
         phase_one: false,
     };
     for origin in [Origin::Opened, Origin::Rule] {
-        let version = unaltered_version(&facts, &stamp, origin);
+        let version = unaltered_version(&facts, &stamp, origin, "agx");
         assert!(rendered_unaltered(&version));
         assert!(!rendered_matches(&version, &UNALTERED));
-        assert_eq!(unaltered_facts(&version, &stamp), Some((facts, origin)));
+        let read = unaltered_facts(&version, &stamp, "agx");
+        assert_eq!(read, Some((facts, origin)));
         let mut replaced = stamp;
         replaced[23] ^= 1;
-        assert_eq!(unaltered_facts(&version, &replaced), None, "{origin:?}");
+        let read = unaltered_facts(&version, &replaced, "agx");
+        assert_eq!(read, None, "{origin:?}");
     }
-    let mut unknown = unaltered_version(&facts, &stamp, Origin::Opened);
-    let at = unknown.len() - stamp.len() - 1;
+    let mut unknown = unaltered_version(&facts, &stamp, Origin::Opened, "agx");
+    let at = unknown.len() - stamp.len() - "agx".len() - 1;
     unknown[at] = 2;
-    assert_eq!(unaltered_facts(&unknown, &stamp), None);
+    assert_eq!(unaltered_facts(&unknown, &stamp, "agx"), None);
+}
+
+/// A photo with no edit's render records the Dynamic range method it was rendered on, read
+/// back on that method alone: on another, it reads as no version, as one of another raw
+/// does.
+#[test]
+fn an_unaltered_version_records_its_method() {
+    let stamp = [4; 24];
+    let facts = RawFacts {
+        embedded: Some((1616, 1080)),
+        raw: (6048, 4024),
+        phase_one: false,
+    };
+    for (method, other) in [("agx", "sigmoid"), ("sigmoid", "agx")] {
+        let version = unaltered_version(&facts, &stamp, Origin::Opened, method);
+        let read = unaltered_facts(&version, &stamp, method);
+        assert_eq!(read, Some((facts, Origin::Opened)), "{method}");
+        assert_eq!(unaltered_facts(&version, &stamp, other), None, "{method}");
+    }
+}
+
+/// A render written before renders recorded their method, the stamp last, reads as
+/// rendered on AgX, whatever its origin: on AgX it reads as written, on Sigmoid as no
+/// version.
+#[test]
+fn an_unaltered_version_without_a_method_reads_as_agx() {
+    let stamp = [6; 24];
+    let facts = RawFacts {
+        embedded: Some((640, 480)),
+        raw: (9504, 6336),
+        phase_one: false,
+    };
+    for origin in [Origin::Opened, Origin::Rule] {
+        let version = unaltered_version(&facts, &stamp, origin, "");
+        assert!(version.ends_with(&stamp), "{origin:?}");
+        let read = unaltered_facts(&version, &stamp, "agx");
+        assert_eq!(read, Some((facts, origin)));
+        let read = unaltered_facts(&version, &stamp, "sigmoid");
+        assert_eq!(read, None, "{origin:?}");
+    }
 }
 
 /// A render written before renders recorded their origin, its facts followed by the
@@ -352,12 +397,12 @@ fn an_unaltered_version_without_an_origin_reads_as_rule() {
     earlier.extend_from_slice(&stamp);
     assert!(rendered_unaltered(&earlier));
     assert_eq!(
-        unaltered_facts(&earlier, &stamp),
+        unaltered_facts(&earlier, &stamp, "agx"),
         Some((facts, Origin::Rule))
     );
     let mut replaced = stamp;
     replaced[0] ^= 1;
-    assert_eq!(unaltered_facts(&earlier, &replaced), None);
+    assert_eq!(unaltered_facts(&earlier, &replaced, "agx"), None);
 }
 
 /// A grid cell's size takes darktable's level whose picture holds it: 128 takes 360 by

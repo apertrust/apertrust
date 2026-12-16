@@ -50,9 +50,11 @@ use std::time::Instant;
 use apertrust_base::cache::THUMBNAILS;
 use apertrust_base::fs::file_name;
 use apertrust_base::jobs::{Context, Interrupted};
+use apertrust_base::settings::Choice;
 use apertrust_library::ops::{self as library, Origin, RawStamp, RawThumbnails, Thumbnail};
 use apertrust_plugin::{Format, ImageContext, ImageDesc, Operation};
 use apertrust_raw::{Exif, Pixels, RawImage};
+use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_tools::{Moment, ProcessingTool};
 
 use super::cache::Upkeep;
@@ -406,6 +408,8 @@ pub(crate) struct Run {
     pub room: Option<(u32, u32)>,
     /// From which size a photo with no edit shows a render of its raw.
     pub raw: RawThumbnails,
+    /// The Default tone mapper, the method a photo with no edit renders on (decision 142).
+    pub tone_mapper: Method,
     pub load: Load,
     pub cache: Option<Upkeep>,
     /// The session's memo of the photos' fingerprints.
@@ -486,9 +490,10 @@ fn body(run: &Run, context: &Context<'_>, delivery: &mut Delivery) {
     let (open, name) = (run.open, file_name(&run.path));
     let cancelled = || context.cancelled();
     // Step 1, the rendered thumbnail; one of the photo with no edit made from the live
-    // photo whatever the setting, while its raw is the one it records; one the rule made
-    // only where the setting shows it at the panel's size, decided from the raw's facts it
-    // records, else after the embedded picture where that depends on its size.
+    // photo whatever the setting, while its raw is the one it records and it was rendered
+    // on the Default tone mapper's method; one the rule made only where the setting shows
+    // it at the panel's size, decided from the raw's facts it records, else after the
+    // embedded picture where that depends on its size.
     let room = run.room.unwrap_or((u32::MAX, u32::MAX));
     let stamp = library::raw_stamp(&run.path);
     // The fingerprint first, which step 1's slots are keyed by and step 2's file names
@@ -514,8 +519,9 @@ fn body(run: &Run, context: &Context<'_>, delivery: &mut Delivery) {
     if cancelled() {
         return;
     }
+    let method = run.tone_mapper.id();
     let recorded = |version: &[u8]| {
-        (stamp.as_ref()).and_then(|stamp| library::unaltered_facts(version, stamp))
+        (stamp.as_ref()).and_then(|stamp| library::unaltered_facts(version, stamp, method))
     };
     let mut embedded_read = EmbeddedRead::Unread;
     let (rendered, unaltered) = match rendered {
@@ -812,6 +818,7 @@ impl Engine {
             started,
             room: self.size,
             raw: self.thumbnails.raw,
+            tone_mapper: self.tone_mapper,
             load: Arc::clone(&self.load),
             cache: self.cache.clone(),
             fingerprints: Arc::clone(&self.fingerprints),
@@ -984,7 +991,7 @@ impl Engine {
             .watch(Some((&sidecar::path_for(&path), stamp, base)));
         self.open = Some(Open {
             sidecar: save::Sidecar::read(&path, file, opened),
-            thumbnail: thumbnail::rendered::Live::opened(hash),
+            thumbnail: thumbnail::rendered::Live::opened(hash, self.tone_mapper),
             image,
             raw: Raw {
                 input: None,
