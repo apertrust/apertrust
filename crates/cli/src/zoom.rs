@@ -31,7 +31,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use apertrust_engine::gpu::GpuContext;
-use apertrust_engine::session::{Command, Event, Frame, Session, SessionError, View, ViewScale};
+use apertrust_engine::session::{
+    Command, Event, Frame, Session, SessionError, Values, View, ViewScale,
+};
 use apertrust_engine::settings as engine;
 use apertrust_engine::sidecar;
 use apertrust_export::{Format, png};
@@ -176,21 +178,13 @@ impl Client {
                     for tool in &values.tools {
                         self.enabled.insert(tool.tool.to_string(), tool.enabled);
                     }
-                    let control = (values.tools.iter())
-                        .filter(|tool| tool.tool == EXPOSURE.0)
-                        .flat_map(|tool| &tool.controls)
-                        .find(|control| control.control == EXPOSURE.1);
-                    if let Some(ControlValue::Number(ev)) = control.map(|c| &c.value) {
-                        self.exposure = Some(*ev);
+                    if let Some(ev) = number(&values, EXPOSURE.0, EXPOSURE.1) {
+                        self.exposure = Some(ev);
                     }
-                    if let Some((tool, name, value)) = &mut self.dragged {
-                        let control = (values.tools.iter())
-                            .filter(|state| state.tool == tool.as_str())
-                            .flat_map(|state| &state.controls)
-                            .find(|control| control.control == name.as_str());
-                        if let Some(ControlValue::Number(number)) = control.map(|c| &c.value) {
-                            *value = Some(*number);
-                        }
+                    if let Some((tool, name, value)) = &mut self.dragged
+                        && let Some(current) = number(&values, tool, name)
+                    {
+                        *value = Some(current);
                     }
                 }
                 Event::Failed(SessionError::Stopped) => bail!("the engine stopped"),
@@ -302,6 +296,19 @@ impl Client {
             value: ControlValue::Number(value),
             done,
         })
+    }
+}
+
+/// The value of `tool`'s number control `control` in `values`, `None` where the session
+/// reports no such control or it is no number.
+fn number(values: &Values, tool: &str, control: &str) -> Option<f32> {
+    let control = (values.tools.iter())
+        .filter(|state| state.tool == tool)
+        .flat_map(|state| &state.controls)
+        .find(|state| state.control == control)?;
+    match control.value {
+        ControlValue::Number(number) => Some(number),
+        _ => None,
     }
 }
 
