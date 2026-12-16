@@ -2836,33 +2836,108 @@ fn with_ashift_middle(mut instances: Vec<Instance<'static>>) -> Vec<Instance<'st
     instances
 }
 
+/// Rotate and perspective with both lens shifts at their soft ends, shear and a turn,
+/// uncropped: on the tests' photos the horizon, the line where the inverse homography's
+/// w is 0, cuts the output's top-left corner, outside the photo's image but inside the
+/// box of its corners (#1165).
+fn ashift_horizon_values() -> ParamValues {
+    let mut values = ashift_values();
+    for (name, value) in [
+        ("rotation", -20.0),
+        ("lensshift_v", -1.0),
+        ("lensshift_h", -1.0),
+        ("shear", -0.2),
+        ("cl", 0.0),
+        ("cr", 1.0),
+        ("ct", 0.0),
+        ("cb", 1.0),
+    ] {
+        values.set(name, Value::Float(value));
+    }
+    values
+}
+
+/// Whether the horizon crosses the top-left `corner` of output `size` through rotate and
+/// perspective at `values`, where that corner reads the photo: the inverse's w at its
+/// corners differs in sign, and one of its pixels maps back inside the photo. Every tiling
+/// starts at the output's origin, so a corner no larger than any tile size lies in each
+/// tiling's first tile.
+fn horizon_crosses_corner(
+    values: &ParamValues,
+    image: &ImageContext,
+    size: [u32; 2],
+    corner: [u32; 2],
+) -> bool {
+    use apertrust_color::perspective::mat3mulv;
+    let params = Ashift.schema().resolve(values).unwrap();
+    let warp = ashift::geometry(&params, image).unwrap();
+    let stage = [image.width, image.height];
+    assert_eq!(warp.extent(stage), size);
+    let inverse = warp.inverse_matrix(stage);
+    let clip = warp.clip(size, 1.0);
+    let back = |x: u32, y: u32| mat3mulv(&inverse, [x as f32 + clip[0], y as f32 + clip[1], 1.0]);
+    let in_photo = |[x, y, w]: [f32; 3]| {
+        (0.0..stage[0] as f32).contains(&(x / w)) && (0.0..stage[1] as f32).contains(&(y / w))
+    };
+    let [right, bottom] = [corner[0].min(size[0]), corner[1].min(size[1])];
+    let w = [
+        [0, 0],
+        [right - 1, 0],
+        [0, bottom - 1],
+        [right - 1, bottom - 1],
+    ]
+    .map(|[x, y]| back(x, y)[2]);
+    w.iter().any(|w| *w < 0.0)
+        && w.iter().any(|w| *w > 0.0)
+        && (0..bottom).any(|y| (0..right).any(|x| in_photo(back(x, y))))
+}
+
 #[test]
 fn a_tiled_ashift_export_equals_the_untiled_one() {
     // Bayer and X-Trans, tiles off the workgroup's 16-pixel grid and one as tall as the
     // photo: each tile's taps, mirrored at the bounds, read what the untiled warp reads.
+    // Cropped by the margins, and uncropped at the lens shifts' soft ends, where the
+    // horizon crosses the top-left tile, which reads the photo, so the image of that tile is unbounded
+    // on either side of it (#1144).
     let gpu = gpu();
     for raw in [
         photo(),
         Raw::x_trans((120, 96), [1, 3, 116, 90], [4, 5, 108, 84]),
     ] {
-        let instances = with_ashift(raw.instances());
-        let whole = raw.export(&gpu, &instances, Tiling::Whole);
-        let [.., width, height] = raw.declared;
-        let size = [whole.desc.width, whole.desc.height];
-        // Cropped by the margins, so smaller than the photo.
-        assert!(size[0] < width && size[1] < height, "{size:?}");
-        for tiles in [[24, 20], [37, 29], [64, 1000]] {
-            let tiled = raw.export(&gpu, &instances, Tiling::Tiles(tiles));
-            assert!(tiled.tiles > 1, "{tiles:?}");
-            if let Some(i) = first_difference(&tiled.pixels, &whole.pixels) {
-                panic!(
-                    "{:?}, tiles of {tiles:?}: pixel ({}, {}) is {:?} tiled, {:?} whole",
-                    raw.declared,
-                    i % size[0] as usize,
-                    i / size[0] as usize,
-                    tiled.pixels[i],
-                    whole.pixels[i]
-                );
+        let image = raw.image();
+        for (values, horizon) in [(ashift_values(), false), (ashift_horizon_values(), true)] {
+            let mut instances = raw.instances();
+            instances.push(Instance {
+                operation: &Ashift,
+                params: values.clone(),
+                number: 0,
+            });
+            let whole = raw.export(&gpu, &instances, Tiling::Whole);
+            let [.., width, height] = raw.declared;
+            let size = [whole.desc.width, whole.desc.height];
+            // Cropped by the margins, so smaller than the photo; the horizon's uncropped.
+            assert!(horizon || size[0] < width && size[1] < height, "{size:?}");
+            // The smallest tile size, which lies in each tiling's first tile.
+            assert_eq!(
+                horizon_crosses_corner(&values, &image, size, [24, 20]),
+                horizon,
+                "{:?}: the horizon and the top-left tile",
+                raw.declared
+            );
+            for tiles in [[24, 20], [37, 29], [64, 1000]] {
+                let tiled = raw.export(&gpu, &instances, Tiling::Tiles(tiles));
+                assert!(tiled.tiles > 1, "{tiles:?}");
+                if let Some(i) = first_difference(&tiled.pixels, &whole.pixels) {
+                    panic!(
+                        "{:?}, {horizon}, tiles of {tiles:?}: pixel ({}, {}) is {:?} tiled, \
+                         {:?} whole",
+                        raw.declared,
+                        i % size[0] as usize,
+                        i / size[0] as usize,
+                        tiled.pixels[i],
+                        whole.pixels[i]
+                    );
+                }
             }
         }
     }
