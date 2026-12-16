@@ -392,20 +392,18 @@ impl Panels {
     }
 }
 
-/// darktable's lightness track: the grey of each lightness from `min` to `max`, at its
-/// slider's 20 stops (`DT_BAUHAUS_SLIDER_MAX_STOPS`), as `_paint_hue` sets them.
+/// darktable's lightness track: the grey of each lightness from `min` to `max`, the
+/// slider's range, at its 20 stops (`DT_BAUHAUS_SLIDER_MAX_STOPS`), as `_paint_hue` sets
+/// them.
 fn lightness_ramp(min: f32, max: f32) -> parts::Track {
     const STOPS: usize = 20;
-    parts::Track::Gradient(
-        (0..STOPS)
-            .map(|i| {
-                let stop = i as f32 / (STOPS - 1) as f32;
-                let lightness = min + stop * (max - min);
-                let patch = apertrust_tools::pick::Patch::of_lch([lightness, 0.0, 0.0]);
-                (stop, colour(patch.srgb))
-            })
-            .collect(),
-    )
+    let greys: Vec<[f32; 3]> = (0..STOPS)
+        .map(|i| {
+            let lightness = min + i as f32 / (STOPS - 1) as f32 * (max - min);
+            apertrust_tools::pick::Patch::of_lch([lightness, 0.0, 0.0]).srgb
+        })
+        .collect();
+    over_range(&greys, (min, max))
 }
 
 /// A patch's sRGB, 0 to 1, as the screen shows it.
@@ -437,60 +435,40 @@ fn mark(mark: Option<Mark>) -> parts::Mark {
     }
 }
 
-/// darktable's track painted over a slider's whole range `(min, max)`, its colour stops
-/// `stops`, encoded sRGB, evenly spaced from `min` to `max`, as the part of it over `span`,
-/// what the track spans in the row's units: darktable's soft range shows the stops over
-/// it, blended between them as cairo blends (`_draw_baseline`).
-fn over_range(stops: &[[f32; 3]], (min, max): (f32, f32), (low, high): (f32, f32)) -> parts::Track {
+/// A colour track over the values `(min, max)`: its colour stops `stops`, encoded sRGB,
+/// evenly spaced from `min` to `max`. The track shows the part of it over the span its row
+/// shows, which widens the track past what it was set over, each place then showing the
+/// colour of its value (`_draw_baseline`).
+fn over_range(stops: &[[f32; 3]], (min, max): (f32, f32)) -> parts::Track {
+    if max <= min || stops.len() < 2 {
+        return parts::Track::Plain;
+    }
     let last = (stops.len() - 1) as f32;
-    // A value's place in stops: the span's ends, and the stops between them.
-    let at = |value: f32| ((value - min) / (max - min) * last).clamp(0.0, last);
-    let (from, to) = (at(low), at(high));
-    if to <= from {
-        return parts::Track::Plain;
-    }
-    let blended = |place: f32| {
-        let i = (place.floor() as usize).min(stops.len() - 2);
-        let t = place - i as f32;
-        let [a, b] = [stops[i], stops[i + 1]];
-        colour(std::array::from_fn(|c| a[c] + (b[c] - a[c]) * t))
-    };
-    let between = (from.floor() as usize + 1..=to.ceil() as usize)
-        .map(|i| i as f32)
-        .filter(|&i| i < to);
-    let places = std::iter::once(from).chain(between).chain([to]);
-    parts::Track::Gradient(
-        places
-            .map(|place| ((place - from) / (to - from), blended(place)))
+    parts::Track::Ramp {
+        domain: (f64::from(min), f64::from(max)),
+        stops: (stops.iter().enumerate())
+            .map(|(i, &srgb)| (i as f32 / last, colour(srgb)))
             .collect(),
-    )
+    }
 }
 
-/// AgX's `stops`, each at its place in the hard range `range`, as the part of it in view
-/// over `span`, the soft range.
-fn agx_track(
-    stops: &[(f32, [f32; 3])],
-    range: (f32, f32),
-    (low, high): (f32, f32),
-) -> parts::Track {
-    let width = range.1 - range.0;
-    let (from, to) = ((low - range.0) / width, (high - range.0) / width);
-    if to <= from {
-        return parts::Track::Plain;
-    }
-    parts::Track::Gradient(
-        stops
-            .iter()
-            .map(|&(place, srgb)| (((place - from) / (to - from)).clamp(0.0, 1.0), colour(srgb)))
+/// AgX's `stops`, each at its place in the hard range `range`, painted as a ramp over it.
+fn agx_track(stops: &[(f32, [f32; 3])], range: (f32, f32)) -> parts::Track {
+    parts::Track::Ramp {
+        domain: (f64::from(range.0), f64::from(range.1)),
+        stops: (stops.iter())
+            .map(|&(place, srgb)| (place, colour(srgb)))
             .collect(),
-    )
+    }
 }
 
-/// The design system's track for a definition's, over `span`, what the track spans in the
-/// row's units, of a control whose range is `range`: the lightness ramp's greys follow
-/// the span, darktable's luminance ramp and Primaries' lie over the range, and darktable's
-/// chroma ramp over the span, so a chroma's track runs from white to its full hue however
-/// narrow its soft range, Colour balance's Global's 0 to 1 % among them (decision 138). A
+/// The design system's track for a definition's, of a control whose range is `range` and
+/// whose track spans `span` at rest, in the row's units. The lightness ramp's greys,
+/// darktable's luminance ramp and Primaries' lie over the range, and darktable's chroma
+/// ramp over the span, so a chroma's track runs from white to its full hue however narrow
+/// its soft range, Colour balance's Global's 0 to 1 % among them (decision 138). The row
+/// places the stops over the span it shows: a ramp over the range shows the colour of each
+/// value past the soft range once the track widens, a chroma's holds its full hue there. A
 /// chroma or purity track's hue is `value_of` its hue control, the value shown, plain while
 /// it has none.
 /// Saturation bands are not drawn yet, so those tracks are plain (`docs/gui.md`, the
@@ -511,31 +489,27 @@ fn track(
         | Track::Node { .. } => {
             let hue = track.follows().map_or(Some(0.0), value_of);
             hue.and_then(|hue| apertrust_tools::painted::stops(track, range, hue))
-                .map_or(parts::Track::Plain, |stops| {
-                    over_range(&stops, range, (min, max))
-                })
+                .map_or(parts::Track::Plain, |stops| over_range(&stops, range))
         }
         // darktable's AgX ramps, fixed: each stop at its place in the hard range, the soft
-        // range in view, so the span shows the whole ramp (`_paint_slider_gradient`).
+        // range in view, so the soft span shows the whole ramp (`_paint_slider_gradient`).
         Track::AgxPurity { .. } | Track::AgxHue { .. } => {
             let places = apertrust_tools::painted::agx_stops(track, range, (min, max));
-            places.map_or(parts::Track::Plain, |stops| {
-                agx_track(&stops, range, (min, max))
-            })
+            places.map_or(parts::Track::Plain, |stops| agx_track(&stops, range))
         }
         Track::Temperature => parts::Track::temperature(),
         // Neutral where 0 sits, its green below and its magenta above.
         Track::Tint => parts::Track::tint(-min / (max - min)),
         Track::Hue => parts::Track::hue(),
-        Track::Lightness => lightness_ramp(min, max),
+        Track::Lightness => lightness_ramp(range.0, range.1),
         // darktable's greys, each its stop's fraction (`colorbalancergb.c:2070-2079`).
         Track::Luminance => {
             let greys: [[f32; 3]; TRACK_STOPS] =
                 std::array::from_fn(|i| [i as f32 / (TRACK_STOPS - 1) as f32; 3]);
-            over_range(&greys, range, (min, max))
+            over_range(&greys, range)
         }
         Track::Chroma { hue } => value_of(hue).map_or(parts::Track::Plain, |hue| {
-            over_range(&colour_balance::chroma_track(hue), (min, max), (min, max))
+            over_range(&colour_balance::chroma_track(hue), (min, max))
         }),
         Track::Plain | Track::Saturation => parts::Track::Plain,
     }

@@ -24,7 +24,7 @@ The tool is named Colour balance ([0135](0135-colour-balance-and-filmic-named-wi
 - **On each wheel:** the point inside the hue ring sets hue and chroma; the arc at its left sets chroma alone, tinted with the wheel's hue and white at none; the arc at its right sets luminance, light at the top, 0 at its middle. Each arc has a radial tick at its value; the point is ⊙ at neutral, an open circle once moved.
 - **Selection:** a click or a drag on a wheel selects it, its name underlined, and its Luminance, Hue (with its opposite-colour picker) and Chroma rows show under the wheels, under its name, following it as it moves. One wheel is selected at a time; the selection is view state, never a history step.
 - **Show as Sliders:** the four as plain groups in tone order, each Luminance, Hue and Chroma. Both views edit the same values ([0031](0031-views-and-curves-of-the-same-stored-values.md)).
-- **Tracks as darktable paints them,** in both views: Luminance black to white, Chroma white to its wheel's hue over the span shown, following that wheel's Hue, so Global's 0 % to 1 % shows its hue as the others do, and Hue the hue track.
+- **Tracks as darktable paints them,** in both views: Luminance black to white, Chroma white to its wheel's hue over its soft range, the hue held past it where a value widens the track, following that wheel's Hue, so Global's 0 % to 1 % shows its hue as the others do, and Hue the hue track.
 
 **Tonal ranges,** an options group (`GroupKind::Options`) in the definition's `after`, last under both tabs, closed at first, with the cog. On its header, **Fit white point,** a wand: darktable's white fulcrum picker read over the whole photo, one history step, working with the group closed. Its rows, top to bottom:
 

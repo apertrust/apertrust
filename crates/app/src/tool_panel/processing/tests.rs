@@ -2210,7 +2210,6 @@ fn primaries_paints_its_tracks_and_a_purity_follows_its_hue() {
 fn agx_paints_its_per_colour_tracks_whole_over_the_span_in_view() {
     use apertrust_tools::Track;
     use apertrust_tools::painted::Primary;
-    use apertrust_ui::components::Track::Gradient;
     let tracks = [
         Track::AgxPurity {
             primary: Primary::Green,
@@ -2223,13 +2222,19 @@ fn agx_paints_its_per_colour_tracks_whole_over_the_span_in_view() {
     ];
     for painted in tracks {
         let hard = (0.0, 99.0);
-        let whole = crate::tool_panel::track(painted, hard, hard, |_| None);
-        let soft = crate::tool_panel::track(painted, hard, (20.0, 80.0), |_| Some(90.0));
-        let [Gradient(whole), Gradient(soft)] = [whole, soft] else {
-            panic!("{painted:?} is painted");
+        // The stops over the span in view, the soft range the track rests on.
+        let over = |span: (f32, f32)| {
+            let span = (f64::from(span.0), f64::from(span.1));
+            let track =
+                crate::tool_panel::track(painted, hard, (span.0 as f32, span.1 as f32), |_| {
+                    Some(90.0)
+                });
+            track.stops(span, span)
         };
+        let (whole, soft) = (over(hard), over((20.0, 80.0)));
         // The same colours at the same places, to the rounding of the rescale.
         assert_eq!(whole.len(), 20);
+        assert_eq!(soft.len(), 20);
         for ((place, colour), (soft_place, soft_colour)) in whole.iter().zip(&soft) {
             assert!((place - soft_place).abs() < 1e-5);
             assert_eq!(colour, soft_colour);
@@ -3432,6 +3437,116 @@ fn colour_balance_paints_its_wheels_tracks_each_chroma_in_its_wheel_s_hue() {
         "{blue:?}"
     );
     assert_eq!(track_colours(&harness, "Highlights chroma"), highlights);
+}
+
+/// A value past a soft range widens the track and the colours follow: Colour balance's
+/// Global Luminance, typed to 50 %, runs on from darktable's grey at +5 % to the grey of
+/// 50 % at its end, and Global Chroma, typed to 100 %, shows the wheel's full hue there, its
+/// ramp from white held over the first 1 % of the track's 100 %.
+#[test]
+fn a_value_past_the_soft_range_widens_the_painted_track_to_the_colour_of_its_end() {
+    use apertrust_color::colour_balance::{TRACK_STOPS, chroma_track};
+    let tool: &'static dyn ProcessingTool = &ColourBalance;
+    let mut harness = panel(tool, untouched(tool));
+    harness.state_mut().panels.apply(&Change::Tab {
+        tool: "colour_balance",
+        tab: 1,
+    });
+    harness.set_size(egui::vec2(400.0, 1000.0));
+    harness.run();
+    for (control, value) in [("global_luminance", 50.0), ("global_chroma", 100.0)] {
+        Pending::Control {
+            tool: "colour_balance",
+            control,
+            value: ControlValue::Number(value),
+        }
+        .show(tool, &mut harness.state_mut().state, &testing::image());
+    }
+    harness.run();
+    harness.run();
+    let ends = |name: &str| {
+        let colours = track_colours(&harness, name);
+        (colours[0], *colours.last().unwrap())
+    };
+    // −5 % to 50 % of −100 % to 100 %: from 0.475 to 0.75.
+    let (first, last) = ends("Global luminance");
+    assert_eq!(first, egui::Color32::from_rgb(121, 121, 121));
+    assert!(
+        last.r().abs_diff(191) <= 1 && last.r() == last.g(),
+        "{last:?}"
+    );
+    let hue = painted(chroma_track(0.0)[TRACK_STOPS - 1]);
+    let white = painted(chroma_track(0.0)[0]);
+    assert_eq!(ends("Global chroma"), (white, hue));
+    // The ramp is white to the full hue over 1 % of the 100 %: all its stops are in the
+    // first of the track, and the full hue is held from the last of them to the end.
+    let chroma = track_colours(&harness, "Global chroma");
+    let n = chroma.len();
+    assert_eq!((chroma[0], chroma[n - 2], chroma[n - 1]), (white, hue, hue));
+    assert_ne!(chroma[1], hue);
+}
+
+/// Each painted track kind, at rest and widened: at rest the colours are what the soft
+/// span shows of the track's stops, and widened to a span past it the far end shows the
+/// colour of its value, or, where the track is a fixed gradient or a ramp over the soft
+/// range, holds the colour of its last stop.
+#[test]
+fn every_painted_track_kind_shows_the_colour_of_a_widened_span_s_end() {
+    use apertrust_color::colour_balance::{TRACK_STOPS, chroma_track};
+    use apertrust_tools::Track;
+    use apertrust_tools::painted::Primary;
+    let grey =
+        |lightness: f32| painted(apertrust_tools::pick::Patch::of_lch([lightness, 0.0, 0.0]).srgb);
+    let stops = |painted: apertrust_ui::components::Track, rest: (f64, f64), shown: (f64, f64)| {
+        let stops = painted.stops(rest, shown);
+        assert!(!stops.is_empty(), "plain");
+        assert_eq!((stops[0].0, stops[stops.len() - 1].0), (0.0, 1.0));
+        (stops[0].1, stops[stops.len() - 1].1)
+    };
+    let track = |kind, range, soft| crate::tool_panel::track(kind, range, soft, |_| Some(0.0));
+    // The lightness ramp: its range 0 to 100, its soft range 20 to 80.
+    let (range, soft) = ((0.0, 100.0), (20.0, 80.0));
+    let lightness = || track(Track::Lightness, range, soft);
+    let at_rest = stops(lightness(), (20.0, 80.0), (20.0, 80.0));
+    assert!(at_rest.0.r().abs_diff(grey(20.0).r()) <= 1, "{at_rest:?}");
+    assert!(at_rest.1.r().abs_diff(grey(80.0).r()) <= 1, "{at_rest:?}");
+    let widened = stops(lightness(), (20.0, 80.0), (0.0, 100.0));
+    assert_eq!(widened, (grey(0.0), grey(100.0)));
+    // The luminance ramp, −1 to 1 in darktable's greys, soft −5 % to 5 %.
+    let luminance = || track(Track::Luminance, (-1.0, 1.0), (-0.05, 0.05));
+    assert_eq!(
+        stops(luminance(), (-0.05, 0.05), (-1.0, 1.0)),
+        (painted([0.0; 3]), painted([1.0; 3]))
+    );
+    // The chroma ramp, white at 0 and the wheel's full hue at its soft range's end, held
+    // past it.
+    let hue = painted(chroma_track(0.0)[TRACK_STOPS - 1]);
+    let chroma = || track(Track::Chroma { hue: "h" }, (0.0, 100.0), (0.0, 1.0));
+    assert_eq!(stops(chroma(), (0.0, 1.0), (0.0, 1.0)).1, hue);
+    assert_eq!(stops(chroma(), (0.0, 1.0), (0.0, 100.0)).1, hue);
+    // A purity: near white over the first of its range, and past it the colour of the
+    // value at the widened end, the primary's.
+    let purity = Track::PrimaryPurity {
+        primary: Primary::Green,
+        hue: "hue",
+    };
+    let (range, soft) = ((-99.0, 400.0), (-99.0, -60.0));
+    let at = |shown: (f64, f64)| stops(track(purity, range, soft), (-99.0, -60.0), shown);
+    let (rest, widened) = (at((-99.0, -60.0)), at((-99.0, 400.0)));
+    let green = apertrust_tools::painted::stops(purity, range, 0.0).unwrap()[19];
+    assert_eq!(rest.0, widened.0);
+    assert_ne!(rest.1, widened.1);
+    assert_eq!(widened.1, painted(green));
+    // A fixed gradient keeps its stops where their values sit and holds its end colour.
+    let tint = || track(Track::Tint, (-1.0, 1.0), (-1.0, 1.0));
+    let (at_rest, widened) = (
+        tint().stops((-1.0, 1.0), (-1.0, 1.0)),
+        tint().stops((-1.0, 1.0), (-1.0, 3.0)),
+    );
+    assert_eq!(at_rest.len(), 3);
+    assert_eq!(widened.len(), 4, "{widened:?}");
+    assert_eq!(widened[3], (1.0, at_rest[2].1));
+    assert_eq!(widened[1].1, at_rest[1].1, "neutral stays where 0 is");
 }
 
 /// Where a slider's value is drawn: the painted text `value`'s left edge.
