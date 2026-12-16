@@ -43,6 +43,8 @@ pub(super) struct CompiledReadout {
     /// Its entry point, as an index into the pipeline's compiled kernels.
     kernel: usize,
     uniform: wgpu::Buffer,
+    /// Its pass's tables, `rgbcurve`'s knots for its output's count.
+    tables: Vec<wgpu::Buffer>,
     bind_group: wgpu::BindGroup,
     /// Its bind group with the edit cache as its operation's input, where the pipeline
     /// keeps one: a moved place's reading binds it, never copying the edit cache back
@@ -161,6 +163,15 @@ pub(super) async fn compile(
                     contents: &readout_block(op, readout),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
+            let tables: Vec<wgpu::Buffer> = (pass.tables.iter())
+                .map(|contents| {
+                    (gpu.device).create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some(label),
+                        contents,
+                        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    })
+                })
+                .collect();
             let places = (readout.places > 0).then(|| {
                 let block = ReadoutPlace::block(&[], readout.places);
                 let buffer = (gpu.device).create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -179,7 +190,7 @@ pub(super) async fn compile(
                 input: &input,
                 output: &output,
                 full_resolution: None,
-                tables: &[],
+                tables: &tables,
                 scratch: op.scratch.iter().map(|&i| &scratch[i]).collect(),
                 readout: Some(&counts),
                 places: places.as_ref().map(|places| &places.buffer),
@@ -211,6 +222,7 @@ pub(super) async fn compile(
                 key: placed_key(readout.key, places.as_ref()),
                 kernel,
                 uniform,
+                tables,
                 bind_group,
                 from_edit,
                 workgroups: workgroups(op, pass, &dispatch),
@@ -360,14 +372,34 @@ impl Pipeline {
             .collect()
     }
 
-    /// Takes `plan`'s readouts in place, a plan of the same shape ([`Plan::same_shape`]):
-    /// each one's uniforms, key and workgroups, its places kept.
+    /// Whether `plan`'s readouts' tables fit their buffers, as [`Self::update_readouts`]
+    /// takes them in place.
+    pub(super) fn readout_tables_fit(&self, plan: &Plan) -> bool {
+        let planned = (plan.operations.iter()).flat_map(|op| &op.readouts);
+        (self.readouts.iter().zip(planned)).all(|(compiled, readout)| {
+            (compiled.tables.iter().zip(&readout.pass.tables))
+                .all(|(buffer, table)| table.len() as u64 <= buffer.size())
+        })
+    }
+
+    /// Takes `plan`'s readouts in place, a plan of the same shape ([`Plan::same_shape`])
+    /// whose tables fit ([`Self::readout_tables_fit`]): each one's uniforms, tables, key and
+    /// workgroups, its places kept.
     pub(super) fn update_readouts(&mut self, gpu: &GpuContext, plan: &Plan) {
         let planned =
             (plan.operations.iter()).flat_map(|op| op.readouts.iter().map(move |r| (op, r)));
-        for (compiled, (op, readout)) in self.readouts.iter_mut().zip(planned) {
+        let before = (self.plan.operations.iter()).flat_map(|op| &op.readouts);
+        for ((compiled, (op, readout)), previous) in
+            self.readouts.iter_mut().zip(planned).zip(before)
+        {
             gpu.queue
                 .write_buffer(&compiled.uniform, 0, &readout_block(op, readout));
+            let tables = compiled.tables.iter().zip(&readout.pass.tables);
+            for ((buffer, table), was) in tables.zip(&previous.pass.tables) {
+                if table != was {
+                    gpu.queue.write_buffer(buffer, 0, table);
+                }
+            }
             compiled.planned = readout.key;
             compiled.key = placed_key(readout.key, compiled.places.as_ref());
             compiled.workgroups = workgroups(op, &readout.pass, &whole(op, readout));

@@ -53,6 +53,13 @@ struct RgbCurveParams
     uint4 gradient_curve;
     uint4 gradient_node;
     uint4 gradient_kind;
+    // What only the readouts read: the input's size, their pass header holding their
+    // invocations; whether they count on middle grey compensated axes; and the linear
+    // value of white those axes divide by. 0 in main's.
+    uint input_width;
+    uint input_height;
+    uint compensate;
+    float white;
 };
 
 struct Params
@@ -270,6 +277,101 @@ void main(uint3 id: SV_DispatchThreadID)
     for (uint k = 0; k < params.pass.repeat; k++)
         rgb = rgb_curve(rgb, locate_pixel(rgb, p), p, false, unused);
     output[i] = float4(rgb, pixel.a);
+}
+
+// The readouts input_histogram and output_histogram (decision 19; docs/engine.md,
+// Readouts; decision 140): four histograms of HISTOGRAM_BINS bins each, of red, green, blue
+// and the working space's luminance (the luminance row), on the curve's axes: linear
+// values, or while `compensate` is set middle grey compensated, the lightness, Lab L / 100,
+// of the grey of that value, as darktable's graph draws them. Below 0 and above 1 fall in
+// the end bins. input_histogram counts the instance's input on its own axes;
+// output_histogram what main makes of it, the curve applied, on the axes rgbcurve's
+// defaults give, the reading of a tab whose instance is not planned, read at the output
+// of the last instance planned before it. The engine dispatches them in the viewport
+// alone, after main, and clears the counts first. Counts are integers, so atomics add them:
+// first in workgroup memory, then each workgroup's non-zero bins into the counts buffer.
+// Each invocation counts COUNT_BLOCK x COUNT_BLOCK pixels, COUNT_STEP apart, so a
+// workgroup counts 64 x 64; the pass header's size is the invocations. Its 1024 bins are
+// four an invocation of the workgroup's 256, which clears and adds its own. AgX's
+// input_histogram counts the same way.
+static const uint HISTOGRAM_BINS = 256;
+static const uint HISTOGRAMS = 4;
+static const uint GROUP_INVOCATIONS = 256;
+static const uint COUNT_BLOCK = 4;
+static const uint COUNT_STEP = 16;
+
+[[vk::binding(10, 0)]] RWStructuredBuffer<Atomic<uint>> counts;
+
+groupshared Atomic<uint> shared_counts[HISTOGRAMS * HISTOGRAM_BINS];
+
+// A value on the curve's axes: as it is, or its grey's lightness, darktable's
+// dt_ioppr_compensate_middle_grey.
+float on_axis(float v, RgbCurveParams p)
+{
+    if (p.compensate == 0)
+        return v;
+    return xyz_to_lab_d50(float3(0.0, v / p.white, 0.0)).x / 100.0;
+}
+
+// The bin of a value on the axes, from 0 to 1: limited as a float before it is converted,
+// since a float beyond a uint's range converts differently on different GPUs, and as an
+// integer after, since a NaN converts to whatever the GPU chooses.
+uint histogram_bin(float v, RgbCurveParams p)
+{
+    float at = on_axis(v, p) * float(HISTOGRAM_BINS);
+    return min(uint(clamp(at, 0.0, float(HISTOGRAM_BINS - 1))), HISTOGRAM_BINS - 1);
+}
+
+// Counts the input, or with CURVE 1 the curve's output of it, into the four histograms.
+// CURVE is a generic's, so input_histogram never reads the knots and binds none.
+void count_histograms<let CURVE : int>(uint3 group, uint3 local, uint index)
+{
+    for (uint h = 0; h < HISTOGRAMS; h++)
+        shared_counts[h * GROUP_INVOCATIONS + index].store(0);
+    GroupMemoryBarrierWithGroupSync();
+    RgbCurveParams p = params.rgb_curve;
+    Gradient unused = { 0.0, 0.0, 0.0, 0.0 };
+    uint2 size = uint2(p.input_width, p.input_height);
+    uint2 first = group.xy * (COUNT_BLOCK * COUNT_STEP) + local.xy;
+    for (uint by = 0; by < COUNT_BLOCK; by++)
+    {
+        for (uint bx = 0; bx < COUNT_BLOCK; bx++)
+        {
+            uint2 at = first + uint2(bx, by) * COUNT_STEP;
+            if (at.x < size.x && at.y < size.y)
+            {
+                float3 rgb = input[at.y * size.x + at.x].rgb;
+                if (CURVE == 1)
+                    rgb = rgb_curve(rgb, locate_pixel(rgb, p), p, false, unused);
+                shared_counts[histogram_bin(rgb.x, p)].add(1);
+                shared_counts[HISTOGRAM_BINS + histogram_bin(rgb.y, p)].add(1);
+                shared_counts[2 * HISTOGRAM_BINS + histogram_bin(rgb.z, p)].add(1);
+                shared_counts[3 * HISTOGRAM_BINS + histogram_bin(dot(p.luminance.xyz, rgb), p)].add(1);
+            }
+        }
+    }
+    GroupMemoryBarrierWithGroupSync();
+    for (uint h = 0; h < HISTOGRAMS; h++)
+    {
+        uint bin = h * GROUP_INVOCATIONS + index;
+        uint count = shared_counts[bin].load();
+        if (count != 0)
+            counts[bin].add(count);
+    }
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void input_histogram(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint index: SV_GroupIndex)
+{
+    count_histograms<0>(group, local, index);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void output_histogram(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint index: SV_GroupIndex)
+{
+    count_histograms<1>(group, local, index);
 }
 
 // Derivative entry points, both per pixel, with parameters ordered as the gradient
