@@ -779,6 +779,177 @@ fn the_tone_equalizer_s_one_page_and_its_show_as_switch_work_in_the_frame() {
     }
 }
 
+/// The tone equalizer's session values with the tool on and the wand allowed, counted
+/// through `through`.
+fn fit_zones_values(through: u64) -> Values {
+    let mut values = photo_values(0.0, through);
+    let state = (values.tools.iter_mut())
+        .find(|state| state.tool == "tone_equalizer")
+        .expect("the Tone equalizer among the tools");
+    state.enabled = true;
+    state.off = false;
+    for action in &mut state.actions {
+        action.available = true;
+    }
+    values
+}
+
+/// The zones' reading, counted through `through`.
+fn zones_reading(through: u64) -> Event {
+    use apertrust_engine::session::ReadoutReading;
+    use apertrust_plugin::{Histogram, ReadoutValue};
+    Event::Readout(ReadoutReading {
+        tool: "tone_equalizer".to_owned(),
+        readout: "mask_histogram".to_owned(),
+        through,
+        value: Some(ReadoutValue::Histogram(Histogram {
+            range: [-8.0, 0.0],
+            channels: vec![vec![10; 256]],
+            pixels: 2560,
+            percentiles: Vec::new(),
+        })),
+    })
+}
+
+/// Whether the wand, Fit zones, is drawn disabled.
+fn wand_disabled(harness: &Harness<'_, Bench>) -> bool {
+    let wand = harness.get_by_role_and_label(Role::Button, "Fit zones");
+    wand.accesskit_node().is_disabled()
+}
+
+/// The bench with the Tone equalizer on and its reading in, Fit zones pressed once: the
+/// command's number, and the number of commands the reading and the values counted before.
+/// With `typed`, a value of the tool's was set just before the press, still shown over the
+/// session's report.
+fn fit_zones_pressed(typed: bool) -> (Harness<'static, Bench>, u64, u64) {
+    let mut harness = bench_in(
+        OperatingSystem::Nix,
+        &Settings::default(),
+        egui::vec2(1200.0, 3000.0),
+        1.0,
+    );
+    harness.state().open_sized(EXTENT);
+    harness.state().frame_shown(EXTENT);
+    let through = harness.state().record.count();
+    harness
+        .state()
+        .queue(Event::Values(fit_zones_values(through)));
+    harness
+        .state_mut()
+        .shell
+        .set_section_open("tone_equalizer", true);
+    harness.state().queue(zones_reading(through));
+    harness.run();
+    harness.run();
+    assert!(!wand_disabled(&harness), "a reading has come");
+    if typed {
+        let typed = Pending::Control {
+            tool: "tone_equalizer",
+            control: "zone_shift",
+            value: ControlValue::Number(1.0),
+        };
+        harness.state_mut().mirror.pend(through + 50, typed);
+    }
+    harness
+        .get_by_role_and_label(Role::Button, "Fit zones")
+        .click();
+    harness.run();
+    harness.run();
+    assert!(
+        wand_disabled(&harness),
+        "pressed, it waits for the new reading"
+    );
+    let pressed = harness.state().record.count();
+    (harness, through, pressed)
+}
+
+/// Fit zones, pressed, waits for a reading newer than its press: the wand is drawn disabled
+/// from the press, where the session would refuse a second press for want of a current
+/// reading, and enabled again when a reading counted through the compute comes (decision
+/// 107); one counted before it leaves it waiting.
+#[test]
+fn fit_zones_waits_for_a_reading_newer_than_its_press() {
+    let (mut harness, through, pressed) = fit_zones_pressed(false);
+    harness.state().queue(zones_reading(through));
+    harness.run();
+    assert!(
+        wand_disabled(&harness),
+        "a reading counted before the press"
+    );
+    harness.state().queue(zones_reading(pressed));
+    harness.run();
+    harness.run();
+    assert!(
+        !wand_disabled(&harness),
+        "the reading counted through the press"
+    );
+}
+
+/// A Fit zones pressed with a value typed in the tool just before it, still shown over the
+/// session's report, is enabled again by values that leave the report's controls as they
+/// were, as one pressed with none is.
+#[test]
+fn a_fit_zones_that_changed_nothing_enables_the_wand_again_over_a_typed_value() {
+    let (mut harness, _, pressed) = fit_zones_pressed(true);
+    harness
+        .state()
+        .queue(Event::Values(fit_zones_values(pressed)));
+    harness.run();
+    harness.run();
+    assert!(!wand_disabled(&harness));
+}
+
+/// A Fit zones the session refuses changes nothing, so no reading follows it: the wand is
+/// enabled again by the refusal, one of another command leaving it waiting.
+#[test]
+fn a_refused_fit_zones_enables_the_wand_again() {
+    let (mut harness, _, pressed) = fit_zones_pressed(false);
+    let refused = |command| {
+        Event::Failed(SessionError::Refused {
+            command,
+            error: Box::new(SessionError::NotComputed {
+                tool: "tone_equalizer".to_owned(),
+                compute: "fit_zones".to_owned(),
+            }),
+        })
+    };
+    harness.state().queue(refused(pressed + 1));
+    harness.run();
+    assert!(wand_disabled(&harness), "another command's refusal");
+    harness.state().queue(refused(pressed));
+    harness.run();
+    harness.run();
+    assert!(!wand_disabled(&harness), "its own refusal");
+}
+
+/// A Fit zones whose values the session reports with the tool's controls as they were
+/// changed nothing, so no render and no reading follows: the wand is enabled again by those
+/// values, not by ones that do not include it yet or that moved the controls.
+#[test]
+fn a_fit_zones_that_changed_nothing_enables_the_wand_again() {
+    let (mut harness, _, pressed) = fit_zones_pressed(false);
+    let mut before = fit_zones_values(pressed - 1);
+    harness.state().queue(Event::Values(before.clone()));
+    harness.run();
+    assert!(wand_disabled(&harness), "values that do not include it");
+    let state = (before.tools.iter_mut()).find(|state| state.tool == "tone_equalizer");
+    let state = state.expect("the Tone equalizer among the tools");
+    state.enabled = false;
+    before.through = pressed;
+    harness.state().queue(Event::Values(before));
+    harness.run();
+    assert!(wand_disabled(&harness), "values that moved the controls");
+    harness
+        .state()
+        .queue(Event::Values(fit_zones_values(pressed)));
+    harness.run();
+    harness.run();
+    assert!(
+        !wand_disabled(&harness),
+        "values with the controls as they were"
+    );
+}
+
 /// The Tone equalizer's Zones group closed: Fit zones, the wand on its header, sends the
 /// session's compute once the zones' reading has come, and Show zones, the eye beside it,
 /// turns the zones view on; neither opens the group, which stays as it was (decisions 100

@@ -796,6 +796,7 @@ impl Mirror {
                     let live = values.live;
                     self.saving.reported(&values);
                     let image = self.photo.image();
+                    self.readouts.valued(&values);
                     self.orientation = crate::zoom::shown(&values, &image);
                     self.values = reported(values, &mut self.pending, self.tools, &image);
                     self.edit_changes += u64::from(live && !self.live);
@@ -1001,6 +1002,7 @@ impl Mirror {
             self.pickers.refused(command);
             self.saving.refused(command);
             self.jobs.refused(command);
+            self.readouts.refused(command);
             // A selection command refused changed nothing: the rest laid over without it.
             if (self.selected.asked.iter()).any(|asked| asked.number == command) {
                 self.selected.asked.retain(|asked| asked.number != command);
@@ -1523,6 +1525,13 @@ impl Saving {
             self.unsaved.retain(|sent| !added(sent));
         }
         self.report = Some(values.clone());
+    }
+
+    /// `tool`'s controls as the session last reported them, with none of the changes sent
+    /// since shown over them.
+    pub fn reported_tool(&self, tool: &str) -> Option<&ToolState> {
+        let report = self.report.as_ref()?;
+        report.tools.iter().find(|state| state.tool == tool)
     }
 
     fn saved(&mut self, path: &Path, through: u64) {
