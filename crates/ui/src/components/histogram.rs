@@ -71,10 +71,11 @@ const LINE: f32 = 1.5;
 /// mix, added as light (0.96 in each primary) and multiplied as ink at any strength, so
 /// where they overlap a neutral photo reads grey. They are data, as a hue track's are
 /// (`ui-conventions`), so no theme changes them; luminance takes the theme's text colour,
-/// and the clipping marks its overlay colours.
-const RED: Color32 = Color32::from_rgb(0xE7, 0x50, 0x50);
-const GREEN: Color32 = Color32::from_rgb(0x50, 0xE7, 0x50);
-const BLUE: Color32 = Color32::from_rgb(0x50, 0x50, 0xE7);
+/// and the clipping marks its overlay colours. The curve's histograms behind it ink theirs
+/// with them too ([`super::Curve::histograms`]).
+pub(super) const RED: Color32 = Color32::from_rgb(0xE7, 0x50, 0x50);
+pub(super) const GREEN: Color32 = Color32::from_rgb(0x50, 0xE7, 0x50);
+pub(super) const BLUE: Color32 = Color32::from_rgb(0x50, 0x50, 0xE7);
 
 /// The graphs, in the order their buttons show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

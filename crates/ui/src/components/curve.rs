@@ -42,6 +42,9 @@
 //!   its own, after the plot in the focus order, with the slider row's keys; a double-click
 //!   or Delete puts it back at its end.
 //!
+//! - **Histograms** behind the curve, faint: one in grey ([`Curve::histogram`]), or several,
+//!   each in its colour, the grey or a channel's as the scopes draw it, sharing one scale
+//!   so they compare ([`Curve::histograms`]), as Curves draws a tab's.
 //! - **A reading** ([`Curve::reading`]), as Curves' pickers give one: its darkest to
 //!   brightest inputs shaded in the accent, a dashed accent line at its average; and the
 //!   point it chose ([`Curve::choose`]) chosen, shown so while it is given, and for the
@@ -84,8 +87,13 @@ const HIT: f32 = 8.0;
 /// 11-point marker.
 const HANDLE_ABOVE: f32 = 1.0;
 const HANDLE_BELOW: f32 = 2.0;
-/// How faint the histogram is: a share of the secondary text's colour.
+/// How faint the grey histogram is: a share of the secondary text's colour.
 const HISTOGRAM_OPACITY: f32 = 0.12;
+/// How faint a channel's histogram is: a share of its colour, the scopes'. darktable's
+/// rgb curve paints its histograms at 0.2 (`rgbcurve.c`, `cairo_paint_with_alpha`); on
+/// the snapshots of Curves' tabs (`curve-histograms-*`), in both themes, the channels read
+/// apart and over the grey there, and the curve, its points and the grid stay on top.
+const CHANNEL_OPACITY: f32 = 0.2;
 /// How dim a disabled curve is, as a disabled slider row.
 const DISABLED: f32 = 0.6;
 /// How strong a reading's shading is: a share of the accent.
@@ -94,6 +102,29 @@ const READING_OPACITY: f32 = 0.18;
 /// round it), and for how many frames the curve looks for it.
 const ADDED_WITHIN: f32 = 1e-3;
 const ADDED_FRAMES: u8 = 8;
+
+/// A histogram's colour behind the curve ([`Curve::histograms`]): the theme's grey, as
+/// [`Curve::histogram`] draws, or a channel's, the scopes' own, which no theme changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HistogramInk {
+    Grey,
+    Red,
+    Green,
+    Blue,
+}
+
+impl HistogramInk {
+    /// Its colour, faint, in the theme `t`, through `fade` as the curve is enabled.
+    fn colour(self, t: &theme::Theme, fade: impl Fn(Color32) -> Color32) -> Color32 {
+        let channel = |colour: Color32| fade(colour).gamma_multiply(CHANNEL_OPACITY);
+        match self {
+            HistogramInk::Grey => fade(t.colors.text_secondary).gamma_multiply(HISTOGRAM_OPACITY),
+            HistogramInk::Red => channel(super::histogram::RED),
+            HistogramInk::Green => channel(super::histogram::GREEN),
+            HistogramInk::Blue => channel(super::histogram::BLUE),
+        }
+    }
+}
 
 /// How an axis places its values, 0 to 1, along the plot. For display only: the points and
 /// the actions stay in the caller's values.
@@ -187,7 +218,7 @@ pub struct Curve<'a> {
     handles: Option<Handles>,
     x_axis: Axis,
     y_axis: Axis,
-    histogram: Option<&'a [f32]>,
+    histograms: Vec<(HistogramInk, &'a [f32])>,
     max_points: usize,
     step: f32,
     corners: bool,
@@ -208,7 +239,7 @@ impl<'a> Curve<'a> {
             handles: None,
             x_axis: Axis::Linear,
             y_axis: Axis::Linear,
-            histogram: None,
+            histograms: Vec::new(),
             max_points: usize::MAX,
             step: STEP,
             corners: false,
@@ -268,10 +299,17 @@ impl<'a> Curve<'a> {
         self
     }
 
-    /// A faint histogram behind the curve: bins evenly spaced over the inputs, at any scale;
-    /// the tallest fills the plot.
-    pub fn histogram(mut self, bins: &'a [f32]) -> Self {
-        self.histogram = Some(bins);
+    /// A faint histogram behind the curve, in grey: bins evenly spaced over the inputs, at
+    /// any scale; the tallest fills the plot.
+    pub fn histogram(self, bins: &'a [f32]) -> Self {
+        self.histograms(&[(HistogramInk::Grey, bins)])
+    }
+
+    /// Faint histograms behind the curve, each in its colour, drawn in order, the later
+    /// over the earlier: bins evenly spaced over the inputs, at any scale, all on one
+    /// scale, the tallest bin of any filling the plot.
+    pub fn histograms(mut self, histograms: &[(HistogramInk, &'a [f32])]) -> Self {
+        self.histograms = histograms.to_vec();
         self
     }
 
@@ -724,12 +762,8 @@ impl<'a> Curve<'a> {
                 StrokeKind::Inside,
             );
             let inside = painter.with_clip_rect(frame.intersect(painter.clip_rect()));
-            if let Some(bins) = self.histogram {
-                inside.add(histogram(
-                    &plot,
-                    bins,
-                    fade(t.colors.text_secondary).gamma_multiply(HISTOGRAM_OPACITY),
-                ));
+            for mesh in histograms(&plot, &self.histograms, &t, fade) {
+                inside.add(mesh);
             }
             let grid = Stroke::new(t.shape.hairline, t.colors.divider);
             for k in 1..4 {
@@ -1219,13 +1253,28 @@ fn joined(points: &[(f32, f32)], x: f32) -> f32 {
     }
 }
 
-/// The histogram's bins as bars from the plot's foot, the tallest reaching its top.
-fn histogram(plot: &Plot, bins: &[f32], colour: Color32) -> Mesh {
-    let mut mesh = Mesh::default();
-    let tallest = bins.iter().copied().fold(0.0, f32::max);
+/// Each histogram's bins as bars from the plot's foot in its colour in `t`, through `fade`,
+/// one mesh each in order, all on one scale, the tallest bin of any reaching the top.
+fn histograms(
+    plot: &Plot,
+    histograms: &[(HistogramInk, &[f32])],
+    t: &theme::Theme,
+    fade: impl Fn(Color32) -> Color32 + Copy,
+) -> Vec<Mesh> {
+    let tallest = (histograms.iter())
+        .flat_map(|(_, bins)| bins.iter().copied())
+        .fold(0.0, f32::max);
     if tallest <= 0.0 {
-        return mesh;
+        return Vec::new();
     }
+    (histograms.iter())
+        .map(|&(ink, bins)| histogram(plot, bins, tallest, ink.colour(t, fade)))
+        .collect()
+}
+
+/// The histogram's bins as bars from the plot's foot, `tallest` reaching its top.
+fn histogram(plot: &Plot, bins: &[f32], tallest: f32, colour: Color32) -> Mesh {
+    let mut mesh = Mesh::default();
     let count = bins.len() as f32;
     for (i, &bin) in bins.iter().enumerate() {
         let height = bin / tallest * plot.area.height();
@@ -1261,6 +1310,51 @@ mod tests {
         assert_eq!(Axis::Log(0.0).place(0.3), 0.3);
         // A nudge along one axis leaves the value alone when it is zero.
         assert_eq!(axis.nudge(0.37, 0.0), 0.37);
+    }
+
+    /// Several histograms are drawn in order, each in its colour, the channels' the scopes'
+    /// own, on one scale: the tallest bin of any reaches the top, the others in proportion.
+    #[test]
+    fn several_histograms_share_one_scale_each_in_its_colour() {
+        let t = theme::Theme::builtin(theme::Builtin::Dark);
+        let plot = Plot {
+            area: Rect::from_min_size(pos2(0.0, 0.0), vec2(100.0, 100.0)),
+            x: Axis::Linear,
+            y: Axis::Linear,
+        };
+        let (grey, red, blue) = ([1.0, 2.0], [4.0, 0.0], [0.0, 3.0]);
+        let drawn = histograms(
+            &plot,
+            &[
+                (HistogramInk::Grey, &grey),
+                (HistogramInk::Red, &red),
+                (HistogramInk::Blue, &blue),
+            ],
+            &t,
+            |c| c,
+        );
+        let colours: Vec<Color32> = drawn.iter().map(|mesh| mesh.vertices[0].color).collect();
+        let channel = |c: Color32| c.gamma_multiply(CHANNEL_OPACITY);
+        assert_eq!(
+            colours,
+            [
+                t.colors.text_secondary.gamma_multiply(HISTOGRAM_OPACITY),
+                channel(super::super::histogram::RED),
+                channel(super::super::histogram::BLUE),
+            ]
+        );
+        // Each bar's top, by the bin's height over the tallest of all, red's 4.
+        let tops = |mesh: &Mesh| {
+            let top = |rect: &[egui::epaint::Vertex]| {
+                rect.iter().map(|v| v.pos.y).fold(f32::MAX, f32::min)
+            };
+            mesh.vertices.chunks(4).map(top).collect::<Vec<f32>>()
+        };
+        assert_eq!(tops(&drawn[0]), [75.0, 50.0]);
+        assert_eq!(tops(&drawn[1]), [0.0]);
+        assert_eq!(tops(&drawn[2]), [25.0]);
+        // Nothing counted, nothing drawn.
+        assert!(histograms(&plot, &[(HistogramInk::Grey, &[0.0; 4])], &t, |c| c).is_empty());
     }
 
     #[test]
