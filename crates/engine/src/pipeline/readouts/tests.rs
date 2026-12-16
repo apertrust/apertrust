@@ -16,11 +16,13 @@
 
 //! Readouts of places in a pipeline (decision 139), through an operation of the tests' own
 //! whose kernel counts the pixels in each place, and the tone equalizer's `mask_at`
-//! ([`mask_at`]); AgX's whole-image `input_histogram` ([`input_histogram`]) and Sigmoid's
-//! `sigmoid_input_histogram` ([`sigmoid_input_histogram`]).
+//! ([`mask_at`]); the tone equalizer's whole-image `mask_histogram` ([`mask_histogram`]),
+//! AgX's `input_histogram` ([`input_histogram`]) and Sigmoid's `sigmoid_input_histogram`
+//! ([`sigmoid_input_histogram`]).
 
 mod input_histogram;
 mod mask_at;
+mod mask_histogram;
 mod sigmoid_input_histogram;
 
 use apertrust_plugin::{
@@ -34,6 +36,38 @@ use crate::compute::{GpuImage, read_buffer};
 use crate::gpu::GpuContext;
 use crate::pipeline::{Instance, Limits, Pipe, Pipeline, Plan, PlanError, plan};
 use crate::testing::gpu;
+use apertrust_operations::toneequal::{self, Filter, Settings, ToneEqual};
+
+/// The tone equalizer's readouts' tests' image size: odd sides, three workgroups of the
+/// readout's 64 pixels across and two down.
+const SIZE: [u32; 2] = [150, 97];
+
+/// The tone equalizer's readouts' tests' settings: no filter, EIGF, averaged EIGF, and EIGF
+/// iterating, which reads the mask its whole-image passes keep at the image's size.
+fn modes() -> [Settings; 4] {
+    let with = |details, iterations| Settings {
+        details,
+        iterations,
+        blending: 12.0,
+        exposure_boost: 0.5,
+        ..Settings::defaults()
+    };
+    [
+        with(Filter::None, 1),
+        with(Filter::Eigf, 1),
+        with(Filter::AveragedEigf, 1),
+        with(Filter::Eigf, 2),
+    ]
+}
+
+/// The tone equalizer with `settings`.
+fn equalizer(settings: &Settings) -> Instance<'static> {
+    Instance {
+        operation: &ToneEqual,
+        params: toneequal::values(settings),
+        number: 0,
+    }
+}
 
 /// Its readout of two places, `at`, and its whole-image one, `whole`.
 const AT: &str = "at";
