@@ -129,6 +129,12 @@ pub enum Icon {
     /// across and three down: the column at the right, or at the left, mirrored.
     BrowserGrid,
     BrowserGridLeft,
+    /// A row's grip: six dots, the mark a list's row is dragged by (the visual editor for
+    /// workspaces).
+    GripVertical,
+    /// A tool pinned in its tab (decision 96): a pin, filled while it is pinned
+    /// ([`Icon::filled`]).
+    Pin,
     /// A new layer.
     Plus,
     /// A place taken out of a list, as the Import tool's Places' − (decision 85).
@@ -294,6 +300,7 @@ pub enum Icon {
     StarFilled,
     PickFilled,
     LineFilled,
+    PinFilled,
     BrowserLeftFilled,
     BrowserRightFilled,
     BrowserBottomFilled,
@@ -307,7 +314,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 146] = [
+    pub const ALL: [Icon; 149] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -353,6 +360,8 @@ impl Icon {
         Icon::ToolsPanelLeft,
         Icon::BrowserGrid,
         Icon::BrowserGridLeft,
+        Icon::GripVertical,
+        Icon::Pin,
         Icon::Plus,
         Icon::Minus,
         Icon::ZoomIn,
@@ -442,6 +451,7 @@ impl Icon {
         Icon::StarFilled,
         Icon::PickFilled,
         Icon::LineFilled,
+        Icon::PinFilled,
         Icon::Cpu,
         Icon::HardDrive,
         Icon::Keyboard,
@@ -470,6 +480,7 @@ impl Icon {
             Icon::Star => Icon::StarFilled,
             Icon::Pick => Icon::PickFilled,
             Icon::Line => Icon::LineFilled,
+            Icon::Pin => Icon::PinFilled,
             Icon::BrowserLeft => Icon::BrowserLeftFilled,
             Icon::BrowserRight => Icon::BrowserRightFilled,
             Icon::BrowserBottom => Icon::BrowserBottomFilled,
@@ -595,6 +606,8 @@ impl Icon {
             Icon::ToolsPanelLeft => derived!("tools-panel-left", "panel-left", 16.0),
             Icon::BrowserGrid => derived!("browser-grid", "panel-right", 16.0),
             Icon::BrowserGridLeft => derived!("browser-grid-left", "panel-left", 16.0),
+            Icon::GripVertical => derived!("grip-vertical", "grip-vertical", 14.0),
+            Icon::Pin => derived!("pin", "pin", 14.0),
             Icon::Plus => derived!("plus", "plus", 14.0),
             Icon::Minus => derived!("minus", "minus", 14.0),
             // Their files mirrored, the lens at the top right and the handle at the bottom left.
@@ -693,6 +706,7 @@ impl Icon {
             Icon::StarFilled => derived!("star-filled", "star", 12.0),
             Icon::PickFilled => derived!("pick-filled", "pipette", 12.0),
             Icon::LineFilled => own!("line-filled", 14.0),
+            Icon::PinFilled => derived!("pin-filled", "pin", 14.0),
             Icon::Cpu => derived!("cpu", "cpu", 16.0),
             Icon::HardDrive => derived!("hard-drive", "hard-drive", 16.0),
             Icon::Keyboard => derived!("keyboard", "keyboard", 16.0),
