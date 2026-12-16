@@ -382,6 +382,12 @@ impl Metadata {
         own
     }
 
+    /// The default view, but for the settings `--conf` gives, which keep theirs: what ↺
+    /// puts back.
+    fn defaults(&self) -> View {
+        self.kept(View::from_settings(&Settings::new()))
+    }
+
     /// The settings a preset saved now holds: the view, but what `--conf` gives.
     pub fn preset_settings(&self) -> Settings {
         let mut settings = self.view.settings();
@@ -1303,6 +1309,16 @@ impl UtilityTool for Metadata {
             Pressed::Own(id) => out.copied = self.copied(&id, cx),
             pressed => utility::pressed(&definition().tool, pressed, out),
         }
+    }
+
+    /// ↺: the default view, as a preset of no settings gives it ([`Metadata::apply`]).
+    fn reset(&mut self, _cx: &mut Context<'_>) {
+        self.apply(&Settings::new());
+    }
+
+    /// ↺ rests while the view is the default one.
+    fn resettable(&self) -> bool {
+        self.view != self.defaults()
     }
 
     /// Its view's settings, but what `--conf` gives ([`Metadata::preset_settings`]).

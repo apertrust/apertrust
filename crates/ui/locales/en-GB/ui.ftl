@@ -2508,6 +2508,7 @@ export-reset = Reset export settings
 export-presets = Export presets
 import-reset = Reset import settings
 import-presets = Import presets
+metadata-reset = Reset metadata settings
 metadata-presets = Metadata presets
 export-preset-default = Default settings
 export-metadata-note = This version writes no EXIF, location or copyright into exported files.

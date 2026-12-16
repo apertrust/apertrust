@@ -1944,6 +1944,7 @@ export-reset = Przywróć ustawienia eksportu
 export-presets = Presety eksportu
 import-reset = Przywróć ustawienia importu
 import-presets = Presety importu
+metadata-reset = Przywróć ustawienia metadanych
 metadata-presets = Presety metadanych
 export-preset-default = Ustawienia domyślne
 export-metadata-note = Ta wersja nie zapisuje jeszcze w plikach EXIF, lokalizacji ani praw autorskich.

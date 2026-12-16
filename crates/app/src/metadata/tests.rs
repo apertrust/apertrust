@@ -582,6 +582,76 @@ fn essentials_shows_its_rows_alone_and_default_settings_puts_them_back() {
     assert!(fact_named(&harness, "Folder:"));
 }
 
+/// ↺ of the header, named in the words of its tool.
+const RESET: &str = "Reset metadata settings";
+
+fn reset_disabled(harness: &Harness<'_, Scene>) -> bool {
+    harness
+        .get_by_role_and_label(Role::Button, RESET)
+        .accesskit_node()
+        .is_disabled()
+}
+
+/// ↺ puts the default view back, as the preset of no settings gave it.
+#[test]
+fn its_reset_puts_the_default_view_back() {
+    let mut harness = drawn(Builtin::Dark, 320.0, scene(Some(photo())));
+    harness.run();
+    harness.get_by_label("Metadata presets").click();
+    harness.run();
+    harness.get_by_label("Essentials").click();
+    harness.run();
+    assert_ne!(*harness.state().tool.view(), View::default());
+    assert!(!fact_named(&harness, "Folder:"));
+    harness.get_by_role_and_label(Role::Button, RESET).click();
+    harness.run();
+    assert_eq!(*harness.state().tool.view(), View::default());
+    assert!(fact_named(&harness, "Folder:"));
+}
+
+/// ↺ rests while the view is the default one, and wakes once a preset changes it.
+#[test]
+fn its_reset_rests_while_the_view_is_the_default() {
+    let mut harness = drawn(Builtin::Dark, 320.0, scene(Some(photo())));
+    harness.run();
+    assert!(reset_disabled(&harness));
+    harness.get_by_label("Metadata presets").click();
+    harness.run();
+    harness.get_by_label("Essentials").click();
+    harness.run();
+    assert!(!reset_disabled(&harness));
+    harness.get_by_role_and_label(Role::Button, RESET).click();
+    harness.run();
+    assert!(reset_disabled(&harness));
+}
+
+/// The keys `--conf` gives keep their values, as a preset keeps them: ↺ puts back the rest.
+#[test]
+fn its_reset_keeps_what_conf_gives() {
+    let mut state = scene(Some(photo()));
+    let view = View {
+        shown: vec!["software".to_owned()],
+        ..View::default()
+    };
+    state.tool = Metadata::new(view.clone())
+        .with_home(Some(PathBuf::from(HOME)))
+        .given([METADATA_SHOWN.id.to_owned()]);
+    let mut harness = drawn(Builtin::Dark, 320.0, state);
+    harness.run();
+    // The view is already the default but for the key given.
+    assert!(reset_disabled(&harness));
+    harness.get_by_label("Metadata presets").click();
+    harness.run();
+    harness.get_by_label("Essentials").click();
+    harness.run();
+    assert_ne!(harness.state().tool.view().hidden, view.hidden);
+    assert!(!reset_disabled(&harness));
+    harness.get_by_role_and_label(Role::Button, RESET).click();
+    harness.run();
+    assert_eq!(*harness.state().tool.view(), view);
+    assert!(reset_disabled(&harness));
+}
+
 #[test]
 fn copy_information_lists_every_row_shown() {
     let mut harness = drawn(Builtin::Dark, 320.0, scene(Some(photo())));
