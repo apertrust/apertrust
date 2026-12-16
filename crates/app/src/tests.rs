@@ -143,6 +143,7 @@ mod sample_photos;
 mod scopes_section;
 mod second_start;
 mod select_mode;
+mod session_notices;
 mod settings_kept;
 mod sigmoid_page;
 mod slider_popup;

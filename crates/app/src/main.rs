@@ -417,7 +417,7 @@ struct App {
     notice_held: bool,
     /// A status message the Viewer says over the photo, with the time it came, for
     /// [`STATUS_FOR`] seconds: a style created ([`App::create_style`]), an edit copied
-    /// ([`App::copy_edit`]).
+    /// ([`App::copy_edit`]), a session's notice ([`mirror::Reaction::Notice`]).
     status: Option<(String, f64)>,
     /// The notice over the photo as a batch on several photos ends (decision 109), the batch
     /// its Undo takes back while the batch stands, and the time it came, for

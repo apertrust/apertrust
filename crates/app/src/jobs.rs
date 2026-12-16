@@ -572,7 +572,7 @@ impl Row {
 /// A job's message as the window's: the same id and arguments, a path as its file name,
 /// and a Metadata field, a `set-metadata` job's `field`, by its label in `words`, several
 /// as Metadata (decision 110).
-fn job_message(message: &Message, words: &Translator) -> JobMessage {
+pub(crate) fn job_message(message: &Message, words: &Translator) -> JobMessage {
     let mut out = JobMessage::new(&message.id);
     for (name, value) in &message.arguments {
         out = match value {

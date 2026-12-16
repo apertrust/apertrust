@@ -59,6 +59,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use apertrust_engine::jobs::Message;
 use apertrust_engine::session::library::{SamplesFailure, Thumbnail};
 use apertrust_engine::session::{
     ActionState, BatchEvent, Command, ControlState, ControlValue, CoordinateState, Event,
@@ -129,6 +130,10 @@ pub enum Reaction {
     /// A batch on several photos ended (decision 109): the notice over the photo says how,
     /// with its Undo while the batch stands.
     Batch(BatchEvent),
+    /// The session's notice, a tool's fallback taken (decision 126), as Rotate and
+    /// perspective's "Automatic cropping failed.": said over the photo once, for a status
+    /// message's time, as darktable logs it.
+    Notice(Message),
     /// The `GetSamples` numbered `open` got the sample photos into this folder, or failed
     /// (decision 129): the folder opens, or an alert says why, where it is the app's last.
     Samples {
@@ -913,8 +918,7 @@ impl Mirror {
                 }
             }
             Event::Rated { .. } => {}
-            // Not said yet.
-            Event::Notice { .. } => {}
+            Event::Notice { message } => reactions.push(Reaction::Notice(message)),
             // The open photo's Metadata fields, as its rating is kept.
             Event::Metadata(state) => {
                 // Another photo's replaces it, whatever its `through`, as the rating's.

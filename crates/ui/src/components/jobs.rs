@@ -145,7 +145,8 @@ impl JobMessage {
         self
     }
 
-    fn translate(&self, words: &Translator) -> String {
+    /// Its words in `words`' language, its arguments in place.
+    pub fn translate(&self, words: &Translator) -> String {
         let mut args = Args::new();
         for (name, value) in &self.args {
             match value {

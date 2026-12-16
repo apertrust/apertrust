@@ -322,7 +322,7 @@ Built ([gui.md](gui.md#a-frame)). Events enter the app in one place, `Mirror::ap
 
 ## Notices for the user
 
-`Event::Notice`, for what the person should hear of that is no job and no failure. It is a notice in this document's sense, sent once. Built with its `message` alone, for a tool's fallback taken (decision 126). Planned, with the library's step 12 ([roadmap.md](roadmap.md#the-librarys-steps)) and decision 118's step 118.5: `Event::Notice { severity, key, message, photo }`.
+`Event::Notice`, for what the person should hear of that is no job and no failure. It is a notice in this document's sense, sent once. Built with its `message` alone, for a tool's fallback taken (decision 126), which the app says over the photo for a status message's time, darktable's log's 5 s, until decision 118's queue. Planned, with the library's step 12 ([roadmap.md](roadmap.md#the-librarys-steps)) and decision 118's step 118.5: `Event::Notice { severity, key, message, photo }`.
 
 | Field | What |
 | --- | --- |
@@ -331,7 +331,7 @@ Built ([gui.md](gui.md#a-frame)). Events enter the app in one place, `Mirror::ap
 | `message` | A message id with its arguments (decision 57), never translated text |
 | `photo` | Optional: the photo it is about |
 
-How it shows is each client's. The app's mirror is to return it as `Reaction::Notice`, a result for `Info` and a problem for `Problem`, into the one notice queue: in the bottom lane over the photo, a result for its time, a problem until closed, with no history of them (decision 118; [gui.md](gui.md#notices-and-states)). The CLI shows none; `-d event` logs it with its message id, as every event.
+How it shows is each client's. The app's mirror returns it as `Reaction::Notice`, its words said over the photo as the shell's status message, for 5 s; planned, a result for `Info` and a problem for `Problem` in the one notice queue: in the bottom lane over the photo, a result for its time, a problem until closed, with no history of them (decision 118; [gui.md](gui.md#notices-and-states)). The CLI shows none; `-d event` logs it with its message id, as every event.
 
 ## `-d event`
 
