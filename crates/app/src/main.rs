@@ -153,9 +153,9 @@ use apertrust_plugin::WarpInterpolator;
 use apertrust_tools::ToolDefinition;
 use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_ui::components::{
-    BrowserPosition, ButtonOrder, CaptionStyle, Jobs, Marker, MenuButtonStyle, RatingNotes,
-    ScopeView, SheetRest, Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction, Zoom,
-    keep_keys,
+    BrowserPosition, ButtonOrder, CaptionStyle, GridFarSide, Jobs, Marker, MenuButtonStyle,
+    RatingNotes, ScopeView, SheetRest, Toolbar, ToolbarEdit, ToolsPanelPosition, ViewerBarAction,
+    Zoom, keep_keys,
 };
 use apertrust_ui::{Builtin, Locale, Mode, Theme, Translator, theme, tr, translator};
 use app::dialogs::{Taken, take_dialogs};
@@ -2032,6 +2032,14 @@ impl eframe::App for App {
         let central = central.response.rect;
         run.extend(asked);
         let browser = if grid { Some(central) } else { browser };
+        // In Grid, the Browser's far side takes a drag back, which ends Grid: over the
+        // Browser, never under a sheet at full height.
+        if grid && !under_sheet {
+            let at = self.shell.browser_place(&ctx);
+            if GridFarSide::new(at).show(ui, central) {
+                self.shell.set_grid(false);
+            }
+        }
         // The Tools panel parts from the photo by a separator, as the bars do: its edge,
         // which resizes it, over the photo and the panel both; the Browser's likewise.
         if let PanelPlace::Side(edge) = place
@@ -2044,7 +2052,7 @@ impl eframe::App for App {
         if !under_sheet
             && !grid
             && let Some(browser) = browser
-            && let Some(action) = browser_edge.show(ui, browser)
+            && let Some(action) = browser_edge.viewer(central).show(ui, browser)
         {
             self.shell.resize_browser(&ctx, action);
         }

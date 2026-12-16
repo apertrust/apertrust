@@ -114,6 +114,7 @@ mod editing;
 mod export_alerts;
 mod find_tool;
 mod frame_steps;
+mod grid_edge_drag;
 mod guide_layout;
 mod guide_screenshots;
 mod guides_list;

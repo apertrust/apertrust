@@ -53,6 +53,7 @@ mod fact_list;
 mod field_well;
 mod fields_row;
 mod grid_cell;
+mod grid_far_side;
 mod group;
 mod help_button;
 mod histogram;
@@ -129,6 +130,7 @@ pub use grid_cell::{
     CellAction, CellCheck, CellMark, CellPicture, CellRating, CellStatus, ColourLabel,
     ColourLabels, GridCell, GridCellOutput, RatingNotes, rating_notes, set_rating_notes,
 };
+pub use grid_far_side::GridFarSide;
 pub use group::{PlainGroup, group_label_text};
 pub use help_button::HelpButton;
 pub use histogram::{

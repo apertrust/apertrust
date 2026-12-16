@@ -19,8 +19,8 @@
 
 use apertrust_ui::components::{
     Browser, BrowserAction, BrowserBarAction, BrowserEdge, BrowserEdgeAction, BrowserPosition,
-    CellAction, CellMenu, CellPicture, CellRating, Sort, SortKey, SpaceMenu, Thumb, ThumbnailSize,
-    browser_height, browser_width,
+    CellAction, CellMenu, CellPicture, CellRating, GridFarSide, Sort, SortKey, SpaceMenu, Thumb,
+    ThumbnailSize, browser_height, browser_width,
 };
 use apertrust_ui::testing::{harness, long_press, touch};
 use apertrust_ui::{Icon, Theme};
@@ -385,11 +385,12 @@ fn bottom(rows: usize, most: usize, count: usize) -> Harness<'static, Bottom> {
                 if let Some(BrowserAction::Open(i)) = panel.inner.action {
                     state.opened.push(i);
                 }
-                egui::CentralPanel::default().show(ui, |_| {});
-                if let Some(action) = edge.show(ui, panel.response.rect) {
+                let viewer = egui::CentralPanel::default().show(ui, |_| {}).response.rect;
+                if let Some(action) = edge.viewer(viewer).show(ui, panel.response.rect) {
                     state.rows = match action {
                         BrowserEdgeAction::Resize(rows) => rows,
                         BrowserEdgeAction::Reset => 1,
+                        BrowserEdgeAction::Grid => state.rows,
                     };
                     state.actions.push(action);
                 }
@@ -443,7 +444,7 @@ fn dragging_the_browser_s_edge_adds_and_takes_whole_rows() {
     assert_eq!(harness.state().rows, 2);
     assert_eq!(splitter(&harness).rect().center().y, top - ROW);
     // Never more than the most, nor fewer than one.
-    drag_edge(&mut harness, -10.0 * ROW);
+    drag_edge(&mut harness, -3.0 * ROW);
     assert_eq!(harness.state().rows, 4);
     drag_edge(&mut harness, 10.0 * ROW);
     assert_eq!(harness.state().rows, 1);
@@ -466,6 +467,135 @@ fn dragging_the_browser_s_edge_adds_and_takes_whole_rows() {
     assert!(!splitter(&harness).is_focused());
 }
 
+/// Presses at `from`, then moves the pointer through `via` in frames of their own and lets
+/// go at the last, as a person drags.
+fn drag_through<T>(harness: &mut Harness<'_, T>, from: egui::Pos2, via: &[egui::Pos2]) {
+    harness.hover_at(from);
+    harness.run();
+    harness.drag_at(from);
+    harness.run();
+    // Stepped, not run: an edge that keeps asking for Grid keeps asking for a frame.
+    for at in via {
+        harness.hover_at(*at);
+        harness.step();
+    }
+    harness.drop_at(*via.last().expect("a place to let go at"));
+    harness.step();
+    harness.step();
+}
+
+/// That the edge asked for Grid, as often as the frames it was held across the Viewer, and
+/// for nothing else, no resize among them.
+fn assert_only_grid(actions: &[BrowserEdgeAction], case: &str) {
+    let grid = |action: &BrowserEdgeAction| *action == BrowserEdgeAction::Grid;
+    assert!(
+        !actions.is_empty() && actions.iter().all(grid),
+        "{case}: {actions:?}"
+    );
+}
+
+/// Decision 37: dragging the edge across the Viewer, to within its least of the far side,
+/// asks for Grid, whatever the Browser's place, and writes no lines, the ones the drag
+/// passed on its way included; a drag that stops short only resizes.
+#[test]
+fn dragging_the_edge_across_the_viewer_asks_for_grid_and_resizes_nothing() {
+    let mut harness = bottom(2, 4, 30);
+    harness.run();
+    let from = splitter(&harness).rect().center();
+    let across = [from - egui::vec2(0.0, 2.0 * ROW), egui::pos2(from.x, 20.0)];
+    drag_through(&mut harness, from, &across);
+    assert_only_grid(harness.state().actions.as_slice(), "bottom");
+    assert_eq!(harness.state().rows, 2);
+
+    // Short of the far side, the drag lets go at the most rows and asks for no Grid.
+    let mut harness = bottom(2, 4, 30);
+    harness.run();
+    let short = [from - egui::vec2(0.0, 2.0 * ROW), egui::pos2(from.x, 120.0)];
+    drag_through(&mut harness, from, &short);
+    assert_eq!(harness.state().actions, [BrowserEdgeAction::Resize(4)]);
+    assert_eq!(harness.state().rows, 4);
+
+    for (position, far) in [
+        (BrowserPosition::Left, 990.0),
+        (BrowserPosition::Right, 10.0),
+    ] {
+        let mut harness = column(position, 2, 30);
+        harness.run();
+        let from = width_splitter(&harness).rect().center();
+        let across = [
+            egui::pos2((from.x + far) / 2.0, from.y),
+            egui::pos2(far, from.y),
+        ];
+        drag_through(&mut harness, from, &across);
+        assert_only_grid(harness.state().actions.as_slice(), &format!("{position:?}"));
+        assert_eq!(harness.state().columns, 2, "{position:?}");
+    }
+}
+
+/// The room Grid's far side is dragged over, as the app lays it out: the window's, the
+/// Browser covering all of it.
+struct Cover {
+    position: BrowserPosition,
+    ended: bool,
+}
+
+fn cover(position: BrowserPosition) -> Harness<'static, Cover> {
+    harness()
+        .with_size(egui::vec2(1000.0, 600.0))
+        .with_step_dt(1.0 / 60.0)
+        .with_context_setup(install)
+        .build_ui_state(
+            |ui, state: &mut Cover| {
+                let room = ui.available_rect_before_wrap();
+                state.ended |= GridFarSide::new(state.position).show(ui, room);
+            },
+            Cover {
+                position,
+                ended: false,
+            },
+        )
+}
+
+/// Decision 37: dragged back from the Browser's far side, past the Viewer's least, Grid
+/// asks to end; a short drag, or one from elsewhere, does not.
+#[test]
+fn dragging_back_from_the_far_side_asks_for_grid_to_end() {
+    // Where the far side is, and where a drag back from it reaches the Viewer's least; at
+    // the left it is the margin beside the scroll bar's lane, 8 points in from the edge.
+    let cases = [
+        (
+            BrowserPosition::Bottom,
+            egui::pos2(500.0, 4.0),
+            egui::vec2(0.0, 1.0),
+        ),
+        (
+            BrowserPosition::Left,
+            egui::pos2(988.0, 300.0),
+            egui::vec2(-1.0, 0.0),
+        ),
+        (
+            BrowserPosition::Right,
+            egui::pos2(4.0, 300.0),
+            egui::vec2(1.0, 0.0),
+        ),
+    ];
+    for (position, far, back) in cases {
+        let case = format!("{position:?}");
+        let mut harness = cover(position);
+        harness.run();
+        drag_through(&mut harness, far, &[far + back * 30.0]);
+        assert!(!harness.state().ended, "{case}: a short drag");
+        drag_through(&mut harness, far, &[far + back * 100.0, far + back * 250.0]);
+        assert!(harness.state().ended, "{case}");
+        // A drag from the middle of the room is not the far side's.
+        let mut harness = cover(position);
+        harness.run();
+        let middle = egui::pos2(500.0, 300.0);
+        drag_through(&mut harness, middle, &[middle + back * 250.0]);
+        assert!(!harness.state().ended, "{case}: from the middle");
+    }
+}
+
 #[test]
 fn the_focused_edge_steps_by_rows_and_takes_the_ends_and_reset_keys() {
     let mut harness = bottom(2, 4, 30);
@@ -478,13 +608,20 @@ fn the_focused_edge_steps_by_rows_and_takes_the_ends_and_reset_keys() {
         (egui::Key::ArrowUp, 4),
         (egui::Key::ArrowDown, 3),
         (egui::Key::Home, 1),
-        (egui::Key::End, 4),
         (egui::Key::Delete, 1),
     ] {
         harness.key_press(key);
         harness.run();
         assert_eq!(harness.state().rows, rows, "{key:?}");
     }
+    // End asks for Grid and resizes nothing.
+    harness.key_press(egui::Key::End);
+    harness.run();
+    assert_eq!(
+        harness.state().actions.last(),
+        Some(&BrowserEdgeAction::Grid)
+    );
+    assert_eq!(harness.state().rows, 1);
     assert!(splitter(&harness).is_focused());
     assert_eq!(
         splitter(&harness).accesskit_node().value().as_deref(),
@@ -942,11 +1079,12 @@ fn column(position: BrowserPosition, columns: usize, count: usize) -> Harness<'s
                 if let Some(BrowserAction::Open(i)) = panel.inner.action {
                     state.opened.push(i);
                 }
-                egui::CentralPanel::default().show(ui, |_| {});
-                if let Some(action) = edge.show(ui, panel.response.rect) {
+                let viewer = egui::CentralPanel::default().show(ui, |_| {}).response.rect;
+                if let Some(action) = edge.viewer(viewer).show(ui, panel.response.rect) {
                     state.columns = match action {
                         BrowserEdgeAction::Resize(columns) => columns,
                         BrowserEdgeAction::Reset => 1,
+                        BrowserEdgeAction::Grid => state.columns,
                     };
                     state.actions.push(action);
                 }
