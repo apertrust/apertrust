@@ -126,15 +126,15 @@ pub trait UtilityTool {
         None
     }
 
-    /// A built-in preset or the person's in `folder`, `item`, applied to
-    /// its settings with no history step: a utility edits no photo (decision 106). Returns
-    /// the name of the person's preset applied, which Update, Rename… and Delete… then act
-    /// on; one that cannot be applied changes nothing.
+    /// A built-in preset or the person's in `folder`, `item`, applied to its settings with
+    /// no history step: a utility edits no photo (decision 106). Returns the name of the
+    /// person's preset applied, which Update then acts on; one that cannot be applied
+    /// changes nothing.
     fn apply_preset(&mut self, _folder: &Path, _item: &presets::Item) -> Option<String> {
         None
     }
 
-    /// Its presets in `folder` written, renamed or deleted: read again where it shows them,
+    /// Its presets in `folder` written: read again where it shows them,
     /// as Export's Summary names the one in use.
     fn presets_written(&mut self, _folder: &Path) {}
 

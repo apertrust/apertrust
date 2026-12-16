@@ -825,7 +825,7 @@ impl UtilityTool for Export {
                 }
                 _ => tracing::warn!(target: "settings", "export's preset {name} cannot be applied"),
             },
-            Item::Save | Item::Update(_) | Item::Rename(_) | Item::Delete(_) => {}
+            Item::Save | Item::Update(_) => {}
         }
         self.set_presets(listed);
         applied

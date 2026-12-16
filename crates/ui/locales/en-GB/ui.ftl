@@ -214,26 +214,20 @@ preset-option-unavailable = Not available for this photo
 presets-save = Save as Preset…
 # Shown while the tool's values differ from the preset chosen last: $name is its name.
 presets-update = Update “{ $name }”
-presets-rename = Rename…
-presets-delete = Delete…
-# The tooltip of Rename… and Delete… while no preset has been chosen or saved on the tool.
-presets-choose-first = Choose a preset first
-# The tooltip of Update and Delete where the platform can't show the question they ask.
+# The tooltip of Update where the platform can't show the question it asks.
 presets-no-alert = This asks first, and the question can’t be shown here yet.
 # A parked preset's tooltip: made by a newer Apertrust, or for a newer version of its tool,
 # $tool the tool's title and $version the version the file names.
 presets-parked-newer = Made by a newer Apertrust
 presets-parked-tool = Made for a newer { $tool }: version { $version }
-# Save as Preset… and Rename…: their titles, fields and buttons. A new preset's name is the
+# Save as Preset…: its title, fields and button. A new preset's name is the
 # tool's title, $tool, and the first number, $number, no other preset of the tool has.
 presets-save-title = Save as Preset
-presets-rename-title = Rename Preset
 presets-name = Name
 presets-new-name = { $tool } { $number }
 presets-description = Description
 presets-description-hint = Optional
 presets-save-button = Save
-presets-rename-button = Rename
 # Under the name, why it can't be taken: $tool is the tool's title.
 presets-name-empty = A preset needs a name
 presets-name-taken = { $tool } already has a preset with this name
@@ -2725,9 +2719,7 @@ alert-discard-button = Discard History
 alert-preset-update-title = Update the preset “{ $name }” with the tool’s current values?
 alert-preset-update-message = Its file is replaced.
 alert-preset-update-button = Update
-# A tool's preset's Delete, Cancel the default: darktable's "delete preset?".
-alert-preset-delete-title = Delete the preset “{ $name }”?
-alert-preset-delete-message = Its file is removed.
+# Delete's button, the Styles tool's Delete Style… asking with it; Cancel the default.
 alert-preset-delete-button = Delete
 alert-style-delete-title = Delete the style “{ $name }”?
 alert-style-delete-message = Its file is removed. Photos it was applied to keep their edits.

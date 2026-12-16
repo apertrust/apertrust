@@ -353,10 +353,9 @@ impl Metadata {
         self.view = self.kept(View::from_settings(settings));
     }
 
-    /// A built-in preset or the person's in `folder`, `item`, applied
-    /// ([`Self::apply`]); the name of the person's preset applied, which Update, Rename… and
-    /// Delete… then act on. One that cannot be applied changes nothing, with a warning under
-    /// `-d settings`.
+    /// A built-in preset or the person's in `folder`, `item`, applied ([`Self::apply`]); the
+    /// name of the person's preset applied, which Update then acts on. One that cannot be
+    /// applied changes nothing, with a warning under `-d settings`.
     pub fn apply_item(&mut self, folder: &Path, item: &PresetItem) -> Option<String> {
         let (settings, own) = match item {
             PresetItem::Builtin(id) => {

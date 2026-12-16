@@ -100,8 +100,6 @@ fn the_pull_down_lists_no_group_first_then_each_group_built_in_then_own() {
             " Soft",
             "-",
             "Save as Preset…",
-            "Rename…",
-            "Delete…",
         ]
         // Update shows only where the chosen preset no longer matches.
         .map(|line| line.to_owned())
@@ -119,7 +117,7 @@ fn the_pull_down_lists_no_group_first_then_each_group_built_in_then_own() {
     );
 }
 
-/// Update, Rename… and Delete… act on the grouped preset chosen last, named whole.
+/// Update acts on the grouped preset chosen last, named whole.
 #[test]
 fn update_names_a_grouped_preset_whole() {
     let words = Translator::new(Locale::EnGb);

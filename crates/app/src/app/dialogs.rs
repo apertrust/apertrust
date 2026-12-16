@@ -362,7 +362,7 @@ pub(crate) struct Taken {
     pub(crate) jobs: Vec<apertrust_ui::components::ActivityAction>,
     /// What the log window asked, in order.
     pub(crate) log: Vec<log_window::Asked>,
-    /// What Save as Preset… and Rename… asked, in order.
+    /// What Save as Preset… asked, in order.
     pub(crate) presets: Vec<presets::Asked>,
     /// What Create a Style… asked, in order.
     pub(crate) styles: Vec<styles::Asked>,

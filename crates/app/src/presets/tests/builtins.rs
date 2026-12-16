@@ -425,8 +425,7 @@ fn vignetting_items(folder: &Path, state: &ToolState) -> Vec<(Option<Item>, Stri
 }
 
 /// A processing tool's built-in presets come first and before the person's, chosen by
-/// their ids; Rename… and Delete… act on the person's alone, and a built-in's name is taken
-/// for a new preset.
+/// their ids, and a built-in's name is taken for a new preset.
 #[test]
 fn a_tool_s_built_in_presets_come_before_the_person_s() {
     use apertrust_tools::processing::vignetting::Vignetting;
@@ -440,16 +439,6 @@ fn a_tool_s_built_in_presets_come_before_the_person_s() {
     let order: Vec<&Option<Item>> = items.iter().take(2).map(|(item, _)| item).collect();
     assert_eq!(order, [&builtin, &soft_item]);
     assert_eq!(items[0].1, "Lomo");
-    assert!(
-        items
-            .iter()
-            .any(|(item, _)| *item == Some(Item::Rename("Soft".into())))
-    );
-    assert!(
-        !items
-            .iter()
-            .any(|(item, _)| *item == Some(Item::Rename("Lomo".into())))
-    );
     let words = Translator::new(Locale::EnGb);
     assert!(taken(&folder, &Vignetting, &words).contains(&"Lomo".to_owned()));
     let _ = fs::remove_dir_all(&folder);

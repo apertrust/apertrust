@@ -16,8 +16,8 @@
 
 //! A tool's presets as the app carries them out (decision 106; [`crate::presets`]): an
 //! item of a tool's pull-down, applied as one history step for a processing tool or to the
-//! settings of a utility the app holds with none; Save as Preset… and Rename…, their
-//! dialog and what it asked; Update and Delete, their alert and its yes.
+//! settings of a utility the app holds with none; Save as Preset…, its dialog and what it
+//! asked; Update, its alert and its yes.
 
 use std::path::Path;
 
@@ -30,9 +30,8 @@ impl App {
     /// tool, a preset applied as one history step; for a utility the app holds whose
     /// presets are of its settings, as Export's and the Metadata tool's, a built-in preset
     /// or the person's applied to its settings with no history step
-    /// ([`App::utility_preset`]); for both, Save as Preset… and Rename… their
-    /// dialog, Update and Delete their alert first. A preset that has gone or is parked by
-    /// the time it is chosen is not applied.
+    /// ([`App::utility_preset`]); for both, Save as Preset… its dialog, Update its alert
+    /// first. A preset that has gone or is parked by the time it is chosen is not applied.
     pub(crate) fn preset(&mut self, tool: &'static str, item: presets::Item, ctx: &egui::Context) {
         let Some(folder) = self.shell.presets.folder(tool) else {
             return;
@@ -42,12 +41,8 @@ impl App {
             let title = tool_panel::tool_title(&words, tool);
             let taken = || presets::taken_settings(&folder, tool, &words);
             match item {
-                presets::Item::Save | presets::Item::Rename(_) => {
-                    self.name_preset(tool, title, taken(), item, ctx);
-                }
-                presets::Item::Update(_) | presets::Item::Delete(_) => {
-                    self.ask_preset(tool, item, ctx);
-                }
+                presets::Item::Save => self.name_preset(tool, title, taken(), ctx),
+                presets::Item::Update(_) => self.ask_preset(tool, item, ctx),
                 presets::Item::Builtin(_) | presets::Item::Apply(_) => {
                     self.utility_preset(&folder, tool, &item);
                 }
@@ -81,50 +76,36 @@ impl App {
                 }
                 None => tracing::warn!(target: "settings", "{tool} has no preset built in as {id}"),
             },
-            presets::Item::Save | presets::Item::Rename(_) => {
+            presets::Item::Save => {
                 let taken = presets::taken(&folder, found, &words);
-                self.name_preset(tool, title, taken, item, ctx);
+                self.name_preset(tool, title, taken, ctx);
             }
-            presets::Item::Update(_) | presets::Item::Delete(_) => self.ask_preset(tool, item, ctx),
+            presets::Item::Update(_) => self.ask_preset(tool, item, ctx),
         }
     }
 
-    /// Save as Preset… or Rename… of `tool`'s presets, `item`: their dialog, `title` the
-    /// tool's, the names `taken` refused, a new preset's name the first free one.
+    /// Save as Preset… of `tool`'s presets: its dialog, `title` the tool's, the names
+    /// `taken` refused, a new preset's name the first free one.
     fn name_preset(
         &mut self,
         tool: &'static str,
         title: String,
         taken: Vec<String>,
-        item: presets::Item,
         ctx: &egui::Context,
     ) {
-        let dialog = match item {
-            presets::Item::Rename(name) => presets::NameDialog::rename(tool, title, taken, name),
-            _ => {
-                let name = presets::free_name(&title, 1, &taken, &apertrust_ui::translator(ctx));
-                presets::NameDialog::save(tool, title, taken, name)
-            }
-        };
+        let name = presets::free_name(&title, 1, &taken, &apertrust_ui::translator(ctx));
+        let dialog = presets::NameDialog::save(tool, title, taken, name);
         self.dialogs.open(presets::Sheet(dialog), None, ctx);
     }
 
-    /// Update or Delete of `tool`'s preset, `item`: its alert first, the answer carried out
-    /// by [`App::preset_confirmed`].
+    /// Update of `tool`'s preset, `item`: its alert first, the answer carried out by
+    /// [`App::preset_confirmed`].
     fn ask_preset(&mut self, tool: &'static str, item: presets::Item, ctx: &egui::Context) {
-        let (purpose, request, name) = match item {
-            presets::Item::Update(name) => (
-                alerts::Purpose::UpdatePreset,
-                alerts::update_preset_request(ctx, &name),
-                name,
-            ),
-            presets::Item::Delete(name) => (
-                alerts::Purpose::DeletePreset,
-                alerts::delete_preset_request(ctx, &name),
-                name,
-            ),
-            _ => return,
+        let presets::Item::Update(name) = item else {
+            return;
         };
+        let request = alerts::update_preset_request(ctx, &name);
+        let purpose = alerts::Purpose::UpdatePreset;
         let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
         if asked == dialog_host::Ask::Shown {
             self.preset_asked = Some(presets::Confirming::Preset { tool, name });
@@ -132,10 +113,9 @@ impl App {
     }
 
     /// A built-in preset or the person's in `folder`, `item`, applied to the settings of
-    /// `tool`, a utility the app holds ([`UtilityTool::apply_preset`]), kept
-    /// by the shell as a row's change is, with no history step: a utility edits no photo
-    /// (decision 106). The person's preset applied is then the one Update, Rename… and
-    /// Delete… act on.
+    /// `tool`, a utility the app holds ([`UtilityTool::apply_preset`]), kept by the shell as
+    /// a row's change is, with no history step: a utility edits no photo (decision 106).
+    /// The person's preset applied is then the one Update acts on.
     ///
     /// [`UtilityTool::apply_preset`]: crate::tool_panel::utility::UtilityTool::apply_preset
     fn utility_preset(&mut self, folder: &Path, tool: &'static str, item: &presets::Item) {
@@ -148,49 +128,35 @@ impl App {
         self.keep_utilities();
     }
 
-    /// What Save as Preset… or Rename… asked as its button was pressed: the tool's values
-    /// now, or a utility's settings but those `--conf` gives, written as a preset, or its
-    /// preset renamed, which is then the one Update, Rename… and Delete… act on. A file that
-    /// cannot be written is logged under `-d settings`.
+    /// What Save as Preset… asked as its button was pressed: the tool's values now, or a
+    /// utility's settings but those `--conf` gives, written as a preset, which is then the
+    /// one Update acts on. A file that cannot be written is logged under `-d settings`.
     pub(crate) fn preset_named(&mut self, asked: presets::Asked) {
-        let (tool, name) = match &asked {
-            presets::Asked::Save { tool, name, .. } => (*tool, name.clone()),
-            presets::Asked::Rename { tool, to, .. } => (*tool, to.clone()),
-        };
+        let presets::Asked::Save {
+            tool,
+            name,
+            description,
+        } = asked;
         let Some(folder) = self.shell.presets.folder(tool) else {
             return;
         };
         let build = apertrust_base::program!().version;
+        let named = (name.as_str(), description.as_deref());
         let done = if let Some(utility) = self.held_utility(tool) {
-            let done = match &asked {
-                presets::Asked::Save { description, .. } => {
-                    let Some(settings) = utility.preset_settings() else {
-                        return;
-                    };
-                    let named = (name.as_str(), description.as_deref());
-                    presets::save_settings(&folder, tool, settings, named, build)
-                }
-                presets::Asked::Rename { from, .. } => {
-                    presets::rename_settings(&folder, tool, from, &name)
-                }
+            let Some(settings) = utility.preset_settings() else {
+                return;
             };
+            let done = presets::save_settings(&folder, tool, settings, named, build);
             utility.presets_written(&folder);
             done
         } else {
             let Some(found) = self.tool(tool) else {
                 return;
             };
-            match &asked {
-                presets::Asked::Save { description, .. } => {
-                    let Some(state) = self.mirror.values.tools.iter().find(|s| s.tool == tool)
-                    else {
-                        return;
-                    };
-                    let named = (name.as_str(), description.as_deref());
-                    presets::save(&folder, found, state, named, build)
-                }
-                presets::Asked::Rename { from, .. } => presets::rename(&folder, found, from, &name),
-            }
+            let Some(state) = self.mirror.values.tools.iter().find(|s| s.tool == tool) else {
+                return;
+            };
+            presets::save(&folder, found, state, named, build)
         };
         match done {
             Ok(_) => self.shell.presets.choose(tool, &name),
@@ -198,47 +164,41 @@ impl App {
         }
     }
 
-    /// The alert asked for a preset answered yes: Update writes the tool's values now, or a
-    /// utility's settings, over it, Delete removes it, so it is gone from the list at once;
-    /// Delete Style… removes the style's file.
-    pub(crate) fn preset_confirmed(&mut self, update: bool, ctx: &egui::Context) {
-        let (tool, name) = match self.preset_asked.take() {
-            Some(presets::Confirming::Preset { tool, name }) => (tool, name),
-            Some(presets::Confirming::Style { file }) => return self.delete_style(&file, ctx),
-            None => return,
+    /// The alert asked for a preset's Update answered yes: the tool's values now, or a
+    /// utility's settings, written over it.
+    pub(crate) fn preset_confirmed(&mut self) {
+        let Some(presets::Confirming::Preset { tool, name }) = self.preset_asked.take() else {
+            return;
         };
         let Some(folder) = self.shell.presets.folder(tool) else {
             return;
         };
         let build = apertrust_base::program!().version;
         let done = if let Some(utility) = self.held_utility(tool) {
-            let done = if update {
-                let Some(settings) = utility.preset_settings() else {
-                    return;
-                };
-                presets::update_settings(&folder, tool, settings, &name, build).map(drop)
-            } else {
-                presets::delete_settings(&folder, tool, &name)
+            let Some(settings) = utility.preset_settings() else {
+                return;
             };
+            let done = presets::update_settings(&folder, tool, settings, &name, build).map(drop);
             utility.presets_written(&folder);
             done
         } else {
             let Some(found) = self.tool(tool) else {
                 return;
             };
-            if update {
-                let Some(state) = self.mirror.values.tools.iter().find(|s| s.tool == tool) else {
-                    return;
-                };
-                presets::update(&folder, found, state, &name, build).map(drop)
-            } else {
-                presets::delete(&folder, found, &name)
-            }
+            let Some(state) = self.mirror.values.tools.iter().find(|s| s.tool == tool) else {
+                return;
+            };
+            presets::update(&folder, found, state, &name, build).map(drop)
         };
-        match done {
-            Ok(()) if !update => self.shell.presets.forget(tool, &name),
-            Ok(()) => {}
-            Err(error) => tracing::warn!(target: "settings", "{tool}'s preset {name}: {error}"),
+        if let Err(error) = done {
+            tracing::warn!(target: "settings", "{tool}'s preset {name}: {error}");
+        }
+    }
+
+    /// The alert asked for a style's Delete Style… answered yes: the style's file removed.
+    pub(crate) fn style_confirmed(&mut self, ctx: &egui::Context) {
+        if let Some(presets::Confirming::Style { file }) = self.preset_asked.take() {
+            self.delete_style(&file, ctx);
         }
     }
 }
