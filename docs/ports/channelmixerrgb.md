@@ -69,7 +69,7 @@ darktable params version 4 (`DT_MODULE_INTROSPECTION(4, …)`), 196 bytes. `CHAN
 | Clip | `clip` (152) | bool | | true | Colour calibration (CAT) | "Clip negative RGB from gamut": clamps negatives at every step |
 | Version | `version` (156) | choice: `V_1` 0 "version 1 (2020)", `V_2` 1 "version 2 (2021)", `V_3` 2 "version 3 (Apr 2021)" | | `V_3` | Colour calibration, fixed at `V_3` with no control: darktable shows it only for an older edit (`docs/tools/README.md`, rule 12) | The colourfulness algorithm; `V_1` and `V_2` exist for old edits only |
 | Frame set | `checker_box_set` (160) | bool | | false | Colour calibration, with no control until the colour checker | Whether `checker_box` holds a frame |
-| Frame | `checker_box[8]` (164) | f32 ×8, the schema's `checker_box_0` to `_7` | 0 to 1 | 0 | as Frame set | The colour checker's four corners, x then y, over the image's width and height, kept so the frame comes back (`_store_bounding_box`); nothing reads it in `process` |
+| Frame | `checker_box[8]` (164) | f32 ×8, the schema's `checker_box_0` to `_7` | −1 to 2 | 0 | as Frame set | The colour checker's four corners, x then y, over the image's width and height, kept so the frame comes back (`_store_bounding_box`); nothing reads it in `process`. darktable stores them unclamped, a corner dragged into darkroom's border below 0 or above 1, so the range holds a corner a whole width or height beyond either edge; the colour checker's patch reads clamp to the image, as `_extract_patches` clamps each patch's box |
 
 The fluorescent and LED chromaticities are the tables at the top of `illuminants.h`; `A` is (0.44757, 0.40745), `E` (1/3, 1/3), `pipe` darktable's D50 (0.34567, 0.35850).
 
