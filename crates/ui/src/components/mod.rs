@@ -76,8 +76,10 @@ pub mod settings;
 mod sheet;
 mod show_as;
 mod shrink;
+mod sigmoid_curve;
 mod slider;
 mod steps;
+mod strip;
 mod swatches;
 mod switch;
 mod tabs;
@@ -95,7 +97,7 @@ mod wheel;
 
 pub use about::{About, Place};
 pub use action_row::ActionRow;
-pub use agx_curve::{AgxCurve, CurveEnd, SigmoidCurve};
+pub use agx_curve::{AgxCurve, CurveEnd};
 pub use alert::{AlertBody, AlertResponse, ButtonOrder};
 pub use batch_bar::{BatchBar, BatchBarOutput};
 pub use bottom_sheet::{SheetHandle, SheetHeights, SheetRest};
@@ -162,6 +164,7 @@ pub use sheet::{
     SelectButton, Sheet, SheetCell, SheetOutput, Summary, grid_whole,
 };
 pub use show_as::{SecondView, ShowAs, ShownAs, TwoViewsOpenIn};
+pub use sigmoid_curve::SigmoidCurve;
 pub(crate) use slider::{Line, paint_line, written};
 pub use slider::{Mark, Quad, SliderAction, SliderCurve, SliderRow, Track, takes_digits};
 pub use swatches::{Swatch, SwatchFill, Swatches};
