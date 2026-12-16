@@ -63,15 +63,23 @@ fn the_expected_render_follows_the_extent_across_fit() {
     }
 }
 
-/// `--change OPERATION.PARAM` with `--zoom` drags the control, of the parameter's name, of
-/// the tool that owns the parameter, whatever the tool's id; it refuses a parameter no tool
-/// owns or whose owner has no control of its name, and steps that change nothing.
+/// `--change OPERATION.PARAM` with `--zoom` drags the one number control that sets the
+/// parameter, of the tool that owns it, whatever the control's id; it refuses a parameter
+/// no tool owns, one no number control or several set, and steps that change nothing.
 #[test]
-fn a_zoomed_drag_finds_the_tool_that_owns_the_parameter() {
+fn a_zoomed_drag_finds_the_control_that_sets_the_parameter() {
     for (change, found) in [
         (
             "ashift.rotation=0.5:3",
             Ok(("rotate_and_perspective", "rotation")),
+        ),
+        (
+            "ashift.lensshift_v=0:0.5",
+            Ok(("rotate_and_perspective", "lens_shift_vertical")),
+        ),
+        (
+            "colorequal.white_level=0:1",
+            Ok(("colour_equalizer", "white_point")),
         ),
         ("exposure.exposure=0:1", Ok(("exposure", "exposure"))),
         (
@@ -79,8 +87,12 @@ fn a_zoomed_drag_finds_the_tool_that_owns_the_parameter() {
             Err("filmicrgb.contrast: no tool owns it"),
         ),
         (
-            "ashift.lensshift_v=0:0.5",
-            Err("ashift.lensshift_v: no tool owns it"),
+            "ashift.orthocorr=0:50",
+            Err("ashift.orthocorr: no number control of rotate_and_perspective sets it"),
+        ),
+        (
+            "agx.curve_pivot_x=0.1:0.5",
+            Err("agx.curve_pivot_x: 3 controls of dynamic_range set it"),
         ),
         ("ashift.rotation=1:1", Err("FROM and TO are the same")),
     ] {

@@ -1428,3 +1428,97 @@ fn every_reason_a_tool_gives_for_a_disabled_row_is_translated() {
         assert!(known.contains(&why), "no message for {why}");
     }
 }
+
+/// [`check::drivers`] finds the one number control a parameter's binding moves: for every
+/// row of every tool's mapping table that binds a number control to a parameter of the
+/// operation's first instance, that control alone, whatever its id, on every photo.
+#[test]
+fn drivers_find_each_mapping_row_s_number_control() {
+    let mut rows = 0;
+    for image in &images() {
+        for tool in TOOLS {
+            let definition = tool.definition();
+            for row in definition.mapping {
+                let control = definition.control(row.control).unwrap();
+                if !matches!(control.kind, ControlKind::Number { .. }) || row.param.instance != 0 {
+                    continue;
+                }
+                let found = check::drivers(
+                    *tool,
+                    OPERATIONS,
+                    image,
+                    row.param.operation,
+                    row.param.param,
+                );
+                let found: Vec<_> = found.iter().map(|control| control.id).collect();
+                assert_eq!(
+                    found,
+                    [row.control],
+                    "{}: {}.{}",
+                    definition.tool.id,
+                    row.param.operation,
+                    row.param.param
+                );
+                rows += 1;
+            }
+        }
+    }
+    assert!(rows > 50, "{rows} rows");
+}
+
+/// Where a tool's table is its binding's own, or its control's id differs from the
+/// parameter's, [`check::drivers`] still finds the control: Rotate and perspective's lens
+/// shift, Colour equalizer's white point, AgX's white point; and it names every control
+/// of a parameter several move, which a client refuses, or none where no number control
+/// does, a choice's or a tool's other method's.
+#[test]
+fn drivers_find_a_control_whose_id_differs_from_the_parameter_s() {
+    let image = ImageContext::full(6000, 4000);
+    for (id, operation, param, controls) in [
+        (
+            "rotate_and_perspective",
+            "ashift",
+            "lensshift_v",
+            &["lens_shift_vertical"][..],
+        ),
+        (
+            "rotate_and_perspective",
+            "ashift",
+            "rotation",
+            &["rotation"],
+        ),
+        (
+            "colour_equalizer",
+            "colorequal",
+            "white_level",
+            &["white_point"],
+        ),
+        (
+            "dynamic_range",
+            "agx",
+            "range_white_relative_ev",
+            &["agx_white_point"],
+        ),
+        (
+            "dynamic_range",
+            "agx",
+            "curve_pivot_x",
+            &["agx_black_point", "agx_white_point", "agx_subject_exposure"],
+        ),
+        ("exposure", "exposure", "mode", &[]),
+        ("exposure", "exposure", "no_such_param", &[]),
+    ] {
+        let tool = TOOLS
+            .iter()
+            .find(|tool| tool.definition().tool.id == id)
+            .unwrap();
+        let mut found: Vec<_> = check::drivers(*tool, OPERATIONS, &image, operation, param)
+            .iter()
+            .map(|control| control.id)
+            .collect();
+        found.sort_unstable();
+        let mut expected = controls.to_vec();
+        expected.sort_unstable();
+        assert_eq!(found, expected, "{operation}.{param}");
+    }
+}
