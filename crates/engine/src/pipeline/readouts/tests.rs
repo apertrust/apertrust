@@ -324,10 +324,7 @@ fn a_readout_s_key_moves_with_its_places_and_not_with_a_parameter_it_does_not_re
     let gpu = gpu();
     let mut pipeline = pipeline(&gpu);
     let op = placed(&pipeline);
-    let first = [
-        ReadoutPlace::Point([5, 5]),
-        ReadoutPlace::Area([1, 2, 4, 6]),
-    ];
+    let first = [ReadoutPlace::Point([5, 5]), ReadoutPlace::Point([1, 2])];
     ask(&gpu, &mut pipeline, &first);
     let (at, whole) = (key(&pipeline, AT), key(&pipeline, WHOLE));
     pipeline.render(&gpu).expect("it renders");
@@ -337,10 +334,7 @@ fn a_readout_s_key_moves_with_its_places_and_not_with_a_parameter_it_does_not_re
     assert_eq!(key(&pipeline, AT), at, "the same places");
     assert_eq!(pipeline.owed_readout(), None, "the same places");
 
-    let moved = [
-        ReadoutPlace::Point([6, 5]),
-        ReadoutPlace::Area([1, 2, 4, 6]),
-    ];
+    let moved = [ReadoutPlace::Point([6, 5]), ReadoutPlace::Point([1, 2])];
     ask(&gpu, &mut pipeline, &moved);
     assert_ne!(key(&pipeline, AT), at, "a moved place");
     assert_eq!(key(&pipeline, WHOLE), whole, "a moved place");
@@ -362,10 +356,7 @@ fn a_readout_s_key_moves_with_its_places_and_not_with_a_parameter_it_does_not_re
 fn a_rebuilt_pipeline_asked_at_the_same_places_owes_no_count() {
     let gpu = gpu();
     let mut pipeline = pipeline(&gpu);
-    let first = [
-        ReadoutPlace::Point([5, 5]),
-        ReadoutPlace::Area([1, 2, 4, 6]),
-    ];
+    let first = [ReadoutPlace::Point([5, 5]), ReadoutPlace::Point([1, 2])];
     ask(&gpu, &mut pipeline, &first);
     pipeline.render(&gpu).expect("it renders");
     let at = key(&pipeline, AT);
@@ -428,23 +419,23 @@ fn a_readout_counts_at_the_places_it_is_asked_at() {
     ask(
         &gpu,
         &mut pipeline,
-        &[
-            ReadoutPlace::Area([1, 2, 4, 6]),
-            ReadoutPlace::Point([5, 5]),
-        ],
+        &[ReadoutPlace::Point([1, 2]), ReadoutPlace::Missed],
     );
     pipeline.render(&gpu).expect("it renders");
     let mut counted = counts(&gpu, &mut pipeline);
     counted.sort();
-    assert_eq!(counted, [(AT, vec![12, 1]), (WHOLE, vec![64])]);
+    assert_eq!(counted, [(AT, vec![1, 0]), (WHOLE, vec![64])]);
 
     ask(
         &gpu,
         &mut pipeline,
-        &[ReadoutPlace::Missed, ReadoutPlace::Area([0, 0, SIDE, SIDE])],
+        &[
+            ReadoutPlace::Missed,
+            ReadoutPlace::Point([SIDE - 1, SIDE - 1]),
+        ],
     );
     assert!(pipeline.sample(&gpu, op, true, |_, _, _| {}), "sampled");
-    assert_eq!(counts(&gpu, &mut pipeline), [(AT, vec![0, 64])]);
+    assert_eq!(counts(&gpu, &mut pipeline), [(AT, vec![0, 1])]);
 
     // Places short of its two are missed.
     ask(&gpu, &mut pipeline, &[ReadoutPlace::Point([0, 0])]);

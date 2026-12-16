@@ -536,11 +536,7 @@ fn the_zone_read_at_the_fixed_place_reaches_the_graph() {
     let place = |stats| PlaceReading { at, stats };
     told_places(&mut harness, Some(place(None)), vec![pin(at)]);
     assert_eq!(zone(&harness), None, "placed, not yet read");
-    let stats = apertrust_engine::session::PlaceStats {
-        mean: -4.0,
-        min: -4.0,
-        max: -4.0,
-    };
+    let stats = apertrust_engine::session::PlaceStats { mean: -4.0 };
     told_places(&mut harness, Some(place(Some(stats))), vec![pin(at)]);
     let read = zone(&harness).expect("a point read");
     assert_eq!(read.zone, -4.0);
@@ -587,11 +583,7 @@ fn graphed() -> (Harness<'static, Bench>, apertrust_tools::Controls) {
 /// What the Tone equalizer's readout `readout` reads at the zone `zone` for `controls`.
 fn read_at(controls: &apertrust_tools::Controls, readout: &str, zone: f32) -> f32 {
     use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
-    let stats = apertrust_engine::session::PlaceStats {
-        mean: zone,
-        min: zone,
-        max: zone,
-    };
+    let stats = apertrust_engine::session::PlaceStats { mean: zone };
     let image = ImageContext::full(EXTENT[0], EXTENT[1]);
     let read = ToneEqualizer.readout(readout, controls, &image, Some(&stats));
     read.and_then(|read| read.value).expect("a number")

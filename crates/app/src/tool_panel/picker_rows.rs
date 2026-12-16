@@ -547,11 +547,7 @@ pub(super) fn readout_words(page: &Page, tool: &str, def: &ReadoutDef) -> Option
 /// the values shown, a change pending included; its dash where the tool gives none, or its
 /// code panics: the tool's code never takes the UI thread down.
 fn graph_readout(page: &Page, def: &ReadoutDef, zone: f32) -> Readout {
-    let reading = PlaceStats {
-        mean: zone,
-        min: zone,
-        max: zone,
-    };
+    let reading = PlaceStats { mean: zone };
     let values = pending::values(page.state);
     let read = catch_unwind(AssertUnwindSafe(|| {
         (page.tool).readout(def.id, &values, page.image, Some(&reading))

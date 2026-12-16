@@ -189,7 +189,7 @@ pub struct ModeReading {
 
 pub struct PlaceReading {
     pub at: [f32; 2], // the point, as drawn, in the photo's coordinates
-    /// In the readout's unit, PlaceStats { mean, min, max }; none until read at this place,
+    /// In the readout's unit, PlaceStats { mean }; none until read at this place,
     /// while the tool is off, or where the place misses the image.
     pub stats: Option<PlaceStats>,
 }

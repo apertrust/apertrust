@@ -1347,11 +1347,7 @@ fn every_message_a_definition_implies_is_translated() {
         // gives one needs its words.
         // So are a mark's words on the photo, a reading mode's with a place of each kind,
         // read and not.
-        let stats = Some(PlaceStats {
-            mean: -4.0,
-            min: -4.0,
-            max: -4.0,
-        });
+        let stats = Some(PlaceStats { mean: -4.0 });
         let read = [
             (Placed::Point([0.5, 0.5]), stats),
             (Placed::Pointer, stats),

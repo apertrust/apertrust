@@ -24,11 +24,7 @@ use crate::photo_modes::{MarkLabel, MarkWords, PlaceRead, Placed, Shape, Style, 
 use crate::processing::tone_equalizer::on_photo::{MARK_NONE, MARK_ZONE};
 
 fn point(zone: f32) -> PlaceStats {
-    PlaceStats {
-        mean: zone,
-        min: zone,
-        max: zone,
-    }
+    PlaceStats { mean: zone }
 }
 
 fn label(id: &str, args: &[(&str, f32)]) -> Option<MarkLabel> {

@@ -17,9 +17,8 @@
 //! The tone equalizer's `mask_at` in a viewport pipeline (decision 139), on every adapter,
 //! CI's software GPUs among them, read as a moved place reads it, by a sample-only render
 //! that skips the operation's own passes: a point against darktable's 3 × 3 read of the
-//! mask on the CPU, an area's least, mean and greatest zone against a count of it, with
-//! each ported filter, at the edges, across workgroups and off the image, on a cropped
-//! photo too; the same reading as a render's, from the edit cache.
+//! mask on the CPU, with each ported filter, inside, at the edges and off the image, on a
+//! cropped photo too; the same reading as a render's, from the edit cache.
 
 use std::time::Instant;
 
@@ -32,7 +31,7 @@ use crate::gpu::GpuContext;
 use crate::pipeline::{Instance, Pipeline, Results};
 use crate::testing::gpu;
 
-/// The image: odd sides, three workgroups of the readout's 64 pixels across and two down.
+/// The image: odd sides.
 const SIZE: [u32; 2] = [150, 97];
 
 /// A gradient with a bright disc, so the filters' masks differ from the per-pixel one.
@@ -121,37 +120,15 @@ fn read(
     reading(gpu, pipeline)
 }
 
-/// What `mask_at` gives at `place` of `mask`, `size`, the CPU's: a point darktable's read
-/// and its `log2`, as its cursor takes it; an area the least, mean and greatest of its
-/// pixels' zones within the image.
+/// What `mask_at` gives at `place` of `mask`, `size`, the CPU's: darktable's read and its
+/// `log2`, as its cursor takes it.
 fn expected(mask: &[f32], size: [u32; 2], place: ReadoutPlace) -> Option<PlaceStats> {
     let [width, height] = size.map(|side| side as usize);
-    match place {
-        ReadoutPlace::Point([x, y]) => {
-            let read = filters::get_luminance_from_buffer(mask, width, height, x as _, y as _);
-            read.map(|read| {
-                let zone = read.log2();
-                PlaceStats {
-                    mean: zone,
-                    min: zone,
-                    max: zone,
-                }
-            })
-        }
-        ReadoutPlace::Area([left, top, right, bottom]) => {
-            let zones: Vec<f32> = (top as usize..(bottom as usize).min(height))
-                .flat_map(|y| (left as usize..(right as usize).min(width)).map(move |x| (x, y)))
-                .map(|(x, y)| mask[y * width + x].log2())
-                .collect();
-            let sum: f64 = zones.iter().copied().map(f64::from).sum();
-            (!zones.is_empty()).then(|| PlaceStats {
-                mean: (sum / zones.len() as f64) as f32,
-                min: zones.iter().copied().fold(f32::INFINITY, f32::min),
-                max: zones.iter().copied().fold(f32::NEG_INFINITY, f32::max),
-            })
-        }
-        ReadoutPlace::Missed => None,
-    }
+    let ReadoutPlace::Point([x, y]) = place else {
+        return None;
+    };
+    let read = filters::get_luminance_from_buffer(mask, width, height, x as _, y as _);
+    read.map(|read| PlaceStats { mean: read.log2() })
 }
 
 /// The GPU's mask and the CPU's differ by f32 rounding, which EIGF's recursion carries
@@ -174,36 +151,31 @@ fn check(
         let (Some(read), Some(expected)) = (read, expected) else {
             continue;
         };
-        for (read, expected) in [
-            (read.mean, expected.mean),
-            (read.min, expected.min),
-            (read.max, expected.max),
-        ] {
-            assert!(
-                (read - expected).abs() <= TOLERANCE,
-                "{what}: {read} EV, the CPU's {expected}"
-            );
-        }
+        let (read, expected) = (read.mean, expected.mean);
+        assert!(
+            (read - expected).abs() <= TOLERANCE,
+            "{what}: {read} EV, the CPU's {expected}"
+        );
     }
 }
 
 /// Each mode's readings at a table of pairs of places, the pointer's and the fixed one,
-/// against the CPU's: inside, at each edge and corner, across workgroups, past the edges,
-/// off the image and missed.
+/// against the CPU's: inside, at each edge and corner, past the edges, off the image and
+/// missed.
 #[test]
-fn mask_at_reads_darktables_point_and_an_area_s_zones() {
+fn mask_at_reads_darktables_point() {
     let gpu = gpu();
     let [w, h] = SIZE;
-    use ReadoutPlace::{Area, Missed, Point};
+    use ReadoutPlace::{Missed, Point};
     let pairs = [
-        [Point([75, 48]), Area([20, 10, 90, 70])],
-        [Point([0, 0]), Area([0, 0, w, h])],
-        [Point([w - 1, h - 1]), Area([w - 5, h - 3, w, h])],
+        [Point([75, 48]), Point([20, 10])],
+        [Point([0, 0]), Point([w - 1, 0])],
+        [Point([w - 1, h - 1]), Point([0, h - 1])],
         [Point([1, h / 2]), Point([w - 2, 0])],
-        [Area([63, 63, 65, 65]), Point([w - 1, 1])],
-        [Area([0, 40, 1, 41]), Area([w - 3, 40, w + 10, 50])],
+        [Point([64, 64]), Point([w - 1, 1])],
         [Point([w, 5]), Point([3, h])],
-        [Missed, Area([w, 0, w + 4, 4])],
+        [Missed, Point([w + 4, 4])],
+        [Point([w / 2, h / 2]), Missed],
     ];
     let pixels = scene();
     for settings in modes() {
@@ -249,12 +221,12 @@ fn mask_at_reads_a_cropped_photo_s_window() {
             .collect();
         let (width, height) = (w as usize, h as usize);
         let mask = filters::compute_luminance_mask(&window, width, height, SIZE, &settings);
-        use ReadoutPlace::{Area, Point};
+        use ReadoutPlace::Point;
         let pairs = [
-            [Point([w / 2, h / 2]), Area([5, 4, w - 7, h - 3])],
-            [Point([0, 0]), Area([0, 0, w, h])],
-            [Point([w - 1, h - 1]), Area([w - 4, h - 4, w + 3, h + 3])],
-            [Point([w, 0]), Area([64, 0, 66, h])],
+            [Point([w / 2, h / 2]), Point([5, 4])],
+            [Point([0, 0]), Point([w - 1, h - 1])],
+            [Point([w - 1, 0]), Point([0, h - 1])],
+            [Point([w, 0]), Point([64, h])],
         ];
         for places in pairs {
             let read = read(&gpu, &mut pipeline, &places);
@@ -308,20 +280,16 @@ fn a_moved_place_reads_as_a_render_does_without_the_operation_s_passes() {
     let mut pipeline = rendered(&gpu, &instances, &pixels, SIZE);
     let op = equalizer_at(&pipeline);
     assert!(op > 0, "after exposure");
-    use ReadoutPlace::{Area, Point};
-    ask(
-        &gpu,
-        &mut pipeline,
-        &[Point([10, 10]), Area([0, 0, 20, 20])],
-    );
+    use ReadoutPlace::Point;
+    ask(&gpu, &mut pipeline, &[Point([10, 10]), Point([0, 0])]);
     pipeline.render(&gpu).expect("it renders");
     reading(&gpu, &mut pipeline);
     let held = |pipeline: &Pipeline| pipeline.edit.as_ref().and_then(|edit| edit.held);
     assert_eq!(held(&pipeline), None, "no edit");
     let moves = [
-        [Point([75, 48]), Area([20, 10, 90, 70])],
-        [Point([140, 90]), Area([60, 30, 150, 97])],
-        [Point([3, 90]), Area([0, 50, 40, 97])],
+        [Point([75, 48]), Point([20, 10])],
+        [Point([140, 90]), Point([60, 30])],
+        [Point([3, 90]), Point([0, 50])],
     ];
     for (turn, places) in moves.into_iter().enumerate() {
         fill(&gpu, &pipeline);
@@ -390,7 +358,7 @@ fn a_moved_place_s_reading_at_2400_by_1600() {
         let at = [100 + 30 * turn, 100 + 20 * turn];
         let places = [
             ReadoutPlace::Point(at),
-            ReadoutPlace::Area([at[0], at[1], at[0] + 600, at[1] + 400]),
+            ReadoutPlace::Point([at[0] + 600, at[1] + 400]),
         ];
         let start = Instant::now();
         ask(&gpu, &mut pipeline, &places);

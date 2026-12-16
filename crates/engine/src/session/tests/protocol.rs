@@ -1041,11 +1041,7 @@ fn every_event() -> Vec<Event> {
                     through: 10,
                     pointer: Some(PlaceReading {
                         at: [0.25, 0.5],
-                        stats: Some(PlaceStats {
-                            mean: -3.5,
-                            min: -3.5,
-                            max: -3.5,
-                        }),
+                        stats: Some(PlaceStats { mean: -3.5 }),
                     }),
                     fixed: Some(PlaceReading {
                         at: [0.125, 0.75],

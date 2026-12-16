@@ -133,11 +133,7 @@ fn with(bands: [f32; 9], s: f32) -> Controls {
 /// What the tool writes for `steps` notches of `size` at a reading of `zone` EV.
 fn scrolled(values: &Controls, zone: f32, steps: i32, size: StepSize) -> Option<Controls> {
     let gesture = OperationGesture::Scroll {
-        reading: PlaceStats {
-            mean: zone,
-            min: zone,
-            max: zone,
-        },
+        reading: PlaceStats { mean: zone },
         steps,
         size,
     };
@@ -207,11 +203,7 @@ fn a_scroll_no_curve_fits_writes_nothing() {
     assert_eq!(scrolled(&values, -4.0, 0, StepSize::Normal), None);
     assert_eq!(scrolled(&values, f32::NAN, 1, StepSize::Normal), None);
     let gesture = OperationGesture::Scroll {
-        reading: PlaceStats {
-            mean: -4.0,
-            min: -4.0,
-            max: -4.0,
-        },
+        reading: PlaceStats { mean: -4.0 },
         steps: 1,
         size: StepSize::Normal,
     };

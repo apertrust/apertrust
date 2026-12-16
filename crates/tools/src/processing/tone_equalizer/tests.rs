@@ -618,11 +618,7 @@ fn zone_and_change_read_the_place_shown() {
         (CURVE_SMOOTHING, ControlValue::Number(0.5)),
     ]);
     let flat = shown(&[]);
-    let point = |zone| PlaceStats {
-        mean: zone,
-        min: zone,
-        max: zone,
-    };
+    let point = |zone| PlaceStats { mean: zone };
     for (case, values) in [("raised", &raised), ("flat", &flat)] {
         let bands = BANDS.map(|band| value_of(values, band));
         let curve = tone_equalizer::Curve::new(&bands, sigma(values)).unwrap();
@@ -668,11 +664,7 @@ fn zone_and_change_are_a_dash_with_no_reading() {
         value: None,
         swatch: None,
     });
-    let nan = PlaceStats {
-        mean: f32::NAN,
-        min: f32::NAN,
-        max: f32::NAN,
-    };
+    let nan = PlaceStats { mean: f32::NAN };
     for readout in [ZONE, CHANGE] {
         assert_eq!(ToneEqualizer.readout(readout, &values, &image, None), dash);
         assert_eq!(

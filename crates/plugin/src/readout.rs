@@ -17,7 +17,7 @@
 //! Readouts (decision 19; `docs/engine.md`, Readouts): what an operation measures of the
 //! photo for its tool's panel, a pass of its kernel the engine dispatches in the viewport
 //! alone, its counts decoded by the operation on the CPU into plain data. A readout may
-//! take places, boxes of the operation's input it measures at (decision 139;
+//! take places, points of the operation's input it measures at (decision 139;
 //! `docs/engine.md`, Readouts at places).
 
 use serde::{Deserialize, Serialize};
@@ -44,9 +44,6 @@ pub struct ReadoutDecl {
 pub enum ReadoutPlace {
     /// A point: the pixel it falls in, `[x, y]`.
     Point([u32; 2]),
-    /// An area: left, top, right and bottom, right and bottom exclusive, at least a pixel,
-    /// darktable's picker box.
-    Area([u32; 4]),
     /// A place that misses the image: it reads nothing.
     Missed,
 }
@@ -59,14 +56,12 @@ impl ReadoutPlace {
     /// Its kind's word in the block.
     pub const MISSED: u32 = 0;
     pub const POINT: u32 = 1;
-    pub const AREA: u32 = 2;
 
     /// Its words in the block: left, top, right and bottom, a point's one pixel, a missed
     /// place's zeros; then its kind and three zeros.
     pub fn words(&self) -> [u32; 8] {
         let ([left, top, right, bottom], kind) = match *self {
             Self::Point([x, y]) => ([x, y, x + 1, y + 1], Self::POINT),
-            Self::Area(bounds) => (bounds, Self::AREA),
             Self::Missed => ([0; 4], Self::MISSED),
         };
         [left, top, right, bottom, kind, 0, 0, 0]
@@ -150,13 +145,11 @@ pub enum ReadoutValue {
     Places(Vec<Option<PlaceStats>>),
 }
 
-/// What a readout measured over one place, in the unit of what it measures: the tone
-/// equalizer's zone in EV. A point's three are its one value.
+/// What a readout measured at one place, in the unit of what it measures: the tone
+/// equalizer's zone in EV.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PlaceStats {
     pub mean: f32,
-    pub min: f32,
-    pub max: f32,
 }
 
 /// A histogram of what an operation counted: the tone equalizer's mask in EV.
@@ -222,16 +215,13 @@ mod tests {
     /// those not given missed, reading nothing.
     #[test]
     fn a_block_holds_each_place_s_box_and_kind_in_order() {
-        let places = [
-            ReadoutPlace::Area([2, 3, 9, 7]),
-            ReadoutPlace::Point([5, 6]),
-        ];
+        let places = [ReadoutPlace::Point([2, 3]), ReadoutPlace::Point([5, 6])];
         let block = ReadoutPlace::block(&places, 3);
         assert_eq!(block.len(), 3 * ReadoutPlace::SIZE);
         assert_eq!(
             words(&block),
             [
-                [2, 3, 9, 7, ReadoutPlace::AREA, 0, 0, 0],
+                [2, 3, 3, 4, ReadoutPlace::POINT, 0, 0, 0],
                 [5, 6, 6, 7, ReadoutPlace::POINT, 0, 0, 0],
                 [0, 0, 0, 0, ReadoutPlace::MISSED, 0, 0, 0],
             ]

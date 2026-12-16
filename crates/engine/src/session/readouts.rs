@@ -92,7 +92,7 @@ struct ModeAsk {
     readout: Readout,
     /// The places it was last asked at, in the original image's coordinates.
     places: [Option<Place>; 2],
-    /// Each as a box in its operation's input, as the plan it was last asked of holds it,
+    /// Each as a point in its operation's input, as the plan it was last asked of holds it,
     /// [`ReadoutPlace::Missed`] where none is given, it misses the image or the operation
     /// is not planned.
     boxes: [ReadoutPlace; 2],
@@ -129,12 +129,12 @@ impl Readout {
     }
 }
 
-/// `places`, in the original image's coordinates, as boxes in the input of `operation` as
+/// `places`, in the original image's coordinates, as points in the input of `operation` as
 /// `plan`, of `instances` over `image`, holds it: each mapped forward through every
-/// geometry before the operation, then boxed as a picker's region is
-/// ([`picker::boxed`]), a point the pixel it falls in; [`ReadoutPlace::Missed`] where
-/// none is given, it misses the input, or the operation is not planned, as while its
-/// tool is off.
+/// geometry before the operation, then boxed as a picker's point is
+/// ([`picker::boxed`]), the pixel it falls in; [`ReadoutPlace::Missed`] where none is
+/// given, it is an area, which no reading mode fixes, it misses the input, or the
+/// operation is not planned, as while its tool is off.
 fn boxes(
     operation: &str,
     places: [Option<Place>; 2],
@@ -157,13 +157,12 @@ fn boxes(
         None => plan.input,
     };
     places.map(|place| {
-        let Some(place) = place else {
+        let Some(place @ Place::Point(_)) = place else {
             return ReadoutPlace::Missed;
         };
-        match (picker::boxed(place.region(&upstream), &input, image), place) {
-            (None, _) => ReadoutPlace::Missed,
-            (Some([left, top, _, _]), Place::Point(_)) => ReadoutPlace::Point([left, top]),
-            (Some(bounds), Place::Area(_)) => ReadoutPlace::Area(bounds),
+        match picker::boxed(place.region(&upstream), &input, image) {
+            Some([left, top, _, _]) => ReadoutPlace::Point([left, top]),
+            None => ReadoutPlace::Missed,
         }
     })
 }
