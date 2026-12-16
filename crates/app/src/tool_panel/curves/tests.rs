@@ -808,7 +808,9 @@ fn sigmoid_s_strip_draws_the_photo_s_light_behind_its_curve() {
 #[test]
 fn fit_zones_runs_once_the_zones_reading_has_come() {
     for open in [false, true] {
-        let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+        let mut state = untouched(&ToneEqualizer);
+        state.enabled = true;
+        let mut harness = panel(&ToneEqualizer, state);
         // Tall enough for the whole page, the group's header at its foot.
         harness.set_size(egui::vec2(400.0, 900.0));
         harness.state_mut().groups.insert("zones", open);
@@ -832,6 +834,24 @@ fn fit_zones_runs_once_the_zones_reading_has_come() {
             "open {open}"
         );
     }
+}
+
+/// Fit zones is drawn disabled while the tool is off, though a reading has come, since the
+/// session plans no zones' reading then and refuses the compute (decision 107).
+#[test]
+fn fit_zones_is_disabled_while_the_tool_is_off() {
+    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    // Tall enough for the whole page, the group's header at its foot.
+    harness.set_size(egui::vec2(400.0, 900.0));
+    (harness.state_mut().readouts).receive(mask_reading([-6.0, -1.0]));
+    harness.run();
+    harness.run();
+    let button = harness.get_by_role_and_label(Role::Button, "Fit zones");
+    assert!(button.accesskit_node().is_disabled());
+    harness.state_mut().state.enabled = true;
+    harness.run();
+    let button = harness.get_by_role_and_label(Role::Button, "Fit zones");
+    assert!(!button.accesskit_node().is_disabled());
 }
 
 /// Curves' section with a curve drawn, on Luma with Area's pick marked on it and its point
