@@ -303,3 +303,59 @@ fn l4_grey_stays_between_black_and_white() {
     }
     println!("L4 holds over {checked} moves");
 }
+
+/// The graph's moves, a handle set first and then grey where the drag keeps it
+/// (`levels::moved`), as the app sends them, land through the session's follow writes where
+/// `moved` puts them: the follow holds each level against the others as they stand, and
+/// grey set last overrides what it holds, so the proportional move is never lost, whichever
+/// way black or white goes.
+#[test]
+fn l4_the_graph_s_moves_land_where_the_drag_keeps_them() {
+    let targets = [0.0, 0.05, 0.2, 0.45, 0.5, 0.55, 0.8, 0.95, 1.0];
+    let mut checked = 0;
+    for levels in TABS {
+        for black in [0.0, 0.1, 0.3, 0.5] {
+            for white in [0.6, 0.75, 0.9, 1.0] {
+                for share in [0.1, 0.25, 0.5, 0.75, 0.9] {
+                    let start = [black, black + share * (white - black), white];
+                    if white - black < 2.0 * GAP || start[1] - black < GAP || white - start[1] < GAP
+                    {
+                        continue;
+                    }
+                    let start_edit = edit_of(&[
+                        (levels[0], ControlValue::Number(start[0])),
+                        (levels[2], ControlValue::Number(start[2])),
+                        (levels[1], ControlValue::Number(start[1])),
+                    ]);
+                    for handle in 0..3 {
+                        for &to in &targets {
+                            let want = levels::moved(start, handle, to, share);
+                            let mut edit = start_edit.clone();
+                            set(
+                                &mut edit,
+                                levels[handle],
+                                ControlValue::Number(want[handle]),
+                            );
+                            if handle != 1 {
+                                set(&mut edit, levels[1], ControlValue::Number(want[1]));
+                            }
+                            let read =
+                                |at: usize| match edit.tool("levels").unwrap().get(levels[at]) {
+                                    Some(ControlValue::Number(v)) => *v,
+                                    _ => DEFAULTS[at],
+                                };
+                            let got = [read(0), read(1), read(2)];
+                            assert_eq!(
+                                got, want,
+                                "{} to {to} from {start:?}, share {share}",
+                                levels[handle]
+                            );
+                            checked += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("L4's graph moves land over {checked} moves");
+}

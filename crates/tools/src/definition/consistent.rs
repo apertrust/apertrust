@@ -65,7 +65,9 @@ impl ProcessingDefinition {
     /// each coordinate with its range in one slider row at most, each slider's soft range
     /// in order inside its control's or coordinate's range, a chroma track's hue a number
     /// control of the tool in degrees ([`Track::Chroma`]), the tonal ranges' graph over
-    /// three percentages of the tool's, no row of theirs ([`Widget::TonalRanges`]), each
+    /// three percentages of the tool's, no row of theirs ([`Widget::TonalRanges`]), the
+    /// levels graph over three numbers, the handles that are their only row
+    /// ([`Widget::Levels`]), each
     /// setting once, its kind as a control's, and each action once. Control, preset row and coordinate ids
     /// are unique together. Each picker has an id of its own, writes controls of the
     /// tool and reads its settings, each once, its words following a choice setting of the
@@ -278,6 +280,20 @@ impl ProcessingDefinition {
                     }))
             {
                 return Err(DefinitionError::Widget(Widget::TonalRanges));
+            }
+            // The levels graph's handles are three numbers of the tool's (decision 150).
+            if let Row::Custom {
+                widget: Widget::Levels,
+                controls,
+            } = row
+                && !(controls.len() == 3
+                    && controls.iter().all(|id| {
+                        self.control(id).is_some_and(|control| {
+                            matches!(control.kind, ControlKind::Number { .. })
+                        })
+                    }))
+            {
+                return Err(DefinitionError::Widget(Widget::Levels));
             }
             // AgX's and Sigmoid's strips draw what their tool gives from all its values
             // (decisions 141 and 146), so they name no control.

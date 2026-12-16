@@ -3858,6 +3858,55 @@ fn a_tonal_ranges_graph_reads_three_percentages_each_with_a_row_of_its_own() {
     );
 }
 
+/// The levels graph is the one row of three numbers of its tool's, their handles: none of
+/// them has a row of its own too.
+#[test]
+fn a_levels_graph_is_the_one_row_of_three_numbers() {
+    let graph = |controls: &'static [&'static str], rows: &[Row]| {
+        let mut all = vec![
+            Row::Slider(Slider::new("contrast")),
+            Row::Custom {
+                widget: Widget::Levels,
+                controls,
+            },
+        ];
+        all.extend(rows.iter().cloned());
+        let mut every: Vec<Control> = PAGE_CONTROLS.iter().map(|c| Control { ..*c }).collect();
+        for id in ["black", "grey", "white"] {
+            every.push(Control::number(id, (0.0, 1.0), 0.02, 0.5, None));
+        }
+        ProcessingDefinition {
+            controls: Box::leak(every.into_boxed_slice()),
+            ..page(with_mode(Box::leak(all.into_boxed_slice())))
+        }
+        .check()
+    };
+    assert_eq!(graph(&["black", "grey", "white"], &[]), Ok(()));
+    // Two controls, a control the tool lacks, and one that is no number.
+    for controls in [
+        &["black", "grey"][..],
+        &["black", "grey", "missing"],
+        &["black", "grey", "colour"],
+    ] {
+        assert_eq!(
+            graph(controls, &[]),
+            Err(DefinitionError::Widget(Widget::Levels)),
+            "{controls:?}"
+        );
+    }
+    // A handle with a slider of its own is a second row.
+    assert_eq!(
+        graph(
+            &["black", "grey", "white"],
+            &[Row::Slider(Slider::new("grey"))]
+        ),
+        Err(DefinitionError::Rows {
+            control: "grey",
+            rows: 2,
+        })
+    );
+}
+
 /// Rows after the tabs that show on one tab only (`Row::WhenTab`): the tab is one of the
 /// strip's, and the rows are some.
 #[test]

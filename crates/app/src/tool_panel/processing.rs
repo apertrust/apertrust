@@ -50,6 +50,7 @@ use super::curves::{
     zones_strip_row,
 };
 use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
+use super::levels;
 use super::line_rows::{
     EndWords, action_row, buttons_row, end_items, line_row, once_row, runs_with_icon,
 };
@@ -634,6 +635,10 @@ impl Rows for Page<'_> {
                 widget: Widget::ColourWheels,
                 controls,
             } => colour_wheels::row(ui, self, controls, changes),
+            Row::Custom {
+                widget: Widget::Levels,
+                controls,
+            } => levels::row(ui, self, controls, changes),
             // The closed registry's other painted widgets (the swatches) join the renderer
             // with the first tool that uses each.
             Row::Custom { .. } => {}

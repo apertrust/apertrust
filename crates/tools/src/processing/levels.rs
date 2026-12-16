@@ -34,7 +34,8 @@ use apertrust_plugin::{ImageContext, ParamValues, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    Control, ControlKind, Followed, ProcessingDefinition, Reset, Rewrite, Tab, ToolDefinition,
+    Control, ControlKind, Followed, ProcessingDefinition, Reset, Rewrite, Row, Tab, ToolDefinition,
+    Widget,
 };
 use crate::mapping::{self, Map, Mapping};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
@@ -146,12 +147,18 @@ const SETUPS: [Setup; 2] = [
     },
 ];
 
-/// A tab, its rows to come with darktable's graph (`docs/tools/levels.md`, Phases).
-const fn tab(id: &'static str) -> Tab {
-    Tab {
-        id: Some(id),
-        rows: &[],
-    }
+/// A tab: darktable's graph of its black, grey and white, no slider rows
+/// (`docs/tools/levels.md`, The levels).
+macro_rules! levels_tab {
+    ($tab:expr, $levels:expr) => {
+        Tab {
+            id: Some($tab),
+            rows: &[Row::Custom {
+                widget: Widget::Levels,
+                controls: &$levels,
+            }],
+        }
+    };
 }
 
 /// A level, darktable's fraction of the input as it stores it, from 0 to 1, its step
@@ -180,7 +187,12 @@ const fn row(control: &'static str, param: &'static str, instance: u32) -> Mappi
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: "levels",
-        tabs: &[tab(LUMA), tab(RED), tab(GREEN), tab(BLUE)],
+        tabs: &[
+            levels_tab!(LUMA, [LUMA_BLACK, LUMA_GREY, LUMA_WHITE]),
+            levels_tab!(RED, [RED_BLACK, RED_GREY, RED_WHITE]),
+            levels_tab!(GREEN, [GREEN_BLACK, GREEN_GREY, GREEN_WHITE]),
+            levels_tab!(BLUE, [BLUE_BLACK, BLUE_GREY, BLUE_WHITE]),
+        ],
         before: &[],
         after: &[],
         reset: Reset::Tool,
@@ -238,7 +250,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     in_styles: false,
     publishes: &[],
     adjust: &[],
-    // The levels have no row until the graph: its follow writes hold them in order.
+    // The graph's moves keep the levels in order themselves ([`moved`]); the follow writes
+    // hold them for every other write, as `SetControl` and `--set` make.
     followed: &[
         followed(LUMA_BLACK),
         followed(LUMA_GREY),
@@ -426,6 +439,42 @@ pub fn held(levels: [f32; 3], point: usize) -> [f32; 3] {
         (black + white) / 2.0
     };
     [black, grey, white]
+}
+
+/// A tab's `[black, grey, white]` once the handle `handle`, 0 black, 1 grey and 2 white, is
+/// moved to `to`, as darktable's graph moves it (`_rgblevels_move_handle`, `rgblevels.c`):
+/// black and white move grey with them, keeping its place between them, `share` from black
+/// to white as it was when the drag began, and stop where grey would come within [`GAP`] of
+/// either; grey stops that far from both. `levels` are the levels as they stand, and
+/// where `share` lies outside what [`GAP`] allows, as an imported edit's grey may, it is
+/// brought inside. The result is held as [`held`] holds a level written.
+pub fn moved(levels: [f32; 3], handle: usize, to: f32, share: f32) -> [f32; 3] {
+    let [mut black, _, mut white] = levels;
+    if !to.is_finite() || handle > 2 {
+        return held(levels, handle.min(2));
+    }
+    // darktable divides by the share and by its complement, so neither may reach 0.
+    let share = if share.is_finite() {
+        share.clamp(GAP, 1.0 - GAP)
+    } else {
+        0.5
+    };
+    match handle {
+        0 => {
+            let most = (white - GAP / share)
+                .min(1.0)
+                .min((white * (1.0 - share) - GAP) / (1.0 - share));
+            black = to.max(0.0).min(most).max(0.0);
+        }
+        2 => {
+            let least = (GAP / share + black)
+                .max(0.0)
+                .max((black * (1.0 - share) + GAP) / (1.0 - share));
+            white = to.max(least).min(1.0);
+        }
+        _ => return held([black, to, white], 1),
+    }
+    held([black, black + share * (white - black), white], handle)
 }
 
 /// Whether `param` of a stored `rgblevels` instance is one its setup reads (decision 51):

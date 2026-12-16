@@ -177,6 +177,7 @@ fn a_utility_has_no_action_row_yet_and_no_processing_tool_s_widget() {
         Widget::AgxCurve,
         Widget::SigmoidCurve,
         Widget::HueCurve,
+        Widget::Levels,
         Widget::Swatches,
     ] {
         let rows = Box::leak(Box::new([Row::Custom {
