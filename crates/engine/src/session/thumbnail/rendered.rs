@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use apertrust_base::cache::THUMBNAILS;
+use apertrust_base::settings::Choice;
 use apertrust_library::ops::{
     self as library, Identity, LibraryEvent, Origin, Thumbnail, ThumbnailKey,
 };
@@ -36,6 +37,7 @@ use crate::jobs::{self, Context, JobId, Queue, Tasks};
 use crate::pipeline::{self, Pipe, Pipeline, Plan, Sources, Still, StillError};
 use crate::session::open::EmbeddedRead;
 use crate::session::{Engine, Event, Load, Open, Outbox};
+use apertrust_tools::processing::dynamic_range::Method;
 
 /// How long after the last successful write of the live photo's sidecar its thumbnail is
 /// made.
@@ -70,8 +72,15 @@ struct Running {
     sources: Sources,
 }
 
-/// What a photo's thumbnail was done with for: its saved edit's hash and the raw's stamp.
-type Done = ([u8; 32], Option<library::RawStamp>);
+/// What a photo's thumbnail was done with for: its saved edit's hash, the raw's stamp, and
+/// the Default tone mapper the photo opened on ([`Live::method`]), so a photo with no edit,
+/// whose hash is the same on every method, is not done with when it opens on another.
+type Done = ([u8; 32], Option<library::RawStamp>, Method);
+
+/// What the live photo `open`'s thumbnail of its saved edit of `hash` is done with for.
+fn done_with(open: &Open, hash: [u8; 32]) -> Done {
+    (hash, open.raw.stamp, open.thumbnail.method)
+}
 
 /// The live photo's rendered thumbnail: the saved edit it is made of and when it is due,
 /// after the write it waits for, or, never edited, after its first live frame.
@@ -92,18 +101,23 @@ pub(in crate::session) struct Live {
     pub(in crate::session) unedited: bool,
     /// When its first live frame was published, once the viewport's size is known.
     pub(in crate::session) shown_at: Option<Instant>,
+    /// The Default tone mapper as the photo opened, the method a photo with no edit starts
+    /// on (decision 142), whatever the setting says later while it is open.
+    pub(in crate::session) method: Method,
 }
 
 impl Live {
-    /// The thumbnail of a photo that opened on a file of `hash`, saved now: nothing handed
-    /// over yet, not yet told unedited, and not yet shown.
-    pub(in crate::session) fn opened(hash: Option<[u8; 32]>) -> Live {
+    /// The thumbnail of a photo that opened on a file of `hash` under the Default tone
+    /// mapper `method`, saved now: nothing handed over yet, not yet told unedited, and not
+    /// yet shown.
+    pub(in crate::session) fn opened(hash: Option<[u8; 32]>, method: Method) -> Live {
         Live {
             hash,
             saved_at: Some(Instant::now()),
             through: None,
             unedited: false,
             shown_at: None,
+            method,
         }
     }
 }
@@ -112,8 +126,9 @@ impl Live {
 pub(crate) struct State {
     asked: Asked,
     /// The saved edit of each photo nothing is left to do for, with the raw's size and
-    /// modified time as its open read them: its thumbnails written, found in the cache
-    /// already, or refused. A raw replaced since is done with for no edit.
+    /// modified time as its open read them and the method it opened on: its thumbnails
+    /// written, found in the cache already, or refused. A raw replaced since is done with
+    /// for no edit.
     done: Arc<Mutex<BTreeMap<PathBuf, Done>>>,
     running: BTreeMap<PathBuf, Running>,
     /// When the saved edit of each photo may be tried again without a departure: after a
@@ -279,12 +294,12 @@ impl State {
         }
     }
 
-    fn done(&self, path: &Path, hash: &[u8; 32], stamp: Option<library::RawStamp>) -> bool {
+    fn done(&self, path: &Path, done: &Done) -> bool {
         self.done
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(path)
-            == Some(&(*hash, stamp))
+            == Some(done)
     }
 
     /// `path`'s thumbnail due at the next tick, whatever retry it waited for: the raw's
@@ -293,11 +308,11 @@ impl State {
         self.not_before.remove(path);
     }
 
-    fn finish(&self, path: &Path, hash: [u8; 32], stamp: Option<library::RawStamp>) {
+    fn finish(&self, path: &Path, done: Done) {
         self.done
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(path.to_owned(), (hash, stamp));
+            .insert(path.to_owned(), done);
     }
 }
 
@@ -384,7 +399,7 @@ impl Engine {
     pub(in crate::session) fn thumbnail_wait(&self) -> Option<Duration> {
         let (path, hash, due) = self.thumbnail_saved(false)?;
         let state = &self.thumbnails.rendered;
-        if state.done(&path, &hash, self.open.as_ref()?.raw.stamp) {
+        if state.done(&path, &done_with(self.open.as_ref()?, hash)) {
             return None;
         }
         let retry = (state.not_before.get(&path))
@@ -420,8 +435,8 @@ impl Engine {
             return;
         };
         let state = &self.thumbnails.rendered;
-        let stamp = self.open.as_ref().and_then(|open| open.raw.stamp);
-        if state.done(&path, &hash, stamp) {
+        let done = (self.open.as_ref()).map(|open| done_with(open, hash));
+        if done.is_some_and(|done| state.done(&path, &done)) {
             return;
         }
         if let Some(running) = state.running.get(&path) {
@@ -574,7 +589,9 @@ impl Engine {
         // Its slots: the fingerprint its open read and the copy its saved edit is of.
         let Some(fingerprint) = open.raw.fingerprint.clone() else {
             tracing::debug!(target: "pipe", "no thumbnail of {photo}: no fingerprint");
-            self.thumbnails.rendered.finish(&path, hash, open.raw.stamp);
+            self.thumbnails
+                .rendered
+                .finish(&path, done_with(open, hash));
             return;
         };
         let copy = saved_copy(open);
@@ -603,12 +620,14 @@ impl Engine {
         let plan = self.thumbnail_plan(open);
         // What this saved edit made before, in this session or an earlier one: the render
         // at 1024; for a photo with no edit, a render made from the live photo at every
-        // size, of the raw the open read. A render the rule made, or the embedded picture,
-        // is replaced.
+        // size, of the raw the open read, on the Default tone mapper's method (decision
+        // 142). A render the rule made, one on another method, or the embedded picture, is
+        // replaced.
+        let method = self.tone_mapper.id();
         let opened = |version: &[u8]| {
             (open.raw.stamp.as_ref()).is_some_and(|stamp| {
                 matches!(
-                    library::unaltered_facts(version, stamp),
+                    library::unaltered_facts(version, stamp, method),
                     Some((_, Origin::Opened))
                 )
             })
@@ -625,14 +644,18 @@ impl Engine {
         };
         if made {
             tracing::debug!(target: "perf", "thumbnail of {photo}: cached already");
-            self.thumbnails.rendered.finish(&path, hash, open.raw.stamp);
+            self.thumbnails
+                .rendered
+                .finish(&path, done_with(open, hash));
             return;
         }
         let (plan, unaltered) = match plan {
             Ok(ThumbnailPlan { plan, unaltered }) => (*plan, unaltered),
             Err(error) => {
                 tracing::warn!(target: "pipe", "no thumbnail of {photo}: {error}");
-                self.thumbnails.rendered.finish(&path, hash, open.raw.stamp);
+                self.thumbnails
+                    .rendered
+                    .finish(&path, done_with(open, hash));
                 return;
             }
         };
@@ -648,6 +671,7 @@ impl Engine {
             phase_one: open.raw.phase_one,
         };
         let stamp = open.raw.stamp;
+        let done = done_with(open, hash);
         let budget = self.still_budget(open);
         let state = &mut self.thumbnails.rendered;
         let retry = Instant::now() + RETRY_AFTER;
@@ -675,7 +699,7 @@ impl Engine {
                 // A photo with no edit gets its embedded picture in place of a render left
                 // from before.
                 if !unaltered {
-                    state.finish(&path, hash, stamp);
+                    state.finish(&path, done);
                     return;
                 }
                 None
@@ -720,6 +744,8 @@ impl Engine {
             unaltered,
             facts,
             stamp,
+            method,
+            opened_on: done.2,
             load: Arc::clone(&self.load),
         };
         let description = format!("rendered thumbnail of {}", render.photo);
@@ -766,6 +792,11 @@ struct Render {
     /// The raw's size and modified time as the open read them: its facts are recorded only
     /// for that raw, never for one replaced since.
     stamp: Option<library::RawStamp>,
+    /// The id of the Default tone mapper's method, which a photo with no edit renders on and
+    /// its render records.
+    method: &'static str,
+    /// The Default tone mapper the photo opened on, which its done record holds.
+    opened_on: Method,
     /// How the raw is read, for its embedded picture where a photo with no edit's still was
     /// refused.
     load: Load,
@@ -844,7 +875,9 @@ impl Render {
         // that one before its read and after it: another raw's is never kept there.
         let embedded_stamp = opened.filter(|_| self.opened_raw() == opened);
         let version = match (self.unaltered, opened) {
-            (true, Some(stamp)) => library::unaltered_version(&self.facts, &stamp, Origin::Opened),
+            (true, Some(stamp)) => {
+                library::unaltered_version(&self.facts, &stamp, Origin::Opened, self.method)
+            }
             (true, None) => library::rendered_version(&library::UNALTERED),
             (false, _) => library::rendered_version(&actual),
         };
@@ -920,7 +953,7 @@ impl Render {
         if all_written {
             let mut done = self.done.lock().unwrap_or_else(PoisonError::into_inner);
             if current() {
-                done.insert(self.path, (self.hash, self.stamp));
+                done.insert(self.path, (self.hash, self.stamp, self.opened_on));
             }
         }
     }
@@ -1026,13 +1059,13 @@ mod tests {
         state
             .generations
             .insert(path.clone(), Arc::clone(&generation));
-        state.finish(&path, hash, None);
+        state.finish(&path, (hash, None, Method::Agx));
         state
             .not_before
             .insert(path.clone(), (hash, Instant::now()));
         state.invalidate(&path);
         assert_eq!(generation.load(Ordering::Relaxed), 3);
-        assert!(!state.done(&path, &hash, None));
+        assert!(!state.done(&path, &(hash, None, Method::Agx)));
         assert!(!state.not_before.contains_key(&path));
     }
 }

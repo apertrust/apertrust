@@ -24,6 +24,7 @@ use std::time::SystemTime;
 
 use apertrust_base::cache::{THUMBNAILS, Usage};
 use apertrust_library::ops::{LibraryEvent, RawThumbnails};
+use apertrust_tools::processing::dynamic_range::Method;
 
 use super::*;
 use crate::session::thumbnail::{Asked, Tally, serve};
@@ -736,6 +737,7 @@ fn time_the_walk() {
                         photo: name.to_str().unwrap(),
                         size,
                         raw: RawThumbnails::Never,
+                        tone_mapper: Method::Agx,
                         embedded_only: false,
                     };
                     let tell = |_: LibraryEvent| {};

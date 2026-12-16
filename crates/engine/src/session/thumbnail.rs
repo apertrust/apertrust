@@ -63,12 +63,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use apertrust_base::cache::THUMBNAILS;
+use apertrust_base::settings::Choice;
 use apertrust_export::Image;
 use apertrust_export::jpeg::{self, Options, Subsample};
 use apertrust_library::ops::{
     self as library, Fingerprints, Identity, LibraryEvent, Origin, RawFacts, RawThumbnails,
     Thumbnail, ThumbnailKey,
 };
+use apertrust_tools::processing::dynamic_range::Method;
 
 use super::cache::Upkeep;
 use super::{Engine, Event, thumbnail};
@@ -127,7 +129,8 @@ const OPTIONS: Options = Options {
 };
 
 /// What a thumbnail job asks for: `photo` of `folder` at `size`, for the open numbered
-/// `open`, under the setting `raw`; with `embedded_only`, the camera's embedded picture
+/// `open`, under the setting `raw` and the Default tone mapper `tone_mapper`, the method a
+/// photo with no edit renders on; with `embedded_only`, the camera's embedded picture
 /// alone, never a render the cache holds of a photo of the same fingerprint, as for a photo
 /// of Import's source, whose file is no edited photo's.
 pub(crate) struct Asked<'a> {
@@ -136,6 +139,7 @@ pub(crate) struct Asked<'a> {
     pub photo: &'a str,
     pub size: u32,
     pub raw: RawThumbnails,
+    pub tone_mapper: Method,
     pub embedded_only: bool,
 }
 
@@ -207,6 +211,7 @@ pub(crate) fn serve(
         photo,
         size,
         raw,
+        tone_mapper,
         embedded_only,
     } = *asked;
     let send = |image| {
@@ -254,14 +259,16 @@ pub(crate) fn serve(
     // its raw is the one it records, by the stamp its identity read. One the rule made
     // stands where darktable's rule shows one for this raw at this size, decided from the
     // facts its version records of the raw as it is, the raw read only for a render that
-    // records none or of a raw since replaced; else the embedded picture takes its slot,
-    // the render's version what it replaces.
+    // records none, of a raw since replaced or rendered on another method than the Default
+    // tone mapper's (decision 142); else the embedded picture takes its slot, the render's
+    // version what it replaces.
     let asks = (size, size);
     let (found, unaltered) = match found {
         Some((version, image)) if library::rendered_unaltered(&version) => {
             let shows = || {
-                let recorded = (identity.as_ref())
-                    .and_then(|photo| library::unaltered_facts(&version, &photo.stamp));
+                let recorded = (identity.as_ref()).and_then(|photo| {
+                    library::unaltered_facts(&version, &photo.stamp, tone_mapper.id())
+                });
                 match recorded {
                     Some((_, Origin::Opened)) => true,
                     Some((recorded, Origin::Rule)) => raw.shows_render(asks, &recorded),
@@ -706,7 +713,7 @@ impl Engine {
         let hold = self.seams.thumbnails.take();
         // The command's jobs share one tally, logged once the last has ended.
         let cached = (self.cache.clone()).map(|upkeep| (upkeep, Arc::new(Tally::new(size))));
-        let raw = self.thumbnails.raw;
+        let (raw, tone_mapper) = (self.thumbnails.raw, self.tone_mapper);
         let fingerprints = &self.fingerprints;
         for thumbnail::Wanted {
             folder,
@@ -750,6 +757,7 @@ impl Engine {
                         photo: &photo,
                         size,
                         raw,
+                        tone_mapper,
                         // A card's file is no edited photo's, whatever its fingerprint.
                         embedded_only: matches!(named, thumbnail::Named::Source(_)),
                     };

@@ -19,6 +19,7 @@
 use super::*;
 use crate::jobs::{GpuTask, Step};
 use apertrust_base::cache::{Cache, Limit, THUMBNAILS};
+use apertrust_base::settings::Choice;
 use apertrust_tools::processing::dynamic_range::{DynamicRange, Method};
 use apertrust_tools::processing::haze_removal::HazeRemoval;
 use thumbnail::rendered::{THUMBNAIL_SETTLE, ThumbnailPlan};
@@ -158,12 +159,13 @@ fn written(driven: &mut Driven, cache: &Cache, path: &Path, hash: &[u8; 32]) -> 
     let deadline = Instant::now() + TEST_WAIT;
     loop {
         step(driven);
-        // A photo with no edit's render records its raw's facts, made from the live
-        // photo.
+        // A photo with no edit's render records its raw's facts and the Default tone
+        // mapper's method, made from the live photo.
         let stamp = library::raw_stamp(path).expect("the raw's stamp");
+        let method = driven.engine.tone_mapper.id();
         let current = |version: &Vec<u8>| match *hash == library::UNALTERED {
             true => matches!(
-                library::unaltered_facts(version, &stamp),
+                library::unaltered_facts(version, &stamp, method),
                 Some((_, library::Origin::Opened))
             ),
             false => library::rendered_matches(version, hash),
@@ -1477,7 +1479,7 @@ fn a_render_of_a_raw_gone_or_replaced_records_no_facts() {
         let plain = library::rendered_version(&library::UNALTERED);
         assert_eq!(version.as_ref(), Some(&plain), "replaced {replaced}");
         let stamp = library::raw_stamp(&path).unwrap_or_default();
-        assert_eq!(library::unaltered_facts(&plain, &stamp), None);
+        assert_eq!(library::unaltered_facts(&plain, &stamp, "agx"), None);
         drop(driven);
         remove(&path);
     }
@@ -1916,6 +1918,81 @@ fn a_raw_replaced_between_opens_gets_a_new_render() {
     written(&mut driven, &cache, &path, &library::UNALTERED);
     finish(&mut driven);
     assert_eq!(driven.engine.thumbnails.rendered.stills, 2);
+    drop(driven);
+    remove(&path);
+}
+
+/// A photo never edited, rendered on AgX, the Default tone mapper, and closed, is not
+/// rendered again on AgX: its render is found in the cache. Under Sigmoid, opened again
+/// and shown past its dwell, it gets a new render, recording Sigmoid (decision 142).
+#[test]
+fn an_unedited_photo_s_render_on_agx_is_made_again_on_sigmoid() {
+    let view = ViewOptions {
+        tone_mapper: Method::Agx,
+        ..ViewOptions::default()
+    };
+    let driven = Driven::with(&[&Sample, &DynamicRange], view);
+    let (mut driven, cache, path) = cached_embedded_in("unedited-other-method", driven);
+    shown(&mut driven);
+    written(&mut driven, &cache, &path, &library::UNALTERED);
+    finish(&mut driven);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
+    let reopen = |driven: &mut Driven, method| {
+        driven.run([Command::Close, Command::ToneMapper(method)]);
+        driven.run([Command::Open(path.clone())]);
+        driven.settle();
+        shown(driven);
+        finish(driven);
+    };
+    // On AgX again: its render stands, no still.
+    reopen(&mut driven, Method::Agx);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
+    // On Sigmoid: rendered again, every slot recording Sigmoid; the still counted before
+    // the wait for its slots, so a photo skipped fails here rather than at the wait's end.
+    reopen(&mut driven, Method::Sigmoid);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 2);
+    written(&mut driven, &cache, &path, &library::UNALTERED);
+    finish(&mut driven);
+    let stamp = library::raw_stamp(&path).unwrap();
+    for version in slots(&cache, &path) {
+        let version = version.expect("a render");
+        let read = library::unaltered_facts(&version, &stamp, "sigmoid");
+        assert!(matches!(read, Some((_, library::Origin::Opened))));
+    }
+    drop(driven);
+    remove(&path);
+}
+
+/// A photo never edited, opened on AgX, the Default tone mapper changed to Sigmoid while
+/// it is open: its thumbnail is its AgX edit's, done for that open alone. Closed and opened
+/// again on Sigmoid, shown past its dwell, it gets a render recording Sigmoid.
+#[test]
+fn a_photo_opened_on_agx_then_reopened_on_sigmoid_gets_a_sigmoid_render() {
+    let view = ViewOptions {
+        tone_mapper: Method::Agx,
+        ..ViewOptions::default()
+    };
+    let driven = Driven::with(&[&Sample, &DynamicRange], view);
+    let (mut driven, cache, path) = cached_embedded_in("changed-while-open", driven);
+    driven.run([Command::ToneMapper(Method::Sigmoid)]);
+    shown(&mut driven);
+    finish(&mut driven);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
+    driven.run([Command::Close]);
+    driven.run([Command::Open(path.clone())]);
+    driven.settle();
+    shown(&mut driven);
+    finish(&mut driven);
+    // Counted before the wait for its slots, so a photo skipped fails here.
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 2);
+    written(&mut driven, &cache, &path, &library::UNALTERED);
+    finish(&mut driven);
+    let stamp = library::raw_stamp(&path).unwrap();
+    for version in slots(&cache, &path) {
+        let version = version.expect("a render");
+        let read = library::unaltered_facts(&version, &stamp, "sigmoid");
+        assert!(matches!(read, Some((_, library::Origin::Opened))));
+    }
     drop(driven);
     remove(&path);
 }
