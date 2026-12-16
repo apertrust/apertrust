@@ -216,7 +216,15 @@ impl App {
                     tool: tool.to_owned(),
                     compute: compute.to_owned(),
                 };
-                self.send_edit(command, ctx);
+                let number = self.send_edit(command, ctx);
+                // Only a tool that declares readouts has a reading to wait for.
+                let reads = (self.mirror.tools().iter())
+                    .find(|declared| declared.definition().tool.id == tool)
+                    .is_some_and(|declared| !declared.definition().readouts.is_empty());
+                if reads {
+                    let before = self.mirror.saving.reported_tool(tool).cloned();
+                    self.mirror.readouts.computing(number, tool, before);
+                }
             }
             // Text typed in a preset row that takes it: what the tool parses it into, sent
             // as one change, its follow writes once over all; refused, the row shows why

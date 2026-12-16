@@ -447,12 +447,14 @@ impl<'a> Page<'a> {
     }
 
     /// Whether the compute `id` can run now: the photo takes edits, the tool is on, its rule
-    /// allows it, and a reading of each of the tool's readouts has come (decision 107).
+    /// allows it, and a reading of each of the tool's readouts has come, newer than any
+    /// compute of the tool pressed, whose writes the session counts again (decision 107).
     pub(super) fn computes(&self, id: &str) -> bool {
         let definition = self.tool.definition();
         let read = (definition.readouts.iter())
             .all(|readout| self.readouts.reading(definition.tool.id, readout.id));
-        self.editable && self.state.enabled && self.allowed(id) && read
+        let fresh = !self.readouts.waiting(definition.tool.id);
+        self.editable && self.state.enabled && self.allowed(id) && read && fresh
     }
 
     /// What pressing the action `id` asks: the tool's action on the values shown.

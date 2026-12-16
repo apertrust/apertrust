@@ -27,8 +27,12 @@
 //!   band graph while the tab shows as the graph, the Zones strip, or AgX's or Sigmoid's
 //!   strip, the one its values choose (`ProcessingTool::drawn_readout`); asked again as
 //!   that changes ([`Readouts::ask`]).
+//! - **What a compute waits for:** a tool's `Compute` changes the values its reading was
+//!   counted from, so the reading is stale until a newer one comes; the tool's computes
+//!   are drawn disabled from the press until it does ([`Readouts::computing`]), as the
+//!   session refuses one with no current reading.
 
-use apertrust_engine::session::{Command, ReadoutId, ReadoutReading, Values};
+use apertrust_engine::session::{Command, ReadoutId, ReadoutReading, ToolState, Values};
 use apertrust_plugin::{Histogram, ReadoutValue};
 use apertrust_tools::{Controls, ProcessingTool, Row, Tab, Widget};
 use apertrust_ui::components::ShownAs;
@@ -43,11 +47,25 @@ use crate::tool_panel::Panels;
 pub struct Readouts {
     readings: Vec<ReadoutReading>,
     asked: Vec<ReadoutId>,
+    computing: Vec<Computing>,
+}
+
+/// A compute sent whose effect no reading includes yet.
+#[derive(Debug)]
+struct Computing {
+    /// The command's number.
+    number: u64,
+    tool: String,
+    /// The tool's controls as the session last reported them before it, which its values
+    /// equal where the compute changed nothing, so no render and no reading follows.
+    before: Option<ToolState>,
 }
 
 impl Readouts {
     /// Keeps `reading`, its readout's latest: readings arrive in the order counted.
     pub fn receive(&mut self, reading: ReadoutReading) {
+        // A reading counted through the compute includes its writes.
+        (self.computing).retain(|sent| sent.tool != reading.tool || sent.number > reading.through);
         let same = |kept: &ReadoutReading| {
             (&kept.tool, &kept.readout) == (&reading.tool, &reading.readout)
         };
@@ -58,6 +76,37 @@ impl Readouts {
     /// Drops every reading kept: its photo has closed.
     pub fn forget(&mut self) {
         self.readings.clear();
+        self.computing.clear();
+    }
+
+    /// A `Compute` of `tool`, numbered `number`, was sent on its controls `before`: until a
+    /// reading of the tool counted through it comes, the tool's reading is stale.
+    pub fn computing(&mut self, number: u64, tool: &str, before: Option<ToolState>) {
+        let tool = tool.to_owned();
+        self.computing.push(Computing {
+            number,
+            tool,
+            before,
+        });
+    }
+
+    /// Whether a compute of `tool` waits for a reading that includes it.
+    pub fn waiting(&self, tool: &str) -> bool {
+        self.computing.iter().any(|sent| sent.tool == tool)
+    }
+
+    /// The command `number` was refused: it changed nothing, so no reading follows.
+    pub fn refused(&mut self, number: u64) {
+        self.computing.retain(|sent| sent.number != number);
+    }
+
+    /// The session's `values`: a compute they include and leave the tool's controls as they
+    /// were changed nothing, so no render and no reading follows.
+    pub fn valued(&mut self, values: &Values) {
+        self.computing.retain(|sent| {
+            let now = (values.tools.iter()).find(|state| state.tool == sent.tool);
+            sent.number > values.through || now != sent.before.as_ref()
+        });
     }
 
     /// The histogram `tool`'s readout `readout` measured last, where it is one.
@@ -290,5 +339,76 @@ mod tests {
         assert_eq!(kept.map(|histogram| histogram.pixels), Some(2));
         readouts.forget();
         assert_eq!(readouts.histogram("tone_equalizer", "mask_histogram"), None);
+    }
+
+    fn reading(through: u64) -> ReadoutReading {
+        ReadoutReading {
+            tool: "tone_equalizer".to_owned(),
+            readout: "mask_histogram".to_owned(),
+            through,
+            value: None,
+        }
+    }
+
+    /// A compute waits for a reading of its tool counted through it: an earlier one, or
+    /// another tool's, leaves it waiting, and the photo's closing ends it.
+    #[test]
+    fn a_compute_waits_for_a_reading_counted_through_it() {
+        let mut readouts = Readouts::default();
+        readouts.computing(5, "tone_equalizer", None);
+        assert!(readouts.waiting("tone_equalizer"));
+        assert!(!readouts.waiting("dynamic_range"));
+        readouts.receive(reading(4));
+        assert!(readouts.waiting("tone_equalizer"));
+        readouts.receive(ReadoutReading {
+            tool: "dynamic_range".to_owned(),
+            ..reading(9)
+        });
+        assert!(readouts.waiting("tone_equalizer"));
+        readouts.receive(reading(5));
+        assert!(!readouts.waiting("tone_equalizer"));
+        readouts.computing(6, "tone_equalizer", None);
+        readouts.forget();
+        assert!(!readouts.waiting("tone_equalizer"));
+    }
+
+    /// A refused compute changed nothing, so no reading follows: it stops waiting, and
+    /// only the refused one.
+    #[test]
+    fn a_refused_compute_stops_waiting() {
+        let mut readouts = Readouts::default();
+        readouts.computing(5, "tone_equalizer", None);
+        readouts.refused(4);
+        assert!(readouts.waiting("tone_equalizer"));
+        readouts.refused(5);
+        assert!(!readouts.waiting("tone_equalizer"));
+    }
+
+    /// A compute the session's values include that left the tool's controls as they were
+    /// changed nothing, so no reading follows and it stops waiting; one that changed them,
+    /// or that the values do not include yet, keeps waiting for its reading.
+    #[test]
+    fn a_compute_that_changed_nothing_stops_waiting() {
+        let mut values = crate::testing::mirror::mirror().values;
+        let tool = "tone_equalizer";
+        let before = (values.tools.iter()).find(|state| state.tool == tool);
+        let before = before.cloned();
+        assert!(before.is_some());
+        let mut readouts = Readouts::default();
+        readouts.computing(5, tool, before);
+        values.through = 4;
+        readouts.valued(&values);
+        assert!(readouts.waiting(tool), "the values do not include it yet");
+        values.through = 5;
+        let state = values.tools.iter_mut().find(|state| state.tool == tool);
+        let state = state.expect("the Tone equalizer among the tools");
+        state.enabled = !state.enabled;
+        readouts.valued(&values);
+        assert!(readouts.waiting(tool), "it changed the controls");
+        let state = values.tools.iter_mut().find(|state| state.tool == tool);
+        let state = state.expect("the Tone equalizer among the tools");
+        state.enabled = !state.enabled;
+        readouts.valued(&values);
+        assert!(!readouts.waiting(tool), "it changed nothing");
     }
 }
