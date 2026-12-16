@@ -619,6 +619,58 @@ fn face_item<'w>(
     }
 }
 
+/// A slider row's quad for its end item `words`: a view's eye, lit while its view is on, or a
+/// compute's icon, drawn disabled while its compute is not built or cannot run; none for
+/// any other end item, which a slider draws otherwise or not at all.
+pub(super) fn slider_quad(words: &EndWords) -> Option<apertrust_ui::components::Quad<'_>> {
+    let (icon, name, tip, active, enabled, shows) = match words {
+        EndWords::View {
+            full,
+            promise,
+            on,
+            enabled,
+            ..
+        } => (icon(ButtonIcon::Eye), full, promise, *on, *enabled, true),
+        EndWords::Compute {
+            compute,
+            full,
+            promise,
+            enabled,
+            ..
+        } => (
+            face_icon(compute.face)?,
+            full,
+            promise,
+            false,
+            *enabled,
+            false,
+        ),
+        EndWords::Later {
+            face,
+            full,
+            promise,
+            ..
+        } => (face_icon(*face)?, full, promise, false, false, false),
+        _ => return None,
+    };
+    Some(apertrust_ui::components::Quad {
+        icon,
+        name,
+        active,
+        enabled,
+        tip: Some(tip),
+        shows,
+    })
+}
+
+/// The icon of a button's `face`, none for a text button or a hidden one.
+fn face_icon(face: Face) -> Option<apertrust_ui::Icon> {
+    match face {
+        Face::Icon(face) | Face::Either(face, _) => Some(icon(face)),
+        Face::Text | Face::Hidden => None,
+    }
+}
+
 /// The design system's end items for `words`, in order.
 pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
     words

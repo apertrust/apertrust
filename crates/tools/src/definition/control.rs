@@ -137,8 +137,8 @@ pub struct Slider {
     /// Whether the track fills from 0, held to its ends, to the value, as darktable's.
     pub fill: bool,
     /// The item at the row's end, if any, darktable's quad (decision 107): one, as
-    /// darktable's is, and a picker, a warning, a mode or a view until the other kinds are
-    /// drawn there ([`DefinitionError::EndNotDrawn`]).
+    /// darktable's is, and a picker, a warning, a mode, a view or a compute with an icon until
+    /// the other kinds are drawn there ([`DefinitionError::EndNotDrawn`]).
     pub end: Option<End>,
     /// The row's own words, by an id, where darktable labels the control otherwise in
     /// the mode the row shows for; `None` for the control's own.

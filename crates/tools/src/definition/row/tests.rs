@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    ButtonIcon, ComputeEnd, DefinitionError, End, Face, Group, GroupKind, LineStart, OpensIn,
-    OperationReadout, ProcessingDefinition, Row, Slider, ViewEnd,
+    ButtonIcon, ChoiceStyle, ComputeEnd, DefinitionError, End, Face, Group, GroupKind, LineStart,
+    OpensIn, OperationReadout, ProcessingDefinition, Row, Slider, ViewEnd,
 };
 use crate::testing::definition::{
     CONTRAST, action, group, group_ending, line, page, page_ending, with_mode,
@@ -174,6 +174,40 @@ fn a_group_s_compute_end_counts_among_the_tool_s_computes() {
             assert!(words.iter().any(|w| w == id), "{kind:?}: {id}: {words:?}");
         }
     }
+}
+
+/// A slider's compute end is one of the tool's computes and own actions, as a group's.
+#[test]
+fn a_slider_s_compute_end_counts_among_the_tool_s_computes() {
+    let End::Compute(compute) = WAND else {
+        unreachable!()
+    };
+    let wand = End::Compute(ComputeEnd {
+        id: "fit_contrast",
+        ..compute
+    });
+    let slider = Row::Slider(Slider::new("contrast").end(wand));
+    let definition = reading(slider);
+    assert_eq!(definition.check(), Ok(()));
+    assert_eq!(definition.computes().collect::<Vec<_>>(), ["fit_contrast"]);
+    assert_eq!(definition.own_actions(), [("fit_contrast", false)]);
+}
+
+/// A compute end on a row that draws none, a choice's, is refused by the check, so the
+/// tool's computes never list one.
+#[test]
+fn a_choice_s_compute_end_is_refused_so_no_compute_lists_it() {
+    const WANDS: &[End] = &[WAND];
+    let choice = Row::Choice {
+        control: "mode",
+        style: ChoiceStyle::List,
+        end: WANDS,
+    };
+    let definition = reading(choice);
+    assert_eq!(
+        definition.check(),
+        Err(DefinitionError::EndNotDrawn("mode"))
+    );
 }
 
 /// A compute not ported is an action too, and is no compute the session runs.
