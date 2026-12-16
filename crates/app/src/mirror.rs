@@ -913,6 +913,8 @@ impl Mirror {
                 }
             }
             Event::Rated { .. } => {}
+            // Not said yet.
+            Event::Notice { .. } => {}
             // The open photo's Metadata fields, as its rating is kept.
             Event::Metadata(state) => {
                 // Another photo's replaces it, whatever its `through`, as the rating's.

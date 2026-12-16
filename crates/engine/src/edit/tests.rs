@@ -517,13 +517,14 @@ impl ProcessingTool for Overflowing {
     }
 }
 
-/// `control` set to `value` with its follow writes, as the session sets one.
+/// `control` set to `value` with its follow writes, as the session sets one: the controls
+/// they set to their fallback.
 fn set_following(
     edit: &mut Edit,
     tool: &dyn ProcessingTool,
     control: &str,
     value: ControlValue,
-) -> Result<(), EditError> {
+) -> Result<FellBack, EditError> {
     let before = edit.clone();
     edit.set_control(tool, control, value, &testing::image())?;
     edit.follow(&before, tool, written(tool, control), &testing::image())
@@ -625,18 +626,23 @@ fn a_follow_write_to_a_control_set_together_is_left_out() {
 
 /// A follow write may set a followed choice back to its declared fallback while following
 /// that choice itself, one change, kept (decision 126): darktable's failed automatic crop
-/// choosing its own crop mode off. The same tool's write of another value is refused.
+/// choosing its own crop mode off, which the follow says it fell back to, its notice; once
+/// at the fallback, a write of it again says nothing. The same tool's write of another
+/// value is refused.
 #[test]
 fn a_follow_write_of_the_followed_choice_s_fallback_is_written() {
     use apertrust_tools::testing::{Follow, Following};
     let tool = &Following(Follow::Fallback);
     let mut edit = Edit::default();
-    set_following(&mut edit, tool, "size", ControlValue::Choice(2)).unwrap();
+    let fell = set_following(&mut edit, tool, "size", ControlValue::Choice(2)).unwrap();
+    assert_eq!(fell, ["size"]);
     let values = &edit.tools["sample"];
     assert_eq!(
         (values.choice("size"), values.mark("size")),
         (Some(0), Some(Mark::Kept))
     );
+    let fell = set_following(&mut edit, tool, "grain", ControlValue::Number(60.0)).unwrap();
+    assert!(fell.is_empty(), "{fell:?}");
     // Without the declaration the same write rewrites the control the change set.
     let mut edit = Edit::default();
     let error = set_following(&mut edit, &Undeclared, "size", ControlValue::Choice(2)).unwrap_err();

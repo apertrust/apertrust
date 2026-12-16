@@ -512,8 +512,8 @@ fn a_failed_fit_writes_full_margins_and_the_crop_mode_off() {
     );
 }
 
-/// The words its definition implies: the title, the controls, the options, the group,
-/// the Structure line's label, the cursors' and Auto's.
+/// The words its definition implies: the title, the controls, the options, the failed
+/// fit's notice, the group, the Structure line's label, the cursors' and Auto's.
 #[test]
 fn its_words_follow_from_its_ids() {
     let words = crate::messages::of(&DEFINITION);
@@ -521,6 +521,7 @@ fn its_words_follow_from_its_ids() {
         "tool-rotate_and_perspective-title",
         "tool-rotate_and_perspective-control-rotation-label",
         "tool-rotate_and_perspective-control-automatic_cropping-option-largest_area",
+        "tool-rotate_and_perspective-control-automatic_cropping-fallback",
         "tool-rotate_and_perspective-control-left_edge-label",
         "tool-rotate_and_perspective-group-structure",
         "tool-rotate_and_perspective-collapsible-manual_perspective",

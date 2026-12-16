@@ -196,6 +196,7 @@ fn kind(event: &Event) -> Topic {
         Event::Rating(_) => Topic::Fact(Fact::Rating),
         Event::Metadata(_) => Topic::Fact(Fact::Metadata),
         Event::Rated { .. } => Topic::Notice,
+        Event::Notice { .. } => Topic::Notice,
         Event::Failed(_) => Topic::Notice,
     }
 }
@@ -269,6 +270,9 @@ fn every_event_states_whether_it_is_a_fact_or_a_notice() {
         Event::Rated {
             photo: path.clone(),
             rating: Rating::default(),
+        },
+        Event::Notice {
+            message: crate::jobs::Message::new("tool-sample-control-size-fallback"),
         },
         Event::Picker {
             through: 3,
@@ -354,7 +358,7 @@ fn every_event_states_whether_it_is_a_fact_or_a_notice() {
     }
     // Every variant, the ones a session sent among them, the selection and the view as
     // the photo opened, and every job event.
-    assert_eq!(seen.len(), 21, "{events:?}");
+    assert_eq!(seen.len(), 22, "{events:?}");
     assert_eq!(jobs.len(), 7, "{jobs:?}");
     // Each job's progress, title, detail, destination and state are facts of their
     // own.

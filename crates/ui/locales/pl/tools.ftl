@@ -754,6 +754,7 @@ tool-rotate_and_perspective-control-automatic_cropping-promise = Przytnij automa
 tool-rotate_and_perspective-control-automatic_cropping-option-off = Wyłączony
 tool-rotate_and_perspective-control-automatic_cropping-option-largest_area = Największy obszar
 tool-rotate_and_perspective-control-automatic_cropping-option-original_format = Oryginalny format
+tool-rotate_and_perspective-control-automatic_cropping-fallback = Automatyczne kadrowanie nieudane.
 tool-rotate_and_perspective-group-structure = Struktura
 tool-rotate_and_perspective-cursor-vertical = W pionie
 tool-rotate_and_perspective-cursor-vertical-how = Przeciągnij każdy koniec na krawędź, która powinna być pionowa.

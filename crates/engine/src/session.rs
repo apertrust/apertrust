@@ -165,19 +165,19 @@ pub use apertrust_library::ops::{LibraryCommand, LibraryEvent};
 pub use apertrust_library::summary as facts;
 use apertrust_plugin::{ImageContext, Operation, PhotoModeView, WarpInterpolator};
 pub use apertrust_plugin::{PlaceStats, Value};
-use apertrust_tools::check;
 use apertrust_tools::processing::dynamic_range::Method;
 pub use apertrust_tools::{
     ControlValue, LabelValue, Listed, ListedLabel, Mark, Range, Setting, ToolValues, ValueFormat,
     photo_modes,
 };
 use apertrust_tools::{Controls, Moment, ProcessingTool};
+use apertrust_tools::{check, messages};
 
 #[cfg(test)]
 use crate::compute::ComputeError;
 use crate::compute::{GpuImage, POLL_INTERVAL};
 use crate::detail::Results;
-use crate::edit::{self, Edit, EditError, Held, panic_message};
+use crate::edit::{self, Edit, EditError, FellBack, Held, panic_message};
 use crate::export_job::Numbering;
 pub use crate::export_job::{Cause, ExportStatus, Failure, PhotoResult, Summary, Why};
 pub use crate::export_preview::ExportPreview;
@@ -186,7 +186,7 @@ pub use crate::history::{
     BatchId, Clock, ControlChange, History, HistoryStep, Move, Note, RatingChange, StepId,
     StepSource, ToolChange,
 };
-use crate::jobs::{self, Background, Queue, Tasks};
+use crate::jobs::{self, Background, Message, Queue, Tasks};
 pub use crate::jobs::{JobEvent, JobId};
 use crate::names::Shot;
 pub use crate::picker::{
@@ -455,6 +455,9 @@ struct Engine {
     import: import::Sources,
     /// The selection, of the folder open's photos, and the active photo (decision 37).
     selection: selection::State,
+    /// The notices of the command being applied, a tool's fallback taken (decision 126),
+    /// which its turn sends after that command's own events ([`Engine::fell_back`]).
+    notices: Vec<Event>,
     /// The tests' seams: the holds their own commands set, the faults they inject and what
     /// they count.
     #[cfg(test)]
@@ -1020,6 +1023,7 @@ impl Engine {
             fingerprints: Arc::default(),
             import: import::Sources::default(),
             selection: selection::State::default(),
+            notices: Vec::new(),
             #[cfg(test)]
             seams: seams::Seams::default(),
         };
@@ -1745,6 +1749,7 @@ impl Engine {
                     error: Box::new(error),
                 })),
             }
+            events.append(&mut self.notices);
             self.tell_photo_mode(&mut events);
         }
         // A View whose tool the batch turned off, reset or hid ends with it (decision 107).
@@ -2109,6 +2114,7 @@ impl Engine {
                 value,
                 done,
             } => {
+                let mut fell = FellBack::new();
                 let changed = self.change_holding(|edit, held, tools, operations, image| {
                     let tool = edit::tool(tools, &tool)?;
                     let image = &values::for_tool(tool, edit, tools, operations, image);
@@ -2118,9 +2124,11 @@ impl Engine {
                     } else {
                         edit.set_control(tool, &control, value, image)?;
                     }
-                    edit.follow(&before, tool, edit::written(tool, &control), image)
+                    fell = edit.follow(&before, tool, edit::written(tool, &control), image)?;
+                    Ok(())
                 })?;
                 self.remember_moved(&tool, &control, changed);
+                self.fell_back(&tool, fell);
                 (changed, done)
             }
             // Worked out into its `SetControls` as its batch takes it, so never here.
@@ -2129,6 +2137,7 @@ impl Engine {
             }
             Command::SetControls { tool, values } => {
                 // Every control written first, then the follow writes once over them all.
+                let mut fell = FellBack::new();
                 let changed = self.change(|edit, tools, operations, image| {
                     let tool = edit::tool(tools, &tool)?;
                     let image = &values::for_tool(tool, edit, tools, operations, image);
@@ -2136,15 +2145,18 @@ impl Engine {
                     edit.set_controls(tool, &values, image)?;
                     let set: Vec<&str> =
                         values.iter().map(|(control, _)| control.as_str()).collect();
-                    edit.follow_together(&before, tool, &set, image)
+                    fell = edit.follow_together(&before, tool, &set, image)?;
+                    Ok(())
                 })?;
                 for (control, _) in &values {
                     self.remember_moved(&tool, control, changed);
                 }
+                self.fell_back(&tool, fell);
                 (changed, true)
             }
             Command::ResetControl { tool, control } => {
                 // A reset is a change to the default, with its follow writes.
+                let mut fell = FellBack::new();
                 let changed = self.change_holding(|edit, held, tools, operations, image| {
                     let tool = edit::tool(tools, &tool)?;
                     let image = &values::for_tool(tool, edit, tools, operations, image);
@@ -2154,9 +2166,11 @@ impl Engine {
                     } else {
                         edit.reset_control(tool, &control)?;
                     }
-                    edit.follow(&before, tool, edit::written(tool, &control), image)
+                    fell = edit.follow(&before, tool, edit::written(tool, &control), image)?;
+                    Ok(())
                 })?;
                 self.remember_moved(&tool, &control, changed);
+                self.fell_back(&tool, fell);
                 (changed, true)
             }
             Command::ResetTool { tool } => {
@@ -2236,11 +2250,14 @@ impl Engine {
                 let memory = (self.open.as_ref())
                     .and_then(|open| open.memories.get(tool.as_str()).cloned())
                     .unwrap_or_default();
+                let mut fell = FellBack::new();
                 let changed = self.change(|edit, tools, operations, image| {
                     let found = edit::tool(tools, &tool)?;
                     let image = &values::for_tool(found, edit, tools, operations, image);
-                    edit.apply_preset_recalling(found, &preset, &option, &memory, image)
+                    fell = edit.apply_preset_recalling(found, &preset, &option, &memory, image)?;
+                    Ok(())
                 })?;
+                self.fell_back(&tool, fell);
                 (changed, true)
             }
             Command::Set {
@@ -2341,6 +2358,18 @@ impl Engine {
         {
             open.remember(&self.tools, Moment::Moved(control), Some(tool));
         }
+    }
+
+    /// The controls of `tool` a change's follow writes set to their declared fallback, the
+    /// change made (decision 126): each one notice, its message the tool's
+    /// ([`messages::fallback`]), which the turn sends after the command's own events, as
+    /// darktable's `do_crop` logs "automatic cropping failed" once a failed fit sets its
+    /// crop mode off.
+    fn fell_back(&mut self, tool: &str, fell: FellBack) {
+        self.notices
+            .extend(fell.into_iter().map(|control| Event::Notice {
+                message: Message::new(messages::fallback(tool, control)),
+            }));
     }
 
     /// The tools reset by a command that `changed` the edit, `only`'s or every tool's:

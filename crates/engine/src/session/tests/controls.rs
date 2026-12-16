@@ -1098,6 +1098,57 @@ fn a_control_s_follow_writes_are_one_change_with_it() {
     remove(&path);
 }
 
+/// Rotate and perspective's failed crop fit (decision 126): the change that falls back to
+/// Automatic cropping off tells one notice, the tool's "Automatic cropping failed.", after
+/// that command's own events and with the change made; a change after it, the crop mode
+/// off, fits nothing and tells none, and choosing Largest area where the fit fails tells
+/// it again, as darktable logs each failed fit.
+#[test]
+fn a_failed_crop_fit_tells_one_notice() {
+    use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
+    let path = scratch("crop-fit-failed");
+    let mut driven = Driven::new(&[&RotateAndPerspective]);
+    driven.open(&path);
+    let set = |control: &str, value| Command::SetControl {
+        tool: "rotate_and_perspective".to_owned(),
+        control: control.to_owned(),
+        value,
+        done: true,
+    };
+    let notices = |events: &[Event]| -> Vec<String> {
+        (events.iter())
+            .filter_map(|event| match event {
+                Event::Notice { message } => Some(message.id.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let failed = ["tool-rotate_and_perspective-control-automatic_cropping-fallback"];
+    let events = driven.run([
+        set("lens_shift_horizontal", ControlValue::Number(2.0)),
+        set("shear", ControlValue::Number(-0.5)),
+    ]);
+    assert_eq!(notices(&events), failed, "{events:?}");
+    let off = control(
+        values(&events),
+        "rotate_and_perspective",
+        "automatic_cropping",
+    );
+    assert_eq!(off.value, ControlValue::Choice(0));
+    // Before the turn's facts, after the command's own events.
+    let told = events
+        .iter()
+        .position(|e| matches!(e, Event::Notice { .. }));
+    let valued = events.iter().position(|e| matches!(e, Event::Values(_)));
+    assert!(told < valued, "{events:?}");
+    let events = driven.run([set("rotation", ControlValue::Number(45.0))]);
+    assert!(notices(&events).is_empty(), "{events:?}");
+    let events = driven.run([set("automatic_cropping", ControlValue::Choice(1))]);
+    assert_eq!(notices(&events), failed, "{events:?}");
+    driven.writes();
+    remove(&path);
+}
+
 /// Colour calibration's From White balance follows White balance (decision 27): choosing
 /// it writes the light of what White balance applies, as darktable's `gui_changed` reads
 /// it (`dt_dev_get_gui_wb`, `_illuminant_xy_from_wb_or_D50`), so after a White balance

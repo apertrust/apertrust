@@ -107,7 +107,7 @@ pub(crate) fn set_controls(
         let staged = &session::for_tool(set.tool, edit, tools, operations, image);
         edit.set_control(set.tool, set.control.id, set.value.clone(), staged)
             .and_then(|()| edit.follow(&before, set.tool, written, staged))
-            .and_then(|()| edit.clamp(&before, &[set.tool], image))
+            .and_then(|_| edit.clamp(&before, &[set.tool], image))
             .with_context(|| format!("--set {}", set.flag))?;
         // A change of its tool, which applies it where a saved end leaves it not applied,
         // as its step would (decision 78).

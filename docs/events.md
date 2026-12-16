@@ -89,6 +89,7 @@ Every variant of `Event` today, with its kind. "Through" is the number of comman
 | `Rating(RatingState)` | fact | `through` | engine thread | the open photo's rating (decision 110): `photo`, its path, and `rating`, a `Rating { stars, rejected, labels }`, the stars kept under a reject, the labels a bit each, 0 red to 4 purple; as the photo opens, after its `History`, then once in each turn that changed it: a `Rate`, its `Undo` or `Redo`, or a newer file taken in |
 | `Rated { photo, rating }` | notice | none | engine thread | a photo's rating changed, as its write was handed over, so a client's cell follows (decision 110): the open photo's in the turn that changed it, after its `Rating`, or as that turn closes it, by `Close`, another photo's `Open` or a `Selection` command; a batch's other photos as each write lands |
 | `Metadata(MetadataState)` | fact | `through` | engine thread | the open photo's Metadata fields (decision 110): `photo`, its path; `fields`, each field its open copy holds but the rating's, by its property, `None` for one cleared, in the order of the properties, its value a `FieldValue` (text, a language alternative, a list, a mark or a date); `copy`, the open copy's name, its number counting from 1 and how many copies the photo has (`CopyState`); `preserved_file_name`, the sidecar's `xmpMM:PreservedFileName`; `darktable`, whether any of it was read from darktable's `.xmp` and is not yet written. As the photo opens, after its `Rating`, then once in each turn that changed them, after the turn's write: a `SetMetadata`, a `RenameCopy`, a rating, their `Undo` or `Redo`, darktable's fields copied in, or a newer file taken in |
+| `Notice { message }` | notice | none | engine thread | something the person should hear of that is no job and no failure, a message id with its arguments, never translated text: a tool's follow write setting a control to its declared fallback, as Rotate and perspective's failed crop fit sets Automatic cropping off, `tool-<tool>-control-<control>-fallback` (decision 126), once, in the turn of the change that fell back, after that command's own events ([Notices for the user](#notices-for-the-user)) |
 | `Failed(SessionError)` | notice | `open` or `command` where it answers one | any | an error, in plain words ([Failures](#failures)) |
 
 **What `Values` holds** (decisions 17, 27, 28 and 30). For each tool, in the tools' order:
@@ -115,7 +116,7 @@ Jobs with no progress, the export preview among them, send no `Job` events.
 
 Built: `Batch(BatchEvent)`, a batch on several photos (decision 109; [history.md](history.md#a-batch-on-several-photos)), naming a style's, a copied edit's, a rating's or the Metadata tool's fields' batch by its `BatchId`, apart from the session's batches of commands, notices: `Changed { batch, photo, edit }` as each photo's change lands, the active photo's in the command's turn, `edit` its `EditState` after it, so a client marks the Browser's pencil and asks for its thumbnail again, and `Ended { command, batch, action, what, named, changed, skipped, cancelled }`, `what` a `Batched`, the style's name (`Style`), the file name of the photo a copied edit came from (`Edit`), the `RatingChange` or the fields' properties written (decision 110), `command` the number of the command that started it, `named` how many photos it named, `action` `Applied`, `TakenBack` or `PutBack`, each skipped photo with its `Skip`, `ChangedSince` for a take-back's photo changed since, which the app's notice words; the `apply-style`, `apply-edit`, `rate`, `set-metadata` and `undo-batch` jobs' icons are in the design system's table.
 
-Planned events: `Samples`, the stored samples' readings, after the frame they measured (decision 79; [pickers.md](pickers.md#events)); the library's other events, `CollectionChanged` first ([below](#lower-crates-report-through-an-observer)); each kept index in `Event::Cache`, with its folder's name, last path and last opening, with the library's step 23 (decisions 76 and 101); `Notice { message, photo }` for the user ([below](#notices-for-the-user)); and, with several photos, each cell's still (decision 37).
+Planned events: `Samples`, the stored samples' readings, after the frame they measured (decision 79; [pickers.md](pickers.md#events)); the library's other events, `CollectionChanged` first ([below](#lower-crates-report-through-an-observer)); each kept index in `Event::Cache`, with its folder's name, last path and last opening, with the library's step 23 (decisions 76 and 101); `Notice`'s `severity`, `key` and `photo` for the user ([below](#notices-for-the-user)); and, with several photos, each cell's still (decision 37).
 
 ## A job's events
 
@@ -321,7 +322,7 @@ Built ([gui.md](gui.md#a-frame)). Events enter the app in one place, `Mirror::ap
 
 ## Notices for the user
 
-Planned, with the library's step 12 ([roadmap.md](roadmap.md#the-librarys-steps)) and decision 118's step 118.5: `Event::Notice { severity, key, message, photo }`, for what the person should hear of that is no job. It is a notice in this document's sense, sent once.
+`Event::Notice`, for what the person should hear of that is no job and no failure. It is a notice in this document's sense, sent once. Built with its `message` alone, for a tool's fallback taken (decision 126). Planned, with the library's step 12 ([roadmap.md](roadmap.md#the-librarys-steps)) and decision 118's step 118.5: `Event::Notice { severity, key, message, photo }`.
 
 | Field | What |
 | --- | --- |
@@ -330,7 +331,7 @@ Planned, with the library's step 12 ([roadmap.md](roadmap.md#the-librarys-steps)
 | `message` | A message id with its arguments (decision 57), never translated text |
 | `photo` | Optional: the photo it is about |
 
-How it shows is each client's. The app's mirror returns it as `Reaction::Notice`, a result for `Info` and a problem for `Problem`, into the one notice queue: in the bottom lane over the photo, a result for its time, a problem until closed, with no history of them (decision 118; [gui.md](gui.md#notices-and-states)). The CLI logs it.
+How it shows is each client's. The app's mirror is to return it as `Reaction::Notice`, a result for `Info` and a problem for `Problem`, into the one notice queue: in the bottom lane over the photo, a result for its time, a problem until closed, with no history of them (decision 118; [gui.md](gui.md#notices-and-states)). The CLI shows none; `-d event` logs it with its message id, as every event.
 
 ## `-d event`
 
@@ -383,6 +384,6 @@ Kept from darktable:
 
 - **The `View` fact to a client that syncs mid-session**, with the remote protocol.
 - **`CollectionChanged`**, with darktable's reason and property, with the first change to a collection ([Lower crates report through an observer](#lower-crates-report-through-an-observer)).
-- **Notices for the user**, `Event::Notice { severity, key, message, photo }`, shown through the app's one notice queue (decision 118), with the library's step 12 ([Notices for the user](#notices-for-the-user)).
+- **Notices for the user**, `Event::Notice`'s `severity`, `key` and `photo`, shown through the app's one notice queue (decision 118), with the library's step 12 ([Notices for the user](#notices-for-the-user)).
 - **`Event::Batch`**, a style on several photos and its Undo across photos, built (decision 109).
 - **The remote protocol**, with MCP, its first client (decision 108; [session-protocol.md](session-protocol.md#remote-clients)): each connection's `ClientId`, and a client's renders, scopes readings, readouts, stored samples and Export's preview facts of its own topic, keyed by its `ClientId` and sent to it alone, as `ExportPreview`'s is (decision 90). Every event but `Frame` is serializable already (108.1, [Tests](#tests)).

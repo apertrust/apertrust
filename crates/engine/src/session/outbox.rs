@@ -246,6 +246,7 @@ fn kind(event: &Event) -> &'static str {
         Event::Rating(_) => "Rating",
         Event::Metadata(_) => "Metadata",
         Event::Rated { .. } => "Rated",
+        Event::Notice { .. } => "Notice",
         Event::Failed(_) => "Failed",
     }
 }
@@ -321,6 +322,7 @@ impl fmt::Display for Line<'_> {
             Event::Failed(SessionError::CacheWalk { command, .. }) => {
                 write!(f, ", command {command}")?
             }
+            Event::Notice { message } => write!(f, ", {}", message.id)?,
             Event::Cache(_) | Event::Rated { .. } | Event::Failed(_) => {}
         }
         match event.topic() {
