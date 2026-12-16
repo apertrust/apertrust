@@ -34,34 +34,34 @@ impl App {
     /// scale ([`checkerboard`]), or with `None` the one on turned off: view state, never
     /// the edit's, which the session shows and reports.
     pub(crate) fn show_view(&mut self, tool: &str, view: Option<&str>, ctx: &egui::Context) {
-        let checkerboard = checkerboard(ctx);
-        self.view_checkerboard = view.map(|_| checkerboard);
         let view = view.map(|view| ViewRef {
             tool: tool.to_owned(),
             view: view.to_owned(),
-            checkerboard,
+            checkerboard: checkerboard(ctx),
         });
+        self.view_asked = view.clone();
         self.session.send(Command::ShowView(view));
     }
 
-    /// The View on sent again where the theme or the screen's scale has changed its
-    /// checkerboard since it was turned on, which the session otherwise keeps.
+    /// The View last asked for sent again where the theme or the screen's scale has changed
+    /// its checkerboard since, while the session reports a view on, which it otherwise
+    /// keeps. It is the view asked, not the one reported, which a switch not yet reported
+    /// leaves at the eye before.
     pub(crate) fn follow_checkerboard(&mut self, ctx: &egui::Context) {
-        let Some((tool, view)) = on(&self.mirror.values) else {
+        let Some(asked) = &self.view_asked else {
             return;
         };
-        if self
-            .view_checkerboard
-            .is_some_and(|sent| sent != checkerboard(ctx))
-        {
-            self.show_view(tool, Some(view), ctx);
+        if on(&self.mirror.values).is_none() || asked.checkerboard == checkerboard(ctx) {
+            return;
         }
+        let (tool, view) = (asked.tool.clone(), asked.view.clone());
+        self.show_view(&tool, Some(&view), ctx);
     }
 
     /// Esc's, Select's key: the View on turned off, where one is, with nothing kept to
     /// send again before the session reports it off.
     pub(crate) fn view_off(&mut self) {
-        self.view_checkerboard = None;
+        self.view_asked = None;
         if on(&self.mirror.values).is_some() {
             self.session.send(Command::ShowView(None));
         }
