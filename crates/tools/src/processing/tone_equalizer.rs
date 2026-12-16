@@ -23,7 +23,8 @@
 //!   one for each view, and Curve smoothing in both.
 //! - **Zones:** an options group, last and closed at first, with Fit zones, darktable's two
 //!   wands (`fit.rs`), and Show zones, the view `zones`, on its header; the zones'
-//!   histogram strip; Zone shift; Zone spread, Preserve details and its filter's settings
+//!   histogram strip, with the bands as sliders only, as the graph draws that histogram
+//!   behind them; Zone shift; Zone spread, Preserve details and its filter's settings
 //!   as darktable's `show_guiding_controls` shows them, Brightness from among them.
 //!
 //! Each control is one `toneequal` parameter as darktable's slider shows it: the bands, the
@@ -44,7 +45,8 @@
 //! system's equalizer, drawing the curve the operation renders through them
 //! ([`ProcessingTool::curve`], decision 31), from the fit `apertrust-color` holds for the
 //! operation's setup and the graph alike (decision 65). Behind it, and alone in the Zones
-//! group, the zones' histogram: the operation's `mask_histogram` readout (decision 19).
+//! group while the bands show as sliders, the zones' histogram: the operation's
+//! `mask_histogram` readout (decision 19).
 //!
 //! Its one photo mode, Adjust on the photo (decision 139), an Adjust photo mode that reads
 //! the operation's `mask_at` at the pointer's place and a fixed one and takes the scroll,
@@ -337,11 +339,15 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         id: "zones",
                         kind: GroupKind::Options,
                         rows: &[
-                            // The zones' histogram alone, its warnings with it (decisions
-                            // 19 and 137).
-                            Row::Custom {
-                                widget: Widget::ZonesHistogram,
-                                controls: &[],
+                            // The zones' histogram alone, its warnings with it, in the
+                            // sliders' view only: the graph draws the same histogram behind
+                            // the bands (decisions 19 and 137).
+                            Row::WhenView {
+                                view: OpensIn::Sliders,
+                                rows: &[Row::Custom {
+                                    widget: Widget::ZonesHistogram,
+                                    controls: &[],
+                                }],
                             },
                             Row::soft_slider(ZONE_SHIFT, -4.0, 4.0),
                             Row::When {

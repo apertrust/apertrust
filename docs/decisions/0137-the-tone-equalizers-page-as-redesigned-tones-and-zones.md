@@ -21,7 +21,7 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 
 **Zones,** the options group `zones`, with **Fit zones** and **Show zones** on its header, its `ends` ([0100](0100-groups-plain-and-collapsible-one-parent.md), [0107](0107-packed-lines-one-line-row-with-end-items.md)): Fit zones a wand, Show zones an eye, both working with the group closed. Its rows, top to bottom:
 
-1. **The zones' histogram,** a read-only strip over the nine bands, −8 to 0 EV: the bands' graph's histogram drawn alone, with no curve or nodes, the same readout and the same warning signs.
+1. **The zones' histogram,** a read-only strip over the nine bands, −8 to 0 EV: the bands' graph's histogram drawn alone, with no curve or nodes, the same readout and the same warning signs. It shows while the bands are sliders only, since the graph draws the same histogram behind the bands.
 2. **Zone shift** (`exposure_boost`) and **Zone spread** (`contrast_boost`), right under the strip, so a manual fit can be watched as it moves.
 3. **Preserve details** (`details`): Off, Half, Full, then Half, guided and Full, guided, darktable's no, averaged EIGF, EIGF, averaged guided filter and guided filter. The two guided ones are not ported: drawn disabled and refused, as now.
 4. **Smoothing size** (`blending`), **Follow edges** (`feathering`), **Brightness from** (`method`, its options keeping their names, each explained in its tooltip), **Smoothing passes** (`iterations`) and **Zone steps** (`quantization`).

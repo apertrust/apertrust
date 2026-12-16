@@ -279,7 +279,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         (
             "tone_equalizer",
             "slider slider slider slider slider slider slider slider slider custom when_view \
-             pickers when_view pickers slider group custom slider when slider choice when slider slider choice \
+             pickers when_view pickers slider group when_view custom slider when slider choice when slider slider choice \
              when slider slider",
         ),
         (

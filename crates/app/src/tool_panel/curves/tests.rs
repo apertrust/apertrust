@@ -731,6 +731,26 @@ fn the_zones_group_draws_the_zones_histogram_alone() {
     );
 }
 
+/// The graph draws the zones' histogram behind the bands, so the Zones group's strip shows
+/// only while the bands are sliders: Show as Graph takes it away, Sliders brings it back.
+#[test]
+fn the_zones_group_draws_its_strip_in_the_sliders_view_only() {
+    const STRIP: &str = "Tone equalizer, zones' histogram";
+    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    harness.state_mut().groups.insert("zones", true);
+    harness.run();
+    harness.run();
+    assert!(harness.query_by_label(STRIP).is_some(), "sliders");
+    show_the_graph(&mut harness);
+    assert!(harness.query_by_label(STRIP).is_none(), "graph");
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Sliders")
+        .click();
+    harness.run();
+    harness.run();
+    assert!(harness.query_by_label(STRIP).is_some(), "sliders again");
+}
+
 /// Whether the frame drawn last fills a histogram inside `area`, in the graphs' histogram
 /// colour.
 fn histogram_inside(harness: &Harness<'_, Panel>, area: egui::Rect) -> bool {
