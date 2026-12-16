@@ -144,7 +144,7 @@ fn three_steps(
     let steps = vec![
         crate::testing::history::step(7, &["exposure"], None),
         crate::testing::history::step(8, &["grain"], None),
-        crate::testing::history::step(9, &["vignette"], None),
+        crate::testing::history::step(9, &["vignetting"], None),
     ];
     mirror.apply(Event::History(crate::testing::history::history(
         3, steps, None, None,
@@ -355,7 +355,7 @@ fn a_group_s_line_and_original_open_no_menu() {
     let steps = vec![
         default(5, "exposure"),
         default(6, "grain"),
-        crate::testing::history::step(7, &["vignette"], None),
+        crate::testing::history::step(7, &["vignetting"], None),
     ];
     mirror.apply(Event::History(crate::testing::history::history(
         3, steps, None, None,
@@ -385,7 +385,7 @@ fn a_step_s_menu_on_a_step_gone_sends_nothing() {
     // Another program's edit, say, taken in while the menu is open: step 1 is gone.
     let steps = vec![
         crate::testing::history::step(8, &["grain"], None),
-        crate::testing::history::step(9, &["vignette"], None),
+        crate::testing::history::step(9, &["vignetting"], None),
     ];
     let history = crate::testing::history::history(4, steps, None, None);
     harness.state_mut().mirror.apply(Event::History(history));
@@ -573,7 +573,7 @@ fn tab_from_a_history_line_reaches_its_rocker_then_the_next_line() {
     let steps = vec![
         crate::testing::history::step(7, &["exposure"], None),
         crate::testing::history::step(8, &["grain"], None),
-        crate::testing::history::step(9, &["vignette"], None),
+        crate::testing::history::step(9, &["vignetting"], None),
     ];
     let history = crate::testing::history::history(3, steps, None, None);
     harness.state().queue(Event::History(history));

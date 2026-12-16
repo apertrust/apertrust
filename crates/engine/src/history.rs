@@ -61,7 +61,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use apertrust_base::wire::Id;
@@ -835,10 +835,8 @@ impl Log {
     pub fn kept_after_end(&self) -> impl Iterator<Item = &Step> {
         fn module(entry: &Entry) -> &str {
             match entry {
-                Entry::Tool { tool: name, .. }
-                | Entry::Operation {
-                    operation: name, ..
-                } => name,
+                Entry::Tool { tool, .. } => tool,
+                Entry::Operation { operation, .. } => module_of(operation),
             }
         }
         let before: BTreeSet<&str> = (self.steps[..self.end].iter())
@@ -1277,13 +1275,18 @@ pub enum Move {
 /// which its `_dev_add_default_modules` adds to a new photo's history first
 /// (`src/develop/develop.c:2142-2171`, called at `:2339`): Raw black/white point, Demosaic,
 /// Input colour profile and Output colour profile.
-const NO_BUTTON: &[&str] = &["rawprepare", "demosaic", "colorin", "colorout"];
+const NO_BUTTON: &[&str] = &[
+    "raw_black_white_point",
+    "demosaic",
+    "input_colour_profile",
+    "output_colour_profile",
+];
 
 /// The modules darktable has on by default with an on/off button, which it adds next:
 /// White balance, Highlight reconstruction and Orientation. The workflow's auto-applied
 /// presets, Exposure, Colour calibration and the tone mapper among them, come after
 /// (`_dev_auto_apply_presets`, `:2343`).
-const WITH_BUTTON: &[&str] = &["white_balance", "highlights", "flip"];
+const WITH_BUTTON: &[&str] = &["white_balance", "highlight_reconstruction", "orientation"];
 
 /// The modules darktable's default workflow, scene-referred, applies to a new raw as
 /// auto-applied presets after those (`_dev_auto_apply_presets`, `:1856`): Exposure, Colour
@@ -1293,6 +1296,34 @@ const WITH_BUTTON: &[&str] = &["white_balance", "highlights", "flip"];
 /// [`Log::unapplied`] leaves one with no step up to the end not applied; adding a tool
 /// here is a change of the sidecar's format, with a migration (decision 48).
 const AUTO_APPLIED: &[&str] = &["exposure", "colour_calibration", "dynamic_range"];
+
+/// The module a step names, a tool's id or an operation's: an operation's is the tool that
+/// alone owns a parameter of it, among [`apertrust_tools::TOOLS`], darktable's item being
+/// its module's either way. A name that is a tool's id, or an operation of several tools
+/// or none, is its own.
+pub fn module_of(name: &str) -> &str {
+    static OWNERS: OnceLock<BTreeMap<&'static str, &'static str>> = OnceLock::new();
+    let owners = OWNERS.get_or_init(|| {
+        let mut owners: BTreeMap<&str, Option<&str>> = BTreeMap::new();
+        for tool in apertrust_tools::TOOLS {
+            let id = tool.definition().tool.id;
+            for owned in tool.owns() {
+                let owner = owners.entry(owned.operation).or_insert(Some(id));
+                if *owner != Some(id) {
+                    *owner = None;
+                }
+            }
+        }
+        (owners.into_iter())
+            .filter_map(|(operation, owner)| Some((operation, owner?)))
+            .collect()
+    });
+    let is_tool = (apertrust_tools::TOOLS.iter()).any(|tool| tool.definition().tool.id == name);
+    if is_tool {
+        return name;
+    }
+    owners.get(name).copied().unwrap_or(name)
+}
 
 /// Whether darktable has the module on by default (`default_enabled`), with an on/off
 /// button or none, so it runs at its defaults below its default step, and a change below

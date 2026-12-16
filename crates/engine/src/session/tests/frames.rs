@@ -364,7 +364,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
         Instant::now(),
         Command::SetControl {
             tool: "exposure".to_owned(),
-            control: "deflicker_target_level".to_owned(),
+            control: "place_at".to_owned(),
             value: ControlValue::Number(-3.0),
             done: true,
         },

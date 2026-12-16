@@ -5,23 +5,23 @@
 
 ## Highlight reconstruction
 
-tool-highlights-control-combine-promise = Combine closely related clipped segments by morphological operations. This often leads to improved color reconstruction for tiny segments before dark background.
-tool-highlights-control-candidating-promise = Select inpainting after segmentation analysis. Increase to favor candidates found in segmentation analysis, decrease for opposed means inpainting.
-tool-highlights-control-solid_color-label = Inpaint a flat color
-tool-highlights-control-solid_color-full = Inpaint a flat color
+tool-highlight_reconstruction-control-combine-promise = Combine closely related clipped segments by morphological operations. This often leads to improved color reconstruction for tiny segments before dark background.
+tool-highlight_reconstruction-control-candidating-promise = Select inpainting after segmentation analysis. Increase to favor candidates found in segmentation analysis, decrease for opposed means inpainting.
+tool-highlight_reconstruction-control-inpaint_flat_colour-label = Inpaint a flat color
+tool-highlight_reconstruction-control-inpaint_flat_colour-full = Inpaint a flat color
 
 ## Demosaic
 
-tool-demosaic-control-demosaicing_method-option-photosite_color = Photosite color (debug)
-tool-demosaic-control-demosaicing_method-option-photosite_color_xtrans = Photosite color (debug)
-tool-demosaic-control-color_smoothing-label = Color smoothing
-tool-demosaic-control-color_smoothing-full = Color smoothing
-tool-demosaic-control-color_smoothing-promise = How many color smoothing median steps after demosaicing.
-tool-demosaic-control-cs_radius-promise = Capture sharpen radius should reflect the overall Gaussian-type blur of the camera sensor, possibly the anti-aliasing filter and the lens. Increasing this too far will soon lead to artifacts like halos and ringing, especially when used with a large iterations setting. A radius set to zero will be recalculated automatically the next run; use for presets.
-tool-demosaic-control-cs_boost-promise = Further increase sharpen radius at image corners; the sharp center of the image will not be affected.
-tool-demosaic-control-cs_center-label = Sharp center
-tool-demosaic-control-cs_center-full = Capture sharpen sharp center
-tool-demosaic-control-cs_center-promise = Adjust to the sharp image center.
+tool-demosaic-control-method-option-photosite_colour = Photosite color (debug)
+tool-demosaic-control-method-option-photosite_colour_x_trans = Photosite color (debug)
+tool-demosaic-control-colour_smoothing-label = Color smoothing
+tool-demosaic-control-colour_smoothing-full = Color smoothing
+tool-demosaic-control-colour_smoothing-promise = How many color smoothing median steps after demosaicing.
+tool-demosaic-control-radius-promise = Capture sharpen radius should reflect the overall Gaussian-type blur of the camera sensor, possibly the anti-aliasing filter and the lens. Increasing this too far will soon lead to artifacts like halos and ringing, especially when used with a large iterations setting. A radius set to zero will be recalculated automatically the next run; use for presets.
+tool-demosaic-control-corner_boost-promise = Further increase sharpen radius at image corners; the sharp center of the image will not be affected.
+tool-demosaic-control-sharp_centre-label = Sharp center
+tool-demosaic-control-sharp_centre-full = Capture sharpen sharp center
+tool-demosaic-control-sharp_centre-promise = Adjust to the sharp image center.
 
 ## Dynamic range, its method AgX
 
@@ -53,18 +53,18 @@ tool-dynamic_range-control-sigmoid_base_primaries-promise = Color space primarie
 
 ## Input color profile
 
-tool-colorin-title = Input color profile
+tool-input_colour_profile-title = Input color profile
     .search = input color profile
-tool-colorin-control-type-promise = The color profile the camera's colors are read in.
-tool-colorin-control-type-option-standard_matrix = Standard color matrix
-tool-colorin-control-type_work-promise = The color space every tool after this one works in.
-tool-colorin-control-normalize-promise = Confine Lab values to gamut of RGB color space.
+tool-input_colour_profile-control-input_profile-promise = The color profile the camera's colors are read in.
+tool-input_colour_profile-control-input_profile-option-standard_colour_matrix = Standard color matrix
+tool-input_colour_profile-control-working_profile-promise = The color space every tool after this one works in.
+tool-input_colour_profile-control-gamut_clipping-promise = Confine Lab values to gamut of RGB color space.
 
 ## Output color profile
 
-tool-colorout-title = Output color profile
+tool-output_colour_profile-title = Output color profile
     .search = output color profile
-tool-colorout-control-type-promise = The color profile the image is exported in.
+tool-output_colour_profile-control-export_profile-promise = The color profile the image is exported in.
 
 ## White balance
 
@@ -94,14 +94,14 @@ tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these 
 
 ## Rotate and perspective
 
-tool-ashift-action-auto-promise = Automatically analyze line structure in image. Ctrl+click for an additional edge enhancement, Shift+click for an additional detail enhancement, Ctrl+Shift+click for both.
+tool-rotate_and_perspective-action-auto-promise = Automatically analyze line structure in image. Ctrl+click for an additional edge enhancement, Shift+click for an additional detail enhancement, Ctrl+Shift+click for both.
 
 ## Orientation
 
-tool-flip-action-rotate_ccw-label = Rotate 90° counterclockwise
-tool-flip-action-rotate_ccw-full = Rotate 90° counterclockwise
+tool-orientation-action-rotate_ccw-label = Rotate 90° counterclockwise
+tool-orientation-action-rotate_ccw-full = Rotate 90° counterclockwise
     .toolbar = Rotate left
-tool-flip-action-rotate_ccw-promise = Rotate the image 90° counterclockwise.
+tool-orientation-action-rotate_ccw-promise = Rotate the image 90° counterclockwise.
 
 ## Exposure
 
@@ -222,30 +222,30 @@ tool-curves-control-preserve_colours-promise = What the Luma curve acts on in ea
 
 ## Grain
 
-tool-grain-control-midtones_bias-promise = Amount of mid-tones bias from the photographic paper response modeling. The greater the bias, the more pronounced the fall-off of the grain in shadows and highlights.
+tool-grain-control-mid_tones_bias-promise = Amount of mid-tones bias from the photographic paper response modeling. The greater the bias, the more pronounced the fall-off of the grain in shadows and highlights.
 
 ## Vignetting
 
-tool-vignette-control-center_x-label = Horizontal center
-tool-vignette-control-center_x-full = Horizontal center
-tool-vignette-control-center_x-promise = Horizontal offset of center of the effect.
-tool-vignette-control-center_y-label = Vertical center
-tool-vignette-control-center_y-full = Vertical center
-tool-vignette-control-center_y-promise = Vertical offset of center of the effect.
+tool-vignetting-control-horizontal_centre-label = Horizontal center
+tool-vignetting-control-horizontal_centre-full = Horizontal center
+tool-vignetting-control-horizontal_centre-promise = Horizontal offset of center of the effect.
+tool-vignetting-control-vertical_centre-label = Vertical center
+tool-vignetting-control-vertical_centre-full = Vertical center
+tool-vignetting-control-vertical_centre-promise = Vertical offset of center of the effect.
 
 ## What each tool and utility is for (docs/gui.md, The header's tooltip)
 
-tool-highlights-description = Keeps clipped highlights from turning magenta and tries to recover their color. Reach for it when the brightest areas look flat or tinted.
+tool-highlight_reconstruction-description = Keeps clipped highlights from turning magenta and tries to recover their color. Reach for it when the brightest areas look flat or tinted.
 tool-demosaic-description = Turns the sensor’s mosaic of red, green and blue into full-color pixels. Usually left as it is: change it when fine detail shows mazes or false color.
 tool-dynamic_range-description = The photo’s base rendering: fits the scene’s light into what a screen or a print can show, with natural highlights and colors. Its methods are tone mappers, AgX, inspired by Blender’s, the default.
-tool-colorin-description = Takes the camera’s colors into the color space every later tool works in. Usually left at the camera’s own matrix.
-tool-colorout-description = Converts the finished picture into the colors of the file you export. Usually left at sRGB, which suits screens and the web.
+tool-input_colour_profile-description = Takes the camera’s colors into the color space every later tool works in. Usually left at the camera’s own matrix.
+tool-output_colour_profile-description = Converts the finished picture into the colors of the file you export. Usually left at sRGB, which suits screens and the web.
 tool-white_balance-description = The color of the light the photo was taken in, so white comes out white. Color calibration follows it unless you set the light there.
 tool-exposure-description = Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colors. Usually the first tool to reach for.
 tool-colour_calibration-description = Sets the color of the light, mixes the color channels, or turns the photo black and white as film would. Reach for it to remove a color cast.
-tool-hazeremoval-description = Removes haze and fog, bringing back contrast and color in distant parts of the scene. Reach for it on landscapes that look washed out.
+tool-haze_removal-description = Removes haze and fog, bringing back contrast and color in distant parts of the scene. Reach for it on landscapes that look washed out.
 tool-primaries-description = Moves the red, green and blue primaries, shifting every color made of them. Reach for it for broad, smooth color grading.
-tool-vignette-description = Darkens or lightens the photo towards its edges, as a lens does. Reach for it to draw the eye to the center.
+tool-vignetting-description = Darkens or lightens the photo towards its edges, as a lens does. Reach for it to draw the eye to the center.
 tool-scopes-description = Shows how the photo’s tones and colors are spread: histogram, waveform, RGB parade or vectorscope. Reach for it to judge exposure and color as you edit.
 
 ## The Metadata tool.

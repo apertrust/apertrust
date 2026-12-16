@@ -65,7 +65,7 @@ adjust = [
     "dynamic_range",
     "tones",
     "colour_balance",
-    "flip",
+    "orientation",
     "crop",
 ]
 history = ["history"]

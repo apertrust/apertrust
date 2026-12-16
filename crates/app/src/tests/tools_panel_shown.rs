@@ -200,7 +200,7 @@ fn shown_again_the_tools_panel_keeps_its_tab_sections_and_width() {
         .click();
     harness.run();
     let sections = harness.state().shell.workspace.sections.clone();
-    assert_eq!(sections.get("vignette"), Some(&true));
+    assert_eq!(sections.get("vignetting"), Some(&true));
     let panel = panel_rect(&harness);
     toggle(&mut harness, Way::Button);
     assert!(!panel_drawn(&harness));

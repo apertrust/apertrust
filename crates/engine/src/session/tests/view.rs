@@ -1155,7 +1155,7 @@ fn camera_reference() -> Value {
 
 fn haze(strength: f32) -> Command {
     Command::SetControl {
-        tool: "hazeremoval".into(),
+        tool: "haze_removal".into(),
         control: "strength".into(),
         value: ControlValue::Number(strength),
         done: false,
@@ -1687,7 +1687,7 @@ fn a_round_that_fits_beside_the_parked_results_keeps_them() {
     driven.open(&path);
     let soften = Command::SetControl {
         tool: "soften".into(),
-        control: "amount".into(),
+        control: "mix".into(),
         value: ControlValue::Number(40.0),
         done: true,
     };
@@ -2090,7 +2090,7 @@ static WITH_WHOLE_IMAGE_TOOLS: [&dyn ProcessingTool; 4] = [
 /// Haze removal on, its strength set as a change done.
 fn haze_removal() -> Command {
     Command::SetControl {
-        tool: "hazeremoval".into(),
+        tool: "haze_removal".into(),
         control: "strength".into(),
         value: ControlValue::Number(0.3),
         done: true,
@@ -2106,8 +2106,8 @@ fn brightness(value: f32, done: bool) -> Command {
 /// whole-image operation.
 fn clipping(value: f32, done: bool) -> Command {
     Command::SetControl {
-        tool: "highlights".into(),
-        control: "clip".into(),
+        tool: "highlight_reconstruction".into(),
+        control: "clipping_threshold".into(),
         value: ControlValue::Number(value),
         done,
     }

@@ -246,8 +246,8 @@ fn exiftool_and_exiv2_read_the_styles_fixture() {
         );
         for field in [
             "Styles=[{After=[{Enabled=true,Strength=40,Tool=grain,ToolVersion=2},\
-             {Brightness=-0.3,Enabled=true,Scale=50,Tool=vignette,ToolVersion=2}],\
-             Before=[{Tool=grain,ToolVersion=2},{Tool=vignette,ToolVersion=2}],\
+             {Brightness=-0.3,Enabled=true,Fall_off_start=50,Tool=vignetting,ToolVersion=2}],\
+             Before=[{Tool=grain,ToolVersion=2},{Tool=vignetting,ToolVersion=2}],\
              File=Warm film.apstyle,Name=Warm film}]",
             "Entries=,Id=e5f60718293a4b5c",
             "NoteMessage=history-clear-style,Source=style,Styles=,",

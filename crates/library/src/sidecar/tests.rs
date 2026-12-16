@@ -513,8 +513,8 @@ fn styled() -> Edits {
         AppliedStyle {
             name: "R&D \"x\" <y>".to_owned(),
             file: "R&D _x_ _y_.apstyle".to_owned(),
-            before: vec![state("vignette", None)],
-            after: vec![state("vignette", Some(("scale", "50")))],
+            before: vec![state("vignetting", None)],
+            after: vec![state("vignetting", Some(("fall_off_start", "50")))],
         },
     ]);
     history[2].entries.clear();

@@ -218,22 +218,22 @@ fn a_controls_pending_shows_its_values_together() {
     use apertrust_tools::processing::crop::{CROP, Crop};
     let image = crate::testing::tool_panel::crop_photo();
     let mut state = crate::testing::tool_panel::crop(&[
-        ("ratio_d", 0.0),
-        ("ratio_n", 0.0),
-        ("cx", 10.0),
-        ("cw", 60.0),
-        ("cy", 10.0),
-        ("ch", 10.0),
+        ("aspect_first_term", 0.0),
+        ("aspect_second_term", 0.0),
+        ("left", 10.0),
+        ("right", 60.0),
+        ("top", 10.0),
+        ("bottom", 10.0),
     ]);
-    let margins =
-        [("cx", 60.0), ("cw", 10.0)].map(|(control, value)| (control, ControlValue::Number(value)));
+    let margins = [("left", 60.0), ("right", 10.0)]
+        .map(|(control, value)| (control, ControlValue::Number(value)));
     let written = Pending::Controls {
         tool: CROP,
         values: margins.to_vec(),
     };
     written.show(&Crop, &mut state, &image);
     let shown = values(&state);
-    assert_eq!((shown.number("cx"), shown.number("cw")), (60.0, 10.0));
+    assert_eq!((shown.number("left"), shown.number("right")), (60.0, 10.0));
 }
 
 /// A pending change shows the preset rows as the session will report them (decision 27):

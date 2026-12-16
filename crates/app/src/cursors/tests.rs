@@ -49,7 +49,10 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
             ),
             (
                 CursorGroup::Geometry,
-                vec![tool("crop", "crop"), tool("ashift", "straighten")]
+                vec![
+                    tool("crop", "crop"),
+                    tool("rotate_and_perspective", "straighten")
+                ]
             ),
         ]
     );
@@ -180,7 +183,7 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
 fn a_photo_mode_on_takes_the_photo_else_a_drag_pans() {
     let (pick, adjust) = (Some(PhotoModeKind::Pick), Some(PhotoModeKind::Adjust));
     let straighten = Cursor {
-        owner: Owner::Tool("ashift"),
+        owner: Owner::Tool("rotate_and_perspective"),
         id: "straighten",
     };
     let cases = [
@@ -201,7 +204,7 @@ fn a_photo_mode_on_takes_the_photo_else_a_drag_pans() {
         }
         if chosen == straighten {
             let on = PhotoModeRef::Tool {
-                tool: "ashift",
+                tool: "rotate_and_perspective",
                 mode: "straighten",
             };
             mode.follow(Some(on), Some(1), None);
@@ -308,7 +311,7 @@ const EXPOSURE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     mode: "exposure",
 };
 const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
-    tool: "ashift",
+    tool: "rotate_and_perspective",
     mode: "straighten",
 };
 const REFERENCE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
@@ -536,7 +539,7 @@ fn straighten_turning_on_and_off_is_said_without_a_picker_s_reasons() {
             Following {
                 mode: STRAIGHTEN,
                 cursor: Some(Cursor {
-                    owner: Owner::Tool("ashift"),
+                    owner: Owner::Tool("rotate_and_perspective"),
                     id: "straighten",
                 }),
                 open: Some(1),
@@ -545,7 +548,7 @@ fn straighten_turning_on_and_off_is_said_without_a_picker_s_reasons() {
         )),
     };
     for state in &mut values.tools {
-        state.enabled &= state.tool != "ashift";
+        state.enabled &= state.tool != "rotate_and_perspective";
     }
     for open in [Some(1), Some(2), None] {
         let said = turned_words(&words, tools, &off, open, &values);

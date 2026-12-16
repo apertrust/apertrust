@@ -85,14 +85,14 @@ adjust = [
     "tones",
     "dynamic_range",
     "tone_equalizer",
-    "hazeremoval",
+    "haze_removal",
     "curves",
     "colour_balance",
     "colour_equalizer",
     "primaries",
 ]
 detail = []
-geometry = ["crop", "ashift", "flip"]
-effects = ["vignette", "grain", "soften"]
-raw = ["rawprepare", "highlights", "demosaic", "colorin", "colorout"]
+geometry = ["crop", "rotate_and_perspective", "orientation"]
+effects = ["vignetting", "grain", "soften"]
+raw = ["raw_black_white_point", "highlight_reconstruction", "demosaic", "input_colour_profile", "output_colour_profile"]
 history = ["history"]

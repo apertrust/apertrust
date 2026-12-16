@@ -99,7 +99,7 @@ fn set_tool_turns_a_switched_tool_on_and_off() {
     let mut driven = Driven::new(&[&Sample, &Soften]);
     let opened = driven.open(&path);
     assert!(!enabled(&opened, "soften"));
-    let mut on = values_of(&[("amount", Some(ControlValue::Number(30.0)), None)]);
+    let mut on = values_of(&[("mix", Some(ControlValue::Number(30.0)), None)]);
     on.set_enabled(true);
     let events = driven.run([set_tool("soften", on.clone())]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -275,9 +275,9 @@ fn set_tools_in_one_step_share_a_batch_that_one_undo_takes_back() {
         source: StepSource::Style,
         note: Some(note.clone()),
         commands: vec![
-            set_tool("soften", switched_on("amount", 30.0)),
+            set_tool("soften", switched_on("mix", 30.0)),
             set_tool("grain", switched_on("strength", 40.0)),
-            set_tool("vignette", switched_on("scale", 50.0)),
+            set_tool("vignetting", switched_on("fall_off_start", 50.0)),
         ],
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -289,7 +289,10 @@ fn set_tools_in_one_step_share_a_batch_that_one_undo_takes_back() {
         })
         .collect();
     let style = |tool| (StepSource::Style, Some(note.clone()), vec![tool]);
-    assert_eq!(steps, [style("soften"), style("grain"), style("vignette")]);
+    assert_eq!(
+        steps,
+        [style("soften"), style("grain"), style("vignetting")]
+    );
     let batch = made.steps[0].batch;
     assert!(batch.is_some());
     assert!(made.steps.iter().all(|step| step.batch == batch));

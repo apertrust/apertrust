@@ -70,7 +70,7 @@ fn edit(touched: Vec<ToolState>) -> Vec<ToolState> {
 
 /// Vignetting turned off, its marks kept: the edit holds it, with no value.
 fn vignette_off() -> ToolState {
-    let mut state = untouched("vignette");
+    let mut state = untouched("vignetting");
     state.controls[0].mark = Some(Mark::Kept);
     state
 }
@@ -101,7 +101,7 @@ fn the_dialog_lists_the_touched_tools_in_pipeline_order_the_look_s_checked() {
             ("exposure", "Exposure", false),
             ("dynamic_range", "Dynamic range", true),
             ("grain", "Grain", true),
-            ("vignette", "Vignetting", true),
+            ("vignetting", "Vignetting", true),
         ]
     );
     // Pipeline order is the operations': each tool's first, among darktable's order.
@@ -148,7 +148,7 @@ fn create_writes_each_tool_checked_as_a_preset_saves_it() {
     let asked = Asked {
         name: "Warm film".to_owned(),
         description: Some("Soft and warm".to_owned()),
-        tools: vec!["exposure", "dynamic_range", "vignette"],
+        tools: vec!["exposure", "dynamic_range", "vignetting"],
     };
     let path = create(&folder, TOOLS, &states, &asked, "0.1.0").unwrap();
     assert_eq!(path, folder.join("Warm film.apstyle"));
@@ -165,7 +165,7 @@ fn create_writes_each_tool_checked_as_a_preset_saves_it() {
             other => panic!("{other:?}"),
         })
         .collect();
-    assert_eq!(tools, ["exposure", "dynamic_range", "vignette"]);
+    assert_eq!(tools, ["exposure", "dynamic_range", "vignetting"]);
     // Each entry reads back as the tool's values now, as a preset saves them.
     for (entry, id) in stored.entries.iter().zip(tools) {
         let state = states.iter().find(|state| state.tool == id).unwrap();
@@ -193,13 +193,13 @@ fn create_writes_each_tool_checked_as_a_preset_saves_it() {
 #[test]
 fn create_writes_a_tool_turned_off_with_its_values() {
     let folder = scratch("create-off");
-    let mut held = moved("vignette", "scale", 50.0);
+    let mut held = moved("vignetting", "fall_off_start", 50.0);
     (held.enabled, held.off) = (false, true);
     let states = edit(vec![held.clone()]);
     let asked = Asked {
         name: "Faded".to_owned(),
         description: None,
-        tools: vec!["vignette"],
+        tools: vec!["vignetting"],
     };
     let path = create(&folder, TOOLS, &states, &asked, "0.1.0").unwrap();
     let listed = files::list(&folder, Kind::Style);
@@ -213,12 +213,12 @@ fn create_writes_a_tool_turned_off_with_its_values() {
         unreachable!()
     };
     assert_eq!(enabled.as_deref(), Some("false"));
-    assert_eq!(controls, &[("scale".to_owned(), "50".to_owned())]);
+    assert_eq!(controls, &[("fall_off_start".to_owned(), "50".to_owned())]);
     let (_, values) = tool_values(&stored.entries[0], TOOLS, RETIRED).unwrap();
     assert!(!values.enabled());
-    assert_eq!(values.number("scale"), Some(50.0));
+    assert_eq!(values.number("fall_off_start"), Some(50.0));
     assert!(crate::presets::matches(
-        tool("vignette").definition(),
+        tool("vignetting").definition(),
         &held,
         &values
     ));
@@ -317,7 +317,7 @@ fn create_asks_for_the_tools_checked_with_the_name_trimmed() {
     let asked = Asked {
         name: "Warm film".to_owned(),
         description: None,
-        tools: vec!["exposure", "dynamic_range", "vignette"],
+        tools: vec!["exposure", "dynamic_range", "vignetting"],
     };
     assert_eq!(harness.state().1, [Output::Style(asked)]);
 }
@@ -453,9 +453,9 @@ fn switched_on(id: &str) -> ToolState {
 /// photo, and of Exposure, AgX, Grain turned on alone and Vignetting's mark alone.
 fn copied_edit() -> Vec<ToolState> {
     edit(vec![
-        marked("flip"),
+        marked("orientation"),
         moved("white_balance", "red", 1.5),
-        marked("rawprepare"),
+        marked("raw_black_white_point"),
         moved("exposure", "exposure", 1.2),
         moved("dynamic_range", "agx_subject_brightness", 0.25),
         switched_on("grain"),
@@ -476,10 +476,10 @@ fn copy_leaves_out_the_tools_unsafe_to_copy() {
     let from = PathBuf::from("/photos/IMG_2041.ARW");
     let copied = Copied::new(&from, TOOLS, &copied_edit());
     assert_eq!(copied.from, from);
-    let mut expected = vec!["exposure", "dynamic_range", "grain", "vignette"];
+    let mut expected = vec!["exposure", "dynamic_range", "grain", "vignetting"];
     expected.sort_by_key(|id| crate::workspaces::hidden_order(id));
     assert_eq!(copied_ids(&copied), expected);
-    for unsafe_to_copy in ["flip", "white_balance", "rawprepare"] {
+    for unsafe_to_copy in ["orientation", "white_balance", "raw_black_white_point"] {
         assert!(
             !tool(unsafe_to_copy).definition().copy_safe,
             "{unsafe_to_copy}"
@@ -488,8 +488,8 @@ fn copy_leaves_out_the_tools_unsafe_to_copy() {
     // Grain on, with no value: on, as a style holds it; Vignetting off, its mark alone.
     let values = |id: &str| &copied.tools.iter().find(|(tool, _)| tool == id).unwrap().1;
     assert!(values("grain").enabled());
-    let vignette = untouched("vignette").controls[0].control;
-    assert_eq!(values("vignette").mark(vignette), Some(Mark::Kept));
+    let vignette = untouched("vignetting").controls[0].control;
+    assert_eq!(values("vignetting").mark(vignette), Some(Mark::Kept));
     let words = Translator::new(Locale::EnGb);
     assert_eq!(copied.said(&words), "Edit copied: 4 tools");
     assert_eq!(copied.tip(&words), "Copied from IMG_2041.ARW: 4 tools");
@@ -595,9 +595,9 @@ fn copy_edit_is_enabled_exactly_when_it_can_run() {
     assert!(can_copy(&m, 0));
     // Orientation, White balance and Raw black/white point alone.
     let unsafe_only = vec![
-        marked("flip"),
+        marked("orientation"),
         moved("white_balance", "red", 1.5),
-        marked("rawprepare"),
+        marked("raw_black_white_point"),
     ];
     m.apply(Event::Values(holding(unsafe_only, 4)));
     assert!(!can_copy(&m, 0));

@@ -16,7 +16,7 @@
      </rdf:li>
      <rdf:li>
       <rdf:Description
-        apertrust:tool="vignette"
+        apertrust:tool="vignetting"
         apertrust:toolVersion="1"/>
      </rdf:li>
     </rdf:Seq>

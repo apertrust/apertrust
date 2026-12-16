@@ -75,7 +75,12 @@ fn a_header_s_tooltip_tells_utilities_darktable_s_tools_and_others_apart() {
 fn the_marker_keeps_and_the_header_resets_the_tool() {
     // The black level moved, so ↺ has the person's changes to undo (decision 115).
     let mut state = untouched(&Exposure);
-    set(&mut state, "black_level", ControlValue::Number(0.01), None);
+    set(
+        &mut state,
+        "black_level_correction",
+        ControlValue::Number(0.01),
+        None,
+    );
     let mut harness = panel(&Exposure, state);
     harness.run();
     harness.get_by_label("Keep Exposure").click();
@@ -280,7 +285,7 @@ fn a_click_on_the_rocker_turns_the_tool_on_and_off_and_never_opens_it() {
         rocker.rect().center()
     };
     let enable = |on| Change::Enable {
-        tool: "vignette",
+        tool: "vignetting",
         on,
     };
     let rocker = at(&harness);
@@ -334,7 +339,7 @@ fn a_click_on_the_header_opens_the_tool_and_never_turns_it_on() {
     assert_eq!(
         harness.state().changes,
         [Change::Toggle {
-            tool: "vignette",
+            tool: "vignetting",
             shift: false
         }]
     );
@@ -357,7 +362,7 @@ fn space_on_the_focused_rocker_turns_the_tool_on() {
     assert_eq!(
         harness.state().changes,
         [Change::Enable {
-            tool: "vignette",
+            tool: "vignetting",
             on: true
         }]
     );
@@ -442,7 +447,7 @@ fn an_always_on_tool_has_a_fixed_rocker_that_takes_no_click() {
     assert_eq!(
         harness.state().changes,
         [Change::Toggle {
-            tool: "colorin",
+            tool: "input_colour_profile",
             shift: false
         }]
     );
@@ -537,9 +542,12 @@ fn a_rocker_s_click_is_said_with_its_tool() {
     let ctx = egui::Context::default();
     apertrust_ui::install(&ctx, Theme::default());
     let words = translator(&ctx);
-    assert_eq!(enable_said(&words, "vignette", true), "Vignetting applied");
     assert_eq!(
-        enable_said(&words, "vignette", false),
+        enable_said(&words, "vignetting", true),
+        "Vignetting applied"
+    );
+    assert_eq!(
+        enable_said(&words, "vignetting", false),
         "Vignetting turned off"
     );
 }

@@ -269,12 +269,12 @@ fn s1_on_the_corpus() {
 /// small images here only a large move does: 100 % gives the sweep a radius of 4 where
 /// 50 % gives 2.
 const MOVES: [&[(&str, f32)]; 6] = [
-    &[("amount", 51.0)],
-    &[("amount", 50.0)],
+    &[("mix", 51.0)],
+    &[("mix", 50.0)],
     &[("size", 100.0)],
     &[("saturation", 50.0)],
     &[("brightness", -1.0)],
-    &[("size", 33.0), ("brightness", 0.5), ("amount", 75.0)],
+    &[("size", 33.0), ("brightness", 0.5), ("mix", 75.0)],
 ];
 
 /// Each move, then reset by `ResetControl` (a double-click or Delete), control by
@@ -323,8 +323,8 @@ fn s2_a_control_moved_and_reset_renders_as_on_and_the_tool_reset_as_no_edit() {
 // S3: the order controls were set in.
 
 const PAIRS: [[(&str, f32); 2]; 2] = [
-    [("amount", 50.0), ("size", 100.0)],
-    [("brightness", -0.5), ("amount", 75.0)],
+    [("mix", 50.0), ("size", 100.0)],
+    [("brightness", -0.5), ("mix", 75.0)],
 ];
 
 /// One pipeline sets `first`, then both; another sets `second`, then both: the two
@@ -390,7 +390,10 @@ fn s4_the_golden_case_s_values_bind_to_darktable_s_parameters_bit_for_bit() {
         .zip(fields.iter().copied())
         .collect();
     assert_eq!(set.len(), 4);
-    let edit = edit_of(&set);
+    let controls: Vec<(&str, f32)> = (set.iter())
+        .map(|&(param, value)| (if param == "amount" { "mix" } else { param }, value))
+        .collect();
+    let edit = edit_of(&controls);
 
     let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
         .all()
@@ -437,12 +440,12 @@ fn s8_version_1_s_edits_bind_what_they_bound() {
     };
     for (saved, bound) in [
         (
-            &[("size", "33"), ("amount", "75")][..],
+            &[("size", "33"), ("mix", "75")][..],
             &[("size", 33.0), ("amount", 75.0)][..],
         ),
-        (&[("amount", "50")], &[("amount", 50.0)]),
+        (&[("mix", "50")], &[("amount", 50.0)]),
         (
-            &[("brightness", "-2"), ("amount", "1")],
+            &[("brightness", "-2"), ("mix", "1")],
             &[("brightness", -2.0), ("amount", 1.0)],
         ),
     ] {
@@ -455,7 +458,7 @@ fn s8_version_1_s_edits_bind_what_they_bound() {
             "{saved:?}"
         );
     }
-    for saved in [&[("size", "100")][..], &[("amount", "0")], &[]] {
+    for saved in [&[("size", "100")][..], &[("mix", "0")], &[]] {
         let edit = switched::version_1(SOFTEN, saved);
         assert!(!edit.is_on(&Soften), "{saved:?}");
         assert!(edit.is_empty(), "{saved:?}");

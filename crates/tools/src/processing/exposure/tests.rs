@@ -451,7 +451,7 @@ fn highlight_preservation_mode_gives_back_what_the_camera_held_back() {
         ),
         [Setting::new(
             EXPOSURE,
-            "undo_highlight_protection",
+            "compensate_hilite_pres",
             Value::Bool(false)
         )]
     );

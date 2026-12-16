@@ -57,6 +57,15 @@ fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
     RotateAndPerspective.bind(&values, &image, &Base::new(OPERATIONS, &image))
 }
 
+/// The parameter `control` binds.
+fn param_of(control: &str) -> &'static str {
+    BOUND
+        .iter()
+        .find(|(id, _)| *id == control)
+        .expect("a bound control")
+        .1
+}
+
 const fn number(value: f32) -> ControlValue {
     ControlValue::Number(value)
 }
@@ -214,7 +223,7 @@ fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
             min: low,
             max: high,
             default: darktable,
-        } = schema.param(control.id).unwrap().kind
+        } = schema.param(param_of(control.id)).unwrap().kind
         else {
             panic!("{} is a float", control.id);
         };
@@ -245,7 +254,7 @@ fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
         for control in ["focal_length", "crop_factor"] {
             assert_eq!(
                 Some(Value::Float(defaults.number(control))),
-                theirs.get(control),
+                theirs.get(param_of(control)),
                 "{control}"
             );
         }
@@ -509,18 +518,18 @@ fn a_failed_fit_writes_full_margins_and_the_crop_mode_off() {
 fn its_words_follow_from_its_ids() {
     let words = crate::messages::of(&DEFINITION);
     for id in [
-        "tool-ashift-title",
-        "tool-ashift-control-rotation-label",
-        "tool-ashift-control-cropmode-option-largest_area",
-        "tool-ashift-control-cl-label",
-        "tool-ashift-group-structure",
-        "tool-ashift-collapsible-manual_perspective",
-        "tool-ashift-cursor-straighten",
-        "tool-ashift-cursor-straighten-how",
-        "tool-ashift-cursor-rectangle",
+        "tool-rotate_and_perspective-title",
+        "tool-rotate_and_perspective-control-rotation-label",
+        "tool-rotate_and_perspective-control-automatic_cropping-option-largest_area",
+        "tool-rotate_and_perspective-control-left_edge-label",
+        "tool-rotate_and_perspective-group-structure",
+        "tool-rotate_and_perspective-collapsible-manual_perspective",
+        "tool-rotate_and_perspective-cursor-straighten",
+        "tool-rotate_and_perspective-cursor-straighten-how",
+        "tool-rotate_and_perspective-cursor-rectangle",
         "tool-rotate_and_perspective-control-lens_shift_vertical-label-turned",
         "tool-rotate_and_perspective-control-lens_shift_horizontal-full-turned",
-        "tool-ashift-action-auto-label",
+        "tool-rotate_and_perspective-action-auto-label",
         "unit-degrees",
         "unit-millimetres",
     ] {

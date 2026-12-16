@@ -64,11 +64,11 @@ fn a_tool_turned_off_is_shown_off_with_the_values_it_keeps() {
     apply(&mut edit, &sets, OPERATIONS, tools).unwrap();
     let on = describe(&edit, OPERATIONS, tools);
     assert_eq!(on.len(), 2, "{on:?}");
-    for id in ["grain", "exposure", "highlights"] {
+    for id in ["grain", "exposure", "highlight_reconstruction"] {
         enable(&mut edit, tools, id, false).unwrap();
     }
     let off = describe(&edit, OPERATIONS, tools);
-    let expected: Vec<String> = ["highlights: off".to_owned()]
+    let expected: Vec<String> = ["highlight_reconstruction: off".to_owned()]
         .into_iter()
         .chain(on.iter().map(|line| {
             let (id, values) = line.split_once(": ").unwrap();
@@ -78,7 +78,7 @@ fn a_tool_turned_off_is_shown_off_with_the_values_it_keeps() {
     let expected: Vec<&str> = expected.iter().map(String::as_str).collect();
     assert_eq!(off, expected);
     // On again: the values it kept; a switched tool off at its defaults is no setting.
-    for id in ["grain", "exposure", "highlights"] {
+    for id in ["grain", "exposure", "highlight_reconstruction"] {
         enable(&mut edit, tools, id, true).unwrap();
     }
     assert_eq!(describe(&edit, OPERATIONS, tools), on);
@@ -220,7 +220,7 @@ fn set_and_reset_run_the_tool_s_follow_writes() {
 
     let image = apertrust_tools::testing::image();
     let mut edit = Edit::default();
-    let rotated = flags(&["ashift.rotation=2"], &[]);
+    let rotated = flags(&["rotate_and_perspective.rotation=2"], &[]);
     apply_on(&mut edit, &rotated, OPERATIONS, TOOLS, &image).unwrap();
     let values = edit.tool(ROTATE_AND_PERSPECTIVE).unwrap();
     let margins = MARGINS.map(|id| values.number(id).unwrap_or(f32::NAN));
@@ -234,7 +234,14 @@ fn set_and_reset_run_the_tool_s_follow_writes() {
     assert_eq!(Change::between(&Edit::default(), &edit, &wrote).len(), 1);
 
     let set = edit.clone();
-    reset_control(&mut edit, OPERATIONS, TOOLS, "ashift.rotation", &image).unwrap();
+    reset_control(
+        &mut edit,
+        OPERATIONS,
+        TOOLS,
+        "rotate_and_perspective.rotation",
+        &image,
+    )
+    .unwrap();
     // The fit of no rotation, full but for float error, as the session's reset leaves it.
     let values = edit.tool(ROTATE_AND_PERSPECTIVE).unwrap();
     assert_eq!(values.get("rotation"), None);
@@ -243,7 +250,7 @@ fn set_and_reset_run_the_tool_s_follow_writes() {
     assert_eq!(Change::between(&set, &edit, &wrote).len(), 1);
 }
 
-/// `--set crop.cx=10` writes the left margin, kept, turning Crop on; at −1:−1, freehand,
+/// `--set crop.left=10` writes the left margin, kept, turning Crop on; at −1:−1, freehand,
 /// no follow write moves another; and an export plans the window it keeps, its left edge
 /// a tenth of the way in, the photo 90 % as wide.
 #[test]
@@ -251,11 +258,11 @@ fn set_crop_s_left_margin_writes_it_and_the_export_keeps_the_window() {
     use apertrust_tools::processing::crop::CROP;
     let image = apertrust_tools::testing::image();
     let mut edit = Edit::default();
-    let left = flags(&["crop.cx=10"], &[]);
+    let left = flags(&["crop.left=10"], &[]);
     apply_on(&mut edit, &left, OPERATIONS, TOOLS, &image).unwrap();
     let values = edit.tool(CROP).unwrap();
-    assert_eq!(values.number("cx"), Some(10.0));
-    assert_eq!(values.mark("cx"), Some(Mark::Kept));
+    assert_eq!(values.number("left"), Some(10.0));
+    assert_eq!(values.mark("left"), Some(Mark::Kept));
     assert_eq!(values.values().count(), 1, "{values:?}");
     let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
         .all()
@@ -290,8 +297,11 @@ fn set_and_reset_write_the_control_then_its_follows_then_clamp() {
     };
     let number = ControlValue::Number;
     for (flag, value) in [
-        ("ashift.rotation=2", number(2.0)),
-        ("ashift.lensshift_v=0.3", number(0.3)),
+        ("rotate_and_perspective.rotation=2", number(2.0)),
+        (
+            "rotate_and_perspective.lens_shift_vertical=0.3",
+            number(0.3),
+        ),
         ("white_balance.red=1.5", number(1.5)),
         ("colour_calibration.light=tungsten", ControlValue::Choice(1)),
         (

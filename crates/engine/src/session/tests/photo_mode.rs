@@ -29,7 +29,7 @@ static BOTH: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Exposure];
 
 /// Rotate and perspective's Straighten.
 const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
-    tool: "ashift",
+    tool: "rotate_and_perspective",
     mode: "straighten",
 };
 
@@ -69,7 +69,7 @@ fn rotated(name: &str) -> (PathBuf, Driven, Vec<Event>) {
 
 fn rotate(degrees: f32) -> Command {
     Command::SetControl {
-        tool: "ashift".to_owned(),
+        tool: "rotate_and_perspective".to_owned(),
         control: "rotation".to_owned(),
         value: ControlValue::Number(degrees),
         done: true,
@@ -220,7 +220,7 @@ fn a_plan_with_no_photo_mode_on_keeps_its_keys() {
     assert_eq!(keys(&driven), before);
 
     let unknown = PhotoModeRef::Tool {
-        tool: "ashift",
+        tool: "rotate_and_perspective",
         mode: "nothing",
     };
     let refused = driven.run([on(unknown, false)]);
@@ -312,14 +312,14 @@ fn straighten_stays_on_across_photos_and_changes_to_the_edit() {
         Command::Undo,
         Command::Redo,
         Command::Enable {
-            tool: "ashift".to_owned(),
+            tool: "rotate_and_perspective".to_owned(),
             on: false,
         },
     ]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(kept(&events), "{events:?}");
     let events = driven.run([Command::Enable {
-        tool: "ashift".to_owned(),
+        tool: "rotate_and_perspective".to_owned(),
         on: true,
     }]);
     assert_eq!(values(&events).extent, uncropped);

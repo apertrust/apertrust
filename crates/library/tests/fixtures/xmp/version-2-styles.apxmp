@@ -72,10 +72,10 @@
             <rdf:Seq>
              <rdf:li>
               <rdf:Description
-                apertrust:tool="vignette"
+                apertrust:tool="vignetting"
                 apertrust:toolVersion="2"
                 apertrust:enabled="true"
-                control:scale="50"
+                control:fall_off_start="50"
                 control:brightness="-0.3"/>
              </rdf:li>
             </rdf:Seq>
@@ -95,7 +95,7 @@
                  </rdf:li>
                  <rdf:li>
                   <rdf:Description
-                    apertrust:tool="vignette"
+                    apertrust:tool="vignetting"
                     apertrust:toolVersion="2"/>
                  </rdf:li>
                 </rdf:Seq>
@@ -111,10 +111,10 @@
                  </rdf:li>
                  <rdf:li>
                   <rdf:Description
-                    apertrust:tool="vignette"
+                    apertrust:tool="vignetting"
                     apertrust:toolVersion="2"
                     apertrust:enabled="true"
-                    control:scale="50"
+                    control:fall_off_start="50"
                     control:brightness="-0.3"/>
                  </rdf:li>
                 </rdf:Seq>
@@ -156,10 +156,10 @@
             <rdf:Seq>
              <rdf:li>
               <rdf:Description
-                apertrust:tool="vignette"
+                apertrust:tool="vignetting"
                 apertrust:toolVersion="2"
                 apertrust:enabled="true"
-                control:scale="60"
+                control:fall_off_start="60"
                 control:brightness="-0.3"/>
              </rdf:li>
             </rdf:Seq>

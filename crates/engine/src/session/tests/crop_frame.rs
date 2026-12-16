@@ -82,7 +82,7 @@ fn cropped(name: &str) -> (PathBuf, Driven, Vec<Event>) {
     let path = scratch(name);
     let mut driven = Driven::new(CROPPING);
     driven.open(&path);
-    let mut events = driven.run([set("cx", 20.0)]);
+    let mut events = driven.run([set("left", 20.0)]);
     events.extend(driven.settle());
     assert!(failures(&events).is_empty(), "{events:?}");
     (path, driven, events)
@@ -143,7 +143,7 @@ fn a_drag_and_a_right_click_are_one_step_each() {
     let events = driven.run([drag([0.6, 0.5], [0.5, 0.5], false, true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert_eq!(steps(&driven), before + 1);
-    let left = control(values(&events), "crop", "cx").value.clone();
+    let left = control(values(&events), "crop", "left").value.clone();
     let ControlValue::Number(left) = left else {
         panic!("{left:?}")
     };
@@ -152,7 +152,7 @@ fn a_drag_and_a_right_click_are_one_step_each() {
     let events = driven.run([drag([0.5, 0.5], [0.5, 0.5], true, true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert_eq!(steps(&driven), before + 2);
-    for margin in ["cx", "cw", "cy", "ch"] {
+    for margin in ["left", "right", "top", "bottom"] {
         let value = &control(values(&events), "crop", margin).value;
         assert_eq!(*value, ControlValue::Number(0.0), "{margin}");
     }
@@ -183,10 +183,10 @@ fn a_frame_dragged_far_in_one_step_moves_whole() {
     let mut driven = Driven::new(CROPPING);
     driven.open(&path);
     let narrow = [
-        ("ratio_d", 0.0),
-        ("ratio_n", 0.0),
-        ("cx", 60.0),
-        ("cw", 20.0),
+        ("aspect_first_term", 0.0),
+        ("aspect_second_term", 0.0),
+        ("left", 60.0),
+        ("right", 20.0),
     ];
     let events = driven.run(narrow.map(|(control, value)| set(control, value)));
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -199,7 +199,7 @@ fn a_frame_dragged_far_in_one_step_moves_whole() {
         ControlValue::Number(value) => value,
         ref value => panic!("{value:?}"),
     };
-    for (id, near) in [("cx", 10.0), ("cw", 70.0)] {
+    for (id, near) in [("left", 10.0), ("right", 70.0)] {
         assert!((margin(id) - near).abs() < 0.5, "{id}: {}", margin(id));
     }
     remove(&path);
@@ -216,7 +216,11 @@ fn a_client_s_step_applies_its_controls_in_order() {
     let step = Command::Step {
         source: StepSource::You,
         note: None,
-        commands: vec![set("ratio_d", 1.0), set("ratio_n", 1.0), set("cy", 25.0)],
+        commands: vec![
+            set("aspect_first_term", 1.0),
+            set("aspect_second_term", 1.0),
+            set("top", 25.0),
+        ],
     };
     let events = driven.run([step]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -249,12 +253,12 @@ fn a_drag_given_up_puts_the_frame_back() {
     let events = driven.run([cancel]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert_eq!(steps(&driven), before);
-    let left = &control(values(&events), "crop", "cx").value;
+    let left = &control(values(&events), "crop", "left").value;
     assert_eq!(*left, ControlValue::Number(20.0));
     let events = driven.run([drag([0.6, 0.5], [0.55, 0.5], false, true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert_eq!(steps(&driven), before + 1);
-    let left = &control(values(&events), "crop", "cx").value;
+    let left = &control(values(&events), "crop", "left").value;
     let ControlValue::Number(left) = *left else {
         panic!("{left:?}")
     };
@@ -270,7 +274,7 @@ fn a_drag_while_crop_is_off_starts_from_the_whole_photo() {
     let path = scratch("crop-frame-off");
     let mut driven = Driven::new(CROPPING);
     driven.open(&path);
-    let events = driven.run(["cx", "cy", "cw", "ch"].map(|margin| set(margin, 20.0)));
+    let events = driven.run(["left", "top", "right", "bottom"].map(|margin| set(margin, 20.0)));
     assert!(failures(&events).is_empty(), "{events:?}");
     let off = Command::Enable {
         tool: "crop".to_owned(),
@@ -287,7 +291,7 @@ fn a_drag_while_crop_is_off_starts_from_the_whole_photo() {
         ControlValue::Number(value) => value,
         ref value => panic!("{value:?}"),
     };
-    for (id, near) in [("cx", 0.0), ("cy", 0.0), ("cw", 8.0), ("ch", 8.0)] {
+    for (id, near) in [("left", 0.0), ("top", 0.0), ("right", 8.0), ("bottom", 8.0)] {
         assert!((margin(id) - near).abs() < 0.5, "{id}: {}", margin(id));
     }
     remove(&path);
@@ -313,9 +317,12 @@ fn a_new_crop_s_first_drag_and_its_aspect_go_together() {
     let terms = || Command::Step {
         source: StepSource::You,
         note: None,
-        commands: vec![term("ratio_d", 16.0), term("ratio_n", 9.0)],
+        commands: vec![
+            term("aspect_first_term", 16.0),
+            term("aspect_second_term", 9.0),
+        ],
     };
-    let top = |events: &[Event]| match control(values(events), "crop", "cy").value {
+    let top = |events: &[Event]| match control(values(events), "crop", "top").value {
         ControlValue::Number(top) => top,
         ref other => panic!("{other:?}"),
     };
@@ -331,13 +338,13 @@ fn a_new_crop_s_first_drag_and_its_aspect_go_together() {
     let events = driven.run([cancel]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert_eq!(steps(&driven), before);
-    let ratio = &control(values(&events), "crop", "ratio_d").value;
+    let ratio = &control(values(&events), "crop", "aspect_first_term").value;
     assert_eq!(*ratio, ControlValue::Number(-1.0));
     let events = driven.run([terms(), drag([0.5, 0.5], [0.5, 0.45], false, true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(top(&events) < 10.0, "moved: {}", top(&events));
     assert_eq!(steps(&driven), before + 1);
-    let ratio = &control(values(&events), "crop", "ratio_d").value;
+    let ratio = &control(values(&events), "crop", "aspect_first_term").value;
     assert_eq!(*ratio, ControlValue::Number(16.0));
     remove(&path);
 }
@@ -354,20 +361,23 @@ fn a_margin_moved_at_an_aspect_is_written_back() {
     let square = Command::Step {
         source: StepSource::You,
         note: None,
-        commands: vec![set("ratio_d", 1.0), set("ratio_n", 1.0)],
+        commands: vec![
+            set("aspect_first_term", 1.0),
+            set("aspect_second_term", 1.0),
+        ],
     };
     let mut events = driven.run([square]);
     events.extend(driven.settle());
     assert!(failures(&events).is_empty(), "{events:?}");
     let [width, height] = values(&events).extent;
     assert_eq!(width, height);
-    let left = |events: &[Event]| match control(values(events), "crop", "cx").value {
+    let left = |events: &[Event]| match control(values(events), "crop", "left").value {
         ControlValue::Number(left) => left,
         ref value => panic!("{value:?}"),
     };
     let was = left(&events);
     assert!(was > 10.0, "{was}");
-    let mut events = driven.run([set("cx", 5.0)]);
+    let mut events = driven.run([set("left", 5.0)]);
     events.extend(driven.settle());
     assert!(failures(&events).is_empty(), "{events:?}");
     let now = left(&events);
@@ -475,7 +485,7 @@ fn a_drag_given_up_renders_nothing() {
         tool: "crop".to_owned(),
     };
     let events = unrendered(&mut driven, [cancel]);
-    let left = &control(values(&events), "crop", "cx").value;
+    let left = &control(values(&events), "crop", "left").value;
     assert_eq!(*left, ControlValue::Number(20.0));
     remove(&path);
 }
@@ -552,7 +562,7 @@ fn quick_margin_changes_under_the_frame_merge_within_the_review_of_the_frame_sho
     driven.run_at(at, [frame_on()]);
     let before = steps(&driven);
     let mut left = |at: Instant, value: f32| {
-        let events = driven.run_at(at, [set("cx", value)]);
+        let events = driven.run_at(at, [set("left", value)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         assert!(!framed(&events), "{events:?}");
         steps(&driven)

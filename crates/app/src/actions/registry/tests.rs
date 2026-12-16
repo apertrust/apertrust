@@ -644,11 +644,11 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
             "tool-dynamic_range-agx_match_exposure",
             "tool-dynamic_range-agx_copy_from_before",
             "tool-white_balance-fix",
-            "tool-ashift-auto",
-            "tool-flip-rotate_ccw",
-            "tool-flip-rotate_cw",
-            "tool-flip-flip_horizontally",
-            "tool-flip-flip_vertically",
+            "tool-rotate_and_perspective-auto",
+            "tool-orientation-rotate_ccw",
+            "tool-orientation-rotate_cw",
+            "tool-orientation-flip_horizontally",
+            "tool-orientation-flip_vertically",
             // A compute, run through the session: listed, never run here.
             "tool-tone_equalizer-fit_zones",
             "tool-crop-flip",
@@ -659,16 +659,16 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
     assert_eq!(unique.len(), every.len());
     assert!(every.len() >= ACTIONS.len() + tool_actions().len());
     let rotate = registry()
-        .named("tool-flip-rotate_cw")
+        .named("tool-orientation-rotate_cw")
         .expect("Rotate 90° clockwise");
     assert_eq!(registry().action(rotate.id).map(|a| a.id), Some(rotate.id));
-    assert_eq!(rotate.message, "tool-flip-action-rotate_cw-full");
+    assert_eq!(rotate.message, "tool-orientation-action-rotate_cw-full");
     assert!(rotate.keys.is_empty());
     assert_eq!(rotate.scope, Scope::View(View::Edit));
     assert_eq!(
         rotate.emits,
         Emit::Intent(Intent::ToolAction {
-            tool: "flip",
+            tool: "orientation",
             action: "rotate_cw"
         })
     );
@@ -756,7 +756,12 @@ fn every_tool_not_always_on_has_an_action_turning_it_on_or_off_and_no_other_does
             .filter(|tool| !tool.definition().always_on)
             .count()
     );
-    for always_on in ["rawprepare", "demosaic", "colorin", "colorout"] {
+    for always_on in [
+        "raw_black_white_point",
+        "demosaic",
+        "input_colour_profile",
+        "output_colour_profile",
+    ] {
         assert!(
             registry()
                 .named(&format!("tool-{always_on}-enable"))
@@ -765,7 +770,7 @@ fn every_tool_not_always_on_has_an_action_turning_it_on_or_off_and_no_other_does
     }
     assert!(registry().named("tool-exposure-enable").is_some());
     let vignetting = registry()
-        .named("tool-vignette-enable")
+        .named("tool-vignetting-enable")
         .expect("Turn Vignetting on or off");
     assert!(vignetting.enabled(&everything()));
     for rest in [
@@ -797,7 +802,7 @@ fn every_enable_action_has_its_words_in_every_language() {
         }
     }
     for (locale, tool, said) in [
-        (Locale::EnGb, "vignette", "Turn Vignetting on or off"),
+        (Locale::EnGb, "vignetting", "Turn Vignetting on or off"),
         (
             Locale::EnGb,
             "colour_balance",
@@ -810,10 +815,10 @@ fn every_enable_action_has_its_words_in_every_language() {
         ),
         (
             Locale::Uk,
-            "vignette",
+            "vignetting",
             "Увімкнути або вимкнути: Віньєтування",
         ),
-        (Locale::Pl, "vignette", "Włącz lub wyłącz: Winietowanie"),
+        (Locale::Pl, "vignetting", "Włącz lub wyłącz: Winietowanie"),
     ] {
         let action = registry().named(&format!("tool-{tool}-enable")).unwrap();
         assert_eq!(Translator::new(locale).text(action.message), said);

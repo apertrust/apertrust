@@ -100,9 +100,7 @@ fn a_change_moves_the_keys_of_a_warp_and_the_operations_after_it_alone() {
     };
     assert!(failures(&driven.run([rotate])).is_empty());
     let bicubic = keyed(&driven);
-    let at = bicubic
-        .iter()
-        .position(|(id, _)| *id == ROTATE_AND_PERSPECTIVE);
+    let at = bicubic.iter().position(|(id, _)| *id == "ashift");
     let at = at.expect("the rotation warps");
 
     let events = driven.run([Command::WarpInterpolator(WarpInterpolator::Lanczos3)]);

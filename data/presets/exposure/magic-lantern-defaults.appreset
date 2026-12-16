@@ -13,12 +13,12 @@
         apertrust:tool="exposure"
         apertrust:toolVersion="3"
         control:mode="automatic"
-        control:camera_bias="false"
-        control:compensate_hilite_pres="false"
+        control:undo_exposure_compensation="false"
+        control:undo_highlight_protection="false"
         control:exposure="0"
-        control:deflicker_percentile="50"
-        control:deflicker_target_level="-4"
-        control:black_level="0.00024414063"/>
+        control:meter_at="50"
+        control:place_at="-4"
+        control:black_level_correction="0.00024414063"/>
      </rdf:li>
     </rdf:Seq>
    </apertrust:tools>

@@ -21,7 +21,7 @@ use super::*;
 
 /// Its cursor in the well.
 const STRAIGHTEN_CURSOR: cursors::Cursor = cursors::Cursor {
-    owner: cursors::Owner::Tool("ashift"),
+    owner: cursors::Owner::Tool("rotate_and_perspective"),
     id: "straighten",
 };
 
@@ -31,7 +31,7 @@ fn geometry() -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Mac);
     let shell = &mut harness.state_mut().shell;
     shell.choose_tab(GEOMETRY);
-    shell.set_section_open("ashift", true);
+    shell.set_section_open("rotate_and_perspective", true);
     harness.run();
     harness.state_mut().forget_sent();
     harness
@@ -200,10 +200,18 @@ fn the_section_collapsing_and_another_photo_leave_straighten_on() {
         .get_by_role_and_label(Role::Button, "Rotate and perspective")
         .click();
     harness.run();
-    assert!(!harness.state().shell.section_open(processing("ashift")));
+    assert!(
+        !harness
+            .state()
+            .shell
+            .section_open(processing("rotate_and_perspective"))
+    );
     assert_eq!(picker_commands(&mut harness), []);
     assert!(chosen(&harness));
-    harness.state_mut().shell.set_section_open("ashift", true);
+    harness
+        .state_mut()
+        .shell
+        .set_section_open("rotate_and_perspective", true);
     harness.run();
     assert!(lit(&harness));
     // Another photo, dropped onto the window, opening then open.

@@ -53,10 +53,50 @@ use apertrust_tools::{ControlError, ControlValue, ProcessingTool, TOOLS};
 use common::{Bench, Rendered, exact, id, same_pixels, small_raw};
 use corpus::{CORPUS_VIEWPORT, NINETY_D, corpus_bench, each_corpus_raw};
 
+/// The operation it drives, and the tool's id.
 const COLORIN: &str = "colorin";
-const TYPE: &str = "type";
-const TYPE_WORK: &str = "type_work";
-const NORMALIZE: &str = "normalize";
+const TOOL: &str = "input_colour_profile";
+
+/// The tool's controls, and the operation's parameters they write.
+const TYPE: &str = "input_profile";
+const TYPE_WORK: &str = "working_profile";
+const NORMALIZE: &str = "gamut_clipping";
+const TYPE_PARAM: &str = "type";
+const TYPE_WORK_PARAM: &str = "type_work";
+const NORMALIZE_PARAM: &str = "normalize";
+
+/// The operation's choice of each of `INPUT_PROFILES`, darktable's name for it.
+const OPERATION_CHOICES: [&str; 17] = [
+    "embedded_matrix",
+    "standard_matrix",
+    "srgb",
+    "adobe_rgb",
+    "lin_rec709",
+    "rec709",
+    "lin_rec2020",
+    "pq_rec2020",
+    "hlg_rec2020",
+    "pq_p3",
+    "hlg_p3",
+    "display_p3",
+    "prophoto_rgb",
+    "xyz",
+    "lab",
+    "infrared",
+    "brg",
+];
+
+/// The operation's choice of the profile option `option`.
+fn operation_choice(option: &str) -> &'static str {
+    let at = INPUT_PROFILES.iter().position(|&p| p == option).unwrap();
+    OPERATION_CHOICES[at]
+}
+
+/// The profile option the operation's choice `choice` is.
+fn profile_option(choice: &str) -> &'static str {
+    let at = OPERATION_CHOICES.iter().position(|&c| c == choice).unwrap();
+    INPUT_PROFILES[at]
+}
 
 /// What every row reads: the frame, colorout's output.
 #[derive(Debug, Clone, Copy)]
@@ -98,7 +138,7 @@ fn without_the_tool() -> Vec<&'static dyn ProcessingTool> {
     TOOLS
         .iter()
         .copied()
-        .filter(|tool| tool.definition().tool.id != COLORIN)
+        .filter(|tool| tool.definition().tool.id != TOOL)
         .collect()
 }
 
@@ -114,9 +154,9 @@ fn rendered(instances: &[Instance], image: &ImageContext) -> [&'static str; 3] {
     assert_eq!(params.choice("intent"), 0);
     assert!(!params.flag("blue_mapping"));
     [
-        PROFILE_TYPES[params.choice(TYPE) as usize],
-        PROFILE_TYPES[params.choice(TYPE_WORK) as usize],
-        GAMUT_CLIPPING[params.choice(NORMALIZE) as usize],
+        profile_option(PROFILE_TYPES[params.choice(TYPE_PARAM) as usize]),
+        profile_option(PROFILE_TYPES[params.choice(TYPE_WORK_PARAM) as usize]),
+        GAMUT_CLIPPING[params.choice(NORMALIZE_PARAM) as usize],
     ]
 }
 
@@ -203,7 +243,8 @@ fn i0_on_the_corpus() {
 /// No edit's instances with colorin's `param` set to `name` at operation level: what
 /// colorin renders with that profile, with no tool in between.
 fn direct(bench: &Bench, param: &str, name: &str) -> Vec<Instance<'static>> {
-    let index = PROFILE_TYPES.iter().position(|&p| p == name).unwrap();
+    let choice = operation_choice(name);
+    let index = PROFILE_TYPES.iter().position(|&p| p == choice).unwrap();
     let mut instances = bench.instances(&Edit::default(), Frame);
     let colorin = instances.iter_mut().find(|i| id(i) == COLORIN).unwrap();
     colorin.params.set(param, Value::Choice(index as u32));
@@ -223,7 +264,10 @@ fn i1_holds(bench: &mut Bench) {
         .into_iter()
         .filter(|&p| control.check(&option(&INPUT_PROFILES, p)).is_ok())
         .collect();
-    assert_eq!(choosable, [default, "lin_rec709", "lin_rec2020"]);
+    assert_eq!(
+        choosable,
+        [default, "linear_rec709_rgb", "linear_rec2020_rgb"]
+    );
     for name in choosable {
         let mut edit = Edit::default();
         let value = option(&INPUT_PROFILES, name);
@@ -232,10 +276,10 @@ fn i1_holds(bench: &mut Bench) {
         let instances = bench.instances(&edit, Frame);
         assert_eq!(
             rendered(&instances, &bench.image),
-            [name, "lin_rec2020", "off"]
+            [name, "linear_rec2020_rgb", "off"]
         );
         let moved: Rendered = bench.render(&instances);
-        let as_colorin = bench.render(&direct(bench, TYPE, name));
+        let as_colorin = bench.render(&direct(bench, TYPE_PARAM, name));
         assert!(
             exact(&as_colorin, &moved),
             "I1, {name} as colorin renders it"
@@ -274,12 +318,14 @@ fn i1_gamut_clipping_holds(bench: &mut Bench) {
         let instances = bench.instances(&edit, Frame);
         assert_eq!(
             rendered(&instances, &bench.image),
-            [default, "lin_rec2020", name]
+            [default, "linear_rec2020_rgb", name]
         );
         let moved: Rendered = bench.render(&instances);
         let mut direct = bench.instances(&Edit::default(), Frame);
         let colorin = direct.iter_mut().find(|i| id(i) == COLORIN).unwrap();
-        colorin.params.set(NORMALIZE, Value::Choice(index as u32));
+        colorin
+            .params
+            .set(NORMALIZE_PARAM, Value::Choice(index as u32));
         let as_colorin = bench.render(&direct);
         assert!(
             exact(&as_colorin, &moved),
@@ -353,12 +399,16 @@ fn i3_every_option_not_ported_is_refused() {
                 &INPUT_PROFILES[..],
                 &[
                     "embedded_matrix",
-                    "standard_matrix",
-                    "lin_rec709",
-                    "lin_rec2020",
+                    "standard_colour_matrix",
+                    "linear_rec709_rgb",
+                    "linear_rec2020_rgb",
                 ][..],
             ),
-            (TYPE_WORK, &WORKING_PROFILES[..], &["lin_rec2020"][..]),
+            (
+                TYPE_WORK,
+                &WORKING_PROFILES[..],
+                &["linear_rec2020_rgb"][..],
+            ),
             (NORMALIZE, &GAMUT_CLIPPING[..], &GAMUT_CLIPPING[..]),
         ] {
             for &name in options.iter().filter(|o| !ported.contains(o)) {
@@ -378,7 +428,7 @@ fn i3_every_option_not_ported_is_refused() {
             }
         }
     }
-    for (image, other) in [(&raw, "embedded_matrix"), (&dng, "standard_matrix")] {
+    for (image, other) in [(&raw, "embedded_matrix"), (&dng, "standard_colour_matrix")] {
         let refused = edit.set_control(
             &InputColourProfile,
             TYPE,
@@ -395,22 +445,22 @@ fn i3_every_option_not_ported_is_refused() {
         edit.clone()
             .set_param(OPERATIONS, TOOLS, (COLORIN, 0), param, value)
     };
-    for param in [TYPE, TYPE_WORK, NORMALIZE] {
+    for param in [TYPE_PARAM, TYPE_WORK_PARAM, NORMALIZE_PARAM] {
         assert!(
             matches!(
                 set(param, Value::Choice(0)),
-                Err(EditError::Owned { tool: COLORIN, .. })
+                Err(EditError::Owned { tool: TOOL, .. })
             ),
             "{param}"
         );
     }
     assert!(matches!(
         set("intent", Value::Choice(1)),
-        Err(EditError::Fixed { tool: COLORIN, .. })
+        Err(EditError::Fixed { tool: TOOL, .. })
     ));
     assert!(matches!(
         set("blue_mapping", Value::Bool(true)),
-        Err(EditError::Fixed { tool: COLORIN, .. })
+        Err(EditError::Fixed { tool: TOOL, .. })
     ));
 }
 
@@ -437,7 +487,7 @@ fn i6_it_is_never_offered_on_a_layer() {
 fn i5_every_photo_renders_darktable_s_defaults() {
     for (bench, matrix) in small_benches(Pipe::Export)
         .into_iter()
-        .zip(["standard_matrix", "embedded_matrix"])
+        .zip(["standard_colour_matrix", "embedded_matrix"])
     {
         let shown = InputColourProfile.defaults(&bench.image).choice(TYPE);
         assert_eq!(INPUT_PROFILES[shown as usize], matrix);
@@ -447,7 +497,7 @@ fn i5_every_photo_renders_darktable_s_defaults() {
             let instances = bench.instances(&edit, Frame);
             assert_eq!(
                 rendered(&instances, &bench.image),
-                [matrix, "lin_rec2020", "off"]
+                [matrix, "linear_rec2020_rgb", "off"]
             );
         }
     }

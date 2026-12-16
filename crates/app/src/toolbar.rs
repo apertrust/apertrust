@@ -48,7 +48,7 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placeable {
     /// Its id in a workspace's `toolbar` list: a part's or a spacing's own, an action's its
-    /// registry id, as `undo` and `tool-flip-rotate_ccw`.
+    /// registry id, as `undo` and `tool-orientation-rotate_ccw`.
     pub id: &'static str,
     pub kind: Kind,
     /// None for a part drawn otherwise, as the jobs' spinner, and for the spacings.
@@ -346,7 +346,7 @@ mod tests {
             ("import", Kind::App),
             ("guides", Kind::App),
             ("previous-photo", Kind::App),
-            ("tool-flip-rotate_ccw", Kind::Tool("flip")),
+            ("tool-orientation-rotate_ccw", Kind::Tool("orientation")),
             ("undo", Kind::Tool("history")),
             ("show-collections", Kind::Tool("collections")),
             ("export-again", Kind::Tool("export")),
@@ -355,8 +355,8 @@ mod tests {
             assert!(kinds.contains(&(id, kind)), "{id}: not {kind:?}");
         }
         let icon = |id: &str| set.iter().find(|placed| placed.id == id).unwrap().icon;
-        assert_eq!(icon("tool-flip-rotate_ccw"), Some(Icon::RotateLeft));
-        assert_eq!(icon("tool-flip-rotate_cw"), Some(Icon::RotateRight));
+        assert_eq!(icon("tool-orientation-rotate_ccw"), Some(Icon::RotateLeft));
+        assert_eq!(icon("tool-orientation-rotate_cw"), Some(Icon::RotateRight));
         assert_eq!(icon("show-collections"), Some(Icon::Library));
         assert_eq!(icon("guides"), Some(Icon::Guides));
     }
@@ -371,7 +371,12 @@ mod tests {
                 .unwrap()
                 .folds_first()
         };
-        for id in ["reset", "export", "tool-flip-rotate_cw", "show-collections"] {
+        for id in [
+            "reset",
+            "export",
+            "tool-orientation-rotate_cw",
+            "show-collections",
+        ] {
             assert!(first(id), "{id}");
         }
         for id in ["import", "open", "settings", "cursors", "space"] {

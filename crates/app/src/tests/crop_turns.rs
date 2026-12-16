@@ -27,12 +27,12 @@ use super::*;
 
 /// Crop at 3:2 off centre on a 6000 × 4000 photo: 3600 × 2400 from 600, 500.
 const OFF_CENTRE: [(&str, f32); 6] = [
-    ("ratio_d", 3.0),
-    ("ratio_n", 2.0),
-    ("cx", 10.0),
-    ("cw", 30.0),
-    ("cy", 12.5),
-    ("ch", 27.5),
+    ("aspect_first_term", 3.0),
+    ("aspect_second_term", 2.0),
+    ("left", 10.0),
+    ("right", 30.0),
+    ("top", 12.5),
+    ("bottom", 27.5),
 ];
 
 /// The bench with Orientation's section open in the Geometry tab, the photo open and live
@@ -116,7 +116,7 @@ fn rotating_with_a_crop_on_turns_the_frame_in_the_same_change() {
     // Left takes Bottom's, Right Top's, Top Left's and Bottom Right's: the same part of the
     // photo, turned with it.
     let after = shown(&harness, CROP);
-    let turned = ["cx", "cw", "cy", "ch"].map(|margin| after.number(margin));
+    let turned = ["left", "right", "top", "bottom"].map(|margin| after.number(margin));
     assert_eq!(turned, [27.5, 12.5, 10.0, 30.0]);
 }
 
@@ -156,7 +156,7 @@ fn with_crop_off_a_turn_writes_orientation_alone() {
         [set_together(ORIENTATION, &orientation)]
     );
     let after = shown(&harness, CROP);
-    let kept = ["cx", "cw", "cy", "ch"].map(|margin| after.number(margin));
+    let kept = ["left", "right", "top", "bottom"].map(|margin| after.number(margin));
     assert_eq!(kept, [10.0, 30.0, 12.5, 27.5]);
 }
 
@@ -171,7 +171,7 @@ fn orientation_s_reset_moves_no_margin() {
     harness.run();
     let reset = Command::ResetControl {
         tool: ORIENTATION.to_owned(),
-        control: "orientation".to_owned(),
+        control: "transform".to_owned(),
     };
     assert_eq!(harness.state_mut().take_commands(), [reset]);
 }

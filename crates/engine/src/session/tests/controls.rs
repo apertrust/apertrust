@@ -84,7 +84,7 @@ fn enable_turns_a_switched_tool_off_keeping_its_values_and_on_again() {
     };
     let amount = Command::SetControl {
         tool: "soften".to_owned(),
-        control: "amount".to_owned(),
+        control: "mix".to_owned(),
         value: ControlValue::Number(40.0),
         done: true,
     };
@@ -99,7 +99,7 @@ fn enable_turns_a_switched_tool_off_keeping_its_values_and_on_again() {
     assert!(!soften.always_on && !soften.enabled && soften.edited);
     assert!(values(&events).edited);
     assert_eq!(
-        control(values(&events), "soften", "amount").value,
+        control(values(&events), "soften", "mix").value,
         ControlValue::Number(40.0)
     );
     assert!(frame(&driven.gpu, &events) == untouched);
@@ -118,12 +118,15 @@ fn enable_turns_a_switched_tool_off_keeping_its_values_and_on_again() {
     assert!(frame(&driven.gpu, &events) == softened);
 
     // Output colour profile is always on, and there is no tool `nothing`: both refused.
-    let events = driven.run([enable("colorout", false), enable("nothing", true)]);
+    let events = driven.run([
+        enable("output_colour_profile", false),
+        enable("nothing", true),
+    ]);
     assert!(
         matches!(
             failures(&events)[..],
             [
-                SessionError::Edit(EditError::AlwaysOn("colorout")),
+                SessionError::Edit(EditError::AlwaysOn("output_colour_profile")),
                 SessionError::Edit(EditError::UnknownTool(_)),
             ]
         ),
@@ -239,7 +242,7 @@ fn enable_in_a_step() {
     };
     let amount = Command::SetControl {
         tool: "soften".to_owned(),
-        control: "amount".to_owned(),
+        control: "mix".to_owned(),
         value: ControlValue::Number(40.0),
         done: true,
     };
@@ -247,16 +250,19 @@ fn enable_in_a_step() {
     assert!(failures(&events).is_empty(), "{events:?}");
     let soften = edit(&driven).tool("soften").cloned().unwrap();
     assert!(!soften.enabled());
-    assert_eq!(soften.number("amount"), Some(40.0));
+    assert_eq!(soften.number("mix"), Some(40.0));
     // The plan as it was: the untouched frame shown stays, nothing rendered.
     assert!(!framed(&events), "{events:?}");
 
-    let events = driven.run([step(vec![enable("soften", true), enable("colorout", true)])]);
+    let events = driven.run([step(vec![
+        enable("soften", true),
+        enable("output_colour_profile", true),
+    ])]);
     assert!(
         matches!(
             failures(&events)[..],
             [SessionError::InStep { index: 1, error }]
-                if matches!(**error, SessionError::Edit(EditError::AlwaysOn("colorout")))
+                if matches!(**error, SessionError::Edit(EditError::AlwaysOn("output_colour_profile")))
         ),
         "{events:?}"
     );
@@ -1417,7 +1423,9 @@ fn crop_s_option_typed_ratio_and_flip_are_each_one_step() {
     };
     let events = driven.run([flip]);
     one_step(&events, "the flip");
-    let ratio_d = control(values(&events), "crop", "ratio_d").value.clone();
+    let ratio_d = control(values(&events), "crop", "aspect_first_term")
+        .value
+        .clone();
     assert_eq!(ratio_d, ControlValue::Number(-7.0));
     remove(&path);
 }

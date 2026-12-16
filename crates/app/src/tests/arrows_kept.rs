@@ -125,7 +125,7 @@ const CASES: [Case; 7] = [
             let steps = vec![
                 crate::testing::history::step(7, &["exposure"], None),
                 crate::testing::history::step(8, &["grain"], None),
-                crate::testing::history::step(9, &["vignette"], None),
+                crate::testing::history::step(9, &["vignetting"], None),
             ];
             let history = crate::testing::history::history(3, steps, None, None);
             harness.state().queue(Event::History(history));

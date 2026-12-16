@@ -1085,7 +1085,7 @@ fn a_built_in_style_applies_clears_and_copies_but_is_never_renamed_or_deleted() 
     let in_ukrainian = StyleState {
         name: "Ломо".to_owned(),
         file: "builtin:lomo".to_owned(),
-        tools: vec!["vignette".to_owned()],
+        tools: vec!["vignetting".to_owned()],
     };
     let state = Drawn {
         listed: styles,
@@ -1195,7 +1195,7 @@ fn a_person_s_style_named_as_a_built_in_is_never_taken_for_it() {
     };
     let built_in = StyleState {
         file: "builtin:lomo".to_owned(),
-        tools: vec!["vignette".to_owned()],
+        tools: vec!["vignetting".to_owned()],
         ..person_s.clone()
     };
     for (applied, said) in [
@@ -1238,7 +1238,7 @@ fn a_built_in_applied_again_after_a_language_change_keeps_its_name() {
     let in_ukrainian = StyleState {
         name: "Ломо".to_owned(),
         file: "builtin:lomo".to_owned(),
-        tools: vec!["vignette".to_owned()],
+        tools: vec!["vignetting".to_owned()],
     };
     let name =
         |style: &Listed, applied: &[StyleState]| match apply(style, StyleMode::Append, applied) {

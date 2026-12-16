@@ -75,14 +75,14 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
             "linear-rgb",
             "linear-rgb-scene-referred",
         ),
-        "flip" => scene_tool(
+        "orientation" => scene_tool(
             tr,
             id,
             "corrective",
             "geometric-rgb",
             "linear-rgb-scene-referred",
         ),
-        "hazeremoval" => scene_tool(
+        "haze_removal" => scene_tool(
             tr,
             id,
             "corrective",
@@ -103,9 +103,9 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
             "linear-rgb",
             "linear-rgb-scene-referred",
         ),
-        "highlights" => raw(id, "reconstruction-raw", "linear-raw-scene-referred"),
+        "highlight_reconstruction" => raw(id, "reconstruction-raw", "linear-raw-scene-referred"),
         "white_balance" => raw(id, "linear-raw", "linear-raw-scene-referred"),
-        "rawprepare" => tool(
+        "raw_black_white_point" => tool(
             tr,
             id,
             "mandatory",
@@ -127,13 +127,13 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
     [
         "tone_equalizer",
         "exposure",
-        "flip",
-        "hazeremoval",
+        "orientation",
+        "haze_removal",
         "colour_calibration",
         "primaries",
-        "highlights",
+        "highlight_reconstruction",
         "white_balance",
-        "rawprepare",
+        "raw_black_white_point",
         "scopes",
     ]
     .into_iter()
@@ -226,7 +226,7 @@ fn three() -> Harness<'static, Scene> {
         vec2(900.0, 300.0),
         320.0,
         false,
-        &["tone_equalizer", "exposure", "flip"],
+        &["tone_equalizer", "exposure", "orientation"],
     );
     harness.run();
     harness
@@ -270,7 +270,7 @@ fn it_shows_after_the_pointer_rests_and_never_over_the_header_s_buttons() {
         vec2(900.0, 300.0),
         320.0,
         false,
-        &["tone_equalizer", "exposure", "flip"],
+        &["tone_equalizer", "exposure", "orientation"],
     );
     harness.run();
     rest_on(&mut harness, "Exposure", 0.25);
@@ -301,7 +301,7 @@ fn a_sweep_down_the_headers_shows_each_at_once() {
         vec2(900.0, 300.0),
         320.0,
         false,
-        &["tone_equalizer", "exposure", "flip"],
+        &["tone_equalizer", "exposure", "orientation"],
     );
     harness.run();
     rest_on(&mut harness, "Exposure", 1.0);
@@ -310,7 +310,7 @@ fn a_sweep_down_the_headers_shows_each_at_once() {
     harness.hover_at(pos2(next.left() + 40.0, next.center().y));
     harness.run();
     assert!(
-        drawn(&harness, &tr.text("tool-flip-description")).is_some(),
+        drawn(&harness, &tr.text("tool-orientation-description")).is_some(),
         "the next header's waits"
     );
     assert!(drawn(&harness, &tr.text("tool-exposure-description")).is_none());
@@ -326,7 +326,7 @@ fn it_goes_as_the_pointer_leaves_the_header() {
         vec2(900.0, 300.0),
         320.0,
         false,
-        &["tone_equalizer", "exposure", "flip"],
+        &["tone_equalizer", "exposure", "orientation"],
     );
     harness.run();
     rest_on(&mut harness, "Exposure", 1.0);
@@ -381,7 +381,7 @@ fn holding_the_peek_keys_hides_it() {
         vec2(900.0, 300.0),
         320.0,
         false,
-        &["tone_equalizer", "exposure", "flip"],
+        &["tone_equalizer", "exposure", "orientation"],
     );
     harness.run();
     rest_on(&mut harness, "Exposure", 1.0);
@@ -425,7 +425,7 @@ fn a_header_focused_by_a_key_shows_it_and_a_key_hides_it_until_the_focus_moves()
         .focus();
     harness.run();
     harness.run_steps(3);
-    assert!(drawn(&harness, &tr.text("tool-flip-description")).is_some());
+    assert!(drawn(&harness, &tr.text("tool-orientation-description")).is_some());
 }
 
 /// Whether the header `name` has the keyboard's focus.
@@ -482,7 +482,7 @@ fn a_key_as_the_pointer_leaves_hides_the_focused_header_s() {
     let mut harness = three();
     tab_to(&mut harness, "Exposure", egui::Modifiers::NONE);
     rest_on(&mut harness, "Orientation", 1.0);
-    assert!(drawn(&harness, &tr.text("tool-flip-description")).is_some());
+    assert!(drawn(&harness, &tr.text("tool-orientation-description")).is_some());
     assert!(focused(&harness, "Exposure"));
     // Both in one frame, which the harness's own queue would split into two.
     harness
@@ -572,11 +572,11 @@ fn beside_the_panel_it_moves_up_to_stay_in_the_window() {
         &[
             "tone_equalizer",
             "exposure",
-            "flip",
-            "hazeremoval",
+            "orientation",
+            "haze_removal",
             "colour_calibration",
             "primaries",
-            "highlights",
+            "highlight_reconstruction",
             "white_balance",
         ],
     );
@@ -601,11 +601,11 @@ fn in_a_narrow_window_it_flips_above_a_header_near_the_foot() {
         &[
             "tone_equalizer",
             "exposure",
-            "flip",
-            "hazeremoval",
+            "orientation",
+            "haze_removal",
             "colour_calibration",
             "primaries",
-            "highlights",
+            "highlight_reconstruction",
             "white_balance",
         ],
     );
@@ -672,7 +672,7 @@ fn beside_the_panel_its_top_is_level_with_the_header_and_mirrored_on_the_start()
             vec2(900.0, 300.0),
             320.0,
             start,
-            &["tone_equalizer", "exposure", "flip"],
+            &["tone_equalizer", "exposure", "orientation"],
         );
         harness.run();
         rest_on(&mut harness, "Exposure", 1.0);
@@ -700,13 +700,13 @@ fn beside_the_panel_its_top_is_level_with_the_header_and_mirrored_on_the_start()
 #[test]
 fn in_a_narrow_window_it_hangs_under_the_header_inside_the_panel() {
     let tr = english();
-    let description = tr.text("tool-hazeremoval-description");
+    let description = tr.text("tool-haze_removal-description");
     let mut harness = scene(
         Builtin::Dark,
         vec2(500.0, 360.0),
         320.0,
         false,
-        &["primaries", "hazeremoval", "flip"],
+        &["primaries", "haze_removal", "orientation"],
     );
     harness.run();
     rest_on(&mut harness, "Haze removal", 1.0);
@@ -732,7 +732,12 @@ fn the_tooltip_in_the_dark_theme() {
         vec2(720.0, 300.0),
         280.0,
         false,
-        &["tone_equalizer", "exposure", "flip", "highlights"],
+        &[
+            "tone_equalizer",
+            "exposure",
+            "orientation",
+            "highlight_reconstruction",
+        ],
     );
     harness.run();
     rest_on(&mut harness, "Exposure", 1.0);
@@ -760,7 +765,11 @@ fn the_tooltip_in_the_high_contrast_theme() {
         vec2(720.0, 300.0),
         280.0,
         false,
-        &["highlights", "white_balance", "rawprepare"],
+        &[
+            "highlight_reconstruction",
+            "white_balance",
+            "raw_black_white_point",
+        ],
     );
     harness.run();
     rest_on(&mut harness, "White balance", 1.0);
@@ -776,7 +785,11 @@ fn a_name_the_header_cuts_comes_first_whole() {
         vec2(680.0, 300.0),
         240.0,
         false,
-        &["white_balance", "highlights", "rawprepare"],
+        &[
+            "white_balance",
+            "highlight_reconstruction",
+            "raw_black_white_point",
+        ],
     );
     harness.run();
     harness.key_press(Key::Tab);

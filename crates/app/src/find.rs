@@ -230,8 +230,11 @@ mod tests {
         assert_eq!(found(Locale::EnGb, "expo")[0], "exposure");
         assert!(found(Locale::EnGb, "balance").contains(&"colour_balance"));
         assert_eq!(found(Locale::EnGb, "color balance"), ["colour_balance"]);
-        assert_eq!(found(Locale::EnGb, "dehaze"), ["hazeremoval"]);
-        assert_eq!(found(Locale::EnGb, "rotation"), ["ashift", "flip"]);
+        assert_eq!(found(Locale::EnGb, "dehaze"), ["haze_removal"]);
+        assert_eq!(
+            found(Locale::EnGb, "rotation"),
+            ["rotate_and_perspective", "orientation"]
+        );
         // American English: its own spelling, and British English's.
         assert_eq!(found(Locale::EnUs, "color cal"), ["colour_calibration"]);
         assert_eq!(found(Locale::EnUs, "colour cal"), ["colour_calibration"]);
@@ -240,17 +243,23 @@ mod tests {
         assert_eq!(found(Locale::Uk, "експоз"), ["exposure"]);
         assert_eq!(found(Locale::Uk, "exposure"), ["exposure"]);
         assert_eq!(found(Locale::Uk, "крива rgb"), ["curves"]);
-        assert_eq!(found(Locale::Uk, "smog"), ["hazeremoval"]);
+        assert_eq!(found(Locale::Uk, "smog"), ["haze_removal"]);
         // Polish: the name, the English name, darktable's name and a translated alias.
         assert_eq!(found(Locale::Pl, "ekspoz"), ["exposure"]);
-        assert_eq!(found(Locale::Pl, "vignetting"), ["vignette"]);
+        assert_eq!(found(Locale::Pl, "vignetting"), ["vignetting"]);
         assert_eq!(found(Locale::Pl, "krzywa rgb"), ["curves"]);
-        assert_eq!(found(Locale::Pl, "obrót"), ["ashift", "flip"]);
+        assert_eq!(
+            found(Locale::Pl, "obrót"),
+            ["rotate_and_perspective", "orientation"]
+        );
     }
 
     #[test]
     fn case_and_accents_count_for_nothing() {
-        assert_eq!(found(Locale::Pl, "OBROT"), ["ashift", "flip"]);
+        assert_eq!(
+            found(Locale::Pl, "OBROT"),
+            ["rotate_and_perspective", "orientation"]
+        );
         assert_eq!(found(Locale::Pl, "zmiekczenie"), ["soften"]);
         assert_eq!(found(Locale::EnGb, "ExPoSuRe")[0], "exposure");
     }
@@ -268,8 +277,8 @@ mod tests {
                 "colour_calibration",
                 "colour_equalizer",
                 "colour_balance",
-                "colorin",
-                "colorout"
+                "input_colour_profile",
+                "output_colour_profile"
             ]
         );
         // White balance by its name, Colour calibration by darktable's alias after it.

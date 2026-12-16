@@ -128,7 +128,7 @@ fn it_owns_every_parameter() {
     let params: Vec<&str> = Operation.schema().params.iter().map(|p| p.name).collect();
     let owned: Vec<&str> = OWNS.iter().map(|owned| owned.param).collect();
     assert_eq!(owned, params);
-    let Kind::Int { default, .. } = Operation.schema().param(RATIO_D).unwrap().kind else {
+    let Kind::Int { default, .. } = Operation.schema().param(RATIO_D_PARAM).unwrap().kind else {
         panic!("ratio_d is a whole number");
     };
     assert_eq!(default, -1);
@@ -483,8 +483,8 @@ fn after_action_writes_darktable_s_margins_unaligned() {
         written,
         [
             ("bottom", 30.0),
-            ("right", 12.5),
             ("left", 27.5),
+            ("right", 12.5),
             ("top", 10.0)
         ]
     );

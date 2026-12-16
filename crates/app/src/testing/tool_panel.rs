@@ -916,7 +916,7 @@ pub(crate) fn perspective(specific: bool) -> ToolState {
     if specific {
         set(
             &mut state,
-            "mode",
+            "lens_model",
             ControlValue::Choice(1),
             Some(Mark::Kept),
         );

@@ -31,11 +31,11 @@ fn grain(strength: f32) -> (&'static str, ToolValues) {
 }
 
 fn soften(amount: f32) -> (&'static str, ToolValues) {
-    ("soften", on("amount", amount))
+    ("soften", on("mix", amount))
 }
 
 fn vignette(scale: f32) -> (&'static str, ToolValues) {
-    ("vignette", on("scale", scale))
+    ("vignetting", on("fall_off_start", scale))
 }
 
 /// `ApplyStyle` of the style `name`, its file `<name>.apstyle`, setting `tools`.
@@ -122,7 +122,7 @@ fn a_style_is_one_change_that_undo_takes_back_and_redo_puts_back() {
             vec![tool],
         )
     };
-    assert_eq!(steps, [style("grain"), style("vignette")]);
+    assert_eq!(steps, [style("grain"), style("vignetting")]);
     let applied = log(&driven);
     let [.., first, last] = applied.steps() else {
         panic!("two steps");
@@ -132,7 +132,7 @@ fn a_style_is_one_change_that_undo_takes_back_and_redo_puts_back() {
     assert_eq!(listed(&events), ["Warm film"]);
     let reported = &values(&events).styles[0];
     assert_eq!(reported.file, "Warm film.apstyle");
-    assert_eq!(reported.tools, ["grain", "vignette"]);
+    assert_eq!(reported.tools, ["grain", "vignetting"]);
     let [warm] = &styles(&driven)[..] else {
         panic!("one style");
     };
@@ -145,7 +145,10 @@ fn a_style_is_one_change_that_undo_takes_back_and_redo_puts_back() {
     assert!(listed(&undone).is_empty());
     let redone = driven.run([Command::Redo]);
     assert_eq!(listed(&redone), ["Warm film"]);
-    assert_eq!(edit(&driven).tool("vignette"), Some(&on("scale", 50.0)));
+    assert_eq!(
+        edit(&driven).tool("vignetting"),
+        Some(&on("fall_off_start", 50.0))
+    );
     // Going to the first step of its batch shows the list before it.
     driven.run([Command::GoTo {
         step: Some(first.id),
@@ -199,10 +202,10 @@ fn a_style_applied_again_moves_to_the_top_keeping_its_earlier_before() {
     driven.run([append("Warm film", &warm)]);
     let again = styles(&driven)[0].clone();
     assert_eq!(tool_of(&again, "grain").before, on("strength", 30.0));
-    assert_eq!(tool_of(&again, "vignette").before, ToolValues::new());
+    assert_eq!(tool_of(&again, "vignetting").before, ToolValues::new());
     driven.run([clear("Warm film")]);
     assert_eq!(edit(&driven).tool("grain"), Some(&on("strength", 30.0)));
-    assert_eq!(edit(&driven).tool("vignette"), None);
+    assert_eq!(edit(&driven).tool("vignetting"), None);
     remove(&path);
 }
 
@@ -227,14 +230,17 @@ fn clear_puts_back_the_tools_that_still_hold_the_style_s_values() {
             StepSource::Style,
             Some(Note::clear_style("Warm film")),
             None,
-            vec!["vignette"]
+            vec!["vignetting"]
         )
     );
-    assert_eq!(edit(&driven).tool("vignette"), None);
+    assert_eq!(edit(&driven).tool("vignetting"), None);
     assert_eq!(edit(&driven).tool("grain"), Some(&on("strength", 30.0)));
     let undone = driven.run([Command::Undo]);
     assert_eq!(listed(&undone), ["Warm film"]);
-    assert_eq!(edit(&driven).tool("vignette"), Some(&on("scale", 50.0)));
+    assert_eq!(
+        edit(&driven).tool("vignetting"),
+        Some(&on("fall_off_start", 50.0))
+    );
     let unknown = driven.run([clear("Nothing")]);
     assert!(
         matches!(&failures(&unknown)[..], [SessionError::UnknownStyle { name }] if name == "Nothing"),
@@ -315,7 +321,7 @@ fn replace_resets_first_and_clear_leaves_its_tools_at_their_defaults() {
         (None, None)
     );
     let warm = styles(&driven)[0].clone();
-    assert_eq!(tool_of(&warm, "vignette").before, ToolValues::new());
+    assert_eq!(tool_of(&warm, "vignetting").before, ToolValues::new());
     let undone = driven.run([Command::Undo]);
     assert_eq!(listed(&undone), ["Faded"]);
     assert_eq!(edit(&driven), before);
@@ -429,7 +435,7 @@ fn compress_keeps_the_list_and_restores_no_reset_tool() {
     assert!(failures(&compressed).is_empty(), "{compressed:?}");
     assert_eq!(listed(&compressed), ["Warm film"]);
     assert_eq!(edit(&driven).tool("grain"), None);
-    assert_eq!(edit(&driven).tool("soften"), Some(&on("amount", 30.0)));
+    assert_eq!(edit(&driven).tool("soften"), Some(&on("mix", 30.0)));
     let kept = log(&driven);
     let last = &kept.steps()[kept.end() - 1];
     assert_eq!(
@@ -502,7 +508,7 @@ fn write_elsewhere(path: &Path, (tool, values): (&dyn ProcessingTool, ToolValues
     let image = testing::image();
     (edit.set_tool(tool, &values, &image)).unwrap();
     if styled {
-        (edit.set_tool(&Soften, &on("amount", 20.0), &image)).unwrap();
+        (edit.set_tool(&Soften, &on("mix", 20.0), &image)).unwrap();
     }
     let changes = crate::history::Change::between(&log.fold(), &edit, &[]);
     log.add_change(
@@ -519,7 +525,7 @@ fn write_elsewhere(path: &Path, (tool, values): (&dyn ProcessingTool, ToolValues
             tools: vec![StyleTool {
                 tool: "soften".to_owned(),
                 before: ToolValues::new(),
-                after: on("amount", 20.0),
+                after: on("mix", 20.0),
             }],
         };
         let list = crate::history::on_top(log.styles(), other);
@@ -559,7 +565,7 @@ fn a_newer_file_taken_in_replays_the_style_with_the_joined_log_s_before() {
     // Clear puts Grain back to what the other side set.
     driven.run([clear("Warm film")]);
     assert_eq!(edit(&driven).tool("grain"), Some(&on("strength", 20.0)));
-    assert_eq!(edit(&driven).tool("soften"), Some(&on("amount", 20.0)));
+    assert_eq!(edit(&driven).tool("soften"), Some(&on("mix", 20.0)));
     remove(&path);
 }
 
@@ -635,12 +641,15 @@ fn a_style_applied_before_a_compress_is_kept_on_a_newer_file(styled: bool) {
     };
     assert_eq!(listed(&taken), expected);
     let warm = styles(&driven)[0].clone();
-    assert_eq!(tool_of(&warm, "vignette").before, ToolValues::new());
-    assert_eq!(tool_of(&warm, "vignette").after, on("scale", 30.0));
+    assert_eq!(tool_of(&warm, "vignetting").before, ToolValues::new());
+    assert_eq!(
+        tool_of(&warm, "vignetting").after,
+        on("fall_off_start", 30.0)
+    );
     driven.writes();
     assert_eq!(saved(&path).log.styles(), styles(&driven));
     driven.run([clear("Warm film")]);
-    assert_eq!(edit(&driven).tool("vignette"), None);
+    assert_eq!(edit(&driven).tool("vignetting"), None);
     assert_eq!(edit(&driven).tool("grain"), Some(&on("strength", 20.0)));
     remove(&path);
 }
@@ -711,7 +720,7 @@ fn a_clear_laid_on_a_newer_file_leaves_the_style_below_as_it_was() {
     driven.run([append("Faded", &[grain(20.0)])]);
     driven.run([append("Warm film", &[grain(40.0)])]);
     driven.writes();
-    write_elsewhere(&path, (&Vignetting, on("scale", 50.0)), false);
+    write_elsewhere(&path, (&Vignetting, on("fall_off_start", 50.0)), false);
     driven.run([clear("Warm film")]);
     assert!(driven.writes().is_empty());
     let taken = driven.engine.newer_file(false);
@@ -720,7 +729,10 @@ fn a_clear_laid_on_a_newer_file_leaves_the_style_below_as_it_was() {
     assert_eq!(tool_of(&faded, "grain").before, on("strength", 10.0));
     driven.run([clear("Faded")]);
     assert_eq!(edit(&driven).tool("grain"), Some(&on("strength", 10.0)));
-    assert_eq!(edit(&driven).tool("vignette"), Some(&on("scale", 50.0)));
+    assert_eq!(
+        edit(&driven).tool("vignetting"),
+        Some(&on("fall_off_start", 50.0))
+    );
     remove(&path);
 }
 
@@ -734,7 +746,7 @@ fn a_replace_laid_on_a_newer_file_keeps_the_reset_state_before() {
     driven.open(&path);
     driven.run([set_tool(grain(10.0))]);
     driven.writes();
-    write_elsewhere(&path, (&Vignetting, on("scale", 50.0)), false);
+    write_elsewhere(&path, (&Vignetting, on("fall_off_start", 50.0)), false);
     driven.run([apply("Warm film", StyleMode::Replace, &[grain(40.0)])]);
     let replaced = log(&driven);
     let [.., reset, _] = replaced.steps() else {
@@ -796,7 +808,7 @@ fn a_style_replayed_keeps_the_newer_item_s_state_of_a_tool_it_does_not_set() {
     assert!(driven.writes().is_empty());
     driven.engine.newer_file(false);
     let other = styles(&driven)[0].clone();
-    assert_eq!(tool_of(&other, "soften").after, on("amount", 20.0));
+    assert_eq!(tool_of(&other, "soften").after, on("mix", 20.0));
     assert_eq!(tool_of(&other, "grain").before, on("strength", 20.0));
     driven.run([clear("Other")]);
     assert_eq!(edit(&driven).tool("soften"), None);
@@ -842,7 +854,7 @@ fn a_style_refused_part_way_changes_nothing() {
     let (before, logged) = (edit(&driven), log(&driven));
     let refused = driven.run([append(
         "Warm film",
-        &[grain(40.0), ("nothing", on("amount", 1.0))],
+        &[grain(40.0), ("nothing", on("mix", 1.0))],
     )]);
     assert!(
         matches!(&failures(&refused)[..], [SessionError::Edit(EditError::UnknownTool(tool))] if tool == "nothing"),
@@ -951,7 +963,7 @@ fn a_built_in_style_applied_again_in_another_language_moves_to_the_top() {
     let engine = &driven.engine;
     let tools = |file: &str| engine.style_tools("Ломо", file);
     assert_eq!(tools("builtin:lomo"), [Some("grain".to_owned())]);
-    assert_eq!(tools("Ломо.apstyle"), [Some("vignette".to_owned())]);
+    assert_eq!(tools("Ломо.apstyle"), [Some("vignetting".to_owned())]);
     let cleared = driven.run([Command::ClearStyle {
         name: "Ломо".to_owned(),
         file: "builtin:lomo".to_owned(),
@@ -960,7 +972,7 @@ fn a_built_in_style_applied_again_in_another_language_moves_to_the_top() {
     assert_eq!(listed(&cleared), ["Ломо", "Faded"]);
     assert_eq!(styles(&driven)[0].file, "Ломо.apstyle");
     assert!(edit(&driven).tool("grain").is_none());
-    assert!(edit(&driven).tool("vignette").is_some());
+    assert!(edit(&driven).tool("vignetting").is_some());
     remove(&path);
 }
 
@@ -1014,7 +1026,7 @@ fn step_at(path: &Path, when: u64) {
     let mut log = read.log.clone();
     let clock = Clock::at(when, None, "00000000".parse().unwrap());
     let mut edit = log.fold();
-    (edit.set_tool(&Soften, &on("amount", 5.0), &testing::image())).unwrap();
+    (edit.set_tool(&Soften, &on("mix", 5.0), &testing::image())).unwrap();
     let changes = Change::between(&log.fold(), &edit, &[]);
     log.add_change(changes, StepSource::You, None, None, clock);
     let mut clocks = read.clocks().to_vec();
@@ -1314,7 +1326,7 @@ fn an_applied_edit_is_one_change_noted_with_the_photo_it_came_from() {
         })
         .collect();
     let from = |tool| (StepSource::Style, Some(note.clone()), vec![tool]);
-    assert_eq!(steps, [from("grain"), from("vignette")]);
+    assert_eq!(steps, [from("grain"), from("vignetting")]);
     let applied = log(&driven);
     let [.., first, last] = applied.steps() else {
         panic!("two steps");
@@ -1326,7 +1338,10 @@ fn an_applied_edit_is_one_change_noted_with_the_photo_it_came_from() {
     assert_eq!(edit(&driven), before);
     driven.run([Command::Redo]);
     assert_eq!(edit(&driven).tool("grain"), Some(&on("strength", 40.0)));
-    assert_eq!(edit(&driven).tool("vignette"), Some(&on("scale", 50.0)));
+    assert_eq!(
+        edit(&driven).tool("vignetting"),
+        Some(&on("fall_off_start", 50.0))
+    );
     // A change of one step is in a batch of its own too.
     driven.run([copied(&[soften(30.0)])]);
     let one = log(&driven);
@@ -1376,8 +1391,11 @@ fn an_applied_edit_sets_only_its_tools() {
     assert!(failures(&events).is_empty(), "{events:?}");
     let applied = edit(&driven);
     assert_eq!(applied.tool("grain"), Some(&on("strength", 40.0)));
-    assert_eq!(applied.tool("vignette"), Some(&on("scale", 50.0)));
-    assert_eq!(applied.tool("soften"), Some(&on("amount", 20.0)));
+    assert_eq!(
+        applied.tool("vignetting"),
+        Some(&on("fall_off_start", 50.0))
+    );
+    assert_eq!(applied.tool("soften"), Some(&on("mix", 20.0)));
     remove(&path);
 }
 
@@ -1390,7 +1408,7 @@ fn an_applied_edit_refused_part_way_changes_nothing() {
     driven.open(&path);
     driven.run([append("Faded", &[soften(30.0)])]);
     let (before, logged) = (edit(&driven), log(&driven));
-    let refused = driven.run([copied(&[grain(40.0), ("nothing", on("amount", 1.0))])]);
+    let refused = driven.run([copied(&[grain(40.0), ("nothing", on("mix", 1.0))])]);
     assert!(
         matches!(&failures(&refused)[..], [SessionError::Edit(EditError::UnknownTool(tool))] if tool == "nothing"),
         "{refused:?}"

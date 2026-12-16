@@ -138,7 +138,7 @@ fn the_photo_s_orientation_submenu_chooses_a_button_s_action() {
     );
     harness.get_by_label("Rotate 90° clockwise").click();
     harness.run();
-    let rotate = registry().named("tool-flip-rotate_cw").unwrap().id;
+    let rotate = registry().named("tool-orientation-rotate_cw").unwrap().id;
     assert_eq!(harness.state().chosen, [rotate]);
 }
 
@@ -165,7 +165,7 @@ fn a_picker_on_takes_the_photo_s_right_click() {
 fn a_tool_s_registry_action_runs_as_its_button_does() {
     let ctx = egui::Context::default();
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
-    let rotate = registry().named("tool-flip-rotate_cw").unwrap().id;
+    let rotate = registry().named("tool-orientation-rotate_cw").unwrap().id;
     // Not while the photo takes no edits.
     let state = shell.state(&ctx, true, true);
     shell.run(rotate, &state, &ctx, &[]);
@@ -180,7 +180,7 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
         matches!(
             shell.asked[..],
             [Ask::ToolAction {
-                tool: "flip",
+                tool: "orientation",
                 action: "rotate_cw"
             }]
         ),
@@ -188,7 +188,7 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
         shell.asked
     );
     let mirror = Mirror::new(apertrust_tools::TOOLS, jobs::Mirror::new(None));
-    let change = tool_action_change(&mirror.values, "flip", "rotate_cw");
+    let change = tool_action_change(&mirror.values, "orientation", "rotate_cw");
     let Change::Action {
         tool,
         action,
@@ -197,7 +197,7 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
     else {
         panic!("not a button's press: {change:?}");
     };
-    assert_eq!((tool, action), ("flip", "rotate_cw"));
+    assert_eq!((tool, action), ("orientation", "rotate_cw"));
     let image = mirror.photo.image();
     let writes = tool_panel::line_rows::action_writes(
         mirror.tools(),
@@ -208,11 +208,11 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
         &image,
         false,
     );
-    let [("flip", written)] = &writes[..] else {
+    let [("orientation", written)] = &writes[..] else {
         panic!("{writes:?}");
     };
     let written: Vec<&str> = written.iter().map(|(control, _)| control).collect();
-    assert_eq!(written, ["orientation"], "{writes:?}");
+    assert_eq!(written, ["transform"], "{writes:?}");
 }
 
 /// Decision 115: a tool's `tool-<tool>-enable` runs as its rocker's click does: the
@@ -224,7 +224,7 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
 fn a_tool_s_enable_action_turns_it_on_and_off_as_its_rocker_does() {
     let ctx = egui::Context::default();
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
-    let enable = registry().named("tool-vignette-enable").unwrap().id;
+    let enable = registry().named("tool-vignetting-enable").unwrap().id;
     // Not while the photo takes no edits.
     let state = shell.state(&ctx, true, true);
     shell.run(enable, &state, &ctx, &[]);
@@ -235,7 +235,10 @@ fn a_tool_s_enable_action_turns_it_on_and_off_as_its_rocker_does() {
     };
     assert_eq!(shell.run(enable, &state, &ctx, &[]), None);
     let asked = &shell.asked;
-    assert!(matches!(asked[..], [Ask::Enable("vignette")]), "{asked:?}");
+    assert!(
+        matches!(asked[..], [Ask::Enable("vignetting")]),
+        "{asked:?}"
+    );
     let exposure = registry().named("tool-exposure-enable").unwrap().id;
     assert_eq!(shell.run(exposure, &state, &ctx, &[]), None);
     let asked = &shell.asked;
@@ -243,8 +246,8 @@ fn a_tool_s_enable_action_turns_it_on_and_off_as_its_rocker_does() {
 
     let mut mirror = Mirror::new(apertrust_tools::TOOLS, jobs::Mirror::new(None));
     let toggles = [
-        (1, "vignette", true),
-        (2, "vignette", false),
+        (1, "vignetting", true),
+        (2, "vignetting", false),
         (3, "exposure", false),
         (4, "exposure", true),
     ];

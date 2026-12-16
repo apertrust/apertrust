@@ -219,8 +219,8 @@ mod tests {
                 "tools.colour_calibration.reference_hue",
                 "tools.colour_calibration.reference_chroma",
                 "tools.colour_calibration.reference_photo",
-                "tools.crop.ratio_d",
-                "tools.crop.ratio_n",
+                "tools.crop.aspect_first_term",
+                "tools.crop.aspect_second_term",
                 "tools.crop.show_guides",
             ]
         );

@@ -1934,7 +1934,7 @@ fn tab_names_that_fit_keep_the_theme_s_size() {
 #[test]
 fn a_long_title_is_cut_before_the_header_s_buttons_at_the_narrowest_tools_panel() {
     let words = apertrust_ui::Translator::new(Locale::Uk);
-    let title = words.text("tool-highlights-title");
+    let title = words.text("tool-highlight_reconstruction-title");
     let shown = title.clone();
     let mut harness = harness()
         .with_size(egui::vec2(280.0, 120.0))

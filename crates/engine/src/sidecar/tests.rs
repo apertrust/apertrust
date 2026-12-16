@@ -655,15 +655,15 @@ fn a_tool_entry_becomes_its_values_migrated_or_is_parked() {
 fn exposure_s_version_1_exposure_contrast_and_pivot_are_left_out_and_the_rest_reads() {
     let (operations, tools) = (apertrust_operations::OPERATIONS, apertrust_tools::TOOLS);
     let xml = version_1(
-        r#"apertrust:tool="exposure" apertrust:toolVersion="1" apertrust:kept="exposure contrast black_level" c:exposure="0.5" c:contrast="12" c:pivot="25" c:black_level="0.01""#,
+        r#"apertrust:tool="exposure" apertrust:toolVersion="1" apertrust:kept="exposure contrast black_level_correction" c:exposure="0.5" c:contrast="12" c:pivot="25" c:black_level_correction="0.01""#,
     );
     let loaded = from_xml(&xml, operations, tools, &[]).unwrap();
     assert_eq!(loaded.warnings.len(), 4, "{:?}", loaded.warnings);
     let exposure = &loaded.edit.tools["exposure"];
     assert_eq!(exposure.get("exposure"), None);
     assert_eq!(exposure.mark("exposure"), None);
-    assert_eq!(exposure.number("black_level"), Some(0.01));
-    assert_eq!(exposure.mark("black_level"), Some(Mark::Kept));
+    assert_eq!(exposure.number("black_level_correction"), Some(0.01));
+    assert_eq!(exposure.mark("black_level_correction"), Some(Mark::Kept));
     assert_eq!(exposure.get("contrast"), None);
     assert_eq!(loaded.edit.tools.len(), 1);
 }
@@ -835,7 +835,7 @@ fn a_switched_tool_on_writes_enabled_and_one_off_no_values() {
     assert!(loaded.edit.is_on(&Grain));
 
     let mut off = Edit::default();
-    off.keep(&Grain, "scale", true).unwrap();
+    off.keep(&Grain, "coarseness", true).unwrap();
     let xml = to_xml(&off, OPERATIONS, WITH_GRAIN, BUILD);
     assert!(!xml.contains("apertrust:enabled"), "{xml}");
     assert!(!xml.contains("control:"), "{xml}");
@@ -854,14 +854,14 @@ fn a_switched_tool_on_writes_enabled_and_one_off_no_values() {
 fn a_version_1_entry_of_a_switched_tool_reads_on_where_it_rendered() {
     use apertrust_tools::processing::grain::Grain;
     let xml = version_1(
-        r#"apertrust:tool="grain" apertrust:toolVersion="1" apertrust:kept="strength" c:strength="37.3" c:scale="800""#,
+        r#"apertrust:tool="grain" apertrust:toolVersion="1" apertrust:kept="strength" c:strength="37.3" c:coarseness="800""#,
     );
     let loaded = from_xml(&xml, OPERATIONS, WITH_GRAIN, &[]).unwrap();
     assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
     assert!(loaded.edit.is_on(&Grain));
     let values = loaded.edit.tool("grain").unwrap();
     assert_eq!(values.number("strength"), Some(37.3));
-    assert_eq!(values.number("scale"), Some(800.0));
+    assert_eq!(values.number("coarseness"), Some(800.0));
     let written = to_xml(&loaded.edit, OPERATIONS, WITH_GRAIN, BUILD);
     assert!(
         written.contains(r#"apertrust:toolVersion="2""#),
@@ -869,7 +869,7 @@ fn a_version_1_entry_of_a_switched_tool_reads_on_where_it_rendered() {
     );
     assert!(written.contains(r#"apertrust:enabled="true""#), "{written}");
 
-    let xml = version_1(r#"apertrust:tool="grain" apertrust:toolVersion="1" c:scale="3200""#);
+    let xml = version_1(r#"apertrust:tool="grain" apertrust:toolVersion="1" c:coarseness="3200""#);
     let loaded = from_xml(&xml, OPERATIONS, WITH_GRAIN, &[]).unwrap();
     assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
     assert!(loaded.edit.is_empty());
@@ -1602,7 +1602,7 @@ fn a_1000_step_log_reads_within_20_ms_and_writes_within_50_ms() {
         let black = (step % 50) as f32 * 0.001;
         (edit.set_control(&Exposure, "exposure", ControlValue::Number(ev), &image)).unwrap();
         let black = ControlValue::Number(black);
-        (edit.set_control(&Exposure, "black_level", black, &image)).unwrap();
+        (edit.set_control(&Exposure, "black_level_correction", black, &image)).unwrap();
         let changes = Change::between(&before, &edit, &[]);
         let clock = Clock::now(last.as_ref(), machine);
         last = Some(clock);

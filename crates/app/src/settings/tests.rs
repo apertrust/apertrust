@@ -182,8 +182,8 @@ fn everything() -> Settings {
             settings.set(mapping, "reference_chroma", ControlValue::Number(20.0));
             let photo = "/photos/IMG_2041.CR3".to_owned();
             settings.set_text(mapping, "reference_photo", photo);
-            settings.set("crop", "ratio_d", ControlValue::Number(3.0));
-            settings.set("crop", "ratio_n", ControlValue::Number(2.0));
+            settings.set("crop", "aspect_first_term", ControlValue::Number(3.0));
+            settings.set("crop", "aspect_second_term", ControlValue::Number(2.0));
             settings.set("crop", "show_guides", ControlValue::Bool(true));
             settings
         },
@@ -386,8 +386,8 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                         ("colour_calibration", "target_chroma"),
                         ControlValue::Number(0.0)
                     ),
-                    (("crop", "ratio_d"), ControlValue::Number(1.0)),
-                    (("crop", "ratio_n"), ControlValue::Number(0.0)),
+                    (("crop", "aspect_first_term"), ControlValue::Number(1.0)),
+                    (("crop", "aspect_second_term"), ControlValue::Number(0.0)),
                     (("crop", "show_guides"), ControlValue::Bool(false)),
                 ]),
                 texts: BTreeMap::new(),
@@ -660,8 +660,8 @@ target_hue = 40.0
 target_lightness = 60.5
 
 [tools.crop]
-ratio_d = 3
-ratio_n = 2
+aspect_first_term = 3
+aspect_second_term = 2
 show_guides = true
 
 [tools.exposure]

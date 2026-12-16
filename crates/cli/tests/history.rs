@@ -78,12 +78,18 @@ fn edit_turns_tools_on_and_off_keeping_their_values() {
         .to_owned();
     let off = format!("exposure: off, {}", &on["exposure: ".len()..]);
 
-    let disable = ["edit", "--disable", "exposure", "--disable", "highlights"];
+    let disable = [
+        "edit",
+        "--disable",
+        "exposure",
+        "--disable",
+        "highlight_reconstruction",
+    ];
     let (stdout, stderr, status) = folder.run(&disable);
     assert_eq!(status, Some(0), "{stderr}");
     let lines: Vec<&str> = stdout.lines().collect();
     assert!(lines.contains(&off.as_str()), "{stdout}");
-    assert!(lines.contains(&"highlights: off"), "{stdout}");
+    assert!(lines.contains(&"highlight_reconstruction: off"), "{stdout}");
     // A step of each tool, one change of two: 10 default steps, Exposure's set, these two.
     let (stdout, stderr, status) = folder.run(&["history"]);
     assert_eq!(status, Some(0), "{stderr}");
@@ -96,7 +102,7 @@ fn edit_turns_tools_on_and_off_keeping_their_values() {
     assert_eq!(status, Some(0), "{stderr}");
     let lines: Vec<&str> = stdout.lines().collect();
     assert!(lines.contains(&on.as_str()), "{stdout}");
-    assert!(lines.contains(&"highlights: off"), "{stdout}");
+    assert!(lines.contains(&"highlight_reconstruction: off"), "{stdout}");
 
     let sidecar = folder.0.join("IMG.ARW.apxmp");
     let before = std::fs::read(&sidecar).unwrap();

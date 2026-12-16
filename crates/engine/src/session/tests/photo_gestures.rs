@@ -405,7 +405,7 @@ fn straighten_s_drags_turn_the_photo_as_the_screen_shows_it() {
             history(&events).steps.last().unwrap().source,
             StepSource::You
         );
-        let cl = control(values(&events), ROTATE_AND_PERSPECTIVE, "cl")
+        let cl = control(values(&events), ROTATE_AND_PERSPECTIVE, "left_edge")
             .value
             .clone();
         assert_ne!(cl, ControlValue::Number(0.0), "the margins follow");
@@ -465,7 +465,7 @@ fn straighten_s_drags_turn_the_photo_as_the_screen_shows_it() {
 /// fact, mapped forward, following; one step.
 #[test]
 fn the_crop_area_follows_the_pointer_on_the_screen() {
-    let original_format = || set_ashift("cropmode", ControlValue::Choice(2));
+    let original_format = || set_ashift("automatic_cropping", ControlValue::Choice(2));
     for (bits, _) in ORIENTATIONS {
         let rotate = set_ashift("rotation", ControlValue::Number(3.0));
         let (path, mut driven, events) = straightening(
@@ -511,7 +511,7 @@ fn the_crop_area_follows_the_pointer_on_the_screen() {
 /// brings the press, measured from the centre, inside the crop area as it began.
 #[test]
 fn a_drag_pressed_beside_the_crop_area_turns_the_photo_to_its_release() {
-    let original_format = set_ashift("cropmode", ControlValue::Choice(2));
+    let original_format = set_ashift("automatic_cropping", ControlValue::Choice(2));
     let rotate = set_ashift("rotation", ControlValue::Number(3.0));
     let (path, mut driven, events) =
         straightening("straighten-band", 0, vec![original_format, rotate]);
@@ -525,7 +525,7 @@ fn a_drag_pressed_beside_the_crop_area_turns_the_photo_to_its_release() {
         ControlValue::Number(number) => number,
         ref other => panic!("{other:?}"),
     };
-    let cr = number(&events, "cr");
+    let cr = number(&events, "right_edge");
     let press = [(cr + 1.0) / 2.0, 0.5];
     let mut extent = values(&events).extent;
     let mut turned = 3.0;

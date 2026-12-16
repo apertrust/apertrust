@@ -43,7 +43,7 @@ const DECISION_38: [(&str, &[&str]); 7] = [
             "filmicrgb",
             "tone_equalizer",
             "bilat",
-            "hazeremoval",
+            "haze_removal",
             "curves",
             "rgblevels",
             "colour_balance",
@@ -57,17 +57,23 @@ const DECISION_38: [(&str, &[&str]); 7] = [
     ),
     (
         "geometry",
-        &["crop", "ashift", "flip", "lens", "cacorrectrgb"],
+        &[
+            "crop",
+            "rotate_and_perspective",
+            "orientation",
+            "lens",
+            "cacorrectrgb",
+        ],
     ),
-    ("effects", &["vignette", "grain", "soften", "bloom"]),
+    ("effects", &["vignetting", "grain", "soften", "bloom"]),
     (
         "raw",
         &[
-            "rawprepare",
-            "highlights",
+            "raw_black_white_point",
+            "highlight_reconstruction",
             "demosaic",
-            "colorin",
-            "colorout",
+            "input_colour_profile",
+            "output_colour_profile",
         ],
     ),
     ("history", &["history"]),
@@ -266,7 +272,10 @@ fn the_default_workspace_is_decision_38_s() {
 fn the_geometry_tab_lists_crop_first() {
     let shown = names_only_what_exists(&default_layout());
     let geometry = tab(&shown, "geometry");
-    assert_eq!(geometry.order, ["crop", "ashift", "flip"]);
+    assert_eq!(
+        geometry.order,
+        ["crop", "rotate_and_perspective", "orientation"]
+    );
     assert_eq!(geometry.pinned, [SCOPES]);
 }
 
@@ -275,7 +284,10 @@ fn the_geometry_tab_lists_crop_first() {
 fn essentials_adjust_lists_crop_after_orientation() {
     let (workspace, _) = Workspaces::builtin().open(ESSENTIALS);
     let adjust = tab(&workspace.shown, "adjust");
-    assert_eq!(adjust.order[adjust.order.len() - 2..], ["flip", "crop"]);
+    assert_eq!(
+        adjust.order[adjust.order.len() - 2..],
+        ["orientation", "crop"]
+    );
 }
 
 /// The position of `tool` in `tab`'s tools shown, which must hold it.
@@ -381,7 +393,7 @@ fn the_essentials_workspace_shows_the_tools_most_edits_need() {
                 "dynamic_range",
                 "tones",
                 "colour_balance",
-                "flip",
+                "orientation",
                 "crop",
             ],
         ),
@@ -409,7 +421,7 @@ fn the_essentials_workspace_shows_the_tools_most_edits_need() {
     hidden.sort_unstable();
     shown_hidden.sort_unstable();
     assert_eq!(shown_hidden, hidden);
-    assert!(shown.hidden.contains(&"highlights"));
+    assert!(shown.hidden.contains(&"highlight_reconstruction"));
     assert!(shown.tabs.iter().all(Tab::enabled));
     let (workspace, warnings) = Workspaces::builtin().open(ESSENTIALS);
     assert!(warnings.is_empty(), "{warnings:?}");
@@ -434,21 +446,21 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
     let (essentials, _) = workspaces.open(ESSENTIALS);
     let order = &essentials.hidden_tab().order;
     let built: Vec<&str> = [
-        "rawprepare",
-        "highlights",
+        "raw_black_white_point",
+        "highlight_reconstruction",
         "demosaic",
-        "hazeremoval",
-        "ashift",
+        "haze_removal",
+        "rotate_and_perspective",
         "tone_equalizer",
-        "colorin",
+        "input_colour_profile",
         "colour_calibration",
         "primaries",
         "colour_equalizer",
         "curves",
         "grain",
         "soften",
-        "vignette",
-        "colorout",
+        "vignetting",
+        "output_colour_profile",
         "metadata",
         "info",
         "styles",
@@ -469,12 +481,13 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
     assert_eq!(sorted, raw.order);
     // Utilities after the processing tools, in the build's order; Export never, though the
     // file hides it.
-    let text = "hidden = [\"export\", \"history\", \"exposure\", \"scopes\", \"rawprepare\"]
+    let text =
+        "hidden = [\"export\", \"history\", \"exposure\", \"scopes\", \"raw_black_white_point\"]
                 [[tabs]]\nid = \"photos\"\n";
     let (shown, _) = layout_of(text);
     assert!(!shown.hidden.contains(&EXPORT));
     let at = |tool: &str| shown.hidden.iter().position(|t| *t == tool).unwrap();
-    assert!(at("rawprepare") < at("exposure"));
+    assert!(at("raw_black_white_point") < at("exposure"));
     let utilities: Vec<&str> = (shown.hidden.iter().copied())
         .filter(|tool| !processing(tool))
         .collect();
@@ -594,12 +607,12 @@ fn each_tab_takes_its_lists_once_each() {
         "[[tabs]]\nid = \"photos\"\n[[tabs]]\nid = \"skin\"\n\
          [pinned]\nskin = [\"scopes\", \"exposure\"]\n\
          [order]\nphotos = [\"collections\", \"export\"]\n\
-         skin = [\"exposure\", \"white_balance\", \"vignette\", \"white_balance\", \"ingest\"]\n\
+         skin = [\"exposure\", \"white_balance\", \"vignetting\", \"white_balance\", \"ingest\"]\n\
          seen = []\n",
     );
     let skin = tab(&shown, "skin");
     assert_eq!(skin.pinned, ["scopes", "exposure"]);
-    assert_eq!(skin.order, ["white_balance", "vignette"]);
+    assert_eq!(skin.order, ["white_balance", "vignetting"]);
     assert_eq!(skin.title, Title::Own("skin".to_owned()));
     assert_eq!(skin.icon, OWN_TAB_ICON);
 }
@@ -609,12 +622,12 @@ fn each_tab_takes_its_lists_once_each() {
 #[test]
 fn hidden_wins_over_the_lists_but_for_export() {
     let (shown, _) = layout_of(
-        "hidden = [\"vignette\", \"export\"]\n\
+        "hidden = [\"vignetting\", \"export\"]\n\
          [[tabs]]\nid = \"photos\"\n[[tabs]]\nid = \"effects\"\n\
-         [order]\nphotos = [\"collections\", \"export\"]\neffects = [\"vignette\", \"grain\"]\n",
+         [order]\nphotos = [\"collections\", \"export\"]\neffects = [\"vignetting\", \"grain\"]\n",
     );
     assert_eq!(tab(&shown, "effects").order, ["grain", "soften"]);
-    assert!(shown.hidden.contains(&"vignette"));
+    assert!(shown.hidden.contains(&"vignetting"));
     assert_eq!(
         tab(&shown, "photos").order,
         ["collections", "metadata", "styles", "export"]
@@ -664,13 +677,13 @@ fn a_new_tool_joins_its_default_tabs_after_its_neighbour() {
 #[test]
 fn a_new_tool_with_no_neighbour_goes_to_the_top() {
     let (shown, _) = layout_of(
-        "seen = [\"vignette\", \"soften\"]\n\
-         [[tabs]]\nid = \"effects\"\n[order]\neffects = [\"soften\", \"vignette\"]\n",
+        "seen = [\"vignetting\", \"soften\"]\n\
+         [[tabs]]\nid = \"effects\"\n[order]\neffects = [\"soften\", \"vignetting\"]\n",
     );
     // Grain follows Vignetting in Effects' defaults.
     assert_eq!(
         tab(&shown, "effects").order,
-        ["soften", "vignette", "grain", EXPORT]
+        ["soften", "vignetting", "grain", EXPORT]
     );
     let (shown, _) = shown_with_seen_but(&["white_balance"], "adjust", &["exposure"]);
     assert_eq!(tab(&shown, "adjust").order[0], "white_balance");
@@ -734,14 +747,14 @@ fn a_tab_past_the_twelfth_is_not_shown() {
     for i in 1..=12 {
         text.push_str(&format!("[[tabs]]\nid = \"tab-{i}\"\n"));
     }
-    text.push_str("[[tabs]]\nid = \"effects\"\n[order]\neffects = [\"vignette\"]\n");
+    text.push_str("[[tabs]]\nid = \"effects\"\n[order]\neffects = [\"vignetting\"]\n");
     text.push_str("tab-1 = [\"collections\", \"export\"]\n");
     let (shown, warnings) = layout_of(&text);
     assert_eq!(shown.tabs.len(), MOST_TABS);
     assert!(!shown.tabs.iter().any(|tab| tab.id == "effects"));
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(warnings[0].contains("effects"));
-    assert_eq!(shown.beyond, ["vignette"]);
+    assert_eq!(shown.beyond, ["vignetting"]);
     // Grain and Soften, new, have no default tab shown.
     assert!(shown.hidden.contains(&"grain"));
     assert!(!shown.beyond.contains(&"grain"));
@@ -900,7 +913,7 @@ fn a_person_s_own_workspace_opens_from_its_file() {
         ]
     );
     // Raw's, Effects' and Geometry's tools have no tab here; History's neither.
-    for tool in ["demosaic", "vignette", "flip", "history"] {
+    for tool in ["demosaic", "vignetting", "orientation", "history"] {
         assert!(shown.hidden.contains(&tool), "{tool}");
     }
     assert_eq!(workspace.opening(), workspace.position("skin").unwrap());
@@ -1203,13 +1216,13 @@ fn move_to_tab_places_a_tool_as_a_drop_on_its_icon() {
     let mut workspace = default_workspace();
     // Vignetting, after the processing tool of Adjust nearest before it in the pipeline,
     // whatever order Adjust lists them in.
-    moved(&mut workspace, to_tab("vignette", "effects", "adjust"));
-    assert!(!shown_tab(&workspace, "effects").holds("vignette"));
+    moved(&mut workspace, to_tab("vignetting", "effects", "adjust"));
+    assert!(!shown_tab(&workspace, "effects").holds("vignetting"));
     let adjust = &shown_tab(&workspace, "adjust").order;
-    let at = adjust.iter().position(|t| *t == "vignette").unwrap();
-    let (_, place) = hidden_order("vignette");
+    let at = adjust.iter().position(|t| *t == "vignetting").unwrap();
+    let (_, place) = hidden_order("vignetting");
     let nearest = (adjust.iter())
-        .filter(|tool| **tool != "vignette" && !hidden_order(tool).0)
+        .filter(|tool| **tool != "vignetting" && !hidden_order(tool).0)
         .filter(|tool| hidden_order(tool).1 < place)
         .max_by_key(|tool| hidden_order(tool).1)
         .expect("a processing tool before it");
@@ -1253,31 +1266,34 @@ fn a_move_to_a_tab_unhides_a_tool_a_hand_edit_hid() {
 #[test]
 fn remove_and_show() {
     let mut workspace = default_workspace();
-    moved(&mut workspace, Move::Hide { tool: "vignette" });
-    assert!(workspace.hides("vignette"));
-    assert!(workspace.layout.hidden.iter().any(|t| t == "vignette"));
-    assert!(workspace.hidden_tab().holds("vignette"));
-    assert!(!workspace.apply(&Move::Hide { tool: "vignette" }));
+    moved(&mut workspace, Move::Hide { tool: "vignetting" });
+    assert!(workspace.hides("vignetting"));
+    assert!(workspace.layout.hidden.iter().any(|t| t == "vignetting"));
+    assert!(workspace.hidden_tab().holds("vignetting"));
+    assert!(!workspace.apply(&Move::Hide { tool: "vignetting" }));
     // Scopes leaves every tab.
     moved(&mut workspace, Move::Hide { tool: SCOPES });
     assert!(workspace.tabs().iter().all(|tab| !tab.holds(SCOPES)));
     assert!(!workspace.apply(&Move::Hide { tool: EXPORT }));
     assert!(workspace.holding(EXPORT).is_some());
     // Back to its default tab.
-    assert_eq!(workspace.show_in("vignette"), workspace.position("effects"));
+    assert_eq!(
+        workspace.show_in("vignetting"),
+        workspace.position("effects")
+    );
     let show = Move::ToTab {
-        tool: "vignette",
+        tool: "vignetting",
         from: None,
         to: "effects".to_owned(),
     };
     moved(&mut workspace, show);
-    assert!(!workspace.hides("vignette"));
-    assert!(!workspace.layout.hidden.iter().any(|t| t == "vignette"));
+    assert!(!workspace.hides("vignetting"));
+    assert!(!workspace.layout.hidden.iter().any(|t| t == "vignetting"));
     // Essentials has no Effects: the first tab that can be chosen.
     let essentials = Workspaces::builtin().open(ESSENTIALS).0;
-    assert!(essentials.hides("vignette"));
+    assert!(essentials.hides("vignetting"));
     assert_eq!(
-        essentials.show_in("vignette"),
+        essentials.show_in("vignetting"),
         essentials.position("photos")
     );
 }
@@ -1649,9 +1665,9 @@ fn a_move_to_a_tab_gone_since_moves_nothing() {
     let known = known();
     let mut layout = workspace.layout.settled(&workspace.shown, &known);
     layout.tabs.retain(|tab| tab.id != "raw");
-    let change = to_tab("vignette", "effects", "raw");
+    let change = to_tab("vignetting", "effects", "raw");
     assert!(!layout.apply(&change, &known));
-    assert!(layout.order["effects"].iter().any(|t| t == "vignette"));
+    assert!(layout.order["effects"].iter().any(|t| t == "vignetting"));
 }
 
 /// A processing tool moved to a tab with no processing tool lands before Export, the
@@ -1659,11 +1675,11 @@ fn a_move_to_a_tab_gone_since_moves_nothing() {
 #[test]
 fn a_processing_tool_lands_before_export() {
     let mut workspace = default_workspace();
-    moved(&mut workspace, to_tab("vignette", "effects", "photos"));
+    moved(&mut workspace, to_tab("vignetting", "effects", "photos"));
     let photos = &shown_tab(&workspace, "photos").order;
     assert_eq!(photos.last(), Some(&EXPORT));
     let at = |id| photos.iter().position(|t| *t == id).unwrap();
-    assert!(at("vignette") < at(EXPORT));
+    assert!(at("vignetting") < at(EXPORT));
 }
 
 /// A tab the person emptied of every tool but Scopes cannot be chosen until it holds one
@@ -1696,7 +1712,7 @@ fn an_emptied_tab_takes_a_tool_back() {
 #[test]
 fn add_tool_lists_every_tool_not_in_the_tab_hidden_ones_last() {
     let mut workspace = default_workspace();
-    moved(&mut workspace, Move::Hide { tool: "vignette" });
+    moved(&mut workspace, Move::Hide { tool: "vignetting" });
     moved(&mut workspace, Move::Hide { tool: "grain" });
     let effects = workspace.position("effects").unwrap();
     let listed = workspace.addable(effects, None).unwrap();
@@ -1720,7 +1736,7 @@ fn add_tool_lists_every_tool_not_in_the_tab_hidden_ones_last() {
             *tool
         })
         .collect();
-    let mut all = ["grain", "vignette", crate::info::ID];
+    let mut all = ["grain", "vignetting", crate::info::ID];
     all.sort_by_key(|id| hidden_order(id));
     assert_eq!(hidden, all);
     // Emptied, Effects lists them all; Detail, still to come, takes none.
@@ -1728,7 +1744,7 @@ fn add_tool_lists_every_tool_not_in_the_tab_hidden_ones_last() {
         moved(&mut workspace, Move::Hide { tool });
     }
     let emptied = workspace.addable(effects, None).unwrap();
-    assert!(emptied.iter().any(|(tool, _)| *tool == "vignette"));
+    assert!(emptied.iter().any(|(tool, _)| *tool == "vignetting"));
     let detail = workspace.position("detail").unwrap();
     assert_eq!(workspace.addable(detail, None), None);
 }
@@ -2011,7 +2027,7 @@ fn a_tab_the_file_no_longer_lists_is_no_move_s_source() {
             tab: tab(),
         },
         Move::Down {
-            tool: "vignette",
+            tool: "vignetting",
             tab: tab(),
         },
         Move::Pin {
@@ -2083,11 +2099,11 @@ fn a_tool_lands_after_its_neighbour_s_unknown_ids() {
     let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
     let known = known();
     let list = ids(&["demosaic", "future-tool"]);
-    assert_eq!(landing(&list, "vignette", &known), 2);
+    assert_eq!(landing(&list, "vignetting", &known), 2);
     let list = ids(&["demosaic", "future-tool", EXPORT]);
-    assert_eq!(landing(&list, "vignette", &known), 2);
+    assert_eq!(landing(&list, "vignetting", &known), 2);
     let list = ids(&["demosaic", EXPORT, "future-tool"]);
-    assert_eq!(landing(&list, "vignette", &known), 1);
+    assert_eq!(landing(&list, "vignetting", &known), 1);
 }
 
 /// Once a write finds a workspace's file a newer build's, the writer writes it no more

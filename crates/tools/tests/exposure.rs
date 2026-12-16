@@ -111,7 +111,9 @@ impl common::Measure for Measure {
 
 fn value_of(control: &str, value: f32) -> ControlValue {
     match control {
-        "camera_bias" | "compensate_hilite_pres" => ControlValue::Bool(value != 0.0),
+        "undo_exposure_compensation" | "undo_highlight_protection" => {
+            ControlValue::Bool(value != 0.0)
+        }
         "mode" => ControlValue::Choice(value as u32),
         _ => ControlValue::Number(value),
     }
@@ -182,12 +184,12 @@ const DEFAULT: f32 = 0.7;
 fn untouched() -> Vec<Edit> {
     let defaults = [
         ("mode", 0.0),
-        ("camera_bias", 1.0),
-        ("compensate_hilite_pres", 1.0),
+        ("undo_exposure_compensation", 1.0),
+        ("undo_highlight_protection", 1.0),
         ("exposure", DEFAULT),
-        ("deflicker_percentile", 50.0),
-        ("deflicker_target_level", -4.0),
-        ("black_level", 0.0),
+        ("meter_at", 50.0),
+        ("place_at", -4.0),
+        ("black_level_correction", 0.0),
     ];
     let mut kept = Edit::default();
     for (control, _) in defaults {
@@ -276,14 +278,14 @@ fn e3_holds(bench: &mut Bench, moves: &[&[(&str, f32)]]) {
 /// off changes the frame.
 const MOVES: [&[(&str, f32)]; 5] = [
     &[("exposure", 1.0)],
-    &[("black_level", 0.01)],
-    &[("camera_bias", 0.0)],
-    &[("compensate_hilite_pres", 0.0)],
+    &[("black_level_correction", 0.01)],
+    &[("undo_exposure_compensation", 0.0)],
+    &[("undo_highlight_protection", 0.0)],
     &[
         ("exposure", -2.0),
-        ("black_level", -0.05),
-        ("camera_bias", 0.0),
-        ("compensate_hilite_pres", 0.0),
+        ("black_level_correction", -0.05),
+        ("undo_exposure_compensation", 0.0),
+        ("undo_highlight_protection", 0.0),
     ],
 ];
 
@@ -444,8 +446,8 @@ fn e14_holds(first: (&str, f32), second: (&str, f32)) {
 
 #[test]
 fn e14_exposure_and_black_level_render_the_same_whichever_came_first() {
-    e14_holds(("exposure", 1.0), ("black_level", 0.01));
-    e14_holds(("exposure", -1.0), ("camera_bias", 0.0));
+    e14_holds(("exposure", 1.0), ("black_level_correction", 0.01));
+    e14_holds(("exposure", -1.0), ("undo_exposure_compensation", 0.0));
 }
 
 // E30 and E31: Black level correction and Undo exposure compensation.
@@ -469,7 +471,7 @@ fn e30_black_level_sets_black_and_keeps_white() {
             let set = (default + level).clamp(-1.0, 1.0);
             let stopped = set >= white;
             let black = f64::from(if stopped { white - 0.01 } else { set });
-            let output = bench.set(&[("black_level", level)], Measure::Tool);
+            let output = bench.set(&[("black_level_correction", level)], Measure::Tool);
             for (input, output) in picture.pixels.iter().zip(&output.pixels) {
                 let expected = (f64::from(input[0]) - black) / (f64::from(white) - black);
                 let error = (f64::from(output[0]) - expected).abs() / expected.abs().max(1e-2);
@@ -497,7 +499,7 @@ fn e31_use_camera_bias_off_darkens_by_the_bias() {
     let (picture, image) = ramp(-0.67);
     let mut bench = Bench::picture(&picture, image, SCENE);
     let untouched = bench.edit(&Edit::default(), Measure::Tool);
-    let off = bench.set(&[("camera_bias", 0.0)], Measure::Tool);
+    let off = bench.set(&[("undo_exposure_compensation", 0.0)], Measure::Tool);
     let (spread, factor) = factor(&untouched.pixels, &off.pixels);
     println!("E31: a spread of {spread:.1e}, {:+.4} EV", factor.log2());
     assert!(spread <= 1e-5, "E31: a spread of {spread:e}");
@@ -510,7 +512,7 @@ fn e31_use_camera_bias_off_darkens_by_the_bias() {
     let (picture, image) = ramp(0.0);
     let mut bench = Bench::picture(&picture, image, SCENE);
     let untouched = bench.edit(&Edit::default(), Measure::Tool);
-    let off = bench.set(&[("camera_bias", 0.0)], Measure::Tool);
+    let off = bench.set(&[("undo_exposure_compensation", 0.0)], Measure::Tool);
     assert_eq!(
         untouched.pixels, off.pixels,
         "E31: with no bias, nothing changes"
@@ -527,7 +529,7 @@ fn e33_highlight_preservation_mode_off_darkens_by_what_was_held_back() {
         image.camera.as_mut().unwrap().highlight_preservation = held;
         let mut bench = Bench::picture(&picture, image, SCENE);
         let untouched = bench.edit(&Edit::default(), Measure::Tool);
-        let off = bench.set(&[("compensate_hilite_pres", 0.0)], Measure::Tool);
+        let off = bench.set(&[("undo_highlight_protection", 0.0)], Measure::Tool);
         let (spread, factor) = factor(&untouched.pixels, &off.pixels);
         println!(
             "E33: {held} EV held back, a spread of {spread:.1e}, {:+.4} EV",
@@ -544,7 +546,7 @@ fn e33_highlight_preservation_mode_off_darkens_by_what_was_held_back() {
     let (picture, image) = ramp(-0.67);
     let mut bench = Bench::picture(&picture, image, SCENE);
     let untouched = bench.edit(&Edit::default(), Measure::Tool);
-    let off = bench.set(&[("compensate_hilite_pres", 0.0)], Measure::Tool);
+    let off = bench.set(&[("undo_highlight_protection", 0.0)], Measure::Tool);
     assert_eq!(
         untouched.pixels, off.pixels,
         "E33: with none held back, nothing changes"
@@ -819,8 +821,8 @@ fn e9_the_golden_case_s_values_bind_to_darktable_s_parameters_bit_for_bit() {
         let mut edit = Edit::default();
         for (control, value) in [
             ("exposure", ControlValue::Number(value)),
-            ("black_level", ControlValue::Number(black - own)),
-            ("camera_bias", ControlValue::Bool(false)),
+            ("black_level_correction", ControlValue::Number(black - own)),
+            ("undo_exposure_compensation", ControlValue::Bool(false)),
         ] {
             edit.set_control(&Exposure, control, value, &image).unwrap();
         }
@@ -857,8 +859,8 @@ fn e9_the_golden_case_s_values_bind_to_darktable_s_parameters_bit_for_bit() {
 fn version_1_s_exposure_is_left_out_and_the_rest_reads() {
     let saved = edit_of(&[
         ("exposure", 1.5),
-        ("black_level", 0.01),
-        ("camera_bias", 0.0),
+        ("black_level_correction", 0.01),
+        ("undo_exposure_compensation", 0.0),
     ]);
     let version_3 = sidecar::to_xml(&saved, OPERATIONS, TOOLS, "0.0.0");
     let version_1 = version_3
@@ -877,12 +879,12 @@ fn version_1_s_exposure_is_left_out_and_the_rest_reads() {
     assert_eq!(loaded.newer, None);
     // The migration sets Undo highlight protection, unkept, as no one set it.
     let mut expected = edit_of(&[
-        ("black_level", 0.01),
-        ("camera_bias", 0.0),
-        ("compensate_hilite_pres", 0.0),
+        ("black_level_correction", 0.01),
+        ("undo_exposure_compensation", 0.0),
+        ("undo_highlight_protection", 0.0),
     ]);
     expected
-        .keep(&Exposure, "compensate_hilite_pres", false)
+        .keep(&Exposure, "undo_highlight_protection", false)
         .unwrap();
     assert_eq!(loaded.edit, expected);
     // Exposure's value, Contrast's and Pivot's, and Contrast's mark.
@@ -925,9 +927,9 @@ fn version_2_renders_with_highlight_preservation_mode_off() {
     let loaded =
         sidecar::from_xml(&version_2, OPERATIONS, TOOLS, apertrust_tools::RETIRED).unwrap();
     assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
-    let mut expected = edit_of(&[("exposure", 1.5), ("compensate_hilite_pres", 0.0)]);
+    let mut expected = edit_of(&[("exposure", 1.5), ("undo_highlight_protection", 0.0)]);
     expected
-        .keep(&Exposure, "compensate_hilite_pres", false)
+        .keep(&Exposure, "undo_highlight_protection", false)
         .unwrap();
     assert_eq!(loaded.edit, expected);
     let mut image = common::photo();
@@ -959,10 +961,10 @@ fn version_2_renders_with_highlight_preservation_mode_off() {
 /// What a script or a pasted edit may give automatic mode's controls, the ends of their
 /// ranges, as the edit's file writes them, and automatic.
 const AUTOMATIC: [(&str, f32, &str); 5] = [
-    ("deflicker_percentile", 0.0, "0"),
-    ("deflicker_percentile", 100.0, "100"),
-    ("deflicker_target_level", -18.0, "-18"),
-    ("deflicker_target_level", 18.0, "18"),
+    ("meter_at", 0.0, "0"),
+    ("meter_at", 100.0, "100"),
+    ("place_at", -18.0, "-18"),
+    ("place_at", 18.0, "18"),
     ("mode", 1.0, "automatic"),
 ];
 
@@ -1023,8 +1025,8 @@ fn bracketed(k: i32) -> Vec<u16> {
 fn automatic(percentile: f32, target: f32, more: &[(&str, f32)]) -> Edit {
     let mut set = vec![
         ("mode", 1.0),
-        ("deflicker_percentile", percentile),
-        ("deflicker_target_level", target),
+        ("meter_at", percentile),
+        ("place_at", target),
     ];
     set.extend_from_slice(more);
     edit_of(&set)
@@ -1055,7 +1057,7 @@ fn e34_a_series_of_one_scene_converges_in_automatic_mode() {
     let (_, image) = small_raw(-0.67);
     // Black level at the photo's own black's opposite: the black 0, so the scale is the
     // exposure's alone.
-    let edit = automatic(50.0, -4.0, &[("black_level", 1.0 / 4096.0)]);
+    let edit = automatic(50.0, -4.0, &[("black_level_correction", 1.0 / 4096.0)]);
     let mut renders = Vec::new();
     for k in [-2, -1, 0, 1] {
         let mut bench = Bench::mosaic(&bracketed(k), image.clone(), Pipe::Export);
@@ -1100,8 +1102,8 @@ fn e35_automatic_mode_renders_as_manual_mode_at_its_exposure() {
                 let exposure = computed(&bench, percentile, target);
                 let manual = edit_of(&[
                     ("exposure", exposure),
-                    ("camera_bias", 0.0),
-                    ("compensate_hilite_pres", 0.0),
+                    ("undo_exposure_compensation", 0.0),
+                    ("undo_highlight_protection", 0.0),
                 ]);
                 let manual = bench.edit(&manual, Measure::Tool);
                 assert!(
@@ -1213,10 +1215,16 @@ fn e3_and_e14_on_the_corpus() {
         e3_holds(&mut corpus_bench(NINETY_D, pipe), &MOVES);
         let mut one = corpus_bench(NINETY_D, pipe);
         one.set(&[("exposure", 1.0)], Measure::Frame);
-        let one = one.set(&[("exposure", 1.0), ("black_level", 0.01)], Measure::Frame);
+        let one = one.set(
+            &[("exposure", 1.0), ("black_level_correction", 0.01)],
+            Measure::Frame,
+        );
         let mut other = corpus_bench(NINETY_D, pipe);
-        other.set(&[("black_level", 0.01)], Measure::Frame);
-        let other = other.set(&[("black_level", 0.01), ("exposure", 1.0)], Measure::Frame);
+        other.set(&[("black_level_correction", 0.01)], Measure::Frame);
+        let other = other.set(
+            &[("black_level_correction", 0.01), ("exposure", 1.0)],
+            Measure::Frame,
+        );
         assert!(exact(&one, &other), "E14 on {pipe:?}");
     }
 }
@@ -1281,8 +1289,8 @@ fn automatic_mode_s_page_has_the_board_s_words() {
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
     let text = |id: String| words.text(&id);
     for (control, label, darktable) in [
-        ("deflicker_percentile", "Meter at", "Percentile"),
-        ("deflicker_target_level", "Place at", "Target level"),
+        ("meter_at", "Meter at", "Percentile"),
+        ("place_at", "Place at", "Target level"),
     ] {
         assert_eq!(text(messages::label("exposure", control)), label);
         assert_eq!(text(messages::full("exposure", control)), label);
@@ -1290,11 +1298,11 @@ fn automatic_mode_s_page_has_the_board_s_words() {
         assert!(promise.starts_with(darktable), "{promise}");
     }
     assert_eq!(
-        text(messages::promise("exposure", "deflicker_percentile")),
+        text(messages::promise("exposure", "meter_at")),
         "Percentile: the point of the raw histogram measured; 50 % is the median"
     );
     assert_eq!(
-        text(messages::promise("exposure", "deflicker_target_level")),
+        text(messages::promise("exposure", "place_at")),
         "Target level: where that point lands, in EV below white"
     );
     let [label, promise] = messages::computed("exposure", "computed_exposure").map(text);
@@ -1312,7 +1320,7 @@ fn automatic_mode_s_page_has_the_board_s_words() {
         "Automatic needs a raw photo's histogram"
     );
     assert_eq!(
-        text(messages::promise("exposure", "black_level")),
+        text(messages::promise("exposure", "black_level_correction")),
         "For lifting clipped blacks, not for deeper blacks: use AgX's Black point"
     );
 }
@@ -1344,8 +1352,8 @@ fn its_defaults_and_bias_agree_with_the_exposure_operation() {
         let compensated = base.flag("exposure", "compensate_exposure_bias");
         let given_back = base.flag("exposure", "compensate_hilite_pres");
         let defaults = Exposure.defaults(&image);
-        assert_eq!(defaults.flag("camera_bias"), compensated);
-        assert_eq!(defaults.flag("compensate_hilite_pres"), given_back);
+        assert_eq!(defaults.flag("undo_exposure_compensation"), compensated);
+        assert_eq!(defaults.flag("undo_highlight_protection"), given_back);
         let params = base.params("exposure").unwrap();
         // To a rounding: the operation takes the bias off, then gives the rest back.
         let operation = apertrust_operations::exposure::effective_exposure(params, &image);

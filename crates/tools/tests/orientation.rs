@@ -41,7 +41,7 @@ use apertrust_tools::{Base, ControlValue, ProcessingTool, ToolValues};
 
 use common::{BEFORE_THE_WORKING_SPACE, Bench, exact, id, small_raw, sweep};
 
-const ORIENTATION: &str = "orientation";
+const TRANSFORM: &str = "transform";
 
 /// The frame, from exposure on for a synthetic image.
 #[derive(Debug, Clone, Copy)]
@@ -121,10 +121,10 @@ fn f0_at_its_default_it_renders_as_no_edit() {
             let base = Base::new(OPERATIONS, &bench.image);
             let mut written = Edit::default();
             written
-                .set_control(&Orientation, ORIENTATION, chosen("auto"), &bench.image)
+                .set_control(&Orientation, TRANSFORM, chosen("autodetect"), &bench.image)
                 .unwrap();
             let mut kept = Edit::default();
-            kept.keep(&Orientation, ORIENTATION, true).unwrap();
+            kept.keep(&Orientation, TRANSFORM, true).unwrap();
             for edit in [written, kept] {
                 let values = ToolValues::new();
                 assert!(Orientation.bind(&values, &bench.image, &base).is_empty());
@@ -147,7 +147,7 @@ fn f1_each_orientation_turns_the_frame_and_its_reset_renders_as_no_edit() {
             let extent = [bench.image.width, bench.image.height];
             for (index, option) in ORIENTATIONS.iter().enumerate().skip(2) {
                 let mut edit = Edit::default();
-                edit.set_control(&Orientation, ORIENTATION, chosen(option), &bench.image)
+                edit.set_control(&Orientation, TRANSFORM, chosen(option), &bench.image)
                     .unwrap();
                 let turned = bench.edit(&edit, Frame);
                 assert!(!exact(&turned, &none), "{option}");
@@ -156,14 +156,14 @@ fn f1_each_orientation_turns_the_frame_and_its_reset_renders_as_no_edit() {
                     assert!(same_pixels(&turned.pixels, &flip), "{option}");
                 }
                 let mut reset = edit.clone();
-                reset.reset_control(&Orientation, ORIENTATION).unwrap();
+                reset.reset_control(&Orientation, TRANSFORM).unwrap();
                 assert!(exact(&bench.edit(&reset, Frame), &none), "{option}");
                 edit.reset_tool(&Orientation);
                 assert!(exact(&bench.edit(&edit, Frame), &none), "{option}");
             }
             // No rotation renders as a photo the right way up, auto's.
             let mut edit = Edit::default();
-            edit.set_control(&Orientation, ORIENTATION, chosen("none"), &bench.image)
+            edit.set_control(&Orientation, TRANSFORM, chosen("no_rotation"), &bench.image)
                 .unwrap();
             assert!(same_pixels(&bench.edit(&edit, Frame).pixels, &none.pixels));
         }
@@ -190,7 +190,7 @@ fn f2_auto_turns_a_raw_as_its_exif_says() {
         chosen_edit
             .set_control(
                 &Orientation,
-                ORIENTATION,
+                TRANSFORM,
                 ControlValue::Choice(index as u32),
                 &bench.image,
             )
@@ -209,18 +209,18 @@ fn f4_it_works_on_the_background_only() {
 }
 
 /// F5: darktable's orientations by their `$DESCRIPTION`s, in its enum's order from -1
-/// (`src/common/image.h`), each the operation's choice of that value.
+/// (`src/common/image.h`), each the tool's option for that value.
 #[test]
 fn f5_its_options_are_darktable_s_orientations() {
     let darktable = [
-        (-1, "autodetect", "auto"),
-        (0, "no rotation", "none"),
+        (-1, "autodetect", "autodetect"),
+        (0, "no rotation", "no_rotation"),
         (1, "flip vertically", "flip_vertically"),
         (2, "flip horizontally", "flip_horizontally"),
         (3, "rotate 180°", "rotate_180"),
         (4, "transpose", "transpose"),
-        (5, "rotate -90°", "rotate_cw_90"),
-        (6, "rotate 90°", "rotate_ccw_90"),
+        (5, "rotate -90°", "rotate_minus_90"),
+        (6, "rotate 90°", "rotate_90"),
         (7, "transverse", "transverse"),
     ];
     for (index, (value, _, id)) in darktable.into_iter().enumerate() {

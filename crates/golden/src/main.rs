@@ -2047,8 +2047,11 @@ fn whole_pipeline(
 /// Orientation, one with clipped highlights for Highlight reconstruction.
 const OFF_CASES: [(&str, &str); 6] = [
     ("white_balance", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
-    ("highlights", "Panasonic/DC-S5M2/P1126458_mechanical.RW2"),
-    ("flip", "Fujifilm/X100VI/DSCF0074.RAF"),
+    (
+        "highlight_reconstruction",
+        "Panasonic/DC-S5M2/P1126458_mechanical.RW2",
+    ),
+    ("orientation", "Fujifilm/X100VI/DSCF0074.RAF"),
     ("exposure", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
     (
         "colour_calibration",

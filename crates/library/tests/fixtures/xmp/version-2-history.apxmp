@@ -75,9 +75,9 @@
                 apertrust:tool="exposure"
                 apertrust:toolVersion="2"
                 apertrust:kept="exposure"
-                apertrust:auto="black_level"
+                apertrust:auto="black_level_correction"
                 control:exposure="1.2"
-                control:black_level="-0.002"/>
+                control:black_level_correction="-0.002"/>
              </rdf:li>
             </rdf:Seq>
            </apertrust:entries>

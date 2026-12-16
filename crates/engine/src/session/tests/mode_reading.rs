@@ -305,7 +305,7 @@ fn a_fixed_place_is_kept_through_a_rotation() {
     let boxes = driven.boxes();
 
     let events = driven.run([Command::SetControl {
-        tool: "ashift".to_owned(),
+        tool: "rotate_and_perspective".to_owned(),
         control: "rotation".to_owned(),
         value: ControlValue::Number(5.0),
         done: true,
@@ -345,11 +345,19 @@ fn the_pointer_held_still_reads_what_a_geometry_change_puts_under_it() {
     };
     // Rotate and perspective's crop at the original format, and Crop's margins alike.
     let rotate = step(vec![
-        set("ashift", "cropmode", ControlValue::Choice(2)),
-        set("ashift", "rotation", ControlValue::Number(5.0)),
+        set(
+            "rotate_and_perspective",
+            "automatic_cropping",
+            ControlValue::Choice(2),
+        ),
+        set(
+            "rotate_and_perspective",
+            "rotation",
+            ControlValue::Number(5.0),
+        ),
     ]);
-    let margins =
-        ["cx", "cy", "cw", "ch"].map(|margin| set("crop", margin, ControlValue::Number(10.0)));
+    let margins = ["left", "top", "right", "bottom"]
+        .map(|margin| set("crop", margin, ControlValue::Number(10.0)));
     let changes = [
         ("rotated", ROTATING, rotate),
         ("cropped", CROPPING, step(margins.into())),
@@ -410,7 +418,7 @@ fn the_pointer_held_still_reads_what_a_geometry_change_puts_under_it() {
 #[test]
 fn a_cropped_photo_s_places_are_read_in_crop_s_window() {
     let (path, mut driven) = adjusting("mode-reading-cropped", CROPPING);
-    for (control, value) in [("cx", 20.0), ("cy", 15.0)] {
+    for (control, value) in [("left", 20.0), ("top", 15.0)] {
         let events = driven.run([Command::SetControl {
             tool: "crop".to_owned(),
             control: control.to_owned(),
@@ -454,7 +462,7 @@ fn a_cropped_photo_s_places_are_read_in_crop_s_window() {
 #[test]
 fn the_marks_are_the_tool_s_at_the_places_read() {
     let (path, mut driven) = adjusting("mode-reading-marks", CROPPING);
-    for (control, value) in [("cx", 20.0), ("cy", 15.0)] {
+    for (control, value) in [("left", 20.0), ("top", 15.0)] {
         let events = driven.run([Command::SetControl {
             tool: "crop".to_owned(),
             control: control.to_owned(),
@@ -647,7 +655,7 @@ fn a_pointer_is_refused_with_no_reading_mode_on() {
     let mut driven = Driven::new(ROTATING);
     driven.open(&path);
     let straighten = PhotoModeRef::Tool {
-        tool: "ashift",
+        tool: "rotate_and_perspective",
         mode: "straighten",
     };
     for before in [None, Some(on(straighten))] {

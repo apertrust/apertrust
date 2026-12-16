@@ -1688,7 +1688,7 @@ pub(super) fn near(a: [f32; 2], b: [f32; 2]) -> bool {
 
 /// Rotate and perspective's Adjust photo mode (decision 124).
 pub(super) const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
-    tool: "ashift",
+    tool: "rotate_and_perspective",
     mode: "straighten",
 };
 

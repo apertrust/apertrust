@@ -251,17 +251,17 @@ fn only_unowned_parameters_of_base_operations_are_set_at_operation_level() {
         Err(EditError::Fixed {
             operation: "rawprepare",
             param: "left",
-            tool: "rawprepare"
+            tool: "raw_black_white_point"
         })
     );
     assert_eq!(
         EditError::Fixed {
             operation: "rawprepare",
             param: "left",
-            tool: "rawprepare"
+            tool: "raw_black_white_point"
         }
         .to_string(),
-        "rawprepare.left is fixed by the tool rawprepare"
+        "rawprepare.left is fixed by the tool raw_black_white_point"
     );
     assert_eq!(
         edit.set_param(
@@ -274,7 +274,7 @@ fn only_unowned_parameters_of_base_operations_are_set_at_operation_level() {
         Err(EditError::Owned {
             operation: "rawprepare",
             param: "raw_white_point",
-            tool: "rawprepare"
+            tool: "raw_black_white_point"
         })
     );
     assert!(matches!(
@@ -1044,7 +1044,7 @@ fn a_switched_tool_is_on_from_a_control_s_write_until_its_reset() {
     let mut edit = Edit::default();
     assert!(!edit.is_on(&Grain));
     // Keeping a control never turns it on.
-    edit.keep(&Grain, "scale", true).unwrap();
+    edit.keep(&Grain, "coarseness", true).unwrap();
     assert!(!edit.is_on(&Grain));
     assert_eq!(planned_with_grain(&edit), none);
     // A write at the default turns it on, grain at the operation's defaults.
@@ -1059,7 +1059,7 @@ fn a_switched_tool_is_on_from_a_control_s_write_until_its_reset() {
     assert_eq!(grain(&edit), Some(strength));
     // Its reset, and every keep released, leave it on at darktable's defaults.
     edit.reset_control(&Grain, "strength").unwrap();
-    edit.keep(&Grain, "scale", false).unwrap();
+    edit.keep(&Grain, "coarseness", false).unwrap();
     assert!(edit.is_on(&Grain));
     assert!(!edit.is_empty());
     assert_eq!(grain(&edit), Some(Vec::new()));
@@ -1156,7 +1156,7 @@ fn an_always_on_tool_is_refused_enable() {
     let mut edit = Edit::default();
     assert_eq!(
         edit.enable(&OutputColourProfile, false),
-        Err(EditError::AlwaysOn("colorout"))
+        Err(EditError::AlwaysOn("output_colour_profile"))
     );
     assert!(edit.is_on(&OutputColourProfile) && edit.is_empty());
 }
