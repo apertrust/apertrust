@@ -44,6 +44,10 @@ pub(super) struct CompiledReadout {
     kernel: usize,
     uniform: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
+    /// Its bind group with the edit cache as its operation's input, where the pipeline
+    /// keeps one: a moved place's reading binds it, never copying the edit cache back
+    /// (decision 139).
+    from_edit: Option<wgpu::BindGroup>,
     workgroups: (u32, u32),
     counts: wgpu::Buffer,
     /// A readout of places' places (decision 139); `None` for a whole-image readout.
@@ -126,13 +130,14 @@ fn whole(op: &PlannedOperation, readout: &PlannedReadout) -> Dispatch {
 }
 
 /// Compiles the readouts of `plan` over the pipeline's buffers, each with the key `counted`
-/// last holds for it.
+/// last holds for it, and bound to the edit cache `edit` as its operation's input too.
 pub(super) async fn compile(
     gpu: &GpuContext,
     plan: &Plan,
     kernels: &mut Kernels,
     image: impl Fn(Buffer) -> wgpu::Buffer,
     scratch: &[wgpu::Buffer],
+    edit: Option<&wgpu::Buffer>,
     counted: &CountedKeys,
 ) -> Result<Vec<CompiledReadout>, ComputeError> {
     let mut compiled = Vec::new();
@@ -180,15 +185,25 @@ pub(super) async fn compile(
                 places: places.as_ref().map(|places| &places.buffer),
             };
             let dispatch = whole(op, readout);
-            let bind_group = bind_group(
-                gpu,
-                &kernels.compiled[kernel],
-                label,
-                pass,
-                &dispatch,
-                &uniform,
-                &resources,
-            );
+            let bound = |resources: &Resources| {
+                bind_group(
+                    gpu,
+                    &kernels.compiled[kernel],
+                    label,
+                    pass,
+                    &dispatch,
+                    &uniform,
+                    resources,
+                )
+            };
+            let bind_group = bound(&resources);
+            // The edit cache holds the input as the input's buffer does, from its start.
+            let from_edit = edit.map(|edit| {
+                bound(&Resources {
+                    input: edit,
+                    ..resources
+                })
+            });
             compiled.push(CompiledReadout {
                 op: index,
                 id: readout.id,
@@ -197,6 +212,7 @@ pub(super) async fn compile(
                 kernel,
                 uniform,
                 bind_group,
+                from_edit,
                 workgroups: workgroups(op, pass, &dispatch),
                 counts,
                 places,
@@ -284,17 +300,28 @@ impl Pipeline {
 
     /// Records the due readouts of the operation `op`, whose passes were just recorded, or
     /// whose input and whole-image results a sample-only render left in place: each counts
-    /// buffer cleared, then its pass.
-    pub(super) fn record_readouts(&self, encoder: &mut wgpu::CommandEncoder, op: usize) {
+    /// buffer cleared, then its pass, reading `op`'s input from the edit cache with
+    /// `from_edit`, where the edit cache holds it (decision 139).
+    pub(super) fn record_readouts(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        op: usize,
+        from_edit: bool,
+    ) {
         let due = self.readouts.iter().filter(|r| r.op == op && r.due());
         for readout in due {
+            let bind_group = if from_edit {
+                readout.from_edit.as_ref().expect("an edit cache")
+            } else {
+                &readout.bind_group
+            };
             encoder.clear_buffer(&readout.counts, 0, None);
             let mut compute = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some(readout.id),
                 timestamp_writes: None,
             });
             compute.set_pipeline(self.kernels.compiled[readout.kernel].pipeline());
-            compute.set_bind_group(0, &readout.bind_group, &[]);
+            compute.set_bind_group(0, bind_group, &[]);
             compute.dispatch_workgroups(readout.workgroups.0, readout.workgroups.1, 1);
         }
     }
