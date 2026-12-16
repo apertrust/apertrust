@@ -312,6 +312,13 @@ fn number(values: &Values, tool: &str, control: &str) -> Option<f32> {
     }
 }
 
+/// Whether the drag already starts as the session shows it: its tool reported on and its
+/// control reported at `from`. A tool that is off holds `from` without rendering it, and
+/// the first timed step would turn it on.
+fn starts_at_from(on: bool, value: Option<f32>, from: f32) -> bool {
+    on && value == Some(from)
+}
+
 /// The GPU time of `frame`'s render, its passes' times added up, in milliseconds: where
 /// the GPU runs two pipelines' passes side by side in one submission, each pass's time
 /// takes in the other's work, and the sum counts it twice.
@@ -553,8 +560,8 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         }
         Some(_) | None => saved,
     };
-    // The drag's start, its control at FROM, untimed, where the saved edit has it
-    // elsewhere: its frame the fitted one from then on, as FROM may move the extent.
+    // The drag's start, its control at FROM and its tool on, untimed, where the saved edit
+    // has it otherwise: its frame the fitted one from then on, as FROM may move the extent.
     if let Some(drag) = &options.drag {
         if client.view_only {
             bail!(
@@ -562,7 +569,8 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
             );
         }
         let saved = client.dragged.as_ref().and_then(|(.., value)| *value);
-        if saved != Some(drag.change.from) {
+        let on = client.enabled.get(&drag.tool).copied().unwrap_or(false);
+        if !starts_at_from(on, saved, drag.change.from) {
             let sent = client.set((&drag.tool, &drag.control), drag.change.from, true);
             (fitted, _) = client.frame(sent)?;
         }
@@ -818,3 +826,6 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
