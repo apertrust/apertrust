@@ -476,6 +476,42 @@ fn mark(picked: &Picked) -> CurveMark {
     picked.shown.curve.unwrap()
 }
 
+/// The histograms follow the tab shown: `rgbcurve`'s readout of its input, read at the
+/// shown tab's instance, where its pickers read, of `rgbcurve`'s output where that instance
+/// is not planned (decision 140); Luma's with no tab.
+#[test]
+fn the_histograms_follow_the_tab_shown() {
+    let [readout] = DEFINITION.readouts else {
+        panic!("{:?}", DEFINITION.readouts);
+    };
+    assert_eq!(
+        (readout.id, readout.operation, readout.output),
+        (
+            rgbcurve::INPUT_HISTOGRAM,
+            "rgbcurve",
+            Some(rgbcurve::OUTPUT_HISTOGRAM)
+        )
+    );
+    assert_eq!(Curves.drawn_readout(&DEFINITION.defaults()), Some(readout));
+    let tabs = [(LUMA, 0), (RGB, 1), (RED, 2), (GREEN, 2), (BLUE, 2)];
+    for (tab, instance) in tabs {
+        assert_eq!(
+            Curves.readout_instance(HISTOGRAM, Some(tab)),
+            instance,
+            "{tab}"
+        );
+        assert_eq!(
+            Curves.readout_instance(HISTOGRAM, Some(tab)),
+            Curves.picker_instance(POINT, Some(tab))
+        );
+    }
+    assert_eq!(Curves.readout_instance(HISTOGRAM, None), 0);
+    // Each tab's own histograms: luminance on Luma, the three channels over it on RGB.
+    let drawn = [LUMA, RGB, RED, GREEN, BLUE].map(histograms);
+    let expected: [&[usize]; 5] = [&[3], &[3, 0, 1, 2], &[0], &[1], &[2]];
+    assert_eq!(drawn, expected);
+}
+
 #[test]
 fn a_pick_on_each_tab_reads_its_channel_at_its_instance() {
     let tabs = [
