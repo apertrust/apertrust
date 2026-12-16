@@ -465,7 +465,8 @@ enum Poison {
     Always,
     /// A render with a colour picker's reduction in its submission.
     WithReduction,
-    /// A render with a readout's count in its submission.
+    /// A render with a readout's count in its submission, the readouts' sample-only
+    /// render's among them.
     WithCount,
 }
 

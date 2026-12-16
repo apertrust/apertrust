@@ -22,17 +22,14 @@
 
 use std::time::Instant;
 
-use apertrust_operations::toneequal::{self, Filter, MASK_AT, Settings, ToneEqual, filters};
+use apertrust_operations::toneequal::{Filter, MASK_AT, Settings, ToneEqual, filters};
 use apertrust_plugin::{Operation, PlaceStats, ReadoutPlace, ReadoutValue, Value};
 
-use super::{Asked, counts, rendered};
+use super::{Asked, SIZE, counts, equalizer, modes, rendered};
 use crate::compute::read_buffer;
 use crate::gpu::GpuContext;
 use crate::pipeline::{Instance, Pipeline, Results};
 use crate::testing::gpu;
-
-/// The image: odd sides.
-const SIZE: [u32; 2] = [150, 97];
 
 /// A gradient with a bright disc, so the filters' masks differ from the per-pixel one.
 fn scene() -> Vec<[f32; 3]> {
@@ -50,33 +47,6 @@ fn scene() -> Vec<[f32; 3]> {
             [level, 0.8 * level, 0.6 * level]
         })
         .collect()
-}
-
-/// The settings: no filter, EIGF, averaged EIGF, and EIGF iterating, which reads the mask
-/// its whole-image passes keep at the image's size.
-fn modes() -> [Settings; 4] {
-    let with = |details, iterations| Settings {
-        details,
-        iterations,
-        blending: 12.0,
-        exposure_boost: 0.5,
-        ..Settings::defaults()
-    };
-    [
-        with(Filter::None, 1),
-        with(Filter::Eigf, 1),
-        with(Filter::AveragedEigf, 1),
-        with(Filter::Eigf, 2),
-    ]
-}
-
-/// The tone equalizer with `settings`.
-fn equalizer(settings: &Settings) -> Instance<'static> {
-    Instance {
-        operation: &ToneEqual,
-        params: toneequal::values(settings),
-        number: 0,
-    }
 }
 
 /// The tone equalizer's index in `pipeline`'s plan.

@@ -20,8 +20,9 @@
 //! darktable's luminance mask restated on the CPU, in f32 and darktable's order of
 //! arithmetic: the estimators of `luminance_mask.h` and `compute_luminance_mask()`, the
 //! references the kernel's whole-image passes are tested against
-//! (`crates/golden/tests/toneequal.rs`), and the cursor's read of the mask, the reference
-//! of the readout `mask_at` (`crates/engine/src/pipeline/readouts/tests/mask_at.rs`). Its
+//! (`crates/golden/tests/toneequal.rs`), and of its readouts, the mask binned for
+//! `mask_histogram` and the cursor's read of the mask for `mask_at`
+//! (`crates/engine/src/pipeline/readouts/tests/`). Its
 //! EIGF filter is `apertrust_color::eigf`, which the tone equalizer shares with Tones
 //! (decision 65); nothing renders through them.
 
