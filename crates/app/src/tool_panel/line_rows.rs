@@ -446,13 +446,13 @@ impl<'a> Page<'a> {
         reported.is_none_or(|state| state.available)
     }
 
-    /// Whether the compute `id` can run now: the photo takes edits, the tool's rule allows
-    /// it, and a reading of each of the tool's readouts has come (decision 107).
+    /// Whether the compute `id` can run now: the photo takes edits, the tool is on, its rule
+    /// allows it, and a reading of each of the tool's readouts has come (decision 107).
     pub(super) fn computes(&self, id: &str) -> bool {
         let definition = self.tool.definition();
         let read = (definition.readouts.iter())
             .all(|readout| self.readouts.reading(definition.tool.id, readout.id));
-        self.editable && self.allowed(id) && read
+        self.editable && self.state.enabled && self.allowed(id) && read
     }
 
     /// What pressing the action `id` asks: the tool's action on the values shown.
