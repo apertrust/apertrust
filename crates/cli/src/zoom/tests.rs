@@ -35,3 +35,30 @@ fn the_drags_start_is_skipped_only_for_a_tool_on_at_from() {
         );
     }
 }
+
+/// A drag that narrows the photo carries a zoom that started past Fit below it: what the
+/// view renders follows the extent, the detail's scale above Fit and none at or below it,
+/// and a drag that widens it again goes back.
+#[test]
+fn the_expected_render_follows_the_extent_across_fit() {
+    let bounds = (1600, 1600);
+    let view = View {
+        scale: ViewScale::Factor(0.35),
+        centre: [0.5, 0.5],
+    };
+    for (extent, expected) in [
+        // The fitted scale, 1600 / 6720, is below 0.35: the detail at 0.35.
+        ([6720, 4480], Some(0.35_f32)),
+        // 0.35 is still above the fitted scale, 1600 / 5000.
+        ([5000, 3333], Some(0.35_f32)),
+        // Narrowed to 3360, whose fitted scale 0.476 is past 0.35: the fitted frame.
+        ([3360, 2240], None),
+        ([6720, 4480], Some(0.35_f32)),
+    ] {
+        assert_eq!(
+            render_at(extent, bounds, &view),
+            expected.map(f64::from),
+            "{extent:?}"
+        );
+    }
+}
