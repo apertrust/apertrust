@@ -164,7 +164,8 @@ pub fn panel<T: UtilityTool>(
     head: Head,
     out: &mut Asked,
 ) {
-    let drawn = section(ui, tool, cx, head, false);
+    let resettable = tool.resettable();
+    let drawn = section(ui, tool, cx, head, resettable);
     for pressed in drawn.pressed {
         tool.pressed(pressed, cx, out);
     }

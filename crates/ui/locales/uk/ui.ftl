@@ -142,23 +142,17 @@ preset-option-unavailable = Недоступно для цього знімка
 
 ## A tool's presets
 
-presets-default = Типові налаштування
 presets-save = Зберегти як шаблон…
 presets-update = Оновити «{ $name }»
-presets-rename = Перейменувати…
-presets-delete = Видалити…
-presets-choose-first = Спершу виберіть шаблон
 presets-no-alert = Ця дія спершу питає, а показати запитання тут поки неможливо.
 presets-parked-newer = Створено новішою версією Apertrust
 presets-parked-tool = Створено для новішої версії інструмента «{ $tool }»: версія { $version }
 presets-save-title = Зберегти як шаблон
-presets-rename-title = Перейменувати шаблон
 presets-name = Назва
 presets-new-name = { $tool } { $number }
 presets-description = Опис
 presets-description-hint = Необов’язково
 presets-save-button = Зберегти
-presets-rename-button = Перейменувати
 presets-name-empty = Шаблону потрібна назва
 presets-name-taken = Інструмент «{ $tool }» уже має шаблон із такою назвою
 preset-export-for-sharing = Для поширення
@@ -1683,6 +1677,8 @@ history-style = Стиль { $style }
 history-clear-style = Прибрати { $style }
 history-applied-from = Застосовано з { $photo }
 history-styles-applied = Застосовані стилі
+# A step noted before the presets' pull-down lost Default settings, which sidecars still
+# hold; new steps no longer use it.
 history-default-settings = Типові налаштування
 history-options-compress = Стиснути історію
 history-options-truncate = Обрізати історію
@@ -1941,6 +1937,7 @@ export-reset = Скинути налаштування експорту
 export-presets = Шаблони експорту
 import-reset = Скинути налаштування імпорту
 import-presets = Шаблони імпорту
+metadata-reset = Скинути налаштування метаданих
 metadata-presets = Шаблони метаданих
 export-preset-default = Типові налаштування
 export-metadata-note = Ця версія ще не записує у файли EXIF, місце зйомки й авторські права.
@@ -2145,8 +2142,6 @@ alert-discard-button = Відкинути історію
 alert-preset-update-title = Оновити шаблон «{ $name }» поточними значеннями інструмента?
 alert-preset-update-message = Його файл буде замінено.
 alert-preset-update-button = Оновити
-alert-preset-delete-title = Видалити шаблон «{ $name }»?
-alert-preset-delete-message = Його файл буде вилучено.
 alert-preset-delete-button = Видалити
 alert-style-delete-title = Видалити стиль «{ $name }»?
 alert-style-delete-message = Його файл буде видалено. Знімки, до яких його застосовано, збережуть свої редагування.

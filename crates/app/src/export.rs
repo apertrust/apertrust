@@ -37,7 +37,7 @@
 //! applies Default settings, the presets button, and ⋯.
 //!
 //! **Its presets** (decision 106; `presets.rs`) are presets of every setting its page
-//! stores: Default settings, For sharing and Full size JPEG built in, then the person's,
+//! stores: For sharing and Full size JPEG built in, then the person's,
 //! ✓ on the one the settings match, which the Summary's Preset row names, or Custom.
 //! Choosing one sets every setting to the preset's value, or its default where the preset
 //! lacks one, but those `--conf` gives for the run ([`Export::apply`]); the app keeps them
@@ -799,14 +799,13 @@ impl UtilityTool for Export {
         Some(Export::preset_settings(self))
     }
 
-    /// Default settings, a built-in preset or the person's in `folder` applied to its
+    /// A built-in preset or the person's in `folder` applied to its
     /// settings ([`Export::apply`]), the person's presets read again, so the Summary names
     /// the one in use.
     fn apply_preset(&mut self, folder: &Path, item: &Item) -> Option<String> {
         let listed = presets::read_settings(folder, ID);
         let mut applied = None;
         match item {
-            Item::Default => self.apply(&Vec::new()),
             Item::Builtin(id) => {
                 let builtins = presets::builtins(ID).into_iter();
                 match builtins.into_iter().find(|(own, _)| own == id) {
@@ -826,7 +825,7 @@ impl UtilityTool for Export {
                 }
                 _ => tracing::warn!(target: "settings", "export's preset {name} cannot be applied"),
             },
-            Item::Save | Item::Update(_) | Item::Rename(_) | Item::Delete(_) => {}
+            Item::Save | Item::Update(_) => {}
         }
         self.set_presets(listed);
         applied
@@ -837,8 +836,8 @@ impl UtilityTool for Export {
         self.set_presets(presets::read_settings(folder, ID));
     }
 
-    /// Its presets' pull-down ([`presets::pull_down`]): Default settings, then For sharing
-    /// and Full size JPEG, then the person's presets, the folder read as it opens, ✓ on each
+    /// Its presets' pull-down ([`presets::pull_down`]): For sharing and Full size JPEG,
+    /// then the person's presets, the folder read as it opens, ✓ on each
     /// whose settings these are.
     fn presets(&self, menu: &Menu) -> Option<crate::tool_panel::utility::Presets> {
         let (menu, values, given) = (menu.clone(), self.values.clone(), self.given.clone());
@@ -863,8 +862,7 @@ impl UtilityTool for Export {
                     name: preset.name,
                 })
                 .collect();
-            let at_defaults = holds(&Values::default());
-            presets::pull_down(at_defaults, [builtins, own], &menu, words)
+            presets::pull_down([builtins, own], &menu, words)
         }))
     }
 

@@ -104,7 +104,7 @@ British English the source, American English, Ukrainian and Polish (`tool-colour
 
 The header's tooltip says each tonal range is picked out by its zone, with no "mask".
 
-**Presets,** built in, in the header's presets after Default settings: Standard colour, Natural colour, Vibrant colour and Legacy colour, darktable's basic colorfulness standard, natural skin, vibrant colors and legacy.
+**Presets,** built in, first in the header's presets: Standard colour, Natural colour, Vibrant colour and Legacy colour, darktable's basic colorfulness standard, natural skin, vibrant colors and legacy.
 
 ### Steps
 

@@ -134,7 +134,7 @@ A card is a mounted volume with a `DCIM` folder at its top.
 
 ### Presets
 
-The Import tool's presets (20c), from its header's presets button as every tool's, hold every setting of the tool and never the source or the checks; kept as `.appreset` files in `presets/import/` ([0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)). Default settings first; then two built in, **Original names** (Keep original file name on) and **By capture date** (Subfolder's One for each day taken and the file name `$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(SEQUENCE).$(FILE_EXTENSION)`), the rest of each at darktable's defaults; then the person's own. darktable ships none. Default settings are darktable's own patterns but for Subfolder, empty, whose One for each import gives darktable's in one click, so no preset repeats them.
+The Import tool's presets (20c), from its header's presets button as every tool's, hold every setting of the tool and never the source or the checks; kept as `.appreset` files in `presets/import/` ([0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)). Two built in, **Original names** (Keep original file name on) and **By capture date** (Subfolder's One for each day taken and the file name `$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(SEQUENCE).$(FILE_EXTENSION)`), the rest of each at darktable's defaults; then the person's own. darktable ships none. The default settings, which ↺ gives, are darktable's own patterns but for Subfolder, empty, whose One for each import gives darktable's in one click, so no preset repeats them.
 
 ### Deliberate differences from darktable
 

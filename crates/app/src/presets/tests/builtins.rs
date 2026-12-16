@@ -424,11 +424,10 @@ fn vignetting_items(folder: &Path, state: &ToolState) -> Vec<(Option<Item>, Stri
         .collect()
 }
 
-/// A processing tool's built-in presets come after Default settings and before the
-/// person's, chosen by their ids; Rename… and Delete… act on the person's alone, and a
-/// built-in's name is taken for a new preset.
+/// A processing tool's built-in presets come first and before the person's, chosen by
+/// their ids, and a built-in's name is taken for a new preset.
 #[test]
-fn a_tool_s_built_in_presets_come_between_default_settings_and_the_person_s() {
+fn a_tool_s_built_in_presets_come_before_the_person_s() {
     use apertrust_tools::processing::vignetting::Vignetting;
     let folder = scratch("builtins");
     let mut soft = state_of(&Vignetting);
@@ -437,19 +436,9 @@ fn a_tool_s_built_in_presets_come_between_default_settings_and_the_person_s() {
     let items = vignetting_items(&folder, &soft);
     let builtin = Some(Item::Builtin("lomo".to_owned()));
     let soft_item = Some(Item::Apply("Soft".to_owned()));
-    let order: Vec<&Option<Item>> = items.iter().take(3).map(|(item, _)| item).collect();
-    assert_eq!(order, [&Some(Item::Default), &builtin, &soft_item]);
-    assert_eq!(items[1].1, "Lomo");
-    assert!(
-        items
-            .iter()
-            .any(|(item, _)| *item == Some(Item::Rename("Soft".into())))
-    );
-    assert!(
-        !items
-            .iter()
-            .any(|(item, _)| *item == Some(Item::Rename("Lomo".into())))
-    );
+    let order: Vec<&Option<Item>> = items.iter().take(2).map(|(item, _)| item).collect();
+    assert_eq!(order, [&builtin, &soft_item]);
+    assert_eq!(items[0].1, "Lomo");
     let words = Translator::new(Locale::EnGb);
     assert!(taken(&folder, &Vignetting, &words).contains(&"Lomo".to_owned()));
     let _ = fs::remove_dir_all(&folder);

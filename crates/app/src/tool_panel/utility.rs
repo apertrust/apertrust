@@ -105,6 +105,12 @@ pub trait UtilityTool {
     /// Its header's ↺, where its declaration's `reset` is its own (`Reset::Own`).
     fn reset(&mut self, _cx: &mut Context<'_>) {}
 
+    /// Whether its own ↺ can change anything now, which [`panel()`] draws it disabled
+    /// without: a utility that draws its own section, as Export does, decides it itself.
+    fn resettable(&self) -> bool {
+        false
+    }
+
     /// Its presets' pull-down, where its declaration has presets and the app a folder for
     /// them, `menu`'s (decision 106): what builds its entries, in the words given, as it
     /// opens, so its folder is read then and not every frame. None leaves the button drawn
@@ -120,15 +126,15 @@ pub trait UtilityTool {
         None
     }
 
-    /// Default settings, a built-in preset or the person's in `folder`, `item`, applied to
-    /// its settings with no history step: a utility edits no photo (decision 106). Returns
-    /// the name of the person's preset applied, which Update, Rename… and Delete… then act
-    /// on; one that cannot be applied changes nothing.
+    /// A built-in preset or the person's in `folder`, `item`, applied to its settings with
+    /// no history step: a utility edits no photo (decision 106). Returns the name of the
+    /// person's preset applied, which Update then acts on; one that cannot be applied
+    /// changes nothing.
     fn apply_preset(&mut self, _folder: &Path, _item: &presets::Item) -> Option<String> {
         None
     }
 
-    /// Its presets in `folder` written, renamed or deleted: read again where it shows them,
+    /// Its presets in `folder` written: read again where it shows them,
     /// as Export's Summary names the one in use.
     fn presets_written(&mut self, _folder: &Path) {}
 

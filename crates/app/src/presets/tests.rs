@@ -16,6 +16,7 @@
 
 use std::fs;
 
+use apertrust_base::folders::Folders;
 use apertrust_engine::session::{ControlValue, Mark};
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_ui::testing::harness;
@@ -144,53 +145,56 @@ fn opened(harness: &mut Harness<'_, Panel>) {
     harness.run();
 }
 
-/// With no files, the pull-down holds Default settings and Exposure's built-in preset.
+/// With no files, the pull-down holds Exposure's built-in preset and Save as Preset…, and
+/// no Default settings: the header's ↺ is the way back to the defaults.
 #[test]
-fn the_button_opens_default_settings_and_the_built_ins_with_no_files() {
+fn the_button_opens_the_built_ins_and_save_with_no_files() {
     let folder = scratch("none");
     let mut harness = panel(Builtin::Dark, &folder, untouched());
     opened(&mut harness);
-    let default = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Default settings");
-    assert_eq!(default.accesskit_node().toggled(), Some(Toggled::True));
+    assert!(harness.query_by_label("Default settings").is_none());
     let builtin = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Magic Lantern defaults");
     assert_eq!(builtin.accesskit_node().toggled(), Some(Toggled::False));
     harness.get_by_role_and_label(Role::MenuItem, "Save as Preset…");
+    // The pull-down applies and saves: renaming and deleting are Settings › Presets', planned.
     for words in ["Rename…", "Delete…"] {
-        let item = harness.get_by_role_and_label(Role::MenuItem, words);
-        assert!(item.accesskit_node().is_disabled(), "{words}");
+        assert!(harness.query_by_label(words).is_none(), "{words}");
     }
     assert!(harness.query_by_label_contains("Update").is_none());
     // A menu button, expanded while its pull-down is open.
     let button = harness.get_by_role_and_label(Role::Button, "Exposure presets");
     assert_eq!(button.accesskit_node().data().is_expanded(), Some(true));
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "Default settings")
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Magic Lantern defaults")
         .click();
     harness.run();
     assert_eq!(
         harness.state().changes,
         [Change::Preset {
             tool: "exposure",
-            item: Item::Default
+            item: Item::Builtin("magic-lantern-defaults".to_owned())
         }]
     );
     let _ = fs::remove_dir_all(&folder);
 }
 
 /// With no user data folder there is no menu, so the button is drawn disabled; the preset
-/// chosen last is each tool's own, and forgotten as it is deleted.
+/// chosen last is each tool's own.
 #[test]
 fn the_preset_chosen_last_is_each_tool_s() {
-    let mut presets = Presets::default();
-    assert_eq!(presets.menu("exposure", true), None);
+    assert_eq!(Presets::default().menu("exposure", true), None);
+    let folder = scratch("chosen");
+    let mut presets = Presets::new(Some(Folders::android(folder.clone(), None)));
+    let chosen = |presets: &Presets, tool: &str| presets.menu(tool, true).unwrap().chosen;
+    assert_eq!(chosen(&presets, "exposure"), None);
     presets.choose("exposure", "Bright");
     presets.choose("white_balance", "Tungsten");
-    assert_eq!(presets.chosen("exposure"), Some("Bright"));
-    presets.forget("exposure", "Other");
-    assert_eq!(presets.chosen("exposure"), Some("Bright"));
-    presets.forget("exposure", "Bright");
-    assert_eq!(presets.chosen("exposure"), None);
-    assert_eq!(presets.chosen("white_balance"), Some("Tungsten"));
+    assert_eq!(chosen(&presets, "exposure").as_deref(), Some("Bright"));
+    assert_eq!(
+        chosen(&presets, "white_balance").as_deref(),
+        Some("Tungsten")
+    );
+    let _ = fs::remove_dir_all(&folder);
 }
 
 #[test]
@@ -198,7 +202,7 @@ fn save_as_preset_writes_the_tool_s_values() {
     let folder = scratch("save");
     let words = Translator::new(Locale::EnGb);
     let taken = taken(&folder, &Exposure, &words);
-    assert_eq!(taken, ["Magic Lantern defaults", "Default settings"]);
+    assert_eq!(taken, ["Magic Lantern defaults"]);
     let name = free_name("Exposure", 1, &taken, &words);
     assert_eq!(name, "Exposure 1");
     let dialog = NameDialog::save("exposure", "Exposure".to_owned(), taken, name);
@@ -246,7 +250,7 @@ fn save_as_preset_writes_the_tool_s_values() {
 
 #[test]
 fn a_name_taken_or_empty_disables_save_and_says_why() {
-    let taken = vec!["Bright".to_owned(), "Default settings".to_owned()];
+    let taken = vec!["Bright".to_owned()];
     let dialog = NameDialog::save(
         "exposure",
         "Exposure".to_owned(),
@@ -283,7 +287,6 @@ fn a_preset_is_checked_until_a_slider_moves_and_update_shows() {
     let held = items(&folder, &exposed(1.2), Some("Bright"));
     assert_eq!(checked(&held, "Bright"), Some(true));
     assert_eq!(checked(&held, "Dim"), Some(false));
-    assert_eq!(checked(&held, "Default settings"), Some(false));
     assert!(held.iter().all(|item| !item.0.starts_with("Update")));
     // A slider moved: no ✓, and Update for the preset chosen last.
     let moved = items(&folder, &exposed(0.5), Some("Bright"));
@@ -292,14 +295,11 @@ fn a_preset_is_checked_until_a_slider_moves_and_update_shows() {
     assert_eq!(
         words,
         [
-            "Default settings",
             "Magic Lantern defaults",
             "Bright",
             "Dim",
             "Save as Preset…",
-            "Update “Bright”",
-            "Rename…",
-            "Delete…"
+            "Update “Bright”"
         ]
     );
     // Released, the mark gone, it matches no more either.
@@ -309,25 +309,6 @@ fn a_preset_is_checked_until_a_slider_moves_and_update_shows() {
     }
     let released = items(&folder, &released, None);
     assert_eq!(checked(&released, "Bright"), Some(false));
-    let _ = fs::remove_dir_all(&folder);
-}
-
-#[test]
-fn rename_and_delete_change_the_folder() {
-    let folder = scratch("rename");
-    saved(&folder, "Bright", &exposed(1.2));
-    let path = rename(&folder, &Exposure, "Bright", "Brighter").unwrap();
-    assert_eq!(path, folder.join("Brighter.appreset"));
-    let names: Vec<String> = read(&folder, &Exposure)
-        .into_iter()
-        .map(|p| p.name)
-        .collect();
-    assert_eq!(names, ["Brighter"]);
-    delete(&folder, &Exposure, "Brighter").unwrap();
-    assert!(read(&folder, &Exposure).is_empty());
-    assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
-    // One that has gone is not found.
-    assert!(delete(&folder, &Exposure, "Brighter").is_err());
     let _ = fs::remove_dir_all(&folder);
 }
 
@@ -455,16 +436,36 @@ fn a_switched_tool_s_preset_matches_only_while_it_is_on() {
 #[test]
 fn an_item_s_id_reads_back() {
     for item in [
-        Item::Default,
+        Item::Builtin("lomo".to_owned()),
         Item::Apply("Bright: interiors".to_owned()),
         Item::Save,
         Item::Update("a".to_owned()),
-        Item::Rename("b".to_owned()),
-        Item::Delete("c".to_owned()),
     ] {
         assert_eq!(Item::of(&item.id()), Some(item));
     }
     assert_eq!(Item::of("reset"), None);
+    // Default settings, Rename… and Delete… are no items: the header's ↺ resets, and
+    // Settings › Presets, planned, renames and deletes.
+    for gone in ["preset-default", "preset-rename:a", "preset-delete:a"] {
+        assert_eq!(Item::of(gone), None, "{gone}");
+    }
+}
+
+/// A tool with no built-in presets and no files of the person's has Save as Preset… alone
+/// in its pull-down, with no line before it.
+#[test]
+fn with_no_built_ins_and_no_files_the_pull_down_opens_with_save_as_preset() {
+    let words = Translator::new(Locale::EnGb);
+    let menu = Menu {
+        folder: scratch("empty"),
+        chosen: None,
+        alerts: true,
+    };
+    let entries = pull_down([Vec::new(), Vec::new()], &menu, &words);
+    match entries.as_slice() {
+        [MenuEntry::Item(item)] => assert_eq!(Item::of(&item.id), Some(Item::Save)),
+        other => panic!("Save as Preset… alone, got {other:?}"),
+    }
 }
 
 /// Through a real session: a preset applied is one step, noted with its name, and Undo

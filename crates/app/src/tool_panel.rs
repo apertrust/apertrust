@@ -245,8 +245,8 @@ pub enum Change {
         tool: &'static str,
         view: Option<&'static str>,
     },
-    /// An item of the tool's presets chosen (decision 106): a preset or Default settings
-    /// applied, or one of the items that manage them.
+    /// An item of the tool's presets chosen (decision 106): a preset applied, or
+    /// one of the items that save them.
     Preset {
         tool: &'static str,
         item: crate::presets::Item,

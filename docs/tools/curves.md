@@ -78,7 +78,7 @@ An options group (decision 100), closed and last under the pickers on every tab,
 
 ### Presets
 
-darktable's ten (`init_presets`), built in after Default settings in the header's presets pull-down (decision 106; `docs/ports/rgbcurve.md`, Presets): contrast compression; linear (gamma 1.0); contrast medium and high, linear and gamma 2.2; non-contrast curves gamma 2.0, gamma 0.5, logarithm base 2 and exponential base 2. Each is darktable's one linked instance preserving colours by luminance, with middle grey compensated, so it is the Luma tab's: its curve, Curve shape and Middle grey in the centre, and preserve colours, read by the tool's own `unbind`. A preset sets the whole tool, as every preset does (decision 106), so the RGB, Red, Green and Blue tabs go straight, at their defaults.
+darktable's ten (`init_presets`), built in at the top of the header's presets pull-down (decision 106; `docs/ports/rgbcurve.md`, Presets): contrast compression; linear (gamma 1.0); contrast medium and high, linear and gamma 2.2; non-contrast curves gamma 2.0, gamma 0.5, logarithm base 2 and exponential base 2. Each is darktable's one linked instance preserving colours by luminance, with middle grey compensated, so it is the Luma tab's: its curve, Curve shape and Middle grey in the centre, and preserve colours, read by the tool's own `unbind`. A preset sets the whole tool, as every preset does (decision 106), so the RGB, Red, Green and Blue tabs go straight, at their defaults.
 
 ## Controls
 

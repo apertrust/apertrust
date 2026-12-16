@@ -56,7 +56,7 @@ Import… chooses photos on a card or in a folder that is not open, and holds se
 ### Presets: the Import tool's
 
 - **The Import tool's presets hold the settings the tool owns:** never the source (Source's place and folder) or the checks, nor the sheet's own settings, Keep open, the column's width and the grid's zoom. They come from its header's presets button, as every tool's, with the presets API every tool shares.
-- **Its list:** Default settings first, built in, setting the tool to darktable's defaults; then the built-in presets ([0085](0085-import-in-folder-mode.md)); then the person's, a ✓ on the one matching; then Save as Preset…, Update, Rename… and Delete…, darktable's "delete preset?" and "update preset?" as alerts. Pointing at a preset shows its settings in the tool, with a banner under its header, and the footer's summary follows, until the pointer leaves the list; ↑ and ↓ preview, Return or Space chooses.
+- **Its list:** the built-in presets ([0085](0085-import-in-folder-mode.md)); then the person's, a ✓ on the one matching; then Save as Preset… and Update, darktable's "update preset?" as an alert; ↺ sets the tool to darktable's defaults, and Settings › Presets (planned) renames and deletes. Pointing at a preset shows its settings in the tool, with a banner under its header, and the footer's summary follows, until the pointer leaves the list; ↑ and ↓ preview, Return or Space chooses.
 - **Until presets are built,** the presets button is drawn disabled, its tooltip saying presets come in a later version.
 
 ### The footer

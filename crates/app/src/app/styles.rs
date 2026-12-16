@@ -99,8 +99,8 @@ impl App {
                 let Some(style) = self.listed_style(&file) else {
                     return;
                 };
-                let request = alerts::delete_request(ctx, &style.name, "style");
-                let purpose = alerts::Purpose::DeletePreset;
+                let request = alerts::delete_request(ctx, &style.name);
+                let purpose = alerts::Purpose::DeleteStyle;
                 let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
                 if asked == dialog_host::Ask::Shown {
                     self.preset_asked = Some(presets::Confirming::Style { file });

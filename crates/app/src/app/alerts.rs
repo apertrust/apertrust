@@ -68,8 +68,8 @@ impl App {
                 self.discard_step(step, ctx);
             }
             alerts::Then::Leave => self.quit_again = true,
-            alerts::Then::UpdatePreset => self.preset_confirmed(true, ctx),
-            alerts::Then::DeletePreset => self.preset_confirmed(false, ctx),
+            alerts::Then::UpdatePreset => self.preset_confirmed(),
+            alerts::Then::DeleteStyle => self.style_confirmed(ctx),
             alerts::Then::ClearMetadata => {
                 if let Some(command) = self.metadata.cleared(true) {
                     let sent = command.clone();

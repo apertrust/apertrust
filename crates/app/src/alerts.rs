@@ -34,9 +34,10 @@
 //! - **Already running** ([`Purpose::Running`]): a second start on the user data folder
 //!   with flags for one run is refused (decision 89), and the instance's window, brought
 //!   forward, says to quit it first.
-//! - **Update and Delete a tool's preset** ([`Purpose::UpdatePreset`],
-//!   [`Purpose::DeletePreset`]): darktable's "update preset?" and "delete preset?"
+//! - **Update a tool's preset** ([`Purpose::UpdatePreset`]): darktable's "update preset?"
 //!   (decision 106; `presets.rs`).
+//! - **Delete a style** ([`Purpose::DeleteStyle`]): the Styles tool's Delete Style… asks
+//!   first (decision 106).
 //! - **Clear Metadata Fields** ([`Purpose::ClearMetadata`]): the Metadata tool's ⋯ asks
 //!   before it clears the fields of the photos described, with their count (decision 110).
 //! - **Open the Apertrust Guide?** ([`Purpose::Help`]): Help asks before it first opens
@@ -80,8 +81,8 @@ pub enum Purpose {
     Running,
     /// A tool's preset is to be updated with its values now: yes writes it.
     UpdatePreset,
-    /// A tool's preset is to be deleted: yes removes its file.
-    DeletePreset,
+    /// A style is to be deleted: yes removes its file.
+    DeleteStyle,
     /// The Metadata tool's fields are to be cleared: yes clears them.
     ClearMetadata,
     /// Help is to open the Apertrust Guide at an address not agreed to yet: yes opens it
@@ -319,20 +320,13 @@ pub fn update_preset_request(ctx: &egui::Context, name: &str) -> Request {
         .button(tr(ctx, "alert-cancel"), Role::Cancel)
 }
 
-/// darktable's "delete preset?": "Delete the preset "…"?", with Delete, which
-/// destroys and has no key, and Cancel, the default.
-pub fn delete_preset_request(ctx: &egui::Context, name: &str) -> Request {
-    delete_request(ctx, name, "preset")
-}
-
-/// "Delete the `kind` "…"?", a preset's or a style's (`alert-<kind>-delete-title` and its
-/// message), named `name`: Delete, destructive, and Cancel, the default.
-pub fn delete_request(ctx: &egui::Context, name: &str, kind: &str) -> Request {
+/// "Delete the style "…"?", as the Styles tool's Delete Style… asks it of the style
+/// `name`: Delete, destructive, and Cancel, the default.
+pub fn delete_request(ctx: &egui::Context, name: &str) -> Request {
     let mut args = Args::new();
     args.set("name", name);
-    let title = format!("alert-{kind}-delete-title");
-    let title = translator(ctx).text_with(&title, Some(&args));
-    Request::new(title, tr(ctx, &format!("alert-{kind}-delete-message")))
+    let title = translator(ctx).text_with("alert-style-delete-title", Some(&args));
+    Request::new(title, tr(ctx, "alert-style-delete-message"))
         .button(tr(ctx, "alert-preset-delete-button"), Role::Destructive)
         .button(tr(ctx, "alert-cancel"), Role::Cancel)
         .default_button(1)
@@ -502,8 +496,8 @@ pub enum Then {
     Leave,
     /// Write the tool's values now over the preset asked about.
     UpdatePreset,
-    /// Remove the preset asked about.
-    DeletePreset,
+    /// Remove the style asked about.
+    DeleteStyle,
     /// Clear the Metadata tool's fields asked about.
     ClearMetadata,
     /// Open the Apertrust Guide's page asked about, and keep its address.
@@ -539,13 +533,13 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
         Purpose::Save => Then::Nothing,
         Purpose::Discard if confirmed => Then::Discard,
         Purpose::UpdatePreset if confirmed => Then::UpdatePreset,
-        Purpose::DeletePreset if confirmed => Then::DeletePreset,
+        Purpose::DeleteStyle if confirmed => Then::DeleteStyle,
         Purpose::ClearMetadata if confirmed => Then::ClearMetadata,
         Purpose::Help if confirmed => Then::Help,
         Purpose::Samples if confirmed => Then::Samples,
         Purpose::Discard
         | Purpose::UpdatePreset
-        | Purpose::DeletePreset
+        | Purpose::DeleteStyle
         | Purpose::ClearMetadata
         | Purpose::Help
         | Purpose::Samples => Then::Nothing,

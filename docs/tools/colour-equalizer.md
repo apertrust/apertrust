@@ -86,7 +86,7 @@ The promises, the tooltips, give the effect first, then darktable's word in brac
 
 **White point's picker** (`white_point`) is darktable's, an area: the area's brightest luminance in EV, darktable's `log2f` of its maximum's Y (`color_picker_apply`). It is in the definition, as darktable's page has it; the renderer draws its quad once what it runs is built (decision 79, [pickers.md](../pickers.md)).
 
-**Presets:** darktable's four, Bleach bypass, Kodachrome 64 like, Kodak Portra 400 like and Teal & orange, all with the guided filter, built in after Default settings in the header's presets (decision 106; `docs/ports/colorequal.md`, Presets).
+**Presets:** darktable's four, Bleach bypass, Kodachrome 64 like, Kodak Portra 400 like and Teal & orange, all with the guided filter, built in first in the header's presets (decision 106; `docs/ports/colorequal.md`, Presets).
 
 ### Sliders against darktable
 

@@ -391,7 +391,7 @@ pub enum Output {
     Log(log_window::Asked),
     /// Key presses a dialog's window left alone, for the app's keymap to read, as Quit's.
     Keys(Unread),
-    /// What Save as Preset… or Rename… asked as its button was pressed.
+    /// What Save as Preset… asked as its button was pressed.
     Preset(crate::presets::Asked),
     /// What Create a Style… asked as Create was pressed.
     Style(crate::styles::Asked),

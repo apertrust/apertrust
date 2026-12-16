@@ -83,7 +83,7 @@ The design is drawn on the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn3
 
 **The header's presets button, as every tool's** ([0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)). A Metadata preset stores the tool's view settings, which groups and rows are shown and which groups are open (`metadata.shown`, `metadata.hidden` and `metadata.open`, as `setting:` values in an `.appreset`), and never holds a field's value or writes a photo.
 
-- **The pull-down:** Default settings, the rows shown at first with Basic, Exposure and Content open; the built-ins, Essentials (a short set for culling), Everything and IPTC for agencies, each a file in `data/presets/metadata/`; then the person's own.
+- **The pull-down:** the built-ins, Essentials (a short set for culling), Everything and IPTC for agencies, each a file in `data/presets/metadata/`; then the person's own. The header's ↺, the tool's own, puts the default view back, the rows shown at first with Basic, Exposure and Content open; it never touches a field.
 - **＋, Rows Shown,** lists the groups, each with its rows checked where shown, as Filters' ＋ lists its groups ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)). A row hidden keeps its value and stays in exported files, Notes aside. The groups set the order; rows are not reordered.
 - **Field-value presets** (a Creative Commons licence in Rights, Creator's contact details) come later.
 
@@ -98,7 +98,7 @@ The design is drawn on the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn3
 ### Interaction
 
 - **No Apply.** Return, Tab or the focus leaving commits a field; Esc puts back that one field as it was when editing began. A field captures the photos it edits as editing begins, so a selection changing mid-edit commits to those. Line breaks only in Description and Notes (Shift+Return or Ctrl+Return); spaces trimmed at both ends, as darktable's (`src/common/metadata.c:402-417`).
-- **No right-click.** A read-only row takes the focus; Ctrl+C or Edit › Copy copies its value. ⋯ holds Copy Information (every row shown), Copy Coordinates, and Clear Metadata Fields on N Photos…, darktable's metadata editor reset, asking first with the count, one batch; the header has no ↺.
+- **No right-click.** A read-only row takes the focus; Ctrl+C or Edit › Copy copies its value. ⋯ holds Copy Information (every row shown), Copy Coordinates, and Clear Metadata Fields on N Photos…, darktable's metadata editor reset, asking first with the count, one batch; the header's ↺ resets the view alone, never a field.
 - **No text in the panel.** Reasons and sources are in tooltips. Problems are warning buttons: a failed write on its field, with the reason and Try Again; view-only photos among the selected on Content's title row, with Select Only Editable Photos.
 - **Basic's Folder row** ends with Show in Finder (Show in Explorer, Show in Files), the photo's file selected in the platform's file manager, or the folder several photos share; darktable's jump to the film roll (`src/libs/metadata_view.c:1156-1161`, Ctrl+J) stays with Collections' Open This Folder.
 

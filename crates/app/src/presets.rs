@@ -19,26 +19,26 @@
 //!
 //! - **The folder** is `<user data>/presets/<tool>/`, read through
 //!   `apertrust_library::presets` as the pull-down opens ([`read`]), never watched.
-//! - **The items** ([`entries`]): Default settings, then the presets built in, darktable's
-//!   ([`tool_builtins`]), then the person's presets by name in the file browser's order, ✓
-//!   before each whose values the tool holds now ([`matches()`]), a parked file disabled
-//!   with why as its tooltip, then Save as Preset…, Update "…" while the values differ from
-//!   the preset last applied or saved on the tool this run, Rename… and Delete…, which act
-//!   on that preset.
+//! - **The items** ([`entries`]): the presets built in, darktable's ([`tool_builtins`]),
+//!   then the person's presets by name in the file browser's order, ✓ before each whose
+//!   values the tool holds now ([`matches()`]), a parked file disabled with why as its
+//!   tooltip, then Save as Preset… and Update "…" while the values differ from the preset
+//!   last applied or saved on the tool this run. The pull-down applies and saves; the
+//!   header's ↺ resets.
 //! - **Groups** (`groups`): a preset named `Group | Name`, split at the last ` | `, is in a
 //!   group, shown under the group's heading with its own name alone; in each of the two
 //!   blocks the presets in no group come first, then the groups in the order their first
 //!   preset comes.
 //! - **Choosing** a preset is one history step, `Step { source: You }` noted with its name,
 //!   holding `SetTool` ([`apply`]), a built-in one with every control of the tool
-//!   ([`builtin`]); Default settings the same holding `ResetTool` ([`default_settings`]).
-//! - **Save as Preset…** and **Rename…** ask for a name in a dialog of the host's
-//!   ([`NameDialog`]), a sheet on the Mac; **Update** and **Delete** ask first with the
-//!   system's alert (`alerts.rs`), and rest where the platform shows none.
+//!   ([`builtin`]).
+//! - **Save as Preset…** asks for a name in a dialog of the host's ([`NameDialog`]), a
+//!   sheet on the Mac; **Update** asks first with the system's alert (`alerts.rs`), and
+//!   rests where the platform shows none.
 //! - **A utility's presets,** Export's, are the same pull-down ([`pull_down`]), dialogs
 //!   and alerts over the settings its page stores ([`Settings`]): its built-in presets
-//!   after Default settings ([`builtins`]), then the person's ([`read_settings`]), each
-//!   applied through the settings store with no history step (`export.rs`).
+//!   ([`builtins`]), then the person's ([`read_settings`]), each applied through the
+//!   settings store with no history step (`export.rs`).
 
 mod groups;
 
@@ -62,11 +62,9 @@ use crate::dialog_host::{Asks, Dialog, Form, Keys, Look, Output, platform};
 
 /// The message id of a preset's history note, its name as `name`.
 pub const NOTE: &str = "history-preset";
-/// The message id of Default settings' history note.
-pub const DEFAULT_NOTE: &str = "history-default-settings";
 
 /// Where the tools' presets live, and the one each tool last had applied or saved this
-/// run, which Update, Rename… and Delete… act on.
+/// run, which Update acts on.
 #[derive(Debug, Default)]
 pub struct Presets {
     folders: Option<Folders>,
@@ -95,7 +93,7 @@ impl Presets {
     }
 
     /// What `tool`'s header needs to build its pull-down, where the app has a user data
-    /// folder; `alerts` whether the platform can ask before Update and Delete.
+    /// folder; `alerts` whether the platform can ask before Update.
     pub fn menu(&self, tool: &str, alerts: bool) -> Option<Menu> {
         Some(Menu {
             folder: self.folder(tool)?,
@@ -104,21 +102,9 @@ impl Presets {
         })
     }
 
-    /// The preset last applied or saved on `tool` this run.
-    pub fn chosen(&self, tool: &str) -> Option<&str> {
-        self.chosen.get(tool).map(String::as_str)
-    }
-
     /// `name` is now `tool`'s preset applied or saved last.
     pub fn choose(&mut self, tool: &str, name: &str) {
         self.chosen.insert(tool.to_owned(), name.to_owned());
-    }
-
-    /// `tool`'s preset `name` is gone: Update, Rename… and Delete… act on none.
-    pub fn forget(&mut self, tool: &str, name: &str) {
-        if self.chosen(tool) == Some(name) {
-            self.chosen.remove(tool);
-        }
     }
 }
 
@@ -129,7 +115,7 @@ pub struct Menu {
     pub folder: PathBuf,
     /// The preset last applied or saved on the tool this run.
     pub chosen: Option<String>,
-    /// Whether the platform asks before Update and Delete: they rest where it cannot.
+    /// Whether the platform asks before Update: it rests where it cannot.
     pub alerts: bool,
 }
 
@@ -259,8 +245,6 @@ pub fn current(definition: &ProcessingDefinition, state: &ToolState) -> ToolValu
 /// An item of the pull-down, by what it does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Item {
-    /// Default settings: `ResetTool`.
-    Default,
     /// The preset built in with this id applied.
     Builtin(String),
     /// The preset of this name applied.
@@ -269,23 +253,16 @@ pub enum Item {
     Save,
     /// Update "…": the alert, then the file written with the tool's values now.
     Update(String),
-    /// Rename…: the name dialog.
-    Rename(String),
-    /// Delete…: the alert, then the file removed.
-    Delete(String),
 }
 
 impl Item {
     /// Its id in the pull-down.
     pub fn id(&self) -> String {
         match self {
-            Item::Default => "preset-default".to_owned(),
             Item::Builtin(id) => format!("preset-builtin:{id}"),
             Item::Apply(name) => format!("preset-apply:{name}"),
             Item::Save => "preset-save".to_owned(),
             Item::Update(name) => format!("preset-update:{name}"),
-            Item::Rename(name) => format!("preset-rename:{name}"),
-            Item::Delete(name) => format!("preset-delete:{name}"),
         }
     }
 
@@ -293,28 +270,24 @@ impl Item {
     pub fn of(id: &str) -> Option<Item> {
         let named = |prefix: &str| id.strip_prefix(prefix).map(str::to_owned);
         match id {
-            "preset-default" => Some(Item::Default),
             "preset-save" => Some(Item::Save),
             _ => (named("preset-builtin:").map(Item::Builtin))
                 .or_else(|| named("preset-apply:").map(Item::Apply))
-                .or_else(|| named("preset-update:").map(Item::Update))
-                .or_else(|| named("preset-rename:").map(Item::Rename))
-                .or_else(|| named("preset-delete:").map(Item::Delete)),
+                .or_else(|| named("preset-update:").map(Item::Update)),
         }
     }
 
-    /// Whether choosing it applies values: Default settings, a built-in preset or the
-    /// person's. A processing tool's then change the photo's edit; Export's change its
+    /// Whether choosing it applies values: a built-in preset or the person's. A processing tool's then change the photo's edit; Export's change its
     /// settings alone.
     pub fn edits(&self) -> bool {
-        matches!(self, Item::Default | Item::Builtin(_) | Item::Apply(_))
+        matches!(self, Item::Builtin(_) | Item::Apply(_))
     }
 }
 
 /// The pull-down of `tool`'s presets, `builtins` ([`tool_builtins`]) and `listed`
-/// ([`read`]), with the values `state` holds now, in `words` ([`pull_down`]): Default
-/// settings, ✓ while the tool is at its defaults, then each built-in preset and each of the
-/// person's, ✓ while the tool holds its values, a parked one disabled with why.
+/// ([`read`]), with the values `state` holds now, in `words` ([`pull_down`]): each built-in
+/// preset and each of the person's, ✓ while the tool holds its values, a parked one
+/// disabled with why.
 pub fn entries(
     tool: &dyn ProcessingTool,
     state: &ToolState,
@@ -325,7 +298,6 @@ pub fn entries(
     let definition = tool.definition();
     let id = definition.tool.id;
     let title = words.text(&messages::title(id));
-    let at_defaults = matches(definition, state, &ToolValues::new());
     let holds = |values: &ToolValues| {
         let applied = laid_on(definition, Some(state), values.clone());
         matches(definition, state, &applied)
@@ -347,7 +319,7 @@ pub fn entries(
             },
         })
         .collect();
-    pull_down(at_defaults, [builtins, lines], menu, words)
+    pull_down([builtins, lines], menu, words)
 }
 
 /// One preset as the pull-down lists it: its item, its name, and whether the values now
@@ -359,26 +331,17 @@ pub struct Line {
     pub checked: Result<bool, String>,
 }
 
-/// The pull-down of a tool's presets in `words`, every tool's: Default settings, ✓ while
-/// `at_defaults`; then the built-in presets and the person's, `lines`, each block after a
-/// line: the presets in no group, then each group under a heading, its presets indented
-/// under it with their own names alone (`groups`), ✓ on one that matches, a parked one
-/// disabled with why; a line, then Save as
-/// Preset…, Update "…" while the values differ from the chosen preset's, Rename… and
-/// Delete…, the last three on the person's preset `menu.chosen`, disabled with "Choose a
-/// preset first" while there is none, and Update and Delete while the platform cannot ask
-/// first.
-pub fn pull_down(
-    at_defaults: bool,
-    lines: [Vec<Line>; 2],
-    menu: &Menu,
-    words: &Translator,
-) -> Vec<MenuEntry> {
-    let mut entries = vec![MenuEntry::Item(
-        MenuItem::new(Item::Default.id(), words.text("presets-default")).checked(at_defaults),
-    )];
+/// The pull-down of a tool's presets in `words`, every tool's: the built-in presets and the
+/// person's, `lines`, each block apart from the one before by a line: the presets in no
+/// group, then each group under a heading, its presets indented under it with their own
+/// names alone (`groups`), ✓ on one that matches, a parked one disabled with why; a line
+/// before Save as Preset…, then Update "…" while the values differ from the person's preset
+/// `menu.chosen`, disabled while the platform cannot ask first. It opens with no line, and
+/// holds only Save as Preset… where there is no preset to list.
+pub fn pull_down(lines: [Vec<Line>; 2], menu: &Menu, words: &Translator) -> Vec<MenuEntry> {
+    let mut entries = Vec::new();
     for block in &lines {
-        if !block.is_empty() {
+        if !block.is_empty() && !entries.is_empty() {
             entries.push(MenuEntry::Separator);
         }
         for (group, members) in groups::arrange(block) {
@@ -399,7 +362,9 @@ pub fn pull_down(
             }
         }
     }
-    entries.push(MenuEntry::Separator);
+    if !entries.is_empty() {
+        entries.push(MenuEntry::Separator);
+    }
     entries.push(MenuEntry::Item(MenuItem::new(
         Item::Save.id(),
         words.text("presets-save"),
@@ -407,12 +372,8 @@ pub fn pull_down(
     let [_, own] = &lines;
     let chosen = (menu.chosen.as_deref())
         .and_then(|name| own.iter().find(|line| line.name == name))
-        .filter(|line| line.checked.is_ok());
-    let first = words.text("presets-choose-first");
-    let no_alert = words.text("presets-no-alert");
-    if let Some(line) = chosen
-        && line.checked == Ok(false)
-    {
+        .filter(|line| line.checked == Ok(false));
+    if let Some(line) = chosen {
         let mut args = Args::new();
         args.set("name", line.name.as_str());
         let update = words.text_with("presets-update", Some(&args));
@@ -420,29 +381,8 @@ pub fn pull_down(
         entries.push(MenuEntry::Item(if menu.alerts {
             item
         } else {
-            item.enabled(false).tip(no_alert.clone())
+            item.enabled(false).tip(words.text("presets-no-alert"))
         }));
-    }
-    let name = chosen.map(|line| line.name.clone()).unwrap_or_default();
-    let rename = MenuItem::new(
-        Item::Rename(name.clone()).id(),
-        words.text("presets-rename"),
-    );
-    let delete = MenuItem::new(Item::Delete(name).id(), words.text("presets-delete"));
-    match chosen {
-        Some(_) => {
-            entries.push(MenuEntry::Item(rename));
-            entries.push(MenuEntry::Item(if menu.alerts {
-                delete
-            } else {
-                delete.enabled(false).tip(no_alert)
-            }));
-        }
-        None => {
-            for item in [rename, delete] {
-                entries.push(MenuEntry::Item(item.enabled(false).tip(first.clone())));
-            }
-        }
     }
     entries
 }
@@ -472,21 +412,6 @@ pub fn apply(tool: &str, name: &str, values: ToolValues) -> Command {
         commands: vec![Command::SetTool {
             tool: tool.to_owned(),
             values,
-        }],
-    }
-}
-
-/// The step Default settings sends: `tool`'s reset, noted Default settings
-/// ([`DEFAULT_NOTE`]).
-pub fn default_settings(tool: &str) -> Command {
-    Command::Step {
-        source: StepSource::You,
-        note: Some(Note::Message {
-            id: DEFAULT_NOTE.to_owned(),
-            args: Vec::new(),
-        }),
-        commands: vec![Command::ResetTool {
-            tool: tool.to_owned(),
         }],
     }
 }
@@ -530,21 +455,6 @@ pub fn update(
     save(folder, tool, state, (name, description.as_deref()), build)
 }
 
-/// Renames `tool`'s preset `from` in `folder` to `to`. Returns the file's new path.
-pub fn rename(
-    folder: &Path,
-    tool: &dyn ProcessingTool,
-    from: &str,
-    to: &str,
-) -> Result<PathBuf, PresetError> {
-    files::rename(&path_of(read(folder, tool), from)?, to)
-}
-
-/// Deletes `tool`'s preset `name` in `folder`.
-pub fn delete(folder: &Path, tool: &dyn ProcessingTool, name: &str) -> Result<(), PresetError> {
-    files::delete(&path_of(read(folder, tool), name)?)
-}
-
 /// The file of the preset `name` among `listed`.
 fn path_of<V>(listed: Vec<Listed<V>>, name: &str) -> Result<PathBuf, PresetError> {
     (listed.into_iter())
@@ -553,15 +463,13 @@ fn path_of<V>(listed: Vec<Listed<V>>, name: &str) -> Result<PathBuf, PresetError
         .ok_or(PresetError::NotAPreset)
 }
 
-/// The names a new preset of `tool` cannot take in `folder`: its presets', Default
-/// settings' and its built-in presets', as `words` show them (decision 106).
+/// The names a new preset of `tool` cannot take in `folder`: its presets' and its built-in
+/// presets', as `words` show them (decision 106).
 pub fn taken(folder: &Path, tool: &dyn ProcessingTool, words: &Translator) -> Vec<String> {
     let id = tool.definition().tool.id;
     let own = read(folder, tool).into_iter().map(|p| p.name);
     let builtins = (tool_builtins(tool).into_iter()).map(|(b, _)| builtin_name(id, b, words));
-    let mut names: Vec<String> = own.chain(builtins).collect();
-    names.push(words.text("presets-default"));
-    names
+    own.chain(builtins).collect()
 }
 
 /// The processing tool `tool`'s presets built in, darktable's, in their order, each by its
@@ -644,14 +552,12 @@ pub fn builtin_name(tool: &str, id: &str, words: &Translator) -> String {
     words.text(&format!("preset-{tool}-{id}"))
 }
 
-/// The names a new preset of the utility `tool` cannot take in `folder`: its presets',
-/// Default settings' and its built-in presets', as `words` show them (decision 106).
+/// The names a new preset of the utility `tool` cannot take in `folder`: its presets' and
+/// its built-in presets', as `words` show them (decision 106).
 pub fn taken_settings(folder: &Path, tool: &str, words: &Translator) -> Vec<String> {
     let own = read_settings(folder, tool).into_iter().map(|p| p.name);
     let builtins = (builtins(tool).into_iter()).map(|(id, _)| builtin_name(tool, id, words));
-    let mut names: Vec<String> = own.chain(builtins).collect();
-    names.push(words.text("presets-default"));
-    names
+    own.chain(builtins).collect()
 }
 
 /// Writes `settings`, the utility `tool`'s, as the preset `name` in `folder`, with
@@ -695,22 +601,6 @@ pub fn update_settings(
     save_settings(folder, tool, settings, named, build)
 }
 
-/// Renames the utility `tool`'s preset `from` in `folder` to `to`, everything else in its
-/// file kept. Returns the file's new path.
-pub fn rename_settings(
-    folder: &Path,
-    tool: &str,
-    from: &str,
-    to: &str,
-) -> Result<PathBuf, PresetError> {
-    files::rename(&path_of(read_settings(folder, tool), from)?, to)
-}
-
-/// Deletes the utility `tool`'s preset `name` in `folder`.
-pub fn delete_settings(folder: &Path, tool: &str, name: &str) -> Result<(), PresetError> {
-    files::delete(&path_of(read_settings(folder, tool), name)?)
-}
-
 /// The first name of `title` and a number, `first` and on, that is not `taken`, in `words`
 /// ("Exposure 1" from 1).
 pub fn free_name(title: &str, first: usize, taken: &[String], words: &Translator) -> String {
@@ -725,8 +615,8 @@ pub fn free_name(title: &str, first: usize, taken: &[String], words: &Translator
         .expect("a free name")
 }
 
-/// What an Update or Delete alert asks about, until it is answered: a tool's preset, or a
-/// style, Delete Style…'s, the styles being the presets of edits (decision 106).
+/// What an Update or Delete Style… alert asks about, until it is answered: a tool's preset,
+/// or a style, the styles being the presets of edits (decision 106).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Confirming {
     /// `tool`'s preset `name`.
@@ -744,27 +634,13 @@ pub enum Asked {
         name: String,
         description: Option<String>,
     },
-    /// Rename…'s Rename: `tool`'s preset `from` named `to`.
-    Rename {
-        tool: &'static str,
-        from: String,
-        to: String,
-    },
 }
 
-/// Which of the two the name dialog is.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Purpose {
-    Save,
-    Rename(String),
-}
-
-/// Save as Preset… and Rename…, a [`Sheet`]'s content: Name, its first focus, and Save's
-/// Description, optional, above the button. An empty name, or one `taken`, disables the
-/// button and says why under the field.
+/// Save as Preset…, a [`Sheet`]'s content: Name, its first focus, and Description, optional,
+/// above the button. An empty name, or one `taken`, disables the button and says why under
+/// the field.
 #[derive(Debug)]
 pub struct NameDialog {
-    purpose: Purpose,
     tool: &'static str,
     /// The tool's title, translated as the dialog opened.
     title: String,
@@ -780,26 +656,10 @@ impl NameDialog {
     /// Save as Preset… for `tool`, titled `title`, its name `name` at first.
     pub fn save(tool: &'static str, title: String, taken: Vec<String>, name: String) -> Self {
         NameDialog {
-            purpose: Purpose::Save,
             tool,
             title,
             taken,
             name,
-            description: String::new(),
-            focused: false,
-        }
-    }
-
-    /// Rename… for `tool`'s preset `from`, titled `title`; `taken` holds every name, its
-    /// own among them, which it may keep.
-    pub fn rename(tool: &'static str, title: String, taken: Vec<String>, from: String) -> Self {
-        let taken = taken.into_iter().filter(|name| *name != from).collect();
-        NameDialog {
-            purpose: Purpose::Rename(from.clone()),
-            tool,
-            title,
-            taken,
-            name: from,
             description: String::new(),
             focused: false,
         }
@@ -815,21 +675,11 @@ impl NameDialog {
 
     /// What its button asks.
     fn asked(&self) -> Asked {
-        let name = self.name.trim().to_owned();
-        match &self.purpose {
-            Purpose::Save => {
-                let description = self.description.trim();
-                Asked::Save {
-                    tool: self.tool,
-                    name,
-                    description: (!description.is_empty()).then(|| description.to_owned()),
-                }
-            }
-            Purpose::Rename(from) => Asked::Rename {
-                tool: self.tool,
-                from: from.clone(),
-                to: name,
-            },
+        let description = self.description.trim();
+        Asked::Save {
+            tool: self.tool,
+            name: self.name.trim().to_owned(),
+            description: (!description.is_empty()).then(|| description.to_owned()),
         }
     }
 }
@@ -1005,10 +855,7 @@ impl SheetContent for NameDialog {
     }
 
     fn title(&self, ctx: &egui::Context) -> String {
-        match self.purpose {
-            Purpose::Save => tr(ctx, "presets-save-title"),
-            Purpose::Rename(_) => tr(ctx, "presets-rename-title"),
-        }
+        tr(ctx, "presets-save-title")
     }
 
     fn rows(&mut self, ui: &mut egui::Ui, words: &Translator) -> bool {
@@ -1018,17 +865,12 @@ impl SheetContent for NameDialog {
         let taken = &self.taken;
         let refused = |name: &str| refusal(name, taken, messages, &args, words);
         let enter = name_rows(ui, &mut self.name, &mut self.focused, refused);
-        if self.purpose == Purpose::Save {
-            description_rows(ui, &mut self.description);
-        }
+        description_rows(ui, &mut self.description);
         enter
     }
 
     fn button(&self, words: &Translator) -> (String, bool) {
-        let button = match self.purpose {
-            Purpose::Save => words.text("presets-save-button"),
-            Purpose::Rename(_) => words.text("presets-rename-button"),
-        };
+        let button = words.text("presets-save-button");
         (button, self.refused(words).is_none())
     }
 

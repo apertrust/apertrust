@@ -77,7 +77,7 @@ The definition holds it as two `Row::When`s over Preserve details, one for the F
 
 The en-US file overrides one message, Zone steps' ("posterize", "quantization").
 
-**Presets,** named by their result, built in after Default settings in the header's presets: Simple tone curve, Compress shadows and highlights (the group, with Soft, Medium and Strong under it; darktable's EIGF ones), Contrast tone curve (the same three), and Fill light (relight: fill-in) (decision 106; `docs/ports/toneequal.md`, Presets). Simple tone curve's Smoothing size is the control's default, darktable's 0 unread with no filter; the two "mask blending" presets wait for layers, to get names without "mask", and the three guided filter ones for that filter.
+**Presets,** named by their result, built in first in the header's presets: Simple tone curve, Compress shadows and highlights (the group, with Soft, Medium and Strong under it; darktable's EIGF ones), Contrast tone curve (the same three), and Fill light (relight: fill-in) (decision 106; `docs/ports/toneequal.md`, Presets). Simple tone curve's Smoothing size is the control's default, darktable's 0 unread with no filter; the two "mask blending" presets wait for layers, to get names without "mask", and the three guided filter ones for that filter.
 
 **Steps,** one pull request each, each reviewed before the next, each leaving the tool usable:
 

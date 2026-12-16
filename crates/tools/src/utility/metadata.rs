@@ -222,7 +222,7 @@ const STATUS: &[Row] = &[
 ];
 
 /// The Metadata tool (decision 110), in the Photos tab between Collections and Styles,
-/// closed at first, with presets and ＋ and no ↺.
+/// closed at first, with ↺, presets and ＋.
 pub const METADATA: UtilityDefinition = UtilityDefinition {
     tool: ToolDefinition {
         id: "metadata",
@@ -244,7 +244,7 @@ pub const METADATA: UtilityDefinition = UtilityDefinition {
         }],
         before: &[],
         after: &[],
-        reset: Reset::None,
+        reset: Reset::Own,
         presets: true,
         open_at_first: false,
         menus: &[],

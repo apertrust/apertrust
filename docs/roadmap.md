@@ -419,7 +419,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [ ] Presets and styles, as `.appreset` and `.apstyle` files (decision 106):
   - [ ] phase 1, for 0.1 (#363):
     - [x] the files read and written, `apertrust_library::presets`, and `Folders::presets` and `styles`;
-    - [x] tool presets in every processing tool's header: choose, save, update, rename and delete ([gui.md](gui.md#a-tools-presets));
+    - [x] tool presets in every processing tool's header: choose, save and update, the header's ↺ resetting and renaming and deleting left to Settings › Presets (planned) ([gui.md](gui.md#a-tools-presets));
     - [x] Export's presets, For sharing and Full size JPEG built in, and `apertrust-cli export --preset NAME` ([gui.md](gui.md#its-header-and-presets));
     - [x] creating a style, from History's ⋯ and Edit › Save Edit as Style… ([gui.md](gui.md#creating-a-style));
     - [x] the Styles tool applying one to the active photo, with the styles applied to it kept in its history and Clear ([gui.md](gui.md#the-styles-tool));
@@ -495,7 +495,7 @@ Its auto adjust, all four sliders from the photo's range (decision 147; [tools/t
   - [x] the groups and the end: Storage options and Format options, always open, and Global options, collapsible and open at first; the path on one line; ↺, the presets button and ⋯; the Summary group (Preset, File name, Size, Profile, Format, Destination), the warnings, Export N photos in each of its states and a failed export's line; names never guessed as exact;
   - [x] its page as setting rows naming the `export.*` keys, bound to `apertrust-export`'s settings, its snapshots unchanged (decision 93's step 93.6);
   - [x] the path's folder button, darktable's "select directory": the system's folder chooser, opening where the path is, the folder chosen put before the path's file part;
-  - [x] its presets, Default settings, For sharing and Full size JPEG built in, then the person's own, in the pull-down every tool's presets share, processing and utility alike, Default settings from the tool's definition and the rest `.appreset` files (decision 106);
+  - [x] its presets, For sharing and Full size JPEG built in, then the person's own, in the pull-down every tool's presets share, processing and utility alike, all `.appreset` files (decision 106);
   - [x] the keys: Export Again on Ctrl+Shift+E, Ctrl+Return, Esc, the focus on the button after the reveal, and the wheel on the focused row;
   - [x] the preview's answer shown only for its latest request;
   - [ ] the preview sent only while the tool is in view, with `focus` once it covers the whole selection;
@@ -535,7 +535,7 @@ The library's steps 10 to 20, 15b, 19b, 19c and 19d, [listed below](#the-library
 - [ ] A camera card opened as a folder: its banner, with its Import… (decision 85; [gui.md](gui.md#a-card-opened-as-a-folder)).
 - [ ] Keywords, in the Keywords tool; darktable's ratings, labels, keywords and metadata fields read from its XMP files.
 - [ ] The Metadata tool (decision 110; [gui.md](gui.md#the-metadata-tool)), darktable's image information and metadata editor in one, in eleven groups after EXIF and IPTC Core, one slice at a time:
-  - [x] 1: read-only for one photo, the active one: Basic but the copy's name, Camera, Exposure, Lens and GPS from the session's `Photo` and `apertrust-raw`'s EXIF, the IPTC groups closed and disabled, ＋'s Rows Shown, Ctrl+C, Copy Information and Copy Coordinates, and the presets, Default settings, Essentials, Everything and IPTC for agencies; needing none of the library's steps;
+  - [x] 1: read-only for one photo, the active one: Basic but the copy's name, Camera, Exposure, Lens and GPS from the session's `Photo` and `apertrust-raw`'s EXIF, the IPTC groups closed and disabled, ＋'s Rows Shown, Ctrl+C, Copy Information and Copy Coordinates, and the presets, Essentials, Everything and IPTC for agencies, with ↺ for the default view; needing none of the library's steps;
   - [ ] 2: several photos, read-only: Different, ranges and totals from the session's summary (`Summarise`, `Summary`), the facts read when a summary first needs them and kept by the session (built), and Maker notes for the makers rawler reads;
   - [ ] 3: storage and editing for one photo, with steps 14 and 15: the fields, darktable's fields and the copy's name, failed writes and view-only photos (built: `SetMetadata`, `RenameCopy`, `Metadata`, Undo, the field rows), and the camera's own text in an empty field;
   - [x] 4: editing several photos: typing over Different, the ⌄ list, Clear on N Photos, Clear Metadata Fields…, the view-only warning, batches and jobs;

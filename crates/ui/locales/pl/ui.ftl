@@ -142,23 +142,17 @@ preset-option-unavailable = Niedostępne dla tego zdjęcia
 
 ## A tool's presets
 
-presets-default = Ustawienia domyślne
 presets-save = Zapisz jako preset…
 presets-update = Zaktualizuj „{ $name }”
-presets-rename = Zmień nazwę…
-presets-delete = Usuń…
-presets-choose-first = Najpierw wybierz preset
 presets-no-alert = To najpierw pyta, a tego pytania nie da się tu jeszcze pokazać.
 presets-parked-newer = Utworzony w nowszej wersji Apertrust
 presets-parked-tool = Utworzony dla nowszej wersji narzędzia { $tool }: wersja { $version }
 presets-save-title = Zapisz jako preset
-presets-rename-title = Zmień nazwę presetu
 presets-name = Nazwa
 presets-new-name = { $tool } { $number }
 presets-description = Opis
 presets-description-hint = Opcjonalnie
 presets-save-button = Zapisz
-presets-rename-button = Zmień nazwę
 presets-name-empty = Preset musi mieć nazwę
 presets-name-taken = Narzędzie { $tool } ma już preset o tej nazwie
 preset-export-for-sharing = Do udostępniania
@@ -1688,6 +1682,8 @@ history-style = Styl { $style }
 history-clear-style = Usuń { $style }
 history-applied-from = Zastosowano z { $photo }
 history-styles-applied = Zastosowane style
+# A step noted before the presets' pull-down lost Default settings, which sidecars still
+# hold; new steps no longer use it.
 history-default-settings = Ustawienia domyślne
 history-options-compress = Kompresuj historię
 history-options-truncate = Przytnij historię
@@ -1944,6 +1940,7 @@ export-reset = Przywróć ustawienia eksportu
 export-presets = Presety eksportu
 import-reset = Przywróć ustawienia importu
 import-presets = Presety importu
+metadata-reset = Przywróć ustawienia metadanych
 metadata-presets = Presety metadanych
 export-preset-default = Ustawienia domyślne
 export-metadata-note = Ta wersja nie zapisuje jeszcze w plikach EXIF, lokalizacji ani praw autorskich.
@@ -2148,8 +2145,6 @@ alert-discard-button = Odrzuć historię
 alert-preset-update-title = Zaktualizować preset „{ $name }” bieżącymi wartościami narzędzia?
 alert-preset-update-message = Jego plik zostanie zastąpiony.
 alert-preset-update-button = Zaktualizuj
-alert-preset-delete-title = Usunąć preset „{ $name }”?
-alert-preset-delete-message = Jego plik zostanie usunięty.
 alert-preset-delete-button = Usuń
 alert-style-delete-title = Usunąć styl „{ $name }”?
 alert-style-delete-message = Jego plik zostanie usunięty. Zdjęcia, do których go zastosowano, zachowają swoje edycje.

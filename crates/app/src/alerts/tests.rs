@@ -269,10 +269,10 @@ fn the_discard_question_is_a_destructive_yes_and_a_default_cancel_in_every_langu
     assert!(!guard.confirmed());
 }
 
-/// A preset's Update and Delete name it and run only on a yes, Delete destructive with
-/// Cancel the default, in every language.
+/// A preset's Update and a style's Delete name it and run only on a yes, Delete destructive
+/// with Cancel the default, in every language.
 #[test]
-fn a_preset_s_update_and_delete_ask_and_run_on_a_yes() {
+fn a_preset_s_update_and_a_style_s_delete_ask_and_run_on_a_yes() {
     for locale in Locale::ALL {
         let words = apertrust_ui::Translator::new(locale);
         let update = update_preset_request(&context(locale), "Bright");
@@ -282,7 +282,7 @@ fn a_preset_s_update_and_delete_ask_and_run_on_a_yes() {
             words.text("alert-preset-update-button")
         );
         assert_eq!(update.default, 0);
-        let delete = delete_preset_request(&context(locale), "Bright");
+        let delete = delete_request(&context(locale), "Bright");
         assert!(delete.title.contains("Bright"), "{locale:?}");
         assert_eq!(delete.buttons[0].role, Role::Destructive);
         assert_eq!(delete.default, 1);
@@ -291,7 +291,7 @@ fn a_preset_s_update_and_delete_ask_and_run_on_a_yes() {
     let mut guard = Guard::default();
     for (purpose, yes) in [
         (Purpose::UpdatePreset, Then::UpdatePreset),
-        (Purpose::DeletePreset, Then::DeletePreset),
+        (Purpose::DeleteStyle, Then::DeleteStyle),
     ] {
         assert_eq!(then(purpose, Answer::Pressed(0), &mut guard, &mirror), yes);
         let no = then(purpose, Answer::Pressed(1), &mut guard, &mirror);
