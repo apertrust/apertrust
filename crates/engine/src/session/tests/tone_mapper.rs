@@ -17,7 +17,9 @@
 //! The Default tone mapper in the session (decision 142): a photo with no edit starts on
 //! the method the session was given, as it starts and by each `Command::ToneMapper`, its
 //! default steps recording it, so an edit made keeps its method whatever the setting says
-//! later; an edit holding no method stays AgX's.
+//! later; an edit holding no method stays AgX's. A photo view-only only for its camera card
+//! starts on the method too, given no default steps; one whose file is view-only keeps what
+//! it read.
 
 use apertrust_tools::processing::dynamic_range::{DYNAMIC_RANGE, DynamicRange, METHOD, chosen};
 use apertrust_tools::processing::exposure::Exposure;
@@ -30,9 +32,13 @@ const BOTH: &[&dyn ProcessingTool] = &[&Exposure, &DynamicRange];
 
 /// The open photo's method, by its operation's id.
 fn method(driven: &Driven) -> &'static str {
+    method_of(&edit(driven))
+}
+
+/// `edit`'s method, by its operation's id.
+fn method_of(edit: &Edit) -> &'static str {
     chosen(
-        edit(driven)
-            .tool(DYNAMIC_RANGE)
+        edit.tool(DYNAMIC_RANGE)
             .and_then(|values| values.choice(METHOD)),
     )
 }
@@ -124,4 +130,75 @@ fn an_edit_holding_no_method_stays_agx_s() {
     assert!(operations.contains(&"agx"), "{operations:?}");
     assert!(!operations.contains(&"sigmoid"), "{operations:?}");
     remove(&path);
+}
+
+/// A photo on a camera card with no edit opens on the setting's method, AgX's or Sigmoid's,
+/// as its export of the open photo and of its file take it: given no default steps, nothing
+/// written on the card (decisions 85 and 142).
+#[test]
+fn a_card_photo_with_no_edit_starts_on_the_setting_s_method() {
+    for (setting, id) in [(Method::Agx, "agx"), (Method::Sigmoid, "sigmoid")] {
+        let card = Card::new(&format!("tone-mapper-card-{id}"));
+        let before = card.files();
+        let view = ViewOptions {
+            tone_mapper: setting,
+            ..ViewOptions::default()
+        };
+        let mut driven = Driven::with(BOTH, view);
+        let opened = driven.open(&card.photo);
+        assert!(driven.engine.open.as_ref().unwrap().view_only.is_some());
+        assert_eq!(method(&driven), id);
+        assert!(planned(&driven).contains(&id), "{:?}", planned(&driven));
+        assert!(history(&opened).steps.is_empty(), "{opened:?}");
+        let photos = std::slice::from_ref(&card.photo);
+        let live = driven.engine.live_among(photos).expect("live");
+        assert_eq!(method_of(&live.edit), id);
+        assert_eq!(method_of(&sidecar::starting_edit(None, setting)), id);
+        driven.run([Command::Close]);
+        driven.settle();
+        assert_eq!(card.files(), before, "{id}");
+    }
+}
+
+/// A photo whose file holds no step but opens for viewing only, a newer build's or one with
+/// a problem, keeps the edit it read, AgX's, in a session given Sigmoid, on a card too.
+#[test]
+fn a_view_only_file_with_no_step_keeps_the_edit_it_read() {
+    let empty = sidecar::to_xml(&Edit::default(), OPERATIONS, BOTH, "0.9.0");
+    let newer = (empty.replace(r#"apertrust:version="1""#, r#"apertrust:version="3""#))
+        .replace("0.9.0", "9.0.0");
+    let problem = empty.replace("apertrust:tools", "apertrust:modules");
+    let view = ViewOptions {
+        tone_mapper: Method::Sigmoid,
+        ..ViewOptions::default()
+    };
+    for (name, xml, newer) in [("newer", newer, true), ("problem", problem, false)] {
+        let path = scratch(&format!("tone-mapper-view-only-{name}"));
+        let card = Card::new(&format!("tone-mapper-view-only-card-{name}"));
+        let loaded = sidecar::from_xml(&xml, OPERATIONS, BOTH, &[]).unwrap();
+        assert!(loaded.log.steps().is_empty(), "{name}");
+        let reason = loaded.view_only().expect("for viewing only").reason;
+        let told = match reason {
+            sidecar::Reason::Newer(_) => true,
+            sidecar::Reason::Unreadable(_) => false,
+            sidecar::Reason::Card(_) => panic!("{name}: {reason:?}"),
+        };
+        assert_eq!(told, newer, "{name}: {reason:?}");
+        let read = sidecar::starting_edit(Some(&loaded), Method::Sigmoid);
+        assert_eq!(read, loaded.edit, "{name}");
+        for photo in [&path, &card.photo] {
+            std::fs::write(sidecar::path_for(photo), &xml).unwrap();
+            let mut driven = Driven::with(BOTH, view);
+            driven.open(photo);
+            assert_eq!(method(&driven), "agx", "{name}: {}", photo.display());
+            assert!(planned(&driven).contains(&"agx"), "{name}");
+            driven.run([Command::Close]);
+            driven.settle();
+            assert_eq!(
+                std::fs::read_to_string(sidecar::path_for(photo)).unwrap(),
+                xml
+            );
+        }
+        remove(&path);
+    }
 }
