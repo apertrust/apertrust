@@ -116,10 +116,12 @@ const ILLUMINANTS: &[&str] = &[
 /// darktable `dt_iop_channelmixer_rgb_params_t` version 4, by its field names, arrays
 /// with an `_<index>` suffix, with its ranges and the defaults before it looks at the
 /// image ([`Settings::DEFAULT`]). The colour checker's frame, `checker_box`, is a
-/// fraction of the image's width or height, 0 to 1, which darktable leaves unbounded. The illuminant's x runs from −0.1 to 1.2 and its y
-/// from 0.0001 to 2, which darktable leaves unbounded: they hold every light darktable's
-/// hue and chroma reach, chroma to 300 % giving x −0.050 to 1.096 and y 0.112 to 1.879
-/// (decision 27); `prepare` keeps x + y below 1.
+/// fraction of the image's width or height, −1 to 2: darktable stores it unclamped, a
+/// corner dragged into darkroom's border below 0 or above 1, and the range holds a
+/// corner a whole width or height beyond either edge. The illuminant's x runs from −0.1
+/// to 1.2 and its y from 0.0001 to 2, which darktable leaves unbounded: they hold every
+/// light darktable's hue and chroma reach, chroma to 300 % giving x −0.050 to 1.096 and
+/// y 0.112 to 1.879 (decision 27); `prepare` keeps x + y below 1.
 static SCHEMA: Schema = Schema {
     // 2: darktable's version 4, From White balance and the colour checker's frame
     // (decision 27).
@@ -185,9 +187,9 @@ static SCHEMA: Schema = Schema {
     ],
 };
 
-/// One coordinate of the colour checker's frame.
+/// One coordinate of the colour checker's frame, unclamped as darktable stores it.
 const fn checker_corner(name: &'static str) -> Param {
-    Param::float(name, 0.0, 0.0, 1.0)
+    Param::float(name, 0.0, -1.0, 2.0)
 }
 
 /// The settings from resolved parameter values.

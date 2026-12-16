@@ -385,6 +385,11 @@ mod tests {
             checker_box_set: false,
             ..framed
         };
+        // Corners dragged into darkroom's border, which darktable stores unclamped.
+        let outside = Settings {
+            checker_box: [-0.0625, -0.125, 1.25, 0.1875, 1.0625, 1.375, -0.5, 0.6875],
+            ..framed
+        };
         vec![
             // The frame unset and zero.
             (blob(3, &version_3_words(&MOVED, V_3)), MOVED),
@@ -395,6 +400,7 @@ mod tests {
             (blob(4, &version_4_words(&MOVED, V_3)), MOVED),
             (blob(4, &version_4_words(&framed, V_3)), framed),
             (blob(4, &version_4_words(&unset, V_3)), unset),
+            (blob(4, &version_4_words(&outside, V_3)), outside),
         ]
     }
 
