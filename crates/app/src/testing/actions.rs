@@ -24,7 +24,6 @@ use std::sync::OnceLock;
 use apertrust_ui::Background;
 use apertrust_ui::components::ToolsPanelPosition;
 
-use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Key, Modifiers};
 
 use crate::actions::{
@@ -128,11 +127,7 @@ pub(crate) fn without(mut state: State, ids: &[ActionId]) -> State {
     state
 }
 
-pub(crate) const PLATFORMS: [OperatingSystem; 3] = [
-    OperatingSystem::Mac,
-    OperatingSystem::Windows,
-    OperatingSystem::Nix,
-];
+pub(crate) use crate::actions::PLATFORMS;
 
 pub(crate) fn key(modifiers: Modifiers, key: Key) -> Shortcut {
     Shortcut { modifiers, key }

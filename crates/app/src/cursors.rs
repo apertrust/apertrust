@@ -48,7 +48,7 @@ use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, Translator};
 use eframe::egui::{self, Pos2};
 
-use crate::actions::Keymap;
+use crate::actions::{Keymap, PLATFORMS, Shortcut, conflict};
 use crate::settings::ToolSettings;
 use crate::{photo_modes, pickers};
 
@@ -213,7 +213,10 @@ impl Registry {
                 return Err(RegistryError::Duplicate(entry.cursor));
             }
             if let Some(key) = entry.def.key
-                && before.iter().any(|e| e.def.key == Some(key))
+                && before
+                    .iter()
+                    .filter_map(|e| e.def.key)
+                    .any(|taken| one_press(key, taken))
             {
                 return Err(RegistryError::Key(key));
             }
@@ -246,6 +249,15 @@ impl Registry {
     /// Every cursor, in the well's order.
     pub fn entries(&self) -> impl Iterator<Item = &Entry> {
         self.groups.iter().flat_map(|g| &g.cursors)
+    }
+}
+
+/// Whether the keys `a` and `b`, as the cursors declare them, are one press on any
+/// platform ([`conflict`]); one the app cannot read is compared as text.
+fn one_press(a: &str, b: &str) -> bool {
+    match (Shortcut::parse(a), Shortcut::parse(b)) {
+        (Some(a), Some(b)) => PLATFORMS.iter().any(|&os| conflict(a, b, os)),
+        _ => a == b,
     }
 }
 
