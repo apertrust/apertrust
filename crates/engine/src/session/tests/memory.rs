@@ -523,3 +523,61 @@ fn freeing_with_no_photo_does_nothing() {
     assert!(events.is_empty(), "{events:?}");
     assert!(driven.engine.open.is_none());
 }
+
+/// On Metal a measured budget, and its ceiling, are read again at each turn, before any
+/// plan (decision 117); one given, with nothing to read again, stays as given. Elsewhere
+/// nothing is measured to read again.
+#[test]
+fn a_turn_reads_a_metal_budget_again() {
+    let gpu = gpu();
+    let metal = gpu.adapter.get_info().backend == wgpu::Backend::Metal;
+    let outside = crate::memory::measured(&gpu).reread;
+    assert_eq!(outside.is_some(), metal);
+    for (reread, again) in [(outside, metal), (None, false)] {
+        let view = ViewOptions {
+            budget: 64 << 10,
+            reread,
+            ..ViewOptions::default()
+        };
+        let mut driven = Driven::on(gpu.clone(), &[&Sample], view);
+        turn(&mut driven, []);
+        let read = (driven.engine.limits.budget, driven.engine.view.ceiling);
+        assert_eq!(
+            (read.0 != 64 << 10, read.1.is_some()),
+            (again, again),
+            "{reread:?}"
+        );
+    }
+}
+
+/// A budget read again within the dead band of the one in use leaves both it and the
+/// ceiling, all the zoomed detail's tile search keys its memo by of the memory, as they
+/// are; one that moves past it, either way, replaces both (decision 117).
+#[test]
+fn a_budget_read_again_within_the_dead_band_is_kept() {
+    use crate::memory::{DEAD_BAND, Memory};
+    const MIB: u64 = 1 << 20;
+    let (budget, ceiling) = (5000 * MIB, Some(6000 * MIB));
+    let view = ViewOptions {
+        budget,
+        ceiling,
+        ..ViewOptions::default()
+    };
+    let mut driven = Driven::on(gpu(), &[&Sample], view);
+    let read = |budget: u64| Memory {
+        budget,
+        ceiling: Some(budget + 1000 * MIB),
+        reread: Some(0),
+    };
+    let in_use = |driven: &Driven| (driven.engine.limits.budget, driven.engine.view.ceiling);
+    for kept in [budget + DEAD_BAND - 1, budget - DEAD_BAND + 1, budget + MIB] {
+        driven.engine.take_memory(read(kept));
+        assert_eq!(in_use(&driven), (budget, ceiling), "{kept}");
+    }
+    for taken in [budget + DEAD_BAND, budget - DEAD_BAND] {
+        driven.engine.take_memory(read(taken));
+        assert_eq!(in_use(&driven), (taken, Some(taken + 1000 * MIB)));
+        driven.engine.take_memory(read(budget));
+        assert_eq!(in_use(&driven), (budget, Some(budget + 1000 * MIB)));
+    }
+}

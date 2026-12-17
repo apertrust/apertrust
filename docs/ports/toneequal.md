@@ -412,7 +412,7 @@ EIGF itself is toneequal's alone in the reference release: color equalizer inclu
   - the mask histogram (Tool binding notes) bins with atomic adds into a `groupshared` or storage array, never into a per-invocation local array, and the decile search walks the bins in one workgroup.
 
   The band solve stays on the CPU.
-- **Tiling (decisions 13, 14 and 15).** In an export, `split()` in `crates/engine/src/pipeline/regions.rs` runs every operation up to and including the last one with a whole-image pass untiled, unless that operation takes a first round of tiles; the viewport counts only the raw stage's (decision 14). Run whole, toneequal's grid passes would take demosaic and everything after it up to toneequal with them, over budget for large images: RCD's planes alone take about 2.2 GB at 60 MP (decision 21), and 61 MP exports already tile because they exceed the 2 GB budget (decision 13). So toneequal takes **two rounds of tiles** (decision 15; `docs/engine.md`, Tiling):
+- **Tiling (decisions 13, 14 and 15).** In an export, `split()` in `crates/engine/src/pipeline/regions.rs` runs every operation up to and including the last one with a whole-image pass untiled, unless that operation takes a first round of tiles; the viewport counts only the raw stage's (decision 14). Run whole, toneequal's grid passes would take demosaic and everything after it up to toneequal with them, over budget for large images: RCD's planes alone take about 2.2 GB at 60 MP (decision 21), and 61 MP exports already tile where they exceed a 2 GB budget (decision 13). So toneequal takes **two rounds of tiles** (decision 15; `docs/engine.md`, Tiling):
 
   ```mermaid
   flowchart LR

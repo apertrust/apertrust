@@ -80,7 +80,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/soften.rs`. The syntheti
 | Row | Result |
 | --- | --- |
 | S0 | Holds, exactly. Frames byte-identical to no edit, the tool off and untouched or with every control kept, or turned off holding values, on the ramp and the sweep, and on the small raw through the export and the viewport, each on one pipeline that soften joins and leaves on the way. On all 31 corpus raws the pipeline takes, the same instances and cache keys as no edit |
-| S1 | Measured: darktable's new instance, a mix of 50 %: on the ramp a mean ΔE2000 of 0.834, max 8.73, 31.1 % of pixels over 1.0; on the sweep a mean of 3.83, max 31.5, 76.6 % over 1.0. On the 31 corpus raws through the export, means at most 9.06, the largest 54.2, at most 99.2 % of a raw's pixels over 1.0, every raw exported within the default budget. |
+| S1 | Measured: darktable's new instance, a mix of 50 %: on the ramp a mean ΔE2000 of 0.834, max 8.73, 31.1 % of pixels over 1.0; on the sweep a mean of 3.83, max 31.5, 76.6 % over 1.0. On the 31 corpus raws through the export, means at most 9.06, the largest 54.2, at most 99.2 % of a raw's pixels over 1.0, every raw exported within a 2048 MiB budget. |
 | S2 | Holds, exactly, on the sweep and on the small raw through the viewport, and on the 90D through the viewport and the export. Every move changes the frame, a write at the default among them; reset control by control, the tool renders as on at darktable's defaults; the tool's reset renders as no edit |
 | S3 | Holds, exactly, on the sweep and on the 90D through the viewport and the export |
 | S4 | Holds, exactly: all four parameters bind darktable's fields bit for bit, and the harness's plan values |
@@ -90,7 +90,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/soften.rs`. The syntheti
 
 ### Exports of the largest raws
 
-The operation's two scratch images, 24 bytes a pixel of the whole image, are held across an export's tiles. Each tile is sized without that scratch (decision 15), so at the default budget of 2048 MiB (`engine.memory_budget`) the corpus's largest raws export with the mix on:
+The operation's two scratch images, 24 bytes a pixel of the whole image, are held across an export's tiles. Each tile is sized without that scratch (decision 15), so at a 2048 MiB budget (`--conf engine.memory_budget=2048`) the corpus's largest raws export with the mix on:
 
 | Raw | Size | Tiles | Scratch held |
 | --- | --- | --- | --- |

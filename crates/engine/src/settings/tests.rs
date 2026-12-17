@@ -217,6 +217,7 @@ fn a_software_gpu_plans_within_the_fallback_and_a_given_budget_replaces_it() {
     let fallback = crate::memory::Memory {
         budget: crate::pipeline::BUDGET,
         ceiling: None,
+        reread: None,
     };
     assert_eq!(crate::memory::measured(&gpu), fallback);
     let measured = read_with("", &["viewer.anticipate_move=1.5"], Flags::default());

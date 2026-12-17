@@ -447,6 +447,8 @@ name = "apertrust-gpu-memory"
 version = "0.0.0"
 dependencies = [
  "ash",
+ "libc",
+ "objc2-metal 0.3.2",
  "wgpu",
 ]
 

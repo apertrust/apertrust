@@ -141,11 +141,13 @@ Decision 26; [gui.md](gui.md#display-colour). On X11 `apertrust-display` reads t
 - **zbus 5.19.0** (MIT), AccessKit's, all Rust, its default features off and only `async-io` on, AccessKit's own: colord's profile for an output over the system bus, each call given 5 s, its async calls run to their end with async-io 2.6.0's `block_on` (Apache-2.0 OR MIT), the executor zbus's `async-io` brings, so its `blocking-api` stays off; never zbus's own `block_on`, hidden from its documentation and switched to tokio where that feature is on.
 - **Not used:** libxcb's or Xlib's calls over winit's own connection, `unsafe` FFI for what x11rb gives in Rust; libcolord, C over GLib; zbus 6, which AccessKit's Linux bridge is not on yet.
 
-### The GPU's memory budget: ash
+### The GPU's memory budget: ash, objc2-metal and libc
 
 Decision 117. `apertrust-gpu-memory` reads each Vulkan heap's size, budget and usage (`VK_EXT_memory_budget`) through wgpu's hal layer, with ash 0.38 (MIT OR Apache-2.0) for Vulkan's types and calls: the version wgpu-hal brings already, so nothing more is built or shipped, on Linux and Windows alone.
 
-- **Not used:** amdgpu's sysfs counters, AMD on Linux alone, every process's use together; wgpu's `MemoryBudgetThresholds`, which fails an allocation past a share of the budget but reports nothing to plan with.
+On macOS it reads the Metal device's working set and allocations with objc2-metal 0.3.2 (Zlib OR Apache-2.0 OR MIT), and the system's page counts with libc 0.2 (MIT OR Apache-2.0), both in the tree already, through wgpu-hal and the standard library.
+
+- **Not used:** amdgpu's sysfs counters, AMD on Linux alone, every process's use together; wgpu's `MemoryBudgetThresholds`, which fails an allocation past a share of the budget but reports nothing to plan with; `kern.memorystatus_level`, and free and inactive pages, which moved by under half of what another program took on the M4, where free, file-backed and purgeable pages moved by all of it until macOS began to compress.
 
 ### Android's platform calls: jni
 

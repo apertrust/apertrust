@@ -386,6 +386,10 @@ struct Engine {
     /// The build every edit written records.
     build: String,
     limits: Limits,
+    /// Where the budget and ceiling are read again before each plan, on Metal, what this
+    /// process had allocated on the GPU outside the engine as they were first read
+    /// (decision 117; [`ViewOptions::reread`]).
+    reread: Option<u64>,
     load: Load,
     size: Option<(u32, u32)>,
     /// The view and its zoom (decision 99): one per session, kept across photos.
@@ -988,6 +992,7 @@ impl Engine {
             batches: batch::State::default(),
             build,
             limits,
+            reread: view.reread,
             load: open::files(),
             size: None,
             view: view::State::new(view.anticipate_move, view.ceiling),
@@ -1042,11 +1047,35 @@ impl Engine {
         }
     }
 
+    /// The budget and ceiling read from the GPU again, where they are before each plan, on
+    /// Metal, whose GPU shares the computer's memory with every other program (decision
+    /// 117; [`crate::memory::reread`]); kept as they are where the reading fails.
+    fn reread_memory(&mut self) {
+        let Some(outside) = self.reread else {
+            return;
+        };
+        if let Some(memory) = crate::memory::reread(&self.gpu, outside) {
+            self.take_memory(memory);
+        }
+    }
+
+    /// `memory`, read again, in use where its budget moved past the dead band from the
+    /// budget in use, its ceiling with it; else both kept, so no plan flips at its
+    /// threshold as the memory available drifts ([`crate::memory::DEAD_BAND`]).
+    fn take_memory(&mut self, memory: crate::memory::Memory) {
+        if crate::memory::moved(self.limits.budget, memory.budget) {
+            self.limits.budget = memory.budget;
+            self.view.ceiling = memory.ceiling;
+        }
+    }
+
     /// One turn of the engine thread, a batch of commands or none, as after a timer's
     /// wake: the batch, what an open's job read, a newer sidecar, the scopes' and the
     /// pickers' readings, the thumbnail due, and the frame again where the raw's histogram
     /// was counted outside a batch since a failure (decision 87).
     fn turn(&mut self, batch: Vec<(Instant, Command)>, staged: Option<Box<Stage>>) -> Vec<Event> {
+        // Before any plan of the turn's, as other programs take or free memory.
+        self.reread_memory();
         // The fitted frame owed before the turn (decision 99).
         let pending = self.view.overview_behind;
         // Memory freed last, after every frame the turn owes (decision 122).

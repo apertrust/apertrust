@@ -207,9 +207,9 @@ Haze removal says so through `Operation::tiles_whole_image_passes`, so an export
 
 With haze removal, only the raw stage runs whole before the tiles (`pipeline::split`). An export whose buffers, but the held scratch, fit the budget runs whole, in one round, since tiles would save nothing of it (decision 15). `crates/engine/tests/tiles.rs` holds a tiled export to the whole one, bit for bit, in two rounds, in tiles of four sizes, at test 0166's settings and at a negative strength.
 
-**The tile search** sizes each tile without the scratch the export holds (decision 15), which no tile size changes, and logs it under `-d memory` where it exceeds the budget. Otherwise no tile of a 61 MP export would fit the 2 GB budget beside haze removal's scratch.
+**The tile search** sizes each tile without the scratch the export holds (decision 15), which no tile size changes, and logs it under `-d memory` where it exceeds the budget. Otherwise no tile of a 61 MP export would fit a 2 GB budget beside haze removal's scratch.
 
-Measured on the M4 at the default budget:
+Measured on the M4 at a 2048 MiB budget (`--conf engine.memory_budget=2048`):
 
 - The 7R V's 61 MP raw at test 0166's settings exports in 6 tiles of up to 4096 in two rounds, holding 2297 MiB, its PNG byte-identical to the untiled export's. 2.9 to 3.6 s in all over three runs, kernels compiled; 1.41 to 1.50 s rendering and 0.94 to 1.02 s on the GPU.
 - The Panasonic S5 II's 96 MP raw exports in 6 tiles, holding 3662 MiB.
