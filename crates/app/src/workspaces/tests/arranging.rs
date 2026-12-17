@@ -263,6 +263,38 @@ fn a_move_after_a_restore_writes_a_file_from_the_bundle() {
     assert!(workspaces.open(COMPLETE).0.hides("grain"));
 }
 
+/// A restore followed by the arrangement of an edit, as Done sends them, writes the bundled
+/// file with the edit: the Toolbar the file had is gone with the file, and the tab renamed
+/// stays.
+#[test]
+fn a_restore_then_an_arrangement_writes_the_bundle_with_the_edit_and_no_toolbar() {
+    let folder = Folder::new("workspace-restored-then-arranged");
+    let (file, _) = arranged_file(&folder);
+    let toolbar = Move::Toolbar(vec!["export".to_owned()]);
+    let wrote = files::write(
+        &file,
+        COMPLETE,
+        true,
+        std::slice::from_ref(&toolbar),
+        &mut files::Kept::default(),
+    );
+    assert_eq!(wrote.unwrap(), files::Wrote::Written);
+    assert!(written(&folder, COMPLETE).toolbar.is_some());
+    let mut now = arranged(&complete_workspace());
+    now.tabs[0].title = Some("Mine".to_owned());
+    let moves = [Move::Restore, Move::Arrange(Box::new(now))];
+    let wrote = files::write(&file, COMPLETE, true, &moves, &mut files::Kept::default());
+    assert_eq!(wrote.unwrap(), files::Wrote::Written);
+    let layout = written(&folder, COMPLETE);
+    assert_eq!(layout.toolbar, None, "the bundled Toolbar");
+    assert_eq!(layout.tabs[0].title.as_deref(), Some("Mine"));
+    // The bundled order, not the swapped one the file had.
+    assert_eq!(
+        tab_ids(&layout)[..2],
+        tab_ids(&complete_workspace().layout)[..2]
+    );
+}
+
 /// A newer build's file is never deleted, and a person's own is not by a restore.
 #[test]
 fn a_restore_never_deletes_a_newer_build_s_or_a_person_s_own_file() {

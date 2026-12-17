@@ -48,11 +48,12 @@ pub enum Naming {
     Rename,
 }
 
-/// What Done writes ([`Draft::written`]): the workspace `workspace`, one move.
+/// What Done writes ([`Draft::written`]): the workspace `workspace`, its moves in order,
+/// never none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Written {
     pub workspace: String,
-    pub change: Move,
+    pub moves: Vec<Move>,
 }
 
 /// The draft the dialog arranges.
@@ -63,12 +64,13 @@ pub struct Draft {
     workspaces: Workspaces,
     /// The workspace being arranged: a copy of the one chosen, the edits applied to it.
     work: Workspace,
-    /// How it stood when it was chosen, which Done compares the copy with.
+    /// How it stood when it was chosen, or after Restore Defaults how its bundled file has
+    /// it, which Done compares the copy with and which the tab icons' baseline is.
     started: Arranged,
     chosen: Chosen,
-    /// Whether Restore Defaults was pressed since it was chosen: Done then deletes the
-    /// built-in workspace's file, unless an edit since left it other than its bundled
-    /// file.
+    /// Whether Restore Defaults was pressed since it was chosen: Done then sends
+    /// [`Move::Restore`] first, which deletes the built-in workspace's file and puts back
+    /// its Toolbar, then the arrangement an edit since left, if any.
     restored: bool,
 }
 
@@ -367,37 +369,41 @@ impl Draft {
         Workspaces::builtin().open(&self.work.id).0
     }
 
-    /// Puts back a built-in workspace's tabs and tools; one of a person's own has none.
+    /// Puts back a built-in workspace's tabs and tools; one of a person's own has none. What
+    /// the draft is compared with from then on is its bundled file, the tab icons' baseline
+    /// too.
     pub fn restore_defaults(&mut self) {
         if self.work.builtin {
             self.work = self.defaults();
+            self.started = arranged(&self.work);
             self.chosen = Chosen::Tab(self.work.opening());
             self.restored = true;
         }
     }
 
-    /// What Done writes: nothing where the arrangement is as it was when chosen; the one
-    /// move [`Move::Restore`] where Restore Defaults was pressed and nothing since has
-    /// left the workspace other than its bundled file, even if the layout it had equals
-    /// the defaults, which deletes its file; else the one move [`Move::Arrange`], its tabs
-    /// and what they show, naming the tabs taken away since it was chosen, Restore
-    /// Defaults' among them, so they do not come back from the file.
+    /// What Done writes: nothing where the arrangement is as it was when chosen. Where
+    /// Restore Defaults was pressed, [`Move::Restore`] first, which deletes the built-in
+    /// workspace's file and brings its Toolbar and panels back, even where nothing else
+    /// changed. Then, where the arrangement is other than it was (than its bundled file
+    /// after a restore), the one move [`Move::Arrange`], its tabs and what they show,
+    /// naming the tabs taken away since, so they do not come back from the file.
     pub fn written(&self) -> Option<Written> {
         let mut now = arranged(&self.work);
-        if self.restored && now == arranged(&self.defaults()) {
-            return Some(Written {
-                workspace: self.work.id.clone(),
-                change: Move::Restore,
-            });
+        let mut moves = Vec::new();
+        if self.restored {
+            moves.push(Move::Restore);
         }
-        let dropped = self.started.tabs.iter().map(|tab| &tab.id);
-        now.dropped = dropped
-            .filter(|id| !now.tabs.iter().any(|tab| &tab.id == *id))
-            .cloned()
-            .collect();
-        (now != self.started).then(|| Written {
+        if now != self.started {
+            let dropped = self.started.tabs.iter().map(|tab| &tab.id);
+            now.dropped = dropped
+                .filter(|id| !now.tabs.iter().any(|tab| &tab.id == *id))
+                .cloned()
+                .collect();
+            moves.push(Move::Arrange(Box::new(now)));
+        }
+        (!moves.is_empty()).then(|| Written {
             workspace: self.work.id.clone(),
-            change: Move::Arrange(Box::new(now)),
+            moves,
         })
     }
 }

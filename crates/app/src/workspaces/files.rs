@@ -27,7 +27,8 @@
 //!   does not know, stays as it is, its tabs too unless the visual editor's Done arranged
 //!   them ([`Move::Arrange`], [`Layout::write_tabs_into`]); ids this build does not know
 //!   keep their places ([`Layout::settled`]).
-//! - **A restore** ([`Move::Restore`], the visual editor's Restore Defaults then Done)
+//! - **A restore** ([`Move::Restore`], the visual editor's Restore Defaults then Done, with
+//!   an arrangement after it where an edit was made since)
 //!   deletes a built-in workspace's file, dropping the moves before it, so it follows its
 //!   bundled file again; the moves after it apply to the bundled file. A newer build's file
 //!   is never deleted ([`Wrote::Newer`]).

@@ -37,7 +37,7 @@ fn a_draft_writes_only_what_changed() {
     draft.rename_tab(0, "Mine", None);
     let written = draft.written().expect("a rename");
     assert_eq!(written.workspace, COMPLETE);
-    assert!(matches!(written.change, Move::Arrange(_)));
+    assert!(matches!(written.moves[..], [Move::Arrange(_)]));
     // Put back as it was, it writes nothing again.
     draft.rename_tab(0, "", None);
     assert_eq!(draft.written(), None);
@@ -106,11 +106,8 @@ fn a_tab_takes_the_icon_chosen_and_chosen_back_writes_nothing() {
     assert_ne!(given, Icon::Palette);
     assert!(draft.set_tab_icon(1, Icon::Palette));
     assert_eq!(draft.tabs()[1].icon, Icon::Palette);
-    let Some(Written {
-        change: Move::Arrange(arranged),
-        ..
-    }) = draft.written()
-    else {
+    let written = draft.written().expect("an arrangement");
+    let [Move::Arrange(arranged)] = &written.moves[..] else {
         panic!("an arrangement");
     };
     assert_eq!(arranged.tabs[1].icon.as_deref(), Some("palette"));
@@ -150,11 +147,8 @@ fn a_tab_of_one_s_own_stores_the_icon_chosen() {
     let last = draft.tabs().len() - 1;
     assert!(draft.set_tab_icon(last, Icon::Heart));
     assert_eq!(draft.tabs()[last].icon, Icon::Heart);
-    let Some(Written {
-        change: Move::Arrange(arranged),
-        ..
-    }) = draft.written()
-    else {
+    let written = draft.written().expect("an arrangement");
+    let [Move::Arrange(arranged)] = &written.moves[..] else {
         panic!("an arrangement");
     };
     assert_eq!(arranged.tabs[last].icon.as_deref(), Some("heart"));
@@ -244,28 +238,65 @@ fn changed(id: &str, newer: bool) -> Draft {
 }
 
 /// Restore Defaults then Done, with nothing changed after it, writes the one move that
-/// deletes the file; an edit after it writes the arrangement, as any edit does.
+/// deletes the file; an edit after it writes the restore and then the arrangement, so the
+/// Toolbar and panels come back as well as the edit.
 #[test]
-fn a_pure_restore_is_written_as_a_restore_and_an_edit_after_it_is_not() {
+fn a_restore_is_written_first_and_an_edit_after_it_follows() {
     let mut draft = changed(COMPLETE, false);
     assert!(draft.can_restore());
     assert_eq!(draft.written(), None);
     draft.restore_defaults();
     let written = draft.written().expect("a restore");
     assert_eq!(written.workspace, COMPLETE);
-    assert_eq!(written.change, Move::Restore);
+    assert_eq!(written.moves, [Move::Restore]);
     draft.add_tab("Extra");
     let written = draft.written().expect("an edit");
-    assert!(matches!(written.change, Move::Arrange(_)));
-    // The edit taken back, then the hiding done again, it stands as it started: nothing.
+    assert!(matches!(
+        written.moves[..],
+        [Move::Restore, Move::Arrange(_)]
+    ));
+    // The hiding done again after the restore is an edit of the bundled file: the restore
+    // still comes first, for the Toolbar and the panels.
     let mut draft = changed(COMPLETE, false);
     draft.restore_defaults();
     assert!(draft.apply(&Move::Hide { tool: "grain" }));
-    assert_eq!(draft.written(), None);
+    let written = draft.written().expect("an edit");
+    assert!(matches!(
+        written.moves[..],
+        [Move::Restore, Move::Arrange(_)]
+    ));
 }
 
-/// Tabs Restore Defaults took away, then an edit and Done: the arrangement names them, so
-/// they do not come back from the file, as the tabs the file lists that were never shown do.
+/// Restore Defaults, then an edit, as Done writes it, leaves the workspace as the restore
+/// alone would and then the edit: the bundled Toolbar and panels, not the ones the file had.
+#[test]
+fn a_restore_then_an_edit_brings_back_the_toolbar_and_the_panels() {
+    let mut workspaces = Workspaces::builtin();
+    let mut workspace = workspaces.open(COMPLETE).0;
+    let default_toolbar = workspace.shown.toolbar.clone();
+    let default_panels = workspace.layout.panels;
+    assert!(workspace.apply(&Move::Toolbar(vec!["export".to_owned()])));
+    assert!(workspace.apply(&Move::Browser(BrowserPosition::Bottom)));
+    assert_ne!(workspace.shown.toolbar, default_toolbar);
+    workspaces.keep(&workspace);
+    let mut draft = Draft::new(workspaces, COMPLETE);
+    draft.restore_defaults();
+    assert!(draft.rename_tab(0, "Else", None));
+    let written = draft.written().expect("an edit");
+    assert!(matches!(
+        written.moves[..],
+        [Move::Restore, Move::Arrange(_)]
+    ));
+    for change in &written.moves {
+        assert!(workspace.apply(change), "{change:?}");
+    }
+    assert_eq!(workspace.shown.toolbar, default_toolbar);
+    assert_eq!(workspace.layout.panels, default_panels);
+    assert_eq!(workspace.tabs()[0].title, Title::Own("Else".to_owned()));
+}
+
+/// Tabs a person added, then Restore Defaults and an edit: the restore comes first, so they
+/// do not come back from the file.
 #[test]
 fn tabs_restore_defaults_took_away_do_not_come_back() {
     let mut workspaces = Workspaces::builtin();
@@ -273,21 +304,46 @@ fn tabs_restore_defaults_took_away_do_not_come_back() {
     assert!(first.add_tab("Mine"));
     let written = first.written().expect("a new tab");
     let mut workspace = workspaces.open(COMPLETE).0;
-    assert!(workspace.apply(&written.change));
+    for change in &written.moves {
+        assert!(workspace.apply(change));
+    }
     workspaces.keep(&workspace);
     let mut draft = Draft::new(workspaces, COMPLETE);
     assert!(draft.can_restore());
     draft.restore_defaults();
     assert!(draft.rename_tab(0, "Else", None));
     let written = draft.written().expect("an edit");
-    let Move::Arrange(arranged) = &written.change else {
-        panic!("an arrangement: {:?}", written.change);
-    };
-    assert_eq!(arranged.dropped, ["tab-1"]);
-    assert!(workspace.apply(&written.change));
+    assert!(matches!(
+        written.moves[..],
+        [Move::Restore, Move::Arrange(_)]
+    ));
+    for change in &written.moves {
+        assert!(workspace.apply(change));
+    }
     let shown: Vec<&str> = workspace.tabs().iter().map(|t| t.id.as_str()).collect();
     assert!(!shown.contains(&"tab-1"), "{shown:?}");
     assert_eq!(shown.len(), ids(&draft).len());
+}
+
+/// After Restore Defaults the icon baseline is the bundled tab's: where the file named no
+/// icon, the restore alone deletes the file, and so does choosing another icon and then the
+/// bundled one again.
+#[test]
+fn after_a_restore_the_icon_baseline_is_the_bundled_tab_s() {
+    let mut workspaces = Workspaces::builtin();
+    let mut workspace = workspaces.open(COMPLETE).0;
+    workspace.file = true;
+    workspace.layout.tabs[1].icon = None;
+    workspaces.keep(&workspace);
+    let mut draft = Draft::new(workspaces, COMPLETE);
+    let given = draft.tabs()[1].icon;
+    draft.restore_defaults();
+    let written = draft.written().expect("a restore");
+    assert_eq!(written.moves, [Move::Restore]);
+    assert!(draft.set_tab_icon(1, Icon::Heart));
+    assert!(draft.set_tab_icon(1, given));
+    let written = draft.written().expect("a restore");
+    assert_eq!(written.moves, [Move::Restore]);
 }
 
 /// A built-in with a file can be restored whatever the file holds, and Done after it is a
@@ -305,7 +361,7 @@ fn restore_defaults_is_for_a_built_in_with_a_file() {
     draft.restore_defaults();
     assert!(!draft.can_restore());
     let written = draft.written().expect("a restore");
-    assert_eq!(written.change, Move::Restore);
+    assert_eq!(written.moves, [Move::Restore]);
 }
 
 /// A newer build's file is never deleted: its Restore Defaults is off.
@@ -338,7 +394,7 @@ fn the_panels_positions_are_set_in_the_draft_and_written_as_the_arrangement() {
     assert!(!draft.set_tools_panel(ToolsPanelPosition::Left));
     assert_eq!(draft.positions().browser, BrowserPosition::Bottom);
     let written = draft.written().expect("positions");
-    let Move::Arrange(arranged) = written.change else {
+    let [Move::Arrange(arranged)] = &written.moves[..] else {
         panic!("an arrangement");
     };
     assert_eq!(arranged.panels.browser, Some(BrowserPosition::Bottom));
@@ -368,11 +424,8 @@ fn the_draft_shows_the_app_wide_setting_where_the_file_says_nothing() {
     let mut draft = Draft::new(read, "mine");
     assert_eq!(draft.positions(), workspaces.app_wide());
     assert!(draft.set_browser(BrowserPosition::Right));
-    let Some(Written {
-        change: Move::Arrange(arranged),
-        ..
-    }) = draft.written()
-    else {
+    let written = draft.written().expect("an arrangement");
+    let [Move::Arrange(arranged)] = &written.moves[..] else {
         panic!("an arrangement");
     };
     assert_eq!(arranged.panels.browser, Some(BrowserPosition::Right));
@@ -387,16 +440,14 @@ fn restore_defaults_puts_the_bundled_positions_back() {
     draft.set_browser(BrowserPosition::Bottom);
     draft.restore_defaults();
     assert_eq!(draft.positions(), Positions::default());
-    assert!(matches!(
-        draft.written(),
-        Some(Written {
-            change: Move::Restore,
-            ..
-        })
-    ));
+    let written = draft.written().expect("a restore");
+    assert_eq!(written.moves, [Move::Restore]);
     draft.set_tools_panel(ToolsPanelPosition::Left);
     let written = draft.written().expect("positions after the restore");
-    assert!(matches!(written.change, Move::Arrange(_)));
+    assert!(matches!(
+        written.moves[..],
+        [Move::Restore, Move::Arrange(_)]
+    ));
 }
 
 /// Choosing another workspace in the window drops the positions not yet done.

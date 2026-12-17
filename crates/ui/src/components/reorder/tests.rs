@@ -15,8 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The reorder helper on a list of five rows with a gap between them: the place a drag lands
-//! is counted in the row pitch, not the row's height; only the primary button drags; Esc
-//! cancels a drag and is taken, so a dialog it would close does not see it.
+//! is counted in the row pitch, not the row's height, and where the pointer let go, not where
+//! it moved to in the same frame; only the primary button drags; Esc cancels a drag and is
+//! taken, so a dialog it would close does not see it, and so does the window losing the focus,
+//! until a new press; a list scrolled during a drag counts.
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Sense, pos2, vec2};
 use egui_kittest::Harness;
@@ -29,6 +31,8 @@ const HIGH: f32 = 20.0;
 const GAP: f32 = 16.0;
 /// From one row's top to the next's.
 const PITCH: f32 = HIGH + GAP;
+/// A move that lifts a row.
+const LIFT_MOVE: f32 = 8.0;
 
 /// What the list drew and was told.
 #[derive(Default)]
@@ -38,25 +42,43 @@ struct List {
     tops: Vec<f32>,
     /// Whether an Esc press was still there for the host after the rows, in any frame.
     escape_left: bool,
+    /// How tall the scroll area round the rows is, and how far it is scrolled.
+    view: f32,
+    scroll: f32,
 }
 
 fn list() -> Harness<'static, List> {
+    scrolled(300.0)
+}
+
+/// The list in a scroll area `view` points tall, which `List::scroll` scrolls.
+fn scrolled(view: f32) -> Harness<'static, List> {
+    let list = List {
+        view,
+        ..List::default()
+    };
     let mut harness = harness().with_size(vec2(300.0, 300.0)).build_ui_state(
         |ui, list: &mut List| {
             ui.spacing_mut().item_spacing.y = GAP;
             list.tops.clear();
-            for at in 0..ROWS {
-                let rect = ui.allocate_space(vec2(200.0, HIGH)).1;
-                let row = ui.interact(rect, egui::Id::unique(("row", at)), Sense::click());
-                list.tops.push(rect.top());
-                let grip = egui::Rect::from_min_size(rect.min, vec2(16.0, HIGH));
-                if let Some(to) = reorder(ui, &row, grip, (at, ROWS), PITCH) {
-                    list.moved = Some(to);
-                }
-            }
+            egui::ScrollArea::vertical()
+                .max_height(list.view)
+                .vertical_scroll_offset(list.scroll)
+                .show(ui, |ui| {
+                    for at in 0..ROWS {
+                        let rect = ui.allocate_space(vec2(200.0, HIGH)).1;
+                        let id = egui::Id::unique(("row", at));
+                        let row = ui.interact(rect, id, Sense::click());
+                        list.tops.push(rect.top());
+                        let grip = egui::Rect::from_min_size(rect.min, vec2(16.0, HIGH));
+                        if let Some(to) = reorder(ui, &row, grip, (at, ROWS), PITCH) {
+                            list.moved = Some(to);
+                        }
+                    }
+                });
             list.escape_left |= ui.input(|i| i.key_pressed(Key::Escape));
         },
-        List::default(),
+        list,
     );
     harness.run();
     harness
@@ -142,4 +164,73 @@ fn escape_cancels_a_drag_and_is_taken() {
     harness.key_press(Key::Escape);
     harness.run();
     assert!(harness.state().escape_left);
+}
+
+/// A drag lets go where the pointer was let go, though it moved on in the same frame: the
+/// row lands at the release, not where the pointer then was.
+#[test]
+fn a_drop_lands_where_the_pointer_let_go() {
+    let mut harness = list();
+    let from = grip(&harness, 1);
+    let let_go = from + vec2(0.0, 2.0 * PITCH);
+    harness.hover_at(from);
+    harness.run();
+    press(&mut harness, from, PointerButton::Primary, true);
+    harness.event(Event::PointerMoved(let_go));
+    harness.run();
+    // Both in one frame, which `Harness::event` would not do: it gives each its own.
+    let events = &mut harness.input_mut().events;
+    events.push(Event::PointerButton {
+        pos: let_go,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    events.push(Event::PointerMoved(from + vec2(0.0, 3.0 * PITCH)));
+    harness.run();
+    assert_eq!(harness.state().moved, Some(3));
+}
+
+/// The window losing the focus in the middle of a drag cancels it, though it has the focus
+/// again when the button is let go; a press after it drags as before.
+#[test]
+fn losing_the_focus_cancels_a_drag_until_the_next_press() {
+    let mut harness = list();
+    let from = grip(&harness, 1);
+    let to = from + vec2(0.0, 2.0 * PITCH);
+    harness.hover_at(from);
+    harness.run();
+    press(&mut harness, from, PointerButton::Primary, true);
+    harness.event(Event::PointerMoved(to));
+    harness.run();
+    harness.input_mut().focused = false;
+    harness.event(Event::WindowFocused(false));
+    harness.run();
+    harness.input_mut().focused = true;
+    harness.event(Event::WindowFocused(true));
+    harness.run();
+    press(&mut harness, to, PointerButton::Primary, false);
+    assert_eq!(harness.state().moved, None);
+    drag(&mut harness, from, to, PointerButton::Primary);
+    assert_eq!(harness.state().moved, Some(3));
+}
+
+/// A list scrolled during the drag moves the row under a pointer that stays where it is:
+/// the drop counts the scroll.
+#[test]
+fn a_drag_counts_the_list_scrolled_under_the_pointer() {
+    let mut harness = scrolled(2.5 * PITCH);
+    let from = grip(&harness, 1);
+    harness.hover_at(from);
+    harness.run();
+    press(&mut harness, from, PointerButton::Primary, true);
+    // Past the lift, then still while the list scrolls.
+    let held = from + vec2(0.0, LIFT_MOVE);
+    harness.event(Event::PointerMoved(held));
+    harness.run();
+    harness.state_mut().scroll = PITCH;
+    harness.run();
+    assert!(harness.state().tops[1] < from.y - HIGH / 2.0, "it scrolled");
+    press(&mut harness, held, PointerButton::Primary, false);
+    assert_eq!(harness.state().moved, Some(2));
 }
