@@ -126,6 +126,10 @@ impl Geometry for Window {
         let [left, top, ..] = self.0.map(|side| side as f32);
         Some([x + left, y + top])
     }
+
+    fn makes_any_region(&self, _: [u32; 2]) -> bool {
+        false
+    }
 }
 
 impl Operation for Window {
@@ -181,6 +185,10 @@ impl Geometry for Turn {
 
     fn backward(&self, [_, height]: [u32; 2], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
         Some([y, height as f32 - x])
+    }
+
+    fn makes_any_region(&self, _: [u32; 2]) -> bool {
+        false
     }
 }
 
@@ -1481,25 +1489,56 @@ fn haze_removal_before_orientation_tiles_as_it_runs_whole() {
 fn whole_image_passes_after_a_turn_cover_their_stage_before_finalscale() {
     // With high quality at a third, finalscale reads a row or a column short of the turned
     // image, and after a turn those rows and columns lie elsewhere in the stage before it.
-    // The tone equalizer after orientation still makes and covers its whole stage before
-    // finalscale, as without a turn: the export is the full-size export downscaled, and
+    // Each operation with whole-image passes after orientation still makes and covers its
+    // whole stage before finalscale, as without a turn, after rotate and perspective too,
+    // which makes any region of its output from its bounds, and one before it covers the
+    // bounds it reads (decision 153): the export is the full-size export downscaled, and
     // its tiles, whose first round covers that stage, are the whole export, bit for bit.
     // The plans end before colorout, so finalscale's resample is the last thing each
     // export does.
+    use apertrust_operations::tones::{self, Shifts, Tones};
     let gpu = gpu();
     let raw = photo();
     let scale = 1.0f64 / 3.0;
-    for warp in [false, true] {
-        for bits in 1..8u32 {
+    let tone_equalizer = Instance {
+        operation: &ToneEqual,
+        params: tone_equalizer(),
+        number: 0,
+    };
+    let shifts = Shifts {
+        highlights: -1.0,
+        shadows: 1.0,
+        whites: 0.5,
+        blacks: -0.5,
+    };
+    let tones = Instance {
+        operation: &Tones,
+        params: tones::values(&shifts),
+        number: 0,
+    };
+    let (bloom, soften, color_equal) = (instance(&Bloom), instance(&Soften), instance(&ColorEqual));
+    let haze = haze_removal(0.6);
+    // The tone equalizer after every orientation, with and without the warp; each other
+    // operation after the warp, or haze removal before it, and after a mirror or a quarter
+    // turn, which keeps the test fast.
+    let every = [1, 2, 3, 4, 5, 6, 7];
+    let some = [1, 6];
+    let cases = [
+        (&tone_equalizer, false, &every[..]),
+        (&tone_equalizer, true, &every),
+        (&bloom, true, &some),
+        (&soften, true, &some),
+        (&color_equal, true, &some),
+        (&tones, true, &some),
+        (&haze, true, &some),
+    ];
+    for (operation, warp, orientations) in cases {
+        for &bits in orientations {
             let mut instances = oriented(&raw, bits + 1);
             if warp {
                 instances = with_ashift(instances);
             }
-            instances.push(Instance {
-                operation: &ToneEqual,
-                params: tone_equalizer(),
-                number: 0,
-            });
+            instances.push(operation.clone());
             instances.retain(|instance| {
                 let slot = instance.operation.manifest().slot;
                 slot.pipeline_order(&pipeline::FINALSCALE).is_lt()
@@ -1537,21 +1576,13 @@ fn whole_image_passes_after_a_turn_cover_their_stage_before_finalscale() {
                 Some(resample),
             ))
             .unwrap();
-            let at = format!("orientation {bits}, rotate and perspective {warp}");
-            let tiled = [[24, 20], [17, 13]].map(|tiles| (tiles, exported(Tiling::Tiles(tiles))));
-            for (tiles, tiled) in &tiled {
-                assert!(tiled.tiles > 1 && tiled.rounds == 2, "{at}, {tiles:?}");
-            }
-            // After rotate and perspective, which makes its output from its bounds, the
-            // untiled plan makes only what finalscale reads, so after a turn the tone
-            // equalizer still covers part of its stage away from its corner: it plans,
-            // whole and tiled, but its tiles are not yet the whole export (#1138).
-            if warp {
-                continue;
-            }
+            let id = operation.operation.manifest().id;
+            let at = format!("{id}, orientation {bits}, rotate and perspective {warp}");
             let difference = first_difference(&whole.pixels, &downscaled.pixels);
             assert_eq!(difference, None, "{at}: the full-size export downscaled");
-            for (tiles, tiled) in &tiled {
+            for tiles in [[24, 20], [17, 13]] {
+                let tiled = exported(Tiling::Tiles(tiles));
+                assert!(tiled.tiles > 1 && tiled.rounds == 2, "{at}, {tiles:?}");
                 let difference = first_difference(&tiled.pixels, &whole.pixels);
                 assert_eq!(difference, None, "{at}, tiles of {tiles:?}");
             }
@@ -2301,6 +2332,11 @@ impl Geometry for Rotation {
 
     fn backward(&self, input: [u32; 2], point: [f32; 2]) -> Option<[f32; 2]> {
         Some(self.source(input, 1.0, point))
+    }
+
+    /// A warp, where it clips its taps to its bounds.
+    fn makes_any_region(&self, _: [u32; 2]) -> bool {
+        self.clips
     }
 }
 
@@ -3057,14 +3093,18 @@ fn an_export_at_a_size_through_ashift_plans_and_tiles_as_it_runs_whole() {
                 );
                 // Untiled, it reads its bounds, what the output or, at finalscale's
                 // place, the resample after it asks (decision 25): its uniforms' last
-                // words before the tangents.
+                // words before the tangents. At finalscale's place it makes the whole
+                // stage from them, reading its taps of it, inside them (decision 153).
                 let words: Vec<u32> = plan.operations[warped].passes[0]
                     .params
                     .chunks(4)
                     .map(|word| u32::from_le_bytes(word.try_into().unwrap()))
                     .collect();
                 let bounds: [u32; 4] = words[24..28].try_into().unwrap();
-                assert_eq!(bounds, read.region(), "{scale}, {finalscale}: the bounds");
+                match finalscale {
+                    true => assert!(inside(read.region(), bounds), "{scale}: the bounds"),
+                    false => assert_eq!(bounds, read.region(), "{scale}: the bounds"),
+                }
                 // Without high quality the resample makes those bounds from their own
                 // corner, its input from their start over the scale, truncated, as
                 // darktable's demosaic takes its region back (`modify_roi_in`).

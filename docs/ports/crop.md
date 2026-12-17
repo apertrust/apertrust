@@ -93,7 +93,8 @@ darktable's exact aspects among its 22: 5:4, 14:11, 45:35 (9:7), 4:3, 7:5, 3:2, 
 - **`input_region`,** `modify_roi_in` (`crop.c:576`): the output region moved by the window's corner at the pipe's scale, `x + (float)(W · scale) · cx` truncated toward zero as C's `int += float` truncates it, then clamped to `0…floor(W · scale)`, its size kept. darktable's `W · scale` is the input's full size times `roi_out->scale` in f32, not the planner's rounded `Extent::scaled`; the port takes darktable's, so at scale 1 the corner is `window`'s exactly, unaligned. Then it is pulled back to lie inside `Extent::scaled` (deliberate differences).
 - **The aligned corner.** In an export the alignment moves the window's corner by `dw / 2` and `dh / 2` while darktable's `modify_roi_in` reads from `cx` and `cy` alone, so its export of an aligned window starts at the unaligned corner. The port does the same: `input_region` adds `cx` and `cy`'s corner, never the alignment's shift, which then shows only in `extent`, as in darktable's output.
 - **`forward` and `backward`,** `distort_transform` and `distort_backtransform` (`crop.c:463`, `crop.c:485`): less and plus the window's corner on the input's extent at full resolution (`_get_crop_offset`, `crop.c:451`, which runs `modify_roi_out` on `buf_in`, so in an export the offset includes the alignment's `dw / 2`). `forward` returns `None` outside the window, as `Geometry::forward` asks; darktable's returns the point unclipped.
-- **`whole_pixels`:** false: it crops, so an export at a size is refused through it until #519's path takes it.
+- **`whole_pixels`:** false: it crops, so an export at a size through it is planned at the export's scale, or at full resolution with high quality (decision 16).
+- **`makes_any_region`:** false: a window runs no pass, its output its input region moved, so an export at a size makes only what the resample reads after it (decision 153).
 
 ## Per pixel (`process`)
 

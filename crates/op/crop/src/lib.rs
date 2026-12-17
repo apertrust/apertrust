@@ -180,6 +180,11 @@ impl Geometry for CropGeometry {
         let [left, top, ..] = self.window(input).map(|v| v as f32);
         Some([x + left, y + top])
     }
+
+    /// No: a window runs no pass, its output its input region moved (decision 153).
+    fn makes_any_region(&self, _input: [u32; 2]) -> bool {
+        false
+    }
 }
 
 /// The kernel's pass reading `input`, the input region, whose output region's corner,

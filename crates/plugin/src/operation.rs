@@ -207,10 +207,8 @@ pub trait Operation: Send + Sync {
 /// [`ImageDesc::bounds`], `input_region` of what the untiled plan of the same pipe and
 /// scale asks of its output, which a warp clamps its positions to and mirrors its taps at
 /// in every tile and pipe alike. Untiled, at an export's size too, its input is the
-/// bounds, but for a turn after rotate and perspective before finalscale's resample,
-/// which reads what that resample asks; in a tile it is [`Geometry::tile_region`]. No
-/// other operation's `prepare` is told an output region, and every other description's
-/// bounds are its own region.
+/// bounds; in a tile it is [`Geometry::tile_region`]. No other operation's `prepare` is
+/// told an output region, and every other description's bounds are its own region.
 pub trait Geometry: Send + Sync {
     /// Its output's extent at full resolution, from its input's: darktable's
     /// `modify_roi_out` at scale 1.
@@ -252,6 +250,16 @@ pub trait Geometry: Send + Sync {
     fn whole_pixels(&self) -> bool {
         false
     }
+
+    /// Whether it makes any region of its output, the whole output among them, from its
+    /// bounds alone, for an input of `input` at full resolution: a warp that clamps its
+    /// positions to its bounds and mirrors its taps at them, as rotate and perspective's,
+    /// does; a map whose output is only the image of what it reads, a crop's translation
+    /// or a turn, does not. An export at a size makes the whole stage before its resample
+    /// where every geometry before it does or is of whole pixels, so the whole-image
+    /// passes there cover the stage they are laid out as (decision 153). No default:
+    /// every geometry answers.
+    fn makes_any_region(&self, input: [u32; 2]) -> bool;
 }
 
 /// The part of `region` inside `bounds`, both x, y, width and height: empty, at the
@@ -481,6 +489,10 @@ mod tests {
 
         fn backward(&self, _: [u32; 2], point: [f32; 2]) -> Option<[f32; 2]> {
             Some(point)
+        }
+
+        fn makes_any_region(&self, _: [u32; 2]) -> bool {
+            false
         }
     }
 

@@ -16,6 +16,8 @@
 
 use std::collections::HashMap;
 
+use apertrust_plugin::{Operation, ParamValues, Value};
+
 use super::*;
 
 /// The scale a detail sizes its stages at: one side's ratio, its output's size over the
@@ -80,6 +82,80 @@ fn every_scale_of_one_output_size_sizes_the_stages_alike() {
             assert_eq!(at_scale(extent, fitted), size, "{extent:?} at {scale}");
             let first = *taken.entry(size).or_insert(fitted);
             assert_eq!(fitted, first, "{extent:?} at {scale}, {size:?}");
+        }
+    }
+}
+
+#[test]
+fn an_export_with_high_quality_makes_its_whole_stage_before_finalscale_where_each_geometry_can() {
+    // At a third with high quality, finalscale reads a row or a column short of its stage.
+    // The untiled plan still makes the whole stage where every geometry before finalscale
+    // is a turn or makes any region of its output from its bounds, as rotate and
+    // perspective does, reading its bounds, and only what finalscale reads after crop,
+    // whose output is its input region moved (decision 153).
+    use apertrust_operations::{ashift::Ashift, crop::Crop, flip::Flip};
+    let with = |operation: &'static dyn Operation, values: &[(&str, Value)]| {
+        let mut params = ParamValues::new();
+        for (name, value) in values {
+            params.set(name, *value);
+        }
+        Instance {
+            operation,
+            params,
+            number: 0,
+        }
+    };
+    // As the engine tests' warp, so that what it reads of the whole stage is a column
+    // short of its bounds.
+    let warp = with(
+        &Ashift,
+        &[
+            ("rotation", Value::Float(3.0)),
+            ("lensshift_v", Value::Float(0.087)),
+            ("lensshift_h", Value::Float(-0.111)),
+            ("shear", Value::Float(0.06)),
+            ("cl", Value::Float(0.05)),
+            ("cr", Value::Float(0.93)),
+            ("ct", Value::Float(0.04)),
+            ("cb", Value::Float(0.97)),
+        ],
+    );
+    let turn = with(&Flip, &[("orientation", Value::Choice(7))]);
+    let crop = with(
+        &Crop,
+        &[("cx", Value::Float(0.1)), ("cw", Value::Float(0.85))],
+    );
+    let image = ImageContext::full(98, 76);
+    let input = ImageDesc::rgba(98, 76);
+    for (ordered, whole) in [
+        (vec![&turn], true),
+        (vec![&warp], true),
+        (vec![&warp, &turn], true),
+        (vec![&turn, &crop], false),
+        (vec![&warp, &turn, &crop], false),
+    ] {
+        let ids: Vec<&str> = ordered.iter().map(|i| i.operation.manifest().id).collect();
+        let full = regions(&ordered, &image, &input, Pipe::Export, None, None);
+        let [.., width, height] = full.unwrap().unwrap().output;
+        let resample = Resample {
+            output: [width / 3, height / 3],
+            scale: (1.0f64 / 3.0) as f32,
+            finalscale: true,
+        };
+        let pipe = Pipe::Resampled(resample);
+        let regions = regions(&ordered, &image, &input, pipe, None, None)
+            .unwrap()
+            .unwrap();
+        let last = regions.staged.last().unwrap().unwrap();
+        let stage = [0, 0, last.scaled[0], last.scaled[1]];
+        let read = regions.at_size.unwrap().input_region();
+        assert_ne!(read, stage, "{ids:?}: finalscale reads all of its stage");
+        let made = if whole { stage } else { read };
+        assert_eq!(last.region, made, "{ids:?}");
+        // Each geometry reads its bounds, so the stages before it are what the whole-image
+        // passes there are laid out as.
+        for staged in regions.staged.iter().flatten().filter(|s| s.geometry) {
+            assert_eq!(Some(staged.input), staged.bounds, "{ids:?}");
         }
     }
 }

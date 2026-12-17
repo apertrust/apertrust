@@ -241,6 +241,13 @@ impl Geometry for AshiftGeometry {
             [x + clip[0], y + clip[1]],
         ))
     }
+
+    /// Yes, as a warp clamping its positions to its bounds and mirroring its taps at
+    /// them, but with darktable's insane data, where it runs no pass and its output is
+    /// its input (decision 153).
+    fn makes_any_region(&self, input: [u32; 2]) -> bool {
+        self.cropped_extent(input).is_some()
+    }
 }
 
 #[cfg(test)]

@@ -1741,6 +1741,10 @@ impl Geometry for Widen {
     fn backward(&self, _: [u32; 2], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
         Some([x / 2.0, y])
     }
+
+    fn makes_any_region(&self, _: [u32; 2]) -> bool {
+        false
+    }
 }
 
 impl Operation for Widen {

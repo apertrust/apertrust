@@ -572,17 +572,21 @@ pub(super) fn regions(
     // is that geometry's bounds (decision 25). Where the resample makes its whole stage,
     // `needed` holds the whole stage at full resolution instead, which whole-image passes
     // cover though the resample's last row or column may go unread, and which the untiled
-    // plan makes where only turns and mirrors come before the resample.
+    // plan makes where every geometry before the resample can (decision 153).
     let mut asked = None;
     let mut staged = vec![None; ordered.len()];
     // The resample once the walk has crossed its place: the region it makes at the
     // export's scale in its own stage, and its plans from that stage at full resolution.
     let mut resampled: Option<AtSize> = None;
-    // Whether every geometry before the resample is of whole pixels, a turn or a mirror.
-    let turns_only = geometries[..place]
-        .iter()
-        .flatten()
-        .all(|geometry| geometry.whole_pixels());
+    // Whether every geometry before the resample can make its part of the whole stage: a
+    // turn or a mirror, handed the whole stage after it, or a warp, which makes any
+    // region of its output from its bounds (decision 153).
+    let makes_whole = (geometries[..place].iter().zip(&extents)).all(|pair| match pair {
+        (Some(geometry), Some((input, _))) => {
+            geometry.whole_pixels() || geometry.makes_any_region(*input)
+        }
+        _ => true,
+    });
     let cross = |wanted: &mut [u32; 4],
                  needed: &mut [u32; 4],
                  asked: &mut Option<[u32; 4]>,
@@ -619,13 +623,12 @@ pub(super) fn regions(
                 false => at_size.input_region(),
             };
             at_size.region = *wanted;
-            // Where only turns and mirrors come before it, the untiled plan makes the
-            // whole stage there, as without geometry, so the whole-image passes before the
-            // resample cover what they are laid out as, and the resample reads its region
-            // of it. A tile makes what its resample reads, and so does the untiled plan
-            // before a geometry that interpolates or crops, which makes its output from
-            // its bounds alone.
-            *wanted = match whole && whole_plan && turns_only {
+            // Where every geometry before it can, the untiled plan makes the whole stage
+            // there, as without geometry, so the whole-image passes before the resample
+            // cover what they are laid out as, and the resample reads its region of it. A
+            // tile makes what its resample reads, and so does the untiled plan where crop,
+            // whose output is only its input region moved, comes before the resample.
+            *wanted = match whole && whole_plan && makes_whole {
                 true => *needed,
                 false => at_size.input_region(),
             };
@@ -678,7 +681,10 @@ pub(super) fn regions(
                     asked.take().unwrap_or(needed)
                 };
                 let bounds = geometry.input_region(&input, untiled);
-                let read = if wanted == untiled {
+                // The untiled plan reads the bounds, also where it makes the whole stage
+                // before the resample, more than the resample asks for, so the stages
+                // before it are all the passes there are laid out as (decision 153).
+                let read = if wanted == untiled || wanted == needed {
                     bounds
                 } else {
                     geometry.tile_region(&input, wanted, bounds)
