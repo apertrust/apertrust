@@ -35,6 +35,14 @@ const MARGIN_SHARE: u64 = 5;
 const MARGIN_FLOOR: u64 = 512 << 20;
 /// The least budget, `engine.memory_budget`'s least.
 const LEAST: u64 = 256 << 20;
+/// How far a budget read again must move from the one in use to replace it, with its
+/// ceiling ([`moved`]). The memory available drifts by megabytes from turn to turn, and
+/// every plan that decides by the budget would flip at its threshold turn after turn: a
+/// tiled or whole viewport, rebuilt; the fitted pipeline beside the detail; the detail
+/// kept at Fit; parked results; a hold's fallback; a round's tile edges. The detail's
+/// tile search, whose memo is keyed by the budget, would run again at each drag step,
+/// 240 ms on a 61 MP photo. A dead band, not steps, which flip at a step's edge.
+pub const DEAD_BAND: u64 = 256 << 20;
 
 /// What the engine plans within: the budget, and the ceiling where it was measured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +53,11 @@ pub struct Memory {
     /// the budget (decision 99). `None` where nothing was measured: the round then takes
     /// tiles within the budget beside the pipelines, as on a GPU whose memory is unknown.
     pub ceiling: Option<u64>,
+    /// Where both are read again before each plan, on Metal: what this process had
+    /// allocated on the device outside the engine as they were first read, the rest of
+    /// what it holds later counted as the engine's ([`from_metal`]). `None` where they are
+    /// read once.
+    pub reread: Option<u64>,
 }
 
 /// The budget `heaps` give, and the ceiling, `None` where they give none: no device-local heap, no budget
@@ -108,7 +121,10 @@ pub fn from_metal(metal: &Metal, outside: u64) -> Option<Memory> {
         true => more.min(metal.available),
         false => more,
     };
-    Some(within(engine.saturating_add(more)))
+    Some(Memory {
+        reread: Some(outside),
+        ..within(engine.saturating_add(more))
+    })
 }
 
 /// The budget and ceiling within `free` bytes: the larger of a fifth and `MARGIN_FLOOR`
@@ -121,11 +137,12 @@ fn within(free: u64) -> Memory {
     Memory {
         budget,
         ceiling: Some(ceiling),
+        reread: None,
     }
 }
 
 /// The budget and ceiling of `gpu`: measured from its heaps where they can be read, or
-/// on Metal from its memory, else [`BUDGET`] and no
+/// on Metal from its memory, to be read again before each plan, else [`BUDGET`] and no
 /// ceiling: on a software GPU, whose one heap is all of the computer's memory, on
 /// Direct3D 12 or OpenGL, or on a Vulkan device without its memory budget. Logs what it
 /// found under `-d memory`.
@@ -146,8 +163,35 @@ pub fn measured(gpu: &GpuContext) -> Memory {
         Memory {
             budget: BUDGET,
             ceiling: None,
+            reread: None,
         }
     })
+}
+
+/// Whether a budget `read` again replaces the budget `in_use`: where it moved at least
+/// [`DEAD_BAND`] either way.
+pub fn moved(in_use: u64, read: u64) -> bool {
+    in_use.abs_diff(read) >= DEAD_BAND
+}
+
+/// The budget and ceiling read again before a plan, where [`measured`] gave
+/// [`Memory::reread`]: on Metal, from the device's memory now, `outside` still the
+/// process's own outside the engine; `None` where it cannot be read, the engine then
+/// keeping the figures it has. `outside` stays as first read, so what the window
+/// allocates on the shared device later counts as the engine's. Logged under
+/// `-d memory -d verbose`.
+pub fn reread(gpu: &GpuContext, outside: u64) -> Option<Memory> {
+    let read = apertrust_gpu_memory::metal(&gpu.adapter).ok()?;
+    let memory = from_metal(&read, outside)?;
+    tracing::trace!(
+        target: "memory",
+        "budget read again: {:.0} MiB, ceiling {:.0} MiB; {:.0} MiB allocated, {:.0} MiB available",
+        mebibytes(memory.budget),
+        mebibytes(memory.ceiling.unwrap_or(memory.budget)),
+        mebibytes(read.allocated),
+        mebibytes(read.available)
+    );
+    Some(memory)
 }
 
 /// The budget from `gpu`'s Vulkan heaps ([`from_heaps`]), or why there is none.
@@ -186,7 +230,7 @@ fn metal(gpu: &GpuContext, info: &wgpu::AdapterInfo) -> Result<Memory, &'static 
         }
     );
     let memory = from_metal(&read, read.allocated).ok_or("no working set reported")?;
-    log_measured(&memory, &info.name, "Metal");
+    log_measured(&memory, &info.name, "Metal, read again before each plan");
     Ok(memory)
 }
 
@@ -322,7 +366,15 @@ mod tests {
                 available,
             };
             let row = (working_set, allocated, outside, unified, available);
-            assert_eq!(from_metal(&read, outside), Some(within(free)), "{row:?}");
+            let memory = from_metal(&read, outside).unwrap();
+            assert_eq!(
+                memory,
+                Memory {
+                    reread: Some(outside),
+                    ..within(free)
+                },
+                "{row:?}"
+            );
         }
         // The margin as the heaps': a fifth of 7 GiB, 512 MiB of 2 GiB, the least of 600 MiB.
         let at = |available| {
@@ -340,20 +392,23 @@ mod tests {
         assert_eq!(at(600 * MIB).budget, LEAST);
     }
 
-    /// On Metal the budget is measured, never the fallback, with a ceiling; elsewhere
-    /// this test checks nothing.
+    /// On Metal the budget is measured, never the fallback, and read again before each
+    /// plan, what the device holds as it is first read counted as outside the engine;
+    /// elsewhere this test checks nothing.
     #[test]
-    fn a_metal_gpu_is_measured() {
+    fn a_metal_gpu_is_measured_and_read_again() {
         let gpu = crate::testing::gpu();
         if gpu.adapter.get_info().backend != wgpu::Backend::Metal {
             return;
         }
         let memory = measured(&gpu);
+        let outside = memory.reread.expect("read again on Metal");
         assert!(
             memory
                 .ceiling
                 .is_some_and(|ceiling| ceiling >= memory.budget)
         );
+        assert!(reread(&gpu, outside).is_some_and(|again| again.reread == Some(outside)));
     }
 
     /// A Metal device that reports no working set gives nothing to measure.

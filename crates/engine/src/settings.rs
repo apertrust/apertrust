@@ -178,6 +178,7 @@ impl Options {
         ViewOptions {
             budget: memory.budget,
             ceiling: memory.ceiling,
+            reread: memory.reread,
             anticipate_move: self.anticipate_move,
             warp_interpolator: self.warp_interpolator,
             lower_slow_drags: self.lower_slow_drags,
@@ -198,6 +199,7 @@ impl Options {
             Some(budget) => memory::Memory {
                 budget,
                 ceiling: None,
+                reread: None,
             },
             None => memory::measured(gpu),
         }

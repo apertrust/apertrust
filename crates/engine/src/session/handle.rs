@@ -116,6 +116,10 @@ pub struct ViewOptions {
     /// round finds no tile within the budget, measured from the GPU (decision 117; `None`
     /// where nothing was measured: the round's tiles then fit the budget alone).
     pub ceiling: Option<u64>,
+    /// Where both are read from the GPU again before each plan, on Metal, what this
+    /// process had allocated on it outside the engine as they were first read
+    /// ([`crate::memory::Memory::reread`]); `None` where they are kept as given.
+    pub reread: Option<u64>,
     /// How much larger than the visible rectangle, on each side, the zoomed view's detail
     /// renders, 1.0 to 2.0 (decision 99; [`crate::view::rendered`]):
     /// `viewer.anticipate_move`.
@@ -139,6 +143,7 @@ impl Default for ViewOptions {
         ViewOptions {
             budget: pipeline::BUDGET,
             ceiling: None,
+            reread: None,
             anticipate_move: crate::view::ANTICIPATE_MOVE,
             warp_interpolator: WarpInterpolator::default(),
             lower_slow_drags: true,
