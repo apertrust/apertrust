@@ -21,7 +21,7 @@
 //! beside their photos (decision 48), and never the last photo.
 //!
 //! ```toml
-//! version = 2
+//! version = 1
 //! theme = "light"
 //! locale = "uk"
 //! scale = 1.2

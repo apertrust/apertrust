@@ -1068,9 +1068,7 @@ The actions registry and the default keyboard map:
 - the settings dialog's theme and language rows are drawn disabled while it sets them, saying why (`Keeper::overridden`);
 - the window's position and scale factor are never written while it sets either.
 
-**The file** is version 2, read and written through `apertrust-base`'s store:
-
-- a version-1 file is read through base's one migration, the window's parts' keys, action ids and Browse's entries moved to their new names (decision 95; [settings.md](settings.md#the-settings-schema), The migrations), and written as version 2 at its next write; the app's tests read a version-1 file of every renamed key with every value kept, an old key beside its new one keeping the new one's, and `--conf` refusing the old keys;
+**The file** is version 1, read and written through `apertrust-base`'s store, which has no migration before the first release (decision 95; [settings.md](settings.md#the-settings-schema), The migrations); the app's tests have `--conf` refusing the old keys of the window's parts:
 
 - the app's `Settings` (`settings.rs`) is set where it differs from the app's reading of the store, the tools' settings in it a `ToolSettings` (`settings/tool.rs`);
 - it is read before the window opens, and written a second after a change on a writer thread, which merges only what changed into the file as it is;
@@ -1605,7 +1603,7 @@ The foundations below every crate: nothing that decodes images, nothing of colou
 
 - `get` and `set`, typed by the statics, owned for text, lists and tables. A set that leaves the value as it is changes nothing (a computed default stays no value); `reset`.
 - The file's rules as read, and the merge-write, a table's entries one by one, on a thread of its own a second after the last change, when winit reports `Suspended` on Android, as the app leaves the screen (`Store::save`, waited for; decision 122), and on exit. `Store::group` declares settings written whole: when any of a group changed, every one goes to the writer (`docs/settings.md`, The file's rules), which the app declares for each reference's two settings (`ToolSettings::write`).
-- `Storage`, with `FileStorage`; the migrations, `MIGRATIONS` (`settings/migrations.rs`), one so far: version 1 to 2, the window's parts' tables `[side_panel]`, `[central_panel]` and `[grid_panel]` moved to `[tools_panel]`, `[viewer]` and `[browser]`, `show-browse` and `grid-position-*` in `[keys]` to `show-collections` and `browser-position-*`, and `browse` in `edit.sections` and `edit.groups` to `collections`, the new key winning where both are set, Browse's groups joining Collections' one by one, with a line under `-d settings` (decision 95). A file that parses but whose `version` is missing, not an integer or below 1 is read as version 1, with a warning, so it migrates too; a file that cannot be read at all, for its permissions, leaves the store at its defaults and the file untouched.
+- `Storage`, with `FileStorage`; the migrations, `MIGRATIONS` (`settings/migrations.rs`), empty until the first release, the file at version 1. A file that parses but whose `version` is missing, not an integer or below 1 is read as version 1, with a warning; a file that cannot be read at all, for its permissions, leaves the store at its defaults and the file untouched.
 - `Store::read_only`, which borrows its storage and so never writes, sets aside or tidies, for the CLI.
 
 **Overrides.** `Overrides` holds `--conf KEY=VALUE`'s values for one run (`CONF_FLAG`).
