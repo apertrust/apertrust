@@ -652,6 +652,7 @@ fn panel_body(
                             opening,
                             pickers,
                             &mirror.readouts,
+                            shell.scopes.scale,
                             &image,
                         )
                     });

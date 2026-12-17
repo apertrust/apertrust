@@ -36,7 +36,7 @@ use apertrust_tools::{
 };
 use apertrust_ui::components::{
     AgxCurve, Curve, CurveAction, CurveEnd, Equalizer, EqualizerAction, HistogramInk, HueCurve,
-    HueCurveAction, MaskHistogram, Scale, ShownAs, SigmoidCurve, TonalRanges, ZonesStrip,
+    HueCurveAction, MaskHistogram, ShownAs, SigmoidCurve, TonalRanges, ZonesStrip, peak,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Tip as _, Translator};
@@ -80,7 +80,7 @@ pub(super) fn equalizer_curve(
 /// is marked on it (`Shown::curve`), and the point it chose chosen, for the keys once the
 /// plot has focus; the focus stays on the photo. Behind it, the histograms of the tool's
 /// readout as `readouts` last measured it that this curve's tab draws ([`histograms`]),
-/// none until then.
+/// none until then, on the Scopes' histogram's scale, linear or logarithmic (`Page::scale`).
 pub(super) fn curve_row(
     ui: &mut egui::Ui,
     page: &Page<'_>,
@@ -106,14 +106,11 @@ pub(super) fn curve_row(
     if let Some(drawn) = &drawn {
         curve = curve.function(drawn.as_ref());
     }
-    let bins = histograms(tool, &values, id, page.readouts);
+    let (bins, peak) = histograms(tool, &values, id, page.readouts);
     let inked: Vec<_> = (bins.iter())
         .map(|(ink, bins)| (*ink, bins.as_slice()))
         .collect();
-    let tallest = (inked.iter())
-        .flat_map(|(_, bins)| bins.iter().copied())
-        .fold(0.0, f32::max);
-    curve = curve.histograms(&inked, Scale::Linear, tallest);
+    curve = curve.histograms(&inked, page.scale, peak);
     let tool = definition.tool.id;
     let picking =
         matches!(page.pickers.on, Some(PhotoModeRef::Tool { tool: on, .. }) if on == tool);
@@ -163,31 +160,41 @@ const INKS: [HistogramInk; 4] = [
     HistogramInk::Grey,
 ];
 
-/// The histograms behind the curve `curve`, each with its colour: of the readout `tool`
-/// draws for `values`, as `readouts` last measured it, the channels the tab of `curve`
-/// draws, in order, on its curve's axis (`curves::histograms`): Curves' luminance on Luma,
-/// luminance then red, green and blue on RGB, its channel's on Red, Green and Blue. None
-/// until a reading has come, or for a tool that draws no readout.
+/// The histograms behind the curve `curve`, each with its colour, and the count that
+/// reaches the plot's top: of the readout `tool` draws for `values`, as `readouts` last
+/// measured it, the channels the tab of `curve` draws, in order, on its curve's axis
+/// (`curves::histograms`): Curves' luminance on Luma, luminance then red, green and blue on
+/// RGB, its channel's on Red, Green and Blue. The peak is the Scopes' (`peak`), the
+/// tallest of every histogram some tab draws (`curves::histograms_drawn`), so each is
+/// drawn at one height on every tab of its axis. None until a reading has come, or for a
+/// tool that draws no readout.
 fn histograms(
     tool: &dyn ProcessingTool,
     values: &Controls,
     curve: &str,
     readouts: &Readouts,
-) -> Vec<(HistogramInk, Vec<f32>)> {
+) -> (Vec<(HistogramInk, Vec<f32>)>, f32) {
     let Some(readout) = tool.drawn_readout(values) else {
-        return Vec::new();
+        return (Vec::new(), 0.0);
     };
     let id = tool.definition().tool.id;
     let Some(histogram) = readouts.histogram(id, readout.id) else {
-        return Vec::new();
+        return (Vec::new(), 0.0);
     };
-    (curves::histograms(curve, values).into_iter())
+    let bins = |channel: usize| {
+        let bins = histogram.channels.get(channel)?;
+        Some(bins.iter().map(|&count| count as f32).collect::<Vec<f32>>())
+    };
+    let top = (curves::histograms_drawn(values).into_iter())
+        .filter_map(|channel| bins(channel).map(|bins| peak(&bins)))
+        .fold(0.0, f32::max);
+    let drawn = (curves::histograms(curve, values).into_iter())
         .filter_map(|channel| {
-            let bins = histogram.channels.get(channel)?;
             let ink = *INKS.get(channel % curves::HISTOGRAM_CHANNELS)?;
-            Some((ink, bins.iter().map(|&count| count as f32).collect()))
+            Some((ink, bins(channel)?))
         })
-        .collect()
+        .collect();
+    (drawn, top)
 }
 
 /// How many points darktable samples its tone equalizer's graph at (`UI_SAMPLES`).

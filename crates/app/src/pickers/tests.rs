@@ -190,6 +190,7 @@ fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
                             None,
                             &pickers,
                             &crate::readouts::Readouts::default(),
+                            apertrust_ui::components::Scale::Linear,
                             &apertrust_plugin::ImageContext::full(8, 8),
                         )
                     })

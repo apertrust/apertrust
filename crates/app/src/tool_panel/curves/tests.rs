@@ -1062,6 +1062,7 @@ fn photograph_curves(which: Builtin, locale: Locale, name: &str) {
                             ..Pickers::NONE
                         },
                         &crate::readouts::Readouts::default(),
+                        apertrust_ui::components::Scale::Linear,
                         &ImageContext::full(8, 8),
                     )
                 });
