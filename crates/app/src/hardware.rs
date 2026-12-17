@@ -1075,6 +1075,8 @@ pub fn in_use(ui: &mut Ui, t: &Theme, in_use: &InUse) {
         note: note.as_deref(),
         warning: true,
         button: None,
+        // Find a setting does not search this line yet.
+        matched: false,
     }
     .draw(ui, t);
 }

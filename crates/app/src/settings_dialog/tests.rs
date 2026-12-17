@@ -1414,6 +1414,45 @@ fn find_a_setting_finds_labels_and_help() {
     assert_eq!(harness.state().content.page, Page::Photos);
 }
 
+/// Find a setting finds Storage's own lines, which are no rows: Folders' two folders and the
+/// cache's kinds by their labels, case aside, and the Storage tab holds a match while one is
+/// there, as a page of rows does.
+#[test]
+fn find_a_setting_marks_storage_s_own_lines() {
+    let mut harness = dialog();
+    let content = &mut harness.state_mut().content;
+    assert!(content.hand(Handed::Storage(crate::testing::storage::sample())));
+    content.page = Page::Storage;
+    let words = Translator::new(Locale::EnGb);
+    let os = OperatingSystem::Mac;
+    let marked = |harness: &mut Harness<'static, Bench>, typed: &str| {
+        harness.state_mut().content.query = typed.to_owned();
+        harness.run();
+        [
+            "User data folder",
+            "Cache folder",
+            "Thumbnails",
+            "Library caches",
+        ]
+        .map(|label| underlined(harness, label))
+    };
+    assert_eq!(marked(&mut harness, "folder"), [true, true, false, false]);
+    assert_eq!(marked(&mut harness, "CACHE"), [false, true, false, true]);
+    assert_eq!(marked(&mut harness, "thumb"), [false, false, true, false]);
+    // A note is searched as a row's help is: how each folder was chosen.
+    assert_eq!(
+        marked(&mut harness, "system's"),
+        [true, false, false, false]
+    );
+    assert_eq!(
+        marked(&mut harness, "--cache-dir"),
+        [false, true, false, false]
+    );
+    assert!(harness.state().content.finds(Page::Storage, &words, os));
+    assert_eq!(marked(&mut harness, "zzz"), [false; 4]);
+    assert!(!harness.state().content.finds(Page::Storage, &words, os));
+}
+
 /// Ctrl+F (Cmd+F) with Theme's list open closes the list, and the letters typed next
 /// go to Find a setting, not to the list's filter.
 #[test]

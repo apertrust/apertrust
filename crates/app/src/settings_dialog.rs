@@ -900,24 +900,30 @@ impl Settings {
         }
     }
 
+    /// Whether `text` holds what Find a setting holds, case and accents aside.
+    fn has_query(&self, text: &str) -> bool {
+        let wanted = apertrust_ui::i18n::fold(self.query.trim());
+        !wanted.is_empty() && apertrust_ui::i18n::fold(text).contains(&wanted)
+    }
+
     /// Whether `row` matches what Find a setting holds: its label or its help, in `words`,
     /// holds it, case and accents aside.
     fn matches(&self, row: &Row, words: &Translator) -> bool {
-        let wanted = apertrust_ui::i18n::fold(self.query.trim());
-        if wanted.is_empty() {
-            return false;
-        }
         let help = format!("setting-{}-help", row.words());
         let help = words.has(&help).then(|| words.text(&help));
         std::iter::once(label_of(words, row))
             .chain(help)
-            .any(|text| apertrust_ui::i18n::fold(&text).contains(&wanted))
+            .any(|text| self.has_query(&text))
     }
 
-    /// Whether `page` holds a row drawn on `os` that matches what Find a setting holds.
+    /// Whether `page` holds a row drawn on `os`, or on Storage a line of its own, that
+    /// matches what Find a setting holds.
     fn finds(&self, page: Page, words: &Translator, os: OperatingSystem) -> bool {
-        self.rows
-            .iter()
+        let own = page == Page::Storage
+            && storage::texts(words, &self.storage)
+                .iter()
+                .any(|text| self.has_query(text));
+        own || (self.rows.iter())
             .filter(|row| row.page == page && row.drawn_on(os))
             .any(|row| self.matches(row, words))
     }
@@ -960,7 +966,7 @@ impl Settings {
         let mut shown = Shown::default();
         if storage {
             group_title(ui, t, &group_name(&ctx, STORAGE_FOLDERS), content);
-            shown.storage = storage::folders(ui, t, &self.storage);
+            shown.storage = storage::folders(ui, t, &self.storage, &|text| self.has_query(text));
         }
         for (i, group) in groups.into_iter().enumerate() {
             if i > 0 || storage {
@@ -992,7 +998,8 @@ impl Settings {
             ui.add_space(GROUP_GAP);
             group_title(ui, t, &group_name(&ctx, STORAGE_CONTENTS), content);
             let pressed = &self.pressed;
-            if let Some(contents) = storage::contents(ui, t, &self.storage, pressed) {
+            let find = |text: &str| self.has_query(text);
+            if let Some(contents) = storage::contents(ui, t, &self.storage, pressed, &find) {
                 shown.storage = Some(contents);
             }
         }
