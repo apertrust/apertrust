@@ -83,6 +83,35 @@ fn the_built_in_themes_parse_and_pass_their_checks() {
     }
 }
 
+/// The border of a text input under the pointer is a neutral grey 3:1 against both its wells
+/// in every built-in theme, and a theme that loses that is told which token fell short.
+#[test]
+fn the_input_hover_border_is_neutral_and_reads_on_both_wells() {
+    for which in Builtin::ALL {
+        let c = Theme::builtin(which).colors;
+        let [r, g, b, a] = c.input_hover_border.to_srgba_unmultiplied();
+        assert!(r == g && g == b && a == 255, "{}", which.id());
+        for well in [c.sunken, c.sunken_hover] {
+            let ratio = contrast(c.input_hover_border, well);
+            assert!(ratio >= CONTROL, "{}: {ratio}", which.id());
+        }
+    }
+    let mut theme = Theme::builtin(Builtin::Dark);
+    theme.colors.input_hover_border = theme.colors.sunken_hover;
+    assert!(theme.check().iter().any(|issue| matches!(
+        issue,
+        Issue::Contrast {
+            token: "input_hover_border",
+            against: "sunken_hover",
+            ..
+        }
+    )));
+    theme.colors.input_hover_border = theme.colors.accent;
+    assert!(theme.check().contains(&Issue::NotNeutral {
+        token: "input_hover_border"
+    }));
+}
+
 /// A settings slider's track is a step darker than `sunken`, where `sunken` is not
 /// black already, and opaque.
 #[test]
