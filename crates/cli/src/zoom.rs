@@ -37,7 +37,8 @@ use apertrust_engine::session::{
 use apertrust_engine::settings as engine;
 use apertrust_engine::sidecar;
 use apertrust_export::{Format, png};
-use apertrust_tools::{ControlKind, ControlValue};
+use apertrust_plugin::ImageContext;
+use apertrust_tools::{ControlValue, check};
 
 use crate::preview::{EXPOSURE, write_file};
 use crate::{OPERATIONS, TOOLS, beside, drag};
@@ -99,7 +100,10 @@ impl Options {
 }
 
 /// `--change`'s drag with `--zoom`: a tool's number control, as the app's slider drags it:
-/// the tool that owns the parameter it was read as, and its control of the parameter's name.
+/// the tool that owns the parameter it was read as, and the one number control whose change
+/// moves it ([`check::drivers`]), whatever the control's id. FROM and TO are the control's
+/// values, as the slider shows them, not the parameter's: Rotate and perspective's Rotation
+/// is the parameter's negation.
 pub(crate) struct Drag {
     tool: String,
     control: String,
@@ -110,19 +114,32 @@ impl Drag {
     fn of(change: &drag::Change) -> Result<Drag> {
         let drag::Target::Param { operation, param } = change.target;
         let id = operation.manifest().id;
-        // The tool that owns the parameter, and its control of the parameter's name.
-        let (tool, control) = (TOOLS.iter())
+        let tool = (TOOLS.iter())
             .find(|tool| {
                 (tool.owns().iter()).any(|owned| owned.operation == id && owned.param == param)
             })
-            .and_then(|tool| Some((tool, tool.definition().control(param)?)))
-            .with_context(|| {
-                format!("{id}.{param}: no tool owns it as a control of the same name")
-            })?;
-        let tool = tool.definition().tool.id;
-        if !matches!(control.kind, ControlKind::Number { .. }) {
-            bail!("{tool}.{param} is no number");
-        }
+            .with_context(|| format!("{id}.{param}: no tool owns it"))?;
+        // A photo's own facts are unknown here; the bindings' parameters do not depend on them.
+        let image = ImageContext::full(6000, 4000);
+        let drivers = check::drivers(*tool, OPERATIONS, &image, id, param);
+        let tool = tool.definition();
+        let control = match drivers.as_slice() {
+            [control] => *control,
+            [] => bail!(
+                "{id}.{param}: no number control of {} sets it",
+                tool.tool.id
+            ),
+            several => bail!(
+                "{id}.{param}: {} controls of {} set it ({})",
+                several.len(),
+                tool.tool.id,
+                several
+                    .iter()
+                    .map(|control| control.id)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        };
         for value in [change.from, change.to] {
             control.check(&ControlValue::Number(value))?;
         }
@@ -131,8 +148,8 @@ impl Drag {
             bail!("FROM and TO are the same");
         }
         Ok(Drag {
-            tool: tool.to_owned(),
-            control: param.to_owned(),
+            tool: tool.tool.id.to_owned(),
+            control: control.id.to_owned(),
             change: change.clone(),
         })
     }

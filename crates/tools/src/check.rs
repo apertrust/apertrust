@@ -19,7 +19,8 @@
 //! operations the tool drives as they can (decision 79), and a binding that sets only
 //! what its tool owns, within the schema. The session accepts tools with [`accept`]
 //! and leaves out the rest; the tests sweep every built-in tool's binding with
-//! [`sweep`].
+//! [`sweep`]. Beside [`owner`], the tool that owns a parameter, [`drivers`] finds the
+//! controls whose binding moves one.
 
 use std::collections::BTreeSet;
 
@@ -456,6 +457,77 @@ pub fn owner<'m>(
             owned.operation == operation && owned.param == param && owned.instance == instance
         })
     })
+}
+
+/// The number controls of `tool` whose change moves `operation.param`, the first
+/// instance's, on `image`: through the tool's own binding, a control moved to an end of its
+/// range other than its default changes the value the binding sets for the parameter, or
+/// the operation's own where it sets none, from the tool's defaults on, or from them with
+/// one option of a choice chosen, so that a control of a method the defaults do not
+/// choose, as Dynamic range's Sigmoid controls, is found. For a client that holds a
+/// parameter and needs the control that drives it, as `preview --zoom --change` does: one
+/// is the control, none means no number control drives it, several that none is the one.
+/// Controls in the definition's order.
+pub fn drivers(
+    tool: &dyn ProcessingTool,
+    operations: &[&dyn Operation],
+    image: &ImageContext,
+    operation: &str,
+    param: &str,
+) -> Vec<&'static Control> {
+    let definition = tool.definition();
+    let base = Base::new(operations, image);
+    let defaults = tool.defaults(image);
+    // What the binding makes of the parameter for `values`.
+    let bound = |values: &ToolValues| {
+        let set = tool.bind(&values.off_defaults(&defaults), image, &base);
+        (set.iter())
+            .find(|set| set.operation == operation && set.param == param && set.instance == 0)
+            .map(|set| set.value)
+            .or_else(|| base.get(operation, param))
+    };
+    // The tool on at its defaults, and with each option of each choice chosen.
+    let mut on = ToolValues::new();
+    on.set_on(definition, true);
+    let mut starts = vec![on.clone()];
+    for control in definition.controls {
+        if let ControlKind::Choice {
+            options, unported, ..
+        } = control.kind
+        {
+            for (index, option) in options.iter().enumerate() {
+                if !unported.contains(option)
+                    && defaults.get(control.id) != Some(&ControlValue::Choice(index as u32))
+                {
+                    let mut start = on.clone();
+                    start.set(control.id, ControlValue::Choice(index as u32));
+                    starts.push(start);
+                }
+            }
+        }
+    }
+    let starts: Vec<_> = starts
+        .into_iter()
+        .map(|start| (bound(&start), start))
+        .collect();
+    (definition.controls.iter())
+        .filter(|control| matches!(control.kind, ControlKind::Number { .. }))
+        .filter(|control| {
+            let range = tool.range(control.id, &defaults);
+            let default = defaults.get(control.id);
+            (range.iter())
+                .flat_map(|range| [range.min, range.max])
+                .map(ControlValue::Number)
+                .filter(|end| default != Some(end))
+                .any(|end| {
+                    starts.iter().any(|(at_start, start)| {
+                        let mut moved = start.clone();
+                        moved.set(control.id, end.clone());
+                        bound(&moved) != *at_start
+                    })
+                })
+        })
+        .collect()
 }
 
 /// Whether `tool` may set what `setting` sets: a parameter it owns, of the instance it
