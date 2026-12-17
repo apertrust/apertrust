@@ -31,9 +31,9 @@ Algorithmically, each curve is an interpolating spline through up to 20 nodes, e
 ## Pipeline
 
 - **darktable position:** 42.0 in the v5.0 order (and the v3.0 order test 0060 uses), after color balance rgb (41.5), before rgb levels (43.0), sigmoid (45.3), AgX (45.5) and filmic rgb (46.0).
-- **Apertrust slot:** darktable's, working space 42, after color balance rgb and before RGB levels (43) and the tone mapper (decision 22; `docs/engine.md`, Order). The manifest has working space 42 and the scene domain.
-- **Domain:** it runs where darktable runs it, before the tone mapper, though darktable's description calls its input display-referred ("linear, RGB, display-referred" in, "non-linear, RGB" out). Values above 1 meet the extrapolation past the last node, as in darktable.
-- **Input and output:** RGBA in the working space, linear Rec2020, scene-referred; alpha passes through.
+- **Apertrust slot:** darktable's, working space 42, after color balance rgb and before RGB levels (43) and the tone mapper (decision 22; `docs/engine.md`, Order). The manifest has working space 42 and the scene domain. Planned, a second slot at working 46.2, right after the tone mapper, before rgb levels' second (46.3), where Curves' Works on chooses Final tones (decision 151).
+- **Domain:** either. darktable's description calls its input display-referred ("linear, RGB, display-referred" in, "non-linear, RGB" out), and its manual calls it incompatible with a scene-referred workflow, yet its v3.0 and v5.0 orders place it before the tone mappers, and its legacy order after them. The maths is the same in both: a per-channel table on linear working RGB, values above 1 meeting the extrapolation past the last node, as in darktable. So Curves' Works on chooses the place: Captured light, the default, darktable's v5.0 place, or Final tones, right after the tone mapper (decision 151, planned).
+- **Input and output:** RGBA in the working space, linear Rec2020, scene-referred before the tone mapper, or display-referred after it on Final tones (decision 151, planned); alpha passes through.
 - **Assumes earlier modules:** demosaic and the input profile. The luminance norm and middle grey compensation read the working space's matrices.
 - **Layer support:** yes: per pixel, no statistics of the image.
 
@@ -145,7 +145,7 @@ The kernel (`slang/rgbcurve.slang`) does the same with `C(v) = v < x₀ ? clamp(
 
 ## Tool binding notes
 
-In the first pass (decision 2) Curves runs this operation as up to three instances at its place, working 42, each one of darktable's setups, in a fixed order (decision 140; `docs/tools/curves.md`):
+In the first pass (decision 2) Curves runs this operation as up to three instances at its place, working 42, or 46.2 where its Works on chooses Final tones (decision 151, planned), each one of darktable's setups, in a fixed order (decision 140; `docs/tools/curves.md`):
 
 | Instance | Curves' tab | `curve_autoscale` | `preserve_colors` | Curves read |
 | --- | --- | --- | --- | --- |

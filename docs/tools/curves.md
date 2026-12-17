@@ -4,7 +4,7 @@ Tool `curves` (decisions 135, 136 and 140), version 1. It works on layers and ha
 
 It is darktable's rgb curve in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decision 131): five tabs, Luma, RGB, Red, Green and Blue, whose curves all apply at once, so darktable's Mode choice goes ([The page](#the-page)). Its processing and stored values are darktable's, instance by instance. The wireframe's board draws it (Simple tools · 8 · Curves).
 
-It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before RGB levels and the tone mapper (decision 22): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
+It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before RGB levels and the tone mapper (decision 22), or, planned, right after the tone mapper, at working 46.2, as its Works on chooses (decision 151; [Options](#options)): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
 
 **Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, an options group, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers, Point and Area, under the curve, each reading the tab shown and marking its reading on the curve, and the Input and Output readout, the histograms behind the curve, and darktable's presets, built in ([Presets](#presets)). Planned: the import of darktable's edits (decision 51).
 
@@ -59,13 +59,17 @@ It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve
 
 ### Options
 
-An options group (decision 100), closed and last under the pickers on every tab, two rows. It keeps the title Options, which is Apertrust's own, darktable's rgb curve having no such section:
+An options group (decision 100), closed and last under the pickers on every tab, two rows, and, planned, Works on first (decision 151). It keeps the title Options, which is Apertrust's own, darktable's rgb curve having no such section:
 
 | Curves | darktable | Default | Belongs to |
 | --- | --- | --- | --- |
 | Curve shape: Smooth, Balanced, No overshoot | interpolation method: cubic spline, centripetal spline, monotonic spline | No overshoot (monotonic), darktable's | The tab: each of the five has its own |
 | Middle grey in the centre | compensate middle gray | Off, darktable's | The instance: Luma's, RGB's, and one Red, Green and Blue share |
 
+- **Works on** (decision 151, planned), a third row, first in the group, a drop-down: Captured light, the default, before Dynamic range at darktable's place, working 42, or Final tones, right after Dynamic range, at `rgbcurve`'s second slot, working 46.2. All three instances move together; wherever they run, the histogram reads at the tool's input and each picker at its tab's instance's input, so on Final tones the histogram resembles Scopes'. The header's tooltip says Works on · The light as captured or The finished picture, as the row chooses. Its tooltips:
+  - the row: "What the tool works on: the light the camera captured, before Dynamic range, or the final tones you see, after it."
+  - Captured light: "Before Dynamic range, on the light as captured; highlights above the graph's top continue the curve. As darktable places rgb curve."
+  - Final tones: "After Dynamic range, on the tones the screen shows; the histogram then resembles Scopes'."
 - **Curve shape per tab** keeps every `curve_type` darktable's setups read: a linked instance's first, an independent one's three. darktable's interpolation list writes an instance's three at once; Curves writes the shown tab's.
 - **Middle grey in the centre per instance,** as darktable stores `compensate_middle_grey` once an instance. On Red, Green and Blue it is the same row, and the same value, on each tab.
 - **Turning Middle grey in the centre on or off** moves every point of its instance's curves to the new scale, as darktable's `gui_changed` does, so the photo does not change: Luma's curve, RGB's, or Red, Green and Blue's three. The ends at 0 and 1 stay exact. A point the new scale brings closer than 0.0025 to the one before it is dropped, where darktable keeps it, since a curve never holds points closer than the gap; it takes a point within 0.0025 of an end, or two points that close, to happen.
@@ -95,6 +99,7 @@ The ids follow the labels (decision 136); a label repeated on several tabs takes
 | `luma_middle_grey_in_centre` | Luma's Middle grey in the centre | Boolean | Off | instance 0's `compensate_middle_grey` |
 | `rgb_middle_grey_in_centre` | RGB's | Boolean | Off | instance 1's `compensate_middle_grey` |
 | `channels_middle_grey_in_centre` | One row on each of Red, Green and Blue, its full name "Channels' middle grey in the centre" | Boolean | Off | instance 2's `compensate_middle_grey` |
+| `works_on` | Works on, first in the Options group, on every tab; planned (decision 151) | Choice: `captured_light`, `final_tones` | `captured_light` | no parameter: the slot of all three instances, working 42 or 46.2 |
 | `preserve_colours` | None (decision 126) | Choice: `luminance`, `max_rgb`, `average_rgb`, `sum_rgb`, `norm_rgb`, `basic_power` | `luminance` | instance 0's `preserve_colors` |
 
 - **Pickers:** `point` and `area`.
@@ -204,5 +209,5 @@ T4's bound with sum and norm is kept in an ignored test; CI checks T4 with the f
 ## Phases
 
 - **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, an options group, its mapping table and `rgbcurve`'s decoder of darktable's values, and its pickers, read at each tab's instance in its tone, marked on the curve, the point chosen, and the readout; the histograms behind the curve, read at each tab's instance; rows T0, T1, T4 to T8, T11, T16, T17 and T21 to T29 ([Results](#results)); darktable's presets, built in.
-- **Planned:** the import of darktable's edits as above (decision 51).
+- **Planned:** Works on, Captured light or Final tones (decision 151; [Options](#options)), with the golden case `curves-final-tones`, rendered by darktable with an `iop_order_list` placing rgb curve after AgX, and its invariants: Captured light renders exactly as before, off is a no-op in either place, and switching place while off changes nothing; the import of darktable's edits as above (decision 51), the module's place in the edit's `iop_order_list` setting Works on.
 - **Phase 4:** layers, with T20.
