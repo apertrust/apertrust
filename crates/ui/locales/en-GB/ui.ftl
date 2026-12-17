@@ -2034,8 +2034,6 @@ customise-workspace-also-in = Also in { $tabs }
 customise-workspace-remove = Remove from this tab
 # Add Tool's choice lists a tool in no tab with this; $tool is its name.
 customise-workspace-hidden-suffix = { $tool } (hidden)
-customise-workspace-show-in = Show in { $tab }
-customise-workspace-show-nowhere = No tab takes it yet
 customise-workspace-restore = Restore Defaults
 customise-workspace-cancel = Cancel
 customise-workspace-done = Done

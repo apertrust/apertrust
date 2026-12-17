@@ -20,7 +20,7 @@
 //! the design system's own parts as the Settings dialog is: its group titles, combos, text
 //! field, footer hairline, and the Button and IconButton; the tab and tool lists are the
 //! app's tree rows. It is [`WIDTH`] wide and as tall as Settings' window, its lists taking
-//! the room and scrolling past it.
+//! the room and scrolling past it, each with its Add button right after its visible end.
 //!
 //! - **The left column** chooses the workspace to arrange, with a ⋯ beside it for New,
 //!   Duplicate, Rename, Delete, Import and Export (the name asked for in the choice's place,
@@ -28,12 +28,14 @@
 //!   the app for the system's file dialogs), and, after an import that left tools out, a
 //!   warning button naming them, lists its tabs, each with its
 //!   icon and the number of its tools, and the Hidden tab after them with the tools in no
-//!   tab, and ends in Add Tab, drawn disabled at the most tabs a workspace shows.
+//!   tab, then Add Tab right under that last row, drawn disabled at the most tabs a
+//!   workspace shows, and, at the column's foot, the Tools panel's and the Browser's rows: a
+//!   label at the start and a switch of icons at the end, each item [`SWITCH_ITEM`] big.
 //! - **The right column** is the tab chosen: its name and, at the row's end, its icon, a picker of the 40 of
 //!   [`TAB_ICONS`] opening a grid under it, and its tools, a row each with a pin
-//!   and a remove button, then Add Tool's choice and button. A tool in another tab too says
-//!   where. Hidden shows the tools in no tab, each with a button that shows it in the tab
-//!   it would go to.
+//!   and a remove button, then, right under the last of them, Add Tool's choice and button. A tool in another tab too says
+//!   where. Hidden shows the tools in no tab, their names alone: a hidden tool is shown
+//!   again by adding it to a tab with Add Tool.
 //! - A tab or a tool is moved by its grip, dragged up or down inside its list, or Alt+↑ and
 //!   Alt+↓ on its row.
 //! - **The footer** has Restore Defaults at its start and Cancel and Done at its end.
@@ -72,6 +74,9 @@ use crate::workspaces::{
 const WIDTH: f32 = 700.0;
 /// How wide the left column is, the right one taking the rest of the window's width.
 const LEFT: f32 = 240.0;
+
+/// The size of each item of the position switches, in points, its icon centred.
+const SWITCH_ITEM: egui::Vec2 = vec2(32.0, 26.0);
 
 /// How many icons the tab icon picker lays out to a row.
 const ICON_COLUMNS: usize = 8;
@@ -539,14 +544,16 @@ impl CustomiseWorkspace {
             false => self.workspace_row(ui, t, &words, edits),
         }
         group_title(ui, t, &words.text("customise-workspace-tabs"), width);
-        // Add Tab and the panels' rows stay at the bottom: the list takes the room above
-        // them.
-        let rows = 3.0 * t.sizes.setting_control + 3.0 * t.spacing.s;
-        let list = ui.available_height() - rows;
+        // Add Tab follows the list's last row, the Hidden tab's, and the panels' rows stay at
+        // the column's bottom: the list takes the room above them, and shrinks to its rows
+        // where they are fewer.
+        let add_row = t.spacing.s + t.sizes.setting_control;
+        let panels = 2.0 * (t.spacing.s + panel_row_height(t));
+        let list = ui.available_height() - add_row - panels;
         egui::ScrollArea::vertical()
             .id_salt("customise workspace tabs")
             .max_height(list)
-            .auto_shrink([false, false])
+            .auto_shrink([false, true])
             .show(ui, |ui| self.tab_rows(ui, t, edits));
         ui.add_space(t.spacing.s);
         let tip = words.text("customise-workspace-most-tabs");
@@ -563,6 +570,7 @@ impl CustomiseWorkspace {
         if add.show(ui).clicked() {
             edits.push(Edit::AddTab);
         }
+        ui.add_space((ui.available_height() - panels).max(0.0));
         self.panel_rows(ui, t, edits);
     }
 
@@ -765,17 +773,21 @@ impl CustomiseWorkspace {
         let browser = words.text("customise-workspace-browser");
         let side = self.given.0.unwrap_or(at.tools_panel);
         let place = self.given.1.unwrap_or(at.browser);
-        let label = self.label_width(ui, t, [&tools_panel, &browser]);
         let chosen = Segmented::new(
             &tools_panel,
             &side_names,
             sides.iter().position(|s| *s == side),
         )
         .icons(&side_icons)
+        .item_size(SWITCH_ITEM)
         .why_disabled(&why);
-        if let Some(chosen) =
-            self.panel_row(ui, t, (&tools_panel, label), chosen, self.given.0.is_some())
-        {
+        if let Some(chosen) = self.panel_row(
+            ui,
+            t,
+            &tools_panel,
+            (chosen, sides.len()),
+            self.given.0.is_some(),
+        ) {
             edits.push(Edit::ToolsPanel(sides[chosen]));
         }
         let chosen = Segmented::new(
@@ -784,40 +796,36 @@ impl CustomiseWorkspace {
             places.iter().position(|p| *p == place),
         )
         .icons(&place_icons)
+        .item_size(SWITCH_ITEM)
         .why_disabled(&why);
-        if let Some(chosen) =
-            self.panel_row(ui, t, (&browser, label), chosen, self.given.1.is_some())
-        {
+        if let Some(chosen) = self.panel_row(
+            ui,
+            t,
+            &browser,
+            (chosen, places.len()),
+            self.given.1.is_some(),
+        ) {
             edits.push(Edit::Browser(places[chosen]));
         }
     }
 
-    /// The width of the rows' labels: the widest of `labels`, so none is cut in any
-    /// language, as far as the choice beside it keeps room for its icons, where the rest is
-    /// cut and its full text is the tooltip.
-    fn label_width(&self, ui: &Ui, t: &Theme, labels: [&str; 2]) -> f32 {
-        let widest = labels.iter().map(|label| label_size(ui, t, label));
-        let widest = widest.fold(0.0, f32::max).ceil() + 1.0;
-        // The choice keeps room for its widest set of icons.
-        let choice = 3.0 * t.sizes.setting_control + t.spacing.m;
-        widest.min((ui.available_width() - choice).floor())
-    }
-
-    /// One of the panels' rows: its label, in a column `label` points wide, at the start and
-    /// the choice across the rest of the column, disabled where `--conf` `given` the
-    /// position.
+    /// One of the panels' rows: its `label` at the start, in the room the choice leaves, and
+    /// the `choice` of `count` options at the end, each [`SWITCH_ITEM`] big, disabled where
+    /// `--conf` `given` the position.
     fn panel_row(
         &self,
         ui: &mut Ui,
         t: &Theme,
-        (label, room): (&str, f32),
-        choice: Segmented<'_>,
+        label: &str,
+        (choice, count): (Segmented<'_>, usize),
         given: bool,
     ) -> Option<usize> {
         ui.add_space(t.spacing.s);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = t.spacing.m;
-            row_label(ui, t, (label, room));
+            let switch = Segmented::width_of(t, SWITCH_ITEM, count);
+            let room = ui.available_width() - switch - t.spacing.m;
+            row_label_high(ui, t, (label, room), panel_row_height(t));
             ui.add_enabled_ui(!given, |ui| choice.show(ui)).inner
         })
         .inner
@@ -882,12 +890,13 @@ impl CustomiseWorkspace {
             Some(tab) => {
                 self.name_and_icon(ui, t, tab, edits);
                 group_title(ui, t, &words.text("customise-workspace-tools"), width);
-                // Add Tool stays at the bottom: the list takes the room above it.
+                // Add Tool follows the last tool's row: the list takes the room above it,
+                // and shrinks to its rows where they are fewer.
                 let list = ui.available_height() - t.sizes.setting_control - t.spacing.s;
                 egui::ScrollArea::vertical()
                     .id_salt("customise workspace tools")
                     .max_height(list)
-                    .auto_shrink([false, false])
+                    .auto_shrink([false, true])
                     .show(ui, |ui| self.tool_rows(ui, t, tab, edits));
                 ui.add_space(t.spacing.s);
                 self.add_tool(ui, t, edits);
@@ -903,7 +912,7 @@ impl CustomiseWorkspace {
                     .id_salt("customise workspace hidden")
                     .max_height(ui.available_height())
                     .auto_shrink([false, false])
-                    .show(ui, |ui| self.hidden_rows(ui, t, edits));
+                    .show(ui, |ui| self.hidden_rows(ui));
             }
         }
     }
@@ -1135,62 +1144,25 @@ impl CustomiseWorkspace {
 }
 
 impl CustomiseWorkspace {
-    /// A row each hidden tool, with a button that shows it in the tab it would go to.
-    fn hidden_rows(&self, ui: &mut Ui, t: &Theme, edits: &mut Vec<Edit>) {
-        let ctx = ui.ctx().clone();
-        let words = translator(&ctx);
-        let side = IconButton::new(Icon::Eye, "").side(ui);
-        let gap = t.spacing.xs;
-        let row_width = ui.available_width();
-        let work = self.draft.workspace();
+    /// A row each hidden tool: its name alone, in the order [`Draft::hidden`] has them.
+    fn hidden_rows(&self, ui: &mut Ui) {
+        let words = translator(ui.ctx());
         for tool in self.draft.hidden().iter().copied() {
             let name = tool_title(&words, tool);
-            let to = work.show_in(tool).and_then(|at| work.tab(at));
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                let id = egui::Id::unique(("customise workspace hidden tool", tool));
-                ui.allocate_ui_with_layout(
-                    vec2(row_width - side - gap, t.sizes.panel_line),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        let row = TreeRow {
-                            id: Some(id),
-                            level: 1,
-                            name: &name,
-                            expanded: None,
-                            mark: None,
-                            icon: None,
-                            count: None,
-                            chosen: false,
-                            enabled: true,
-                            role: egui::Role::ListItem,
-                            label: None,
-                        };
-                        row.show(ui);
-                    },
-                );
-                let tab = to.map(|tab| tab_name(&ctx, tab));
-                let show = match &tab {
-                    Some(tab) => {
-                        let mut args = apertrust_ui::i18n::Args::new();
-                        args.set("tab", tab.as_str());
-                        words.text_with("customise-workspace-show-in", Some(&args))
-                    }
-                    None => words.text("customise-workspace-show-nowhere"),
-                };
-                let button = IconButton::new(Icon::Eye, &show)
-                    .enabled(to.is_some())
-                    .tip(&show)
-                    .show(ui);
-                if let (true, Some(to)) = (button.clicked(), to) {
-                    let to = to.id.clone();
-                    edits.push(Edit::Tool(Move::ToTab {
-                        tool,
-                        from: None,
-                        to,
-                    }));
-                }
-            });
+            let row = TreeRow {
+                id: Some(egui::Id::unique(("customise workspace hidden tool", tool))),
+                level: 1,
+                name: &name,
+                expanded: None,
+                mark: None,
+                icon: None,
+                count: None,
+                chosen: false,
+                enabled: true,
+                role: egui::Role::ListItem,
+                label: None,
+            };
+            row.show(ui);
         }
     }
 
@@ -1228,6 +1200,13 @@ impl CustomiseWorkspace {
     }
 }
 
+/// How tall a row of the panels' positions is: the taller of its label and its switch.
+fn panel_row_height(t: &Theme) -> f32 {
+    t.sizes
+        .setting_control
+        .max(SWITCH_ITEM.y + 2.0 * t.spacing.xxs)
+}
+
 /// How tall the footer is, its hairline and its margins and buttons.
 fn footer_height(t: &Theme) -> f32 {
     t.shape.hairline + 2.0 * t.spacing.l + t.sizes.target_of(t.sizes.control)
@@ -1236,8 +1215,13 @@ fn footer_height(t: &Theme) -> f32 {
 /// A row's label in a column `room` points wide, cut with its full text as its tooltip
 /// where it does not fit.
 fn row_label(ui: &mut Ui, t: &Theme, (label, room): (&str, f32)) {
+    row_label_high(ui, t, (label, room), t.sizes.setting_control);
+}
+
+/// [`row_label`] in a row `high` points tall, the label centred in it.
+fn row_label_high(ui: &mut Ui, t: &Theme, (label, room): (&str, f32), high: f32) {
     let start = egui::Layout::left_to_right(egui::Align::Center);
-    ui.allocate_ui_with_layout(vec2(room, t.sizes.setting_control), start, |ui| {
+    ui.allocate_ui_with_layout(vec2(room, high), start, |ui| {
         // The column keeps its width whatever the label's, so what follows lines up.
         ui.set_min_width(room);
         let words = egui::RichText::new(label)

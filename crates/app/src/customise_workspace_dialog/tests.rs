@@ -303,6 +303,47 @@ fn a_tab_s_tools_are_pinned_removed_and_added() {
     assert_eq!(tab(&harness).tools().count(), before);
 }
 
+/// Add Tool puts the tool the choice shows at the end of the tab's scrolling list, after
+/// every tool there, whatever its place in the pipeline, and its row stands last.
+#[test]
+fn add_tool_puts_the_tool_at_the_end_of_the_list() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, Role::ListItem, "Photos");
+    for _ in 0..3 {
+        let draft = harness.state().content.draft();
+        let Chosen::Tab(at) = draft.chosen() else {
+            panic!("a tab");
+        };
+        let (tool, _) = draft.workspace().addable(at, None).expect("addable")[0];
+        let before = tools(&harness);
+        button(&mut harness, "Add Tool");
+        let after = tools(&harness);
+        assert_eq!(after.last(), Some(&tool), "{after:?}");
+        assert_eq!(
+            after[..before.len()],
+            before[..],
+            "the others stay in place"
+        );
+    }
+    // After Export, which the Photos tab holds, and its row is the last.
+    let after = tools(&harness);
+    let at = |id: &str| after.iter().position(|tool| *tool == id).expect("a tool");
+    assert!(at(EXPORT) < after.len() - 3, "{after:?}");
+    let words = translator(&harness.ctx);
+    let last = tool_title(&words, after.last().expect("a tool"));
+    let rows: Vec<f32> = harness
+        .get_all_by_role(Role::ListItem)
+        .filter(|node| node.rect().left() > LEFT + 40.0)
+        .map(|node| node.rect().top())
+        .collect();
+    let row = harness
+        .get_all_by_role_and_label(Role::ListItem, &last)
+        .last();
+    let top = row.expect("the last row").rect().top();
+    assert_eq!(top, rows.iter().copied().fold(f32::MIN, f32::max));
+}
+
 /// Export stays in every workspace: its remove button is drawn disabled.
 #[test]
 fn export_cannot_be_removed() {
@@ -329,24 +370,55 @@ fn restore_defaults_is_for_a_changed_workspace() {
     assert_eq!(harness.state().content.draft().tabs().len(), 7);
 }
 
-/// The Hidden tab lists the tools in no tab, and showing one puts it in a tab.
+/// The Hidden tab lists the tools in no tab, their names alone in the draft's order: no
+/// button on a row, nor Add Tool, in its column.
 #[test]
-fn hidden_tools_are_shown_in_a_tab() {
+fn the_hidden_tab_lists_the_names_of_the_hidden_tools_alone() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, Role::ListItem, "Hidden");
+    let hidden = harness.state().content.draft().hidden().to_vec();
+    assert!(hidden.len() > 1);
+    let words = translator(&harness.ctx);
+    let names: Vec<String> = hidden.iter().map(|tool| tool_title(&words, tool)).collect();
+    // The right column's rows, in the order they stand.
+    let mut rows: Vec<(f32, String)> = harness
+        .get_all_by_role(Role::ListItem)
+        .filter(|node| node.rect().left() > LEFT + 40.0)
+        .map(|node| {
+            (
+                node.rect().top(),
+                node.accesskit_node().label().unwrap_or_default(),
+            )
+        })
+        .collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let shown: Vec<&str> = rows.iter().map(|(_, name)| name.as_str()).collect();
+    assert_eq!(shown, names.iter().map(String::as_str).collect::<Vec<_>>());
+    let footer = harness.get_by_label("Restore Defaults").rect().top();
+    let buttons = harness
+        .get_all_by_role(Role::Button)
+        .filter(|node| node.rect().left() > LEFT + 40.0)
+        .filter(|node| (40.0..footer).contains(&node.rect().top()))
+        .count();
+    assert_eq!(buttons, 0, "no button in the list's column");
+    assert!(harness.query_by_label("Add Tool").is_none());
+    assert_eq!(
+        harness.state().content.draft().hidden(),
+        hidden,
+        "nothing changed"
+    );
+}
+
+/// The Hidden tab, in the dark theme.
+#[test]
+fn the_hidden_tab_is_photographed() {
     let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
     click(&mut harness, egui::accesskit::Role::ListItem, "Hidden");
-    let hidden = harness.state().content.draft().hidden().len();
-    assert!(hidden > 0);
-    harness
-        .get_all_by_role(egui::accesskit::Role::Button)
-        .find(|node| {
-            node.accesskit_node()
-                .label()
-                .is_some_and(|l| l.starts_with("Show in "))
-        })
-        .expect("a show")
-        .click();
+    harness.event(egui::Event::PointerGone);
     harness.run();
-    assert_eq!(harness.state().content.draft().hidden().len(), hidden - 1);
+    harness.fit_contents();
+    harness.snapshot("customise-workspace-hidden");
 }
 
 /// Escape closes the window and writes nothing, the edits made dropped.
@@ -406,6 +478,76 @@ fn add_tab_is_disabled_at_twelve_tabs() {
     harness.get_by_label("+ Add Tab").click();
     harness.run();
     assert_eq!(harness.state().content.draft().tabs().len(), 12);
+}
+
+/// Where Add Tab and Add Tool stand: Add Tab right under the Hidden tab's row, the panels'
+/// rows still at the foot of the column, and Add Tool right under the tab's last tool row.
+#[test]
+fn the_add_buttons_follow_their_lists() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    let rect = |harness: &Harness<'static, Bench>, role, name: &str| {
+        harness.get_by_role_and_label(role, name).rect()
+    };
+    let gap = Theme::builtin(Builtin::Dark).spacing.s;
+    let hidden = rect(&harness, Role::ListItem, "Hidden");
+    let add_tab = rect(&harness, Role::Button, "+ Add Tab");
+    assert_eq!(add_tab.top() - hidden.bottom(), gap, "right under Hidden");
+    let panels = rect(&harness, Role::RadioGroup, "Tools panel");
+    assert!(
+        panels.top() - add_tab.bottom() > 100.0,
+        "the panels stay at the foot"
+    );
+    click(&mut harness, Role::ListItem, "Geometry");
+    let last = |harness: &Harness<'static, Bench>| {
+        let removes = harness.get_all_by_label("Remove from this tab");
+        removes.last().expect("a tool").rect().bottom()
+    };
+    let add_tool = rect(&harness, Role::Button, "Add Tool");
+    assert!(
+        add_tool.top() - last(&harness) < 2.0 * gap,
+        "right under the last tool"
+    );
+    let at = add_tool.top();
+    // A list too long for the column scrolls, and the button follows its visible end: it
+    // stands lower with each tool, then no lower than the column's foot.
+    let mut tops = vec![at];
+    for _ in 0..24 {
+        button(&mut harness, "Add Tool");
+        tops.push(rect(&harness, Role::Button, "Add Tool").top());
+    }
+    assert!(tops[1] > tops[0], "lower with a tool");
+    let foot = *tops.last().expect("tops");
+    assert_eq!(foot, tops[tops.len() - 2], "stops at the column's foot");
+    let footer = rect(&harness, Role::Button, "Restore Defaults").top();
+    assert!(foot + 24.0 < footer, "above the footer");
+    // The columns end together, so the window's height stays what Settings' is.
+    let browser = rect(&harness, Role::RadioGroup, "Browser").bottom();
+    let add_tool = rect(&harness, Role::Button, "Add Tool").bottom();
+    assert!((browser - add_tool).abs() < 0.5, "{browser} {add_tool}");
+    // Add Tab stays right under the Hidden row with twelve tabs, the panels below it.
+    for _ in 7..12 {
+        button(&mut harness, "+ Add Tab");
+    }
+    let hidden = rect(&harness, Role::ListItem, "Hidden");
+    let add_tab = rect(&harness, Role::Button, "+ Add Tab");
+    assert_eq!(add_tab.top() - hidden.bottom(), gap, "right under Hidden");
+    assert!(add_tab.bottom() < rect(&harness, Role::RadioGroup, "Tools panel").top());
+}
+
+/// A tab with more tools than the column holds, in the dark theme: its list scrolls and
+/// Add Tool stands right after the list's visible end.
+#[test]
+fn a_long_list_is_photographed() {
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, egui::accesskit::Role::ListItem, "Geometry");
+    for _ in 0..24 {
+        button(&mut harness, "Add Tool");
+    }
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+    harness.fit_contents();
+    harness.snapshot("customise-workspace-long-list");
 }
 
 /// The tools of the tab chosen, pinned then the rest.
@@ -666,6 +808,45 @@ fn a_position_set_by_conf_is_disabled_in_its_row() {
     // The other row stays live.
     let node = segment(&harness, "Browser", "Right");
     assert!(!node.accesskit_node().is_disabled());
+}
+
+/// Each item of the two switches is 32 by 26 points, whatever the row's width or the
+/// language: the Tools panel's two and the Browser's three are the same size each, the
+/// switches end at the same edge, and the label stays at the start.
+#[test]
+fn the_panels_switches_have_items_of_a_fixed_size() {
+    for locale in [Locale::EnGb, Locale::Uk] {
+        let harness = window_of("complete", Builtin::Dark, locale);
+        let radio = egui::accesskit::Role::RadioGroup;
+        let groups = ["Tools panel", "Browser"];
+        let names = match locale {
+            Locale::Uk => ["Панель інструментів", "Оглядач"],
+            _ => groups,
+        };
+        let rects: Vec<egui::Rect> = names
+            .iter()
+            .map(|name| harness.get_by_role_and_label(radio, name).rect())
+            .collect();
+        assert_eq!(rects[0].right(), rects[1].right(), "end together");
+        for (rect, count) in rects.iter().zip([2.0, 3.0]) {
+            assert_eq!(rect.width(), count * 32.0 + (count + 1.0) * 2.0);
+            assert_eq!(rect.height(), 26.0 + 4.0);
+        }
+        // The options' names are English's; the other language has the same sizes.
+        let items = [("Tools panel", "Left"), ("Browser", "Bottom")];
+        for (group, name) in items.into_iter().filter(|_| locale == Locale::EnGb) {
+            let item = segment(&harness, group, name).rect();
+            assert_eq!(item.size(), vec2(32.0, 26.0), "{group} {name}");
+        }
+        let label = harness
+            .get_all_by_role_and_label(egui::accesskit::Role::Label, names[1])
+            .next()
+            .expect("the Browser's label");
+        assert!(
+            label.rect().right() <= rects[1].left(),
+            "label before switch"
+        );
+    }
 }
 
 /// The rows' labels are as wide as their words, in each language, so none is cut.
