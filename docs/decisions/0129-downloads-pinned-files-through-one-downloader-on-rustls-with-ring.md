@@ -8,9 +8,9 @@ Prior art: greycard, another raw editor in Rust, downloads its models with ureq 
 
 ## Decision
 
-**Nothing is fetched on its own.** A download starts only on a person's click, or later on a feature's first use, after the app has said what it fetches, how big it is and, for a model, its licence. Help's pages open in the browser ([0097](0097-help-topics-and-the-apertrust-guide.md)), not through the downloader.
+**Nothing is fetched on its own.** A download starts only on a person's click, or later on a feature's first use, after the app has said what it fetches, how big it is and, for a model, its licence. Help's pages open in the browser ([0097](0097-help-topics-and-the-apertrust-guide.md)), not through the downloader. The one exception is the app's version list for updates, checked only while a person has allowed it ([0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)).
 
-**Every download is a checked file:** its URL fixed (a release's asset or a commit, never "latest" or a branch), its size in bytes and its SHA-256 known before it starts, pinned in the build for a model, published with the release for the sample photos (below). A file whose size or hash differs is refused and deleted.
+**Every download is a checked file:** its URL fixed (a release's asset or a commit, never "latest" or a branch), its size in bytes and its SHA-256 known before it starts, pinned in the build for a model, published with the release for the sample photos (below). A file whose size or hash differs is refused and deleted. The one exception besides the version list is an update package, whose URL, size and SHA-256 the signed version list names instead of the build ([0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)): the check is the same, the pin comes from a list whose signature verified.
 
 **One downloader for every download** (built): `apertrust-base`'s `download` module, behind a `download` feature as base's other parts are, so only the crates that download build its libraries. Base is the lowest crate the app, the CLI and the AI code all reach, so there is no new crate ([0065](0065-names-and-crates.md)). For each file:
 
