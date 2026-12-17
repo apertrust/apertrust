@@ -305,7 +305,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         ],
         before: &[],
         after: &[LEVEL_PICKERS, FIT],
-        main_controls: &[],
+        main_controls: &["levels", "fit_to_photo"],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

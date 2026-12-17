@@ -52,6 +52,10 @@ Audited against darktable's `src/iop/hazeremoval.c`, its params and `gui_init` (
 
 Each step is a hundredth of a range whose top, the smaller of its width and its larger end's size, is 1. No slider differs, and both defaults are darktable's.
 
+## Main controls
+
+Strength (decision 152; [README](README.md#the-rules), rule 16). More (1) holds Distance.
+
 ## Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has). Z6, which held the distance to nothing while the strength was 0, is withdrawn: on, it acts at any strength. No control's unit is Apertrust's: each is its parameter as darktable's slider shows it, and Z4 holds the tool's values to darktable's parameters.

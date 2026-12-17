@@ -221,7 +221,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         }],
         before: &[],
         after: &[],
-        main_controls: &[],
+        main_controls: &["input_profile"],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

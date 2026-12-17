@@ -104,6 +104,10 @@ Audited against darktable's `src/iop/colorequal.c`, its params, `gui_init` and `
 | Threshold sharpness | −1 to 1; none | as it is, `set_digits(3)` | 3 | 0.01 | No |
 | Effect radius | 1 to 128; none | px, `set_digits(1)` | 1 | 1 px | No |
 
+## Main controls
+
+The Hue, Saturation and Lightness tabs, each its curve and its sliders (decision 152; [README](README.md#the-rules), rule 16). More (2) holds Range shift and Options.
+
 ## Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has). No control's unit is Apertrust's: the degrees, EV, pixels and percentages are darktable's own display of its parameters, and H4 holds the tool's values to darktable's parameters. The tool is new at version 1, so it has no older edit's row.

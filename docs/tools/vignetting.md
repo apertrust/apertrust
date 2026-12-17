@@ -69,6 +69,10 @@ Audited against darktable's `src/iop/vignette.c`, its params and `gui_init`, and
 | Shape | 0 to 5; none | × 1 | 2, from params | 0.05 | No |
 | Width/height ratio | 0 to 2; none | × 1 | 3, `gui_init` | 0.01 | No |
 
+## Main controls
+
+Fall-off start, Fall-off radius and Brightness (decision 152; [README](README.md#the-rules), rule 16). More (6) holds Saturation and Position / form's rows but Dithering, which offers nothing but off yet, so is neither counted nor shown by More.
+
 ## Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has), and V6 for the width/height ratio under automatic ratio. V0's clause for brightness and saturation at 0 with the other controls moved is withdrawn: on, those controls act whatever the strengths hold.

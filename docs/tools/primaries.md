@@ -64,6 +64,10 @@ The tracks span the soft ranges: a hue's ±20°, a primary's purity −50 % to +
 
 The soft range also keeps a drag away from the hues that put the three primaries on one line, as darktable's does. At a purity of 0 %, red turned past +120.7° or −114.5° renders black (`docs/ports/primaries.md`, Precision), which only a typed or scripted value reaches.
 
+## Main controls
+
+Red, Green and Blue hue and purity (decision 152; [README](README.md#the-rules), rule 16). More (2) holds Tint hue and Tint purity.
+
 ## Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has), and P6 for the tint's hue. No control's unit is Apertrust's: degrees and the percentages are darktable's own display of its parameters, and P4 holds the tool's values to darktable's parameters.

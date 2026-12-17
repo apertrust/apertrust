@@ -769,7 +769,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             end: &[],
         }],
         after: &[],
-        main_controls: &[],
+        main_controls: &[
+            METHOD,
+            "agx_fit_to_photo",
+            "agx_contrast",
+            "sigmoid_contrast",
+        ],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

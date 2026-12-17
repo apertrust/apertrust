@@ -421,7 +421,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         ],
         before: &[],
         after: &[],
-        main_controls: &[],
+        main_controls: &["equalizer"],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

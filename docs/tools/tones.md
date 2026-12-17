@@ -92,6 +92,10 @@ The tuning spike set these constants against the maintainer's reference edits of
 - **The guide's passes** take about 1 ms on the GPU. The radix select's counting is the largest part at grid 2,048.
 - **The Radeon 780M and lavapipe** are still to measure.
 
+## Main controls
+
+None: the tool is always shown whole, Main controls first or not (decision 152; [README](README.md#the-rules), rule 16).
+
 ## Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has), with no darktable match: the operation is Apertrust's own, so L5 pins its response instead, and the operation's own tests hold the kernel to its Rust CPU reference and its derivatives to the gradient check ([testing.md](../testing.md#operations-of-apertrusts-own)). Every control's unit is Apertrust's, the EV shift at the tones it is named for.

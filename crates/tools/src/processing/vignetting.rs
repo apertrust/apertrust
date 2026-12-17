@@ -154,7 +154,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         }],
         before: &[],
         after: &[],
-        main_controls: &[],
+        main_controls: &["fall_off_start", "fall_off_radius", "brightness"],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

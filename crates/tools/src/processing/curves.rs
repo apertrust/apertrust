@@ -285,7 +285,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 ..Group::NONE
             }),
         ],
-        main_controls: &[],
+        main_controls: &["curve"],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

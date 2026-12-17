@@ -74,7 +74,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         }],
         before: &[],
         after: &[],
-        main_controls: &[],
+        main_controls: &[STRENGTH],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

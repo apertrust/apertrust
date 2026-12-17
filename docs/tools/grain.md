@@ -56,6 +56,10 @@ The coarseness's step: its range, 29.9 in `scale`, is under 100, so darktable ta
 
 No slider differs, and every default is darktable's.
 
+## Main controls
+
+None: the tool is always shown whole, Main controls first or not (decision 152; [README](README.md#the-rules), rule 16).
+
 ## Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has), but the layer row, since the tool works on the background only. G5, which held the coarseness and the bias to nothing while the strength was 0, is withdrawn: on, they act at any strength.

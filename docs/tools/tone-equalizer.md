@@ -174,6 +174,10 @@ The promises, the tooltips, are darktable's in British English. darktable gives 
 
 **Presets:** eight of darktable's thirteen, built in: simple tone curve; compress shadows and highlights with EIGF, soft, medium and strong; contrast tone curve, soft, medium and strong; and relight: fill-in ([The page](#the-page), Presets). The two mask blending ones and the three with the guided filter wait.
 
+## Main controls
+
+The nine bands, as the graph or as sliders, with Adjust on the photo, the widget keeping its bands in both views (decision 152; [README](README.md#the-rules), rule 16). More (2) holds Curve smoothing and Zones.
+
 ## Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has). No control's unit is Apertrust's: curve smoothing is darktable's own slider for σ, an exact change of coordinates, and Q4 holds the tool's values to darktable's parameters through it.

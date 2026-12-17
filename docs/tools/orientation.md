@@ -48,6 +48,10 @@ Each tooltip and screen-reader name is the button's full name, darktable's `rota
 
 The words are darktable's label, button names and the guides widget's in British English, capitalised as the other tools' are; Ukrainian and Polish from darktable's `uk.po` and `pl.po` at the tag. The promise is darktable's module description, "flip or rotate image by step of 90 degrees"; the buttons' promises are Apertrust's drafts.
 
+## Main controls
+
+Transform with its turns and flips (decision 152; [README](README.md#the-rules), rule 16). The guides' row is not built yet and not counted, so the tool is shown whole.
+
 ## Invariants
 
 The rows every first-pass table has (decision 22; [README.md](README.md), Rows every table has), but the first step, since every photo runs `flip`, and order, since the tool has one control; then auto on a turned raw, the binding, layers, darktable's match and the buttons.

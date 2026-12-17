@@ -86,6 +86,10 @@ Audited against darktable's `src/iop/demosaic.c`, its params and `gui_init`, and
 | Contrast sensitivity | 0 to 1; none | × 1 | 2, from params | 0.01 | No |
 | Sharp centre | 0 to 1; none | %, × 100 | 0, `gui_init` | 1 % | No |
 
+## Main controls
+
+The Method row, always a main control (decision 152; [README](README.md#the-rules), rule 16). Colour smoothing and Match greens offer nothing but off yet and Capture sharpen is not ported, rows not built, which More does not count, so the tool is shown whole until one is.
+
 ## Invariants
 
 The rows every first-pass table has (decision 22; [README.md](README.md), Rows every table has), but the first step, since demosaic runs on every raw, and order, since the method is the only control that takes a value off its default; then what is not ported and the rows darktable shows. No control's unit is Apertrust's but sharp centre's percent.

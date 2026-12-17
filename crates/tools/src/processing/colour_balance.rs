@@ -541,7 +541,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             ],
             ends: &[End::Picker(FIT_WHITE_POINT)],
         })],
-        main_controls: &[],
+        main_controls: &["vibrance", "saturation", "colour_wheels"],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

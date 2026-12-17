@@ -105,6 +105,10 @@ The steps:
 
 No slider differs.
 
+## Main controls
+
+None: the tool is always shown whole, Main controls first or not (decision 152; [README](README.md#the-rules), rule 16).
+
 ## Invariants
 
 The rows every first-pass table has (decision 22; [README.md](README.md), Rows every table has), but the first step, since the tool adds no operation, and the layer row, since it works on the background only.

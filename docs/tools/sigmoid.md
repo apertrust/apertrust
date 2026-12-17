@@ -95,6 +95,10 @@ darktable's `init_presets` at the reference release, each written on zeroed para
 
 Their files are `data/presets/dynamic_range/sigmoid-<id>.appreset`, written from darktable's presets by the app's test with `APERTRUST_BLESS=1`; their names, `preset-dynamic_range-sigmoid-<id>`, are "Sigmoid | Neutral grey" and the rest, listed under the Sigmoid heading, in four languages, darktable's translations where it has them.
 
+## Main controls
+
+Dynamic range's main controls (decision 152; [README](README.md#the-rules), rule 16): the Method row, always one, and, for Sigmoid, Contrast. With Main controls first on, Sigmoid's Tones shows those alone and its tab bar goes, Colours hidden: More (4) holds the curve's strip, Contrast balance, Output and the Colours tab.
+
 ## Invariants
 
 The rows every first-pass table has (decision 22; [README.md](README.md), Rows every table has), S0 to S8 at the binding: every one of them a test in `sigmoid/tests.rs`, named by its row, S6's ramps painted by `painted::agx_stops`, tested with AgX's. The rows that render, S9 to S11, choose the method first and run in `crates/tools/tests/sigmoid.rs` on CI's software GPUs.

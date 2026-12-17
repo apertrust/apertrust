@@ -124,6 +124,10 @@ darktable's labels, option names and tooltips from its catalogue, in British Eng
 
 darktable's Ukrainian catalogue also has "Корекція по вертикалі" and "Корекція по горизонталі" for the lens shifts' params descriptions, which darktable's panel never shows: `reload_defaults` and `_event_draw` set the labels from "lens shift (%s)". Polish's "w poziomie i pionie" for darktable's fit both has no row here.
 
+## Main controls
+
+None: the tool is always shown whole, Main controls first or not (decision 152; [README](README.md#the-rules), rule 16).
+
 ## Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has), then the margins, the uncropped view, the lens model's rows, the labels, Straighten, the insane-data case and the fixed parameter.
