@@ -590,3 +590,67 @@ fn each_built_tool_shows_its_main_controls_first() {
         }
     }
 }
+
+/// More's "· N changed" counts the controls behind it off their defaults, edit values only
+/// (rule 4): Vignetting's Saturation, a hidden row, and Shape, inside a group, count; a
+/// control the tool shows, and the defaults, do not; AgX's Colours, a hidden tab, counts
+/// each control of it.
+#[test]
+fn more_counts_the_hidden_controls_off_their_defaults() {
+    let counted = |id: &str, set: &[(&'static str, &str)]| {
+        let tool = *crate::TOOLS
+            .iter()
+            .find(|tool| tool.definition().tool.id == id)
+            .unwrap();
+        let values = values(tool, set);
+        MainControls::of(tool, &values, &image()).changed()
+    };
+    assert_eq!(counted("vignetting", &[]), 0);
+    // Shown first: Brightness, which no More hides.
+    assert_eq!(counted("vignetting", &[("brightness", "0.3")]), 0);
+    assert_eq!(counted("vignetting", &[("saturation", "0.5")]), 1);
+    // Rows inside a plain group count as the rows beside them do.
+    assert_eq!(
+        counted("vignetting", &[("saturation", "0.5"), ("shape", "3")]),
+        2
+    );
+    // Written back to its default, it counts no more.
+    assert_eq!(counted("vignetting", &[("saturation", "-0.5")]), 0);
+    // Behind the hidden Colours tab, with the mode that shows the tab off.
+    assert_eq!(counted("dynamic_range", &[]), 0);
+    assert_eq!(counted("dynamic_range", &[("agx_white_point", "5")]), 1);
+    assert_eq!(counted("dynamic_range", &[("agx_red_fade", "10")]), 1);
+    assert_eq!(
+        counted(
+            "dynamic_range",
+            &[("agx_red_fade", "10"), ("agx_green_fade", "10")]
+        ),
+        2
+    );
+    // A tool shown whole has nothing behind More to count.
+    assert_eq!(counted("tones", &[]), 0);
+}
+
+/// "· N changed" counts against the photo's own defaults: Crop's margins, behind More, at
+/// a DNG's default crop count none, and one moved from it counts.
+#[test]
+fn more_counts_against_the_photo_s_defaults() {
+    let tool = *crate::TOOLS
+        .iter()
+        .find(|tool| tool.definition().tool.id == "crop")
+        .unwrap();
+    let image = image();
+    let camera = image.camera.clone().unwrap();
+    let image = ImageContext {
+        camera: Some(Camera {
+            user_crop: Some([0.1, 0.05, 0.9, 0.95]),
+            ..camera
+        }),
+        ..image
+    };
+    let mut values = tool.defaults(&image);
+    assert_ne!(values, tool.definition().defaults());
+    assert_eq!(MainControls::of(tool, &values, &image).changed(), 0);
+    values.set("left", ControlValue::Number(20.0));
+    assert_eq!(MainControls::of(tool, &values, &image).changed(), 1);
+}

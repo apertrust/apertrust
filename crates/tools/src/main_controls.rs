@@ -60,6 +60,7 @@ pub struct MainControls {
     /// shows.
     tabs: Vec<Place>,
     more: usize,
+    changed: usize,
 }
 
 /// Where a tab shows: first, behind More, or not at all, as nothing of it is built.
@@ -82,6 +83,7 @@ impl MainControls {
             never: Vec::new(),
             tabs: vec![Place::First; tabs.len()],
             more: 0,
+            changed: 0,
         };
         if definition.tool.main_controls.is_empty() {
             return whole;
@@ -99,10 +101,13 @@ impl MainControls {
             let place = if own || !strip {
                 walk.hidden.extend(inner.hidden);
                 walk.more += inner.more;
+                walk.hides.extend(inner.hides);
+                walk.shown.extend(inner.shown);
                 end = Some(end == Some(true) || inner.above);
                 Place::First
             } else if tab.rows.iter().any(|row| lists.built(row)) {
                 walk.more += 1;
+                lists.gather(tab.rows, &mut walk.hides);
                 Place::More
             } else {
                 Place::Never
@@ -114,11 +119,15 @@ impl MainControls {
         if walk.more == 0 {
             return whole;
         }
+        let changed = (walk.hides.difference(&walk.shown))
+            .filter(|id| lists.differs(id))
+            .count();
         MainControls {
             hidden: walk.hidden,
             never: walk.never,
             tabs: shown,
             more: walk.more,
+            changed,
         }
     }
 
@@ -164,6 +173,14 @@ impl MainControls {
     /// each (rule 1); 0 for a tool shown whole, with no More line (rule 2).
     pub fn more(&self) -> usize {
         self.more
+    }
+
+    /// How many controls behind More hold a value off their default, "· N changed" (rule
+    /// 4): edit values only, each once, those of a hidden row, a closed group and a hidden
+    /// tab, but for one a row shown holds too; no setting counts, nor a control of a row not
+    /// built or hidden for the photo, which More does not show.
+    pub fn changed(&self) -> usize {
+        self.changed
     }
 }
 
@@ -235,9 +252,28 @@ impl<'d> Lists<'d> {
 
     /// Whether the mode `control` is off its default, the photo's.
     fn off(&self, control: &str) -> bool {
-        self.modes.contains(control)
-            && (self.values.get(control))
-                .is_some_and(|value| self.defaults.get(control) != Some(value))
+        self.modes.contains(control) && self.differs(control)
+    }
+
+    /// Whether the control `control` holds a value off its default, the photo's.
+    fn differs(&self, control: &str) -> bool {
+        (self.values.get(control)).is_some_and(|value| self.defaults.get(control) != Some(value))
+    }
+
+    /// Adds to `into` the controls of the rows in `rows`, at any depth, that are built and
+    /// drawn for these values: a mode's only while it holds, those shown only for a tab, a
+    /// view or a setting as the values show them.
+    fn gather(&self, rows: &'static [Row], into: &mut BTreeSet<&'static str>) {
+        for row in rows {
+            match row {
+                Row::When { control, is, .. } if !self.holds(control, is) => {}
+                _ if !self.built(row) => {}
+                _ => {
+                    into.extend(row.controls().iter().copied());
+                    self.gather(row.rows(), into);
+                }
+            }
+        }
     }
 
     /// Whether rows following `control` show: it holds one of the values `is` names.
@@ -327,6 +363,10 @@ struct Walk<'l, 'd> {
     more: usize,
     /// Whether the last row reached shows, for a line after it with nothing at its start.
     above: bool,
+    /// The controls of the rows hidden behind More, and those of the rows shown, which
+    /// count the controls changed.
+    hides: BTreeSet<&'static str>,
+    shown: BTreeSet<&'static str>,
 }
 
 impl<'l, 'd> Walk<'l, 'd> {
@@ -337,6 +377,8 @@ impl<'l, 'd> Walk<'l, 'd> {
             never: Vec::new(),
             more: 0,
             above,
+            hides: BTreeSet::new(),
+            shown: BTreeSet::new(),
         }
     }
 
@@ -422,7 +464,9 @@ impl<'l, 'd> Walk<'l, 'd> {
         };
         let built = self.lists.built(row);
         let shown = shown && built;
-        if !shown {
+        if shown {
+            self.shown.extend(row.controls().iter().copied());
+        } else {
             self.hide(row, built);
         }
         self.above = shown;
@@ -438,6 +482,8 @@ impl<'l, 'd> Walk<'l, 'd> {
         if counted {
             self.hidden.push(row);
             self.more += 1;
+            self.lists
+                .gather(std::slice::from_ref(row), &mut self.hides);
             self.leave_out(row.rows());
         } else {
             self.never.push(row);
