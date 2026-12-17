@@ -900,6 +900,11 @@ pub struct State {
     /// The guide type and flip in use, whose items are shown checked (decision 92).
     pub guide: Guide,
     pub guide_flip: GuideFlip,
+    /// Whether `--conf` sets `guides.type` for this run: the type cannot change then, as the
+    /// settings store refuses the change.
+    pub guide_type_given: bool,
+    /// Whether `--conf` sets `guides.flip` for this run: the flip cannot change then.
+    pub guide_flip_given: bool,
     /// Whether a widget had the keys as the last frame ended, a focused control, a field,
     /// an open list or Find Tool…'s search: Escape is then theirs, left in the input for
     /// them, egui having taken the focus from them as the frame began (decision 104).

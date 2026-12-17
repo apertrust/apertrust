@@ -117,6 +117,8 @@ pub(crate) fn everything() -> State {
         // A type that takes a flip, so every flip can run.
         guide: apertrust_ui::guides::Guide::GoldenMean,
         guide_flip: apertrust_ui::guides::GuideFlip::None,
+        guide_type_given: false,
+        guide_flip_given: false,
         escape_kept: false,
     }
 }

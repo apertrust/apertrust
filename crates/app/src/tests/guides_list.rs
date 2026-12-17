@@ -241,3 +241,94 @@ fn guides_is_disabled_with_no_photo() {
     harness.run();
     assert!(!harness.state().shell.guides, "the face runs nothing");
 }
+
+/// The flips' names in the list's Flip ▸, darktable's four.
+const FLIPS: [&str; 4] = ["None", "Horizontally", "Vertically", "Both"];
+
+/// What a disabled item says by itself, as screen readers meet it.
+const SET_BY_CONF: &str = "Set by --conf for this run";
+const NO_FLIP: &str = "Only harmonious triangles and the golden guides flip";
+
+/// Each of `names`' items in the open menu, whether it is disabled and why it says. Where
+/// another open menu holds an item of a name, as View's Browser has a Grid, the one of the
+/// menu opened last, the rightmost.
+fn items(harness: &Harness<'_, Bench>, names: &[&str]) -> Vec<(bool, Option<String>)> {
+    (names.iter())
+        .map(|name| {
+            let node = harness
+                .query_all_by_role_and_label(Role::MenuItemCheckBox, name)
+                .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+                .expect(name);
+            let node = node.accesskit_node();
+            (node.is_disabled(), node.description())
+        })
+        .collect()
+}
+
+/// Where `--conf` sets `guides.type` or `guides.flip` for the run, the settings store
+/// refuses the change, so the list draws that setting's items disabled, saying why, as a
+/// Settings row does (decision 43), and the other's as it would without `--conf`: the types
+/// free to change, the flips only for a type that takes one.
+#[test]
+fn guides_given_by_conf_draw_their_items_disabled_saying_why() {
+    let free = (false, None);
+    let held = |why: &str| (true, Some(why.to_owned()));
+    // The run's `--conf`, then what the ten types' items and the four flips' items are.
+    let cases = [
+        // Rules of thirds, the default, takes no flip.
+        (vec![], free.clone(), held(NO_FLIP)),
+        (vec!["guides.type=golden-spiral"], held(SET_BY_CONF), free),
+        // A flip given is held whether the type takes one or not.
+        (vec!["guides.flip=both"], (false, None), held(SET_BY_CONF)),
+        (vec!["guides.flip=none"], (false, None), held(SET_BY_CONF)),
+        (
+            vec!["guides.type=golden-spiral", "guides.flip=both"],
+            held(SET_BY_CONF),
+            held(SET_BY_CONF),
+        ),
+    ];
+    for (given, types, flips) in cases {
+        let mut harness = bench_given(OperatingSystem::Nix, &given);
+        harness.run();
+        harness.get_by_role_and_label(Role::Button, CHEVRON).click();
+        harness.run();
+        assert_eq!(items(&harness, &TYPES), vec![types; 10], "types, {given:?}");
+        harness
+            .get_by_role_and_label(Role::MenuItem, "Flip")
+            .click();
+        harness.run();
+        assert_eq!(items(&harness, &FLIPS), vec![flips; 4], "flips, {given:?}");
+    }
+}
+
+/// View › Guides, which holds the same items, draws them as the Toolbar's list does where
+/// `--conf` sets the type and the flip: the types and the flips disabled, saying why.
+#[test]
+fn the_view_menus_guides_given_by_conf_are_disabled_saying_why() {
+    let mut harness = bench_given(
+        OperatingSystem::Nix,
+        &["guides.type=golden-spiral", "guides.flip=both"],
+    );
+    harness.run();
+    harness.key_press(egui::Key::F10);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::MenuItem, "View")
+        .click();
+    harness.run();
+    // Guides' own submenu, not the action of the same name inside it.
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Guides")
+        .click();
+    harness.run();
+    let why = (true, Some(SET_BY_CONF.to_owned()));
+    assert_eq!(items(&harness, &TYPES), vec![why.clone(); 10]);
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Flip")
+        .click();
+    harness.run();
+    assert_eq!(items(&harness, &FLIPS), vec![why; 4]);
+    // The action itself stays free to turn the guides on and off.
+    let guides = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Guides");
+    assert!(!guides.accesskit_node().is_disabled());
+}

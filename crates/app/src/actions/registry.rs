@@ -248,10 +248,10 @@ fn never(_: &State) -> bool {
 /// History… where it would ask and the platform shows no alert; the Tools panel's positions
 /// and the Browser's and the Tools panel's toggles where `--conf` sets them for this run,
 /// [`SET_BY_CONF`], Grid's too where `--conf` hides the Browser, the Tools panel's while
-/// it is a bottom sheet, and Reset Toolbar
-/// where it sets the workspace; Guides' flips while the guide type is one darktable
-/// never flips; Toolbar Labels in Touch mode, which always shows the labels. The message's
-/// id, or none.
+/// it is a bottom sheet, and Reset Toolbar where it sets the workspace; Guides' types and
+/// flips where `--conf` sets them, its flips too while the guide type is one darktable never
+/// flips; Toolbar Labels in Touch mode, which always shows the labels. The message's id, or
+/// none.
 pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     if !files() && (READS_FILES.contains(&id) || ActionId::OPEN_RECENT.contains(&id)) {
         return Some(NO_FILES);
@@ -280,8 +280,16 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     if state.workspace_given && id == ActionId::RESET_TOOLBAR {
         return Some(SET_BY_CONF);
     }
-    if ActionId::GUIDE_FLIPS.contains(&id) && !state.guide.flips() {
-        return Some("guides-flip-unavailable");
+    if state.guide_type_given && ActionId::GUIDE_TYPES.contains(&id) {
+        return Some(SET_BY_CONF);
+    }
+    if ActionId::GUIDE_FLIPS.contains(&id) {
+        if state.guide_flip_given {
+            return Some(SET_BY_CONF);
+        }
+        if !state.guide.flips() {
+            return Some("guides-flip-unavailable");
+        }
     }
     if id == ActionId::TOOLBAR_LABELS && state.mode.names_always_shown() {
         return Some("setting-toolbar-labels-touch");
@@ -590,9 +598,15 @@ const fn clipping(
     }
 }
 
-/// Whether the guides' flip can change: as [`guided`], and the type in use takes a flip.
+/// Whether the guides' type can change: as [`guided`], unless `--conf` sets it for this run.
+fn guide_types_change(state: &State) -> bool {
+    guided(state) && !state.guide_type_given
+}
+
+/// Whether the guides' flip can change: as [`guided`], the type in use takes a flip, unless
+/// `--conf` sets the flip for this run.
 fn flipped(state: &State) -> bool {
-    guided(state) && state.guide.flips()
+    guided(state) && state.guide.flips() && !state.guide_flip_given
 }
 
 /// The guide type `chosen` as an action of the view: no keys by default, its words
@@ -604,7 +618,7 @@ const fn guide_type(id: ActionId, message: &'static str, chosen: Guide) -> Actio
         keys: Cow::Borrowed(&[]),
         scope: Scope::View(View::Edit),
         trigger: Trigger::Press,
-        available: guided,
+        available: guide_types_change,
         emits: Emit::Intent(Intent::GuideType(chosen)),
     }
 }
