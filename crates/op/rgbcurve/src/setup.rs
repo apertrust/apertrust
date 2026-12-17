@@ -20,7 +20,7 @@
 
 use apertrust_color::WorkingProfile;
 use apertrust_color::curve::{self, Interpolation, Knot, MAX_NODES};
-use apertrust_plugin::{Binding, Histogram, NotPorted, ReadoutPass, Resource};
+use apertrust_plugin::{Histogram, NotPorted, ReadoutPass};
 
 /// darktable `curve_autoscale`: whether one curve drives every channel or each channel
 /// has its own.
@@ -186,9 +186,6 @@ pub struct Prepared {
     /// The four values the derivative entry points differentiate against, in their
     /// order. `main` ignores them.
     pub gradient: [Slot; 4],
-    /// darktable's `compensate_middle_grey`: the curves' axes, which the readout of the
-    /// input counts on.
-    pub compensate_middle_grey: bool,
     /// The working space's linear value of white, which the compensated axes divide by:
     /// [`WorkingProfile::uncompensate_middle_grey`] of 1.
     pub white: f32,
@@ -196,8 +193,8 @@ pub struct Prepared {
 
 /// Bytes of `RgbCurveParams`, the kernel's parameters after the pass header.
 pub const PARAMS_SIZE: usize = 144;
-/// Where the words only the readouts read start in `RgbCurveParams`: the input's size,
-/// whether the axes are compensated, and white.
+/// Where the words only the readout reads start in `RgbCurveParams`: the input's size and
+/// white.
 const READOUT_WORDS: usize = 128;
 /// Bytes of the knot table at binding 3: [`MAX_NODES`] `vec4<f32>` per curve.
 pub const KNOTS_SIZE: usize = 3 * MAX_NODES * 16;
@@ -266,34 +263,30 @@ impl Prepared {
                 put(field(slot).to_le_bytes());
             }
         }
-        // The readouts' words, 0 in main's.
+        // The readout's words, 0 in main's.
         bytes.resize(PARAMS_SIZE, 0);
         bytes
     }
 
-    /// The readouts' passes (decision 19), each counting [`HISTOGRAMS`] histograms of
-    /// [`HISTOGRAM_BINS`] bins, 4 × 4 pixels an invocation over the whole input, `input`
-    /// wide and high: [`INPUT_HISTOGRAM`], of the input on the curves' axes, with uniforms
-    /// holding only the luminance row, the axes and the input's size, so the curves leave
-    /// its key alone; and [`OUTPUT_HISTOGRAM`], of the curves' output, on the axes
-    /// `rgbcurve`'s defaults give, linear, with every uniform main reads and the knots.
+    /// The readout's pass (decision 19), [`INPUT_HISTOGRAM`]: [`HISTOGRAMS`] histograms of
+    /// [`HISTOGRAM_BINS`] bins of the input on both of the curves' axes, 4 × 4 pixels an
+    /// invocation over the whole input, `input` wide and high, with uniforms holding only
+    /// the luminance row, white and the input's size, so the curves and Middle grey in the
+    /// centre leave its key alone.
     pub fn readouts(&self, input: [u32; 2]) -> Vec<ReadoutPass> {
         let words = (HISTOGRAMS * HISTOGRAM_BINS) as u32;
         let mut read = vec![0; PARAMS_SIZE];
         for (c, v) in self.luminance.into_iter().enumerate() {
             read[4 * c..4 * c + 4].copy_from_slice(&v.to_le_bytes());
         }
-        readout_words(&mut read, input, self.compensate_middle_grey, self.white);
-        let mut output = self.params();
-        readout_words(&mut output, input, false, self.white);
-        let mut output =
-            ReadoutPass::input_count(OUTPUT_HISTOGRAM, output, input, COUNT_BLOCK, words);
-        output.pass.tables = vec![self.knots()];
-        (output.pass.bindings).push(Binding::new(3, Resource::Table(0)));
-        vec![
-            ReadoutPass::input_count(INPUT_HISTOGRAM, read, input, COUNT_BLOCK, words),
-            output,
-        ]
+        readout_words(&mut read, input, self.white);
+        vec![ReadoutPass::input_count(
+            INPUT_HISTOGRAM,
+            read,
+            input,
+            COUNT_BLOCK,
+            words,
+        )]
     }
 
     /// The knot table: per curve, [`MAX_NODES`] `(x, y, tangent, 0)`, unused ones zero.
@@ -323,34 +316,33 @@ impl Prepared {
     }
 }
 
-/// Writes the words only the readouts read into `params`: the input's size, `input`,
-/// whether they count on compensated axes, and `white`.
-fn readout_words(params: &mut [u8], input: [u32; 2], compensate: bool, white: f32) {
-    let words = [input[0], input[1], u32::from(compensate), white.to_bits()];
+/// Writes the words only the readout reads into `params`: the input's size, `input`, and
+/// `white`.
+fn readout_words(params: &mut [u8], input: [u32; 2], white: f32) {
+    let words = [input[0], input[1], white.to_bits(), 0];
     for (i, word) in words.into_iter().enumerate() {
         let at = READOUT_WORDS + 4 * i;
         params[at..at + 4].copy_from_slice(&word.to_le_bytes());
     }
 }
 
-/// The readout of the instance's input, by its id: four histograms, red, green, blue and
-/// luminance, of what the curves read, on their axes, which Curves draws behind the curve
-/// of the tab shown (decision 19; `docs/tools/curves.md`, The graph).
+/// The readout of the instance's input, by its id: red, green, blue and luminance of what
+/// the curves read, on each of their axes, which Curves reads at its input and draws
+/// behind its curves (decision 19; `docs/tools/curves.md`, The graph).
 pub const INPUT_HISTOGRAM: &str = "input_histogram";
-/// The readout of the instance's output, by its id: the same four of what the curves
-/// make, on the axes `rgbcurve`'s defaults give, which reads a tab whose instance is not
-/// planned at the output of the last instance planned before it (decision 140).
-pub const OUTPUT_HISTOGRAM: &str = "output_histogram";
 /// Each histogram's bins over the curves' axes, 0 to 1, as `HISTOGRAM_BINS` in the kernel.
 pub const HISTOGRAM_BINS: usize = 256;
-/// The histograms each readout counts, as `HISTOGRAMS` in the kernel: red, green, blue
-/// and luminance, the working space's, in that order.
-pub const HISTOGRAMS: usize = 4;
+/// The channels counted on each axis, as `HISTOGRAM_CHANNELS` in the kernel: red, green,
+/// blue and luminance, the working space's, in that order.
+pub const HISTOGRAM_CHANNELS: usize = 4;
+/// The histograms each readout counts, as `HISTOGRAMS` in the kernel: the
+/// [`HISTOGRAM_CHANNELS`] on linear axes, then the same on middle grey compensated ones.
+pub const HISTOGRAMS: usize = 2 * HISTOGRAM_CHANNELS;
 /// The pixels across and down one invocation of a count, as `COUNT_BLOCK` in the kernel.
 const COUNT_BLOCK: u32 = 4;
 
-/// A readout's counts decoded: the four histograms as the channels of one, red, green,
-/// blue and luminance, each pixel once in each, darkest first, each bin's centre from
+/// A readout's counts decoded: the eight histograms as the channels of one, red, green,
+/// blue and luminance on linear axes, then on compensated ones, each pixel once in each, darkest first, each bin's centre from
 /// `0.5 / 256` to `255.5 / 256` of the axis, the ends holding what lies beyond 0 and 1;
 /// the pixels counted; no percentiles. `None` for counts of another size.
 pub fn histograms(counts: &[u32]) -> Option<Histogram> {
@@ -387,7 +379,6 @@ pub fn prepare(settings: &Settings, profile: &WorkingProfile) -> Result<Prepared
         luminance: profile.rgb_to_xyz_d50[1],
         curves,
         gradient: DEFAULT_GRADIENT,
-        compensate_middle_grey: settings.compensate_middle_grey,
         white: profile.uncompensate_middle_grey(1.0),
     })
 }

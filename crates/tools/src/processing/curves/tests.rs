@@ -476,40 +476,55 @@ fn mark(picked: &Picked) -> CurveMark {
     picked.shown.curve.unwrap()
 }
 
-/// The histograms follow the tab shown: `rgbcurve`'s readout of its input, read at the
-/// shown tab's instance, where its pickers read, of `rgbcurve`'s output where that instance
-/// is not planned (decision 140); Luma's with no tab.
+/// One histogram for the tool: `rgbcurve`'s readout of its input, which the session reads at
+/// the tool's input whatever the tab shown (decision 140).
 #[test]
-fn the_histograms_follow_the_tab_shown() {
+fn one_histogram_for_the_tool_each_tab_drawing_its_channels() {
     let [readout] = DEFINITION.readouts else {
         panic!("{:?}", DEFINITION.readouts);
     };
     assert_eq!(
-        (readout.id, readout.operation, readout.output),
-        (
-            rgbcurve::INPUT_HISTOGRAM,
-            "rgbcurve",
-            Some(rgbcurve::OUTPUT_HISTOGRAM)
-        )
+        (readout.id, readout.operation),
+        (rgbcurve::INPUT_HISTOGRAM, "rgbcurve")
     );
     assert_eq!(Curves.drawn_readout(&DEFINITION.defaults()), Some(readout));
-    let tabs = [(LUMA, 0), (RGB, 1), (RED, 2), (GREEN, 2), (BLUE, 2)];
-    for (tab, instance) in tabs {
-        assert_eq!(
-            Curves.readout_instance(HISTOGRAM, Some(tab)),
-            instance,
-            "{tab}"
-        );
-        assert_eq!(
-            Curves.readout_instance(HISTOGRAM, Some(tab)),
-            Curves.picker_instance(POINT, Some(tab))
-        );
-    }
-    assert_eq!(Curves.readout_instance(HISTOGRAM, None), 0);
+    assert_eq!(HISTOGRAM_CHANNELS, rgbcurve::HISTOGRAM_CHANNELS);
     // Each tab's own histograms: luminance on Luma, the three channels over it on RGB.
-    let drawn = [LUMA, RGB, RED, GREEN, BLUE].map(histograms);
+    let values = DEFINITION.defaults();
+    let drawn = [LUMA, RGB, RED, GREEN, BLUE].map(|curve| histograms(curve, &values));
     let expected: [&[usize]; 5] = [&[3], &[3, 0, 1, 2], &[0], &[1], &[2]];
     assert_eq!(drawn, expected);
+    assert_eq!(histograms_drawn(&values), [0, 1, 2, 3]);
+}
+
+/// Each tab draws its histograms on its own curve's axis, its instance's Middle grey in the
+/// centre: the compensated set while it is on, the linear one while it is off, whatever
+/// Luma's, where the reading is counted.
+#[test]
+fn each_tab_draws_the_histograms_on_its_own_curve_s_axis() {
+    let compensated = |middle_greys: &[&'static str]| {
+        let mut values = DEFINITION.defaults();
+        for &middle_grey in middle_greys {
+            values.set(middle_grey, ControlValue::Bool(true));
+        }
+        values
+    };
+    let c = HISTOGRAM_CHANNELS;
+    // Luma's on, as darktable's presets set it, the others off.
+    let values = compensated(&[LUMA_MIDDLE_GREY]);
+    let drawn = [LUMA, RGB, RED, GREEN, BLUE].map(|curve| histograms(curve, &values));
+    let expected: [&[usize]; 5] = [&[c + 3], &[3, 0, 1, 2], &[0], &[1], &[2]];
+    assert_eq!(drawn, expected);
+    assert_eq!(histograms_drawn(&values), [0, 1, 2, 3, c + 3]);
+    // Red, Green and Blue's alone on.
+    let values = compensated(&[CHANNELS_MIDDLE_GREY]);
+    let drawn = [LUMA, RGB, RED, GREEN, BLUE].map(|curve| histograms(curve, &values));
+    let expected: [&[usize]; 5] = [&[3], &[3, 0, 1, 2], &[c], &[c + 1], &[c + 2]];
+    assert_eq!(drawn, expected);
+    // RGB's alone on.
+    let values = compensated(&[RGB_MIDDLE_GREY]);
+    assert_eq!(histograms(RGB, &values), [c + 3, c, c + 1, c + 2]);
+    assert_eq!(histograms(LUMA, &values), [3]);
 }
 
 #[test]

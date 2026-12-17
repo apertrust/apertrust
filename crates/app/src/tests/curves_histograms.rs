@@ -14,10 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Curves' histograms through the app's frame (decision 120; `docs/tools/curves.md`):
-//! asked with the tab shown as their channel, so the session reads each tab at its
-//! instance (decision 140), and drawn behind the tab's curve once its reading comes, one
-//! grey on Luma, four on RGB, the channel's on Red, Green and Blue.
+//! Curves' histograms through the app's frame (decision 120; `docs/tools/curves.md`): one
+//! reading at the tool's input, asked the same on every tab (decision 140), and drawn
+//! behind the tab's curve once it comes, one grey on Luma, four on RGB, the channel's on
+//! Red, Green and Blue.
 
 use apertrust_engine::session::{ReadoutId, ReadoutReading};
 use apertrust_plugin::{Histogram, ReadoutValue};
@@ -60,22 +60,20 @@ fn asked(harness: &Harness<'static, Bench>) -> Vec<ReadoutId> {
     asked.into_iter().filter(|id| id.tool == CURVES).collect()
 }
 
-/// Curves' histogram asked on the tab `tab`.
-fn on(tab: &str) -> ReadoutId {
+/// Curves' histogram.
+fn histogram() -> ReadoutId {
     ReadoutId {
         tool: CURVES.to_owned(),
         readout: curves::HISTOGRAM.to_owned(),
-        channel: Some(tab.to_owned()),
     }
 }
 
-/// A reading of Curves' four histograms on the tab `tab`, each channel's counts apart.
-fn reading(tab: &str) -> Event {
+/// A reading of Curves' four histograms, each channel's counts apart.
+fn reading() -> Event {
     let bins = |channel: u32| (0..256).map(|k| 10 + (k + 40 * channel) % 64).collect();
     Event::Readout(ReadoutReading {
         tool: CURVES.to_owned(),
         readout: curves::HISTOGRAM.to_owned(),
-        channel: Some(tab.to_owned()),
         through: 1,
         value: Some(ReadoutValue::Histogram(Histogram {
             range: [0.5 / 256.0, 255.5 / 256.0],
@@ -117,48 +115,31 @@ fn histograms_drawn(harness: &Harness<'static, Bench>, curve: &str) -> Vec<char>
         .collect()
 }
 
-/// Each tab shown asks for Curves' histogram with that tab as its channel, and draws the
-/// histograms of its own reading alone: none before it comes, Luma's reading never on RGB.
+/// Curves' histogram is asked the same on every tab, and its one reading drawn on each: none
+/// before it comes, luminance on Luma, luminance then the three channels on RGB, the
+/// channel's on Red, Green and Blue.
 #[test]
-fn the_histograms_are_asked_and_drawn_on_the_tab_shown() {
+fn the_histogram_is_asked_once_and_drawn_on_every_tab() {
     let mut harness = curves_bench();
-    assert_eq!(asked(&harness), [on("luma")]);
+    assert_eq!(asked(&harness), [histogram()]);
     assert!(
         histograms_drawn(&harness, "Curves, Luma").is_empty(),
         "no reading yet"
     );
-    harness.state().queue(reading("luma"));
+    harness.state().queue(reading());
     harness.run();
     harness.run();
     assert_eq!(histograms_drawn(&harness, "Curves, Luma"), ['k']);
-
-    choose_tab(&mut harness, "RGB");
-    assert_eq!(asked(&harness), [on("rgb")]);
-    assert!(
-        histograms_drawn(&harness, "Curves, RGB").is_empty(),
-        "Luma's reading"
-    );
-    harness.state().queue(reading("rgb"));
-    harness.run();
-    harness.run();
-    // Luminance first, then red, green and blue over it.
-    assert_eq!(
-        histograms_drawn(&harness, "Curves, RGB"),
-        ['k', 'r', 'g', 'b']
-    );
-
-    for (tab, curve, hue) in [
-        ("Red", "red", 'r'),
-        ("Green", "green", 'g'),
-        ("Blue", "blue", 'b'),
+    for (tab, hues) in [
+        ("RGB", &['k', 'r', 'g', 'b'][..]),
+        ("Red", &['r']),
+        ("Green", &['g']),
+        ("Blue", &['b']),
     ] {
         choose_tab(&mut harness, tab);
-        assert_eq!(asked(&harness), [on(curve)], "{tab}");
-        harness.state().queue(reading(curve));
-        harness.run();
-        harness.run();
+        assert_eq!(asked(&harness), [histogram()], "{tab}");
         let label = format!("Curves, {tab}");
-        assert_eq!(histograms_drawn(&harness, &label), [hue], "{tab}");
+        assert_eq!(histograms_drawn(&harness, &label), hues, "{tab}");
     }
 }
 
@@ -166,26 +147,25 @@ fn the_histograms_are_asked_and_drawn_on_the_tab_shown() {
 #[test]
 fn a_closed_section_asks_for_no_histogram() {
     let mut harness = curves_bench();
-    assert_eq!(asked(&harness), [on("luma")]);
+    assert_eq!(asked(&harness), [histogram()]);
     harness.state_mut().shell.set_section_open(CURVES, false);
     harness.run();
     harness.run();
     assert!(asked(&harness).is_empty());
 }
 
-/// A reading of none for the tab drawn, as the session sends once Curves is off and no
+/// A reading of none, as the session sends once Curves is off and no
 /// instance runs, takes the histograms away.
 #[test]
 fn a_reading_of_none_draws_no_histogram() {
     let mut harness = curves_bench();
-    harness.state().queue(reading("luma"));
+    harness.state().queue(reading());
     harness.run();
     harness.run();
     assert_eq!(histograms_drawn(&harness, "Curves, Luma"), ['k']);
     harness.state().queue(Event::Readout(ReadoutReading {
         tool: CURVES.to_owned(),
         readout: curves::HISTOGRAM.to_owned(),
-        channel: Some("luma".to_owned()),
         through: 2,
         value: None,
     }));

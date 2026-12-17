@@ -679,7 +679,6 @@ fn mask_reading(percentiles: [f32; 2]) -> ReadoutReading {
     ReadoutReading {
         tool: "tone_equalizer".to_owned(),
         readout: tone_equalizer::MASK_HISTOGRAM.to_owned(),
-        channel: None,
         through: 1,
         value: Some(ReadoutValue::Histogram(Histogram {
             range: [-8.0, 0.0],
@@ -779,7 +778,6 @@ fn agx_s_strip_draws_the_photo_s_light_behind_its_curve() {
     (harness.state_mut().readouts).receive(ReadoutReading {
         tool: "dynamic_range".to_owned(),
         readout: dynamic_range::INPUT_HISTOGRAM.to_owned(),
-        channel: None,
         through: 1,
         value: Some(ReadoutValue::Histogram(Histogram {
             range: [0.5 / 256.0, 255.5 / 256.0],
@@ -807,7 +805,6 @@ fn sigmoid_s_strip_draws_the_photo_s_light_behind_its_curve() {
     let reading = |readout: &str| ReadoutReading {
         tool: "dynamic_range".to_owned(),
         readout: readout.to_owned(),
-        channel: None,
         through: 1,
         value: Some(ReadoutValue::Histogram(Histogram {
             range: [0.5 / 256.0, 255.5 / 256.0],

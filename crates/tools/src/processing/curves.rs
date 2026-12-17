@@ -32,9 +32,11 @@
 //!   instance, at its place whether or not it runs (decision 140): luminance on Luma, the
 //!   mean of the three on RGB, the channel on Red, Green and Blue. Each selects the curve
 //!   point at that tone, or adds one there on the curve as it renders.
-//! - **The histograms behind the curve,** `rgbcurve`'s [`HISTOGRAM`] readout, read where its
-//!   pickers read ([`Curves::readout_instance`]): red, green, blue and luminance, each tab
-//!   drawing its own ([`histograms`]).
+//! - **The histograms behind the curve,** `rgbcurve`'s [`HISTOGRAM`] readout, one reading
+//!   at the tool's input, the input of its first instance planned, whatever the tab shown
+//!   (decision 140): red, green, blue and luminance on both of the curves' axes, linear and
+//!   middle grey compensated, each tab drawing its own of them on its instance's axis
+//!   ([`histograms`]).
 //!
 //! It is switched (decision 32), as darktable leaves rgb curve off on a new photo. On,
 //! Luma's instance runs at every value it holds, `rgbcurve`'s own defaults while all are
@@ -82,12 +84,10 @@ pub const CHANNELS_MIDDLE_GREY: &str = "channels_middle_grey_in_centre";
 /// Luma's norm, kept with no row (decision 126).
 pub const PRESERVE: &str = "preserve_colours";
 
-/// `rgbcurve`'s readout of its input, by its id: four histograms, red, green, blue and
-/// luminance, on the curve's axes (decision 19), read at the shown tab's instance.
+/// `rgbcurve`'s readout of its input, by its id: red, green, blue and luminance on linear
+/// axes, then the same middle grey compensated (decision 19), read at the tool's input
+/// (decision 140).
 pub const HISTOGRAM: &str = "input_histogram";
-/// `rgbcurve`'s readout of the same at its output, which reads a tab whose instance is not
-/// planned at the output of the last instance planned before it (decision 140).
-const OUTPUT_HISTOGRAM: &str = "output_histogram";
 
 /// A curve's default: its two ends at the corners.
 pub const CORNERS: [[f32; 2]; 2] = [[0.0, 0.0], [1.0, 1.0]];
@@ -353,7 +353,6 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     readouts: &[OperationReadout {
         id: HISTOGRAM,
         operation: RGB_CURVE,
-        output: Some(OUTPUT_HISTOGRAM),
     }],
 };
 
@@ -531,12 +530,7 @@ impl ProcessingTool for Curves {
 
     /// The shown tab's instance: Luma's 0, RGB's 1, Red, Green and Blue's 2.
     fn picker_instance(&self, _: &str, channel: Option<&str>) -> u32 {
-        tab_instance(channel)
-    }
-
-    /// The shown tab's instance, where its pickers read ([`Self::picker_instance`]).
-    fn readout_instance(&self, _: &str, channel: Option<&str>) -> u32 {
-        tab_instance(channel)
+        setup_of_curve(tab(channel)).instance
     }
 
     /// Luminance on Luma, the working space's, as Luma's instance preserves it; the mean of
@@ -620,22 +614,40 @@ fn tab(channel: Option<&str>) -> &'static str {
         .unwrap_or(LUMA)
 }
 
+/// The channels of [`HISTOGRAM`] on each axis: red, green, blue and luminance.
+pub const HISTOGRAM_CHANNELS: usize = 4;
+
 /// The histograms of [`HISTOGRAM`] the tab of `curve` draws behind it, by channel, red 0,
 /// green 1, blue 2 and luminance 3, in the order drawn: luminance on Luma; luminance, then
-/// red, green and blue over it on RGB; its own on Red, Green and Blue.
-pub fn histograms(curve: &str) -> &'static [usize] {
-    match curve {
+/// red, green and blue over it on RGB; its own on Red, Green and Blue. Each is on the axis
+/// of the tab's curve, its instance's Middle grey in the centre in `values`: linear, or
+/// while it is on the compensated set, [`HISTOGRAM_CHANNELS`] on.
+pub fn histograms(curve: &str, values: &Controls) -> Vec<usize> {
+    let channels: &[usize] = match curve {
         RGB => &[3, 0, 1, 2],
         RED => &[0],
         GREEN => &[1],
         BLUE => &[2],
         _ => &[3],
-    }
+    };
+    let set = if values.flag(setup_of_curve(curve).middle_grey) {
+        HISTOGRAM_CHANNELS
+    } else {
+        0
+    };
+    channels.iter().map(|&channel| set + channel).collect()
 }
 
-/// The instance of the tab `channel` names: Luma's 0, RGB's 1, Red, Green and Blue's 2.
-fn tab_instance(channel: Option<&str>) -> u32 {
-    setup_of_curve(tab(channel)).instance
+/// Every histogram of [`HISTOGRAM`] some tab draws for `values` ([`histograms`]), in
+/// order, each once: those the one height of the tool's histograms is taken over.
+pub fn histograms_drawn(values: &Controls) -> Vec<usize> {
+    let mut drawn: Vec<usize> = [LUMA, RGB, RED, GREEN, BLUE]
+        .into_iter()
+        .flat_map(|curve| histograms(curve, values))
+        .collect();
+    drawn.sort_unstable();
+    drawn.dedup();
+    drawn
 }
 
 /// The setup whose instance draws `curve`.

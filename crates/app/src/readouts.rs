@@ -19,15 +19,15 @@
 //! draw its mask's histogram, and AgX's and Sigmoid's strips the histogram of what their
 //! curve reads.
 //!
-//! - **What it keeps:** each readout's latest reading, by tool, readout and channel,
-//!   dropped with the photo it measured.
+//! - **What it keeps:** each readout's latest reading, by tool and readout, dropped with
+//!   the photo it measured.
 //! - **What it asks:** the session counts only what [`Command::Readouts`] names, so the app
 //!   asks for the readouts the Tools panel draws now ([`wanted`]): a tool's, while its
 //!   section is open in the tab shown and its selected tab holds a row drawing one, the
 //!   band graph while the tab shows as the graph, the Zones strip, or AgX's or Sigmoid's
 //!   strip, the one its values choose (`ProcessingTool::drawn_readout`), or Curves' curve,
-//!   asked with the tab shown as its channel, so the session reads it at that tab's
-//!   instance (decision 140); asked again as that changes ([`Readouts::ask`]).
+//!   whose one reading every tab draws from (decision 140); asked again as that changes
+//!   ([`Readouts::ask`]).
 //! - **What a compute waits for:** a tool's `Compute` changes the values its reading was
 //!   counted from, so the reading is stale until a newer one comes; the tool's computes
 //!   are drawn disabled from the press until it does ([`Readouts::computing`]), as the
@@ -68,8 +68,7 @@ impl Readouts {
         // A reading counted through the compute includes its writes.
         (self.computing).retain(|sent| sent.tool != reading.tool || sent.number > reading.through);
         let same = |kept: &ReadoutReading| {
-            (&kept.tool, &kept.readout, &kept.channel)
-                == (&reading.tool, &reading.readout, &reading.channel)
+            (&kept.tool, &kept.readout) == (&reading.tool, &reading.readout)
         };
         self.readings.retain(|kept| !same(kept));
         self.readings.push(reading);
@@ -113,24 +112,8 @@ impl Readouts {
 
     /// The histogram `tool`'s readout `readout` measured last, where it is one.
     pub fn histogram(&self, tool: &str, readout: &str) -> Option<&Histogram> {
-        self.histogram_on(tool, readout, None)
-    }
-
-    /// The histogram `tool`'s readout `readout` measured last on the tab `channel`, as a
-    /// readout asked with it is read at that tab's instance (decision 140), where it is one.
-    pub fn histogram_on(
-        &self,
-        tool: &str,
-        readout: &str,
-        channel: Option<&str>,
-    ) -> Option<&Histogram> {
-        let reading = (self.readings.iter()).find(|reading| {
-            (
-                reading.tool.as_str(),
-                reading.readout.as_str(),
-                reading.channel.as_deref(),
-            ) == (tool, readout, channel)
-        })?;
+        let reading = (self.readings.iter())
+            .find(|reading| (reading.tool.as_str(), reading.readout.as_str()) == (tool, readout))?;
         match reading.value.as_ref()? {
             ReadoutValue::Histogram(histogram) => Some(histogram),
             ReadoutValue::Places(_) => None,
@@ -171,8 +154,6 @@ pub fn draws_readout(row: &Row, shown: ShownAs) -> bool {
 /// for the values `values` gives it (`ProcessingTool::drawn_readout`), where `drawn` says
 /// its section is drawn open, and the tab `tab` says it shows selected for those values,
 /// of those it shows, holds a row drawing it, as `shown` says its tabs of two views show.
-/// A readout read at the instance of the tab shown (`OperationReadout::output`), Curves',
-/// is asked with that tab as its channel.
 pub fn wanted(
     tools: &[&dyn ProcessingTool],
     drawn: impl Fn(&dyn ProcessingTool) -> bool,
@@ -192,11 +173,9 @@ pub fn wanted(
         };
         let rows = flattened(selected.rows);
         if drawn(tool) && rows.iter().any(|row| draws_readout(row, shown(id))) {
-            let channel = selected.id.filter(|_| readout.output.is_some());
             wanted.push(ReadoutId {
                 tool: id.to_owned(),
                 readout: readout.id.to_owned(),
-                channel: channel.map(str::to_owned),
             });
         }
     }
@@ -267,7 +246,6 @@ mod tests {
         ReadoutId {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
-            channel: None,
         }
     }
 
@@ -297,7 +275,6 @@ mod tests {
         let strip = ReadoutId {
             tool: "dynamic_range".to_owned(),
             readout: "input_histogram".to_owned(),
-            channel: None,
         };
         assert_eq!(asked(true, 0), [strip]);
         assert_eq!(asked(true, 1), []);
@@ -325,58 +302,29 @@ mod tests {
         let strip = ReadoutId {
             tool: "dynamic_range".to_owned(),
             readout: "sigmoid_input_histogram".to_owned(),
-            channel: None,
         };
         let asked = |open: bool| wanted(&tools, |_| open, chosen, tab, |_| ShownAs::Sliders);
         assert_eq!(asked(true), [strip]);
         assert_eq!(asked(false), []);
     }
 
-    /// Curves' histograms are asked for while its section is open, with the tab shown as
-    /// their channel, so the session reads each tab at its instance (decision 140); never
-    /// for a closed section. Each tab's reading is kept apart, the shown tab's drawn.
+    /// Curves' histogram is asked for while its section is open, the same on every tab, so
+    /// a switch of tab asks for nothing new (decision 140); never for a closed section.
     #[test]
-    fn curves_histograms_are_asked_and_kept_by_the_tab_shown() {
+    fn curves_histogram_is_asked_the_same_on_every_tab() {
         use apertrust_tools::processing::curves::{self, Curves};
         let tools: [&dyn ProcessingTool; 1] = [&Curves];
         let asked = |open: bool, tab: usize| {
             wanted(&tools, |_| open, defaults, at(tab), |_| ShownAs::Graph)
         };
-        let on = |tab: &str| ReadoutId {
+        let histogram = ReadoutId {
             tool: "curves".to_owned(),
             readout: curves::HISTOGRAM.to_owned(),
-            channel: Some(tab.to_owned()),
         };
-        for (at, tab) in ["luma", "rgb", "red", "green", "blue"]
-            .into_iter()
-            .enumerate()
-        {
-            assert_eq!(asked(true, at), [on(tab)], "{tab}");
-            assert_eq!(asked(false, at), [], "{tab}");
+        for tab in 0..5 {
+            assert_eq!(asked(true, tab), std::slice::from_ref(&histogram), "{tab}");
+            assert_eq!(asked(false, tab), [], "{tab}");
         }
-        let mut readouts = Readouts::default();
-        let reading = |tab: &str, pixels| ReadoutReading {
-            tool: "curves".to_owned(),
-            readout: curves::HISTOGRAM.to_owned(),
-            channel: Some(tab.to_owned()),
-            through: 1,
-            value: Some(ReadoutValue::Histogram(Histogram {
-                range: [0.0, 1.0],
-                channels: vec![vec![0; 256]; 4],
-                pixels,
-                percentiles: Vec::new(),
-            })),
-        };
-        readouts.receive(reading("luma", 1));
-        readouts.receive(reading("rgb", 2));
-        let kept = |tab| {
-            let histogram = readouts.histogram_on("curves", curves::HISTOGRAM, Some(tab));
-            histogram.map(|histogram| histogram.pixels)
-        };
-        assert_eq!(
-            (kept("luma"), kept("rgb"), kept("red")),
-            (Some(1), Some(2), None)
-        );
     }
 
     /// The session is asked once per change of what the panel draws, and a reading keeps
@@ -397,7 +345,6 @@ mod tests {
         let reading = |pixels| ReadoutReading {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
-            channel: None,
             through: 1,
             value: Some(ReadoutValue::Histogram(Histogram {
                 range: [-8.0, 0.0],
@@ -418,7 +365,6 @@ mod tests {
         ReadoutReading {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
-            channel: None,
             through,
             value: None,
         }

@@ -31,7 +31,6 @@ fn mask_histogram() -> Command {
     Command::Readouts(vec![ReadoutId {
         tool: "tone_equalizer".to_owned(),
         readout: "mask_histogram".to_owned(),
-        channel: None,
     }])
 }
 
@@ -117,7 +116,6 @@ fn dynamic_range_s_histogram_counts_the_frame_with_the_tool_untouched() {
     driven.run([Command::Readouts(vec![ReadoutId {
         tool: "dynamic_range".to_owned(),
         readout: "input_histogram".to_owned(),
-        channel: None,
     }])]);
     let readings = driven.readout_readings();
     let [reading] = &readings[..] else {
@@ -146,12 +144,10 @@ fn two_operations_readouts_asked_together_are_both_counted() {
         ReadoutId {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
-            channel: None,
         },
         ReadoutId {
             tool: "dynamic_range".to_owned(),
             readout: "input_histogram".to_owned(),
-            channel: None,
         },
     ])]);
     assert!(
@@ -352,7 +348,6 @@ fn a_readout_no_tool_declares_is_refused() {
     let events = driven.run([Command::Readouts(vec![ReadoutId {
         tool: "tone_equalizer".to_owned(),
         readout: "input_histogram".to_owned(),
-        channel: None,
     }])]);
     let refused = |event: &Event| match event {
         Event::Failed(SessionError::Refused { error, .. }) => {
@@ -494,121 +489,78 @@ fn a_slider_s_wand_writes_its_own_control_alone() {
     }
 }
 
-/// A readout of a tool over several instances is counted at the instance its channel reads
-/// at where it runs; else at the output of the last instance planned before it, through the
-/// operation's readout of its output; nowhere where none runs before it (decision 140).
+/// A readout is counted at the input of its operation's first instance planned, a tool's
+/// over several instances at the tool's input, whichever instance that is (decision 140);
+/// nowhere while none is planned.
 #[test]
-fn a_readout_is_counted_at_its_instance_s_place_whether_or_not_it_runs() {
-    use crate::session::readouts::{At, counted_at};
+fn a_readout_is_counted_at_the_first_instance_planned() {
+    use crate::session::readouts::counted_at;
+    let at =
+        |planned: &[(&'static str, u32)], operation| counted_at(planned.iter().copied(), operation);
     let planned = [("colorin", 0), ("rgbcurve", 0), ("rgbcurve", 2), ("agx", 0)];
-    let (input, output) = ("input_histogram", Some("output_histogram"));
-    let at = |operation, number, output| {
-        counted_at(planned.iter().copied(), operation, number, input, output)
-    };
-    let of = |instance, readout| Some(At { instance, readout });
-    assert_eq!(at("rgbcurve", 0, output), of(0, input));
-    assert_eq!(at("rgbcurve", 2, output), of(2, input));
-    // Instance 1 does not run: Luma's output, its input.
-    assert_eq!(at("rgbcurve", 1, output), of(0, "output_histogram"));
-    assert_eq!(at("rgbcurve", 3, output), of(2, "output_histogram"));
-    // With no readout of the output, nowhere.
-    assert_eq!(at("rgbcurve", 1, None), None);
-    // None before it: nowhere.
-    let later = [("rgbcurve", 1), ("rgbcurve", 2)];
-    let first = counted_at(later.iter().copied(), "rgbcurve", 0, input, output);
-    assert_eq!(first, None);
-    assert_eq!(at("exposure", 0, output), None);
+    assert_eq!(at(&planned, "rgbcurve"), Some(0));
+    assert_eq!(at(&planned, "agx"), Some(0));
+    // Luma's instance left out: the first that runs, with nothing between the slot and it.
+    assert_eq!(at(&[("rgbcurve", 1), ("rgbcurve", 2)], "rgbcurve"), Some(1));
+    assert_eq!(at(&[("colorin", 0), ("rgbcurve", 2)], "rgbcurve"), Some(2));
+    assert_eq!(at(&planned, "exposure"), None);
 }
 
-/// Curves' histograms asked on two tabs at once, Luma and RGB: none while the tool is
-/// untouched; on, each counted at its tab's instance, RGB's, which does not run, at the
-/// output of Luma's, so the two differ once Luma's curve bends (decision 140). Each reading
-/// names its tab, every pixel in a bin of each of the four histograms.
+/// Curves' histogram is one reading at the tool's input, whatever its tab: none while the
+/// tool is untouched; with Luma at its defaults and Red's curve bent, every pixel in a bin
+/// of each of the eight histograms, four channels on each of the curves' two axes; with
+/// Luma's curve bent too, the same reading, current
+/// with no count, as Luma's curve runs after the input it counts (decision 140).
 #[test]
-fn curves_histograms_are_counted_at_each_tab_s_instance() {
+fn curves_histogram_is_read_at_the_tool_s_input() {
     static TOOLS: [&dyn ProcessingTool; 1] = [&Curves];
     let path = scratch("readouts-curves");
     let mut driven = Driven::new(&TOOLS);
     driven.open(&path);
-    let tabs = ["luma", "rgb"].map(|tab| ReadoutId {
-        tool: "curves".to_owned(),
-        readout: curves::HISTOGRAM.to_owned(),
-        channel: Some(tab.to_owned()),
-    });
-    let events = driven.run([Command::Readouts(tabs.to_vec())]);
-    let none: Vec<_> = (read(&events).iter())
-        .map(|reading| (reading.channel.as_deref(), reading.value.is_none()))
-        .collect();
-    assert_eq!(none, [(Some("luma"), true), (Some("rgb"), true)]);
-    let events = driven.run([Command::SetControl {
-        tool: "curves".to_owned(),
-        control: "luma".to_owned(),
-        value: ControlValue::Points(vec![[0.0, 0.0], [0.25, 0.6], [1.0, 1.0]]),
-        done: true,
-    }]);
-    let pixels = frame_size(&events);
-    let mut readings = driven.readout_readings();
-    readings.sort_by(|a, b| a.channel.cmp(&b.channel));
-    let histograms: Vec<_> = (readings.iter())
-        .map(
-            |reading| match (reading.channel.as_deref(), &reading.value) {
-                (Some(tab), Some(ReadoutValue::Histogram(histogram))) => (tab, histogram),
-                _ => panic!("{reading:?}"),
-            },
-        )
-        .collect();
-    let [("luma", luma), ("rgb", rgb)] = histograms[..] else {
-        panic!("{readings:?}");
-    };
-    for histogram in [luma, rgb] {
-        assert_eq!(histogram.pixels, pixels);
-        assert_eq!(histogram.channels.len(), 4);
-        for bins in &histogram.channels {
-            assert_eq!(bins.len(), 256);
-            let counted: u64 = bins.iter().map(|&count| u64::from(count)).sum();
-            assert_eq!(counted, pixels);
-        }
-    }
-    assert!((0..4).all(|c| luma.channels[c] != rgb.channels[c]));
-    remove(&path);
-}
-
-/// Curves' histogram asked on Red, then on Green alone: the two tabs share instance 2's
-/// count, and only Green's reading is sent, Red's ask no longer standing.
-#[test]
-fn a_tab_no_longer_asked_gets_no_reading_from_a_shared_count() {
-    static TOOLS: [&dyn ProcessingTool; 1] = [&Curves];
-    let path = scratch("readouts-curves-red-green");
-    let mut driven = Driven::new(&TOOLS);
-    driven.open(&path);
-    driven.run([Command::SetControl {
-        tool: "curves".to_owned(),
-        control: "red".to_owned(),
-        value: ControlValue::Points(vec![[0.0, 0.0], [0.25, 0.6], [1.0, 1.0]]),
-        done: true,
-    }]);
-    let on = |tab: &str| {
+    let asked = || {
         Command::Readouts(vec![ReadoutId {
             tool: "curves".to_owned(),
             readout: curves::HISTOGRAM.to_owned(),
-            channel: Some(tab.to_owned()),
         }])
     };
-    let tabs = |driven: &mut Driven, command| {
-        let events = driven.run([command]);
-        let mut readings: Vec<_> = read(&events).into_iter().cloned().collect();
-        readings.extend(driven.readout_readings());
-        (readings.iter())
-            .map(|reading| (reading.channel.clone(), reading.value.is_some()))
-            .collect::<Vec<_>>()
+    let events = driven.run([asked()]);
+    let [reading] = &read(&events)[..] else {
+        panic!("{events:?}");
     };
-    assert_eq!(
-        tabs(&mut driven, on("red")),
-        [(Some("red".to_owned()), true)]
-    );
-    assert_eq!(
-        tabs(&mut driven, on("green")),
-        [(Some("green".to_owned()), true)]
-    );
+    assert_eq!(reading.value, None);
+    let bend = |control: &str| Command::SetControl {
+        tool: "curves".to_owned(),
+        control: control.to_owned(),
+        value: ControlValue::Points(vec![[0.0, 0.0], [0.25, 0.6], [1.0, 1.0]]),
+        done: true,
+    };
+    let events = driven.run([bend(curves::RED)]);
+    let pixels = frame_size(&events);
+    let mut readings: Vec<_> = read(&events).into_iter().cloned().collect();
+    readings.extend(driven.readout_readings());
+    let [reading] = &readings[..] else {
+        panic!("{readings:?}");
+    };
+    let Some(ReadoutValue::Histogram(input)) = &reading.value else {
+        panic!("{reading:?}");
+    };
+    assert_eq!(input.pixels, pixels);
+    assert_eq!(input.channels.len(), 2 * curves::HISTOGRAM_CHANNELS);
+    for bins in &input.channels {
+        assert_eq!(bins.len(), 256);
+        let counted: u64 = bins.iter().map(|&count| u64::from(count)).sum();
+        assert_eq!(counted, pixels);
+    }
+    // Luma's curve bent: its input is unchanged, so nothing is counted again, and asked
+    // again the reading is sent as it was.
+    let events = driven.run([bend(curves::LUMA)]);
+    assert!(framed(&events) && read(&events).is_empty(), "{events:?}");
+    assert!(driven.readout_readings().is_empty());
+    driven.run([Command::Readouts(Vec::new())]);
+    let events = driven.run([asked()]);
+    let [again] = &read(&events)[..] else {
+        panic!("{events:?}");
+    };
+    assert_eq!(again.value, reading.value);
     remove(&path);
 }

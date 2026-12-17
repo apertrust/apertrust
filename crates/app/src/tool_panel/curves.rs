@@ -79,8 +79,8 @@ pub(super) fn equalizer_curve(
 /// it ([`Page::curve_at`]). While one of the tool's pickers is on, its latest pick's reading of this curve
 /// is marked on it (`Shown::curve`), and the point it chose chosen, for the keys once the
 /// plot has focus; the focus stays on the photo. Behind it, the histograms of the tool's
-/// readout as `readouts` last measured it on this curve's tab ([`histograms`]), none until
-/// then.
+/// readout as `readouts` last measured it that this curve's tab draws ([`histograms`]),
+/// none until then.
 pub(super) fn curve_row(
     ui: &mut egui::Ui,
     page: &Page<'_>,
@@ -151,8 +151,8 @@ pub(super) fn curve_row(
     });
 }
 
-/// The colours of a readout's four histograms behind a curve, by channel: red, green, blue
-/// and luminance, the scopes' and the grey.
+/// The colours of a readout's histograms behind a curve, by channel: red, green, blue and
+/// luminance, the scopes' and the grey, on either axis.
 const INKS: [HistogramInk; 4] = [
     HistogramInk::Red,
     HistogramInk::Green,
@@ -161,10 +161,10 @@ const INKS: [HistogramInk; 4] = [
 ];
 
 /// The histograms behind the curve `curve`, each with its colour: of the readout `tool`
-/// draws for `values`, as `readouts` last measured it on the tab of `curve`, the channels
-/// that tab draws, in order (`curves::histograms`): Curves' luminance on Luma, luminance
-/// then red, green and blue on RGB, its channel's on Red, Green and Blue. None until a
-/// reading has come, or for a tool that draws no readout.
+/// draws for `values`, as `readouts` last measured it, the channels the tab of `curve`
+/// draws, in order, on its curve's axis (`curves::histograms`): Curves' luminance on Luma,
+/// luminance then red, green and blue on RGB, its channel's on Red, Green and Blue. None
+/// until a reading has come, or for a tool that draws no readout.
 fn histograms(
     tool: &dyn ProcessingTool,
     values: &Controls,
@@ -175,13 +175,13 @@ fn histograms(
         return Vec::new();
     };
     let id = tool.definition().tool.id;
-    let Some(histogram) = readouts.histogram_on(id, readout.id, Some(curve)) else {
+    let Some(histogram) = readouts.histogram(id, readout.id) else {
         return Vec::new();
     };
-    (curves::histograms(curve).iter())
-        .filter_map(|&channel| {
+    (curves::histograms(curve, values).into_iter())
+        .filter_map(|channel| {
             let bins = histogram.channels.get(channel)?;
-            let ink = *INKS.get(channel)?;
+            let ink = *INKS.get(channel % curves::HISTOGRAM_CHANNELS)?;
             Some((ink, bins.iter().map(|&count| count as f32).collect()))
         })
         .collect()

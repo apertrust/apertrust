@@ -14,17 +14,16 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! `rgbcurve`'s `input_histogram` and `output_histogram` in a viewport pipeline (decision
-//! 19; Curves' T28), on every adapter, CI's software GPUs among them: each against a CPU
-//! count of what it reads, red, green, blue and luminance in 256 bins on the curve's axes,
-//! over the ramp and the sweep, in each of Curves' setups, with Middle grey in the centre
-//! on and off. The output's is what reads a tab whose instance is not planned (decision
-//! 140), counted on the defaults' axes whatever the instance's. Each instance's readouts
-//! are asked by its number.
+//! `rgbcurve`'s `input_histogram` in a viewport pipeline (decision 19; Curves' T28), on
+//! every adapter, CI's software GPUs among them: against a CPU count of what it reads, red,
+//! green, blue and luminance in 256 bins on both of the curve's axes, linear and middle
+//! grey compensated, over the ramp and the sweep, one count that each of Curves' setups,
+//! with Middle grey in the centre on or off, leaves current. Each instance's readout is
+//! asked by its number (decision 140).
 
 use apertrust_color::WorkingProfile;
 use apertrust_operations::rgbcurve::{
-    HISTOGRAM_BINS, HISTOGRAMS, INPUT_HISTOGRAM, OUTPUT_HISTOGRAM, RgbCurve,
+    HISTOGRAM_BINS, HISTOGRAM_CHANNELS, HISTOGRAMS, INPUT_HISTOGRAM, RgbCurve,
 };
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, ReadoutValue, Value};
 
@@ -41,7 +40,7 @@ const RAMP: [u32; 2] = [150, 97];
 const SWEEP: [u32; 2] = [360, 23 * 8];
 
 /// Curves' three setups, Luma's, RGB's and Red, Green and Blue's, each with one curve
-/// bent, so the output differs from the input.
+/// bent, which the count of the input never sees.
 type Set = &'static [(&'static str, Value)];
 const SETUPS: [Set; 3] = [
     &[],
@@ -143,16 +142,17 @@ fn bin(v: f32, compensated: bool, profile: &WorkingProfile) -> Counted {
     }
 }
 
-/// The CPU count of `pixels` into the four histograms, red, green, blue and luminance, on
-/// the curve's axes, `compensated` or linear.
-fn expected(pixels: &[[f32; 3]], compensated: bool) -> [Vec<Counted>; HISTOGRAMS] {
+/// The CPU count of `pixels` into the eight histograms, red, green, blue and luminance, on
+/// the curve's linear axes, then on its middle grey compensated ones.
+fn expected(pixels: &[[f32; 3]]) -> [Vec<Counted>; HISTOGRAMS] {
     let profile = WorkingProfile::linear_rec2020();
     let luminance = profile.rgb_to_xyz_d50[1];
     let mut counted: [Vec<Counted>; HISTOGRAMS] = Default::default();
     for &rgb in pixels {
         let y = luminance[0] * rgb[0] + luminance[1] * rgb[1] + luminance[2] * rgb[2];
-        for (h, v) in [rgb[0], rgb[1], rgb[2], y].into_iter().enumerate() {
-            counted[h].push(bin(v, compensated, &profile));
+        for (c, v) in [rgb[0], rgb[1], rgb[2], y].into_iter().enumerate() {
+            counted[c].push(bin(v, false, &profile));
+            counted[HISTOGRAM_CHANNELS + c].push(bin(v, true, &profile));
         }
     }
     counted
@@ -186,73 +186,73 @@ fn matches(counts: &[u32], pixels: &[Counted]) -> Result<(), String> {
     Ok(())
 }
 
-/// Counts what `pipeline`, over `size`, makes of its input through `rgbcurve` as
-/// `instance`, both readouts asked: the input's and the output's words, and the output the
-/// render made. The pipeline is updated in place, its kernels compiled once.
-fn count(
+/// `pipeline` updated in place to `rgbcurve` as `instance` alone, over `size`, its kernels
+/// compiled once.
+fn updated(
     gpu: &GpuContext,
     pipeline: Pipeline,
     size: [u32; 2],
     instance: Instance<'static>,
-) -> (Pipeline, [Vec<u32>; 2], Vec<[f32; 3]>) {
+) -> Pipeline {
     let [width, height] = size;
     let pipe = Pipe::Viewport { width, height };
     let image = ImageContext::full(width, height);
     let input = ImageDesc::rgba(width, height);
     let plan = plan(&[instance], &image, input, pipe, &Limits::of(gpu)).expect("a plan");
-    let mut pipeline = pollster::block_on(pipeline.update(gpu, plan)).expect("it updates");
-    let asked = [
-        Asked::whole("rgbcurve", INPUT_HISTOGRAM),
-        Asked::whole("rgbcurve", OUTPUT_HISTOGRAM),
-    ];
-    pipeline.ask_readouts(gpu, &asked);
-    pipeline.render(gpu).expect("it renders");
-    let output = pipeline.output().download(gpu).expect("it downloads");
-    let output = output.into_iter().map(|[r, g, b, _]| [r, g, b]).collect();
-    let counted = counts(gpu, &mut pipeline);
-    let words = |id| {
-        let found = counted.iter().find(|(readout, _)| *readout == id);
-        found.map(|(_, words)| words.clone()).expect("counted")
-    };
-    (
-        pipeline,
-        [INPUT_HISTOGRAM, OUTPUT_HISTOGRAM].map(words),
-        output,
-    )
+    pollster::block_on(pipeline.update(gpu, plan)).expect("it updates")
 }
 
-/// Each histogram of each readout against the CPU count of what it reads: the input on the
-/// instance's axes, the output on linear ones, the defaults'.
+/// Counts the input of `rgbcurve` as `instance` in `pipeline`, over `size`, its readout
+/// asked: its words.
+fn count(
+    gpu: &GpuContext,
+    pipeline: Pipeline,
+    size: [u32; 2],
+    instance: Instance<'static>,
+) -> (Pipeline, Vec<u32>) {
+    let mut pipeline = updated(gpu, pipeline, size, instance);
+    pipeline.ask_readouts(gpu, &[Asked::whole("rgbcurve", INPUT_HISTOGRAM)]);
+    pipeline.render(gpu).expect("it renders");
+    let counted = counts(gpu, &mut pipeline);
+    let found = counted
+        .iter()
+        .find(|(readout, _)| *readout == INPUT_HISTOGRAM);
+    let words = found.map(|(_, words)| words.clone()).expect("counted");
+    (pipeline, words)
+}
+
+/// Each histogram against the CPU count of the input, on both axes, linear and middle grey
+/// compensated: one count, whose key every setup leaves, with Middle grey in the centre on
+/// or off, so a tab on either axis draws a set counted on its curve's.
 #[test]
-fn the_histograms_count_the_input_and_the_output_on_the_curve_s_axes() {
+fn the_histograms_count_the_input_on_both_of_the_curve_s_axes() {
     let gpu = gpu();
     for (image, pixels, size) in [("ramp", ramp(), RAMP), ("sweep", sweep(), SWEEP)] {
-        let mut pipeline = rendered(&gpu, &[instance(&[], false)], &pixels, size);
+        let pipeline = rendered(&gpu, &[instance(&[], false)], &pixels, size);
+        let (mut pipeline, words) = count(&gpu, pipeline, size, instance(SETUPS[0], false));
+        assert_eq!(words.len(), HISTOGRAMS * HISTOGRAM_BINS);
+        let expected = expected(&pixels);
+        for (h, (counts, pixels)) in words.chunks(HISTOGRAM_BINS).zip(&expected).enumerate() {
+            if let Err(error) = matches(counts, pixels) {
+                panic!("{image}: histogram {h}: {error}");
+            }
+        }
+        let Some(ReadoutValue::Histogram(histogram)) = RgbCurve.readout(INPUT_HISTOGRAM, &words)
+        else {
+            panic!("a histogram");
+        };
+        assert_eq!(histogram.pixels, pixels.len() as u64);
+        let key = |pipeline: &Pipeline| pipeline.readout_key("rgbcurve", 0, INPUT_HISTOGRAM);
+        let counted = key(&pipeline);
+        assert!(counted.is_some());
         for setup in SETUPS {
             for compensated in [false, true] {
-                let (updated, [input, output], rendered) =
-                    count(&gpu, pipeline, size, instance(setup, compensated));
-                pipeline = updated;
-                for (readout, words, read, axes) in [
-                    (INPUT_HISTOGRAM, &input, &pixels, compensated),
-                    (OUTPUT_HISTOGRAM, &output, &rendered, false),
-                ] {
-                    let expected = expected(read, axes);
-                    let chunks = words.chunks(HISTOGRAM_BINS);
-                    for (h, (counts, pixels)) in chunks.zip(&expected).enumerate() {
-                        if let Err(error) = matches(counts, pixels) {
-                            panic!(
-                                "{image}, {setup:?}, compensated {compensated}: {readout}'s \
-                                 histogram {h}: {error}"
-                            );
-                        }
-                    }
-                    let Some(ReadoutValue::Histogram(histogram)) = RgbCurve.readout(readout, words)
-                    else {
-                        panic!("a histogram");
-                    };
-                    assert_eq!(histogram.pixels, pixels.len() as u64);
-                }
+                pipeline = updated(&gpu, pipeline, size, instance(setup, compensated));
+                assert_eq!(
+                    key(&pipeline),
+                    counted,
+                    "{image}, {setup:?}, compensated {compensated}"
+                );
             }
         }
     }
@@ -293,7 +293,7 @@ fn each_instance_s_readouts_are_asked_by_its_number() {
     let words: Vec<u32> = (bytes.as_chunks::<4>().0.iter())
         .map(|word| u32::from_le_bytes(*word))
         .collect();
-    let expected = expected(&between, false);
+    let expected = expected(&between);
     for (h, (counts, pixels)) in words.chunks(HISTOGRAM_BINS).zip(&expected).enumerate() {
         matches(counts, pixels).unwrap_or_else(|error| panic!("histogram {h}: {error}"));
     }

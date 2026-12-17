@@ -1794,8 +1794,8 @@ fn named(id: &str, instance: u32) -> String {
 
 /// A readout of the operation `planned`, whose input has the key `input`, planned in the
 /// fitted viewport (decision 19): one of its manifest's, its pass binding what its passes
-/// bind, its counts and, for a readout of places, its places (decision 139), never the
-/// output or the full-resolution image, and its key, a whole-image result's, which its
+/// bind but their tables, its counts and, for a readout of places, its places (decision
+/// 139), never the output or the full-resolution image, and its key, a whole-image result's, which its
 /// places join as it is asked.
 fn planned_readout(
     input: u64,
@@ -1813,12 +1813,12 @@ fn planned_readout(
     let pass = &readout.pass;
     for binding in &pass.bindings {
         let valid = match binding.resource {
-            Resource::Table(index) => index < pass.tables.len(),
             Resource::Scratch(index) => index < planned.scratch.len(),
             Resource::Input | Resource::Uniforms | Resource::Readout => true,
             // Its places, where it reads any (decision 139).
             Resource::ReadoutPlaces => declared.places > 0,
-            Resource::Output | Resource::FullResolution => false,
+            // A readout's pass binds no table of its own.
+            Resource::Table(_) | Resource::Output | Resource::FullResolution => false,
         };
         if !valid {
             return Err(PlanError::Binding {

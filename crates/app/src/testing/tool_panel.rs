@@ -858,7 +858,6 @@ pub(crate) static WANDED: ProcessingDefinition = ProcessingDefinition {
     readouts: &[apertrust_tools::OperationReadout {
         id: FIT_READING,
         operation: "toneequal",
-        output: None,
     }],
     controls: &[
         apertrust_tools::Control {
