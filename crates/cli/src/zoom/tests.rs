@@ -62,3 +62,37 @@ fn the_expected_render_follows_the_extent_across_fit() {
         );
     }
 }
+
+/// `--change OPERATION.PARAM` with `--zoom` drags the control, of the parameter's name, of
+/// the tool that owns the parameter, whatever the tool's id; it refuses a parameter no tool
+/// owns or whose owner has no control of its name, and steps that change nothing.
+#[test]
+fn a_zoomed_drag_finds_the_tool_that_owns_the_parameter() {
+    for (change, found) in [
+        (
+            "ashift.rotation=0.5:3",
+            Ok(("rotate_and_perspective", "rotation")),
+        ),
+        ("exposure.exposure=0:1", Ok(("exposure", "exposure"))),
+        (
+            "filmicrgb.contrast=1:2",
+            Err("filmicrgb.contrast: no tool owns it"),
+        ),
+        (
+            "ashift.lensshift_v=0:0.5",
+            Err("ashift.lensshift_v: no tool owns it"),
+        ),
+        ("ashift.rotation=1:1", Err("FROM and TO are the same")),
+    ] {
+        let drag = Drag::of(&drag::change(change).unwrap());
+        match (drag, found) {
+            (Ok(drag), Ok((tool, control))) => {
+                assert_eq!((drag.tool.as_str(), drag.control.as_str()), (tool, control))
+            }
+            (Err(error), Err(said)) => {
+                assert!(format!("{error:#}").contains(said), "{change}: {error:#}")
+            }
+            (drag, found) => panic!("{change}: {:?} for {found:?}", drag.err()),
+        }
+    }
+}

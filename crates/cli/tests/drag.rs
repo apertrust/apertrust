@@ -95,12 +95,12 @@ fn change_conflicts_with_the_other_timings() {
     }
 }
 
-/// With --zoom, a name that is no tool's number control, or more than one drag, stops the
+/// With --zoom, a parameter no tool owns, or more than one drag, stops the
 /// run before the photo is read, naming why.
 #[test]
 fn a_zoomed_change_takes_one_tool_control() {
     for (args, why) in [
-        (&["--change", "bilat.detail=0:1"][..], "a tool's control"),
+        (&["--change", "bilat.detail=0:1"][..], "no tool owns it"),
         (
             &["--change", "exposure.exposure=0:0"],
             "FROM and TO are the same",

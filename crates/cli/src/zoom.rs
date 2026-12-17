@@ -98,8 +98,8 @@ impl Options {
     }
 }
 
-/// `--change`'s drag with `--zoom`: a tool's number control, as the app's slider drags it,
-/// its name the operation's and the parameter's it was read as.
+/// `--change`'s drag with `--zoom`: a tool's number control, as the app's slider drags it:
+/// the tool that owns the parameter it was read as, and its control of the parameter's name.
 pub(crate) struct Drag {
     tool: String,
     control: String,
@@ -109,11 +109,17 @@ pub(crate) struct Drag {
 impl Drag {
     fn of(change: &drag::Change) -> Result<Drag> {
         let drag::Target::Param { operation, param } = change.target;
-        let tool = operation.manifest().id;
-        let control = (TOOLS.iter())
-            .find(|candidate| candidate.definition().tool.id == tool)
-            .and_then(|found| found.definition().control(param))
-            .context("with --zoom, TOOL.CONTROL, a tool's control")?;
+        let id = operation.manifest().id;
+        // The tool that owns the parameter, and its control of the parameter's name.
+        let (tool, control) = (TOOLS.iter())
+            .find(|tool| {
+                (tool.owns().iter()).any(|owned| owned.operation == id && owned.param == param)
+            })
+            .and_then(|tool| Some((tool, tool.definition().control(param)?)))
+            .with_context(|| {
+                format!("{id}.{param}: no tool owns it as a control of the same name")
+            })?;
+        let tool = tool.definition().tool.id;
         if !matches!(control.kind, ControlKind::Number { .. }) {
             bail!("{tool}.{param} is no number");
         }
