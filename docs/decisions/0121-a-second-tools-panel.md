@@ -65,7 +65,7 @@ The main way to split, an item of the tab bar's menu, on a right-click on a tab,
 
 ### Where it sits
 
-- **Always opposite the Tools panel.** `tools_panel.position` names the Tools panel's side, and the second Tools panel takes the other. View › Tools Panel Position and the Tools panel's ⋮'s Position ▸ move the Tools panel, and the second panel with it to the other side; the second panel's ⋮'s Position ▸ checks and sets its own side, the Tools panel taking the other.
+- **Always opposite the workspace's Tools panel.** The workspace's layout names the Tools panel's side, its `[layout]`'s `tools_panel`, else the app-wide `tools_panel.position` ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)), and the second Tools panel takes the other, so a switch of workspace may move both. View › Tools Panel Position and the Tools panel's ⋮'s Position ▸ move the Tools panel, and the second panel with it to the other side; the second panel's ⋮'s Position ▸ checks and sets its own side, the Tools panel taking the other. Each writes the Tools panel's side into the current workspace's file.
 - **The Browser in a column on its side:** each Tools panel takes the outer place at the window's edge, the Browser between it and the Viewer, as the Tools panel does today.
 - **Its width** is its own, 240 to 600 points, 320 by default, kept app-wide in `settings.toml` as `tools_panel.second_width`, written once dragged, since a width suits a screen, not a task. Its edge has the Tools panel's edge's keys and double-click.
 - **The two together never take more than half the window,** so the photo keeps the other half: a narrower window shows each narrower, in proportion to the widths kept and never under 240 points, without changing what is kept.
@@ -102,7 +102,7 @@ A section several tabs hold, as Scopes in the editing tabs, may be in the tab sh
   - Written as every layout change is: whole, a second after the layout stands still, never for a file a newer build wrote (96).
 - **Default and Essentials ship with it off:** their bundled files write no `second_panel`. Workspace ▸'s Restore Defaults, deleting a built-in's file, turns it off.
 - **`state.toml`** keeps the tab last shown in the second panel of each workspace, `[second_tab]` keyed by workspace id, beside `[tab]`.
-- **A switch of workspace** shows that workspace's panels as it keeps them; the widths are app-wide.
+- **A switch of workspace** shows that workspace's panels as it keeps them, the Tools panel's side from its layout (96); the widths are app-wide.
 
 ### Not an edit
 
