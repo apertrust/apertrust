@@ -90,8 +90,8 @@ pub const HIDDEN_ICON: Icon = Icon::EyeOff;
 /// workspace.
 pub const COMPLETE: &str = "complete";
 
-/// The Essentials workspace's id, built in: the tools most edits need, every other hidden
-/// (decision 96).
+/// The Essentials workspace's id, built in: the tools a proper edit needs, in the order
+/// Complete shows them, every other hidden (decision 96).
 pub const ESSENTIALS: &str = "essentials";
 
 /// The built-in workspaces, each by its id with its file's text, embedded from the

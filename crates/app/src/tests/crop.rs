@@ -164,14 +164,15 @@ fn choose_aspect(harness: &mut Harness<'static, Bench>, option: &str) {
     harness.run();
 }
 
-/// The tool is first in the Complete workspace's Geometry tab, after Scopes, which every
-/// tab pins, its page drawn there.
+/// The tool follows Rotate and perspective in the Complete workspace's Geometry tab, after
+/// Scopes, which every tab pins, its page drawn there.
 #[test]
-fn crop_is_first_in_the_geometry_tab() {
+fn crop_follows_rotate_and_perspective_in_the_geometry_tab() {
     let harness = crop_bench(&AT_3_2);
     let tools = default_tools(GEOMETRY);
-    let first = tools.iter().find(|id| **id != scopes::ID);
-    assert_eq!(first, Some(&CROP));
+    let mut placed = tools.iter().filter(|id| **id != scopes::ID);
+    assert_eq!(placed.next(), Some(&"rotate_and_perspective"));
+    assert_eq!(placed.next(), Some(&CROP));
     harness.get_by_role_and_label(Role::ComboBox, ASPECT_ROW);
 }
 

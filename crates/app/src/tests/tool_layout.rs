@@ -45,7 +45,7 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     let hidden = shell.shown_tab().unwrap();
     assert_eq!(hidden.order, shell.workspace.shown.shown.hidden);
-    assert!(hidden.holds("vignetting") && !hidden.holds("exposure"));
+    assert!(hidden.holds("soften") && !hidden.holds("exposure"));
     assert!(!hidden.holds(export::ID));
     let state = shell.state(&ctx, false, false);
     let shows = state.checked.contains(ActionId::SHOW_HIDDEN_TOOLS);
@@ -91,14 +91,14 @@ fn show_hidden_tools_shows_the_hidden_tab_last_and_chooses_it() {
     // Kept off, it opens on the tab it opens on.
     let off = essentials(&folder, false);
     assert_eq!(shown_id(&off), "adjust");
-    // The Complete workspace hides the Info tool alone.
+    // The Complete workspace hides Tones and the Info tool.
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Nix);
     shell.open_workspace(workspaces::Workspace::builtin_complete());
     let state = shell.state(&ctx, false, false);
     assert_eq!(state.hidden_tab, Some(false));
     shell.run(ActionId::PANEL_TAB_HIDDEN, &state, &ctx, &[]);
     assert_eq!(shown_id(&shell), workspaces::HIDDEN);
-    assert_eq!(shell.shown_tab().unwrap().order, [info::ID]);
+    assert_eq!(shell.shown_tab().unwrap().order, ["tones", info::ID]);
 }
 
 /// What reveals a tool reveals a hidden one in the Hidden tab, shown for the moment
@@ -110,9 +110,15 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     let ctx = egui::Context::default();
     let folder = crate::testing::settings::Folder::new("reveal-hidden");
     let mut shell = essentials(&folder, false);
-    shell.reveal("grain", &ctx);
+    shell.reveal("soften", &ctx);
     assert_eq!(shown_id(&shell), workspaces::HIDDEN);
-    assert!(shell.section_open(&apertrust_tools::processing::grain::Grain.definition().tool));
+    assert!(
+        shell.section_open(
+            &apertrust_tools::processing::soften::Soften
+                .definition()
+                .tool
+        )
+    );
     assert!(shell.revealing());
     let state = shell.state(&ctx, false, false);
     let shows = state.checked.contains(ActionId::SHOW_HIDDEN_TOOLS);
@@ -126,7 +132,7 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     assert_eq!(shell.state(&ctx, false, false).hidden_tab, None);
     // With Show Hidden Tools on, the Hidden tab is there already, and chosen.
     let mut shell = essentials(&folder, true);
-    shell.reveal("vignetting", &ctx);
+    shell.reveal("soften", &ctx);
     assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     shell.reveal("exposure", &ctx);
     assert_eq!(shell.state(&ctx, false, false).hidden_tab, Some(false));
@@ -160,21 +166,21 @@ fn the_dot_names_the_hidden_tools_that_change_the_photo() {
     assert!(shell.hidden_changing(mirror.edited()).is_empty());
     mirror.apply(Event::Values(edited(&[
         "exposure",
-        "vignetting",
+        "soften",
         "highlight_reconstruction",
     ])));
     assert_eq!(
         shell.hidden_changing(mirror.edited()),
-        ["highlight_reconstruction", "vignetting"]
+        ["highlight_reconstruction", "soften"]
     );
     let ctx = egui::Context::default();
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
     assert_eq!(
         hidden_change(&ctx, &shell.hidden_changing(mirror.edited())),
-        "Hidden tools change this photo: Highlight reconstruction, Vignetting"
+        "Hidden tools change this photo: Highlight reconstruction, Soften"
     );
     // The Hidden tab shown, for the moment or kept: no dot.
-    shell.reveal("grain", &ctx);
+    shell.reveal("soften", &ctx);
     assert!(shell.hidden_changing(mirror.edited()).is_empty());
     shell.choose_tab(0);
     assert_eq!(shell.hidden_changing(mirror.edited()).len(), 2);
@@ -203,7 +209,7 @@ fn the_dot_leaves_out_a_hidden_tool_turned_off_with_its_values() {
     let vignette = |on: bool| {
         let mut values = photo_values(0.0, 2);
         let state = (values.tools.iter_mut())
-            .find(|state| state.tool == "vignetting")
+            .find(|state| state.tool == "soften")
             .unwrap();
         assert!(!state.always_on);
         (state.edited, state.enabled) = (true, on);
@@ -213,7 +219,7 @@ fn the_dot_leaves_out_a_hidden_tool_turned_off_with_its_values() {
     mirror.apply(Event::Values(vignette(false)));
     assert!(shell.hidden_changing(mirror.edited()).is_empty());
     mirror.apply(Event::Values(vignette(true)));
-    assert_eq!(shell.hidden_changing(mirror.edited()), ["vignetting"]);
+    assert_eq!(shell.hidden_changing(mirror.edited()), ["soften"]);
 }
 
 /// A hidden tool on by default changes the photo while the edit holds it off, at its
@@ -259,14 +265,14 @@ fn the_tools_panel_s_options_show_hidden_tools_and_carry_the_dot() {
     harness.state_mut().shell.open_workspace(workspace);
     let mut values = photo_values(0.0, 2);
     for state in &mut values.tools {
-        state.edited = state.tool == "vignetting";
-        state.enabled |= state.tool == "vignetting";
+        state.edited = state.tool == "soften";
+        state.enabled |= state.tool == "soften";
     }
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
     mirror.apply(Event::Values(values));
     harness.run();
-    let says = "Hidden tools change this photo: Vignetting";
+    let says = "Hidden tools change this photo: Soften";
     let options = harness.get_by_role_and_label(Role::Button, "Tab options");
     assert_eq!(
         options.accesskit_node().description().as_deref(),
@@ -303,9 +309,9 @@ fn the_tools_panel_s_options_show_hidden_tools_and_carry_the_dot() {
         Some(says)
     );
     assert_eq!(harness.query_all_by_label(says).count(), 0);
-    // The hidden tools, drawn as anywhere: Vignetting's section and its reset.
-    harness.get_by_role_and_label(Role::Button, "Vignetting");
-    let reset = harness.get_by_role_and_label(Role::Button, "Reset Vignetting");
+    // The hidden tools, drawn as anywhere: Soften's section and its reset.
+    harness.get_by_role_and_label(Role::Button, "Soften");
+    let reset = harness.get_by_role_and_label(Role::Button, "Reset Soften");
     assert!(!reset.accesskit_node().is_disabled());
     assert!(
         harness
@@ -385,18 +391,20 @@ fn show_hidden_tools_given_by_conf_cannot_be_turned_off() {
     harness.get_by_label("Set by --conf for this run");
 }
 
-/// The Complete workspace's Hidden tab, shown, says it holds nothing once the Info tool,
-/// its one hidden tool, is in a tab.
+/// The Complete workspace's Hidden tab, shown, says it holds nothing once Tones and the
+/// Info tool, its two hidden tools, are in a tab.
 #[test]
 fn the_hidden_tab_with_nothing_hidden_says_so() {
     let folder = crate::testing::settings::Folder::new("panel-hidden-empty");
     let mut harness = tools_panel(&folder);
-    let shown = workspaces::Move::ToTab {
-        tool: info::ID,
-        from: None,
-        to: "photos".to_owned(),
-    };
-    assert!(harness.state_mut().shell.workspace.shown.apply(&shown));
+    for tool in ["tones", info::ID] {
+        let shown = workspaces::Move::ToTab {
+            tool,
+            from: None,
+            to: "photos".to_owned(),
+        };
+        assert!(harness.state_mut().shell.workspace.shown.apply(&shown));
+    }
     harness.state_mut().shell.workspace.show_hidden = true;
     harness.run();
     harness.get_by_role_and_label(Role::Tab, "Hidden").click();
@@ -590,43 +598,52 @@ fn the_layout_s_actions_run_where_they_can() {
     assert!(!can(&exposure, ActionId::SECTION_MOVE_TO_TAB[adjust]));
     assert!(can(&exposure, ActionId::SECTION_MOVE_TO_TAB[history]));
     assert!(
-        !can(&exposure, ActionId::SECTION_MOVE_TO_TAB[3]),
-        "no fourth tab"
+        !can(&exposure, ActionId::SECTION_MOVE_TO_TAB[6]),
+        "no seventh tab"
     );
     // Export stays in every workspace.
     let export = state(&shell, export::ID);
     assert!(!can(&export, ActionId::SECTION_HIDE));
     assert!(can(&export, ActionId::SECTION_PIN));
     // Hidden: only to a tab.
-    let vignette = state(&shell, "vignetting");
-    assert!(vignette.section.unwrap().hidden);
+    let hidden_tool = state(&shell, "highlight_reconstruction");
+    assert!(hidden_tool.section.unwrap().hidden);
     for id in [
         ActionId::SECTION_PIN,
         ActionId::SECTION_HIDE,
         ActionId::SECTION_MOVE_UP,
         ActionId::SECTION_MOVE_DOWN,
     ] {
-        assert!(!can(&vignette, id), "{}", id.0);
+        assert!(!can(&hidden_tool, id), "{}", id.0);
     }
-    assert!(can(&vignette, ActionId::SECTION_SHOW));
-    assert!(can(&vignette, ActionId::SECTION_MOVE_TO_TAB[adjust]));
+    assert!(can(&hidden_tool, ActionId::SECTION_SHOW));
+    assert!(can(&hidden_tool, ActionId::SECTION_MOVE_TO_TAB[adjust]));
     // A modal dialog over the window: none.
     let modal = State {
         modal: true,
         ..exposure
     };
     assert!(!can(&modal, ActionId::SECTION_PIN));
-    // Shown in its first default tab the workspace has, else the first tab.
-    shell.run_on_section("vignetting", ActionId::SECTION_SHOW, &vignette, &ctx);
+    // Shown in its first default tab the workspace has, else the first tab: Raw, its default,
+    // is no tab of Essentials.
+    shell.run_on_section(
+        "highlight_reconstruction",
+        ActionId::SECTION_SHOW,
+        &hidden_tool,
+        &ctx,
+    );
     assert!(
         shell
             .workspace
             .shown
             .tab(photos)
             .unwrap()
-            .holds("vignetting")
+            .holds("highlight_reconstruction")
     );
-    assert_eq!(shell.workspace.announced, "Vignetting shown in Photos");
+    assert_eq!(
+        shell.workspace.announced,
+        "Highlight reconstruction shown in Photos"
+    );
     // In the Complete workspace, a disabled tab takes nothing.
     shell.open_workspace(workspaces::Workspace::builtin_complete());
     let detail = shell.workspace.shown.position("detail").unwrap();

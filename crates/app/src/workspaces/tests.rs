@@ -25,10 +25,10 @@ use crate::testing::settings::Folder;
 
 /// The Complete workspace's tabs and their tools as decision 38 records them, top to
 /// bottom, by tool id, those still to build included: Adjust in editing order, with the
-/// edit's tone mapper, one of AgX, Sigmoid and Filmic RGB, at its place; Raw in processing
-/// order. The Photos tab
-/// holds Collections, pinned ([`DEFAULT_PINNED`]), then Styles, then the Export tool, its
-/// last (decisions 73, 90 and 106); History its section alone.
+/// edit's tone mapper, one of AgX, Sigmoid and Filmic RGB, at its place, and Tones left out,
+/// which Complete hides; Raw in processing order. The Photos tab
+/// holds Collections, pinned ([`DEFAULT_PINNED`]), then Metadata, Styles and the Export
+/// tool, its last (decisions 73, 90 and 106); History its section alone.
 const DECISION_38: [(&str, &[&str]); 7] = [
     ("photos", &["collections", "metadata", "styles", "export"]),
     (
@@ -37,15 +37,14 @@ const DECISION_38: [(&str, &[&str]); 7] = [
             "white_balance",
             "colour_calibration",
             "exposure",
-            "tones",
             "dynamic_range",
             "sigmoid",
             "filmicrgb",
             "tone_equalizer",
             "bilat",
             "haze_removal",
-            "curves",
             "levels",
+            "curves",
             "colour_balance",
             "colour_equalizer",
             "primaries",
@@ -58,10 +57,10 @@ const DECISION_38: [(&str, &[&str]); 7] = [
     (
         "geometry",
         &[
-            "crop",
-            "rotate_and_perspective",
-            "orientation",
             "lens",
+            "rotate_and_perspective",
+            "crop",
+            "orientation",
             "cacorrectrgb",
         ],
     ),
@@ -79,9 +78,89 @@ const DECISION_38: [(&str, &[&str]); 7] = [
     ("history", &["history"]),
 ];
 
+/// The Essentials workspace's tabs and their tools: Complete's tabs but Raw, the tools a
+/// proper edit needs, planned ones left out until they are built.
+const ESSENTIALS_TABS: [(&str, &[&str]); 6] = [
+    ("photos", &["collections", "metadata", "styles", "export"]),
+    (
+        "adjust",
+        &[
+            "white_balance",
+            "exposure",
+            "dynamic_range",
+            "tones",
+            "haze_removal",
+            "levels",
+            "curves",
+            "colour_balance",
+            "colour_equalizer",
+        ],
+    ),
+    ("detail", &[]),
+    (
+        "geometry",
+        &["rotate_and_perspective", "crop", "orientation"],
+    ),
+    ("effects", &["vignetting", "grain"]),
+    ("history", &["history"]),
+];
+
+/// The one order the built-in workspaces show their tools in, tab by tab, planned tools
+/// included at their places: Adjust runs light first, then range and contrast, then fine
+/// tone, then colour; Detail denoises before it sharpens; Geometry corrects, then frames.
+/// Each workspace shows a subset of it (Complete hides Tones), so neither can list two
+/// tools the other lists the other way round.
+const SHARED_ORDER: [(&str, &[&str]); 7] = [
+    ("photos", &["collections", "metadata", "styles", "export"]),
+    (
+        "adjust",
+        &[
+            "white_balance",
+            "colour_calibration",
+            "exposure",
+            "dynamic_range",
+            "tones",
+            "tone_equalizer",
+            "haze_removal",
+            "levels",
+            "curves",
+            "colour_balance",
+            "colour_equalizer",
+            "primaries",
+        ],
+    ),
+    ("detail", &["denoiseprofile", "sharpen"]),
+    (
+        "geometry",
+        &["lens", "rotate_and_perspective", "crop", "orientation"],
+    ),
+    ("effects", &["vignetting", "grain", "soften"]),
+    (
+        "raw",
+        &[
+            "raw_black_white_point",
+            "highlight_reconstruction",
+            "demosaic",
+            "input_colour_profile",
+            "output_colour_profile",
+        ],
+    ),
+    ("history", &["history"]),
+];
+
 /// The tabs that pin Scopes over their tools: the five editing tabs, as darktable's
 /// histogram sits over its groups.
 const SCOPES_PINNED: [&str; 5] = ["adjust", "detail", "geometry", "effects", "raw"];
+
+/// The Essentials workspace's pinned tools by tab: Collections over the Photos tab's tools,
+/// Scopes over its four editing tabs'.
+const ESSENTIALS_PINNED: [(&str, &[&str]); 5] = [
+    ("photos", &[COLLECTIONS]),
+    ("adjust", &[SCOPES]),
+    ("detail", &[SCOPES]),
+    ("geometry", &[SCOPES]),
+    ("effects", &[SCOPES]),
+];
 
 /// The Complete workspace's pinned tools by tab: Collections over the Photos tab's tools
 /// (decision 73), Scopes over the editing tabs' ([`SCOPES_PINNED`]).
@@ -96,8 +175,10 @@ const DEFAULT_PINNED: [(&str, &[&str]); 6] = [
 
 /// Collections' id.
 const COLLECTIONS: &str = crate::collections::ID;
-/// The tools no built-in workspace places, so in every one's Hidden tab: the Info tool.
-const HIDDEN_BY_DEFAULT: [&str; 1] = [crate::info::ID];
+/// The tools the Complete workspace places in no tab, so in its Hidden tab, processing
+/// tools first: Tones, which it hides, and the Info tool, which no built-in workspace
+/// places.
+const HIDDEN_BY_DEFAULT: [&str; 2] = ["tones", crate::info::ID];
 
 fn default_layout() -> Layout {
     Layout::defaults(COMPLETE).expect("built in")
@@ -186,9 +267,9 @@ fn names_only_what_exists(layout: &Layout) -> Shown {
     shown
 }
 
-/// Holds `shown` to placing every tool of the Tools panel but those no built-in workspace
-/// places ([`HIDDEN_BY_DEFAULT`]), which it hides: Scopes in each tab of `pinned`, every
-/// other tool in one tab.
+/// Holds `shown` to placing every tool of the Tools panel but those the Complete workspace
+/// places in no tab ([`HIDDEN_BY_DEFAULT`]), which it hides: Scopes in each tab of `pinned`,
+/// every other tool in one tab.
 fn places_every_tool(shown: &Shown, pinned: &[&str]) {
     assert_eq!(shown.hidden, HIDDEN_BY_DEFAULT);
     for tool in known()
@@ -256,38 +337,27 @@ fn tab<'a>(shown: &'a Shown, id: &str) -> &'a Tab {
     tab.unwrap_or_else(|| panic!("no tab {id}"))
 }
 
-/// The bundled Complete workspace is decision 38's ([`holds_to`]), Collections pinned over
-/// the Photos tab's tools.
+/// The bundled Complete workspace places Collections pinned over the Photos tab's tools
+/// (decision 38 and [`the_built_in_workspaces_hold_their_tabs_and_tools`]), Rotate and
+/// perspective before Crop, Levels before Curves, and hides Tones.
 #[test]
-fn the_complete_workspace_is_decision_38_s() {
-    let layout = default_layout();
-    holds_to(&layout, &DECISION_38, &DEFAULT_PINNED);
-    let shown = names_only_what_exists(&layout);
-    assert_eq!(tab(&shown, "photos").pinned, [COLLECTIONS]);
-}
-
-/// Complete's Geometry tab lists Crop first, then Rotate and perspective and Orientation,
-/// decision 38's order, with Scopes pinned over them.
-#[test]
-fn the_geometry_tab_lists_crop_first() {
-    let shown = names_only_what_exists(&default_layout());
-    let geometry = tab(&shown, "geometry");
+fn the_complete_workspace_orders_its_tools_as_the_shared_order_has_them() {
+    let (workspace, _) = Workspaces::builtin().open(COMPLETE);
+    assert_eq!(tab(&workspace.shown, "photos").pinned, [COLLECTIONS]);
+    let adjust = tab(&workspace.shown, "adjust");
+    assert_eq!(place(adjust, "levels") + 1, place(adjust, "curves"));
+    assert_eq!(
+        place(adjust, "dynamic_range") + 1,
+        place(adjust, "tone_equalizer")
+    );
+    let geometry = tab(&workspace.shown, "geometry");
     assert_eq!(
         geometry.order,
-        ["crop", "rotate_and_perspective", "orientation"]
+        ["rotate_and_perspective", "crop", "orientation"]
     );
     assert_eq!(geometry.pinned, [SCOPES]);
-}
-
-/// Essentials' Adjust tab ends with Orientation, then Crop.
-#[test]
-fn essentials_adjust_lists_crop_after_orientation() {
-    let (workspace, _) = Workspaces::builtin().open(ESSENTIALS);
-    let adjust = tab(&workspace.shown, "adjust");
-    assert_eq!(
-        adjust.order[adjust.order.len() - 2..],
-        ["orientation", "crop"]
-    );
+    assert_eq!(workspace.holding("tones"), None);
+    assert!(workspace.hides("tones"));
 }
 
 /// The position of `tool` in `tab`'s tools shown, which must hold it.
@@ -296,29 +366,28 @@ fn place(tab: &Tab, tool: &str) -> usize {
     at.unwrap_or_else(|| panic!("{tool} not in {}", tab.id))
 }
 
-/// Complete's Adjust lists Tones right after Exposure (decision 131).
+/// Essentials' Adjust shows Tones right after Dynamic range and hides the Tone equalizer
+/// (decision 131), the tools of Complete's it leaves out hidden with it.
 #[test]
-fn default_adjust_lists_tones_right_after_exposure() {
-    let (workspace, _) = Workspaces::builtin().open(COMPLETE);
-    let adjust = tab(&workspace.shown, "adjust");
-    assert_eq!(place(adjust, "tones"), place(adjust, "exposure") + 1);
-}
-
-/// Essentials' Adjust shows Tones in the Tone equalizer's place, right after AgX, and
-/// hides the Tone equalizer (decision 131).
-#[test]
-fn essentials_shows_tones_in_the_tone_equalizer_s_place() {
+fn essentials_shows_tones_after_dynamic_range_and_hides_the_tone_equalizer() {
     let (workspace, _) = Workspaces::builtin().open(ESSENTIALS);
     let adjust = tab(&workspace.shown, "adjust");
     assert_eq!(place(adjust, "tones"), place(adjust, "dynamic_range") + 1);
-    assert_eq!(workspace.holding("tone_equalizer"), None);
-    assert!(workspace.hides("tone_equalizer"));
+    for tool in [
+        "tone_equalizer",
+        "colour_calibration",
+        "primaries",
+        "soften",
+    ] {
+        assert_eq!(workspace.holding(tool), None, "{tool}");
+        assert!(workspace.hides(tool), "{tool}");
+    }
 }
 
 /// A person's copy of Complete or Essentials saved before Tones was built, its `seen`
 /// every other tool, gets Tones after its neighbour in that workspace's defaults: after
-/// Exposure in Complete, after AgX in Essentials, which keeps showing the Tone equalizer
-/// its copy lists.
+/// Dynamic range in Essentials, which keeps showing the Tone equalizer its copy lists; in
+/// Complete, whose defaults place it nowhere, in no tab.
 #[test]
 fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
     let known = known();
@@ -333,13 +402,13 @@ fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
         "\"white_balance\", \"colour_calibration\", \"exposure\", \"dynamic_range\", \"tone_equalizer\"",
     );
     let (shown, _) = resolve(&parsed(&default), &[&default_layout()], &known);
+    assert!(shown.hidden.contains(&"tones"));
     assert_eq!(
-        tab(&shown, "adjust").order[..6],
+        tab(&shown, "adjust").order[..5],
         [
             "white_balance",
             "colour_calibration",
             "exposure",
-            "tones",
             "dynamic_range",
             "tone_equalizer"
         ]
@@ -375,64 +444,142 @@ fn the_complete_workspace_names_only_tools_and_icons_that_exist() {
     assert_eq!(tab(&shown, "geometry").icon, Icon::Compass);
 }
 
-/// The bundled Essentials workspace (decision 96): Photos with Collections pinned, Adjust
-/// with Scopes pinned over the tools most edits need, and History, as a whole file with no
-/// name, nothing in `seen` or `hidden` and no tab's title; it names only what the build has
-/// ([`names_only_what_exists`]), every other tool is in no tab, so hidden, and it opens on
-/// Adjust.
+/// Each built-in workspace (decisions 38 and 96) is held to its tabs, each tab's tools in
+/// order and pinned, and its hidden tools, one table over both: a whole file with no name,
+/// nothing in `seen` or `hidden` and no tab's title; it names only what the build has
+/// ([`names_only_what_exists`]); every tool its lists leave out is in no tab, so hidden;
+/// Detail, with nothing built, is drawn disabled; it opens on Adjust.
 #[test]
-fn the_essentials_workspace_shows_the_tools_most_edits_need() {
-    const PINNED: [(&str, &[&str]); 2] = [("photos", &[COLLECTIONS]), ("adjust", &[SCOPES])];
-    const RECORDED: [(&str, &[&str]); 3] = [
-        ("photos", &["collections", "export"]),
-        (
-            "adjust",
-            &[
-                "white_balance",
-                "exposure",
-                "dynamic_range",
-                "tones",
-                "colour_balance",
-                "orientation",
-                "crop",
+fn the_built_in_workspaces_hold_their_tabs_and_tools() {
+    /// One workspace's row: its tabs with their tools, its pinned tools, the tabs drawn
+    /// enabled, and the tools it hides.
+    struct Built<'a> {
+        id: &'a str,
+        tabs: &'a [(&'a str, &'a [&'a str])],
+        pinned: &'a [(&'a str, &'a [&'a str])],
+        enabled: &'a [bool],
+        hidden: &'a [&'a str],
+    }
+    let table = [
+        Built {
+            id: COMPLETE,
+            tabs: &DECISION_38,
+            pinned: &DEFAULT_PINNED,
+            enabled: &[true, true, false, true, true, true, true],
+            hidden: &HIDDEN_BY_DEFAULT,
+        },
+        Built {
+            id: ESSENTIALS,
+            tabs: &ESSENTIALS_TABS,
+            pinned: &ESSENTIALS_PINNED,
+            enabled: &[true, true, false, true, true, true],
+            hidden: &[
+                "raw_black_white_point",
+                "highlight_reconstruction",
+                "demosaic",
+                "tone_equalizer",
+                "input_colour_profile",
+                "colour_calibration",
+                "primaries",
+                "soften",
+                "output_colour_profile",
+                crate::info::ID,
             ],
-        ),
-        ("history", &["history"]),
+        },
     ];
-    let layout = Layout::defaults(ESSENTIALS).expect("built in");
-    holds_to(&layout, &RECORDED, &PINNED);
-    let shown = names_only_what_exists(&layout);
-    for (id, tools) in RECORDED {
-        // A tool in both lists shows pinned.
-        let pinned = pinned_in(&PINNED, id);
-        let order: Vec<&str> = tools
+    for Built {
+        id,
+        tabs: recorded,
+        pinned,
+        enabled,
+        hidden,
+    } in table
+    {
+        let layout = Layout::defaults(id).expect("built in");
+        holds_to(&layout, recorded, pinned);
+        let shown = names_only_what_exists(&layout);
+        for (tab_id, tools) in recorded {
+            // A tool in both lists shows pinned.
+            let kept = pinned_in(pinned, tab_id);
+            let order: Vec<&str> = (tools.iter().copied())
+                .filter(|t| known().contains(t) && !kept.contains(t))
+                .collect();
+            let tab = tab(&shown, tab_id);
+            assert_eq!(
+                (tab.pinned.as_slice(), &tab.order),
+                (kept, &order),
+                "{id}: {tab_id}"
+            );
+        }
+        let flags: Vec<bool> = shown.tabs.iter().map(Tab::enabled).collect();
+        assert_eq!(flags, enabled, "{id}");
+        // Every tool the lists leave out is hidden, in the order the Hidden tab lists them.
+        let listed: Vec<&str> = recorded.iter().flat_map(|(_, t)| t.to_vec()).collect();
+        let left_out: Vec<&str> = (known().into_iter())
+            .filter(|tool| *tool != SCOPES && !listed.contains(tool))
+            .collect();
+        let mut hides: Vec<&str> = hidden
             .iter()
             .copied()
-            .filter(|t| !pinned.contains(t))
+            .filter(|t| known().contains(t))
             .collect();
-        let tab = tab(&shown, id);
-        assert_eq!((tab.pinned.as_slice(), &tab.order), (pinned, &order));
+        hides.sort_by_key(|tool| hidden_order(tool));
+        assert_eq!(shown.hidden, hides, "{id}");
+        let mut sorted = left_out.clone();
+        sorted.sort_by_key(|tool| hidden_order(tool));
+        assert_eq!(shown.hidden, sorted, "{id}");
+        let (workspace, warnings) = Workspaces::builtin().open(id);
+        assert!(warnings.is_empty(), "{id}: {warnings:?}");
+        assert_eq!(workspace.shown, shown, "{id}");
+        assert_eq!(workspace.opening(), workspace.position("adjust").unwrap());
     }
-    let listed: Vec<&str> = RECORDED.iter().flat_map(|(_, t)| t.to_vec()).collect();
-    let mut hidden: Vec<&str> = (known().into_iter())
-        .filter(|tool| *tool != SCOPES && !listed.contains(tool))
-        .collect();
-    let mut shown_hidden = shown.hidden.clone();
-    hidden.sort_unstable();
-    shown_hidden.sort_unstable();
-    assert_eq!(shown_hidden, hidden);
-    assert!(shown.hidden.contains(&"highlight_reconstruction"));
-    assert!(shown.tabs.iter().all(Tab::enabled));
-    let (workspace, warnings) = Workspaces::builtin().open(ESSENTIALS);
-    assert!(warnings.is_empty(), "{warnings:?}");
-    assert_eq!(workspace.shown, shown);
-    assert_eq!(workspace.opening(), workspace.position("adjust").unwrap());
+}
+
+/// `tools` is a subsequence of `order`: each in it, and in the same order.
+fn follows(order: &[&str], tools: &[String]) -> bool {
+    let mut rest = order.iter();
+    tools.iter().all(|tool| rest.any(|t| t == tool))
+}
+
+/// The built-in workspaces list their tools in one shared order ([`SHARED_ORDER`]) and differ
+/// only in which tools they show: each one's tabs follow the shared tabs' order, each tab's
+/// list follows that tab's shared tools' order, and a tool is in the tab the shared order
+/// puts it in, so the two cannot drift apart.
+#[test]
+fn both_built_in_workspaces_list_their_tools_in_the_shared_order() {
+    let shared_tabs: Vec<&str> = SHARED_ORDER.iter().map(|(tab, _)| *tab).collect();
+    for id in [COMPLETE, ESSENTIALS] {
+        let layout = Layout::defaults(id).expect("built in");
+        let ids: Vec<String> = layout.tabs.iter().map(|tab| tab.id.clone()).collect();
+        assert!(follows(&shared_tabs, &ids), "{id}: tabs {ids:?}");
+        for tab in &layout.tabs {
+            let (_, shared) = SHARED_ORDER
+                .iter()
+                .find(|(shared, _)| *shared == tab.id)
+                .unwrap();
+            let listed = layout.order.get(&tab.id).cloned().unwrap_or_default();
+            assert!(follows(shared, &listed), "{id}: {}: {listed:?}", tab.id);
+        }
+        // The shared order puts a tool in one tab, the one each workspace lists it in.
+        for (tab, tools) in &layout.order {
+            for tool in tools {
+                let at = SHARED_ORDER
+                    .iter()
+                    .find(|(_, t)| t.contains(&tool.as_str()));
+                assert_eq!(
+                    at.map(|(shared, _)| *shared),
+                    Some(tab.as_str()),
+                    "{id}: {tool}"
+                );
+            }
+        }
+    }
 }
 
 /// The Hidden tab (decision 96): id `hidden`, its title `tab-hidden`, its icon Lucide's
 /// `eye-off`, nothing pinned; the workspace's hidden tools, processing tools in pipeline
-/// order, first at the top, as Complete's Raw lists them, then utilities. Complete hides the
-/// Info tool alone; Essentials every tool its three tabs leave out; Export is never in it.
+/// order, first at the top, as Complete's Raw lists them, then utilities. Complete hides Tones
+/// and the Info tool; Essentials every tool its six tabs leave out; Export is never in it.
 #[test]
 fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
     let workspaces = Workspaces::builtin();
@@ -449,22 +596,13 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
         "raw_black_white_point",
         "highlight_reconstruction",
         "demosaic",
-        "haze_removal",
-        "rotate_and_perspective",
         "tone_equalizer",
         "input_colour_profile",
         "colour_calibration",
         "primaries",
-        "colour_equalizer",
-        "curves",
-        "levels",
-        "grain",
         "soften",
-        "vignetting",
         "output_colour_profile",
-        "metadata",
         "info",
-        "styles",
     ]
     .into_iter()
     .filter(|tool| known().contains(tool))
@@ -899,8 +1037,8 @@ fn a_person_s_own_workspace_opens_from_its_file() {
         ["collections", "metadata", "styles", EXPORT]
     );
     assert_eq!(tab(shown, "skin").order, ["exposure"]);
-    // Every other tool of Adjust's defaults joins it, in their order around AgX, Tones
-    // after Colour calibration, its nearest neighbour the tab holds, Exposure being in Skin.
+    // Every other tool of Adjust's defaults joins it, in their order around Dynamic range,
+    // Exposure being in Skin, Tones in no tab of Complete's.
     let adjust = tab(shown, "adjust");
     assert_eq!(adjust.pinned, ["scopes"]);
     assert_eq!(
@@ -908,9 +1046,9 @@ fn a_person_s_own_workspace_opens_from_its_file() {
         [
             "white_balance",
             "colour_calibration",
-            "tones",
             "dynamic_range",
-            "tone_equalizer"
+            "tone_equalizer",
+            "haze_removal"
         ]
     );
     // Raw's, Effects' and Geometry's tools have no tab here; History's neither.
@@ -1290,11 +1428,11 @@ fn remove_and_show() {
     moved(&mut workspace, show);
     assert!(!workspace.hides("vignetting"));
     assert!(!workspace.layout.hidden.iter().any(|t| t == "vignetting"));
-    // Essentials has no Effects: the first tab that can be chosen.
+    // Essentials has no Raw: the first tab that can be chosen.
     let essentials = Workspaces::builtin().open(ESSENTIALS).0;
-    assert!(essentials.hides("vignetting"));
+    assert!(essentials.hides("demosaic"));
     assert_eq!(
-        essentials.show_in("vignetting"),
+        essentials.show_in("demosaic"),
         essentials.position("photos")
     );
 }
@@ -1396,14 +1534,14 @@ fn a_switch_and_exit_write_at_once() {
     );
     let mut essentials = Workspaces::builtin().open(ESSENTIALS).0;
     let show = Move::ToTab {
-        tool: "grain",
+        tool: "soften",
         from: None,
         to: "adjust".to_owned(),
     };
     move_in(&mut files, &mut essentials, show, now);
     files.flush();
     let adjust = &written(&folder, ESSENTIALS).order["adjust"];
-    assert!(adjust.iter().any(|t| t == "grain"));
+    assert!(adjust.iter().any(|t| t == "soften"));
 }
 
 /// A write reads the file again and applies the moves to it as it is, so a hand edit made
@@ -1652,7 +1790,9 @@ fn a_written_file_lists_one_item_a_line() {
     );
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(
-        text.contains("hidden = [\n    \"info\",\n    \"grain\",\n    \"bloom\",\n]"),
+        text.contains(
+            "hidden = [\n    \"tones\",\n    \"info\",\n    \"grain\",\n    \"bloom\",\n]"
+        ),
         "{text}"
     );
     assert!(text.contains("seen = [\n    \""), "{text}");
@@ -1737,7 +1877,7 @@ fn add_tool_lists_every_tool_not_in_the_tab_hidden_ones_last() {
             *tool
         })
         .collect();
-    let mut all = ["grain", "vignetting", crate::info::ID];
+    let mut all = ["tones", "grain", "vignetting", crate::info::ID];
     all.sort_by_key(|id| hidden_order(id));
     assert_eq!(hidden, all);
     // Emptied, Effects lists them all; Detail, still to come, takes none.
@@ -2137,7 +2277,7 @@ fn a_newer_file_is_never_written_again_this_run() {
     );
     let mut essentials = Workspaces::builtin().open(ESSENTIALS).0;
     let show = Move::ToTab {
-        tool: "grain",
+        tool: "soften",
         from: None,
         to: "adjust".to_owned(),
     };
@@ -2146,7 +2286,7 @@ fn a_newer_file_is_never_written_again_this_run() {
     files.wait();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), restored);
     let adjust = &written(&folder, ESSENTIALS).order["adjust"];
-    assert!(adjust.iter().any(|t| t == "grain"));
+    assert!(adjust.iter().any(|t| t == "soften"));
 }
 
 /// Taking a tool out removes only the lists it empties: a list already empty in the file

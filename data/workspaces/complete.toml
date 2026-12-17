@@ -1,6 +1,8 @@
 # The Complete workspace, built in (decisions 38 and 96): Photos, the tools by editing
 # stage, then History, Collections pinned over Photos and Scopes over the five editing
-# tabs. The app embeds this file and reads it as it reads a person's own
+# tabs. Every tool but Tones and the Info tool is in a tab, in the one order the built-in
+# workspaces share (Essentials shows a subset of it); the two left out are in no tab, so
+# hidden. The app embeds this file and reads it as it reads a person's own
 # (crates/app/src/workspaces.rs). A person's changed copy is
 # <user data>/workspaces/complete.toml, in the same format.
 #
@@ -82,25 +84,25 @@ effects = ["scopes"]
 raw = ["scopes"]
 
 # Each tab's tools top to bottom, in editing order, Raw's in processing order. Dynamic range
-# holds the edit's tone mapper. Detail is drawn disabled until its first tool.
+# holds the edit's tone mapper. Tones, which would follow it, is left out and so hidden.
+# Detail is drawn disabled until its first tool.
 [order]
 photos = ["collections", "metadata", "styles", "export"]
 adjust = [
     "white_balance",
     "colour_calibration",
     "exposure",
-    "tones",
     "dynamic_range",
     "tone_equalizer",
     "haze_removal",
-    "curves",
     "levels",
+    "curves",
     "colour_balance",
     "colour_equalizer",
     "primaries",
 ]
 detail = []
-geometry = ["crop", "rotate_and_perspective", "orientation"]
+geometry = ["rotate_and_perspective", "crop", "orientation"]
 effects = ["vignetting", "grain", "soften"]
 raw = ["raw_black_white_point", "highlight_reconstruction", "demosaic", "input_colour_profile", "output_colour_profile"]
 history = ["history"]

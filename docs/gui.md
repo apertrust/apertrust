@@ -3331,8 +3331,8 @@ A workspace is its tabs, each tab's tools, the tools it hides and the toolbar's 
 
 - **What one holds:** its tabs in order, each with its id, title and icon; each tab's pinned tools and the rest, in order; the tools it hides, shown only in the Hidden tab ([Hidden tools](#hidden-tools)); the sections that float, and the tab each left (decision 83, Phase 3); the Toolbar's items (decision 92, built, [Customising the Toolbar](#customising-the-toolbar)); whether the second Tools panel is on, with the tabs it holds (decision 121, planned, [The second Tools panel](#the-second-tools-panel)); and, planned, the panels' positions: the Tools panel's side and the Browser's position (The panels' positions, below). Not the two Tools panels' widths, the Browser's columns and rows, nor a floating panel's place and width, which suit a screen rather than a task; not whether the Tools panel and the Browser show, the browser bar's thumbnail size, sort and labels, a section's open state, the Viewer's layout, the theme or the keys; never a photo or an edit.
 - **Built in,** each a data file in the repository's `data/workspaces/`, in the format below, embedded by the app and read as a person's own is (`crates/app/src/workspaces.rs`, `Layout::defaults`), the one source of its tabs and tools; with no file in the user data folder until a person first changes one:
-  - **Complete,** id `complete`, `data/workspaces/complete.toml`, the one shown where settings name none: Photos, Adjust, Detail, Geometry, Effects, Raw and History, the tools grouped by editing stage between Apertrust's own two (decision 38; [The tabs](#the-tabs-by-editing-stage)), with Collections pinned in Photos and Scopes in the editing tabs, Layers to join them (Phase 4). It opens on Adjust.
-  - **Essentials,** id `essentials`, `data/workspaces/essentials.toml`, for the tools most edits need: Photos, Collections pinned over Export; Adjust, Scopes pinned over White balance, Exposure, Dynamic range, Tones, Colour balance, Orientation and Crop, Tones in the Tone equalizer's place (decision 131); History. Every other tool is in no tab, so hidden, still processed: a workspace decides only what is shown. It opens on Adjust ([The Essentials workspace](#the-essentials-workspace)).
+  - **Complete,** id `complete`, `data/workspaces/complete.toml`, the one shown where settings name none: Photos, Adjust, Detail, Geometry, Effects, Raw and History, the tools grouped by editing stage between Apertrust's own two (decision 38; [The tabs](#the-tabs-by-editing-stage)), with Collections pinned in Photos and Scopes in the editing tabs, Layers to join them (Phase 4); Tones is in none of its tabs, so hidden (decision 131). It opens on Adjust.
+  - **Essentials,** id `essentials`, `data/workspaces/essentials.toml`, for photographers coming from commercial raw editors, not only beginners: every tool a proper edit needs, in a layout they know. It has Complete's tabs but Raw, with Collections pinned in Photos and Scopes in the four editing tabs, and shows a subset of the tools in Complete's order, Tones among them, which Complete hides (decision 131). Every other tool is in no tab, so hidden, still processed: a workspace decides only what is shown. It opens on Adjust ([The Essentials workspace](#the-essentials-workspace)).
   - **No darktable workspace:** a person who wants darktable's module groups writes them as a workspace of their own (decision 38).
   - **Photos,** in Phase 3, for culling and sorting (the wireframe's "Photo · culling · Photos workspace" frame): the Photos tab first, holding Collections and the photo's camera data with Scopes pinned, and opening there; Adjust next, for White balance and Exposure; then the rest.
   - **Map,** with the map: the Photos tab first, holding the Location section; then the rest.
@@ -3778,7 +3778,7 @@ Decided with the library (decisions 46, 52, 53 and 101; [library.md](library.md#
 
 The Complete workspace's tabs group the tools by editing stage, so that a normal edit stays in one tab, each tab listing its tools in the order a person reaches for them (decision 38). darktable's scene-referred groups follow the kind of processing instead, so an edit crosses every one of them; a person who wants them writes them as a workspace of their own. The lists are the workspace's defaults: a person can reorder, pin, move, hide and float sections, on screen only (decisions 83 and 96, [below](#moving-pinning-and-floating-sections)). Neither has darktable's quick access panel or active-modules tab; Find Tool… is darktable's module search ([below](#finding-a-tool)).
 
-Built: the Complete workspace's tabs by editing stage with their labels and icons, each built tool in its tab and place, Detail drawn disabled until its first tool, History with its History section, Adjust first shown and the old ids read as unknown; and Essentials, a workspace of a few tools, chosen from View › Workspace (decision 96's step 2).
+Built: the Complete workspace's tabs by editing stage with their labels and icons, each built tool in its tab and place, Detail drawn disabled until its first tool, History with its History section, Adjust first shown and the old ids read as unknown; and Essentials, a workspace of a subset of the tools in the same order, chosen from View › Workspace (decision 96's step 2).
 
 - **The bar,** in the Complete workspace: Photos, Adjust, Detail, Geometry, Effects, Raw, History.
   - Photos is first (decision 37) and History last, since darktable keeps the history stack in the darkroom's left panel, so Ctrl+1 to Ctrl+5 reach Photos to Effects.
@@ -3788,9 +3788,9 @@ Built: the Complete workspace's tabs by editing stage with their labels and icon
   - Ukrainian and Polish follow, awaiting native review as every translation does, each name fitting its tile as [Translation](#translation) has it.
 - **The icons** are one colour, in Lucide's style, drawn at 22 points, outlines only, the chosen tab's in `accent_text` (`crates/ui/assets/icons/README.md`), drawn on the wireframe first. Photos, Adjust, Detail, Geometry, Effects, Raw and History are derived from Lucide's `images`, `sliders-horizontal`, `focus`, `drafting-compass`, `sparkles`, `film` and `rotate-ccw-clock`, and Metadata from its `tag`; darktable's module-group shapes, `base`, `color`, `correct` and `effect`, remain icons a workspace's own tab can name.
 - **Each tab's tools,** top to bottom in editing order, display order only (decision 83; the pipeline's order stays fixed):
-  - Adjust: White balance, Colour calibration, Exposure, Tones (decision 131), Dynamic range (decision 142), Tone equalizer, Local contrast, Haze removal, Curves, Levels (decision 150), Colour balance, Colour equalizer, Primaries;
+  - Adjust: White balance, Colour calibration, Exposure, Dynamic range (decision 142), Tone equalizer, Local contrast, Haze removal, Levels (decision 150), Curves, Colour balance, Colour equalizer, Primaries, with Tones (decision 131) in no tab, so hidden;
   - Detail: Denoise (profiled), Sharpen, Diffuse or sharpen, Retouch (retouch layers, Phase 4; [layers.md](layers.md#retouch-layers));
-  - Geometry: Crop, Rotate and perspective, Orientation, Lens correction, Chromatic aberrations;
+  - Geometry: Lens correction, Rotate and perspective, Crop, Orientation, Chromatic aberrations;
   - Effects: Vignetting, Grain, Soften, Bloom;
   - Raw, in processing order: Raw black/white point, Highlight reconstruction, Demosaic, Input colour profile, Output colour profile.
 
@@ -3805,10 +3805,14 @@ Built: the Complete workspace's tabs by editing stage with their labels and icon
 
 Built (decision 96, Phase 2's step 2): a built-in workspace beside Complete, id `essentials`, named Essentials (`workspace-essentials`), chosen from View › Workspace, `data/workspaces/essentials.toml`, embedded by the app.
 
-- **The bar:** Photos, Adjust, History; Ctrl+1 to Ctrl+3 reach them. It opens on Adjust.
-- **Adjust** pins Scopes over White balance, Exposure, Dynamic range, Tones, Colour balance, Orientation and Crop, in that order, Tones in the Tone equalizer's place, the Tone equalizer hidden there (decision 131); Photos pins Collections over Export, History holds its section.
+- **For** photographers coming from commercial raw editors, not only beginners: every tool a proper edit needs, in a more familiar layout, with Levels and Curves and without the Tone equalizer. Planned: each of its tools trimmed ([#1654](https://github.com/apertrust/apertrust/issues/1654)).
+- **One order.** Both built-in workspaces list their tools in the same order and differ only in which tools they show: display only, the processing never changes. The order is the Complete workspace's, with Tones, which Complete hides, after Dynamic range.
+- **The bar:** Photos, Adjust, Detail, Geometry, Effects, History, Complete's ids and icons; Ctrl+1 to Ctrl+5 reach Photos to Effects, History having no default key, as in Complete. Detail is drawn disabled until its first tool. It opens on Adjust.
+- **Photos** pins Collections over Metadata, Styles and Export.
+- **Adjust** pins Scopes over White balance, Exposure, Dynamic range, Tones, Haze removal, Levels, Curves, Colour balance and Colour equalizer, in that order; Colour calibration, the Tone equalizer and Primaries are Complete's alone.
+- **Geometry** pins Scopes over Rotate and perspective, Crop and Orientation; **Effects** over Vignetting and Grain, Soften being Complete's; Detail pins Scopes alone until its first tool. History holds its section.
 - **Every other tool is in no tab,** so hidden: a workspace decides only what is shown, and a hidden tool is still processed, in the Hidden tab ([Hidden tools](#hidden-tools)). A new build's tool its lists leave out is hidden too.
-- **The Info tool** is in no tab of either built-in workspace ([The Info tool](#the-info-tool)): Complete's Hidden tab holds it alone, Essentials' holds it among the others.
+- **The Info tool** is in no tab of either built-in workspace ([The Info tool](#the-info-tool)): Complete's Hidden tab holds it and Tones, Essentials' holds it among the others.
 - **An unknown tab id** kept for it opens Adjust with a warning, as Complete's does.
 
 #### Hidden tools
@@ -4015,7 +4019,7 @@ Tools
 
 ### The Styles tool
 
-Built (decision 106, its phase 1; issues #371 and #625): a utility of the Photos tab, id `styles`, after Collections and before Export in the Complete workspace (`data/workspaces/complete.toml`), closed at first; Essentials shows Collections and Export alone, so it is hidden there. Its declaration is `apertrust_tools::utility`'s, its page one custom row (`Widget::Styles`), drawn by `crates/app/src/styles/tool.rs` (`StylesTool`). It is drawn as Collections is: its header, its icon, title and ⋯, no ↺ and no presets button, then its rows on the panel, with no frame or well, ending after its last row.
+Built (decision 106, its phase 1; issues #371 and #625): a utility of the Photos tab, id `styles`, after Collections and before Export in the Complete workspace (`data/workspaces/complete.toml`), closed at first; Essentials shows it too, in the same place. Its declaration is `apertrust_tools::utility`'s, its page one custom row (`Widget::Styles`), drawn by `crates/app/src/styles/tool.rs` (`StylesTool`). It is drawn as Collections is: its header, its icon, title and ⋯, no ↺ and no presets button, then its rows on the panel, with no frame or well, ending after its last row.
 
 ```text
 ⌄ Styles                                   ⋯
@@ -5357,14 +5361,14 @@ Over a section's header, its title, its empty space and a slot that is no button
 - **Values are what the row shows:** a definition's 0.01 is f32's 0.0099999998, so the renderer widens each f32 to the decimal it was written as before the slider steps and clamps in f64, and a key step lands on +2.00, not on +1.9999999. A value is then rounded to the row's decimals before it is sent, so nothing finer than the row shows is ever set: a Contrast of 0.1 would run colour balance rgb while its row read "0". A key's move is never less than that last decimal (darktable's `min_visible`), so Ctrl's tenth of a step still moves where the step is the last decimal, as on Global offset chroma.
 - **Which tools a tab shows** is the workspace's: the Complete workspace's lists are `data/workspaces/complete.toml`'s, in [tools/README.md](tools/README.md)'s order (decision 38; [The tabs](#the-tabs-by-editing-stage)), and the layout shown is worked out from them and the workspace's file in the user data folder, if any, as it is read (`crates/app/src/workspaces.rs`; decisions 83 and 96). The Tools panel draws the tab shown's tools by id, the pinned over the band (`panel_body`). History has a tab of its own only as the Complete workspace places it: alone in a tab, wherever that is, it keeps its header at the top and scrolls its end into sight as it moves; beside other tools it is a section as any, which never scrolls the tab.
   - **Built:** the Complete workspace's tabs by editing stage, each list in editing order, Raw's in processing order; a test holds the file's lists as decision 38 records them, for the tools built, each tool in exactly one of its tabs, Scopes in the five it pins it in:
-    - Adjust: White balance, Colour calibration, Exposure, Tones, Dynamic range (the edit's tone mapper), the Tone equalizer, Haze removal, Curves, Levels, Colour balance and Primaries;
+    - Adjust: White balance, Colour calibration, Exposure, Dynamic range (the edit's tone mapper), the Tone equalizer, Haze removal, Levels, Curves, Colour balance, Colour equalizer and Primaries;
     - Detail: nothing yet, so it is drawn disabled;
-    - Geometry: Rotate and perspective and Orientation;
+    - Geometry: Rotate and perspective, Crop and Orientation;
     - Effects: Vignetting, Grain and Soften;
     - Raw: Raw black/white point, Highlight reconstruction, Demosaic and Output colour profile;
     - Collections then Export in Photos, and in History its own History section ([history.md](history.md#in-the-app)).
-  - **Hidden in Complete:** the Info tool alone, which no built-in workspace places.
-  - **Essentials' lists** are `data/workspaces/essentials.toml`'s, a test holding them, every other tool hidden, and the invariants.
+  - **Hidden in Complete:** Tones, which it leaves out, and the Info tool, which no built-in workspace places.
+  - **Essentials' lists** are `data/workspaces/essentials.toml`'s, a test holding them, every other tool hidden, and the invariants; a test holds both files' lists to one shared order.
 - **A tool joins the plan** once it is on, from the first write of one of its controls, as darktable's does (decision 32): colour balance rgb, say, with `default_enabled` off, runs only while its tool is on. The pipeline keeps its kernels and matching cache points across a rebuild (decision 28), so that first step does not run the raw stage again. On the M4 an operation joining after the downscale costs its compilation and a render from the downscale, 15 to 17 ms for colour balance rgb at 30 and 61 MP with macOS's shader cache warm, against 225 to 469 ms built from nothing; a kernel the cache lacks, as after an update that changes it, compiles in about 75 ms instead of 7 to 9, once (`docs/engine.md`, Caching).
 
 ### What the renderer still lacks

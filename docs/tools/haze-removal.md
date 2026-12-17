@@ -10,7 +10,7 @@ It drives one operation, `hazeremoval` ([../ports/hazeremoval.md](../ports/hazer
 
 darktable's two flags, `compatibility_mode` and `adaptive`, which `gui_changed` sets off and on whenever a slider moves, have no widget and are no parameter of the port. It renders as a new instance does, compatibility mode off and adaptive windows on (rule 12 of [README.md](README.md); the port's Parameters).
 
-**Status:** built, in `crates/tools/src/processing/haze_removal.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust (decision 38): after the Tone equalizer and before Curves; Local contrast, before it, is planned.
+**Status:** built, in `crates/tools/src/processing/haze_removal.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust (decision 38): after the Tone equalizer and before Levels; Local contrast, before it, is planned.
 
 - Its rows are tests in `crates/tools/tests/haze_removal.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
