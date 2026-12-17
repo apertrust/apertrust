@@ -427,7 +427,7 @@ impl TileRounds<'_> {
         // walked back through the resample as the last round's are; before it, at
         // finalscale's place or without high quality haze removal's, the image's at full
         // resolution, none larger than the region the largest output tile walks back to less
-        // its taps' reach, so a tile size the last round fits fits them (decision 56). One
+        // its taps' reach (decision 56); `auto_tile` sizes them on these plans too. One
         // export may take both, haze removal's at full resolution and the tone equalizer's at
         // the export's scale.
         // A run before a geometry, haze removal's before orientation's turn, covers its own
@@ -501,6 +501,28 @@ impl TileRounds<'_> {
             as_region: None,
         };
         round.plans(through, image, source, earlier, limits)
+    }
+
+    /// The bytes of the largest tile's buffers in any round, less the whole-image scratch
+    /// of the operations in `runs` the export holds, where every tile of every round, the
+    /// first rounds' as their own plans make them, fits the budget and binds; `None` where
+    /// one does not.
+    fn fit(&self, runs: &[&'static str]) -> Result<Option<u64>, PlanError> {
+        let mut largest = 0;
+        for k in 0..=runs.len() {
+            let plans = match runs.get(k) {
+                Some(&run) => self.first(run, &runs[..k])?,
+                None => self.last(runs)?,
+            };
+            for plan in &plans {
+                let own = plan.bytes() - held_bytes(plan, runs);
+                if own > self.limits.budget || !plan.binds_within(self.limits) {
+                    return Ok(None);
+                }
+                largest = largest.max(own);
+            }
+        }
+        Ok(Some(largest))
     }
 
     /// The plans of the last round, every tile through every operation, without the
@@ -1094,8 +1116,9 @@ pub(crate) fn log_held(
 }
 
 /// No tiles when the whole image fits; otherwise the largest square tiles, halving from
-/// 8192 to [`SMALLEST_TILE`], whose plans all fit beside the image the tiles start from,
-/// each tile planned as large as the widest first round grows it ([`grown`]).
+/// 8192 to [`SMALLEST_TILE`], whose plans in every round all fit beside the image the
+/// tiles start from: each first round's tiles of its own stage at its own scale, grown by
+/// its operation's overlap, and the last round's ([`TileRounds::fit`]).
 /// Both are sized without the whole-image scratch the export holds across its rounds,
 /// which no tile size changes, so an export whose other buffers fit runs whole, in one
 /// round; that scratch is logged where it and the largest plan's other buffers exceed
@@ -1123,28 +1146,21 @@ fn auto_tile(
     }
     held_scratch_binds(whole, &runs, limits)?;
     let (_, after) = divide(instances, whole, split);
-    let source = whole.operations[split - 1].output_desc;
-    // Each tile as large as a first round grows it, so its round fits too.
-    let grow = runs
-        .iter()
-        .map(|run| overlap(whole, run))
-        .max()
-        .unwrap_or(0);
+    let extent = output_extent(whole);
     let mut edge = at_most.unwrap_or(8192);
     while edge >= SMALLEST_TILE {
-        let mut largest = Some(0);
-        for region in regions(output_extent(whole), [edge, edge]) {
-            let region = grown(region, output_extent(whole), grow);
-            let pipe = Pipe::Tile { region, resample };
-            let plan = pipeline::plan(&after, image, source, pipe, limits)?;
-            let own = plan.bytes() - held_bytes(&plan, &runs);
-            if own > limits.budget || !plan.binds_within(limits) {
-                largest = None;
-                break;
-            }
-            largest = largest.map(|bytes: u64| bytes.max(own));
-        }
-        if let Some(largest) = largest {
+        let regions = regions(extent, [edge, edge]);
+        let rounds = TileRounds {
+            whole,
+            after: &after,
+            image,
+            source: whole.operations[split - 1].output_desc,
+            regions: &regions,
+            size: [edge, edge],
+            resample,
+            limits,
+        };
+        if let Some(largest) = rounds.fit(&runs)? {
             log_held("export", held, largest, &runs, "each tile", limits);
             return Ok(Some([edge, edge]));
         }

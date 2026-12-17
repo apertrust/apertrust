@@ -1275,7 +1275,7 @@ Where its full resolution does not fit (decision 14; [Pipes](#pipes)), in one pl
 Decision 14.
 
 - The operations before the tiles run in row strips where their images are larger than one binding, and each tile's `region` copy binds only the rows of their output it needs.
-- An export checks every tile's plan against the budget and the GPU's limits, halving the tiles from 8192 down to 64 until all fit, and fails with a message if none do.
+- An export checks every tile's plan in every round against the budget and the GPU's limits, halving the tiles from 8192 down to 64 until all fit, and fails with a message if none do. Each first round's tiles are checked on their own plans, in their own stage at their own scale, as the export renders them (`export::auto_tile`): before a geometry that magnifies, or at full resolution before an export's resample, they can take more than the last round's.
 - A last row or column of tiles narrower than 32 pixels shares its width with the one before, so demosaic always gets the 20 photosites RCD needs.
 - Measured on the M4 opened at 128 MiB (`apertrust-cli --max-binding 128`), lavapipe's limit: a 61 MP export runs the raw stage in two strips per pass and the rest in 20 tiles of up to 2048, and the PNGs of the 7R V, the 40D and the X-T5 are byte-identical to the default's.
 - A tile's copy runs in strips itself only for sources wider than about 16,000 photosites at 128 MiB. Tiles can then need different numbers of strips, at the image's edges and in its last row of tiles, and the pipeline rebuilds for the tile whose count differs, keeping its kernels (decision 28).
