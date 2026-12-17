@@ -16,7 +16,7 @@ A workspace is interface state, never the edit's ([0037](0037-one-view-the-photo
 
 ## Decision
 
-**A workspace is its tabs, each tab's tools, the tools it hides, its toolbar and its panels' positions, kept in a file of its own.** Default and Essentials are built in, each a file in the repository's `data/workspaces/`; a person adds more by writing a file. A tool may be in no tab of a workspace: it is hidden, and still reachable from the Hidden tab and by Find Tool…. This is darktable's module group presets in Apertrust's shell. Built: Phase 2's steps 1 to 4 and 6; planned: steps 5 and 7, each workspace's layout and Phase 3's, below.
+**A workspace is its tabs, each tab's tools, the tools it hides, its toolbar and its panels' positions, kept in a file of its own.** Default and Essentials are built in, each a file in the repository's `data/workspaces/`; a person adds more by writing a file. A tool may be in no tab of a workspace: it is hidden, and still reachable from the Hidden tab and by Find Tool…. This is darktable's module group presets in Apertrust's shell. Built: Phase 2's steps 1 to 4 and 6 and each workspace's panel positions; planned: steps 5 and 7 and Phase 3's, below.
 
 ### What a workspace holds
 
@@ -28,7 +28,7 @@ A workspace is interface state, never the edit's ([0037](0037-one-view-the-photo
 | Its toolbar | The Toolbar's items in order ([0092](0092-the-toolbar.md), built) |
 | The tools that float | Each with the tab it left (83, Phase 3) |
 | The second Tools panel | Whether it is on and the tabs it holds, `second_panel` ([0121](0121-a-second-tools-panel.md), planned) |
-| Its panels' positions | The Tools panel's side and the Browser's position, `[layout]` (planned, [The panels' positions](#the-panels-positions)) |
+| Its panels' positions | The Tools panel's side and the Browser's position, `[layout]` ([The panels' positions](#the-panels-positions)) |
 
 Not the Tools panels' widths, the Browser's columns and rows, a floating panel's place, a section's open state, the theme or the keys: they suit a screen or a person, not a task, and stay app-wide in `settings.toml`. Nor whether the Tools panel and the Browser show, nor the browser bar's thumbnail size, sort and labels. Never a photo or an edit.
 
@@ -74,7 +74,7 @@ history = ["history"]
 [floating]                              # decision 83, Phase 3
 scopes = "skin"
 
-[layout]                                # planned
+[layout]
 tools_panel = "right"                   # left | right
 browser = "bottom"                      # left | right | bottom
 ```
@@ -86,7 +86,7 @@ browser = "bottom"                      # left | right | bottom
   - A person's own tab has the `title` written, the same in every language, and its icon by name, one of `apertrust-ui`'s icons as a toolbar item's is (92); with no title its id shows, and with no icon or an unknown one Lucide's `square`.
   - `hidden` is reserved, the Hidden tab's id. At most 12 of the file's tabs show, `panel-tab-1` to `panel-tab-12` choosing them by position; a tab past them is not shown, with a warning, and stays in the file. Such a tab counts as absent: the tools only it holds are in no tab, so they show in the Hidden tab and Find Tool… reaches them, without being written into `hidden`, and a new tool is never placed there. The Hidden tab is not one of them: shown, it comes after them, a thirteenth at most, chosen by its own `panel-tab-hidden`. A workspace whose file lists no tab is refused, with a warning: a built-in's defaults apply, or a person's own is not listed.
 - **`second_panel`** (planned, [0121](0121-a-second-tools-panel.md)): `on`, false or absent being off, and `tabs`, the tabs the second Tools panel holds while on, or held last while off, by id, an id the workspace does not show skipped and kept; absent, the Photos and History tabs the first time it is turned on. Default's and Essentials' bundled files write none.
-- **`[layout]`** (planned): the panels' positions, every key optional ([The panels' positions](#the-panels-positions)).
+- **`[layout]`**: the panels' positions, every key optional ([The panels' positions](#the-panels-positions)).
 - **`[pinned]` and `[order]`,** keyed by tab id, each a list of tool ids, top first: a tab's pinned tools and the rest (83). A list for a tab id `tabs` lacks is skipped and kept.
 - **`hidden`,** the tools the workspace hides; **`seen`,** every tool the build that wrote the file knew, so a new build's new tool is told from one hidden.
 - **Written whole** (built in step 4), through the safe write, on a thread of its own, once the layout has stood still for a second after any change, a drop included, and at once when another workspace is chosen and on exit, as settings are. The file is read as the app starts; each write reads it again first and, where it changed on disk since, applies the person's change to it as it is then, so a hand edit made meanwhile is kept. A tool id or tab id this build does not know keeps its place, and a list for a tab the file no longer lists is never changed. A move between tabs is skipped where the tab it left no longer holds the tool and another tab shown does, so no tool is in two tabs; where the edit hid it, the move is applied, placing it once. Remove Tool still hides a tool wherever a hand edit put it. A write that fails, or finds the file listing no tab for a moment, is tried again with the next move, at the next switch and on exit. A file a newer Apertrust wrote after this one read it is left as it is, and the app treats the workspace as a newer build's from then on, saying so in its one line at once. A file damaged since it was read is set aside and written from the last write, or a built-in's bundled file, a write that fails then tried again with its moves; a person's own set aside before its first write this run has neither, so its moves are kept until a valid file is put back at its path, then taken at the next switch of workspace, the next move or on exit; a built-in's file deleted by hand while the app runs is written from its bundled file with the moves not yet written, as if it had never been written. The file is written in `toml`'s pretty form, one list item a line; a comment written in it by hand does not survive a write. Opening and closing the app writes nothing. A file a person adds by hand while the app runs is read at the next start; a workspace the visual editor makes (Phase 3) is registered at once, its `workspace-<id>` made then, so it can be chosen without a restart.
@@ -105,13 +105,13 @@ With no file, a built-in workspace is its defaults. A person's own needs only `t
 
 ### The panels' positions
 
-Planned ([#425](https://github.com/apertrust/apertrust/issues/425)). **Switching workspace puts the panels where the workspace says,** from its `[layout]`. It holds positions only; the panels' sizes stay app-wide.
+Built ([#425](https://github.com/apertrust/apertrust/issues/425)). **Switching workspace puts the panels where the workspace says,** from its `[layout]`. It holds positions only; the panels' sizes stay app-wide.
 
 - **Its keys:** `tools_panel`, the Tools panel's side, `left` or `right`, and `browser`, the Browser's position, `left`, `right` or `bottom`. An unknown value is skipped with a warning, as another key's is.
 - **The built-ins' files write their own layout:** Default and Essentials the Tools panel at the right and the Browser at the left; the Photos workspace (Phase 3) the Browser at the bottom.
 - **A key left out** takes the app-wide setting of the same meaning, `tools_panel.position` or `browser.position`, which stays the default for a workspace that says nothing. A hand-written workspace without `[layout]` lays the window out as before. Nothing moves an app-wide value into a workspace's file.
 - **A change made in the window** writes its key into the current workspace's file: Position ▸ in the Tools panel's ⋮, View › Tools Panel Position, View › Browser Position or the browser bar's options menu. It follows the file's write rules ([The workspace's file](#the-workspaces-file)): written whole a second after the last change, at once on switching and on exit, never over a newer build's file. These changes no longer write `tools_panel.position` and `browser.position`. Dragging an edge still writes the app-wide width, columns or rows.
-- **`--conf`** still sets `tools_panel.position` and `browser.position` for the run, over every workspace's layout, the items that change them drawn disabled as today.
+- **`--conf`** still sets `tools_panel.position` and `browser.position` for the run, over every workspace's layout, the items that change them drawn disabled, the Browser's position items among them.
 - **Restore Defaults** acts on a built-in workspace alone and brings its positions back with its tabs, by deleting its file. It is disabled for a person's own workspace, which has no defaults and is never deleted or reset by it, and for a file a newer Apertrust wrote.
 - **In the Customise Workspace window,** two rows at the foot of its left column, each a `Segmented` of icons, the chosen segment's icon its `-filled` variant, its name in the tooltip and accessible name: **Tools panel,** Left (`tools-panel-left`) and Right (`tools-panel-right`); **Browser,** Left (`browser-left`), Right (`browser-right`) and Bottom (`browser-bottom`). They edit the workspace the window edits, as its tabs are: set in the draft, written once at Done into its `[layout]`, dropped by Cancel and Esc, put back by Restore Defaults. A row `--conf` sets is drawn disabled, "Set by --conf for this run". Sizes are not in the window, nor in the workspace.
 
@@ -194,7 +194,7 @@ View › Workspace ▸ and the tab bar's menu's Workspace ▸. A switch changes 
 
 ### Where the rest is kept
 
-- **`settings.toml`** keeps `workspace`, the current one's id (`default` by default; an id with no workspace opens Default with a warning, kept until another is chosen), `tools_panel.show_hidden`, the positions' app-wide defaults, `tools_panel.position` and `browser.position`, which a workspace's `[layout]` overrides key by key and the window no longer writes (planned), the Tools panel's width and the Browser's columns and rows, and as now the sections' open state and the collapsible groups, `[edit.sections]` and `[edit.groups]`, the same in every workspace. 83's `[workspaces.<id>]` tables are not in it: none is built, so nothing migrates.
+- **`settings.toml`** keeps `workspace`, the current one's id (`default` by default; an id with no workspace opens Default with a warning, kept until another is chosen), `tools_panel.show_hidden`, the positions' app-wide defaults, `tools_panel.position` and `browser.position`, which a workspace's `[layout]` overrides key by key and the window never writes, the Tools panel's width and the Browser's columns and rows, and as now the sections' open state and the collapsible groups, `[edit.sections]` and `[edit.groups]`, the same in every workspace. 83's `[workspaces.<id>]` tables are not in it: none is built, so nothing migrates.
 - **`state.toml`** keeps the tab last shown in each workspace, `[tab]` keyed by workspace id (`default = "adjust"`), and planned, the tab last shown in its second Tools panel, `[second_tab]` ([0121](0121-a-second-tools-panel.md)), beside the recents, since it changes with every tab chosen and is state, not a setting. `settings.toml`'s `edit.tab` stays in the schema, read only where `state.toml` holds no tab for Default, for its move there, and never written, as `library.recent_folders` moved; it stays in the file as an earlier build wrote it. Neither file's version rises.
 
 ### When
@@ -209,7 +209,7 @@ Phase 2, in this order, each step one pull request usable on its own:
 6. **Search** (built): Find Tool… (Ctrl+Shift+F), the field in the tabs' place, the tabs disabled, the list empty until typing, hidden tools found too, Esc back to the tab.
 7. **Dragging a header,** as 83 designs it: reorder, pin by a drop in the pinned area, move to another tab through its icon.
 
-**Each workspace's panel positions** (planned, [#425](https://github.com/apertrust/apertrust/issues/425)), one pull request on step 4's file writing: `[layout]` read and written, the panels placed on switching, the position changes routed to the workspace, and the Customise Workspace window's two rows.
+**Each workspace's panel positions** (built, [#425](https://github.com/apertrust/apertrust/issues/425)), one pull request on step 4's file writing: `[layout]` read and written, the panels placed on switching, the position changes routed to the workspace, and the Customise Workspace window's two rows.
 
 Phase 3:
 
@@ -271,7 +271,7 @@ Phase 3:
 - `data/workspaces/`: the built-in workspaces' files, `default.toml` and `essentials.toml`, embedded by the app, each with its line in `data/README.md` and a test holding it to its lists, Default's decision 38's, and to the invariants.
 - `crates/app`: `workspaces.rs` (the model, the file's reading and writing, resolving, the operations), the tabs drawn by id through one dispatcher, `panel-tab-1` to `-12`, `workspace-<id>` and the new actions with their messages in four languages, the Hidden tab, the dot, the search field and list, `Place::TabBar`.
 - `apertrust-ui`: the search field in the tab bar's place, `eye-off`, `square`, the dot on an icon button (as the Toolbar's).
-- `data/workspaces/default.toml` and `essentials.toml` gain their `[layout]`, and `crates/app` reads and writes it, places the panels on switching, routes the position changes to the workspace rather than `Settings` (planned).
+- `data/workspaces/default.toml` and `essentials.toml` gain their `[layout]`, and `crates/app` reads and writes it, places the panels on switching, routes the position changes to the workspace rather than `Settings`.
 - `data/settings.schema.toml`: `workspace`, `tools_panel.show_hidden`, `edit.tab` read only for its move; `state.toml`'s `[tab]`.
 - Fluent: `tab-hidden`, `workspace-default`, `workspace-essentials`, Find Tool's and the layout items' words, each tool's `.search` with darktable's names and aliases.
 - The Colour picker, hidden by default ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)), is a tool in no tab of the Default workspace: in the Hidden tab and found by search until its tab is decided.
