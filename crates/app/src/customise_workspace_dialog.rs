@@ -184,9 +184,10 @@ impl Dialog for CustomiseWorkspace {
         tr(ctx, "customise-workspace-title")
     }
 
-    /// A sheet on the Mac, a modal window elsewhere (decision 41).
+    /// A modal window of its own everywhere, on the Mac with its title bar as Settings'
+    /// has rather than a sheet (decision 41).
     fn form(&self, _os: OperatingSystem) -> Form {
-        Form::Sheet
+        Form::Modal
     }
 
     /// The panel's colour to its edges: the content draws its own margin.

@@ -1802,8 +1802,9 @@ Every dialog is a proper system modal window, and every confirmation the system'
 
 | | macOS | Windows | Linux, X11 | Linux, Wayland |
 | --- | --- | --- | --- | --- |
-| Customise Workspace, the prompts for a name | A sheet on the window, the Mac's own form for a task on it | An owned window, its owner disabled while it is open | A dialog window transient for the main window, its modal state set | A toplevel whose parent is the main window, its modality kept by the app |
+| The prompts for a name | A sheet on the window, the Mac's own form for a task on it | An owned window, its owner disabled while it is open | A dialog window transient for the main window, its modal state set | A toplevel whose parent is the main window, its modality kept by the app |
 | Settings | A window of its own, modeless, leaving the main window taking input, as Apple's Settings windows are | As above | As above | As above |
+| Customise Workspace | A window of its own with its title bar, as Settings', but modal, the main window taking no input while it is open | As the prompts | As the prompts | As the prompts |
 | Import, later Print: the task windows | A window of its own, as Settings', but modal: full-screen auxiliary, opening in the main window's Space, brought in front of it by a press on it, resized from its edges | An owned window, its owner disabled, resized from the bands inside its edges | A dialog window, its modal state set when X11's hints are built, resized from the bands | A toplevel whose parent is the main window, its modality kept by the app, resized from the bands |
 | The frame | A sheet has none; a window AppKit's title bar, minimise and zoom dimmed, as Apple asks of Settings | Decorations off, the system's undecorated shadow and Windows 11's rounded corners, and the host's strip, with the window's title and its close, no icon (decision 69) | Decorations off and the host's strip (decision 69) | As X11 |
 | Who keeps the main window's input from it | AppKit | Windows, the owner being disabled | The app, as X11 leaves it to the client | The app, as the protocol leaves it to the client |
