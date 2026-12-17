@@ -724,6 +724,7 @@ impl Pipeline {
             &mut kernels,
             |buffer| image(buffer).buffer().clone(),
             &scratch,
+            edit.as_ref().map(|edit| edit.buffer.buffer()),
             &counted,
         )
         .await?;
@@ -1611,7 +1612,7 @@ impl Pipeline {
             drop(compute);
             if at + 1 == run.len() || op(at + 1) != pass.op {
                 probed |= self.measure(encoder, pass.op, probe);
-                self.record_readouts(encoder, pass.op);
+                self.record_readouts(encoder, pass.op, false);
             }
         }
         probed
@@ -1640,8 +1641,9 @@ impl Pipeline {
     /// How a sample-only render at operation `op` runs ([`Self::sample`]), reading its
     /// output too with `output`; `None` where the last render did not render the plan as
     /// it is, or `op` lies in a viewport's tiles, which keep no input of theirs. Where the
-    /// edit cache holds `op`'s input and a readout of `op` is due, it is given back to
-    /// `op`'s input, which the readout's pass binds (decision 139).
+    /// edit cache holds `op`'s input and a readout of `op` is due, the readout's pass binds
+    /// it, given back to `op`'s input only where `op`'s whole-image passes run
+    /// (decision 139).
     fn sampling(&self, op: usize, output: bool) -> Option<Sampling> {
         let keys: Vec<u64> = self.plan.operations.iter().map(|op| op.key).collect();
         let tiled = (self.plan.tiled.as_ref()).is_some_and(|tiles| tiles.contains(&op));
@@ -1691,10 +1693,11 @@ impl Pipeline {
     /// then `record` is given `op`'s input and, with `output`, its output. Without
     /// `output`, `op`'s due readouts are counted with none of its own passes but its
     /// whole-image passes where its scratch no longer holds their result, from the edit
-    /// cache given back to `op`'s input where it holds it: a moved place's reading
-    /// (decision 139). One submission, through the submit gate, not waited for. Whether it
-    /// ran: not where the last render did not render the plan as it is, or `op` lies in a
-    /// viewport's tiles.
+    /// cache where it holds `op`'s input, bound as their input, or given back to `op`'s
+    /// input where those whole-image passes run, `record` then given the edit cache or the
+    /// input: a moved place's reading (decision 139). One submission, through the submit
+    /// gate, not waited for. Whether it ran: not where the last render did not render the
+    /// plan as it is, or `op` lies in a viewport's tiles.
     pub(crate) fn sample(
         &mut self,
         gpu: &GpuContext,
@@ -1732,10 +1735,14 @@ impl Pipeline {
             .collect();
         let planned = &self.plan.operations[op];
         let input = self.image(planned.input).buffer();
-        // Given back here, before any pass of `op`, where only its readouts read it.
+        // Where only its readouts and its whole-image passes read it: given back here,
+        // before any pass of `op`, where those passes run, else bound by the readouts.
         let restored = !output && copies.restore == Some(op);
-        if let (Some(edit), true) = (&self.edit, restored) {
-            encoder.copy_buffer_to_buffer(edit.buffer.buffer(), 0, input, 0, input.size());
+        let own = (runs.iter().zip(&self.passes)).any(|(&runs, pass)| runs && pass.op == op);
+        let edit = self.edit.as_ref().map(|edit| edit.buffer.buffer());
+        let from_edit = restored && !own;
+        if let (Some(edit), true) = (edit, restored && own) {
+            encoder.copy_buffer_to_buffer(edit, 0, input, 0, input.size());
         }
         let copies = Copies {
             restore: copies.restore.filter(|_| !restored),
@@ -1746,15 +1753,20 @@ impl Pipeline {
         let mut ops: Vec<usize> = run.iter().map(|&pass| self.passes[pass].op).collect();
         if counts && !ops.contains(&op) {
             // No pass of `op` ran to record them after.
-            self.record_readouts(&mut encoder, op);
+            self.record_readouts(&mut encoder, op, from_edit);
             ops.push(op);
         }
-        if !output && let (Some(edit), Some(_)) = (&self.edit, sampling.capture()) {
-            encoder.copy_buffer_to_buffer(input, 0, edit.buffer.buffer(), 0, input.size());
+        if !output && let (Some(edit), Some(_)) = (edit, sampling.capture()) {
+            encoder.copy_buffer_to_buffer(input, 0, edit, 0, input.size());
         }
+        let read = if from_edit {
+            edit.expect("an edit cache")
+        } else {
+            input
+        };
         record(
             &mut encoder,
-            input,
+            read,
             output.then(|| self.image(planned.output).buffer()),
         );
         gpu.submit([encoder.finish()]);

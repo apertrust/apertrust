@@ -212,7 +212,7 @@ fn mark(pipeline: &Pipeline) -> Vec<u8> {
 }
 
 /// Fills the tone equalizer's input and output in `pipeline` with [`mark`], so a reading
-/// needs its input given back and its own passes would overwrite its output.
+/// needs its input from the edit cache and its own passes would overwrite its output.
 fn fill(gpu: &GpuContext, pipeline: &Pipeline) {
     let planned = &pipeline.plan().operations[equalizer_at(pipeline)];
     for buffer in [planned.input, planned.output] {
@@ -292,6 +292,56 @@ fn a_moved_place_reads_as_a_render_does_without_the_operation_s_passes() {
         fresh.render(&gpu).expect("it renders");
         assert_eq!(read, reading(&gpu, &mut fresh), "read from {from}");
     }
+}
+
+/// A moved place read from the edit cache, which its readout's pass binds with the
+/// operation's input left as it is, gives the sample's recording the edit cache, never the
+/// input it overwrote.
+#[test]
+fn a_moved_place_read_from_the_edit_cache_records_from_it() {
+    let gpu = gpu();
+    let exposure = apertrust_operations::operation("exposure").expect("an operation");
+    let instances = [
+        Instance {
+            operation: exposure,
+            params: exposure.schema().defaults(),
+            number: 0,
+        },
+        equalizer(&Settings::defaults()),
+    ];
+    let mut pipeline = rendered(&gpu, &instances, &scene(), SIZE);
+    let op = equalizer_at(&pipeline);
+    use ReadoutPlace::Point;
+    // The first move captures its input into the edit cache.
+    read(&gpu, &mut pipeline, &[Point([75, 48]), Point([20, 10])]);
+    fill(&gpu, &pipeline);
+    ask(&gpu, &mut pipeline, &[Point([140, 90]), Point([60, 30])]);
+    let mark = mark(&pipeline);
+    let recorded = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: mark.len() as u64,
+        usage: wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let sampled = pipeline.sample(&gpu, op, false, |encoder, input, _| {
+        encoder.copy_buffer_to_buffer(input, 0, &recorded, 0, recorded.size());
+    });
+    assert!(sampled, "sampled");
+    assert_eq!(pipeline.sampled_own, 0, "none of its passes");
+    let edit = pipeline
+        .edit
+        .as_ref()
+        .expect("an edit cache")
+        .buffer
+        .buffer();
+    let held = read_buffer(&gpu, edit, recorded.size()).expect("read");
+    assert_ne!(held, mark, "the edit cache holds its input");
+    let given = read_buffer(&gpu, &recorded, recorded.size()).expect("read");
+    assert_eq!(given, held, "recorded from the edit cache");
+    let planned = &pipeline.plan().operations[op];
+    let input = pipeline.image(planned.input).buffer();
+    let left = read_buffer(&gpu, input, recorded.size()).expect("read");
+    assert_eq!(left, mark, "its input left as it is");
 }
 
 /// A moved place's reading at 2400 × 1600, darktable's defaults (EIGF), the tone
