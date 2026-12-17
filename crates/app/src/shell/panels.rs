@@ -130,11 +130,17 @@ impl Shell {
     }
 
     /// Keeps the rows or columns the Browser's edge was dragged to where it is laid out in
-    /// `ctx`'s window, or goes back to one.
+    /// `ctx`'s window, or goes back to one; or, where the edge was dragged across the Viewer
+    /// or End was pressed on it, turns Grid on and keeps nothing.
     pub(crate) fn resize_browser(&mut self, ctx: &egui::Context, action: BrowserEdgeAction) {
         let lines = match action {
             BrowserEdgeAction::Resize(lines) => lines,
             BrowserEdgeAction::Reset => 1,
+            // Across the Viewer: Grid on, the Browser's lines left as they are.
+            BrowserEdgeAction::Grid => {
+                self.set_grid(true);
+                return;
+            }
         };
         let at = self.browser_place(ctx);
         self.browser.keep_lines(at, lines);

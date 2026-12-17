@@ -17,11 +17,11 @@
 //! The Browser's edge towards the Viewer, which resizes it in whole lines of
 //! cells (`docs/gui.md`, The Browser, Its size): the Tools panel's `PanelEdge` laid along
 //! the Browser's top, or its side when it is a column, stepping by rows or columns
-//! rather than points.
+//! rather than points, and the way across the Viewer that turns Grid on.
 
 use egui::accesskit::{Action, Orientation};
 use egui::{
-    Context, EventFilter, Id, Key, Rect, Response, Role, Sense, Stroke, Ui, WidgetInfo, vec2,
+    Context, EventFilter, Id, Key, Pos2, Rect, Response, Role, Sense, Stroke, Ui, WidgetInfo, vec2,
 };
 
 use super::browser::{BrowserPosition, GAP, ThumbnailSize};
@@ -38,6 +38,25 @@ pub enum BrowserEdgeAction {
     Resize(usize),
     /// Back to one line: a double-click on the edge, or Delete while it has focus.
     Reset,
+    /// Turn Grid on, the Browser covering the Viewer: the edge dragged across it, or End
+    /// while it has focus. The drag never resizes the Browser, which keeps its lines.
+    Grid,
+}
+
+/// What a drag of the edge leaves of the Viewer before Grid takes over, in points, or a
+/// quarter of the Viewer's length where that is less.
+const VIEWER_LEAST: f32 = 48.0;
+
+/// Whether `pointer` has crossed the Viewer at `viewer` for a Browser at `position`: it is
+/// within the Viewer's least of the side farthest from the Browser. The line where the
+/// edge turns Grid on, and where [`GridFarSide`](super::GridFarSide) turns it off.
+pub(super) fn across(position: BrowserPosition, viewer: Rect, pointer: Pos2) -> bool {
+    let (from_far, length) = match position {
+        BrowserPosition::Bottom => (pointer.y - viewer.top(), viewer.height()),
+        BrowserPosition::Left => (viewer.right() - pointer.x, viewer.width()),
+        BrowserPosition::Right => (pointer.x - viewer.left(), viewer.width()),
+    };
+    from_far <= VIEWER_LEAST.min(length / 4.0)
 }
 
 /// The edge between the Browser and the Viewer, the separator on the panel's
@@ -49,10 +68,13 @@ pub enum BrowserEdgeAction {
 ///   middle of the next one, within the lines it may show; double-clicked, it goes back to
 ///   one. The row-resize or column-resize cursor shows over it, and it takes the pointer a
 ///   few points either side of the line (egui's `resize_grab_radius_side`). A drag leaves
-///   the focus where it was, so the arrow keys still go from photo to photo.
+///   the focus where it was, so the arrow keys still go from photo to photo. The panel
+///   stops at the most lines while the pointer goes on, and once it is across the Viewer
+///   ([`BrowserEdge::viewer`]) the edge asks for Grid; a drag writes its lines only where
+///   it lets go, so the one that turns Grid on writes none.
 /// - **The keyboard**: it takes focus with Tab, with a focus ring. Then the arrow towards
 ///   the Viewer adds a line and the other takes one away (↑ and ↓ at the bottom),
-///   Home and End take the panel to its fewest and most, and Delete (or Backspace, the
+///   Home takes the panel to its fewest, End turns Grid on, and Delete (or Backspace, the
 ///   Mac's Delete) goes back to one.
 /// - **Screen readers** find a splitter, "Browser height" at the bottom and "Browser
 ///   width" at a side, whose value is the number of lines ("2 rows", "3 columns"), as
@@ -70,6 +92,8 @@ pub struct BrowserEdge {
     size: ThumbnailSize,
     labels: bool,
     position: BrowserPosition,
+    /// The Viewer, whose far side a drag must reach to turn Grid on; none, no drag does.
+    viewer: Option<Rect>,
 }
 
 impl BrowserEdge {
@@ -83,6 +107,7 @@ impl BrowserEdge {
             size,
             labels: true,
             position: BrowserPosition::Bottom,
+            viewer: None,
         }
     }
 
@@ -95,6 +120,13 @@ impl BrowserEdge {
     /// For the panel at `position` instead: at a side its lines are columns.
     pub fn position(mut self, position: BrowserPosition) -> Self {
         self.position = position;
+        self
+    }
+
+    /// The Viewer's room beside the Browser, as drawn this frame: a drag across it turns
+    /// Grid on.
+    pub fn viewer(mut self, viewer: Rect) -> Self {
+        self.viewer = Some(viewer);
         self
     }
 
@@ -142,6 +174,7 @@ impl BrowserEdge {
 
         // What the pointer, the keys and screen readers ask for, in that order.
         let mut reset = response.double_clicked();
+        let mut grid = false;
         let mut lines = self.dragged(ui.ctx(), &response).unwrap_or(shown);
         if response.has_focus() {
             keep_keys(
@@ -169,9 +202,7 @@ impl BrowserEdge {
                 if i.key_pressed(Key::Home) {
                     lines = 1;
                 }
-                if i.key_pressed(Key::End) {
-                    lines = self.most;
-                }
+                grid |= i.key_pressed(Key::End);
                 reset |= i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace);
             });
         }
@@ -180,6 +211,12 @@ impl BrowserEdge {
                 - i.num_accesskit_action_requests(self.id, Action::Decrement) as i64
         });
         let lines = self.within(lines as i64 + steps);
+        if let Some(viewer) = self.viewer
+            && (response.dragged() || response.drag_stopped())
+            && let Some(pointer) = response.interact_pointer_pos()
+        {
+            grid |= across(self.position, viewer, pointer);
+        }
 
         let active = response.hovered() || response.dragged();
         if active {
@@ -243,10 +280,14 @@ impl BrowserEdge {
             }
         });
 
-        let action = if reset {
+        // A drag in progress is followed by the panel through [`BrowserEdge::lines`] and
+        // keeps its lines for where it lets go.
+        let action = if grid {
+            Some(BrowserEdgeAction::Grid)
+        } else if reset {
             Some(BrowserEdgeAction::Reset)
         } else {
-            (lines != shown).then_some(BrowserEdgeAction::Resize(lines))
+            (lines != shown && !response.dragged()).then_some(BrowserEdgeAction::Resize(lines))
         };
         if action.is_some() {
             ui.ctx().request_repaint();
