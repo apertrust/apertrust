@@ -31,6 +31,10 @@
 //!   deletes a built-in workspace's file, dropping the moves before it, so it follows its
 //!   bundled file again; the moves after it apply to the bundled file. A newer build's file
 //!   is never deleted ([`Wrote::Newer`]).
+//! - **A person's own workspace made, renamed or deleted** ([`Op`], [`Files::operate`])
+//!   goes through the writer too, after the moves waiting: its file made whole, never over
+//!   one that is there; moved to its new id with the new name written first, so a crash
+//!   leaves the one file; removed. A newer build's is never moved or removed.
 //! - **A built-in workspace** has no file until a person first changes it: its first write
 //!   starts from its bundled file, and so does one whose file was deleted by hand while
 //!   the app runs, the moves not yet written applied to it; its tabs' `icon` is left out
@@ -60,7 +64,7 @@ use std::time::{Duration, Instant};
 use toml::Table;
 
 use super::{
-    BUILT_IN, DEFAULT, Layout, Move, VERSION, Workspace, aside, known, known_tabs, table_of,
+    BUILT_IN, DEFAULT, Layout, Move, Op, VERSION, Workspace, aside, known, known_tabs, table_of,
 };
 
 /// How long the layout stands still before its moves are written.
@@ -205,6 +209,17 @@ impl Files {
         }
     }
 
+    /// Makes, renames or deletes a person's own workspace's file, `op`, after every move
+    /// made until now has been handed to the writer, which does it in turn: at once, not
+    /// once the layout has stood still. A file that cannot be made, moved or removed is
+    /// left as it is, with a warning.
+    pub fn operate(&mut self, op: &Op) {
+        self.write_now();
+        if let Some(writer) = &self.writer {
+            writer.send(Ask::Own(op.clone()));
+        }
+    }
+
     /// On exit: writes every move made since the last write, waits for it, and ends the
     /// writer. Nothing is written after.
     pub fn flush(&mut self) {
@@ -222,6 +237,8 @@ enum Ask {
         builtin: bool,
         moves: Vec<Move>,
     },
+    /// Makes, renames or deletes a person's own workspace's file.
+    Own(Op),
     /// Tries again what a write could not write.
     Retry,
     /// Answers once everything asked before has been written, or tried.
@@ -245,6 +262,7 @@ impl Writer {
     /// calls `wake`.
     fn start(folder: PathBuf, told: Sender<String>, wake: Box<dyn Fn() + Send>) -> Option<Writer> {
         let (asks, asked) = mpsc::channel::<Ask>();
+        let at = folder.clone();
         let thread = std::thread::Builder::new()
             .name("workspaces writer".into())
             .spawn(move || {
@@ -291,6 +309,21 @@ impl Writer {
                             let entry = unwritten.entry(file).or_insert((id, builtin, Vec::new()));
                             entry.2.extend(moves);
                             write_all(&mut unwritten);
+                        }
+                        Ask::Own(op) => {
+                            // Moves a write could not write, for a file taken away or
+                            // moved, are no more to write; a rename that keeps the id
+                            // moves no file.
+                            match &op {
+                                Op::Rename { from, to, .. } if from == to => {}
+                                Op::Rename { from: id, .. } | Op::Delete { id } => {
+                                    unwritten.remove(&at.join(format!("{id}.toml")));
+                                }
+                                Op::Add { .. } => {}
+                            }
+                            if let Err(e) = operate(&at, &op) {
+                                tracing::warn!(target: "settings", "{}: {op:?} not done: {e}", at.display());
+                            }
                         }
                         Ask::Retry => write_all(&mut unwritten),
                         Ask::Done(done) => {
@@ -354,6 +387,61 @@ fn bundled(id: &str) -> Option<Table> {
         }
     }
     Some(table)
+}
+
+/// Makes, moves or removes the file `op` names in `folder`, a person's own workspace's:
+/// never over a file already there, nor a newer build's.
+fn operate(folder: &Path, op: &Op) -> io::Result<()> {
+    let file = |id: &str| folder.join(format!("{id}.toml"));
+    match op {
+        Op::Add { id, layout } => {
+            let file = file(id);
+            if file.exists() {
+                return Err(io::Error::from(io::ErrorKind::AlreadyExists));
+            }
+            let mut table = Table::new();
+            if let Some(name) = &layout.name {
+                table.insert("name".into(), name.as_str().into());
+            }
+            layout.write_into(&mut table);
+            layout.write_tabs_into(&mut table);
+            write_table(&file, &table)
+        }
+        Op::Rename { from, to, name } => {
+            // A name that gives the same id ("Street" to "street") only changes the name
+            // in the file, which is not moved.
+            let same = from == to;
+            let (from, to) = (file(from), file(to));
+            if !same && to.exists() {
+                return Err(io::Error::from(io::ErrorKind::AlreadyExists));
+            }
+            let text = std::fs::read_to_string(&from)?;
+            let mut table = table_of(&text).map_err(io::Error::other)?;
+            let version = table.get("version").and_then(toml::Value::as_integer);
+            if version.is_some_and(|version| version > VERSION) {
+                return Err(io::Error::other("a newer Apertrust's; never written"));
+            }
+            table.insert("name".into(), name.as_str().into());
+            // The name first, then the move, each whole: a crash between leaves the one
+            // file, named as the person asked.
+            write_table(&from, &table)?;
+            if same {
+                return Ok(());
+            }
+            std::fs::rename(&from, &to)
+        }
+        Op::Delete { id } => delete(&file(id)).map(drop),
+    }
+}
+
+/// Writes `table` as the workspace file `file`, through the safe write.
+fn write_table(file: &Path, table: &Table) -> io::Result<()> {
+    let text = toml::to_string_pretty(table).map_err(io::Error::other)?;
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    apertrust_base::fs::write(file, text.as_bytes())?;
+    Ok(())
 }
 
 /// What the writer keeps of a workspace's file between writes ([`write()`]).

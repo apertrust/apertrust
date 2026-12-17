@@ -49,6 +49,8 @@
 //!   frame. The visual editor's Done is one move, [`Move::Arrange`]: the tabs as arranged
 //!   and the layout they show, or [`Move::Restore`] after Restore Defaults with nothing
 //!   changed since, which deletes a built-in workspace's file.
+//! - **A person's own,** made, copied, renamed and deleted, [`Op`] (`own`): each applied to
+//!   the list ([`Workspaces::apply`]) and, at once, to the files ([`Files::operate`]).
 //! - **Writing** a workspace's file, [`files`]: the moves written whole through the safe
 //!   write once the layout has stood still for a second, at once on a switch and on exit,
 //!   each write applying them to the file as it is on disk then.
@@ -64,8 +66,10 @@ use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 use toml::{Table, Value};
 
 pub mod files;
+mod own;
 
 pub use files::Files;
+pub use own::{Op, free_name};
 
 /// The file format's version: what this build reads, and the newest it reads.
 pub const VERSION: i64 = 1;
@@ -105,6 +109,10 @@ const BUILT_IN: &[(&str, &str)] = &[
 pub fn builtin_ids() -> impl Iterator<Item = &'static str> {
     BUILT_IN.iter().map(|(id, _)| *id)
 }
+
+/// The Photos tab's id: Export goes there where it is in no tab, and a new workspace starts
+/// with it.
+pub(crate) const PHOTOS: &str = "photos";
 
 /// The tools that stay in every workspace: Export is never hidden (decision 90).
 pub(crate) const EXPORT: &str = "export";
@@ -650,7 +658,7 @@ pub fn resolve(
         && !tabs.iter().any(|tab| tab.holds(export))
         && !tabs.is_empty()
     {
-        let at = (tabs.iter().position(|tab| tab.id == "photos"))
+        let at = (tabs.iter().position(|tab| tab.id == PHOTOS))
             .or_else(|| tabs.iter().position(Tab::enabled))
             .unwrap_or(0);
         tabs[at].order.push(export);
@@ -1318,6 +1326,9 @@ impl Listed {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Workspaces {
     listed: Vec<Listed>,
+    /// The ids of the files the folder held that no workspace was read from, a damaged one
+    /// or one listing no tab among them, which a new workspace never takes ([`Op::Add`]).
+    claimed: Vec<String>,
     /// The app-wide positions of the two panels, which a workspace's `[layout]` overrides
     /// key by key.
     app: Positions,
@@ -1339,6 +1350,7 @@ impl Workspaces {
         });
         Workspaces {
             listed: listed.collect(),
+            claimed: Vec::new(),
             app: Positions::default(),
         }
     }
@@ -1360,20 +1372,18 @@ impl Workspaces {
         }
         let mut own: Vec<Listed> = Vec::new();
         for id in folder.map_or_else(Vec::new, |f| own_ids(f, &mut warnings)) {
-            if let Some(layout) = read_in(folder, &id, &mut warnings) {
-                own.push(Listed {
+            match read_in(folder, &id, &mut warnings) {
+                Some(layout) => own.push(Listed {
                     id,
                     newer: layout.version > VERSION,
                     layout,
                     builtin: false,
                     file: true,
-                });
+                }),
+                None => workspaces.claimed.push(id),
             }
         }
-        let shown = |listed: &Listed| match listed.name() {
-            Title::Message(name) | Title::Own(name) => name.to_lowercase(),
-        };
-        own.sort_by(|a, b| shown(a).cmp(&shown(b)).then_with(|| a.id.cmp(&b.id)));
+        own.sort_by(own::by_name);
         workspaces.listed.extend(own);
         (workspaces, warnings)
     }
