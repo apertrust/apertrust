@@ -286,12 +286,18 @@ fn a_preset_s_update_and_a_style_s_delete_ask_and_run_on_a_yes() {
         assert!(delete.title.contains("Bright"), "{locale:?}");
         assert_eq!(delete.buttons[0].role, Role::Destructive);
         assert_eq!(delete.default, 1);
+        let workspace = delete_workspace_request(&context(locale), "Wedding");
+        assert!(workspace.title.contains("Wedding"), "{locale:?}");
+        assert_eq!(workspace.check(), Ok(()), "{locale:?}");
+        assert_eq!(workspace.buttons[0].role, Role::Destructive);
+        assert_eq!(workspace.default, 1);
     }
     let (mirror, _) = exporting();
     let mut guard = Guard::default();
     for (purpose, yes) in [
         (Purpose::UpdatePreset, Then::UpdatePreset),
         (Purpose::DeleteStyle, Then::DeleteStyle),
+        (Purpose::DeleteWorkspace, Then::DeleteWorkspace),
     ] {
         assert_eq!(then(purpose, Answer::Pressed(0), &mut guard, &mirror), yes);
         let no = then(purpose, Answer::Pressed(1), &mut guard, &mirror);

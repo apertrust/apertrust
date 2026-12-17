@@ -368,6 +368,9 @@ pub enum Handed {
     /// Why Save as Preset…'s file could not be written, in the write's own words: the
     /// dialog stays open and says it under the name.
     PresetNotSaved(String),
+    /// The workspace deletion the person confirmed, which Customise Workspace shows as the
+    /// app has done it.
+    Workspace(crate::workspaces::Op),
 }
 
 /// What a dialog asked of the app, which takes it before its next frame.
@@ -414,6 +417,12 @@ pub enum Output {
     Task(&'static str, task::Asked),
     /// What Customise Workspace's Done wrote: the workspace arranged (decision 96).
     Workspace(crate::customise_workspace::Written),
+    /// A workspace of the person's own Customise Workspace's ⋯ made, copied or renamed,
+    /// done at once, apart from what Done writes: the window already shows it.
+    WorkspaceOp(crate::workspaces::Op),
+    /// Customise Workspace's Delete…: the person's own workspace `id`, named `name`, to be
+    /// asked about, then deleted ([`Handed::Workspace`]).
+    DeleteWorkspace { id: String, name: String },
 }
 
 /// A window whose place, or size, the app keeps in settings for it to open there next

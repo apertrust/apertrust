@@ -453,6 +453,25 @@ fn the_tab_last_shown_is_kept_by_workspace() {
     assert!(text(&file).contains("odd = 4"));
 }
 
+/// A workspace gone, or renamed, has no tab kept: the file's entry is removed with the
+/// list's next save, and another workspace's stays.
+#[test]
+fn a_tab_is_forgotten_with_its_workspace() {
+    let (_dir, file) = state("forget-tab");
+    let (mut recents, _) = Recents::open(file.clone(), none);
+    recents.set_tab("vows", "tab-1");
+    recents.set_tab("default", "raw");
+    recents.flush();
+    recents.forget_tab("vows");
+    assert_eq!(recents.tab("vows"), None);
+    recents.flush();
+    let (read, warnings) = Recents::open(file.clone(), none);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(read.tab("vows"), None);
+    assert_eq!(read.tab("default"), Some("raw"));
+    assert!(!text(&file).contains("vows"));
+}
+
 /// The old settings' tab moves once, where the file holds none for the workspace, written
 /// at once; a tab the file holds wins, and no old tab moves nothing.
 #[test]

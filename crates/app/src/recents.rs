@@ -248,6 +248,8 @@ enum Change {
     Last(Option<Last>),
     /// The tab last shown in a workspace, by their ids.
     Tab(String, String),
+    /// A workspace gone, or renamed to another id: its tab is no more kept.
+    TabGone(String),
     /// The tab an earlier build kept in settings, moved as a workspace's: written only
     /// where the file holds none for it as it is merged, so another process's tab stays.
     FirstTab(String, String),
@@ -288,6 +290,7 @@ fn apply(items: &mut Vec<Item>, change: &Change) {
         Change::Kept
         | Change::Last(_)
         | Change::Tab(..)
+        | Change::TabGone(_)
         | Change::FirstTab(..)
         | Change::Grid(_) => {}
     }
@@ -489,6 +492,11 @@ fn merge(file: &Path, changes: &[Change], last: &Written) -> io::Result<Written>
                     && !(first && tabs.get(workspace).is_some_and(Value::is_str))
                 {
                     tabs.insert(workspace.clone(), tab.clone().into());
+                }
+            }
+            Change::TabGone(workspace) => {
+                if let Some(Value::Table(tabs)) = table.get_mut(TAB) {
+                    tabs.remove(workspace);
                 }
             }
             Change::Grid(on) => set_grid(&mut table, *on),
@@ -774,6 +782,15 @@ impl Recents {
             self.tabs.insert(workspace.to_owned(), tab.to_owned());
             let change = Change::Tab(workspace.to_owned(), tab.to_owned());
             self.changes.push(change);
+        }
+    }
+
+    /// The workspace `workspace` is gone, or has another id: no tab is kept for it, written
+    /// with the list's next save.
+    pub fn forget_tab(&mut self, workspace: &str) {
+        self.moved.remove(workspace);
+        if self.tabs.remove(workspace).is_some() {
+            self.changes.push(Change::TabGone(workspace.to_owned()));
         }
     }
 

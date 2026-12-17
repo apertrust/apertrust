@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The app's confirmations (`docs/gui.md`, Dialogs and alerts; decision 41): the system's
-//! alerts, asked through the dialog host and answered on a later frame. Twelve so far:
+//! alerts, asked through the dialog host and answered on a later frame. Thirteen so far:
 //!
 //! - **Export's overwrite question** ([`Purpose::Overwrite`]): Export asks before it
 //!   replaces files, as darktable does, from the Export tool or Export Again.
@@ -38,6 +38,8 @@
 //!   (decision 106; `presets.rs`), and **why it was not written** ([`Purpose::PresetFailed`]).
 //! - **Delete a style** ([`Purpose::DeleteStyle`]): the Styles tool's Delete Style… asks
 //!   first (decision 106).
+//! - **Delete a workspace** ([`Purpose::DeleteWorkspace`]): Customise Workspace's Delete…
+//!   asks first (decision 96).
 //! - **Clear Metadata Fields** ([`Purpose::ClearMetadata`]): the Metadata tool's ⋯ asks
 //!   before it clears the fields of the photos described, with their count (decision 110).
 //! - **Open the Apertrust Guide?** ([`Purpose::Help`]): Help asks before it first opens
@@ -85,6 +87,8 @@ pub enum Purpose {
     PresetFailed,
     /// A style is to be deleted: yes removes its file.
     DeleteStyle,
+    /// A workspace of the person's own is to be deleted: yes removes its file.
+    DeleteWorkspace,
     /// The Metadata tool's fields are to be cleared: yes clears them.
     ClearMetadata,
     /// Help is to open the Apertrust Guide at an address not agreed to yet: yes opens it
@@ -346,6 +350,18 @@ pub fn delete_request(ctx: &egui::Context, name: &str) -> Request {
         .default_button(1)
 }
 
+/// "Delete the workspace "…"?", as Customise Workspace's Delete… asks it of the workspace
+/// `name`: Delete, destructive, and Cancel, the default.
+pub fn delete_workspace_request(ctx: &egui::Context, name: &str) -> Request {
+    let mut args = Args::new();
+    args.set("name", name);
+    let title = translator(ctx).text_with("alert-workspace-delete-title", Some(&args));
+    Request::new(title, tr(ctx, "alert-workspace-delete-message"))
+        .button(tr(ctx, "alert-preset-delete-button"), Role::Destructive)
+        .button(tr(ctx, "alert-cancel"), Role::Cancel)
+        .default_button(1)
+}
+
 /// "Clear the metadata fields of 12 photos?", or of the photo with one, with Clear, which
 /// destroys and has no key, and Cancel, the default (decision 110).
 pub fn clear_metadata_request(ctx: &egui::Context, count: usize) -> Request {
@@ -512,6 +528,8 @@ pub enum Then {
     UpdatePreset,
     /// Remove the style asked about.
     DeleteStyle,
+    /// Remove the workspace asked about.
+    DeleteWorkspace,
     /// Clear the Metadata tool's fields asked about.
     ClearMetadata,
     /// Open the Apertrust Guide's page asked about, and keep its address.
@@ -548,12 +566,14 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
         Purpose::Discard if confirmed => Then::Discard,
         Purpose::UpdatePreset if confirmed => Then::UpdatePreset,
         Purpose::DeleteStyle if confirmed => Then::DeleteStyle,
+        Purpose::DeleteWorkspace if confirmed => Then::DeleteWorkspace,
         Purpose::ClearMetadata if confirmed => Then::ClearMetadata,
         Purpose::Help if confirmed => Then::Help,
         Purpose::Samples if confirmed => Then::Samples,
         Purpose::Discard
         | Purpose::UpdatePreset
         | Purpose::DeleteStyle
+        | Purpose::DeleteWorkspace
         | Purpose::ClearMetadata
         | Purpose::Help
         | Purpose::Samples => Then::Nothing,

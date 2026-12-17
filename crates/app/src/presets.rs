@@ -619,13 +619,15 @@ pub fn free_name(title: &str, first: usize, taken: &[String], words: &Translator
 }
 
 /// What an Update or Delete Style… alert asks about, until it is answered: a tool's preset,
-/// or a style, the styles being the presets of edits (decision 106).
+/// or a style, the styles being the presets of edits (decision 106), or a workspace.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Confirming {
     /// `tool`'s preset `name`.
     Preset { tool: &'static str, name: String },
     /// The person's style in `file`.
     Style { file: String },
+    /// The person's workspace `id`, which Customise Workspace's Delete… asked about.
+    Workspace { id: String },
 }
 
 /// What the name dialog asked of the app as it closed with its button.

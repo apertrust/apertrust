@@ -22,7 +22,9 @@
 //! app's tree rows. It is [`WIDTH`] wide and as tall as Settings' window, its lists taking
 //! the room and scrolling past it.
 //!
-//! - **The left column** chooses the workspace to arrange, lists its tabs, each with its
+//! - **The left column** chooses the workspace to arrange, with a ⋯ beside it for New,
+//!   Duplicate, Rename and Delete (the name asked for in the choice's place, Return
+//!   accepting and Escape cancelling; Delete asks in an alert), lists its tabs, each with its
 //!   icon and the number of its tools, and the Hidden tab after them with the tools in no
 //!   tab, and ends in Add Tab, drawn disabled at the most tabs a workspace shows.
 //! - **The right column** is the tab chosen: its name, and its tools, a row each with a pin
@@ -34,22 +36,27 @@
 //! - **The footer** has Restore Defaults at its start and Cancel and Done at its end.
 //!
 //! Every edit changes a [`Draft`] and nothing else: Done sends it as [`Output::Workspace`],
-//! and Cancel, Escape and closing the window drop it.
+//! and Cancel, Escape and closing the window drop it. The ⋯'s items are the one exception:
+//! they act on the workspaces' files at once, sent as [`Output::WorkspaceOp`] and
+//! [`Output::DeleteWorkspace`], apart from the draft.
 
 use apertrust_ui::components::settings::Segmented;
 use apertrust_ui::components::settings::{Combo, Text};
 use apertrust_ui::components::{BrowserPosition, Button, IconButton, ToolsPanelPosition, reorder};
-use apertrust_ui::{Icon, Theme, Tip, theme, tr, translator};
+use apertrust_ui::i18n::Args;
+use apertrust_ui::popup::{self, Answer, Entry, Item};
+use apertrust_ui::{Icon, Theme, Tip, Translator, theme, tr, translator};
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{self, Ui, vec2};
 
-use crate::customise_workspace::{Chosen, Draft};
-use crate::dialog_host::{Asks, Dialog, Form, Keys, Look, Output};
+use crate::customise_workspace::{Chosen, Draft, Naming};
+use crate::dialog_host::{Asks, Dialog, Form, Handed, Keys, Look, Output};
+use crate::presets::refusal;
 use crate::settings_dialog::{group_title, hairline, height};
 use crate::shell::tab_name;
 use crate::tool_panel::tool_title;
 use crate::tree_row::{TreeRow, count};
-use crate::workspaces::{EXPORT, Move, Tab, Title, tab_message};
+use crate::workspaces::{EXPORT, Listed, Move, Tab, Title, free_name, tab_message};
 
 /// The window's width, in points, fixed.
 const WIDTH: f32 = 700.0;
@@ -69,7 +76,36 @@ pub struct CustomiseWorkspace {
     /// The Tools panel's position, and the Browser's, where `--conf` sets it for this run:
     /// their rows show it, drawn disabled, saying why.
     given: (Option<ToolsPanelPosition>, Option<BrowserPosition>),
+    /// The name being asked for in the Workspace choice's place, after one of the ⋯'s items.
+    naming: Option<Active>,
+    /// What the ⋯'s items asked of the app, handed over as the frame ends.
+    asked: Vec<Output>,
 }
+
+/// A name being typed for a workspace to make, copy or rename.
+#[derive(Debug)]
+struct Active {
+    naming: Naming,
+    text: String,
+    /// Whether the field has been given the focus.
+    focused: bool,
+}
+
+/// The ids of the ⋯'s items, which its popup answers with.
+mod item {
+    pub const NEW: &str = "new";
+    pub const DUPLICATE: &str = "duplicate";
+    pub const RENAME: &str = "rename";
+    pub const DELETE: &str = "delete";
+    pub const IMPORT: &str = "import";
+    pub const EXPORT: &str = "export";
+}
+
+/// The messages that say why a name cannot be taken: empty, and another workspace's.
+const REFUSED: (&str, &str) = (
+    "customise-workspace-name-empty",
+    "customise-workspace-name-taken",
+);
 
 /// What a frame of the window asks, applied to the draft once it is drawn.
 #[derive(Debug)]
@@ -86,6 +122,12 @@ enum Edit {
     ToolsPanel(ToolsPanelPosition),
     Browser(BrowserPosition),
     Restore,
+    /// The ⋯'s item, by its id ([`item`]).
+    Menu(String),
+    /// Return in the name field.
+    Accept,
+    /// Escape while a name is asked for.
+    CancelName,
 }
 
 /// How the person ended the frame.
@@ -104,6 +146,8 @@ impl CustomiseWorkspace {
             named: None,
             adding: None,
             given: (None, None),
+            naming: None,
+            asked: Vec::new(),
         }
     }
 
@@ -173,6 +217,9 @@ impl CustomiseWorkspace {
             Edit::Browser(place) => {
                 self.draft.set_browser(place);
             }
+            Edit::Menu(id) => self.menu_chosen(&id, ctx),
+            Edit::Accept => self.accept(ctx),
+            Edit::CancelName => self.naming = None,
             Edit::Restore => {
                 self.draft.restore_defaults();
                 // The tab chosen may be another, or named as it was: the Name field reads
@@ -180,6 +227,94 @@ impl CustomiseWorkspace {
                 self.named = None;
             }
         }
+    }
+
+    /// The name of the workspace being arranged, as the Workspace choice shows it.
+    fn current_name(&self, words: &Translator) -> String {
+        let listed = self.draft.listed().iter();
+        let found = listed.clone().find(|w| w.id == self.draft.workspace().id);
+        found
+            .map(|listed| workspace_name(words, listed))
+            .unwrap_or_default()
+    }
+
+    /// The names a workspace cannot be given: every one's, but the workspace being renamed's
+    /// own.
+    fn taken(&self, words: &Translator, naming: Naming) -> Vec<String> {
+        let id = self.draft.workspace().id.as_str();
+        let listed = self.draft.listed().iter();
+        let others = listed.filter(|w| naming != Naming::Rename || w.id != id);
+        others.map(|listed| workspace_name(words, listed)).collect()
+    }
+
+    /// Takes in the ⋯'s item `id`: a name asked for, offered as free as it can be, or the
+    /// deletion asked of the app, which asks first.
+    fn menu_chosen(&mut self, id: &str, ctx: &egui::Context) {
+        let words = translator(ctx);
+        let current = self.current_name(&words);
+        let (naming, taken) = match id {
+            item::NEW => (Naming::New, self.taken(&words, Naming::New)),
+            item::DUPLICATE => (Naming::Duplicate, self.taken(&words, Naming::Duplicate)),
+            item::RENAME if self.draft.can_change() => {
+                (Naming::Rename, self.taken(&words, Naming::Rename))
+            }
+            item::DELETE if self.draft.can_change() => {
+                self.asked.push(Output::DeleteWorkspace {
+                    id: self.draft.workspace().id.clone(),
+                    name: current,
+                });
+                return;
+            }
+            _ => return,
+        };
+        let mut args = Args::new();
+        args.set("name", current.clone());
+        let text = match naming {
+            Naming::New => free_name(&words.text("customise-workspace-name-new"), &taken),
+            Naming::Duplicate => {
+                let copy = words.text_with("customise-workspace-name-copy", Some(&args));
+                free_name(&copy, &taken)
+            }
+            Naming::Rename => current,
+        };
+        self.naming = Some(Active {
+            naming,
+            text,
+            focused: false,
+        });
+    }
+
+    /// Return in the name field: the workspace made, copied or renamed, shown in the window
+    /// and asked of the app at once; where the name is refused the field stays, where a
+    /// rename keeps the name, nothing is done.
+    fn accept(&mut self, ctx: &egui::Context) {
+        let Some(mut active) = self.naming.take() else {
+            return;
+        };
+        let words = translator(ctx);
+        let taken = self.taken(&words, active.naming);
+        let name = active.text.trim().to_owned();
+        if refusal(&name, &taken, REFUSED, &Args::new(), &words).is_some() {
+            active.focused = false;
+            self.naming = Some(active);
+            return;
+        }
+        if active.naming == Naming::Rename && name == self.current_name(&words) {
+            return;
+        }
+        let op = self.draft.op(
+            active.naming,
+            &name,
+            &tr(ctx, "customise-workspace-new-tab"),
+        );
+        self.draft.operate(&op);
+        self.asked.push(Output::WorkspaceOp(op));
+    }
+
+    /// Takes in what the app did, as the person confirmed it: a workspace deleted.
+    fn done(&mut self, op: &crate::workspaces::Op) {
+        self.draft.operate(op);
+        self.naming = None;
     }
 
     /// Makes the Name field show the tab chosen, as it stands, where another is chosen.
@@ -231,6 +366,21 @@ impl Dialog for CustomiseWorkspace {
         Keys::ALL
     }
 
+    fn hand(&mut self, handed: Handed) -> bool {
+        match handed {
+            Handed::Workspace(op) => {
+                self.done(&op);
+                true
+            }
+            Handed::Library(_)
+            | Handed::Folder(_)
+            | Handed::Storage(_)
+            | Handed::Hardware { .. }
+            | Handed::Settings(_)
+            | Handed::PresetNotSaved(_) => false,
+        }
+    }
+
     fn show(&mut self, ui: &mut Ui) -> Asks {
         let t = theme(ui.ctx());
         self.sync_name(ui.ctx());
@@ -272,12 +422,16 @@ impl Dialog for CustomiseWorkspace {
         for edit in edits {
             self.take(edit, &ctx);
         }
-        let output = (ended == Some(Ended::Done))
+        let written = (ended == Some(Ended::Done))
             .then(|| self.draft.written())
             .flatten()
             .map(Output::Workspace);
+        // What the ⋯ asked first, so a rename reaches the app before the arrangement of the
+        // workspace under its new id.
+        let mut outputs = std::mem::take(&mut self.asked);
+        outputs.extend(written);
         Asks {
-            outputs: output.into_iter().collect(),
+            outputs,
             close: ended.is_some(),
             ..Asks::default()
         }
@@ -286,40 +440,14 @@ impl Dialog for CustomiseWorkspace {
 
 impl CustomiseWorkspace {
     /// The left column: the workspace, its tabs, Hidden and Add Tab.
-    fn left(&self, ui: &mut Ui, t: &Theme, edits: &mut Vec<Edit>) {
+    fn left(&mut self, ui: &mut Ui, t: &Theme, edits: &mut Vec<Edit>) {
         let ctx = ui.ctx().clone();
         let words = translator(&ctx);
         let width = ui.available_width();
         group_title(ui, t, &words.text("customise-workspace-workspace"), width);
-        let names: Vec<String> = self
-            .draft
-            .listed()
-            .iter()
-            .map(|listed| {
-                // As the message takes it as a variable, which the pseudo-locale lengthens.
-                let name = match listed.name() {
-                    Title::Message(id) => words.text_plain(&id),
-                    Title::Own(name) => name,
-                };
-                match listed.builtin {
-                    true => {
-                        let mut args = apertrust_ui::i18n::Args::new();
-                        args.set("name", name);
-                        words.text_with("customise-workspace-built-in", Some(&args))
-                    }
-                    false => name,
-                }
-            })
-            .collect();
-        let options: Vec<&str> = names.iter().map(String::as_str).collect();
-        let at = self
-            .draft
-            .listed()
-            .iter()
-            .position(|listed| listed.id == self.draft.workspace().id);
-        let label = words.text("customise-workspace-workspace");
-        if let Some(chosen) = Combo::new(&label, &options, at).show(ui) {
-            edits.push(Edit::Workspace(chosen));
+        match self.naming.is_some() {
+            true => self.naming_row(ui, t, &words, edits),
+            false => self.workspace_row(ui, t, &words, edits),
         }
         group_title(ui, t, &words.text("customise-workspace-tabs"), width);
         // Add Tab and the panels' rows stay at the bottom: the list takes the room above
@@ -347,6 +475,159 @@ impl CustomiseWorkspace {
             edits.push(Edit::AddTab);
         }
         self.panel_rows(ui, t, edits);
+    }
+
+    /// The Workspace choice, listing every workspace, with the ⋯ after it.
+    fn workspace_row(&self, ui: &mut Ui, t: &Theme, words: &Translator, edits: &mut Vec<Edit>) {
+        let names: Vec<String> = (self.draft.listed().iter())
+            .map(|listed| {
+                let name = workspace_name(words, listed);
+                match listed.builtin {
+                    true => {
+                        let mut args = Args::new();
+                        args.set("name", name);
+                        words.text_with("customise-workspace-built-in", Some(&args))
+                    }
+                    false => name,
+                }
+            })
+            .collect();
+        let options: Vec<&str> = names.iter().map(String::as_str).collect();
+        let at =
+            (self.draft.listed().iter()).position(|listed| listed.id == self.draft.workspace().id);
+        let label = words.text("customise-workspace-workspace");
+        let name = words.text("customise-workspace-options");
+        let side = IconButton::new(Icon::Options, &name).side(ui);
+        let room = ui.available_width() - side - t.spacing.s;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = t.spacing.s;
+            let size = vec2(room, t.sizes.setting_control);
+            let chosen = ui
+                .allocate_ui(size, |ui| Combo::new(&label, &options, at).show(ui))
+                .inner;
+            if let Some(chosen) = chosen {
+                edits.push(Edit::Workspace(chosen));
+            }
+            if let Some(item) = self.options(ui, words) {
+                edits.push(Edit::Menu(item));
+            }
+        });
+    }
+
+    /// The ⋯, no plate at rest, and its menu: New, Duplicate, Rename and Delete, a line,
+    /// then Import and Export, drawn disabled until they are built (decision 96). Rename
+    /// and Delete are disabled for a built-in workspace, saying why. Returns the item
+    /// chosen, by its id.
+    fn options(&self, ui: &mut Ui, words: &Translator) -> Option<String> {
+        let name = words.text("customise-workspace-options");
+        let tip = words.text("customise-workspace-options-tip");
+        let response = IconButton::new(Icon::Options, &name).tip(&tip).show(ui);
+        let menu = popup::button_menu(response.id);
+        let ctx = ui.ctx().clone();
+        if response.clicked() {
+            if popup::is_open(&ctx, menu) {
+                popup::close(&ctx, menu);
+            } else {
+                let why = self.why_unchanged(words);
+                let entry = |id: &str, message: &str, enabled: bool, tip: Option<&String>| {
+                    let item = Item::new(id, words.text(message)).enabled(enabled);
+                    Entry::Item(match tip {
+                        Some(tip) if !enabled => item.tip(tip.as_str()),
+                        _ => item,
+                    })
+                };
+                let can = self.draft.can_change();
+                let (rename, delete) = (why.as_ref().map(|w| &w.0), why.as_ref().map(|w| &w.1));
+                let entries = vec![
+                    entry(item::NEW, "customise-workspace-new", true, None),
+                    entry(item::DUPLICATE, "customise-workspace-duplicate", true, None),
+                    entry(item::RENAME, "customise-workspace-rename", can, rename),
+                    entry(item::DELETE, "customise-workspace-delete", can, delete),
+                    Entry::Separator,
+                    entry(item::IMPORT, "customise-workspace-import", false, None),
+                    entry(item::EXPORT, "customise-workspace-export", false, None),
+                ];
+                let request = popup::Request::pull_down(response.rect, name, entries);
+                popup::open(&ctx, menu, request.opened_by(response.id));
+            }
+        }
+        if popup::is_open(&ctx, menu) {
+            popup::show(&ctx);
+        }
+        match popup::answer(&ctx, menu) {
+            Some(Answer::Chosen(item)) => Some(item),
+            _ => None,
+        }
+    }
+
+    /// Why Rename and Delete cannot run on the workspace being arranged, in that order,
+    /// where they cannot: a built-in one keeps its name and stays, a newer build's file is
+    /// left as it is.
+    fn why_unchanged(&self, words: &Translator) -> Option<(String, String)> {
+        if self.draft.can_change() {
+            return None;
+        }
+        let newer = self.draft.workspace().newer && !self.draft.workspace().builtin;
+        Some(match newer {
+            true => {
+                let why = words.text("customise-workspace-newer");
+                (why.clone(), why)
+            }
+            false => (
+                words.text("customise-workspace-rename-built-in"),
+                words.text("customise-workspace-delete-built-in"),
+            ),
+        })
+    }
+
+    /// The name asked for, in the Workspace choice's place: its field, given the focus,
+    /// and why a name typed is refused. Return accepts it and Escape cancels, which
+    /// the window's own Escape never sees.
+    fn naming_row(&mut self, ui: &mut Ui, t: &Theme, words: &Translator, edits: &mut Vec<Edit>) {
+        let Some(naming) = self.naming.as_ref().map(|active| active.naming) else {
+            return;
+        };
+        let taken = self.taken(words, naming);
+        let Some(active) = self.naming.as_mut() else {
+            return;
+        };
+        let refused = refusal(&active.text, &taken, REFUSED, &Args::new(), words);
+        let label = words.text("customise-workspace-name");
+        // As the tab's Name row: its label at the start and Settings' field across the
+        // rest, in the error colour while the name is refused.
+        let (field, typed) = ui
+            .horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = t.spacing.m;
+                ui.spacing_mut().interact_size.y = t.sizes.setting_row;
+                ui.label(
+                    egui::RichText::new(&label)
+                        .size(t.text.body)
+                        .color(t.colors.text),
+                );
+                Text::new("customise workspace naming", &label, &active.text)
+                    .problem(refused.is_some() && !active.text.is_empty())
+                    .show_with_response(ui)
+            })
+            .inner;
+        if !active.focused {
+            field.request_focus();
+            active.focused = true;
+        }
+        if let Some(typed) = typed {
+            active.text = typed;
+        }
+        if let Some(why) = refused {
+            let why = egui::RichText::new(why)
+                .size(t.text.small)
+                .color(t.colors.error);
+            ui.add(egui::Label::new(why).selectable(false));
+        }
+        if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            edits.push(Edit::Accept);
+        }
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            edits.push(Edit::CancelName);
+        }
     }
 
     /// The two rows at the foot of the left column, where the workspace puts the Tools
@@ -832,6 +1113,16 @@ fn label_size(ui: &Ui, t: &Theme, label: &str) -> f32 {
     let color = egui::Color32::PLACEHOLDER;
     let galley = ui.painter().layout_no_wrap(label.to_owned(), font, color);
     galley.size().x
+}
+
+/// The name of `listed`, as the Workspace choice shows it, a built-in one's message in the
+/// interface's language, taken as a message does as a variable, which the pseudo-locale
+/// lengthens.
+fn workspace_name(words: &Translator, listed: &Listed) -> String {
+    match listed.name() {
+        Title::Message(id) => words.text_plain(&id),
+        Title::Own(name) => name,
+    }
 }
 
 #[cfg(test)]
