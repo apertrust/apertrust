@@ -20,7 +20,7 @@
 //! the design system's own parts as the Settings dialog is: its group titles, combos, text
 //! field, footer hairline, and the Button and IconButton; the tab and tool lists are the
 //! app's tree rows. It is [`WIDTH`] wide and as tall as Settings' window, its lists taking
-//! the room and scrolling past it.
+//! the room and scrolling past it, each with its Add button right after its visible end.
 //!
 //! - **The left column** chooses the workspace to arrange, with a ⋯ beside it for New,
 //!   Duplicate, Rename, Delete, Import and Export (the name asked for in the choice's place,
@@ -28,12 +28,12 @@
 //!   the app for the system's file dialogs), and, after an import that left tools out, a
 //!   warning button naming them, lists its tabs, each with its
 //!   icon and the number of its tools, and the Hidden tab after them with the tools in no
-//!   tab, and ends in Add Tab, drawn disabled at the most tabs a workspace shows, then the
-//!   Tools panel's and the Browser's rows: a label at the start and a switch of icons at
-//!   the end, each item [`SWITCH_ITEM`] big.
+//!   tab, then Add Tab right under that last row, drawn disabled at the most tabs a
+//!   workspace shows, and, at the column's foot, the Tools panel's and the Browser's rows: a
+//!   label at the start and a switch of icons at the end, each item [`SWITCH_ITEM`] big.
 //! - **The right column** is the tab chosen: its name and, at the row's end, its icon, a picker of the 40 of
 //!   [`TAB_ICONS`] opening a grid under it, and its tools, a row each with a pin
-//!   and a remove button, then Add Tool's choice and button. A tool in another tab too says
+//!   and a remove button, then, right under the last of them, Add Tool's choice and button. A tool in another tab too says
 //!   where. Hidden shows the tools in no tab, each with a button that shows it in the tab
 //!   it would go to.
 //! - A tab or a tool is moved by its grip, dragged up or down inside its list, or Alt+↑ and
@@ -544,14 +544,16 @@ impl CustomiseWorkspace {
             false => self.workspace_row(ui, t, &words, edits),
         }
         group_title(ui, t, &words.text("customise-workspace-tabs"), width);
-        // Add Tab and the panels' rows stay at the bottom: the list takes the room above
-        // them.
-        let rows = t.sizes.setting_control + 2.0 * panel_row_height(t) + 3.0 * t.spacing.s;
-        let list = ui.available_height() - rows;
+        // Add Tab follows the list's last row, the Hidden tab's, and the panels' rows stay at
+        // the column's bottom: the list takes the room above them, and shrinks to its rows
+        // where they are fewer.
+        let add_row = t.spacing.s + t.sizes.setting_control;
+        let panels = 2.0 * (t.spacing.s + panel_row_height(t));
+        let list = ui.available_height() - add_row - panels;
         egui::ScrollArea::vertical()
             .id_salt("customise workspace tabs")
             .max_height(list)
-            .auto_shrink([false, false])
+            .auto_shrink([false, true])
             .show(ui, |ui| self.tab_rows(ui, t, edits));
         ui.add_space(t.spacing.s);
         let tip = words.text("customise-workspace-most-tabs");
@@ -568,6 +570,7 @@ impl CustomiseWorkspace {
         if add.show(ui).clicked() {
             edits.push(Edit::AddTab);
         }
+        ui.add_space((ui.available_height() - panels).max(0.0));
         self.panel_rows(ui, t, edits);
     }
 
@@ -887,12 +890,13 @@ impl CustomiseWorkspace {
             Some(tab) => {
                 self.name_and_icon(ui, t, tab, edits);
                 group_title(ui, t, &words.text("customise-workspace-tools"), width);
-                // Add Tool stays at the bottom: the list takes the room above it.
+                // Add Tool follows the last tool's row: the list takes the room above it,
+                // and shrinks to its rows where they are fewer.
                 let list = ui.available_height() - t.sizes.setting_control - t.spacing.s;
                 egui::ScrollArea::vertical()
                     .id_salt("customise workspace tools")
                     .max_height(list)
-                    .auto_shrink([false, false])
+                    .auto_shrink([false, true])
                     .show(ui, |ui| self.tool_rows(ui, t, tab, edits));
                 ui.add_space(t.spacing.s);
                 self.add_tool(ui, t, edits);

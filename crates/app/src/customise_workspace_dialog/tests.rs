@@ -408,6 +408,76 @@ fn add_tab_is_disabled_at_twelve_tabs() {
     assert_eq!(harness.state().content.draft().tabs().len(), 12);
 }
 
+/// Where Add Tab and Add Tool stand: Add Tab right under the Hidden tab's row, the panels'
+/// rows still at the foot of the column, and Add Tool right under the tab's last tool row.
+#[test]
+fn the_add_buttons_follow_their_lists() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    let rect = |harness: &Harness<'static, Bench>, role, name: &str| {
+        harness.get_by_role_and_label(role, name).rect()
+    };
+    let gap = Theme::builtin(Builtin::Dark).spacing.s;
+    let hidden = rect(&harness, Role::ListItem, "Hidden");
+    let add_tab = rect(&harness, Role::Button, "+ Add Tab");
+    assert_eq!(add_tab.top() - hidden.bottom(), gap, "right under Hidden");
+    let panels = rect(&harness, Role::RadioGroup, "Tools panel");
+    assert!(
+        panels.top() - add_tab.bottom() > 100.0,
+        "the panels stay at the foot"
+    );
+    click(&mut harness, Role::ListItem, "Geometry");
+    let last = |harness: &Harness<'static, Bench>| {
+        let removes = harness.get_all_by_label("Remove from this tab");
+        removes.last().expect("a tool").rect().bottom()
+    };
+    let add_tool = rect(&harness, Role::Button, "Add Tool");
+    assert!(
+        add_tool.top() - last(&harness) < 2.0 * gap,
+        "right under the last tool"
+    );
+    let at = add_tool.top();
+    // A list too long for the column scrolls, and the button follows its visible end: it
+    // stands lower with each tool, then no lower than the column's foot.
+    let mut tops = vec![at];
+    for _ in 0..24 {
+        button(&mut harness, "Add Tool");
+        tops.push(rect(&harness, Role::Button, "Add Tool").top());
+    }
+    assert!(tops[1] > tops[0], "lower with a tool");
+    let foot = *tops.last().expect("tops");
+    assert_eq!(foot, tops[tops.len() - 2], "stops at the column's foot");
+    let footer = rect(&harness, Role::Button, "Restore Defaults").top();
+    assert!(foot + 24.0 < footer, "above the footer");
+    // The columns end together, so the window's height stays what Settings' is.
+    let browser = rect(&harness, Role::RadioGroup, "Browser").bottom();
+    let add_tool = rect(&harness, Role::Button, "Add Tool").bottom();
+    assert!((browser - add_tool).abs() < 0.5, "{browser} {add_tool}");
+    // Add Tab stays right under the Hidden row with twelve tabs, the panels below it.
+    for _ in 7..12 {
+        button(&mut harness, "+ Add Tab");
+    }
+    let hidden = rect(&harness, Role::ListItem, "Hidden");
+    let add_tab = rect(&harness, Role::Button, "+ Add Tab");
+    assert_eq!(add_tab.top() - hidden.bottom(), gap, "right under Hidden");
+    assert!(add_tab.bottom() < rect(&harness, Role::RadioGroup, "Tools panel").top());
+}
+
+/// A tab with more tools than the column holds, in the dark theme: its list scrolls and
+/// Add Tool stands right after the list's visible end.
+#[test]
+fn a_long_list_is_photographed() {
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, egui::accesskit::Role::ListItem, "Geometry");
+    for _ in 0..24 {
+        button(&mut harness, "Add Tool");
+    }
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+    harness.fit_contents();
+    harness.snapshot("customise-workspace-long-list");
+}
+
 /// The tools of the tab chosen, pinned then the rest.
 fn tools(harness: &Harness<'static, Bench>) -> Vec<&'static str> {
     let draft = harness.state().content.draft();
