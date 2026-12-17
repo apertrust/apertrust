@@ -303,6 +303,47 @@ fn a_tab_s_tools_are_pinned_removed_and_added() {
     assert_eq!(tab(&harness).tools().count(), before);
 }
 
+/// Add Tool puts the tool the choice shows at the end of the tab's scrolling list, after
+/// every tool there, whatever its place in the pipeline, and its row stands last.
+#[test]
+fn add_tool_puts_the_tool_at_the_end_of_the_list() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, Role::ListItem, "Photos");
+    for _ in 0..3 {
+        let draft = harness.state().content.draft();
+        let Chosen::Tab(at) = draft.chosen() else {
+            panic!("a tab");
+        };
+        let (tool, _) = draft.workspace().addable(at, None).expect("addable")[0];
+        let before = tools(&harness);
+        button(&mut harness, "Add Tool");
+        let after = tools(&harness);
+        assert_eq!(after.last(), Some(&tool), "{after:?}");
+        assert_eq!(
+            after[..before.len()],
+            before[..],
+            "the others stay in place"
+        );
+    }
+    // After Export, which the Photos tab holds, and its row is the last.
+    let after = tools(&harness);
+    let at = |id: &str| after.iter().position(|tool| *tool == id).expect("a tool");
+    assert!(at(EXPORT) < after.len() - 3, "{after:?}");
+    let words = translator(&harness.ctx);
+    let last = tool_title(&words, after.last().expect("a tool"));
+    let rows: Vec<f32> = harness
+        .get_all_by_role(Role::ListItem)
+        .filter(|node| node.rect().left() > LEFT + 40.0)
+        .map(|node| node.rect().top())
+        .collect();
+    let row = harness
+        .get_all_by_role_and_label(Role::ListItem, &last)
+        .last();
+    let top = row.expect("the last row").rect().top();
+    assert_eq!(top, rows.iter().copied().fold(f32::MIN, f32::max));
+}
+
 /// Export stays in every workspace: its remove button is drawn disabled.
 #[test]
 fn export_cannot_be_removed() {

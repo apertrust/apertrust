@@ -777,9 +777,9 @@ pub enum Move {
         from: Option<String>,
         to: String,
     },
-    /// Into the end of the tab's scrolling list, or where [`landing`] puts it, taken from no
-    /// other tab and out of `hidden`: a tool in two tabs; nothing where the tab holds it
-    /// already.
+    /// Into the end of the tab's scrolling list, after every tool there, Export included,
+    /// taken from no other tab and out of `hidden`: a tool in two tabs; nothing where the
+    /// tab holds it already.
     Add { tool: &'static str, tab: String },
     /// Out of the tab `tab` alone, into `hidden` where no other tab shown holds it; never
     /// Export.
@@ -1107,9 +1107,7 @@ impl Layout {
                     return false;
                 }
                 self.hidden.retain(|id| id != tool);
-                let list = self.list(false, tab);
-                let at = landing(list, tool, known);
-                list.insert(at, (*tool).to_owned());
+                self.list(false, tab).push((*tool).to_owned());
                 true
             }
             Move::Remove { tool, tab } => {

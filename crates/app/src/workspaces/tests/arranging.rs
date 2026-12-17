@@ -64,6 +64,45 @@ fn a_hidden_tool_added_leaves_the_hidden_tab() {
     assert!(shown_tab(&workspace, "adjust").holds("grain"));
 }
 
+/// A tool added goes to the end of the tab's scrolling list, whatever its place in the
+/// pipeline and after Export too, as the editor's Add Tool shows it; a tool moved onto a tab
+/// from another keeps its place as a drop on the tab's icon puts it, before Export.
+#[test]
+fn a_tool_added_goes_to_the_end_of_the_list() {
+    let mut workspace = complete_workspace();
+    // Hidden, then added at the end of Adjust's list, though it comes late in the pipeline
+    // and Adjust holds tools after it; and added to Photos, after Export.
+    moved(&mut workspace, Move::Hide { tool: "demosaic" });
+    for tab in ["adjust", "photos"] {
+        let add = Move::Add {
+            tool: "demosaic",
+            tab: tab.to_owned(),
+        };
+        moved(&mut workspace, add);
+        let order = &shown_tab(&workspace, tab).order;
+        assert_eq!(order.last(), Some(&"demosaic"), "{tab}: {order:?}");
+    }
+    let photos = &shown_tab(&workspace, "photos").order;
+    let at = |id: &str| {
+        photos
+            .iter()
+            .position(|tool| *tool == id)
+            .expect("in Photos")
+    };
+    assert!(at(EXPORT) < at("demosaic"), "after Export: {photos:?}");
+    // The same tool moved onto Photos lands before Export.
+    let mut workspace = complete_workspace();
+    moved(&mut workspace, to_tab("grain", "effects", "photos"));
+    let photos = &shown_tab(&workspace, "photos").order;
+    let at = |id: &str| {
+        photos
+            .iter()
+            .position(|tool| *tool == id)
+            .expect("in Photos")
+    };
+    assert!(at("grain") < at(EXPORT), "{photos:?}");
+}
+
 /// A tool a tab holds already, or a tab not shown, adds nothing.
 #[test]
 fn adding_what_is_held_or_to_no_tab_moves_nothing() {
