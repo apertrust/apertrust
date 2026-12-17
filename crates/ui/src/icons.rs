@@ -208,7 +208,7 @@ pub enum Icon {
     /// A swatch book: the mark of each style applied to the active photo, in the Styles
     /// tool.
     SwatchBook,
-    /// The Tools panel's tabs (decision 38): the Default workspace's Photos, Adjust, Detail,
+    /// The Tools panel's tabs (decision 38): the Complete workspace's Photos, Adjust, Detail,
     /// Geometry, Effects, Raw and History; darktable's four module groups, base, color,
     /// correct and effect, in darktable's shapes and one colour, for a workspace's tabs to
     /// name; and Apertrust's own. `Adjust` is the Settings dialog's Editing page.

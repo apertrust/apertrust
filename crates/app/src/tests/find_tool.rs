@@ -762,15 +762,15 @@ fn the_tools_panel_s_options_open_find_tool() {
 
 /// Find Tool…'s field in the tab bar's place, empty, with tools found, and with
 /// nothing matching, in the dark and light themes, at the Tools panel's 320 points: the
-/// Default workspace, and Essentials for a hidden tool found (decision 96).
+/// Complete workspace, and Essentials for a hidden tool found (decision 96).
 #[test]
 fn find_tool_s_field_and_the_tools_found() {
     let mut results = egui_kittest::SnapshotResults::new();
     let cases = [
-        ("empty", "", workspaces::DEFAULT),
-        ("found", "colour", workspaces::DEFAULT),
+        ("empty", "", workspaces::COMPLETE),
+        ("found", "colour", workspaces::COMPLETE),
         ("hidden", "output", workspaces::ESSENTIALS),
-        ("none", "xyz", workspaces::DEFAULT),
+        ("none", "xyz", workspaces::COMPLETE),
     ];
     for (which, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
         for (what, typed, workspace) in cases {

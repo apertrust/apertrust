@@ -356,7 +356,7 @@ fn a_new_workspace_is_listed_written_and_can_be_chosen() {
     let ids: Vec<_> = (state.shell.workspace.workspaces.listed().iter())
         .map(|listed| listed.id.as_str())
         .collect();
-    assert_eq!(ids, ["default", "essentials", "new-workspace"]);
+    assert_eq!(ids, ["complete", "essentials", "new-workspace"]);
     let items = state.shell.workspace_items(&harness.ctx);
     let words: Vec<_> = items.iter().map(|item| item.words.as_str()).collect();
     assert!(words.contains(&"New workspace"), "{words:?}");
@@ -449,7 +449,7 @@ fn renaming_the_workspace_shown_follows_it() {
     let ids: Vec<_> = (state.shell.workspace.workspaces.listed().iter())
         .map(|listed| listed.id.as_str())
         .collect();
-    assert_eq!(ids, ["default", "essentials", "vows"]);
+    assert_eq!(ids, ["complete", "essentials", "vows"]);
     // A move after the rename is written to the new file, never to one of the old id.
     let hide = Move::Add {
         tool: "grain",
@@ -529,7 +529,7 @@ fn delete_asks_first_and_shows_the_first_built_in_after() {
     written(&mut harness);
     assert_eq!(folder.files(), ["new-workspace.toml"]);
     assert_eq!(harness.state().shell.workspace.shown.id, "new-workspace");
-    // Yes: the workspace goes, and Default is shown.
+    // Yes: the workspace goes, and Complete is shown.
     window
         .get_by_role_and_label(Role::Button, "Workspace options")
         .click();
@@ -544,19 +544,19 @@ fn delete_asks_first_and_shows_the_first_built_in_after() {
     written(&mut harness);
     assert_eq!(folder.files(), Vec::<String>::new());
     let state = harness.state();
-    assert_eq!(state.shell.workspace.shown.id, "default");
-    assert_eq!(state.shell.workspace.kept, "default");
+    assert_eq!(state.shell.workspace.shown.id, "complete");
+    assert_eq!(state.shell.workspace.kept, "complete");
     assert_eq!(state.shell.recents.tab("new-workspace"), None);
     let ids: Vec<_> = (state.shell.workspace.workspaces.listed().iter())
         .map(|listed| listed.id.as_str())
         .collect();
-    assert_eq!(ids, ["default", "essentials"]);
+    assert_eq!(ids, ["complete", "essentials"]);
     // The window shows the first built-in workspace too.
     let mut window = host.draw(OperatingSystem::Nix);
     window.run();
     let choice = window.get_by_role_and_label(Role::ComboBox, "Workspace");
     assert_eq!(
         choice.accesskit_node().value().as_deref(),
-        Some("Default (built in)")
+        Some("Complete (built in)")
     );
 }

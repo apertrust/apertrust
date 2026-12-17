@@ -101,7 +101,7 @@ impl Shell {
                 self.recents.save();
             }
             Intent::Close => self.ask(Ask::Close),
-            // The tool's tab, the Photos tab in the Default workspace: chosen, opened, and
+            // The tool's tab, the Photos tab in the Complete workspace: chosen, opened, and
             // scrolled to.
             Intent::Import => self.open_import(),
             Intent::Export => self.reveal(export::ID, ctx),

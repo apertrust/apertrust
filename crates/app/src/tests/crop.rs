@@ -164,7 +164,7 @@ fn choose_aspect(harness: &mut Harness<'static, Bench>, option: &str) {
     harness.run();
 }
 
-/// The tool is first in the Default workspace's Geometry tab, after Scopes, which every
+/// The tool is first in the Complete workspace's Geometry tab, after Scopes, which every
 /// tab pins, its page drawn there.
 #[test]
 fn crop_is_first_in_the_geometry_tab() {

@@ -129,7 +129,7 @@ impl Customising {
         self
     }
 
-    /// Done's tooltip: "Saves this Toolbar for the Default workspace". Where `newer`, a
+    /// Done's tooltip: "Saves this Toolbar for the Complete workspace". Where `newer`, a
     /// newer Apertrust wrote the workspace's file, and the save state's warning stands
     /// before Done.
     pub fn done(mut self, tip: impl Into<String>, newer: bool) -> Self {

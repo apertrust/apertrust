@@ -486,7 +486,7 @@ fn let_go_of_input(ui: &egui::Ui, area: egui::Rect) {
 }
 
 /// Whether `tab` holds History alone, which draws its header at the tab's top
-/// ([`history::tab`]), as the Default workspace's History tab does.
+/// ([`history::tab`]), as the Complete workspace's History tab does.
 pub(crate) fn history_alone(tab: &workspaces::Tab) -> bool {
     only_history(&tab.pinned, &tab.order)
 }

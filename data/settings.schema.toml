@@ -312,13 +312,13 @@ kind = "text"
 optional = true
 applies = "at-once"
 
-# The workspace the Tools panel shows, by its id (decision 96): Default, built in, or one
+# The workspace the Tools panel shows, by its id (decision 96): Complete, built in, or one
 # of the person's own, a file in the user data folder's workspaces/. Text, not a choice: a
-# person's own are files. An id with no workspace shows Default, with a warning, and stays.
+# person's own are files. An id with no workspace shows Complete, with a warning, and stays.
 [workspace]
 owner = "app"
 kind = "text"
-default = "default"
+default = "complete"
 applies = "at-once"
 
 # Whether the Tools panel's tabs show their names.
@@ -497,7 +497,7 @@ default = ["colour_calibration"]
 applies = "at-once"
 
 # Edit's Tools panel tab, by its id, as earlier builds kept it: read only where state.toml
-# holds no tab for the Default workspace, for its move there (decision 96), then left as
+# holds no tab for the Complete workspace, for its move there (decision 96), then left as
 # it is; never written.
 [edit.tab]
 owner = "app"

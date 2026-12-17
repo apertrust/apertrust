@@ -53,7 +53,7 @@ fn the_toolbar_is_the_workspace_s_list_and_switches_with_it() {
     harness
         .state_mut()
         .shell
-        .switch_workspace(workspaces::DEFAULT);
+        .switch_workspace(workspaces::COMPLETE);
     harness.run();
     assert!(on_toolbar(&harness, "Import…").is_some());
     assert!((harness.query_by_role_and_label(Role::Button, "Settings")).is_none());

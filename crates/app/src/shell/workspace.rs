@@ -133,10 +133,10 @@ pub(crate) struct WorkspaceView {
 }
 
 impl WorkspaceView {
-    /// The view as `settings` left it, showing the Default workspace as built, on the tab
+    /// The view as `settings` left it, showing the Complete workspace as built, on the tab
     /// it opens on, until the app opens the one settings name ([`Shell::open_workspace`]).
     pub(crate) fn new(settings: &Settings) -> WorkspaceView {
-        let shown = workspaces::Workspace::builtin_default();
+        let shown = workspaces::Workspace::builtin_complete();
         let panel_tab = shown.opening();
         WorkspaceView {
             workspaces: workspaces::Workspaces::builtin(),
@@ -263,7 +263,7 @@ impl Shell {
     /// settings as `workspace`, its layout worked out from what was read as the app
     /// started, with no file read now, on the tab last shown in it, else the tab it opens
     /// on ([`Shell::open_workspace`]). Chosen again, it is shown already, and nothing
-    /// changes. An id of no workspace read shows Default, with a warning. The moves made in
+    /// changes. An id of no workspace read shows Complete, with a warning. The moves made in
     /// the workspace it leaves are written at once.
     pub(crate) fn switch_workspace(&mut self, id: &str) {
         if self.workspace.shown.id == id && self.workspace.kept == id {

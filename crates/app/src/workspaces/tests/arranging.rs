@@ -39,7 +39,7 @@ fn arranged(workspace: &Workspace) -> Arranged {
 /// a tool may be in several tabs.
 #[test]
 fn a_tool_added_to_another_tab_stays_in_its_own() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let add = Move::Add {
         tool: "exposure",
         tab: "detail".to_owned(),
@@ -52,7 +52,7 @@ fn a_tool_added_to_another_tab_stays_in_its_own() {
 /// A hidden tool added to a tab leaves the Hidden tab for it.
 #[test]
 fn a_hidden_tool_added_leaves_the_hidden_tab() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     moved(&mut workspace, Move::Hide { tool: "grain" });
     assert!(workspace.hides("grain"));
     let add = Move::Add {
@@ -67,7 +67,7 @@ fn a_hidden_tool_added_leaves_the_hidden_tab() {
 /// A tool a tab holds already, or a tab not shown, adds nothing.
 #[test]
 fn adding_what_is_held_or_to_no_tab_moves_nothing() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let held = Move::Add {
         tool: "exposure",
         tab: "adjust".to_owned(),
@@ -84,7 +84,7 @@ fn adding_what_is_held_or_to_no_tab_moves_nothing() {
 /// in the others and is not hidden. Export is never removed.
 #[test]
 fn a_tool_removed_from_its_last_tab_is_hidden() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let remove = |tool, tab: &str| Move::Remove {
         tool,
         tab: tab.to_owned(),
@@ -107,7 +107,7 @@ fn a_tool_removed_from_its_last_tab_is_hidden() {
 /// keeps as the tabs shown.
 #[test]
 fn arranging_takes_the_tabs_as_given() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let mut now = arranged(&workspace);
     now.tabs.reverse();
     now.shown.tabs.reverse();
@@ -137,8 +137,8 @@ fn arranging_takes_the_tabs_as_given() {
 #[test]
 fn the_tabs_arranged_are_written_to_the_file() {
     let folder = Folder::new("workspace-arranged");
-    let file = folder.0.join("default.toml");
-    let mut workspace = default_workspace();
+    let file = folder.0.join("complete.toml");
+    let mut workspace = complete_workspace();
     let mut now = arranged(&workspace);
     now.tabs.swap(0, 1);
     now.shown.tabs.swap(0, 1);
@@ -146,27 +146,27 @@ fn the_tabs_arranged_are_written_to_the_file() {
     let change = Move::Arrange(Box::new(now));
     moved(&mut workspace, change.clone());
     let mut kept = files::Kept::default();
-    let wrote = files::write(&file, DEFAULT, true, &[change], &mut kept).unwrap();
+    let wrote = files::write(&file, COMPLETE, true, &[change], &mut kept).unwrap();
     assert_eq!(wrote, files::Wrote::Written);
-    let layout = written(&folder, DEFAULT);
+    let layout = written(&folder, COMPLETE);
     assert_eq!(tab_ids(&layout)[..2], ["adjust", "photos"]);
     assert_eq!(layout.tabs[1].title.as_deref(), Some("Library"));
     // Read as the workspace again, it shows what the editor left.
     let (workspaces, _) = Workspaces::read(Some(&folder.0));
-    let (again, _) = workspaces.open(DEFAULT);
+    let (again, _) = workspaces.open(COMPLETE);
     assert_eq!(again.shown, workspace.shown);
 }
 
-/// A file for the Default workspace with its tabs swapped, which a restore is to delete.
+/// A file for the Complete workspace with its tabs swapped, which a restore is to delete.
 fn arranged_file(folder: &Folder) -> (std::path::PathBuf, Move) {
-    let file = folder.0.join("default.toml");
-    let mut now = arranged(&default_workspace());
+    let file = folder.0.join("complete.toml");
+    let mut now = arranged(&complete_workspace());
     now.tabs.swap(0, 1);
     now.shown.tabs.swap(0, 1);
     let change = Move::Arrange(Box::new(now));
     let wrote = files::write(
         &file,
-        DEFAULT,
+        COMPLETE,
         true,
         std::slice::from_ref(&change),
         &mut files::Kept::default(),
@@ -181,22 +181,25 @@ fn arranged_file(folder: &Folder) -> (std::path::PathBuf, Move) {
 fn a_restore_deletes_the_file_and_the_built_in_follows_its_bundle() {
     let folder = Folder::new("workspace-restored");
     let (file, change) = arranged_file(&folder);
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     moved(&mut workspace, change);
-    assert_ne!(workspace.shown, default_workspace().shown);
+    assert_ne!(workspace.shown, complete_workspace().shown);
     moved(&mut workspace, Move::Restore);
-    assert_eq!(workspace.shown, default_workspace().shown);
+    assert_eq!(workspace.shown, complete_workspace().shown);
     let moves = [Move::Restore];
-    let wrote = files::write(&file, DEFAULT, true, &moves, &mut files::Kept::default());
+    let wrote = files::write(&file, COMPLETE, true, &moves, &mut files::Kept::default());
     assert_eq!(wrote.unwrap(), files::Wrote::Deleted);
     assert!(!file.exists(), "the file is gone");
     let (workspaces, _) = Workspaces::read(Some(&folder.0));
-    assert_eq!(workspaces.open(DEFAULT).0.shown, default_workspace().shown);
+    assert_eq!(
+        workspaces.open(COMPLETE).0.shown,
+        complete_workspace().shown
+    );
     // Nothing to delete the second time, and nothing is written.
-    let wrote = files::write(&file, DEFAULT, true, &moves, &mut files::Kept::default());
+    let wrote = files::write(&file, COMPLETE, true, &moves, &mut files::Kept::default());
     assert_eq!(wrote.unwrap(), files::Wrote::Deleted);
     assert!(!file.exists());
-    let mut own = default_workspace();
+    let mut own = complete_workspace();
     own.builtin = false;
     assert!(!own.apply(&Move::Restore));
 }
@@ -209,28 +212,28 @@ fn a_move_after_a_restore_writes_a_file_from_the_bundle() {
     let (file, change) = arranged_file(&folder);
     let hide = Move::Hide { tool: "grain" };
     let moves = [change, Move::Restore, hide];
-    let wrote = files::write(&file, DEFAULT, true, &moves, &mut files::Kept::default());
+    let wrote = files::write(&file, COMPLETE, true, &moves, &mut files::Kept::default());
     assert_eq!(wrote.unwrap(), files::Wrote::Written);
-    let layout = written(&folder, DEFAULT);
+    let layout = written(&folder, COMPLETE);
     // The bundled order, not the swapped one the file had, with grain hidden.
     assert_eq!(
         tab_ids(&layout)[..2],
-        tab_ids(&default_workspace().layout)[..2]
+        tab_ids(&complete_workspace().layout)[..2]
     );
     let (workspaces, _) = Workspaces::read(Some(&folder.0));
-    assert!(workspaces.open(DEFAULT).0.hides("grain"));
+    assert!(workspaces.open(COMPLETE).0.hides("grain"));
 }
 
 /// A newer build's file is never deleted, and a person's own is not by a restore.
 #[test]
 fn a_restore_never_deletes_a_newer_build_s_or_a_person_s_own_file() {
     let folder = Folder::new("workspace-restore-kept");
-    let newer = folder.0.join("default.toml");
+    let newer = folder.0.join("complete.toml");
     let text = "version = 99\n[[tabs]]\nid = \"photos\"\n";
     std::fs::write(&newer, text).unwrap();
     let wrote = files::write(
         &newer,
-        DEFAULT,
+        COMPLETE,
         true,
         &[Move::Restore],
         &mut files::Kept::default(),

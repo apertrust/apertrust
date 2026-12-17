@@ -32,8 +32,8 @@ fn history_is_alone_pinned_or_not() {
 }
 
 #[test]
-fn the_default_workspace_s_tabs_are_where_the_tests_choose_them() {
-    let workspace = workspaces::Workspace::builtin_default();
+fn the_complete_workspace_s_tabs_are_where_the_tests_choose_them() {
+    let workspace = workspaces::Workspace::builtin_complete();
     assert_eq!(workspace.position("photos"), Some(PHOTOS));
     assert_eq!(workspace.position("adjust"), Some(ADJUST));
     assert_eq!(workspace.position("history"), Some(HISTORY));
@@ -219,7 +219,7 @@ fn a_reveal_closes_its_tab_s_others_and_find_tool_follows_one_tool_at_a_time() {
 
 #[test]
 fn a_tab_kept_by_its_id_opens_and_is_kept_again() {
-    let workspace = workspaces::Workspace::builtin_default();
+    let workspace = workspaces::Workspace::builtin_complete();
     for (tab, shown) in workspace.tabs().iter().enumerate() {
         if !shown.enabled() {
             continue;
@@ -239,7 +239,7 @@ fn a_tab_kept_by_its_id_opens_and_is_kept_again() {
 /// An older build's tab is read as any unknown id is, under decision 43: darktable's
 /// groups' ids, which earlier builds kept for Edit, `library`, which they kept for the
 /// Photos tab, and the development builds' `profile`, `optics` and `presets` are no
-/// tab of the Default workspace's, never given to another (decision 38). Adjust is
+/// tab of the Complete workspace's, never given to another (decision 38). Adjust is
 /// shown, and the id stays in `state.toml` until the user chooses a tab.
 #[test]
 fn a_tab_this_build_lacks_stays_kept_until_the_user_chooses_one() {
@@ -258,7 +258,7 @@ fn a_tab_this_build_lacks_stays_kept_until_the_user_chooses_one() {
 /// but opens Adjust, and stays kept until the user chooses a tab (decision 38).
 #[test]
 fn a_tab_drawn_disabled_opens_adjust_and_is_kept() {
-    let workspace = workspaces::Workspace::builtin_default();
+    let workspace = workspaces::Workspace::builtin_complete();
     let detail = workspace.position("detail").unwrap();
     assert!(!workspace.enabled()[detail]);
     let mut shell = opened_on("detail");
@@ -280,7 +280,7 @@ fn the_history_tab_is_kept_and_opened_by_its_id() {
 }
 
 /// `settings.toml`'s `workspace` is kept as read, one with no workspace too, which
-/// shows the Default workspace until another is chosen (decision 96).
+/// shows the Complete workspace until another is chosen (decision 96).
 #[test]
 fn the_workspace_settings_name_is_kept_as_read() {
     let ctx = egui::Context::default();
@@ -292,7 +292,7 @@ fn the_workspace_settings_name_is_kept_as_read() {
     let (workspace, warnings) = workspaces::Workspace::open(None, &settings.workspace);
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     shell.open_workspace(workspace);
-    assert_eq!(shell.workspace.shown.id, workspaces::DEFAULT);
+    assert_eq!(shell.workspace.shown.id, workspaces::COMPLETE);
     assert_eq!(shell.to_settings(&ctx).workspace, "portraits");
 }
 
@@ -325,7 +325,7 @@ fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
             workspaces,
         )
     };
-    shell.open_workspace(workspaces::Workspace::builtin_default());
+    shell.open_workspace(workspaces::Workspace::builtin_complete());
     let choose = |shell: &mut Shell, id: &str| {
         let state = shell.state(&ctx, false, false);
         shell.run(actions::workspace(id), &state, &ctx, &[]);
@@ -338,23 +338,23 @@ fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
     assert_eq!(shell.to_settings(&ctx).workspace, workspaces::ESSENTIALS);
     let history = shell.workspace.shown.position("history").expect("History");
     shell.choose_tab(history);
-    choose(&mut shell, workspaces::DEFAULT);
+    choose(&mut shell, workspaces::COMPLETE);
     assert_eq!(
         (shell.workspace.shown.id.as_str(), shell.workspace.panel_tab),
-        ("default", 5)
+        ("complete", 5)
     );
     choose(&mut shell, workspaces::ESSENTIALS);
     assert_eq!(shell.workspace.panel_tab, history);
     shell.recents.flush();
     let kept = std::fs::read_to_string(folder.0.join("state.toml")).expect("written");
-    assert!(kept.contains("default = \"raw\""), "{kept}");
+    assert!(kept.contains("complete = \"raw\""), "{kept}");
     assert!(kept.contains("essentials = \"history\""), "{kept}");
     // Chosen again, nothing changes.
     choose(&mut shell, workspaces::ESSENTIALS);
     assert_eq!(shell.workspace.panel_tab, history);
     // A tab kept that this workspace lacks opens the one it opens on.
     shell.recents.set_tab(workspaces::ESSENTIALS, "raw");
-    choose(&mut shell, workspaces::DEFAULT);
+    choose(&mut shell, workspaces::COMPLETE);
     choose(&mut shell, workspaces::ESSENTIALS);
     assert_eq!(shell.workspace.panel_tab, adjust);
     // A person's own, from its file, listed by its name and checked once shown.
@@ -403,7 +403,7 @@ fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
     assert_eq!(
         shown,
         [
-            ("workspace-default", "Default", Some(false)),
+            ("workspace-complete", "Complete", Some(false)),
             ("workspace-essentials", "Essentials", Some(false)),
             ("workspace-portraits", "Portraits", Some(true)),
             ("-", "-", None),
@@ -430,7 +430,7 @@ fn a_workspace_given_by_conf_cannot_be_switched() {
     shell.open_workspace(workspace);
     assert_eq!(shell.workspace.shown.id, workspaces::ESSENTIALS);
     let state = shell.state(&ctx, false, false);
-    shell.run(actions::workspace(workspaces::DEFAULT), &state, &ctx, &[]);
+    shell.run(actions::workspace(workspaces::COMPLETE), &state, &ctx, &[]);
     assert_eq!(shell.workspace.shown.id, workspaces::ESSENTIALS);
     assert_eq!(shell.to_settings(&ctx).workspace, workspaces::ESSENTIALS);
     let workspaces = shell.workspace_items(&ctx);
@@ -451,7 +451,7 @@ fn a_workspace_given_by_conf_cannot_be_switched() {
         each.collect()
     }
     let drawn = items(&menu.entries);
-    for id in ["workspace-default", "workspace-essentials"] {
+    for id in ["workspace-complete", "workspace-essentials"] {
         let item = drawn.iter().find(|item| item.id == id).expect(id);
         assert!(!item.enabled, "{id}");
         assert_eq!(
@@ -463,7 +463,7 @@ fn a_workspace_given_by_conf_cannot_be_switched() {
 }
 
 /// The tab an earlier build kept in settings, `edit.tab`, moves once into `state.toml` as
-/// the Default workspace's, as the app starts (`launch::run`); one this build lacks, or one
+/// the Complete workspace's, as the app starts (`launch::run`); one this build lacks, or one
 /// that cannot be chosen yet, opens Adjust and is forgotten once the user chooses a tab,
 /// after Geometry and then Adjust, which the next start opens. `settings.toml` keeps the
 /// old key as it was, never read again (decision 96).
@@ -478,12 +478,12 @@ fn the_old_tab_moves_into_state_and_is_forgotten_once_the_user_chooses_one() {
         let start = || {
             let (keeper, settings) = Keeper::open(folder.storage());
             let (mut recents, _) = Recents::open(state.clone(), Vec::new);
-            recents.move_tab(workspaces::DEFAULT, || keeper.old_tab());
+            recents.move_tab(workspaces::COMPLETE, || keeper.old_tab());
             let mut shell = Shell {
                 recents,
                 ..Shell::new(&settings, Locale::EnGb, OperatingSystem::Nix)
             };
-            shell.open_workspace(workspaces::Workspace::builtin_default());
+            shell.open_workspace(workspaces::Workspace::builtin_complete());
             shell
         };
         let mut shell = start();
@@ -496,7 +496,10 @@ fn the_old_tab_moves_into_state_and_is_forgotten_once_the_user_chooses_one() {
         shell.recents.flush();
         drop(shell);
         let written = std::fs::read_to_string(&state).expect("written");
-        assert!(written.contains("default = \"adjust\""), "{old}: {written}");
+        assert!(
+            written.contains("complete = \"adjust\""),
+            "{old}: {written}"
+        );
         assert!(folder.text().contains(&format!("tab = \"{old}\"")));
         let shell = start();
         assert_eq!(shell.workspace.panel_tab, ADJUST, "{old}");

@@ -349,13 +349,13 @@ fn sample_jobs() -> Vec<Job> {
     ]
 }
 
-/// The Toolbar's entries as the app draws the default workspace's list (decision 92), each
+/// The Toolbar's entries as the app draws the complete workspace's list (decision 92), each
 /// button named in `ctx`'s language with its `.toolbar` word as its label, those
 /// `disabled` names drawn disabled: Browser, on, as the Browser at the left shows it
 /// (decision 37), Grid, off, Import…, Export…, Reset, Undo and Redo, which fold last, the
 /// cursors' well, the jobs and the save state between two flexible spaces, then Guides, a
 /// space, Copy edit, Apply edit, Learn and Tools, on, as the Tools panel at the right shows
-/// it: the list `data/workspaces/default.toml` holds, as a test of the app's checks.
+/// it: the list `data/workspaces/complete.toml` holds, as a test of the app's checks.
 /// Guides' list is [`guides`]'s, Auto adjust's [`auto_adjust`]'s; Clipping warnings, placeable,
 /// is [`clipping`]'s. Every button but Browser, Grid, Import…,
 /// Guides, Learn and Tools, the app's own, is a tool's item, Export's or History's, which
@@ -544,7 +544,7 @@ pub fn customising(
         words.text_with("toolbar-customise-release", Some(&args))
     }));
     let mut args = Args::new();
-    args.set("workspace", words.text("workspace-default"));
+    args.set("workspace", words.text("workspace-complete"));
     let done = words.text_with("toolbar-customise-done-tip", Some(&args));
     Customising::new(names, tips)
         .selected(selected)

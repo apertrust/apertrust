@@ -113,7 +113,7 @@ impl Keeper {
     }
 
     /// The Tools panel's tab an earlier build kept in settings, `edit.tab`: read only for
-    /// its move into `state.toml`, where it holds no tab for the Default workspace
+    /// its move into `state.toml`, where it holds no tab for the Complete workspace
     /// (`Recents::move_tab`), and never written: the file's own, never a `--conf` value for
     /// one run.
     pub fn old_tab(&self) -> Option<String> {

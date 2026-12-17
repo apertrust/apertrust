@@ -95,7 +95,7 @@ find-tool-lives-in = in { $tab }
 find-tool-lives-hidden = hidden
 # The built-in workspaces' names in View › Workspace (decision 96); a person's own is
 # named by its file.
-workspace-default = Default
+workspace-complete = Complete
 workspace-essentials = Essentials
 # The tooltip of a tab drawn disabled because nothing is behind it yet; $tab is its name.
 panel-tab-later = { $tab }: coming in a later version

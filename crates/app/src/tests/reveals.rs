@@ -74,7 +74,7 @@ fn view_collections_chooses_the_first_tab_holding_collections_and_pressed_again_
     assert_eq!(COLLECTIONS, PHOTOS);
     // Kept as the tab last shown, as a click on a tab keeps it.
     assert_eq!(
-        harness.state().shell.recents.tab(workspaces::DEFAULT),
+        harness.state().shell.recents.tab(workspaces::COMPLETE),
         Some("photos")
     );
     harness.key_press(Key::L);
@@ -92,7 +92,7 @@ fn view_collections_chooses_the_first_tab_holding_collections_and_pressed_again_
 
 /// `Shell::reveal` on the Metadata tool, which `App::tools_panel` runs for the Info
 /// tool's Show in Metadata, opens it in its tab from another, as Add Tool ▸ shows a tool:
-/// the Photos tab in the Default workspace, the Hidden tab in Essentials, which places it
+/// the Photos tab in the Complete workspace, the Hidden tab in Essentials, which places it
 /// in none.
 #[test]
 fn show_in_metadata_opens_the_metadata_tool_in_its_tab() {
@@ -340,7 +340,7 @@ struct Photos {
     export: export::Export,
 }
 
-/// The Photos tab as `App::tools_panel` draws it, `height` points tall, in the Default
+/// The Photos tab as `App::tools_panel` draws it, `height` points tall, in the Complete
 /// workspace: Collections pinned and open, as declared, over Metadata, Styles and
 /// Export, all drawn by [`utility_section`], Export on a photo ready; the reveal ended as
 /// the app ends it, and Export's header opening or closing it.

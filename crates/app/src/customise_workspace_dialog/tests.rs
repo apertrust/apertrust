@@ -142,7 +142,7 @@ fn button(harness: &mut Harness<'static, Bench>, name: &str) {
 /// Done sends the draft as it stands and closes; Cancel closes and sends nothing.
 #[test]
 fn done_sends_the_arrangement_and_cancel_drops_it() {
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     button(&mut harness, "+ Add Tab");
     assert!(harness.state().outputs.is_empty(), "nothing before Done");
     button(&mut harness, "Done");
@@ -152,13 +152,13 @@ fn done_sends_the_arrangement_and_cancel_drops_it() {
         panic!("one output: {:?}", bench.outputs);
     };
     let (id, change) = (written.workspace.clone(), written.change.clone());
-    assert_eq!(id, "default");
+    assert_eq!(id, "complete");
     let Move::Arrange(arranged) = change else {
         panic!("an arrangement");
     };
     assert_eq!(arranged.tabs.len(), 8);
 
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     button(&mut harness, "+ Add Tab");
     button(&mut harness, "Cancel");
     assert_eq!(harness.state().closes, 1);
@@ -168,7 +168,7 @@ fn done_sends_the_arrangement_and_cancel_drops_it() {
 /// Done with nothing changed sends nothing, and closes.
 #[test]
 fn done_with_nothing_changed_sends_nothing() {
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     button(&mut harness, "Done");
     assert_eq!(harness.state().closes, 1);
     assert!(harness.state().outputs.is_empty());
@@ -178,7 +178,7 @@ fn done_with_nothing_changed_sends_nothing() {
 /// tool added from Add Tool joins it.
 #[test]
 fn a_tab_s_tools_are_pinned_removed_and_added() {
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     click(&mut harness, egui::accesskit::Role::ListItem, "Geometry");
     let tab = |harness: &Harness<'static, Bench>| {
         let draft = harness.state().content.draft();
@@ -209,7 +209,7 @@ fn a_tab_s_tools_are_pinned_removed_and_added() {
 /// Export stays in every workspace: its remove button is drawn disabled.
 #[test]
 fn export_cannot_be_removed() {
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     click(&mut harness, egui::accesskit::Role::ListItem, "Photos");
     let removes: Vec<_> = harness.get_all_by_label("Remove from this tab").collect();
     let disabled = removes
@@ -223,7 +223,7 @@ fn export_cannot_be_removed() {
 #[test]
 fn restore_defaults_is_for_a_changed_workspace() {
     use egui_kittest::kittest::NodeT as _;
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     let restore = harness.get_by_label("Restore Defaults");
     assert!(restore.accesskit_node().is_disabled());
     button(&mut harness, "+ Add Tab");
@@ -255,7 +255,7 @@ fn hidden_tools_are_shown_in_a_tab() {
 /// Escape closes the window and writes nothing, the edits made dropped.
 #[test]
 fn escape_writes_nothing() {
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     button(&mut harness, "+ Add Tab");
     assert_eq!(harness.state().content.draft().tabs().len(), 8);
     harness.key_press(Key::Escape);
@@ -269,7 +269,7 @@ fn escape_writes_nothing() {
 #[test]
 fn another_workspace_chosen_drops_the_edits() {
     use egui::accesskit::Role;
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     button(&mut harness, "+ Add Tab");
     assert_eq!(harness.state().content.draft().tabs().len(), 8);
     harness
@@ -289,7 +289,7 @@ fn another_workspace_chosen_drops_the_edits() {
 /// Tabs added through the window stop at twelve, Add Tab then drawn disabled.
 #[test]
 fn add_tab_is_disabled_at_twelve_tabs() {
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     for _ in 7..12 {
         assert!(
             !harness
@@ -322,7 +322,7 @@ fn tools(harness: &Harness<'static, Bench>) -> Vec<&'static str> {
 #[test]
 fn a_tool_is_moved_by_its_grip_or_by_alt_and_an_arrow() {
     use egui::{Event, Modifiers, PointerButton};
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     click(&mut harness, egui::accesskit::Role::ListItem, "Geometry");
     let before = tools(&harness);
     let first = before[1];
@@ -473,7 +473,7 @@ fn escape_cancels_a_drag_and_only_then_the_window() {
 /// shows its name again, not what was typed.
 #[test]
 fn the_name_field_follows_restore_defaults() {
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     let ctx = harness.ctx.clone();
     let shown = tab_name(&ctx, harness.state().content.draft().tab().expect("a tab"));
     harness
@@ -504,7 +504,7 @@ fn segment<'h>(
 /// chosen one is checked, and Done sends the choice, Cancel drops it.
 #[test]
 fn the_panels_rows_choose_the_positions_and_done_sends_them() {
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     let toggled = |harness: &Harness<'static, Bench>, group: &str, name: &str| {
         segment(harness, group, name).accesskit_node().toggled()
     };
@@ -537,7 +537,7 @@ fn the_panels_rows_choose_the_positions_and_done_sends_them() {
     assert_eq!(arranged.panels.browser, Some(BrowserPosition::Bottom));
     assert_eq!(arranged.panels.tools_panel, Some(ToolsPanelPosition::Left));
     // Cancel drops them.
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     segment(&harness, "Browser", "Right").click();
     harness.run();
     button(&mut harness, "Cancel");
@@ -549,7 +549,7 @@ fn the_panels_rows_choose_the_positions_and_done_sends_them() {
 #[test]
 fn a_position_set_by_conf_is_disabled_in_its_row() {
     let mut harness = window_given(
-        "default",
+        "complete",
         Builtin::Dark,
         Locale::EnGb,
         (Some(ToolsPanelPosition::Left), None),
@@ -580,7 +580,7 @@ fn the_panels_rows_labels_are_never_cut() {
         (Locale::Pl, ["Panel narzędzi", "Przeglądarka"]),
     ];
     for (locale, labels) in cases {
-        let harness = window_of("default", Builtin::Dark, locale);
+        let harness = window_of("complete", Builtin::Dark, locale);
         let body = Theme::builtin(Builtin::Dark).text.body;
         for label in labels {
             let role = egui::accesskit::Role::Label;
@@ -610,7 +610,7 @@ fn options(harness: &mut Harness<'static, Bench>, name: &str) {
 #[test]
 fn the_options_menu_lists_its_items_and_disables_what_cannot_run() {
     use egui::accesskit::Role;
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     click(&mut harness, Role::Button, "Workspace options");
     let disabled = |harness: &Harness<'static, Bench>, name: &str| {
         harness
@@ -637,7 +637,7 @@ fn the_options_menu_lists_its_items_and_disables_what_cannot_run() {
 /// workspace"; Return makes it, shown in the window at once, and tells the app.
 #[test]
 fn new_asks_for_a_name_and_shows_the_workspace() {
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     options(&mut harness, "New Workspace…");
     let naming = harness.state().content.naming.as_ref().expect("asked");
     assert_eq!(naming.text, "New workspace");
@@ -664,7 +664,7 @@ fn new_asks_for_a_name_and_shows_the_workspace() {
 /// Escape cancels the question and not the window.
 #[test]
 fn a_name_taken_is_refused_and_escape_cancels_only_the_name() {
-    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
     options(&mut harness, "New Workspace…");
     for (typed, why) in [
         ("Essentials", "Another workspace has this name"),
@@ -688,7 +688,7 @@ fn a_name_taken_is_refused_and_escape_cancels_only_the_name() {
     assert!(bench.content.naming.is_none());
     assert_eq!(bench.closes, 0, "the Esc was the name's");
     assert!(bench.outputs.is_empty());
-    assert_eq!(bench.content.draft().workspace().id, "default");
+    assert_eq!(bench.content.draft().workspace().id, "complete");
 }
 
 /// Duplicate Workspace… offers "<name> copy", then "<name> copy 2", and copies the workspace
@@ -782,7 +782,7 @@ fn delete_asks_the_app_and_shows_the_first_built_in_once_done() {
     harness.state_mut().content.hand(Handed::Workspace(done));
     harness.run();
     let draft = harness.state().content.draft();
-    assert_eq!(draft.workspace().id, "default");
+    assert_eq!(draft.workspace().id, "complete");
     assert!(draft.listed().iter().all(|w| w.id != "wedding"));
 }
 

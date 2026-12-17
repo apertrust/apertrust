@@ -30,7 +30,7 @@
 use std::cmp::Ordering;
 
 use super::{
-    DEFAULT, Layout, Listed, Panels, TabEntry, Title, VERSION, Workspace, Workspaces, defaults_of,
+    COMPLETE, Layout, Listed, Panels, TabEntry, Title, VERSION, Workspace, Workspaces, defaults_of,
     known, resolve, valid_id,
 };
 use apertrust_ui::Icon;
@@ -195,7 +195,7 @@ impl Layout {
     /// a write leaves it.
     fn completed(&self) -> Layout {
         let known = known();
-        let defaults = defaults_of(DEFAULT, false);
+        let defaults = defaults_of(COMPLETE, false);
         let (shown, _) = resolve(self, &[&defaults], &known);
         self.settled(&shown, &known)
     }

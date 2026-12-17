@@ -59,7 +59,7 @@ id = "history"
 icon = "history"
 
 # Collections is pinned, and kept first in Photos' order too, where it shows pinned, as
-# Default keeps it.
+# Complete keeps it.
 [pinned]
 photos = ["collections"]
 adjust = ["scopes"]
