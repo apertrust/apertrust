@@ -34,8 +34,8 @@
 //! - **The right column** is the tab chosen: its name and, at the row's end, its icon, a picker of the 40 of
 //!   [`TAB_ICONS`] opening a grid under it, and its tools, a row each with a pin
 //!   and a remove button, then, right under the last of them, Add Tool's choice and button. A tool in another tab too says
-//!   where. Hidden shows the tools in no tab, each with a button that shows it in the tab
-//!   it would go to.
+//!   where. Hidden shows the tools in no tab, their names alone: a hidden tool is shown
+//!   again by adding it to a tab with Add Tool.
 //! - A tab or a tool is moved by its grip, dragged up or down inside its list, or Alt+↑ and
 //!   Alt+↓ on its row.
 //! - **The footer** has Restore Defaults at its start and Cancel and Done at its end.
@@ -912,7 +912,7 @@ impl CustomiseWorkspace {
                     .id_salt("customise workspace hidden")
                     .max_height(ui.available_height())
                     .auto_shrink([false, false])
-                    .show(ui, |ui| self.hidden_rows(ui, t, edits));
+                    .show(ui, |ui| self.hidden_rows(ui));
             }
         }
     }
@@ -1144,62 +1144,25 @@ impl CustomiseWorkspace {
 }
 
 impl CustomiseWorkspace {
-    /// A row each hidden tool, with a button that shows it in the tab it would go to.
-    fn hidden_rows(&self, ui: &mut Ui, t: &Theme, edits: &mut Vec<Edit>) {
-        let ctx = ui.ctx().clone();
-        let words = translator(&ctx);
-        let side = IconButton::new(Icon::Eye, "").side(ui);
-        let gap = t.spacing.xs;
-        let row_width = ui.available_width();
-        let work = self.draft.workspace();
+    /// A row each hidden tool: its name alone, in the order [`Draft::hidden`] has them.
+    fn hidden_rows(&self, ui: &mut Ui) {
+        let words = translator(ui.ctx());
         for tool in self.draft.hidden().iter().copied() {
             let name = tool_title(&words, tool);
-            let to = work.show_in(tool).and_then(|at| work.tab(at));
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                let id = egui::Id::unique(("customise workspace hidden tool", tool));
-                ui.allocate_ui_with_layout(
-                    vec2(row_width - side - gap, t.sizes.panel_line),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        let row = TreeRow {
-                            id: Some(id),
-                            level: 1,
-                            name: &name,
-                            expanded: None,
-                            mark: None,
-                            icon: None,
-                            count: None,
-                            chosen: false,
-                            enabled: true,
-                            role: egui::Role::ListItem,
-                            label: None,
-                        };
-                        row.show(ui);
-                    },
-                );
-                let tab = to.map(|tab| tab_name(&ctx, tab));
-                let show = match &tab {
-                    Some(tab) => {
-                        let mut args = apertrust_ui::i18n::Args::new();
-                        args.set("tab", tab.as_str());
-                        words.text_with("customise-workspace-show-in", Some(&args))
-                    }
-                    None => words.text("customise-workspace-show-nowhere"),
-                };
-                let button = IconButton::new(Icon::Eye, &show)
-                    .enabled(to.is_some())
-                    .tip(&show)
-                    .show(ui);
-                if let (true, Some(to)) = (button.clicked(), to) {
-                    let to = to.id.clone();
-                    edits.push(Edit::Tool(Move::ToTab {
-                        tool,
-                        from: None,
-                        to,
-                    }));
-                }
-            });
+            let row = TreeRow {
+                id: Some(egui::Id::unique(("customise workspace hidden tool", tool))),
+                level: 1,
+                name: &name,
+                expanded: None,
+                mark: None,
+                icon: None,
+                count: None,
+                chosen: false,
+                enabled: true,
+                role: egui::Role::ListItem,
+                label: None,
+            };
+            row.show(ui);
         }
     }
 

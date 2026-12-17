@@ -329,24 +329,55 @@ fn restore_defaults_is_for_a_changed_workspace() {
     assert_eq!(harness.state().content.draft().tabs().len(), 7);
 }
 
-/// The Hidden tab lists the tools in no tab, and showing one puts it in a tab.
+/// The Hidden tab lists the tools in no tab, their names alone in the draft's order: no
+/// button on a row, nor Add Tool, in its column.
 #[test]
-fn hidden_tools_are_shown_in_a_tab() {
+fn the_hidden_tab_lists_the_names_of_the_hidden_tools_alone() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, Role::ListItem, "Hidden");
+    let hidden = harness.state().content.draft().hidden().to_vec();
+    assert!(hidden.len() > 1);
+    let words = translator(&harness.ctx);
+    let names: Vec<String> = hidden.iter().map(|tool| tool_title(&words, tool)).collect();
+    // The right column's rows, in the order they stand.
+    let mut rows: Vec<(f32, String)> = harness
+        .get_all_by_role(Role::ListItem)
+        .filter(|node| node.rect().left() > LEFT + 40.0)
+        .map(|node| {
+            (
+                node.rect().top(),
+                node.accesskit_node().label().unwrap_or_default(),
+            )
+        })
+        .collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let shown: Vec<&str> = rows.iter().map(|(_, name)| name.as_str()).collect();
+    assert_eq!(shown, names.iter().map(String::as_str).collect::<Vec<_>>());
+    let footer = harness.get_by_label("Restore Defaults").rect().top();
+    let buttons = harness
+        .get_all_by_role(Role::Button)
+        .filter(|node| node.rect().left() > LEFT + 40.0)
+        .filter(|node| (40.0..footer).contains(&node.rect().top()))
+        .count();
+    assert_eq!(buttons, 0, "no button in the list's column");
+    assert!(harness.query_by_label("Add Tool").is_none());
+    assert_eq!(
+        harness.state().content.draft().hidden(),
+        hidden,
+        "nothing changed"
+    );
+}
+
+/// The Hidden tab, in the dark theme.
+#[test]
+fn the_hidden_tab_is_photographed() {
     let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
     click(&mut harness, egui::accesskit::Role::ListItem, "Hidden");
-    let hidden = harness.state().content.draft().hidden().len();
-    assert!(hidden > 0);
-    harness
-        .get_all_by_role(egui::accesskit::Role::Button)
-        .find(|node| {
-            node.accesskit_node()
-                .label()
-                .is_some_and(|l| l.starts_with("Show in "))
-        })
-        .expect("a show")
-        .click();
+    harness.event(egui::Event::PointerGone);
     harness.run();
-    assert_eq!(harness.state().content.draft().hidden().len(), hidden - 1);
+    harness.fit_contents();
+    harness.snapshot("customise-workspace-hidden");
 }
 
 /// Escape closes the window and writes nothing, the edits made dropped.
