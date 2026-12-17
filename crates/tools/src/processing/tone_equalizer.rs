@@ -80,8 +80,13 @@ pub struct ToneEqualizer;
 const TONE_EQUALIZER: &str = "toneequal";
 /// Its operation's readout, the mask's histogram (decision 19).
 pub const MASK_HISTOGRAM: &str = "mask_histogram";
-/// Fit zones, its `Compute` end item over that readout (decisions 107 and 137).
+/// Fit zones, its `Compute` end item over that readout (decisions 107 and 137): both of
+/// darktable's wands as one change.
 pub const FIT_ZONES: &str = "fit_zones";
+/// Fit zone shift, the `Compute` end of Zone shift's row: darktable's exposure wand alone.
+pub const FIT_ZONE_SHIFT: &str = "fit_zone_shift";
+/// Fit zone spread, the `Compute` end of Zone spread's row: darktable's contrast wand alone.
+pub const FIT_ZONE_SPREAD: &str = "fit_zone_spread";
 /// Show zones, its `View` end item: its operation's view of the mask in grey (decision 107).
 pub const ZONES: &str = "zones";
 /// Its operation's readout of the zones at places, the pointer's and a fixed one, which
@@ -330,11 +335,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     // Where the bands sit on the photo and how its tones are told apart: an
                     // options group, last, closed at first, the tool's own set-up rather
                     // than what it does to the photo (decision 100). Fit zones, darktable's
-                    // two wands, and Show zones, darktable's display of the exposure mask,
-                    // the tool's one view (decision 107), are on its header, so they work
-                    // with it closed. darktable's `show_guiding_controls`: the filter's rows
-                    // are hidden while Preserve details is Off, Zone spread also with the
-                    // Half filters.
+                    // two wands as one change, and Show zones, darktable's display of the
+                    // exposure mask, the tool's one view (decision 107), are on its header,
+                    // so they work with it closed; each wand alone is on its slider.
+                    // darktable's `show_guiding_controls`: the filter's rows are hidden
+                    // while Preserve details is Off, Zone spread also with the Half
+                    // filters.
                     Row::Group(Group {
                         id: "zones",
                         kind: GroupKind::Options,
@@ -349,11 +355,25 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                     controls: &[],
                                 }],
                             },
-                            Row::soft_slider(ZONE_SHIFT, -4.0, 4.0),
+                            // Each with darktable's wand on its slider: Fit zone shift
+                            // and Fit zone spread, one each of the two Fit zones runs.
+                            Row::Slider(Slider::new(ZONE_SHIFT).soft(-4.0, 4.0).end(End::Compute(
+                                ComputeEnd {
+                                    id: FIT_ZONE_SHIFT,
+                                    face: Face::Icon(ButtonIcon::Wand),
+                                    unported: false,
+                                },
+                            ))),
                             Row::When {
                                 control: PRESERVE_DETAILS,
                                 is: &CONTRASTED,
-                                rows: &[Row::soft_slider(ZONE_SPREAD, -2.0, 2.0)],
+                                rows: &[Row::Slider(Slider::new(ZONE_SPREAD).soft(-2.0, 2.0).end(
+                                    End::Compute(ComputeEnd {
+                                        id: FIT_ZONE_SPREAD,
+                                        face: Face::Icon(ButtonIcon::Wand),
+                                        unported: false,
+                                    }),
+                                ))],
                             },
                             Row::Choice {
                                 control: PRESERVE_DETAILS,
@@ -638,18 +658,20 @@ impl ProcessingTool for ToneEqualizer {
         on_photo::marks(values, read)
     }
 
-    /// Fit zones (decisions 107 and 137): darktable's two wands on the zones' histogram's
-    /// 5th and 95th percentiles as one change, Zone shift, then Zone spread from the
-    /// shifted zones where Preserve details is a Full option, as darktable's contrast wand
-    /// shows only there; each within its control's range. Elsewhere the mask holds no
-    /// Zone spread, so the one kept from a Full option is left out of the solve.
+    /// The tool's wands (decisions 107 and 137), darktable's two on the zones' histogram's
+    /// 5th and 95th percentiles, each within its control's range: Fit zone shift writes Zone
+    /// shift alone, Fit zone spread Zone spread alone, at the Zone shift it holds, and Fit
+    /// zones both as one change, Zone shift, then Zone spread from the same reading. Zone
+    /// spread is fitted only where Preserve details is a Full option, as darktable's
+    /// contrast wand shows only there; elsewhere the mask holds no Zone spread, so the one
+    /// kept from a Full option is left out of the solve.
     fn apply(
         &self,
         compute: &str,
         readings: &[(&str, &ReadoutValue)],
         values: &Controls,
     ) -> Option<Controls> {
-        if compute != FIT_ZONES {
+        if ![FIT_ZONES, FIT_ZONE_SHIFT, FIT_ZONE_SPREAD].contains(&compute) {
             return None;
         }
         let (_, ReadoutValue::Histogram(histogram)) =
@@ -673,14 +695,28 @@ impl ProcessingTool for ToneEqualizer {
             _ => fit::Filter::Other,
         };
         let feathering = values.number(FOLLOW_EDGES);
-        let fitted = fit::fit(percentiles, compensations, spread_too, kind, feathering)?;
+        let (shift, spread) = match compute {
+            FIT_ZONES => {
+                let fitted = fit::fit(percentiles, compensations, spread_too, kind, feathering)?;
+                (Some(fitted.shift), fitted.spread)
+            }
+            FIT_ZONE_SHIFT => (Some(fit::shift(percentiles, compensations)?), None),
+            // The row, and so its wand, is not there where Zone spread is hidden.
+            _ if !spread_too => return None,
+            _ => {
+                let fitted = fit::spread(percentiles, compensations, kind, feathering)?;
+                (None, Some(fitted))
+            }
+        };
         let within = |id: &str, value: f32| {
             let range = DEFINITION.range(id)?;
             Some(ControlValue::Number(value.clamp(range.min, range.max)))
         };
         let mut writes = Controls::new();
-        writes.set(ZONE_SHIFT, within(ZONE_SHIFT, fitted.shift)?);
-        if let Some(spread) = fitted.spread {
+        if let Some(shift) = shift {
+            writes.set(ZONE_SHIFT, within(ZONE_SHIFT, shift)?);
+        }
+        if let Some(spread) = spread {
             writes.set(ZONE_SPREAD, within(ZONE_SPREAD, spread)?);
         }
         Some(writes)

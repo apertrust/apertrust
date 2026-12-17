@@ -699,6 +699,8 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
             "tool-orientation-flip_vertically",
             // A compute, run through the session: listed, never run here.
             "tool-tone_equalizer-fit_zones",
+            "tool-tone_equalizer-fit_zone_shift",
+            "tool-tone_equalizer-fit_zone_spread",
             "tool-crop-flip",
         ]
     );

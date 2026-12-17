@@ -20,9 +20,9 @@
 
 use super::consistent::Placed;
 use super::{
-    ActionEnd, ButtonIcon, ComputeEnd, Computed, Control, ControlKind, End, Face, Field, Gesture,
-    Group, LineStart, MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow,
-    ShortcutDef, Space, Tab, ToolCursor, ToolbarItem, View, ViewEnd,
+    ActionEnd, ButtonIcon, Computed, Control, ControlKind, End, Face, Field, Gesture, LineStart,
+    MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab,
+    ToolCursor, ToolbarItem, View, ViewEnd,
 };
 #[cfg(doc)]
 use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section};
@@ -758,22 +758,13 @@ impl ProcessingDefinition {
         self.placed().into_iter().map(|placed| placed.row)
     }
 
-    /// The ids of its built `Compute` end items (decision 107), at a line's end or a group's
-    /// header's, each run by the session through [`crate::ProcessingTool::apply`].
+    /// The ids of its built `Compute` end items (decision 107), at a line's end, a slider's or
+    /// a group's header's, each run by the session through [`crate::ProcessingTool::apply`].
     pub fn computes(&self) -> impl Iterator<Item = &'static str> {
-        let ends = self.rows().flat_map(|row| match row {
-            Row::Line { end, .. } => *end,
-            Row::Group(Group { ends, .. }) => *ends,
-            _ => &[],
-        });
-        ends.filter_map(|end| match end {
-            End::Compute(ComputeEnd {
-                id,
-                unported: false,
-                ..
-            }) => Some(*id),
-            _ => None,
-        })
+        (self.rows().flat_map(Row::end))
+            .filter_map(End::compute)
+            .filter(|compute| !compute.unported)
+            .map(|compute| compute.id)
     }
 
     /// Its `View` end items (decision 107), at a line's end, a slider's or a group's header,

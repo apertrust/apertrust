@@ -363,9 +363,14 @@ fn a_readout_no_tool_declares_is_refused() {
 
 /// The tone equalizer's Fit zones (decision 107).
 fn fit_zones() -> Command {
+    compute("fit_zones")
+}
+
+/// One of the tone equalizer's computes, `compute`: Fit zones, or the wand of one slider.
+fn compute(compute: &str) -> Command {
     Command::Compute {
         tool: "tone_equalizer".to_owned(),
-        compute: "fit_zones".to_owned(),
+        compute: compute.to_owned(),
     }
 }
 
@@ -429,4 +434,56 @@ fn fit_zones_writes_what_the_tool_works_out_from_the_current_reading() {
         "{events:?}"
     );
     remove(&path);
+}
+
+/// A slider's wand, Fit zone shift or Fit zone spread, writes its own control alone from
+/// the current reading, in one history step, and is refused while the reading is not
+/// current, as Fit zones is.
+#[test]
+fn a_slider_s_wand_writes_its_own_control_alone() {
+    for (wand, control_id) in [
+        ("fit_zone_shift", "zone_shift"),
+        ("fit_zone_spread", "zone_spread"),
+    ] {
+        let path = scratch(&format!("readouts-{wand}"));
+        let mut driven = Driven::new(&TOOLS);
+        driven.open(&path);
+        let events = driven.run([equalize(BAND, ControlValue::Number(1.0), true)]);
+        let steps = history(&events).steps.len();
+        driven.run([mask_histogram()]);
+        let readings = driven.readout_readings();
+        let [
+            ReadoutReading {
+                value: Some(value), ..
+            },
+        ] = &readings[..]
+        else {
+            panic!("{readings:?}");
+        };
+        let mut shown = ToneEqualizer.definition().defaults();
+        shown.set(BAND, ControlValue::Number(1.0));
+        let expected = ToneEqualizer
+            .apply(wand, &[("mask_histogram", value)], &shown)
+            .unwrap();
+        let events = driven.run([compute(wand)]);
+        assert!(
+            failures(&events).is_empty() && framed(&events),
+            "{wand}: {events:?}"
+        );
+        let made = history(&events);
+        assert_eq!(made.steps.len(), steps + 1, "{wand}: one step");
+        let changed: Vec<_> = (made.steps.last().unwrap().changes.iter())
+            .flat_map(|change| change.controls.iter().map(|c| c.control))
+            .collect();
+        assert_eq!(changed, [control_id], "{wand}");
+        let shown = &control(values(&events), "tone_equalizer", control_id).value;
+        assert_eq!(Some(shown), expected.get(control_id), "{wand}");
+        // Its write changes the mask, so the reading on its way is not current yet.
+        let events = driven.run([compute(wand)]);
+        assert!(
+            matches!(failures(&events)[..], [SessionError::NotComputed { .. }]),
+            "{wand}: {events:?}"
+        );
+        remove(&path);
+    }
 }

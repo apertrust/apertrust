@@ -3280,7 +3280,35 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
         ..page(with_mode(&[Row::Setting(CHART), contrast(), ported]))
     };
     assert_eq!(reading.check(), Ok(()));
-    // A compute at a slider's end, which no slider draws.
+    // A compute at a slider's end is drawn as its quad, with an icon: a text button is not.
+    let wand = End::Compute(ComputeEnd {
+        id: "auto",
+        face: Face::Icon(ButtonIcon::Wand),
+        unported: false,
+    });
+    let wanded = Row::Slider(Slider::new("contrast").end(wand));
+    let wands = ProcessingDefinition {
+        readouts: &[OperationReadout {
+            id: "mask_histogram",
+            operation: "toneequal",
+        }],
+        ..page(with_mode(&[Row::Setting(CHART), wanded.clone()]))
+    };
+    assert_eq!(wands.check(), Ok(()));
+    // Its id is an action's: the tool's once, a line's included.
+    let twice = ProcessingDefinition {
+        readouts: wands.readouts,
+        ..page(with_mode(&[
+            Row::Setting(CHART),
+            wanded,
+            line(
+                LineStart::Label("structure"),
+                None,
+                &[compute("auto", false)],
+            ),
+        ]))
+    };
+    assert_eq!(twice.check(), Err(DefinitionError::DuplicateAction("auto")));
     let computed = Row::Slider(Slider::new("contrast").end(compute("auto", true)));
     assert_eq!(
         picking(&[], &[computed]),

@@ -15,12 +15,14 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Fit zones (decisions 107 and 137): darktable's two wands at the reference release,
-//! `_auto_adjust_exposure_boost` and `_auto_adjust_contrast_boost`, on the mask histogram's
-//! 5th and 95th percentiles. Each undoes the current compensations on them, then solves
+//! darktable's two wands at the reference release, `auto_adjust_exposure_boost` and
+//! `auto_adjust_contrast_boost` (decisions 107 and 137), on the mask histogram's 5th and
+//! 95th percentiles, each a function here: [`shift`] and [`spread`], and Fit zones, the two
+//! as one change. Each undoes the current compensations on the percentiles, then solves
 //! for the compensation that maps them to −7 and −1 EV about the contrast's fulcrum,
-//! 2^−4. Zone spread is solved from the same reading, where darktable's contrast wand reads
-//! a histogram counted again after the exposure wand's change. Undone, both readings give
+//! 2^−4. Fit zones solves Zone spread from the same reading as Zone shift, where
+//! darktable's contrast wand, clicked after its exposure wand, reads a histogram counted
+//! again after the change. Undone, both readings give
 //! the mask's percentiles before either compensation only where the mask is the
 //! compensations' mapping alone, away from its floor, `MIN_MASK`; with the Full filters
 //! the filtered mask is not affine in the compensations, so there Zone spread approximates
@@ -44,37 +46,57 @@ pub(super) enum Filter {
     Other,
 }
 
-/// Fit zones from the mask's 5th and 95th percentiles `first` and `last`, in EV, at the
-/// compensations `shift` and `spread`, in EV: Zone shift, then, with `spread_too`, Zone
-/// spread, corrected for the filter `filter` with feathering `feathering` as darktable's
-/// contrast wand corrects it. None where the percentiles leave nothing to solve: equal, or
-/// a solve that is not finite.
-pub(super) fn fit(
-    [first, last]: [f32; 2],
-    [shift, spread]: [f32; 2],
-    spread_too: bool,
+/// The percentiles `first` and `last`, in EV, with the compensations `shift` and `spread`,
+/// in EV, undone, as linear zones, with the mix the two wands both solve from and the sum
+/// of the slopes it mixes.
+struct Undone {
+    first: f32,
+    last: f32,
+    mix: f32,
+    slopes: f32,
+}
+
+impl Undone {
+    fn new([first, last]: [f32; 2], [shift, spread]: [f32; 2]) -> Self {
+        let (fd_new, ld_new) = (first.exp2(), last.exp2());
+        let (e, c) = (shift.exp2(), spread.exp2());
+        let first = ((fd_new - FULCRUM) / c + FULCRUM) / e;
+        let last = ((ld_new - FULCRUM) / c + FULCRUM) / e;
+        let s1 = FULCRUM - (-7.0f32).exp2();
+        let s2 = (-1.0f32).exp2() - FULCRUM;
+        Undone {
+            first,
+            last,
+            mix: first * s2 + last * s1,
+            slopes: s1 + s2,
+        }
+    }
+}
+
+/// darktable's exposure wand: Zone shift from the mask's 5th and 95th percentiles
+/// `percentiles`, in EV, at the compensations `compensations`, [Zone shift, Zone spread] in
+/// EV. None where the solve is not finite.
+pub(super) fn shift(percentiles: [f32; 2], compensations: [f32; 2]) -> Option<f32> {
+    let Undone { mix, slopes, .. } = Undone::new(percentiles, compensations);
+    let shifted = (FULCRUM * slopes / mix).log2();
+    shifted.is_finite().then_some(shifted)
+}
+
+/// darktable's contrast wand: Zone spread from the same readings and compensations as
+/// [`shift`], at the Zone shift they hold, corrected for the filter `filter` with
+/// feathering `feathering`. None where the percentiles leave nothing to solve: equal, or a
+/// solve that is not finite.
+pub(super) fn spread(
+    percentiles: [f32; 2],
+    compensations: [f32; 2],
     filter: Filter,
     feathering: f32,
-) -> Option<Fitted> {
-    let (fd_new, ld_new) = (first.exp2(), last.exp2());
-    let (e, c) = (shift.exp2(), spread.exp2());
-    // The current compensations undone.
-    let fd_old = ((fd_new - FULCRUM) / c + FULCRUM) / e;
-    let ld_old = ((ld_new - FULCRUM) / c + FULCRUM) / e;
-    let s1 = FULCRUM - (-7.0f32).exp2();
-    let s2 = (-1.0f32).exp2() - FULCRUM;
-    let mix = fd_old * s2 + ld_old * s1;
-    let shifted = (FULCRUM * (s1 + s2) / mix).log2();
-    if !shifted.is_finite() {
-        return None;
-    }
-    if !spread_too {
-        return Some(Fitted {
-            shift: shifted,
-            spread: None,
-        });
-    }
-    let mut added = (mix / (FULCRUM * (ld_old - fd_old)) / c).log2();
+) -> Option<f32> {
+    let Undone {
+        first, last, mix, ..
+    } = Undone::new(percentiles, compensations);
+    let c = compensations[1].exp2();
+    let mut added = (mix / (FULCRUM * (last - first)) / c).log2();
     if !added.is_finite() {
         return None;
     }
@@ -94,9 +116,28 @@ pub(super) fn fit(
             Filter::Other => {}
         }
     }
+    Some(compensations[1] + added)
+}
+
+/// Fit zones from the mask's 5th and 95th percentiles `first` and `last`, in EV, at the
+/// compensations `shift` and `spread`, in EV: [`shift`], then, with `spread_too`,
+/// [`spread`], both from the one reading. None where the percentiles leave nothing to
+/// solve: equal, or a solve that is not finite.
+pub(super) fn fit(
+    percentiles: [f32; 2],
+    compensations: [f32; 2],
+    spread_too: bool,
+    filter: Filter,
+    feathering: f32,
+) -> Option<Fitted> {
+    let shifted = shift(percentiles, compensations)?;
+    let spread = match spread_too {
+        true => Some(spread(percentiles, compensations, filter, feathering)?),
+        false => None,
+    };
     Some(Fitted {
         shift: shifted,
-        spread: Some(spread + added),
+        spread,
     })
 }
 
@@ -162,5 +203,30 @@ mod tests {
             fit([-4.0, -4.0], [0.0, 0.0], true, Filter::Other, 1.0),
             None
         );
+    }
+
+    /// Each wand alone gives what Fit zones writes for its slider, from the same reading:
+    /// Zone shift from the exposure wand, Zone spread from the contrast wand.
+    #[test]
+    fn each_wand_alone_gives_its_sliders_part_of_fit_zones() {
+        for percentiles in [[-9.0, -2.0], [-6.5, -0.5], [-5.0, 1.0]] {
+            for start in [[0.0, 0.0], [1.5, 0.0], [-1.0, -0.4]] {
+                for (filter, feathering) in [
+                    (Filter::Other, 1.0),
+                    (Filter::Eigf, 1.0),
+                    (Filter::Eigf, 7.5),
+                    (Filter::Guided, 1.0),
+                ] {
+                    let fitted = fit(percentiles, start, true, filter, feathering).unwrap();
+                    assert_eq!(Some(fitted.shift), shift(percentiles, start));
+                    assert_eq!(
+                        fitted.spread,
+                        spread(percentiles, start, filter, feathering)
+                    );
+                }
+            }
+        }
+        // Nothing to solve where the percentiles meet, for the contrast wand alone.
+        assert_eq!(spread([-4.0, -4.0], [0.0, 0.0], Filter::Other, 1.0), None);
     }
 }

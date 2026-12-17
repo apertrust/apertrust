@@ -462,11 +462,19 @@ impl ProcessingDefinition {
                         }
                     }
                 }
-                // A slider's one end item is a picker, a warning, a mode or a view until the
-                // other kinds are drawn there.
+                // A slider's one end item is a picker, a warning, a mode, a view or a compute
+                // with an icon, its quad, until the other kinds are drawn there.
                 Row::Slider(Slider {
                     control,
-                    end: Some(End::Action(_) | End::Compute(_) | End::Show(_)),
+                    end:
+                        Some(
+                            End::Action(_)
+                            | End::Show(_)
+                            | End::Compute(ComputeEnd {
+                                face: Face::Text | Face::Hidden,
+                                ..
+                            }),
+                        ),
                     ..
                 }) => return Err(DefinitionError::EndNotDrawn(control)),
                 Row::Choice { control, end, .. } if !end.is_empty() => {
