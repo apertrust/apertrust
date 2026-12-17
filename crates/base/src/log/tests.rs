@@ -202,6 +202,37 @@ fn arboards_clipboard_fallback_shows_only_with_verbose() {
     );
 }
 
+/// The kept log follows stderr's rule: arboard's fallback is kept only with `verbose`
+/// chosen, arboard's other lines always. (Each stage logs from its own call sites, which
+/// `tracing` caches the interest of.)
+#[test]
+fn the_kept_log_keeps_arboards_clipboard_fallback_only_with_verbose() {
+    const FALLBACK: &str = "Tried to initialize the wayland data control protocol \
+                            clipboard, but failed. Falling back to the X11 clipboard protocol.";
+    let _serial = serial();
+    let (kept, dispatch) = Kept::scoped::<&str>(&[]).unwrap();
+    let texts = || -> Vec<String> {
+        let read = kept.read(&mut kept::Cursor::default());
+        let text = |line: &kept::Line| line.text().get(10..).unwrap_or_default().to_owned();
+        read.lines.iter().map(text).collect()
+    };
+    kept.keep(Some(&[]), String::new);
+    tracing::dispatcher::with_default(&dispatch, || {
+        tracing::warn!(target: "arboard::platform::linux", "{FALLBACK}");
+        tracing::error!(target: "arboard::platform::linux", "something else");
+    });
+    assert_eq!(texts().len(), 1, "{:?}", texts());
+    assert!(texts()[0].ends_with("[arboard] error: something else"));
+
+    kept.keep(Some(&[Domain::VERBOSE]), String::new);
+    tracing::dispatcher::with_default(&dispatch, || {
+        tracing::warn!(target: "arboard::platform::linux", "{FALLBACK}");
+    });
+    let kept_lines = texts();
+    assert_eq!(kept_lines.len(), 2, "{kept_lines:?}");
+    assert!(kept_lines[1].ends_with(&format!("[arboard] warning: {FALLBACK}")));
+}
+
 /// sctk-adwaita's button-layout warnings, as GNOME's default layout brings at every
 /// start, show only with `verbose`; its other warnings and its errors always.
 #[test]
