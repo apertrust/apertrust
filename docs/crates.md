@@ -1712,7 +1712,7 @@ The operation interface. Its one dependency of ours is `apertrust-base`, no feat
 - **The window before a crop** (decision 16): `ImageContext::window`, the region of its stage the untiled whole output needs, told to every `prepare` before a geometry that keeps part of its stage, `None` elsewhere; `Operation::whole_image_covers_window`, false by default, an operation's word that its whole-image passes cover it, without which the planner refuses its passes there.
 - **Photo modes** (decision 124): `ImageContext::photo_mode`, the operation and view of the Adjust photo mode on, set by the session in the live frame's plans alone, `None` in every other, read through `ImageContext::photo_mode_view(operation)`; `Manifest::photo_mode_views`, the view words an operation shows, `uncropped` rotate and perspective's.
 - **The stage a tool reads:** `ImageContext::stage`, for a tool's pure functions alone, the size at full resolution of the stage its first operation reads, which the session sets on the context it hands a tool that declares `ProcessingDefinition::reads_stage`, from the edit's instances before that operation (`ImageContext::with_stage`), and reports as `ToolState::stage`, which the app sets on its copy for that tool's calls: Crop's input after Orientation's turn. `None` in every plan.
-- **For kernels:** `pass.slang`, `components.slang` (`add_at`, `set_at`) and `readout.slang` (`ReadoutPlaces<N>`, the places' block).
+- **For kernels:** `pass.slang`, `components.slang` (`add_at`, `set_at`), `readout.slang` (`ReadoutPlaces<N>`, the places' block) and `input_histogram.slang` (`count_input_histogram`, a tone mapper's input histogram counted over its per-pixel read, `IHistogramRead`: AgX's and Sigmoid's).
 
 **Planned:**
 

@@ -25,6 +25,7 @@
 // matrix brings it back to working RGB.
 
 import color;
+import input_histogram;
 import pass;
 
 struct AgxParams
@@ -267,58 +268,25 @@ void main(uint3 id: SV_DispatchThreadID)
 // The readout input_histogram (decision 19; docs/engine.md, Readouts): what the curve reads
 // of each pixel of the input, as main computes it, each channel of the rendering space
 // log-encoded from 0 at the black point to 1 at the white point, the axis of the tool's
-// strip, counted into HISTOGRAM_BINS bins, a pixel's three channels each in its bin, so
-// the ends hold what lies beyond them. The engine dispatches it in the viewport alone,
-// after main, with uniforms holding only the matrices into the rendering space, the log
-// encoding and the input's size, and clears the counts first. Counts are integers, so
-// atomics add them: first in workgroup memory, then each workgroup's non-zero bins into
-// the counts buffer. Each invocation counts COUNT_BLOCK x COUNT_BLOCK pixels, COUNT_STEP
-// apart, so a workgroup counts 64 x 64; the pass header's size is the invocations. Its
-// 256 bins are one an invocation of the workgroup, which clears and adds its own.
-static const uint HISTOGRAM_BINS = 256;
-static const uint COUNT_BLOCK = 4;
-static const uint COUNT_STEP = 16;
-
-[[vk::binding(10, 0)]] RWStructuredBuffer<Atomic<uint>> counts;
-
-groupshared Atomic<uint> shared_counts[HISTOGRAM_BINS];
-
-// The bin of an encoded value, from 0 to 1: limited as a float before it is converted,
-// since a float beyond a uint's range converts differently on different GPUs, and as an
-// integer after, since a NaN converts to whatever the GPU chooses.
-uint histogram_bin(float encoded)
+// strip, a pixel's three channels each in its bin, counted as input_histogram.slang
+// counts. Its uniforms hold only the matrices into the rendering space, the log encoding
+// and the input's size.
+struct AgxHistogramRead : IHistogramRead
 {
-    float at = encoded * float(HISTOGRAM_BINS);
-    return min(uint(clamp(at, 0.0, float(HISTOGRAM_BINS - 1))), HISTOGRAM_BINS - 1);
-}
+    float3 encoded(uint i)
+    {
+        AgxParams p = params.agx;
+        float3 rendering = agx_rendering(input[i].rgb, p);
+        return float3(log_encode(rendering.x, p), log_encode(rendering.y, p), log_encode(rendering.z, p));
+    }
+};
 
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void input_histogram(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint index: SV_GroupIndex)
 {
-    shared_counts[index].store(0);
-    GroupMemoryBarrierWithGroupSync();
     AgxParams p = params.agx;
-    uint2 size = uint2(p.input_width, p.input_height);
-    uint2 first = group.xy * (COUNT_BLOCK * COUNT_STEP) + local.xy;
-    for (uint by = 0; by < COUNT_BLOCK; by++)
-    {
-        for (uint bx = 0; bx < COUNT_BLOCK; bx++)
-        {
-            uint2 at = first + uint2(bx, by) * COUNT_STEP;
-            if (at.x < size.x && at.y < size.y)
-            {
-                float3 rendering = agx_rendering(input[at.y * size.x + at.x].rgb, p);
-                shared_counts[histogram_bin(log_encode(rendering.x, p))].add(1);
-                shared_counts[histogram_bin(log_encode(rendering.y, p))].add(1);
-                shared_counts[histogram_bin(log_encode(rendering.z, p))].add(1);
-            }
-        }
-    }
-    GroupMemoryBarrierWithGroupSync();
-    uint count = shared_counts[index].load();
-    if (count != 0)
-        counts[index].add(count);
+    count_input_histogram(AgxHistogramRead(), uint2(p.input_width, p.input_height), group, local, index);
 }
 
 // Derivative entry points, both per pixel, with parameters ordered (look slope, look
