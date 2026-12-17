@@ -87,7 +87,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `toolbar` | Lucide's `panel-top`: the Toolbar's tile in Learn's panel |
 | `photo` | Lucide's `image` |
 | `photo-off` | Lucide's `image-off` |
-| `photos`, `sliders`, `detail`, `compass`, `sparkles`, `raw` | Lucide's `images`, `sliders-horizontal`, `focus`, `drafting-compass`, `sparkles` and `film`: the Default workspace's Photos, Adjust, Detail, Geometry, Effects and Raw tabs (decision 38) |
+| `photos`, `sliders`, `detail`, `compass`, `sparkles`, `raw` | Lucide's `images`, `sliders-horizontal`, `focus`, `drafting-compass`, `sparkles` and `film`: the Complete workspace's Photos, Adjust, Detail, Geometry, Effects and Raw tabs (decision 38) |
 | `adjust` | Lucide's `settings-2`: the Settings dialog's Editing page |
 | `base`, `color`, `correct`, `effect` | Drawn for Apertrust: darktable's module group shapes, for a workspace's tabs to name (decision 38) |
 | `histogram`, `waveform`, `parade`, `vectorscope`, `log-scale`, `clip-shadows`, `clip-highlights` | Drawn for Apertrust: the scopes' graphs and toggles |

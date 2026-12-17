@@ -64,7 +64,7 @@ use std::time::{Duration, Instant};
 use toml::Table;
 
 use super::{
-    BUILT_IN, DEFAULT, Layout, Move, Op, VERSION, Workspace, aside, known, known_tabs, table_of,
+    BUILT_IN, COMPLETE, Layout, Move, Op, VERSION, Workspace, aside, known, known_tabs, table_of,
 };
 
 /// How long the layout stands still before its moves are written.
@@ -597,7 +597,7 @@ pub fn write(
         return Err(io::Error::other("it lists no tab"));
     };
     let known = known();
-    let defaults = Layout::defaults(if builtin { id } else { DEFAULT }).expect("built in");
+    let defaults = Layout::defaults(if builtin { id } else { COMPLETE }).expect("built in");
     let (shown_now, _) = super::resolve(&layout, &[&defaults], &known);
     let mut layout = layout.settled(&shown_now, &known);
     for change in moves {

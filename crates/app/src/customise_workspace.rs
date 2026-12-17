@@ -26,7 +26,7 @@
 //! drop it. Choosing another workspace in the dialog drops the edits not yet done.
 
 use crate::workspaces::{
-    Arranged, DEFAULT, HIDDEN, Layout, Listed, MOST_TABS, Move, Op, Panels, Positions, Tab,
+    Arranged, COMPLETE, HIDDEN, Layout, Listed, MOST_TABS, Move, Op, Panels, Positions, Tab,
     TabEntry, Workspace, Workspaces,
 };
 use apertrust_ui::Icon;
@@ -93,7 +93,7 @@ fn arranged(workspace: &Workspace) -> Arranged {
 }
 
 impl Draft {
-    /// The draft of the workspace `id` among `workspaces`, Default where there is none, on
+    /// The draft of the workspace `id` among `workspaces`, Complete where there is none, on
     /// its first tab that can be chosen.
     pub fn new(workspaces: Workspaces, id: &str) -> Draft {
         let (work, _) = workspaces.open(id);
@@ -178,7 +178,7 @@ impl Draft {
             }
             Op::Rename { .. } => {}
             Op::Delete { id } if self.work.id == *id => {
-                *self = Draft::new(self.workspaces.clone(), DEFAULT);
+                *self = Draft::new(self.workspaces.clone(), COMPLETE);
             }
             Op::Delete { .. } => {}
         }

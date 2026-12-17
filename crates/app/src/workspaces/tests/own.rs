@@ -19,7 +19,7 @@
 
 use super::*;
 
-/// A new workspace as the window makes it, on the Default's panels.
+/// A new workspace as the window makes it, on the Complete's panels.
 fn started(name: &str) -> Layout {
     Layout::started(name, "New tab", Panels::default())
 }
@@ -59,9 +59,12 @@ fn an_id_comes_from_the_name_by_the_id_rules_and_is_never_taken() {
     // A name with no letter of the ids' alphabet still has one.
     assert_eq!(workspaces.unused_id("Весілля", None), "workspace");
     // The workspace being renamed gives its own id up.
-    assert_eq!(workspaces.unused_id("Default", Some("default")), "default");
+    assert_eq!(
+        workspaces.unused_id("Complete", Some("complete")),
+        "complete"
+    );
     // A built-in's id, and an own workspace's, are taken.
-    assert_eq!(workspaces.unused_id("Default", None), "default-2");
+    assert_eq!(workspaces.unused_id("Complete", None), "complete-2");
     let op = Op::Add {
         id: id.clone(),
         layout: started("My Wedding Day 1"),
@@ -120,7 +123,7 @@ fn the_list_keeps_built_in_workspaces_first_and_the_rest_by_name() {
         assert!(workspaces.apply(&Op::Add { id, layout }));
     }
     let ids: Vec<_> = workspaces.listed().iter().map(|l| l.id.as_str()).collect();
-    assert_eq!(ids, ["default", "essentials", "apple", "mango", "zebra"]);
+    assert_eq!(ids, ["complete", "essentials", "apple", "mango", "zebra"]);
     let rename = Op::Rename {
         from: "zebra".into(),
         to: "ant".into(),
@@ -128,33 +131,35 @@ fn the_list_keeps_built_in_workspaces_first_and_the_rest_by_name() {
     };
     assert!(workspaces.apply(&rename));
     let ids: Vec<_> = workspaces.listed().iter().map(|l| l.id.as_str()).collect();
-    assert_eq!(ids, ["default", "essentials", "ant", "apple", "mango"]);
+    assert_eq!(ids, ["complete", "essentials", "ant", "apple", "mango"]);
 }
 
 #[test]
 fn a_built_in_workspace_is_never_renamed_or_deleted() {
     let mut workspaces = Workspaces::builtin();
     let rename = Op::Rename {
-        from: DEFAULT.into(),
+        from: COMPLETE.into(),
         to: "mine".into(),
         name: "Mine".into(),
     };
     assert!(!workspaces.apply(&rename));
-    assert!(!workspaces.apply(&Op::Delete { id: DEFAULT.into() }));
+    assert!(!workspaces.apply(&Op::Delete {
+        id: COMPLETE.into()
+    }));
     assert_eq!(workspaces, Workspaces::builtin());
 }
 
 #[test]
 fn a_copy_holds_the_workspace_as_arranged_with_its_edits() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     moved(&mut workspace, Move::Hide { tool: "grain" });
     let pin = Move::Pin {
         tool: "exposure",
         tab: "adjust".to_owned(),
     };
     moved(&mut workspace, pin);
-    let layout = workspace.copied("Default copy");
-    assert_eq!(layout.name.as_deref(), Some("Default copy"));
+    let layout = workspace.copied("Complete copy");
+    assert_eq!(layout.name.as_deref(), Some("Complete copy"));
     let mut workspaces = Workspaces::builtin();
     let op = Op::Add {
         id: "default-copy".into(),

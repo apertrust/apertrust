@@ -736,7 +736,7 @@ impl Shell {
     }
 
     /// The shell as `settings` left it, in `system`'s language unless they keep another,
-    /// showing the Default workspace as built, on the tab it opens on, until the app opens
+    /// showing the Complete workspace as built, on the tab it opens on, until the app opens
     /// the one settings name ([`Shell::open_workspace`]), View › Workspace listing
     /// `workspaces`, each with its action in the registry before the keys settings keep are
     /// loaded. A key override that would clash with another action's key is refused, with
@@ -1793,7 +1793,7 @@ fn same_place(a: &Placement, b: &Placement) -> bool {
 }
 
 /// Draws the Toolbar with `draw`, inside the customise mode's modal dialog to screen readers
-/// while `shell` customises it (decision 92): "Customise Toolbar — Default".
+/// while `shell` customises it (decision 92): "Customise Toolbar — Complete".
 fn customise_dialog<R>(
     ui: &mut egui::Ui,
     shell: &Shell,

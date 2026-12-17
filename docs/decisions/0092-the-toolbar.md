@@ -122,7 +122,7 @@ How every list behaves:
 - **The workspace's file** is a full way to customise beside the customise mode, and stays one (83, [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)): `toolbar` in `<user data>/workspaces/<id>.toml`, and the labels app-wide in `settings.toml`:
 
   ```toml
-  # workspaces/default.toml: the toolbar is one key of the workspace's whole file, beside its tabs
+  # workspaces/complete.toml: the toolbar is one key of the workspace's whole file, beside its tabs
   version = 1
   toolbar = ["browser", "browser-grid", "import", "export", "reset", "undo", "redo",
              "flexible-space", "cursors", "jobs", "save-state", "flexible-space", "guides",

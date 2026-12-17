@@ -69,7 +69,7 @@ find-tool-count =
     }
 find-tool-lives-in = na karcie { $tab }
 find-tool-lives-hidden = ukryte
-workspace-default = Domyślny
+workspace-complete = Pełny
 workspace-essentials = Podstawy
 panel-tab-later = { $tab }: pojawi się w jednej z kolejnych wersji
 tools-panel-tabs = Karty panelu narzędzi

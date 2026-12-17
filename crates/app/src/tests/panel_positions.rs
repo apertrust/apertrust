@@ -105,8 +105,8 @@ fn switching_workspace_lays_out_its_panels() {
         (shell.panel_width, shell.browser.rows, shell.browser.columns),
         (Some(333.0), 3, 4)
     );
-    // Back in Default, which the app ships with the Tools panel at the right.
-    run(&mut harness, actions::workspace("default"));
+    // Back in Complete, which the app ships with the Tools panel at the right.
+    run(&mut harness, actions::workspace("complete"));
     assert_eq!(
         at(&harness),
         (ToolsPanelPosition::Right, BrowserPosition::Left)
@@ -136,7 +136,7 @@ fn moving_a_panel_writes_the_current_workspace() {
         .shell
         .resize_browser(&ctx, BrowserEdgeAction::Resize(3));
     kept(&mut harness);
-    let workspace = file(&folder, "default");
+    let workspace = file(&folder, "complete");
     assert!(workspace.contains("browser = \"bottom\""), "{workspace}");
     assert!(workspace.contains("tools_panel = \"left\""), "{workspace}");
     let settings = settings_text(&folder);

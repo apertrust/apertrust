@@ -10,7 +10,7 @@ A change runs the raw stage and demosaic again (decision 12; `docs/engine.md`, P
 
 Its page is Apertrust's own over darktable's processing (decision 27; decision 131, its first kind): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. Three pieces are built over the reference release: Tint shown as −100·ln(tint), the painted tracks and As shot in Temperature's and Tint's tooltips. The rest follows the move of its processing from darktable's master, ahead of 5.8.0's tag, which makes White balance the place to set the light ([The page over darktable 5.8](#the-page-over-darktable-58)).
 
-**Status:** built, in `crates/tools/src/processing/white_balance.rs` (decision 27), after Demosaic in `TOOLS`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, first, before Colour calibration (decision 38). darktable's model of temperature and tint is `apertrust_color::white_balance`. Its id is its operation's ([README.md](README.md), rule 1).
+**Status:** built, in `crates/tools/src/processing/white_balance.rs` (decision 27), after Demosaic in `TOOLS`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, first, before Colour calibration (decision 38). darktable's model of temperature and tint is `apertrust_color::white_balance`. Its id is its operation's ([README.md](README.md), rule 1).
 
 - A first-pass table (decision 22): the rows every table has, and darktable's match.
 - Every row is a test in `crates/tools/tests/white_balance.rs`, the corpus's in `w_rows_on_the_corpus`; [Results](#results) gives what they measured.

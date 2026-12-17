@@ -1261,7 +1261,7 @@ pub static ACTIONS: &[Action] = &[
         available: tab_enabled::<6>,
         emits: Emit::Intent(Intent::PanelTab(6)),
     },
-    // The eighth to the twelfth, for a workspace of more tabs than the Default's seven,
+    // The eighth to the twelfth, for a workspace of more tabs than the Complete's seven,
     // none with a default key.
     Action {
         id: ActionId::PANEL_TABS[7],
@@ -2292,7 +2292,7 @@ pub struct Registry {
 impl Registry {
     /// The registry as the app starts: [`ACTIONS`], the tools' own actions, those turning
     /// each tool on or off, their wands' ([`auto_adjust_actions_of`]), the tools' cursors'
-    /// and the built-in workspaces', Default then Essentials. A person's own workspaces
+    /// and the built-in workspaces', Complete then Essentials. A person's own workspaces
     /// come through [`Registry::add_workspace`].
     pub fn new() -> Registry {
         let mut registry = Registry {

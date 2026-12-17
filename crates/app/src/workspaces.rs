@@ -23,7 +23,7 @@
 //!   wrote it knew (`seen`), the Toolbar's item ids in order (`toolbar`, decision 92) and
 //!   where its two panels sit (`[layout]`, [`Panels`]). A person's own is
 //!   `<user data>/workspaces/<id>.toml`.
-//! - **Built in:** the Default workspace, `data/workspaces/default.toml`, and Essentials,
+//! - **Built in:** the Complete workspace, `data/workspaces/complete.toml`, and Essentials,
 //!   `data/workspaces/essentials.toml`, embedded and read as a person's own is
 //!   ([`Layout::defaults`]); a person's changed copy of one, in the user data folder, takes
 //!   its place.
@@ -84,9 +84,9 @@ pub const HIDDEN: &str = "hidden";
 /// The Hidden tab's icon, Lucide's `eye-off`.
 pub const HIDDEN_ICON: Icon = Icon::EyeOff;
 
-/// The Default workspace's id, built in and opened where settings name none or one with no
+/// The Complete workspace's id, built in and opened where settings name none or one with no
 /// workspace.
-pub const DEFAULT: &str = "default";
+pub const COMPLETE: &str = "complete";
 
 /// The Essentials workspace's id, built in: the tools most edits need, every other hidden
 /// (decision 96).
@@ -96,8 +96,8 @@ pub const ESSENTIALS: &str = "essentials";
 /// repository's `data/workspaces/` (decision 45), in the order View › Workspace lists them.
 const BUILT_IN: &[(&str, &str)] = &[
     (
-        DEFAULT,
-        include_str!("../../../data/workspaces/default.toml"),
+        COMPLETE,
+        include_str!("../../../data/workspaces/complete.toml"),
     ),
     (
         ESSENTIALS,
@@ -446,7 +446,7 @@ pub struct Shown {
     /// At most [`MOST_TABS`].
     pub tabs: Vec<Tab>,
     /// Every tool in no tab shown, the Hidden tab's: processing tools in pipeline order,
-    /// first at the top, as the Default workspace's Raw lists them, then utilities in the
+    /// first at the top, as the Complete workspace's Raw lists them, then utilities in the
     /// order the build lists them ([`hidden_order`]).
     pub hidden: Vec<&'static str>,
     /// Those of `hidden` that only a tab past the twelfth holds, never written into the
@@ -1312,7 +1312,7 @@ impl Listed {
     }
 
     /// The defaults that place its new tools: a built-in's own, and for a person's own
-    /// Default's, so a tool new in Adjust joins any workspace with a tab `adjust` (decision
+    /// Complete's, so a tool new in Adjust joins any workspace with a tab `adjust` (decision
     /// 96, The layout shown, step 3).
     fn defaults(&self) -> Layout {
         defaults_of(&self.id, self.builtin)
@@ -1320,7 +1320,7 @@ impl Listed {
 }
 
 /// The workspaces there are, read once as the app starts (decision 96): the built-in ones,
-/// Default then Essentials, each from its file in the user data folder where it has one,
+/// Complete then Essentials, each from its file in the user data folder where it has one,
 /// else its defaults; then a person's own, those whose file reads, by name. A file added
 /// while the app runs is read at the next start.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1419,14 +1419,14 @@ impl Workspaces {
     }
 
     /// The workspace `id`, its layout worked out from what was read, with the warnings that
-    /// gave: Default where there is no such workspace, with a warning.
+    /// gave: Complete where there is no such workspace, with a warning.
     pub fn open(&self, id: &str) -> (Workspace, Vec<String>) {
         let mut warnings = Vec::new();
         let listed = self.listed.iter().find(|listed| listed.id == id);
         let listed = listed.unwrap_or_else(|| {
-            warnings.push(format!("workspace {id}: none, {DEFAULT} shown"));
-            let default = self.listed.iter().find(|listed| listed.id == DEFAULT);
-            default.expect("Default is built in")
+            warnings.push(format!("workspace {id}: none, {COMPLETE} shown"));
+            let default = self.listed.iter().find(|listed| listed.id == COMPLETE);
+            default.expect("Complete is built in")
         });
         let defaults = listed.defaults();
         let (shown, resolved) = resolve(&listed.layout, &[&defaults], &known());
@@ -1476,9 +1476,9 @@ fn hidden_tab(shown: &Shown) -> Tab {
 }
 
 /// The defaults that place a workspace's new tools: a built-in's own, and for a person's
-/// own Default's (decision 96, The layout shown, step 3).
+/// own Complete's (decision 96, The layout shown, step 3).
 fn defaults_of(id: &str, builtin: bool) -> Layout {
-    let id = if builtin { id } else { DEFAULT };
+    let id = if builtin { id } else { COMPLETE };
     Layout::defaults(id).expect("built in")
 }
 
@@ -1502,12 +1502,12 @@ pub struct Place {
 /// The workspace the Tools panel shows: its id, the layout as read, and the layout shown.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Workspace {
-    /// Its id: the one asked for, or Default's where that has no workspace.
+    /// Its id: the one asked for, or Complete's where that has no workspace.
     pub id: String,
     /// Its file as read, or the built-in's defaults with no `toolbar` where it has none,
     /// and as each move has left it since ([`Workspace::apply`]).
     pub layout: Layout,
-    /// Whether it is built in, Default or Essentials.
+    /// Whether it is built in, Complete or Essentials.
     pub builtin: bool,
     /// Whether it has a file ([`Listed::file`]), which Restore Defaults deletes.
     pub file: bool,
@@ -1521,9 +1521,9 @@ pub struct Workspace {
 }
 
 impl Workspace {
-    /// The Default workspace as built, with no file.
-    pub fn builtin_default() -> Workspace {
-        Workspaces::builtin().open(DEFAULT).0
+    /// The Complete workspace as built, with no file.
+    pub fn builtin_complete() -> Workspace {
+        Workspaces::builtin().open(COMPLETE).0
     }
 
     /// The workspace `id` as the app opens it with the user data folder's `workspaces`,
@@ -1566,7 +1566,7 @@ impl Workspace {
     }
 
     /// The Toolbar this build gives it by default, which Reset Toolbar brings back: its
-    /// built-in's, a person's own Default's (decision 92).
+    /// built-in's, a person's own Complete's (decision 92).
     pub fn default_toolbar(&self) -> Vec<String> {
         defaults_of(&self.id, self.builtin)
             .toolbar
@@ -1722,7 +1722,7 @@ impl Workspace {
     }
 
     /// The tab it opens on where none was last shown: the first holding a processing tool,
-    /// those every edit starts with (Default's Adjust), else the first that can be chosen.
+    /// those every edit starts with (Complete's Adjust), else the first that can be chosen.
     pub fn opening(&self) -> usize {
         let tabs = &self.shown.tabs;
         (tabs.iter().position(|tab| tab.tools().any(processing)))

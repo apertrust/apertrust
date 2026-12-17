@@ -698,7 +698,7 @@ fn every_message_formats_without_errors() {
             args.set("how", "Click a neutral area, or drag one");
             // The toolbar menu's Hide, naming its item, and the customise mode's lines.
             args.set("item", "Undo");
-            args.set("workspace", "Default");
+            args.set("workspace", "Complete");
             // A style's history steps (decision 106).
             args.set("style", "Warm film");
             // A style on several photos: the photos it changed, and its notice's skipped

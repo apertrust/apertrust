@@ -98,7 +98,7 @@ fn the_rating_s_actions_are_checked_from_the_active_photo_and_rest_without_one()
 }
 
 /// Each workspace has its action, `workspace-<id>` (decision 96): the built-in ones
-/// always, Default then darktable, named by their messages; a person's own added once,
+/// always, Complete then darktable, named by their messages; a person's own added once,
 /// however often it is added, as the app adds each as it starts. None has a default key;
 /// each chooses its workspace, checked while it is the one shown, on the main window
 /// with no modal dialog over it.
@@ -111,13 +111,13 @@ fn each_workspace_has_its_action_made_once() {
     };
     let mut registry = Registry::new();
     let made = workspace_actions(&registry);
-    assert_eq!(made[..2], ["workspace-default", "workspace-essentials"]);
+    assert_eq!(made[..2], ["workspace-complete", "workspace-essentials"]);
     let own = registry.add_workspace("street");
     assert_eq!(own, registry.add_workspace("street"));
     assert_eq!(own.0, "workspace-street");
     let mut state = everything();
     for (id, message) in [
-        ("default", "workspace-default"),
+        ("complete", "workspace-complete"),
         ("essentials", "workspace-essentials"),
         ("street", "menu-workspace"),
     ] {

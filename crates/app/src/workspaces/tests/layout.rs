@@ -100,7 +100,7 @@ fn the_built_in_files_write_the_default_positions() {
 /// shown, the tabs and the tools stay as they were.
 #[test]
 fn a_panel_move_changes_the_positions_alone() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let shown = workspace.shown.clone();
     assert!(!workspace.apply(&Move::ToolsPanel(ToolsPanelPosition::Right)));
     moved(&mut workspace, Move::ToolsPanel(ToolsPanelPosition::Left));
@@ -143,7 +143,7 @@ fn a_write_keeps_the_layout_table_and_the_rest() {
 fn a_built_in_writes_its_bundled_positions_and_restore_brings_them_back() {
     let folder = Folder::new("workspace-layout-restore");
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     move_in(
         &mut files,
         &mut workspace,
@@ -151,11 +151,11 @@ fn a_built_in_writes_its_bundled_positions_and_restore_brings_them_back() {
         Instant::now(),
     );
     files.flush();
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     let table: Table = std::fs::read_to_string(&file).unwrap().parse().unwrap();
     assert_eq!(table["layout"]["browser"].as_str(), Some("bottom"));
     assert_eq!(table["layout"]["tools_panel"].as_str(), Some("right"));
-    let (read, _) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (read, _) = Workspace::open(Some(&folder.0), COMPLETE);
     assert_eq!(
         read.positions(Positions::default()).browser,
         BrowserPosition::Bottom
@@ -163,7 +163,7 @@ fn a_built_in_writes_its_bundled_positions_and_restore_brings_them_back() {
     // Restore Defaults deletes the file: the bundled positions again, in memory too.
     let wrote = files::write(
         &file,
-        DEFAULT,
+        COMPLETE,
         true,
         &[Move::Restore],
         &mut files::Kept::default(),
@@ -184,9 +184,9 @@ fn a_newer_build_s_layout_is_never_written() {
     let folder = Folder::new("workspace-layout-newer");
     let newer = "version = 2\n[layout]\nbrowser = \"bottom\"\n[[tabs]]\nid = \"photos\"\n\
                  [order]\nphotos = [\"export\"]\n";
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     std::fs::write(&file, newer).unwrap();
-    let (mut workspace, _) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (mut workspace, _) = Workspace::open(Some(&folder.0), COMPLETE);
     assert!(workspace.newer);
     assert_eq!(
         workspace.layout.panels.browser,

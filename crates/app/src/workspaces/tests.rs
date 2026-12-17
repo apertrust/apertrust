@@ -23,7 +23,7 @@ use apertrust_ui::i18n::Locale;
 
 use crate::testing::settings::Folder;
 
-/// The Default workspace's tabs and their tools as decision 38 records them, top to
+/// The Complete workspace's tabs and their tools as decision 38 records them, top to
 /// bottom, by tool id, those still to build included: Adjust in editing order, with the
 /// edit's tone mapper, one of AgX, Sigmoid and Filmic RGB, at its place; Raw in processing
 /// order. The Photos tab
@@ -83,7 +83,7 @@ const DECISION_38: [(&str, &[&str]); 7] = [
 /// histogram sits over its groups.
 const SCOPES_PINNED: [&str; 5] = ["adjust", "detail", "geometry", "effects", "raw"];
 
-/// The Default workspace's pinned tools by tab: Collections over the Photos tab's tools
+/// The Complete workspace's pinned tools by tab: Collections over the Photos tab's tools
 /// (decision 73), Scopes over the editing tabs' ([`SCOPES_PINNED`]).
 const DEFAULT_PINNED: [(&str, &[&str]); 6] = [
     ("photos", &[COLLECTIONS]),
@@ -100,7 +100,7 @@ const COLLECTIONS: &str = crate::collections::ID;
 const HIDDEN_BY_DEFAULT: [&str; 1] = [crate::info::ID];
 
 fn default_layout() -> Layout {
-    Layout::defaults(DEFAULT).expect("built in")
+    Layout::defaults(COMPLETE).expect("built in")
 }
 
 /// Holds the built-in workspace `layout` to `recorded`, its decision's tabs and their
@@ -243,7 +243,7 @@ fn parsed(text: &str) -> Layout {
     Layout::parse(text).expect("a workspace").0
 }
 
-/// The layout `text` shows over the Default workspace's defaults, with the build's tools.
+/// The layout `text` shows over the Complete workspace's defaults, with the build's tools.
 fn layout_of(text: &str) -> (Shown, Vec<String>) {
     let defaults = default_layout();
     let (shown, warnings) = resolve(&parsed(text), &[&defaults], &known());
@@ -256,17 +256,17 @@ fn tab<'a>(shown: &'a Shown, id: &str) -> &'a Tab {
     tab.unwrap_or_else(|| panic!("no tab {id}"))
 }
 
-/// The bundled Default workspace is decision 38's ([`holds_to`]), Collections pinned over
+/// The bundled Complete workspace is decision 38's ([`holds_to`]), Collections pinned over
 /// the Photos tab's tools.
 #[test]
-fn the_default_workspace_is_decision_38_s() {
+fn the_complete_workspace_is_decision_38_s() {
     let layout = default_layout();
     holds_to(&layout, &DECISION_38, &DEFAULT_PINNED);
     let shown = names_only_what_exists(&layout);
     assert_eq!(tab(&shown, "photos").pinned, [COLLECTIONS]);
 }
 
-/// Default's Geometry tab lists Crop first, then Rotate and perspective and Orientation,
+/// Complete's Geometry tab lists Crop first, then Rotate and perspective and Orientation,
 /// decision 38's order, with Scopes pinned over them.
 #[test]
 fn the_geometry_tab_lists_crop_first() {
@@ -296,10 +296,10 @@ fn place(tab: &Tab, tool: &str) -> usize {
     at.unwrap_or_else(|| panic!("{tool} not in {}", tab.id))
 }
 
-/// Default's Adjust lists Tones right after Exposure (decision 131).
+/// Complete's Adjust lists Tones right after Exposure (decision 131).
 #[test]
 fn default_adjust_lists_tones_right_after_exposure() {
-    let (workspace, _) = Workspaces::builtin().open(DEFAULT);
+    let (workspace, _) = Workspaces::builtin().open(COMPLETE);
     let adjust = tab(&workspace.shown, "adjust");
     assert_eq!(place(adjust, "tones"), place(adjust, "exposure") + 1);
 }
@@ -315,9 +315,9 @@ fn essentials_shows_tones_in_the_tone_equalizer_s_place() {
     assert!(workspace.hides("tone_equalizer"));
 }
 
-/// A person's copy of Default or Essentials saved before Tones was built, its `seen`
+/// A person's copy of Complete or Essentials saved before Tones was built, its `seen`
 /// every other tool, gets Tones after its neighbour in that workspace's defaults: after
-/// Exposure in Default, after AgX in Essentials, which keeps showing the Tone equalizer
+/// Exposure in Complete, after AgX in Essentials, which keeps showing the Tone equalizer
 /// its copy lists.
 #[test]
 fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
@@ -361,10 +361,10 @@ fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
     );
 }
 
-/// The bundled Default workspace names only what the build has ([`names_only_what_exists`]).
+/// The bundled Complete workspace names only what the build has ([`names_only_what_exists`]).
 /// Detail, with nothing built, is drawn disabled; the others can be chosen.
 #[test]
-fn the_default_workspace_names_only_tools_and_icons_that_exist() {
+fn the_complete_workspace_names_only_tools_and_icons_that_exist() {
     let shown = names_only_what_exists(&default_layout());
     places_every_tool(&shown, &SCOPES_PINNED);
     let enabled: Vec<bool> = shown.tabs.iter().map(Tab::enabled).collect();
@@ -431,12 +431,12 @@ fn the_essentials_workspace_shows_the_tools_most_edits_need() {
 
 /// The Hidden tab (decision 96): id `hidden`, its title `tab-hidden`, its icon Lucide's
 /// `eye-off`, nothing pinned; the workspace's hidden tools, processing tools in pipeline
-/// order, first at the top, as Default's Raw lists them, then utilities. Default hides the
+/// order, first at the top, as Complete's Raw lists them, then utilities. Complete hides the
 /// Info tool alone; Essentials every tool its three tabs leave out; Export is never in it.
 #[test]
 fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
     let workspaces = Workspaces::builtin();
-    let (default, _) = workspaces.open(DEFAULT);
+    let (default, _) = workspaces.open(COMPLETE);
     let tab = default.hidden_tab();
     assert_eq!(tab.id, HIDDEN);
     assert_eq!(tab.title, Title::Message("tab-hidden".to_owned()));
@@ -474,7 +474,7 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
         assert!(essentials.hides(tool), "{tool}");
         assert_eq!(essentials.holding(tool), None, "{tool}");
     }
-    // Default's Raw lists its tools in the order the Hidden tab would.
+    // Complete's Raw lists its tools in the order the Hidden tab would.
     let raw = default.tab(default.position("raw").unwrap()).unwrap();
     let mut sorted = raw.order.clone();
     sorted.sort_by_key(|tool| hidden_order(tool));
@@ -496,7 +496,7 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
     assert!(at("scopes") < at("history"));
 }
 
-/// The workspaces are the built-in ones, Default then Essentials, each named by its message
+/// The workspaces are the built-in ones, Complete then Essentials, each named by its message
 /// in every language, then a person's own, each `<id>.toml` that reads, by name, its file's
 /// `name` or else its id: a built-in's changed copy takes its place, never listed twice; a
 /// file whose name is no workspace id, or not TOML's, is not listed, a damaged one set
@@ -523,12 +523,12 @@ fn the_workspaces_are_the_built_in_ones_then_a_person_s_own_by_name() {
     assert_eq!(warnings.len(), 2, "{warnings:?}");
     assert!(folder.0.join("broken.toml.bak").exists());
     let ids: Vec<&str> = workspaces.listed().iter().map(|l| l.id.as_str()).collect();
-    assert_eq!(ids, [DEFAULT, ESSENTIALS, "film", "portraits"]);
+    assert_eq!(ids, [COMPLETE, ESSENTIALS, "film", "portraits"]);
     let names: Vec<Title> = workspaces.listed().iter().map(Listed::name).collect();
     assert_eq!(
         names,
         [
-            Title::Message("workspace-default".to_owned()),
+            Title::Message("workspace-complete".to_owned()),
             Title::Message("workspace-essentials".to_owned()),
             Title::Own("film".to_owned()),
             Title::Own("Portraits".to_owned()),
@@ -546,17 +546,17 @@ fn the_workspaces_are_the_built_in_ones_then_a_person_s_own_by_name() {
         Some(&essentials.layout),
         Layout::defaults(ESSENTIALS).as_ref()
     );
-    // Each opens as listed; an id of none, Default, with a warning.
+    // Each opens as listed; an id of none, Complete, with a warning.
     let (portraits, warnings) = workspaces.open("portraits");
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(portraits.id, "portraits");
     let (shown, warnings) = workspaces.open("empty");
-    assert_eq!(shown.id, DEFAULT);
+    assert_eq!(shown.id, COMPLETE);
     assert_eq!(warnings.len(), 1, "{warnings:?}");
 }
 
-/// A person's own workspace's new tools go by the Default workspace's tabs alone: a tab
-/// Default lacks, as darktable's `base`, takes none, its own title its id.
+/// A person's own workspace's new tools go by the Complete workspace's tabs alone: a tab
+/// Complete lacks, as darktable's `base`, takes none, its own title its id.
 #[test]
 fn a_person_s_own_new_tools_go_by_default_s_tabs_alone() {
     let folder = Folder::new("workspace-own-base");
@@ -575,15 +575,15 @@ fn a_person_s_own_new_tools_go_by_default_s_tabs_alone() {
     }
 }
 
-/// With no file, the Default workspace is its defaults, but the Toolbar's list, which only
+/// With no file, the Complete workspace is its defaults, but the Toolbar's list, which only
 /// a Toolbar change writes, its Toolbar the defaults' all the same, and opens on Adjust,
 /// which holds the tools every edit starts with.
 #[test]
-fn the_default_workspace_with_no_file_is_its_defaults() {
+fn the_complete_workspace_with_no_file_is_its_defaults() {
     let folder = Folder::new("workspace-none");
-    let (workspace, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (workspace, warnings) = Workspace::open(Some(&folder.0), COMPLETE);
     assert!(warnings.is_empty(), "{warnings:?}");
-    assert_eq!(workspace, Workspace::builtin_default());
+    assert_eq!(workspace, Workspace::builtin_complete());
     let defaults = default_layout();
     assert_eq!(workspace.layout.toolbar, None);
     assert_eq!(Some(workspace.toolbar()), defaults.toolbar.as_deref());
@@ -594,7 +594,7 @@ fn the_default_workspace_with_no_file_is_its_defaults() {
     assert_eq!(workspace.layout, without);
     assert_eq!(workspace.opening(), workspace.position("adjust").unwrap());
     assert!(!workspace.newer);
-    let (none, warnings) = Workspace::open(None, DEFAULT);
+    let (none, warnings) = Workspace::open(None, COMPLETE);
     assert!(warnings.is_empty());
     assert_eq!(none, workspace);
 }
@@ -801,15 +801,15 @@ fn a_damaged_file_is_set_aside_and_the_defaults_apply() {
         ("utf8", &b"name = \"\xff\"\n"[..]),
     ] {
         let folder = Folder::new(&format!("workspace-damaged-{name}"));
-        let file = folder.0.join("default.toml");
+        let file = folder.0.join("complete.toml");
         std::fs::write(&file, bytes).unwrap();
-        let (workspace, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
-        assert_eq!(workspace, Workspace::builtin_default());
+        let (workspace, warnings) = Workspace::open(Some(&folder.0), COMPLETE);
+        assert_eq!(workspace, Workspace::builtin_complete());
         assert_eq!(warnings.len(), 1, "{warnings:?}");
         assert!(warnings[0].contains("set aside"), "{warnings:?}");
         assert!(!file.exists());
         assert_eq!(
-            std::fs::read(folder.0.join("default.toml.bak")).unwrap(),
+            std::fs::read(folder.0.join("complete.toml.bak")).unwrap(),
             bytes
         );
     }
@@ -820,34 +820,34 @@ fn a_damaged_file_is_set_aside_and_the_defaults_apply() {
 #[test]
 fn an_earlier_backup_is_kept() {
     let folder = Folder::new("workspace-backups");
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     for (i, text) in ["first [", "second [", "third ["].into_iter().enumerate() {
         std::fs::write(&file, text).unwrap();
-        let (_, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
+        let (_, warnings) = Workspace::open(Some(&folder.0), COMPLETE);
         let name = [
-            "default.toml.bak",
-            "default.toml.1.bak",
-            "default.toml.2.bak",
+            "complete.toml.bak",
+            "complete.toml.1.bak",
+            "complete.toml.2.bak",
         ][i];
         assert!(warnings[0].contains(name), "{warnings:?}");
     }
     let kept = |name: &str| std::fs::read_to_string(folder.0.join(name)).unwrap();
-    assert_eq!(kept("default.toml.bak"), "first [");
-    assert_eq!(kept("default.toml.1.bak"), "second [");
-    assert_eq!(kept("default.toml.2.bak"), "third [");
+    assert_eq!(kept("complete.toml.bak"), "first [");
+    assert_eq!(kept("complete.toml.1.bak"), "second [");
+    assert_eq!(kept("complete.toml.2.bak"), "third [");
     assert!(!file.exists());
 }
 
 /// A file listing no tab is refused, with a warning, and left as it is: the built-in's
-/// defaults apply, and a person's own does not open, the Default workspace shown.
+/// defaults apply, and a person's own does not open, the Complete workspace shown.
 #[test]
 fn a_file_listing_no_tab_is_refused() {
     let folder = Folder::new("workspace-no-tab");
-    for id in [DEFAULT, "portraits"] {
+    for id in [COMPLETE, "portraits"] {
         let text = "version = 1\nhidden = [\"grain\"]\n[[tabs]]\nid = \"hidden\"\n";
         std::fs::write(folder.0.join(format!("{id}.toml")), text).unwrap();
         let (workspace, warnings) = Workspace::open(Some(&folder.0), id);
-        assert_eq!(workspace, Workspace::builtin_default(), "{id}");
+        assert_eq!(workspace, Workspace::builtin_complete(), "{id}");
         assert!(
             warnings.iter().any(|w| w.contains("lists no tab")),
             "{warnings:?}"
@@ -864,8 +864,8 @@ fn a_newer_version_s_file_is_read_and_never_written() {
     let folder = Folder::new("workspace-newer");
     let text = "version = 2\nmood = \"calm\"\n[[tabs]]\nid = \"photos\"\nshape = \"round\"\n\
                 [order]\nphotos = [\"collections\", \"export\", \"keywords\"]\n";
-    std::fs::write(folder.0.join("default.toml"), text).unwrap();
-    let (workspace, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
+    std::fs::write(folder.0.join("complete.toml"), text).unwrap();
+    let (workspace, warnings) = Workspace::open(Some(&folder.0), COMPLETE);
     assert!(workspace.newer);
     assert!(warnings.iter().any(|w| w.contains("newer")), "{warnings:?}");
     assert_eq!(
@@ -876,8 +876,8 @@ fn a_newer_version_s_file_is_read_and_never_written() {
 }
 
 /// A person's own workspace is used by naming it in settings and writing its file; its
-/// new tools go by the Default workspace's tabs. One settings name without a file, or by an
-/// id no file can have, opens the Default workspace, with a warning, a changed copy of it
+/// new tools go by the Complete workspace's tabs. One settings name without a file, or by an
+/// id no file can have, opens the Complete workspace, with a warning, a changed copy of it
 /// where the folder holds one.
 #[test]
 fn a_person_s_own_workspace_opens_from_its_file() {
@@ -917,12 +917,12 @@ fn a_person_s_own_workspace_opens_from_its_file() {
         assert!(shown.hidden.contains(&tool), "{tool}");
     }
     assert_eq!(workspace.opening(), workspace.position("skin").unwrap());
-    // Changed: the Default workspace's copy in the folder.
+    // Changed: the Complete workspace's copy in the folder.
     let changed = "[[tabs]]\nid = \"photos\"\n[order]\nphotos = [\"export\"]\n";
-    std::fs::write(folder.0.join("default.toml"), changed).unwrap();
+    std::fs::write(folder.0.join("complete.toml"), changed).unwrap();
     for id in ["landscapes", "Bad id", ""] {
         let (workspace, warnings) = Workspace::open(Some(&folder.0), id);
-        assert_eq!(workspace.id, DEFAULT, "{id}");
+        assert_eq!(workspace.id, COMPLETE, "{id}");
         assert_eq!(warnings.len(), 1, "{id}: {warnings:?}");
         assert_eq!(workspace.layout, parsed(changed));
     }
@@ -931,7 +931,7 @@ fn a_person_s_own_workspace_opens_from_its_file() {
 /// A workspace id is lower-case letters, digits and hyphens.
 #[test]
 fn a_workspace_id_is_its_file_s_name() {
-    for id in ["default", "portraits", "film-2", "a"] {
+    for id in ["complete", "portraits", "film-2", "a"] {
         assert!(valid_id(id), "{id}");
     }
     for id in ["", "Portraits", "film_2", "../x", "a.b", "é"] {
@@ -1018,7 +1018,7 @@ fn the_gallery_s_toolbar_is_the_default_list() {
 }
 
 /// A file with no `toolbar` takes its defaults': a built-in's changed copy its bundled
-/// list, a person's own Default's. One that is no list does too, with a warning; an empty
+/// list, a person's own Complete's. One that is no list does too, with a warning; an empty
 /// list is a Toolbar with nothing on it.
 #[test]
 fn a_file_with_no_toolbar_list_takes_its_defaults() {
@@ -1069,12 +1069,12 @@ fn each_workspace_has_its_own_toolbar() {
     std::fs::write(folder.0.join("portraits.toml"), own).unwrap();
     let (workspaces, _) = Workspaces::read(Some(&folder.0));
     assert_eq!(workspaces.open("portraits").0.toolbar(), ["undo", "redo"]);
-    assert_eq!(workspaces.open(DEFAULT).0.toolbar(), TOOLBAR);
+    assert_eq!(workspaces.open(COMPLETE).0.toolbar(), TOOLBAR);
 }
 
-/// The Default workspace as built, with no file.
-fn default_workspace() -> Workspace {
-    Workspaces::builtin().open(DEFAULT).0
+/// The Complete workspace as built, with no file.
+fn complete_workspace() -> Workspace {
+    Workspaces::builtin().open(COMPLETE).0
 }
 
 /// The tab `id` of `workspace`'s layout shown.
@@ -1093,7 +1093,7 @@ fn moved(workspace: &mut Workspace, change: Move) {
 /// as the same layout, every tool in `seen` and none hidden by it.
 #[test]
 fn a_settled_layout_shows_what_it_showed() {
-    for id in [DEFAULT, ESSENTIALS] {
+    for id in [COMPLETE, ESSENTIALS] {
         let workspace = Workspaces::builtin().open(id).0;
         let known = known();
         let settled = workspace.layout.settled(&workspace.shown, &known);
@@ -1140,7 +1140,7 @@ fn settling_keeps_unknown_ids_in_their_places() {
 /// scrolling list. Neither touches another tab, and pinning a pinned tool moves nothing.
 #[test]
 fn pin_and_unpin() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let pin = |tool| Move::Pin {
         tool,
         tab: "adjust".to_owned(),
@@ -1169,7 +1169,7 @@ fn pin_and_unpin() {
 /// and nothing at either end; the place screen readers hear counts the pinned first.
 #[test]
 fn up_and_down_stop_at_the_ends() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let up = |tool| Move::Up {
         tool,
         tab: "effects".to_owned(),
@@ -1213,7 +1213,7 @@ fn to_tab(tool: &'static str, from: &str, to: &str) -> Move {
 /// a tab holding it already takes nothing.
 #[test]
 fn move_to_tab_places_a_tool_as_a_drop_on_its_icon() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     // Vignetting, after the processing tool of Adjust nearest before it in the pipeline,
     // whatever order Adjust lists them in.
     moved(&mut workspace, to_tab("vignetting", "effects", "adjust"));
@@ -1248,7 +1248,7 @@ fn move_to_tab_places_a_tool_as_a_drop_on_its_icon() {
 fn a_move_to_a_tab_unhides_a_tool_a_hand_edit_hid() {
     // As the file's writer replays a move on the file it read again: the layout as read,
     // the move applied to it directly.
-    let mut layout = default_workspace().layout;
+    let mut layout = complete_workspace().layout;
     layout.hidden.push("exposure".to_owned());
     assert!(layout.apply(&to_tab("exposure", "adjust", "raw"), &known()));
     assert!(!layout.hidden.iter().any(|t| t == "exposure"));
@@ -1265,7 +1265,7 @@ fn a_move_to_a_tab_unhides_a_tool_a_hand_edit_hid() {
 /// default tab shown, else the first tab shown that can be chosen.
 #[test]
 fn remove_and_show() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     moved(&mut workspace, Move::Hide { tool: "vignetting" });
     assert!(workspace.hides("vignetting"));
     assert!(workspace.layout.hidden.iter().any(|t| t == "vignetting"));
@@ -1302,10 +1302,10 @@ fn remove_and_show() {
 #[test]
 fn a_move_is_kept_for_the_switch_back() {
     let mut workspaces = Workspaces::builtin();
-    let (mut workspace, _) = workspaces.open(DEFAULT);
+    let (mut workspace, _) = workspaces.open(COMPLETE);
     moved(&mut workspace, Move::Hide { tool: "grain" });
     workspaces.keep(&workspace);
-    let (again, _) = workspaces.open(DEFAULT);
+    let (again, _) = workspaces.open(COMPLETE);
     assert!(again.hides("grain"));
     assert_eq!(again.shown, workspace.shown);
 }
@@ -1333,7 +1333,7 @@ fn move_in(files: &mut Files, workspace: &mut Workspace, change: Move, now: Inst
 fn moves_are_written_once_the_layout_has_stood_still() {
     let folder = Folder::new("workspace-still");
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let start = Instant::now();
     let pin = Move::Pin {
         tool: "exposure",
@@ -1343,22 +1343,22 @@ fn moves_are_written_once_the_layout_has_stood_still() {
     let soon = files.poll(start + Duration::from_millis(400));
     assert_eq!(soon, Some(Duration::from_millis(600)));
     files.wait();
-    assert!(!folder.0.join("default.toml").exists(), "written too soon");
+    assert!(!folder.0.join("complete.toml").exists(), "written too soon");
     // Another move starts the second again.
     let later = start + Duration::from_millis(900);
     let hide = Move::Hide { tool: "grain" };
     move_in(&mut files, &mut workspace, hide, later);
     assert!(files.poll(start + files::DELAY).is_some());
     files.wait();
-    assert!(!folder.0.join("default.toml").exists(), "written too soon");
+    assert!(!folder.0.join("complete.toml").exists(), "written too soon");
     assert_eq!(files.poll(later + files::DELAY), None);
     files.wait();
-    let layout = written(&folder, DEFAULT);
+    let layout = written(&folder, COMPLETE);
     assert_eq!(layout.pinned["adjust"], ["scopes", "exposure"]);
     assert!(layout.hidden.iter().any(|t| t == "grain"));
     assert!(known().iter().all(|t| layout.seen.iter().any(|s| s == t)));
     assert_eq!(tab_ids(&layout), tab_ids(&default_layout()));
-    let (read, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (read, warnings) = Workspace::open(Some(&folder.0), COMPLETE);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(read.shown, workspace.shown);
     // Nothing more moved, nothing more to write.
@@ -1378,7 +1378,7 @@ fn a_switch_and_exit_write_at_once() {
         folder.files()
     );
     let now = Instant::now();
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     move_in(
         &mut files,
         &mut workspace,
@@ -1388,7 +1388,7 @@ fn a_switch_and_exit_write_at_once() {
     files.write_now();
     files.wait();
     assert!(
-        written(&folder, DEFAULT)
+        written(&folder, COMPLETE)
             .hidden
             .iter()
             .any(|t| t == "grain")
@@ -1411,27 +1411,27 @@ fn a_switch_and_exit_write_at_once() {
 fn a_write_keeps_a_hand_edit() {
     let folder = Folder::new("workspace-hand-edit");
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let edited = "version = 1\ntoolbar = [\"mark\", \"undo\"]\nhidden = [\"bloom\"]\n\
                   [[tabs]]\nid = \"photos\"\nicon = \"folder\"\n\
                   [[tabs]]\nid = \"adjust\"\nicon = \"adjust\"\n\
                   [order]\nphotos = [\"export\", \"collections\"]\n\
                   adjust = [\"future-tool\", \"exposure\", \"white_balance\"]\n";
-    std::fs::write(folder.0.join("default.toml"), edited).unwrap();
+    std::fs::write(folder.0.join("complete.toml"), edited).unwrap();
     let pin = Move::Pin {
         tool: "exposure",
         tab: "adjust".to_owned(),
     };
     move_in(&mut files, &mut workspace, pin, Instant::now());
     files.flush();
-    let text = std::fs::read_to_string(folder.0.join("default.toml")).unwrap();
+    let text = std::fs::read_to_string(folder.0.join("complete.toml")).unwrap();
     let layout = parsed(&text);
     assert_eq!(layout.tabs.len(), 2, "the hand edit's tabs");
     assert_eq!(
         layout.order["photos"],
         ["export", "collections", "metadata", "styles"]
     );
-    // Scopes, which the file names nowhere, is new to it, and pinned as Default pins it.
+    // Scopes, which the file names nowhere, is new to it, and pinned as Complete pins it.
     assert_eq!(layout.pinned["adjust"], ["scopes", "exposure"]);
     assert_eq!(layout.order["adjust"][0], "future-tool");
     assert!(layout.hidden.iter().any(|t| t == "bloom"));
@@ -1472,13 +1472,13 @@ fn a_built_in_s_first_write_names_no_tab_icon() {
 fn a_hand_written_tab_icon_is_kept_by_a_write() {
     let folder = Folder::new("workspace-icon-kept");
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let hide = hiding(&workspace, "undo");
     move_in(&mut files, &mut workspace, hide, Instant::now());
     files.write_now();
     files.wait();
     // The person gives Photos another icon, by hand.
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(!text.contains("icon ="), "{text}");
     let at = text.find("id = \"photos\"").expect("the Photos tab");
@@ -1491,12 +1491,12 @@ fn a_hand_written_tab_icon_is_kept_by_a_write() {
     };
     move_in(&mut files, &mut workspace, pin, Instant::now());
     files.flush();
-    let layout = written(&folder, DEFAULT);
+    let layout = written(&folder, COMPLETE);
     for entry in &layout.tabs {
         let hand = (entry.id == "photos").then_some("folder");
         assert_eq!(entry.icon.as_deref(), hand, "{}", entry.id);
     }
-    let (read, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (read, warnings) = Workspace::open(Some(&folder.0), COMPLETE);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(shown_tab(&read, "photos").icon, Icon::Folder);
     assert_eq!(shown_tab(&read, "geometry").icon, Icon::Compass);
@@ -1508,9 +1508,9 @@ fn a_hand_written_tab_icon_is_kept_by_a_write() {
 fn a_newer_build_s_file_is_never_overwritten() {
     let folder = Folder::new("workspace-newer-write");
     let newer = "version = 2\n[[tabs]]\nid = \"photos\"\n[order]\nphotos = [\"export\"]\n";
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     std::fs::write(&file, newer).unwrap();
-    let (mut workspace, _) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (mut workspace, _) = Workspace::open(Some(&folder.0), COMPLETE);
     assert!(workspace.newer);
     let mut files = Files::new(folder.0.clone());
     let hide = Move::Hide {
@@ -1521,7 +1521,7 @@ fn a_newer_build_s_file_is_never_overwritten() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), newer);
     // Read as this build's, then replaced by a newer build's.
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     move_in(&mut files, &mut workspace, hide, Instant::now());
     files.flush();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), newer);
@@ -1540,15 +1540,15 @@ fn a_file_gone_or_damaged_since_read() {
     let wrote = files::write(&own, "portraits", false, &hide, &mut kept).unwrap();
     assert_eq!(wrote, files::Wrote::Left);
     assert!(!own.exists());
-    let default = folder.0.join("default.toml");
+    let default = folder.0.join("complete.toml");
     std::fs::write(&default, "[[").unwrap();
     let mut kept = files::Kept::default();
     assert_eq!(
-        files::write(&default, DEFAULT, true, &hide, &mut kept).unwrap(),
+        files::write(&default, COMPLETE, true, &hide, &mut kept).unwrap(),
         files::Wrote::Written
     );
-    assert!(folder.0.join("default.toml.bak").exists());
-    let layout = written(&folder, DEFAULT);
+    assert!(folder.0.join("complete.toml.bak").exists());
+    let layout = written(&folder, COMPLETE);
     assert!(layout.hidden.iter().any(|t| t == "grain"));
     assert_eq!(tab_ids(&layout), tab_ids(&default_layout()));
     // Deleted by hand: the bundled file, with the next move alone.
@@ -1558,10 +1558,10 @@ fn a_file_gone_or_damaged_since_read() {
         tab: "adjust".to_owned(),
     }];
     assert_eq!(
-        files::write(&default, DEFAULT, true, &pin, &mut kept).unwrap(),
+        files::write(&default, COMPLETE, true, &pin, &mut kept).unwrap(),
         files::Wrote::Written
     );
-    let layout = written(&folder, DEFAULT);
+    let layout = written(&folder, COMPLETE);
     assert!(!layout.hidden.iter().any(|t| t == "grain"));
     assert_eq!(layout.pinned["adjust"], ["scopes", "exposure"]);
 }
@@ -1605,16 +1605,16 @@ fn a_failed_write_after_a_set_aside_is_tried_again() {
 #[test]
 fn a_file_listing_no_tab_at_the_write_is_tried_again() {
     let folder = Folder::new("workspace-no-tab-write");
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     let edited = "name = \"x\"\n";
     std::fs::write(&file, edited).unwrap();
     let mut kept = files::Kept::default();
     let hide = [Move::Hide { tool: "grain" }];
-    assert!(files::write(&file, DEFAULT, true, &hide, &mut kept).is_err());
+    assert!(files::write(&file, COMPLETE, true, &hide, &mut kept).is_err());
     assert_eq!(std::fs::read_to_string(&file).unwrap(), edited);
     // Through the writer: kept, then written once the tabs are back.
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     move_in(
         &mut files,
         &mut workspace,
@@ -1632,7 +1632,7 @@ fn a_file_listing_no_tab_at_the_write_is_tried_again() {
     files.write_now();
     files.wait();
     assert!(
-        written(&folder, DEFAULT)
+        written(&folder, COMPLETE)
             .hidden
             .iter()
             .any(|t| t == "grain")
@@ -1643,10 +1643,10 @@ fn a_file_listing_no_tab_at_the_write_is_tried_again() {
 #[test]
 fn a_written_file_lists_one_item_a_line() {
     let folder = Folder::new("workspace-pretty");
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     let hide = [Move::Hide { tool: "grain" }, Move::Hide { tool: "bloom" }];
     assert_eq!(
-        files::write(&file, DEFAULT, true, &hide, &mut files::Kept::default()).unwrap(),
+        files::write(&file, COMPLETE, true, &hide, &mut files::Kept::default()).unwrap(),
         files::Wrote::Written
     );
     let text = std::fs::read_to_string(&file).unwrap();
@@ -1661,7 +1661,7 @@ fn a_written_file_lists_one_item_a_line() {
 /// tab; nor does one to a tab past the twelfth.
 #[test]
 fn a_move_to_a_tab_gone_since_moves_nothing() {
-    let workspace = default_workspace();
+    let workspace = complete_workspace();
     let known = known();
     let mut layout = workspace.layout.settled(&workspace.shown, &known);
     layout.tabs.retain(|tab| tab.id != "raw");
@@ -1674,7 +1674,7 @@ fn a_move_to_a_tab_gone_since_moves_nothing() {
 /// Photos tab's last (decision 90), never after it.
 #[test]
 fn a_processing_tool_lands_before_export() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     moved(&mut workspace, to_tab("vignetting", "effects", "photos"));
     let photos = &shown_tab(&workspace, "photos").order;
     assert_eq!(photos.last(), Some(&EXPORT));
@@ -1686,7 +1686,7 @@ fn a_processing_tool_lands_before_export() {
 /// again, but takes a tool moved or shown there; one still to come, as Detail, takes none.
 #[test]
 fn an_emptied_tab_takes_a_tool_back() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     for tool in shown_tab(&workspace, "effects").order.clone() {
         moved(&mut workspace, Move::Hide { tool });
     }
@@ -1711,7 +1711,7 @@ fn an_emptied_tab_takes_a_tool_back() {
 /// (decision 96).
 #[test]
 fn add_tool_lists_every_tool_not_in_the_tab_hidden_ones_last() {
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     moved(&mut workspace, Move::Hide { tool: "vignetting" });
     moved(&mut workspace, Move::Hide { tool: "grain" });
     let effects = workspace.position("effects").unwrap();
@@ -1753,7 +1753,7 @@ fn add_tool_lists_every_tool_not_in_the_tab_hidden_ones_last() {
 /// the tab its move takes it from, else under the first tab holding it (decision 96).
 #[test]
 fn add_tool_lists_a_tool_in_several_tabs_under_the_tab_it_leaves() {
-    let workspace = default_workspace();
+    let workspace = complete_workspace();
     let photos = workspace.position("photos").unwrap();
     let effects = workspace.position("effects").unwrap();
     assert!(workspace.tabs()[effects].holds(SCOPES));
@@ -1778,9 +1778,9 @@ fn add_tool_lists_a_tool_in_several_tabs_under_the_tab_it_leaves() {
 fn a_newer_build_s_workspace_stays_newer_through_a_move() {
     let folder = Folder::new("workspace-newer-move");
     let newer = "version = 2\n[[tabs]]\nid = \"photos\"\n[order]\nphotos = [\"export\"]\n";
-    std::fs::write(folder.0.join("default.toml"), newer).unwrap();
+    std::fs::write(folder.0.join("complete.toml"), newer).unwrap();
     let (mut workspaces, _) = Workspaces::read(Some(&folder.0));
-    let (mut workspace, _) = workspaces.open(DEFAULT);
+    let (mut workspace, _) = workspaces.open(COMPLETE);
     assert!(workspace.newer);
     moved(
         &mut workspace,
@@ -1790,7 +1790,7 @@ fn a_newer_build_s_workspace_stays_newer_through_a_move() {
     );
     assert!(workspace.newer);
     workspaces.keep(&workspace);
-    let (again, _) = workspaces.open(DEFAULT);
+    let (again, _) = workspaces.open(COMPLETE);
     assert!(again.newer);
     assert!(again.hides("collections"));
 }
@@ -1867,7 +1867,7 @@ fn a_tab_listed_twice_counts_once_for_a_move() {
 /// move shows it, placed once.
 #[test]
 fn a_replayed_move_whose_tool_moved_by_hand_is_skipped() {
-    let workspace = default_workspace();
+    let workspace = complete_workspace();
     let known = known();
     let settled = workspace.layout.settled(&workspace.shown, &known);
     let change = to_tab("grain", "effects", "photos");
@@ -1955,9 +1955,9 @@ fn a_write_keeps_the_lists_of_tabs_the_file_lacks_as_written() {
 #[test]
 fn a_switch_tries_a_failed_write_again() {
     let folder = Folder::new("workspace-switch-retry");
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     files::fail_next_write(&file);
     let hide = Move::Hide { tool: "grain" };
     move_in(&mut files, &mut workspace, hide, Instant::now());
@@ -1976,7 +1976,7 @@ fn a_switch_tries_a_failed_write_again() {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert!(
-        written(&folder, DEFAULT)
+        written(&folder, COMPLETE)
             .hidden
             .iter()
             .any(|t| t == "grain")
@@ -2015,7 +2015,7 @@ fn a_file_put_in_the_place_of_one_set_aside_ends_it() {
 /// of a tool only that list holds still reaches a tab shown, the list left as it is.
 #[test]
 fn a_tab_the_file_no_longer_lists_is_no_move_s_source() {
-    let workspace = default_workspace();
+    let workspace = complete_workspace();
     let known = known();
     let mut layout = workspace.layout.settled(&workspace.shown, &known);
     layout.tabs.retain(|tab| tab.id != "effects");
@@ -2078,8 +2078,8 @@ fn the_writer_wakes_the_app_with_a_newer_file() {
     let (woken, wake) = std::sync::mpsc::channel();
     let mut files = Files::waking(folder.0.clone(), move || _ = woken.send(()));
     let newer = "version = 2\n[[tabs]]\nid = \"photos\"\n";
-    std::fs::write(folder.0.join("default.toml"), newer).unwrap();
-    let mut workspace = default_workspace();
+    std::fs::write(folder.0.join("complete.toml"), newer).unwrap();
+    let mut workspace = complete_workspace();
     move_in(
         &mut files,
         &mut workspace,
@@ -2088,7 +2088,7 @@ fn the_writer_wakes_the_app_with_a_newer_file() {
     );
     files.write_now();
     wake.recv_timeout(Duration::from_secs(10)).expect("woken");
-    assert_eq!(files.newer(), [DEFAULT]);
+    assert_eq!(files.newer(), [COMPLETE]);
     assert!(files.newer().is_empty());
 }
 
@@ -2112,11 +2112,11 @@ fn a_tool_lands_after_its_neighbour_s_unknown_ids() {
 #[test]
 fn a_newer_file_is_never_written_again_this_run() {
     let folder = Folder::new("workspace-newer-dropped");
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     let newer = "version = 2\n[[tabs]]\nid = \"photos\"\n";
     std::fs::write(&file, newer).unwrap();
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     move_in(
         &mut files,
         &mut workspace,
@@ -2125,7 +2125,7 @@ fn a_newer_file_is_never_written_again_this_run() {
     );
     files.write_now();
     files.wait();
-    assert_eq!(files.newer(), [DEFAULT]);
+    assert_eq!(files.newer(), [COMPLETE]);
     let restored = "version = 1\n[[tabs]]\nid = \"effects\"\n[order]\neffects = [\"grain\"]\n";
     std::fs::write(&file, restored).unwrap();
     move_in(
@@ -2198,17 +2198,17 @@ fn hiding(workspace: &Workspace, id: &str) -> Move {
 fn a_toolbar_change_writes_a_built_in_s_file_from_its_bundled_one() {
     let folder = Folder::new("workspace-toolbar-built-in");
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     let hide = hiding(&workspace, "undo");
     move_in(&mut files, &mut workspace, hide, Instant::now());
     let without: Vec<&str> = TOOLBAR.into_iter().filter(|id| *id != "undo").collect();
     assert_eq!(workspace.toolbar(), without);
     files.flush();
-    assert_eq!(folder.files(), ["default.toml"]);
-    let layout = written(&folder, DEFAULT);
+    assert_eq!(folder.files(), ["complete.toml"]);
+    let layout = written(&folder, COMPLETE);
     assert_eq!(layout.toolbar.as_deref(), Some(&owned(&without)[..]));
     assert_eq!(tab_ids(&layout), tab_ids(&default_layout()));
-    let (read, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (read, warnings) = Workspace::open(Some(&folder.0), COMPLETE);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(read.toolbar(), without);
     assert_eq!(
@@ -2231,7 +2231,7 @@ fn two_workspaces_keep_two_toolbars() {
     let folder = Folder::new("workspace-toolbar-two");
     let mut files = Files::new(folder.0.clone());
     let now = Instant::now();
-    let mut default = default_workspace();
+    let mut default = complete_workspace();
     let mut essentials = Workspaces::builtin().open(ESSENTIALS).0;
     let hide = hiding(&default, "reset");
     move_in(&mut files, &mut default, hide, now);
@@ -2239,7 +2239,7 @@ fn two_workspaces_keep_two_toolbars() {
     move_in(&mut files, &mut essentials, hide, now);
     files.flush();
     let (workspaces, _) = Workspaces::read(Some(&folder.0));
-    let default = workspaces.open(DEFAULT).0;
+    let default = workspaces.open(COMPLETE).0;
     let essentials = workspaces.open(ESSENTIALS).0;
     assert!(!default.toolbar().iter().any(|id| id == "reset"));
     assert!(default.toolbar().iter().any(|id| id == "jobs"));
@@ -2253,11 +2253,11 @@ fn two_workspaces_keep_two_toolbars() {
 #[test]
 fn a_toolbar_change_keeps_a_hand_edit_and_unknown_ids() {
     let folder = Folder::new("workspace-toolbar-hand-edit");
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     let first = "toolbar = [\"import\", \"cull\", \"undo\", \"redo\"]\n\
                  [[tabs]]\nid = \"photos\"\n[order]\nphotos = [\"collections\", \"export\"]\n";
     std::fs::write(&file, first).unwrap();
-    let (mut workspace, _) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (mut workspace, _) = Workspace::open(Some(&folder.0), COMPLETE);
     let mut files = Files::new(folder.0.clone());
     let edited = "colour = \"amber\"\ntoolbar = [\"import\", \"cull\", \"undo\", \"redo\"]\n\
                   [[tabs]]\nid = \"photos\"\n[[tabs]]\nid = \"skin\"\ntitle = \"Skin\"\n\
@@ -2291,7 +2291,7 @@ fn a_tab_move_leaves_a_file_s_missing_list_missing() {
     let own = "[[tabs]]\nid = \"photos\"\n[order]\nphotos = [\"collections\", \"export\"]\n";
     std::fs::write(folder.0.join("portraits.toml"), own).unwrap();
     let (mut portraits, _) = Workspace::open(Some(&folder.0), "portraits");
-    let mut default = default_workspace();
+    let mut default = complete_workspace();
     let mut files = Files::new(folder.0.clone());
     let down = Move::Down {
         tool: "collections",
@@ -2301,7 +2301,7 @@ fn a_tab_move_leaves_a_file_s_missing_list_missing() {
     let hide = Move::Hide { tool: "grain" };
     move_in(&mut files, &mut default, hide, Instant::now());
     files.flush();
-    for id in ["portraits", DEFAULT] {
+    for id in ["portraits", COMPLETE] {
         assert_eq!(written(&folder, id).toolbar, None, "{id}");
         let (read, _) = Workspace::open(Some(&folder.0), id);
         assert_eq!(read.toolbar(), TOOLBAR, "{id}");
@@ -2315,15 +2315,15 @@ fn a_tab_move_leaves_a_file_s_missing_list_missing() {
 /// (decision 92).
 #[test]
 fn reset_toolbar_takes_the_file_s_list_out_and_keeps_the_rest() {
-    assert!(!default_workspace().keeps_toolbar());
-    assert!(!default_workspace().apply(&Move::ResetToolbar));
+    assert!(!complete_workspace().keeps_toolbar());
+    assert!(!complete_workspace().apply(&Move::ResetToolbar));
     let folder = Folder::new("workspace-toolbar-reset");
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     let own = "colour = \"amber\"\ntoolbar = [\"import\", \"cull\", \"redo\"]\n\
                hidden = [\"grain\"]\n[[tabs]]\nid = \"photos\"\n\
                [order]\nphotos = [\"export\", \"collections\"]\n";
     std::fs::write(&file, own).unwrap();
-    let (mut workspace, _) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (mut workspace, _) = Workspace::open(Some(&folder.0), COMPLETE);
     assert!(workspace.keeps_toolbar());
     assert!(!workspace.toolbar().iter().any(|id| id == "undo"));
     let (tabs, hidden) = (workspace.shown.tabs.clone(), workspace.shown.hidden.clone());
@@ -2345,7 +2345,7 @@ fn reset_toolbar_takes_the_file_s_list_out_and_keeps_the_rest() {
         parsed(&text).order["photos"],
         ["export", "collections", "metadata", "styles"]
     );
-    let (read, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (read, warnings) = Workspace::open(Some(&folder.0), COMPLETE);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert!(!read.keeps_toolbar());
     assert_eq!(read.toolbar(), TOOLBAR);
@@ -2357,9 +2357,9 @@ fn reset_toolbar_takes_the_file_s_list_out_and_keeps_the_rest() {
 fn a_newer_build_s_toolbar_is_never_written() {
     let folder = Folder::new("workspace-toolbar-newer");
     let newer = "version = 2\ntoolbar = [\"undo\"]\n[[tabs]]\nid = \"photos\"\n";
-    let file = folder.0.join("default.toml");
+    let file = folder.0.join("complete.toml");
     std::fs::write(&file, newer).unwrap();
-    let (mut workspace, _) = Workspace::open(Some(&folder.0), DEFAULT);
+    let (mut workspace, _) = Workspace::open(Some(&folder.0), COMPLETE);
     assert!(workspace.newer);
     let mut files = Files::new(folder.0.clone());
     move_in(
@@ -2377,8 +2377,8 @@ fn a_newer_build_s_toolbar_is_never_written() {
 fn a_failed_toolbar_write_is_tried_again() {
     let folder = Folder::new("workspace-toolbar-failed");
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
-    let file = folder.0.join("default.toml");
+    let mut workspace = complete_workspace();
+    let file = folder.0.join("complete.toml");
     files::fail_next_write(&file);
     let hide = hiding(&workspace, "redo");
     move_in(&mut files, &mut workspace, hide, Instant::now());
@@ -2387,7 +2387,7 @@ fn a_failed_toolbar_write_is_tried_again() {
         !files::FAIL.lock().unwrap().contains(&file),
         "it failed once"
     );
-    let toolbar = written(&folder, DEFAULT)
+    let toolbar = written(&folder, COMPLETE)
         .toolbar
         .expect("a toolbar written");
     assert!(!toolbar.iter().any(|id| id == "redo"), "{toolbar:?}");
@@ -2399,7 +2399,7 @@ fn a_failed_toolbar_write_is_tried_again() {
 fn restoring_the_defaults_brings_the_default_toolbar_back() {
     let folder = Folder::new("workspace-toolbar-restore");
     let mut files = Files::new(folder.0.clone());
-    let mut workspace = default_workspace();
+    let mut workspace = complete_workspace();
     move_in(
         &mut files,
         &mut workspace,
@@ -2408,15 +2408,15 @@ fn restoring_the_defaults_brings_the_default_toolbar_back() {
     );
     files.flush();
     assert!(
-        Workspace::open(Some(&folder.0), DEFAULT)
+        Workspace::open(Some(&folder.0), COMPLETE)
             .0
             .toolbar()
             .is_empty()
     );
-    std::fs::remove_file(folder.0.join("default.toml")).unwrap();
-    let (restored, _) = Workspace::open(Some(&folder.0), DEFAULT);
+    std::fs::remove_file(folder.0.join("complete.toml")).unwrap();
+    let (restored, _) = Workspace::open(Some(&folder.0), COMPLETE);
     assert_eq!(restored.toolbar(), TOOLBAR);
-    assert_eq!(restored.shown, default_workspace().shown);
+    assert_eq!(restored.shown, complete_workspace().shown);
     let schema: Table = include_str!("../../../../data/settings.schema.toml")
         .parse()
         .unwrap();
@@ -2453,7 +2453,7 @@ fn each_tool_lives_in_one_place_and_import_never_in_the_tools_panel() {
     assert!(panel.iter().all(|id| lives(id) == Some(Lives::ToolsPanel)));
     let found = crate::find::Index::new(&Translator::new(Locale::EnGb));
     assert!(!found.ids().any(|id| id == import::ID));
-    for id in [DEFAULT, ESSENTIALS] {
+    for id in [COMPLETE, ESSENTIALS] {
         let mut workspace = Workspaces::builtin().open(id).0;
         let tabs = workspace.shown.tabs.clone();
         let every = tabs

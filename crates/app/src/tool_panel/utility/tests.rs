@@ -83,7 +83,7 @@ fn every_utility_names_an_icon_the_design_system_has() {
     assert!(toolbar("collections").contains(&Some("library")));
     assert!(toolbar("export").contains(&Some("export")));
     assert_eq!(crate::actions::ICONS[0].1, Icon::Import);
-    let default = include_str!("../../../../../data/workspaces/default.toml");
+    let default = include_str!("../../../../../data/workspaces/complete.toml");
     assert!(default.contains("id = \"history\"\nicon = \"history\""));
 }
 

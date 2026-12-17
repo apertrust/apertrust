@@ -36,7 +36,7 @@ fn right_click_bench(harness: &mut Harness<'_, Bench>, at: egui::Pos2) {
     harness.run();
 }
 
-/// The bench with a person's own Default workspace written into `folder`, Undo's place
+/// The bench with a person's own Complete workspace written into `folder`, Undo's place
 /// right-clicked and Customise Toolbar… chosen: the mode on, Undo selected.
 fn customising_bench(folder: &crate::testing::settings::Folder) -> Harness<'static, Bench> {
     customising_after(folder, |_| {})
@@ -73,7 +73,7 @@ fn written(
 ) -> Option<Vec<String>> {
     harness.state_mut().shell.workspace.files.flush();
     let files = folder.0.join("workspaces");
-    let (read, _) = workspaces::Workspace::open(Some(&files), workspaces::DEFAULT);
+    let (read, _) = workspaces::Workspace::open(Some(&files), workspaces::COMPLETE);
     read.keeps_toolbar().then(|| read.toolbar().to_vec())
 }
 
@@ -89,7 +89,7 @@ fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
     let dialog = harness.get_by_role(Role::Dialog);
     assert_eq!(
         dialog.accesskit_node().label().as_deref(),
-        Some("Customise Toolbar — Default")
+        Some("Customise Toolbar — Complete")
     );
     let undo = harness.get_by_role_and_label(Role::ListBoxOption, "Undo");
     assert_eq!(undo.accesskit_node().is_selected(), Some(true));
@@ -98,7 +98,7 @@ fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
         let action = registry().action(id).unwrap();
         assert!(!action.enabled(&state), "{} runs in the mode", id.0);
     }
-    let workspace = actions::workspace(workspaces::DEFAULT);
+    let workspace = actions::workspace(workspaces::COMPLETE);
     assert!(!registry().action(workspace).unwrap().enabled(&state));
     assert!(
         harness
@@ -106,7 +106,7 @@ fn customise_toolbar_enters_the_mode_on_the_item_it_opened_on() {
             .shell
             .workspace
             .announced
-            .starts_with("Customise Toolbar, Default.")
+            .starts_with("Customise Toolbar, Complete.")
     );
     harness.key_press(Key::Escape);
     harness.run();
@@ -487,11 +487,11 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     assert_eq!(harness.state().shell.workspace.shown.toolbar(), before);
     harness.get_by_role_and_label(Role::Button, "Undo");
     harness.state_mut().shell.workspace.files.flush();
-    let text = std::fs::read_to_string(files.join("default.toml")).expect("written");
+    let text = std::fs::read_to_string(files.join("complete.toml")).expect("written");
     let table: toml::Table = text.parse().expect("TOML");
     assert!(table.get("toolbar").is_none(), "{text}");
     assert!(table.get("tabs").is_some(), "{text}");
-    let (read, _) = workspaces::Workspace::open(Some(&files), workspaces::DEFAULT);
+    let (read, _) = workspaces::Workspace::open(Some(&files), workspaces::COMPLETE);
     assert_eq!(read.toolbar(), before);
 }
 

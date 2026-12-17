@@ -4,7 +4,7 @@ Tool `input_colour_profile`, version 1. It works on the background only and has 
 
 Its header's tooltip says what it is for (`tool-input_colour_profile-description`, [gui.md](../gui.md#the-headers-tooltip)): "Takes the camera’s colours into the colour space every later tool works in. Usually left at the camera’s own matrix."
 
-It is darktable's input color profile in the first pass (decision 2). darktable's page has no tabs, sections or presets, and shows three controls in its `gui_init`'s order, Input profile, Working profile and Gamut clipping, here under their labels in British English (decision 29). Its tab is the Default workspace's Raw, after Demosaic and before Output colour profile (decision 38; [README.md](README.md), Raw); Essentials hides it.
+It is darktable's input color profile in the first pass (decision 2). darktable's page has no tabs, sections or presets, and shows three controls in its `gui_init`'s order, Input profile, Working profile and Gamut clipping, here under their labels in British English (decision 29). Its tab is the Complete workspace's Raw, after Demosaic and before Output colour profile (decision 38; [README.md](README.md), Raw); Essentials hides it.
 
 It drives one operation, `colorin` (camera RGB 28, [../ports/colorin.md](../ports/colorin.md)), which every photo runs, so it adds no operation. It has no first step, and at its defaults it sets nothing and leaves the plan as it was. It owns every parameter of the operation. darktable has it on by default with no on/off button, so a new photo's history holds its default step, after Demosaic's and before Output colour profile's ([history.md](../history.md#original-and-the-default-steps)).
 

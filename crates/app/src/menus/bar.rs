@@ -235,7 +235,7 @@ static PANEL_TAB: Menu = Menu {
     ]],
 };
 
-/// View › Workspace: every workspace, Default, Essentials, then a person's own by name, the
+/// View › Workspace: every workspace, Complete, Essentials, then a person's own by name, the
 /// one shown checked (decision 96); then, a line before it, Customise Workspace…, the last
 /// item. The tab bar's menu and ⋮ hold the same submenu.
 pub(super) static WORKSPACE: Menu = Menu {

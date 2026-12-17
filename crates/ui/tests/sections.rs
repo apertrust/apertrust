@@ -1609,7 +1609,7 @@ fn the_options_menu_holds_the_app_s_items_first_and_reports_the_one_chosen() {
                     enabled: true,
                 }];
                 let workspaces = vec![
-                    Item::new("workspace-default", "Default")
+                    Item::new("workspace-complete", "Complete")
                         .checked(true)
                         .into(),
                     Item::new("workspace-essentials", "Essentials")
@@ -1642,9 +1642,9 @@ fn the_options_menu_holds_the_app_s_items_first_and_reports_the_one_chosen() {
     assert!(top("Workspace") < top("Show tab names"));
     harness.get_by_label("Workspace").click();
     harness.run();
-    let default = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Default");
+    let complete = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Complete");
     assert_eq!(
-        default.accesskit_node().toggled(),
+        complete.accesskit_node().toggled(),
         Some(egui::accesskit::Toggled::True)
     );
     assert!(

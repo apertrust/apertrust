@@ -8,7 +8,7 @@ It is darktable's color calibration with its page in two tabs, Adaptation and Mi
 
 Every colour raw runs the operation (decision 27), so the tool adds none. It has no first step, and at its defaults it sets nothing and leaves the plan, the cache keys and the frame as they were.
 
-**Status:** built, its two tabs, in `crates/tools/src/processing/colour_calibration.rs`. It is in `TOOLS` after Exposure. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after White balance and before Exposure (decision 38).
+**Status:** built, its two tabs, in `crates/tools/src/processing/colour_calibration.rs`. It is in `TOOLS` after Exposure. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, after White balance and before Exposure (decision 38).
 
 - As shot is darktable master's `reload_defaults`: From White balance where the camera's light resolves, unsnapped ([As shot](#as-shot)).
 - The adaptation is unavailable while as shot in camera or From White balance is chosen, through `ProcessingTool::available` of the values (decision 30).

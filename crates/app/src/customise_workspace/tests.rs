@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
-use crate::workspaces::{DEFAULT, ESSENTIALS, Title};
+use crate::workspaces::{COMPLETE, ESSENTIALS, Title};
 use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 
 fn draft(id: &str) -> Draft {
@@ -31,11 +31,11 @@ fn ids(draft: &Draft) -> Vec<String> {
 /// move.
 #[test]
 fn a_draft_writes_only_what_changed() {
-    let mut draft = draft(DEFAULT);
+    let mut draft = draft(COMPLETE);
     assert_eq!(draft.written(), None);
     draft.rename_tab(0, "Mine", None);
     let written = draft.written().expect("a rename");
-    assert_eq!(written.workspace, DEFAULT);
+    assert_eq!(written.workspace, COMPLETE);
     assert!(matches!(written.change, Move::Arrange(_)));
     // Put back as it was, it writes nothing again.
     draft.rename_tab(0, "", None);
@@ -68,7 +68,7 @@ fn a_new_tab_is_last_chosen_and_at_most_twelve() {
 /// language, a tab a build knows has its own name again, following the language.
 #[test]
 fn a_tab_renamed_and_emptied_has_its_name_again() {
-    let mut draft = draft(DEFAULT);
+    let mut draft = draft(COMPLETE);
     assert!(draft.rename_tab(1, " Light ", Some("Adjust")));
     assert_eq!(draft.tabs()[1].title, Title::Own("Light".to_owned()));
     assert!(draft.rename_tab(1, "", Some("Adjust")));
@@ -82,7 +82,7 @@ fn a_tab_renamed_and_emptied_has_its_name_again() {
 /// the interface's language. A tab of a person's own keeps what is typed.
 #[test]
 fn a_name_the_build_gives_is_not_stored() {
-    let mut draft = draft(DEFAULT);
+    let mut draft = draft(COMPLETE);
     draft.rename_tab(1, "Light", Some("Adjust"));
     assert!(draft.rename_tab(1, " Adjust ", Some("Adjust")));
     assert_eq!(
@@ -100,7 +100,7 @@ fn a_name_the_build_gives_is_not_stored() {
 /// range, or its own, moves nothing.
 #[test]
 fn a_tab_moves_to_its_place() {
-    let mut draft = draft(DEFAULT);
+    let mut draft = draft(COMPLETE);
     let before = ids(&draft);
     assert!(draft.move_tab(0, 2));
     let mut expected = before.clone();
@@ -117,7 +117,7 @@ fn a_tab_moves_to_its_place() {
 /// one asked for.
 #[test]
 fn a_tool_moves_within_its_list() {
-    let mut draft = draft(DEFAULT);
+    let mut draft = draft(COMPLETE);
     let at = draft.workspace().position("adjust").expect("adjust");
     let order = draft.tabs()[at].order.clone();
     let tool = order[0];
@@ -132,7 +132,7 @@ fn a_tool_moves_within_its_list() {
 /// Choosing another workspace drops the edits not yet done.
 #[test]
 fn another_workspace_drops_the_edits_not_done() {
-    let mut draft = draft(DEFAULT);
+    let mut draft = draft(COMPLETE);
     draft.rename_tab(0, "Mine", None);
     draft.open(ESSENTIALS);
     assert_eq!(draft.workspace().id, ESSENTIALS);
@@ -173,18 +173,18 @@ fn changed(id: &str, newer: bool) -> Draft {
 /// deletes the file; an edit after it writes the arrangement, as any edit does.
 #[test]
 fn a_pure_restore_is_written_as_a_restore_and_an_edit_after_it_is_not() {
-    let mut draft = changed(DEFAULT, false);
+    let mut draft = changed(COMPLETE, false);
     assert!(draft.can_restore());
     assert_eq!(draft.written(), None);
     draft.restore_defaults();
     let written = draft.written().expect("a restore");
-    assert_eq!(written.workspace, DEFAULT);
+    assert_eq!(written.workspace, COMPLETE);
     assert_eq!(written.change, Move::Restore);
     draft.add_tab("Extra");
     let written = draft.written().expect("an edit");
     assert!(matches!(written.change, Move::Arrange(_)));
     // The edit taken back, then the hiding done again, it stands as it started: nothing.
-    let mut draft = changed(DEFAULT, false);
+    let mut draft = changed(COMPLETE, false);
     draft.restore_defaults();
     assert!(draft.apply(&Move::Hide { tool: "grain" }));
     assert_eq!(draft.written(), None);
@@ -195,13 +195,13 @@ fn a_pure_restore_is_written_as_a_restore_and_an_edit_after_it_is_not() {
 #[test]
 fn tabs_restore_defaults_took_away_do_not_come_back() {
     let mut workspaces = Workspaces::builtin();
-    let mut first = draft(DEFAULT);
+    let mut first = draft(COMPLETE);
     assert!(first.add_tab("Mine"));
     let written = first.written().expect("a new tab");
-    let mut workspace = workspaces.open(DEFAULT).0;
+    let mut workspace = workspaces.open(COMPLETE).0;
     assert!(workspace.apply(&written.change));
     workspaces.keep(&workspace);
-    let mut draft = Draft::new(workspaces, DEFAULT);
+    let mut draft = Draft::new(workspaces, COMPLETE);
     assert!(draft.can_restore());
     draft.restore_defaults();
     assert!(draft.rename_tab(0, "Else", None));
@@ -221,11 +221,11 @@ fn tabs_restore_defaults_took_away_do_not_come_back() {
 #[test]
 fn restore_defaults_is_for_a_built_in_with_a_file() {
     let mut workspaces = Workspaces::builtin();
-    assert!(!Draft::new(workspaces.clone(), DEFAULT).can_restore());
-    let mut workspace = workspaces.open(DEFAULT).0;
+    assert!(!Draft::new(workspaces.clone(), COMPLETE).can_restore());
+    let mut workspace = workspaces.open(COMPLETE).0;
     workspace.file = true;
     workspaces.keep(&workspace);
-    let mut draft = Draft::new(workspaces, DEFAULT);
+    let mut draft = Draft::new(workspaces, COMPLETE);
     assert!(draft.can_restore());
     assert_eq!(draft.written(), None);
     draft.restore_defaults();
@@ -237,14 +237,14 @@ fn restore_defaults_is_for_a_built_in_with_a_file() {
 /// A newer build's file is never deleted: its Restore Defaults is off.
 #[test]
 fn restore_defaults_is_off_for_a_newer_build_s_workspace() {
-    assert!(!changed(DEFAULT, true).can_restore());
-    assert!(changed(DEFAULT, false).can_restore());
+    assert!(!changed(COMPLETE, true).can_restore());
+    assert!(changed(COMPLETE, false).can_restore());
 }
 
 /// The tab chosen follows the tabs: past the last, it is the last.
 #[test]
 fn the_chosen_tab_is_never_past_the_last() {
-    let mut draft = draft(DEFAULT);
+    let mut draft = draft(COMPLETE);
     draft.choose(Chosen::Tab(99));
     assert_eq!(draft.chosen(), Chosen::Tab(draft.tabs().len() - 1));
     draft.choose(Chosen::Hidden);
@@ -257,7 +257,7 @@ fn the_chosen_tab_is_never_past_the_last() {
 /// keys over the app-wide settings.
 #[test]
 fn the_panels_positions_are_set_in_the_draft_and_written_as_the_arrangement() {
-    let mut draft = draft(DEFAULT);
+    let mut draft = draft(COMPLETE);
     assert_eq!(draft.positions(), Positions::default());
     assert!(draft.set_browser(BrowserPosition::Bottom));
     assert!(draft.set_tools_panel(ToolsPanelPosition::Left));
@@ -328,7 +328,7 @@ fn restore_defaults_puts_the_bundled_positions_back() {
 /// Choosing another workspace in the window drops the positions not yet done.
 #[test]
 fn choosing_another_workspace_drops_the_positions_not_done() {
-    let mut draft = draft(DEFAULT);
+    let mut draft = draft(COMPLETE);
     draft.set_browser(BrowserPosition::Bottom);
     draft.open(ESSENTIALS);
     assert_eq!(draft.positions(), Positions::default());

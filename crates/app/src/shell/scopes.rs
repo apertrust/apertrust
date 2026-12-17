@@ -29,7 +29,7 @@ use crate::{Shell, scopes};
 
 impl Shell {
     /// Whether the Scopes section measures the photo: the Tools panel is drawn in `ctx`'s
-    /// window ([`Shell::panel_drawn`]) and the tab shown holds it, pinned in the Default
+    /// window ([`Shell::panel_drawn`]) and the tab shown holds it, pinned in the Complete
     /// workspace's editing tabs; and the Viewer shows, so there is a photo to measure. Grid
     /// asks for no scopes, the section still drawn with its last graph.
     fn scopes_shown(&self, ctx: &egui::Context) -> bool {

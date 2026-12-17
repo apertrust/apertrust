@@ -684,8 +684,8 @@ pub(crate) fn run() -> eframe::Result {
             for warning in warnings {
                 tracing::warn!(target: "settings", "{}: {warning}", file.display());
             }
-            // The tab an earlier build kept in settings, as the Default workspace's.
-            recents.move_tab(workspaces::DEFAULT, || keeper.old_tab());
+            // The tab an earlier build kept in settings, as the Complete workspace's.
+            recents.move_tab(workspaces::COMPLETE, || keeper.old_tab());
             recents
         }
         None => Recents::nowhere(),

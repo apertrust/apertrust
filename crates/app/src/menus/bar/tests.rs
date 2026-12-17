@@ -36,7 +36,7 @@ use crate::testing::menus::{PLATFORMS, everything, guide_lines, items, placed, p
 /// two layouts; F6's, which move the focus as Tab does; and H's peek, held, while a
 /// menu item is a press; the menu button's menu's own, which opens the menu it would be
 /// in; and Restart, Settings' Restart now's for now (decision 82); and the eighth to
-/// the twelfth tab's, which only a workspace of more tabs than the Default's has, until
+/// the twelfth tab's, which only a workspace of more tabs than the Complete's has, until
 /// Tools Panel Tab lists the tabs a workspace shows (decision 96); and the zoom's
 /// scales but Fit and 100%, the viewer bar's zoom menu's alone, and its Shift forms and
 /// the pan actions, keys alone (`docs/gui.md`, View); and a job's row's menu's, which act
@@ -563,7 +563,7 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
         assert_eq!(
             items,
             [
-                ("workspace-default", "Default", true, Some(false)),
+                ("workspace-complete", "Complete", true, Some(false)),
                 ("workspace-essentials", "Essentials", true, Some(false)),
                 ("workspace-travel", "Travel", true, Some(true)),
                 // A line, then Customise Workspace…, last.
@@ -596,7 +596,7 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
         assert_eq!(
             items,
             [
-                ("workspace-default", false),
+                ("workspace-complete", false),
                 ("workspace-essentials", false),
                 ("workspace-travel", false),
                 ("-", false),

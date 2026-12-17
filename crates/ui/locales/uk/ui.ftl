@@ -69,7 +69,7 @@ find-tool-count =
     }
 find-tool-lives-in = у вкладці { $tab }
 find-tool-lives-hidden = прихований
-workspace-default = Типовий
+workspace-complete = Повний
 workspace-essentials = Основне
 panel-tab-later = { $tab }: з'явиться в одній із наступних версій
 tools-panel-tabs = Вкладки панелі інструментів

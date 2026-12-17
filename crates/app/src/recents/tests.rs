@@ -437,17 +437,17 @@ fn a_folder_s_label_and_its_kind_s_name_in_each_language() {
 fn the_tab_last_shown_is_kept_by_workspace() {
     let (_dir, file) = state("tabs");
     let (mut recents, _) = Recents::open(file.clone(), none);
-    assert_eq!(recents.tab("default"), None);
-    recents.set_tab("default", "effects");
+    assert_eq!(recents.tab("complete"), None);
+    recents.set_tab("complete", "effects");
     recents.flush();
     // Meanwhile, outside this process: another workspace's tab, and a value it cannot read.
     let outside = text(&file).replace("[tab]\n", "[tab]\nportraits = \"skin\"\nodd = 4\n");
     std::fs::write(&file, outside).expect("written");
-    recents.set_tab("default", "raw");
+    recents.set_tab("complete", "raw");
     recents.flush();
     let (read, warnings) = Recents::open(file.clone(), none);
     assert!(warnings.is_empty(), "{warnings:?}");
-    assert_eq!(read.tab("default"), Some("raw"));
+    assert_eq!(read.tab("complete"), Some("raw"));
     assert_eq!(read.tab("portraits"), Some("skin"));
     assert_eq!(read.tab("odd"), None);
     assert!(text(&file).contains("odd = 4"));
@@ -460,7 +460,7 @@ fn a_tab_is_forgotten_with_its_workspace() {
     let (_dir, file) = state("forget-tab");
     let (mut recents, _) = Recents::open(file.clone(), none);
     recents.set_tab("vows", "tab-1");
-    recents.set_tab("default", "raw");
+    recents.set_tab("complete", "raw");
     recents.flush();
     recents.forget_tab("vows");
     assert_eq!(recents.tab("vows"), None);
@@ -468,7 +468,7 @@ fn a_tab_is_forgotten_with_its_workspace() {
     let (read, warnings) = Recents::open(file.clone(), none);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(read.tab("vows"), None);
-    assert_eq!(read.tab("default"), Some("raw"));
+    assert_eq!(read.tab("complete"), Some("raw"));
     assert!(!text(&file).contains("vows"));
 }
 
@@ -478,15 +478,15 @@ fn a_tab_is_forgotten_with_its_workspace() {
 fn the_old_tab_moves_once() {
     let (_dir, file) = state("old-tab");
     let (mut recents, _) = Recents::open(file.clone(), none);
-    recents.move_tab("default", || None);
+    recents.move_tab("complete", || None);
     recents.flush();
     assert!(!text(&file).contains("[tab]"));
-    recents.move_tab("default", || Some("geometry".to_owned()));
+    recents.move_tab("complete", || Some("geometry".to_owned()));
     drop(recents);
     let (mut read, _) = Recents::open(file.clone(), none);
-    assert_eq!(read.tab("default"), Some("geometry"));
-    read.move_tab("default", || panic!("read again once moved"));
-    assert_eq!(read.tab("default"), Some("geometry"));
+    assert_eq!(read.tab("complete"), Some("geometry"));
+    read.move_tab("complete", || panic!("read again once moved"));
+    assert_eq!(read.tab("complete"), Some("geometry"));
 }
 
 /// A file damaged after the start, met by a later write, keeps the tabs the last write
@@ -496,14 +496,14 @@ fn damage_met_by_a_later_write_keeps_the_last_write_s_tabs() {
     let (_dir, file) = state("damaged-tabs");
     std::fs::write(&file, "version = 1\n[tab]\nportraits = \"skin\"\n").expect("written");
     let (mut recents, _) = Recents::open(file.clone(), none);
-    recents.set_tab("default", "raw");
+    recents.set_tab("complete", "raw");
     recents.flush();
     std::fs::write(&file, "not = [toml").expect("written");
     recents.opened_at(OpenKind::Folder, folder("a"), 100);
     recents.flush();
     let (read, _) = Recents::open(file, none);
     assert_eq!(paths(&read), [folder("a")]);
-    assert_eq!(read.tab("default"), Some("raw"));
+    assert_eq!(read.tab("complete"), Some("raw"));
     assert_eq!(read.tab("portraits"), Some("skin"));
 }
 
@@ -514,17 +514,17 @@ fn the_old_tab_s_move_keeps_another_process_s_tab() {
     let (_dir, file) = state("old-tab-race");
     let (mut recents, _) = Recents::open(file.clone(), none);
     recents.flush();
-    let outside = text(&file) + "\n[tab]\ndefault = \"effects\"\n";
+    let outside = text(&file) + "\n[tab]\ncomplete = \"effects\"\n";
     std::fs::write(&file, outside).expect("written");
-    recents.move_tab("default", || Some("geometry".to_owned()));
+    recents.move_tab("complete", || Some("geometry".to_owned()));
     recents.flush();
     assert_eq!(
-        Recents::open(file.clone(), none).0.tab("default"),
+        Recents::open(file.clone(), none).0.tab("complete"),
         Some("effects")
     );
-    recents.set_tab("default", "raw");
+    recents.set_tab("complete", "raw");
     recents.flush();
-    assert_eq!(Recents::open(file, none).0.tab("default"), Some("raw"));
+    assert_eq!(Recents::open(file, none).0.tab("complete"), Some("raw"));
 }
 
 /// A tab the user chooses is written though the old setting's move gave the same one,
@@ -534,14 +534,17 @@ fn a_chosen_tab_is_written_though_the_move_gave_it() {
     let (_dir, file) = state("old-tab-chosen");
     let (mut recents, _) = Recents::open(file.clone(), none);
     recents.flush();
-    let outside = text(&file) + "\n[tab]\ndefault = \"effects\"\n";
+    let outside = text(&file) + "\n[tab]\ncomplete = \"effects\"\n";
     std::fs::write(&file, outside).expect("written");
-    recents.move_tab("default", || Some("geometry".to_owned()));
+    recents.move_tab("complete", || Some("geometry".to_owned()));
     recents.flush();
-    assert_eq!(recents.tab("default"), Some("geometry"));
-    recents.set_tab("default", "geometry");
+    assert_eq!(recents.tab("complete"), Some("geometry"));
+    recents.set_tab("complete", "geometry");
     recents.flush();
-    assert_eq!(Recents::open(file, none).0.tab("default"), Some("geometry"));
+    assert_eq!(
+        Recents::open(file, none).0.tab("complete"),
+        Some("geometry")
+    );
 }
 
 /// A merge that finds no file, as the retry after a damaged file was set aside and its
@@ -556,7 +559,7 @@ fn a_missing_file_is_written_from_the_last_write() {
             path: folder("a"),
             opened: 100,
         })],
-        tabs: BTreeMap::from([("default".to_owned(), "raw".to_owned())]),
+        tabs: BTreeMap::from([("complete".to_owned(), "raw".to_owned())]),
         grid: true,
     };
     let entry = Entry {
@@ -568,7 +571,7 @@ fn a_missing_file_is_written_from_the_last_write() {
     assert_eq!(written.items.len(), 2);
     let (read, _) = Recents::open(file, none);
     assert_eq!(paths(&read), [folder("b"), folder("a")]);
-    assert_eq!(read.tab("default"), Some("raw"));
+    assert_eq!(read.tab("complete"), Some("raw"));
     assert!(read.grid());
 }
 

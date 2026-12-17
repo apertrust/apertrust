@@ -2,7 +2,7 @@
 
 ## Context
 
-Which tabs does the Default workspace's Tools panel have, which tool goes in which, and in what order?
+Which tabs does the Complete workspace's Tools panel have, which tool goes in which, and in what order?
 
 darktable's darkroom shows its modules in groups. Its default "workflow: scene-referred" preset (`src/libs/modulegroups.c` at the reference release) groups them by the kind of processing, base, color, correct and effect, and its right panel lists each group's modules in pipeline order, the last at the top. Those groups do not follow the order people edit in, so a normal edit crosses every tab: white balance and exposure in base, colour in color, denoise and lens correction in correct, then back to base for the tone mapper and local contrast. Within a tab the first tool of an edit is at the bottom.
 
@@ -10,9 +10,9 @@ The first pass mirrors darktable's modules ([0002](0002-rewrite-darktable-first-
 
 ## Decision
 
-**The Default workspace's tabs are Photos, Adjust, Detail, Geometry, Effects, Raw and History, grouped by editing stage so that a normal edit stays in one tab.** The Default workspace is the one shown where settings name none, a workspace as [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md) has them, these lists its defaults. No built-in workspace keeps darktable's module groups: a person who wants them writes them as a workspace of their own, a file.
+**The Complete workspace's tabs are Photos, Adjust, Detail, Geometry, Effects, Raw and History, grouped by editing stage so that a normal edit stays in one tab.** The Complete workspace is the one shown where settings name none, a workspace as [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md) has them, these lists its defaults. No built-in workspace keeps darktable's module groups: a person who wants them writes them as a workspace of their own, a file.
 
-### The Default workspace's tabs
+### The Complete workspace's tabs
 
 - **Order:** Photos first ([0037](0037-one-view-the-photos-tab.md)), the five editing tabs, History last. Ctrl+1 to Ctrl+5 reach Photos to Effects. Raw and History have no default key, since Ctrl+6 is Ctrl+− on French AZERTY keyboards, whose 6 key types −; the settings file's `keys` table can give each one (`panel-tab-6`, `panel-tab-7`; planned, any tab's by position up to `panel-tab-12`, [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)).
 - **What each holds,** top to bottom in editing order, the order a person reaches for them:
@@ -25,11 +25,11 @@ The first pass mirrors darktable's modules ([0002](0002-rewrite-darktable-first-
   - Adjust holds light and colour together, because a scene-referred edit interleaves them: the white balances, exposure, the tone mapper, then contrast and colour.
   - Detail holds what works at the scale of pixels, Geometry what changes the frame and corrects the lens, Effects the finishing looks.
   - Raw holds the raw stage's tools and the colour profiles, set up rather than edited and rarely touched, in a tab of their own, out of the way; their processing order is how they are set up.
-- **Display order only.** The processing order stays the pipeline's whatever a tab lists. These lists are the Default workspace's defaults: a person can reorder, pin, move, hide and float sections on screen ([0083](0083-the-side-panels-layout-dragged-and-floating.md), [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)), and the Tools panel's ⋮ › Processing Order sorts a tab's tools into pipeline order.
+- **Display order only.** The processing order stays the pipeline's whatever a tab lists. These lists are the Complete workspace's defaults: a person can reorder, pin, move, hide and float sections on screen ([0083](0083-the-side-panels-layout-dragged-and-floating.md), [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)), and the Tools panel's ⋮ › Processing Order sorts a tab's tools into pipeline order.
 - **Labels:** one plain word each, Apertrust's own, in British English and sentence case: Adjust, Detail, Geometry, Effects, Raw; American English has the same words. Ukrainian and Polish translations follow, reviewed as every translation is.
 - **Ids,** as settings keep the tab: `adjust`, `detail`, `geometry`, `effects` and `raw`, beside `photos` and `history`; their messages are `tab-` and the id.
 - **Icons:** one colour, in Lucide's style, drawn at 22 points, outlines only, the chosen tab's in `accent_text`; drawn with the wireframe. Lucide's: Photos `images`, Adjust `sliders-horizontal`, Detail `focus`, Geometry `drafting-compass`, Effects `sparkles`, Raw `film` and History `rotate-ccw-clock`.
-- **Default opens on Adjust.** A tab id kept for it that this build does not know, or one drawn disabled, opens Adjust with a warning, and the id stays in `state.toml` ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)) until a tab is chosen. darktable's ids, `base`, `color`, `correct` and `effect`, which earlier builds kept for the Edit view, and `library`, which they kept for Photos, are such ids in the Default workspace, never given to another tab.
+- **Complete opens on Adjust.** A tab id kept for it that this build does not know, or one drawn disabled, opens Adjust with a warning, and the id stays in `state.toml` ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)) until a tab is chosen. darktable's ids, `base`, `color`, `correct` and `effect`, which earlier builds kept for the Edit view, and `library`, which they kept for Photos, are such ids in the Complete workspace, never given to another tab.
 - **Scopes** are pinned over the five editing tabs' tools by default, in neither the Photos tab nor History; Layers join them when they come.
 - **No quick access panel and no active-modules tab.** darktable's module search is Find Tool…, planned, which finds any tool by its name or darktable's, hidden ones too ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)).
 - **A tab with nothing behind it yet** is drawn disabled in its place, saying it is to come, with no key.
@@ -41,7 +41,7 @@ A person who wants darktable's "workflow: scene-referred" groups writes them as 
 
 ## Options considered
 
-- **darktable's groups as the Default workspace's tabs:** a normal edit switches tab at every stage, and each tab reads bottom to top.
+- **darktable's groups as the Complete workspace's tabs:** a normal edit switches tab at every stage, and each tab reads bottom to top.
 - **A built-in darktable workspace with darktable's groups:** not shipped; a person's own workspace file holds them.
 - **Tabs by stage with light and colour apart:** a scene-referred edit still crosses tabs, white balance, exposure and colour calibration going back and forth.
 - **One long list of every tool:** too long at more than 60 tools once the migration ends.
@@ -53,6 +53,6 @@ A person who wants darktable's "workflow: scene-referred" groups writes them as 
 
 ## Consequences
 
-- `data/workspaces/default.toml`, embedded by the app, holds the Default workspace's lists, the defaults the layout shown starts from ([0083](0083-the-side-panels-layout-dragged-and-floating.md), [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)); a test holds them as recorded here and each first-pass tool in exactly one of its tabs. A tool added to `OPERATIONS` gets its tab in this record and in [tools/README.md](../tools/README.md).
+- `data/workspaces/complete.toml`, embedded by the app, holds the Complete workspace's lists, the defaults the layout shown starts from ([0083](0083-the-side-panels-layout-dragged-and-floating.md), [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)); a test holds them as recorded here and each first-pass tool in exactly one of its tabs. A tool added to `OPERATIONS` gets its tab in this record and in [tools/README.md](../tools/README.md).
 - The tab ids, labels and icons in four languages: `tab-adjust` to `tab-raw` in Fluent, an icon for each tab, Lucide's: `photos`, `sliders`, `detail`, `compass`, `sparkles`, `raw` and `history`, the settings schema's tab ids.
 - A tool page names its tab from [tools/README.md](../tools/README.md).

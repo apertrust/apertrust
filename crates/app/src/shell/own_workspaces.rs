@@ -63,7 +63,7 @@ impl Shell {
             }
             Op::Delete { id } => {
                 if self.workspace.shown.id == *id {
-                    self.switch_workspace(workspaces::DEFAULT);
+                    self.switch_workspace(workspaces::COMPLETE);
                 }
                 self.workspace.workspaces.apply(&op);
                 self.recents.forget_tab(id);

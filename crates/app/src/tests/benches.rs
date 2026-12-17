@@ -24,26 +24,26 @@ use apertrust_ui::testing::harness;
 
 use super::*;
 
-/// The Default workspace's tabs by place, as the tests choose them: Photos first, which
+/// The Complete workspace's tabs by place, as the tests choose them: Photos first, which
 /// holds Collections, Adjust, which it opens on, and History last
-/// (`the_default_workspace_s_tabs_are_where_the_tests_choose_them`).
+/// (`the_complete_workspace_s_tabs_are_where_the_tests_choose_them`).
 pub(super) const PHOTOS: usize = 0;
 pub(super) const ADJUST: usize = 1;
 
-/// The Default workspace's Geometry tab, which lists Crop, Rotate and perspective and
+/// The Complete workspace's Geometry tab, which lists Crop, Rotate and perspective and
 /// Orientation.
 pub(super) const GEOMETRY: usize = 3;
 pub(super) const HISTORY: usize = 6;
 pub(super) const COLLECTIONS: usize = PHOTOS;
 
-/// Whether each of the Default workspace's tabs can be chosen, by place.
+/// Whether each of the Complete workspace's tabs can be chosen, by place.
 pub(super) fn default_enabled() -> [bool; workspaces::MOST_TABS] {
-    workspaces::Workspace::builtin_default().enabled()
+    workspaces::Workspace::builtin_complete().enabled()
 }
 
-/// The tools the Default workspace's tab `tab` holds, pinned first.
+/// The tools the Complete workspace's tab `tab` holds, pinned first.
 pub(super) fn default_tools(tab: usize) -> Vec<&'static str> {
-    let workspace = workspaces::Workspace::builtin_default();
+    let workspace = workspaces::Workspace::builtin_complete();
     workspace
         .tab(tab)
         .map(|t| t.tools().collect())
@@ -601,15 +601,15 @@ pub(super) fn run_frame(ctx: &egui::Context, input: egui::RawInput, f: impl FnMu
     ctx.run_ui(input, f).textures_delta.clear();
 }
 
-/// The shell as `state.toml` keeping `tab` as the Default workspace's opens it.
+/// The shell as `state.toml` keeping `tab` as the Complete workspace's opens it.
 pub(super) fn opened_on(tab: &str) -> Shell {
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
-    shell.recents.set_tab(workspaces::DEFAULT, tab);
-    shell.open_workspace(workspaces::Workspace::builtin_default());
+    shell.recents.set_tab(workspaces::COMPLETE, tab);
+    shell.open_workspace(workspaces::Workspace::builtin_complete());
     shell
 }
 
-/// The Default workspace's Adjust shown, Open one processing tool at a time `on` or
+/// The Complete workspace's Adjust shown, Open one processing tool at a time `on` or
 /// off, with White balance there and Grain, in Effects, open, and Scopes open as
 /// declared.
 pub(super) fn one_tool_at_a_time(on: bool) -> Shell {
@@ -618,7 +618,7 @@ pub(super) fn one_tool_at_a_time(on: bool) -> Shell {
         ..Settings::default()
     };
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
-    shell.open_workspace(workspaces::Workspace::builtin_default());
+    shell.open_workspace(workspaces::Workspace::builtin_complete());
     shell.choose_tab(ADJUST);
     for tool in ["white_balance", "grain"] {
         shell.workspace.sections.insert(tool.to_owned(), true);
@@ -1407,7 +1407,7 @@ pub(super) fn tools_panel_in(
     harness
 }
 
-/// The Tools panel of the Default workspace on its Effects tab, its workspace's file
+/// The Tools panel of the Complete workspace on its Effects tab, its workspace's file
 /// kept in `folder`'s `workspaces`.
 pub(super) fn effects_tab(
     folder: &crate::testing::settings::Folder,
