@@ -258,6 +258,165 @@ fn a_level_inside_its_bounds_is_written_as_it_is_and_moves_nothing_else() {
     assert!(Levels.follow(PRESERVE, &values, &image).is_empty());
 }
 
+/// darktable's `_rgblevels_move_handle` (`rgblevels.c`, 5.6.2) as it is written, with
+/// `fminf` and `fmaxf` on f32: `levels` after handle `handle` is moved to `new_pos`, grey
+/// held at `share` between black and white as the drag began.
+fn darktable_moves(levels: [f32; 3], handle: usize, new_pos: f32, share: f32) -> [f32; 3] {
+    let mut levels = levels;
+    let (mut min_x, mut max_x) = (0.0_f32, 1.0_f32);
+    match handle {
+        0 => {
+            max_x = (levels[2] - (0.05 / share)).min(1.0);
+            max_x = ((levels[2] * (1.0 - share) - 0.05) / (1.0 - share)).min(max_x);
+        }
+        1 => {
+            min_x = levels[0] + 0.05;
+            max_x = levels[2] - 0.05;
+        }
+        _ => {
+            min_x = ((0.05 / share) + levels[0]).max(0.0);
+            min_x = ((levels[0] * (1.0 - share) + 0.05) / (1.0 - share)).max(min_x);
+        }
+    }
+    levels[handle] = max_x.min(min_x.max(new_pos));
+    if handle != 1 {
+        levels[1] = levels[0] + (share * (levels[2] - levels[0]));
+    }
+    levels
+}
+
+/// Levels a tab can hold with grey in order between them, as the graph is given them: black
+/// and white at least twice the gap apart, grey a share of the way, from 0.05 to 0.95.
+fn starts() -> Vec<([f32; 3], f32)> {
+    let mut starts = Vec::new();
+    for black in [0.0, 0.1, 0.3, 0.5] {
+        for white in [0.6, 0.75, 0.9, 1.0] {
+            for share in [0.1, 0.25, 0.5, 0.75, 0.9] {
+                let grey = black + share * (white - black);
+                if white - black >= 2.0 * GAP && grey - black >= GAP && white - grey >= GAP {
+                    starts.push(([black, grey, white], share));
+                }
+            }
+        }
+    }
+    starts
+}
+
+const TARGETS: [f32; 9] = [-0.2, 0.0, 0.05, 0.2, 0.5, 0.8, 0.95, 1.0, 1.3];
+
+/// "Grey keeps its place between black and white as either moves, with darktable's minimum
+/// gaps": the handle's move as `_rgblevels_move_handle` makes it, over every handle, start
+/// and target, wherever darktable's result stays within 0 to 1, which the tool's levels
+/// must (a result of darktable's past that is brought inside).
+#[test]
+fn a_handle_moves_as_darktable_s_graph_moves_it() {
+    let mut compared = 0;
+    for (levels, share) in starts() {
+        for handle in 0..3 {
+            for to in TARGETS {
+                let expected = darktable_moves(levels, handle, to, share);
+                if expected.iter().any(|v| !(0.0..=1.0).contains(v)) {
+                    continue;
+                }
+                let got = moved(levels, handle, to, share);
+                for (got, expected) in got.iter().zip(expected) {
+                    assert!(
+                        (got - expected).abs() < 1e-5,
+                        "{levels:?} handle {handle} to {to}, share {share}: {got:?} not {expected:?}"
+                    );
+                }
+                compared += 1;
+            }
+        }
+    }
+    assert!(compared > 500, "{compared}");
+}
+
+/// Whatever the share and target, even a share darktable cannot divide by, and from levels
+/// an imported edit may hold, the levels come out within 0 to 1 and in order, grey at least
+/// the gap from black and white; and from levels in order, with grey's own share, the
+/// handle moves toward its target and no further.
+#[test]
+fn the_levels_stay_in_order_as_a_handle_moves() {
+    let shares = [f32::NAN, -1.0, 0.0, 0.01, 0.05, 0.5, 0.95, 1.0, 3.0];
+    let starts = [
+        [0.0, 0.5, 1.0],
+        [0.2, 0.3, 0.6],
+        [0.4, 0.46, 0.55],
+        // Edits as darktable's pickers leave them: grey on black, black on white.
+        [0.0, 0.0, 1.0],
+        [0.5, 0.5, 0.5],
+    ];
+    for levels in starts {
+        let own = (levels[1] - levels[0]) / (levels[2] - levels[0]);
+        let in_order = levels[2] - levels[0] >= 2.0 * GAP
+            && levels[1] - levels[0] >= GAP
+            && levels[2] - levels[1] >= GAP;
+        for share in shares.into_iter().chain([own]) {
+            for handle in 0..3 {
+                // Grey moved alone between a black and white too close for it cannot be held.
+                if handle == 1 && levels[2] - levels[0] < 2.0 * GAP {
+                    continue;
+                }
+                for to in TARGETS.into_iter().chain([f32::NAN, f32::INFINITY]) {
+                    let what = format!("{levels:?} handle {handle} to {to}, share {share}");
+                    let [black, grey, white] = moved(levels, handle, to, share);
+                    assert!((0.0..=1.0).contains(&black), "{what}: {black}");
+                    assert!((0.0..=1.0).contains(&white), "{what}: {white}");
+                    assert!(white - black >= 2.0 * GAP - 1e-6, "{what}: {black} {white}");
+                    assert!(grey - black >= GAP - 1e-6, "{what}: {black} {grey}");
+                    assert!(white - grey >= GAP - 1e-6, "{what}: {grey} {white}");
+                    if in_order && share == own && to.is_finite() {
+                        let at = [black, grey, white][handle];
+                        let (low, high) = (levels[handle].min(to), levels[handle].max(to));
+                        let (low, high) = (low.clamp(0.0, 1.0), high.clamp(0.0, 1.0));
+                        assert!(at >= low - 1e-5 && at <= high + 1e-5, "{what}: {at}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Black dragged on keeps grey where it stood between black and white as the drag began,
+/// each step from that share and not from where grey is now, so the drag back puts it where
+/// it was.
+#[test]
+fn black_and_white_carry_grey_with_them_and_a_drag_back_restores_it() {
+    let start = [0.2, 0.3, 0.6];
+    let share = (start[1] - start[0]) / (start[2] - start[0]);
+    assert_eq!(share, 0.25);
+    let there = moved(start, 0, 0.3, share);
+    assert!((there[1] - (0.3 + 0.25 * 0.3)).abs() < 1e-6, "{there:?}");
+    assert_eq!([there[0], there[2]], [0.3, 0.6]);
+    let back = moved(there, 0, 0.2, share);
+    for (back, start) in back.iter().zip(start) {
+        assert!((back - start).abs() < 1e-6, "{back:?}");
+    }
+    let wider = moved(start, 2, 0.8, share);
+    assert!((wider[1] - (0.2 + 0.25 * 0.6)).abs() < 1e-6, "{wider:?}");
+    // Grey itself moves alone, held away from both.
+    assert_eq!(moved(start, 1, 0.9, share), [0.2, 0.55, 0.6]);
+    assert_eq!(moved(start, 1, 0.1, share), [0.2, 0.25, 0.6]);
+}
+
+/// Each tab's row is the graph over its three levels, black, grey and white, and nothing
+/// else.
+#[test]
+fn each_tab_is_the_graph_over_its_three_levels() {
+    for (tab, levels) in DEFINITION.tool.tabs.iter().zip([
+        [LUMA_BLACK, LUMA_GREY, LUMA_WHITE],
+        [RED_BLACK, RED_GREY, RED_WHITE],
+        [GREEN_BLACK, GREEN_GREY, GREEN_WHITE],
+        [BLUE_BLACK, BLUE_GREY, BLUE_WHITE],
+    ]) {
+        let [Row::Custom { widget, controls }] = tab.rows else {
+            panic!("{:?}", tab.id);
+        };
+        assert_eq!((*widget, *controls), (Widget::Levels, &levels[..]));
+    }
+}
+
 /// darktable's rgb levels instance at `autoscale` and `preserve`, with `levels`, each
 /// channel's black, grey and white.
 fn stored(autoscale: u32, preserve: u32, levels: [[f32; 3]; 3]) -> ParamValues {

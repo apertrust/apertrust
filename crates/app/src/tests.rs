@@ -127,6 +127,7 @@ mod history_tab;
 mod import_window;
 mod keys;
 mod learn_panel;
+mod levels_page;
 mod menu_bar;
 mod one_shot_pickers;
 mod open_folders;

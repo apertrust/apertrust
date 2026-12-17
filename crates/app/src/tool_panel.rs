@@ -84,6 +84,7 @@ use crate::actions::ActionId;
 mod colour_wheels;
 mod curves;
 pub mod header;
+mod levels;
 pub mod line_rows;
 pub mod page;
 pub mod picker_rows;

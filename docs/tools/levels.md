@@ -6,7 +6,7 @@ It is darktable's rgb levels in the first pass (decision 2), a darktable tool wi
 
 It drives up to two instances of one operation, `rgblevels` ([../ports/rgblevels.md](../ports/rgblevels.md)), at darktable's place, working 43, after Curves' and before the tone mapper (decision 22): 0 Luma's, then 1 for Red, Green and Blue together (decisions 140 and 150). Users see one tool, never its instances.
 
-**Status:** built: the four tabs over two instances, their levels with grey held between black and white, the dot on a tab off its defaults, Preserve colours kept with no row, and the mapping table; the page's rows are not drawn yet, so each tab is empty. Planned, as the board draws them: the graph with its histogram, the Black, Grey and White pickers, Fit to photo, and the import of darktable's edits (decision 51), with `rgblevels`' decoder of darktable's values.
+**Status:** built: the four tabs over two instances, their levels with grey held between black and white, the dot on a tab off its defaults, Preserve colours kept with no row, the mapping table, and each tab's graph with its three handles. Planned, as the board draws them: the graph's histogram, the Black, Grey and White pickers, Fit to photo, and the import of darktable's edits (decision 51), with `rgblevels`' decoder of darktable's values.
 
 - Its tab is the Complete workspace's Adjust, after Curves and before Colour balance (decision 38).
 - A tolerance marked proposed is open.
@@ -27,20 +27,31 @@ It drives up to two instances of one operation, `rgblevels` ([../ports/rgblevels
 
 - **Each instance runs only while one of its values is off darktable's defaults** (decision 150): Luma's while one of its levels is, or Preserve colours is off luminance; Red, Green and Blue's while one of their nine levels is. darktable's defaults are black 0, grey 0.5 and white 1.
 - **A tab whose levels are off the defaults shows a dot** after its name (`ProcessingTool::tab_set`); Preserve colours changed alone shows none.
-- **Until the graph is built** each tab holds no row: the levels are set by `SetControl` and the CLI's `--set`.
+- **Each tab is one row, the graph** ([The graph](#the-graph)), with no slider rows: the handles are the controls. The levels are also set by `SetControl` and the CLI's `--set`.
 
 ### The levels
 
 - **Black, grey and white** are darktable's `levels[c][0..2]`, as darktable stores them, from 0 to 1: the input that becomes black, the one that becomes middle grey, and the one that becomes white.
 - **Grey stays between black and white,** as darktable's handles keep it (`_rgblevels_move_handle`, `rgblevels.c`). The tool's follow writes (`ProcessingTool::follow`) hold the level written within 0 to 1, black at most white less 0.1 and white at least black plus 0.1, and grey at least 0.05 from each; grey, which a black or white written past it pushes, moves with them. A level written past its bound is held at it (`levels::held`).
-- **darktable's drag keeps grey's place** between black and white as either moves, from where the drag starts; that comes with the graph (planned).
+- **A drag keeps grey's place** between black and white as either moves, from where the drag starts, as darktable's does (`_rgblevels_move_handle`): `levels::moved` applies darktable's rule to the handle's target and the share the drag captured, with darktable's gaps. The follow writes stay as they are for `SetControl` and `--set`, which have no drag to keep a share from; a level written alone is held between its neighbours.
 - **Values imported** from darktable keep what darktable stored, grey closer than 0.05 to black or white included. A level below 0 or above 1, which darktable's pickers can store, is refused by `unbind` (`Unbound`, decision 51), since the levels hold 0 to 1.
+
+### The graph
+
+`Widget::Levels`, a custom row of the tab's three levels, black, grey and white, in that order (`LevelsGraph` in `apertrust-ui`): darktable's rgb levels widget as the board draws it, a plot 96 points tall.
+
+- **Drawing:** a sunken plot with a grid at quarters, black, grey and white as vertical lines, each with a handle under the plot in its tone, a triangle as darktable's. The handle chosen or dragged is drawn larger and edged in the accent, its value in percent at the plot's top right. The row is the page's full width, the end handles overflowing the plot a few points.
+- **Dragging** a handle moves it to the pointer with the offset where it was grabbed; a press near no handle chooses and moves the nearest. Black and white carry grey with them in proportion; grey stays between them. One drag is one history step, the controls written as it goes and the step closed on release.
+- **Keys:** the handle chosen is the one with focus; the arrows move it a step of the control, 0.02, Shift ten times, Ctrl a tenth (Option on the Mac), as a slider's. A key moves grey with black or white as a drag does.
+- **A double-click** resets the tab's three levels to darktable's defaults, one step, as darktable's does.
+- **Screen readers:** the plot is a group named by the tool and the tab ("Levels, Luma"); each handle is a slider ("Luma black") in percent, with AccessKit's step and set actions, reachable by Tab.
+- **Where it sits:** the component reports where a handle was put and the share it keeps (`LevelsAction`); `levels::moved` in `apertrust-tools` makes the three levels, and the app writes them as controls, the handle first and grey after it, so the follow writes hold the new neighbours.
 
 ### Planned
 
 As the board draws them, with the steps of the tool's issue:
 
-- **The graph:** darktable's, the three handles on the tab's levels, the input's histogram behind them, in the tab's channel, luminance on Luma, a readout at each instance's place (decision 19).
+- **The graph's histogram:** the input's histogram behind the handles, in the tab's channel, luminance on Luma, a readout at each instance's place (decision 19).
 - **The Black, Grey and White pickers** under the graph, point pickers (decision 105), each setting its level on the shown tab from a picked point, by darktable's rule ([pickers.md](../pickers.md)).
 - **Fit to photo:** Whole photo, darktable's auto, a one-shot picker over the whole photo, and Fit to an area, its auto region, an area picker (decision 107).
 
@@ -55,7 +66,7 @@ The ids follow the labels (decision 136); a label repeated on several tabs takes
 
 | Control | Row | Kind and range | Default | Binds |
 | --- | --- | --- | --- | --- |
-| `luma_black`, `luma_grey`, `luma_white` | Luma's handles (planned) | Number, 0 to 1, step 0.02, darktable's shortcut step | 0, 0.5 and 1 | instance 0's `levels_0_black`, `_grey` and `_white` |
+| `luma_black`, `luma_grey`, `luma_white` | Luma's handles | Number, 0 to 1, step 0.02, darktable's shortcut step | 0, 0.5 and 1 | instance 0's `levels_0_black`, `_grey` and `_white` |
 | `red_black` … `red_white` | Red's handles | As Luma's | As Luma's | instance 1's `levels_0_*` |
 | `green_black` … `green_white` | Green's handles | As Luma's | As Luma's | instance 1's `levels_1_*` |
 | `blue_black` … `blue_white` | Blue's handles | As Luma's | As Luma's | instance 1's `levels_2_*` |
@@ -68,7 +79,7 @@ The ids follow the labels (decision 136); a label repeated on several tabs takes
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/rgblevels.c` ([README.md](README.md), Sliders against darktable). Its `gui_init` draws the graph, the Mode and Preserve colors lists, three pickers and the auto buttons, and no slider. Levels has none either, so there is nothing to compare. A test in the tool's source holds the definition to that.
+Audited against darktable's `src/iop/rgblevels.c` ([README.md](README.md), Sliders against darktable). Its `gui_init` draws the graph, the Mode and Preserve colors lists, three pickers and the auto buttons, and no slider. Levels has none either: the graph's handles are the controls, and a test in the tool's source holds each tab to that one row.
 
 ## darktable's edits
 
@@ -94,7 +105,7 @@ Every row reads the frame, colorout's output before it is rounded to 8 bits; syn
 | L1 | A control moved and reset | Luma's black, grey and white, Red's white, Green's grey, Blue's black, and three tabs at once | Frame | Each move changes the frame; reset control by control, as no edit, the tool still on; the tool reset, as no edit | Exact | Sweep; the small raw through the viewport; the 90D |
 | L2 | The order controls were set in | Three pairs, two on one tab and two across instances | Frame | The same whichever was set first | Exact | Sweep; the 90D |
 | L3 | Which instances run | Each level moved alone and written at its default; each Preserve colours option alone; Luma's and Blue's together; Preserve colours with Green's | The plan's `rgblevels` instances | Instance 0 only with one of Luma's values off its default, Preserve colours included; 1 only with one of Red, Green and Blue's levels off its default | Exact | CPU |
-| L4 | Grey between black and white | Each level written to 0, 0.05, 0.2, 0.45, 0.5, 0.55, 0.8, 0.95 and 1 over a grid of starting levels, on each tab, through the session | The stored levels | Each within 0 to 1; white at least black plus 0.1; grey at least 0.05 from each; the written level where it was put, or at its bound | Exact | CPU |
+| L4 | Grey between black and white | Each level written to 0, 0.05, 0.2, 0.45, 0.5, 0.55, 0.8, 0.95 and 1 over a grid of starting levels, on each tab, through the session; the graph's moves, a handle then grey, from the same starts | The stored levels | Each within 0 to 1; white at least black plus 0.1; grey at least 0.05 from each; the written level where it was put, or at its bound; after a graph move, the levels `levels::moved` makes, darktable's rule | Exact | CPU |
 | L5 | Every tab at once | Luma's levels and Red, Green and Blue's together | Frame | As darktable's two rgb levels instances set up the same way, linked then independent | `Tolerance::DARKTABLE` | mire1.cr2 (`levels-tabs`) |
 
 ## Results
@@ -107,10 +118,10 @@ L0 to L4 run on CI's software GPUs and on the Apple M4 (Metal); L5 on the Apple 
 | L1 | Holds, exactly, on the sweep through the export and the small raw through the viewport |
 | L2 | Holds, exactly, on the sweep |
 | L3 | Holds, exactly |
-| L4 | Holds over 2,700 moves |
+| L4 | Holds over 2,700 moves, and the graph's moves land where darktable's drag keeps them |
 | L5 | Holds: `levels-tabs`, a mean ΔE2000 of 0.0047, p95 0.021 and a max of 0.080, no pixel over 2.3. Each tab alone, darktable's rgb levels set up as it: Luma, `rgblevels` (test 0054), 0.0010 and 0.029; Red, Green and Blue, `rgblevels-independent` (test 0055), 0.0016 and 0.018 ([the port's results](../ports/rgblevels.md#results)). Each case's instances come back from Levels' `unbind` then `bind` (`each_rgblevels_case_is_what_levels_binds`), every way of preserving colours among them, so the cases' ΔE is Levels' |
 
 ## Phases
 
-- **Built:** Levels, its four tabs over two instances (decision 150), the follow writes, the dot, Preserve colours kept with no row, its mapping table; rows L0 to L5 ([Results](#results)).
-- **Planned:** the graph with its histogram, the pickers and Fit to photo, then `rgblevels`' decoder of darktable's values and the import of darktable's edits (decision 51).
+- **Built:** Levels, its four tabs over two instances (decision 150), the follow writes, the dot, Preserve colours kept with no row, its mapping table, each tab's graph with its three handles; rows L0 to L5 ([Results](#results)).
+- **Planned:** the graph's histogram, the pickers and Fit to photo, then `rgblevels`' decoder of darktable's values and the import of darktable's edits (decision 51).

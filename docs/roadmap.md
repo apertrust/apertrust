@@ -409,7 +409,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 
 - [x] Haze removal, Primaries and Soften (built ahead of this phase).
 - [ ] Local contrast and Bloom (their processing is ported).
-- [ ] Levels, over two `rgblevels` instances (decision 150), and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13); Curves built, its pickers, readout and histograms built; Levels' tabs, levels and mapping table built, its graph, pickers and Fit to photo planned.
+- [ ] Levels, over two `rgblevels` instances (decision 150), and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13); Curves built, its pickers, readout and histograms built; Levels' tabs, levels, mapping table and graph built, its histogram, pickers and Fit to photo planned.
   - [ ] For 0.1 (#1754): Works on in Curves and Levels, Captured light, the default, at darktable's place, or Final tones, right after Dynamic range, `rgbcurve` and `rgblevels` at second slots, working 46.2 and 46.3, with the golden cases `curves-final-tones` and `levels-final-tones` (decision 151); Levels' after its own stack.
 - [ ] Sigmoid and Filmic as Dynamic range's methods, one per edit (their processing is ported; decisions 33 and 142):
   - [x] Sigmoid's page of Apertrust's own (decision 146; [tools/sigmoid.md](tools/sigmoid.md)): its controls, AgX's two tabs, Tones and Colours, Output closed, its mapping table, binding and `unbind`, its tracks, its words in the four languages, and darktable's four presets held to darktable's parameters.
@@ -781,7 +781,7 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | tone equalizer | [x] but the guided filters | [x] | 2 |
 | colour balance rgb | [x] | [x] | 2 |
 | rgb curve | [x] | [x] Curves | 3 |
-| rgb levels | [x] | [ ] Levels, its graph and pickers planned | 3 |
+| rgb levels | [x] | [ ] Levels, its graph built, its pickers planned | 3 |
 | grain | [x] | [x] | 2 |
 | vignetting | [x] without dithering | [x] | 2 |
 | haze removal | [x] | [x] | 3 |

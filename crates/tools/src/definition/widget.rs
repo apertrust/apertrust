@@ -167,6 +167,11 @@ pub enum Widget {
     /// where the first sits ([`crate::ProcessingTool::curve_offset`]), and what the tool
     /// paints behind it ([`crate::ProcessingTool::curve_paint`]).
     HueCurve,
+    /// darktable's rgb levels graph (decision 150): its controls are a tab's black, grey
+    /// and white, in that order, numbers from 0 to 1, each a handle under the graph and
+    /// no row of its own. A handle moved reports where it was put, and the tool's
+    /// [`crate::processing::levels::moved`] works out the levels that come of it.
+    Levels,
     Swatches,
     /// History's steps, the edit's history as a list (decision 93).
     History,
@@ -256,6 +261,7 @@ impl Widget {
             | Widget::AgxCurve
             | Widget::SigmoidCurve
             | Widget::HueCurve
+            | Widget::Levels
             | Widget::Swatches => false,
         }
     }

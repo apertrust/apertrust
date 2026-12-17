@@ -2017,9 +2017,9 @@ darktable's color calibration over two tabs, Adaptation and Mixer, owning every 
 
 #### Levels
 
-- Four tabs, Luma, Red, Green and Blue, each its black, grey and white, `luma_black` to `blue_white`, darktable's levels as it stores them, 0 to 1, with no rows until the graph (decision 150); `preserve_colours`, Luma's norm, kept with no row (decision 126).
+- Four tabs, Luma, Red, Green and Blue, each its black, grey and white, `luma_black` to `blue_white`, darktable's levels as it stores them, 0 to 1, each tab one row, the graph with its three handles (`Widget::Levels`, `LevelsGraph`; decision 150); `preserve_colours`, Luma's norm, kept with no row (decision 126).
 - Two `rgblevels` instances: 0 Luma's, linked, preserving colours; 1 Red, Green and Blue's, independent. Each runs only while one of its values is off its default, Luma's too, so on at every default it plans none (`ProcessingTool::planned_while_on`, false).
-- Grey stays between black and white by follow writes (`levels::held`): each level within 0 to 1, black and white at least 0.1 apart, grey 0.05 from each.
+- Grey stays between black and white by follow writes (`levels::held`): each level within 0 to 1, black and white at least 0.1 apart, grey 0.05 from each. The graph's drag makes its levels with `levels::moved`, darktable's `_rgblevels_move_handle`: black and white carry grey in proportion to the share the drag started with.
 - Its mapping table (decision 51) maps each level and Preserve colours to its instance's parameter, `Map::Same`; `instance_of` places a darktable instance by its autoscale, and `read_by_setup` says what each setup reads. The import waits for `rgblevels`' decoder of darktable's values.
 
 #### Haze removal
@@ -2078,7 +2078,7 @@ Apertrust's own tool over its operation `tones` (decision 131; [docs/tools/tones
 
 - **A photo's options with their tools** (decision 27; [engine.md](engine.md#a-photos-options)): Denoise (profiled)'s automatic entry and profiles, under a heading as White balance's camera presets are.
 - **Colour pickers** (decision 79; [pickers.md](pickers.md)): each built tool's `pick`; White balance's ◎ at Light's end, with its page over darktable 5.8 (decision 27).
-- **Packed lines** (decision 107; [gui.md](gui.md#line-rows-and-end-items)), after its first three steps, with their tools: an action's variants, each its own id; what a `Compute` runs for each tool but the tone equalizer, whose Fit zones is built (`ProcessingTool::apply`, `Command::Compute`; the end item itself, `End::Compute`, built), `View` for every tool but the tone equalizer, whose Show zones is built, and a view's registry action, an Adjust photo mode's gestures and marks (its end item, `End::Mode`, built and drawn disabled, and its declaration, `ProcessingDefinition::adjust`, built; decision 124), its `ToolCursor` and `CursorGroup::Geometry`, a tab strip's end items, and Levels' Fit to photo, a one-shot picker (`Picker::once`, built with Colour balance's Fit white point), with Levels' graph (decision 150).
+- **Packed lines** (decision 107; [gui.md](gui.md#line-rows-and-end-items)), after its first three steps, with their tools: an action's variants, each its own id; what a `Compute` runs for each tool but the tone equalizer, whose Fit zones is built (`ProcessingTool::apply`, `Command::Compute`; the end item itself, `End::Compute`, built), `View` for every tool but the tone equalizer, whose Show zones is built, and a view's registry action, an Adjust photo mode's gestures and marks (its end item, `End::Mode`, built and drawn disabled, and its declaration, `ProcessingDefinition::adjust`, built; decision 124), its `ToolCursor` and `CursorGroup::Geometry`, a tab strip's end items, and Levels' Fit to photo, a one-shot picker (`Picker::once`, built with Colour balance's Fit white point), with Levels' pickers (decision 150).
 
 ## apertrust-export
 
