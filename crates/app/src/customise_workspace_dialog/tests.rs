@@ -115,6 +115,103 @@ fn the_window_in_both_themes_and_the_pseudo_locale() {
     results.unwrap();
 }
 
+/// The Icon box of the tab chosen, clicked: its grid opens.
+fn open_icons(harness: &mut Harness<'static, Bench>) {
+    click(harness, egui::accesskit::Role::ComboBox, "Icon");
+    assert!(
+        harness.query_by_role(egui::accesskit::Role::Menu).is_some(),
+        "the grid opens"
+    );
+}
+
+/// The open picker, in both themes: the tab's icon in the box, the 40 icons eight to a row,
+/// the chosen one on `list_chosen`.
+#[test]
+fn the_open_icon_picker_in_both_themes() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (which, name) in [
+        (Builtin::Dark, "customise-workspace-icons-dark"),
+        (Builtin::Light, "customise-workspace-icons-light"),
+    ] {
+        let mut harness = window_of("essentials", which, Locale::EnGb);
+        open_icons(&mut harness);
+        harness.event(egui::Event::PointerGone);
+        harness.run();
+        harness.fit_contents();
+        harness.snapshot(name);
+        results.extend_harness(&mut harness);
+    }
+    results.unwrap();
+}
+
+/// The picker offers every icon of the set, in its order, eight to a row, each named by its
+/// words, the tab's own selected; choosing one gives the tab its icon, which Done sends.
+#[test]
+fn an_icon_chosen_in_the_picker_is_the_tab_s_and_done_sends_it() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
+    let tab = harness
+        .state()
+        .content
+        .draft()
+        .tab()
+        .expect("a tab")
+        .clone();
+    assert!(TAB_ICONS.contains(&tab.icon));
+    open_icons(&mut harness);
+    let cells: Vec<String> = harness
+        .get_all_by_role(Role::MenuItemRadio)
+        .filter_map(|cell| cell.accesskit_node().label())
+        .collect();
+    assert_eq!(cells.len(), 40);
+    assert_eq!(cells.len(), TAB_ICONS.len());
+    let words = apertrust_ui::translator(&harness.ctx);
+    let named: Vec<String> = TAB_ICONS
+        .iter()
+        .map(|icon| words.text_plain(&tab_icon_message(*icon)))
+        .collect();
+    assert_eq!(cells, named);
+    let selected = harness
+        .get_all_by_role(Role::MenuItemRadio)
+        .filter(|cell| cell.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True))
+        .count();
+    assert_eq!(selected, 1);
+    click(&mut harness, Role::MenuItemRadio, "Palette");
+    assert!(harness.query_by_role(Role::Menu).is_none(), "closed");
+    assert_eq!(
+        harness.state().content.draft().tab().unwrap().icon,
+        Icon::Palette
+    );
+    assert!(harness.state().outputs.is_empty(), "nothing before Done");
+    button(&mut harness, "Done");
+    let [Output::Workspace(written)] = &harness.state().outputs[..] else {
+        panic!("one output: {:?}", harness.state().outputs);
+    };
+    let Move::Arrange(arranged) = &written.change else {
+        panic!("an arrangement");
+    };
+    let entry = arranged.tabs.iter().find(|entry| entry.id == tab.id);
+    assert_eq!(entry.and_then(|e| e.icon.as_deref()), Some("palette"));
+}
+
+/// Escape closes the picker alone, the icon as it was, and the window only on the next one.
+#[test]
+fn escape_closes_the_picker_and_not_the_window() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
+    let icon = harness.state().content.draft().tab().expect("a tab").icon;
+    open_icons(&mut harness);
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.query_by_role(Role::Menu).is_none(), "closed");
+    assert_eq!(harness.state().closes, 0, "the window stays");
+    assert_eq!(harness.state().content.draft().tab().unwrap().icon, icon);
+    button(&mut harness, "Done");
+    assert!(harness.state().outputs.is_empty(), "nothing changed");
+}
+
 /// The name asked for in the Workspace choice's place, with the reason a name typed is
 /// refused under it.
 #[test]

@@ -27,6 +27,8 @@
 //! Toolbar's menu button and » and the Tools panel's » and ⋮ are pull-downs, `Choice`'s
 //! list a dropdown.
 //!
+//! The grid, a choice of icons in rows, is a kind of its own ([`grid`]).
+//!
 //! Built so far: the pull-down, drawn from the theme's tokens, which the Toolbar's menu
 //! button opens on Windows and Linux (decision 39), and the dropdown, `Choice`'s list,
 //! drawn with darktable's type-to-filter (decision 42). A [`Service`] the app installs
@@ -37,12 +39,14 @@
 
 mod drawn;
 mod filter;
+pub mod grid;
 pub mod slider;
 
 use std::sync::Arc;
 
 use egui::{Context, Id, Rect};
 
+use crate::Icon;
 use crate::access_key::words;
 
 /// One line of a menu.
@@ -262,6 +266,12 @@ pub enum Kind {
     /// as it closes keeping it or [`Answer::Cancelled`] as it closes putting back the value
     /// it opened with; one that never moved closes with [`Answer::Dismissed`].
     Slider,
+    /// A choice of icons in rows, opening under its control with its end edge on the
+    /// control's: the Customise Workspace window's tab icon picker. Its entries are items,
+    /// the chosen one checked, each with its icon in [`Request::grid`]; the highlight starts
+    /// on the chosen one, ← → ↑ ↓ move it a cell or a row, Enter or Space choose, and the
+    /// pointer chooses the cell under it. Always drawn: it is no menu of text.
+    Grid,
 }
 
 /// A popup to show: its entries, where it hangs from and its name for screen readers.
@@ -294,6 +304,9 @@ pub struct Request {
     /// What a [`Kind::Slider`] popup draws, plain data: the row's rectangles, the value,
     /// the span and the track's look. None for every other kind.
     pub slider: Option<Box<slider::Spec>>,
+    /// What a [`Kind::Grid`] popup draws: each item's icon and the cells to a row. None for
+    /// every other kind.
+    pub grid: Option<Box<grid::Spec>>,
 }
 
 impl Request {
@@ -309,6 +322,7 @@ impl Request {
             opener: None,
             typed: false,
             slider: None,
+            grid: None,
         }
     }
 
@@ -325,6 +339,7 @@ impl Request {
             opener: None,
             typed: false,
             slider: None,
+            grid: None,
         }
     }
 
@@ -340,6 +355,30 @@ impl Request {
             opener: None,
             typed: false,
             slider: Some(Box::new(spec)),
+            grid: None,
+        }
+    }
+
+    /// A grid of `cells` for the value of the control at `anchor`, each an item and its
+    /// icon, `columns` to a row, the chosen one checked. Choosing one answers with its id.
+    pub fn grid(
+        anchor: Rect,
+        name: impl Into<String>,
+        cells: Vec<(Item, Icon)>,
+        columns: usize,
+    ) -> Self {
+        let (items, icons): (Vec<Item>, Vec<Icon>) = cells.into_iter().unzip();
+        Request {
+            kind: Kind::Grid,
+            anchor,
+            inside: anchor,
+            name: name.into(),
+            entries: items.into_iter().map(Entry::Item).collect(),
+            expanded: None,
+            opener: None,
+            typed: false,
+            slider: None,
+            grid: Some(Box::new(grid::Spec { icons, columns })),
         }
     }
 

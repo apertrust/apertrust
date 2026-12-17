@@ -27,6 +27,9 @@
 //!   strength; ↑ and ↓ move the highlight among the options that match and can be chosen;
 //!   Enter or Space choose the highlighted one, with text typed Enter the only match that
 //!   can be; Backspace takes a character back; Escape closes it.
+//! - A grid, a choice of icons ([`grid`]), opens under its anchor with its end edge on the
+//!   anchor's; the arrows move its highlight a cell or a row, Enter or Space choose, Escape
+//!   closes it; a click or a tap chooses a cell, with no sliding finger.
 //! - A menu opens under its anchor on `raised`, with the menus' border and shadow, and a
 //!   submenu to the side of its line, towards the end where it fits, else towards the
 //!   start.
@@ -60,7 +63,7 @@ use egui::{
     Response, Sense, Stroke, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 
-use super::{Answer, Entry, Item, Kind, Request, Service, Submenu, filter, slider, words};
+use super::{Answer, Entry, Item, Kind, Request, Service, Submenu, filter, grid, slider, words};
 use crate::Tip as _;
 use crate::access_key::underlined;
 use crate::components::group_label_text;
@@ -150,7 +153,7 @@ impl Popups {
         let path = match (request.kind, expanded) {
             // The checked option, else the first that can be chosen.
             (Kind::Slider, _) => vec![None],
-            (Kind::Dropdown, _) => vec![
+            (Kind::Dropdown | Kind::Grid, _) => vec![
                 top.iter()
                     .position(
                         |entry| matches!(entry, Entry::Item(item) if item.checked == Some(true)),
@@ -338,13 +341,19 @@ fn run(ctx: &Context, id: Id, open: &mut Open) -> Option<Closing> {
         return Some((Answer::Dismissed, false));
     }
     if let Some(Some(at)) = press {
-        open.finger = crate::mode(ctx) == Mode::Touch && open.covers(at);
+        // A grid chooses on a click or a tap alone, with no finger sliding over its cells.
+        open.finger =
+            crate::mode(ctx) == Mode::Touch && open.request.kind != Kind::Grid && open.covers(at);
     }
     // A long press is the secondary press (decision 94): lifted, it chooses nothing.
     if crate::touch::long_press(ctx).is_some() {
         open.finger = false;
     }
-    let pointer = draw(ctx, id, open);
+    let pointer = if open.request.kind == Kind::Grid {
+        draw_grid(ctx, id, open)
+    } else {
+        draw(ctx, id, open)
+    };
     if let Some(closing) = point(ctx, open, pointer) {
         return Some(closing);
     }
@@ -427,6 +436,9 @@ fn keys(open: &mut Open, events: Vec<Event>) -> Option<Closing> {
     if open.request.kind == Kind::Dropdown {
         return dropdown_keys(open, events);
     }
+    if open.request.kind == Kind::Grid {
+        return grid_keys(open, events);
+    }
     for event in events {
         let level = open.path.len() - 1;
         let entries = entries_of(&open.request.entries, &open.path[..level]);
@@ -468,6 +480,42 @@ fn keys(open: &mut Open, events: Vec<Event>) -> Option<Closing> {
                         starting_with(entries, chosen, letter, level == 0).or(chosen);
                 }
             }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// What `events` do to a grid: the arrows move the highlight a cell or a row, Enter or
+/// Space choose the highlighted cell, Escape and Tab close it.
+fn grid_keys(open: &mut Open, events: Vec<Event>) -> Option<Closing> {
+    let columns = open.request.grid.as_ref().map_or(1, |spec| spec.columns);
+    let len = open.request.entries.len();
+    for event in events {
+        let Event::Key {
+            key,
+            repeat,
+            pressed: true,
+            ..
+        } = event
+        else {
+            continue;
+        };
+        match key {
+            Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown => {
+                open.path[0] = grid::step(columns, len, open.path[0], key);
+            }
+            // A held key opening the grid must not choose from it.
+            Key::Enter | Key::Space if repeat => {}
+            Key::Enter | Key::Space => {
+                return match open.path[0].and_then(|at| open.request.entries.get(at)) {
+                    Some(Entry::Item(item)) if item.enabled => {
+                        Some((Answer::Chosen(item.id.clone()), true))
+                    }
+                    _ => Some((Answer::Dismissed, true)),
+                };
+            }
+            Key::Escape | Key::Tab => return Some((Answer::Dismissed, true)),
             _ => {}
         }
     }
@@ -776,6 +824,23 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
     }
     open.rects = rects;
     pointer.lifted_outside = lifted.is_some_and(|at| !open.covers(at));
+    pointer
+}
+
+/// Draws a grid popup: its cells, and what the pointer did to them.
+fn draw_grid(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
+    let at = ctx.input(|i| i.pointer.hover_pos());
+    let moved = at.is_some() && at != open.pointer;
+    open.pointer = at;
+    let entries = &open.request.entries;
+    let cell = |index: usize| entries.get(index).map_or(id, |e| line_id(id, e, index));
+    let shown = grid::show(ctx, id, &open.request, open.path[0], moved, cell);
+    let mut pointer = Pointer::default();
+    if let Some(shown) = shown {
+        open.rects = vec![shown.rect];
+        pointer.hovered = shown.hovered.map(|index| (0, index));
+        pointer.clicked = shown.clicked.map(|index| (0, index));
+    }
     pointer
 }
 

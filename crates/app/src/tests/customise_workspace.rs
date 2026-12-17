@@ -17,6 +17,7 @@
 //! Customise Workspace as the app runs it (decision 96): opened by its action over the
 //! workspace shown, and what Done writes taken into the window.
 
+use apertrust_ui::Icon;
 use eframe::egui::accesskit::Role;
 
 use super::*;
@@ -155,6 +156,55 @@ fn done_takes_the_new_tab_into_the_window_and_writes_the_file_once() {
     let waiting = state.shell.workspace.files.pending(&id);
     assert!(matches!(waiting, [Move::Arrange(_)]), "{waiting:?}");
     assert_eq!(state.shell.workspace.files.pending_workspaces(), 1);
+}
+
+/// The Icon picker opened in the window, an icon chosen and Done: the Tools panel's tab shows
+/// it, the list the app keeps has it, and the workspace's file is handed the one move, the
+/// arrangement, naming it. Escape on the open picker closes it and changes nothing.
+#[test]
+fn the_icon_picker_gives_the_tab_its_icon_and_done_takes_it_into_the_tools_panel() {
+    let (mut harness, host) = app();
+    let folder = crate::testing::settings::Folder::new("customise-workspace-icon");
+    harness.state_mut().shell.workspace.files = crate::workspaces::Files::new(folder.0.clone());
+    let icons = |harness: &Harness<'static, Dialogged>| -> Vec<Icon> {
+        let tabs = harness.state().shell.workspace.shown.tabs();
+        tabs.iter().map(|tab| tab.icon).collect()
+    };
+    let before = icons(&harness);
+    assert!(!before.contains(&Icon::Palette));
+    // Escape closes the picker alone.
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.get_by_role_and_label(Role::ComboBox, "Icon").click();
+    window.run();
+    assert!(window.query_by_role(Role::Menu).is_some(), "the grid opens");
+    window.key_press(egui::Key::Escape);
+    window.run();
+    assert!(window.query_by_role(Role::Menu).is_none(), "closed");
+    assert_eq!(open(&host), Some("customise-workspace"), "the window stays");
+    // An icon chosen is taken in by Done.
+    window.get_by_role_and_label(Role::ComboBox, "Icon").click();
+    window.run();
+    window
+        .get_by_role_and_label(Role::MenuItemRadio, "Palette")
+        .click();
+    window.run();
+    window.get_by_role_and_label(Role::Button, "Done").click();
+    window.run();
+    harness.step();
+    let after = icons(&harness);
+    assert_eq!(after.len(), before.len());
+    let changed: Vec<usize> = (0..after.len())
+        .filter(|i| after[*i] != before[*i])
+        .collect();
+    assert_eq!(changed.len(), 1, "one tab changed: {changed:?}");
+    assert_eq!(after[changed[0]], Icon::Palette);
+    let state = harness.state();
+    let id = state.shell.workspace.shown.id.clone();
+    let (again, _) = state.shell.workspace.workspaces.open(&id);
+    assert_eq!(again.tabs()[changed[0]].icon, Icon::Palette);
+    let waiting = state.shell.workspace.files.pending(&id);
+    assert!(matches!(waiting, [Move::Arrange(_)]), "{waiting:?}");
 }
 
 /// Restore Defaults then Done deletes the workspace's file, through the writer, and the

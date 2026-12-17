@@ -27,7 +27,8 @@
 //!   accepting and Escape cancelling; Delete asks in an alert), lists its tabs, each with its
 //!   icon and the number of its tools, and the Hidden tab after them with the tools in no
 //!   tab, and ends in Add Tab, drawn disabled at the most tabs a workspace shows.
-//! - **The right column** is the tab chosen: its name, and its tools, a row each with a pin
+//! - **The right column** is the tab chosen: its name and, at the row's end, its icon, a picker of the 40 of
+//!   [`TAB_ICONS`] opening a grid under it, and its tools, a row each with a pin
 //!   and a remove button, then Add Tool's choice and button. A tool in another tab too says
 //!   where. Hidden shows the tools in no tab, each with a button that shows it in the tab
 //!   it would go to.
@@ -41,7 +42,7 @@
 //! [`Output::DeleteWorkspace`], apart from the draft.
 
 use apertrust_ui::components::settings::Segmented;
-use apertrust_ui::components::settings::{Combo, Text};
+use apertrust_ui::components::settings::{Combo, IconChoice, Text};
 use apertrust_ui::components::{BrowserPosition, Button, IconButton, ToolsPanelPosition, reorder};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::popup::{self, Answer, Entry, Item};
@@ -56,12 +57,17 @@ use crate::settings_dialog::{group_title, hairline, height};
 use crate::shell::tab_name;
 use crate::tool_panel::tool_title;
 use crate::tree_row::{TreeRow, count};
-use crate::workspaces::{EXPORT, Listed, Move, Tab, Title, free_name, tab_message};
+use crate::workspaces::{
+    EXPORT, Listed, Move, TAB_ICONS, Tab, Title, free_name, tab_icon_message, tab_message,
+};
 
 /// The window's width, in points, fixed.
 const WIDTH: f32 = 700.0;
 /// How wide the left column is, the right one taking the rest of the window's width.
 const LEFT: f32 = 240.0;
+
+/// How many icons the tab icon picker lays out to a row.
+const ICON_COLUMNS: usize = 8;
 
 /// The window.
 #[derive(Debug)]
@@ -114,6 +120,8 @@ enum Edit {
     Workspace(usize),
     AddTab,
     Rename(String),
+    /// The icon chosen for the tab, by its place in [`TAB_ICONS`].
+    Icon(usize),
     MoveTab(usize, usize),
     Tool(Move),
     MoveTool(&'static str, usize),
@@ -192,6 +200,11 @@ impl CustomiseWorkspace {
                     self.draft.rename_tab(at, &title, built_in.as_deref());
                 }
                 self.name = title;
+            }
+            Edit::Icon(place) => {
+                if let (Chosen::Tab(at), Some(icon)) = (self.draft.chosen(), TAB_ICONS.get(place)) {
+                    self.draft.set_tab_icon(at, *icon);
+                }
             }
             Edit::MoveTab(from, to) => {
                 self.draft.move_tab(from, to);
@@ -709,16 +722,7 @@ impl CustomiseWorkspace {
         ui.add_space(t.spacing.s);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = t.spacing.m;
-            let start = egui::Layout::left_to_right(egui::Align::Center);
-            ui.allocate_ui_with_layout(vec2(room, t.sizes.setting_control), start, |ui| {
-                let words = egui::RichText::new(label)
-                    .size(t.text.body)
-                    .color(t.colors.text);
-                let shown = ui.add(egui::Label::new(words).truncate());
-                if label_size(ui, t, label) > room {
-                    shown.tip(label);
-                }
-            });
+            row_label(ui, t, (label, room));
             ui.add_enabled_ui(!given, |ui| choice.show(ui)).inner
         })
         .inner
@@ -781,9 +785,7 @@ impl CustomiseWorkspace {
         let width = ui.available_width();
         match self.draft.tab() {
             Some(tab) => {
-                if let Some(typed) = self.name_row(ui, t) {
-                    edits.push(Edit::Rename(typed));
-                }
+                self.name_and_icon(ui, t, tab, edits);
                 group_title(ui, t, &words.text("customise-workspace-tools"), width);
                 // Add Tool stays at the bottom: the list takes the room above it.
                 let list = ui.available_height() - t.sizes.setting_control - t.spacing.s;
@@ -811,22 +813,51 @@ impl CustomiseWorkspace {
         }
     }
 
-    /// The tab's Name: its label at the start and the field across the rest of the column,
-    /// which Settings' rows, whose control column is a fixed width, have no room for here.
-    /// Returns the name as typed.
-    fn name_row(&self, ui: &mut Ui, t: &Theme) -> Option<String> {
-        let label = translator(ui.ctx()).text("customise-workspace-name");
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = t.spacing.m;
-            ui.spacing_mut().interact_size.y = t.sizes.setting_row;
-            ui.label(
-                egui::RichText::new(&label)
-                    .size(t.text.body)
-                    .color(t.colors.text),
-            );
-            Text::new("customise workspace name", &label, &self.name).show(ui)
-        })
-        .inner
+    /// The tab's Name and Icon in one row: the Name label at the start, its field across the
+    /// room the rest leaves, which Settings' rows, whose control column is a fixed width, have
+    /// no room for here, then the Icon label and its picker, a box as wide as its icon and
+    /// chevron, at the row's end.
+    fn name_and_icon(&self, ui: &mut Ui, t: &Theme, tab: &Tab, edits: &mut Vec<Edit>) {
+        let words = translator(ui.ctx());
+        let name = words.text("customise-workspace-name");
+        let icon = words.text("customise-workspace-icon");
+        let names: Vec<String> = TAB_ICONS
+            .iter()
+            .map(|icon| words.text_plain(&tab_icon_message(*icon)))
+            .collect();
+        let cells: Vec<(Icon, &str)> = TAB_ICONS
+            .iter()
+            .copied()
+            .zip(names.iter().map(String::as_str))
+            .collect();
+        let at = TAB_ICONS.iter().position(|icon| *icon == tab.icon);
+        let label = |label: &str| label_size(ui, t, label).ceil() + 1.0;
+        let (name_room, icon_room) = (label(&name), label(&icon));
+        let gaps = 3.0 * t.spacing.m;
+        let field = ui.available_width() - name_room - icon_room - IconChoice::width(t) - gaps;
+        let (typed, chosen) = ui
+            .horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = t.spacing.m;
+                ui.spacing_mut().interact_size.y = t.sizes.setting_row;
+                row_label(ui, t, (&name, name_room));
+                let size = vec2(field.max(0.0), t.sizes.setting_control);
+                let layout = egui::Layout::top_down(egui::Align::Min);
+                let typed = ui
+                    .allocate_ui_with_layout(size, layout, |ui| {
+                        Text::new("customise workspace name", &name, &self.name).show(ui)
+                    })
+                    .inner;
+                row_label(ui, t, (&icon, icon_room));
+                let chosen = IconChoice::new(&icon, &cells, ICON_COLUMNS, tab.icon, at).show(ui);
+                (typed, chosen)
+            })
+            .inner;
+        if let Some(typed) = typed {
+            edits.push(Edit::Rename(typed));
+        }
+        if let Some(chosen) = chosen {
+            edits.push(Edit::Icon(chosen));
+        }
     }
 
     /// A row a tool of `tab`, pinned first: its grip, name and where else it is, a pin and
@@ -1105,6 +1136,23 @@ impl CustomiseWorkspace {
 /// How tall the footer is, its hairline and its margins and buttons.
 fn footer_height(t: &Theme) -> f32 {
     t.shape.hairline + 2.0 * t.spacing.l + t.sizes.target_of(t.sizes.control)
+}
+
+/// A row's label in a column `room` points wide, cut with its full text as its tooltip
+/// where it does not fit.
+fn row_label(ui: &mut Ui, t: &Theme, (label, room): (&str, f32)) {
+    let start = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(vec2(room, t.sizes.setting_control), start, |ui| {
+        // The column keeps its width whatever the label's, so what follows lines up.
+        ui.set_min_width(room);
+        let words = egui::RichText::new(label)
+            .size(t.text.body)
+            .color(t.colors.text);
+        let shown = ui.add(egui::Label::new(words).truncate());
+        if label_size(ui, t, label) > room {
+            shown.tip(label);
+        }
+    });
 }
 
 /// The width `label` takes in a row's label column, uncut.

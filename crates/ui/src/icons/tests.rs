@@ -389,3 +389,10 @@ fn icons_and_pictures_are_made_again_for_a_new_display_transform() {
     assert_ne!(icon(), icon_made);
     assert_ne!(picture.texture(&ctx, 10).unwrap().id(), picture_made);
 }
+
+#[test]
+fn the_icons_for_tabs_are_the_last_of_all_palette_to_globe() {
+    assert_eq!(Icon::FOR_TABS.len(), 33);
+    assert_eq!(Icon::FOR_TABS.first(), Some(&Icon::Palette));
+    assert_eq!(Icon::FOR_TABS.last(), Some(&Icon::Globe));
+}

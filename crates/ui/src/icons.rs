@@ -535,6 +535,10 @@ impl Icon {
         Icon::Globe,
     ];
 
+    /// The icons the app has only for a tab to take (decision 96), the last 33 of
+    /// [`ALL`](Self::ALL), Palette to Globe, in the order the tab icon picker lists them.
+    pub const FOR_TABS: &'static [Icon] = Icon::ALL.split_at(Icon::ALL.len() - 33).1;
+
     /// The icon's filled form, which shows a state: an
     /// icon button that is on (a toggle, a quad's picker, a button whose menu is open) or a
     /// rating's point. An icon without one is its own: one of lines and dots alone, as ⋯, ☰
