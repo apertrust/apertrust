@@ -919,13 +919,31 @@ impl Settings {
     /// Whether `page` holds a row drawn on `os`, or on Storage a line of its own, that
     /// matches what Find a setting holds.
     fn finds(&self, page: Page, words: &Translator, os: OperatingSystem) -> bool {
-        let own = page == Page::Storage
-            && storage::texts(words, &self.storage)
-                .iter()
-                .any(|text| self.has_query(text));
+        let own = match page {
+            Page::Storage => storage::texts(words, &self.storage),
+            Page::Processing => self.hardware_texts(words, os),
+            _ => Vec::new(),
+        }
+        .iter()
+        .any(|text| self.has_query(text));
         own || (self.rows.iter())
             .filter(|row| row.page == page && row.drawn_on(os))
             .any(|row| self.matches(row, words))
+    }
+
+    /// The texts of the Hardware acceleration group's own lines on `os`, as the page draws
+    /// them ([`hardware::texts`]): none where the group is not drawn.
+    fn hardware_texts(&self, words: &Translator, os: OperatingSystem) -> Vec<String> {
+        let drawn = os != OperatingSystem::Android
+            && (self.rows.iter()).any(|row| {
+                row.page == Page::Processing && row.group == HARDWARE_GROUP && row.drawn_on(os)
+            });
+        if !drawn {
+            return Vec::new();
+        }
+        let running = self.hardware.running();
+        let waiting = self.waiting() || running.restart_failed.is_some();
+        hardware::texts(words, running.in_use.as_ref(), waiting)
     }
 
     /// Whether a setting that applies after a restart has a value other than the one this
@@ -961,12 +979,13 @@ impl Settings {
         }
         let content = ui.available_width();
         let words = translator(&ctx);
+        let find = |text: &str| self.has_query(text);
         let storage = self.page == Page::Storage;
         let in_use = gpu.and(self.hardware.running().in_use.as_ref());
         let mut shown = Shown::default();
         if storage {
             group_title(ui, t, &group_name(&ctx, STORAGE_FOLDERS), content);
-            shown.storage = storage::folders(ui, t, &self.storage, &|text| self.has_query(text));
+            shown.storage = storage::folders(ui, t, &self.storage, &find);
         }
         for (i, group) in groups.into_iter().enumerate() {
             if i > 0 || storage {
@@ -984,21 +1003,20 @@ impl Settings {
             // What runs now, under the rows that choose what runs after a restart.
             if let Some(in_use) = in_use.filter(|_| group == HARDWARE_GROUP) {
                 ui.add_space(t.spacing.m);
-                hardware::in_use(ui, t, in_use);
+                hardware::in_use(ui, t, in_use, &find);
             }
             // And while what is chosen differs from what this run started with, that it
             // waits for a restart, with Restart now.
             let failed = self.hardware.running().restart_failed.as_deref();
             if gpu.is_some() && group == HARDWARE_GROUP && (self.waiting() || failed.is_some()) {
                 ui.add_space(t.spacing.m);
-                shown.restart = hardware::waiting(ui, t, content, failed);
+                shown.restart = hardware::waiting(ui, t, content, failed, &find);
             }
         }
         if storage {
             ui.add_space(GROUP_GAP);
             group_title(ui, t, &group_name(&ctx, STORAGE_CONTENTS), content);
             let pressed = &self.pressed;
-            let find = |text: &str| self.has_query(text);
             if let Some(contents) = storage::contents(ui, t, &self.storage, pressed, &find) {
                 shown.storage = Some(contents);
             }
