@@ -19,13 +19,15 @@
 
 use apertrust_tools::processing::dynamic_range::{BLACK, DynamicRange, SCALING, WHITE};
 use apertrust_tools::processing::exposure::Exposure;
-use apertrust_tools::testing::{Leveling, Lifting};
+use apertrust_tools::testing::{Leveling, Lifting, METERED, METERED_ENOUGH, Metering};
 
 use super::*;
 use crate::history::{BatchId, Change, Entry, StepSource};
 use crate::picker::{DEFAULT_AREA, PhotoModeCommand, PhotoModeRef, PickKeys, Region};
 
 static BOTH: [&dyn ProcessingTool; 2] = [&Lifting, &Leveling];
+static LIFTING_THEN_METERING: [&dyn ProcessingTool; 2] = [&Lifting, &Metering];
+static METERING: [&dyn ProcessingTool; 1] = [&Metering];
 static EXPOSURE: [&dyn ProcessingTool; 1] = [&Exposure];
 static DYNAMIC_RANGE: [&dyn ProcessingTool; 1] = [&DynamicRange];
 static EXPOSURE_THEN_DYNAMIC_RANGE: [&dyn ProcessingTool; 2] = [&Exposure, &DynamicRange];
@@ -970,4 +972,306 @@ fn a12_exposure_and_dynamic_range_auto_adjust_as_one_change_reading_after_exposu
         number(&both, "dynamic_range", WHITE),
         number(&alone, "dynamic_range", WHITE)
     );
+}
+
+impl Driven {
+    /// A run's compute's readings, taken in as the thread takes them in between commands,
+    /// until no auto adjust is under way: the events they gave.
+    fn computed(&mut self) -> Vec<Event> {
+        let start = Instant::now();
+        let mut events = Vec::new();
+        loop {
+            events.extend(self.engine.readout_readings());
+            events.extend(self.engine.picked());
+            self.engine.auto_adjust_computed(&mut events);
+            if !self.engine.auto_adjusting() && !self.engine.pickers.pending() {
+                return events;
+            }
+            assert!(start.elapsed() < TEST_WAIT, "no reading");
+            std::thread::sleep(POLL_INTERVAL);
+        }
+    }
+}
+
+/// Metering's histogram, as a client asks for it.
+fn metered() -> Command {
+    Command::Readouts(vec![ReadoutId {
+        tool: "metering".to_owned(),
+        readout: METERED.to_owned(),
+    }])
+}
+
+/// What Metering works out of the histogram the client asks for now, over the edit as it
+/// stands: the level a compute would write.
+fn metered_level(driven: &mut Driven) -> f32 {
+    // Asked where its reading is current, it is sent again at once; else it comes counted.
+    let mut events = driven.run([metered()]);
+    let mut reading = None;
+    let start = Instant::now();
+    while reading.is_none() {
+        for event in events.drain(..) {
+            if let Event::Readout(read) = event {
+                reading = read.value;
+            }
+        }
+        if reading.is_some() {
+            break;
+        }
+        events = driven.engine.readout_readings();
+        assert!(start.elapsed() < TEST_WAIT, "no reading");
+        std::thread::sleep(POLL_INTERVAL);
+    }
+    let value = reading.unwrap();
+    let readings = [(METERED, &value)];
+    let mut values = Controls::new();
+    values.set("level", ControlValue::Number(0.0));
+    let writes = Metering.apply("meter", &readings, &values);
+    writes.expect("it works out a level").number("level")
+}
+
+/// A compute's auto adjust (decision 147): the tool turned on, its readout counted though
+/// the client asked for none, what it works out written as one step of source Auto, the
+/// client's own asks as they were, and one Undo takes it all back.
+#[test]
+fn a_compute_auto_adjust_reads_its_tool_s_readouts_unasked_and_writes_one_step() {
+    let path = scratch("auto-adjust-compute");
+    let mut driven = Driven::new(&METERING);
+    driven.open(&path);
+    driven.writes();
+    let before = steps(&driven);
+    let events = driven.run([auto_adjust(&["metering"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let mut events = events;
+    events.extend(driven.computed());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(
+        !events.iter().any(|e| matches!(e, Event::Readout(_))),
+        "a reading the client did not ask for was sent"
+    );
+    let after = (events.iter().rev())
+        .find_map(|e| matches!(e, Event::Values(_)).then(|| values(std::slice::from_ref(e))))
+        .expect("the values");
+    assert!(enabled(after, "metering"));
+    assert_eq!(
+        steps_after(&driven, before)
+            .iter()
+            .map(|(source, tool, _)| (*source, tool.as_str()))
+            .collect::<Vec<_>>(),
+        [(StepSource::Auto, "metering")]
+    );
+    assert!(driven.engine.pickers.owed.is_empty());
+    assert!(driven.engine.readouts.counting().is_empty());
+    let level = number(after, "metering", "level");
+    assert!(level > 0.0, "{level}");
+    // The level is what the compute works out of the histogram the render counts.
+    let expected = metered_level(&mut driven);
+    assert!(
+        (level - expected).abs() < 1e-5,
+        "{level} against {expected}"
+    );
+    assert!(saved_through(&driven.writes()).is_some());
+    // One Undo takes the tool and its level back whole.
+    let undone = driven.run([Command::Undo]);
+    let undone = values(&undone);
+    assert!(!enabled(undone, "metering"));
+    assert_eq!(number(undone, "metering", "level"), 0.0);
+    remove(&path);
+}
+
+/// A tool already on, whose readout the client asks for: the run writes what its compute
+/// works out as one step of its tool, the client's ask stays through it, and the client is
+/// sent the reading it asked for, counted again after the pick before it wrote.
+#[test]
+fn a_compute_auto_adjust_leaves_the_client_s_readouts_asked_and_told() {
+    let path = scratch("auto-adjust-compute-asked");
+    let mut driven = Driven::new(&LIFTING_THEN_METERING);
+    driven.open(&path);
+    driven.run([Command::Enable {
+        tool: "metering".into(),
+        on: true,
+    }]);
+    driven.run([metered()]);
+    driven.engine.readout_readings();
+    let before = steps(&driven);
+    let mut events = driven.run([auto_adjust(&["lifting", "metering"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    events.extend(driven.computed());
+    let told: Vec<_> = (events.iter())
+        .filter_map(|event| match event {
+            Event::Readout(reading) if reading.tool == "metering" => Some(reading),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        told.iter().any(|reading| reading.value.is_some()),
+        "the asked reading was not sent: {told:?}"
+    );
+    assert_eq!(driven.engine.readouts.counting().len(), 1);
+    assert!(driven.engine.pickers.auto_adjust.is_none());
+    let made: Vec<_> = steps_after(&driven, before)
+        .into_iter()
+        .map(|(source, tool, _)| (source, tool))
+        .collect();
+    assert_eq!(
+        made,
+        [
+            (StepSource::Auto, "lifting".to_owned()),
+            (StepSource::Auto, "metering".to_owned())
+        ]
+    );
+    remove(&path);
+}
+
+/// A client that stopped asking for a readout is not sent the run's readings of it.
+#[test]
+fn a_compute_auto_adjust_sends_nothing_to_a_client_that_stopped_asking() {
+    let path = scratch("auto-adjust-compute-stopped");
+    let mut driven = Driven::new(&METERING);
+    driven.open(&path);
+    driven.run([metered()]);
+    driven.engine.readout_readings();
+    driven.run([Command::Readouts(Vec::new())]);
+    let mut events = driven.run([auto_adjust(&["metering"])]);
+    events.extend(driven.computed());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(
+        !events.iter().any(|e| matches!(e, Event::Readout(_))),
+        "{events:?}"
+    );
+    remove(&path);
+}
+
+/// Readings that never come, the readouts having failed: the tool the run turned on is off
+/// again, nothing in the log, and the run over.
+#[test]
+fn a_compute_whose_readings_never_come_leaves_its_tool_as_it_was() {
+    let path = scratch("auto-adjust-compute-failed");
+    let mut driven = Driven::new(&METERING);
+    driven.open(&path);
+    driven
+        .engine
+        .readouts
+        .fail("a test's".to_owned(), &mut Vec::new());
+    let before = steps(&driven);
+    let events = driven.run([auto_adjust(&["metering"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.computed();
+    assert!(!driven.engine.auto_adjusting());
+    assert_eq!(steps(&driven), before);
+    let open = driven.engine.open.as_mut().unwrap();
+    let values = open.values(driven.engine.operations, &driven.engine.tools, 0);
+    assert!(!enabled(&values, "metering"));
+    remove(&path);
+}
+
+/// A compute after a pick reads the render with the pick's write, not the photo as it was:
+/// the level equals two runs one after the other, and differs from the compute's alone.
+#[test]
+fn a_compute_after_a_pick_reads_the_render_with_the_pick_s_write() {
+    let level = |runs: &[&[&'static str]]| {
+        let path = scratch("auto-adjust-compute-after");
+        let mut driven = Driven::new(&LIFTING_THEN_METERING);
+        driven.open(&path);
+        for run in runs {
+            let events = driven.run([auto_adjust(run)]);
+            assert!(failures(&events).is_empty(), "{events:?}");
+            driven.picked();
+            driven.computed();
+        }
+        remove(&path);
+        let open = driven.engine.open.as_mut().unwrap();
+        let values = open.values(driven.engine.operations, &driven.engine.tools, 0);
+        number(&values, "metering", "level")
+    };
+    let together = level(&[&["metering", "lifting"]]);
+    let sequential = level(&[&["lifting"], &["metering"]]);
+    let alone = level(&[&["metering"]]);
+    assert!(
+        (together - sequential).abs() < 1e-5,
+        "{together} against {sequential}"
+    );
+    assert!(
+        (together - alone).abs() > 1e-3,
+        "{together} against {alone}"
+    );
+}
+
+/// A tool that works out nothing is left as it was: on and unchanged where it was on, off
+/// again with no step where the run turned it on.
+#[test]
+fn a_compute_that_works_out_nothing_leaves_its_tool_as_it_was() {
+    let path = scratch("auto-adjust-compute-nothing");
+    let mut driven = Driven::new(&METERING);
+    driven.open(&path);
+    let high = Command::SetControl {
+        tool: "metering".into(),
+        control: "level".into(),
+        value: ControlValue::Number(METERED_ENOUGH + 1.0),
+        done: true,
+    };
+    let on = Command::Enable {
+        tool: "metering".into(),
+        on: true,
+    };
+    // On, its level high: left on, as it was.
+    driven.run([on, high.clone()]);
+    let before = steps(&driven);
+    let events = driven.run([auto_adjust(&["metering"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.computed();
+    assert_eq!(steps(&driven), before);
+    remove(&path);
+
+    // Off, its level high: turned on for the readings, then off again, nothing in the log.
+    let path = scratch("auto-adjust-compute-nothing-off");
+    let mut driven = Driven::new(&METERING);
+    driven.open(&path);
+    driven.run([high]);
+    driven.run([Command::Enable {
+        tool: "metering".into(),
+        on: false,
+    }]);
+    let before = steps(&driven);
+    let events = driven.run([auto_adjust(&["metering"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.computed();
+    let open = driven.engine.open.as_mut().unwrap();
+    let values = open.values(driven.engine.operations, &driven.engine.tools, 0);
+    assert!(!enabled(&values, "metering"));
+    assert_eq!(steps(&driven), before);
+    assert!(driven.engine.readouts.counting().is_empty());
+    remove(&path);
+}
+
+/// A command on the edit before the readings arrive ends the run: the tool turned on for
+/// it is off again, the run's readouts dropped, and the readings that come write nothing.
+#[test]
+fn a_command_on_the_edit_ends_a_compute_waiting_for_its_readings() {
+    let path = scratch("auto-adjust-compute-ended");
+    let mut driven = Driven::new(&LIFTING_THEN_METERING);
+    driven.open(&path);
+    let events = driven.run([auto_adjust(&["metering"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(driven.engine.auto_adjusting());
+    let bright = Command::SetControl {
+        tool: "lifting".into(),
+        control: "brightness".into(),
+        value: ControlValue::Number(1.0),
+        done: true,
+    };
+    let events = driven.run([bright]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(!driven.engine.auto_adjusting());
+    assert!(driven.engine.readouts.counting().is_empty());
+    let late = driven.computed();
+    assert!(
+        !late.iter().any(|e| matches!(e, Event::Readout(_))),
+        "{late:?}"
+    );
+    let open = driven.engine.open.as_mut().unwrap();
+    let values = open.values(driven.engine.operations, &driven.engine.tools, 0);
+    assert!(!enabled(&values, "metering"));
+    assert_eq!(number(&values, "metering", "level"), 0.0);
+    assert_eq!(number(&values, "lifting", "brightness"), 1.0);
+    remove(&path);
 }

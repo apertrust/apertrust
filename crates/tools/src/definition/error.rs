@@ -266,6 +266,10 @@ pub enum DefinitionError {
     /// The tool's auto adjust picks with a picker it does not declare (decision 143).
     #[error("the auto adjust picks with {0}, none of the tool's pickers")]
     AutoAdjustPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// The tool's auto adjust computes with no readout of the tool's to read it from
+    /// (decision 147).
+    #[error("the auto adjust computes {0}, but the tool declares no readout")]
+    AutoAdjustCompute(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     /// An auto adjust excluding a tool that is no other tool's id or named twice, or a tool
     /// with no auto adjust excluding one (decision 143).
     #[error("its auto adjust cannot exclude {0}")]

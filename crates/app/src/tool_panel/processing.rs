@@ -362,6 +362,8 @@ fn wand(
                 let handing_back = crate::auto_adjust::hands_back(page.tool, page.state, picker.id);
                 page.picker_stopped(picker.id, handing_back)
             }
+            // Nothing of a picker to wait for: it reads the tool's readouts.
+            AutoAdjust::Compute(_) => None,
         }
     };
     let enabled = blocked.is_none();

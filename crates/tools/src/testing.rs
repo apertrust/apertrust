@@ -16,7 +16,7 @@
 
 //! For the tool layer's tests, in this crate and, with the `testing` feature, in
 //! others: [`Sample`], a tool [`crate::TOOLS`] never holds, with
-//! [`Following`], Sample with follow writes, [`Lifting`] and [`Leveling`], tools with an
+//! [`Following`], Sample with follow writes, [`Lifting`], [`Leveling`] and [`Metering`], tools with an
 //! auto adjust, a small synthetic photo's image context, and
 //! darktable's sliders, which each tool's slider table is held to
 //! ([`slider_differences`]); and, in this crate alone, the fixtures the tests of a tool's
@@ -26,7 +26,9 @@ mod auto_adjusting;
 #[cfg(test)]
 pub(crate) mod definition;
 
-pub use auto_adjusting::{LIFTING_BRIGHT, Leveling, Lifting};
+pub use auto_adjusting::{
+    LIFTING_BRIGHT, Leveling, Lifting, METER, METERED, METERED_ENOUGH, Metering,
+};
 
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 

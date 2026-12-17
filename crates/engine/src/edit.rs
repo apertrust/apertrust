@@ -53,6 +53,13 @@ pub struct Edit {
     pub(crate) unapplied: BTreeSet<String>,
 }
 
+/// What an edit held of one tool ([`Edit::tool_state`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolState {
+    values: Option<ToolValues>,
+    unapplied: bool,
+}
+
 /// A change an edit refuses, or a binding that sets what it may not.
 #[derive(Debug, Clone, PartialEq, Error, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
@@ -598,6 +605,28 @@ impl Edit {
     /// darktable turning the tool on with its picker; an always-on tool is always on.
     pub fn turn_on(&mut self, tool: &dyn ProcessingTool) {
         self.switch_on(tool);
+    }
+
+    /// What the edit holds of the tool `tool` alone: its values, if it has any, and
+    /// whether the history leaves it not applied, for [`Self::put_back`].
+    pub fn tool_state(&self, tool: &str) -> ToolState {
+        ToolState {
+            values: self.tools.get(tool).cloned(),
+            unapplied: self.unapplied.contains(tool),
+        }
+    }
+
+    /// Puts back the tool `tool` as `state` was, the rest of the edit as it is now.
+    pub fn put_back(&mut self, tool: &str, state: ToolState) {
+        match state.values {
+            Some(values) => _ = self.tools.insert(tool.to_owned(), values),
+            None => _ = self.tools.remove(tool),
+        }
+        if state.unapplied {
+            self.unapplied.insert(tool.to_owned());
+        } else {
+            self.unapplied.remove(tool);
+        }
     }
 
     /// Sets `coordinate`, a coordinate of one of the tool's lossless views, to `value`

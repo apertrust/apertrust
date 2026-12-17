@@ -71,7 +71,8 @@ pub fn offered(
     operations: &[&dyn Operation],
 ) -> Vec<&'static dyn ProcessingTool> {
     let at = |tool: &dyn ProcessingTool| {
-        let operation = tool.definition().auto_adjust?.operation();
+        let definition = tool.definition();
+        let operation = definition.auto_adjust?.operation(definition.readouts)?;
         operations
             .iter()
             .position(|op| op.manifest().id == operation)
@@ -188,6 +189,8 @@ pub fn runs(
             let allowed = allowed || hands_back(tool, state, picker.id);
             tool.picker_ready(picker.id, &kept) && allowed
         }
+        // The tool's own `unready` above is all that stops it.
+        AutoAdjust::Compute(_) => true,
     }
 }
 
