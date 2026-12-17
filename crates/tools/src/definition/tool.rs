@@ -45,7 +45,8 @@ pub struct ToolDefinition {
     pub after: &'static [Row],
     /// Its main controls (decision 152; `docs/tools/README.md`, rule 16): the ids of the
     /// controls, groups and widgets ([`crate::Widget::id`]) a workspace with Main controls
-    /// first on shows, the rest behind More. A control's id names a preset row or a lossless view's coordinate too, and a
+    /// first on shows, the rest behind More, as [`crate::main_controls::MainControls`] works
+    /// out. A control's id names a preset row or a lossless view's coordinate too, and a
     /// group's a line's label ([`crate::LineStart::Label`]). Empty for a tool always shown
     /// whole, and for every utility. [`ProcessingDefinition::check`] refuses an id no row
     /// of its page shows, an options group, and a list that leaves out the tool's Method
