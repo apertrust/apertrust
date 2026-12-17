@@ -526,13 +526,17 @@ struct Shell {
     /// Whether `--conf` sets `tools_panel.position` for this run, so the Tools panel's
     /// positions are disabled, saying why, as the settings store refuses the change.
     panel_position_given: bool,
+    /// Whether `--conf` sets `browser.position` for this run, so the Browser stays where
+    /// the setting puts it in every workspace, its position items disabled, saying why.
+    browser_position_given: bool,
     /// Whether the mouse wheel scrolls the Tools panel, a row taking it only with Ctrl,
     /// Option on the Mac; off, a row under the pointer takes it plain.
     wheel_scrolls_panel: bool,
     /// The Tools panel's width as the user dragged it, in points; None for the theme's.
     /// Kept while a narrower window shows the panel narrower ([`panel_widths`]).
     panel_width: Option<f32>,
-    /// Where the Tools panel is, at the window's right or left, kept app-wide.
+    /// Where the Tools panel is, at the window's right or left, as the workspace shown puts
+    /// it ([`Shell::place_panels`]), or as `--conf` sets it.
     panel_position: ToolsPanelPosition,
     /// Whether the Tools panel is shown, or hidden for the Viewer to take its room, kept
     /// app-wide (`docs/gui.md`, Hiding the Tools panel).
@@ -710,11 +714,16 @@ struct Shell {
 }
 
 impl Shell {
-    /// The shell as [`Shell::listing`] makes it with the built-in workspaces alone, as the
-    /// tests make it.
+    /// The shell as [`Shell::listing`] makes it with the built-in workspaces alone, each
+    /// placing the panels as `settings` do, as the tests make it.
     #[cfg(test)]
     fn new(settings: &Settings, system: Locale, os: OperatingSystem) -> Shell {
-        Shell::listing(settings, system, os, workspaces::Workspaces::builtin())
+        let positions = workspaces::Positions {
+            tools_panel: settings.panel_position,
+            browser: settings.browser.position,
+        };
+        let workspaces = workspaces::Workspaces::builtin().placed(positions);
+        Shell::listing(settings, system, os, workspaces)
     }
 
     /// The registry's actions with the keymap's keys, lent together to what shows or reads
@@ -736,8 +745,12 @@ impl Shell {
         settings: &Settings,
         system: Locale,
         os: OperatingSystem,
-        workspaces: workspaces::Workspaces,
+        mut workspaces: workspaces::Workspaces,
     ) -> Shell {
+        workspaces.set_app_wide(workspaces::Positions {
+            tools_panel: settings.panel_position,
+            browser: settings.browser.position,
+        });
         let mut registry = actions::Registry::new();
         for listed in workspaces.listed() {
             registry.add_workspace(&listed.id);
@@ -762,6 +775,7 @@ impl Shell {
             import: shell::ImportState::new(settings),
             button_order: task::order(linux_desktop().as_deref()),
             panel_position_given: false,
+            browser_position_given: false,
             browser_given: false,
             wheel_scrolls_panel: settings.wheel_scrolls_panel,
             panel_width: settings.panel_width,
@@ -1142,6 +1156,7 @@ impl App {
             recents,
             presets,
             panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
+            browser_position_given: keeper.overridden(&settings::registry::BROWSER_POSITION),
             panel_shown_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOWN),
             guide_type_given: keeper.overridden(&settings::registry::GUIDES_TYPE),
             guide_flip_given: keeper.overridden(&settings::registry::GUIDES_FLIP),

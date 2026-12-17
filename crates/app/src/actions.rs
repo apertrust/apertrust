@@ -869,6 +869,9 @@ pub struct State {
     /// Whether `--conf` sets `tools_panel.position` for this run: the Tools panel cannot
     /// move then, as the settings store refuses the change.
     pub panel_position_given: bool,
+    /// Whether `--conf` sets `browser.position` for this run: the Browser cannot move then,
+    /// as it stays where the setting puts it in every workspace.
+    pub browser_position_given: bool,
     /// Whether the Tools panel is shown, whose item is shown checked, as it is while the
     /// panel is a bottom sheet ([`State::sheet`]).
     pub panel_shown: bool,

@@ -2022,6 +2022,9 @@ customise-workspace-tabs = Tabs
 customise-workspace-new-tab = New tab
 customise-workspace-add-tab = + Add Tab
 customise-workspace-most-tabs = A workspace has at most 12 tabs
+# Where the workspace puts its panels: the two rows at the foot of the left column (decision 96).
+customise-workspace-tools-panel = Tools panel
+customise-workspace-browser = Browser
 customise-workspace-name = Name
 customise-workspace-tools = Tools in this tab
 customise-workspace-hidden-tools = Hidden tools

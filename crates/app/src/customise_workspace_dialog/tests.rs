@@ -23,6 +23,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use super::*;
 use crate::dialog_host;
 use crate::workspaces::Workspaces;
+use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 
 /// The dialog as the host draws it, and what its frames asked.
 struct Bench {
@@ -33,8 +34,19 @@ struct Bench {
 
 /// The window over the workspace `id`, drawn on Linux in `which` theme and `locale`.
 fn window_of(id: &str, which: Builtin, locale: Locale) -> Harness<'static, Bench> {
+    window_given(id, which, locale, (None, None))
+}
+
+/// [`window_of`] with the Tools panel's position and the Browser's set by `--conf`, as
+/// `given` says.
+fn window_given(
+    id: &str,
+    which: Builtin,
+    locale: Locale,
+    given: (Option<ToolsPanelPosition>, Option<BrowserPosition>),
+) -> Harness<'static, Bench> {
     let draft = Draft::new(Workspaces::builtin(), id);
-    let content = CustomiseWorkspace::new(draft);
+    let content = CustomiseWorkspace::new(draft).given(given.0, given.1);
     let mut harness = harness()
         .with_size(vec2(WIDTH + 40.0, 760.0))
         .with_os(OperatingSystem::Nix)
@@ -430,4 +442,115 @@ fn the_name_field_follows_restore_defaults() {
     assert_eq!(harness.state().content.name, "Mine");
     button(&mut harness, "Restore Defaults");
     assert_eq!(harness.state().content.name, shown);
+}
+
+/// The radio button `name` of the row `group`, "Tools panel" or "Browser", the rows being
+/// in that order and both having a Left and a Right.
+fn segment<'h>(
+    harness: &'h Harness<'static, Bench>,
+    group: &str,
+    name: &'h str,
+) -> egui_kittest::Node<'h> {
+    let role = egui::accesskit::Role::RadioButton;
+    let nth = usize::from(group == "Browser" && name != "Bottom");
+    let found = harness.get_all_by_role_and_label(role, name).nth(nth);
+    found.unwrap_or_else(|| panic!("no {name} in {group}"))
+}
+
+/// The two rows at the foot of the left column choose where the workspace puts the Tools
+/// panel and the Browser, each by an icon whose name is its tooltip and accessible name; the
+/// chosen one is checked, and Done sends the choice, Cancel drops it.
+#[test]
+fn the_panels_rows_choose_the_positions_and_done_sends_them() {
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    let toggled = |harness: &Harness<'static, Bench>, group: &str, name: &str| {
+        segment(harness, group, name).accesskit_node().toggled()
+    };
+    let (on, off) = (
+        Some(egui::accesskit::Toggled::True),
+        Some(egui::accesskit::Toggled::False),
+    );
+    assert_eq!(toggled(&harness, "Tools panel", "Right"), on);
+    assert_eq!(toggled(&harness, "Browser", "Left"), on);
+    segment(&harness, "Tools panel", "Left").click();
+    harness.run();
+    segment(&harness, "Browser", "Bottom").click();
+    harness.run();
+    assert_eq!(toggled(&harness, "Tools panel", "Left"), on);
+    assert_eq!(toggled(&harness, "Tools panel", "Right"), off);
+    assert_eq!(toggled(&harness, "Browser", "Bottom"), on);
+    assert!(harness.state().outputs.is_empty(), "nothing before Done");
+    let kept = harness.state().content.draft().positions();
+    assert_eq!(
+        (kept.tools_panel, kept.browser),
+        (ToolsPanelPosition::Left, BrowserPosition::Bottom)
+    );
+    button(&mut harness, "Done");
+    let [Output::Workspace(written)] = &harness.state().outputs[..] else {
+        panic!("one output");
+    };
+    let Move::Arrange(arranged) = &written.change else {
+        panic!("an arrangement");
+    };
+    assert_eq!(arranged.panels.browser, Some(BrowserPosition::Bottom));
+    assert_eq!(arranged.panels.tools_panel, Some(ToolsPanelPosition::Left));
+    // Cancel drops them.
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    segment(&harness, "Browser", "Right").click();
+    harness.run();
+    button(&mut harness, "Cancel");
+    assert!(harness.state().outputs.is_empty());
+}
+
+/// A position `--conf` sets for this run is drawn disabled, saying why in its tooltip, and
+/// takes no choice.
+#[test]
+fn a_position_set_by_conf_is_disabled_in_its_row() {
+    let mut harness = window_given(
+        "default",
+        Builtin::Dark,
+        Locale::EnGb,
+        (Some(ToolsPanelPosition::Left), None),
+    );
+    let node = segment(&harness, "Tools panel", "Left");
+    assert!(node.accesskit_node().is_disabled());
+    node.click();
+    harness.run();
+    let draft = harness.state().content.draft();
+    assert_eq!(draft.positions().tools_panel, ToolsPanelPosition::Right);
+    // It shows the position the run uses, not the draft's.
+    let node = segment(&harness, "Tools panel", "Left");
+    assert_eq!(
+        node.accesskit_node().toggled(),
+        Some(egui::accesskit::Toggled::True)
+    );
+    // The other row stays live.
+    let node = segment(&harness, "Browser", "Right");
+    assert!(!node.accesskit_node().is_disabled());
+}
+
+/// The rows' labels are as wide as their words, in each language, so none is cut.
+#[test]
+fn the_panels_rows_labels_are_never_cut() {
+    let cases = [
+        (Locale::EnGb, ["Tools panel", "Browser"]),
+        (Locale::Uk, ["Панель інструментів", "Оглядач"]),
+        (Locale::Pl, ["Panel narzędzi", "Przeglądarka"]),
+    ];
+    for (locale, labels) in cases {
+        let harness = window_of("default", Builtin::Dark, locale);
+        let body = Theme::builtin(Builtin::Dark).text.body;
+        for label in labels {
+            let role = egui::accesskit::Role::Label;
+            let node = harness.get_all_by_role_and_label(role, label).next();
+            let node = node.unwrap_or_else(|| panic!("no label {label}"));
+            let font = egui::FontId::proportional(body);
+            let natural = harness.ctx.fonts_mut(|fonts| {
+                let color = egui::Color32::PLACEHOLDER;
+                fonts.layout_no_wrap(label.to_owned(), font, color).size().x
+            });
+            let shown = node.rect().width();
+            assert!(shown + 0.5 >= natural, "{label}: {shown} of {natural}");
+        }
+    }
 }

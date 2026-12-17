@@ -36,9 +36,10 @@
 //! Every edit changes a [`Draft`] and nothing else: Done sends it as [`Output::Workspace`],
 //! and Cancel, Escape and closing the window drop it.
 
+use apertrust_ui::components::settings::Segmented;
 use apertrust_ui::components::settings::{Combo, Text};
-use apertrust_ui::components::{Button, IconButton, reorder};
-use apertrust_ui::{Icon, Theme, theme, tr, translator};
+use apertrust_ui::components::{BrowserPosition, Button, IconButton, ToolsPanelPosition, reorder};
+use apertrust_ui::{Icon, Theme, Tip, theme, tr, translator};
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{self, Ui, vec2};
 
@@ -65,6 +66,9 @@ pub struct CustomiseWorkspace {
     named: Option<(String, String)>,
     /// The tool Add Tool's choice has chosen.
     adding: Option<&'static str>,
+    /// The Tools panel's position, and the Browser's, where `--conf` sets it for this run:
+    /// their rows show it, drawn disabled, saying why.
+    given: (Option<ToolsPanelPosition>, Option<BrowserPosition>),
 }
 
 /// What a frame of the window asks, applied to the draft once it is drawn.
@@ -79,6 +83,8 @@ enum Edit {
     MoveTool(&'static str, usize),
     PickTool(&'static str),
     AddTool(&'static str),
+    ToolsPanel(ToolsPanelPosition),
+    Browser(BrowserPosition),
     Restore,
 }
 
@@ -97,7 +103,19 @@ impl CustomiseWorkspace {
             name: String::new(),
             named: None,
             adding: None,
+            given: (None, None),
         }
+    }
+
+    /// The window with the Tools panel's position, and the Browser's, set by `--conf` for
+    /// this run to the positions given, their rows showing those, disabled.
+    pub fn given(
+        mut self,
+        tools_panel: Option<ToolsPanelPosition>,
+        browser: Option<BrowserPosition>,
+    ) -> CustomiseWorkspace {
+        self.given = (tools_panel, browser);
+        self
     }
 
     /// The draft, as the edits left it.
@@ -148,6 +166,12 @@ impl CustomiseWorkspace {
                     self.draft.apply(&Move::Add { tool, tab });
                 }
                 self.adding = None;
+            }
+            Edit::ToolsPanel(side) => {
+                self.draft.set_tools_panel(side);
+            }
+            Edit::Browser(place) => {
+                self.draft.set_browser(place);
             }
             Edit::Restore => {
                 self.draft.restore_defaults();
@@ -298,8 +322,10 @@ impl CustomiseWorkspace {
             edits.push(Edit::Workspace(chosen));
         }
         group_title(ui, t, &words.text("customise-workspace-tabs"), width);
-        // Add Tab stays at the bottom: the list takes the room above it.
-        let list = ui.available_height() - t.sizes.setting_control - t.spacing.s;
+        // Add Tab and the panels' rows stay at the bottom: the list takes the room above
+        // them.
+        let rows = 3.0 * t.sizes.setting_control + 3.0 * t.spacing.s;
+        let list = ui.available_height() - rows;
         egui::ScrollArea::vertical()
             .id_salt("customise workspace tabs")
             .max_height(list)
@@ -320,6 +346,101 @@ impl CustomiseWorkspace {
         if add.show(ui).clicked() {
             edits.push(Edit::AddTab);
         }
+        self.panel_rows(ui, t, edits);
+    }
+
+    /// The two rows at the foot of the left column, where the workspace puts the Tools
+    /// panel and the Browser (decision 96, The panels' positions): each a label and a
+    /// choice of icons, whose words are the tooltip and the accessible name. A row `--conf`
+    /// sets for this run shows that and is disabled, saying why.
+    fn panel_rows(&self, ui: &mut Ui, t: &Theme, edits: &mut Vec<Edit>) {
+        let words = translator(ui.ctx());
+        let at = self.draft.positions();
+        let why = crate::tool_panel::utility::overridden(&words);
+        let sides = ToolsPanelPosition::ALL;
+        let places = BrowserPosition::ALL;
+        let side_icons = sides.map(crate::actions::tools_panel_icon);
+        let place_icons = places.map(crate::actions::browser_icon);
+        let side_names = sides.map(|side| match side {
+            ToolsPanelPosition::Left => words.text_plain("action-tools-panel-position-left"),
+            ToolsPanelPosition::Right => words.text_plain("action-tools-panel-position-right"),
+        });
+        let place_names = places.map(|place| match place {
+            BrowserPosition::Left => words.text_plain("action-browser-position-left"),
+            BrowserPosition::Right => words.text_plain("action-browser-position-right"),
+            BrowserPosition::Bottom => words.text_plain("action-browser-position-bottom"),
+        });
+        let side_names: Vec<&str> = side_names.iter().map(String::as_str).collect();
+        let place_names: Vec<&str> = place_names.iter().map(String::as_str).collect();
+        let tools_panel = words.text("customise-workspace-tools-panel");
+        let browser = words.text("customise-workspace-browser");
+        let side = self.given.0.unwrap_or(at.tools_panel);
+        let place = self.given.1.unwrap_or(at.browser);
+        let label = self.label_width(ui, t, [&tools_panel, &browser]);
+        let chosen = Segmented::new(
+            &tools_panel,
+            &side_names,
+            sides.iter().position(|s| *s == side),
+        )
+        .icons(&side_icons)
+        .why_disabled(&why);
+        if let Some(chosen) =
+            self.panel_row(ui, t, (&tools_panel, label), chosen, self.given.0.is_some())
+        {
+            edits.push(Edit::ToolsPanel(sides[chosen]));
+        }
+        let chosen = Segmented::new(
+            &browser,
+            &place_names,
+            places.iter().position(|p| *p == place),
+        )
+        .icons(&place_icons)
+        .why_disabled(&why);
+        if let Some(chosen) =
+            self.panel_row(ui, t, (&browser, label), chosen, self.given.1.is_some())
+        {
+            edits.push(Edit::Browser(places[chosen]));
+        }
+    }
+
+    /// The width of the rows' labels: the widest of `labels`, so none is cut in any
+    /// language, as far as the choice beside it keeps room for its icons, where the rest is
+    /// cut and its full text is the tooltip.
+    fn label_width(&self, ui: &Ui, t: &Theme, labels: [&str; 2]) -> f32 {
+        let widest = labels.iter().map(|label| label_size(ui, t, label));
+        let widest = widest.fold(0.0, f32::max).ceil() + 1.0;
+        // The choice keeps room for its widest set of icons.
+        let choice = 3.0 * t.sizes.setting_control + t.spacing.m;
+        widest.min((ui.available_width() - choice).floor())
+    }
+
+    /// One of the panels' rows: its label, in a column `label` points wide, at the start and
+    /// the choice across the rest of the column, disabled where `--conf` `given` the
+    /// position.
+    fn panel_row(
+        &self,
+        ui: &mut Ui,
+        t: &Theme,
+        (label, room): (&str, f32),
+        choice: Segmented<'_>,
+        given: bool,
+    ) -> Option<usize> {
+        ui.add_space(t.spacing.s);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = t.spacing.m;
+            let start = egui::Layout::left_to_right(egui::Align::Center);
+            ui.allocate_ui_with_layout(vec2(room, t.sizes.setting_control), start, |ui| {
+                let words = egui::RichText::new(label)
+                    .size(t.text.body)
+                    .color(t.colors.text);
+                let shown = ui.add(egui::Label::new(words).truncate());
+                if label_size(ui, t, label) > room {
+                    shown.tip(label);
+                }
+            });
+            ui.add_enabled_ui(!given, |ui| choice.show(ui)).inner
+        })
+        .inner
     }
 
     /// One row a tab, then Hidden's.
@@ -703,6 +824,14 @@ impl CustomiseWorkspace {
 /// How tall the footer is, its hairline and its margins and buttons.
 fn footer_height(t: &Theme) -> f32 {
     t.shape.hairline + 2.0 * t.spacing.l + t.sizes.target_of(t.sizes.control)
+}
+
+/// The width `label` takes in a row's label column, uncut.
+fn label_size(ui: &Ui, t: &Theme, label: &str) -> f32 {
+    let font = egui::FontId::proportional(t.text.body);
+    let color = egui::Color32::PLACEHOLDER;
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), font, color);
+    galley.size().x
 }
 
 #[cfg(test)]

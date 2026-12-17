@@ -203,7 +203,12 @@ fn the_guide_key_gives_the_panels_their_start_sizes_and_the_photo_fit() {
     assert_eq!(shell.browser, start);
     assert_eq!(shell.zoom.zoomed, zoom::Zoomed::FIT);
     let kept = shell.to_settings(&egui::Context::default());
-    assert_eq!((kept.panel_width, kept.browser), (None, start));
+    // Where the Browser is stays the app-wide setting, never kept from this layout.
+    let app_wide = BrowserSettings {
+        position: settings.browser.position,
+        ..start
+    };
+    assert_eq!((kept.panel_width, kept.browser), (None, app_wide));
 }
 
 /// Hidden: Find Tool… never finds it by its name.

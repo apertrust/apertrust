@@ -112,8 +112,8 @@
 //!
 //! A setting the user never changed is not written, so a missing one is its default.
 //! The language is kept only once the user chooses one; until then it follows the
-//! system's. The Tools panel's side, right or left, is kept once chosen, app-wide, and
-//! so is whether it is shown (`docs/gui.md`, Hiding the Tools panel). Its width is in points, as the user dragged it, within the widths it can be dragged to;
+//! system's. The Tools panel's side, right or left, is each workspace's, in its file, `tools_panel.position`
+//! only the default for one that names none; whether the panel is shown is kept here (`docs/gui.md`, Hiding the Tools panel). Its width is in points, as the user dragged it, within the widths it can be dragged to;
 //! until then it is the theme's. A tool's collapsible
 //! groups are kept by the tool's id and the group's, only those the user opened or
 //! closed, the others starting closed (decision 29). A tool's tabs shown as a graph, not

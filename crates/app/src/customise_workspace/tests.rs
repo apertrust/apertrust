@@ -16,6 +16,7 @@
 
 use super::*;
 use crate::workspaces::{DEFAULT, ESSENTIALS, Title};
+use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 
 fn draft(id: &str) -> Draft {
     Draft::new(Workspaces::builtin(), id)
@@ -249,4 +250,87 @@ fn the_chosen_tab_is_never_past_the_last() {
     draft.choose(Chosen::Hidden);
     assert_eq!(draft.chosen(), Chosen::Hidden);
     assert!(draft.tab().is_none());
+}
+
+/// The panels' positions are the draft's like its tabs: set in the copy, written by Done as
+/// the arrangement, nothing where they are put back, and the draft shows the workspace's
+/// keys over the app-wide settings.
+#[test]
+fn the_panels_positions_are_set_in_the_draft_and_written_as_the_arrangement() {
+    let mut draft = draft(DEFAULT);
+    assert_eq!(draft.positions(), Positions::default());
+    assert!(draft.set_browser(BrowserPosition::Bottom));
+    assert!(draft.set_tools_panel(ToolsPanelPosition::Left));
+    assert!(!draft.set_tools_panel(ToolsPanelPosition::Left));
+    assert_eq!(draft.positions().browser, BrowserPosition::Bottom);
+    let written = draft.written().expect("positions");
+    let Move::Arrange(arranged) = written.change else {
+        panic!("an arrangement");
+    };
+    assert_eq!(arranged.panels.browser, Some(BrowserPosition::Bottom));
+    assert_eq!(arranged.panels.tools_panel, Some(ToolsPanelPosition::Left));
+    // The tabs are as they were.
+    assert_eq!(arranged.tabs.len(), draft.tabs().len());
+    // Put back, nothing is written.
+    draft.set_browser(BrowserPosition::Left);
+    draft.set_tools_panel(ToolsPanelPosition::Right);
+    assert_eq!(draft.written(), None);
+}
+
+/// Where a workspace says nothing the draft shows the app-wide setting, and writes a key only
+/// for what was chosen.
+#[test]
+fn the_draft_shows_the_app_wide_setting_where_the_file_says_nothing() {
+    let mut workspaces = Workspaces::builtin();
+    workspaces.set_app_wide(Positions {
+        tools_panel: ToolsPanelPosition::Left,
+        browser: BrowserPosition::Bottom,
+    });
+    let folder = crate::testing::settings::Folder::new("draft-app-wide");
+    let own = "[[tabs]]\nid = \"photos\"\n[order]\nphotos = [\"export\"]\n";
+    std::fs::write(folder.0.join("mine.toml"), own).unwrap();
+    let (mut read, _) = Workspaces::read(Some(&folder.0));
+    read.set_app_wide(workspaces.app_wide());
+    let mut draft = Draft::new(read, "mine");
+    assert_eq!(draft.positions(), workspaces.app_wide());
+    assert!(draft.set_browser(BrowserPosition::Right));
+    let Some(Written {
+        change: Move::Arrange(arranged),
+        ..
+    }) = draft.written()
+    else {
+        panic!("an arrangement");
+    };
+    assert_eq!(arranged.panels.browser, Some(BrowserPosition::Right));
+    assert_eq!(arranged.panels.tools_panel, None);
+}
+
+/// Restore Defaults puts a built-in's bundled positions back with its tabs; a choice after
+/// it is written, and one before it is dropped.
+#[test]
+fn restore_defaults_puts_the_bundled_positions_back() {
+    let mut draft = draft(ESSENTIALS);
+    draft.set_browser(BrowserPosition::Bottom);
+    draft.restore_defaults();
+    assert_eq!(draft.positions(), Positions::default());
+    assert!(matches!(
+        draft.written(),
+        Some(Written {
+            change: Move::Restore,
+            ..
+        })
+    ));
+    draft.set_tools_panel(ToolsPanelPosition::Left);
+    let written = draft.written().expect("positions after the restore");
+    assert!(matches!(written.change, Move::Arrange(_)));
+}
+
+/// Choosing another workspace in the window drops the positions not yet done.
+#[test]
+fn choosing_another_workspace_drops_the_positions_not_done() {
+    let mut draft = draft(DEFAULT);
+    draft.set_browser(BrowserPosition::Bottom);
+    draft.open(ESSENTIALS);
+    assert_eq!(draft.positions(), Positions::default());
+    assert_eq!(draft.written(), None);
 }

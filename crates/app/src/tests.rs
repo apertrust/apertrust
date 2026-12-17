@@ -68,18 +68,18 @@ use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, EXTENT, Editing, GEOMETRY, HISTORY, OPEN_PHOTO,
     PHOTOS, SPOT, SPOT_PICKER, STRAIGHTEN, Thumbnail, ToolsPanel, ZOOM_ROOM, alt, alt_with,
     answer_alert, apart, asked_alerts, bench, bench_drawing_the_photo, bench_given, bench_in,
-    bench_on, bench_with, closing, commanded, covered, default_enabled, default_tools, dialogged,
-    drag, draws_no_photo, editing, editing_state, effects_tab, empty_point, end_export, essentials,
-    export_command, exported, exposure_slider, focus_in_dialog, focused, focused_name, frame,
-    gestures, graph_says_in, has_button, helped, helped_on, hooked_frame, kept, kept_bench,
-    kept_tab, live, live_bench, menu_line, menu_open, metadata_bench, near, offs, on_toolbar,
-    one_tool_at_a_time, opened_on, oriented, photo_at, photo_rect, photo_values, picker_commands,
-    pointer, pointer_at, press, press_action, press_close_button, press_in_frame, processing,
-    quick_bench, revealed, revealed_with, right_click_at, run_frame, scopes_sent, set_in,
-    set_in_settings, share, show_toolbar, shown_id, spot_on, start_export, stopped, strip_curve,
-    tell_empty_metadata, thumbnail, title_typed, titles, told, told_marks, told_on, toolbar,
-    tools_opened, tools_panel, tools_panel_in, turned, type_title, viewed_only, well, with_alerts,
-    with_drawn_alerts, zoomed_shell, zoomed_to,
+    bench_on, bench_started_in, bench_with, closing, commanded, covered, default_enabled,
+    default_tools, dialogged, drag, draws_no_photo, editing, editing_state, effects_tab,
+    empty_point, end_export, essentials, export_command, exported, exposure_slider,
+    focus_in_dialog, focused, focused_name, frame, gestures, graph_says_in, has_button, helped,
+    helped_on, hooked_frame, kept, kept_bench, kept_tab, live, live_bench, menu_line, menu_open,
+    metadata_bench, near, offs, on_toolbar, one_tool_at_a_time, opened_on, oriented, photo_at,
+    photo_rect, photo_values, picker_commands, pointer, pointer_at, press, press_action,
+    press_close_button, press_in_frame, processing, quick_bench, revealed, revealed_with,
+    right_click_at, run_frame, scopes_sent, set_in, set_in_settings, share, show_toolbar, shown_id,
+    spot_on, start_export, stopped, strip_curve, tell_empty_metadata, thumbnail, title_typed,
+    titles, told, told_marks, told_on, toolbar, tools_opened, tools_panel, tools_panel_in, turned,
+    type_title, viewed_only, well, with_alerts, with_drawn_alerts, zoomed_shell, zoomed_to,
 };
 use egui::accesskit::{Action, ActionData, ActionRequest, Role, Toggled};
 use egui::{Key, Modifiers};
@@ -131,6 +131,7 @@ mod menu_bar;
 mod one_shot_pickers;
 mod open_folders;
 mod opening;
+mod panel_positions;
 mod panning;
 mod photo_opening;
 mod picker_settings;

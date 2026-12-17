@@ -263,6 +263,9 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     if state.panel_position_given && ActionId::TOOLS_PANEL_POSITION.contains(&id) {
         return Some(SET_BY_CONF);
     }
+    if state.browser_position_given && ActionId::BROWSER_POSITION.contains(&id) {
+        return Some(SET_BY_CONF);
+    }
     if state.browser_given && id == ActionId::BROWSER {
         return Some(SET_BY_CONF);
     }
@@ -451,6 +454,12 @@ fn browser_shown(state: &State) -> bool {
 /// whether it shows photos or not, as its options menu opens in every state.
 fn browser_anywhere(state: &State) -> bool {
     on_main_window(state) && !state.modal
+}
+
+/// Whether the Browser can be moved to another place: wherever it can be moved at all,
+/// unless `--conf` sets where it is for this run.
+fn browser_movable(state: &State) -> bool {
+    !state.browser_position_given && browser_anywhere(state)
 }
 
 /// The browser bar's choice `chosen` as an action, which can run where `available` says: no
@@ -2064,19 +2073,19 @@ pub static ACTIONS: &[Action] = &[
         ActionId::BROWSER_POSITION[0],
         "action-browser-position-left",
         BrowserBarAction::Position(BrowserPosition::Left),
-        browser_anywhere,
+        browser_movable,
     ),
     browser_bar(
         ActionId::BROWSER_POSITION[1],
         "action-browser-position-right",
         BrowserBarAction::Position(BrowserPosition::Right),
-        browser_anywhere,
+        browser_movable,
     ),
     browser_bar(
         ActionId::BROWSER_POSITION[2],
         "action-browser-position-bottom",
         BrowserBarAction::Position(BrowserPosition::Bottom),
-        browser_anywhere,
+        browser_movable,
     ),
     // Where the Tools panel goes, in every state, as the Browser.
     tools_panel_position(
