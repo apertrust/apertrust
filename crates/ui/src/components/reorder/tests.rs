@@ -15,7 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The reorder helper on a list of five rows with a gap between them: the place a drag lands
-//! is counted in the row pitch, not the row's height; only the primary button drags; Esc
+//! is counted in the row pitch, not the row's height, and where the pointer let go, not where
+//! it moved to in the same frame; only the primary button drags; Esc
 //! cancels a drag and is taken, so a dialog it would close does not see it.
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Sense, pos2, vec2};
@@ -142,4 +143,29 @@ fn escape_cancels_a_drag_and_is_taken() {
     harness.key_press(Key::Escape);
     harness.run();
     assert!(harness.state().escape_left);
+}
+
+/// A drag lets go where the pointer was let go, though it moved on in the same frame: the
+/// row lands at the release, not where the pointer then was.
+#[test]
+fn a_drop_lands_where_the_pointer_let_go() {
+    let mut harness = list();
+    let from = grip(&harness, 1);
+    let let_go = from + vec2(0.0, 2.0 * PITCH);
+    harness.hover_at(from);
+    harness.run();
+    press(&mut harness, from, PointerButton::Primary, true);
+    harness.event(Event::PointerMoved(let_go));
+    harness.run();
+    // Both in one frame, which `Harness::event` would not do: it gives each its own.
+    let events = &mut harness.input_mut().events;
+    events.push(Event::PointerButton {
+        pos: let_go,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    events.push(Event::PointerMoved(from + vec2(0.0, 3.0 * PITCH)));
+    harness.run();
+    assert_eq!(harness.state().moved, Some(3));
 }

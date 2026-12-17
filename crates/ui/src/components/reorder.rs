@@ -19,7 +19,8 @@
 //! points, never by egui's held-press timer, and only the primary button's; Esc, taken so a
 //! dialog does not close with it, or the window losing the focus, cancels the drag; Alt+↑ and Alt+↓ on the focused row move it one
 //! place, the keys the Toolbar's Alt+← and Alt+→ are. The row goes where the pointer lets go
-//! of it, once taken out and put back, and a line shows the place while it is dragged.
+//! of it, once taken out and put back, though the pointer moved on in the same frame, and a
+//! line shows the place while it is dragged, where the pointer is.
 
 use egui::{Key, Modifiers, PointerButton, Rect, Response, Sense, Stroke, Ui};
 
@@ -83,7 +84,14 @@ pub fn reorder(
         return None;
     }
     let from: f32 = ui.data(|d| d.get_temp(grabbed)).unwrap_or_default();
-    let moved = pointer.map_or(0.0, |p| p.y) - from;
+    // Held, the pointer where it is; let go, where it was let go, though it moved on in the
+    // same pass.
+    let at_pointer = if handle.drag_stopped_by(primary) {
+        ui.input(super::steps::released_at).or(pointer)
+    } else {
+        pointer
+    };
+    let moved = at_pointer.map_or(0.0, |p| p.y) - from;
     let lifted = moved.abs() >= LIFT;
     let to =
         (at as f32 + (moved / pitch).round()).clamp(0.0, len.saturating_sub(1) as f32) as usize;
