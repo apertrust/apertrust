@@ -504,6 +504,109 @@ impl Operation for Magnify {
     }
 }
 
+static CENTRE: Manifest = manifest("centre", 15.5);
+
+/// A geometry between haze removal and the tone equalizer that keeps its stage's size
+/// and magnifies its centre half twice, nearest neighbour, as lens correction's scale
+/// may: the whole output needs only that half, the window before it (decision 16).
+struct Centre;
+
+/// The corner of the centre half of a stage of `size`.
+fn centre_corner(size: [u32; 2]) -> [u32; 2] {
+    size.map(|side| side / 4)
+}
+
+impl Geometry for Centre {
+    fn extent(&self, input: [u32; 2]) -> [u32; 2] {
+        input
+    }
+
+    fn input_region(&self, input: &Extent, [x, y, width, height]: [u32; 4]) -> [u32; 4] {
+        let [left, top] = centre_corner(input.scaled);
+        let [stage_width, stage_height] = input.scaled;
+        let right = (left + (x + width).div_ceil(2)).min(stage_width);
+        let bottom = (top + (y + height).div_ceil(2)).min(stage_height);
+        let [x, y] = [left + x / 2, top + y / 2];
+        [x, y, right - x, bottom - y]
+    }
+
+    fn forward(&self, input: [u32; 2], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
+        let [left, top] = centre_corner(input).map(|side| side as f32);
+        Some([2.0 * (x - left), 2.0 * (y - top)])
+    }
+
+    fn backward(&self, input: [u32; 2], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
+        let [left, top] = centre_corner(input).map(|side| side as f32);
+        Some([left + x / 2.0, top + y / 2.0])
+    }
+}
+
+/// The centre's kernel: each output pixel from the input pixel at half its place in the
+/// stage, the input its input region, whose corner is half the output region's.
+const CENTRE_WGSL: &str = r#"
+struct Header {
+    width: u32, height: u32, origin_x: u32, origin_y: u32,
+    full_width: u32, full_height: u32, scale: f32, repeat: u32,
+    input_base: u32, output_base: u32, reserved0: u32, reserved1: u32,
+}
+struct Params { header: Header, region_x: u32, region_y: u32, input_width: u32, pad0: u32 }
+
+@group(0) @binding(0) var<storage, read> input: array<vec4<f32>>;
+@group(0) @binding(1) var<storage, read_write> output: array<vec4<f32>>;
+@group(0) @binding(2) var<uniform> params: Params;
+
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (id.x >= params.header.width || id.y >= params.header.height) { return; }
+    let x = (params.region_x + id.x) / 2u - params.region_x / 2u;
+    let y = (params.region_y + id.y) / 2u - params.region_y / 2u;
+    output[id.y * params.header.width + id.x] = input[y * params.input_width + x];
+}
+"#;
+
+static CENTRE_KERNEL: Kernel = Kernel {
+    name: "centre",
+    wgsl: CENTRE_WGSL,
+    derivatives: false,
+};
+
+impl Operation for Centre {
+    fn manifest(&self) -> &'static Manifest {
+        &CENTRE
+    }
+
+    fn schema(&self) -> &'static Schema {
+        &NO_PARAMS
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        &CENTRE_KERNEL
+    }
+
+    /// Its output region, from its input region.
+    fn prepare(
+        &self,
+        _: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        let [x, y, width, height] = image
+            .output_region
+            .expect("a geometry is told its output region");
+        let params = [x, y, input.width, 0]
+            .iter()
+            .flat_map(|word| word.to_le_bytes())
+            .collect();
+        let mut prepared = Prepared::per_pixel(input, params, Vec::new());
+        (prepared.output.width, prepared.output.height) = (width, height);
+        Ok(prepared)
+    }
+
+    fn geometry(&self, _: &ParamValues, _: &ImageContext) -> Option<Box<dyn Geometry>> {
+        Some(Box::new(Centre))
+    }
+}
+
 /// Whether every tile of every round of an export of `whole` in tiles of `edge`, planned
 /// as `render_export` plans them, fits `limits`: binds within them, and its buffers but
 /// the whole-image scratch the export holds come within the budget. Each round named by
@@ -614,6 +717,127 @@ fn every_round_of_an_auto_tiled_export_fits() {
                     "{case}: {edge}: {fits:?}"
                 );
             }
+        }
+    }
+}
+
+/// Haze removal before a geometry that keeps its stage's size and reads its centre
+/// half, at full size with no resample: its first round's tiles cover the window the
+/// whole plan tells it, each plan told that window, and the export in tiles of several
+/// edges, one off the 16-pixel grid, equals the untiled one bit for bit. A bright corner
+/// outside the window would move its estimates were they taken over the whole stage.
+#[test]
+fn a_run_before_a_size_keeping_geometry_is_tiled_over_its_window() {
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
+        .expect("a GPU adapter, hardware or software");
+    let [width, height] = [1536, 1024];
+    let image = ImageContext::full(width, height);
+    let haze = Instance {
+        operation: &HazeRemoval as &dyn Operation,
+        params: hazeremoval::values(&hazeremoval::Settings {
+            strength: 0.6,
+            distance: 0.5,
+        }),
+        number: 0,
+    };
+    let instances = [
+        haze,
+        Instance {
+            operation: &Centre,
+            params: ParamValues::new(),
+            number: 0,
+        },
+    ];
+    let scene: Vec<[f32; 4]> = (0..width * height)
+        .map(|i| {
+            let (x, y) = (i % width, i / width);
+            let (fx, fy) = (x as f32 / width as f32, y as f32 / height as f32);
+            if fx < 0.1 && fy < 0.1 {
+                return [0.98, 0.97, 0.99, 1.0];
+            }
+            [0.2 + 0.6 * fx, 0.3 + 0.4 * fy, 0.5 - 0.3 * fx * fy, 1.0]
+        })
+        .collect();
+    let exported = |tiling| {
+        let input = GpuImage::upload(&gpu, width, height, &scene).unwrap();
+        pollster::block_on(export(&gpu, &instances, &image, input, tiling)).unwrap()
+    };
+    let whole = pipeline::plan(
+        &instances,
+        &image,
+        ImageDesc::rgba(width, height),
+        Pipe::Export,
+        &Limits::NONE,
+    )
+    .unwrap();
+    let window = [width / 4, height / 4, width / 2, height / 2];
+    let haze = whole.operations.iter().find(|op| op.id == "hazeremoval");
+    assert_eq!(
+        haze.unwrap().window,
+        Some(window),
+        "the whole plan's window"
+    );
+    let untiled = exported(Tiling::Whole);
+    assert_eq!((untiled.tiles, untiled.rounds), (1, 1));
+
+    let (split, _) = split_at_size(&whole);
+    let (_, after) = divide(&instances, &whole, split);
+    for edge in [512, 200, 1000] {
+        let regions = regions(output_extent(&whole), [edge, edge]);
+        let rounds = TileRounds {
+            whole: &whole,
+            after: &after,
+            image: &image,
+            source: whole.operations[split - 1].output_desc,
+            regions: &regions,
+            size: [edge, edge],
+            resample: None,
+            limits: &Limits::NONE,
+        };
+        let plans = rounds.first("hazeremoval", &[]).unwrap();
+        let tiles: Vec<[u32; 4]> = plans
+            .iter()
+            .map(|plan| match plan.pipe {
+                Pipe::Tile { region, .. } => region,
+                pipe => panic!("{edge}: a first round's plan of {pipe:?}"),
+            })
+            .collect();
+        let told = |plan: &Plan| {
+            let haze = plan.operations.iter().find(|op| op.id == "hazeremoval");
+            haze.unwrap().window
+        };
+        assert!(
+            plans.iter().all(|plan| told(plan) == Some(window)),
+            "{edge}: each tile told the window"
+        );
+        let [x, y, w, h] = window;
+        let inside = |&[tx, ty, tw, th]: &[u32; 4]| {
+            tx >= x && ty >= y && tx + tw <= x + w && ty + th <= y + h
+        };
+        assert!(
+            tiles.iter().all(inside),
+            "{edge}: {tiles:?} leave {window:?}"
+        );
+        let left = tiles.iter().map(|t| t[0]).min();
+        let top = tiles.iter().map(|t| t[1]).min();
+        let right = tiles.iter().map(|t| t[0] + t[2]).max();
+        let bottom = tiles.iter().map(|t| t[1] + t[3]).max();
+        assert_eq!(
+            [left, top, right, bottom],
+            [Some(x), Some(y), Some(x + w), Some(y + h)],
+            "{edge}: {tiles:?} cover {window:?}"
+        );
+
+        let tiled = exported(Tiling::Tiles([edge, edge]));
+        assert_eq!(tiled.rounds, 2, "{edge}");
+        if let Some(i) = (tiled.pixels.iter().zip(&untiled.pixels)).position(|(a, b)| a != b) {
+            panic!(
+                "tiles of {edge}: pixel ({}, {}) is {:?} tiled, {:?} whole",
+                i as u32 % width,
+                i as u32 / width,
+                tiled.pixels[i],
+                untiled.pixels[i]
+            );
         }
     }
 }
