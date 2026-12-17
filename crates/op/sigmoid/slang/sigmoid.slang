@@ -26,6 +26,7 @@
 // curve maps the channels' mean, the pixel is scaled by it, and its chroma is compressed
 // into the display's range.
 
+import input_histogram;
 import pass;
 
 static const uint PER_CHANNEL = 0;
@@ -325,34 +326,16 @@ void main(uint3 id: SV_DispatchThreadID)
 // The readout sigmoid_input_histogram (decision 19; docs/engine.md, Readouts): what the
 // curve reads of each pixel of the input, as main computes it, log-encoded over the axis of
 // Dynamic range's strip, from 0 at its left, -8 EV around middle grey, to 1 at its right,
-// +8 EV, counted into HISTOGRAM_BINS bins, so the ends hold what lies beyond. Per channel
-// the curve maps each channel of the rendering space, so each counts once; with RGB ratio
-// it maps the channels' mean, counted three times, so a pixel is three counts either way.
-// The engine dispatches it in the viewport alone, after main, with uniforms holding only
-// the matrices into the rendering space, the colour processing, the strip's axis and the
-// input's size, and clears the counts first. Counts are integers, so atomics add them:
-// first in workgroup memory, then each workgroup's non-zero bins into the counts buffer.
-// Each invocation counts COUNT_BLOCK x COUNT_BLOCK pixels, COUNT_STEP apart, so a
-// workgroup counts 64 x 64; the pass header's size is the invocations. Its 256 bins are
-// one an invocation of the workgroup, which clears and adds its own. AgX's input_histogram
-// counts the same way.
-static const uint HISTOGRAM_BINS = 256;
-static const uint COUNT_BLOCK = 4;
-static const uint COUNT_STEP = 16;
+// +8 EV, counted as input_histogram.slang counts, so the ends hold what lies beyond. Per
+// channel the curve maps each channel of the rendering space, so each counts once; with
+// RGB ratio it maps the channels' mean, counted three times, so a pixel is three counts
+// either way. Its uniforms hold only the matrices into the rendering space, the colour
+// processing, the strip's axis and the input's size.
 
-[[vk::binding(10, 0)]] RWStructuredBuffer<Atomic<uint>> counts;
-
-groupshared Atomic<uint> shared_counts[HISTOGRAM_BINS];
-
-// The bin of a scene value on the strip's axis: limited as a float before it is
-// converted, since a float beyond a uint's range converts differently on different GPUs,
-// and as an integer after, since a NaN converts to whatever the GPU chooses. Black and
-// below fall in the first.
-uint strip_bin(float v, SigmoidParams p)
+// A scene value on the strip's axis. Black and below fall in the first bin.
+float strip_encoded(float v, SigmoidParams p)
 {
-    float encoded = (log2(max(v, 1e-30)) - p.strip_left_log2) / p.strip_span_ev;
-    float at = encoded * float(HISTOGRAM_BINS);
-    return min(uint(clamp(at, 0.0, float(HISTOGRAM_BINS - 1))), HISTOGRAM_BINS - 1);
+    return (log2(max(v, 1e-30)) - p.strip_left_log2) / p.strip_span_ev;
 }
 
 // What the curve reads of a pixel, as sigmoid computes it: the rendering space's channels
@@ -368,33 +351,22 @@ float3 curve_input(float3 rgb_in, SigmoidParams p)
     return to_rendering(rgb, p);
 }
 
+struct SigmoidHistogramRead : IHistogramRead
+{
+    float3 encoded(uint i)
+    {
+        SigmoidParams p = params.sigmoid;
+        float3 read = curve_input(input[i].rgb, p);
+        return float3(strip_encoded(read.x, p), strip_encoded(read.y, p), strip_encoded(read.z, p));
+    }
+};
+
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void sigmoid_input_histogram(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint index: SV_GroupIndex)
 {
-    shared_counts[index].store(0);
-    GroupMemoryBarrierWithGroupSync();
     SigmoidParams p = params.sigmoid;
-    uint2 size = uint2(p.input_width, p.input_height);
-    uint2 first = group.xy * (COUNT_BLOCK * COUNT_STEP) + local.xy;
-    for (uint by = 0; by < COUNT_BLOCK; by++)
-    {
-        for (uint bx = 0; bx < COUNT_BLOCK; bx++)
-        {
-            uint2 at = first + uint2(bx, by) * COUNT_STEP;
-            if (at.x < size.x && at.y < size.y)
-            {
-                float3 read = curve_input(input[at.y * size.x + at.x].rgb, p);
-                shared_counts[strip_bin(read.x, p)].add(1);
-                shared_counts[strip_bin(read.y, p)].add(1);
-                shared_counts[strip_bin(read.z, p)].add(1);
-            }
-        }
-    }
-    GroupMemoryBarrierWithGroupSync();
-    uint count = shared_counts[index].load();
-    if (count != 0)
-        counts[index].add(count);
+    count_input_histogram(SigmoidHistogramRead(), uint2(p.input_width, p.input_height), group, local, index);
 }
 
 // Derivative entry points, both per pixel, with parameters ordered (film power, paper
