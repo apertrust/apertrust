@@ -106,6 +106,7 @@ mod crop_turns;
 mod cursor_well;
 mod curves_histograms;
 mod curves_pickers;
+mod customise_workspace;
 mod customising;
 mod dialog_windows;
 mod disk_cache;

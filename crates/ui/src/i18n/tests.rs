@@ -779,6 +779,11 @@ fn every_message_formats_without_errors() {
             args.set("d", 7071);
             args.set("n", 5000);
             args.set("ratio", 1.41);
+            // Customise Workspace's tool row: the other tabs holding it, a hidden tool's
+            // name and the tab a hidden tool shows in.
+            args.set("tabs", "Photos, History");
+            args.set("tool", "Grain");
+            args.set("tab", "Adjust");
             // A reading photo mode's marks: a place's zone, an area's darkest to brightest.
             args.set("zone", -6.3);
             args.set("darkest", -1.8);

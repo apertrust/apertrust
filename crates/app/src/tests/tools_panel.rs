@@ -396,6 +396,7 @@ fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
         .iter()
         .map(|entry| match entry {
             popup::Entry::Item(item) => (item.id.as_str(), item.text.as_str(), item.checked),
+            popup::Entry::Separator => ("-", "-", None),
             other => panic!("not a workspace: {other:?}"),
         })
         .collect();
@@ -405,6 +406,8 @@ fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
             ("workspace-default", "Default", Some(false)),
             ("workspace-essentials", "Essentials", Some(false)),
             ("workspace-portraits", "Portraits", Some(true)),
+            ("-", "-", None),
+            ("customise-workspace", "Customise Workspace…", None),
         ]
     );
 }

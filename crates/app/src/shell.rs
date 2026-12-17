@@ -55,4 +55,5 @@ pub(crate) use toolbar::CustomiseMode;
 pub(crate) use workspace::WorkspaceView;
 #[cfg(test)]
 pub(crate) use workspace::hidden_change;
+pub(crate) use workspace::tab_name;
 pub(crate) use zoom::ZoomView;

@@ -55,8 +55,8 @@
 //! ([`Form::Modal`]: Settings on Windows and Linux, a sheet there, and a task window
 //! everywhere, on the Mac opening in the main window's full-screen Space) keeps the main
 //! window's input from it until it goes, as the app's `raw_input_hook` does, a click on the
-//! main window bringing it forward ([`Dialogs::raise`]). A sheet ([`Form::Sheet`]; no
-//! dialog uses it yet, the host keeps it) is the Mac's, through `apertrust-display`, where
+//! main window bringing it forward ([`Dialogs::raise`]). A sheet ([`Form::Sheet`]:
+//! Customise Workspace and the name dialogs) is the Mac's, through `apertrust-display`, where
 //! AppKit puts it, centred, the window dimmed behind it, the main window taking no input
 //! until it goes. AppKit animates a sheet in and out for about 200 ms in a run loop of
 //! its own, so `apertrust-display` starts both from the run loop, outside the gated
@@ -175,8 +175,8 @@ impl Slot {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Form {
     /// Attached to the main window, which takes no input until it goes: AppKit's sheet on
-    /// the Mac, a modal window elsewhere: a name dialog (`presets::Sheet`), Save as Preset…'s
-    /// and Create a Style…'s.
+    /// the Mac, a modal window elsewhere: Customise Workspace, a name dialog
+    /// (`presets::Sheet`), Save as Preset…'s and Create a Style…'s.
     Sheet,
     /// A window of its own, centred on the main window, which takes no input until it
     /// goes: Settings' on Windows and Linux, a task window's everywhere.
@@ -410,6 +410,8 @@ pub enum Output {
     },
     /// What a task window asked of the app, with the task's id (decision 113).
     Task(&'static str, task::Asked),
+    /// What Customise Workspace's Done wrote: the workspace arranged (decision 96).
+    Workspace(crate::customise_workspace::Written),
 }
 
 /// A window whose place, or size, the app keeps in settings for it to open there next

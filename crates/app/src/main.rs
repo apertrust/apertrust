@@ -65,6 +65,8 @@ mod collections;
 mod crop;
 mod cursors;
 mod customise;
+mod customise_workspace;
+mod customise_workspace_dialog;
 mod dialog_host;
 mod dialogs;
 mod display_colour;
@@ -2426,6 +2428,9 @@ impl App {
         }
         for (task, asked) in std::mem::take(&mut taken.tasks) {
             self.shell.task_asked(task, asked, &mut self.mirror.jobs);
+        }
+        for written in std::mem::take(&mut taken.workspaces) {
+            self.shell.workspace_customised(written, ctx);
         }
         taken
     }

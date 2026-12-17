@@ -2514,3 +2514,5 @@ fn each_tool_lives_in_one_place_and_import_never_in_the_tools_panel() {
     );
     assert!(!shown.hidden.contains(&import::ID));
 }
+
+mod arranging;

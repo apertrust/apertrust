@@ -103,7 +103,6 @@ tools-panel-tabs = Tools panel tabs
 panel-more-tabs = More tabs
 panel-tab-options = Tab options
 panel-show-tab-names = Show tab names
-panel-customise-tabs = Customise tabs…
 tools-panel-width = Tools panel width
 # The Tools panel as a bottom sheet in Touch mode's portrait: its handle's name, and the
 # heights it rests at, which screen readers hear as the handle's value.
@@ -2014,6 +2013,29 @@ menu-help = &Help
 # Submenus of View.
 menu-tools-panel-tab = Tools Panel Tab
 menu-workspace = Workspace
+menu-customise-workspace = Customise Workspace…
+# Customise Workspace's window (decision 96).
+customise-workspace-title = Customise Workspace
+customise-workspace-workspace = Workspace
+customise-workspace-built-in = { $name } (built in)
+customise-workspace-tabs = Tabs
+customise-workspace-new-tab = New tab
+customise-workspace-add-tab = + Add Tab
+customise-workspace-most-tabs = A workspace has at most 12 tabs
+customise-workspace-name = Name
+customise-workspace-tools = Tools in this tab
+customise-workspace-hidden-tools = Hidden tools
+customise-workspace-no-tools = No tools yet
+# $tabs lists the other tabs that hold the tool.
+customise-workspace-also-in = Also in { $tabs }
+customise-workspace-remove = Remove from this tab
+# Add Tool's choice lists a tool in no tab with this; $tool is its name.
+customise-workspace-hidden-suffix = { $tool } (hidden)
+customise-workspace-show-in = Show in { $tab }
+customise-workspace-show-nowhere = No tab takes it yet
+customise-workspace-restore = Restore Defaults
+customise-workspace-cancel = Cancel
+customise-workspace-done = Done
 # View › Panels: the panels' own items, the Toolbar's among them (decision 92).
 menu-panels = Panels
 # A tool's ⋯, its layout items (decisions 83 and 96): its tabs by name under each.

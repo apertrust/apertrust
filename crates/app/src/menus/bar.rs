@@ -236,12 +236,13 @@ static PANEL_TAB: Menu = Menu {
 };
 
 /// View › Workspace: every workspace, Default, Essentials, then a person's own by name, the
-/// one shown checked (decision 96); Restore Defaults ends it with the tab bar's menu.
+/// one shown checked (decision 96); then, a line before it, Customise Workspace…, the last
+/// item. The tab bar's menu and ⋮ hold the same submenu.
 pub(super) static WORKSPACE: Menu = Menu {
     title: "menu-workspace",
     role: Role::Plain,
     on: Platforms::All,
-    groups: &[&[Entry::Workspaces]],
+    groups: &[&[Entry::Workspaces], &[item(ActionId::CUSTOMISE_WORKSPACE)]],
 };
 
 /// File › Open Recent: the recents, newest first, then Clear Menu, which alone is there

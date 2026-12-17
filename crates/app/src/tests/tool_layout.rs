@@ -284,7 +284,7 @@ fn the_tools_panel_s_options_show_hidden_tools_and_carry_the_dot() {
     // Show Hidden Tools first, then the tab bar's own items.
     let top = |label: &str| harness.get_by_label(label).rect().top();
     let item = top("Show hidden tools");
-    assert!(item < top("Show tab names") && item < top("Customise tabs…"));
+    assert!(item < top("Show tab names"));
     // Its tip says it too, beside the live region that said it as the dot appeared.
     assert_eq!(harness.query_all_by_label(says).count(), 1);
     harness.get_by_label("Show hidden tools").hover();

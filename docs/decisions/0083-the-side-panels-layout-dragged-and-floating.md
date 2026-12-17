@@ -78,7 +78,7 @@ Apertrust never reorders the processing (principles, What we will not build; [00
 
 ### When
 
-[0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)'s steps, each one pull request reviewed before the next: in Phase 2 the layout model with its workspaces (step 1), ⋯'s layout items with their keys and screen readers' actions (step 4), Reset Tab and Processing Order in the tab bar's menu and ⋮ (step 5), and dragging a header, within a tab, into the pinned area and to another tab through its icon (step 7); in Phase 3 the floating panels inside the window, with Float, Dock, Position, Dock All Floating Panels and their keys and actions. The Customise tabs dialog is not built on fixed lists: Phase 3's visual editor for workspaces takes its place.
+[0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)'s steps, each one pull request reviewed before the next: in Phase 2 the layout model with its workspaces (step 1), ⋯'s layout items with their keys and screen readers' actions (step 4), Reset Tab and Processing Order in the tab bar's menu and ⋮ (step 5), and dragging a header, within a tab, into the pinned area and to another tab through its icon (step 7); in Phase 3 the floating panels inside the window, with Float, Dock, Position, Dock All Floating Panels and their keys and actions. Customise Workspace, the visual editor for workspaces, is [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)'s.
 
 ## Options considered
 

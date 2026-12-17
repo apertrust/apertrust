@@ -19,7 +19,7 @@
 
 use eframe::egui;
 
-use crate::app::dialogs::open_settings;
+use crate::app::dialogs::{open_customise_workspace, open_settings};
 use crate::shell::Ask;
 use crate::{App, dialogs, help, jobs, log_window, rating, selection, task};
 
@@ -44,6 +44,9 @@ impl App {
                 // Its footer's Help rests where Help cannot run, saying why (decision 97).
                 let help_why = help::why_not(&self.shell.help, ctx);
                 open_settings(&mut self.dialogs, &self.keeper, shown, at, help_why, ctx);
+            }
+            Ask::CustomiseWorkspace => {
+                open_customise_workspace(&mut self.dialogs, &self.shell, ctx)
             }
             Ask::ShowJobs => self.show_jobs(ctx),
             Ask::ExportAgain => self.export_again(ctx),

@@ -1363,9 +1363,7 @@ fn tab_bar(width: f32) -> Harness<'static, (usize, bool, Vec<TabBarAction>)> {
                     match action {
                         TabBarAction::Select(i) => state.0 = i,
                         TabBarAction::ShowNames(on) => state.1 = on,
-                        TabBarAction::Customise
-                        | TabBarAction::Chosen(_)
-                        | TabBarAction::Menu(_) => {}
+                        TabBarAction::Chosen(_) | TabBarAction::Menu(_) => {}
                     }
                     state.2.push(action);
                 }
@@ -1583,7 +1581,7 @@ fn a_tab_given_the_focus_takes_it() {
 }
 
 #[test]
-fn the_options_menu_hides_tab_names_and_opens_customise() {
+fn the_options_menu_hides_tab_names() {
     let mut harness = tab_bar(440.0);
     harness.run();
     harness.get_by_label("Tab options").click();
@@ -1592,11 +1590,6 @@ fn the_options_menu_hides_tab_names_and_opens_customise() {
     harness.run();
     assert_eq!(harness.state().2, vec![TabBarAction::ShowNames(false)]);
     assert!(!harness.state().1);
-    harness.get_by_label("Tab options").click();
-    harness.run();
-    harness.get_by_label("Customise tabs…").click();
-    harness.run();
-    assert_eq!(harness.state().2.last(), Some(&TabBarAction::Customise));
 }
 
 /// ⋮ holds the app's items first, a submenu among them, before its own: Workspace ▸ as the
@@ -1735,8 +1728,6 @@ fn the_options_menu_is_a_popup_list_with_a_checked_item() {
     assert!(harness.query_by_role(Role::CheckBox).is_none());
     let names = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Show tab names");
     assert_eq!(names.accesskit_node().toggled(), Some(Toggled::True));
-    let customise = harness.get_by_role_and_label(Role::MenuItem, "Customise tabs…");
-    assert!(!customise.accesskit_node().is_disabled());
     assert_eq!(focused(&harness), "Show tab names");
     // Choosing it toggles the setting and closes the menu.
     names.click();
@@ -1755,35 +1746,6 @@ fn the_options_menu_is_a_popup_list_with_a_checked_item() {
     assert!(harness.query_by_role(Role::Menu).is_none());
     assert_eq!(focused(&harness), "Tab options");
     assert_eq!(harness.state().2.len(), 1);
-}
-
-#[test]
-fn customise_tabs_is_a_disabled_item_while_it_cannot_run() {
-    let mut harness = harness()
-        .with_size(egui::vec2(440.0, 240.0))
-        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
-        .build_ui_state(
-            |ui, chosen: &mut Vec<TabBarAction>| {
-                let tabs = [PanelTab {
-                    icon: Icon::Base,
-                    name: "Base",
-                    shortcut: None,
-                    enabled: true,
-                }];
-                if let Some(action) = TabBar::new(&tabs, 0, true).customise(false).show(ui) {
-                    chosen.push(action);
-                }
-            },
-            Vec::new(),
-        );
-    harness.run();
-    harness.get_by_label("Tab options").click();
-    harness.run();
-    let customise = harness.get_by_role_and_label(Role::MenuItem, "Customise tabs…");
-    assert!(customise.accesskit_node().is_disabled());
-    customise.click();
-    harness.run();
-    assert!(harness.state().is_empty());
 }
 
 /// Edit's tabs, as the app has them (decision 38).

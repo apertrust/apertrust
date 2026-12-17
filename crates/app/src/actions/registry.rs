@@ -122,6 +122,7 @@ impl Action {
             | Intent::ShowLog
             | Intent::ShowJobs
             | Intent::Settings
+            | Intent::CustomiseWorkspace
             | Intent::Open
             | Intent::OpenFolder
             | Intent::OpenRecent(_)
@@ -847,6 +848,16 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: no_modal_dialog,
         emits: Emit::Intent(Intent::Settings),
+    },
+    // Enabled while `--conf` sets `workspace`: that stops switching, never editing.
+    Action {
+        id: ActionId::CUSTOMISE_WORKSPACE,
+        message: "menu-customise-workspace",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |state| on_main_window(state) && no_modal_dialog(state),
+        emits: Emit::Intent(Intent::CustomiseWorkspace),
     },
     // Raws, opening their folder with the first active (`docs/gui.md`, The menu bar, File).
     Action {

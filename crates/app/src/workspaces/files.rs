@@ -23,9 +23,14 @@
 //!   write to it as it is then ([`write()`]), so a hand edit made meanwhile stays: each move
 //!   names its tool and tabs by id ([`Move`]), and a Toolbar change is the whole list as it
 //!   now is, written over the file's `toolbar`, the one change that writes it, and Reset
-//!   Toolbar takes it out (decision 92). The rest of the file, its tabs, its `name`, a key
-//!   this build does not know, stays as it is; ids this build does not know keep their
-//!   places ([`Layout::settled`]).
+//!   Toolbar takes it out (decision 92). The rest of the file, its `name`, a key this build
+//!   does not know, stays as it is, its tabs too unless the visual editor's Done arranged
+//!   them ([`Move::Arrange`], [`Layout::write_tabs_into`]); ids this build does not know
+//!   keep their places ([`Layout::settled`]).
+//! - **A restore** ([`Move::Restore`], the visual editor's Restore Defaults then Done)
+//!   deletes a built-in workspace's file, dropping the moves before it, so it follows its
+//!   bundled file again; the moves after it apply to the bundled file. A newer build's file
+//!   is never deleted ([`Wrote::Newer`]).
 //! - **A built-in workspace** has no file until a person first changes it: its first write
 //!   starts from its bundled file, and so does one whose file was deleted by hand while
 //!   the app runs, the moves not yet written applied to it; its tabs' `icon` is left out
@@ -133,6 +138,18 @@ impl Files {
             .1
             .push(change);
         self.changed = Some(now);
+    }
+
+    /// The moves made in the workspace `id` since the last write.
+    #[cfg(test)]
+    pub fn pending(&self, id: &str) -> &[Move] {
+        self.moved.get(id).map_or(&[], |(_, moves)| moves)
+    }
+
+    /// How many workspaces have moves waiting for the next write.
+    #[cfg(test)]
+    pub fn pending_workspaces(&self) -> usize {
+        self.moved.len()
     }
 
     /// Looks at the layout at `now`: hands the moves to the writer once it has stood still
@@ -254,7 +271,7 @@ impl Writer {
                                     wake();
                                 }
                             }
-                            Ok(Wrote::Written | Wrote::Left) => {}
+                            Ok(Wrote::Written | Wrote::Left | Wrote::Deleted) => {}
                             Err(e) => {
                                 let shown = file.display();
                                 tracing::warn!(target: "settings", "{shown}: not written, kept for the next write: {e}");
@@ -359,6 +376,9 @@ pub enum Wrote {
     Left,
     /// Nothing written: the file is a newer build's, which this build never overwrites.
     Newer,
+    /// The file is gone, a [`Move::Restore`] last: the built-in workspace follows its
+    /// bundled file again.
+    Deleted,
 }
 
 /// The files whose next write fails, once each, as a full disk would make it.
@@ -379,6 +399,33 @@ fn fails(file: &Path) -> bool {
     at.map(|at| fail.remove(at)).is_some()
 }
 
+/// Deletes the workspace's file `file` for a [`Move::Restore`], unless it is a newer
+/// build's, which this build never overwrites, nor removes: [`Wrote::Newer`] then. A file
+/// already gone, or one that does not read as TOML, goes all the same.
+fn delete(file: &Path) -> io::Result<Wrote> {
+    let text = match std::fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Wrote::Deleted),
+        // Not UTF-8: damaged, not a newer build's.
+        Err(e) if e.kind() == io::ErrorKind::InvalidData => String::new(),
+        Err(e) => return Err(e),
+    };
+    let version = table_of(&text)
+        .ok()
+        .and_then(|table| table.get("version").and_then(toml::Value::as_integer));
+    if version.is_some_and(|version| version > VERSION) {
+        tracing::warn!(target: "settings", "{}: a newer Apertrust's; never deleted", file.display());
+        return Ok(Wrote::Newer);
+    }
+    match std::fs::remove_file(file) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => {
+            tracing::debug!(target: "settings", "{}: deleted, restored to the bundled file", file.display());
+            Ok(Wrote::Deleted)
+        }
+    }
+}
+
 /// Applies `moves` to the workspace `id`'s file, `file`, as it is on disk now, and writes it
 /// whole through the safe write, built in or not as `builtin` says; `kept` is what the
 /// writer keeps of it between writes, brought up to date. Returns what it did. It writes
@@ -396,6 +443,23 @@ pub fn write(
     kept: &mut Kept,
 ) -> io::Result<Wrote> {
     let shown = file.display();
+    // A restore drops the file and every move before it: what follows applies to the
+    // bundled file.
+    let restored = builtin.then(|| moves.iter().rposition(|m| *m == Move::Restore));
+    let moves = match restored.flatten() {
+        Some(at) => {
+            if let Wrote::Newer = delete(file)? {
+                return Ok(Wrote::Newer);
+            }
+            *kept = Kept::default();
+            let after = &moves[at + 1..];
+            if after.is_empty() {
+                return Ok(Wrote::Deleted);
+            }
+            after
+        }
+        None => moves,
+    };
     let bundled = || builtin.then(|| bundled(id)).flatten();
     // What a file this writer set aside as damaged gives way to: what the last write left,
     // or a built-in's bundled file.
@@ -452,6 +516,12 @@ pub fn write(
         layout.apply(change, &known);
     }
     layout.write_into(&mut table);
+    if moves
+        .iter()
+        .any(|change| matches!(change, Move::Arrange(_)))
+    {
+        layout.write_tabs_into(&mut table);
+    }
     // One list item a line, so a person reads and edits the lists by hand.
     let text = toml::to_string_pretty(&table).map_err(io::Error::other)?;
     if let Some(folder) = file.parent() {

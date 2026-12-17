@@ -32,6 +32,9 @@ pub(crate) enum Ask {
     /// Settings…: Settings opened in the dialog host in its platform's form, or its
     /// modeless window brought to the front.
     Settings,
+    /// Customise Workspace…: its dialog opened in the dialog host, on the workspace shown
+    /// (decision 96).
+    CustomiseWorkspace,
     /// View › Jobs: the jobs window opened, or brought to the front, as the spinner's click
     /// does.
     ShowJobs,
@@ -112,8 +115,8 @@ pub(crate) enum When {
 
 impl Ask {
     /// When the app answers it, and its place in the order it answers asks in. After the
-    /// action that asked: Settings, View › Jobs, Export Again, a task, Next or Previous
-    /// Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
+    /// action that asked: Settings, Customise Workspace…, View › Jobs, Export Again, a task,
+    /// Next or Previous Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
     /// action, a tool's enable, a tool's auto adjust, the Toolbar's Auto adjust, Open Recent, Close, Show Log, Help,
     /// Report a Bug and Suggest an Idea, Get Sample Photos, Grid off and the View off, Help and Grid off asked outside an
     /// action, by a tool's ⋯ or Esc in Grid say, at the frame's end. At the end of the
@@ -127,31 +130,32 @@ impl Ask {
     fn place(&self) -> (When, u8) {
         match self {
             Ask::Settings => (When::AfterAction, 0),
-            Ask::ShowJobs => (When::AfterAction, 1),
-            Ask::ExportAgain => (When::AfterAction, 2),
-            Ask::Task(_) => (When::AfterAction, 3),
-            Ask::Step(_) => (When::AfterAction, 4),
-            Ask::Rate(_) => (When::AfterAction, 5),
-            Ask::DiscardHistory => (When::AfterAction, 6),
-            Ask::CreateStyle => (When::AfterAction, 7),
-            Ask::CopyEdit => (When::AfterAction, 8),
-            Ask::ApplyEdit => (When::AfterAction, 9),
-            Ask::ToolAction { .. } => (When::AfterAction, 10),
-            Ask::Enable(_) => (When::AfterAction, 11),
-            Ask::AutoAdjust(_) => (When::AfterAction, 12),
-            Ask::AutoAdjustChecked => (When::AfterAction, 13),
-            Ask::OpenRecent(_) => (When::AfterAction, 14),
-            Ask::Close => (When::AfterAction, 15),
-            Ask::ShowLog => (When::AfterAction, 16),
-            Ask::Help(_) => (When::AfterAction, 17),
-            Ask::Feedback(_) => (When::AfterAction, 18),
-            Ask::GetSamples => (When::AfterAction, 19),
-            Ask::GridOff => (When::AfterAction, 20),
-            Ask::ViewOff => (When::AfterAction, 21),
-            Ask::Open => (When::FrameEnd, 22),
-            Ask::OpenFolder => (When::FrameEnd, 23),
-            Ask::ImportFolder(_) => (When::FrameEnd, 24),
-            Ask::Locate(_) => (When::FrameEnd, 25),
+            Ask::CustomiseWorkspace => (When::AfterAction, 1),
+            Ask::ShowJobs => (When::AfterAction, 2),
+            Ask::ExportAgain => (When::AfterAction, 3),
+            Ask::Task(_) => (When::AfterAction, 4),
+            Ask::Step(_) => (When::AfterAction, 5),
+            Ask::Rate(_) => (When::AfterAction, 6),
+            Ask::DiscardHistory => (When::AfterAction, 7),
+            Ask::CreateStyle => (When::AfterAction, 8),
+            Ask::CopyEdit => (When::AfterAction, 9),
+            Ask::ApplyEdit => (When::AfterAction, 10),
+            Ask::ToolAction { .. } => (When::AfterAction, 11),
+            Ask::Enable(_) => (When::AfterAction, 12),
+            Ask::AutoAdjust(_) => (When::AfterAction, 13),
+            Ask::AutoAdjustChecked => (When::AfterAction, 14),
+            Ask::OpenRecent(_) => (When::AfterAction, 15),
+            Ask::Close => (When::AfterAction, 16),
+            Ask::ShowLog => (When::AfterAction, 17),
+            Ask::Help(_) => (When::AfterAction, 18),
+            Ask::Feedback(_) => (When::AfterAction, 19),
+            Ask::GetSamples => (When::AfterAction, 20),
+            Ask::GridOff => (When::AfterAction, 21),
+            Ask::ViewOff => (When::AfterAction, 22),
+            Ask::Open => (When::FrameEnd, 23),
+            Ask::OpenFolder => (When::FrameEnd, 24),
+            Ask::ImportFolder(_) => (When::FrameEnd, 25),
+            Ask::Locate(_) => (When::FrameEnd, 26),
         }
     }
 }
@@ -225,6 +229,7 @@ mod tests {
             Ask::ExportAgain,
             Ask::ShowJobs,
             Ask::Settings,
+            Ask::CustomiseWorkspace,
             // Asked again: answered once, as asked last.
             Ask::Step(false),
             Ask::Close,
@@ -240,6 +245,7 @@ mod tests {
             answered,
             [
                 "Settings",
+                "CustomiseWorkspace",
                 "ShowJobs",
                 "ExportAgain",
                 r#"Task(Content("import"))"#,

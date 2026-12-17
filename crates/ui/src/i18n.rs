@@ -239,6 +239,16 @@ impl Translator {
         self.text_with(id, None)
     }
 
+    /// The message `id`, translated, as [`text`](Self::text) gives it but for the
+    /// pseudo-locale's brackets and length, which a message that takes it as a variable gets
+    /// from its own text, so they are not applied twice.
+    pub fn text_plain(&self, id: &str) -> String {
+        let english = self.english.as_ref();
+        format(&self.bundle, id, None)
+            .or_else(|| english.and_then(|b| format(b, id, None)))
+            .unwrap_or_else(|| id.to_owned())
+    }
+
     /// The message `id`, translated, with its variables. Numbers among them are written
     /// in the locale's format and choose its plural form.
     pub fn text_with(&self, id: &str, args: Option<&Args>) -> String {
