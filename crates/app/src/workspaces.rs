@@ -49,8 +49,9 @@
 //!   frame. The visual editor's Done is one move, [`Move::Arrange`]: the tabs as arranged
 //!   and the layout they show, after [`Move::Restore`] where Restore Defaults was pressed,
 //!   which deletes a built-in workspace's file.
-//! - **A person's own,** made, copied, renamed and deleted, [`Op`] (`own`): each applied to
-//!   the list ([`Workspaces::apply`]) and, at once, to the files ([`Files::operate`]).
+//! - **A person's own,** made, copied, renamed and deleted, [`Op`] (`own`): asked of the
+//!   files at once ([`Files::operate`]) and applied to the list ([`Workspaces::apply`])
+//!   only once the file is done ([`Files::operated`]).
 //! - **Writing** a workspace's file, [`files`]: the moves written whole through the safe
 //!   write once the layout has stood still for a second, at once on a switch and on exit,
 //!   each write applying them to the file as it is on disk then.

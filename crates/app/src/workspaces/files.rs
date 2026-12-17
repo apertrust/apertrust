@@ -35,7 +35,9 @@
 //! - **A person's own workspace made, renamed or deleted** ([`Op`], [`Files::operate`])
 //!   goes through the writer too, after the moves waiting: its file made whole, never over
 //!   one that is there; moved to its new id with the new name written first, so a crash
-//!   leaves the one file; removed. A newer build's is never moved or removed.
+//!   leaves the one file; removed. A newer build's is never moved or removed. The writer
+//!   tells how each went ([`Operated`], [`Files::operated`]) and the app changes only after
+//!   the file did.
 //! - **A built-in workspace** has no file until a person first changes it: its first write
 //!   starts from its bundled file, and so does one whose file was deleted by hand while
 //!   the app runs, the moves not yet written applied to it; its tabs' `icon` is left out
@@ -68,6 +70,10 @@ use super::{
     BUILT_IN, COMPLETE, Layout, Move, Op, VERSION, Workspace, aside, known, known_tabs, table_of,
 };
 
+/// How a person's own workspace's file operation went: the operation, and, where it
+/// failed, why, in the file system's words ([`Files::operated`]).
+pub type Operated = (Op, Result<(), String>);
+
 /// How long the layout stands still before its moves are written.
 pub const DELAY: Duration = Duration::from_secs(1);
 
@@ -87,17 +93,24 @@ pub struct Files {
     /// The ids of the workspaces whose file the writer found a newer build's, which the
     /// app did not know as it read them ([`Files::newer`]).
     newer: Option<Receiver<String>>,
+    /// How each operation asked of the writer went, which the writer and, where there is
+    /// none, [`Files::operate`] send ([`Files::operated`]).
+    operated: Receiver<Operated>,
+    done: Sender<Operated>,
 }
 
 impl Files {
     /// Keeps nothing: with no user data folder, and in tests that write none.
     pub fn nowhere() -> Files {
+        let (done, operated) = mpsc::channel();
         Files {
             folder: None,
             moved: BTreeMap::new(),
             changed: None,
             writer: None,
             newer: None,
+            operated,
+            done,
         }
     }
 
@@ -110,15 +123,18 @@ impl Files {
 
     /// Keeps the workspaces' files in `folder`, the user data folder's `workspaces`,
     /// written by a thread of its own, which calls `wake` once it has found a newer build's
-    /// file, so the window, idle, draws a frame that takes it in ([`Files::newer`]): the
-    /// app's `egui::Context::request_repaint`.
+    /// file, or done an operation ([`Files::operate`]), so the window, idle, draws a frame
+    /// that takes it in ([`Files::newer`], [`Files::operated`]): the app's
+    /// `egui::Context::request_repaint`.
     pub fn waking(folder: PathBuf, wake: impl Fn() + Send + 'static) -> Files {
         let (told, newer) = mpsc::channel();
+        let nowhere = Files::nowhere();
+        let writer = Writer::start(folder.clone(), told, nowhere.done.clone(), Box::new(wake));
         Files {
-            writer: Writer::start(folder.clone(), told, Box::new(wake)),
+            writer,
             folder: Some(folder),
             newer: Some(newer),
-            ..Files::nowhere()
+            ..nowhere
         }
     }
 
@@ -128,6 +144,12 @@ impl Files {
     pub fn newer(&self) -> Vec<String> {
         let found = self.newer.iter().flat_map(Receiver::try_iter);
         found.collect()
+    }
+
+    /// How each operation asked by [`Files::operate`] went since last asked, in the order
+    /// asked: the app changes only after the file did.
+    pub fn operated(&self) -> Vec<Operated> {
+        self.operated.try_iter().collect()
     }
 
     /// Takes in `change`, applied at `now` to `workspace`, to be written once the layout
@@ -213,11 +235,21 @@ impl Files {
     /// Makes, renames or deletes a person's own workspace's file, `op`, after every move
     /// made until now has been handed to the writer, which does it in turn: at once, not
     /// once the layout has stood still. A file that cannot be made, moved or removed is
-    /// left as it is, with a warning.
+    /// left as it is, with a warning. How it went comes back through
+    /// [`Files::operated`]; with nowhere to keep files it went well, nothing being kept,
+    /// and with a writer that cannot be reached it failed.
     pub fn operate(&mut self, op: &Op) {
         self.write_now();
-        if let Some(writer) = &self.writer {
-            writer.send(Ask::Own(op.clone()));
+        let asked = self
+            .writer
+            .as_ref()
+            .is_some_and(|w| w.send(Ask::Own(op.clone())));
+        if !asked {
+            let result = match self.folder {
+                Some(_) => Err("the workspaces’ files are not being written".to_owned()),
+                None => Ok(()),
+            };
+            let _ = self.done.send((op.clone(), result));
         }
     }
 
@@ -259,9 +291,14 @@ struct Writer {
 
 impl Writer {
     /// A writer of the files in `folder`, or none where no thread starts, with a warning;
-    /// it tells `told` the id of each workspace whose file it finds a newer build's, then
-    /// calls `wake`.
-    fn start(folder: PathBuf, told: Sender<String>, wake: Box<dyn Fn() + Send>) -> Option<Writer> {
+    /// it tells `told` the id of each workspace whose file it finds a newer build's, and
+    /// `done` how each operation went, then calls `wake`.
+    fn start(
+        folder: PathBuf,
+        told: Sender<String>,
+        done: Sender<Operated>,
+        wake: Box<dyn Fn() + Send>,
+    ) -> Option<Writer> {
         let (asks, asked) = mpsc::channel::<Ask>();
         let at = folder.clone();
         let thread = std::thread::Builder::new()
@@ -322,14 +359,18 @@ impl Writer {
                                 }
                                 Op::Add { .. } => {}
                             }
-                            if let Err(e) = operate(&at, &op) {
+                            let result = operate(&at, &op);
+                            if let Err(e) = &result {
                                 tracing::warn!(target: "settings", "{}: {op:?} not done: {e}", at.display());
+                            }
+                            if done.send((op, result.map_err(|e| e.to_string()))).is_ok() {
+                                wake();
                             }
                         }
                         Ask::Retry => write_all(&mut unwritten),
-                        Ask::Done(done) => {
+                        Ask::Done(waiting) => {
                             write_all(&mut unwritten);
-                            let _ = done.send(());
+                            let _ = waiting.send(());
                         }
                     }
                 }
@@ -394,6 +435,13 @@ fn bundled(id: &str) -> Option<Table> {
 /// never over a file already there, nor a newer build's.
 fn operate(folder: &Path, op: &Op) -> io::Result<()> {
     let file = |id: &str| folder.join(format!("{id}.toml"));
+    #[cfg(test)]
+    {
+        let (Op::Add { id, .. } | Op::Rename { from: id, .. } | Op::Delete { id }) = op;
+        if fails(&file(id)) {
+            return Err(io::Error::other("an operation failed, as a test asked"));
+        }
+    }
     match op {
         Op::Add { id, layout } => {
             let file = file(id);
@@ -464,11 +512,12 @@ pub enum Wrote {
     Deleted,
 }
 
-/// The files whose next write fails, once each, as a full disk would make it.
+/// The files whose next write, or operation ([`Op`]), fails, once each, as a full disk would
+/// make it.
 #[cfg(test)]
 pub static FAIL: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
-/// Makes the next write of `file` fail, once, on whatever thread writes it.
+/// Makes the next write or operation on `file` fail, once, on whatever thread writes it.
 #[cfg(test)]
 pub fn fail_next_write(file: &Path) {
     FAIL.lock().unwrap().push(file.to_owned());
