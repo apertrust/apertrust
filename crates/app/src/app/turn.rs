@@ -204,6 +204,13 @@ impl App {
                         let notice = batch_notice::batch_notice(&ended, &translator(ctx));
                         self.batch_notice = notice.map(|(said, undo)| (said, undo, time));
                     }
+                    // Over the photo for a status message's time, its words the session's
+                    // message in the app's language.
+                    Reaction::Notice(message) => {
+                        let words = translator(ctx);
+                        let said = jobs::job_message(&message, &words).translate(&words);
+                        self.status = Some((said, ctx.input(|i| i.time)));
+                    }
                 }
             }
         }

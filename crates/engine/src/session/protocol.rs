@@ -46,7 +46,7 @@ use crate::export_job::ExportStatus;
 use crate::export_preview::ExportPreview;
 use crate::gpu::GpuContext;
 use crate::history::{BatchId, History, Note, RatingChange, StepId, StepSource};
-use crate::jobs::{JobEvent, JobId};
+use crate::jobs::{JobEvent, JobId, Message};
 use crate::picker::{PhotoModeCommand, PhotoModeOn, PhotoModeRef, PickerReading};
 use crate::pipeline::PlanError;
 use crate::scopes::{Graphs, Reading};
@@ -1026,6 +1026,14 @@ pub enum Event {
         photo: PathBuf,
         rating: Rating,
     },
+    /// Something the person should hear of that is no job and no failure, a message id
+    /// with its arguments, never translated text: a tool's follow write setting a control
+    /// to its declared fallback ([`crate::edit::FellBack`], decision 126), as Rotate and
+    /// perspective's failed fit sets Automatic cropping off, "Automatic cropping failed.",
+    /// once, in the turn of the change that fell back, after that command's own events.
+    Notice {
+        message: Message,
+    },
     Failed(SessionError),
 }
 
@@ -1171,6 +1179,7 @@ impl Event {
             | Event::Library(_)
             | Event::Batch(_)
             | Event::Rated { .. }
+            | Event::Notice { .. }
             | Event::Failed(_) => {
                 return Topic::Notice;
             }

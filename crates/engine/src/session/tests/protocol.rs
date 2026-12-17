@@ -1616,6 +1616,11 @@ fn every_event() -> Vec<Event> {
             photo: other(),
             rating,
         },
+        Event::Notice {
+            message: apertrust_base::jobs::Message::new(
+                "tool-rotate_and_perspective-control-automatic_cropping-fallback",
+            ),
+        },
         Event::Metadata(MetadataState {
             through: 20,
             photo: photo(),
@@ -1794,7 +1799,7 @@ fn every_event() -> Vec<Event> {
 }
 
 /// How many variants [`event_variant`] counts.
-const EVENT_VARIANTS: usize = 22;
+const EVENT_VARIANTS: usize = 23;
 
 /// Each event's variant, `None` for a frame. A new variant takes the next index and raises
 /// the count.
@@ -1823,6 +1828,7 @@ fn event_variant(event: &Event) -> Option<usize> {
         Event::Metadata(_) => 19,
         Event::PhotoMode { .. } => 20,
         Event::Readout(_) => 21,
+        Event::Notice { .. } => 22,
     })
 }
 

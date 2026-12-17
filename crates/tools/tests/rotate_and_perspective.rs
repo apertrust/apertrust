@@ -45,7 +45,7 @@ mod corpus;
 mod switched;
 
 use apertrust_color::perspective::{Correction, Fit, crop};
-use apertrust_engine::edit::{self, Edit, EditError};
+use apertrust_engine::edit::{self, Edit, EditError, FellBack};
 use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, Operation, Value};
@@ -76,12 +76,18 @@ fn photo() -> ImageContext {
     image
 }
 
-/// `control` set to `value` with its follow writes, as the session sets one.
-fn set_following(edit: &mut Edit, control: &str, value: ControlValue, image: &ImageContext) {
+/// `control` set to `value` with its follow writes, as the session sets one: the controls
+/// they set to their fallback, each a notice.
+fn set_following(
+    edit: &mut Edit,
+    control: &str,
+    value: ControlValue,
+    image: &ImageContext,
+) -> FellBack {
     let before = edit.clone();
     edit.set_control(TOOL, control, value, image).unwrap();
     edit.follow(&before, TOOL, edit::written(TOOL, control), image)
-        .unwrap();
+        .unwrap()
 }
 
 /// `control` reset with its follow writes, as the session resets one.
@@ -269,12 +275,14 @@ fn j7_the_margins_are_the_crop_fit_s() {
     );
     let fit = crop(&generic(3.0, 0.0, 0.0), 1500, 1000, Fit::Original).unwrap();
     assert_eq!(stored(&edit), [fit.cl, fit.cr, fit.ct, fit.cb]);
-    set_following(
+    // Off chosen is no fallback taken: no notice.
+    let said = set_following(
         &mut edit,
         "automatic_cropping",
         ControlValue::Choice(0),
         &image,
     );
+    assert!(said.is_empty(), "{said:?}");
     assert_eq!(stored(&edit), [0.0, 1.0, 0.0, 1.0]);
     // Both lens shifts at their soft ends.
     let mut edit = Edit::default();
@@ -290,24 +298,37 @@ fn j7_the_margins_are_the_crop_fit_s() {
 
 /// Settings whose fit fails store full margins and Automatic cropping off, as darktable's
 /// `failed:` does, whether the change was another control's or Automatic cropping's own,
-/// its declared fallback (decision 126); one change, the edit's.
+/// its declared fallback (decision 126); one change, the edit's, and one notice, as
+/// darktable logs "automatic cropping failed" once a fit fails, none after it while
+/// Automatic cropping stays off.
 #[test]
 fn j7_a_failed_fit_stores_full_margins_and_the_crop_mode_off() {
     let image = photo();
     let mut edit = Edit::default();
-    set_following(&mut edit, "lens_shift_vertical", number(2.0), &image);
-    set_following(&mut edit, "lens_shift_horizontal", number(2.0), &image);
-    set_following(&mut edit, "shear", number(0.5), &image);
+    let mut said = set_following(&mut edit, "lens_shift_vertical", number(2.0), &image);
+    said.extend(set_following(
+        &mut edit,
+        "lens_shift_horizontal",
+        number(2.0),
+        &image,
+    ));
+    said.extend(set_following(&mut edit, "shear", number(0.5), &image));
     let values = edit.tool(ROTATE_AND_PERSPECTIVE).unwrap();
     assert_eq!(values.choice("automatic_cropping"), Some(0));
     assert_eq!(stored(&edit), [0.0, 1.0, 0.0, 1.0]);
-    // Choosing Largest area again fails again: the choice itself falls back to off.
-    set_following(
+    assert_eq!(said, ["automatic_cropping"], "one notice, as the fit fails");
+    // Off, the next change fits nothing, so nothing falls back.
+    let said = set_following(&mut edit, "rotation", number(1.0), &image);
+    assert!(said.is_empty(), "{said:?}");
+    // Choosing Largest area again fails again: the choice itself falls back to off, and
+    // says so again.
+    let said = set_following(
         &mut edit,
         "automatic_cropping",
         ControlValue::Choice(1),
         &image,
     );
+    assert_eq!(said, ["automatic_cropping"]);
     assert_eq!(
         edit.tool(ROTATE_AND_PERSPECTIVE)
             .unwrap()

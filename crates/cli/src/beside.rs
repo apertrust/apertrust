@@ -373,6 +373,7 @@ pub(crate) fn told(event: &Event) -> u64 {
         | Event::Rating(_)
         | Event::Metadata(_)
         | Event::Rated { .. }
+        | Event::Notice { .. }
         | Event::Failed(_) => 0,
     }
 }

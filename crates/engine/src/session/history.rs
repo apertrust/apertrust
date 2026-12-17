@@ -2343,6 +2343,8 @@ impl Engine {
             open.sidecar.unsaved,
             open.memories.clone(),
         );
+        // A refused Step keeps no notice of a command it took back.
+        let notices = self.notices.len();
         let mut render = false;
         let mut written = Vec::new();
         for (index, command) in commands.into_iter().enumerate() {
@@ -2364,6 +2366,7 @@ impl Engine {
                     if let Some(open) = &mut self.open {
                         (open.edit, open.held, open.sidecar.unsaved, open.memories) = kept;
                     }
+                    self.notices.truncate(notices);
                     let error = Box::new(error);
                     return Err(SessionError::InStep { index, error });
                 }

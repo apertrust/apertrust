@@ -434,11 +434,13 @@ impl Edit {
         image: &ImageContext,
     ) -> Result<(), EditError> {
         self.apply_preset_recalling(tool, preset, option, &Controls::new(), image)
+            .map(drop)
     }
 
     /// [`Self::apply_preset`], an option whose values the tool's `memory` gives where
     /// [`ProcessingTool::preset`] gives none ([`ProcessingTool::recall`], decision 27), as
     /// White balance's user modified writes back the coefficients the session remembers.
+    /// What its follow writes set to their fallback, as [`Self::follow`] says.
     pub fn apply_preset_recalling(
         &mut self,
         tool: &dyn ProcessingTool,
@@ -446,7 +448,7 @@ impl Edit {
         option: &str,
         memory: &Controls,
         image: &ImageContext,
-    ) -> Result<(), EditError> {
+    ) -> Result<FellBack, EditError> {
         let definition = tool.definition();
         let id = definition.tool.id;
         let row = definition
@@ -524,7 +526,7 @@ impl Edit {
         self.switch_on(tool);
         match before {
             Some(before) => self.follow(&before, tool, &written, image),
-            None => Ok(()),
+            None => Ok(FellBack::new()),
         }
     }
 
@@ -733,14 +735,15 @@ impl Edit {
     /// ([`apertrust_tools::ProcessingDefinition::may_rewrite`], decision 126), of a value
     /// its control cannot take or a choice's option the photo does not list (decision 30),
     /// or a follow that panics is the tool's failure, [`EditError::FollowFailed`], and the
-    /// edit is `before` again: a refused change changes nothing.
+    /// edit is `before` again: a refused change changes nothing. Made, it gives the
+    /// controls its writes set to their declared fallback ([`FellBack`]).
     pub fn follow(
         &mut self,
         before: &Edit,
         tool: &dyn ProcessingTool,
         set: &[&str],
         image: &ImageContext,
-    ) -> Result<(), EditError> {
+    ) -> Result<FellBack, EditError> {
         self.follow_as(before, tool, (set, Own::Refused), image)
     }
 
@@ -756,7 +759,7 @@ impl Edit {
         tool: &dyn ProcessingTool,
         set: &[&str],
         image: &ImageContext,
-    ) -> Result<(), EditError> {
+    ) -> Result<FellBack, EditError> {
         self.follow_as(before, tool, (set, Own::Kept), image)
     }
 
@@ -768,7 +771,7 @@ impl Edit {
         tool: &dyn ProcessingTool,
         set: (&[&str], Own),
         image: &ImageContext,
-    ) -> Result<(), EditError> {
+    ) -> Result<FellBack, EditError> {
         let result = self.write_follows(before, tool, set, image);
         if result.is_err() {
             *self = before.clone();
@@ -783,7 +786,7 @@ impl Edit {
         tool: &dyn ProcessingTool,
         (set, own): (&[&str], Own),
         image: &ImageContext,
-    ) -> Result<(), EditError> {
+    ) -> Result<FellBack, EditError> {
         let definition = tool.definition();
         let id = definition.tool.id;
         let failed = |control: &'static str, message: String| EditError::FollowFailed {
@@ -853,8 +856,14 @@ impl Edit {
                 ));
             }
         }
+        // A write that sets a control to its declared fallback, from another value: the
+        // fallback taken, which its notice says (decision 126).
+        let fell_back: FellBack = (writes.iter())
+            .filter(|(_, control, value)| definition.fallback(control.id).as_ref() == Some(value))
+            .map(|(_, control, _)| control.id)
+            .collect();
         if writes.is_empty() {
-            return Ok(());
+            return Ok(fell_back);
         }
         // A write of a control's default for the photo resets it, value and mark, as a
         // command's own reset does, so a change and its reset leave the edit untouched.
@@ -871,7 +880,7 @@ impl Edit {
             }
         }
         self.tidy(id);
-        Ok(())
+        Ok(fell_back)
     }
 
     /// After a change from `before` on `image`, its own writes and its follow writes made,
@@ -1389,6 +1398,12 @@ fn unlisted(
     let (listed, _) = listed(tool, control, image);
     (!listed.contains(&option)).then_some(option)
 }
+
+/// The controls a change's follow writes set to their declared fallback from another
+/// value (decision 126; [`apertrust_tools::Rewrite::Fallback`]), in the order written,
+/// each said once by its notice ([`apertrust_tools::messages::fallback`]), as Rotate and
+/// perspective's failed fit sets Automatic cropping off: none where nothing fell back.
+pub type FellBack = Vec<&'static str>;
 
 /// What a follow write to a control the change set is ([`Edit::follow`]): the tool's
 /// failure after one control set, left out after several set together.

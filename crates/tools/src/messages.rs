@@ -152,6 +152,14 @@ pub fn option_unavailable(tool: &str, control: &str, option: &str) -> String {
     format!("tool-{tool}-control-{control}-option-{option}-unavailable")
 }
 
+/// The notice said as a follow write sets `control` to its declared fallback (decision
+/// 126; [`crate::Rewrite::Fallback`]), darktable's log as its fallback is taken, as Rotate
+/// and perspective's "Automatic cropping failed.":
+/// `tool-<tool>-control-<control>-fallback`.
+pub fn fallback(tool: &str, control: &str) -> String {
+    format!("tool-{tool}-control-{control}-fallback")
+}
+
 /// What a row's tooltip says while it is drawn disabled, in place of its promise, where
 /// the tool gives a reason ([`crate::ProcessingTool::unavailable`]):
 /// `tool-<tool>-unavailable-<reason>`, as White balance's Prepare for Colour calibration's
@@ -606,7 +614,8 @@ fn preset_row_of(tool: &str, row: &PresetRow) -> Vec<String> {
 /// their tooltips and their swatches', the words of each row that has its own, each
 /// setting's words and options, with each option's promise where a picker's words follow
 /// the setting, each action's words, each control's label, full name and promise, the
-/// default note of each slider that ends its tooltip with one, each option, each view's coordinate's label, full name and promise, as a control's, each
+/// default note of each slider that ends its tooltip with one, each option, each declared
+/// fallback's notice ([`fallback`]), each view's coordinate's label, full name and promise, as a control's, each
 /// preset row's label, full name, promise and options, each line of fields' words and
 /// each of its worked fields' name, promise and refusals, each unit it uses, Custom if it
 /// has a preset row, a reference row's if it has one, each picker's words its button and the viewer bar use ([`picker_words`]), and
@@ -732,6 +741,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         if let ControlKind::Choice { options, .. } = control.kind {
             ids.extend(options.iter().map(|o| option(tool, id, o)));
         }
+        ids.extend(definition.fallback(id).map(|_| fallback(tool, id)));
     }
     // A view's coordinate is addressed like a control, and worded like one.
     let coordinates = || definition.views.iter().flat_map(|view| view.coordinates);

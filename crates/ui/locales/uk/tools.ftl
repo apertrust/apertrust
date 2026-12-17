@@ -756,6 +756,7 @@ tool-rotate_and_perspective-control-automatic_cropping-promise = Автомат�
 tool-rotate_and_perspective-control-automatic_cropping-option-off = Вимкнено
 tool-rotate_and_perspective-control-automatic_cropping-option-largest_area = Найбільший розмір
 tool-rotate_and_perspective-control-automatic_cropping-option-original_format = Оригінальний формат
+tool-rotate_and_perspective-control-automatic_cropping-fallback = Не вдалося автоматично обрізати.
 tool-rotate_and_perspective-group-structure = Структура
 tool-rotate_and_perspective-cursor-vertical = Вертикально
 tool-rotate_and_perspective-cursor-vertical-how = Перетягніть кожен кінець на край, який має бути вертикальним.

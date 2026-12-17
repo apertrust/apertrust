@@ -57,7 +57,7 @@ darktable's `gui_changed` recomputes the margins on every change of a control (`
 - a change of Rotation, a lens shift, Shear, Lens model, Focal length, Crop factor, Aspect adjust or Automatic cropping, and the writes of the Straighten cursor and Apply, run darktable's `do_crop`;
 - **Off** gives full margins;
 - **Largest area** fits the crop's centre and its aspect, **Original format** its centre alone, the photo's own aspect kept;
-- **a failed fit** gives full margins and Automatic cropping Off, as darktable's does, a fallback its follow writes may set even when the change was to Automatic cropping itself (decision 126), and, planned, the notice "Automatic cropping failed." (decision 118), never text in the panel.
+- **a failed fit** gives full margins and Automatic cropping Off, as darktable's does, a fallback its follow writes may set even when the change was to Automatic cropping itself (decision 126), and the notice "Automatic cropping failed.", once, as darktable logs it: the session's `Event::Notice`, said over the photo for a status message's time (decision 118), never text in the panel.
 
 The follow writes' margins are a function of the controls and the photo's size alone, so they come out the same, bit for bit, whatever order and path reached the controls ([J7](#invariants)). The crop drag in Original format (below) moves the margins until the next change of a control, which fits again from the centre, as darktable's does.
 

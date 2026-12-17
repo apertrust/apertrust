@@ -788,6 +788,7 @@ tool-rotate_and_perspective-control-automatic_cropping-promise = Automatically c
 tool-rotate_and_perspective-control-automatic_cropping-option-off = Off
 tool-rotate_and_perspective-control-automatic_cropping-option-largest_area = Largest area
 tool-rotate_and_perspective-control-automatic_cropping-option-original_format = Original format
+tool-rotate_and_perspective-control-automatic_cropping-fallback = Automatic cropping failed.
 tool-rotate_and_perspective-group-structure = Structure
 tool-rotate_and_perspective-cursor-vertical = Vertical
 tool-rotate_and_perspective-cursor-vertical-how = Drag each end onto an edge that should be upright.

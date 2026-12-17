@@ -271,7 +271,7 @@ Events enter the app through the mirror (decision 59; [engine.md](engine.md), Ev
 - **Drained in `App::logic`,** which eframe runs while the window is minimised too, so a save or a job's end is taken in while nothing is drawn.
 - **No event bus, no subscriptions.** darktable's signals that ask a widget to redraw or re-read (`CONTROL_REDRAW_*`, `COLLECTION_CHANGED`'s 22 handlers, a thumbnail's six) need nothing here, since every panel draws from the mirror each frame.
 - **Derived caches** compare a generation number the mirror raises: the Browser's thumbnails' textures compare the folder's, raised whenever the folder or its thumbnails change, and each texture the generation its thumbnail came at. The grid's layout is to do the same.
-- **Reactions.** What must happen once in reply to an event, the reducer returns as a `Reaction`, which the app does as it drains (`App::drain`): the jobs window opening as the person's own job starts (decision 57, `Reaction::Jobs`), a preview handed to the Export tool (`Reaction::Preview`), and, planned, a notice posted to the one queue (`Reaction::Notice`, decision 118; [Notices and states](#notices-and-states)).
+- **Reactions.** What must happen once in reply to an event, the reducer returns as a `Reaction`, which the app does as it drains (`App::drain`): the jobs window opening as the person's own job starts (decision 57, `Reaction::Jobs`), a preview handed to the Export tool (`Reaction::Preview`), and the session's notice (`Event::Notice`) said over the photo as the shell's status message (`Reaction::Notice`), planned posted to the one queue (decision 118; [Notices and states](#notices-and-states)).
 - **Refusals.** A command the session refused names its number (`SessionError::Refused`), so the mirror stops showing the change it was sent for and stops waiting for a save it would have caused.
 - **What the mirror holds:** the photo, the values with the pending changes over them, the frame, the scopes' reading, whether the edit is saved, the jobs, the failure the Viewer shows, the open folder with its photos' thumbnails, and the Export tool's floor for previews.
 - **The app's own changes** (the theme, a setting, a tab, the hovered photo) are `Shell`'s, changed by intents after the frame, with no event. A setting the engine reads goes to it as a command.
@@ -2661,7 +2661,7 @@ How background jobs are shown (decisions 57 and 72; [engine.md](engine.md), Jobs
 - **Quitting:** Quit or Close Window while a user job runs asks first, with an alert of its own; confirmed, cancellable jobs stop as Cancel stops them, and the rest finish ([The alerts](#the-alerts)).
 - **No progress bar while editing:** no edit ever waits on a job.
 - **Windows and Linux:** the window is the same there; showing it without taking the focus waits for their modality.
-- **Notices that are not jobs,** which the library sends (a diverged photo's second virtual copy, a rename re-paired, an album's move resolved), are results or problems in the bottom lane over the photo, through the app's one notice queue, with no history of them: a closed notice is gone, and the jobs window keeps only jobs (decision 118, [Notices and states](#notices-and-states)). The event, `Event::Notice` with a message id and arguments, a `severity` and a `key`, is planned with the library's diverged copies (decisions 59 and 118).
+- **Notices that are not jobs,** which the library sends (a diverged photo's second virtual copy, a rename re-paired, an album's move resolved), are results or problems in the bottom lane over the photo, through the app's one notice queue, with no history of them: a closed notice is gone, and the jobs window keeps only jobs (decision 118, [Notices and states](#notices-and-states)). The event, `Event::Notice`, is built with its message id and arguments for a tool's fallback taken, as Rotate and perspective's "Automatic cropping failed." (decision 126); its `severity` and `key` are planned with the library's diverged copies (decisions 59 and 118).
 
 #### A row, and where each part comes from
 
@@ -4697,7 +4697,7 @@ pub enum Post {
 | The mirror's `notice`, another program's change that kept no move (`MoveNotKept`) | A problem, kept until closed |
 | The photo left's failed write over the next photos | A problem naming the photo left |
 | A failed command or render (`Mirror::failure`) over the photo | A problem |
-| The shell's `status`, 5 s: a style created, an edit copied, tools left out | Results |
+| The shell's `status`, 5 s: a style created, an edit copied, tools left out, the session's `Event::Notice` | Results |
 | The shell's `status`, 5 s: a style not deleted, renamed or copied | Problems |
 | `batch_notice` with Undo, 5 s of wall time | A result keyed by its batch, Undo its action |
 | Not saved over the photo's middle | A problem with Try Again, and the save state as built |
