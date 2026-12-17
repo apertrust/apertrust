@@ -16,8 +16,8 @@
 
 //! The readouts in the app (decision 19; `docs/engine.md`, Readouts): what the engine
 //! measures of the photo for a tool's page, as the tone equalizer's graph and Zones strip
-//! draw its mask's histogram, and AgX's and Sigmoid's strips the histogram of what their
-//! curve reads.
+//! draw its mask's histogram, AgX's and Sigmoid's strips the histogram of what their curve
+//! reads, and Curves' curve and Levels' graph their input's.
 //!
 //! - **What it keeps:** each readout's latest reading, by tool and readout, dropped with
 //!   the photo it measured.
@@ -25,9 +25,9 @@
 //!   asks for the readouts the Tools panel draws now ([`wanted`]): a tool's, while its
 //!   section is open in the tab shown and its selected tab holds a row drawing one, the
 //!   band graph while the tab shows as the graph, the Zones strip, or AgX's or Sigmoid's
-//!   strip, the one its values choose (`ProcessingTool::drawn_readout`), or Curves' curve,
-//!   whose one reading every tab draws from (decision 140); asked again as that changes
-//!   ([`Readouts::ask`]).
+//!   strip, the one its values choose (`ProcessingTool::drawn_readout`), or Curves' curve
+//!   or Levels' graph, whose one reading every tab draws from (decision 140); asked again
+//!   as that changes ([`Readouts::ask`]).
 //! - **What a compute waits for:** a tool's `Compute` changes the values its reading was
 //!   counted from, so the reading is stale until a newer one comes; the tool's computes
 //!   are drawn disabled from the press until it does ([`Readouts::computing`]), as the
@@ -134,8 +134,14 @@ impl Readouts {
     }
 }
 
+/// A histogram channel's counts as a graph draws them, one bar height a bin.
+pub fn bins(counts: &[u32]) -> Vec<f32> {
+    counts.iter().map(|&count| count as f32).collect()
+}
+
 /// Whether `row` draws its tool's readout: the band graph, shown as `shown` says, the
-/// Zones strip, AgX's or Sigmoid's strip, or a curve of points, Curves'.
+/// Zones strip, AgX's or Sigmoid's strip, a curve of points, Curves', or the levels graph,
+/// Levels'.
 pub fn draws_readout(row: &Row, shown: ShownAs) -> bool {
     match row {
         Row::Custom {
@@ -143,7 +149,12 @@ pub fn draws_readout(row: &Row, shown: ShownAs) -> bool {
             ..
         } => shown == ShownAs::Graph,
         Row::Custom {
-            widget: Widget::ZonesHistogram | Widget::AgxCurve | Widget::SigmoidCurve | Widget::Curve,
+            widget:
+                Widget::ZonesHistogram
+                | Widget::AgxCurve
+                | Widget::SigmoidCurve
+                | Widget::Curve
+                | Widget::Levels,
             ..
         } => true,
         _ => false,

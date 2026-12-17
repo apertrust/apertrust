@@ -43,7 +43,7 @@ use apertrust_ui::{Tip as _, Translator};
 use eframe::egui;
 
 use crate::mirror::pending::{self, control};
-use crate::readouts::Readouts;
+use crate::readouts::{self, Readouts};
 
 use super::page::Rows as _;
 use super::processing::Page;
@@ -152,8 +152,9 @@ pub(super) fn curve_row(
 }
 
 /// The colours of a readout's histograms behind a curve, by channel: red, green, blue and
-/// luminance, the scopes' and the grey, on either axis.
-const INKS: [HistogramInk; 4] = [
+/// luminance, the scopes' and the grey, on either axis; Levels' graph inks its tab's with
+/// them too.
+pub(super) const INKS: [HistogramInk; 4] = [
     HistogramInk::Red,
     HistogramInk::Green,
     HistogramInk::Blue,
@@ -182,8 +183,10 @@ fn histograms(
         return (Vec::new(), 0.0);
     };
     let bins = |channel: usize| {
-        let bins = histogram.channels.get(channel)?;
-        Some(bins.iter().map(|&count| count as f32).collect::<Vec<f32>>())
+        histogram
+            .channels
+            .get(channel)
+            .map(|counts| readouts::bins(counts))
     };
     let top = (curves::histograms_drawn(values).into_iter())
         .filter_map(|channel| bins(channel).map(|bins| peak(&bins)))
@@ -506,10 +509,7 @@ fn measured<'r>(
 ) -> Option<(&'r Histogram, Vec<f32>)> {
     let histogram = readouts.histogram(tool.definition().tool.id, readout?.id)?;
     let channel = histogram.channels.first()?;
-    Some((
-        histogram,
-        channel.iter().map(|&count| count as f32).collect(),
-    ))
+    Some((histogram, readouts::bins(channel)))
 }
 
 /// The histogram of `tool`'s first readout as `readouts` last measured it ([`measured`]):

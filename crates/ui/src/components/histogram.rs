@@ -183,6 +183,32 @@ pub fn peak(bins: &[f32]) -> f32 {
     if inner > 0.0 { inner } else { tallest(bins) }
 }
 
+/// `bins` as bars from `area`'s foot in `colour`, bin `i` from `x_at(i · width)` to
+/// `x_at((i + 1) · width)` in the graph's unit, on `scale` with a bin of `peak` reaching the
+/// top ([`Scale::share`]): the curve's histograms and the levels graph's draw with it.
+pub(super) fn bars(
+    area: Rect,
+    x_at: impl Fn(f32) -> f32,
+    bins: &[f32],
+    width: f32,
+    (scale, peak): (Scale, f32),
+    colour: Color32,
+) -> Mesh {
+    let mut mesh = Mesh::default();
+    for (i, &bin) in bins.iter().enumerate() {
+        let height = scale.share(bin, peak) * area.height();
+        if height > 0.0 {
+            let x0 = x_at(i as f32 * width);
+            let x1 = x_at((i + 1) as f32 * width);
+            mesh.add_colored_rect(
+                Rect::from_min_max(pos2(x0, area.bottom() - height), pos2(x1, area.bottom())),
+                colour,
+            );
+        }
+    }
+    mesh
+}
+
 /// The scopes' scale as settings keep it (decision 43).
 impl Choice for Scale {
     const OPTIONS: &'static [(Scale, &'static str)] = &[

@@ -19,19 +19,22 @@
 //! a handle moved sets the levels the tool's rule gives
 //! ([`apertrust_tools::processing::levels::moved`]), black or white taking grey with them;
 //! a drag is `SetControl` gestures whose release is one history step, and so is a key
-//! press; a double-click puts the three levels back, one history step too.
+//! press; a double-click puts the three levels back, one history step too. Behind it, the
+//! tab's channel of the tool's one reading at its input, as the session last measured it,
+//! on the Scopes' histogram's scale and peak ([`histogram`]).
 
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::processing::levels;
-use apertrust_tools::{ControlKind, messages};
-use apertrust_ui::components::{LevelsAction, LevelsGraph};
+use apertrust_tools::{ControlKind, Controls, ProcessingTool, messages};
+use apertrust_ui::components::{HistogramInk, LevelsAction, LevelsGraph, peak};
 use apertrust_ui::i18n::Args;
 use eframe::egui;
 
-use crate::mirror::pending::control;
+use crate::mirror::pending::{self, control};
+use crate::readouts::{self, Readouts};
 
 use super::Change;
-use super::curves::one_step;
+use super::curves::{INKS, one_step};
 use super::processing::Page;
 
 /// The graph over `controls`, a tab's black, grey and white.
@@ -70,7 +73,7 @@ pub(super) fn row(
         Some(ControlKind::Number { step, .. }) => step,
         _ => 0.02,
     };
-    let graph = LevelsGraph::new(
+    let mut graph = LevelsGraph::new(
         &name,
         before,
         [&labels[0], &labels[1], &labels[2]],
@@ -82,6 +85,11 @@ pub(super) fn row(
             .iter()
             .all(|shown| shown.is_some_and(|shown| shown.available)),
     );
+    let values = pending::values(state);
+    let drawn = histogram(tool, &values, page.tab, page.readouts);
+    if let Some((bins, ink, top)) = &drawn {
+        graph = graph.histogram(bins, *ink, page.scale, *top);
+    }
     let set = |control: &'static str, value: f32, done: bool| Change::Set {
         tool: id,
         control,
@@ -120,6 +128,29 @@ pub(super) fn row(
         }
         None => {}
     }
+}
+
+/// The histogram behind the graph of the tab `tab`, with its colour and the count that
+/// reaches the plot's top: of the readout `tool` draws for `values`, as `readouts` last
+/// measured it, the channel the tab's levels act on (`levels::histogram`), luminance in
+/// grey on Luma, red, green or blue in its colour on its own. The peak is the Scopes'
+/// (`peak`), the tallest of the four channels, so a channel keeps its height on every tab.
+/// None until a reading has come, or for a tool that draws no readout.
+fn histogram(
+    tool: &dyn ProcessingTool,
+    values: &Controls,
+    tab: Option<&str>,
+    readouts: &Readouts,
+) -> Option<(Vec<f32>, HistogramInk, f32)> {
+    let readout = tool.drawn_readout(values)?;
+    let id = tool.definition().tool.id;
+    let histogram = readouts.histogram(id, readout.id)?;
+    let top = (histogram.channels.iter())
+        .map(|channel| peak(&readouts::bins(channel)))
+        .fold(0.0, f32::max);
+    let channel = levels::histogram(tab?);
+    let drawn = readouts::bins(histogram.channels.get(channel)?);
+    Some((drawn, *INKS.get(channel)?, top))
 }
 
 #[cfg(test)]

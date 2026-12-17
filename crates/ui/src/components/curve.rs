@@ -63,7 +63,7 @@ use egui::{
     Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
-use super::histogram::Scale;
+use super::histogram::{Scale, bars};
 use super::steps::take_presses;
 use super::wheel::key_scale;
 use super::{CurvePoint, focus_ring, keep_keys, marker, under_pointer};
@@ -116,7 +116,7 @@ pub enum HistogramInk {
 
 impl HistogramInk {
     /// Its colour, faint, in the theme `t`, through `fade` as the curve is enabled.
-    fn colour(self, t: &theme::Theme, fade: impl Fn(Color32) -> Color32) -> Color32 {
+    pub(super) fn colour(self, t: &theme::Theme, fade: impl Fn(Color32) -> Color32) -> Color32 {
         let channel = |colour: Color32| fade(colour).gamma_multiply(CHANNEL_OPACITY);
         match self {
             HistogramInk::Grey => fade(t.colors.text_secondary).gamma_multiply(HISTOGRAM_OPACITY),
@@ -1290,23 +1290,15 @@ fn histograms(
 /// The histogram's bins as bars from the plot's foot, on `scale` with `peak` reaching its
 /// top.
 fn histogram(plot: &Plot, bins: &[f32], scale: Scale, peak: f32, colour: Color32) -> Mesh {
-    let mut mesh = Mesh::default();
-    let count = bins.len() as f32;
-    for (i, &bin) in bins.iter().enumerate() {
-        let height = scale.share(bin, peak) * plot.area.height();
-        if height > 0.0 {
-            let x0 = plot.x_at(i as f32 / count);
-            let x1 = plot.x_at((i + 1) as f32 / count);
-            mesh.add_colored_rect(
-                Rect::from_min_max(
-                    pos2(x0, plot.area.bottom() - height),
-                    pos2(x1, plot.area.bottom()),
-                ),
-                colour,
-            );
-        }
-    }
-    mesh
+    let width = 1.0 / bins.len() as f32;
+    bars(
+        plot.area,
+        |x| plot.x_at(x),
+        bins,
+        width,
+        (scale, peak),
+        colour,
+    )
 }
 
 #[cfg(test)]

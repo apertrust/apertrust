@@ -33,6 +33,10 @@
 //!   and the arrows with another of the app's modifiers are left to the app.
 //! - **The chosen handle,** the one dragged or with the focus, is drawn larger and edged in
 //!   the accent, its line brighter, and its value stands at the graph's top right.
+//! - **A histogram** behind the grid and the lines, faint, where the caller gives one
+//!   ([`LevelsGraph::histogram`]): the input of the tab's channel, in its colour, or
+//!   luminance in grey, as bars on the scale and against the peak the caller gives, as the
+//!   curve's are.
 //!
 //! A drag reports every change and once more, marked done, on release, so history merges
 //! it into one step; a key press is done.
@@ -44,6 +48,8 @@ use egui::{
     Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
+use super::HistogramInk;
+use super::histogram::{Scale, bars};
 use super::steps::take_presses;
 use super::wheel::key_scale;
 use super::{focus_ring, keep_keys, percent, under_pointer};
@@ -97,6 +103,7 @@ pub struct LevelsGraph<'a> {
     names: [&'a str; 3],
     step: f32,
     enabled: bool,
+    histogram: Option<(&'a [f32], HistogramInk, Scale, f32)>,
 }
 
 impl<'a> LevelsGraph<'a> {
@@ -113,7 +120,24 @@ impl<'a> LevelsGraph<'a> {
             names,
             step: STEP,
             enabled: true,
+            histogram: None,
         }
+    }
+
+    /// A faint histogram behind the grid and the lines: `bins` at darktable's bins of the
+    /// levels' axis, bin `k` of `n` from `k / n` to `(k + 1) / n`, so the last, what reaches
+    /// 1, ends at the right edge, in `ink`, the tab's channel's colour or the grey of
+    /// luminance, as bars on `scale` with a bin of `peak` reaching the top, as Curves draws
+    /// its own ([`super::Curve::histograms`]). None drawn for a `peak` of 0.
+    pub fn histogram(
+        mut self,
+        bins: &'a [f32],
+        ink: HistogramInk,
+        scale: Scale,
+        peak: f32,
+    ) -> Self {
+        self.histogram = Some((bins, ink, scale, peak));
+        self
     }
 
     /// How far one press of an arrow key moves a handle, as a share of the graph's width:
@@ -342,6 +366,14 @@ impl<'a> LevelsGraph<'a> {
             );
             let grid = Stroke::new(t.shape.hairline, t.colors.divider);
             let inside = painter.with_clip_rect(ground.intersect(painter.clip_rect()));
+            if let Some((bins, ink, scale, peak)) = self.histogram
+                && peak > 0.0
+                && !bins.is_empty()
+            {
+                let width = 1.0 / bins.len() as f32;
+                let colour = ink.colour(&t, fade);
+                inside.add(bars(plot, x_at, bins, width, (scale, peak), colour));
+            }
             for k in 1..4 {
                 inside.vline(x_at(k as f32 / 4.0), plot.y_range(), grid);
             }

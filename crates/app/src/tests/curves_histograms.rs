@@ -25,41 +25,14 @@ use apertrust_plugin::{Histogram, ReadoutValue};
 use apertrust_tools::processing::curves;
 use apertrust_ui::components::Scale;
 
+use super::graph_histograms::{asked, bars, choose_tab, tool_bench};
 use super::*;
 
 const CURVES: &str = "curves";
 
-/// The bench with the photo open and live and Curves shown, on Luma.
-fn curves_bench() -> Harness<'static, Bench> {
-    let mut harness = bench(OperatingSystem::Nix);
-    harness.state_mut().open_folder_at("/photos", &["a.ARW"]);
-    harness.run();
-    harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
-    let values = photo_values(0.0, harness.state().record.count());
-    harness.state().queue(Event::Values(values));
-    harness.run();
-    let ctx = harness.ctx.clone();
-    harness.state_mut().shell.reveal(CURVES, &ctx);
-    harness.run();
-    harness.run();
-    harness
-}
-
-fn choose_tab(harness: &mut Harness<'static, Bench>, tab: &str) {
-    harness.get_by_role_and_label(Role::Tab, tab).click();
-    harness.run();
-    harness.run();
-}
-
-/// Curves' readouts the app asked the session to count last.
-fn asked(harness: &Harness<'static, Bench>) -> Vec<ReadoutId> {
-    let sent = harness.state().record.sent();
-    let last = (sent.into_iter().rev()).find_map(|command| match command {
-        Command::Readouts(asked) => Some(asked),
-        _ => None,
-    });
-    let asked = last.expect("the readouts asked");
-    asked.into_iter().filter(|id| id.tool == CURVES).collect()
+/// Where the graph labelled `label` sits, its histograms drawn inside it.
+fn area(harness: &Harness<'static, Bench>, label: &str) -> egui::Rect {
+    harness.get_by_role_and_label(Role::ListBox, label).rect()
 }
 
 /// Curves' histogram.
@@ -111,53 +84,14 @@ fn reading() -> Event {
 /// one mesh in one colour each, its dominant channel, `'r'`, `'g'` or `'b'`, or `'k'` for
 /// a grey.
 fn histograms_drawn(harness: &Harness<'static, Bench>, curve: &str) -> Vec<char> {
-    (bars(harness, curve).into_iter())
+    (bars(harness, area(harness, curve)).into_iter())
         .map(|(hue, _)| hue)
-        .collect()
-}
-
-/// Each histogram the frame drawn last fills inside `curve`'s plot, in order, by its hue
-/// ([`histograms_drawn`]), with its bars, one a bin, each as a rectangle from the plot's
-/// top left.
-fn bars(harness: &Harness<'static, Bench>, curve: &str) -> Vec<(char, Vec<egui::Rect>)> {
-    let plot = harness.get_by_role_and_label(Role::ListBox, curve).rect();
-    let hue = |c: egui::Color32| {
-        let [r, g, b, _] = c.to_array();
-        if r.abs_diff(g) <= 2 && g.abs_diff(b) <= 2 {
-            'k'
-        } else if r > g && r > b {
-            'r'
-        } else if g > b {
-            'g'
-        } else {
-            'b'
-        }
-    };
-    (harness.output().shapes.iter())
-        .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::Mesh(mesh)
-                if !mesh.vertices.is_empty()
-                    && plot.expand(0.5).contains_rect(mesh.calc_bounds())
-                    && (mesh.vertices.iter()).all(|v| v.color == mesh.vertices[0].color) =>
-            {
-                let bar = |corners: &[egui::epaint::Vertex]| {
-                    let rect =
-                        egui::Rect::from_points(&corners.iter().map(|v| v.pos).collect::<Vec<_>>());
-                    rect.translate(-plot.min.to_vec2())
-                };
-                Some((
-                    hue(mesh.vertices[0].color),
-                    mesh.vertices.chunks(4).map(bar).collect(),
-                ))
-            }
-            _ => None,
-        })
         .collect()
 }
 
 /// The bars of the histogram of hue `hue` in `curve`'s plot.
 fn bars_of(harness: &Harness<'static, Bench>, curve: &str, hue: char) -> Vec<egui::Rect> {
-    let found = bars(harness, curve)
+    let found = bars(harness, area(harness, curve))
         .into_iter()
         .find(|(drawn, _)| *drawn == hue);
     found.map(|(_, bars)| bars).unwrap_or_default()
@@ -168,8 +102,8 @@ fn bars_of(harness: &Harness<'static, Bench>, curve: &str, hue: char) -> Vec<egu
 /// channel's on Red, Green and Blue.
 #[test]
 fn the_histogram_is_asked_once_and_drawn_on_every_tab() {
-    let mut harness = curves_bench();
-    assert_eq!(asked(&harness), [histogram()]);
+    let mut harness = tool_bench(CURVES);
+    assert_eq!(asked(&harness, CURVES), [histogram()]);
     assert!(
         histograms_drawn(&harness, "Curves, Luma").is_empty(),
         "no reading yet"
@@ -185,7 +119,7 @@ fn the_histogram_is_asked_once_and_drawn_on_every_tab() {
         ("Blue", &['b']),
     ] {
         choose_tab(&mut harness, tab);
-        assert_eq!(asked(&harness), [histogram()], "{tab}");
+        assert_eq!(asked(&harness, CURVES), [histogram()], "{tab}");
         let label = format!("Curves, {tab}");
         assert_eq!(histograms_drawn(&harness, &label), hues, "{tab}");
     }
@@ -194,19 +128,19 @@ fn the_histogram_is_asked_once_and_drawn_on_every_tab() {
 /// With Curves' section closed, its histogram is not asked for.
 #[test]
 fn a_closed_section_asks_for_no_histogram() {
-    let mut harness = curves_bench();
-    assert_eq!(asked(&harness), [histogram()]);
+    let mut harness = tool_bench(CURVES);
+    assert_eq!(asked(&harness, CURVES), [histogram()]);
     harness.state_mut().shell.set_section_open(CURVES, false);
     harness.run();
     harness.run();
-    assert!(asked(&harness).is_empty());
+    assert!(asked(&harness, CURVES).is_empty());
 }
 
 /// A reading of none, as the session sends once Curves is off and no
 /// instance runs, takes the histograms away.
 #[test]
 fn a_reading_of_none_draws_no_histogram() {
-    let mut harness = curves_bench();
+    let mut harness = tool_bench(CURVES);
     harness.state().queue(reading());
     harness.run();
     harness.run();
@@ -227,7 +161,7 @@ fn a_reading_of_none_draws_no_histogram() {
 /// luminance's tallest bar is a quarter of red's, which reaches the top.
 #[test]
 fn luminance_stays_in_place_from_luma_to_rgb() {
-    let mut harness = curves_bench();
+    let mut harness = tool_bench(CURVES);
     harness.state().queue(reading());
     harness.run();
     harness.run();
@@ -249,7 +183,7 @@ fn luminance_stays_in_place_from_luma_to_rgb() {
 /// histogram draws its bins, its peak leaving out red's clipped end bin.
 #[test]
 fn the_histograms_follow_the_scopes_scale() {
-    let mut harness = curves_bench();
+    let mut harness = tool_bench(CURVES);
     harness.state().queue(reading());
     harness.run();
     harness.run();

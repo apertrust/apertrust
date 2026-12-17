@@ -17,7 +17,7 @@
 //! Interaction tests for the levels graph, driven as a person or a screen reader would and
 //! found through AccessKit (`docs/gui.md`, Testing), and photographs of it in each theme.
 
-use apertrust_ui::components::{LevelsAction, LevelsGraph};
+use apertrust_ui::components::{HistogramInk, LevelsAction, LevelsGraph, Scale};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::{Action, ActionData, ActionRequest, Role};
@@ -34,6 +34,9 @@ const NAMES: [&str; 3] = ["Luma black", "Luma grey", "Luma white"];
 struct Graph {
     levels: [f32; 3],
     enabled: bool,
+    /// A histogram behind it, drawn with [`LevelsGraph::histogram`] where given: its bins,
+    /// ink, scale and peak.
+    histogram: Option<(Vec<f32>, HistogramInk, Scale, f32)>,
     actions: Vec<LevelsAction>,
 }
 
@@ -55,6 +58,7 @@ fn graph_in(
     let mut state = Graph {
         levels,
         enabled: true,
+        histogram: None,
         actions: Vec::new(),
     };
     setup(&mut state);
@@ -66,9 +70,12 @@ fn graph_in(
         .build_ui_state(
             |ui, graph: &mut Graph| {
                 ui.set_width(296.0);
-                let action = LevelsGraph::new(NAME, graph.levels, LABELS, NAMES)
-                    .enabled(graph.enabled)
-                    .show(ui);
+                let mut drawn =
+                    LevelsGraph::new(NAME, graph.levels, LABELS, NAMES).enabled(graph.enabled);
+                if let Some((bins, ink, scale, peak)) = &graph.histogram {
+                    drawn = drawn.histogram(bins, *ink, *scale, *peak);
+                }
+                let action = drawn.show(ui);
                 if let Some(action) = action {
                     graph.apply(action);
                 }
@@ -439,4 +446,95 @@ fn the_graph_as_the_board_draws_it() {
         harness.snapshot(format!("levels-graph-chosen-{name}"));
         results.extend_harness(&mut harness);
     }
+}
+
+/// 256 bins of a bell at `peak`, `width` wide, scaled by `height`, over a faint floor.
+fn bell(peak: f32, width: f32, height: f32) -> Vec<f32> {
+    (0..256)
+        .map(|i| {
+            let x = i as f32 / 255.0;
+            height * (-((x - peak) / width).powi(2)).exp() + 0.03
+        })
+        .collect()
+}
+
+/// The histogram behind the graph, in each theme, as the board draws it: on Luma's tab
+/// luminance in grey, on Red's red in the scopes' colour; the grid, the lines and the
+/// handles stay over it.
+#[test]
+fn the_histogram_behind_the_graph() {
+    let mut results = SnapshotResults::new();
+    for (theme, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
+        for (tab, ink) in [("luma", HistogramInk::Grey), ("red", HistogramInk::Red)] {
+            let mut harness = graph_in(theme, [0.06, 0.3, 0.82], |graph| {
+                graph.histogram = Some((bell(0.35, 0.16, 1.0), ink, Scale::Linear, 1.0));
+            });
+            harness.remove_cursor();
+            harness.run();
+            harness.snapshot(format!("levels-graph-histogram-{tab}-{name}"));
+            results.extend_harness(&mut harness);
+        }
+    }
+}
+
+/// The meshes the graph drew with `histogram` behind it, those with any bar, and its
+/// first line, by their place among its shapes.
+fn histogram_drawn(
+    histogram: Option<(Vec<f32>, HistogramInk, Scale, f32)>,
+) -> (Vec<(usize, Rect)>, Option<usize>) {
+    let mut harness = graph_in(Builtin::Dark, [0.06, 0.3, 0.82], |graph| {
+        graph.histogram = histogram;
+    });
+    harness.run();
+    let shapes = &harness.output().shapes;
+    let meshes = (shapes.iter().enumerate())
+        .filter_map(|(i, clipped)| match &clipped.shape {
+            Shape::Mesh(mesh) if !mesh.vertices.is_empty() => Some((i, mesh.calc_bounds())),
+            _ => None,
+        })
+        .collect();
+    let line = (shapes.iter()).position(|c| matches!(c.shape, Shape::LineSegment { .. }));
+    (meshes, line)
+}
+
+/// The histogram is drawn under the grid and the lines, and none where no bin counted
+/// anything or the peak is 0.
+#[test]
+fn the_histogram_is_under_the_lines_and_none_when_empty() {
+    let bell = bell(0.5, 0.2, 1.0);
+    assert!(histogram_drawn(None).0.is_empty());
+    let zeros = (vec![0.0; 256], HistogramInk::Grey, Scale::Linear, 1.0);
+    assert!(histogram_drawn(Some(zeros)).0.is_empty());
+    let no_peak = (bell.clone(), HistogramInk::Grey, Scale::Linear, 0.0);
+    assert!(histogram_drawn(Some(no_peak)).0.is_empty());
+    let (meshes, line) = histogram_drawn(Some((bell, HistogramInk::Red, Scale::Linear, 1.0)));
+    let [(mesh, _)] = meshes[..] else {
+        panic!("{meshes:?}");
+    };
+    assert!(line.is_some_and(|line| mesh < line), "{mesh} {line:?}");
+}
+
+/// The histogram's bars are as tall as the peak given says, on the scale given, the
+/// Scopes' rule (`Scale::share`): a bin of the peak reaches the top, half of it half way
+/// on the linear scale, more on the logarithmic.
+#[test]
+fn the_histogram_is_drawn_against_the_peak_and_scale_given() {
+    let mut bins = vec![0.0; 256];
+    bins[128] = 10.0;
+    let height = |scale, peak| {
+        let (meshes, _) = histogram_drawn(Some((bins.clone(), HistogramInk::Grey, scale, peak)));
+        let [(_, bounds)] = meshes[..] else {
+            panic!("{meshes:?}");
+        };
+        bounds.height()
+    };
+    let full = height(Scale::Linear, 10.0);
+    assert!(full > 50.0, "{full}");
+    assert!((height(Scale::Linear, 20.0) - full / 2.0).abs() < 0.01);
+    let logarithmic = 11.0f32.ln() / 21.0f32.ln() * full;
+    assert!((height(Scale::Logarithmic, 20.0) - logarithmic).abs() < 0.01);
+    assert!(
+        (height(Scale::Linear, 5.0) - full).abs() < 0.01,
+        "cut at the top"
+    );
 }
