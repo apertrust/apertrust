@@ -433,10 +433,11 @@ impl TileRounds<'_> {
         // A run before a geometry, haze removal's before orientation's turn, covers its own
         // stage, the photo before the turn: its tiles are of that stage, which its plans
         // without the geometry make (decision 16). Before one that keeps part of the stage,
-        // as crop's window, the run covers that part, the window the untiled plan told it, at
-        // full size and at full resolution before an export's resample alike: its tiles are
-        // of the window, and its plans are told it, which they work back through a geometry
-        // they hold, as orientation's turn before the tone equalizer.
+        // as crop's window, or a scale that keeps its size, the run covers that part, the
+        // window the untiled plan told it, at full size and at full resolution before an
+        // export's resample alike: its tiles are of the window, and its plans are told it,
+        // which they work back through a geometry they hold, as orientation's turn before
+        // the tone equalizer.
         let stage_of = |run: &str| {
             whole
                 .operations
@@ -466,7 +467,7 @@ impl TileRounds<'_> {
         // The run's own stage and its tiles' size, where it does not cover the output's.
         let in_stage = match full_resolution(run) {
             Some((full, edge)) if !past_the_resample(whole, run) => Some((full, edge)),
-            None if stage_of(run) != extent => {
+            None if stage_of(run) != extent || window_of(run).is_some() => {
                 let stage = stage_of(run);
                 let [.., width, height] = covered(stage, window_of(run));
                 let edge = if [width, height] == [extent[1], extent[0]] {
