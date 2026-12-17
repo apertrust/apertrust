@@ -199,6 +199,22 @@ group-options-name = { $title }, options
 # The tooltip of an options group: the word that names its kind, then its own tooltip, $tip.
 group-options-tip = Options: { $tip }
 
+## The line at the foot of a tool that shows its main controls first (decision 152)
+
+# More opens the rest of the tool's rows; $count is how many lines it adds.
+more-line-more = More ({ $count })
+# Less closes them again.
+more-line-less = Less
+# After More while hidden rows are off their defaults; $changed is how many.
+more-line-changed = · { $changed } changed
+# What screen readers call the line while the rest is hidden; $count is how many lines
+# More adds.
+more-line-name = More, { $count } hidden
+# The same where hidden rows are off their defaults; $changed is how many.
+more-line-name-changed = More, { $count } hidden, { $changed } changed
+# The item in the tool's ⋯ that is the same state as the line, checked while the rest shows.
+menu-show-all-controls = Show All Controls
+
 ## A preset row in a tool, whose options each write several of its controls, as White
 ## balance's Mode
 

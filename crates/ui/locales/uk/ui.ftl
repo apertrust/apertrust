@@ -134,6 +134,15 @@ collapsible-group-tip = { $group }: змінено { $count }
 group-options-name = { $title }, параметри
 group-options-tip = Параметри: { $tip }
 
+## Рядок внизу інструмента, що спершу показує основні елементи керування (рішення 152)
+
+more-line-more = Більше ({ $count })
+more-line-less = Менше
+more-line-changed = · змінено: { $changed }
+more-line-name = Більше, прихованих: { $count }
+more-line-name-changed = Більше, прихованих: { $count }, змінено: { $changed }
+menu-show-all-controls = Показати всі елементи керування
+
 ## Рядок пресетів в інструменті, як Режим балансу білого
 
 preset-custom = Власні

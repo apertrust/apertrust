@@ -134,6 +134,15 @@ collapsible-group-tip = { $group }: zmieniono { $count }
 group-options-name = { $title }, opcje
 group-options-tip = Opcje: { $tip }
 
+## Wiersz na dole narzędzia, które najpierw pokazuje główne elementy sterujące (decyzja 152)
+
+more-line-more = Więcej ({ $count })
+more-line-less = Mniej
+more-line-changed = · zmieniono: { $changed }
+more-line-name = Więcej, ukrytych: { $count }
+more-line-name-changed = Więcej, ukrytych: { $count }, zmieniono: { $changed }
+menu-show-all-controls = Pokaż wszystkie elementy sterujące
+
 ## Wiersz ustawień wstępnych w narzędziu, jak Tryb balansu bieli
 
 preset-custom = Własne
