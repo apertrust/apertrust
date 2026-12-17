@@ -107,7 +107,10 @@ pub(crate) fn set_controls(
         let staged = &session::for_tool(set.tool, edit, tools, operations, image);
         edit.set_control(set.tool, set.control.id, set.value.clone(), staged)
             .and_then(|()| edit.follow(&before, set.tool, written, staged))
-            .and_then(|_| edit.clamp(&before, &[set.tool], image))
+            .and_then(|fell| {
+                tell_fell_back(edit, set.tool, &fell);
+                edit.clamp(&before, &[set.tool], image)
+            })
             .with_context(|| format!("--set {}", set.flag))?;
         // A change of its tool, which applies it where a saved end leaves it not applied,
         // as its step would (decision 78).
@@ -117,6 +120,23 @@ pub(crate) fn set_controls(
         }
     }
     Ok(())
+}
+
+/// Says on stderr each control a change's follow writes set to its declared fallback, which
+/// the session tells as a notice (decision 126), with the value it was set to, as `edit`
+/// shows values: `apertrust-cli: rotate_and_perspective.automatic_cropping fell back to
+/// off`, where Rotate and perspective's crop fit fails.
+pub(crate) fn tell_fell_back(edit: &Edit, tool: &dyn ProcessingTool, fell: &[&str]) {
+    let definition = tool.definition();
+    let id = definition.tool.id;
+    for name in fell {
+        let value = (definition.control(name))
+            .zip(edit.tool(id).and_then(|values| values.get(name)))
+            .map(|(control, value)| control.text(value));
+        if let Some(value) = value {
+            eprintln!("apertrust-cli: {id}.{name} fell back to {value}");
+        }
+    }
 }
 
 /// Sets each `--param OPERATION.PARAMETER=VALUE`, which no photo changes.

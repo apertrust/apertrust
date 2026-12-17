@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! `apertrust-cli edit --note`, `--enable` and `--disable`, and `history` (decisions 78 and
-//! 115) as a script runs them: what each prints and its exit status, on a photo of the
+//! `apertrust-cli edit --note`, `--enable`, `--disable` and a tool's fallback said, and
+//! `history` (decisions 78, 115 and 126) as a script runs them: what each prints and its exit status, on a photo of the
 //! test's own.
 
 use std::path::PathBuf;
@@ -177,4 +177,35 @@ fn history_lists_and_moves_with_the_cli_s_exit_statuses() {
         "{stdout}"
     );
     assert_eq!(std::fs::read(&sidecar).unwrap(), before);
+}
+
+/// A follow write that sets a control to its declared fallback is said once on stderr, in
+/// English, as the session's notice is: with the photo's metadata unread, Rotate and
+/// perspective's crop fit fails, so Automatic cropping goes off. The command still exits 0
+/// and writes the edit, and an ordinary `--set` says nothing.
+#[test]
+fn edit_says_a_fallback_a_follow_write_takes() {
+    const SAID: &str = "apertrust-cli: rotate_and_perspective.automatic_cropping fell back to off";
+    let folder = Folder::new("fallback");
+    let (stdout, stderr, status) = folder.run(&["edit", "--set", "exposure.exposure=1"]);
+    assert_eq!(status, Some(0), "{stderr}");
+    assert!(!stderr.contains("fell back"), "{stderr}");
+    assert!(!stdout.contains("rotate_and_perspective"), "{stdout}");
+
+    let (stdout, stderr, status) = folder.run(&[
+        "edit",
+        "--set",
+        "rotate_and_perspective.lens_shift_horizontal=2",
+        "--set",
+        "rotate_and_perspective.shear=-0.5",
+    ]);
+    assert_eq!(status, Some(0), "{stderr}");
+    // Once: the second set finds it off already.
+    assert_eq!(stderr.matches(SAID).count(), 1, "{stderr}");
+    assert!(
+        stdout.contains("rotate_and_perspective: automatic_cropping off (kept)"),
+        "{stdout}"
+    );
+    let xml = std::fs::read_to_string(folder.0.join("IMG.ARW.apxmp")).unwrap();
+    assert!(xml.contains("rotate_and_perspective"), "{xml}");
 }
