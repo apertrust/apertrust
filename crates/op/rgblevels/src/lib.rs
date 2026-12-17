@@ -29,7 +29,7 @@ pub use apertrust_color::RgbNorm;
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
     Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot as PipelineSlot, Stage, Value,
+    ParamValues, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot as PipelineSlot, Stage, Value,
 };
 pub use setup::*;
 
@@ -59,7 +59,11 @@ static MANIFEST: Manifest = Manifest {
     default_enabled: false,
     photo_mode_views: &[],
     views: &[],
-    readouts: &[],
+    // Its input's histograms, for Levels' graph (decision 19), of the whole image.
+    readouts: &[ReadoutDecl {
+        id: INPUT_HISTOGRAM,
+        places: 0,
+    }],
     provenance: Some(Provenance {
         darktable_module: "rgblevels",
         release: "5.6.2",
@@ -174,11 +178,17 @@ impl Operation for RgbLevels {
     ) -> Result<apertrust_plugin::Prepared, NotPorted> {
         // Apertrust's working space is fixed: linear Rec2020.
         let prepared = prepare(&settings(params), &WorkingProfile::linear_rec2020())?;
-        Ok(apertrust_plugin::Prepared::per_pixel(
-            input,
-            prepared.params(),
-            Vec::new(),
-        ))
+        Ok(apertrust_plugin::Prepared {
+            readouts: prepared.readouts([input.width, input.height]),
+            ..apertrust_plugin::Prepared::per_pixel(input, prepared.params(), Vec::new())
+        })
+    }
+
+    fn readout(&self, id: &str, words: &[u32]) -> Option<ReadoutValue> {
+        match id {
+            INPUT_HISTOGRAM => histograms(words).map(ReadoutValue::Histogram),
+            _ => None,
+        }
     }
 }
 
@@ -252,6 +262,91 @@ mod tests {
         let pass = &prepared.passes[0];
         assert_eq!(pass.params.len(), PARAMS_SIZE);
         assert!(pass.tables.is_empty());
+    }
+
+    /// The readout's pass counts the input whole, 4 × 4 pixels an invocation, into four
+    /// histograms, beside `main`, never among its passes.
+    #[test]
+    fn prepare_gives_the_readout_s_pass_beside_main() {
+        let input = ImageDesc::rgba(150, 97);
+        let image = ImageContext::full(150, 97);
+        let prepared = RgbLevels
+            .prepare(&SCHEMA.defaults(), &image, &input)
+            .unwrap();
+        assert_eq!(prepared.passes.len(), 1);
+        let [readout] = &prepared.readouts[..] else {
+            panic!("{:?}", prepared.readouts);
+        };
+        assert_eq!(
+            (readout.id, readout.pass.entry_point),
+            (INPUT_HISTOGRAM, INPUT_HISTOGRAM)
+        );
+        assert_eq!(readout.words, (HISTOGRAMS * HISTOGRAM_BINS) as u32);
+        assert_eq!(readout.pass.size, Some([38, 25]));
+        assert_eq!(readout.pass.params.len(), PARAMS_SIZE);
+        assert!(readout.pass.tables.is_empty());
+        assert_eq!(MANIFEST.readout(INPUT_HISTOGRAM).map(|r| r.places), Some(0));
+    }
+
+    /// The readout's uniforms hold only what it reads, the luminance row and the input's
+    /// size: the levels, the setup and the norm leave them, and with them its key; `main`'s
+    /// hold no size.
+    #[test]
+    fn the_readout_s_uniforms_move_only_with_what_it_reads() {
+        let prepared = |set: &[(&str, Value)]| {
+            let mut values = ParamValues::new();
+            for &(name, value) in set {
+                values.set(name, value);
+            }
+            let params = SCHEMA.resolve(&values).unwrap();
+            prepare(&settings(&params), &WorkingProfile::linear_rec2020()).unwrap()
+        };
+        let defaults = prepared(&[]);
+        let read = defaults.readout_params([8, 8]);
+        for unread in [
+            &[("levels_0_black", Value::Float(0.1))][..],
+            &[("levels_0_grey", Value::Float(0.3))],
+            &[("preserve_colors", Value::Choice(0))],
+            &[("autoscale", Value::Choice(1))],
+        ] {
+            assert_eq!(prepared(unread).readout_params([8, 8]), read, "{unread:?}");
+        }
+        assert_ne!(defaults.readout_params([9, 8]), read);
+        assert_ne!(defaults.readout_params([8, 9]), read);
+        // The luminance row, as `main` reads it, and the size after the setup.
+        let word = |bytes: &[u8], at: usize| bytes[at..at + 4].to_vec();
+        let params = defaults.params();
+        for at in [48, 52, 56] {
+            assert_eq!(word(&read, at), word(&params, at));
+        }
+        assert_eq!([word(&read, 72), word(&read, 76)], [8u32.to_le_bytes(); 2]);
+        assert_eq!([word(&params, 72), word(&params, 76)], [[0; 4]; 2]);
+    }
+
+    /// The counts decode into four channels, red, green, blue and luminance, bin `k` at
+    /// `k / 255` as darktable draws it, each pixel once in each; counts of another size
+    /// decode to none.
+    #[test]
+    fn the_histograms_decode_into_four_channels() {
+        let mut counts = vec![0; HISTOGRAMS * HISTOGRAM_BINS];
+        for (h, bin) in [3, 100, 200, 255].into_iter().enumerate() {
+            counts[h * HISTOGRAM_BINS + bin] = 5;
+        }
+        let Some(ReadoutValue::Histogram(histogram)) = RgbLevels.readout(INPUT_HISTOGRAM, &counts)
+        else {
+            panic!("a histogram");
+        };
+        assert_eq!(histogram.channels.len(), HISTOGRAMS);
+        assert_eq!(histogram.channels[1][100], 5);
+        assert_eq!(histogram.channels[3][255], 5);
+        assert_eq!(histogram.pixels, 5);
+        assert_eq!(histogram.range, [0.0, 1.0]);
+        assert!(histogram.percentiles.is_empty());
+        assert_eq!(
+            RgbLevels.readout(INPUT_HISTOGRAM, &[0; HISTOGRAM_BINS]),
+            None
+        );
+        assert_eq!(RgbLevels.readout("mask_histogram", &counts), None);
     }
 
     #[test]

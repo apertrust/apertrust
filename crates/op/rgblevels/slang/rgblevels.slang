@@ -26,6 +26,7 @@
 
 import color;
 import components;
+import input_histogram;
 import pass;
 
 // darktable's autoscale: each channel its own levels.
@@ -48,8 +49,10 @@ struct RgbLevelsParams
     // darktable's autoscale and preserve_colors (RGB_NORM_*).
     uint autoscale;
     uint preserve_colors;
-    uint pad0;
-    uint pad1;
+    // The input's size, which only the readout input_histogram reads: its pass header
+    // holds its invocations. 0 in main's.
+    uint input_width;
+    uint input_height;
     // The four levels the derivative entry points differentiate against: per slot a
     // channel (0 to 2) and a point (0 black, 1 grey, 2 white).
     uint4 gradient_channel;
@@ -248,6 +251,31 @@ void main(uint3 id: SV_DispatchThreadID)
     for (uint k = 0; k < params.pass.repeat; k++)
         rgb = rgb_levels(rgb, locate(rgb, s, p), s);
     output[i] = float4(rgb, pixel.a);
+}
+
+// The readout input_histogram (decision 19; docs/engine.md, Readouts): the instance's input
+// as Levels' graph draws it behind the handles (decision 150), red, green, blue and the
+// working space's luminance (the luminance row), each in darktable's 256 bins of its
+// histogram request, bin (int)CLAMP(255 v, 0, 255) (src/common/histogram.c, _bin_rgb),
+// counted as input_histogram.slang counts. Its uniforms hold only the luminance row and
+// the input's size, so the levels leave its key alone.
+struct RgbLevelsHistogramRead : IChannelsRead
+{
+    float4 encoded(uint i)
+    {
+        float3 rgb = input[i].rgb;
+        float4 v = float4(rgb, dot(params.rgb_levels.luminance.xyz, rgb));
+        // 255 / 256 of the value, so its bin of 256 is darktable's 255 v.
+        return v * (255.0 / 256.0);
+    }
+};
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void input_histogram(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint index: SV_GroupIndex)
+{
+    RgbLevelsParams p = params.rgb_levels;
+    count_channel_histograms(RgbLevelsHistogramRead(), uint2(p.input_width, p.input_height), group, local, index);
 }
 
 // Derivative entry points, both per pixel, with parameters ordered as the gradient
