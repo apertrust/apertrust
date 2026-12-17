@@ -62,18 +62,11 @@ static MANIFEST: Manifest = Manifest {
     default_enabled: false,
     photo_mode_views: &[],
     views: &[],
-    // Its input's histograms and its output's, for Curves' graph (decision 19), of the
-    // whole image.
-    readouts: &[
-        ReadoutDecl {
-            id: INPUT_HISTOGRAM,
-            places: 0,
-        },
-        ReadoutDecl {
-            id: OUTPUT_HISTOGRAM,
-            places: 0,
-        },
-    ],
+    // Its input's histograms, for Curves' graph (decision 19), of the whole image.
+    readouts: &[ReadoutDecl {
+        id: INPUT_HISTOGRAM,
+        places: 0,
+    }],
     provenance: Some(Provenance {
         darktable_module: "rgbcurve",
         release: "5.6.2",
@@ -233,7 +226,7 @@ impl Operation for RgbCurve {
 
     fn readout(&self, id: &str, words: &[u32]) -> Option<ReadoutValue> {
         match id {
-            INPUT_HISTOGRAM | OUTPUT_HISTOGRAM => histograms(words).map(ReadoutValue::Histogram),
+            INPUT_HISTOGRAM => histograms(words).map(ReadoutValue::Histogram),
             _ => None,
         }
     }
@@ -314,45 +307,35 @@ mod tests {
         assert_eq!(pass.tables[0].len(), KNOTS_SIZE);
     }
 
-    /// The readouts' passes count the input whole, 4 × 4 pixels an invocation, into four
-    /// histograms, beside `main`, never among its passes: the output's binds the knots.
+    /// The readout's pass counts the input whole, 4 × 4 pixels an invocation, into eight
+    /// histograms, beside `main`, never among its passes, with no table.
     #[test]
-    fn prepare_gives_the_readouts_passes_beside_main() {
+    fn prepare_gives_the_readout_s_pass_beside_main() {
         let input = ImageDesc::rgba(150, 97);
         let image = ImageContext::full(150, 97);
         let prepared = RgbCurve
             .prepare(&SCHEMA.defaults(), &image, &input)
             .unwrap();
         assert_eq!(prepared.passes.len(), 1);
-        let ids: Vec<_> = (prepared.readouts.iter())
-            .map(|readout| (readout.id, readout.pass.entry_point))
-            .collect();
+        let [readout] = &prepared.readouts[..] else {
+            panic!("{:?}", prepared.readouts.len());
+        };
         assert_eq!(
-            ids,
-            [
-                (INPUT_HISTOGRAM, INPUT_HISTOGRAM),
-                (OUTPUT_HISTOGRAM, OUTPUT_HISTOGRAM)
-            ]
+            (readout.id, readout.pass.entry_point),
+            (INPUT_HISTOGRAM, INPUT_HISTOGRAM)
         );
-        for readout in &prepared.readouts {
-            assert_eq!(readout.words, (HISTOGRAMS * HISTOGRAM_BINS) as u32);
-            assert_eq!(readout.pass.size, Some([38, 25]));
-            assert_eq!(readout.pass.params.len(), PARAMS_SIZE);
-            assert_eq!(MANIFEST.readout(readout.id).map(|r| r.places), Some(0));
-        }
-        assert_eq!(prepared.readouts[0].pass.tables.len(), 0);
-        assert_eq!(
-            prepared.readouts[1].pass.tables,
-            [prepared.passes[0].tables[0].clone()]
-        );
+        assert_eq!(readout.words, (HISTOGRAMS * HISTOGRAM_BINS) as u32);
+        assert_eq!(readout.pass.size, Some([38, 25]));
+        assert_eq!(readout.pass.params.len(), PARAMS_SIZE);
+        assert_eq!(MANIFEST.readout(readout.id).map(|r| r.places), Some(0));
+        assert!(readout.pass.tables.is_empty());
     }
 
-    /// The input's readout's uniforms hold only what it reads: the curves leave them, and
-    /// with them its key, while Middle grey in the centre and the input's size move them.
-    /// The output's move with the curves, and count on the defaults' axes whatever Middle
-    /// grey in the centre is.
+    /// The readout's uniforms hold only what it reads: the curves and Middle grey in the
+    /// centre, whose two axes it counts on alike, leave them, and with them its key, while
+    /// the input's size moves them.
     #[test]
-    fn the_readouts_uniforms_move_only_with_what_they_read() {
+    fn the_readout_s_uniforms_move_only_with_what_it_reads() {
         let uniforms = |set: &[(&str, Value)], size: u32| {
             let mut values = ParamValues::new();
             for &(name, value) in set {
@@ -361,9 +344,9 @@ mod tests {
             let params = SCHEMA.resolve(&values).unwrap();
             let prepared = prepare(&settings(&params), &WorkingProfile::linear_rec2020());
             let readouts = prepared.unwrap().readouts([size, size]);
-            [0, 1].map(|r| readouts[r].pass.params.clone())
+            readouts[0].pass.params.clone()
         };
-        let [input, output] = uniforms(&[], 8);
+        let input = uniforms(&[], 8);
         let bent = [
             ("curve_num_nodes_0", Value::Int(3)),
             ("curve_nodes_0_1_x", Value::Float(0.4)),
@@ -375,38 +358,33 @@ mod tests {
             &bent[..],
             &[("preserve_colors", Value::Choice(0))],
             &[("curve_autoscale", Value::Choice(1))],
+            &[("compensate_middle_grey", Value::Bool(true))],
         ] {
-            let [moved_input, moved_output] = uniforms(unread, 8);
-            assert_eq!(moved_input, input, "{unread:?}");
-            assert_ne!(moved_output, output, "{unread:?}");
+            assert_eq!(uniforms(unread, 8), input, "{unread:?}");
         }
-        let compensated = uniforms(&[("compensate_middle_grey", Value::Bool(true))], 8);
-        assert_ne!(compensated[0], input);
-        // `compensate`, the third of the readouts' words after main's 128 bytes.
-        let axes = |params: &[u8]| params[136..140].to_vec();
-        assert_eq!(axes(&compensated[0]), 1u32.to_le_bytes());
-        assert_eq!(axes(&compensated[1]), [0; 4]);
-        assert_ne!(uniforms(&[], 9)[0], input);
+        assert_ne!(uniforms(&[], 9), input);
     }
 
-    /// The counts decode into four channels, red, green, blue and luminance, over the bins'
-    /// centres, each pixel once in each; counts of another size decode to none.
+    /// The counts decode into eight channels, red, green, blue and luminance on linear axes,
+    /// then on compensated ones, over the bins' centres, each pixel once in each; counts of
+    /// another size decode to none.
     #[test]
-    fn the_histograms_decode_into_four_channels() {
+    fn the_histograms_decode_into_eight_channels() {
         let mut counts = vec![0; HISTOGRAMS * HISTOGRAM_BINS];
-        for (h, bin) in [3, 100, 200, 255].into_iter().enumerate() {
+        let bins = [3, 100, 200, 255, 0, 50, 150, 254];
+        for (h, bin) in bins.into_iter().enumerate() {
             counts[h * HISTOGRAM_BINS + bin] = 5;
         }
-        for id in [INPUT_HISTOGRAM, OUTPUT_HISTOGRAM] {
-            let Some(ReadoutValue::Histogram(histogram)) = RgbCurve.readout(id, &counts) else {
-                panic!("a histogram");
-            };
-            assert_eq!(histogram.channels.len(), HISTOGRAMS);
-            assert_eq!(histogram.channels[1][100], 5);
-            assert_eq!(histogram.channels[3][255], 5);
-            assert_eq!(histogram.pixels, 5);
-            assert_eq!(histogram.range, [0.5 / 256.0, 255.5 / 256.0]);
-        }
+        let Some(ReadoutValue::Histogram(histogram)) = RgbCurve.readout(INPUT_HISTOGRAM, &counts)
+        else {
+            panic!("a histogram");
+        };
+        assert_eq!(histogram.channels.len(), HISTOGRAMS);
+        assert_eq!(histogram.channels[1][100], 5);
+        assert_eq!(histogram.channels[3][255], 5);
+        assert_eq!(histogram.channels[HISTOGRAM_CHANNELS + 3][254], 5);
+        assert_eq!(histogram.pixels, 5);
+        assert_eq!(histogram.range, [0.5 / 256.0, 255.5 / 256.0]);
         assert_eq!(
             RgbCurve.readout(INPUT_HISTOGRAM, &[0; HISTOGRAM_BINS]),
             None

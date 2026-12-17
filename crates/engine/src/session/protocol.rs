@@ -1060,28 +1060,20 @@ pub struct ViewRef {
 }
 
 /// A readout a client asks for ([`Command::Readouts`]): one of a tool's
-/// `ProcessingDefinition::readouts`, by the tool's id and its own, and for a readout that
-/// follows the tab, the channel tab the tool shows, as a picker's `channel`, which picks
-/// the instance it reads at (`ProcessingTool::readout_instance`, decision 140); none for
-/// every other.
+/// `ProcessingDefinition::readouts`, by the tool's id and its own.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ReadoutId {
     pub tool: String,
     pub readout: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub channel: Option<String>,
 }
 
 /// A readout's reading ([`Event::Readout`]): its value decoded by its operation, `None`
 /// while the tool's operation is not planned, as while the tool is untouched or after its
-/// reset; the channel tab it was asked for ([`ReadoutId::channel`]); `through` names the
-/// frame it was counted for, as [`Frame::through`] does.
+/// reset; `through` names the frame it was counted for, as [`Frame::through`] does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReadoutReading {
     pub tool: String,
     pub readout: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub channel: Option<String>,
     pub through: u64,
     pub value: Option<ReadoutValue>,
 }

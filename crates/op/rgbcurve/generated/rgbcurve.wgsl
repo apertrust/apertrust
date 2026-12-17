@@ -48,8 +48,8 @@ struct RgbCurveParams_std140_0
     @align(16) gradient_kind_0 : vec4<u32>,
     @align(16) input_width_0 : u32,
     @align(4) input_height_0 : u32,
-    @align(8) compensate_0 : u32,
-    @align(4) white_0 : f32,
+    @align(8) white_0 : f32,
+    @align(4) pad2_0 : u32,
 };
 
 struct Params_std140_0
@@ -295,7 +295,73 @@ fn s_bwdProp_max_0( ctx_3 : s_bwdCallableCtx_max_0,  d_x_3 : ptr<function, f32>,
     return;
 }
 
-var<workgroup> shared_counts_0 : array<atomic<u32>, i32(1024)>;
+fn _d_exp2_1( dpx_4 : DiffPair_float_0) -> DiffPair_float_0
+{
+    var _S29 : f32 = exp2(dpx_4.primal_0);
+    var _S30 : DiffPair_float_0 = DiffPair_float_0( _S29, _S29 * 0.69314718246459961f * dpx_4.differential_0 );
+    return _S30;
+}
+
+fn _d_clamp_1( dpx_5 : DiffPair_float_0,  dpMin_1 : DiffPair_float_0,  dpMax_1 : DiffPair_float_0) -> DiffPair_float_0
+{
+    var _S31 : f32 = clamp(dpx_5.primal_0, dpMin_1.primal_0, dpMax_1.primal_0);
+    var _S32 : bool;
+    if(((dpx_5.primal_0) >= (dpMin_1.primal_0)))
+    {
+        _S32 = ((dpx_5.primal_0) <= (dpMax_1.primal_0));
+    }
+    else
+    {
+        _S32 = false;
+    }
+    var _S33 : f32;
+    if(_S32)
+    {
+        _S33 = dpx_5.differential_0;
+    }
+    else
+    {
+        if(((dpx_5.primal_0) < (dpMin_1.primal_0)))
+        {
+            _S33 = dpMin_1.differential_0;
+        }
+        else
+        {
+            _S33 = dpMax_1.differential_0;
+        }
+    }
+    var _S34 : DiffPair_float_0 = DiffPair_float_0( _S31, _S33 );
+    return _S34;
+}
+
+fn _d_log2_1( dpx_6 : DiffPair_float_0) -> DiffPair_float_0
+{
+    var _S35 : DiffPair_float_0 = DiffPair_float_0( log2(dpx_6.primal_0), 1.0f / (dpx_6.primal_0 * 0.69314718246459961f) * dpx_6.differential_0 );
+    return _S35;
+}
+
+fn _d_max_1( dpx_7 : DiffPair_float_0,  dpy_1 : DiffPair_float_0) -> DiffPair_float_0
+{
+    var _S36 : f32 = max(dpx_7.primal_0, dpy_1.primal_0);
+    var _S37 : f32;
+    if(((dpx_7.primal_0) > (dpy_1.primal_0)))
+    {
+        _S37 = dpx_7.differential_0;
+    }
+    else
+    {
+        if(((dpx_7.primal_0) < (dpy_1.primal_0)))
+        {
+            _S37 = dpy_1.differential_0;
+        }
+        else
+        {
+            _S37 = 0.5f * (dpx_7.differential_0 + dpy_1.differential_0);
+        }
+    }
+    var _S38 : DiffPair_float_0 = DiffPair_float_0( _S36, _S37 );
+    return _S38;
+}
 
 struct Gradient_0
 {
@@ -305,81 +371,34 @@ struct Gradient_0
      s3_0 : f32,
 };
 
-fn Gradient_x24init_0( s0_1 : f32,  s1_1 : f32,  s2_1 : f32,  s3_1 : f32) -> Gradient_0
+fn Gradient_x24_syn_dadd_0( SLANG_anonymous_0_0 : Gradient_0,  SLANG_anonymous_1_0 : Gradient_0) -> Gradient_0
 {
-    var _S29 : Gradient_0;
-    _S29.s0_0 = s0_1;
-    _S29.s1_0 = s1_1;
-    _S29.s2_0 = s2_1;
-    _S29.s3_0 = s3_1;
-    return _S29;
+    var result_0 : Gradient_0;
+    result_0.s0_0 = SLANG_anonymous_0_0.s0_0 + SLANG_anonymous_1_0.s0_0;
+    result_0.s1_0 = SLANG_anonymous_0_0.s1_0 + SLANG_anonymous_1_0.s1_0;
+    result_0.s2_0 = SLANG_anonymous_0_0.s2_0 + SLANG_anonymous_1_0.s2_0;
+    result_0.s3_0 = SLANG_anonymous_0_0.s3_0 + SLANG_anonymous_1_0.s3_0;
+    return result_0;
 }
 
-struct Point_0
+fn Gradient_x24_syn_dzero_0() -> Gradient_0
 {
-     curve_0 : u32,
-     segment_0 : u32,
-     below_0 : u32,
-     above_0 : u32,
-     v_0 : f32,
-};
+    var result_1 : Gradient_0;
+    result_1.s0_0 = 0.0f;
+    result_1.s1_0 = 0.0f;
+    result_1.s2_0 = 0.0f;
+    result_1.s3_0 = 0.0f;
+    return result_1;
+}
 
-struct Lookup_0
+fn Gradient_x24init_0( s0_1 : f32,  s1_1 : f32,  s2_1 : f32,  s3_1 : f32) -> Gradient_0
 {
-     mode_0 : u32,
-     r_0 : Point_0,
-     g_0 : Point_0,
-     b_0 : Point_0,
-};
-
-fn locate_0( _S30 : u32,  _S31 : f32) -> Point_0
-{
-    var segment_1 : u32;
-    var _S32 : vec4<u32> = params_0.rgb_curve_0.count_0;
-    var base_0 : u32 = _S30 * u32(20);
-    var _S33 : u32 = params_0.rgb_curve_0.count_0[_S30] - u32(2);
-    var k_0 : u32 = u32(0);
-    loop
-    {
-        if(((k_0 + u32(2)) < (_S32[_S30])))
-        {
-        }
-        else
-        {
-            segment_1 = _S33;
-            break;
-        }
-        if((_S31 < (knots_0[base_0 + k_0 + u32(1)].x)))
-        {
-            segment_1 = k_0;
-            break;
-        }
-        k_0 = k_0 + u32(1);
-    }
-    var point_0 : Point_0;
-    point_0.curve_0 = _S30;
-    point_0.segment_0 = segment_1;
-    var _S34 : i32;
-    if((_S31 < (knots_0[base_0].x)))
-    {
-        _S34 = i32(1);
-    }
-    else
-    {
-        _S34 = i32(0);
-    }
-    point_0.below_0 = u32(_S34);
-    if((_S31 >= (knots_0[base_0 + _S32[_S30] - u32(1)].x)))
-    {
-        _S34 = i32(1);
-    }
-    else
-    {
-        _S34 = i32(0);
-    }
-    point_0.above_0 = u32(_S34);
-    point_0.v_0 = _S31;
-    return point_0;
+    var _S39 : Gradient_0;
+    _S39.s0_0 = s0_1;
+    _S39.s1_0 = s1_1;
+    _S39.s2_0 = s2_1;
+    _S39.s3_0 = s3_1;
+    return _S39;
 }
 
 fn rgb_norm_0( rgb_0 : vec3<f32>,  norm_0 : u32,  luminance_1 : vec3<f32>) -> f32
@@ -404,501 +423,18 @@ fn rgb_norm_0( rgb_0 : vec3<f32>,  norm_0 : u32,  luminance_1 : vec3<f32>) -> f3
     {
         var squared_0 : vec3<f32> = rgb_0 * rgb_0;
         var sum_0 : f32 = squared_0.x + squared_0.y + squared_0.z;
-        var _S35 : f32;
+        var _S40 : f32;
         if((sum_0 > 0.0f))
         {
-            _S35 = dot(rgb_0, squared_0) / sum_0;
+            _S40 = dot(rgb_0, squared_0) / sum_0;
         }
         else
         {
-            _S35 = 0.0f;
+            _S40 = 0.0f;
         }
-        return _S35;
-    }
-    return (rgb_0.x + rgb_0.y + rgb_0.z) / 3.0f;
-}
-
-fn locate_pixel_0( _S36 : vec3<f32>) -> Lookup_0
-{
-    var l_0 : Lookup_0;
-    if((params_0.rgb_curve_0.autoscale_0) == u32(1))
-    {
-        l_0.mode_0 = u32(0);
-        l_0.r_0 = locate_0(u32(0), _S36.x);
-        l_0.g_0 = locate_0(u32(1), _S36.y);
-        l_0.b_0 = locate_0(u32(2), _S36.z);
-    }
-    else
-    {
-        var _S37 : u32 = params_0.rgb_curve_0.preserve_colors_0;
-        if((params_0.rgb_curve_0.preserve_colors_0) == u32(0))
-        {
-            l_0.mode_0 = u32(0);
-            l_0.r_0 = locate_0(u32(0), _S36.x);
-            l_0.g_0 = locate_0(u32(0), _S36.y);
-            l_0.b_0 = locate_0(u32(0), _S36.z);
-        }
-        else
-        {
-            var norm_1 : f32 = rgb_norm_0(_S36, _S37, params_0.rgb_curve_0.luminance_0.xyz);
-            var _S38 : u32;
-            if((norm_1 > 0.0f))
-            {
-                _S38 = u32(1);
-            }
-            else
-            {
-                _S38 = u32(2);
-            }
-            l_0.mode_0 = _S38;
-            var _S39 : Point_0 = locate_0(u32(0), norm_1);
-            l_0.r_0 = _S39;
-            l_0.g_0 = _S39;
-            l_0.b_0 = _S39;
-        }
-    }
-    return l_0;
-}
-
-fn slotted_0( _S40 : f32,  _S41 : u32,  _S42 : u32,  _S43 : u32,  _S44 : bool,  _S45 : Gradient_0) -> f32
-{
-    if(!_S44)
-    {
         return _S40;
     }
-    var _S46 : vec4<u32> = params_0.rgb_curve_0.gradient_curve_0;
-    var _S47 : bool;
-    if((params_0.rgb_curve_0.gradient_curve_0.x) == _S41)
-    {
-        _S47 = (params_0.rgb_curve_0.gradient_node_0.x) == _S42;
-    }
-    else
-    {
-        _S47 = false;
-    }
-    if(_S47)
-    {
-        _S47 = (params_0.rgb_curve_0.gradient_kind_0.x) == _S43;
-    }
-    else
-    {
-        _S47 = false;
-    }
-    var _S48 : f32;
-    if(_S47)
-    {
-        _S48 = _S45.s0_0;
-    }
-    else
-    {
-        _S48 = _S40;
-    }
-    if((_S46.y) == _S41)
-    {
-        _S47 = (params_0.rgb_curve_0.gradient_node_0.y) == _S42;
-    }
-    else
-    {
-        _S47 = false;
-    }
-    if(_S47)
-    {
-        _S47 = (params_0.rgb_curve_0.gradient_kind_0.y) == _S43;
-    }
-    else
-    {
-        _S47 = false;
-    }
-    if(_S47)
-    {
-        _S48 = _S45.s1_0;
-    }
-    if((_S46.z) == _S41)
-    {
-        _S47 = (params_0.rgb_curve_0.gradient_node_0.z) == _S42;
-    }
-    else
-    {
-        _S47 = false;
-    }
-    if(_S47)
-    {
-        _S47 = (params_0.rgb_curve_0.gradient_kind_0.z) == _S43;
-    }
-    else
-    {
-        _S47 = false;
-    }
-    if(_S47)
-    {
-        _S48 = _S45.s2_0;
-    }
-    if((_S46.w) == _S41)
-    {
-        _S47 = (params_0.rgb_curve_0.gradient_node_0.w) == _S42;
-    }
-    else
-    {
-        _S47 = false;
-    }
-    if(_S47)
-    {
-        _S47 = (params_0.rgb_curve_0.gradient_kind_0.w) == _S43;
-    }
-    else
-    {
-        _S47 = false;
-    }
-    if(_S47)
-    {
-        _S48 = _S45.s3_0;
-    }
-    return _S48;
-}
-
-fn knot_0( _S49 : u32,  _S50 : u32,  _S51 : bool,  _S52 : Gradient_0) -> vec3<f32>
-{
-    var t_0 : vec4<f32> = knots_0[_S49 * u32(20) + _S50];
-    return vec3<f32>(slotted_0(t_0.x, _S49, _S50, u32(0), _S51, _S52), slotted_0(t_0.y, _S49, _S50, u32(1), _S51, _S52), slotted_0(t_0.z, _S49, _S50, u32(2), _S51, _S52));
-}
-
-fn curve_at_0( _S53 : Point_0,  _S54 : bool,  _S55 : Gradient_0) -> f32
-{
-    if((_S53.above_0) != u32(0))
-    {
-        var x_last_0 : f32 = knot_0(_S53.curve_0, params_0.rgb_curve_0.count_0[_S53.curve_0] - u32(1), _S54, _S55).x;
-        var _S56 : f32 = max(log2(max(_S53.v_0, x_last_0)) - log2(x_last_0), 0.0f);
-        var limit_0 : f32 = 64.0f / max(_S56, 9.99999968265522539e-21f);
-        return slotted_0(params_0.rgb_curve_0.end_value_0[_S53.curve_0], _S53.curve_0, u32(0), u32(3), _S54, _S55) * exp2(clamp(slotted_0(params_0.rgb_curve_0.end_power_0[_S53.curve_0], _S53.curve_0, u32(0), u32(4), _S54, _S55), - limit_0, limit_0) * _S56);
-    }
-    var _S57 : vec3<f32> = knot_0(_S53.curve_0, _S53.segment_0, _S54, _S55);
-    var _S58 : vec3<f32> = knot_0(_S53.curve_0, _S53.segment_0 + u32(1), _S54, _S55);
-    var _S59 : f32 = _S57.x;
-    var h_0 : f32 = _S58.x - _S59;
-    var _S60 : f32;
-    if((_S53.below_0) != u32(0))
-    {
-        _S60 = 0.0f;
-    }
-    else
-    {
-        _S60 = _S53.v_0 - _S59;
-    }
-    var t_1 : f32 = _S60 / h_0;
-    var t2_0 : f32 = t_1 * t_1;
-    var t3_0 : f32 = t_1 * t2_0;
-    var _S61 : f32 = 3.0f * t2_0;
-    return clamp((2.0f * t3_0 - _S61 + 1.0f) * _S57.y + (t3_0 - 2.0f * t2_0 + t_1) * h_0 * _S57.z + (-2.0f * t3_0 + _S61) * _S58.y + (t3_0 - t2_0) * h_0 * _S58.z, 0.0f, 1.0f);
-}
-
-fn rgb_curve_1( _S62 : vec3<f32>,  _S63 : Lookup_0,  _S64 : bool,  _S65 : Gradient_0) -> vec3<f32>
-{
-    if((_S63.mode_0) == u32(2))
-    {
-        return _S62;
-    }
-    if((_S63.mode_0) == u32(1))
-    {
-        return _S62 * vec3<f32>((curve_at_0(_S63.r_0, _S64, _S65) / _S63.r_0.v_0));
-    }
-    return vec3<f32>(curve_at_0(_S63.r_0, _S64, _S65), curve_at_0(_S63.g_0, _S64, _S65), curve_at_0(_S63.b_0, _S64, _S65));
-}
-
-fn pow0_0( x_4 : f32,  y_1 : f32) -> f32
-{
-    if((x_4 <= 0.0f))
-    {
-        return 0.0f;
-    }
-    return pow(x_4, y_1);
-}
-
-fn lab_f_0( x_5 : f32) -> f32
-{
-    if((x_5 > 0.0088564520701766014f))
-    {
-        return pow0_0(x_5, 0.3333333432674408f);
-    }
-    return (903.29632568359375f * x_5 + 16.0f) / 116.0f;
-}
-
-fn xyz_to_lab_d50_0( xyz_0 : vec3<f32>) -> vec3<f32>
-{
-    var x_6 : vec3<f32> = xyz_0 / vec3<f32>(0.96420001983642578f, 1.0f, 0.82489997148513794f);
-    var _S66 : f32 = lab_f_0(x_6.y);
-    return vec3<f32>(116.0f * _S66 - 16.0f, 500.0f * (lab_f_0(x_6.x) - _S66), -200.0f * (lab_f_0(x_6.z) - _S66));
-}
-
-fn on_axis_0( _S67 : f32) -> f32
-{
-    if((params_0.rgb_curve_0.compensate_0) == u32(0))
-    {
-        return _S67;
-    }
-    return xyz_to_lab_d50_0(vec3<f32>(0.0f, _S67 / params_0.rgb_curve_0.white_0, 0.0f)).x / 100.0f;
-}
-
-fn histogram_bin_0( _S68 : f32) -> u32
-{
-    return min(u32(clamp(on_axis_0(_S68) * 256.0f, 0.0f, 255.0f)), u32(255));
-}
-
-fn count_histograms_0( group_0 : vec3<u32>,  local_0 : vec3<u32>,  index_0 : u32)
-{
-    var h_1 : u32 = u32(0);
-    loop
-    {
-        if((h_1 < u32(4)))
-        {
-        }
-        else
-        {
-            break;
-        }
-        atomicStore(&(shared_counts_0[h_1 * u32(256) + index_0]), u32(0));
-        h_1 = h_1 + u32(1);
-    }
-    workgroupBarrier();
-    var _S69 : Gradient_0 = Gradient_x24init_0(0.0f, 0.0f, 0.0f, 0.0f);
-    var _S70 : u32 = params_0.rgb_curve_0.input_width_0;
-    var _S71 : u32 = params_0.rgb_curve_0.input_height_0;
-    var _S72 : vec2<u32> = group_0.xy * vec2<u32>(u32(64)) + local_0.xy;
-    var by_0 : u32 = u32(0);
-    loop
-    {
-        if((by_0 < u32(4)))
-        {
-        }
-        else
-        {
-            break;
-        }
-        var bx_0 : u32 = u32(0);
-        loop
-        {
-            if((bx_0 < u32(4)))
-            {
-            }
-            else
-            {
-                break;
-            }
-            var at_0 : vec2<u32> = _S72 + vec2<u32>(bx_0, by_0) * vec2<u32>(u32(16));
-            var _S73 : u32 = at_0.x;
-            var _S74 : bool;
-            if((_S73 < _S70))
-            {
-                _S74 = ((at_0.y) < _S71);
-            }
-            else
-            {
-                _S74 = false;
-            }
-            if(_S74)
-            {
-                var rgb_1 : vec3<f32> = input_0[at_0.y * _S70 + _S73].xyz;
-                var _S75 : vec3<f32> = rgb_curve_1(rgb_1, locate_pixel_0(rgb_1), false, _S69);
-                var _S76 : u32 = atomicAdd(&(shared_counts_0[histogram_bin_0(_S75.x)]), u32(1));
-                var _S77 : u32 = atomicAdd(&(shared_counts_0[u32(256) + histogram_bin_0(_S75.y)]), u32(1));
-                var _S78 : u32 = atomicAdd(&(shared_counts_0[u32(512) + histogram_bin_0(_S75.z)]), u32(1));
-                var _S79 : u32 = atomicAdd(&(shared_counts_0[u32(768) + histogram_bin_0(dot(params_0.rgb_curve_0.luminance_0.xyz, _S75))]), u32(1));
-            }
-            bx_0 = bx_0 + u32(1);
-        }
-        by_0 = by_0 + u32(1);
-    }
-    workgroupBarrier();
-    h_1 = u32(0);
-    loop
-    {
-        if((h_1 < u32(4)))
-        {
-        }
-        else
-        {
-            break;
-        }
-        var bin_0 : u32 = h_1 * u32(256) + index_0;
-        var count_1 : u32 = atomicLoad(&(shared_counts_0[bin_0]));
-        if(count_1 != u32(0))
-        {
-            var _S80 : u32 = atomicAdd(&(counts_0[bin_0]), count_1);
-        }
-        h_1 = h_1 + u32(1);
-    }
-    return;
-}
-
-fn count_histograms_1( group_1 : vec3<u32>,  local_1 : vec3<u32>,  index_1 : u32)
-{
-    var h_2 : u32 = u32(0);
-    loop
-    {
-        if((h_2 < u32(4)))
-        {
-        }
-        else
-        {
-            break;
-        }
-        atomicStore(&(shared_counts_0[h_2 * u32(256) + index_1]), u32(0));
-        h_2 = h_2 + u32(1);
-    }
-    workgroupBarrier();
-    var _S81 : u32 = params_0.rgb_curve_0.input_width_0;
-    var _S82 : u32 = params_0.rgb_curve_0.input_height_0;
-    var _S83 : vec2<u32> = group_1.xy * vec2<u32>(u32(64)) + local_1.xy;
-    var by_1 : u32 = u32(0);
-    loop
-    {
-        if((by_1 < u32(4)))
-        {
-        }
-        else
-        {
-            break;
-        }
-        var bx_1 : u32 = u32(0);
-        loop
-        {
-            if((bx_1 < u32(4)))
-            {
-            }
-            else
-            {
-                break;
-            }
-            var at_1 : vec2<u32> = _S83 + vec2<u32>(bx_1, by_1) * vec2<u32>(u32(16));
-            var _S84 : u32 = at_1.x;
-            var _S85 : bool;
-            if((_S84 < _S81))
-            {
-                _S85 = ((at_1.y) < _S82);
-            }
-            else
-            {
-                _S85 = false;
-            }
-            if(_S85)
-            {
-                var rgb_2 : vec3<f32> = input_0[at_1.y * _S81 + _S84].xyz;
-                var _S86 : u32 = atomicAdd(&(shared_counts_0[histogram_bin_0(rgb_2.x)]), u32(1));
-                var _S87 : u32 = atomicAdd(&(shared_counts_0[u32(256) + histogram_bin_0(rgb_2.y)]), u32(1));
-                var _S88 : u32 = atomicAdd(&(shared_counts_0[u32(512) + histogram_bin_0(rgb_2.z)]), u32(1));
-                var _S89 : u32 = atomicAdd(&(shared_counts_0[u32(768) + histogram_bin_0(dot(params_0.rgb_curve_0.luminance_0.xyz, rgb_2))]), u32(1));
-            }
-            bx_1 = bx_1 + u32(1);
-        }
-        by_1 = by_1 + u32(1);
-    }
-    workgroupBarrier();
-    h_2 = u32(0);
-    loop
-    {
-        if((h_2 < u32(4)))
-        {
-        }
-        else
-        {
-            break;
-        }
-        var bin_1 : u32 = h_2 * u32(256) + index_1;
-        var count_2 : u32 = atomicLoad(&(shared_counts_0[bin_1]));
-        if(count_2 != u32(0))
-        {
-            var _S90 : u32 = atomicAdd(&(counts_0[bin_1]), count_2);
-        }
-        h_2 = h_2 + u32(1);
-    }
-    return;
-}
-
-fn _d_exp2_1( dpx_4 : DiffPair_float_0) -> DiffPair_float_0
-{
-    var _S91 : f32 = exp2(dpx_4.primal_0);
-    var _S92 : DiffPair_float_0 = DiffPair_float_0( _S91, _S91 * 0.69314718246459961f * dpx_4.differential_0 );
-    return _S92;
-}
-
-fn _d_clamp_1( dpx_5 : DiffPair_float_0,  dpMin_1 : DiffPair_float_0,  dpMax_1 : DiffPair_float_0) -> DiffPair_float_0
-{
-    var _S93 : f32 = clamp(dpx_5.primal_0, dpMin_1.primal_0, dpMax_1.primal_0);
-    var _S94 : bool;
-    if(((dpx_5.primal_0) >= (dpMin_1.primal_0)))
-    {
-        _S94 = ((dpx_5.primal_0) <= (dpMax_1.primal_0));
-    }
-    else
-    {
-        _S94 = false;
-    }
-    var _S95 : f32;
-    if(_S94)
-    {
-        _S95 = dpx_5.differential_0;
-    }
-    else
-    {
-        if(((dpx_5.primal_0) < (dpMin_1.primal_0)))
-        {
-            _S95 = dpMin_1.differential_0;
-        }
-        else
-        {
-            _S95 = dpMax_1.differential_0;
-        }
-    }
-    var _S96 : DiffPair_float_0 = DiffPair_float_0( _S93, _S95 );
-    return _S96;
-}
-
-fn _d_log2_1( dpx_6 : DiffPair_float_0) -> DiffPair_float_0
-{
-    var _S97 : DiffPair_float_0 = DiffPair_float_0( log2(dpx_6.primal_0), 1.0f / (dpx_6.primal_0 * 0.69314718246459961f) * dpx_6.differential_0 );
-    return _S97;
-}
-
-fn _d_max_1( dpx_7 : DiffPair_float_0,  dpy_1 : DiffPair_float_0) -> DiffPair_float_0
-{
-    var _S98 : f32 = max(dpx_7.primal_0, dpy_1.primal_0);
-    var _S99 : f32;
-    if(((dpx_7.primal_0) > (dpy_1.primal_0)))
-    {
-        _S99 = dpx_7.differential_0;
-    }
-    else
-    {
-        if(((dpx_7.primal_0) < (dpy_1.primal_0)))
-        {
-            _S99 = dpy_1.differential_0;
-        }
-        else
-        {
-            _S99 = 0.5f * (dpx_7.differential_0 + dpy_1.differential_0);
-        }
-    }
-    var _S100 : DiffPair_float_0 = DiffPair_float_0( _S98, _S99 );
-    return _S100;
-}
-
-fn Gradient_x24_syn_dadd_0( SLANG_anonymous_0_0 : Gradient_0,  SLANG_anonymous_1_0 : Gradient_0) -> Gradient_0
-{
-    var result_0 : Gradient_0;
-    result_0.s0_0 = SLANG_anonymous_0_0.s0_0 + SLANG_anonymous_1_0.s0_0;
-    result_0.s1_0 = SLANG_anonymous_0_0.s1_0 + SLANG_anonymous_1_0.s1_0;
-    result_0.s2_0 = SLANG_anonymous_0_0.s2_0 + SLANG_anonymous_1_0.s2_0;
-    result_0.s3_0 = SLANG_anonymous_0_0.s3_0 + SLANG_anonymous_1_0.s3_0;
-    return result_0;
-}
-
-fn Gradient_x24_syn_dzero_0() -> Gradient_0
-{
-    var result_1 : Gradient_0;
-    result_1.s0_0 = 0.0f;
-    result_1.s1_0 = 0.0f;
-    result_1.s2_0 = 0.0f;
-    result_1.s3_0 = 0.0f;
-    return result_1;
+    return (rgb_0.x + rgb_0.y + rgb_0.z) / 3.0f;
 }
 
 struct Tuple_4
@@ -921,108 +457,108 @@ struct RgbCurveParams_0
      gradient_kind_0 : vec4<u32>,
      input_width_0 : u32,
      input_height_0 : u32,
-     compensate_0 : u32,
      white_0 : f32,
+     pad2_0 : u32,
 };
 
-fn s_apply_slotted_0( _S101 : f32,  curve_1 : u32,  node_0 : u32,  kind_0 : u32,  p_0 : RgbCurveParams_0,  slots_0 : bool,  _S102 : Gradient_0) -> Tuple_4
+fn s_apply_slotted_0( _S41 : f32,  curve_0 : u32,  node_0 : u32,  kind_0 : u32,  p_0 : RgbCurveParams_0,  slots_0 : bool,  _S42 : Gradient_0) -> Tuple_4
 {
-    var _S103 : f32;
+    var _S43 : f32;
     if(!!slots_0)
     {
-        var _S104 : bool;
-        if((p_0.gradient_curve_0.x) == curve_1)
+        var _S44 : bool;
+        if((p_0.gradient_curve_0.x) == curve_0)
         {
-            _S104 = (p_0.gradient_node_0.x) == node_0;
+            _S44 = (p_0.gradient_node_0.x) == node_0;
         }
         else
         {
-            _S104 = false;
+            _S44 = false;
         }
-        if(_S104)
+        if(_S44)
         {
-            _S104 = (p_0.gradient_kind_0.x) == kind_0;
-        }
-        else
-        {
-            _S104 = false;
-        }
-        if(_S104)
-        {
-            _S103 = _S102.s0_0;
+            _S44 = (p_0.gradient_kind_0.x) == kind_0;
         }
         else
         {
-            _S103 = _S101;
+            _S44 = false;
         }
-        if((p_0.gradient_curve_0.y) == curve_1)
+        if(_S44)
         {
-            _S104 = (p_0.gradient_node_0.y) == node_0;
-        }
-        else
-        {
-            _S104 = false;
-        }
-        if(_S104)
-        {
-            _S104 = (p_0.gradient_kind_0.y) == kind_0;
+            _S43 = _S42.s0_0;
         }
         else
         {
-            _S104 = false;
+            _S43 = _S41;
         }
-        if(_S104)
+        if((p_0.gradient_curve_0.y) == curve_0)
         {
-            _S103 = _S102.s1_0;
-        }
-        if((p_0.gradient_curve_0.z) == curve_1)
-        {
-            _S104 = (p_0.gradient_node_0.z) == node_0;
+            _S44 = (p_0.gradient_node_0.y) == node_0;
         }
         else
         {
-            _S104 = false;
+            _S44 = false;
         }
-        if(_S104)
+        if(_S44)
         {
-            _S104 = (p_0.gradient_kind_0.z) == kind_0;
-        }
-        else
-        {
-            _S104 = false;
-        }
-        if(_S104)
-        {
-            _S103 = _S102.s2_0;
-        }
-        if((p_0.gradient_curve_0.w) == curve_1)
-        {
-            _S104 = (p_0.gradient_node_0.w) == node_0;
+            _S44 = (p_0.gradient_kind_0.y) == kind_0;
         }
         else
         {
-            _S104 = false;
+            _S44 = false;
         }
-        if(_S104)
+        if(_S44)
         {
-            _S104 = (p_0.gradient_kind_0.w) == kind_0;
+            _S43 = _S42.s1_0;
+        }
+        if((p_0.gradient_curve_0.z) == curve_0)
+        {
+            _S44 = (p_0.gradient_node_0.z) == node_0;
         }
         else
         {
-            _S104 = false;
+            _S44 = false;
         }
-        if(_S104)
+        if(_S44)
         {
-            _S103 = _S102.s3_0;
+            _S44 = (p_0.gradient_kind_0.z) == kind_0;
+        }
+        else
+        {
+            _S44 = false;
+        }
+        if(_S44)
+        {
+            _S43 = _S42.s2_0;
+        }
+        if((p_0.gradient_curve_0.w) == curve_0)
+        {
+            _S44 = (p_0.gradient_node_0.w) == node_0;
+        }
+        else
+        {
+            _S44 = false;
+        }
+        if(_S44)
+        {
+            _S44 = (p_0.gradient_kind_0.w) == kind_0;
+        }
+        else
+        {
+            _S44 = false;
+        }
+        if(_S44)
+        {
+            _S43 = _S42.s3_0;
         }
     }
     else
     {
-        _S103 = _S101;
+        _S43 = _S41;
     }
-    var _S105 : Tuple_4;
-    _S105.value0_4 = _S103;
-    return _S105;
+    var _S45 : Tuple_4;
+    _S45.value0_4 = _S43;
+    return _S45;
 }
 
 struct s_paramCtx_s_bwdCallableCtx_slotted_0
@@ -1039,157 +575,157 @@ struct s_bwdCallableCtx_slotted_0
      value0_6 : s_paramCtx_s_bwdCallableCtx_slotted_0,
 };
 
-fn s_bwdProp_slotted_0( _S106 : s_bwdCallableCtx_slotted_0,  _S107 : ptr<function, f32>,  _S108 : ptr<function, Gradient_0>,  _S109 : f32)
+fn s_bwdProp_slotted_0( _S46 : s_bwdCallableCtx_slotted_0,  _S47 : ptr<function, f32>,  _S48 : ptr<function, Gradient_0>,  _S49 : f32)
 {
-    var _S110 : bool = !_S106.value0_6.value4_0;
-    var _S111 : bool = !_S110;
-    var _S112 : bool;
-    var _S113 : bool;
-    var _S114 : bool;
-    var _S115 : bool;
-    if(_S111)
+    var _S50 : bool = !_S46.value0_6.value4_0;
+    var _S51 : bool = !_S50;
+    var _S52 : bool;
+    var _S53 : bool;
+    var _S54 : bool;
+    var _S55 : bool;
+    if(_S51)
     {
-        if((_S106.value0_6.value3_0.gradient_curve_0.x) == (_S106.value0_6.value0_5))
+        if((_S46.value0_6.value3_0.gradient_curve_0.x) == (_S46.value0_6.value0_5))
         {
-            _S112 = (_S106.value0_6.value3_0.gradient_node_0.x) == (_S106.value0_6.value1_0);
+            _S52 = (_S46.value0_6.value3_0.gradient_node_0.x) == (_S46.value0_6.value1_0);
         }
         else
         {
-            _S112 = false;
+            _S52 = false;
         }
-        if(_S112)
+        if(_S52)
         {
-            _S112 = (_S106.value0_6.value3_0.gradient_kind_0.x) == (_S106.value0_6.value2_0);
+            _S52 = (_S46.value0_6.value3_0.gradient_kind_0.x) == (_S46.value0_6.value2_0);
         }
         else
         {
-            _S112 = false;
+            _S52 = false;
         }
-        if((_S106.value0_6.value3_0.gradient_curve_0.y) == (_S106.value0_6.value0_5))
+        if((_S46.value0_6.value3_0.gradient_curve_0.y) == (_S46.value0_6.value0_5))
         {
-            _S113 = (_S106.value0_6.value3_0.gradient_node_0.y) == (_S106.value0_6.value1_0);
+            _S53 = (_S46.value0_6.value3_0.gradient_node_0.y) == (_S46.value0_6.value1_0);
         }
         else
         {
-            _S113 = false;
+            _S53 = false;
         }
-        if(_S113)
+        if(_S53)
         {
-            _S113 = (_S106.value0_6.value3_0.gradient_kind_0.y) == (_S106.value0_6.value2_0);
+            _S53 = (_S46.value0_6.value3_0.gradient_kind_0.y) == (_S46.value0_6.value2_0);
         }
         else
         {
-            _S113 = false;
+            _S53 = false;
         }
-        if((_S106.value0_6.value3_0.gradient_curve_0.z) == (_S106.value0_6.value0_5))
+        if((_S46.value0_6.value3_0.gradient_curve_0.z) == (_S46.value0_6.value0_5))
         {
-            _S114 = (_S106.value0_6.value3_0.gradient_node_0.z) == (_S106.value0_6.value1_0);
+            _S54 = (_S46.value0_6.value3_0.gradient_node_0.z) == (_S46.value0_6.value1_0);
         }
         else
         {
-            _S114 = false;
+            _S54 = false;
         }
-        if(_S114)
+        if(_S54)
         {
-            _S114 = (_S106.value0_6.value3_0.gradient_kind_0.z) == (_S106.value0_6.value2_0);
+            _S54 = (_S46.value0_6.value3_0.gradient_kind_0.z) == (_S46.value0_6.value2_0);
         }
         else
         {
-            _S114 = false;
+            _S54 = false;
         }
-        if((_S106.value0_6.value3_0.gradient_curve_0.w) == (_S106.value0_6.value0_5))
+        if((_S46.value0_6.value3_0.gradient_curve_0.w) == (_S46.value0_6.value0_5))
         {
-            _S115 = (_S106.value0_6.value3_0.gradient_node_0.w) == (_S106.value0_6.value1_0);
+            _S55 = (_S46.value0_6.value3_0.gradient_node_0.w) == (_S46.value0_6.value1_0);
         }
         else
         {
-            _S115 = false;
+            _S55 = false;
         }
-        if(_S115)
+        if(_S55)
         {
-            _S115 = (_S106.value0_6.value3_0.gradient_kind_0.w) == (_S106.value0_6.value2_0);
+            _S55 = (_S46.value0_6.value3_0.gradient_kind_0.w) == (_S46.value0_6.value2_0);
         }
         else
         {
-            _S115 = false;
+            _S55 = false;
         }
-        var _S116 : bool = _S112;
-        var _S117 : bool = _S113;
-        _S112 = _S115;
-        _S113 = _S114;
-        _S114 = _S117;
-        _S115 = _S116;
+        var _S56 : bool = _S52;
+        var _S57 : bool = _S53;
+        _S52 = _S55;
+        _S53 = _S54;
+        _S54 = _S57;
+        _S55 = _S56;
     }
     else
     {
-        _S112 = false;
-        _S113 = false;
-        _S114 = false;
-        _S115 = false;
+        _S52 = false;
+        _S53 = false;
+        _S54 = false;
+        _S55 = false;
     }
-    var _S118 : Gradient_0 = Gradient_x24_syn_dzero_0();
-    var _S119 : f32;
-    var _S120 : f32;
-    var _S121 : Gradient_0;
-    if(_S111)
+    var _S58 : Gradient_0 = Gradient_x24_syn_dzero_0();
+    var _S59 : f32;
+    var _S60 : f32;
+    var _S61 : Gradient_0;
+    if(_S51)
     {
-        if(_S112)
+        if(_S52)
         {
-            var _S122 : Gradient_0 = _S118;
-            _S122.s3_0 = _S109;
-            var _S123 : Gradient_0 = Gradient_x24_syn_dadd_0(_S118, _S122);
-            _S119 = 0.0f;
-            _S121 = _S123;
+            var _S62 : Gradient_0 = _S58;
+            _S62.s3_0 = _S49;
+            var _S63 : Gradient_0 = Gradient_x24_syn_dadd_0(_S58, _S62);
+            _S59 = 0.0f;
+            _S61 = _S63;
         }
         else
         {
-            _S119 = _S109;
-            _S121 = _S118;
+            _S59 = _S49;
+            _S61 = _S58;
         }
-        if(_S113)
+        if(_S53)
         {
-            var _S124 : Gradient_0 = _S118;
-            _S124.s2_0 = _S119;
-            var _S125 : Gradient_0 = Gradient_x24_syn_dadd_0(_S121, _S124);
-            _S119 = 0.0f;
-            _S121 = _S125;
+            var _S64 : Gradient_0 = _S58;
+            _S64.s2_0 = _S59;
+            var _S65 : Gradient_0 = Gradient_x24_syn_dadd_0(_S61, _S64);
+            _S59 = 0.0f;
+            _S61 = _S65;
         }
-        if(_S114)
+        if(_S54)
         {
-            var _S126 : Gradient_0 = _S118;
-            _S126.s1_0 = _S119;
-            var _S127 : Gradient_0 = Gradient_x24_syn_dadd_0(_S121, _S126);
-            _S119 = 0.0f;
-            _S121 = _S127;
+            var _S66 : Gradient_0 = _S58;
+            _S66.s1_0 = _S59;
+            var _S67 : Gradient_0 = Gradient_x24_syn_dadd_0(_S61, _S66);
+            _S59 = 0.0f;
+            _S61 = _S67;
         }
-        if(_S115)
+        if(_S55)
         {
-            var _S128 : Gradient_0 = _S118;
-            _S128.s0_0 = _S119;
-            var _S129 : Gradient_0 = Gradient_x24_syn_dadd_0(_S121, _S128);
-            _S119 = 0.0f;
-            _S121 = _S129;
+            var _S68 : Gradient_0 = _S58;
+            _S68.s0_0 = _S59;
+            var _S69 : Gradient_0 = Gradient_x24_syn_dadd_0(_S61, _S68);
+            _S59 = 0.0f;
+            _S61 = _S69;
         }
-        var _S130 : f32 = _S119;
-        _S119 = 0.0f;
-        _S120 = _S130;
+        var _S70 : f32 = _S59;
+        _S59 = 0.0f;
+        _S60 = _S70;
     }
     else
     {
-        _S119 = _S109;
-        _S120 = 0.0f;
-        _S121 = _S118;
+        _S59 = _S49;
+        _S60 = 0.0f;
+        _S61 = _S58;
     }
-    if(_S110)
+    if(_S50)
     {
-        _S119 = _S119 + _S120;
+        _S59 = _S59 + _S60;
     }
     else
     {
-        _S119 = _S120;
+        _S59 = _S60;
     }
-    (*_S107) = _S119;
-    (*_S108) = _S121;
+    (*_S47) = _S59;
+    (*_S48) = _S61;
     return;
 }
 
@@ -1206,54 +742,63 @@ struct s_bwdCallableCtx_knot_0
      value0_8 : s_paramCtx_s_bwdCallableCtx_knot_0,
 };
 
-fn s_bwdProp_knot_0( _S131 : s_bwdCallableCtx_knot_0,  _S132 : ptr<function, Gradient_0>,  _S133 : vec3<f32>)
+fn s_bwdProp_knot_0( _S71 : s_bwdCallableCtx_knot_0,  _S72 : ptr<function, Gradient_0>,  _S73 : vec3<f32>)
 {
-    var _S134 : s_paramCtx_s_bwdCallableCtx_slotted_0;
-    _S134.value0_5 = _S131.value0_8.value0_7;
-    _S134.value1_0 = _S131.value0_8.value1_1;
-    _S134.value2_0 = u32(0);
-    _S134.value3_0 = _S131.value0_8.value2_1;
-    _S134.value4_0 = _S131.value0_8.value3_1;
-    var _S135 : s_bwdCallableCtx_slotted_0 = s_bwdCallableCtx_slotted_0( _S134 );
-    var _S136 : s_paramCtx_s_bwdCallableCtx_slotted_0;
-    _S136.value0_5 = _S131.value0_8.value0_7;
-    _S136.value1_0 = _S131.value0_8.value1_1;
-    _S136.value2_0 = u32(1);
-    _S136.value3_0 = _S131.value0_8.value2_1;
-    _S136.value4_0 = _S131.value0_8.value3_1;
-    var _S137 : s_bwdCallableCtx_slotted_0 = s_bwdCallableCtx_slotted_0( _S136 );
-    var _S138 : s_paramCtx_s_bwdCallableCtx_slotted_0;
-    _S138.value0_5 = _S131.value0_8.value0_7;
-    _S138.value1_0 = _S131.value0_8.value1_1;
-    _S138.value2_0 = u32(2);
-    _S138.value3_0 = _S131.value0_8.value2_1;
-    _S138.value4_0 = _S131.value0_8.value3_1;
-    var _S139 : s_bwdCallableCtx_slotted_0 = s_bwdCallableCtx_slotted_0( _S138 );
-    var _S140 : Gradient_0 = Gradient_x24_syn_dzero_0();
-    var _S141 : f32 = 0.0f;
-    var _S142 : Gradient_0;
-    _S142.s0_0 = 0.0f;
-    _S142.s1_0 = 0.0f;
-    _S142.s2_0 = 0.0f;
-    _S142.s3_0 = 0.0f;
-    s_bwdProp_slotted_0(_S139, &(_S141), &(_S142), _S133[i32(2)]);
-    var _S143 : f32 = 0.0f;
-    var _S144 : Gradient_0;
-    _S144.s0_0 = 0.0f;
-    _S144.s1_0 = 0.0f;
-    _S144.s2_0 = 0.0f;
-    _S144.s3_0 = 0.0f;
-    s_bwdProp_slotted_0(_S137, &(_S143), &(_S144), _S133[i32(1)]);
-    var _S145 : f32 = 0.0f;
-    var _S146 : Gradient_0;
-    _S146.s0_0 = 0.0f;
-    _S146.s1_0 = 0.0f;
-    _S146.s2_0 = 0.0f;
-    _S146.s3_0 = 0.0f;
-    s_bwdProp_slotted_0(_S135, &(_S145), &(_S146), _S133[i32(0)]);
-    (*_S132) = Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(_S142, _S144), _S146), _S140);
+    var _S74 : s_paramCtx_s_bwdCallableCtx_slotted_0;
+    _S74.value0_5 = _S71.value0_8.value0_7;
+    _S74.value1_0 = _S71.value0_8.value1_1;
+    _S74.value2_0 = u32(0);
+    _S74.value3_0 = _S71.value0_8.value2_1;
+    _S74.value4_0 = _S71.value0_8.value3_1;
+    var _S75 : s_bwdCallableCtx_slotted_0 = s_bwdCallableCtx_slotted_0( _S74 );
+    var _S76 : s_paramCtx_s_bwdCallableCtx_slotted_0;
+    _S76.value0_5 = _S71.value0_8.value0_7;
+    _S76.value1_0 = _S71.value0_8.value1_1;
+    _S76.value2_0 = u32(1);
+    _S76.value3_0 = _S71.value0_8.value2_1;
+    _S76.value4_0 = _S71.value0_8.value3_1;
+    var _S77 : s_bwdCallableCtx_slotted_0 = s_bwdCallableCtx_slotted_0( _S76 );
+    var _S78 : s_paramCtx_s_bwdCallableCtx_slotted_0;
+    _S78.value0_5 = _S71.value0_8.value0_7;
+    _S78.value1_0 = _S71.value0_8.value1_1;
+    _S78.value2_0 = u32(2);
+    _S78.value3_0 = _S71.value0_8.value2_1;
+    _S78.value4_0 = _S71.value0_8.value3_1;
+    var _S79 : s_bwdCallableCtx_slotted_0 = s_bwdCallableCtx_slotted_0( _S78 );
+    var _S80 : Gradient_0 = Gradient_x24_syn_dzero_0();
+    var _S81 : f32 = 0.0f;
+    var _S82 : Gradient_0;
+    _S82.s0_0 = 0.0f;
+    _S82.s1_0 = 0.0f;
+    _S82.s2_0 = 0.0f;
+    _S82.s3_0 = 0.0f;
+    s_bwdProp_slotted_0(_S79, &(_S81), &(_S82), _S73[i32(2)]);
+    var _S83 : f32 = 0.0f;
+    var _S84 : Gradient_0;
+    _S84.s0_0 = 0.0f;
+    _S84.s1_0 = 0.0f;
+    _S84.s2_0 = 0.0f;
+    _S84.s3_0 = 0.0f;
+    s_bwdProp_slotted_0(_S77, &(_S83), &(_S84), _S73[i32(1)]);
+    var _S85 : f32 = 0.0f;
+    var _S86 : Gradient_0;
+    _S86.s0_0 = 0.0f;
+    _S86.s1_0 = 0.0f;
+    _S86.s2_0 = 0.0f;
+    _S86.s3_0 = 0.0f;
+    s_bwdProp_slotted_0(_S75, &(_S85), &(_S86), _S73[i32(0)]);
+    (*_S72) = Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(_S82, _S84), _S86), _S80);
     return;
 }
+
+struct Point_0
+{
+     curve_1 : u32,
+     segment_0 : u32,
+     below_0 : u32,
+     above_0 : u32,
+     v_0 : f32,
+};
 
 struct s_paramCtx_s_bwdCallableCtx_curve_at_0
 {
@@ -1276,339 +821,347 @@ struct s_bwdCallableCtx_curve_at_0
      value1_3 : s_minCtx_s_bwdCallableCtx_curve_at_0,
 };
 
-fn s_bwdProp_curve_at_0( _S147 : s_bwdCallableCtx_curve_at_0,  _S148 : ptr<function, Gradient_0>,  _S149 : f32)
+fn s_bwdProp_curve_at_0( _S87 : s_bwdCallableCtx_curve_at_0,  _S88 : ptr<function, Gradient_0>,  _S89 : f32)
 {
-    var _S150 : vec4<f32> = vec4<f32>(0.0f);
-    var _S151 : vec4<u32> = vec4<u32>(u32(0));
-    var _S152 : RgbCurveParams_0 = RgbCurveParams_0( _S150, _S151, _S150, _S150, u32(0), u32(0), u32(0), u32(0), _S151, _S151, _S151, u32(0), u32(0), u32(0), 0.0f );
-    var _S153 : s_paramCtx_s_bwdCallableCtx_knot_0 = s_paramCtx_s_bwdCallableCtx_knot_0( u32(0), u32(0), _S152, false );
-    var _S154 : s_paramCtx_s_bwdCallableCtx_slotted_0 = s_paramCtx_s_bwdCallableCtx_slotted_0( u32(0), u32(0), u32(0), _S152, false );
-    var _S155 : bool = (_S147.value0_11.value0_9.above_0) != u32(0);
-    var _S156 : f32;
-    var _S157 : f32;
-    var _S158 : f32;
-    var _S159 : f32;
-    var _S160 : f32;
-    var _S161 : s_bwdCallableCtx_exp2_0;
-    var _S162 : s_bwdCallableCtx_clamp_0;
-    var _S163 : s_bwdCallableCtx_max_0;
-    var _S164 : s_bwdCallableCtx_max_0;
-    var _S165 : s_bwdCallableCtx_max_0;
-    var _S166 : s_bwdCallableCtx_log2_0;
-    var _S167 : s_bwdCallableCtx_log2_0;
-    var _S168 : s_bwdCallableCtx_slotted_0;
-    var _S169 : s_bwdCallableCtx_slotted_0;
-    var _S170 : s_bwdCallableCtx_knot_0;
-    if(_S155)
+    var _S90 : vec4<f32> = vec4<f32>(0.0f);
+    var _S91 : vec4<u32> = vec4<u32>(u32(0));
+    var _S92 : RgbCurveParams_0 = RgbCurveParams_0( _S90, _S91, _S90, _S90, u32(0), u32(0), u32(0), u32(0), _S91, _S91, _S91, u32(0), u32(0), 0.0f, u32(0) );
+    var _S93 : s_paramCtx_s_bwdCallableCtx_knot_0 = s_paramCtx_s_bwdCallableCtx_knot_0( u32(0), u32(0), _S92, false );
+    var _S94 : s_paramCtx_s_bwdCallableCtx_slotted_0 = s_paramCtx_s_bwdCallableCtx_slotted_0( u32(0), u32(0), u32(0), _S92, false );
+    var _S95 : bool = (_S87.value0_11.value0_9.above_0) != u32(0);
+    var _S96 : f32;
+    var _S97 : f32;
+    var _S98 : f32;
+    var _S99 : f32;
+    var _S100 : f32;
+    var _S101 : s_bwdCallableCtx_exp2_0;
+    var _S102 : s_bwdCallableCtx_clamp_0;
+    var _S103 : s_bwdCallableCtx_max_0;
+    var _S104 : s_bwdCallableCtx_max_0;
+    var _S105 : s_bwdCallableCtx_max_0;
+    var _S106 : s_bwdCallableCtx_log2_0;
+    var _S107 : s_bwdCallableCtx_log2_0;
+    var _S108 : s_bwdCallableCtx_slotted_0;
+    var _S109 : s_bwdCallableCtx_slotted_0;
+    var _S110 : s_bwdCallableCtx_knot_0;
+    if(_S95)
     {
-        var _S171 : u32 = _S147.value0_11.value1_2.count_0[_S147.value0_11.value0_9.curve_0] - u32(1);
-        var _S172 : s_paramCtx_s_bwdCallableCtx_knot_0;
-        _S172.value0_7 = _S147.value0_11.value0_9.curve_0;
-        _S172.value1_1 = _S171;
-        _S172.value2_1 = _S147.value0_11.value1_2;
-        _S172.value3_1 = _S147.value0_11.value2_2;
-        var x_last_1 : f32 = _S147.value1_3.value0_10.x;
-        var _S173 : Tuple_4 = s_apply_slotted_0(_S147.value0_11.value1_2.end_value_0[_S147.value0_11.value0_9.curve_0], _S147.value0_11.value0_9.curve_0, u32(0), u32(3), _S147.value0_11.value1_2, _S147.value0_11.value2_2, _S147.value0_11.value3_2);
-        var _S174 : s_paramCtx_s_bwdCallableCtx_slotted_0;
-        _S174.value0_5 = _S147.value0_11.value0_9.curve_0;
-        _S174.value1_0 = u32(0);
-        _S174.value2_0 = u32(3);
-        _S174.value3_0 = _S147.value0_11.value1_2;
-        _S174.value4_0 = _S147.value0_11.value2_2;
-        var _S175 : Tuple_4 = s_apply_slotted_0(_S147.value0_11.value1_2.end_power_0[_S147.value0_11.value0_9.curve_0], _S147.value0_11.value0_9.curve_0, u32(0), u32(4), _S147.value0_11.value1_2, _S147.value0_11.value2_2, _S147.value0_11.value3_2);
-        var _S176 : s_paramCtx_s_bwdCallableCtx_slotted_0;
-        _S176.value0_5 = _S147.value0_11.value0_9.curve_0;
-        _S176.value1_0 = u32(0);
-        _S176.value2_0 = u32(4);
-        _S176.value3_0 = _S147.value0_11.value1_2;
-        _S176.value4_0 = _S147.value0_11.value2_2;
-        var _S177 : Tuple_3 = s_apply_max_0(_S147.value0_11.value0_9.v_0, x_last_1);
-        var _S178 : s_bwdCallableCtx_max_0;
-        _S178._S22 = _S147.value0_11.value0_9.v_0;
-        _S178._S23 = x_last_1;
-        var _S179 : Tuple_2 = s_apply_log2_0(_S177.value0_3);
-        var _S180 : s_bwdCallableCtx_log2_0;
-        _S180._S18 = _S177.value0_3;
-        var _S181 : Tuple_2 = s_apply_log2_0(x_last_1);
-        var _S182 : s_bwdCallableCtx_log2_0;
-        _S182._S18 = x_last_1;
-        var _S183 : f32 = _S179.value0_2 - _S181.value0_2;
-        var _S184 : Tuple_3 = s_apply_max_0(_S183, 0.0f);
-        var _S185 : s_bwdCallableCtx_max_0;
-        _S185._S22 = _S183;
-        _S185._S23 = 0.0f;
-        var _S186 : Tuple_3 = s_apply_max_0(_S184.value0_3, 9.99999968265522539e-21f);
-        var _S187 : s_bwdCallableCtx_max_0;
-        _S187._S22 = _S184.value0_3;
-        _S187._S23 = 9.99999968265522539e-21f;
-        var limit_1 : f32 = 64.0f / _S186.value0_3;
-        var _S188 : f32 = _S186.value0_3 * _S186.value0_3;
-        var _S189 : f32 = - limit_1;
-        var _S190 : Tuple_1 = s_apply_clamp_0(_S175.value0_4, _S189, limit_1);
-        var _S191 : s_bwdCallableCtx_clamp_0;
-        _S191._S6 = _S175.value0_4;
-        _S191._S7 = _S189;
-        _S191._S8 = limit_1;
-        var _S192 : f32 = _S190.value0_1 * _S184.value0_3;
-        var _S193 : Tuple_0 = s_apply_exp2_0(_S192);
-        var _S194 : s_bwdCallableCtx_exp2_0;
-        _S194._S2 = _S192;
-        _S156 = _S173.value0_4;
-        _S157 = _S193.value0_0;
-        _S161 = _S194;
-        _S158 = _S190.value0_1;
-        _S159 = _S184.value0_3;
-        _S162 = _S191;
-        _S160 = _S188;
-        _S163 = _S187;
-        _S164 = _S185;
-        _S166 = _S182;
-        _S167 = _S180;
-        _S165 = _S178;
-        _S168.value0_6 = _S176;
-        _S169.value0_6 = _S174;
-        _S170.value0_8 = _S172;
+        var _S111 : u32 = _S87.value0_11.value1_2.count_0[_S87.value0_11.value0_9.curve_1] - u32(1);
+        var _S112 : s_paramCtx_s_bwdCallableCtx_knot_0;
+        _S112.value0_7 = _S87.value0_11.value0_9.curve_1;
+        _S112.value1_1 = _S111;
+        _S112.value2_1 = _S87.value0_11.value1_2;
+        _S112.value3_1 = _S87.value0_11.value2_2;
+        var x_last_0 : f32 = _S87.value1_3.value0_10.x;
+        var _S113 : Tuple_4 = s_apply_slotted_0(_S87.value0_11.value1_2.end_value_0[_S87.value0_11.value0_9.curve_1], _S87.value0_11.value0_9.curve_1, u32(0), u32(3), _S87.value0_11.value1_2, _S87.value0_11.value2_2, _S87.value0_11.value3_2);
+        var _S114 : s_paramCtx_s_bwdCallableCtx_slotted_0;
+        _S114.value0_5 = _S87.value0_11.value0_9.curve_1;
+        _S114.value1_0 = u32(0);
+        _S114.value2_0 = u32(3);
+        _S114.value3_0 = _S87.value0_11.value1_2;
+        _S114.value4_0 = _S87.value0_11.value2_2;
+        var _S115 : Tuple_4 = s_apply_slotted_0(_S87.value0_11.value1_2.end_power_0[_S87.value0_11.value0_9.curve_1], _S87.value0_11.value0_9.curve_1, u32(0), u32(4), _S87.value0_11.value1_2, _S87.value0_11.value2_2, _S87.value0_11.value3_2);
+        var _S116 : s_paramCtx_s_bwdCallableCtx_slotted_0;
+        _S116.value0_5 = _S87.value0_11.value0_9.curve_1;
+        _S116.value1_0 = u32(0);
+        _S116.value2_0 = u32(4);
+        _S116.value3_0 = _S87.value0_11.value1_2;
+        _S116.value4_0 = _S87.value0_11.value2_2;
+        var _S117 : Tuple_3 = s_apply_max_0(_S87.value0_11.value0_9.v_0, x_last_0);
+        var _S118 : s_bwdCallableCtx_max_0;
+        _S118._S22 = _S87.value0_11.value0_9.v_0;
+        _S118._S23 = x_last_0;
+        var _S119 : Tuple_2 = s_apply_log2_0(_S117.value0_3);
+        var _S120 : s_bwdCallableCtx_log2_0;
+        _S120._S18 = _S117.value0_3;
+        var _S121 : Tuple_2 = s_apply_log2_0(x_last_0);
+        var _S122 : s_bwdCallableCtx_log2_0;
+        _S122._S18 = x_last_0;
+        var _S123 : f32 = _S119.value0_2 - _S121.value0_2;
+        var _S124 : Tuple_3 = s_apply_max_0(_S123, 0.0f);
+        var _S125 : s_bwdCallableCtx_max_0;
+        _S125._S22 = _S123;
+        _S125._S23 = 0.0f;
+        var _S126 : Tuple_3 = s_apply_max_0(_S124.value0_3, 9.99999968265522539e-21f);
+        var _S127 : s_bwdCallableCtx_max_0;
+        _S127._S22 = _S124.value0_3;
+        _S127._S23 = 9.99999968265522539e-21f;
+        var limit_0 : f32 = 64.0f / _S126.value0_3;
+        var _S128 : f32 = _S126.value0_3 * _S126.value0_3;
+        var _S129 : f32 = - limit_0;
+        var _S130 : Tuple_1 = s_apply_clamp_0(_S115.value0_4, _S129, limit_0);
+        var _S131 : s_bwdCallableCtx_clamp_0;
+        _S131._S6 = _S115.value0_4;
+        _S131._S7 = _S129;
+        _S131._S8 = limit_0;
+        var _S132 : f32 = _S130.value0_1 * _S124.value0_3;
+        var _S133 : Tuple_0 = s_apply_exp2_0(_S132);
+        var _S134 : s_bwdCallableCtx_exp2_0;
+        _S134._S2 = _S132;
+        _S96 = _S113.value0_4;
+        _S97 = _S133.value0_0;
+        _S101 = _S134;
+        _S98 = _S130.value0_1;
+        _S99 = _S124.value0_3;
+        _S102 = _S131;
+        _S100 = _S128;
+        _S103 = _S127;
+        _S104 = _S125;
+        _S106 = _S122;
+        _S107 = _S120;
+        _S105 = _S118;
+        _S108.value0_6 = _S116;
+        _S109.value0_6 = _S114;
+        _S110.value0_8 = _S112;
     }
     else
     {
-        _S156 = 0.0f;
-        _S157 = 0.0f;
-        _S161._S2 = 0.0f;
-        _S158 = 0.0f;
-        _S159 = 0.0f;
-        _S162._S6 = 0.0f;
-        _S162._S7 = 0.0f;
-        _S162._S8 = 0.0f;
-        _S160 = 0.0f;
-        _S163._S22 = 0.0f;
-        _S163._S23 = 0.0f;
-        _S164._S22 = 0.0f;
-        _S164._S23 = 0.0f;
-        _S166._S18 = 0.0f;
-        _S167._S18 = 0.0f;
-        _S165._S22 = 0.0f;
-        _S165._S23 = 0.0f;
-        _S168.value0_6 = _S154;
-        _S169.value0_6 = _S154;
-        _S170.value0_8 = _S153;
+        _S96 = 0.0f;
+        _S97 = 0.0f;
+        _S101._S2 = 0.0f;
+        _S98 = 0.0f;
+        _S99 = 0.0f;
+        _S102._S6 = 0.0f;
+        _S102._S7 = 0.0f;
+        _S102._S8 = 0.0f;
+        _S100 = 0.0f;
+        _S103._S22 = 0.0f;
+        _S103._S23 = 0.0f;
+        _S104._S22 = 0.0f;
+        _S104._S23 = 0.0f;
+        _S106._S18 = 0.0f;
+        _S107._S18 = 0.0f;
+        _S105._S22 = 0.0f;
+        _S105._S23 = 0.0f;
+        _S108.value0_6 = _S94;
+        _S109.value0_6 = _S94;
+        _S110.value0_8 = _S93;
     }
-    var _S195 : bool = !_S155;
-    var _S196 : f32;
-    var _S197 : f32;
-    var _S198 : f32;
-    var _S199 : f32;
-    var _S200 : f32;
-    var _S201 : f32;
-    var _S202 : f32;
-    var _S203 : f32;
-    var _S204 : f32;
-    var _S205 : f32;
-    var _S206 : f32;
-    var _S207 : f32;
-    var _S208 : f32;
-    var _S209 : f32;
-    var _S210 : f32;
-    var _S211 : s_bwdCallableCtx_clamp_0;
-    var _S212 : s_bwdCallableCtx_knot_0;
-    var _S213 : s_bwdCallableCtx_knot_0;
-    var _S214 : bool;
-    if(_S195)
+    var _S135 : bool = !_S95;
+    var _S136 : f32;
+    var _S137 : f32;
+    var _S138 : f32;
+    var _S139 : f32;
+    var _S140 : f32;
+    var _S141 : f32;
+    var _S142 : f32;
+    var _S143 : f32;
+    var _S144 : f32;
+    var _S145 : f32;
+    var _S146 : f32;
+    var _S147 : f32;
+    var _S148 : f32;
+    var _S149 : f32;
+    var _S150 : f32;
+    var _S151 : s_bwdCallableCtx_clamp_0;
+    var _S152 : s_bwdCallableCtx_knot_0;
+    var _S153 : s_bwdCallableCtx_knot_0;
+    var _S154 : bool;
+    if(_S135)
     {
-        var _S215 : s_paramCtx_s_bwdCallableCtx_knot_0;
-        _S215.value0_7 = _S147.value0_11.value0_9.curve_0;
-        _S215.value1_1 = _S147.value0_11.value0_9.segment_0;
-        _S215.value2_1 = _S147.value0_11.value1_2;
-        _S215.value3_1 = _S147.value0_11.value2_2;
-        var _S216 : s_paramCtx_s_bwdCallableCtx_knot_0 = _S215;
-        var _S217 : u32 = _S147.value0_11.value0_9.segment_0 + u32(1);
-        var _S218 : s_paramCtx_s_bwdCallableCtx_knot_0;
-        _S218.value0_7 = _S147.value0_11.value0_9.curve_0;
-        _S218.value1_1 = _S217;
-        _S218.value2_1 = _S147.value0_11.value1_2;
-        _S218.value3_1 = _S147.value0_11.value2_2;
-        var _S219 : s_paramCtx_s_bwdCallableCtx_knot_0 = _S218;
-        var _S220 : f32 = _S147.value1_3.value2_3.x;
-        var h_3 : f32 = _S147.value1_3.value4_1.x - _S220;
-        var _S221 : bool = (_S147.value0_11.value0_9.below_0) != u32(0);
-        if(_S221)
+        var _S155 : s_paramCtx_s_bwdCallableCtx_knot_0;
+        _S155.value0_7 = _S87.value0_11.value0_9.curve_1;
+        _S155.value1_1 = _S87.value0_11.value0_9.segment_0;
+        _S155.value2_1 = _S87.value0_11.value1_2;
+        _S155.value3_1 = _S87.value0_11.value2_2;
+        var _S156 : s_paramCtx_s_bwdCallableCtx_knot_0 = _S155;
+        var _S157 : u32 = _S87.value0_11.value0_9.segment_0 + u32(1);
+        var _S158 : s_paramCtx_s_bwdCallableCtx_knot_0;
+        _S158.value0_7 = _S87.value0_11.value0_9.curve_1;
+        _S158.value1_1 = _S157;
+        _S158.value2_1 = _S87.value0_11.value1_2;
+        _S158.value3_1 = _S87.value0_11.value2_2;
+        var _S159 : s_paramCtx_s_bwdCallableCtx_knot_0 = _S158;
+        var _S160 : f32 = _S87.value1_3.value2_3.x;
+        var h_0 : f32 = _S87.value1_3.value4_1.x - _S160;
+        var _S161 : bool = (_S87.value0_11.value0_9.below_0) != u32(0);
+        if(_S161)
         {
-            _S196 = 0.0f;
+            _S136 = 0.0f;
         }
         else
         {
-            _S196 = _S147.value0_11.value0_9.v_0 - _S220;
+            _S136 = _S87.value0_11.value0_9.v_0 - _S160;
         }
-        var t_2 : f32 = _S196 / h_3;
-        var _S222 : f32 = h_3 * h_3;
-        var t2_1 : f32 = t_2 * t_2;
-        var t3_1 : f32 = t_2 * t2_1;
-        var _S223 : f32 = 3.0f * t2_1;
-        var _S224 : f32 = 2.0f * t3_1 - _S223 + 1.0f;
-        var _S225 : f32 = _S147.value1_3.value2_3.y;
-        var _S226 : f32 = t3_1 - 2.0f * t2_1 + t_2;
-        var _S227 : f32 = _S226 * h_3;
-        var _S228 : f32 = _S147.value1_3.value2_3.z;
-        var _S229 : f32 = -2.0f * t3_1 + _S223;
-        var _S230 : f32 = _S147.value1_3.value4_1.y;
-        var _S231 : f32 = t3_1 - t2_1;
-        var _S232 : f32 = _S231 * h_3;
-        var _S233 : f32 = _S147.value1_3.value4_1.z;
-        var _S234 : s_bwdCallableCtx_clamp_0;
-        _S234._S6 = _S224 * _S225 + _S227 * _S228 + _S229 * _S230 + _S232 * _S233;
-        _S234._S7 = 0.0f;
-        _S234._S8 = 1.0f;
-        var _S235 : f32 = _S196;
-        _S211 = _S234;
-        _S196 = _S232;
-        _S197 = _S233;
-        _S198 = _S231;
-        _S199 = h_3;
-        _S200 = _S229;
-        _S201 = _S230;
-        _S202 = _S227;
-        _S203 = _S228;
-        _S204 = _S226;
-        _S205 = _S224;
-        _S206 = _S225;
-        _S207 = t_2;
-        _S208 = t2_1;
-        _S209 = _S222;
-        _S210 = _S235;
-        _S214 = _S221;
-        _S212.value0_8 = _S219;
-        _S213.value0_8 = _S216;
+        var t_0 : f32 = _S136 / h_0;
+        var _S162 : f32 = h_0 * h_0;
+        var t2_0 : f32 = t_0 * t_0;
+        var t3_0 : f32 = t_0 * t2_0;
+        var _S163 : f32 = 3.0f * t2_0;
+        var _S164 : f32 = 2.0f * t3_0 - _S163 + 1.0f;
+        var _S165 : f32 = _S87.value1_3.value2_3.y;
+        var _S166 : f32 = t3_0 - 2.0f * t2_0 + t_0;
+        var _S167 : f32 = _S166 * h_0;
+        var _S168 : f32 = _S87.value1_3.value2_3.z;
+        var _S169 : f32 = -2.0f * t3_0 + _S163;
+        var _S170 : f32 = _S87.value1_3.value4_1.y;
+        var _S171 : f32 = t3_0 - t2_0;
+        var _S172 : f32 = _S171 * h_0;
+        var _S173 : f32 = _S87.value1_3.value4_1.z;
+        var _S174 : s_bwdCallableCtx_clamp_0;
+        _S174._S6 = _S164 * _S165 + _S167 * _S168 + _S169 * _S170 + _S172 * _S173;
+        _S174._S7 = 0.0f;
+        _S174._S8 = 1.0f;
+        var _S175 : f32 = _S136;
+        _S151 = _S174;
+        _S136 = _S172;
+        _S137 = _S173;
+        _S138 = _S171;
+        _S139 = h_0;
+        _S140 = _S169;
+        _S141 = _S170;
+        _S142 = _S167;
+        _S143 = _S168;
+        _S144 = _S166;
+        _S145 = _S164;
+        _S146 = _S165;
+        _S147 = t_0;
+        _S148 = t2_0;
+        _S149 = _S162;
+        _S150 = _S175;
+        _S154 = _S161;
+        _S152.value0_8 = _S159;
+        _S153.value0_8 = _S156;
     }
     else
     {
-        _S211._S6 = 0.0f;
-        _S211._S7 = 0.0f;
-        _S211._S8 = 0.0f;
-        _S196 = 0.0f;
-        _S197 = 0.0f;
-        _S198 = 0.0f;
-        _S199 = 0.0f;
-        _S200 = 0.0f;
-        _S201 = 0.0f;
-        _S202 = 0.0f;
-        _S203 = 0.0f;
-        _S204 = 0.0f;
-        _S205 = 0.0f;
-        _S206 = 0.0f;
-        _S207 = 0.0f;
-        _S208 = 0.0f;
-        _S209 = 0.0f;
-        _S210 = 0.0f;
-        _S214 = false;
-        _S212.value0_8 = _S153;
-        _S213.value0_8 = _S153;
+        _S151._S6 = 0.0f;
+        _S151._S7 = 0.0f;
+        _S151._S8 = 0.0f;
+        _S136 = 0.0f;
+        _S137 = 0.0f;
+        _S138 = 0.0f;
+        _S139 = 0.0f;
+        _S140 = 0.0f;
+        _S141 = 0.0f;
+        _S142 = 0.0f;
+        _S143 = 0.0f;
+        _S144 = 0.0f;
+        _S145 = 0.0f;
+        _S146 = 0.0f;
+        _S147 = 0.0f;
+        _S148 = 0.0f;
+        _S149 = 0.0f;
+        _S150 = 0.0f;
+        _S154 = false;
+        _S152.value0_8 = _S93;
+        _S153.value0_8 = _S93;
     }
-    var _S236 : Gradient_0 = Gradient_x24_syn_dzero_0();
-    var _S237 : Gradient_0;
-    if(_S195)
+    var _S176 : Gradient_0 = Gradient_x24_syn_dzero_0();
+    var _S177 : Gradient_0;
+    if(_S135)
     {
-        var _S238 : f32 = 0.0f;
-        var _S239 : f32 = 0.0f;
-        var _S240 : f32 = 0.0f;
-        s_bwdProp_clamp_0(_S211, &(_S238), &(_S239), &(_S240), _S149);
-        var _S241 : f32 = _S197 * _S238;
-        var _S242 : f32 = _S199 * _S241;
-        var _S243 : f32 = _S201 * _S238;
-        var _S244 : f32 = _S203 * _S238;
-        var _S245 : f32 = _S199 * _S244;
-        var _S246 : f32 = _S206 * _S238;
-        var _S247 : f32 = _S242 + -2.0f * _S243 + _S245 + 2.0f * _S246;
-        var _S248 : f32 = _S207 * (- _S242 + 2.0f * - _S245 + 3.0f * (_S243 + - _S246) + _S207 * _S247);
-        var _S249 : f32 = (_S245 + _S208 * _S247 + _S248 + _S248) / _S209;
-        var _S250 : f32 = _S199 * _S249;
-        var _S251 : vec3<f32> = vec3<f32>(0.0f, _S205 * _S238, _S202 * _S238);
-        var _S252 : vec3<f32> = vec3<f32>(0.0f, _S200 * _S238, _S196 * _S238);
-        var _S253 : f32 = _S198 * _S241 + _S204 * _S244 + _S210 * - _S249;
-        if(_S214)
+        var _S178 : f32 = 0.0f;
+        var _S179 : f32 = 0.0f;
+        var _S180 : f32 = 0.0f;
+        s_bwdProp_clamp_0(_S151, &(_S178), &(_S179), &(_S180), _S89);
+        var _S181 : f32 = _S137 * _S178;
+        var _S182 : f32 = _S139 * _S181;
+        var _S183 : f32 = _S141 * _S178;
+        var _S184 : f32 = _S143 * _S178;
+        var _S185 : f32 = _S139 * _S184;
+        var _S186 : f32 = _S146 * _S178;
+        var _S187 : f32 = _S182 + -2.0f * _S183 + _S185 + 2.0f * _S186;
+        var _S188 : f32 = _S147 * (- _S182 + 2.0f * - _S185 + 3.0f * (_S183 + - _S186) + _S147 * _S187);
+        var _S189 : f32 = (_S185 + _S148 * _S187 + _S188 + _S188) / _S149;
+        var _S190 : f32 = _S139 * _S189;
+        var _S191 : vec3<f32> = vec3<f32>(0.0f, _S145 * _S178, _S142 * _S178);
+        var _S192 : vec3<f32> = vec3<f32>(0.0f, _S140 * _S178, _S136 * _S178);
+        var _S193 : f32 = _S138 * _S181 + _S144 * _S184 + _S150 * - _S189;
+        if(_S154)
         {
-            _S196 = 0.0f;
+            _S136 = 0.0f;
         }
         else
         {
-            _S196 = - _S250;
+            _S136 = - _S190;
         }
-        var _S254 : f32 = - _S253 + _S196;
-        var _S255 : vec3<f32> = _S252 + vec3<f32>(_S253, 0.0f, 0.0f);
-        var _S256 : Gradient_0;
-        _S256.s0_0 = 0.0f;
-        _S256.s1_0 = 0.0f;
-        _S256.s2_0 = 0.0f;
-        _S256.s3_0 = 0.0f;
-        s_bwdProp_knot_0(_S212, &(_S256), _S255);
-        var _S257 : vec3<f32> = _S251 + vec3<f32>(_S254, 0.0f, 0.0f);
-        var _S258 : Gradient_0;
-        _S258.s0_0 = 0.0f;
-        _S258.s1_0 = 0.0f;
-        _S258.s2_0 = 0.0f;
-        _S258.s3_0 = 0.0f;
-        s_bwdProp_knot_0(_S213, &(_S258), _S257);
-        var _S259 : Gradient_0 = Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(_S256, _S258), _S236);
-        _S196 = 0.0f;
-        _S237 = _S259;
+        var _S194 : f32 = - _S193 + _S136;
+        var _S195 : vec3<f32> = _S192 + vec3<f32>(_S193, 0.0f, 0.0f);
+        var _S196 : Gradient_0;
+        _S196.s0_0 = 0.0f;
+        _S196.s1_0 = 0.0f;
+        _S196.s2_0 = 0.0f;
+        _S196.s3_0 = 0.0f;
+        s_bwdProp_knot_0(_S152, &(_S196), _S195);
+        var _S197 : vec3<f32> = _S191 + vec3<f32>(_S194, 0.0f, 0.0f);
+        var _S198 : Gradient_0;
+        _S198.s0_0 = 0.0f;
+        _S198.s1_0 = 0.0f;
+        _S198.s2_0 = 0.0f;
+        _S198.s3_0 = 0.0f;
+        s_bwdProp_knot_0(_S153, &(_S198), _S197);
+        var _S199 : Gradient_0 = Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(_S196, _S198), _S176);
+        _S136 = 0.0f;
+        _S177 = _S199;
     }
     else
     {
-        _S196 = _S149;
-        _S237 = _S236;
+        _S136 = _S89;
+        _S177 = _S176;
     }
-    if(_S155)
+    if(_S95)
     {
-        var _S260 : f32 = _S156 * _S196;
-        var _S261 : f32 = _S157 * _S196;
-        var _S262 : f32 = 0.0f;
-        s_bwdProp_exp2_0(_S161, &(_S262), _S260);
-        var _S263 : f32 = _S158 * _S262;
-        var _S264 : f32 = _S159 * _S262;
-        var _S265 : f32 = 0.0f;
-        var _S266 : f32 = 0.0f;
-        var _S267 : f32 = 0.0f;
-        s_bwdProp_clamp_0(_S162, &(_S265), &(_S266), &(_S267), _S264);
-        var _S268 : f32 = 64.0f * - ((_S267 + - _S266) / _S160);
-        var _S269 : f32 = 0.0f;
-        var _S270 : f32 = 0.0f;
-        s_bwdProp_max_0(_S163, &(_S269), &(_S270), _S268);
-        var _S271 : f32 = _S263 + _S269;
-        var _S272 : f32 = 0.0f;
-        var _S273 : f32 = 0.0f;
-        s_bwdProp_max_0(_S164, &(_S272), &(_S273), _S271);
-        var _S274 : f32 = - _S272;
-        var _S275 : f32 = 0.0f;
-        s_bwdProp_log2_0(_S166, &(_S275), _S274);
-        var _S276 : f32 = 0.0f;
-        s_bwdProp_log2_0(_S167, &(_S276), _S272);
-        var _S277 : f32 = 0.0f;
-        var _S278 : f32 = 0.0f;
-        s_bwdProp_max_0(_S165, &(_S277), &(_S278), _S276);
-        var _S279 : f32 = 0.0f;
-        var _S280 : Gradient_0;
-        _S280.s0_0 = 0.0f;
-        _S280.s1_0 = 0.0f;
-        _S280.s2_0 = 0.0f;
-        _S280.s3_0 = 0.0f;
-        s_bwdProp_slotted_0(_S168, &(_S279), &(_S280), _S265);
-        var _S281 : f32 = 0.0f;
-        var _S282 : Gradient_0;
-        _S282.s0_0 = 0.0f;
-        _S282.s1_0 = 0.0f;
-        _S282.s2_0 = 0.0f;
-        _S282.s3_0 = 0.0f;
-        s_bwdProp_slotted_0(_S169, &(_S281), &(_S282), _S261);
-        var _S283 : vec3<f32> = vec3<f32>(_S275 + _S278, 0.0f, 0.0f);
-        var _S284 : Gradient_0;
-        _S284.s0_0 = 0.0f;
-        _S284.s1_0 = 0.0f;
-        _S284.s2_0 = 0.0f;
-        _S284.s3_0 = 0.0f;
-        s_bwdProp_knot_0(_S170, &(_S284), _S283);
-        _S237 = Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(_S280, _S282), _S284), _S237);
+        var _S200 : f32 = _S96 * _S136;
+        var _S201 : f32 = _S97 * _S136;
+        var _S202 : f32 = 0.0f;
+        s_bwdProp_exp2_0(_S101, &(_S202), _S200);
+        var _S203 : f32 = _S98 * _S202;
+        var _S204 : f32 = _S99 * _S202;
+        var _S205 : f32 = 0.0f;
+        var _S206 : f32 = 0.0f;
+        var _S207 : f32 = 0.0f;
+        s_bwdProp_clamp_0(_S102, &(_S205), &(_S206), &(_S207), _S204);
+        var _S208 : f32 = 64.0f * - ((_S207 + - _S206) / _S100);
+        var _S209 : f32 = 0.0f;
+        var _S210 : f32 = 0.0f;
+        s_bwdProp_max_0(_S103, &(_S209), &(_S210), _S208);
+        var _S211 : f32 = _S203 + _S209;
+        var _S212 : f32 = 0.0f;
+        var _S213 : f32 = 0.0f;
+        s_bwdProp_max_0(_S104, &(_S212), &(_S213), _S211);
+        var _S214 : f32 = - _S212;
+        var _S215 : f32 = 0.0f;
+        s_bwdProp_log2_0(_S106, &(_S215), _S214);
+        var _S216 : f32 = 0.0f;
+        s_bwdProp_log2_0(_S107, &(_S216), _S212);
+        var _S217 : f32 = 0.0f;
+        var _S218 : f32 = 0.0f;
+        s_bwdProp_max_0(_S105, &(_S217), &(_S218), _S216);
+        var _S219 : f32 = 0.0f;
+        var _S220 : Gradient_0;
+        _S220.s0_0 = 0.0f;
+        _S220.s1_0 = 0.0f;
+        _S220.s2_0 = 0.0f;
+        _S220.s3_0 = 0.0f;
+        s_bwdProp_slotted_0(_S108, &(_S219), &(_S220), _S205);
+        var _S221 : f32 = 0.0f;
+        var _S222 : Gradient_0;
+        _S222.s0_0 = 0.0f;
+        _S222.s1_0 = 0.0f;
+        _S222.s2_0 = 0.0f;
+        _S222.s3_0 = 0.0f;
+        s_bwdProp_slotted_0(_S109, &(_S221), &(_S222), _S201);
+        var _S223 : vec3<f32> = vec3<f32>(_S215 + _S218, 0.0f, 0.0f);
+        var _S224 : Gradient_0;
+        _S224.s0_0 = 0.0f;
+        _S224.s1_0 = 0.0f;
+        _S224.s2_0 = 0.0f;
+        _S224.s3_0 = 0.0f;
+        s_bwdProp_knot_0(_S110, &(_S224), _S223);
+        _S177 = Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(_S220, _S222), _S224), _S177);
     }
-    (*_S148) = _S237;
+    (*_S88) = _S177;
     return;
 }
+
+struct Lookup_0
+{
+     mode_0 : u32,
+     r_0 : Point_0,
+     g_0 : Point_0,
+     b_0 : Point_0,
+};
 
 struct s_paramCtx_s_bwdCallableCtx_rgb_curve_0
 {
@@ -1633,177 +1186,413 @@ struct s_bwdCallableCtx_rgb_curve_0
      value1_6 : s_minCtx_s_bwdCallableCtx_rgb_curve_0,
 };
 
-fn s_bwdProp_rgb_curve_0( _S285 : s_bwdCallableCtx_rgb_curve_0,  _S286 : ptr<function, Gradient_0>,  _S287 : vec3<f32>)
+fn s_bwdProp_rgb_curve_0( _S225 : s_bwdCallableCtx_rgb_curve_0,  _S226 : ptr<function, Gradient_0>,  _S227 : vec3<f32>)
 {
-    var _S288 : Point_0 = Point_0( u32(0), u32(0), u32(0), u32(0), 0.0f );
-    var _S289 : vec4<f32> = vec4<f32>(0.0f);
-    var _S290 : vec4<u32> = vec4<u32>(u32(0));
-    var _S291 : RgbCurveParams_0 = RgbCurveParams_0( _S289, _S290, _S289, _S289, u32(0), u32(0), u32(0), u32(0), _S290, _S290, _S290, u32(0), u32(0), u32(0), 0.0f );
-    var _S292 : Gradient_0 = Gradient_0( 0.0f, 0.0f, 0.0f, 0.0f );
-    var _S293 : s_paramCtx_s_bwdCallableCtx_curve_at_0 = s_paramCtx_s_bwdCallableCtx_curve_at_0( _S288, _S291, false, _S292 );
-    var _S294 : vec3<f32> = vec3<f32>(0.0f);
-    var _S295 : s_minCtx_s_bwdCallableCtx_curve_at_0 = s_minCtx_s_bwdCallableCtx_curve_at_0( _S294, _S294, _S294 );
-    var _S296 : bool = !((_S285.value0_13.value1_4.mode_0) == u32(2));
+    var _S228 : Point_0 = Point_0( u32(0), u32(0), u32(0), u32(0), 0.0f );
+    var _S229 : vec4<f32> = vec4<f32>(0.0f);
+    var _S230 : vec4<u32> = vec4<u32>(u32(0));
+    var _S231 : RgbCurveParams_0 = RgbCurveParams_0( _S229, _S230, _S229, _S229, u32(0), u32(0), u32(0), u32(0), _S230, _S230, _S230, u32(0), u32(0), 0.0f, u32(0) );
+    var _S232 : Gradient_0 = Gradient_0( 0.0f, 0.0f, 0.0f, 0.0f );
+    var _S233 : s_paramCtx_s_bwdCallableCtx_curve_at_0 = s_paramCtx_s_bwdCallableCtx_curve_at_0( _S228, _S231, false, _S232 );
+    var _S234 : vec3<f32> = vec3<f32>(0.0f);
+    var _S235 : s_minCtx_s_bwdCallableCtx_curve_at_0 = s_minCtx_s_bwdCallableCtx_curve_at_0( _S234, _S234, _S234 );
+    var _S236 : bool = !((_S225.value0_13.value1_4.mode_0) == u32(2));
     var _runFlag_0 : bool;
-    var _S297 : bool;
-    var _S298 : f32;
-    var _S299 : s_bwdCallableCtx_curve_at_0;
-    var _S300 : s_bwdCallableCtx_curve_at_0;
-    var _S301 : s_bwdCallableCtx_curve_at_0;
-    var _S302 : s_bwdCallableCtx_curve_at_0;
-    if(_S296)
+    var _S237 : bool;
+    var _S238 : f32;
+    var _S239 : s_bwdCallableCtx_curve_at_0;
+    var _S240 : s_bwdCallableCtx_curve_at_0;
+    var _S241 : s_bwdCallableCtx_curve_at_0;
+    var _S242 : s_bwdCallableCtx_curve_at_0;
+    if(_S236)
     {
-        var _S303 : bool = (_S285.value0_13.value1_4.mode_0) == u32(1);
-        if(_S303)
+        var _S243 : bool = (_S225.value0_13.value1_4.mode_0) == u32(1);
+        if(_S243)
         {
-            var _S304 : s_paramCtx_s_bwdCallableCtx_curve_at_0;
-            _S304.value0_9 = _S285.value0_13.value1_4.r_0;
-            _S304.value1_2 = _S285.value0_13.value2_4;
-            _S304.value2_2 = _S285.value0_13.value3_3;
-            _S304.value3_2 = _S285.value0_13.value4_2;
+            var _S244 : s_paramCtx_s_bwdCallableCtx_curve_at_0;
+            _S244.value0_9 = _S225.value0_13.value1_4.r_0;
+            _S244.value1_2 = _S225.value0_13.value2_4;
+            _S244.value2_2 = _S225.value0_13.value3_3;
+            _S244.value3_2 = _S225.value0_13.value4_2;
             _runFlag_0 = false;
-            _S298 = _S285.value0_13.value1_4.r_0.v_0;
-            _S299.value0_11 = _S304;
-            _S299.value1_3 = _S285.value1_6.value1_5;
+            _S238 = _S225.value0_13.value1_4.r_0.v_0;
+            _S239.value0_11 = _S244;
+            _S239.value1_3 = _S225.value1_6.value1_5;
         }
         else
         {
-            _runFlag_0 = _S296;
-            _S298 = 0.0f;
-            _S299.value0_11 = _S293;
-            _S299.value1_3 = _S295;
+            _runFlag_0 = _S236;
+            _S238 = 0.0f;
+            _S239.value0_11 = _S233;
+            _S239.value1_3 = _S235;
         }
         if(_runFlag_0)
         {
-            var _S305 : s_paramCtx_s_bwdCallableCtx_curve_at_0;
-            _S305.value0_9 = _S285.value0_13.value1_4.r_0;
-            _S305.value1_2 = _S285.value0_13.value2_4;
-            _S305.value2_2 = _S285.value0_13.value3_3;
-            _S305.value3_2 = _S285.value0_13.value4_2;
-            var _S306 : s_paramCtx_s_bwdCallableCtx_curve_at_0;
-            _S306.value0_9 = _S285.value0_13.value1_4.g_0;
-            _S306.value1_2 = _S285.value0_13.value2_4;
-            _S306.value2_2 = _S285.value0_13.value3_3;
-            _S306.value3_2 = _S285.value0_13.value4_2;
-            var _S307 : s_paramCtx_s_bwdCallableCtx_curve_at_0;
-            _S307.value0_9 = _S285.value0_13.value1_4.b_0;
-            _S307.value1_2 = _S285.value0_13.value2_4;
-            _S307.value2_2 = _S285.value0_13.value3_3;
-            _S307.value3_2 = _S285.value0_13.value4_2;
-            _S300.value0_11 = _S307;
-            _S300.value1_3 = _S285.value1_6.value4_3;
-            _S301.value0_11 = _S306;
-            _S301.value1_3 = _S285.value1_6.value3_4;
-            _S302.value0_11 = _S305;
-            _S302.value1_3 = _S285.value1_6.value2_5;
+            var _S245 : s_paramCtx_s_bwdCallableCtx_curve_at_0;
+            _S245.value0_9 = _S225.value0_13.value1_4.r_0;
+            _S245.value1_2 = _S225.value0_13.value2_4;
+            _S245.value2_2 = _S225.value0_13.value3_3;
+            _S245.value3_2 = _S225.value0_13.value4_2;
+            var _S246 : s_paramCtx_s_bwdCallableCtx_curve_at_0;
+            _S246.value0_9 = _S225.value0_13.value1_4.g_0;
+            _S246.value1_2 = _S225.value0_13.value2_4;
+            _S246.value2_2 = _S225.value0_13.value3_3;
+            _S246.value3_2 = _S225.value0_13.value4_2;
+            var _S247 : s_paramCtx_s_bwdCallableCtx_curve_at_0;
+            _S247.value0_9 = _S225.value0_13.value1_4.b_0;
+            _S247.value1_2 = _S225.value0_13.value2_4;
+            _S247.value2_2 = _S225.value0_13.value3_3;
+            _S247.value3_2 = _S225.value0_13.value4_2;
+            _S240.value0_11 = _S247;
+            _S240.value1_3 = _S225.value1_6.value4_3;
+            _S241.value0_11 = _S246;
+            _S241.value1_3 = _S225.value1_6.value3_4;
+            _S242.value0_11 = _S245;
+            _S242.value1_3 = _S225.value1_6.value2_5;
         }
         else
         {
-            _S300.value0_11 = _S293;
-            _S300.value1_3 = _S295;
-            _S301.value0_11 = _S293;
-            _S301.value1_3 = _S295;
-            _S302.value0_11 = _S293;
-            _S302.value1_3 = _S295;
+            _S240.value0_11 = _S233;
+            _S240.value1_3 = _S235;
+            _S241.value0_11 = _S233;
+            _S241.value1_3 = _S235;
+            _S242.value0_11 = _S233;
+            _S242.value1_3 = _S235;
         }
-        var _S308 : s_bwdCallableCtx_curve_at_0 = _S299;
-        _S299 = _S300;
-        _S300 = _S301;
-        _S301 = _S302;
-        _S297 = _S303;
-        _S302 = _S308;
+        var _S248 : s_bwdCallableCtx_curve_at_0 = _S239;
+        _S239 = _S240;
+        _S240 = _S241;
+        _S241 = _S242;
+        _S237 = _S243;
+        _S242 = _S248;
     }
     else
     {
         _runFlag_0 = false;
-        _S299.value0_11 = _S293;
-        _S299.value1_3 = _S295;
-        _S300.value0_11 = _S293;
-        _S300.value1_3 = _S295;
-        _S301.value0_11 = _S293;
-        _S301.value1_3 = _S295;
-        _S297 = false;
-        _S298 = 0.0f;
-        _S302.value0_11 = _S293;
-        _S302.value1_3 = _S295;
+        _S239.value0_11 = _S233;
+        _S239.value1_3 = _S235;
+        _S240.value0_11 = _S233;
+        _S240.value1_3 = _S235;
+        _S241.value0_11 = _S233;
+        _S241.value1_3 = _S235;
+        _S237 = false;
+        _S238 = 0.0f;
+        _S242.value0_11 = _S233;
+        _S242.value1_3 = _S235;
     }
-    var _S309 : Gradient_0 = Gradient_x24_syn_dzero_0();
-    var _S310 : Gradient_0;
-    if(_S296)
+    var _S249 : Gradient_0 = Gradient_x24_syn_dzero_0();
+    var _S250 : Gradient_0;
+    if(_S236)
     {
-        var _S311 : vec3<f32>;
+        var _S251 : vec3<f32>;
         if(_runFlag_0)
         {
-            var _S312 : Gradient_0;
-            _S312.s0_0 = 0.0f;
-            _S312.s1_0 = 0.0f;
-            _S312.s2_0 = 0.0f;
-            _S312.s3_0 = 0.0f;
-            s_bwdProp_curve_at_0(_S299, &(_S312), _S287[i32(2)]);
-            var _S313 : Gradient_0;
-            _S313.s0_0 = 0.0f;
-            _S313.s1_0 = 0.0f;
-            _S313.s2_0 = 0.0f;
-            _S313.s3_0 = 0.0f;
-            s_bwdProp_curve_at_0(_S300, &(_S313), _S287[i32(1)]);
-            var _S314 : Gradient_0;
-            _S314.s0_0 = 0.0f;
-            _S314.s1_0 = 0.0f;
-            _S314.s2_0 = 0.0f;
-            _S314.s3_0 = 0.0f;
-            s_bwdProp_curve_at_0(_S301, &(_S314), _S287[i32(0)]);
-            var _S315 : Gradient_0 = Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(_S312, _S313), _S314), _S309);
-            _S311 = _S294;
-            _S310 = _S315;
+            var _S252 : Gradient_0;
+            _S252.s0_0 = 0.0f;
+            _S252.s1_0 = 0.0f;
+            _S252.s2_0 = 0.0f;
+            _S252.s3_0 = 0.0f;
+            s_bwdProp_curve_at_0(_S239, &(_S252), _S227[i32(2)]);
+            var _S253 : Gradient_0;
+            _S253.s0_0 = 0.0f;
+            _S253.s1_0 = 0.0f;
+            _S253.s2_0 = 0.0f;
+            _S253.s3_0 = 0.0f;
+            s_bwdProp_curve_at_0(_S240, &(_S253), _S227[i32(1)]);
+            var _S254 : Gradient_0;
+            _S254.s0_0 = 0.0f;
+            _S254.s1_0 = 0.0f;
+            _S254.s2_0 = 0.0f;
+            _S254.s3_0 = 0.0f;
+            s_bwdProp_curve_at_0(_S241, &(_S254), _S227[i32(0)]);
+            var _S255 : Gradient_0 = Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(Gradient_x24_syn_dadd_0(_S252, _S253), _S254), _S249);
+            _S251 = _S234;
+            _S250 = _S255;
         }
         else
         {
-            _S311 = _S287;
-            _S310 = _S309;
+            _S251 = _S227;
+            _S250 = _S249;
         }
-        if(_S297)
+        if(_S237)
         {
-            var _S316 : vec3<f32> = _S285.value0_13.value0_12 * _S311;
-            var _S317 : f32 = (_S316[i32(0)] + _S316[i32(1)] + _S316[i32(2)]) / _S298;
-            var _S318 : Gradient_0;
-            _S318.s0_0 = 0.0f;
-            _S318.s1_0 = 0.0f;
-            _S318.s2_0 = 0.0f;
-            _S318.s3_0 = 0.0f;
-            s_bwdProp_curve_at_0(_S302, &(_S318), _S317);
-            _S310 = Gradient_x24_syn_dadd_0(_S318, _S310);
+            var _S256 : vec3<f32> = _S225.value0_13.value0_12 * _S251;
+            var _S257 : f32 = (_S256[i32(0)] + _S256[i32(1)] + _S256[i32(2)]) / _S238;
+            var _S258 : Gradient_0;
+            _S258.s0_0 = 0.0f;
+            _S258.s1_0 = 0.0f;
+            _S258.s2_0 = 0.0f;
+            _S258.s3_0 = 0.0f;
+            s_bwdProp_curve_at_0(_S242, &(_S258), _S257);
+            _S250 = Gradient_x24_syn_dadd_0(_S258, _S250);
         }
     }
     else
     {
-        _S310 = _S309;
+        _S250 = _S249;
     }
-    (*_S286) = _S310;
+    (*_S226) = _S250;
     return;
+}
+
+fn locate_0( _S259 : u32,  _S260 : f32) -> Point_0
+{
+    var segment_1 : u32;
+    var _S261 : vec4<u32> = params_0.rgb_curve_0.count_0;
+    var base_0 : u32 = _S259 * u32(20);
+    var _S262 : u32 = params_0.rgb_curve_0.count_0[_S259] - u32(2);
+    var k_0 : u32 = u32(0);
+    loop
+    {
+        if(((k_0 + u32(2)) < (_S261[_S259])))
+        {
+        }
+        else
+        {
+            segment_1 = _S262;
+            break;
+        }
+        if((_S260 < (knots_0[base_0 + k_0 + u32(1)].x)))
+        {
+            segment_1 = k_0;
+            break;
+        }
+        k_0 = k_0 + u32(1);
+    }
+    var point_0 : Point_0;
+    point_0.curve_1 = _S259;
+    point_0.segment_0 = segment_1;
+    var _S263 : i32;
+    if((_S260 < (knots_0[base_0].x)))
+    {
+        _S263 = i32(1);
+    }
+    else
+    {
+        _S263 = i32(0);
+    }
+    point_0.below_0 = u32(_S263);
+    if((_S260 >= (knots_0[base_0 + _S261[_S259] - u32(1)].x)))
+    {
+        _S263 = i32(1);
+    }
+    else
+    {
+        _S263 = i32(0);
+    }
+    point_0.above_0 = u32(_S263);
+    point_0.v_0 = _S260;
+    return point_0;
+}
+
+fn locate_pixel_0( _S264 : vec3<f32>) -> Lookup_0
+{
+    var l_0 : Lookup_0;
+    if((params_0.rgb_curve_0.autoscale_0) == u32(1))
+    {
+        l_0.mode_0 = u32(0);
+        l_0.r_0 = locate_0(u32(0), _S264.x);
+        l_0.g_0 = locate_0(u32(1), _S264.y);
+        l_0.b_0 = locate_0(u32(2), _S264.z);
+    }
+    else
+    {
+        var _S265 : u32 = params_0.rgb_curve_0.preserve_colors_0;
+        if((params_0.rgb_curve_0.preserve_colors_0) == u32(0))
+        {
+            l_0.mode_0 = u32(0);
+            l_0.r_0 = locate_0(u32(0), _S264.x);
+            l_0.g_0 = locate_0(u32(0), _S264.y);
+            l_0.b_0 = locate_0(u32(0), _S264.z);
+        }
+        else
+        {
+            var norm_1 : f32 = rgb_norm_0(_S264, _S265, params_0.rgb_curve_0.luminance_0.xyz);
+            var _S266 : u32;
+            if((norm_1 > 0.0f))
+            {
+                _S266 = u32(1);
+            }
+            else
+            {
+                _S266 = u32(2);
+            }
+            l_0.mode_0 = _S266;
+            var _S267 : Point_0 = locate_0(u32(0), norm_1);
+            l_0.r_0 = _S267;
+            l_0.g_0 = _S267;
+            l_0.b_0 = _S267;
+        }
+    }
+    return l_0;
+}
+
+fn slotted_0( _S268 : f32,  _S269 : u32,  _S270 : u32,  _S271 : u32,  _S272 : bool,  _S273 : Gradient_0) -> f32
+{
+    if(!_S272)
+    {
+        return _S268;
+    }
+    var _S274 : vec4<u32> = params_0.rgb_curve_0.gradient_curve_0;
+    var _S275 : bool;
+    if((params_0.rgb_curve_0.gradient_curve_0.x) == _S269)
+    {
+        _S275 = (params_0.rgb_curve_0.gradient_node_0.x) == _S270;
+    }
+    else
+    {
+        _S275 = false;
+    }
+    if(_S275)
+    {
+        _S275 = (params_0.rgb_curve_0.gradient_kind_0.x) == _S271;
+    }
+    else
+    {
+        _S275 = false;
+    }
+    var _S276 : f32;
+    if(_S275)
+    {
+        _S276 = _S273.s0_0;
+    }
+    else
+    {
+        _S276 = _S268;
+    }
+    if((_S274.y) == _S269)
+    {
+        _S275 = (params_0.rgb_curve_0.gradient_node_0.y) == _S270;
+    }
+    else
+    {
+        _S275 = false;
+    }
+    if(_S275)
+    {
+        _S275 = (params_0.rgb_curve_0.gradient_kind_0.y) == _S271;
+    }
+    else
+    {
+        _S275 = false;
+    }
+    if(_S275)
+    {
+        _S276 = _S273.s1_0;
+    }
+    if((_S274.z) == _S269)
+    {
+        _S275 = (params_0.rgb_curve_0.gradient_node_0.z) == _S270;
+    }
+    else
+    {
+        _S275 = false;
+    }
+    if(_S275)
+    {
+        _S275 = (params_0.rgb_curve_0.gradient_kind_0.z) == _S271;
+    }
+    else
+    {
+        _S275 = false;
+    }
+    if(_S275)
+    {
+        _S276 = _S273.s2_0;
+    }
+    if((_S274.w) == _S269)
+    {
+        _S275 = (params_0.rgb_curve_0.gradient_node_0.w) == _S270;
+    }
+    else
+    {
+        _S275 = false;
+    }
+    if(_S275)
+    {
+        _S275 = (params_0.rgb_curve_0.gradient_kind_0.w) == _S271;
+    }
+    else
+    {
+        _S275 = false;
+    }
+    if(_S275)
+    {
+        _S276 = _S273.s3_0;
+    }
+    return _S276;
+}
+
+fn knot_0( _S277 : u32,  _S278 : u32,  _S279 : bool,  _S280 : Gradient_0) -> vec3<f32>
+{
+    var t_1 : vec4<f32> = knots_0[_S277 * u32(20) + _S278];
+    return vec3<f32>(slotted_0(t_1.x, _S277, _S278, u32(0), _S279, _S280), slotted_0(t_1.y, _S277, _S278, u32(1), _S279, _S280), slotted_0(t_1.z, _S277, _S278, u32(2), _S279, _S280));
+}
+
+fn curve_at_0( _S281 : Point_0,  _S282 : bool,  _S283 : Gradient_0) -> f32
+{
+    if((_S281.above_0) != u32(0))
+    {
+        var x_last_1 : f32 = knot_0(_S281.curve_1, params_0.rgb_curve_0.count_0[_S281.curve_1] - u32(1), _S282, _S283).x;
+        var _S284 : f32 = max(log2(max(_S281.v_0, x_last_1)) - log2(x_last_1), 0.0f);
+        var limit_1 : f32 = 64.0f / max(_S284, 9.99999968265522539e-21f);
+        return slotted_0(params_0.rgb_curve_0.end_value_0[_S281.curve_1], _S281.curve_1, u32(0), u32(3), _S282, _S283) * exp2(clamp(slotted_0(params_0.rgb_curve_0.end_power_0[_S281.curve_1], _S281.curve_1, u32(0), u32(4), _S282, _S283), - limit_1, limit_1) * _S284);
+    }
+    var _S285 : vec3<f32> = knot_0(_S281.curve_1, _S281.segment_0, _S282, _S283);
+    var _S286 : vec3<f32> = knot_0(_S281.curve_1, _S281.segment_0 + u32(1), _S282, _S283);
+    var _S287 : f32 = _S285.x;
+    var h_1 : f32 = _S286.x - _S287;
+    var _S288 : f32;
+    if((_S281.below_0) != u32(0))
+    {
+        _S288 = 0.0f;
+    }
+    else
+    {
+        _S288 = _S281.v_0 - _S287;
+    }
+    var t_2 : f32 = _S288 / h_1;
+    var t2_1 : f32 = t_2 * t_2;
+    var t3_1 : f32 = t_2 * t2_1;
+    var _S289 : f32 = 3.0f * t2_1;
+    return clamp((2.0f * t3_1 - _S289 + 1.0f) * _S285.y + (t3_1 - 2.0f * t2_1 + t_2) * h_1 * _S285.z + (-2.0f * t3_1 + _S289) * _S286.y + (t3_1 - t2_1) * h_1 * _S286.z, 0.0f, 1.0f);
+}
+
+fn rgb_curve_1( _S290 : vec3<f32>,  _S291 : Lookup_0,  _S292 : bool,  _S293 : Gradient_0) -> vec3<f32>
+{
+    if((_S291.mode_0) == u32(2))
+    {
+        return _S290;
+    }
+    if((_S291.mode_0) == u32(1))
+    {
+        return _S290 * vec3<f32>((curve_at_0(_S291.r_0, _S292, _S293) / _S291.r_0.v_0));
+    }
+    return vec3<f32>(curve_at_0(_S291.r_0, _S292, _S293), curve_at_0(_S291.g_0, _S292, _S293), curve_at_0(_S291.b_0, _S292, _S293));
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) id_0 : vec3<u32>)
 {
-    var _S319 : u32 = id_0.x;
-    var _S320 : bool;
-    if((_S319 >= (params_0.pass_0.width_0)))
+    var _S294 : u32 = id_0.x;
+    var _S295 : bool;
+    if((_S294 >= (params_0.pass_0.width_0)))
     {
-        _S320 = true;
+        _S295 = true;
     }
     else
     {
-        _S320 = ((id_0.y) >= (params_0.pass_0.height_0));
+        _S295 = ((id_0.y) >= (params_0.pass_0.height_0));
     }
-    if(_S320)
+    if(_S295)
     {
         return;
     }
-    var i_0 : u32 = id_0.y * params_0.pass_0.width_0 + _S319;
-    var _S321 : Gradient_0 = Gradient_x24init_0(0.0f, 0.0f, 0.0f, 0.0f);
+    var i_0 : u32 = id_0.y * params_0.pass_0.width_0 + _S294;
+    var _S296 : Gradient_0 = Gradient_x24init_0(0.0f, 0.0f, 0.0f, 0.0f);
     var pixel_0 : vec4<f32> = input_0[i_0];
-    var rgb_3 : vec3<f32> = pixel_0.xyz;
+    var rgb_1 : vec3<f32> = pixel_0.xyz;
     var k_1 : u32 = u32(0);
     loop
     {
@@ -1814,59 +1603,173 @@ fn main(@builtin(global_invocation_id) id_0 : vec3<u32>)
         {
             break;
         }
-        var _S322 : vec3<f32> = rgb_curve_1(rgb_3, locate_pixel_0(rgb_3), false, _S321);
-        var _S323 : u32 = k_1 + u32(1);
-        rgb_3 = _S322;
-        k_1 = _S323;
+        var _S297 : vec3<f32> = rgb_curve_1(rgb_1, locate_pixel_0(rgb_1), false, _S296);
+        var _S298 : u32 = k_1 + u32(1);
+        rgb_1 = _S297;
+        k_1 = _S298;
     }
-    output_0[i_0] = vec4<f32>(rgb_3, pixel_0.w);
+    output_0[i_0] = vec4<f32>(rgb_1, pixel_0.w);
+    return;
+}
+
+var<workgroup> shared_counts_0 : array<atomic<u32>, i32(2048)>;
+
+fn histogram_bin_0( v_1 : f32) -> u32
+{
+    return min(u32(clamp(v_1 * 256.0f, 0.0f, 255.0f)), u32(255));
+}
+
+fn pow0_0( x_4 : f32,  y_1 : f32) -> f32
+{
+    if((x_4 <= 0.0f))
+    {
+        return 0.0f;
+    }
+    return pow(x_4, y_1);
+}
+
+fn lab_f_0( x_5 : f32) -> f32
+{
+    if((x_5 > 0.0088564520701766014f))
+    {
+        return pow0_0(x_5, 0.3333333432674408f);
+    }
+    return (903.29632568359375f * x_5 + 16.0f) / 116.0f;
+}
+
+fn xyz_to_lab_d50_0( xyz_0 : vec3<f32>) -> vec3<f32>
+{
+    var x_6 : vec3<f32> = xyz_0 / vec3<f32>(0.96420001983642578f, 1.0f, 0.82489997148513794f);
+    var _S299 : f32 = lab_f_0(x_6.y);
+    return vec3<f32>(116.0f * _S299 - 16.0f, 500.0f * (lab_f_0(x_6.x) - _S299), -200.0f * (lab_f_0(x_6.z) - _S299));
+}
+
+fn compensated_0( _S300 : f32) -> f32
+{
+    return xyz_to_lab_d50_0(vec3<f32>(0.0f, _S300 / params_0.rgb_curve_0.white_0, 0.0f)).x / 100.0f;
+}
+
+fn count_value_0( _S301 : f32,  _S302 : u32)
+{
+    var _S303 : u32 = atomicAdd(&(shared_counts_0[_S302 * u32(256) + histogram_bin_0(_S301)]), u32(1));
+    var _S304 : u32 = atomicAdd(&(shared_counts_0[(u32(4) + _S302) * u32(256) + histogram_bin_0(compensated_0(_S301))]), u32(1));
     return;
 }
 
 @compute
 @workgroup_size(16, 16, 1)
-fn input_histogram(@builtin(workgroup_id) group_2 : vec3<u32>, @builtin(local_invocation_id) local_2 : vec3<u32>, @builtin(local_invocation_index) index_2 : u32)
+fn input_histogram(@builtin(workgroup_id) group_0 : vec3<u32>, @builtin(local_invocation_id) local_0 : vec3<u32>, @builtin(local_invocation_index) index_0 : u32)
 {
-    count_histograms_1(group_2, local_2, index_2);
-    return;
-}
-
-@compute
-@workgroup_size(16, 16, 1)
-fn output_histogram(@builtin(workgroup_id) group_3 : vec3<u32>, @builtin(local_invocation_id) local_3 : vec3<u32>, @builtin(local_invocation_index) index_3 : u32)
-{
-    count_histograms_0(group_3, local_3, index_3);
-    return;
-}
-
-fn slot_value_0( _S324 : u32,  _S325 : u32,  _S326 : u32) -> f32
-{
-    if(_S326 == u32(3))
+    var h_2 : u32 = u32(0);
+    loop
     {
-        return params_0.rgb_curve_0.end_value_0[_S324];
-    }
-    if(_S326 == u32(4))
-    {
-        return params_0.rgb_curve_0.end_power_0[_S324];
-    }
-    var knot_1 : vec4<f32> = knots_0[_S324 * u32(20) + _S325];
-    var _S327 : f32;
-    if(_S326 == u32(0))
-    {
-        _S327 = knot_1.x;
-    }
-    else
-    {
-        if(_S326 == u32(1))
+        if((h_2 < u32(8)))
         {
-            _S327 = knot_1.y;
         }
         else
         {
-            _S327 = knot_1.z;
+            break;
+        }
+        atomicStore(&(shared_counts_0[h_2 * u32(256) + index_0]), u32(0));
+        h_2 = h_2 + u32(1);
+    }
+    workgroupBarrier();
+    var _S305 : u32 = params_0.rgb_curve_0.input_width_0;
+    var _S306 : u32 = params_0.rgb_curve_0.input_height_0;
+    var _S307 : vec2<u32> = group_0.xy * vec2<u32>(u32(64)) + local_0.xy;
+    var by_0 : u32 = u32(0);
+    loop
+    {
+        if((by_0 < u32(4)))
+        {
+        }
+        else
+        {
+            break;
+        }
+        var bx_0 : u32 = u32(0);
+        loop
+        {
+            if((bx_0 < u32(4)))
+            {
+            }
+            else
+            {
+                break;
+            }
+            var at_0 : vec2<u32> = _S307 + vec2<u32>(bx_0, by_0) * vec2<u32>(u32(16));
+            var _S308 : u32 = at_0.x;
+            var _S309 : bool;
+            if((_S308 < _S305))
+            {
+                _S309 = ((at_0.y) < _S306);
+            }
+            else
+            {
+                _S309 = false;
+            }
+            if(_S309)
+            {
+                var rgb_2 : vec3<f32> = input_0[at_0.y * _S305 + _S308].xyz;
+                count_value_0(rgb_2.x, u32(0));
+                count_value_0(rgb_2.y, u32(1));
+                count_value_0(rgb_2.z, u32(2));
+                count_value_0(dot(params_0.rgb_curve_0.luminance_0.xyz, rgb_2), u32(3));
+            }
+            bx_0 = bx_0 + u32(1);
+        }
+        by_0 = by_0 + u32(1);
+    }
+    workgroupBarrier();
+    h_2 = u32(0);
+    loop
+    {
+        if((h_2 < u32(8)))
+        {
+        }
+        else
+        {
+            break;
+        }
+        var bin_0 : u32 = h_2 * u32(256) + index_0;
+        var count_1 : u32 = atomicLoad(&(shared_counts_0[bin_0]));
+        if(count_1 != u32(0))
+        {
+            var _S310 : u32 = atomicAdd(&(counts_0[bin_0]), count_1);
+        }
+        h_2 = h_2 + u32(1);
+    }
+    return;
+}
+
+fn slot_value_0( _S311 : u32,  _S312 : u32,  _S313 : u32) -> f32
+{
+    if(_S313 == u32(3))
+    {
+        return params_0.rgb_curve_0.end_value_0[_S311];
+    }
+    if(_S313 == u32(4))
+    {
+        return params_0.rgb_curve_0.end_power_0[_S311];
+    }
+    var knot_1 : vec4<f32> = knots_0[_S311 * u32(20) + _S312];
+    var _S314 : f32;
+    if(_S313 == u32(0))
+    {
+        _S314 = knot_1.x;
+    }
+    else
+    {
+        if(_S313 == u32(1))
+        {
+            _S314 = knot_1.y;
+        }
+        else
+        {
+            _S314 = knot_1.z;
         }
     }
-    return _S327;
+    return _S314;
 }
 
 fn gradient_0() -> Gradient_0
@@ -1902,237 +1805,237 @@ struct Tuple_7
      value0_16 : vec3<f32>,
 };
 
-fn s_apply_slotted_1( _S328 : f32,  _S329 : u32,  _S330 : u32,  _S331 : u32,  _S332 : bool,  _S333 : Gradient_0) -> Tuple_4
+fn s_apply_slotted_1( _S315 : f32,  _S316 : u32,  _S317 : u32,  _S318 : u32,  _S319 : bool,  _S320 : Gradient_0) -> Tuple_4
 {
-    var _S334 : f32;
-    if(!!_S332)
+    var _S321 : f32;
+    if(!!_S319)
     {
-        var _S335 : vec4<u32> = params_0.rgb_curve_0.gradient_curve_0;
-        var _S336 : bool;
-        if((params_0.rgb_curve_0.gradient_curve_0.x) == _S329)
+        var _S322 : vec4<u32> = params_0.rgb_curve_0.gradient_curve_0;
+        var _S323 : bool;
+        if((params_0.rgb_curve_0.gradient_curve_0.x) == _S316)
         {
-            _S336 = (params_0.rgb_curve_0.gradient_node_0.x) == _S330;
+            _S323 = (params_0.rgb_curve_0.gradient_node_0.x) == _S317;
         }
         else
         {
-            _S336 = false;
+            _S323 = false;
         }
-        if(_S336)
+        if(_S323)
         {
-            _S336 = (params_0.rgb_curve_0.gradient_kind_0.x) == _S331;
-        }
-        else
-        {
-            _S336 = false;
-        }
-        if(_S336)
-        {
-            _S334 = _S333.s0_0;
+            _S323 = (params_0.rgb_curve_0.gradient_kind_0.x) == _S318;
         }
         else
         {
-            _S334 = _S328;
+            _S323 = false;
         }
-        if((_S335.y) == _S329)
+        if(_S323)
         {
-            _S336 = (params_0.rgb_curve_0.gradient_node_0.y) == _S330;
-        }
-        else
-        {
-            _S336 = false;
-        }
-        if(_S336)
-        {
-            _S336 = (params_0.rgb_curve_0.gradient_kind_0.y) == _S331;
+            _S321 = _S320.s0_0;
         }
         else
         {
-            _S336 = false;
+            _S321 = _S315;
         }
-        if(_S336)
+        if((_S322.y) == _S316)
         {
-            _S334 = _S333.s1_0;
-        }
-        if((_S335.z) == _S329)
-        {
-            _S336 = (params_0.rgb_curve_0.gradient_node_0.z) == _S330;
+            _S323 = (params_0.rgb_curve_0.gradient_node_0.y) == _S317;
         }
         else
         {
-            _S336 = false;
+            _S323 = false;
         }
-        if(_S336)
+        if(_S323)
         {
-            _S336 = (params_0.rgb_curve_0.gradient_kind_0.z) == _S331;
-        }
-        else
-        {
-            _S336 = false;
-        }
-        if(_S336)
-        {
-            _S334 = _S333.s2_0;
-        }
-        if((_S335.w) == _S329)
-        {
-            _S336 = (params_0.rgb_curve_0.gradient_node_0.w) == _S330;
+            _S323 = (params_0.rgb_curve_0.gradient_kind_0.y) == _S318;
         }
         else
         {
-            _S336 = false;
+            _S323 = false;
         }
-        if(_S336)
+        if(_S323)
         {
-            _S336 = (params_0.rgb_curve_0.gradient_kind_0.w) == _S331;
+            _S321 = _S320.s1_0;
+        }
+        if((_S322.z) == _S316)
+        {
+            _S323 = (params_0.rgb_curve_0.gradient_node_0.z) == _S317;
         }
         else
         {
-            _S336 = false;
+            _S323 = false;
         }
-        if(_S336)
+        if(_S323)
         {
-            _S334 = _S333.s3_0;
+            _S323 = (params_0.rgb_curve_0.gradient_kind_0.z) == _S318;
+        }
+        else
+        {
+            _S323 = false;
+        }
+        if(_S323)
+        {
+            _S321 = _S320.s2_0;
+        }
+        if((_S322.w) == _S316)
+        {
+            _S323 = (params_0.rgb_curve_0.gradient_node_0.w) == _S317;
+        }
+        else
+        {
+            _S323 = false;
+        }
+        if(_S323)
+        {
+            _S323 = (params_0.rgb_curve_0.gradient_kind_0.w) == _S318;
+        }
+        else
+        {
+            _S323 = false;
+        }
+        if(_S323)
+        {
+            _S321 = _S320.s3_0;
         }
     }
     else
     {
-        _S334 = _S328;
+        _S321 = _S315;
     }
-    var _S337 : Tuple_4;
-    _S337.value0_4 = _S334;
-    return _S337;
+    var _S324 : Tuple_4;
+    _S324.value0_4 = _S321;
+    return _S324;
 }
 
-fn s_apply_knot_0( _S338 : u32,  _S339 : u32,  _S340 : bool,  _S341 : Gradient_0) -> Tuple_7
+fn s_apply_knot_0( _S325 : u32,  _S326 : u32,  _S327 : bool,  _S328 : Gradient_0) -> Tuple_7
 {
-    var t_3 : vec4<f32> = knots_0[_S338 * u32(20) + _S339];
-    var _S342 : Tuple_7;
-    _S342.value0_16 = vec3<f32>(s_apply_slotted_1(t_3.x, _S338, _S339, u32(0), _S340, _S341).value0_4, s_apply_slotted_1(t_3.y, _S338, _S339, u32(1), _S340, _S341).value0_4, s_apply_slotted_1(t_3.z, _S338, _S339, u32(2), _S340, _S341).value0_4);
-    return _S342;
+    var t_3 : vec4<f32> = knots_0[_S325 * u32(20) + _S326];
+    var _S329 : Tuple_7;
+    _S329.value0_16 = vec3<f32>(s_apply_slotted_1(t_3.x, _S325, _S326, u32(0), _S327, _S328).value0_4, s_apply_slotted_1(t_3.y, _S325, _S326, u32(1), _S327, _S328).value0_4, s_apply_slotted_1(t_3.z, _S325, _S326, u32(2), _S327, _S328).value0_4);
+    return _S329;
 }
 
-fn s_apply_curve_at_0( _S343 : Point_0,  _S344 : bool,  _S345 : Gradient_0) -> Tuple_6
+fn s_apply_curve_at_0( _S330 : Point_0,  _S331 : bool,  _S332 : Gradient_0) -> Tuple_6
 {
-    var _S346 : vec3<f32> = vec3<f32>(0.0f);
-    var _S347 : s_minCtx_s_bwdCallableCtx_curve_at_0;
-    _S347.value0_10 = _S346;
-    _S347.value2_3 = _S346;
-    _S347.value4_1 = _S346;
-    var _S348 : bool = (_S343.above_0) != u32(0);
-    var _S349 : f32;
-    if(_S348)
+    var _S333 : vec3<f32> = vec3<f32>(0.0f);
+    var _S334 : s_minCtx_s_bwdCallableCtx_curve_at_0;
+    _S334.value0_10 = _S333;
+    _S334.value2_3 = _S333;
+    _S334.value4_1 = _S333;
+    var _S335 : bool = (_S330.above_0) != u32(0);
+    var _S336 : f32;
+    if(_S335)
     {
-        var _S350 : Tuple_7 = s_apply_knot_0(_S343.curve_0, params_0.rgb_curve_0.count_0[_S343.curve_0] - u32(1), _S344, _S345);
-        _S347.value0_10 = _S350.value0_16;
-        var x_last_2 : f32 = _S350.value0_16.x;
-        var _S351 : Tuple_3 = s_apply_max_0(s_apply_log2_0(s_apply_max_0(_S343.v_0, x_last_2).value0_3).value0_2 - s_apply_log2_0(x_last_2).value0_2, 0.0f);
-        var limit_2 : f32 = 64.0f / s_apply_max_0(_S351.value0_3, 9.99999968265522539e-21f).value0_3;
-        _S349 = s_apply_slotted_1(params_0.rgb_curve_0.end_value_0[_S343.curve_0], _S343.curve_0, u32(0), u32(3), _S344, _S345).value0_4 * s_apply_exp2_0(s_apply_clamp_0(s_apply_slotted_1(params_0.rgb_curve_0.end_power_0[_S343.curve_0], _S343.curve_0, u32(0), u32(4), _S344, _S345).value0_4, - limit_2, limit_2).value0_1 * _S351.value0_3).value0_0;
+        var _S337 : Tuple_7 = s_apply_knot_0(_S330.curve_1, params_0.rgb_curve_0.count_0[_S330.curve_1] - u32(1), _S331, _S332);
+        _S334.value0_10 = _S337.value0_16;
+        var x_last_2 : f32 = _S337.value0_16.x;
+        var _S338 : Tuple_3 = s_apply_max_0(s_apply_log2_0(s_apply_max_0(_S330.v_0, x_last_2).value0_3).value0_2 - s_apply_log2_0(x_last_2).value0_2, 0.0f);
+        var limit_2 : f32 = 64.0f / s_apply_max_0(_S338.value0_3, 9.99999968265522539e-21f).value0_3;
+        _S336 = s_apply_slotted_1(params_0.rgb_curve_0.end_value_0[_S330.curve_1], _S330.curve_1, u32(0), u32(3), _S331, _S332).value0_4 * s_apply_exp2_0(s_apply_clamp_0(s_apply_slotted_1(params_0.rgb_curve_0.end_power_0[_S330.curve_1], _S330.curve_1, u32(0), u32(4), _S331, _S332).value0_4, - limit_2, limit_2).value0_1 * _S338.value0_3).value0_0;
     }
-    var _S352 : bool = !_S348;
-    if(_S352)
+    var _S339 : bool = !_S335;
+    if(_S339)
     {
-        var _S353 : Tuple_7 = s_apply_knot_0(_S343.curve_0, _S343.segment_0, _S344, _S345);
-        _S347.value2_3 = _S353.value0_16;
-        var _S354 : Tuple_7 = s_apply_knot_0(_S343.curve_0, _S343.segment_0 + u32(1), _S344, _S345);
-        _S347.value4_1 = _S354.value0_16;
-        var _S355 : f32 = _S353.value0_16.x;
-        var h_4 : f32 = _S354.value0_16.x - _S355;
-        if((_S343.below_0) != u32(0))
+        var _S340 : Tuple_7 = s_apply_knot_0(_S330.curve_1, _S330.segment_0, _S331, _S332);
+        _S334.value2_3 = _S340.value0_16;
+        var _S341 : Tuple_7 = s_apply_knot_0(_S330.curve_1, _S330.segment_0 + u32(1), _S331, _S332);
+        _S334.value4_1 = _S341.value0_16;
+        var _S342 : f32 = _S340.value0_16.x;
+        var h_3 : f32 = _S341.value0_16.x - _S342;
+        if((_S330.below_0) != u32(0))
         {
-            _S349 = 0.0f;
+            _S336 = 0.0f;
         }
         else
         {
-            _S349 = _S343.v_0 - _S355;
+            _S336 = _S330.v_0 - _S342;
         }
-        var t_4 : f32 = _S349 / h_4;
+        var t_4 : f32 = _S336 / h_3;
         var t2_2 : f32 = t_4 * t_4;
         var t3_2 : f32 = t_4 * t2_2;
-        var _S356 : f32 = 3.0f * t2_2;
-        _S349 = s_apply_clamp_0((2.0f * t3_2 - _S356 + 1.0f) * _S353.value0_16.y + (t3_2 - 2.0f * t2_2 + t_4) * h_4 * _S353.value0_16.z + (-2.0f * t3_2 + _S356) * _S354.value0_16.y + (t3_2 - t2_2) * h_4 * _S354.value0_16.z, 0.0f, 1.0f).value0_1;
+        var _S343 : f32 = 3.0f * t2_2;
+        _S336 = s_apply_clamp_0((2.0f * t3_2 - _S343 + 1.0f) * _S340.value0_16.y + (t3_2 - 2.0f * t2_2 + t_4) * h_3 * _S340.value0_16.z + (-2.0f * t3_2 + _S343) * _S341.value0_16.y + (t3_2 - t2_2) * h_3 * _S341.value0_16.z, 0.0f, 1.0f).value0_1;
     }
-    var _S357 : Tuple_6;
-    _S357.value0_15 = _S349;
-    _S357.value1_8 = _S347;
-    return _S357;
+    var _S344 : Tuple_6;
+    _S344.value0_15 = _S336;
+    _S344.value1_8 = _S334;
+    return _S344;
 }
 
-fn s_apply_rgb_curve_0( _S358 : vec3<f32>,  _S359 : Lookup_0,  _S360 : bool,  _S361 : Gradient_0) -> Tuple_5
+fn s_apply_rgb_curve_0( _S345 : vec3<f32>,  _S346 : Lookup_0,  _S347 : bool,  _S348 : Gradient_0) -> Tuple_5
 {
-    var _S362 : vec3<f32> = vec3<f32>(0.0f);
-    var _S363 : s_minCtx_s_bwdCallableCtx_curve_at_0 = s_minCtx_s_bwdCallableCtx_curve_at_0( _S362, _S362, _S362 );
-    var _S364 : s_minCtx_s_bwdCallableCtx_rgb_curve_0;
-    _S364.value1_5 = _S363;
-    _S364.value2_5 = _S363;
-    _S364.value3_4 = _S363;
-    _S364.value4_3 = _S363;
-    var _S365 : bool = !((_S359.mode_0) == u32(2));
-    var _S366 : vec3<f32>;
-    if(_S365)
+    var _S349 : vec3<f32> = vec3<f32>(0.0f);
+    var _S350 : s_minCtx_s_bwdCallableCtx_curve_at_0 = s_minCtx_s_bwdCallableCtx_curve_at_0( _S349, _S349, _S349 );
+    var _S351 : s_minCtx_s_bwdCallableCtx_rgb_curve_0;
+    _S351.value1_5 = _S350;
+    _S351.value2_5 = _S350;
+    _S351.value3_4 = _S350;
+    _S351.value4_3 = _S350;
+    var _S352 : bool = !((_S346.mode_0) == u32(2));
+    var _S353 : vec3<f32>;
+    if(_S352)
     {
         var _runFlag_1 : bool;
-        if((_S359.mode_0) == u32(1))
+        if((_S346.mode_0) == u32(1))
         {
-            var _S367 : Tuple_6 = s_apply_curve_at_0(_S359.r_0, _S360, _S361);
-            _S364.value1_5 = _S367.value1_8;
-            var _S368 : vec3<f32> = _S358 * vec3<f32>((_S367.value0_15 / _S359.r_0.v_0));
+            var _S354 : Tuple_6 = s_apply_curve_at_0(_S346.r_0, _S347, _S348);
+            _S351.value1_5 = _S354.value1_8;
+            var _S355 : vec3<f32> = _S345 * vec3<f32>((_S354.value0_15 / _S346.r_0.v_0));
             _runFlag_1 = false;
-            _S366 = _S368;
+            _S353 = _S355;
         }
         else
         {
-            _runFlag_1 = _S365;
-            _S366 = _S358;
+            _runFlag_1 = _S352;
+            _S353 = _S345;
         }
         if(_runFlag_1)
         {
-            var _S369 : Tuple_6 = s_apply_curve_at_0(_S359.r_0, _S360, _S361);
-            _S364.value2_5 = _S369.value1_8;
-            var _S370 : Tuple_6 = s_apply_curve_at_0(_S359.g_0, _S360, _S361);
-            _S364.value3_4 = _S370.value1_8;
-            var _S371 : Tuple_6 = s_apply_curve_at_0(_S359.b_0, _S360, _S361);
-            _S364.value4_3 = _S371.value1_8;
-            _S366 = vec3<f32>(_S369.value0_15, _S370.value0_15, _S371.value0_15);
+            var _S356 : Tuple_6 = s_apply_curve_at_0(_S346.r_0, _S347, _S348);
+            _S351.value2_5 = _S356.value1_8;
+            var _S357 : Tuple_6 = s_apply_curve_at_0(_S346.g_0, _S347, _S348);
+            _S351.value3_4 = _S357.value1_8;
+            var _S358 : Tuple_6 = s_apply_curve_at_0(_S346.b_0, _S347, _S348);
+            _S351.value4_3 = _S358.value1_8;
+            _S353 = vec3<f32>(_S356.value0_15, _S357.value0_15, _S358.value0_15);
         }
     }
     else
     {
-        _S366 = _S358;
+        _S353 = _S345;
     }
-    var _S372 : Tuple_5;
-    _S372.value0_14 = _S366;
-    _S372.value1_7 = _S364;
-    return _S372;
+    var _S359 : Tuple_5;
+    _S359.value0_14 = _S353;
+    _S359.value1_7 = _S351;
+    return _S359;
 }
 
-fn _S373( _S374 : vec3<f32>,  _S375 : Lookup_0,  _S376 : bool,  _S377 : ptr<function, DiffPair_Gradient_0>,  _S378 : vec3<f32>)
+fn _S360( _S361 : vec3<f32>,  _S362 : Lookup_0,  _S363 : bool,  _S364 : ptr<function, DiffPair_Gradient_0>,  _S365 : vec3<f32>)
 {
-    var _S379 : Tuple_5 = s_apply_rgb_curve_0(_S374, _S375, _S376, (*_S377).primal_0);
-    var _S380 : s_paramCtx_s_bwdCallableCtx_rgb_curve_0;
-    _S380.value0_12 = _S374;
-    _S380.value1_4 = _S375;
-    _S380.value2_4.luminance_0 = params_0.rgb_curve_0.luminance_0;
-    _S380.value2_4.count_0 = params_0.rgb_curve_0.count_0;
-    _S380.value2_4.end_value_0 = params_0.rgb_curve_0.end_value_0;
-    _S380.value2_4.end_power_0 = params_0.rgb_curve_0.end_power_0;
-    _S380.value2_4.autoscale_0 = params_0.rgb_curve_0.autoscale_0;
-    _S380.value2_4.preserve_colors_0 = params_0.rgb_curve_0.preserve_colors_0;
-    _S380.value2_4.pad0_0 = params_0.rgb_curve_0.pad0_0;
-    _S380.value2_4.pad1_0 = params_0.rgb_curve_0.pad1_0;
-    _S380.value2_4.gradient_curve_0 = params_0.rgb_curve_0.gradient_curve_0;
-    _S380.value2_4.gradient_node_0 = params_0.rgb_curve_0.gradient_node_0;
-    _S380.value2_4.gradient_kind_0 = params_0.rgb_curve_0.gradient_kind_0;
-    _S380.value2_4.input_width_0 = params_0.rgb_curve_0.input_width_0;
-    _S380.value2_4.input_height_0 = params_0.rgb_curve_0.input_height_0;
-    _S380.value2_4.compensate_0 = params_0.rgb_curve_0.compensate_0;
-    _S380.value2_4.white_0 = params_0.rgb_curve_0.white_0;
-    _S380.value3_3 = _S376;
-    _S380.value4_2 = (*_S377).primal_0;
-    var _S381 : s_bwdCallableCtx_rgb_curve_0 = s_bwdCallableCtx_rgb_curve_0( _S380, _S379.value1_7 );
-    var _S382 : Gradient_0 = (*_S377).differential_0;
-    s_bwdProp_rgb_curve_0(_S381, &(_S382), _S378);
-    (*_S377).differential_0 = _S382;
+    var _S366 : Tuple_5 = s_apply_rgb_curve_0(_S361, _S362, _S363, (*_S364).primal_0);
+    var _S367 : s_paramCtx_s_bwdCallableCtx_rgb_curve_0;
+    _S367.value0_12 = _S361;
+    _S367.value1_4 = _S362;
+    _S367.value2_4.luminance_0 = params_0.rgb_curve_0.luminance_0;
+    _S367.value2_4.count_0 = params_0.rgb_curve_0.count_0;
+    _S367.value2_4.end_value_0 = params_0.rgb_curve_0.end_value_0;
+    _S367.value2_4.end_power_0 = params_0.rgb_curve_0.end_power_0;
+    _S367.value2_4.autoscale_0 = params_0.rgb_curve_0.autoscale_0;
+    _S367.value2_4.preserve_colors_0 = params_0.rgb_curve_0.preserve_colors_0;
+    _S367.value2_4.pad0_0 = params_0.rgb_curve_0.pad0_0;
+    _S367.value2_4.pad1_0 = params_0.rgb_curve_0.pad1_0;
+    _S367.value2_4.gradient_curve_0 = params_0.rgb_curve_0.gradient_curve_0;
+    _S367.value2_4.gradient_node_0 = params_0.rgb_curve_0.gradient_node_0;
+    _S367.value2_4.gradient_kind_0 = params_0.rgb_curve_0.gradient_kind_0;
+    _S367.value2_4.input_width_0 = params_0.rgb_curve_0.input_width_0;
+    _S367.value2_4.input_height_0 = params_0.rgb_curve_0.input_height_0;
+    _S367.value2_4.white_0 = params_0.rgb_curve_0.white_0;
+    _S367.value2_4.pad2_0 = params_0.rgb_curve_0.pad2_0;
+    _S367.value3_3 = _S363;
+    _S367.value4_2 = (*_S364).primal_0;
+    var _S368 : s_bwdCallableCtx_rgb_curve_0 = s_bwdCallableCtx_rgb_curve_0( _S367, _S366.value1_7 );
+    var _S369 : Gradient_0 = (*_S364).differential_0;
+    s_bwdProp_rgb_curve_0(_S368, &(_S369), _S365);
+    (*_S364).differential_0 = _S369;
     return;
 }
 
@@ -2140,27 +2043,27 @@ fn _S373( _S374 : vec3<f32>,  _S375 : Lookup_0,  _S376 : bool,  _S377 : ptr<func
 @workgroup_size(16, 16, 1)
 fn rgbcurve_backward(@builtin(global_invocation_id) id_1 : vec3<u32>)
 {
-    var _S383 : u32 = id_1.x;
-    var _S384 : bool;
-    if((_S383 >= (params_0.pass_0.width_0)))
+    var _S370 : u32 = id_1.x;
+    var _S371 : bool;
+    if((_S370 >= (params_0.pass_0.width_0)))
     {
-        _S384 = true;
+        _S371 = true;
     }
     else
     {
-        _S384 = ((id_1.y) >= (params_0.pass_0.height_0));
+        _S371 = ((id_1.y) >= (params_0.pass_0.height_0));
     }
-    if(_S384)
+    if(_S371)
     {
         return;
     }
-    var i_1 : u32 = id_1.y * params_0.pass_0.width_0 + _S383;
-    var rgb_4 : vec3<f32> = input_0[i_1].xyz;
-    var _S385 : Gradient_0 = Gradient_x24_syn_dzero_0();
+    var i_1 : u32 = id_1.y * params_0.pass_0.width_0 + _S370;
+    var rgb_3 : vec3<f32> = input_0[i_1].xyz;
+    var _S372 : Gradient_0 = Gradient_x24_syn_dzero_0();
     var g_2 : DiffPair_Gradient_0;
     g_2.primal_0 = gradient_0();
-    g_2.differential_0 = _S385;
-    _S373(rgb_4, locate_pixel_0(rgb_4), true, &(g_2), derivative_in_0[i_1].xyz);
+    g_2.differential_0 = _S372;
+    _S360(rgb_3, locate_pixel_0(rgb_3), true, &(g_2), derivative_in_0[i_1].xyz);
     derivative_out_0[i_1] = vec4<f32>(g_2.differential_0.s0_0, g_2.differential_0.s1_0, g_2.differential_0.s2_0, g_2.differential_0.s3_0);
     return;
 }
@@ -2171,254 +2074,254 @@ struct DiffPair_vectorx3Cfloatx2C3x3E_0
      differential_0 : vec3<f32>,
 };
 
-fn s_fwd_slotted_0( _S386 : DiffPair_float_0,  _S387 : u32,  _S388 : u32,  _S389 : u32,  _S390 : bool,  _S391 : DiffPair_Gradient_0) -> DiffPair_float_0
+fn s_fwd_slotted_0( _S373 : DiffPair_float_0,  _S374 : u32,  _S375 : u32,  _S376 : u32,  _S377 : bool,  _S378 : DiffPair_Gradient_0) -> DiffPair_float_0
 {
-    if(!_S390)
+    if(!_S377)
     {
-        var _S392 : DiffPair_float_0 = DiffPair_float_0( _S386.primal_0, _S386.differential_0 );
-        return _S392;
+        var _S379 : DiffPair_float_0 = DiffPair_float_0( _S373.primal_0, _S373.differential_0 );
+        return _S379;
     }
-    var _S393 : vec4<u32> = params_0.rgb_curve_0.gradient_curve_0;
-    var _S394 : bool;
-    if((params_0.rgb_curve_0.gradient_curve_0.x) == _S387)
+    var _S380 : vec4<u32> = params_0.rgb_curve_0.gradient_curve_0;
+    var _S381 : bool;
+    if((params_0.rgb_curve_0.gradient_curve_0.x) == _S374)
     {
-        _S394 = (params_0.rgb_curve_0.gradient_node_0.x) == _S388;
-    }
-    else
-    {
-        _S394 = false;
-    }
-    if(_S394)
-    {
-        _S394 = (params_0.rgb_curve_0.gradient_kind_0.x) == _S389;
+        _S381 = (params_0.rgb_curve_0.gradient_node_0.x) == _S375;
     }
     else
     {
-        _S394 = false;
+        _S381 = false;
     }
-    var _S395 : f32;
-    var _S396 : f32;
-    if(_S394)
+    if(_S381)
     {
-        _S395 = _S391.primal_0.s0_0;
-        _S396 = _S391.differential_0.s0_0;
+        _S381 = (params_0.rgb_curve_0.gradient_kind_0.x) == _S376;
     }
     else
     {
-        _S395 = _S386.primal_0;
-        _S396 = _S386.differential_0;
+        _S381 = false;
     }
-    if((_S393.y) == _S387)
+    var _S382 : f32;
+    var _S383 : f32;
+    if(_S381)
     {
-        _S394 = (params_0.rgb_curve_0.gradient_node_0.y) == _S388;
+        _S382 = _S378.primal_0.s0_0;
+        _S383 = _S378.differential_0.s0_0;
     }
     else
     {
-        _S394 = false;
+        _S382 = _S373.primal_0;
+        _S383 = _S373.differential_0;
     }
-    if(_S394)
+    if((_S380.y) == _S374)
     {
-        _S394 = (params_0.rgb_curve_0.gradient_kind_0.y) == _S389;
+        _S381 = (params_0.rgb_curve_0.gradient_node_0.y) == _S375;
     }
     else
     {
-        _S394 = false;
+        _S381 = false;
     }
-    if(_S394)
+    if(_S381)
     {
-        _S395 = _S391.primal_0.s1_0;
-        _S396 = _S391.differential_0.s1_0;
-    }
-    if((_S393.z) == _S387)
-    {
-        _S394 = (params_0.rgb_curve_0.gradient_node_0.z) == _S388;
+        _S381 = (params_0.rgb_curve_0.gradient_kind_0.y) == _S376;
     }
     else
     {
-        _S394 = false;
+        _S381 = false;
     }
-    if(_S394)
+    if(_S381)
     {
-        _S394 = (params_0.rgb_curve_0.gradient_kind_0.z) == _S389;
+        _S382 = _S378.primal_0.s1_0;
+        _S383 = _S378.differential_0.s1_0;
+    }
+    if((_S380.z) == _S374)
+    {
+        _S381 = (params_0.rgb_curve_0.gradient_node_0.z) == _S375;
     }
     else
     {
-        _S394 = false;
+        _S381 = false;
     }
-    if(_S394)
+    if(_S381)
     {
-        _S395 = _S391.primal_0.s2_0;
-        _S396 = _S391.differential_0.s2_0;
-    }
-    if((_S393.w) == _S387)
-    {
-        _S394 = (params_0.rgb_curve_0.gradient_node_0.w) == _S388;
+        _S381 = (params_0.rgb_curve_0.gradient_kind_0.z) == _S376;
     }
     else
     {
-        _S394 = false;
+        _S381 = false;
     }
-    if(_S394)
+    if(_S381)
     {
-        _S394 = (params_0.rgb_curve_0.gradient_kind_0.w) == _S389;
+        _S382 = _S378.primal_0.s2_0;
+        _S383 = _S378.differential_0.s2_0;
+    }
+    if((_S380.w) == _S374)
+    {
+        _S381 = (params_0.rgb_curve_0.gradient_node_0.w) == _S375;
     }
     else
     {
-        _S394 = false;
+        _S381 = false;
     }
-    if(_S394)
+    if(_S381)
     {
-        _S395 = _S391.primal_0.s3_0;
-        _S396 = _S391.differential_0.s3_0;
+        _S381 = (params_0.rgb_curve_0.gradient_kind_0.w) == _S376;
     }
-    var _S397 : DiffPair_float_0 = DiffPair_float_0( _S395, _S396 );
-    return _S397;
+    else
+    {
+        _S381 = false;
+    }
+    if(_S381)
+    {
+        _S382 = _S378.primal_0.s3_0;
+        _S383 = _S378.differential_0.s3_0;
+    }
+    var _S384 : DiffPair_float_0 = DiffPair_float_0( _S382, _S383 );
+    return _S384;
 }
 
-fn s_fwd_knot_0( _S398 : u32,  _S399 : u32,  _S400 : bool,  _S401 : DiffPair_Gradient_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
+fn s_fwd_knot_0( _S385 : u32,  _S386 : u32,  _S387 : bool,  _S388 : DiffPair_Gradient_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
 {
-    var t_5 : vec4<f32> = knots_0[_S398 * u32(20) + _S399];
-    var _S402 : DiffPair_float_0 = DiffPair_float_0( t_5.x, 0.0f );
-    var _S403 : DiffPair_Gradient_0 = DiffPair_Gradient_0( _S401.primal_0, _S401.differential_0 );
-    var _S404 : DiffPair_float_0 = s_fwd_slotted_0(_S402, _S398, _S399, u32(0), _S400, _S403);
-    var _S405 : DiffPair_float_0 = DiffPair_float_0( t_5.y, 0.0f );
-    var _S406 : DiffPair_float_0 = s_fwd_slotted_0(_S405, _S398, _S399, u32(1), _S400, _S403);
-    var _S407 : DiffPair_float_0 = DiffPair_float_0( t_5.z, 0.0f );
-    var _S408 : DiffPair_float_0 = s_fwd_slotted_0(_S407, _S398, _S399, u32(2), _S400, _S403);
-    var _S409 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(_S404.primal_0, _S406.primal_0, _S408.primal_0), vec3<f32>(_S404.differential_0, _S406.differential_0, _S408.differential_0) );
-    return _S409;
+    var t_5 : vec4<f32> = knots_0[_S385 * u32(20) + _S386];
+    var _S389 : DiffPair_float_0 = DiffPair_float_0( t_5.x, 0.0f );
+    var _S390 : DiffPair_Gradient_0 = DiffPair_Gradient_0( _S388.primal_0, _S388.differential_0 );
+    var _S391 : DiffPair_float_0 = s_fwd_slotted_0(_S389, _S385, _S386, u32(0), _S387, _S390);
+    var _S392 : DiffPair_float_0 = DiffPair_float_0( t_5.y, 0.0f );
+    var _S393 : DiffPair_float_0 = s_fwd_slotted_0(_S392, _S385, _S386, u32(1), _S387, _S390);
+    var _S394 : DiffPair_float_0 = DiffPair_float_0( t_5.z, 0.0f );
+    var _S395 : DiffPair_float_0 = s_fwd_slotted_0(_S394, _S385, _S386, u32(2), _S387, _S390);
+    var _S396 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(_S391.primal_0, _S393.primal_0, _S395.primal_0), vec3<f32>(_S391.differential_0, _S393.differential_0, _S395.differential_0) );
+    return _S396;
 }
 
-fn s_fwd_curve_at_0( _S410 : Point_0,  _S411 : bool,  _S412 : DiffPair_Gradient_0) -> DiffPair_float_0
+fn s_fwd_curve_at_0( _S397 : Point_0,  _S398 : bool,  _S399 : DiffPair_Gradient_0) -> DiffPair_float_0
 {
-    if((_S410.above_0) != u32(0))
+    if((_S397.above_0) != u32(0))
     {
-        var _S413 : DiffPair_Gradient_0 = DiffPair_Gradient_0( _S412.primal_0, _S412.differential_0 );
-        var _S414 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_knot_0(_S410.curve_0, params_0.rgb_curve_0.count_0[_S410.curve_0] - u32(1), _S411, _S413);
-        var _S415 : DiffPair_float_0 = DiffPair_float_0( params_0.rgb_curve_0.end_value_0[_S410.curve_0], 0.0f );
-        var _S416 : DiffPair_float_0 = s_fwd_slotted_0(_S415, _S410.curve_0, u32(0), u32(3), _S411, _S413);
-        var _S417 : DiffPair_float_0 = DiffPair_float_0( params_0.rgb_curve_0.end_power_0[_S410.curve_0], 0.0f );
-        var _S418 : DiffPair_float_0 = s_fwd_slotted_0(_S417, _S410.curve_0, u32(0), u32(4), _S411, _S413);
-        var _S419 : DiffPair_float_0 = DiffPair_float_0( _S410.v_0, 0.0f );
-        var _S420 : DiffPair_float_0 = DiffPair_float_0( _S414.primal_0.x, _S414.differential_0.x );
-        var _S421 : DiffPair_float_0 = _d_max_1(_S419, _S420);
-        var _S422 : DiffPair_float_0 = DiffPair_float_0( _S421.primal_0, _S421.differential_0 );
-        var _S423 : DiffPair_float_0 = _d_log2_1(_S422);
-        var _S424 : DiffPair_float_0 = _d_log2_1(_S420);
-        var _S425 : DiffPair_float_0 = DiffPair_float_0( _S423.primal_0 - _S424.primal_0, _S423.differential_0 - _S424.differential_0 );
-        var _S426 : DiffPair_float_0 = DiffPair_float_0( 0.0f, 0.0f );
-        var _S427 : DiffPair_float_0 = _d_max_1(_S425, _S426);
-        var _S428 : DiffPair_float_0 = DiffPair_float_0( _S427.primal_0, _S427.differential_0 );
-        var _S429 : DiffPair_float_0 = DiffPair_float_0( 9.99999968265522539e-21f, 0.0f );
-        var _S430 : DiffPair_float_0 = _d_max_1(_S428, _S429);
-        var limit_3 : f32 = 64.0f / _S430.primal_0;
-        var s_diff_limit_0 : f32 = (0.0f - 64.0f * _S430.differential_0) / (_S430.primal_0 * _S430.primal_0);
-        var _S431 : DiffPair_float_0 = DiffPair_float_0( _S418.primal_0, _S418.differential_0 );
-        var _S432 : DiffPair_float_0 = DiffPair_float_0( - limit_3, - s_diff_limit_0 );
-        var _S433 : DiffPair_float_0 = DiffPair_float_0( limit_3, s_diff_limit_0 );
-        var _S434 : DiffPair_float_0 = _d_clamp_1(_S431, _S432, _S433);
-        var _S435 : DiffPair_float_0 = DiffPair_float_0( _S434.primal_0 * _S427.primal_0, _S434.differential_0 * _S427.primal_0 + _S427.differential_0 * _S434.primal_0 );
-        var _S436 : DiffPair_float_0 = _d_exp2_1(_S435);
-        var _S437 : DiffPair_float_0 = DiffPair_float_0( _S416.primal_0 * _S436.primal_0, _S416.differential_0 * _S436.primal_0 + _S436.differential_0 * _S416.primal_0 );
-        return _S437;
+        var _S400 : DiffPair_Gradient_0 = DiffPair_Gradient_0( _S399.primal_0, _S399.differential_0 );
+        var _S401 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_knot_0(_S397.curve_1, params_0.rgb_curve_0.count_0[_S397.curve_1] - u32(1), _S398, _S400);
+        var _S402 : DiffPair_float_0 = DiffPair_float_0( params_0.rgb_curve_0.end_value_0[_S397.curve_1], 0.0f );
+        var _S403 : DiffPair_float_0 = s_fwd_slotted_0(_S402, _S397.curve_1, u32(0), u32(3), _S398, _S400);
+        var _S404 : DiffPair_float_0 = DiffPair_float_0( params_0.rgb_curve_0.end_power_0[_S397.curve_1], 0.0f );
+        var _S405 : DiffPair_float_0 = s_fwd_slotted_0(_S404, _S397.curve_1, u32(0), u32(4), _S398, _S400);
+        var _S406 : DiffPair_float_0 = DiffPair_float_0( _S397.v_0, 0.0f );
+        var _S407 : DiffPair_float_0 = DiffPair_float_0( _S401.primal_0.x, _S401.differential_0.x );
+        var _S408 : DiffPair_float_0 = _d_max_1(_S406, _S407);
+        var _S409 : DiffPair_float_0 = DiffPair_float_0( _S408.primal_0, _S408.differential_0 );
+        var _S410 : DiffPair_float_0 = _d_log2_1(_S409);
+        var _S411 : DiffPair_float_0 = _d_log2_1(_S407);
+        var _S412 : DiffPair_float_0 = DiffPair_float_0( _S410.primal_0 - _S411.primal_0, _S410.differential_0 - _S411.differential_0 );
+        var _S413 : DiffPair_float_0 = DiffPair_float_0( 0.0f, 0.0f );
+        var _S414 : DiffPair_float_0 = _d_max_1(_S412, _S413);
+        var _S415 : DiffPair_float_0 = DiffPair_float_0( _S414.primal_0, _S414.differential_0 );
+        var _S416 : DiffPair_float_0 = DiffPair_float_0( 9.99999968265522539e-21f, 0.0f );
+        var _S417 : DiffPair_float_0 = _d_max_1(_S415, _S416);
+        var limit_3 : f32 = 64.0f / _S417.primal_0;
+        var s_diff_limit_0 : f32 = (0.0f - 64.0f * _S417.differential_0) / (_S417.primal_0 * _S417.primal_0);
+        var _S418 : DiffPair_float_0 = DiffPair_float_0( _S405.primal_0, _S405.differential_0 );
+        var _S419 : DiffPair_float_0 = DiffPair_float_0( - limit_3, - s_diff_limit_0 );
+        var _S420 : DiffPair_float_0 = DiffPair_float_0( limit_3, s_diff_limit_0 );
+        var _S421 : DiffPair_float_0 = _d_clamp_1(_S418, _S419, _S420);
+        var _S422 : DiffPair_float_0 = DiffPair_float_0( _S421.primal_0 * _S414.primal_0, _S421.differential_0 * _S414.primal_0 + _S414.differential_0 * _S421.primal_0 );
+        var _S423 : DiffPair_float_0 = _d_exp2_1(_S422);
+        var _S424 : DiffPair_float_0 = DiffPair_float_0( _S403.primal_0 * _S423.primal_0, _S403.differential_0 * _S423.primal_0 + _S423.differential_0 * _S403.primal_0 );
+        return _S424;
     }
-    var _S438 : DiffPair_Gradient_0 = DiffPair_Gradient_0( _S412.primal_0, _S412.differential_0 );
-    var _S439 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_knot_0(_S410.curve_0, _S410.segment_0, _S411, _S438);
-    var _S440 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_knot_0(_S410.curve_0, _S410.segment_0 + u32(1), _S411, _S438);
-    var _S441 : f32 = _S439.primal_0.x;
-    var _S442 : f32 = _S439.differential_0.x;
-    var h_5 : f32 = _S440.primal_0.x - _S441;
-    var s_diff_h_0 : f32 = _S440.differential_0.x - _S442;
-    var _S443 : f32;
-    var _S444 : f32;
-    if((_S410.below_0) != u32(0))
+    var _S425 : DiffPair_Gradient_0 = DiffPair_Gradient_0( _S399.primal_0, _S399.differential_0 );
+    var _S426 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_knot_0(_S397.curve_1, _S397.segment_0, _S398, _S425);
+    var _S427 : DiffPair_vectorx3Cfloatx2C3x3E_0 = s_fwd_knot_0(_S397.curve_1, _S397.segment_0 + u32(1), _S398, _S425);
+    var _S428 : f32 = _S426.primal_0.x;
+    var _S429 : f32 = _S426.differential_0.x;
+    var h_4 : f32 = _S427.primal_0.x - _S428;
+    var s_diff_h_0 : f32 = _S427.differential_0.x - _S429;
+    var _S430 : f32;
+    var _S431 : f32;
+    if((_S397.below_0) != u32(0))
     {
-        _S443 = 0.0f;
-        _S444 = 0.0f;
+        _S430 = 0.0f;
+        _S431 = 0.0f;
     }
     else
     {
-        var _S445 : f32 = 0.0f - _S442;
-        _S443 = _S410.v_0 - _S441;
-        _S444 = _S445;
+        var _S432 : f32 = 0.0f - _S429;
+        _S430 = _S397.v_0 - _S428;
+        _S431 = _S432;
     }
-    var t_6 : f32 = _S443 / h_5;
-    var s_diff_t_0 : f32 = (_S444 * h_5 - _S443 * s_diff_h_0) / (h_5 * h_5);
+    var t_6 : f32 = _S430 / h_4;
+    var s_diff_t_0 : f32 = (_S431 * h_4 - _S430 * s_diff_h_0) / (h_4 * h_4);
     var t2_3 : f32 = t_6 * t_6;
-    var _S446 : f32 = s_diff_t_0 * t_6;
-    var s_diff_t2_0 : f32 = _S446 + _S446;
+    var _S433 : f32 = s_diff_t_0 * t_6;
+    var s_diff_t2_0 : f32 = _S433 + _S433;
     var t3_3 : f32 = t_6 * t2_3;
     var s_diff_t3_0 : f32 = s_diff_t_0 * t2_3 + s_diff_t2_0 * t_6;
-    var _S447 : f32 = 3.0f * t2_3;
-    var _S448 : f32 = s_diff_t2_0 * 3.0f;
-    var _S449 : f32 = 2.0f * t3_3 - _S447 + 1.0f;
-    var _S450 : f32 = _S439.primal_0.y;
-    var _S451 : f32 = t3_3 - 2.0f * t2_3 + t_6;
-    var _S452 : f32 = _S451 * h_5;
-    var _S453 : f32 = _S439.primal_0.z;
-    var _S454 : f32 = -2.0f * t3_3 + _S447;
-    var _S455 : f32 = _S440.primal_0.y;
-    var _S456 : f32 = t3_3 - t2_3;
-    var _S457 : f32 = _S456 * h_5;
-    var _S458 : f32 = _S440.primal_0.z;
-    var _S459 : DiffPair_float_0 = DiffPair_float_0( _S449 * _S450 + _S452 * _S453 + _S454 * _S455 + _S457 * _S458, (s_diff_t3_0 * 2.0f - _S448) * _S450 + _S439.differential_0.y * _S449 + (((s_diff_t3_0 - s_diff_t2_0 * 2.0f + s_diff_t_0) * h_5 + s_diff_h_0 * _S451) * _S453 + _S439.differential_0.z * _S452) + ((s_diff_t3_0 * -2.0f + _S448) * _S455 + _S440.differential_0.y * _S454) + (((s_diff_t3_0 - s_diff_t2_0) * h_5 + s_diff_h_0 * _S456) * _S458 + _S440.differential_0.z * _S457) );
-    var _S460 : DiffPair_float_0 = DiffPair_float_0( 0.0f, 0.0f );
-    var _S461 : DiffPair_float_0 = DiffPair_float_0( 1.0f, 0.0f );
-    var _S462 : DiffPair_float_0 = _d_clamp_1(_S459, _S460, _S461);
-    var _S463 : DiffPair_float_0 = DiffPair_float_0( _S462.primal_0, _S462.differential_0 );
-    return _S463;
+    var _S434 : f32 = 3.0f * t2_3;
+    var _S435 : f32 = s_diff_t2_0 * 3.0f;
+    var _S436 : f32 = 2.0f * t3_3 - _S434 + 1.0f;
+    var _S437 : f32 = _S426.primal_0.y;
+    var _S438 : f32 = t3_3 - 2.0f * t2_3 + t_6;
+    var _S439 : f32 = _S438 * h_4;
+    var _S440 : f32 = _S426.primal_0.z;
+    var _S441 : f32 = -2.0f * t3_3 + _S434;
+    var _S442 : f32 = _S427.primal_0.y;
+    var _S443 : f32 = t3_3 - t2_3;
+    var _S444 : f32 = _S443 * h_4;
+    var _S445 : f32 = _S427.primal_0.z;
+    var _S446 : DiffPair_float_0 = DiffPair_float_0( _S436 * _S437 + _S439 * _S440 + _S441 * _S442 + _S444 * _S445, (s_diff_t3_0 * 2.0f - _S435) * _S437 + _S426.differential_0.y * _S436 + (((s_diff_t3_0 - s_diff_t2_0 * 2.0f + s_diff_t_0) * h_4 + s_diff_h_0 * _S438) * _S440 + _S426.differential_0.z * _S439) + ((s_diff_t3_0 * -2.0f + _S435) * _S442 + _S427.differential_0.y * _S441) + (((s_diff_t3_0 - s_diff_t2_0) * h_4 + s_diff_h_0 * _S443) * _S445 + _S427.differential_0.z * _S444) );
+    var _S447 : DiffPair_float_0 = DiffPair_float_0( 0.0f, 0.0f );
+    var _S448 : DiffPair_float_0 = DiffPair_float_0( 1.0f, 0.0f );
+    var _S449 : DiffPair_float_0 = _d_clamp_1(_S446, _S447, _S448);
+    var _S450 : DiffPair_float_0 = DiffPair_float_0( _S449.primal_0, _S449.differential_0 );
+    return _S450;
 }
 
-fn s_fwd_rgb_curve_0( _S464 : vec3<f32>,  _S465 : Lookup_0,  _S466 : bool,  _S467 : DiffPair_Gradient_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
+fn s_fwd_rgb_curve_0( _S451 : vec3<f32>,  _S452 : Lookup_0,  _S453 : bool,  _S454 : DiffPair_Gradient_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
 {
-    if((_S465.mode_0) == u32(2))
+    if((_S452.mode_0) == u32(2))
     {
-        var _S468 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S464, vec3<f32>(0.0f) );
-        return _S468;
+        var _S455 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S451, vec3<f32>(0.0f) );
+        return _S455;
     }
-    if((_S465.mode_0) == u32(1))
+    if((_S452.mode_0) == u32(1))
     {
-        var _S469 : DiffPair_Gradient_0 = DiffPair_Gradient_0( _S467.primal_0, _S467.differential_0 );
-        var _S470 : DiffPair_float_0 = s_fwd_curve_at_0(_S465.r_0, _S466, _S469);
-        var _S471 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S464 * vec3<f32>((_S470.primal_0 / _S465.r_0.v_0)), vec3<f32>((_S470.differential_0 / _S465.r_0.v_0)) * _S464 );
-        return _S471;
+        var _S456 : DiffPair_Gradient_0 = DiffPair_Gradient_0( _S454.primal_0, _S454.differential_0 );
+        var _S457 : DiffPair_float_0 = s_fwd_curve_at_0(_S452.r_0, _S453, _S456);
+        var _S458 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S451 * vec3<f32>((_S457.primal_0 / _S452.r_0.v_0)), vec3<f32>((_S457.differential_0 / _S452.r_0.v_0)) * _S451 );
+        return _S458;
     }
-    var _S472 : DiffPair_Gradient_0 = DiffPair_Gradient_0( _S467.primal_0, _S467.differential_0 );
-    var _S473 : DiffPair_float_0 = s_fwd_curve_at_0(_S465.r_0, _S466, _S472);
-    var _S474 : DiffPair_float_0 = s_fwd_curve_at_0(_S465.g_0, _S466, _S472);
-    var _S475 : DiffPair_float_0 = s_fwd_curve_at_0(_S465.b_0, _S466, _S472);
-    var _S476 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(_S473.primal_0, _S474.primal_0, _S475.primal_0), vec3<f32>(_S473.differential_0, _S474.differential_0, _S475.differential_0) );
-    return _S476;
+    var _S459 : DiffPair_Gradient_0 = DiffPair_Gradient_0( _S454.primal_0, _S454.differential_0 );
+    var _S460 : DiffPair_float_0 = s_fwd_curve_at_0(_S452.r_0, _S453, _S459);
+    var _S461 : DiffPair_float_0 = s_fwd_curve_at_0(_S452.g_0, _S453, _S459);
+    var _S462 : DiffPair_float_0 = s_fwd_curve_at_0(_S452.b_0, _S453, _S459);
+    var _S463 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( vec3<f32>(_S460.primal_0, _S461.primal_0, _S462.primal_0), vec3<f32>(_S460.differential_0, _S461.differential_0, _S462.differential_0) );
+    return _S463;
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn rgbcurve_forward_diff(@builtin(global_invocation_id) id_2 : vec3<u32>)
 {
-    var _S477 : u32 = id_2.x;
-    var _S478 : bool;
-    if((_S477 >= (params_0.pass_0.width_0)))
+    var _S464 : u32 = id_2.x;
+    var _S465 : bool;
+    if((_S464 >= (params_0.pass_0.width_0)))
     {
-        _S478 = true;
+        _S465 = true;
     }
     else
     {
-        _S478 = ((id_2.y) >= (params_0.pass_0.height_0));
+        _S465 = ((id_2.y) >= (params_0.pass_0.height_0));
     }
-    if(_S478)
+    if(_S465)
     {
         return;
     }
-    var i_2 : u32 = id_2.y * params_0.pass_0.width_0 + _S477;
-    var rgb_5 : vec3<f32> = input_0[i_2].xyz;
-    var v_1 : vec4<f32> = derivative_in_0[i_2];
+    var i_2 : u32 = id_2.y * params_0.pass_0.width_0 + _S464;
+    var rgb_4 : vec3<f32> = input_0[i_2].xyz;
+    var v_2 : vec4<f32> = derivative_in_0[i_2];
     var direction_0 : Gradient_0;
-    direction_0.s0_0 = v_1.x;
-    direction_0.s1_0 = v_1.y;
-    direction_0.s2_0 = v_1.z;
-    direction_0.s3_0 = v_1.w;
-    var _S479 : DiffPair_Gradient_0 = DiffPair_Gradient_0( gradient_0(), direction_0 );
-    derivative_out_0[i_2] = vec4<f32>(s_fwd_rgb_curve_0(rgb_5, locate_pixel_0(rgb_5), true, _S479).differential_0, 0.0f);
+    direction_0.s0_0 = v_2.x;
+    direction_0.s1_0 = v_2.y;
+    direction_0.s2_0 = v_2.z;
+    direction_0.s3_0 = v_2.w;
+    var _S466 : DiffPair_Gradient_0 = DiffPair_Gradient_0( gradient_0(), direction_0 );
+    derivative_out_0[i_2] = vec4<f32>(s_fwd_rgb_curve_0(rgb_4, locate_pixel_0(rgb_4), true, _S466).differential_0, 0.0f);
     return;
 }
 

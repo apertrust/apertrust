@@ -727,15 +727,6 @@ pub trait ProcessingTool: Send + Sync {
         0
     }
 
-    /// The instance of the operation of its readout `readout` that it reads at while the
-    /// tool shows the channel tab `channel` (decision 140), as [`Self::picker_instance`]
-    /// for a picker: the input of that instance, at its place whether or not it runs
-    /// ([`OperationReadout::output`]). Pure, from its arguments alone. 0, as provided, for
-    /// a tool that drives one instance.
-    fn readout_instance(&self, _readout: &str, _channel: Option<&str>) -> u32 {
-        0
-    }
-
     /// The tone a [`Space::Tone`] picker `picker` reads as its fourth channel while the tool
     /// shows the channel tab `channel`, as the weights of red, green and blue whose sum it
     /// is: Curves' luminance on Luma, the mean of the three on RGB. Pure, from its

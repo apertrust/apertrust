@@ -139,6 +139,7 @@ fn photograph_pickers(which: Builtin, name: &str) {
                 controls: Default::default(),
                 curve_at: Default::default(),
                 readouts: &crate::readouts::Readouts::default(),
+                scale: apertrust_ui::components::Scale::Linear,
                 image: &apertrust_plugin::ImageContext::full(8, 8),
                 zone_at: Default::default(),
             };
@@ -282,6 +283,7 @@ fn targeted_with(
                     None,
                     &pickers,
                     &crate::readouts::Readouts::default(),
+                    apertrust_ui::components::Scale::Linear,
                     &apertrust_plugin::ImageContext::full(8, 8),
                 );
                 // Kept as the app keeps them.
@@ -560,6 +562,7 @@ fn calibrated(
                     None,
                     &pickers,
                     &crate::readouts::Readouts::default(),
+                    apertrust_ui::components::Scale::Linear,
                     &apertrust_plugin::ImageContext::full(8, 8),
                 );
                 // Kept as the app keeps them.
@@ -1031,6 +1034,7 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
                     None,
                     &pickers,
                     &crate::readouts::Readouts::default(),
+                    apertrust_ui::components::Scale::Linear,
                     &apertrust_plugin::ImageContext::full(8, 8),
                 );
                 balanced.changes.extend(changes);

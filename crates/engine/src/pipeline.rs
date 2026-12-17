@@ -1133,7 +1133,6 @@ impl Pipeline {
                 .zip(&plan.scratch_used)
                 .all(|(buffer, &bytes)| bytes <= buffer.size())
             && tables_fit
-            && self.readout_tables_fit(plan)
             && match (&self.edit, plan.edit_cache_used()) {
                 (Some(edit), Some(desc)) => edit.buffer.holds(&desc),
                 (None, None) => true,

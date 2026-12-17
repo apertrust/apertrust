@@ -298,18 +298,10 @@ pub(super) fn every_command() -> Vec<Command> {
             vectorscope: true,
         })),
         Command::Scopes(None),
-        Command::Readouts(vec![
-            ReadoutId {
-                tool: "tone_equalizer".to_owned(),
-                readout: "mask_histogram".to_owned(),
-                channel: None,
-            },
-            ReadoutId {
-                tool: "curves".to_owned(),
-                readout: "input_histogram".to_owned(),
-                channel: Some("rgb".to_owned()),
-            },
-        ]),
+        Command::Readouts(vec![ReadoutId {
+            tool: "tone_equalizer".to_owned(),
+            readout: "mask_histogram".to_owned(),
+        }]),
         Command::Readouts(Vec::new()),
         Command::Compute {
             tool: "tone_equalizer".to_owned(),
@@ -891,7 +883,6 @@ fn every_event() -> Vec<Event> {
         Event::Readout(ReadoutReading {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
-            channel: None,
             through: 9,
             value: Some(ReadoutValue::Histogram(apertrust_plugin::Histogram {
                 range: [-8.0, 0.0],
@@ -906,7 +897,6 @@ fn every_event() -> Vec<Event> {
         Event::Readout(ReadoutReading {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
-            channel: None,
             through: 10,
             value: None,
         }),

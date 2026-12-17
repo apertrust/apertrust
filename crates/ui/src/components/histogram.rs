@@ -154,6 +154,35 @@ pub enum Scale {
     Logarithmic,
 }
 
+impl Scale {
+    /// The share of the graph's height a bin of `count` reaches with `peak` at the top, from
+    /// 0 to 1: `count / peak` on the linear scale, `ln(1 + count) / ln(1 + peak)` on the
+    /// logarithmic one. The histogram's bars and the curve's histograms behind it both
+    /// take their heights from it ([`super::Curve::histograms`]).
+    pub fn share(self, count: f32, peak: f32) -> f32 {
+        let share = match self {
+            Scale::Linear => count / peak,
+            Scale::Logarithmic => count.ln_1p() / peak.ln_1p(),
+        };
+        share.clamp(0.0, 1.0)
+    }
+}
+
+/// The count that reaches a histogram's top: the tallest bin but the two ends, where
+/// clipped pixels pile up: those may reach past it and are cut at the top. When only the
+/// ends have pixels, as in a frame that is all black or all clipped, the taller end. The
+/// Scopes' histogram and the curve's histograms behind it both take their peak from it,
+/// and their heights from [`Scale::share`].
+pub fn peak(bins: &[f32]) -> f32 {
+    let tallest = |bins: &[f32]| bins.iter().map(|&v| count(v)).fold(0.0, f32::max);
+    let inner = if bins.len() > 2 {
+        tallest(&bins[1..bins.len() - 1])
+    } else {
+        0.0
+    };
+    if inner > 0.0 { inner } else { tallest(bins) }
+}
+
 /// The scopes' scale as settings keep it (decision 43).
 impl Choice for Scale {
     const OPTIONS: &'static [(Scale, &'static str)] = &[
@@ -671,13 +700,7 @@ impl<'a> Histogram<'a> {
         if peak <= 0.0 {
             return;
         }
-        let height = |count: f32| {
-            let share = match view.scale {
-                Scale::Linear => count / peak,
-                Scale::Logarithmic => count.ln_1p() / peak.ln_1p(),
-            };
-            share.clamp(0.0, 1.0) * plot.height()
-        };
+        let height = |count: f32| view.scale.share(count, peak) * plot.height();
         let columns = plot.width().round().max(1.0) as usize;
         let width = plot.width() / columns as f32;
         let mut mesh = Mesh::default();
@@ -1053,19 +1076,6 @@ fn count(v: f32) -> f32 {
     if v.is_finite() && v > 0.0 { v } else { 0.0 }
 }
 
-/// The tallest bin but the two ends, where clipped pixels pile up: those may reach past it
-/// and are cut at the top. When only the ends have pixels, as in a frame that is all black
-/// or all clipped, the taller end.
-fn peak(bins: &[f32]) -> f32 {
-    let tallest = |bins: &[f32]| bins.iter().map(|&v| count(v)).fold(0.0, f32::max);
-    let inner = if bins.len() > 2 {
-        tallest(&bins[1..bins.len() - 1])
-    } else {
-        0.0
-    };
-    if inner > 0.0 { inner } else { tallest(bins) }
-}
-
 /// The bins, evenly spaced from 0 to 1, over the span from `f0` to `f1`: the largest bin it
 /// covers when it covers several, else the value between the two nearest bins' centres.
 fn sample(bins: &[f32], f0: f32, f1: f32) -> f32 {
@@ -1289,6 +1299,20 @@ mod tests {
         let channels: Vec<Channel> = Channel::OPTIONS.iter().map(|(c, _)| *c).collect();
         assert_eq!(channels, Channel::ALL);
         assert_eq!(Scale::OPTIONS.len(), 2);
+    }
+
+    /// A bin's share of the height: its count over the peak, or their logarithms, from 0 at
+    /// none to 1 at the peak and past it.
+    #[test]
+    fn a_bin_s_share_is_linear_or_logarithmic_up_to_the_peak() {
+        assert_eq!(Scale::Linear.share(1.0, 4.0), 0.25);
+        assert_eq!(Scale::Linear.share(8.0, 4.0), 1.0);
+        let e = std::f32::consts::E;
+        assert!((Scale::Logarithmic.share(e - 1.0, e * e - 1.0) - 0.5).abs() < 1e-6);
+        for scale in [Scale::Linear, Scale::Logarithmic] {
+            assert_eq!(scale.share(0.0, 9.0), 0.0);
+            assert_eq!(scale.share(9.0, 9.0), 1.0);
+        }
     }
 
     #[test]

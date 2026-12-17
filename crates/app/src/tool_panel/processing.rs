@@ -32,7 +32,7 @@ use apertrust_tools::{
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
-    self as parts, Choice, ChoiceAction, EndAction, IconButton, PickerAction, ReadoutRow,
+    self as parts, Choice, ChoiceAction, EndAction, IconButton, PickerAction, ReadoutRow, Scale,
     SectionAction, Segmented, ShownAs, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
 };
 use apertrust_ui::i18n::Args;
@@ -66,7 +66,8 @@ use super::{Change, Panels, curve, mark, shown_as, track, widen};
 /// whose controls the session reports unavailable, and its reset unless the tool holds the
 /// person's changes (`ToolState::edited`, decision 115). While
 /// `opening` holds the tooltip of a photo opening, read-only until it is live (decision
-/// 77), hovering its rows says why. Its colour pickers are drawn as `pickers` says. Its
+/// 77), hovering its rows says why. Its colour pickers are drawn as `pickers` says, the
+/// histograms behind a curve on `scale`, the Scopes' histogram's. Its
 /// presets button opens the pull-down of `head.presets`, the folder read as it opens, while
 /// `editable`, and is drawn disabled otherwise. Its ⋯'s items are `registry`'s actions.
 /// Its code is handed the photo as `image`. Returns what the user did.
@@ -91,6 +92,7 @@ pub fn section(
     opening: Option<&str>,
     pickers: &Pickers,
     readouts: &Readouts,
+    scale: Scale,
     image: &ImageContext,
 ) -> Vec<Change> {
     let definition = tool.definition();
@@ -186,6 +188,7 @@ pub fn section(
         pickers,
         panels,
         readouts,
+        scale,
         view: two.then_some(shown),
         tab: drawn.tabs.get(selected).and_then(|tab| tab.id),
         drawn,
@@ -334,6 +337,9 @@ pub(super) struct Page<'a> {
     pub(super) panels: &'a Panels,
     /// What the engine measured of the photo for the tools' pages (decision 19).
     pub(super) readouts: &'a Readouts,
+    /// The Scopes' histogram's scale, linear or logarithmic, which the histograms behind a
+    /// curve follow, as darktable's module graphs follow its histogram's.
+    pub(super) scale: Scale,
     /// How the selected tab shows, where it has two views (`ProcessingDefinition::show_as`):
     /// its sliders or its second view, the rows of the other left out ([`Rows::hidden`]).
     pub(super) view: Option<ShownAs>,

@@ -17,7 +17,7 @@
 //! Interaction tests for the curve, driven as a person or a screen reader would and found
 //! through AccessKit (`docs/gui.md`, Testing), and photographs of it in use.
 
-use apertrust_ui::components::{Axis, Curve, CurveAction, HistogramInk};
+use apertrust_ui::components::{Axis, Curve, CurveAction, HistogramInk, Scale};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Mode, Theme};
 use egui::accesskit::Role;
@@ -40,7 +40,8 @@ struct Tone {
     log: bool,
     enabled: bool,
     histogram: Option<Vec<f32>>,
-    /// Histograms each in its colour, drawn with [`Curve::histograms`] where given.
+    /// Histograms each in its colour, drawn with [`Curve::histograms`] where given, linear,
+    /// the tallest bin of any reaching the top.
     histograms: Vec<(HistogramInk, Vec<f32>)>,
     actions: Vec<CurveAction>,
     /// A → was still there for the app after the curve read its keys.
@@ -125,7 +126,10 @@ fn tone_in(
                     let inked: Vec<_> = (state.histograms.iter())
                         .map(|(ink, bins)| (*ink, &bins[..]))
                         .collect();
-                    curve = curve.histograms(&inked);
+                    let tallest = (inked.iter())
+                        .flat_map(|(_, bins)| bins.iter().copied())
+                        .fold(0.0, f32::max);
+                    curve = curve.histograms(&inked, Scale::Linear, tallest);
                 }
                 let action = curve.show(ui);
                 state.shortcut |= ui.input(|i| i.key_pressed(Key::ArrowRight));

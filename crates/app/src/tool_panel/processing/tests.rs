@@ -2626,6 +2626,7 @@ fn input_colour_profile_in_the_dark_theme() {
                 None,
                 &Pickers::NONE,
                 &crate::readouts::Readouts::default(),
+                apertrust_ui::components::Scale::Linear,
                 &ImageContext::full(8, 8),
             );
         });
@@ -2828,6 +2829,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             controls: Default::default(),
                             curve_at: Default::default(),
                             readouts: &crate::readouts::Readouts::default(),
+                            scale: apertrust_ui::components::Scale::Linear,
                             image: &ImageContext::full(8, 8),
                             zone_at: Default::default(),
                         };
@@ -3275,6 +3277,7 @@ fn photograph(which: Builtin, locale: Locale, name: &str) {
                         None,
                         &Pickers::NONE,
                         &crate::readouts::Readouts::default(),
+                        apertrust_ui::components::Scale::Linear,
                         &ImageContext::full(8, 8),
                     )
                 });
@@ -3358,6 +3361,7 @@ fn photograph_automatic(which: Builtin, name: &str) {
                         None,
                         &Pickers::DRAWN,
                         &crate::readouts::Readouts::default(),
+                        apertrust_ui::components::Scale::Linear,
                         &ImageContext::full(8, 8),
                     )
                 });
@@ -3666,6 +3670,7 @@ fn photograph_perspective(which: Builtin, locale: apertrust_ui::Locale, name: &s
                         None,
                         &Pickers::NONE,
                         &crate::readouts::Readouts::default(),
+                        apertrust_ui::components::Scale::Linear,
                         &ImageContext::full(8, 8),
                     )
                 });
@@ -3746,6 +3751,7 @@ fn photograph_crop(
                 None,
                 &Pickers::NONE,
                 &crate::readouts::Readouts::default(),
+                apertrust_ui::components::Scale::Linear,
                 &ImageContext::full(8, 8),
             );
         });
