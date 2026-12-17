@@ -21,7 +21,8 @@
 //! cancelled until a new press; Alt+↑ and Alt+↓ on the focused row move it one place, the
 //! keys the Toolbar's Alt+← and Alt+→ are. The row goes where the pointer lets go of it, once
 //! taken out and put back, though the pointer moved on in the same frame, and a line shows
-//! the place while it is dragged, where the pointer is.
+//! the place while it is dragged, where the pointer is. A list scrolled under the pointer during
+//! the drag counts: the place is the row's own, in the list's coordinates.
 
 use egui::{Key, Modifiers, PointerButton, Rect, Response, Sense, Stroke, Ui};
 
@@ -59,7 +60,11 @@ pub fn reorder(
         Sense::drag(),
     );
     let primary = PointerButton::Primary;
-    let (grabbed, active) = (row.id.with("grabbed"), row.id.with("active"));
+    let (grabbed, pressed, active) = (
+        row.id.with("grabbed"),
+        row.id.with("pressed"),
+        row.id.with("active"),
+    );
     // The window losing the focus cancels the drag, which stays cancelled until a new press
     // starts another.
     if !ui.input(|i| i.focused) {
@@ -74,7 +79,10 @@ pub fn reorder(
         let origin = ui.input(|i| i.pointer.press_origin()).or(pointer);
         let y = origin.map_or(0.0, |p| p.y);
         ui.data_mut(|d| {
-            d.insert_temp(grabbed, y);
+            // Where the press was inside the row, so the row's later place, as the list
+            // scrolls under the pointer, counts, and where on the screen, for the lift.
+            d.insert_temp(grabbed, y - row.rect.top());
+            d.insert_temp(pressed, y);
             d.insert_temp(active, by_primary);
         });
     }
@@ -89,7 +97,6 @@ pub fn reorder(
         ui.data_mut(|d| d.insert_temp(active, false));
         return None;
     }
-    let from: f32 = ui.data(|d| d.get_temp(grabbed)).unwrap_or_default();
     // Held, the pointer where it is; let go, where it was let go, though it moved on in the
     // same pass.
     let at_pointer = if handle.drag_stopped_by(primary) {
@@ -97,8 +104,19 @@ pub fn reorder(
     } else {
         pointer
     };
-    let moved = at_pointer.map_or(0.0, |p| p.y) - from;
-    let lifted = moved.abs() >= LIFT;
+    let y = at_pointer.map_or(0.0, |p| p.y);
+    let (inside, screen): (f32, f32) = ui.data(|d| {
+        (
+            d.get_temp(grabbed).unwrap_or_default(),
+            d.get_temp(pressed).unwrap_or_default(),
+        )
+    });
+    // The row's distance from where it was grabbed, in the list's own coordinates: the row
+    // moves with the list, so a list scrolled under a pointer that stays still moves the
+    // place the drop lands at as the pointer's own travel does.
+    let moved = y - row.rect.top() - inside;
+    // The lift counts the pointer's travel on the screen since the press.
+    let lifted = (y - screen).abs() >= LIFT;
     let to =
         (at as f32 + (moved / pitch).round()).clamp(0.0, len.saturating_sub(1) as f32) as usize;
     if handle.dragged() && lifted && to != at {
