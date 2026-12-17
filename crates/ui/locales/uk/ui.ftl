@@ -1619,6 +1619,21 @@ customise-workspace-name-new = Новий робочий простір
 customise-workspace-name-copy = { $name } (копія)
 customise-workspace-name-empty = Назвіть робочий простір
 customise-workspace-name-taken = Інший робочий простір має таку назву
+# Імпортувати робочий простір… і Експортувати робочий простір… у ⋯ вікна (рішення 96): підказка кожного пункту, заголовки
+# й фільтр системних вікон вибору файлу та кнопка з попередженням про інструменти, яких немає в цій версії.
+customise-workspace-import-tip = Додати робочий простір із файлу
+customise-workspace-export-tip = Зберегти цей робочий простір у файл, щоб поділитися ним або перенести на інший комп’ютер
+customise-workspace-export-built-in-tip = Зберегти копію цього робочого простору у файл як власний
+customise-workspace-import-title = Імпорт робочого простору
+customise-workspace-export-title = Експорт робочого простору
+customise-workspace-file-filter = Файли робочих просторів
+customise-workspace-tools-and = { $others } і { $last }
+customise-workspace-left-out =
+    «{ $workspace }» згадує { $count ->
+        [one] { $count } інструмент, якого немає в цій версії
+        [few] { $count } інструменти, яких немає в цій версії
+       *[other] { $count } інструментів, яких немає в цій версії
+    }: { $tools }. Пропущено.
 # Піктограма вкладки, яку вибирають у вікні «Налаштувати робочий простір» (рішення 96): назви піктограм, їхні підказки й доступні імена.
 customise-workspace-icon = Піктограма
 tab-icon-photos = Фото
@@ -2234,6 +2249,12 @@ alert-style-delete-title = Видалити стиль «{ $name }»?
 alert-style-delete-message = Його файл буде видалено. Знімки, до яких його застосовано, збережуть свої редагування.
 alert-workspace-delete-title = Видалити робочий простір «{ $name }»?
 alert-workspace-delete-message = Його файл буде видалено. Знімки та їхні редагування не зміняться.
+alert-workspace-import-title = Не вдалося імпортувати «{ $file }»
+alert-workspace-import-unread = { app-name } не може прочитати файл: { $why }
+alert-workspace-import-damaged = Файл не є робочим простором: { $why }
+alert-workspace-import-no-tab = Файл не є робочим простором: у ньому немає жодної вкладки.
+alert-workspace-import-newer = Файл не використано: його створила новіша версія { app-name }.
+alert-workspace-import-button = Гаразд
 alert-clear-metadata-title =
     { $count ->
         [1] Очистити поля метаданих цього знімка?

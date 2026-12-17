@@ -23,8 +23,10 @@
 //! the room and scrolling past it.
 //!
 //! - **The left column** chooses the workspace to arrange, with a ⋯ beside it for New,
-//!   Duplicate, Rename and Delete (the name asked for in the choice's place, Return
-//!   accepting and Escape cancelling; Delete asks in an alert), lists its tabs, each with its
+//!   Duplicate, Rename, Delete, Import and Export (the name asked for in the choice's place,
+//!   Return accepting and Escape cancelling; Delete asks in an alert; Import and Export ask
+//!   the app for the system's file dialogs), and, after an import that left tools out, a
+//!   warning button naming them, lists its tabs, each with its
 //!   icon and the number of its tools, and the Hidden tab after them with the tools in no
 //!   tab, and ends in Add Tab, drawn disabled at the most tabs a workspace shows.
 //! - **The right column** is the tab chosen: its name and, at the row's end, its icon, a picker of the 40 of
@@ -39,11 +41,15 @@
 //! Every edit changes a [`Draft`] and nothing else: Done sends it as [`Output::Workspace`],
 //! and Cancel, Escape and closing the window drop it. The ⋯'s items are the one exception:
 //! they act on the workspaces' files at once, sent as [`Output::WorkspaceOp`] and
-//! [`Output::DeleteWorkspace`], apart from the draft.
+//! [`Output::DeleteWorkspace`], apart from the draft; Import and Export are sent as
+//! [`Output::ImportWorkspace`] and [`Output::ExportWorkspace`], the workspace imported coming
+//! back as [`Handed::WorkspaceImported`].
 
 use apertrust_ui::components::settings::Segmented;
 use apertrust_ui::components::settings::{Combo, IconChoice, Text};
-use apertrust_ui::components::{BrowserPosition, Button, IconButton, ToolsPanelPosition, reorder};
+use apertrust_ui::components::{
+    BrowserPosition, Button, IconButton, Problem, ToolsPanelPosition, WarningButton, reorder,
+};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::popup::{self, Answer, Entry, Item};
 use apertrust_ui::{Icon, Theme, Tip, Translator, theme, tr, translator};
@@ -57,8 +63,9 @@ use crate::settings_dialog::{group_title, hairline, height};
 use crate::shell::tab_name;
 use crate::tool_panel::tool_title;
 use crate::tree_row::{TreeRow, count};
+use crate::workspaces::share::{file_name, tool_name};
 use crate::workspaces::{
-    EXPORT, Listed, Move, TAB_ICONS, Tab, Title, free_name, tab_icon_message, tab_message,
+    EXPORT, Listed, Move, Op, TAB_ICONS, Tab, Title, free_name, tab_icon_message, tab_message,
 };
 
 /// The window's width, in points, fixed.
@@ -86,6 +93,10 @@ pub struct CustomiseWorkspace {
     naming: Option<Active>,
     /// What the ⋯'s items asked of the app, handed over as the frame ends.
     asked: Vec<Output>,
+    /// The workspace the last Import Workspace… added and the ids of the tools its file
+    /// names that this build lacks, which the warning button beside the Workspace choice
+    /// names until the window closes; none where the file had none.
+    left_out: Option<(String, Vec<String>)>,
 }
 
 /// A name being typed for a workspace to make, copy or rename.
@@ -156,6 +167,7 @@ impl CustomiseWorkspace {
             given: (None, None),
             naming: None,
             asked: Vec::new(),
+            left_out: None,
         }
     }
 
@@ -278,6 +290,14 @@ impl CustomiseWorkspace {
                 });
                 return;
             }
+            item::IMPORT => {
+                self.import();
+                return;
+            }
+            item::EXPORT => {
+                self.export(&words);
+                return;
+            }
             _ => return,
         };
         let mut args = Args::new();
@@ -325,9 +345,61 @@ impl CustomiseWorkspace {
     }
 
     /// Takes in what the app did, as the person confirmed it: a workspace deleted.
-    fn done(&mut self, op: &crate::workspaces::Op) {
+    fn done(&mut self, op: &Op) {
         self.draft.operate(op);
         self.naming = None;
+    }
+
+    /// Takes in a workspace file the app imported: the workspace added, shown, and the tools
+    /// it left out named by the warning button.
+    fn imported(&mut self, op: &Op, left_out: Vec<String>) {
+        self.done(op);
+        let named = match op {
+            Op::Add { layout, .. } => layout.name.clone(),
+            Op::Rename { .. } | Op::Delete { .. } => None,
+        };
+        self.left_out = named
+            .filter(|_| !left_out.is_empty())
+            .map(|n| (n, left_out));
+    }
+
+    /// The words of the warning button beside the Workspace choice: the workspace imported
+    /// and the tools of its file this version lacks, by name.
+    fn left_out_text(&self, words: &Translator) -> Option<String> {
+        let (workspace, ids) = self.left_out.as_ref()?;
+        let mut names: Vec<String> = ids.iter().map(|id| tool_name(id)).collect();
+        let tools = match names.pop() {
+            Some(last) if !names.is_empty() => {
+                let mut args = Args::new();
+                args.set("others", names.join(", "));
+                args.set("last", last);
+                words.text_with("customise-workspace-tools-and", Some(&args))
+            }
+            Some(last) => last,
+            None => return None,
+        };
+        let mut args = Args::new();
+        args.set("workspace", workspace.as_str());
+        args.set("count", ids.len() as f64);
+        args.set("tools", tools);
+        Some(words.text_with("customise-workspace-left-out", Some(&args)))
+    }
+
+    /// Import Workspace…: the system's open dialog asked of the app.
+    fn import(&mut self) {
+        self.asked.push(Output::ImportWorkspace);
+    }
+
+    /// Export Workspace…: the workspace as it is arranged now, edits not yet done included,
+    /// handed to the app for the system's save dialog to put in a file, offered as
+    /// `<name>.toml`.
+    fn export(&mut self, words: &Translator) {
+        let name = self.current_name(words);
+        let text = self.draft.workspace().exported(&name);
+        self.asked.push(Output::ExportWorkspace {
+            file: file_name(&name),
+            text,
+        });
     }
 
     /// Makes the Name field show the tab chosen, as it stands, where another is chosen.
@@ -383,6 +455,10 @@ impl Dialog for CustomiseWorkspace {
         match handed {
             Handed::Workspace(op) => {
                 self.done(&op);
+                true
+            }
+            Handed::WorkspaceImported { op, left_out } => {
+                self.imported(&op, left_out);
                 true
             }
             Handed::Library(_)
@@ -511,7 +587,12 @@ impl CustomiseWorkspace {
         let label = words.text("customise-workspace-workspace");
         let name = words.text("customise-workspace-options");
         let side = IconButton::new(Icon::Options, &name).side(ui);
-        let room = ui.available_width() - side - t.spacing.s;
+        let left_out = self.left_out_text(words);
+        // The warning button, where there is one, takes its own side and gap from the choice.
+        let warning = left_out
+            .as_ref()
+            .map_or(0.0, |_| WarningButton::side(t) + t.spacing.s);
+        let room = ui.available_width() - side - t.spacing.s - warning;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = t.spacing.s;
             let size = vec2(room, t.sizes.setting_control);
@@ -521,6 +602,10 @@ impl CustomiseWorkspace {
             if let Some(chosen) = chosen {
                 edits.push(Edit::Workspace(chosen));
             }
+            if let Some(text) = &left_out {
+                let id = ui.scope_id().with("left out");
+                WarningButton::new(id, Problem::new(text)).show(ui);
+            }
             if let Some(item) = self.options(ui, words) {
                 edits.push(Edit::Menu(item));
             }
@@ -528,9 +613,9 @@ impl CustomiseWorkspace {
     }
 
     /// The ⋯, no plate at rest, and its menu: New, Duplicate, Rename and Delete, a line,
-    /// then Import and Export, drawn disabled until they are built (decision 96). Rename
-    /// and Delete are disabled for a built-in workspace, saying why. Returns the item
-    /// chosen, by its id.
+    /// then Import and Export (decision 96), Export's tooltip saying that a built-in
+    /// workspace's is a copy. Rename and Delete are disabled for a built-in workspace,
+    /// saying why. Returns the item chosen, by its id.
     fn options(&self, ui: &mut Ui, words: &Translator) -> Option<String> {
         let name = words.text("customise-workspace-options");
         let tip = words.text("customise-workspace-options-tip");
@@ -557,8 +642,18 @@ impl CustomiseWorkspace {
                     entry(item::RENAME, "customise-workspace-rename", can, rename),
                     entry(item::DELETE, "customise-workspace-delete", can, delete),
                     Entry::Separator,
-                    entry(item::IMPORT, "customise-workspace-import", false, None),
-                    entry(item::EXPORT, "customise-workspace-export", false, None),
+                    Entry::Item(
+                        Item::new(item::IMPORT, words.text("customise-workspace-import"))
+                            .tip(words.text("customise-workspace-import-tip")),
+                    ),
+                    Entry::Item(
+                        Item::new(item::EXPORT, words.text("customise-workspace-export")).tip(
+                            words.text(match self.draft.workspace().builtin {
+                                true => "customise-workspace-export-built-in-tip",
+                                false => "customise-workspace-export-tip",
+                            }),
+                        ),
+                    ),
                 ];
                 let request = popup::Request::pull_down(response.rect, name, entries);
                 popup::open(&ctx, menu, request.opened_by(response.id));
@@ -1166,7 +1261,7 @@ fn label_size(ui: &Ui, t: &Theme, label: &str) -> f32 {
 /// The name of `listed`, as the Workspace choice shows it, a built-in one's message in the
 /// interface's language, taken as a message does as a variable, which the pseudo-locale
 /// lengthens.
-fn workspace_name(words: &Translator, listed: &Listed) -> String {
+pub(crate) fn workspace_name(words: &Translator, listed: &Listed) -> String {
     match listed.name() {
         Title::Message(id) => words.text_plain(&id),
         Title::Own(name) => name,

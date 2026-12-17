@@ -564,8 +564,13 @@ pub(crate) type Opening = Result<Opens, (PathBuf, dropped::Refusal)>;
 pub(crate) fn answered(shell: &mut Shell, chosen: dialogs::Chosen) -> Option<Opening> {
     let dialogs::Chosen { pick, paths } = chosen;
     match pick {
-        // The Export tool's, which opens nothing ([`App::export_destination`]).
-        dialogs::Pick::Destination(_) | dialogs::Pick::ImportFolder => None,
+        // The Export tool's, which opens nothing ([`App::export_destination`]), and the
+        // workspace files', which the app takes before they get here
+        // ([`App::workspace_file_chosen`]).
+        dialogs::Pick::Destination(_)
+        | dialogs::Pick::ImportFolder
+        | dialogs::Pick::ImportWorkspace
+        | dialogs::Pick::ExportWorkspace { .. } => None,
         dialogs::Pick::Files => dropped::chosen(&paths).map(dropped_opens),
         dialogs::Pick::Folder => paths.into_iter().next().map(|p| Ok(Opens::Folder(p))),
         dialogs::Pick::Locate(from) => {

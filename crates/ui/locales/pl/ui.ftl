@@ -1624,6 +1624,21 @@ customise-workspace-name-new = Nowy obszar roboczy
 customise-workspace-name-copy = { $name } – kopia
 customise-workspace-name-empty = Nazwij obszar roboczy
 customise-workspace-name-taken = Inny obszar roboczy ma tę nazwę
+# Importuj obszar roboczy… i Eksportuj obszar roboczy… w ⋯ okna (decyzja 96): podpowiedź każdej pozycji, tytuły i filtr
+# systemowych okien wyboru pliku oraz przycisk z ostrzeżeniem o narzędziach, których ta wersja nie ma.
+customise-workspace-import-tip = Dodaj obszar roboczy z pliku
+customise-workspace-export-tip = Zapisz ten obszar roboczy w pliku, aby go udostępnić lub przenieść na inny komputer
+customise-workspace-export-built-in-tip = Zapisz kopię tego obszaru roboczego w pliku jako własny
+customise-workspace-import-title = Import obszaru roboczego
+customise-workspace-export-title = Eksport obszaru roboczego
+customise-workspace-file-filter = Pliki obszarów roboczych
+customise-workspace-tools-and = { $others } i { $last }
+customise-workspace-left-out =
+    „{ $workspace }” wymienia { $count ->
+        [one] { $count } narzędzie, którego ta wersja nie ma
+        [few] { $count } narzędzia, których ta wersja nie ma
+       *[other] { $count } narzędzi, których ta wersja nie ma
+    }: { $tools }. Pominięto.
 # Ikona karty wybierana w oknie „Dostosuj obszar roboczy” (decyzja 96): nazwy ikon, ich podpowiedzi i nazwy dla czytników ekranu.
 customise-workspace-icon = Ikona
 tab-icon-photos = Zdjęcia
@@ -2237,6 +2252,12 @@ alert-style-delete-title = Usunąć styl „{ $name }”?
 alert-style-delete-message = Jego plik zostanie usunięty. Zdjęcia, do których go zastosowano, zachowają swoje edycje.
 alert-workspace-delete-title = Usunąć obszar roboczy „{ $name }”?
 alert-workspace-delete-message = Jego plik zostanie usunięty. Zdjęcia i ich edycje pozostaną bez zmian.
+alert-workspace-import-title = Nie można zaimportować „{ $file }”
+alert-workspace-import-unread = { app-name } nie może odczytać pliku: { $why }
+alert-workspace-import-damaged = Plik nie jest obszarem roboczym: { $why }
+alert-workspace-import-no-tab = Plik nie jest obszarem roboczym: nie zawiera żadnej karty.
+alert-workspace-import-newer = Plik nie jest używany: utworzyła go nowsza wersja { app-name }.
+alert-workspace-import-button = OK
 alert-clear-metadata-title =
     { $count ->
         [1] Wyczyścić pola metadanych tego zdjęcia?

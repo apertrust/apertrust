@@ -371,6 +371,8 @@ struct App {
     kept: apertrust_base::log::Kept,
     /// The log window's save dialog, while it asks.
     saving: Option<dialogs::Saving>,
+    /// The workspace file Import Workspace… chose, being read on a thread of its own.
+    workspace_reading: Option<app::workspace_files::Reading>,
     /// When the session started, to the minute, which names a saved log.
     started: apertrust_export::variables::DateTime,
     /// The Downloads folder, where the log's save dialog first opens; read once.
@@ -1283,6 +1285,7 @@ impl App {
             thumbnails_asked: thumbnails::Asking::default(),
             kept,
             saving: None,
+            workspace_reading: None,
             started: apertrust_engine::names::now(),
             downloads: paths::downloads(),
             cache_limit,
@@ -1677,6 +1680,12 @@ impl App {
             .then(|| self.shell.import.chooser.looked())
             .flatten();
         let asked = asked.or_else(|| import_folder.as_ref().map(|_| dialogs::Pick::ImportFolder));
+        // Customise Workspace's Import Workspace… and Export Workspace…, over its window.
+        let workspace_file = (free && asked.is_none())
+            .then(|| (self.shell).take_ask(|ask| ask.is_workspace_file()))
+            .flatten()
+            .and_then(|ask| self.answer(ask, ctx));
+        let asked = asked.or(workspace_file);
         let (photo, pictures) = (&self.mirror.photo, self.pictures.as_deref());
         let shown = self.mirror.folder.shown();
         // Over the modal dialog open, a task window's, where one is, else the main window.
@@ -1685,6 +1694,10 @@ impl App {
         let mut start = match &asked {
             Some(dialogs::Pick::Destination(_)) => destination.map(|look| look.start),
             Some(dialogs::Pick::ImportFolder) => import_folder.map(|look| look.start),
+            // Where a file somebody sent lands, and a person looks first for one to send.
+            Some(dialogs::Pick::ImportWorkspace | dialogs::Pick::ExportWorkspace { .. }) => {
+                Some(self.downloads.clone())
+            }
             asked => dialogs::locate_start(asked.as_ref()),
         };
         let folder = &mut || match start.take() {
@@ -1701,6 +1714,7 @@ impl App {
             ctx.request_repaint();
         }
         let chosen = chosen.and_then(|chosen| self.export_destination(chosen));
+        let chosen = chosen.and_then(|chosen| self.workspace_file_chosen(chosen, ctx));
         // The Import tool's Folder, handed to the task open, which opens nothing.
         let chosen = chosen.and_then(|chosen| match chosen.pick {
             dialogs::Pick::ImportFolder => {
@@ -2506,6 +2520,7 @@ impl App {
             self.create_style(asked, ctx);
         }
         self.log_saved(ctx);
+        self.workspace_read(ctx);
         self.run_actions(std::mem::take(&mut taken.actions), ctx, &[]);
     }
 

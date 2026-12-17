@@ -289,7 +289,8 @@ impl Dialog for TaskWindow {
             | Handed::Hardware { .. }
             | Handed::Settings(_)
             | Handed::PresetNotSaved(_)
-            | Handed::Workspace(_) => return false,
+            | Handed::Workspace(_)
+            | Handed::WorkspaceImported { .. } => return false,
         }
         true
     }
@@ -498,7 +499,8 @@ impl Inside {
             | Handed::Hardware { .. }
             | Handed::Settings(_)
             | Handed::PresetNotSaved(_)
-            | Handed::Workspace(_) => {}
+            | Handed::Workspace(_)
+            | Handed::WorkspaceImported { .. } => {}
         }
     }
 
