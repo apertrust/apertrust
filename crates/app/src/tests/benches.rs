@@ -242,6 +242,7 @@ pub(super) fn editing(folder: &crate::testing::settings::Folder) -> Harness<'sta
                             | Change::Tab { .. }
                             | Change::Wheel { .. }
                             | Change::Group { .. }
+                            | Change::More { .. }
                     )
                 };
                 assert!(

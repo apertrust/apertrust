@@ -251,6 +251,7 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
                     &crate::readouts::Readouts::default(),
                     apertrust_ui::components::Scale::Linear,
                     &ImageContext::full(8, 8),
+                    None,
                 );
                 toned.changes.extend(changes);
             },

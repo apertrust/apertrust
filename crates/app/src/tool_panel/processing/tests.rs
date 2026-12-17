@@ -2628,6 +2628,7 @@ fn input_colour_profile_in_the_dark_theme() {
                 &crate::readouts::Readouts::default(),
                 apertrust_ui::components::Scale::Linear,
                 &ImageContext::full(8, 8),
+                None,
             );
         });
     harness.run();
@@ -2823,6 +2824,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             panels: &crate::tool_panel::Panels::default(),
                             view: None,
                             tab: None,
+                            more: None,
                             drawn: tool.definition().tool,
                             graph: &[],
                             beside: &[],
@@ -3279,6 +3281,7 @@ fn photograph(which: Builtin, locale: Locale, name: &str) {
                         &crate::readouts::Readouts::default(),
                         apertrust_ui::components::Scale::Linear,
                         &ImageContext::full(8, 8),
+                        None,
                     )
                 });
             }
@@ -3363,6 +3366,7 @@ fn photograph_automatic(which: Builtin, name: &str) {
                         &crate::readouts::Readouts::default(),
                         apertrust_ui::components::Scale::Linear,
                         &ImageContext::full(8, 8),
+                        None,
                     )
                 });
             }
@@ -3672,6 +3676,7 @@ fn photograph_perspective(which: Builtin, locale: apertrust_ui::Locale, name: &s
                         &crate::readouts::Readouts::default(),
                         apertrust_ui::components::Scale::Linear,
                         &ImageContext::full(8, 8),
+                        None,
                     )
                 });
             }
@@ -3753,6 +3758,7 @@ fn photograph_crop(
                 &crate::readouts::Readouts::default(),
                 apertrust_ui::components::Scale::Linear,
                 &ImageContext::full(8, 8),
+                None,
             );
         });
     harness.run();

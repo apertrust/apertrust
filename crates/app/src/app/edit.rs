@@ -247,6 +247,7 @@ impl App {
                 }
             }
             Change::Group { tool, group } => self.shell.toggle_group(tool, group),
+            Change::More { tool, open } => self.shell.set_group_open(tool, crate::more::OPEN, open),
             Change::ShowAs { tool, shown } => self.shell.set_shown_as(tool, shown),
             Change::Wheel { .. } => self.panels.apply(&change),
             // A picker on that reads the tab shown reads the new one's from its next pick.

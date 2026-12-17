@@ -256,7 +256,8 @@ pub(super) fn equalizer_row(
         .reading(reading)
         .step(shown[0].step)
         .decimals(usize::from(shown[0].decimals))
-        .enabled(shown.iter().any(|band| band.available));
+        .enabled(shown.iter().any(|band| band.available))
+        .zones_behind_more(page.more.is_some_and(|more| more.behind(tool, "zones")));
     graph = match &drawn {
         Ok(Some(samples)) => graph.curve(samples),
         Ok(None) => graph.failed(true),

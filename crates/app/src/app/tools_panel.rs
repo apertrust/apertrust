@@ -628,11 +628,15 @@ fn panel_body(
                             crate::auto_adjust::unready(*tool, &values, &image, &settings)
                         })
                         .flatten();
+                    // What it shows first where the workspace shows main controls first
+                    // (decision 152), and Show All Controls in ⋯, which works on a closed tool.
+                    let more = shell.more(*tool, tool_state, &image);
+                    let item = more.as_ref().map(|more| more.menu_item(&translator(&ctx)));
                     let head = tool_panel::header::Head {
                         enabled: true,
                         photo: mirror.photo.open(),
                         unready,
-                        ..shell.head(&ctx, &tool.definition().tool, state, peek)
+                        ..shell.head_with(&ctx, &tool.definition().tool, state, peek, item)
                     };
                     let groups = |group: &str| shell.group_open(id, group);
                     // Each section's widgets in an id of their own, the tool's: two tools'
@@ -654,6 +658,7 @@ fn panel_body(
                             &mirror.readouts,
                             shell.scopes.scale,
                             &image,
+                            more.as_ref(),
                         )
                     });
                     // Just after a switch, drawn as live but taking nothing ([`edit_tab`]),

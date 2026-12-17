@@ -192,6 +192,7 @@ fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
                             &crate::readouts::Readouts::default(),
                             apertrust_ui::components::Scale::Linear,
                             &apertrust_plugin::ImageContext::full(8, 8),
+                            None,
                         )
                     })
                     .inner;

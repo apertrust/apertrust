@@ -461,6 +461,7 @@ pub(crate) fn panel(
                     &panel.readouts,
                     apertrust_ui::components::Scale::Linear,
                     &panel.image,
+                    None,
                 );
                 for change in &changes {
                     panel.panels.apply(change);
@@ -628,6 +629,7 @@ pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
                     &crate::readouts::Readouts::default(),
                     apertrust_ui::components::Scale::Linear,
                     &ImageContext::full(8, 8),
+                    None,
                 );
                 toned.changes.extend(changes);
             },
