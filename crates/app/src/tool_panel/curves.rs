@@ -36,7 +36,7 @@ use apertrust_tools::{
 };
 use apertrust_ui::components::{
     AgxCurve, Curve, CurveAction, CurveEnd, Equalizer, EqualizerAction, HistogramInk, HueCurve,
-    HueCurveAction, MaskHistogram, ShownAs, SigmoidCurve, TonalRanges, ZonesStrip,
+    HueCurveAction, MaskHistogram, Scale, ShownAs, SigmoidCurve, TonalRanges, ZonesStrip,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Tip as _, Translator};
@@ -110,7 +110,10 @@ pub(super) fn curve_row(
     let inked: Vec<_> = (bins.iter())
         .map(|(ink, bins)| (*ink, bins.as_slice()))
         .collect();
-    curve = curve.histograms(&inked);
+    let tallest = (inked.iter())
+        .flat_map(|(_, bins)| bins.iter().copied())
+        .fold(0.0, f32::max);
+    curve = curve.histograms(&inked, Scale::Linear, tallest);
     let tool = definition.tool.id;
     let picking =
         matches!(page.pickers.on, Some(PhotoModeRef::Tool { tool: on, .. }) if on == tool);

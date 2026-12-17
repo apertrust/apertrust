@@ -63,6 +63,7 @@ use egui::{
     Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
+use super::histogram::Scale;
 use super::steps::take_presses;
 use super::wheel::key_scale;
 use super::{CurvePoint, focus_ring, keep_keys, marker, under_pointer};
@@ -219,6 +220,9 @@ pub struct Curve<'a> {
     x_axis: Axis,
     y_axis: Axis,
     histograms: Vec<(HistogramInk, &'a [f32])>,
+    /// The histograms' scale and the count that reaches the plot's top.
+    histogram_scale: Scale,
+    histogram_peak: f32,
     max_points: usize,
     step: f32,
     corners: bool,
@@ -240,6 +244,8 @@ impl<'a> Curve<'a> {
             x_axis: Axis::Linear,
             y_axis: Axis::Linear,
             histograms: Vec::new(),
+            histogram_scale: Scale::Linear,
+            histogram_peak: 0.0,
             max_points: usize::MAX,
             step: STEP,
             corners: false,
@@ -300,16 +306,25 @@ impl<'a> Curve<'a> {
     }
 
     /// A faint histogram behind the curve, in grey: bins evenly spaced over the inputs, at
-    /// any scale; the tallest fills the plot.
+    /// any scale, linear; the tallest fills the plot.
     pub fn histogram(self, bins: &'a [f32]) -> Self {
-        self.histograms(&[(HistogramInk::Grey, bins)])
+        let tallest = bins.iter().copied().fold(0.0, f32::max);
+        self.histograms(&[(HistogramInk::Grey, bins)], Scale::Linear, tallest)
     }
 
     /// Faint histograms behind the curve, each in its colour, drawn in order, the later
-    /// over the earlier: bins evenly spaced over the inputs, at any scale, all on one
-    /// scale, the tallest bin of any filling the plot.
-    pub fn histograms(mut self, histograms: &[(HistogramInk, &'a [f32])]) -> Self {
+    /// over the earlier: bins evenly spaced over the inputs, all on `scale`, the Scopes'
+    /// histogram's linear or logarithmic one, with a bin of `peak` reaching the plot's top
+    /// and a taller one cut there ([`Scale::share`]). None drawn for a `peak` of 0.
+    pub fn histograms(
+        mut self,
+        histograms: &[(HistogramInk, &'a [f32])],
+        scale: Scale,
+        peak: f32,
+    ) -> Self {
         self.histograms = histograms.to_vec();
+        self.histogram_scale = scale;
+        self.histogram_peak = peak;
         self
     }
 
@@ -762,7 +777,8 @@ impl<'a> Curve<'a> {
                 StrokeKind::Inside,
             );
             let inside = painter.with_clip_rect(frame.intersect(painter.clip_rect()));
-            for mesh in histograms(&plot, &self.histograms, &t, fade) {
+            let (scale, peak) = (self.histogram_scale, self.histogram_peak);
+            for mesh in histograms(&plot, &self.histograms, scale, peak, &t, fade) {
                 inside.add(mesh);
             }
             let grid = Stroke::new(t.shape.hairline, t.colors.divider);
@@ -1254,36 +1270,36 @@ fn joined(points: &[(f32, f32)], x: f32) -> f32 {
 }
 
 /// Each histogram's bins as bars from the plot's foot in its colour in `t`, through `fade`,
-/// one mesh each in order, all on one scale, the tallest bin of any reaching the top.
+/// one mesh each in order, all on `scale` with a bin of `peak` reaching the top.
 fn histograms(
     plot: &Plot,
     histograms: &[(HistogramInk, &[f32])],
+    scale: Scale,
+    peak: f32,
     t: &theme::Theme,
     fade: impl Fn(Color32) -> Color32 + Copy,
 ) -> Vec<Mesh> {
-    let tallest = (histograms.iter())
-        .flat_map(|(_, bins)| bins.iter().copied())
-        .fold(0.0, f32::max);
-    if tallest <= 0.0 {
+    if peak <= 0.0 {
         return Vec::new();
     }
     (histograms.iter())
-        .map(|&(ink, bins)| histogram(plot, bins, tallest, ink.colour(t, fade)))
+        .map(|&(ink, bins)| histogram(plot, bins, scale, peak, ink.colour(t, fade)))
         .collect()
 }
 
-/// The histogram's bins as bars from the plot's foot, `tallest` reaching its top.
-fn histogram(plot: &Plot, bins: &[f32], tallest: f32, colour: Color32) -> Mesh {
+/// The histogram's bins as bars from the plot's foot, on `scale` with `peak` reaching its
+/// top.
+fn histogram(plot: &Plot, bins: &[f32], scale: Scale, peak: f32, colour: Color32) -> Mesh {
     let mut mesh = Mesh::default();
     let count = bins.len() as f32;
     for (i, &bin) in bins.iter().enumerate() {
-        let height = bin / tallest * plot.area.height();
+        let height = scale.share(bin, peak) * plot.area.height();
         if height > 0.0 {
             let x0 = plot.x_at(i as f32 / count);
             let x1 = plot.x_at((i + 1) as f32 / count);
             mesh.add_colored_rect(
                 Rect::from_min_max(
-                    pos2(x0, plot.area.bottom() - height.min(plot.area.height())),
+                    pos2(x0, plot.area.bottom() - height),
                     pos2(x1, plot.area.bottom()),
                 ),
                 colour,
@@ -1313,7 +1329,7 @@ mod tests {
     }
 
     /// Several histograms are drawn in order, each in its colour, the channels' the scopes'
-    /// own, on one scale: the tallest bin of any reaches the top, the others in proportion.
+    /// own, on one scale: the peak given reaches the top, the others in proportion.
     #[test]
     fn several_histograms_share_one_scale_each_in_its_colour() {
         let t = theme::Theme::builtin(theme::Builtin::Dark);
@@ -1330,6 +1346,8 @@ mod tests {
                 (HistogramInk::Red, &red),
                 (HistogramInk::Blue, &blue),
             ],
+            Scale::Linear,
+            4.0,
             &t,
             |c| c,
         );
@@ -1343,18 +1361,63 @@ mod tests {
                 channel(super::super::histogram::BLUE),
             ]
         );
-        // Each bar's top, by the bin's height over the tallest of all, red's 4.
-        let tops = |mesh: &Mesh| {
-            let top = |rect: &[egui::epaint::Vertex]| {
-                rect.iter().map(|v| v.pos.y).fold(f32::MAX, f32::min)
-            };
-            mesh.vertices.chunks(4).map(top).collect::<Vec<f32>>()
-        };
+        // Each bar's top, by the bin's height over the peak, red's 4.
         assert_eq!(tops(&drawn[0]), [75.0, 50.0]);
         assert_eq!(tops(&drawn[1]), [0.0]);
         assert_eq!(tops(&drawn[2]), [25.0]);
-        // Nothing counted, nothing drawn.
-        assert!(histograms(&plot, &[(HistogramInk::Grey, &[0.0; 4])], &t, |c| c).is_empty());
+        // A peak past every bin leaves room over them; a bin past it is cut at the top.
+        let one = |peak| {
+            let drawn = histograms(
+                &plot,
+                &[(HistogramInk::Grey, &[1.0, 2.0])],
+                Scale::Linear,
+                peak,
+                &t,
+                |c| c,
+            );
+            tops(&drawn[0])
+        };
+        assert_eq!(one(8.0), [87.5, 75.0]);
+        assert_eq!(one(1.0), [0.0, 0.0]);
+        // No peak, nothing drawn.
+        let none = [(HistogramInk::Grey, &[0.0; 4][..])];
+        assert!(histograms(&plot, &none, Scale::Linear, 0.0, &t, |c| c).is_empty());
+    }
+
+    /// On the logarithmic scale each bar is as tall as the Scopes' histogram draws a bin of
+    /// its count against the same peak: `ln(1 + count) / ln(1 + peak)` of the plot.
+    #[test]
+    fn a_logarithmic_histogram_is_as_tall_as_the_scopes() {
+        let t = theme::Theme::builtin(theme::Builtin::Dark);
+        let plot = Plot {
+            area: Rect::from_min_size(pos2(0.0, 0.0), vec2(100.0, 100.0)),
+            x: Axis::Linear,
+            y: Axis::Linear,
+        };
+        let peak = std::f32::consts::E * std::f32::consts::E - 1.0;
+        let bins = [std::f32::consts::E - 1.0, peak, 0.0];
+        let drawn = histograms(
+            &plot,
+            &[(HistogramInk::Grey, &bins)],
+            Scale::Logarithmic,
+            peak,
+            &t,
+            |c| c,
+        );
+        let expected: Vec<f32> = (bins.iter())
+            .filter(|&&bin| bin > 0.0)
+            .map(|&bin| 100.0 - Scale::Logarithmic.share(bin, peak) * 100.0)
+            .collect();
+        assert_eq!(tops(&drawn[0]), expected);
+        // e − 1 against e² − 1: half the plot.
+        assert!((tops(&drawn[0])[0] - 50.0).abs() < 1e-4);
+    }
+
+    /// Each bar's top in `mesh`, four vertices a bar.
+    fn tops(mesh: &Mesh) -> Vec<f32> {
+        let top =
+            |rect: &[egui::epaint::Vertex]| rect.iter().map(|v| v.pos.y).fold(f32::MAX, f32::min);
+        mesh.vertices.chunks(4).map(top).collect()
     }
 
     #[test]

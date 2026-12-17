@@ -138,7 +138,7 @@ pub use group::{PlainGroup, group_label_text};
 pub use help_button::HelpButton;
 pub use histogram::{
     Channel, Clipped, Histogram, HistogramAction, HistogramBins, Scale, Scope, ScopeView,
-    VectorscopeBins, WaveformBins,
+    VectorscopeBins, WaveformBins, peak,
 };
 pub use hue_curve::{HueCurve, HueCurveAction};
 pub use icon_button::{IconButton, ToolButton};
