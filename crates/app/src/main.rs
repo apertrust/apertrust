@@ -538,6 +538,12 @@ struct Shell {
     /// Whether `--conf` sets `tools_panel.shown` for this run, so the Tools panel's toggle
     /// is disabled, saying why, as the settings store refuses the change.
     panel_shown_given: bool,
+    /// Whether `--conf` sets `guides.type` for this run, so Guides' type items are disabled,
+    /// saying why, as the settings store refuses the change.
+    guide_type_given: bool,
+    /// Whether `--conf` sets `guides.flip` for this run, so Guides' Flip items are disabled,
+    /// saying why, as the settings store refuses the change.
+    guide_flip_given: bool,
     /// Where the Tools panel rests as a bottom sheet, in Touch mode's portrait, for this run
     /// (decision 94; [`Shell::panel_place`]).
     sheet: SheetRest,
@@ -760,6 +766,8 @@ impl Shell {
             panel_position: settings.panel_position,
             panel_shown: settings.panel_shown,
             panel_shown_given: false,
+            guide_type_given: false,
+            guide_flip_given: false,
             sheet: SheetRest::default(),
             guides: false,
             guide: settings.guides,
@@ -1133,6 +1141,8 @@ impl App {
             presets,
             panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
             panel_shown_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOWN),
+            guide_type_given: keeper.overridden(&settings::registry::GUIDES_TYPE),
+            guide_flip_given: keeper.overridden(&settings::registry::GUIDES_FLIP),
             browser_given: keeper.overridden(&settings::registry::BROWSER_SHOWN),
             style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
             import: shell::ImportState {

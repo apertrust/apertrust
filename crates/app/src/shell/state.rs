@@ -159,6 +159,8 @@ impl Shell {
             background: Background::of(theme(ctx).colors.photo_surround),
             guide: self.guide.kind,
             guide_flip: self.guide.flip,
+            guide_type_given: self.guide_type_given,
+            guide_flip_given: self.guide_flip_given,
             escape_kept: self.workspace.escape_kept,
         }
     }
