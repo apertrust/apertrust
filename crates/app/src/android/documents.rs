@@ -146,7 +146,10 @@ mod picking {
     /// picker cannot open.
     pub(crate) fn asked(pick: &Pick) -> Pin<Box<dyn Future<Output = Option<Vec<PathBuf>>>>> {
         let picker = match pick {
-            Pick::Files => Picker::Files,
+            // A workspace file is any file to the system's picker, a `.toml` one's type
+            // unknown to it; nowhere to save one with a path, so Export is a cancel.
+            Pick::Files | Pick::ImportWorkspace => Picker::Files,
+            Pick::ExportWorkspace { .. } => return Box::pin(std::future::ready(None)),
             Pick::Folder | Pick::Locate(_) | Pick::Destination(_) | Pick::ImportFolder => {
                 Picker::Folder
             }

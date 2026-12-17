@@ -371,6 +371,12 @@ pub enum Handed {
     /// The workspace deletion the person confirmed, which Customise Workspace shows as the
     /// app has done it.
     Workspace(crate::workspaces::Op),
+    /// A workspace file imported, which Customise Workspace shows as the app has made it:
+    /// the addition, and the ids of the tools it names that this build lacks.
+    WorkspaceImported {
+        op: crate::workspaces::Op,
+        left_out: Vec<String>,
+    },
 }
 
 /// What a dialog asked of the app, which takes it before its next frame.
@@ -423,6 +429,12 @@ pub enum Output {
     /// Customise Workspace's Delete…: the person's own workspace `id`, named `name`, to be
     /// asked about, then deleted ([`Handed::Workspace`]).
     DeleteWorkspace { id: String, name: String },
+    /// Customise Workspace's Import Workspace…: the system's open dialog for a workspace
+    /// file ([`Handed::WorkspaceImported`] answers).
+    ImportWorkspace,
+    /// Customise Workspace's Export Workspace…: the system's save dialog, offering `file`,
+    /// for the workspace's file `text` to be written to.
+    ExportWorkspace { file: String, text: String },
 }
 
 /// A window whose place, or size, the app keeps in settings for it to open there next

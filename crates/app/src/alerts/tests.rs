@@ -331,6 +331,42 @@ fn a_preset_that_could_not_be_updated_says_why_with_one_button() {
     assert_eq!(told, Then::Told);
 }
 
+/// The alert for a workspace file that is not imported names the file and says why, in every
+/// language, with one button that Return and Escape both press, and asks nothing of the app
+/// after.
+#[test]
+fn a_workspace_file_not_imported_says_which_and_why_with_one_button() {
+    let (mirror, _) = exporting();
+    let mut guard = Guard::default();
+    let reasons = [
+        (
+            NotImported::Unread("Permission denied".into()),
+            "Permission denied",
+        ),
+        (NotImported::Damaged("invalid key".into()), "invalid key"),
+        (NotImported::NoTab, ""),
+        (NotImported::Newer, ""),
+    ];
+    for locale in Locale::ALL {
+        for (why, said) in &reasons {
+            let request = workspace_not_imported_request(&context(locale), "street.toml", why);
+            assert!(request.title.contains("street.toml"), "{locale:?}");
+            assert!(request.message.contains(said), "{locale:?}");
+            assert!(!request.message.is_empty(), "{locale:?}");
+            assert_eq!(request.check(), Ok(()), "{locale:?}");
+            assert_eq!(request.buttons.len(), 1, "{locale:?}");
+            assert_eq!(
+                (request.default, request.cancel()),
+                (0, Some(0)),
+                "{locale:?}"
+            );
+        }
+    }
+    let purpose = Purpose::WorkspaceNotImported;
+    let told = then(purpose, Answer::Pressed(0), &mut guard, &mirror);
+    assert_eq!(told, Then::Told);
+}
+
 /// A mirror with an export of the user's running, and its job.
 fn exporting() -> (Mirror, JobId) {
     let job = crate::testing::jobs::ids(1)[0];

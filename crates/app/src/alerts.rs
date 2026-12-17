@@ -40,6 +40,9 @@
 //!   first (decision 106).
 //! - **Delete a workspace** ([`Purpose::DeleteWorkspace`]): Customise Workspace's Delete…
 //!   asks first (decision 96).
+//! - **A workspace file not imported** ([`Purpose::WorkspaceNotImported`]): Customise
+//!   Workspace's Import Workspace… says why the file chosen is no workspace, or could not be
+//!   read, and adds nothing (decision 96).
 //! - **Clear Metadata Fields** ([`Purpose::ClearMetadata`]): the Metadata tool's ⋯ asks
 //!   before it clears the fields of the photos described, with their count (decision 110).
 //! - **Open the Apertrust Guide?** ([`Purpose::Help`]): Help asks before it first opens
@@ -89,6 +92,8 @@ pub enum Purpose {
     DeleteStyle,
     /// A workspace of the person's own is to be deleted: yes removes its file.
     DeleteWorkspace,
+    /// A workspace file could not be imported: the alert only says why.
+    WorkspaceNotImported,
     /// The Metadata tool's fields are to be cleared: yes clears them.
     ClearMetadata,
     /// Help is to open the Apertrust Guide at an address not agreed to yet: yes opens it
@@ -362,6 +367,43 @@ pub fn delete_workspace_request(ctx: &egui::Context, name: &str) -> Request {
         .default_button(1)
 }
 
+/// Why a workspace file is not imported.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotImported {
+    /// The file could not be read, for this reason.
+    Unread(String),
+    /// It is not UTF-8 or not TOML, for this reason.
+    Damaged(String),
+    /// It lists no tab.
+    NoTab,
+    /// A newer version of Apertrust made it.
+    Newer,
+}
+
+/// "Can't import "…"", for the file named `file`, saying why, with one button, which Return
+/// and Escape both press.
+pub fn workspace_not_imported_request(
+    ctx: &egui::Context,
+    file: &str,
+    why: &NotImported,
+) -> Request {
+    let words = translator(ctx);
+    let mut args = Args::new();
+    args.set("file", file);
+    let title = words.text_with("alert-workspace-import-title", Some(&args));
+    let (message, reason) = match why {
+        NotImported::Unread(why) => ("alert-workspace-import-unread", Some(why)),
+        NotImported::Damaged(why) => ("alert-workspace-import-damaged", Some(why)),
+        NotImported::NoTab => ("alert-workspace-import-no-tab", None),
+        NotImported::Newer => ("alert-workspace-import-newer", None),
+    };
+    if let Some(reason) = reason {
+        args.set("why", reason.as_str());
+    }
+    let message = words.text_with(message, Some(&args));
+    Request::new(title, message).button(tr(ctx, "alert-workspace-import-button"), Role::Cancel)
+}
+
 /// "Clear the metadata fields of 12 photos?", or of the photo with one, with Clear, which
 /// destroys and has no key, and Cancel, the default (decision 110).
 pub fn clear_metadata_request(ctx: &egui::Context, count: usize) -> Request {
@@ -577,9 +619,11 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
         | Purpose::ClearMetadata
         | Purpose::Help
         | Purpose::Samples => Then::Nothing,
-        Purpose::Refused | Purpose::Running | Purpose::PresetFailed | Purpose::SamplesFailed => {
-            Then::Told
-        }
+        Purpose::Refused
+        | Purpose::Running
+        | Purpose::PresetFailed
+        | Purpose::SamplesFailed
+        | Purpose::WorkspaceNotImported => Then::Told,
     }
 }
 

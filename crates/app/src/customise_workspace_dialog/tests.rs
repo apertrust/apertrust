@@ -701,9 +701,8 @@ fn options(harness: &mut Harness<'static, Bench>, name: &str) {
     click(harness, Role::MenuItem, name);
 }
 
-/// The ⋯'s menu has New, Duplicate, Rename and Delete, a line, then Import and Export,
-/// drawn disabled until they are built; Rename and Delete are disabled for a built-in
-/// workspace and enabled for the person's own.
+/// The ⋯'s menu has New, Duplicate, Rename and Delete, a line, then Import and Export, all
+/// enabled for a person's own workspace; Rename and Delete are disabled for a built-in one.
 #[test]
 fn the_options_menu_lists_its_items_and_disables_what_cannot_run() {
     use egui::accesskit::Role;
@@ -719,15 +718,16 @@ fn the_options_menu_lists_its_items_and_disables_what_cannot_run() {
     assert!(!disabled(&harness, "Duplicate Workspace…"));
     assert!(disabled(&harness, "Rename…"));
     assert!(disabled(&harness, "Delete…"));
-    assert!(disabled(&harness, "Import Workspace…"));
-    assert!(disabled(&harness, "Export Workspace…"));
+    assert!(!disabled(&harness, "Import Workspace…"));
+    assert!(!disabled(&harness, "Export Workspace…"));
     harness.key_press(Key::Escape);
     harness.run();
     let mut harness = window_among(with_own(), "wedding");
     click(&mut harness, Role::Button, "Workspace options");
     assert!(!disabled(&harness, "Rename…"));
     assert!(!disabled(&harness, "Delete…"));
-    assert!(disabled(&harness, "Import Workspace…"));
+    assert!(!disabled(&harness, "Import Workspace…"));
+    assert!(!disabled(&harness, "Export Workspace…"));
 }
 
 /// New Workspace… asks for a name in the Workspace choice's place, offering "New
@@ -893,4 +893,171 @@ fn another_workspace_deleted_leaves_the_one_arranged() {
     harness.state_mut().content.hand(Handed::Workspace(done));
     harness.run();
     assert_eq!(harness.state().content.draft().workspace().id, "wedding");
+}
+
+/// A workspace file the app imported, as the app hands it: the addition of the workspace
+/// `name`, whose file named the tools `left_out` that this build lacks.
+fn imported(name: &str, left_out: &[&str]) -> Handed {
+    let mut layout = Layout::started(name, "New tab", Panels::default());
+    layout.name = Some(name.to_owned());
+    let op = Op::Add {
+        id: crate::workspaces::Workspaces::builtin().unused_id(name, None),
+        layout,
+    };
+    let left_out = left_out.iter().map(|id| (*id).to_owned()).collect();
+    Handed::WorkspaceImported { op, left_out }
+}
+
+/// Import Workspace… asks the app for the system's open dialog and changes nothing in the
+/// window; its tooltip says what it does.
+#[test]
+fn import_asks_the_app_for_a_file() {
+    use egui::accesskit::Role;
+    let mut harness = window_among(with_own(), "wedding");
+    click(&mut harness, Role::Button, "Workspace options");
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Import Workspace…")
+        .hover();
+    harness.run();
+    harness.get_by_label("Add a workspace from a file");
+    click(&mut harness, Role::MenuItem, "Import Workspace…");
+    let bench = harness.state();
+    assert_eq!(bench.outputs, [Output::ImportWorkspace]);
+    assert_eq!(bench.content.draft().workspace().id, "wedding");
+}
+
+/// Export Workspace… hands the app the workspace as the window arranges it now, edits not
+/// yet done included, with the file name it offers; a person's own is as it is kept, and its
+/// tooltip says it is saved to share or move.
+#[test]
+fn export_hands_the_app_the_workspace_with_the_edits_not_yet_done() {
+    use egui::accesskit::Role;
+    let mut harness = window_among(with_own(), "wedding");
+    button(&mut harness, "+ Add Tab");
+    click(&mut harness, Role::Button, "Workspace options");
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Export Workspace…")
+        .hover();
+    harness.run();
+    harness
+        .get_by_label("Save this workspace to a file, to share it or move it to another computer");
+    click(&mut harness, Role::MenuItem, "Export Workspace…");
+    let [Output::ExportWorkspace { file, text }] = &harness.state().outputs[..] else {
+        panic!("one output: {:?}", harness.state().outputs);
+    };
+    assert_eq!(file, "Wedding.toml");
+    let (layout, warnings) = Layout::parse(text).expect("a workspace");
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(layout.name.as_deref(), Some("Wedding"));
+    // The tab added and not yet done is in it; the draft is untouched.
+    let draft = harness.state().content.draft();
+    assert_eq!(layout.tabs.len(), draft.tabs().len());
+    assert_eq!(layout.tabs.len(), 3);
+}
+
+/// A built-in workspace's export is a copy that names itself with the name the window shows
+/// it by, and its tooltip says so.
+#[test]
+fn a_built_in_workspace_exports_a_copy_that_names_itself() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, Role::Button, "Workspace options");
+    let export = harness.get_by_role_and_label(Role::MenuItem, "Export Workspace…");
+    export.hover();
+    harness.run();
+    harness.get_by_label("Save a copy of this workspace to a file, as one of your own");
+    click(&mut harness, Role::MenuItem, "Export Workspace…");
+    let [Output::ExportWorkspace { file, text }] = &harness.state().outputs[..] else {
+        panic!("one output: {:?}", harness.state().outputs);
+    };
+    assert_eq!(file, "Essentials.toml");
+    let layout = Layout::parse(text).expect("a workspace").0;
+    assert_eq!(layout.name.as_deref(), Some("Essentials"));
+}
+
+/// A workspace imported is shown in the window at once; the tools its file names that this
+/// build lacks are named by a warning button beside the Workspace choice, in its tooltip,
+/// until the window closes, never as text in the panel.
+#[test]
+fn an_imported_workspace_is_shown_and_names_the_tools_left_out_in_a_warning_button() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    let none = |harness: &Harness<'static, Bench>| {
+        harness
+            .query_by_label_contains("tools this version doesn’t have")
+            .is_none()
+    };
+    assert!(none(&harness));
+    let handed = imported("Street", &["retouch", "lens_correction"]);
+    harness.state_mut().content.hand(handed);
+    harness.run();
+    assert_eq!(harness.state().content.draft().workspace().id, "street");
+    assert!(
+        harness.state().outputs.is_empty(),
+        "the app has done it already"
+    );
+    let text = "Street names 2 tools this version doesn’t have, Retouch and Lens correction: they were left out";
+    harness.get_by_role_and_label(Role::Button, text);
+    harness.get_by_role_and_label(Role::Status, text);
+    // Not as text in the panel: the only label with the words is the button's and its
+    // live region.
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+    // Another workspace chosen keeps it until the window closes; a clean import clears it.
+    harness.state_mut().content.hand(imported("Plain", &[]));
+    harness.run();
+    assert!(none(&harness));
+}
+
+/// The names join as the language does, one tool or three.
+#[test]
+fn the_warning_names_one_tool_alone_and_three_with_an_and() {
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    harness
+        .state_mut()
+        .content
+        .hand(imported("One", &["retouch"]));
+    harness.run();
+    let words = apertrust_ui::translator(&harness.ctx);
+    let text = harness
+        .state()
+        .content
+        .left_out_text(&words)
+        .expect("a warning");
+    assert_eq!(
+        text,
+        "One names 1 tool this version doesn’t have, Retouch: it was left out"
+    );
+    let handed = imported("Three", &["a_b", "c", "d-e"]);
+    harness.state_mut().content.hand(handed);
+    let text = harness
+        .state()
+        .content
+        .left_out_text(&words)
+        .expect("a warning");
+    assert_eq!(
+        text,
+        "Three names 3 tools this version doesn’t have, A b, C and D e: they were left out"
+    );
+}
+
+/// The window with the warning button, in both themes.
+#[test]
+fn the_warning_button_is_photographed() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (which, name) in [
+        (Builtin::Dark, "customise-workspace-left-out-dark"),
+        (Builtin::Light, "customise-workspace-left-out-light"),
+    ] {
+        let mut harness = window_of("essentials", which, Locale::EnGb);
+        let handed = imported("Street", &["retouch", "lens_correction"]);
+        harness.state_mut().content.hand(handed);
+        harness.run();
+        harness.event(egui::Event::PointerGone);
+        harness.run();
+        harness.fit_contents();
+        harness.snapshot(name);
+        results.extend_harness(&mut harness);
+    }
+    results.unwrap();
 }

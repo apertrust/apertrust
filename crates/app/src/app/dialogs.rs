@@ -355,6 +355,11 @@ pub(crate) fn take_dialogs(
             dialog_host::Output::Workspace(written) => workspaces.push(written),
             dialog_host::Output::WorkspaceOp(op) => made.push(op),
             dialog_host::Output::DeleteWorkspace { id, name } => deleting.push((id, name)),
+            // Asked of the app as Help is, its dialog opened at the frame's end.
+            dialog_host::Output::ImportWorkspace => shell.ask(Ask::ImportWorkspace),
+            dialog_host::Output::ExportWorkspace { file, text } => {
+                shell.ask(Ask::ExportWorkspace { file, text });
+            }
         }
     }
     let held = hold_close(ctx, dialogs);

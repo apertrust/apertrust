@@ -784,6 +784,14 @@ fn every_message_formats_without_errors() {
             args.set("tabs", "Photos, History");
             args.set("tool", "Grain");
             args.set("tab", "Adjust");
+            // Its warning button naming the tools an imported file has that this build lacks.
+            args.set("workspace", "Street");
+            args.set("tools", "Retouch and Lens correction");
+            args.set("others", "Retouch, Grain");
+            args.set("last", "Lens correction");
+            // Import Workspace…'s alert: the file and why it is refused.
+            args.set("file", "street.toml");
+            args.set("why", "invalid key");
             // A reading photo mode's marks: a place's zone, an area's darkest to brightest.
             args.set("zone", -6.3);
             args.set("darkest", -1.8);

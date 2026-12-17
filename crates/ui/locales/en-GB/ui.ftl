@@ -2056,6 +2056,25 @@ customise-workspace-name-new = New workspace
 customise-workspace-name-copy = { $name } copy
 customise-workspace-name-empty = Name the workspace
 customise-workspace-name-taken = Another workspace has this name
+# Import Workspace… and Export Workspace… in the window's ⋯ (decision 96): each item's tooltip, the system's
+# file dialogs' titles and filter, and the warning button naming the tools an imported file has that this
+# build lacks, $workspace its name, $count how many, $tools their names; the names join with
+# customise-workspace-tools-and, $others the names before the last.
+customise-workspace-import-tip = Add a workspace from a file
+customise-workspace-export-tip = Save this workspace to a file, to share it or move it to another computer
+customise-workspace-export-built-in-tip = Save a copy of this workspace to a file, as one of your own
+customise-workspace-import-title = Import Workspace
+customise-workspace-export-title = Export Workspace
+customise-workspace-file-filter = Workspace files
+customise-workspace-tools-and = { $others } and { $last }
+customise-workspace-left-out =
+    { $workspace } names { $count ->
+        [one] { $count } tool this version doesn’t have
+       *[other] { $count } tools this version doesn’t have
+    }, { $tools }: { $count ->
+        [one] it was left out
+       *[other] they were left out
+    }
 # A tab's icon, chosen in Customise Workspace's window (decision 96): the words of each icon the
 # picker offers, its cell's tooltip and accessible name.
 customise-workspace-icon = Icon
@@ -2829,6 +2848,13 @@ alert-style-delete-title = Delete the style “{ $name }”?
 alert-style-delete-message = Its file is removed. Photos it was applied to keep their edits.
 alert-workspace-delete-title = Delete the workspace “{ $name }”?
 alert-workspace-delete-message = Its file is removed. Photos and their edits are not touched.
+# Import Workspace… refusing a file (decision 96): $file its name, $why the reason.
+alert-workspace-import-title = Can’t import “{ $file }”
+alert-workspace-import-unread = { app-name } can’t read the file: { $why }
+alert-workspace-import-damaged = The file is not a workspace: { $why }
+alert-workspace-import-no-tab = The file is not a workspace: it lists no tab.
+alert-workspace-import-newer = The file is not used: it was made by a newer version of { app-name }.
+alert-workspace-import-button = OK
 # The Metadata tool's Clear Metadata Fields… (decision 110): $count the photos.
 alert-clear-metadata-title =
     { $count ->

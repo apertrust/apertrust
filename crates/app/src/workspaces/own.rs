@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! A person's own workspaces, made, copied, renamed and deleted (decision 96;
+//! A person's own workspaces, made, copied, imported, renamed and deleted (decision 96;
 //! `docs/gui.md`, Customise Workspace): each [`Op`] is applied to the list the app keeps
 //! ([`Workspaces::apply`]) and to the files ([`super::Files::operate`]), at once and apart
 //! from the moves a workspace's arrangement writes.
@@ -35,6 +35,10 @@ use super::{
 };
 use apertrust_ui::Icon;
 
+/// The most characters an imported workspace's name keeps, and the most bytes an id made from
+/// a name has: a file's name is never past a file system's limit.
+pub(super) const NAME_MAX: usize = 64;
+
 /// The id the first tab of a new workspace takes, and the icon: "New tab", as Add Tab's.
 const FIRST_TAB: &str = "tab-1";
 
@@ -45,7 +49,8 @@ const COLLECTIONS: &str = "collections";
 /// the window and the files all do the same.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Op {
-    /// A workspace of the person's own, new or copied: its id and the layout its file holds.
+    /// A workspace of the person's own, new, copied or imported: its id and the layout its file
+    /// holds.
     Add { id: String, layout: Layout },
     /// The workspace `from` named `name`, its file moved to the id `to`.
     Rename {
@@ -69,7 +74,8 @@ pub fn free_name(base: &str, taken: &[String]) -> String {
 
 /// What an id made from `name` starts as: its lower-case letters and digits as they are,
 /// any run of other characters one hyphen, none at either end; `workspace` where nothing
-/// is left, as a name in a script with no letters of the ids' alphabet.
+/// is left, as a name in a script with no letters of the ids' alphabet; at most [`NAME_MAX`]
+/// bytes.
 fn id_from(name: &str) -> String {
     let mut id = String::new();
     for c in name.chars().map(|c| c.to_ascii_lowercase()) {
@@ -79,6 +85,7 @@ fn id_from(name: &str) -> String {
             id.push('-');
         }
     }
+    id.truncate(NAME_MAX);
     let id = id.trim_end_matches('-');
     match id.is_empty() {
         true => "workspace".to_owned(),
@@ -126,7 +133,7 @@ impl Workspaces {
                         layout: layout.clone(),
                         builtin: false,
                         file: true,
-                        newer: false,
+                        newer: layout.version > VERSION,
                     });
                 }
                 new

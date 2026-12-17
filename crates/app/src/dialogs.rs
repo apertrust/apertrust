@@ -17,7 +17,9 @@
 //! The platform's file dialogs (`docs/gui.md`, The menu bar, File): File › Open…'s, which
 //! asks for one or more raws, and File › Open Folder…'s, which asks for a folder; the
 //! Export tool's folder button's, which asks for the folder its files go to; and the log
-//! window's save dialog ([`Saving`]).
+//! window's save dialog ([`Saving`]); and Customise Workspace's Import Workspace…'s, which
+//! asks for one `.toml` file, and Export Workspace…'s, which asks where to save one, as the
+//! other choosers do, over that window.
 //!
 //! Open… shows the raws the decoder reads and nothing else; on Android the system's file
 //! picker shows every file, `*/*`, and a chosen file that is not a raw is refused as a
@@ -63,6 +65,11 @@ pub enum Pick {
     Destination(String),
     /// The Import tool's Folder, for its folder button and the fix Choose a folder….
     ImportFolder,
+    /// One workspace file, for Customise Workspace's Import Workspace….
+    ImportWorkspace,
+    /// Where to save the workspace file `text`, offered as `file`, for Customise
+    /// Workspace's Export Workspace….
+    ExportWorkspace { file: String, text: String },
 }
 
 /// What the person chose: one path or more for [`Pick::Files`], in the dialog's order, and
@@ -198,6 +205,26 @@ fn asked(
                 dialog = dialog.set_directory(folder);
             }
             Box::pin(dialog.pick_files())
+        }
+        Pick::ImportWorkspace | Pick::ExportWorkspace { .. } => {
+            // Case matters to a portal's chooser, as for the raws.
+            let extensions = ["toml", "TOML"];
+            dialog = dialog.add_filter(tr(ctx, "customise-workspace-file-filter"), &extensions);
+            if let Some(folder) = folder {
+                dialog = dialog.set_directory(folder);
+            }
+            match pick {
+                Pick::ExportWorkspace { file, .. } => {
+                    let title = tr(ctx, "customise-workspace-export-title");
+                    let file = dialog.set_title(title).set_file_name(file).save_file();
+                    Box::pin(async move { file.await.map(|file| vec![file]) })
+                }
+                _ => {
+                    let title = tr(ctx, "customise-workspace-import-title");
+                    let file = dialog.set_title(title).pick_file();
+                    Box::pin(async move { file.await.map(|file| vec![file]) })
+                }
+            }
         }
         Pick::Folder | Pick::Locate(_) | Pick::Destination(_) | Pick::ImportFolder => {
             let title = match pick {

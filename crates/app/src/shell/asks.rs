@@ -99,6 +99,11 @@ pub(crate) enum Ask {
     ImportFolder(String),
     /// Locate… on a missing recent: the folder dialog to find it.
     Locate(PathBuf),
+    /// Customise Workspace's Import Workspace…: the open dialog for a workspace file.
+    ImportWorkspace,
+    /// Customise Workspace's Export Workspace…: the save dialog, offering `file`, for the
+    /// workspace's file `text`.
+    ExportWorkspace { file: String, text: String },
 }
 
 /// When the app answers an ask.
@@ -114,6 +119,11 @@ pub(crate) enum When {
 }
 
 impl Ask {
+    /// Whether it is Customise Workspace's Import Workspace… or Export Workspace….
+    pub(crate) fn is_workspace_file(&self) -> bool {
+        matches!(self, Ask::ImportWorkspace | Ask::ExportWorkspace { .. })
+    }
+
     /// When the app answers it, and its place in the order it answers asks in. After the
     /// action that asked: Settings, Customise Workspace…, View › Jobs, Export Again, a task,
     /// Next or Previous Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
@@ -121,8 +131,8 @@ impl Ask {
     /// Report a Bug and Suggest an Idea, Get Sample Photos, Grid off and the View off, Help and Grid off asked outside an
     /// action, by a tool's ⋯ or Esc in Grid say, at the frame's end. At the end of the
     /// frame: Open…,
-    /// else Open Folder…, the Import tool's Folder, then Locate… where no other dialog
-    /// opens.
+    /// else Open Folder…, the Import tool's Folder, then Locate…, Import Workspace… and
+    /// Export Workspace… where no other dialog opens.
     #[deny(
         clippy::wildcard_enum_match_arm,
         reason = "each ask placed here by name (decision 119)"
@@ -156,6 +166,8 @@ impl Ask {
             Ask::OpenFolder => (When::FrameEnd, 24),
             Ask::ImportFolder(_) => (When::FrameEnd, 25),
             Ask::Locate(_) => (When::FrameEnd, 26),
+            Ask::ImportWorkspace => (When::FrameEnd, 27),
+            Ask::ExportWorkspace { .. } => (When::FrameEnd, 28),
         }
     }
 }

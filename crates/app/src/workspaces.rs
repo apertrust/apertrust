@@ -67,6 +67,7 @@ use toml::{Table, Value};
 
 pub mod files;
 mod own;
+pub mod share;
 
 pub use files::Files;
 pub use own::{Op, free_name};
@@ -248,6 +249,9 @@ pub enum Refused {
     Damaged(String),
     /// It lists no tab: left as it is.
     NoTab,
+    /// A newer build made it: only an import refuses it ([`share::import`]), as reading
+    /// keeps a newer build's file for what this build knows.
+    Newer,
 }
 
 impl Layout {
@@ -1292,6 +1296,7 @@ pub fn read(file: &Path) -> (Option<Layout>, Vec<String>) {
             (None, vec![format!("damaged, {moved}: {why}")])
         }
         Err(Refused::NoTab) => (None, vec!["lists no tab; not used".to_owned()]),
+        Err(Refused::Newer) => (None, vec!["is a newer build's; not used".to_owned()]),
     }
 }
 

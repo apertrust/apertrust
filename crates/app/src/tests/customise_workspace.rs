@@ -23,7 +23,8 @@ use eframe::egui::accesskit::Role;
 use super::*;
 use crate::customise_workspace::Written;
 use crate::testing::settings::Folder;
-use crate::workspaces::{Arranged, Move, TabEntry};
+use crate::workspaces::{Arranged, Layout, Move, Op, TabEntry};
+use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 
 /// The app with a host showing modal windows as Windows and Linux do.
 fn app() -> (Harness<'static, Dialogged>, FakeHost) {
@@ -608,5 +609,223 @@ fn delete_asks_first_and_shows_the_first_built_in_after() {
     assert_eq!(
         choice.accesskit_node().value().as_deref(),
         Some("Complete (built in)")
+    );
+}
+
+/// Steps the app's frames until `done`, which a thread's work, a file read or written,
+/// brings a few frames after the dialog answered.
+fn until(harness: &mut Harness<'static, Dialogged>, what: &str, done: impl Fn(&App) -> bool) {
+    for _ in 0..500 {
+        harness.step();
+        if done(harness.state()) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("{what}");
+}
+
+/// The window open over the workspace shown, its ⋯'s item `item` chosen, and the app's
+/// frame taking in what that asked.
+fn from_options(harness: &mut Harness<'static, Dialogged>, host: &FakeHost, item: &str) {
+    let mut window = host.draw(OperatingSystem::Nix);
+    window
+        .get_by_role_and_label(Role::Button, "Workspace options")
+        .click();
+    window.run();
+    window.get_by_role_and_label(Role::MenuItem, item).click();
+    window.run();
+    harness.step();
+}
+
+/// A person's own workspace "Street", added to the app as New and Duplicate add one, made
+/// of Complete with its own tools hidden, its panels placed, its Toolbar short and a tab
+/// added, and shown.
+fn street(harness: &mut Harness<'static, Dialogged>) -> Layout {
+    let mut complete = crate::workspaces::Workspace::builtin_complete();
+    for change in [
+        Move::Hide { tool: "grain" },
+        Move::Hide { tool: "vignetting" },
+        Move::ToolsPanel(ToolsPanelPosition::Left),
+        Move::Browser(BrowserPosition::Bottom),
+    ] {
+        assert!(complete.apply(&change), "{change:?}");
+    }
+    let mut layout = complete.copied("Street");
+    layout.toolbar = Some(
+        ["undo", "flexible-space", "export"]
+            .map(String::from)
+            .to_vec(),
+    );
+    let id = "street".to_owned();
+    let ctx = harness.ctx.clone();
+    let op = Op::Add { id, layout };
+    let shell = &mut harness.state_mut().shell;
+    shell.workspace_operated(op.clone(), &ctx);
+    shell.switch_workspace("street");
+    let Op::Add { layout, .. } = op else {
+        unreachable!("an addition");
+    };
+    layout
+}
+
+/// A workspace exported to a file and imported back is one of the person's own with the
+/// same tabs, tools, hidden tools, panels' places and Toolbar items, under a free name and a
+/// fresh id, shown in the window, its file in the user data folder; the dialogs are the
+/// system's, asked over the window.
+#[test]
+fn a_workspace_exported_and_imported_comes_back_as_one_of_the_person_s_own() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-share");
+    let sent = crate::testing::settings::Folder::new("customise-workspace-shared");
+    let layout = street(&mut harness);
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    from_options(&mut harness, &host, "Export Workspace…");
+    let picks = harness.state().stand.person().picks.clone();
+    let [dialogs::Pick::ExportWorkspace { file, text }] = &picks[..] else {
+        panic!("one save dialog: {picks:?}");
+    };
+    assert_eq!(file, "Street.toml");
+    let target = sent.0.join(file);
+    harness.state().stand.person().answer = Some(Some(vec![target.clone()]));
+    until(&mut harness, "the file is written", |_| target.exists());
+    assert_eq!(&std::fs::read_to_string(&target).expect("the file"), text);
+    // Cancelling a dialog writes nothing: the first of two exports.
+    assert_eq!(sent.files(), ["Street.toml"]);
+    from_options(&mut harness, &host, "Import Workspace…");
+    let picks = harness.state().stand.person().picks.clone();
+    assert_eq!(picks.last(), Some(&dialogs::Pick::ImportWorkspace));
+    harness.state().stand.person().answer = Some(Some(vec![target]));
+    until(&mut harness, "the workspace is imported", |app| {
+        let listed = app.shell.workspace.workspaces.listed().iter();
+        listed.into_iter().any(|listed| listed.id == "street-2")
+    });
+    written(&mut harness);
+    assert_eq!(folder.files(), ["street-2.toml", "street.toml"]);
+    let workspaces = &harness.state().shell.workspace.workspaces;
+    let (original, _) = workspaces.open("street");
+    let (copy, warnings) = workspaces.open("street-2");
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(copy.layout.name.as_deref(), Some("Street 2"));
+    assert!(!copy.builtin && copy.file && !copy.newer);
+    assert_eq!(copy.shown, original.shown);
+    assert_eq!(copy.layout.panels, original.layout.panels);
+    assert_eq!(copy.layout.toolbar, layout.toolbar);
+    assert!(
+        copy.hides("grain") && copy.hides("vignetting"),
+        "{:?}",
+        copy.shown.hidden
+    );
+    assert_eq!(
+        copy.layout.panels.browser,
+        Some(BrowserPosition::Bottom),
+        "{:?}",
+        copy.layout.panels
+    );
+    // The window shows it, with no warning: the file named no tool this build lacks.
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    let choice = window.get_by_role_and_label(Role::ComboBox, "Workspace");
+    assert_eq!(choice.accesskit_node().value().as_deref(), Some("Street 2"));
+    assert!(
+        window
+            .query_by_label_contains("this version doesn’t have")
+            .is_none()
+    );
+    // The app lists it in View › Workspace, an action for it.
+    let registry = &harness.state().shell.registry;
+    assert!(registry.action(ActionId("workspace-street-2")).is_some());
+}
+
+/// A file that cannot be a workspace adds nothing, is told in an alert that names it and says
+/// why, and is left where it is: not UTF-8, not TOML, no tab; a file that is not there.
+#[test]
+fn a_refused_file_adds_nothing_and_says_why() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-refused");
+    let sent = crate::testing::settings::Folder::new("customise-workspace-refused-files");
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let before = harness.state().shell.workspace.workspaces.clone();
+    let files = [
+        ("binary.toml", vec![0xff, 0xfe, 0x00], "not UTF-8"),
+        ("typed.toml", b"name = \"Oops".to_vec(), "not a workspace"),
+        ("empty.toml", b"name = \"Odd\"\n".to_vec(), "lists no tab"),
+    ];
+    for (name, bytes, why) in files {
+        let file = sent.0.join(name);
+        std::fs::write(&file, &bytes).expect("a file");
+        from_options(&mut harness, &host, "Import Workspace…");
+        harness.state().stand.person().answer = Some(Some(vec![file.clone()]));
+        until(&mut harness, "the alert is asked", |_| {
+            !host.0.borrow().alerts.is_empty()
+        });
+        let asked = host.0.borrow().alerts.clone();
+        assert!(asked[0].title.contains(name), "{}", asked[0].title);
+        assert!(asked[0].message.contains(why), "{}", asked[0].message);
+        assert_eq!(asked[0].buttons.len(), 1);
+        answer_alert(&host, dialog_host::Answer::Pressed(0));
+        host.0.borrow_mut().alerts.clear();
+        harness.step();
+        assert_eq!(std::fs::read(&file).expect("left alone"), bytes);
+        written(&mut harness);
+        assert_eq!(harness.state().shell.workspace.workspaces, before, "{name}");
+        assert_eq!(folder.files(), Vec::<String>::new(), "{name}");
+    }
+    // A file that is no longer there when it is read.
+    let gone = sent.0.join("gone.toml");
+    from_options(&mut harness, &host, "Import Workspace…");
+    harness.state().stand.person().answer = Some(Some(vec![gone]));
+    until(&mut harness, "the alert is asked", |_| {
+        !host.0.borrow().alerts.is_empty()
+    });
+    let asked = host.0.borrow().alerts.clone();
+    assert!(asked[0].title.contains("gone.toml"), "{}", asked[0].title);
+    assert_eq!(harness.state().shell.workspace.workspaces, before);
+}
+
+/// A file naming tools this version lacks is added, the tools left out, and the window's
+/// warning button, beside the Workspace choice, names them in its tooltip, drawn until the
+/// window closes; a file with a name another workspace has comes in numbered.
+#[test]
+fn the_tools_a_file_names_that_this_version_lacks_are_named_by_the_warning_button() {
+    let (mut harness, host, _folder) = app_with_files("customise-workspace-lacking");
+    let sent = crate::testing::settings::Folder::new("customise-workspace-lacking-files");
+    let text = r#"
+name = "Complete"
+
+[[tabs]]
+id = "adjust"
+
+[order]
+adjust = ["exposure", "retouch", "lens_correction"]
+"#;
+    let file = sent.0.join("elsewhere.toml");
+    std::fs::write(&file, text).expect("a file");
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    from_options(&mut harness, &host, "Import Workspace…");
+    harness.state().stand.person().answer = Some(Some(vec![file]));
+    until(&mut harness, "the workspace is imported", |app| {
+        let listed = app.shell.workspace.workspaces.listed().iter();
+        listed.into_iter().any(|listed| listed.id == "complete-2")
+    });
+    let workspaces = &harness.state().shell.workspace.workspaces;
+    let (copy, _) = workspaces.open("complete-2");
+    assert_eq!(copy.layout.name.as_deref(), Some("Complete 2"));
+    let shown: Vec<&str> = copy.shown.tabs.iter().flat_map(|tab| tab.tools()).collect();
+    assert!(shown.contains(&"exposure"));
+    assert!(!shown.contains(&"retouch"));
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    let text = "Complete 2 names 2 tools this version doesn’t have, Retouch and Lens correction: they were left out";
+    window.get_by_role_and_label(Role::Button, text);
+    // Until the window closes: not in the next one.
+    window.get_by_role_and_label(Role::Button, "Cancel").click();
+    window.run();
+    host.gone(None);
+    harness.step();
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let window = host.draw(OperatingSystem::Nix);
+    assert!(
+        window
+            .query_by_label_contains("this version doesn’t have")
+            .is_none()
     );
 }

@@ -399,13 +399,7 @@ fn operate(folder: &Path, op: &Op) -> io::Result<()> {
             if file.exists() {
                 return Err(io::Error::from(io::ErrorKind::AlreadyExists));
             }
-            let mut table = Table::new();
-            if let Some(name) = &layout.name {
-                table.insert("name".into(), name.as_str().into());
-            }
-            layout.write_into(&mut table);
-            layout.write_tabs_into(&mut table);
-            write_table(&file, &table)
+            write_table(&file, &layout.table())
         }
         Op::Rename { from, to, name } => {
             // A name that gives the same id ("Street" to "street") only changes the name

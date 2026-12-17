@@ -108,6 +108,10 @@ impl App {
                 self.shell.import.asker = Some(std::rc::Rc::clone(&self.task_open));
             }
             Ask::Locate(path) => return Some(dialogs::Pick::Locate(path)),
+            Ask::ImportWorkspace => return Some(dialogs::Pick::ImportWorkspace),
+            Ask::ExportWorkspace { file, text } => {
+                return Some(dialogs::Pick::ExportWorkspace { file, text });
+            }
         }
         None
     }
