@@ -484,6 +484,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     readouts: &[OperationReadout {
         id: MASK_HISTOGRAM,
         operation: TONE_EQUALIZER,
+        output: None,
     }],
 };
 

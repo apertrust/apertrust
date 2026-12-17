@@ -839,6 +839,7 @@ fn zones_reading(through: u64) -> Event {
     Event::Readout(ReadoutReading {
         tool: "tone_equalizer".to_owned(),
         readout: "mask_histogram".to_owned(),
+        channel: None,
         through,
         value: Some(ReadoutValue::Histogram(Histogram {
             range: [-8.0, 0.0],
@@ -1038,6 +1039,7 @@ fn the_zones_header_s_wand_and_eye_work_with_the_group_closed() {
     harness.state().queue(Event::Readout(ReadoutReading {
         tool: "tone_equalizer".to_owned(),
         readout: "mask_histogram".to_owned(),
+        channel: None,
         through,
         value: Some(ReadoutValue::Histogram(Histogram {
             range: [-8.0, 0.0],

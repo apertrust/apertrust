@@ -834,10 +834,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         OperationReadout {
             id: INPUT_HISTOGRAM,
             operation: AGX,
+            output: None,
         },
         OperationReadout {
             id: SIGMOID_INPUT_HISTOGRAM,
             operation: SIGMOID,
+            output: None,
         },
     ],
 };

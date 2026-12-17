@@ -104,6 +104,7 @@ mod crop;
 mod crop_frame;
 mod crop_turns;
 mod cursor_well;
+mod curves_histograms;
 mod curves_pickers;
 mod customising;
 mod dialog_windows;

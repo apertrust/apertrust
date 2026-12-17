@@ -286,6 +286,13 @@ pub struct ProcessingDefinition {
 pub struct OperationReadout {
     pub id: &'static str,
     pub operation: &'static str,
+    /// For a tool over several instances of its operation (decision 140), the operation's
+    /// readout of the same at its output: a client asks with the tab shown as its channel,
+    /// the session reads at the instance [`crate::ProcessingTool::readout_instance`] gives
+    /// for it, and an instance the plan leaves out at the output of the last instance
+    /// planned before it, through this one. Curves' `output_histogram`; `None` for every
+    /// other.
+    pub output: Option<&'static str>,
 }
 
 /// The action of a tool with a tab offering Show as that shows its tabs as sliders, checked

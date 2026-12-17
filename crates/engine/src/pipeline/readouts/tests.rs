@@ -17,12 +17,13 @@
 //! Readouts of places in a pipeline (decision 139), through an operation of the tests' own
 //! whose kernel counts the pixels in each place, and the tone equalizer's `mask_at`
 //! ([`mask_at`]); the tone equalizer's whole-image `mask_histogram` ([`mask_histogram`]),
-//! AgX's `input_histogram` ([`input_histogram`]) and Sigmoid's `sigmoid_input_histogram`
-//! ([`sigmoid_input_histogram`]).
+//! AgX's `input_histogram` ([`input_histogram`]), Sigmoid's `sigmoid_input_histogram`
+//! ([`sigmoid_input_histogram`]) and `rgbcurve`'s two ([`rgbcurve_histograms`]).
 
 mod input_histogram;
 mod mask_at;
 mod mask_histogram;
+mod rgbcurve_histograms;
 mod sigmoid_input_histogram;
 
 use apertrust_plugin::{
@@ -316,7 +317,9 @@ fn ask(gpu: &GpuContext, pipeline: &mut Pipeline, places: &[ReadoutPlace]) {
 }
 
 fn key(pipeline: &Pipeline, readout: &str) -> u64 {
-    pipeline.readout_key(MANIFEST.id, readout).expect("planned")
+    pipeline
+        .readout_key(MANIFEST.id, 0, readout)
+        .expect("planned")
 }
 
 /// The pipeline of `instances` over `pixels`, `size`, the fitted viewport at the image's

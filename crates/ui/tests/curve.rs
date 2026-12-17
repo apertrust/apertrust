@@ -17,13 +17,13 @@
 //! Interaction tests for the curve, driven as a person or a screen reader would and found
 //! through AccessKit (`docs/gui.md`, Testing), and photographs of it in use.
 
-use apertrust_ui::components::{Axis, Curve, CurveAction};
+use apertrust_ui::components::{Axis, Curve, CurveAction, HistogramInk};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Mode, Theme};
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use egui_kittest::{Harness, Node};
+use egui_kittest::{Harness, Node, SnapshotResults};
 
 /// How close in x points, and handles that are ends, may come.
 const GAP: f32 = 0.0025;
@@ -40,6 +40,8 @@ struct Tone {
     log: bool,
     enabled: bool,
     histogram: Option<Vec<f32>>,
+    /// Histograms each in its colour, drawn with [`Curve::histograms`] where given.
+    histograms: Vec<(HistogramInk, Vec<f32>)>,
     actions: Vec<CurveAction>,
     /// A → was still there for the app after the curve read its keys.
     shortcut: bool,
@@ -88,6 +90,7 @@ fn tone_in(
         log: false,
         enabled: true,
         histogram: None,
+        histograms: Vec::new(),
         actions: Vec::new(),
         shortcut: false,
     };
@@ -117,6 +120,12 @@ fn tone_in(
                 }
                 if let Some(bins) = &state.histogram {
                     curve = curve.histogram(bins);
+                }
+                if !state.histograms.is_empty() {
+                    let inked: Vec<_> = (state.histograms.iter())
+                        .map(|(ink, bins)| (*ink, &bins[..]))
+                        .collect();
+                    curve = curve.histograms(&inked);
                 }
                 let action = curve.show(ui);
                 state.shortcut |= ui.input(|i| i.key_pressed(Key::ArrowRight));
@@ -967,4 +976,44 @@ fn an_empty_curve_shows_its_focus() {
     harness.remove_cursor();
     harness.run();
     harness.snapshot("curve-empty-focused");
+}
+
+/// 64 bins of a bell at `peak`, `width` wide, scaled by `height`, over a faint floor.
+fn bell(peak: f32, width: f32, height: f32) -> Vec<f32> {
+    (0..64)
+        .map(|i| {
+            let x = (i as f32 + 0.5) / 64.0;
+            height * (-((x - peak) / width).powi(2)).exp() + 0.03
+        })
+        .collect()
+}
+
+/// Curves' histograms behind a bent curve, in each theme: on RGB's tab four, luminance in
+/// grey under red, green and blue in the scopes' colours, on one scale; on Red's, red's
+/// alone. The curve, its points and the grid stay over them.
+#[test]
+fn histograms_in_their_colours_behind_the_curve() {
+    let points = [(0.0, 0.0), (0.3, 0.22), (0.7, 0.8), (1.0, 1.0)];
+    let rgb = || {
+        vec![
+            (HistogramInk::Grey, bell(0.42, 0.18, 1.0)),
+            (HistogramInk::Red, bell(0.55, 0.14, 0.8)),
+            (HistogramInk::Green, bell(0.4, 0.16, 0.9)),
+            (HistogramInk::Blue, bell(0.25, 0.12, 0.7)),
+        ]
+    };
+    let red = || vec![(HistogramInk::Red, bell(0.55, 0.14, 0.8))];
+    let mut results = SnapshotResults::new();
+    for (name, theme) in [("dark", Builtin::Dark), ("light", Builtin::Light)] {
+        for (tab, histograms) in [("rgb", rgb()), ("red", red())] {
+            let mut harness = tone_in(&points, Locale::EnGb, theme, |tone| {
+                tone.corners = true;
+                tone.histograms = histograms;
+            });
+            harness.remove_cursor();
+            harness.run();
+            harness.snapshot(format!("curve-histograms-{tab}-{name}"));
+            results.extend_harness(&mut harness);
+        }
+    }
 }

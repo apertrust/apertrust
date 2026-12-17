@@ -238,7 +238,7 @@ impl Engine {
         let read = self.readouts.mode_read(operation, readout);
         let planned = (self.open.as_ref())
             .and_then(|open| open.viewport.pipeline.as_ref())
-            .is_some_and(|pipeline| pipeline.readout_key(operation, readout).is_some());
+            .is_some_and(|pipeline| pipeline.readout_key(operation, 0, readout).is_some());
         let geometries = self.geometries().ok();
         let places = (self.photo_modes).places(|at| Some(geometries.as_ref()?.back(at)));
         let at = |index: usize| {

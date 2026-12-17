@@ -14,7 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! A processing tool's painted graphs: a curve of points (`Widget::Curve`), darktable's
+//! A processing tool's painted graphs: a curve of points (`Widget::Curve`), with Curves'
+//! histograms behind it, darktable's
 //! graph of a tone equalizer's bands (`Widget::Equalizer`) and of one of a colour
 //! equalizer's curves (`Widget::HueCurve`), each drawn through the curve the tool says the
 //! operation renders, the tool's code guarded on the UI thread; and darktable's read-only
@@ -28,13 +29,14 @@ use apertrust_color::colour_balance::Zones;
 use apertrust_color::tone_equalizer;
 use apertrust_engine::session::{ControlValue, PhotoModeRef, ToolState};
 use apertrust_plugin::Histogram;
+use apertrust_tools::processing::curves;
 use apertrust_tools::{
     ControlKind, Controls, MAX_POINTS, OperationReadout, ProcessingDefinition, ProcessingTool, Row,
     Slider, messages,
 };
 use apertrust_ui::components::{
-    AgxCurve, Curve, CurveAction, CurveEnd, Equalizer, EqualizerAction, HueCurve, HueCurveAction,
-    MaskHistogram, ShownAs, SigmoidCurve, TonalRanges, ZonesStrip,
+    AgxCurve, Curve, CurveAction, CurveEnd, Equalizer, EqualizerAction, HistogramInk, HueCurve,
+    HueCurveAction, MaskHistogram, ShownAs, SigmoidCurve, TonalRanges, ZonesStrip,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Tip as _, Translator};
@@ -76,7 +78,9 @@ pub(super) fn equalizer_curve(
 /// control. Its point at hand, dragged, under the pointer or chosen, is the readout's under
 /// it ([`Page::curve_at`]). While one of the tool's pickers is on, its latest pick's reading of this curve
 /// is marked on it (`Shown::curve`), and the point it chose chosen, for the keys once the
-/// plot has focus; the focus stays on the photo.
+/// plot has focus; the focus stays on the photo. Behind it, the histograms of the tool's
+/// readout as `readouts` last measured it on this curve's tab ([`histograms`]), none until
+/// then.
 pub(super) fn curve_row(
     ui: &mut egui::Ui,
     page: &Page<'_>,
@@ -102,6 +106,11 @@ pub(super) fn curve_row(
     if let Some(drawn) = &drawn {
         curve = curve.function(drawn.as_ref());
     }
+    let bins = histograms(tool, &values, id, page.readouts);
+    let inked: Vec<_> = (bins.iter())
+        .map(|(ink, bins)| (*ink, bins.as_slice()))
+        .collect();
+    curve = curve.histograms(&inked);
     let tool = definition.tool.id;
     let picking =
         matches!(page.pickers.on, Some(PhotoModeRef::Tool { tool: on, .. }) if on == tool);
@@ -140,6 +149,42 @@ pub(super) fn curve_row(
         value: ControlValue::Points(points),
         done,
     });
+}
+
+/// The colours of a readout's four histograms behind a curve, by channel: red, green, blue
+/// and luminance, the scopes' and the grey.
+const INKS: [HistogramInk; 4] = [
+    HistogramInk::Red,
+    HistogramInk::Green,
+    HistogramInk::Blue,
+    HistogramInk::Grey,
+];
+
+/// The histograms behind the curve `curve`, each with its colour: of the readout `tool`
+/// draws for `values`, as `readouts` last measured it on the tab of `curve`, the channels
+/// that tab draws, in order (`curves::histograms`): Curves' luminance on Luma, luminance
+/// then red, green and blue on RGB, its channel's on Red, Green and Blue. None until a
+/// reading has come, or for a tool that draws no readout.
+fn histograms(
+    tool: &dyn ProcessingTool,
+    values: &Controls,
+    curve: &str,
+    readouts: &Readouts,
+) -> Vec<(HistogramInk, Vec<f32>)> {
+    let Some(readout) = tool.drawn_readout(values) else {
+        return Vec::new();
+    };
+    let id = tool.definition().tool.id;
+    let Some(histogram) = readouts.histogram_on(id, readout.id, Some(curve)) else {
+        return Vec::new();
+    };
+    (curves::histograms(curve).iter())
+        .filter_map(|&channel| {
+            let bins = histogram.channels.get(channel)?;
+            let ink = *INKS.get(channel)?;
+            Some((ink, bins.iter().map(|&count| count as f32).collect()))
+        })
+        .collect()
 }
 
 /// How many points darktable samples its tone equalizer's graph at (`UI_SAMPLES`).

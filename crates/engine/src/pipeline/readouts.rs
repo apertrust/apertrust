@@ -43,6 +43,8 @@ pub(super) struct CompiledReadout {
     /// Its entry point, as an index into the pipeline's compiled kernels.
     kernel: usize,
     uniform: wgpu::Buffer,
+    /// Its pass's tables, `rgbcurve`'s knots for its output's count.
+    tables: Vec<wgpu::Buffer>,
     bind_group: wgpu::BindGroup,
     /// Its bind group with the edit cache as its operation's input, where the pipeline
     /// keeps one: a moved place's reading binds it, never copying the edit cache back
@@ -71,22 +73,25 @@ struct Places {
     block: Vec<u8>,
 }
 
-/// A readout a render counts (decision 19): by its operation's ID and its own, at `places`,
-/// each a box in its operation's input as the pipe holds it (decision 139), none for a
-/// whole-image readout; more than the readout reads is a mistake a debug build refuses,
-/// and those short of it are missed, reading nothing.
+/// A readout a render counts (decision 19): by its operation's ID, the instance's number
+/// (decision 140) and its own, at `places`, each a box in its operation's input as the
+/// pipe holds it (decision 139), none for a whole-image readout; more than the readout
+/// reads is a mistake a debug build refuses, and those short of it are missed, reading
+/// nothing.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Asked<'a> {
     pub(crate) operation: &'a str,
+    pub(crate) instance: u32,
     pub(crate) readout: &'a str,
     pub(crate) places: &'a [ReadoutPlace],
 }
 
 impl<'a> Asked<'a> {
-    /// A whole-image readout, or one of places at none.
+    /// A whole-image readout of the operation's first instance, or one of places at none.
     pub(crate) fn whole(operation: &'a str, readout: &'a str) -> Self {
         Self {
             operation,
+            instance: 0,
             readout,
             places: &[],
         }
@@ -107,17 +112,18 @@ fn placed_key(planned: u64, places: Option<&Places>) -> u64 {
 }
 
 /// A readout's counts recorded by a render, for the session to read back: its operation's
-/// ID, its own, its key, and the buffer, `words` 32-bit words.
+/// ID, the instance's number, its own, its key, and the buffer, `words` 32-bit words.
 pub(crate) struct Counted {
     pub(crate) operation: &'static str,
+    pub(crate) instance: u32,
     pub(crate) readout: &'static str,
     pub(crate) key: u64,
     pub(crate) counts: wgpu::Buffer,
 }
 
-/// The keys a pipeline's readouts were last counted at, by operation and readout, which
-/// the pipeline rebuilt for a new plan keeps.
-pub(super) type CountedKeys = Vec<(&'static str, &'static str, u64)>;
+/// The keys a pipeline's readouts were last counted at, by operation, instance and
+/// readout, which the pipeline rebuilt for a new plan keeps.
+pub(super) type CountedKeys = Vec<(&'static str, u32, &'static str, u64)>;
 
 /// The whole dispatch of a readout's pass: it binds its buffers whole.
 fn whole(op: &PlannedOperation, readout: &PlannedReadout) -> Dispatch {
@@ -161,6 +167,15 @@ pub(super) async fn compile(
                     contents: &readout_block(op, readout),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
+            let tables: Vec<wgpu::Buffer> = (pass.tables.iter())
+                .map(|contents| {
+                    (gpu.device).create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some(label),
+                        contents,
+                        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    })
+                })
+                .collect();
             let places = (readout.places > 0).then(|| {
                 let block = ReadoutPlace::block(&[], readout.places);
                 let buffer = (gpu.device).create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -179,7 +194,7 @@ pub(super) async fn compile(
                 input: &input,
                 output: &output,
                 full_resolution: None,
-                tables: &[],
+                tables: &tables,
                 scratch: op.scratch.iter().map(|&i| &scratch[i]).collect(),
                 readout: Some(&counts),
                 places: places.as_ref().map(|places| &places.buffer),
@@ -211,6 +226,7 @@ pub(super) async fn compile(
                 key: placed_key(readout.key, places.as_ref()),
                 kernel,
                 uniform,
+                tables,
                 bind_group,
                 from_edit,
                 workgroups: workgroups(op, pass, &dispatch),
@@ -219,8 +235,8 @@ pub(super) async fn compile(
                 asked: false,
                 // Counted again where its key, at the places it is asked at next, differs.
                 counted: (counted.iter())
-                    .find(|&&(o, r, _)| (o, r) == (op.id, readout.id))
-                    .map(|&(_, _, key)| key),
+                    .find(|&&(o, n, r, _)| (o, n, r) == (op.id, op.instance, readout.id))
+                    .map(|&(_, _, _, key)| key),
                 fresh: false,
             });
         }
@@ -237,15 +253,18 @@ impl CompiledReadout {
 }
 
 impl Pipeline {
-    /// Asks for the readouts `asked` names, by operation ID and readout ID (decision 19),
-    /// each of places at its places (decision 139), and no other: a render records the
-    /// asked ones whose key changed, a readout of places' moving with its places. A
-    /// readout not asked keeps its places.
+    /// Asks for the readouts `asked` names, by operation ID, instance and readout ID
+    /// (decisions 19 and 140), each of places at its places (decision 139), and no other: a
+    /// render records the asked ones whose key changed, a readout of places' moving with
+    /// its places. A readout not asked keeps its places.
     pub(crate) fn ask_readouts(&mut self, gpu: &GpuContext, asked: &[Asked]) {
         for readout in &mut self.readouts {
-            let operation = self.plan.operations[readout.op].id;
-            let found = (asked.iter())
-                .find(|asked| (asked.operation, asked.readout) == (operation, readout.id));
+            let op = &self.plan.operations[readout.op];
+            let (operation, instance) = (op.id, op.instance);
+            let found = (asked.iter()).find(|asked| {
+                (asked.operation, asked.instance, asked.readout)
+                    == (operation, instance, readout.id)
+            });
             readout.asked = found.is_some();
             let Some(found) = found else {
                 continue;
@@ -267,13 +286,35 @@ impl Pipeline {
         }
     }
 
-    /// The key of the readout `readout` of the operation `operation` in its plan, at the
-    /// places it was asked at last; `None` where the plan has none, its operation not
-    /// planned.
-    pub(crate) fn readout_key(&self, operation: &str, readout: &str) -> Option<u64> {
-        (self.readouts.iter())
-            .find(|r| (self.plan.operations[r.op].id, r.id) == (operation, readout))
-            .map(|r| r.key)
+    /// The index of the readout `readout` of instance `instance` of the operation
+    /// `operation` among its readouts.
+    fn readout_index(&self, operation: &str, instance: u32, readout: &str) -> Option<usize> {
+        (self.readouts.iter()).position(|r| {
+            let op = &self.plan.operations[r.op];
+            (op.id, op.instance, r.id) == (operation, instance, readout)
+        })
+    }
+
+    /// The key of the readout `readout` of instance `instance` of the operation `operation`
+    /// in its plan, at the places it was asked at last; `None` where the plan has none, that
+    /// instance not planned.
+    pub(crate) fn readout_key(&self, operation: &str, instance: u32, readout: &str) -> Option<u64> {
+        let index = self.readout_index(operation, instance, readout)?;
+        Some(self.readouts[index].key)
+    }
+
+    /// Counts the readout `readout` of instance `instance` of `operation` again at its key,
+    /// as asked, though its counts are of it: they went to an ask of another place, which
+    /// a tab's reading moved from and back to (decision 140). One recorded and not yet taken
+    /// is left to be read back.
+    pub(crate) fn recount(&mut self, operation: &str, instance: u32, readout: &str) {
+        let Some(index) = self.readout_index(operation, instance, readout) else {
+            return;
+        };
+        let found = &mut self.readouts[index];
+        if !found.fresh {
+            found.counted = None;
+        }
     }
 
     /// The operation a sample-only render runs to count an asked readout that no render has
@@ -342,6 +383,7 @@ impl Pipeline {
             .filter_map(|readout| std::mem::take(&mut readout.fresh).then_some(&*readout))
             .map(|readout| Counted {
                 operation: operations[readout.op].id,
+                instance: operations[readout.op].instance,
                 readout: readout.id,
                 // The key its counts were recorded at, never one a later ask moved.
                 key: readout.counted.unwrap_or(readout.key),
@@ -354,20 +396,40 @@ impl Pipeline {
     pub(super) fn counted_keys(&self) -> CountedKeys {
         (self.readouts.iter())
             .filter_map(|readout| {
-                let operation = self.plan.operations[readout.op].id;
-                Some((operation, readout.id, readout.counted?))
+                let op = &self.plan.operations[readout.op];
+                Some((op.id, op.instance, readout.id, readout.counted?))
             })
             .collect()
     }
 
-    /// Takes `plan`'s readouts in place, a plan of the same shape ([`Plan::same_shape`]):
-    /// each one's uniforms, key and workgroups, its places kept.
+    /// Whether `plan`'s readouts' tables fit their buffers, as [`Self::update_readouts`]
+    /// takes them in place.
+    pub(super) fn readout_tables_fit(&self, plan: &Plan) -> bool {
+        let planned = (plan.operations.iter()).flat_map(|op| &op.readouts);
+        (self.readouts.iter().zip(planned)).all(|(compiled, readout)| {
+            (compiled.tables.iter().zip(&readout.pass.tables))
+                .all(|(buffer, table)| table.len() as u64 <= buffer.size())
+        })
+    }
+
+    /// Takes `plan`'s readouts in place, a plan of the same shape ([`Plan::same_shape`])
+    /// whose tables fit ([`Self::readout_tables_fit`]): each one's uniforms, tables, key and
+    /// workgroups, its places kept.
     pub(super) fn update_readouts(&mut self, gpu: &GpuContext, plan: &Plan) {
         let planned =
             (plan.operations.iter()).flat_map(|op| op.readouts.iter().map(move |r| (op, r)));
-        for (compiled, (op, readout)) in self.readouts.iter_mut().zip(planned) {
+        let before = (self.plan.operations.iter()).flat_map(|op| &op.readouts);
+        for ((compiled, (op, readout)), previous) in
+            self.readouts.iter_mut().zip(planned).zip(before)
+        {
             gpu.queue
                 .write_buffer(&compiled.uniform, 0, &readout_block(op, readout));
+            let tables = compiled.tables.iter().zip(&readout.pass.tables);
+            for ((buffer, table), was) in tables.zip(&previous.pass.tables) {
+                if table != was {
+                    gpu.queue.write_buffer(buffer, 0, table);
+                }
+            }
             compiled.planned = readout.key;
             compiled.key = placed_key(readout.key, compiled.places.as_ref());
             compiled.workgroups = workgroups(op, &readout.pass, &whole(op, readout));
