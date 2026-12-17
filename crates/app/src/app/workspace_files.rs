@@ -21,10 +21,17 @@
 //!
 //! - **Import** reads the file, at most [`LARGEST`] bytes, then takes it in as
 //!   [`share::import`] reads it: a file refused, or one that cannot be read, is told in an
-//!   alert that names it and says why, and nothing is added; else the workspace is added as
-//!   the person's own, as New and Duplicate add one
-//!   ([`Shell::workspace_operated`](crate::Shell::workspace_operated)), and the window, if
-//!   it is still open, shows it ([`Handed::WorkspaceImported`]).
+//!   alert that names it and says why, and nothing is added; else the workspace is asked of
+//!   the files as the person's own, as New and Duplicate are
+//!   ([`Shell::workspace_operated`](crate::Shell::workspace_operated)), and once its file is
+//!   done ([`App::workspace_operated`]) it is added, and the window, if it is still open,
+//!   shows it ([`Handed::WorkspaceImported`]); where the file cannot be made, nothing is
+//!   added and an alert says why ([`NotImported::NotWritten`]).
+//! - **Every operation's answer** of the workspaces' writer, New, Duplicate, Rename, Delete
+//!   and Import alike, is taken in here ([`App::workspace_operated`]): done, the app changes
+//!   ([`Shell::workspace_done`](crate::Shell::workspace_done)) and then the window; not
+//!   done, the app changes nothing and the window says why
+//!   ([`Handed::WorkspaceNotDone`]).
 //! - **Export** writes the text the window made, through the safe write; a failure is
 //!   logged.
 
@@ -38,13 +45,23 @@ use eframe::egui;
 use crate::alerts::{self, NotImported};
 use crate::customise_workspace_dialog::workspace_name;
 use crate::dialog_host::{Ask, Handed};
-use crate::workspaces::Refused;
 use crate::workspaces::share::{self, Imported};
+use crate::workspaces::{Op, Refused};
 use crate::{App, dialogs};
 
 /// The most a workspace file read may hold: a workspace is a few kilobytes of text, so a
 /// larger file is no workspace, and the read never takes more.
 const LARGEST: u64 = 1 << 20;
+
+/// A workspace file imported and asked of the files, whose answer is awaited.
+pub(crate) struct Importing {
+    /// The id of the workspace added.
+    id: String,
+    /// The file's name, for an alert.
+    file: String,
+    /// The ids of the tools the file names that this build lacks.
+    left_out: Vec<String>,
+}
 
 /// The workspace file being read: the file, and its bytes or why they could not be read,
 /// once the thread has them.
@@ -86,6 +103,38 @@ impl App {
                 None
             }
             pick => Some(dialogs::Chosen { pick, paths }),
+        }
+    }
+
+    /// Takes in how the workspaces' writer did what was asked since the last frame, in the
+    /// order asked: a file done changes the app and is handed to the window; one not done
+    /// changes nothing, the window saying why, or, for an import, an alert.
+    pub(crate) fn workspace_operated(&mut self, ctx: &egui::Context) {
+        for (op, result) in self.shell.workspace.files.operated() {
+            let imported = match &op {
+                Op::Add { id, .. } => {
+                    let at = self.workspace_importing.iter().position(|i| i.id == *id);
+                    at.map(|at| self.workspace_importing.remove(at))
+                }
+                Op::Rename { .. } | Op::Delete { .. } => None,
+            };
+            match (result, imported) {
+                (Ok(()), imported) => {
+                    self.shell.workspace_done(op.clone(), ctx);
+                    let handed = match imported {
+                        Some(Importing { left_out, .. }) => {
+                            Handed::WorkspaceImported { op, left_out }
+                        }
+                        None => Handed::Workspace(op),
+                    };
+                    self.dialogs.hand(handed);
+                }
+                (Err(why), Some(Importing { file, .. })) => {
+                    tracing::warn!(target: "control", "workspace file {file} not imported: {why}");
+                    self.tell_not_imported(&file, &NotImported::NotWritten(why), ctx);
+                }
+                (Err(why), None) => self.dialogs.hand(Handed::WorkspaceNotDone { op, why }),
+            }
         }
     }
 
@@ -135,19 +184,27 @@ impl App {
                 let listed = self.shell.workspace.workspaces.listed().iter();
                 let taken: Vec<String> = listed.map(|l| workspace_name(&words, l)).collect();
                 let op = (self.shell.workspace.workspaces).imported(layout, &stem, &taken);
-                self.shell.workspace_operated(op.clone(), ctx);
-                self.dialogs
-                    .hand(Handed::WorkspaceImported { op, left_out });
+                if let Op::Add { id, .. } = &op {
+                    let (id, file) = (id.clone(), name);
+                    self.workspace_importing
+                        .push(Importing { id, file, left_out });
+                }
+                self.shell.workspace_operated(op, ctx);
             }
             Err(why) => {
                 tracing::warn!(target: "control", "workspace file {name} not imported: {why:?}");
-                let request = alerts::workspace_not_imported_request(ctx, &name, &why);
-                let purpose = alerts::Purpose::WorkspaceNotImported;
-                let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
-                if asked != Ask::Shown {
-                    tracing::warn!(target: "control", "workspace file {name} not told: {asked:?}");
-                }
+                self.tell_not_imported(&name, &why, ctx);
             }
+        }
+    }
+
+    /// Tells in an alert that the workspace file `name` is not imported, and why.
+    fn tell_not_imported(&mut self, name: &str, why: &NotImported, ctx: &egui::Context) {
+        let request = alerts::workspace_not_imported_request(ctx, name, why);
+        let purpose = alerts::Purpose::WorkspaceNotImported;
+        let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
+        if asked != Ask::Shown {
+            tracing::warn!(target: "control", "workspace file {name} not told: {asked:?}");
         }
     }
 }

@@ -1622,6 +1622,8 @@ customise-workspace-name-new = Nowy obszar roboczy
 customise-workspace-name-copy = { $name } – kopia
 customise-workspace-name-empty = Nazwij obszar roboczy
 customise-workspace-name-taken = Inny obszar roboczy ma tę nazwę
+# Dlaczego nie udało się utworzyć, przenieść ani usunąć pliku obszaru roboczego, $why słowami systemu plików: pod nazwą albo obok wyboru obszaru roboczego.
+customise-workspace-not-done = Nie udało się zmienić pliku obszaru roboczego: { $why }
 # Importuj obszar roboczy… i Eksportuj obszar roboczy… w ⋯ okna (decyzja 96): podpowiedź każdej pozycji, tytuły i filtr
 # systemowych okien wyboru pliku oraz przycisk z ostrzeżeniem o narzędziach, których ta wersja nie ma.
 customise-workspace-import-tip = Dodaj obszar roboczy z pliku
@@ -2255,6 +2257,7 @@ alert-workspace-import-unread = { app-name } nie może odczytać pliku: { $why }
 alert-workspace-import-damaged = Plik nie jest obszarem roboczym: { $why }
 alert-workspace-import-no-tab = Plik nie jest obszarem roboczym: nie zawiera żadnej karty.
 alert-workspace-import-newer = Plik nie jest używany: utworzyła go nowsza wersja { app-name }.
+alert-workspace-import-unwritten = { app-name } nie może zapisać obszaru roboczego: { $why }
 alert-workspace-import-button = OK
 alert-clear-metadata-title =
     { $count ->
