@@ -287,7 +287,7 @@ fn the_tab_shown_stays_the_one_shown_as_the_tabs_are_reordered() {
     }));
     let written = Written {
         workspace: workspace.id.clone(),
-        change,
+        moves: vec![change],
     };
     host.0
         .borrow_mut()
@@ -298,6 +298,46 @@ fn the_tab_shown_stays_the_one_shown_as_the_tabs_are_reordered() {
     let place = state.shell.workspace.panel_tab;
     assert_eq!(state.shell.workspace.shown.tabs()[place].id, shown_id);
     assert_ne!(place, shown, "the order changed");
+}
+
+/// Restore Defaults, an edit and Done, after the Toolbar was customised: the Toolbar is the
+/// bundled one again as well as the edit made, in the workspace shown and in its file.
+#[test]
+fn restore_defaults_then_an_edit_brings_the_toolbar_back() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-restore-edit");
+    let id = harness.state().shell.workspace.shown.id.clone();
+    let file = folder.0.join(format!("{id}.toml"));
+    let bundled = harness.state().shell.workspace.shown.shown.toolbar.clone();
+    let custom = vec!["export".to_owned()];
+    let workspace = &mut harness.state_mut().shell.workspace;
+    assert!(workspace.shown.apply(&Move::Toolbar(custom.clone())));
+    assert_eq!(workspace.shown.shown.toolbar, custom);
+    workspace.workspaces.keep(&workspace.shown);
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window
+        .get_by_role_and_label(Role::Button, "Restore Defaults")
+        .click();
+    window.run();
+    window
+        .get_by_role_and_label(Role::Button, "+ Add Tab")
+        .click();
+    window.run();
+    window.get_by_role_and_label(Role::Button, "Done").click();
+    window.run();
+    host.gone(None);
+    harness.step();
+    let files = &harness.state().shell.workspace.files;
+    let waiting = files.pending(&id);
+    assert!(
+        matches!(waiting, [Move::Restore, Move::Arrange(_)]),
+        "{waiting:?}"
+    );
+    assert_eq!(harness.state().shell.workspace.shown.shown.toolbar, bundled);
+    written(&mut harness);
+    let text = std::fs::read_to_string(&file).expect("the file is written");
+    assert!(!text.contains("toolbar"), "{text}");
+    assert!(text.contains("tab-1"), "{text}");
 }
 
 /// A workspace other than the one shown is changed in the list the app keeps and its file:
@@ -323,7 +363,7 @@ fn another_workspace_is_changed_without_touching_the_one_shown() {
     };
     let written = Written {
         workspace: other.to_owned(),
-        change: Move::Arrange(Box::new(arranged)),
+        moves: vec![Move::Arrange(Box::new(arranged))],
     };
     let before = tab_ids(&harness);
     host.0

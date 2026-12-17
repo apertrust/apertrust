@@ -492,14 +492,16 @@ impl Shell {
         written: customise_workspace::Written,
         ctx: &egui::Context,
     ) {
-        let customise_workspace::Written { workspace, change } = written;
+        let customise_workspace::Written { workspace, moves } = written;
         ctx.request_repaint();
         let now = Instant::now();
         if workspace != self.workspace.shown.id {
             let (mut other, _) = self.workspace.workspaces.open(&workspace);
-            if other.apply(&change) {
-                self.workspace.workspaces.keep(&other);
-                self.workspace.files.moved(&other, change, now);
+            for change in moves {
+                if other.apply(&change) {
+                    self.workspace.workspaces.keep(&other);
+                    self.workspace.files.moved(&other, change, now);
+                }
             }
             return;
         }
@@ -507,7 +509,14 @@ impl Shell {
         let tab = shown
             .tab(self.workspace.panel_tab)
             .map(|tab| tab.id.clone());
-        if !shown.apply(&change) {
+        let mut moved = false;
+        for change in moves {
+            if shown.apply(&change) {
+                moved = true;
+                self.workspace.files.moved(shown, change, now);
+            }
+        }
+        if !moved {
             return;
         }
         let place = tab.and_then(|tab| shown.position(&tab));
@@ -515,9 +524,6 @@ impl Shell {
         self.place_panels();
         self.workspace.workspaces.keep(&self.workspace.shown);
         self.workspace.newer_shown |= self.workspace.shown.newer;
-        self.workspace
-            .files
-            .moved(&self.workspace.shown, change, now);
         // The tabs may be others now: nothing of the tab left counts as drawn.
         self.left_tab();
     }

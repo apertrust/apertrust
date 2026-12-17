@@ -47,8 +47,8 @@
 //!   taken out by Reset Toolbar (decision 92), applied to the layout as its file will be
 //!   written ([`Layout::settled`], [`Layout::apply`], [`Workspace::apply`]), never per
 //!   frame. The visual editor's Done is one move, [`Move::Arrange`]: the tabs as arranged
-//!   and the layout they show, or [`Move::Restore`] after Restore Defaults with nothing
-//!   changed since, which deletes a built-in workspace's file.
+//!   and the layout they show, after [`Move::Restore`] where Restore Defaults was pressed,
+//!   which deletes a built-in workspace's file.
 //! - **A person's own,** made, copied, renamed and deleted, [`Op`] (`own`): each applied to
 //!   the list ([`Workspaces::apply`]) and, at once, to the files ([`Files::operate`]).
 //! - **Writing** a workspace's file, [`files`]: the moves written whole through the safe
@@ -803,10 +803,10 @@ pub enum Move {
     ToolsPanel(ToolsPanelPosition),
     /// The Browser's position, `[layout]`'s `browser`.
     Browser(BrowserPosition),
-    /// The visual editor's Restore Defaults, then Done, with nothing changed after it
-    /// (decision 96): a built-in workspace follows its bundled file again, its own file
-    /// deleted by the writer, which drops the moves before it and applies the ones after
-    /// to the bundled file. In memory it puts the bundled layout back
+    /// The visual editor's Restore Defaults, then Done (decision 96), alone or followed by
+    /// the [`Move::Arrange`] of an edit made since: a built-in workspace follows its bundled
+    /// file again, its Toolbar too, its own file deleted by the writer, which drops the
+    /// moves before it and applies the ones after to the bundled file. In memory it puts the bundled layout back
     /// ([`Workspace::apply`]); [`Layout::apply`] does nothing with it.
     Restore,
 }

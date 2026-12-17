@@ -187,7 +187,7 @@ fn an_icon_chosen_in_the_picker_is_the_tab_s_and_done_sends_it() {
     let [Output::Workspace(written)] = &harness.state().outputs[..] else {
         panic!("one output: {:?}", harness.state().outputs);
     };
-    let Move::Arrange(arranged) = &written.change else {
+    let [Move::Arrange(arranged)] = &written.moves[..] else {
         panic!("an arrangement");
     };
     let entry = arranged.tabs.iter().find(|entry| entry.id == tab.id);
@@ -248,9 +248,8 @@ fn done_sends_the_arrangement_and_cancel_drops_it() {
     let [Output::Workspace(written)] = &bench.outputs[..] else {
         panic!("one output: {:?}", bench.outputs);
     };
-    let (id, change) = (written.workspace.clone(), written.change.clone());
-    assert_eq!(id, "complete");
-    let Move::Arrange(arranged) = change else {
+    assert_eq!(written.workspace, "complete");
+    let [Move::Arrange(arranged)] = &written.moves[..] else {
         panic!("an arrangement");
     };
     assert_eq!(arranged.tabs.len(), 8);
@@ -770,7 +769,7 @@ fn the_panels_rows_choose_the_positions_and_done_sends_them() {
     let [Output::Workspace(written)] = &harness.state().outputs[..] else {
         panic!("one output");
     };
-    let Move::Arrange(arranged) = &written.change else {
+    let [Move::Arrange(arranged)] = &written.moves[..] else {
         panic!("an arrangement");
     };
     assert_eq!(arranged.panels.browser, Some(BrowserPosition::Bottom));
