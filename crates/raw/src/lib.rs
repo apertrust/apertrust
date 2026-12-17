@@ -59,7 +59,7 @@ pub use lens::{
 };
 pub use preview::{
     Embedded, PREVIEW_VERSION, Preview, read_embedded_file, read_jpeg, read_preview,
-    read_preview_file,
+    read_preview_file, read_preview_from,
 };
 pub use white_balance_presets::WhiteBalancePreset;
 
@@ -385,11 +385,12 @@ pub fn read_exif_file(path: impl AsRef<Path>) -> Result<Exif, Error> {
     read_exif_source(&source)
 }
 
-/// How much of a raw [`read_capture_exif_file`] reads first, from its start: 2 MiB, sized
-/// from the raw corpus, where an ORF's maker note needs most, 1.8 MiB. A CR3 and a Phase One
-/// IIQ, whose metadata reaches the file's end, and an older Pentax PEF, the K100D's, whose
-/// metadata follows its pixels, need the whole file; a 3FR, a GPR and an X3F, whose EXIF
-/// rawler cannot read, are read whole and fail either way.
+/// How much of a raw [`read_capture_exif_file`] and [`read_preview_file`] read first, from
+/// its start: 2 MiB, sized from the raw corpus, where an ORF's maker note needs most,
+/// 1.8 MiB. For their EXIF, a CR3 and a Phase One IIQ, whose metadata reaches the file's
+/// end, and an older Pentax PEF, the K100D's, whose metadata follows its pixels, need the
+/// whole file; a 3FR, a GPR and an X3F, whose EXIF rawler cannot read, are read whole and
+/// fail either way.
 pub const EXIF_PREFIX: usize = 2 << 20;
 
 /// Reads a raw file's EXIF for its capture time, a folder's many at once: from its first
@@ -398,12 +399,8 @@ pub const EXIF_PREFIX: usize = 2 << 20;
 /// takes [`read_exif_file`].
 pub fn read_capture_exif_file(path: impl AsRef<Path>) -> Result<Exif, Error> {
     let path = path.as_ref();
-    let read_error = |source| Error::Read {
-        path: path.to_owned(),
-        source,
-    };
-    let file = std::fs::File::open(path).map_err(read_error)?;
-    let len = file.metadata().map_err(read_error)?.len();
+    let file = std::fs::File::open(path).map_err(read_error(path))?;
+    let len = file.metadata().map_err(read_error(path))?.len();
     read_capture_exif_from(file, len, path)
 }
 
@@ -413,15 +410,7 @@ pub fn read_capture_exif_file(path: impl AsRef<Path>) -> Result<Exif, Error> {
 /// for a few hundred bytes. It reads into memory and never maps the file, whose map rawler
 /// asks to be read whole at once.
 pub fn read_capture_exif_from(mut reader: impl Read, len: u64, path: &Path) -> Result<Exif, Error> {
-    let read_error = |source| Error::Read {
-        path: path.to_owned(),
-        source,
-    };
-    let mut contents = Vec::with_capacity(EXIF_PREFIX);
-    (&mut reader)
-        .take(EXIF_PREFIX as u64)
-        .read_to_end(&mut contents)
-        .map_err(read_error)?;
+    let contents = read_start(&mut reader, path)?;
     let whole = contents.len() < EXIF_PREFIX;
     let source = |contents| RawSource::new_from_shared_vec(contents).with_path(path);
     let contents = Arc::new(contents);
@@ -433,19 +422,54 @@ pub fn read_capture_exif_from(mut reader: impl Read, len: u64, path: &Path) -> R
     if whole || exif.as_ref().is_ok_and(|exif| exif.taken.is_some()) {
         return exif;
     }
+    let contents = Arc::try_unwrap(contents).unwrap_or_else(|shared| (*shared).clone());
+    let contents = read_rest(&mut reader, contents, len, path, "EXIF")?;
+    read_exif_source(&source(Arc::new(contents)))
+}
+
+/// The first [`EXIF_PREFIX`] bytes of the raw `reader` gives from its start, the file at
+/// `path`; fewer where the file is shorter, then the whole file.
+pub(crate) fn read_start(reader: &mut impl Read, path: &Path) -> Result<Vec<u8>, Error> {
+    let mut contents = Vec::with_capacity(EXIF_PREFIX);
+    reader
+        .take(EXIF_PREFIX as u64)
+        .read_to_end(&mut contents)
+        .map_err(read_error(path))?;
+    Ok(contents)
+}
+
+/// The whole raw at `path`, `len` bytes long: `contents`, its start, then the rest, which
+/// `reader` gives from there, read once into memory where `what` of it, its EXIF or its
+/// embedded picture, could not be read from its start alone, which `-d raw` says.
+pub(crate) fn read_rest(
+    reader: &mut impl Read,
+    mut contents: Vec<u8>,
+    len: u64,
+    path: &Path,
+    what: &str,
+) -> Result<Vec<u8>, Error> {
     let name = path
         .file_name()
         .unwrap_or(path.as_os_str())
         .to_string_lossy();
-    tracing::debug!(target: "raw", "EXIF of {name} needed the whole file");
-    let mut contents = Arc::try_unwrap(contents).unwrap_or_else(|shared| (*shared).clone());
+    tracing::debug!(target: "raw", "{what} of {name} needed the whole file");
     // Its size up front, so a reader's buffer is not doubled on the way.
     let rest = usize::try_from(len)
         .unwrap_or(0)
         .saturating_sub(contents.len());
     contents.reserve_exact(rest);
-    reader.read_to_end(&mut contents).map_err(read_error)?;
-    read_exif_source(&source(Arc::new(contents)))
+    reader
+        .read_to_end(&mut contents)
+        .map_err(read_error(path))?;
+    Ok(contents)
+}
+
+/// An error reading the raw at `path`, from the system's.
+pub(crate) fn read_error(path: &Path) -> impl Fn(std::io::Error) -> Error + '_ {
+    |source| Error::Read {
+        path: path.to_owned(),
+        source,
+    }
 }
 
 /// Reads a raw file's shooting data from its contents.

@@ -30,19 +30,24 @@
 //! names how they were read, and [`read_jpeg`] reads one back, through rawler's own JPEG
 //! decoder, so no decoder of its own is added.
 
+use std::io::{Read, Seek, SeekFrom};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
+use std::sync::Arc;
 
-use rawler::decoders::{Decoder, Orientation as RawlerOrientation, RawDecodeParams};
+use rawler::decoders::{
+    Decoder, FormatHint, Orientation as RawlerOrientation, RawDecodeParams, RawMetadata,
+};
 use rawler::decompressors::decompress_strips;
 use rawler::decompressors::jpeg::JpegDecompressor;
+use rawler::formats::tiff::ifd::OffsetMode;
 use rawler::formats::tiff::reader::TiffReader;
-use rawler::formats::tiff::{GenericTiffReader, Value};
+use rawler::formats::tiff::{GenericTiffReader, IFD, Value};
 use rawler::rawsource::RawSource;
-use rawler::tags::ExifTag;
+use rawler::tags::{ExifTag, TiffCommonTag};
 
 use crate::highlight::{olympus_directory, olympus_note_start};
-use crate::{Error, Orientation, orientation_from};
+use crate::{EXIF_PREFIX, Error, Orientation, orientation_from, read_error, read_rest, read_start};
 
 /// Olympus's CameraSettings directory in its maker note, and its PreviewImageValid,
 /// PreviewImageStart and PreviewImageLength.
@@ -50,6 +55,11 @@ const OLYMPUS_CAMERA_SETTINGS: u16 = 0x2020;
 const PREVIEW_VALID: u16 = 0x0100;
 const PREVIEW_START: u16 = 0x0101;
 const PREVIEW_LENGTH: u16 = 0x0102;
+
+/// Pentax's PreviewImageSize, PreviewImageLength and PreviewImageStart in its maker note.
+const PENTAX_PREVIEW_SIZE: u16 = 0x0002;
+const PENTAX_PREVIEW_LENGTH: u16 = 0x0003;
+const PENTAX_PREVIEW_START: u16 = 0x0004;
 
 /// A picture in 8-bit RGBA, rows top to bottom, four bytes a pixel, upright.
 #[derive(Clone, PartialEq, Eq)]
@@ -78,14 +88,298 @@ const MAX_JPEG_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Reads the raw file's embedded picture, at most `longest` pixels on its longer side and
 /// upright. `None` where the file holds none rawler reads; an error where the file cannot
-/// be read or parsed.
+/// be read or parsed. Only the parts of the file the picture needs are read, where its
+/// format places them ([`read_preview_from`]).
 pub fn read_preview_file(path: impl AsRef<Path>, longest: u32) -> Result<Option<Preview>, Error> {
     let path = path.as_ref();
-    let source = RawSource::new(path).map_err(|source| Error::Read {
-        path: path.to_owned(),
-        source,
-    })?;
-    read_preview_source(&source, longest)
+    let file = std::fs::File::open(path).map_err(read_error(path))?;
+    let len = file.metadata().map_err(read_error(path))?.len();
+    read_preview_from(file, len, path, longest)
+}
+
+/// [`read_preview_file`]'s read of the raw `reader` gives, `len` bytes long, the file at
+/// `path`: its first [`EXIF_PREFIX`] bytes, which hold the metadata, then only the parts
+/// the picture lies in, as the metadata places them, so a thumbnail of a raw on a network
+/// share does not read it whole. The whole file is read once instead where its format
+/// places the picture in no way read cheaply, a CR3's, where rawler cannot read the
+/// metadata from the start, an IIQ's, an X3F's or an older Pentax PEF's, or where a
+/// part placed is uncompressed, a DNG's 8-bit thumbnail, or a picture placed does not
+/// decode or its orientation cannot be read, a 3FR's, which `-d raw` says. It reads into
+/// memory and never maps the file, whose map rawler asks to be read whole at once.
+pub fn read_preview_from(
+    mut reader: impl Read + Seek,
+    len: u64,
+    path: &Path,
+    longest: u32,
+) -> Result<Option<Preview>, Error> {
+    let start = read_start(&mut reader, path)?;
+    let source = |contents| RawSource::new_from_shared_vec(contents).with_path(path);
+    if start.len() < EXIF_PREFIX {
+        // The whole file.
+        return read_preview_source(&source(Arc::new(start)), longest);
+    }
+    let start = Arc::new(start);
+    if let Some(picture) = read_placed(&mut reader, &start, len, path, longest)? {
+        return Ok(picture);
+    }
+    let start = Arc::try_unwrap(start).unwrap_or_else(|shared| (*shared).clone());
+    reader
+        .seek(SeekFrom::Start(start.len() as u64))
+        .map_err(read_error(path))?;
+    let whole = read_rest(&mut reader, start, len, path, "embedded picture")?;
+    read_preview_source(&source(Arc::new(whole)), longest)
+}
+
+/// The embedded picture of the raw `reader` gives, `len` bytes long, read from `start`, its
+/// first bytes, and the parts of the file its format places the picture in, at most
+/// `longest` on its longer side and upright; `None` where the whole file is needed: the
+/// format places none cheaply, rawler cannot read the metadata from `start`, or a picture
+/// placed does not decode or comes with no orientation `start` gives.
+fn read_placed(
+    reader: &mut (impl Read + Seek),
+    start: &Arc<Vec<u8>>,
+    len: u64,
+    path: &Path,
+    longest: u32,
+) -> Result<Option<Option<Preview>>, Error> {
+    let longest = longest.max(1);
+    let params = RawDecodeParams::default();
+    let head = RawSource::new_from_shared_vec(Arc::clone(start)).with_path(path);
+    // A parser bug on an odd file must not take the application down.
+    let found = catch_unwind(AssertUnwindSafe(|| {
+        let decoder = rawler::get_decoder(&head).ok()?;
+        let parts = placed(decoder.format_hint(), &head)?;
+        // Needed only where a picture comes.
+        let orientation = decoder
+            .raw_metadata(&head, &params)
+            .ok()
+            .map(|metadata| upright(&metadata));
+        Some((decoder, orientation, parts))
+    }));
+    let Ok(Some((decoder, orientation, parts))) = found else {
+        return Ok(None);
+    };
+    if parts.iter().any(|&(_, end)| end > len) {
+        return Ok(None);
+    }
+    let end = parts.iter().map(|&(_, end)| end).max().unwrap_or(0);
+    let source = if end <= start.len() as u64 {
+        head
+    } else {
+        // The file's first `end` bytes, its start and the parts read, zeros between them,
+        // where no picture lies.
+        let mut contents = vec![0; end as usize];
+        contents[..start.len()].copy_from_slice(start);
+        for (from, to) in parts
+            .iter()
+            .map(|&(from, to)| (from.max(start.len() as u64), to))
+        {
+            if from >= to {
+                continue;
+            }
+            reader
+                .seek(SeekFrom::Start(from))
+                .map_err(read_error(path))?;
+            reader
+                .read_exact(&mut contents[from as usize..to as usize])
+                .map_err(read_error(path))?;
+        }
+        RawSource::new_from_shared_vec(Arc::new(contents)).with_path(path)
+    };
+    let read = catch_unwind(AssertUnwindSafe(|| {
+        embedded(&*decoder, &source, &params, longest, false)
+    }));
+    // A picture placed that does not decode, or none from the parts placed, may be a part
+    // missed, as may a picture whose orientation the start does not give.
+    let Ok(read) = read else {
+        return Ok(None);
+    };
+    match (read.picture, orientation) {
+        _ if read.failed => Ok(None),
+        (Some(picture), Some(orientation)) => {
+            Ok(Some(Some(turn(&shrink(&picture, longest), orientation))))
+        }
+        (None, _) if parts.is_empty() => Ok(Some(None)),
+        _ => Ok(None),
+    }
+}
+
+/// The parts of the raw whose first bytes `head` holds that rawler reads its embedded
+/// pictures from, as rawler 0.8.0's decoder of each `format` finds them in the metadata,
+/// sorted, each from its first byte to the one past its last, those that touch merged;
+/// none where the format holds no picture or keeps it in the metadata already read, as an
+/// RW2 does. `None` where the format places its picture in no way read cheaply, a CR3's,
+/// or the metadata does not parse from `head`.
+///
+/// `None` too where a part would be read uncompressed, as a CR2's first strip or a DNG's
+/// 8-bit thumbnail may be ([`compressed`]): the parts not read are zeros, which a JPEG
+/// fails to decode from, so a part placed wrongly falls back to the whole file
+/// ([`Pictures::failed`]), but which uncompressed pixels decode from without an error, to
+/// a black picture the cache would keep.
+fn placed(format: FormatHint, head: &RawSource) -> Option<Vec<(u64, u64)>> {
+    let tiff = || GenericTiffReader::new(&mut head.reader(), 0, 0, None, &[]).ok();
+    let jpeg = |ifd: &IFD| {
+        let at = |tag| ifd.get_entry(tag).map(|entry| entry.force_u64(0));
+        Some((
+            at(ExifTag::JPEGInterchangeFormat)?,
+            at(ExifTag::JPEGInterchangeFormatLength)?,
+        ))
+    };
+    let parts = match format {
+        // The largest JPEG of a reduced-resolution IFD, else the first IFD's image.
+        FormatHint::NEF | FormatHint::NRW => {
+            let tiff = tiff()?;
+            let jpegs = tiff.find_ifds_with_filter(|ifd| {
+                ifd.get_new_sub_file_type() == Some(1)
+                    && ifd.has_entry(ExifTag::JPEGInterchangeFormatLength)
+            });
+            match jpegs.into_iter().max_by_key(|ifd| {
+                ifd.get_entry(ExifTag::JPEGInterchangeFormatLength)
+                    .map(|entry| entry.force_u32(0))
+            }) {
+                Some(ifd) => vec![jpeg(ifd)?],
+                None => image_parts(tiff.root_ifd())?,
+            }
+        }
+        // The first IFD's JPEG, where it has one.
+        FormatHint::ARW => jpeg(tiff()?.root_ifd()).into_iter().collect(),
+        // The first IFD's one strip.
+        FormatHint::CR2 | FormatHint::TFR => {
+            let tiff = tiff()?;
+            let ifd = tiff.root_ifd();
+            compressed(ifd)?;
+            let at = |tag| ifd.get_entry(tag).map(|entry| entry.force_u64(0));
+            let offset = at(TiffCommonTag::StripOffsets)?;
+            vec![(
+                u64::from(ifd.base) + offset,
+                at(TiffCommonTag::StripByteCounts)?,
+            )]
+        }
+        // The thumbnail, the first IFD where it is a reduced-resolution one, and the
+        // preview, the first such IFD of its SubIFDs.
+        FormatHint::DNG => {
+            let tiff = tiff()?;
+            let root = tiff.root_ifd();
+            let reduced = |ifd: &&IFD| {
+                ifd.get_entry(TiffCommonTag::NewSubFileType)
+                    .is_some_and(|entry| entry.force_u32(0) == 1)
+            };
+            let subs = root.get_sub_ifd_all(TiffCommonTag::SubIFDs);
+            // rawler skips a SubIFD it cannot parse, as one past the start is: the preview
+            // may be that one, so the start alone would give the thumbnail in its place.
+            if let Some(listed) = root.get_entry(TiffCommonTag::SubIFDs) {
+                let past = (0..listed.count() as usize)
+                    .any(|i| u64::from(root.base) + listed.force_u64(i) >= head.buf().len() as u64);
+                if past || subs.map_or(0, Vec::len) < listed.count() as usize {
+                    return None;
+                }
+            }
+            let preview = subs.and_then(|ifds| ifds.iter().find(reduced));
+            let mut parts = Vec::new();
+            for ifd in Some(root).filter(reduced).into_iter().chain(preview) {
+                parts.extend(image_parts(ifd)?);
+            }
+            parts
+        }
+        // PreviewImageStart in the maker note, from the maker note's start.
+        FormatHint::PEF => {
+            let tiff = tiff()?;
+            let exif = tiff.find_first_ifd_with_tag(ExifTag::MakerNotes)?;
+            let note = exif
+                .parse_makernote(&mut head.reader(), OffsetMode::Absolute, &[])
+                .ok()??;
+            let note_start = exif
+                .get_entry(ExifTag::MakerNotes)
+                .and_then(|entry| entry.offset())
+                .unwrap_or(0) as u64;
+            let at = |tag| note.get_entry(tag).map(|entry| entry.force_u64(0));
+            match (
+                note.get_entry(PENTAX_PREVIEW_SIZE),
+                at(PENTAX_PREVIEW_LENGTH),
+                at(PENTAX_PREVIEW_START),
+            ) {
+                (Some(_), Some(length), Some(start)) if length > 0 && start > 0 => {
+                    vec![(note_start + start, length)]
+                }
+                _ => Vec::new(),
+            }
+        }
+        // The JPEG the header places, its offset and length at 84.
+        FormatHint::RAF => {
+            let header = head.subview(84, 8).ok()?;
+            let offset = u32::from_be_bytes(*header.first_chunk()?);
+            let length = u32::from_be_bytes(*header.last_chunk()?);
+            vec![(offset.into(), length.into())]
+        }
+        // In the first IFD, read with the metadata.
+        FormatHint::RW2 => Vec::new(),
+        // In the movie's track, whose boxes reach the file's end.
+        FormatHint::CR3 => return None,
+        // rawler reads no picture of these; an Olympus raw's preview is placed by its
+        // maker note ([`olympus_preview`]).
+        FormatHint::Unknown
+        | FormatHint::CRW
+        | FormatHint::ARI
+        | FormatHint::DCR
+        | FormatHint::DCS
+        | FormatHint::ERF
+        | FormatHint::IIQ
+        | FormatHint::KDC
+        | FormatHint::MEF
+        | FormatHint::MOS
+        | FormatHint::MRW
+        | FormatHint::ORF
+        | FormatHint::QTK
+        | FormatHint::SRW
+        | FormatHint::X3F => olympus_place(head).into_iter().collect(),
+    };
+    let mut parts: Vec<(u64, u64)> = parts
+        .into_iter()
+        .map(|(offset, length)| Some((offset, offset.checked_add(length)?)))
+        .collect::<Option<_>>()?;
+    parts.sort_unstable();
+    parts.dedup_by(|next, kept| {
+        let touches = next.0 <= kept.1;
+        if touches {
+            kept.1 = kept.1.max(next.1);
+        }
+        touches
+    });
+    Some(parts)
+}
+
+/// The offsets and lengths of the image `ifd` holds in strips, from its base, or in tiles,
+/// as rawler reads them; `None` where it holds neither or holds it uncompressed
+/// ([`compressed`]).
+fn image_parts(ifd: &IFD) -> Option<Vec<(u64, u64)>> {
+    compressed(ifd)?;
+    let (offsets, counts, base) = if ifd.has_entry(TiffCommonTag::StripOffsets) {
+        (
+            ifd.get_entry(TiffCommonTag::StripOffsets)?,
+            ifd.get_entry(TiffCommonTag::StripByteCounts)?,
+            u64::from(ifd.base),
+        )
+    } else {
+        (
+            ifd.get_entry(TiffCommonTag::TileOffsets)?,
+            ifd.get_entry(TiffCommonTag::TileByteCounts)?,
+            0,
+        )
+    };
+    let count = offsets.count().min(counts.count()) as usize;
+    Some(
+        (0..count)
+            .map(|i| (base + offsets.force_u64(i), counts.force_u64(i)))
+            .collect(),
+    )
+}
+
+/// `Some` where the image `ifd` holds is compressed, `None` where its Compression is 1 or
+/// missing, which rawler reads as uncompressed: such pixels decode from any bytes, so a part
+/// [`placed`] wrongly would give a wrong picture with no error.
+fn compressed(ifd: &IFD) -> Option<()> {
+    let compression = ifd.get_entry(TiffCommonTag::Compression)?.force_u32(0);
+    (compression != 1).then_some(())
 }
 
 /// Reads a raw file's embedded picture from its contents, as [`read_preview_file`].
@@ -129,21 +423,39 @@ pub(crate) fn read_source(
     let read = catch_unwind(AssertUnwindSafe(|| {
         let decoder = rawler::get_decoder(source).map_err(|e| Error::Decode(e.to_string()))?;
         let params = RawDecodeParams::default();
-        // darktable reads the orientation from the EXIF Orientation tag, as the decode does.
         let orientation = decoder
             .raw_metadata(source, &params)
-            .ok()
-            .and_then(|metadata| metadata.exif.orientation)
-            .map_or(Orientation::Normal, |tag| {
-                orientation_from(RawlerOrientation::from_u16(tag))
-            });
-        let (picture, size) = embedded(&*decoder, source, &params, longest, sized);
-        Ok::<_, Error>((picture.map(|picture| (picture, orientation)), size))
+            .map_or(Orientation::Normal, |metadata| upright(&metadata));
+        let read = embedded(&*decoder, source, &params, longest, sized);
+        Ok::<_, Error>((
+            read.picture.map(|picture| (picture, orientation)),
+            read.size,
+        ))
     }))
     .map_err(|_| Error::Decode("the decoder panicked reading the embedded picture".to_owned()))??;
     let (read, size) = read;
     let picture = read.map(|(picture, orientation)| turn(&shrink(&picture, longest), orientation));
     Ok((picture, size))
+}
+
+/// How the photo is to be shown, from its EXIF Orientation tag, as darktable and the decode
+/// read it; `Normal` where it records none.
+fn upright(metadata: &RawMetadata) -> Orientation {
+    metadata
+        .exif
+        .orientation
+        .map_or(Orientation::Normal, |tag| {
+            orientation_from(RawlerOrientation::from_u16(tag))
+        })
+}
+
+/// What [`embedded`] reads of a raw: its picture, the stored size of the larger where asked,
+/// and whether rawler failed to decode a picture the file holds, which a read of only parts
+/// of the file takes for a part missed.
+struct Pictures {
+    picture: Option<Preview>,
+    size: Option<(u32, u32)>,
+    failed: bool,
 }
 
 /// The smaller of the file's thumbnail and preview that is at least `longest` on its longer
@@ -157,25 +469,36 @@ fn embedded(
     params: &RawDecodeParams,
     longest: u32,
     sized: bool,
-) -> (Option<Preview>, Option<(u32, u32)>) {
+) -> Pictures {
+    let mut failed = false;
     // rawler's pictures are the `image` crate's, read here without naming its types.
     macro_rules! rgba {
         ($picture:expr) => {
-            $picture.ok().flatten().map(|picture| {
-                let rgba = picture.to_rgba8();
-                Preview {
-                    width: rgba.width(),
-                    height: rgba.height(),
-                    pixels: rgba.into_raw(),
+            match $picture {
+                Ok(picture) => picture.map(|picture| {
+                    let rgba = picture.to_rgba8();
+                    Preview {
+                        width: rgba.width(),
+                        height: rgba.height(),
+                        pixels: rgba.into_raw(),
+                    }
+                }),
+                Err(_) => {
+                    failed = true;
+                    None
                 }
-            })
+            }
         };
     }
     let side = |p: &Preview| p.width.max(p.height);
     let thumbnail = rgba!(decoder.thumbnail_image(source, params)).filter(|p| side(p) > 0);
     let enough = |p: &&Preview| side(p) >= longest;
     if !sized && let Some(thumbnail) = thumbnail.as_ref().filter(enough) {
-        return (Some(thumbnail.clone()), None);
+        return Pictures {
+            picture: Some(thumbnail.clone()),
+            size: None,
+            failed,
+        };
     }
     let preview = rgba!(decoder.preview_image(source, params))
         .filter(|p| side(p) > 0)
@@ -189,7 +512,11 @@ fn embedded(
         Some(thumbnail) => Some(thumbnail.clone()),
         None => larger.cloned(),
     };
-    (picture, size.filter(|_| sized))
+    Pictures {
+        picture,
+        size: size.filter(|_| sized),
+        failed,
+    }
 }
 
 /// The preview an Olympus or OM System raw holds, which rawler's ORF decoder does not
@@ -197,6 +524,15 @@ fn embedded(
 /// from the maker note's start, and PreviewImageLength, as Exiv2 reads it. `None` for any
 /// other raw, a raw whose maker note does not place one, or a JPEG that does not decode.
 fn olympus_preview(source: &RawSource) -> Option<Preview> {
+    let (start, length) = olympus_place(source)?;
+    let jpeg = source.subview(start, length).ok()?;
+    read_jpeg(jpeg).ok()
+}
+
+/// The offset and length of the preview an Olympus or OM System raw `source` holds, as
+/// [`olympus_preview`] reads it; `None` for any other raw or a raw whose maker note does
+/// not place one.
+fn olympus_place(source: &RawSource) -> Option<(u64, u64)> {
     let mut reader = source.reader();
     let tiff = GenericTiffReader::new(&mut reader, 0, 0, None, &[]).ok()?;
     let exif = tiff.root_ifd().get_sub_ifd(ExifTag::ExifOffset)?;
@@ -213,8 +549,7 @@ fn olympus_preview(source: &RawSource) -> Option<Preview> {
     }
     let start = u64::from(olympus_note_start(exif)?) + u64::from(value(PREVIEW_START)?);
     let length = u64::from(value(PREVIEW_LENGTH)?);
-    let jpeg = source.subview(start, length).ok()?;
-    read_jpeg(jpeg).ok()
+    Some((start, length))
 }
 
 /// `picture` at most `longest` pixels on its longer side, each pixel the mean of those
@@ -377,7 +712,61 @@ fn turn(picture: &Preview, orientation: Orientation) -> Preview {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Cursor;
+
+    use rawler::dng::writer::DngWriter;
+    use rawler::dng::{DNG_VERSION_V1_4, DngCompression};
+
     use super::*;
+
+    /// A DNG of rawler's writer with an 8 by 6 thumbnail in its first IFD, then its raw and
+    /// a 32 by 24 preview in SubIFDs, each compressed, the preview's directory moved past
+    /// the first [`EXIF_PREFIX`] bytes.
+    fn dng_with_its_preview_past_the_start() -> Vec<u8> {
+        let mut file = Cursor::new(Vec::new());
+        let mut dng = DngWriter::new(&mut file, DNG_VERSION_V1_4).unwrap();
+        let mut thumbnail = dng.subframe_on_root(1);
+        thumbnail
+            .rgb_image_u8(&[40; 8 * 6 * 3], 8, 6, DngCompression::Lossless, 1)
+            .unwrap();
+        thumbnail.finalize().unwrap();
+        let mut raw = dng.subframe(0);
+        raw.rgb_image_u16(&[1000; 8 * 6 * 3], 8, 6, DngCompression::Lossless, 1)
+            .unwrap();
+        raw.finalize().unwrap();
+        let mut preview = dng.subframe(1);
+        preview
+            .rgb_image_u8(&[200; 32 * 24 * 3], 32, 24, DngCompression::Lossless, 1)
+            .unwrap();
+        preview.finalize().unwrap();
+        dng.close().unwrap();
+        let mut file = file.into_inner();
+        let tiff = GenericTiffReader::new(&mut Cursor::new(&file), 0, 0, None, &[]).unwrap();
+        let listed = tiff.root_ifd().get_entry(TiffCommonTag::SubIFDs).unwrap();
+        let (count, array) = (listed.count() as usize, listed.offset().unwrap());
+        assert_eq!(count, 2);
+        // The second listed, the preview: its count of entries, them, the next offset.
+        let at = listed.force_u64(1) as usize;
+        let entries = usize::from(u16::from_ne_bytes([file[at], file[at + 1]]));
+        let directory = file[at..at + 2 + 12 * entries + 4].to_vec();
+        let moved = EXIF_PREFIX + 1024;
+        file.resize(moved, 0);
+        file.extend(directory);
+        file[array + 4..array + 8].copy_from_slice(&(moved as u32).to_ne_bytes());
+        file
+    }
+
+    #[test]
+    fn a_dng_whose_preview_lies_past_the_start_is_read_whole() {
+        let file = dng_with_its_preview_past_the_start();
+        let whole = read_preview(&file, 32).unwrap().unwrap();
+        assert_eq!((whole.width, whole.height), (32, 24));
+        let path = Path::new("past.dng");
+
+        let read = read_preview_from(Cursor::new(&file), file.len() as u64, path, 32);
+
+        assert_eq!(read.unwrap(), Some(whole));
+    }
 
     /// A picture 3 wide and 2 high whose pixels are numbered 1 to 6 in reading order, each
     /// pixel's four bytes its number.
