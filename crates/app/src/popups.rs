@@ -154,7 +154,7 @@ fn menu(request: &Request, look: &Look) -> PopUpMenu {
         ],
         over: match request.kind {
             Kind::Dropdown => request.checked(),
-            Kind::PullDown | Kind::Slider => None,
+            Kind::PullDown | Kind::Slider | Kind::Grid => None,
         },
         appearance: look.appearance,
         scale,

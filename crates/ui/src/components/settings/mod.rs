@@ -41,6 +41,7 @@
 mod button;
 mod chips;
 mod combo;
+mod icon_choice;
 mod number;
 mod readout;
 mod row;
@@ -55,6 +56,7 @@ mod text;
 pub use button::Button;
 pub use chips::Chips;
 pub use combo::Combo;
+pub use icon_choice::IconChoice;
 pub use number::Number;
 pub use readout::Readout;
 pub use row::{Note, RowGlyph, RowOutput, SettingRow};

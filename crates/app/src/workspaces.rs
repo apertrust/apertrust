@@ -527,6 +527,45 @@ pub fn icon(name: &str) -> Option<Icon> {
     Icon::ALL.into_iter().find(|icon| icon.name() == name)
 }
 
+/// The icons a tab may take, in the order the picker of the Customise Workspace window lists
+/// them (decision 96): the seven the built-in tabs use, then 33 the app uses nowhere else.
+/// A file naming another icon `apertrust-ui` has still shows it, as [`icon`] finds it.
+pub const TAB_ICONS: [Icon; 40] = {
+    let builtin = [
+        Icon::Photos,
+        Icon::Sliders,
+        Icon::Detail,
+        Icon::Compass,
+        Icon::Sparkles,
+        Icon::Raw,
+        Icon::History,
+    ];
+    let mut icons = [Icon::Photos; 40];
+    let mut at = 0;
+    while at < icons.len() {
+        icons[at] = if at < builtin.len() {
+            builtin[at]
+        } else {
+            Icon::FOR_TABS[at - builtin.len()]
+        };
+        at += 1;
+    }
+    icons
+};
+
+/// The message naming `icon` among [`TAB_ICONS`], `tab-icon-<name>`: its cell's tooltip and
+/// accessible name.
+pub fn tab_icon_message(icon: Icon) -> String {
+    format!("tab-icon-{}", icon.name())
+}
+
+/// The icon a build gives the tab `id`, if it knows the tab.
+pub fn default_tab_icon(id: &str) -> Option<Icon> {
+    let known = known_tabs();
+    let (_, name) = known.iter().find(|(known, _)| known == id)?;
+    name.as_deref().and_then(icon)
+}
+
 /// The layout `layout` shows, the tools `known` lists the only ones placed, with what could
 /// not be shown (decision 96's steps):
 ///

@@ -292,6 +292,22 @@ impl Draft {
         self.arrange(tabs)
     }
 
+    /// Gives the tab at `at` the icon `icon`. A tab whose file named none, the icon a build
+    /// gives the tab's id then shown, is left naming none where the icon chosen is that one,
+    /// so putting it back writes nothing.
+    pub fn set_tab_icon(&mut self, at: usize, icon: Icon) -> bool {
+        let mut tabs = self.entries();
+        let Some(tab) = tabs.get_mut(at) else {
+            return false;
+        };
+        let named = (self.started.tabs.iter())
+            .find(|entry| entry.id == tab.id)
+            .is_none_or(|entry| entry.icon.is_some());
+        let given = crate::workspaces::default_tab_icon(&tab.id) == Some(icon);
+        tab.icon = (named || !given).then(|| icon.name().to_owned());
+        self.arrange(tabs)
+    }
+
     /// Moves the tab at `from` so it stands at `to`, and chooses it.
     pub fn move_tab(&mut self, from: usize, to: usize) -> bool {
         let mut tabs = self.entries();

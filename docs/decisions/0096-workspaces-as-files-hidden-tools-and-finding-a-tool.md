@@ -214,7 +214,7 @@ Phase 2, in this order, each step one pull request usable on its own:
 Phase 3:
 
 - **Floating panels,** 83's step 5.
-- **The rest of the visual editor for workspaces:** a tab's icon, chosen in the window, a tab's removal, Simple tools, and importing and exporting a workspace file. Its window is built (Customise Workspace, below), with the ⋯ menu's New Workspace…, Duplicate Workspace…, Rename… and Delete…: a workspace of one's own is made, copied, renamed and deleted there alone, with no item in View › Workspace or the tab bar's menu.
+- **The rest of the visual editor for workspaces:** a tab's removal, Simple tools, and importing and exporting a workspace file. Its window is built (Customise Workspace, below), with a tab's icon, chosen in it from 40 (the seven the built-in tabs use and 33 Lucide icons the app uses nowhere else, in a grid popup; [gui.md](../gui.md#customise-workspace)), and the ⋯ menu's New Workspace…, Duplicate Workspace…, Rename… and Delete…: a workspace of one's own is made, copied, renamed and deleted there alone, with no item in View › Workspace or the tab bar's menu.
 - **The Photos workspace** for culling (37; [gui.md](../gui.md#workspaces)).
 - **Each workspace's own toolbar** (92), kept in the workspace's file: the list, the overflow with the window's minimum width, the labels and its menu built.
 

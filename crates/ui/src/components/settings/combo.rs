@@ -35,6 +35,41 @@ use crate::Tip as _;
 use crate::popup::{self, Answer};
 use crate::{Icon, theme};
 
+/// A combo box's end, [`Combo`]'s and the icon choice's: the ⌄ inside its end and, while it
+/// has the focus, the ring.
+pub(super) fn paint_end(
+    painter: &egui::Painter,
+    rect: Rect,
+    t: &crate::Theme,
+    enabled: bool,
+    focused: bool,
+) {
+    let chevron = Icon::ChevronDown.size();
+    Icon::ChevronDown.paint(
+        painter,
+        Rect::from_center_size(
+            pos2(
+                rect.right() - field_inset(t) - chevron / 2.0,
+                rect.center().y,
+            ),
+            vec2(chevron, chevron),
+        ),
+        dimmed(t, enabled, t.colors.text_secondary),
+    );
+    if focused {
+        ring(painter, rect, t);
+    }
+}
+
+/// What a combo box says to screen readers: a combo box named `name`, its value `value`.
+pub(super) fn describe(response: &egui::Response, enabled: bool, name: &str, value: &str) {
+    response.widget_info(|| {
+        let mut info = WidgetInfo::labeled(Role::ComboBox, enabled, name);
+        info.current_text_value = Some(value.to_owned());
+        info
+    });
+}
+
 pub struct Combo<'a> {
     /// What builds the list, a choice's own.
     choice: Choice<'a>,
@@ -123,23 +158,9 @@ impl<'a> Combo<'a> {
                 shown,
                 text,
             );
-            Icon::ChevronDown.paint(
-                &painter,
-                Rect::from_center_size(
-                    pos2(rect.right() - inset - chevron / 2.0, middle),
-                    vec2(chevron, chevron),
-                ),
-                dimmed(&t, enabled, t.colors.text_secondary),
-            );
-            if response.has_focus() {
-                ring(&painter, rect, &t);
-            }
+            paint_end(&painter, rect, &t, enabled, response.has_focus());
         }
-        response.widget_info(|| {
-            let mut info = WidgetInfo::labeled(Role::ComboBox, enabled, self.name);
-            info.current_text_value = Some(current.to_owned());
-            info
-        });
+        describe(&response, enabled, self.name, current);
         if let Some(said) = self.description {
             ui.ctx()
                 .accesskit_node_builder(id, |node| node.set_description(said));

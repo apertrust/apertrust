@@ -15,7 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
-use crate::workspaces::{COMPLETE, ESSENTIALS, Title};
+use crate::workspaces::{COMPLETE, ESSENTIALS, Layout, Op, Title};
+use apertrust_ui::Icon;
 use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 
 fn draft(id: &str) -> Draft {
@@ -94,6 +95,79 @@ fn a_name_the_build_gives_is_not_stored() {
     let last = draft.tabs().len() - 1;
     draft.rename_tab(last, "Adjust", None);
     assert_eq!(draft.tabs()[last].title, Title::Own("Adjust".to_owned()));
+}
+
+/// A tab takes the icon chosen for it and Done writes it; chosen back, it is as it was and
+/// nothing is written.
+#[test]
+fn a_tab_takes_the_icon_chosen_and_chosen_back_writes_nothing() {
+    let mut draft = draft(COMPLETE);
+    let (first, given) = (draft.tabs()[0].icon, draft.tabs()[1].icon);
+    assert_ne!(given, Icon::Palette);
+    assert!(draft.set_tab_icon(1, Icon::Palette));
+    assert_eq!(draft.tabs()[1].icon, Icon::Palette);
+    let Some(Written {
+        change: Move::Arrange(arranged),
+        ..
+    }) = draft.written()
+    else {
+        panic!("an arrangement");
+    };
+    assert_eq!(arranged.tabs[1].icon.as_deref(), Some("palette"));
+    assert_eq!(draft.tabs()[0].icon, first, "the others are as they were");
+    // Back to the icon it had: as it was, so nothing is written.
+    assert!(draft.set_tab_icon(1, given));
+    assert_eq!(draft.written(), None);
+    // A place no tab has changes nothing.
+    assert!(!draft.set_tab_icon(99, Icon::Palette));
+}
+
+/// A tab whose file names no icon shows the one a build gives its id; choosing that one
+/// writes nothing, another is written, and putting the first back leaves none written.
+#[test]
+fn a_tab_whose_file_names_no_icon_is_left_naming_none_by_the_icon_it_shows() {
+    let (layout, _) = Layout::parse("version = 1\n[[tabs]]\nid = \"adjust\"\n").expect("a file");
+    let mut workspaces = Workspaces::builtin();
+    assert!(workspaces.apply(&Op::Add {
+        id: "mine".to_owned(),
+        layout,
+    }));
+    let mut draft = Draft::new(workspaces, "mine");
+    assert_eq!(draft.tabs()[0].icon, Icon::Sliders);
+    assert!(!draft.set_tab_icon(0, Icon::Sliders), "nothing to change");
+    assert_eq!(draft.written(), None);
+    assert!(draft.set_tab_icon(0, Icon::Heart));
+    assert!(draft.written().is_some());
+    assert!(draft.set_tab_icon(0, Icon::Sliders));
+    assert_eq!(draft.written(), None);
+}
+
+/// A tab of a person's own, whose id a build gives no icon, stores the icon chosen.
+#[test]
+fn a_tab_of_one_s_own_stores_the_icon_chosen() {
+    let mut draft = draft(ESSENTIALS);
+    draft.add_tab("New tab");
+    let last = draft.tabs().len() - 1;
+    assert!(draft.set_tab_icon(last, Icon::Heart));
+    assert_eq!(draft.tabs()[last].icon, Icon::Heart);
+    let Some(Written {
+        change: Move::Arrange(arranged),
+        ..
+    }) = draft.written()
+    else {
+        panic!("an arrangement");
+    };
+    assert_eq!(arranged.tabs[last].icon.as_deref(), Some("heart"));
+}
+
+/// Restore Defaults gives the tab its icon back.
+#[test]
+fn restore_defaults_puts_back_the_icon() {
+    let mut draft = draft(COMPLETE);
+    let given = draft.tabs()[1].icon;
+    draft.set_tab_icon(1, Icon::Palette);
+    draft.restore_defaults();
+    assert_eq!(draft.tabs()[1].icon, given);
 }
 
 /// A tab moved stands where it was put, chosen, the others in their order; a place out of
