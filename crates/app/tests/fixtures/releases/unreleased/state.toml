@@ -1,0 +1,34 @@
+version = 1
+
+[browser]
+future_key = "kept"
+grid = true
+
+[last]
+folder = "/photos/wedding/day-1"
+kind = "folder"
+path = "/photos/wedding"
+photo = "IMG_2041.ARW"
+
+[[recent]]
+kind = "folder"
+opened = 1794308254
+path = "/photos/wedding"
+
+[[recent]]
+kind = "folder"
+opened = 1794250000
+path = "/photos/family"
+
+[[recent]]
+kind = "folder"
+opened = 1794200000
+path = "/photos/travel/lisbon"
+
+[tab]
+complete = "adjust"
+essentials = "photos"
+portraits = "detail"
+
+[future_group]
+key = 1

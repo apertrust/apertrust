@@ -1,0 +1,79 @@
+hidden = [
+    "raw_black_white_point",
+    "highlight_reconstruction",
+    "demosaic",
+    "rotate_and_perspective",
+    "orientation",
+    "crop",
+    "input_colour_profile",
+    "grain",
+    "soften",
+    "vignetting",
+    "output_colour_profile",
+    "history",
+    "collections",
+    "metadata",
+    "info",
+    "styles",
+]
+name = "Portraits"
+seen = [
+    "raw_black_white_point",
+    "highlight_reconstruction",
+    "demosaic",
+    "input_colour_profile",
+    "dynamic_range",
+    "output_colour_profile",
+    "white_balance",
+    "rotate_and_perspective",
+    "orientation",
+    "exposure",
+    "colour_calibration",
+    "tone_equalizer",
+    "colour_balance",
+    "colour_equalizer",
+    "curves",
+    "haze_removal",
+    "primaries",
+    "grain",
+    "soften",
+    "vignetting",
+    "crop",
+    "tones",
+    "scopes",
+    "history",
+    "collections",
+    "metadata",
+    "info",
+    "styles",
+    "export",
+]
+version = 1
+
+[order]
+adjust = [
+    "white_balance",
+    "colour_calibration",
+    "exposure",
+    "tones",
+    "dynamic_range",
+    "tone_equalizer",
+    "haze_removal",
+    "curves",
+    "colour_balance",
+    "colour_equalizer",
+    "primaries",
+    "export",
+]
+
+[pinned]
+adjust = ["scopes"]
+
+[[tabs]]
+id = "adjust"
+
+[[tabs]]
+id = "scopes"
+
+[future_group]
+key = true

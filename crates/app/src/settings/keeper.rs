@@ -64,6 +64,25 @@ impl Keeper {
         Keeper::open_with(storage, &Overrides::default())
     }
 
+    /// What reading the settings could not use, the store's own and the app's, as
+    /// [`keep`](Keeper::keep) logs them.
+    #[cfg(test)]
+    pub fn warnings(&self) -> Vec<String> {
+        let mut all = self.store.warnings().to_vec();
+        all.extend(
+            warnings(&self.store)
+                .into_iter()
+                .map(|(_, warning)| warning),
+        );
+        all
+    }
+
+    /// Sets `setting` to `text` as `--conf` reads it, as a test changes one the file holds.
+    #[cfg(test)]
+    pub fn set_text(&mut self, setting: &dyn Declared, text: &str) -> bool {
+        self.store.set_text(setting, text)
+    }
+
     /// A keeper with nowhere to keep anything, for a system that gives no folder for
     /// settings: the defaults, never written.
     #[cfg(test)]

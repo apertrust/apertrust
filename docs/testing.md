@@ -107,6 +107,10 @@ Decision 63, a rule of the migration. After it, a processing change is a baselin
 - A default can differ too: it is not processing, so the comparison gives darktable Apertrust's value and needs no setting of its own. None differs today; an unedited photo's illuminant is darktable master's own, From White balance, which the exit test writes to darktable 5.6.2 as a custom light at the coordinates it resolves to (decision 27). Colour balance rgb is not such a default: it runs only while its tool is used, as in darktable (decision 32).
 - Differences within a case's tolerance (fp32 redesigns, guards, the order of arithmetic), and choices where darktable's own result is not reproducible (it depends on how its binary rounds, or its solve fails), are not departures in this sense; their specs record them.
 
+## The files a user keeps
+
+Decision 148's fixtures, `crates/app/tests/fixtures/releases/<version>/`, hold `settings.toml`, `state.toml`, a workspace and a sidecar as one build wrote them (`unreleased` until the first release). `src/tests/release_files.rs` reads each with the current build: no warning, every tool id and workspace name one it knows, and a write that keeps what the file held, a key no build knows included. A fixture is made by the build, never by hand but for that unknown key; a release's folder is never edited to follow a later build.
+
 ## Open questions
 
 - **The golden harness after the migration** (decision 2), designed before the end of Phase 3, and before then for an operation of Apertrust's own once it ships, Tones' first (decision 131): where Apertrust's own baselines are kept, per GPU, since full-resolution renders are too large to commit (an artefact store with checksums, or re-rendered from the commit that completes the migration); what each case's input becomes, today darktable's render with the module off; and how a baseline change is reviewed and recorded. A decision of its own, with its options, once the first pass's last tools are in sight.
