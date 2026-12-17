@@ -85,7 +85,7 @@ The GPU-resident pipeline, with no UI dependencies.
 - `gpu::listed(backend)`: every adapter an instance loading that backend lists, for the app's helper that lists them for Settings.
 - `gpu::Backend` (decision 82): the graphics API, `Auto` (wgpu's primary backends, never GL), `Dx12` or `Vulkan`, the `engine.backend` setting's `Choice`, in `GpuOptions::backend`.
 - `gpu::instance_descriptor(options)` and `gpu::instance(options)`: every instance, the app's window's included, loads the backends `options` choose, `WGPU_BACKEND` before them, with FXC as Direct3D 12's compiler (decision 10). `gpu::check_backend` refuses a backend this build lacks, unless `WGPU_BACKEND` chooses; `GpuContext::new` and the app's start call it. `gpu::finds_adapter` says whether a backend lists any adapter on this machine, for the settings file's backend.
-- `memory::measured(gpu)` (decision 117): the memory budget from the GPU's heaps (`apertrust-gpu-memory`), less a fifth or at least 512 MiB, else 2048 MiB, logged under `-d memory`; `memory::from_heaps`, the figure from the heaps of an integrated or a discrete GPU, with the ceiling beside it (`memory::Memory`, the free memory less 512 MiB). `settings::Options::budget(gpu)` and `Options::view(gpu)` take it where `engine.memory_budget` gives none, `ViewOptions::ceiling` only from a measurement.
+- `memory::measured(gpu)` (decision 117): the memory budget from the GPU's heaps, or on Metal from its working set and the memory available (`apertrust-gpu-memory`), less a fifth or at least 512 MiB, else 2048 MiB, logged under `-d memory`; `memory::from_heaps`, the figure from the heaps of an integrated or a discrete GPU, and `memory::from_metal`, from a Metal device's reading, with the ceiling beside it (`memory::Memory`, the free memory less 512 MiB). `settings::Options::budget(gpu)` and `Options::view(gpu)` take it where `engine.memory_budget` gives none, `ViewOptions::ceiling` only from a measurement.
 
 ### The pipeline
 
@@ -1480,7 +1480,8 @@ On every platform, `reduce_motion` reads the system's preference for less motion
 The GPU's memory as its driver reports it, which wgpu does not (decision 117): an FFI crate that may use `unsafe`, the engine's only way to the GPU's memory.
 
 - **`heaps(adapter)`:** each Vulkan heap's size, whether it is device-local, and `VK_EXT_memory_budget`'s budget and usage for this process, read through wgpu's hal layer (`Adapter::as_hal`) from the adapter's physical device, read-only, wgpu still making and freeing every buffer; or why not, on another backend than Vulkan, or a device without Vulkan 1.1 or the extension. The extension is asked of the device itself: wgpu leaves it out of its own list on RADV, whose usage counts an imported dmabuf in the wrong heap once it is freed (gfx-rs/wgpu#9742). Linux and Windows; on macOS, which has no Vulkan backend, always why not.
-- **Planned:** Direct3D 12's `QueryVideoMemoryInfo` and Metal's `recommendedMaxWorkingSetSize`, so Windows' default backend and the Mac measure too.
+- **`metal(adapter)`:** on macOS, the Metal device's `recommendedMaxWorkingSetSize`, `currentAllocatedSize` and `hasUnifiedMemory`, read through wgpu's hal layer (`Adapter::raw_device`), and on unified memory the computer's memory available now, free, file-backed and purgeable pages from `host_statistics64`; or why not, on another backend. About half a microsecond a reading on the M4.
+- **Planned:** Direct3D 12's `QueryVideoMemoryInfo`, so Windows' default backend measures too.
 
 ## Operation crates
 

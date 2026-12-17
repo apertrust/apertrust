@@ -16,12 +16,13 @@
 
 //! The memory budget measured from the GPU (decision 117): what the engine plans within
 //! where `engine.memory_budget` gives none, from the GPU's heaps as its driver reports
-//! them (`apertrust-gpu-memory`), less a margin; [`BUDGET`] where nothing can be read.
+//! them, or on Metal from the device's working set and the memory available
+//! (`apertrust-gpu-memory`), less a margin; [`BUDGET`] where nothing can be read.
 //! Beside it the ceiling, the free memory less `MARGIN_FLOOR`, never under the budget,
 //! which a zoomed view's whole-image round may take the pipelines to where no tile fits
 //! the budget.
 
-use apertrust_gpu_memory::Heap;
+use apertrust_gpu_memory::{Heap, Metal};
 
 use crate::gpu::GpuContext;
 use crate::pipeline::{BUDGET, mebibytes};
@@ -83,23 +84,59 @@ pub fn from_heaps(heaps: &[Heap], integrated: bool) -> Option<Memory> {
     if local_size == 0 || pool == 0 {
         return None;
     }
-    let free = pool.saturating_sub(used);
+    Some(within(pool.saturating_sub(used)))
+}
+
+/// The budget a Metal GPU's memory gives, and the ceiling, `None` where it reports no
+/// working set. `outside` is what this process had allocated on the device outside the
+/// engine as the budget was first read, in the app the window's; what the device holds
+/// past it is the engine's, which the budget counts in, since the engine plans its
+/// buffers within it.
+///
+/// What the engine may hold: what it holds now, and what more the device takes before
+/// its working set, on a GPU that shares the computer's memory no more than is available
+/// now. `recommendedMaxWorkingSetSize` ignores other programs' use: on a 24 GiB M4 it is
+/// 17.76 GiB, where about 7 GiB fitted before macOS began to swap with the usual
+/// programs open (#832). Then the margin and the ceiling as [`from_heaps`]'.
+pub fn from_metal(metal: &Metal, outside: u64) -> Option<Memory> {
+    if metal.working_set == 0 {
+        return None;
+    }
+    let engine = metal.allocated.saturating_sub(outside);
+    let more = metal.working_set.saturating_sub(metal.allocated);
+    let more = match metal.unified {
+        true => more.min(metal.available),
+        false => more,
+    };
+    Some(within(engine.saturating_add(more)))
+}
+
+/// The budget and ceiling within `free` bytes: the larger of a fifth and `MARGIN_FLOOR`
+/// kept free, but the budget never under `LEAST`; the ceiling `MARGIN_FLOOR` alone kept
+/// free, never under the budget.
+fn within(free: u64) -> Memory {
     let margin = (free / MARGIN_SHARE).max(MARGIN_FLOOR);
     let budget = free.saturating_sub(margin).max(LEAST);
     let ceiling = free.saturating_sub(MARGIN_FLOOR).max(budget);
-    Some(Memory {
+    Memory {
         budget,
         ceiling: Some(ceiling),
-    })
+    }
 }
 
-/// The budget and ceiling of `gpu`: measured from its heaps where they can be read, else
-/// [`BUDGET`] and no ceiling: on a software GPU, whose one heap is all of the computer's
-/// memory, on another backend than Vulkan, or on a device without its memory budget. Logs
-/// what it found under `-d memory`.
+/// The budget and ceiling of `gpu`: measured from its heaps where they can be read, or
+/// on Metal from its memory, else [`BUDGET`] and no
+/// ceiling: on a software GPU, whose one heap is all of the computer's memory, on
+/// Direct3D 12 or OpenGL, or on a Vulkan device without its memory budget. Logs what it
+/// found under `-d memory`.
 pub fn measured(gpu: &GpuContext) -> Memory {
     let info = gpu.adapter.get_info();
-    let fallback = |why: &str| {
+    let measured = match (info.device_type, info.backend) {
+        (wgpu::DeviceType::Cpu, _) => Err("a software GPU"),
+        (_, wgpu::Backend::Metal) => metal(gpu, &info),
+        _ => heaps(gpu, &info),
+    };
+    measured.unwrap_or_else(|why| {
         tracing::debug!(
             target: "memory",
             "budget: {:.0} MiB, not measured on {}: {why}",
@@ -110,14 +147,12 @@ pub fn measured(gpu: &GpuContext) -> Memory {
             budget: BUDGET,
             ceiling: None,
         }
-    };
-    if info.device_type == wgpu::DeviceType::Cpu {
-        return fallback("a software GPU");
-    }
-    let heaps = match apertrust_gpu_memory::heaps(&gpu.adapter) {
-        Ok(heaps) => heaps,
-        Err(why) => return fallback(why),
-    };
+    })
+}
+
+/// The budget from `gpu`'s Vulkan heaps ([`from_heaps`]), or why there is none.
+fn heaps(gpu: &GpuContext, info: &wgpu::AdapterInfo) -> Result<Memory, &'static str> {
+    let heaps = apertrust_gpu_memory::heaps(&gpu.adapter)?;
     for (i, heap) in heaps.iter().enumerate() {
         tracing::debug!(
             target: "memory",
@@ -129,20 +164,42 @@ pub fn measured(gpu: &GpuContext) -> Memory {
         );
     }
     let integrated = info.device_type == wgpu::DeviceType::IntegratedGpu;
-    let Some(memory) = from_heaps(&heaps, integrated) else {
-        return fallback("no device-local heap with a budget, or its figures make no sense");
-    };
+    let memory = from_heaps(&heaps, integrated)
+        .ok_or("no device-local heap with a budget, or its figures make no sense")?;
     let kind = if integrated { "integrated" } else { "discrete" };
+    log_measured(&memory, &info.name, kind);
+    Ok(memory)
+}
+
+/// The budget from `gpu`'s Metal device ([`from_metal`]), what it has allocated now
+/// counted as outside the engine, or why there is none.
+fn metal(gpu: &GpuContext, info: &wgpu::AdapterInfo) -> Result<Memory, &'static str> {
+    let read = apertrust_gpu_memory::metal(&gpu.adapter)?;
     tracing::debug!(
         target: "memory",
-        "budget: {:.0} MiB, measured on {} ({kind}): the free memory less a fifth or at least {:.0} MiB, never under {:.0} MiB; ceiling {:.0} MiB",
+        "Metal: working set {:.0} MiB, {:.0} MiB allocated, {}",
+        mebibytes(read.working_set),
+        mebibytes(read.allocated),
+        match read.unified {
+            true => format!("unified, {:.0} MiB available", mebibytes(read.available)),
+            false => "its own memory".to_owned(),
+        }
+    );
+    let memory = from_metal(&read, read.allocated).ok_or("no working set reported")?;
+    log_measured(&memory, &info.name, "Metal");
+    Ok(memory)
+}
+
+/// Logs a measured budget under `-d memory`, on the adapter `name`, `how` it was taken.
+fn log_measured(memory: &Memory, name: &str, how: &str) {
+    tracing::debug!(
+        target: "memory",
+        "budget: {:.0} MiB, measured on {name} ({how}): the free memory less a fifth or at least {:.0} MiB, never under {:.0} MiB; ceiling {:.0} MiB",
         mebibytes(memory.budget),
-        info.name,
         mebibytes(MARGIN_FLOOR),
         mebibytes(LEAST),
         mebibytes(memory.ceiling.unwrap_or(memory.budget))
     );
-    memory
 }
 
 #[cfg(test)]
@@ -227,6 +284,88 @@ mod tests {
         assert_eq!(from_heaps(&[], false), None);
         assert_eq!(from_heaps(&[heap(8 * GIB, 6 * GIB, 0, false)], true), None);
         assert_eq!(from_heaps(&[heap(8 * GIB, 0, 0, true)], false), None);
+    }
+
+    /// A Metal GPU's figure, from fixed readings (decision 117): what the engine holds,
+    /// the device's allocations past what was outside it, and what more the device takes
+    /// before its working set, on unified memory no more than is available; then the
+    /// margin and the ceiling as the heaps'. Each row: working set, allocated, outside,
+    /// unified, available, and the free memory the budget is taken within.
+    #[test]
+    fn a_metal_gpu_takes_its_working_set_or_the_memory_available() {
+        let working_set = 17_760 * MIB;
+        #[rustfmt::skip]
+        let rows = [
+            // The M4 at rest: 7 GiB available, under the working set.
+            (working_set, 0, 0, true, 7 * GIB, 7 * GIB),
+            // The window's 300 MiB outside the engine take from the working set alone;
+            // the memory available has them off already.
+            (working_set, 300 * MIB, 300 * MIB, true, 7 * GIB, 7 * GIB),
+            // The engine holding 4 GiB counts them in: 4 and the 3 GiB still available.
+            (working_set, 4 * GIB + 300 * MIB, 300 * MIB, true, 3 * GIB, 7 * GIB),
+            // Little used elsewhere: the working set, less the window's, is the bound.
+            (working_set, 300 * MIB, 300 * MIB, true, 20 * GIB, working_set - 300 * MIB),
+            // The engine near the working set: what it holds and the 200 MiB left of it.
+            (working_set, working_set - 200 * MIB, 0, true, 5 * GIB, working_set),
+            // Past the working set: what it holds, no more.
+            (working_set, working_set + GIB, 0, true, 5 * GIB, working_set + GIB),
+            // The window freed some of its own since: none of the engine's counted for it.
+            (working_set, 100 * MIB, 300 * MIB, true, 7 * GIB, 7 * GIB),
+            // A GPU with its own memory: its working set alone, whatever is available.
+            (8 * GIB, GIB, 512 * MIB, false, 0, 8 * GIB - 512 * MIB),
+        ];
+        for (working_set, allocated, outside, unified, available, free) in rows {
+            let read = Metal {
+                working_set,
+                allocated,
+                unified,
+                available,
+            };
+            let row = (working_set, allocated, outside, unified, available);
+            assert_eq!(from_metal(&read, outside), Some(within(free)), "{row:?}");
+        }
+        // The margin as the heaps': a fifth of 7 GiB, 512 MiB of 2 GiB, the least of 600 MiB.
+        let at = |available| {
+            let read = Metal {
+                working_set,
+                allocated: 0,
+                unified: true,
+                available,
+            };
+            from_metal(&read, 0).unwrap()
+        };
+        assert_eq!(at(7 * GIB).budget, 7 * GIB - 7 * GIB / 5);
+        assert_eq!(at(7 * GIB).ceiling, Some(7 * GIB - 512 * MIB));
+        assert_eq!(at(2 * GIB).budget, 2 * GIB - 512 * MIB);
+        assert_eq!(at(600 * MIB).budget, LEAST);
+    }
+
+    /// On Metal the budget is measured, never the fallback, with a ceiling; elsewhere
+    /// this test checks nothing.
+    #[test]
+    fn a_metal_gpu_is_measured() {
+        let gpu = crate::testing::gpu();
+        if gpu.adapter.get_info().backend != wgpu::Backend::Metal {
+            return;
+        }
+        let memory = measured(&gpu);
+        assert!(
+            memory
+                .ceiling
+                .is_some_and(|ceiling| ceiling >= memory.budget)
+        );
+    }
+
+    /// A Metal device that reports no working set gives nothing to measure.
+    #[test]
+    fn a_metal_gpu_without_a_working_set_gives_no_budget() {
+        let read = Metal {
+            working_set: 0,
+            allocated: 0,
+            unified: true,
+            available: 7 * GIB,
+        };
+        assert_eq!(from_metal(&read, 0), None);
     }
 
     /// The ceiling keeps 512 MiB alone free: on the Radeon 780M's heaps 8.33 GiB less the

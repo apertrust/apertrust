@@ -1,6 +1,6 @@
 [package]
 name = "apertrust-gpu-memory"
-description = "Apertrust's reading of the GPU's memory, which wgpu does not report: each Vulkan heap's size and this process's budget and usage, through wgpu's hal layer"
+description = "Apertrust's reading of the GPU's memory, which wgpu does not report: each Vulkan heap's size and this process's budget and usage, and a Metal device's working set and allocations with the memory available, through wgpu's hal layer"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,13 @@ wgpu.workspace = true
 # Windows only: wgpu builds no Vulkan backend for macOS.
 [target.'cfg(any(target_os = "linux", windows))'.dependencies]
 ash.workspace = true
+
+# Metal's device properties for its working set and allocations, the version wgpu-hal
+# brings already, and the system's page counts (host_statistics64) for the memory
+# available. macOS only.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2.191"
+objc2-metal = { version = "0.3.2", default-features = false, features = ["std", "MTLDevice"] }
 
 [lints]
 workspace = true

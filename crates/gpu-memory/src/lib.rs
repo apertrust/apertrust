@@ -16,11 +16,13 @@
 
 //! The GPU's memory as its driver reports it, which wgpu does not (decision 117): each
 //! Vulkan heap's size, whether it is device-local, and `VK_EXT_memory_budget`'s budget
-//! and usage for this process. The engine makes its memory budget from them.
+//! and usage for this process; on Metal, the device's working set and what this process
+//! has allocated on it, with the computer's memory available now. The engine makes its
+//! memory budget from them.
 //!
 //! An FFI crate, the one place this reading may use `unsafe` (decision 65): it reaches
-//! the adapter's Vulkan handles through wgpu's hal layer and reads, never changes, the
-//! physical device's memory properties.
+//! the adapter's Vulkan or Metal handles through wgpu's hal layer and reads, never
+//! changes, the device's memory properties.
 
 #![allow(unsafe_code)]
 
@@ -38,6 +40,23 @@ pub struct Heap {
     pub device_local: bool,
 }
 
+/// A Metal GPU's memory, in bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Metal {
+    /// `recommendedMaxWorkingSetSize`: how much the device's resources may take before
+    /// it is likely to be overcommitted. On Apple silicon a share of the computer's
+    /// memory, whatever other programs use: 17.76 GiB on a 24 GiB M4.
+    pub working_set: u64,
+    /// `currentAllocatedSize`: what this process's resources on the device take now.
+    pub allocated: u64,
+    /// `hasUnifiedMemory`: whether the GPU shares the computer's memory, as on Apple
+    /// silicon, where [`Self::available`] bounds it too.
+    pub unified: bool,
+    /// The computer's memory available now, other programs' use taken off: free pages
+    /// and those the system takes back without swapping.
+    pub available: u64,
+}
+
 /// The heaps of `adapter`, or why they cannot be read: an adapter on another backend
 /// than Vulkan, or a Vulkan device without Vulkan 1.1 or `VK_EXT_memory_budget`.
 pub fn heaps(adapter: &wgpu::Adapter) -> Result<Vec<Heap>, &'static str> {
@@ -49,6 +68,21 @@ pub fn heaps(adapter: &wgpu::Adapter) -> Result<Vec<Heap>, &'static str> {
     {
         let _ = adapter;
         Err("no Vulkan on this platform")
+    }
+}
+
+/// The memory of `adapter` on Metal, or why it cannot be read: an adapter on another
+/// backend, or memory available that the system does not report. Cheap enough to read
+/// before each plan: about half a microsecond on the M4.
+pub fn metal(adapter: &wgpu::Adapter) -> Result<Metal, &'static str> {
+    #[cfg(target_os = "macos")]
+    {
+        metal::memory(adapter)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = adapter;
+        Err("no Metal on this platform")
     }
 }
 
@@ -105,5 +139,89 @@ mod vulkan {
             })
             .collect();
         Ok(heaps)
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod metal {
+    use std::sync::OnceLock;
+
+    use objc2_metal::MTLDevice;
+
+    use super::Metal;
+
+    // Mach's, in the system library every program links; libc does not declare it.
+    unsafe extern "C" {
+        fn host_page_size(
+            host: libc::host_t,
+            page_size: *mut libc::vm_size_t,
+        ) -> libc::kern_return_t;
+    }
+
+    pub(super) fn memory(adapter: &wgpu::Adapter) -> Result<Metal, &'static str> {
+        // SAFETY: the guard keeps the adapter alive while it is held, and nothing here
+        // creates, destroys or changes a Metal object: it only reads properties.
+        let hal = unsafe { adapter.as_hal::<wgpu::hal::api::Metal>() };
+        let hal = hal.ok_or("not a Metal adapter")?;
+        let device = hal.raw_device();
+        let unified = device.hasUnifiedMemory();
+        Ok(Metal {
+            working_set: device.recommendedMaxWorkingSetSize(),
+            allocated: device.currentAllocatedSize() as u64,
+            unified,
+            available: if unified { available()? } else { 0 },
+        })
+    }
+
+    /// The computer's memory available now: free pages, file-backed pages and purgeable
+    /// ones, which the system takes back without swapping, as `host_statistics64` counts
+    /// them. Not free and inactive pages, nor `kern.memorystatus_level`, which follow other
+    /// programs' use far less: on the M4, with the usual programs open and the compressor
+    /// holding 7 GiB, as another process took 2, 4 and 6 GiB, free and inactive pages
+    /// moved by 1.0, 1.7 and 1.8 GiB, since the system takes the file cache first and moves
+    /// anonymous pages to the inactive list, which it frees only by compressing or swapping
+    /// them, and `kern.memorystatus_level` by 1, 3 and 0 % of 24 GiB, as it counts memory
+    /// the compressor can still make. Free, file-backed and purgeable pages moved by 2.0,
+    /// 4.0 and 5.1 GiB, the last as macOS began to compress, from 7 to 8 GiB at rest, about
+    /// what fitted before macOS swapped (#832).
+    fn available() -> Result<u64, &'static str> {
+        // mach_host_self() adds a reference to the host port at each call: taken once.
+        static HOST: OnceLock<libc::mach_port_t> = OnceLock::new();
+        #[expect(
+            deprecated,
+            reason = "libc points to the mach2 crate, which Apertrust does not use"
+        )]
+        // SAFETY: a call with no arguments, returning this task's name for the host port.
+        let host = *HOST.get_or_init(|| unsafe { libc::mach_host_self() });
+        // SAFETY: integers alone, for which zero is a value.
+        let mut stats: libc::vm_statistics64 = unsafe { std::mem::zeroed() };
+        let mut count = libc::HOST_VM_INFO64_COUNT;
+        // SAFETY: `stats` is a `vm_statistics64` of `count` integers, which the call fills
+        // up to the count it writes back.
+        let result = unsafe {
+            libc::host_statistics64(
+                host,
+                libc::HOST_VM_INFO64,
+                (&raw mut stats).cast(),
+                &raw mut count,
+            )
+        };
+        if result != libc::KERN_SUCCESS {
+            return Err("the memory available could not be read");
+        }
+        // The host's page size, the one its counts are in: not `vm_page_size`, this task's,
+        // which may differ from it in an x86_64 build under Rosetta.
+        let mut page: libc::vm_size_t = 0;
+        // SAFETY: the host port above and a `vm_size_t` the call writes.
+        if unsafe { host_page_size(host, &raw mut page) } != libc::KERN_SUCCESS || page == 0 {
+            return Err("the page size could not be read");
+        }
+        let page = page as u64;
+        // The speculative pages, the file read ahead, are in both `free_count` and
+        // `external_page_count` (`vm_stat` shows free pages less them): counted once.
+        let pages = (u64::from(stats.free_count) + u64::from(stats.external_page_count))
+            .saturating_sub(u64::from(stats.speculative_count))
+            + u64::from(stats.purgeable_count);
+        Ok(pages * page)
     }
 }

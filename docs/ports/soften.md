@@ -366,7 +366,7 @@ Every raw meets the target at every scale, and at 2400×1600 the means, at most 
 
 The two scratch images, 24 bytes a pixel of the whole image, are whole-image scratch the export holds across its tiles. The tile search sizes each tile without it and logs it under `-d memory` where it exceeds the budget (decision 15).
 
-At the engine's default budget of 2048 MiB (`engine.memory_budget`), `apertrust-cli export --set soften.mix=50` on the Apple M4, whose binding of 4096 MiB is not the limit, exports the corpus's three largest raws:
+At a 2048 MiB budget (`--conf engine.memory_budget=2048`), `apertrust-cli export --set soften.mix=50` on the Apple M4, whose binding of 4096 MiB is not the limit, exports the corpus's three largest raws:
 
 | Raw | Size | Tiles | Held scratch |
 | --- | --- | --- | --- |
