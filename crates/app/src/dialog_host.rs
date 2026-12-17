@@ -52,11 +52,12 @@
 //!
 //! A modeless window ([`Form::Modeless`]: Settings on the Mac, and the jobs window) leaves
 //! both windows taking input, and a second request brings it to the front. A modal one
-//! ([`Form::Modal`]: Settings on Windows and Linux, a sheet there, and a task window
-//! everywhere, on the Mac opening in the main window's full-screen Space) keeps the main
+//! ([`Form::Modal`]: Settings on Windows and Linux, a sheet there, and Customise Workspace
+//! and a task window everywhere, a task window on the Mac opening in the main window's
+//! full-screen Space) keeps the main
 //! window's input from it until it goes, as the app's `raw_input_hook` does, a click on the
-//! main window bringing it forward ([`Dialogs::raise`]). A sheet ([`Form::Sheet`]:
-//! Customise Workspace and the name dialogs) is the Mac's, through `apertrust-display`, where
+//! main window bringing it forward ([`Dialogs::raise`]). A sheet ([`Form::Sheet`]: the
+//! name dialogs) is the Mac's, through `apertrust-display`, where
 //! AppKit puts it, centred, the window dimmed behind it, the main window taking no input
 //! until it goes. AppKit animates a sheet in and out for about 200 ms in a run loop of
 //! its own, so `apertrust-display` starts both from the run loop, outside the gated
@@ -175,11 +176,12 @@ impl Slot {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Form {
     /// Attached to the main window, which takes no input until it goes: AppKit's sheet on
-    /// the Mac, a modal window elsewhere: Customise Workspace, a name dialog
-    /// (`presets::Sheet`), Save as Preset…'s and Create a Style…'s.
+    /// the Mac, a modal window elsewhere: a name dialog (`presets::Sheet`), Save as Preset…'s
+    /// and Create a Style…'s.
     Sheet,
     /// A window of its own, centred on the main window, which takes no input until it
-    /// goes: Settings' on Windows and Linux, a task window's everywhere.
+    /// goes: Settings' on Windows and Linux, Customise Workspace's and a task window's
+    /// everywhere.
     Modal,
     /// A window of its own beside the main window, both taking input, opening where it was
     /// last left: Settings' on the Mac, the jobs window's.
