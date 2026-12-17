@@ -14,8 +14,8 @@ What constrains the rename:
 
 - One vocabulary in the interface, the docs and the code ([0036](0036-the-design-system.md)).
 - `tools.*` already holds the tools' own settings, as `tools.exposure.lightness`.
-- A settings key is permanent unless migrated: a key that moves raises the file's version and is moved on the TOML table before it is read ([0043](0043-settings-and-apertrusts-folders.md)).
-- Nightly builds are in people's hands, so a renamed key must keep its value.
+- A settings key is permanent from the first release, a key that moves then raising the file's version and moved on the TOML table before it is read ([0043](0043-settings-and-apertrusts-folders.md)). Before it, a key is renamed with no migration.
+- No release has been made, only nightly builds, so a settings file from before the rename may lose these settings.
 
 ## Decision
 
@@ -93,16 +93,14 @@ In British English, the source; American English, Ukrainian and Polish follow, U
 
 **The themes' two sizes** named after parts, `top_bar` and `side_panel`, become `toolbar` and `tools_panel` in the built-in theme files, and a theme file that still says the old name loads, the old name read as the new one.
 
-### The migration
+### No migration
 
-`settings.toml` becomes version 2, the store's first `Migration`, from version 1, run as every migration is: on the file's table before it is read, and before each write merges into it ([0043](0043-settings-and-apertrusts-folders.md)).
+`settings.toml` stays at version 1: there has been no release, so no key is migrated before it ([0043](0043-settings-and-apertrusts-folders.md)), and the store's `MIGRATIONS` is empty.
 
-- **It moves** each old key to its new key, each old action id's entry in `[keys]` to its new id, and the `browse` entries of `edit.sections` and `edit.groups` to `collections`.
-- **Where both are present,** the new key wins and the old is dropped, with a line under `-d settings` naming it. Only a hand edit puts a new key into a version-1 file, since a version-2 build never writes version 1.
-- **Nothing is lost:** a file is read migrated at every start, and written as version 2, holding the new keys alone, at the next write, which keeps every value.
-- **An older build** reads a version-2 file for what it knows and never overwrites it ([0043](0043-settings-and-apertrusts-folders.md)), so it shows these settings at their defaults. No release has been made, only nightly builds, so the cost is a nightly build older than the rename.
+- **The old keys are simply renamed,** each to its new key, each old action id in `[keys]` to its new id, and the `browse` entries of `edit.sections` and `edit.groups` to `collections`.
+- **An old key left in a file** is ignored and stays in it, as any key no setting has does; the setting is at its default until set again.
 - **`--conf` takes the new keys only.** An old one stops the start, naming it, as any key no setting has does.
-- **The test:** a version-1 file holding every renamed key, action id and `browse` entry reads with every value kept and writes as version 2 with the new keys alone; one holding an old key and its new one keeps the new value. The round trip of every key, byte for byte, is of a version-2 file.
+- **The test:** the round trip of every key, byte for byte, of a version-1 file.
 
 ### The code
 
@@ -130,10 +128,10 @@ Every identifier that names a part's old name follows its new name; "panel" alon
 ### The steps
 
 1. **This decision,** with decision 37's paragraph naming the parts, the index, the roadmap and AGENTS.md.
-2. **One rename pull request,** built, so no nightly build sits between renamed keys and their migration, in commits by layer, each building and passing its tests:
+2. **One rename pull request,** built, in commits by layer, each building and passing its tests:
    1. the code's identifiers;
    2. the words and their Fluent ids in en-GB, en-US, uk and pl;
-   3. the settings keys, the action ids and Browse's id, with the migration to version 2 and its test;
+   3. the settings keys, the action ids and Browse's id;
    4. the themes' two sizes renamed in the built-in theme files, the theme loader still reading the old names (no migration: a theme file is read, never written);
    5. the docs: the decision records that name the parts (below), architecture.md, gui.md, library.md, settings.md, crates.md, the tool docs and the rest, about 500 mentions, their anchors with them.
 
@@ -154,16 +152,15 @@ Then the UI wireframe's boards, and the agent kit's `ui-conventions` and `deskto
 - **Browse kept beside the Browser:** two names a letter apart, a verb among the tools' nouns.
 - **Folders, Sources or Places for Collections:** Folders fits folder mode alone, an album is neither a source nor a place ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)).
 
-**For the keys and the migration:**
+**For the keys:**
 
 - **`tools.*` for the Tools panel's keys:** it holds the tools' own settings, and a part's key would sit among the tools' ids.
 - **`viewer_panel.*` and `browser_panel.*`:** "panel" repeated where the name alone is clear; the Tools panel needs it, the others do not.
 - **The keys kept as they are:** the old names would stay in every `settings.toml` and in `--conf`, one vocabulary broken where people read it.
-- **An alias for each key, no new version:** the schema naming each setting's old key, the old read where the new is missing and left for older builds. Older builds would keep working, but each would write a key the other no longer reads, and [0043](0043-settings-and-apertrusts-folders.md)'s rule raises the version for a key that moves.
-- **The old key winning where both are present:** a stale value over one typed by hand for the new name.
+- **A migration to version 2:** no release holds the old keys, so the mechanism waits for the first release.
+- **An alias for each key:** the schema naming each setting's old key, the old read where the new is missing. Older builds would keep working, but each would write a key the other no longer reads.
 - **`--conf` taking the old keys too:** a second name for every key, for scripts that no release has given.
 - **The themes' sizes kept under their old names:** one vocabulary broken in the theme files, where reading an old name costs one line.
-- **The rename and the migration in two pull requests:** the nightly builds between them would lose these settings.
 
 **For the records:**
 
@@ -174,6 +171,6 @@ Then the UI wireframe's boards, and the agent kit's `ui-conventions` and `deskto
 - **[0037](0037-one-view-the-photos-tab.md)** names the parts by their role, and its words add Collections and the parts' names, "collection" staying the code's and the docs' word for a set.
 - **[0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md):** Collections is the Photos tab's first tool, its id `collections`, View › Collections (`show-collections`, L); Browse is among the options it rejects.
 - **The records that named the parts say the new names:** 4, 38, 39, 43, 46, 57, 69, 77, 78, 79, 81, 83, 85, 86, 88, 89, 90, 91, 92, 93 and 94, their code names this decision's. The titles of 38, 39, 73, 83 and 92 change; their files keep their names, so every link stays.
-- **The settings store** gains its first migration, `settings.toml` version 2 ([0043](0043-settings-and-apertrusts-folders.md)), and settings.md's test of a version-1 file becomes one of version 2.
+- **The settings store** keeps `settings.toml` at version 1 ([0043](0043-settings-and-apertrusts-folders.md)), its `MIGRATIONS` empty.
 - **gui.md's "The names of the parts"** lists the new names, the code's types and messages with them, and drops its note that `top_bar` keeps its name.
 - **The docs say the new names,** gui.md, library.md, settings.md, crates.md, the tool docs and the port specs among them, their anchors with them.

@@ -564,7 +564,7 @@ fn every_kind_reads_and_writes_back_byte_for_byte() {
 # Apertrust's settings. Apertrust writes here only what changes, without comments;
 # keys it does not know stay.
 
-version = 2
+version = 1
 name = \"mine\"
 scale = 1.3
 theme = \"high-contrast\"
@@ -1166,7 +1166,7 @@ fn a_conf_is_never_written_and_a_set_of_it_changes_nothing() {
 # Apertrust's settings. Apertrust writes here only what changes, without comments;
 # keys it does not know stay.
 
-version = 2
+version = 1
 name = \"mine\"
 scale = 2
 
@@ -1331,7 +1331,7 @@ fn migrations_run_on_an_older_file_before_it_is_read() {
         assert_eq!(migration.from, i as i64 + 1, "migration {i}");
     }
     assert_eq!(VERSION, 1 + MIGRATIONS.len() as i64);
-    assert_eq!(VERSION, 2);
+    assert_eq!(VERSION, 1);
     // A key that moved at version 2, and one that changed meaning at version 3.
     let moved = Migration {
         from: 1,

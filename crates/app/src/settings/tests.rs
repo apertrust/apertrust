@@ -25,8 +25,6 @@ use toml::{Table, Value};
 
 use super::*;
 use crate::PANEL_WIDTHS;
-use crate::actions::{ActionId, Keymap, Shortcut};
-use crate::testing::actions::registry;
 use crate::testing::settings::Folder;
 
 /// An accent chosen in place of the theme's.
@@ -494,7 +492,7 @@ fn every_key_is_written_byte_for_byte_as_before() {
 # Apertrust's settings. Apertrust writes here only what changes, without comments;
 # keys it does not know stay.
 
-version = 2
+version = 1
 accent = \"#2F80ED\"
 locale = \"pl\"
 scale = 1.3
@@ -704,225 +702,6 @@ system_title_bar = true
     assert_eq!(
         folder.text(),
         expected.replace("scale = 1.3", "scale = 1.5")
-    );
-}
-
-/// A version-1 file, from before the window's parts were named by their role (decision
-/// 95): every renamed key, action id and Browse entry, under its old name.
-const VERSION_1: &str = "\
-version = 1
-scale = 1.3
-
-[central_panel]
-background = \"white\"
-margin = 24
-proof_margin = 0.3
-
-[edit.groups.browse]
-folders = false
-
-[edit.sections]
-browse = false
-exposure = true
-
-[grid_panel]
-columns = 2
-descending = true
-labels = false
-position = \"bottom\"
-rows = 3
-sort = \"file-name\"
-square_thumbnails = true
-thumbnails = \"large\"
-
-[keys]
-grid-position-bottom = [\"Ctrl+3\"]
-grid-position-left = [\"Ctrl+1\"]
-grid-position-right = [\"Ctrl+2\"]
-show-browse = [\"Shift+L\"]
-undo = [\"Ctrl+K\"]
-
-[side_panel]
-tab_names = false
-width = 480
-";
-
-/// A version-1 file keeps every value under its new name, and is written as version 2
-/// with the new names alone at its next write.
-#[test]
-fn a_version_1_file_keeps_every_value_under_the_new_names() {
-    let (read, warnings) = read(VERSION_1);
-    assert!(warnings.is_empty(), "{warnings:?}");
-    assert!(!read.tab_names);
-    assert_eq!(read.panel_width, Some(480.0));
-    assert_eq!(
-        read.viewer,
-        Viewer {
-            margin: 24.0,
-            proof_margin: 0.3,
-            background: Some(apertrust_ui::Background::White),
-        }
-    );
-    assert_eq!(
-        read.browser,
-        BrowserSettings {
-            sort: Sort {
-                key: SortKey::FileName,
-                descending: true,
-            },
-            thumbnails: ThumbnailSize::Large,
-            rows: 3,
-            position: BrowserPosition::Bottom,
-            shown: true,
-            columns: 2,
-            labels: false,
-            square_thumbnails: true,
-        }
-    );
-    let keys = |keys: &[(&str, &str)]| {
-        keys.iter()
-            .map(|(id, key)| ((*id).to_owned(), vec![(*key).to_owned()]))
-            .collect::<BTreeMap<_, _>>()
-    };
-    assert_eq!(
-        read.keys,
-        keys(&[
-            ("browser-position-bottom", "Ctrl+3"),
-            ("browser-position-left", "Ctrl+1"),
-            ("browser-position-right", "Ctrl+2"),
-            ("show-collections", "Shift+L"),
-            ("undo", "Ctrl+K"),
-        ])
-    );
-    assert_eq!(
-        read.edit.sections,
-        BTreeMap::from([
-            ("collections".to_owned(), false),
-            ("exposure".to_owned(), true)
-        ])
-    );
-    assert_eq!(
-        read.edit.groups,
-        BTreeMap::from([(
-            "collections".to_owned(),
-            BTreeMap::from([("folders".to_owned(), false)])
-        )])
-    );
-    // Opened and closed, the file stays version 1; one change writes it as version 2.
-    let folder = Folder::new("version-1");
-    std::fs::write(folder.settings(), VERSION_1).expect("written");
-    let (keeper, _) = Keeper::open(folder.storage());
-    drop(keeper);
-    assert_eq!(folder.text(), VERSION_1);
-    let changed = Settings { scale: 1.5, ..read };
-    change(&folder, &changed);
-    let expected = "\
-# Apertrust's settings. Apertrust writes here only what changes, without comments;
-# keys it does not know stay.
-
-version = 2
-scale = 1.5
-
-[browser]
-columns = 2
-descending = true
-labels = false
-position = \"bottom\"
-rows = 3
-sort = \"file-name\"
-square_thumbnails = true
-thumbnails = \"large\"
-
-[edit.groups.collections]
-folders = false
-
-[edit.sections]
-collections = false
-exposure = true
-
-[keys]
-browser-position-bottom = [\"Ctrl+3\"]
-browser-position-left = [\"Ctrl+1\"]
-browser-position-right = [\"Ctrl+2\"]
-show-collections = [\"Shift+L\"]
-undo = [\"Ctrl+K\"]
-
-[tools_panel]
-tab_names = false
-width = 480
-
-[viewer]
-background = \"white\"
-margin = 24
-proof_margin = 0.3
-";
-    assert_eq!(folder.text(), expected);
-    assert_eq!(Keeper::open(folder.storage()).1, changed);
-}
-
-/// A version-1 file holding an old key and its new one, as only a hand edit makes,
-/// keeps the new one's value.
-#[test]
-fn of_an_old_key_and_its_new_one_the_new_one_wins() {
-    let text = "version = 1\n\
-        [central_panel]\nmargin = 24\n[viewer]\nmargin = 16\n\
-        [keys]\nshow-browse = [\"Shift+L\"]\nshow-collections = [\"Shift+C\"]\n\
-        [edit.sections]\nbrowse = false\ncollections = true\n";
-    let (read, warnings) = read(text);
-    assert!(warnings.is_empty(), "{warnings:?}");
-    assert_eq!(read.viewer.margin, 16.0);
-    assert_eq!(read.keys["show-collections"], ["Shift+C"]);
-    assert!(!read.keys.contains_key("show-browse"));
-    assert_eq!(
-        read.edit.sections,
-        BTreeMap::from([("collections".to_owned(), true)])
-    );
-}
-
-/// A file with no version, read as version 1, is migrated: its old keys keep their
-/// values through a write of another setting and a reading again.
-#[test]
-fn a_file_with_no_version_is_migrated_as_version_1() {
-    let text = "[side_panel]\nwidth = 480\n\
-        [keys]\ngrid-position-right = [\"Ctrl+Alt+Shift+F8\"]\n";
-    let (read, warnings) = read(text);
-    assert_eq!(warnings, ["version"]);
-    assert_eq!(read.panel_width, Some(480.0));
-    let wanted = Shortcut::parse("Ctrl+Alt+Shift+F8").expect("a key");
-    let (keymap, refused) = Keymap::load(registry(), OperatingSystem::Mac, &read.keys);
-    assert!(refused.is_empty(), "{refused:?}");
-    assert_eq!(keymap.keys(ActionId::BROWSER_POSITION[1]), [wanted]);
-
-    let folder = Folder::new("no-version");
-    std::fs::write(folder.settings(), text).expect("written");
-    let (_, settings) = Keeper::open(folder.storage());
-    let changed = Settings {
-        scale: 1.5,
-        ..settings
-    };
-    change(&folder, &changed);
-    assert!(folder.text().contains("version = 2"), "{}", folder.text());
-    let (_, again) = Keeper::open(folder.storage());
-    assert_eq!(again, changed);
-    assert_eq!(again.panel_width, Some(480.0));
-    assert_eq!(again.keys["browser-position-right"], ["Ctrl+Alt+Shift+F8"]);
-}
-
-/// Browse's groups and Collections' both set, as only a hand edit makes, join: each of
-/// Browse's kept where Collections' lacks it.
-#[test]
-fn browse_s_groups_join_collections_s() {
-    let text = "version = 1\n\
-        [edit.groups.browse]\nfolders = false\n\
-        [edit.groups.collections]\nalbums = true\n";
-    let (read, warnings) = read(text);
-    assert!(warnings.is_empty(), "{warnings:?}");
-    assert_eq!(
-        read.edit.groups,
-        BTreeMap::from([(
-            "collections".to_owned(),
-            BTreeMap::from([("albums".to_owned(), true), ("folders".to_owned(), false)])
-        )])
     );
 }
 
@@ -1463,7 +1242,7 @@ fn picker_target_is_kept_and_an_old_area_mode_key_left_alone() {
 #[test]
 fn an_old_show_last_pick_key_is_left_alone() {
     let folder = Folder::new("show-last-pick");
-    let text = "version = 2\n[cursors.pick]\nshow_last = false\n";
+    let text = "version = 1\n[cursors.pick]\nshow_last = false\n";
     std::fs::write(folder.settings(), text).expect("written");
     let (mut keeper, mut settings) = Keeper::open(folder.storage());
     assert_eq!(settings, Settings::default());
@@ -1485,7 +1264,7 @@ fn an_old_show_last_pick_key_is_left_alone() {
 fn the_picker_group_is_kept_byte_for_byte() {
     let folder = Folder::new("picker-group");
     let text = "# Apertrust's settings. Apertrust writes here only what changes, without \
-                comments;\n# keys it does not know stay.\n\nversion = 2\n\
+                comments;\n# keys it does not know stay.\n\nversion = 1\n\
                 [tools.colour_calibration]\ninclude_the_mixer = false\npicker_target = \"reference\"\n\
                 reference_chroma = 20.0\nreference_hue = 40.0\nreference_lightness = 62.5\n\
                 reference_photo = \"/photos/IMG_2041.CR3\"\n\
@@ -1721,7 +1500,7 @@ fn the_accent_is_kept_as_rrggbb_and_its_reset_removes_it() {
     };
     change(&written, &changed);
     assert!(written.text().contains("\naccent = \"#ABCD0F\"\n"));
-    let (read_, names) = read("version = 2\naccent = \"#abcd0f\"\n");
+    let (read_, names) = read("version = 1\naccent = \"#abcd0f\"\n");
     assert_eq!((read_.accent, names.as_slice()), (Some(yellow), &[][..]));
 }
 
@@ -1731,11 +1510,11 @@ fn the_accent_is_kept_as_rrggbb_and_its_reset_removes_it() {
 #[test]
 fn an_accent_that_is_no_rrggbb_is_warned_of_and_stays() {
     for text in ["\"teal\"", "\"#2F80ED80\"", "\"#2F80E\"", "3"] {
-        let (settings, names) = read(&format!("version = 2\naccent = {text}\n"));
+        let (settings, names) = read(&format!("version = 1\naccent = {text}\n"));
         assert_eq!((settings.accent, names), (None, vec!["accent".to_owned()]));
     }
     let folder = Folder::new("accent-unreadable");
-    std::fs::write(folder.settings(), "version = 2\naccent = \"teal\"\n").expect("written");
+    std::fs::write(folder.settings(), "version = 1\naccent = \"teal\"\n").expect("written");
     let (_, settings) = Keeper::open(folder.storage());
     change(
         &folder,
@@ -1802,7 +1581,7 @@ fn a_conf_wins_over_the_file_and_is_never_written() {
 # Apertrust's settings. Apertrust writes here only what changes, without comments;
 # keys it does not know stay.
 
-version = 2
+version = 1
 scale = 2
 
 [engine]
@@ -2007,7 +1786,7 @@ fn each_window_s_place_is_read_and_written_under_its_own_keys() {
 # Apertrust's settings. Apertrust writes here only what changes, without comments;
 # keys it does not know stay.
 
-version = 2
+version = 1
 ";
     let at = Position {
         pixels: [960.0, 520.0],
