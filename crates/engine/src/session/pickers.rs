@@ -41,7 +41,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_plugin::{Format, ImageContext, ImageDesc, Operation};
 use apertrust_tools::pick::Picked;
-use apertrust_tools::{ControlValue, Controls, Picker, PickerKind, Space};
+use apertrust_tools::{ControlValue, Controls, Picker, PickerKind, ProcessingTool, Space};
 
 use crate::compute::ComputeError;
 use crate::edit::{self, EditError, panic_message};
@@ -872,7 +872,7 @@ impl Engine {
             // picker turns on (decision 124).
             let bound = edit::instances(&edit, self.operations, &self.tools, &open.image);
             let (instance, tone) = read_at(found, declared, channel);
-            let unplanned = found.definition().switched && !found.planned_while_on();
+            let unplanned = reads_unplanned(found);
             let numbered = (bound.instances.iter())
                 .map(|instance| (instance.operation.manifest().id, instance.number));
             let order = order_of(self.operations, unplanned);
@@ -1987,9 +1987,20 @@ pub(super) fn place<'a>(
     Some(later.unwrap_or(planned.len()))
 }
 
-/// The order operations run in, their ids, for a picker that reads where its operation
-/// would run ([`OnTool::unplanned`]); `None` for any other, whose operation must run.
-fn order_of<'a>(operations: &[&'a dyn Operation], unplanned: bool) -> Option<Vec<&'a str>> {
+/// Whether `tool` reads where its operation would run while none of its instances does, its
+/// pickers and its readouts: a switched tool that plans none while on at its defaults
+/// (`ProcessingTool::planned_while_on`, Levels'; decision 150).
+pub(super) fn reads_unplanned(tool: &dyn ProcessingTool) -> bool {
+    tool.definition().switched && !tool.planned_while_on()
+}
+
+/// The order operations run in, their ids, for a picker or a readout that reads where its
+/// operation would run ([`reads_unplanned`]); `None` for any other, whose operation must
+/// run.
+pub(super) fn order_of<'a>(
+    operations: &[&'a dyn Operation],
+    unplanned: bool,
+) -> Option<Vec<&'a str>> {
     unplanned.then(|| operations.iter().map(|op| op.manifest().id).collect())
 }
 

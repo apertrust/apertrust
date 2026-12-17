@@ -1068,8 +1068,9 @@ pub struct ReadoutId {
 }
 
 /// A readout's reading ([`Event::Readout`]): its value decoded by its operation, `None`
-/// while the tool's operation is not planned, as while the tool is untouched or after its
-/// reset; `through` names the frame it was counted for, as [`Frame::through`] does.
+/// while the tool's operation is neither planned nor hosted where it would run, as while
+/// the tool is off; `through` names the frame it was counted for, as [`Frame::through`]
+/// does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReadoutReading {
     pub tool: String,

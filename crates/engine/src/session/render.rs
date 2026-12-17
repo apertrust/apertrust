@@ -27,7 +27,9 @@ use std::time::{Duration, Instant};
 #[cfg(test)]
 use super::Poison;
 use super::view::{bound_detail, detail_region, viewport_limits};
-use super::{Detail, Display, Engine, Event, Frame, Overview, SessionError, photo_mode, pickers};
+use super::{
+    Detail, Display, Engine, Event, Frame, Overview, SessionError, photo_mode, pickers, readouts,
+};
 #[cfg(test)]
 use crate::compute::ComputeError;
 use crate::compute::Timings;
@@ -784,6 +786,9 @@ impl Engine {
                 )
             })
             .flatten();
+        // The readouts a tool on reads where its operation would run, which no instance
+        // planned counts (decision 150).
+        readouts::host(&mut plan, &open.shown(), &self.tools, self.operations);
         let pipeline = match (open.viewport.pipeline.take(), open.viewport.trimmed.take()) {
             (Some(pipeline), _) => pollster::block_on(pipeline.update(&self.gpu, plan))?,
             (None, trimmed) => {

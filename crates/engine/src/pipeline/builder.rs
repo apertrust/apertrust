@@ -639,8 +639,14 @@ impl Builder {
         // Its readouts, in the fitted viewport alone, outside its tiles (decision 19).
         if matches!(self.plan.pipe, Pipe::Viewport { .. }) && self.slot.is_none() {
             let readouts = std::mem::take(&mut prepared.readouts);
+            let of = Of {
+                manifest,
+                kernel: operation.kernel(),
+                instance: instance.number,
+                own: true,
+            };
             planned.readouts = (readouts.into_iter())
-                .map(|readout| planned_readout(input_key, manifest, planned, readout))
+                .map(|readout| planned_readout(input_key, &of, planned, readout))
                 .collect::<Result<_, _>>()?;
         }
         if let Some(staged) = staged.filter(|staged| staged.geometry) {
@@ -1792,17 +1798,29 @@ fn named(id: &str, instance: u32) -> String {
     }
 }
 
-/// A readout of the operation `planned`, whose input has the key `input`, planned in the
-/// fitted viewport (decision 19): one of its manifest's, its pass binding what its passes
-/// bind but their tables, its counts and, for a readout of places, its places (decision
-/// 139), never the output or the full-resolution image, and its key, a whole-image result's, which its
-/// places join as it is asked.
-fn planned_readout(
+/// Whose a readout is: its operation, by its manifest and kernel, and its instance's
+/// number, and whether that instance is the operation planned it is counted after, whose
+/// scratch buffers and whole-image result it may read, which one counted where its
+/// operation does not run, after the operation planned next, never reads (decision 150).
+pub(super) struct Of<'a> {
+    pub(super) manifest: &'a Manifest,
+    pub(super) kernel: &'static Kernel,
+    pub(super) instance: u32,
+    pub(super) own: bool,
+}
+
+/// A readout of `of`, counted after the operation `planned`, whose input has the key
+/// `input`, planned in the fitted viewport (decision 19): one of its manifest's, its pass
+/// binding what its operation's passes bind but their tables, its counts and, for a readout of places, its
+/// places (decision 139), never the output or the full-resolution image, and its key, a
+/// whole-image result's, which its places join as it is asked.
+pub(super) fn planned_readout(
     input: u64,
-    manifest: &Manifest,
+    of: &Of,
     planned: &PlannedOperation,
     readout: ReadoutPass,
 ) -> Result<PlannedReadout, PlanError> {
+    let manifest = of.manifest;
     let id = manifest.id;
     let Some(declared) = manifest.readout(readout.id) else {
         return Err(PlanError::Readout {
@@ -1813,7 +1831,7 @@ fn planned_readout(
     let pass = &readout.pass;
     for binding in &pass.bindings {
         let valid = match binding.resource {
-            Resource::Scratch(index) => index < planned.scratch.len(),
+            Resource::Scratch(index) => of.own && index < planned.scratch.len(),
             Resource::Input | Resource::Uniforms | Resource::Readout => true,
             // Its places, where it reads any (decision 139).
             Resource::ReadoutPlaces => declared.places > 0,
@@ -1828,7 +1846,9 @@ fn planned_readout(
         }
     }
     let mut hasher = DefaultHasher::new();
-    let whole = planned.whole_image.map(|whole| whole.key);
+    let whole = (planned.whole_image)
+        .filter(|_| of.own)
+        .map(|whole| whole.key);
     (
         input,
         id,
@@ -1842,6 +1862,9 @@ fn planned_readout(
     hash_passes(std::slice::from_ref(pass), &mut hasher);
     Ok(PlannedReadout {
         id: readout.id,
+        operation: id,
+        instance: of.instance,
+        kernel: of.kernel,
         pass: readout.pass,
         words: readout.words,
         places: declared.places,

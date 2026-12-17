@@ -294,7 +294,7 @@ pub(crate) async fn compile(
         for readout in &op.readouts {
             let entry_point = readout.pass.entry_point;
             kernels
-                .get(gpu, op.kernel, entry_point, entry_point)
+                .get(gpu, readout.kernel, entry_point, entry_point)
                 .await?;
         }
     }
