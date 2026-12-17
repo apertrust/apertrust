@@ -2404,10 +2404,23 @@ equalizer-keys = Page Up and Page Down choose a band, the arrow keys move it, De
 # The same on a Mac, which has no Page Up and Page Down keys of their own.
 equalizer-keys-mac = Page Up and Page Down (Fn+↑ and Fn+↓) choose a band, the arrow keys move it, Delete resets it and Shift+Delete resets them all.
 # Where the photo's tones reach past the bands, which a warning sign shows on the graph, for
-# screen readers.
-equalizer-overflows-shadows = The photo's shadows go past the −8 EV band; Fit zones, in Zones, fits the zones to the bands.
-equalizer-overflows-highlights = The photo's highlights go past the +0 EV band; Fit zones, in Zones, fits the zones to the bands.
-equalizer-overflows-both = The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band; Fit zones, in Zones, fits the zones to the bands.
+# screen readers. $route is where Fit zones is: `zones` for the Zones group, or `more` while
+# it is behind More (decision 152).
+equalizer-overflows-shadows =
+    The photo's shadows go past the −8 EV band; Fit zones, in { $route ->
+        [more] More › Zones
+       *[zones] Zones
+    }, fits the zones to the bands.
+equalizer-overflows-highlights =
+    The photo's highlights go past the +0 EV band; Fit zones, in { $route ->
+        [more] More › Zones
+       *[zones] Zones
+    }, fits the zones to the bands.
+equalizer-overflows-both =
+    The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band; Fit zones, in { $route ->
+        [more] More › Zones
+       *[zones] Zones
+    }, fits the zones to the bands.
 zones-strip-name = { $tool }, zones' histogram
 
 ## The levels graph, darktable's rgb levels; $tool is the tool's title, $tab the tab's

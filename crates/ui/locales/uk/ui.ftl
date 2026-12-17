@@ -1899,9 +1899,21 @@ equalizer-name = { $tool }, крива
 equalizer-tip = Двічі клацніть, щоб скинути криву.
 equalizer-keys = Page Up і Page Down вибирають смугу, стрілки переміщують її, Delete скидає її, а Shift+Delete — усі.
 equalizer-keys-mac = Page Up і Page Down (Fn+↑ і Fn+↓) вибирають смугу, стрілки переміщують її, Delete скидає її, а Shift+Delete — усі.
-equalizer-overflows-shadows = Тіні знімка виходять за смугу −8 EV; «Підігнати зони» у групі «Зони» підганяє зони під смуги.
-equalizer-overflows-highlights = Світлі тони знімка виходять за смугу +0 EV; «Підігнати зони» у групі «Зони» підганяє зони під смуги.
-equalizer-overflows-both = Тіні знімка виходять за смугу −8 EV, а світлі тони — за смугу +0 EV; «Підігнати зони» у групі «Зони» підганяє зони під смуги.
+equalizer-overflows-shadows =
+    Тіні знімка виходять за смугу −8 EV; «Підігнати зони» { $route ->
+        [more] у «Більше» › «Зони»
+       *[zones] у групі «Зони»
+    } підганяє зони під смуги.
+equalizer-overflows-highlights =
+    Світлі тони знімка виходять за смугу +0 EV; «Підігнати зони» { $route ->
+        [more] у «Більше» › «Зони»
+       *[zones] у групі «Зони»
+    } підганяє зони під смуги.
+equalizer-overflows-both =
+    Тіні знімка виходять за смугу −8 EV, а світлі тони — за смугу +0 EV; «Підігнати зони» { $route ->
+        [more] у «Більше» › «Зони»
+       *[zones] у групі «Зони»
+    } підганяє зони під смуги.
 zones-strip-name = { $tool }, гістограма зон
 levels-graph-name = { $tool }, { $tab }
 levels-graph-value = { $name } { $value }%

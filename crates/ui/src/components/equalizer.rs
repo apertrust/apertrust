@@ -74,6 +74,7 @@ use egui::{
 use super::band_graph::{self, BandGraph, Graph, REACH, Report};
 use super::under_pointer;
 use crate::Tip as _;
+use crate::i18n::Args;
 use crate::{Theme, Translator, theme, translator};
 
 /// The correction the graph spans either way of its ground, EV: darktable's spans 4 EV.
@@ -168,6 +169,7 @@ pub struct Equalizer<'a> {
     smoothing: f32,
     histogram: Option<MaskHistogram<'a>>,
     reading: Option<EqualizerReading>,
+    behind_more: bool,
 }
 
 impl<'a> Equalizer<'a> {
@@ -183,7 +185,15 @@ impl<'a> Equalizer<'a> {
             smoothing: SMOOTHING,
             histogram: None,
             reading: None,
+            behind_more: false,
         }
+    }
+
+    /// Whether the tool's Zones group, which a warning sends the person to, is behind More
+    /// (decision 152): its words then say "in More › Zones" in place of "in Zones".
+    pub fn zones_behind_more(mut self, behind: bool) -> Self {
+        self.behind_more = behind;
+        self
     }
 
     /// The curve through the bands, in EV, at evenly spaced exposures from the first
@@ -317,7 +327,7 @@ impl<'a> Equalizer<'a> {
         };
         let action = self.graph.show(ui, id, outer, &tone);
         if let Some(histogram) = self.histogram {
-            warning_tips(ui, id, area, histogram);
+            warning_tips(ui, id, area, histogram, self.behind_more);
         }
         (action, at)
     }
@@ -348,7 +358,7 @@ impl<'a> ZonesStrip<'a> {
         painter.rect_filled(area, t.shape.radius_small, t.colors.sunken);
         let overflow = self
             .histogram
-            .and_then(|h| overflow_text(&tr, h.overflows()));
+            .and_then(|h| overflow_text(&tr, h.overflows(), false));
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, self.name));
         if let Some(overflow) = &overflow {
             ui.ctx().accesskit_node_builder(response.id, |node| {
@@ -367,7 +377,7 @@ impl<'a> ZonesStrip<'a> {
             };
             draw_histogram(&painter, &plot, shifted, t.colors.graph_histogram);
             paint_warnings(&painter, &t, area, histogram, |c| c);
-            warning_tips(ui, id, area, histogram);
+            warning_tips(ui, id, area, histogram, false);
         }
         response
     }
@@ -403,7 +413,7 @@ fn paint_warnings(
 }
 
 /// Each warning sign's tooltip, saying which end of the bands the mask overflows.
-fn warning_tips(ui: &mut Ui, id: egui::Id, area: Rect, histogram: MaskHistogram) {
+fn warning_tips(ui: &mut Ui, id: egui::Id, area: Rect, histogram: MaskHistogram, behind: bool) {
     let t = theme(ui.ctx());
     let tr = translator(ui.ctx());
     let (low, high) = histogram.overflows();
@@ -411,7 +421,7 @@ fn warning_tips(ui: &mut Ui, id: egui::Id, area: Rect, histogram: MaskHistogram)
         if !shown {
             continue;
         }
-        let text = tr.text(overflow_id((!highlights, highlights)).unwrap_or_default());
+        let text = overflow_text(&tr, (!highlights, highlights), behind).unwrap_or_default();
         let rect = warning_rect(area, &t, highlights);
         ui.interact(rect, id.with(("warning", highlights)), Sense::hover())
             .tip(text);
@@ -476,7 +486,9 @@ impl Graph for Tone<'_, '_> {
         } else {
             "equalizer-keys"
         });
-        let overflow = (self.equalizer.histogram).and_then(|h| overflow_text(tr, h.overflows()));
+        let behind = self.equalizer.behind_more;
+        let overflow =
+            (self.equalizer.histogram).and_then(|h| overflow_text(tr, h.overflows(), behind));
         match overflow {
             Some(overflow) => format!("{overflow} {keys}"),
             None => keys,
@@ -807,9 +819,12 @@ impl Drag {
     }
 }
 
-/// Where the mask overflows the bands, in words, as darktable's signs show it.
-fn overflow_text(tr: &Translator, overflows: (bool, bool)) -> Option<String> {
-    overflow_id(overflows).map(|id| tr.text(id))
+/// Where the mask overflows the bands, in words, as darktable's signs show it, pointing to
+/// Zones, or to More › Zones where `behind_more`.
+fn overflow_text(tr: &Translator, overflows: (bool, bool), behind_more: bool) -> Option<String> {
+    let mut args = Args::new();
+    args.set("route", if behind_more { "more" } else { "zones" });
+    overflow_id(overflows).map(|id| tr.text_with(id, Some(&args)))
 }
 
 /// The message saying where the mask overflows the bands, at the bottom and at the top.

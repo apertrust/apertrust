@@ -23,7 +23,7 @@ use apertrust_ui::components::{
     ZonesStrip,
 };
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Builtin, Mode, Theme};
+use apertrust_ui::{Builtin, Locale, Mode, Theme, Translator};
 use egui::accesskit::{Action, ActionRequest, Role};
 use egui::{Event, Key, Modifiers, Pos2, Rect, Shape, pos2, vec2};
 use egui_kittest::Harness;
@@ -48,6 +48,8 @@ struct Graph {
     actions: Vec<EqualizerAction>,
     /// An ↑ was still there for the app after the graph read its keys.
     shortcut: bool,
+    /// Whether the tool's Zones group is behind More (decision 152).
+    behind_more: bool,
 }
 
 impl Graph {
@@ -80,6 +82,7 @@ fn graph_in(
         reading: None,
         actions: Vec::new(),
         shortcut: false,
+        behind_more: false,
     };
     setup(&mut state);
     let mut harness = harness()
@@ -104,6 +107,7 @@ fn graph_in(
                 let mut equalizer = Equalizer::new(NAME, &graph.bands, &BANDS)
                     .smoothing(graph.smoothing)
                     .reading(graph.reading)
+                    .zones_behind_more(graph.behind_more)
                     .histogram(histogram);
                 if let Some(settle) = &graph.settle {
                     equalizer = equalizer.settle(settle.as_ref());
@@ -670,6 +674,48 @@ fn the_description_says_where_the_zones_overflow_the_bands() {
         match said {
             Some(said) => assert!(description.starts_with(said), "{description}"),
             None => assert!(description.starts_with("Page Up"), "{description}"),
+        }
+    }
+}
+
+/// While the Zones group is behind More (decision 152), the warning sends the person to
+/// More › Zones, in the graph's description and in each warning sign's tooltip, in every
+/// language; otherwise to Zones.
+#[test]
+fn the_warning_points_to_more_zones_while_zones_is_behind_more() {
+    let said = |behind: bool| {
+        let harness = graph_with([0.0; 9], |graph| {
+            graph.histogram = Some((vec![1.0; 256], [-7.95, 0.0]));
+            graph.behind_more = behind;
+        });
+        let graph = harness.get_by_role_and_label(Role::Group, NAME);
+        graph.accesskit_node().description().unwrap_or_default()
+    };
+    assert!(
+        said(false).contains("Fit zones, in Zones, fits"),
+        "{}",
+        said(false)
+    );
+    assert!(
+        said(true).contains("Fit zones, in More › Zones, fits"),
+        "{}",
+        said(true)
+    );
+    for locale in [Locale::Uk, Locale::Pl] {
+        let tr = Translator::new(locale);
+        for id in [
+            "equalizer-overflows-shadows",
+            "equalizer-overflows-highlights",
+            "equalizer-overflows-both",
+        ] {
+            let mut args = apertrust_ui::i18n::Args::new();
+            args.set("route", "zones");
+            let zones = tr.text_with(id, Some(&args));
+            args.set("route", "more");
+            let more = tr.text_with(id, Some(&args));
+            assert_ne!(zones, more, "{locale:?} {id}");
+            assert!(more.contains('›'), "{locale:?} {id}: {more}");
+            assert!(!zones.contains('›'), "{locale:?} {id}: {zones}");
         }
     }
 }
