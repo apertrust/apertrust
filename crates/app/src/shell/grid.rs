@@ -61,11 +61,13 @@ impl Shell {
         self.recents.save();
     }
 
-    /// Hides the Browser, or shows it again as it was; hidden, it ends Grid.
+    /// Hides the Browser, or shows it again as it was; hidden, it ends Grid and leaves
+    /// Select mode, whose toggle is on the browser bar, the selection kept (decision 94).
     pub(crate) fn flip_browser(&mut self) {
         self.browser.shown = !self.browser.shown;
         if !self.browser.shown {
             self.set_grid(false);
+            self.set_select_mode(false);
         }
     }
 

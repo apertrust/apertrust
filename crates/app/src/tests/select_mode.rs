@@ -289,6 +289,49 @@ fn the_batch_bar_s_count_follows_the_selection() {
     assert_eq!(sent(&mut harness), [], "the selection kept");
 }
 
+/// Hides or shows the Browser by the Toolbar's button or by Ctrl+Shift+B, the `browser`
+/// action's two doors on the bench.
+fn flip_browser(harness: &mut Harness<'_, Bench>, button: bool) {
+    if button {
+        let bar = super::benches::toolbar(harness);
+        let mut found = harness.query_all_by_role_and_label(Role::Button, "Browser");
+        found
+            .find(|node| bar.contains(node.rect().center()))
+            .unwrap()
+            .click();
+    } else {
+        let modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
+        harness.key_press_modifiers(modifiers, Key::B);
+    }
+    harness.run();
+}
+
+/// Hiding the Browser, by any of its doors, leaves Select mode and keeps the selection, and
+/// showing it again does not turn Select mode back on.
+#[test]
+fn hiding_the_browser_leaves_select_mode_and_keeps_the_selection() {
+    for button in [true, false] {
+        let mut harness = selecting();
+        tap(&mut harness, "b.ARW");
+        tap(&mut harness, "c.ARW");
+        assert!(batch_says(&harness, "2 selected"), "button {button}");
+        sent(&mut harness);
+        flip_browser(&mut harness, button);
+        assert!(!harness.state().shell.selecting(), "button {button}");
+        assert!(!batch_bar(&harness), "button {button}");
+        assert_eq!(
+            sent(&mut harness),
+            [],
+            "the selection kept, button {button}"
+        );
+        flip_browser(&mut harness, button);
+        assert!(!harness.state().shell.selecting(), "button {button}");
+        assert!(!batch_bar(&harness), "button {button}");
+        assert!(selected(&harness, "b.ARW"), "button {button}");
+        assert!(selected(&harness, "c.ARW"), "button {button}");
+    }
+}
+
 /// With a photo open, an action chosen on the batch bar acts as a thumbnail's menu's item
 /// does, on every selected photo: Rating ▸ 3 stars rates the three.
 #[test]
