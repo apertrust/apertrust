@@ -19,6 +19,7 @@
 //! menu and the scrim over the window below. What can be placed on it is
 //! [`crate::toolbar`]'s.
 
+use std::collections::HashSet;
 use std::time::Instant;
 
 use apertrust_ui::components::{
@@ -36,13 +37,18 @@ use crate::{
 };
 
 /// The Toolbar's customise mode as the shell keeps it (decision 92): its draft while the
-/// mode is on, and where its menu adds an item.
+/// mode is on, where its menu adds an item, and what a screen reader may still reach.
 #[derive(Default)]
 pub(crate) struct CustomiseMode {
     /// The mode's draft, while the mode is on.
     pub(crate) draft: Option<customise::CustomiseToolbar>,
     /// Where the customise menu open adds an item, by its place in the draft.
     pub(crate) adding_at: usize,
+    /// While the mode is on, the accessibility nodes of the Toolbar and of the popups open,
+    /// as the last frame drew them ([`Shell::note_reachable`]): the only targets of a
+    /// screen reader's requests the dimmed window below lets through
+    /// ([`Shell::keep_reachable`]).
+    pub(crate) reachable: HashSet<egui::accesskit::NodeId>,
     /// How the platform reads the system's preference for less motion
     /// (`Platform::motion`), read as the mode starts; none in a shell no app made, which
     /// never asks for less.
@@ -703,6 +709,46 @@ impl Shell {
         };
         let list = draft.list().to_vec();
         self.say(placed_words(ctx, "toolbar-customise-added", &list, at));
+    }
+
+    /// Records, once a frame while customising and after everything has drawn, the
+    /// accessibility nodes a screen reader may still reach (decision 92): the widgets whose
+    /// visible part is centred in the Toolbar's rect, `toolbar`, so a Tools panel control
+    /// scrolled up out of its view is not among them, and every widget on a foreground layer
+    /// or above, which are the open popups' and also the notices' (the batch bar's and the
+    /// start window's), since the layer is all that tells them apart. Nothing is kept
+    /// outside the mode.
+    pub(crate) fn note_reachable(&mut self, ctx: &egui::Context, toolbar: egui::Rect) {
+        let reachable = &mut self.customising.reachable;
+        reachable.clear();
+        if self.customising.draft.is_none() {
+            return;
+        }
+        ctx.viewport(|viewport| {
+            for (layer, widgets) in viewport.this_pass.widgets.layers() {
+                let popup = layer.order >= egui::Order::Foreground;
+                let inside =
+                    |rect: egui::Rect| rect.is_positive() && toolbar.contains(rect.center());
+                let ids = (widgets.iter()).filter(|w| popup || inside(w.interact_rect));
+                reachable.extend(ids.map(|w| w.id.accesskit_id()));
+            }
+        });
+    }
+
+    /// Takes out of `events`, the next frame's, every request of a screen reader whose
+    /// target the Toolbar and its popups do not hold, focus and scroll ones among them,
+    /// while customising: the scrim takes the pointer, and the dimmed window below must
+    /// take no input from any source (decision 92), which `set_modal` only hints at.
+    pub(crate) fn keep_reachable(&self, events: &mut Vec<egui::Event>) {
+        if self.customising.draft.is_none() {
+            return;
+        }
+        events.retain(|event| match event {
+            egui::Event::AccessKitActionRequest(request) => {
+                self.customising.reachable.contains(&request.target_node)
+            }
+            _ => true,
+        });
     }
 
     /// The scrim over the window below the Toolbar, `toolbar`, while customising (decision

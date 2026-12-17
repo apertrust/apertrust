@@ -1372,6 +1372,22 @@ pub(super) fn frame(
     harness.step();
 }
 
+/// [`frame`], the events first handed to the app's `raw_input_hook` as eframe hands it the
+/// next frame's input, for what the hook adds to or takes from it (the bench's own call, as
+/// a frame ends, has no input to change).
+pub(super) fn hooked_frame(
+    harness: &mut Harness<'_, Bench>,
+    events: impl IntoIterator<Item = egui::Event>,
+) {
+    let mut input = egui::RawInput {
+        events: events.into_iter().collect(),
+        ..Default::default()
+    };
+    let ctx = harness.ctx.clone();
+    eframe::App::raw_input_hook(&mut harness.state_mut().app, &ctx, &mut input);
+    frame(harness, input.events);
+}
+
 pub(super) fn pointer(pos: egui::Pos2, pressed: bool) -> egui::Event {
     egui::Event::PointerButton {
         pos,

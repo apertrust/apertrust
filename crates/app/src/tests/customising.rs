@@ -676,3 +676,159 @@ fn esc_closes_the_toolbar_menu_before_it_ends_a_picker() {
     assert_eq!(offs(&mut harness), 1);
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
 }
+
+/// What a screen reader's request could have changed: the commands sent, the Tools panel's
+/// tab, the focus, and whether a menu is open.
+#[derive(Debug, PartialEq)]
+struct Reached {
+    sent: String,
+    tab: usize,
+    focus: Option<egui::Id>,
+    menu: bool,
+}
+
+fn reached(harness: &Harness<'_, Bench>) -> Reached {
+    Reached {
+        sent: format!("{:?}", harness.state().commands()),
+        tab: harness.state().shell.workspace.panel_tab,
+        focus: harness.ctx.memory(|memory| memory.focused()),
+        menu: harness.query_by_role(Role::Menu).is_some(),
+    }
+}
+
+/// The bench with a live photo, Exposure open and a folder of two photos in the Browser,
+/// the customise mode on or off.
+fn photos_bench(
+    folder: &crate::testing::settings::Folder,
+    customising: bool,
+) -> Harness<'static, Bench> {
+    let open = |harness: &mut Harness<'static, Bench>| {
+        harness
+            .state_mut()
+            .open_folder_at("/photos", &["a.ARW", "b.ARW"]);
+        harness.run();
+        harness.state().open_sized(EXTENT);
+        harness.state().frame_shown(EXTENT);
+        harness.state_mut().shell.set_section_open("exposure", true);
+        harness.run();
+        harness.run();
+    };
+    let mut harness = if customising {
+        customising_after(folder, open)
+    } else {
+        let mut harness = bench(OperatingSystem::Nix);
+        open(&mut harness);
+        harness
+    };
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// What a screen reader asks of the node with the `role` and `label` in a frame: `action`
+/// with its `data`, through the app's `raw_input_hook` as eframe's frame is.
+fn ask(
+    harness: &mut Harness<'_, Bench>,
+    (role, label): (Role, &str),
+    action: Action,
+    data: Option<ActionData>,
+) {
+    let (target_node, target_tree) = harness
+        .get_by_role_and_label(role, label)
+        .accesskit_node()
+        .locate();
+    let request = ActionRequest {
+        action,
+        target_tree,
+        target_node,
+        data,
+    };
+    hooked_frame(harness, [egui::Event::AccessKitActionRequest(request)]);
+    harness.run();
+}
+
+/// Decision 92: while customising, a screen reader's request to a node outside the Toolbar
+/// and its popups is dropped before any widget reads it, focus ones too: Exposure's
+/// slider set, stepped or focused, a thumbnail's menu asked for. Each changes something at
+/// rest, so the table sees the drop and not a request that never worked. The tab's click
+/// guards another rule, not this filter: the app already ignores a tab chosen under the
+/// scrim.
+#[test]
+fn the_dimmed_window_takes_no_request_of_a_screen_reader() {
+    let slider = (Role::Slider, "Exposure");
+    let cases = [
+        (
+            "set",
+            slider,
+            Action::SetValue,
+            Some(ActionData::NumericValue(1.5)),
+        ),
+        ("increment", slider, Action::Increment, None),
+        ("focus", slider, Action::Focus, None),
+        // Held by the app's own rule, with or without the filter.
+        ("tab (own rule)", (Role::Tab, "Photos"), Action::Click, None),
+        (
+            "thumbnail menu",
+            (Role::ListItem, "b.ARW"),
+            Action::ShowContextMenu,
+            None,
+        ),
+    ];
+    for (name, target, action, data) in cases {
+        let folder = crate::testing::settings::Folder::new("customise-requests");
+        let mut rest = photos_bench(&folder, false);
+        let before = reached(&rest);
+        ask(&mut rest, target, action, data.clone());
+        assert_ne!(reached(&rest), before, "{name} at rest changes something");
+        let mut harness = photos_bench(&folder, true);
+        let before = reached(&harness);
+        ask(&mut harness, target, action, data);
+        assert_eq!(reached(&harness), before, "{name} while customising");
+        assert!(harness.state().shell.customising.draft.is_some());
+    }
+}
+
+/// Decision 92: once the mode ends, by Done or by Esc, the window below takes a screen
+/// reader's requests again: Exposure's slider set is sent.
+#[test]
+fn the_window_takes_requests_again_after_done_and_esc() {
+    for name in ["done", "esc"] {
+        let folder = crate::testing::settings::Folder::new("customise-leaves");
+        let mut harness = photos_bench(&folder, true);
+        if name == "done" {
+            let done = harness.get_by_role_and_label(Role::DefaultButton, "Done");
+            done.click();
+        } else {
+            harness.key_press(Key::Escape);
+        }
+        harness.run();
+        assert!(harness.state().shell.customising.draft.is_none(), "{name}");
+        let before = reached(&harness);
+        ask(
+            &mut harness,
+            (Role::Slider, "Exposure"),
+            Action::SetValue,
+            Some(ActionData::NumericValue(1.5)),
+        );
+        assert_ne!(reached(&harness), before, "{name} lets requests through");
+    }
+}
+
+/// Decision 92: a screen reader's request to a Toolbar option still reaches it: moving
+/// the selected item with its custom action.
+#[test]
+fn a_toolbar_option_still_takes_a_request_of_a_screen_reader() {
+    let folder = crate::testing::settings::Folder::new("customise-option");
+    let mut harness = customising_bench(&folder);
+    let before = harness.state().shell.customising.draft.clone().unwrap();
+    let at = before.list().iter().position(|id| *id == "undo").unwrap();
+    // The option's custom action that moves it right.
+    let move_right = 1;
+    ask(
+        &mut harness,
+        (Role::ListBoxOption, "Undo"),
+        Action::CustomAction,
+        Some(ActionData::CustomAction(move_right)),
+    );
+    let after = harness.state().shell.customising.draft.clone().unwrap();
+    assert_eq!(after.list()[at + 1], "undo");
+}
