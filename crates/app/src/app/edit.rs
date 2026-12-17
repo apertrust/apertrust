@@ -298,7 +298,9 @@ impl App {
             Change::Once { tool, picker, keys } => {
                 let mode = PhotoModeRef::Tool { tool, mode: picker };
                 let settings = self.shell.tool_settings.of(tool);
-                self.send_picker(pickers::once(mode, keys, settings), ctx);
+                let tab = self.panels.tab(tool);
+                let channel = pickers::channel(self.mirror.tools(), mode, tab);
+                self.send_picker(pickers::once(mode, keys, settings, channel), ctx);
             }
             // The tool's auto adjust, one change of source Auto (decision 143).
             Change::AutoAdjust { tool } => {

@@ -240,6 +240,13 @@ tool-levels-control-blue_grey-promise = The blue that becomes middle gray’s: l
 tool-levels-control-preserve_colours-label = Preserve colors
 tool-levels-control-preserve_colours-full = Preserve colors in the Luma levels
 tool-levels-control-preserve_colours-promise = What the Luma levels act on in each pixel, scaling its three channels alike so its color stays (darktable: preserve colors).
+tool-levels-picker-grey-label = Gray
+tool-levels-picker-grey-full = Pick gray
+tool-levels-picker-grey-promise = Sets middle gray from a spot of the photo, in the shown tab’s channel (darktable: pick medium gray point from image).
+tool-levels-picker-grey-what = Click a spot to make its tone middle gray.
+tool-levels-picker-grey-what-touch = Tap a spot to make its tone middle gray.
+tool-levels-picker-fit_area-promise = Sets black and white to the darkest and brightest tones of an area you draw, and gray halfway, in the shown tab’s channel. Right-click or Esc to stop (darktable: auto region).
+tool-levels-picker-whole_photo-promise = Sets black and white to the photo’s darkest and brightest tones, and gray halfway, in the shown tab’s channel (darktable: auto levels).
 
 ## Grain
 

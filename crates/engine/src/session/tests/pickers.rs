@@ -1065,7 +1065,7 @@ fn a_pick_reads_the_channel_and_keys_shown_as_it_reads() {
 fn a_picker_reads_at_its_instance_s_place_whether_or_not_it_runs() {
     let planned = [("colorin", 0), ("rgbcurve", 0), ("rgbcurve", 2), ("agx", 0)];
     let place = |operation, number| {
-        crate::session::pickers::place(planned.iter().copied(), operation, number)
+        crate::session::pickers::place(planned.iter().copied(), operation, number, None)
     };
     assert_eq!(place("rgbcurve", 0), Some(1));
     // Instance 1 does not run: read at instance 2's input, which is its own.
@@ -1075,6 +1075,37 @@ fn a_picker_reads_at_its_instance_s_place_whether_or_not_it_runs() {
     assert_eq!(place("rgbcurve", 3), Some(3));
     assert_eq!(place("agx", 1), Some(4));
     assert_eq!(place("exposure", 0), None);
+}
+
+/// A tool that plans none of its operation at its defaults (Levels', decision 150) reads
+/// where the operation would run, given the order of the operations: the input of the first
+/// planned one after it, past the last where none follows; the same where an instance runs.
+#[test]
+fn a_picker_reads_where_its_operation_would_run_when_none_of_it_does() {
+    let planned = [("colorin", 0), ("rgbcurve", 0), ("agx", 0), ("colorout", 0)];
+    let order = [
+        "colorin",
+        "rgbcurve",
+        "rgblevels",
+        "agx",
+        "colorout",
+        "gamma",
+    ];
+    let place = |operation, number, order| {
+        crate::session::pickers::place(planned.iter().copied(), operation, number, order)
+    };
+    // After rgbcurve, before agx.
+    assert_eq!(place("rgblevels", 0, Some(&order)), Some(2));
+    assert_eq!(place("rgblevels", 1, Some(&order)), Some(2));
+    // Without the order, as every other tool's: nowhere.
+    assert_eq!(place("rgblevels", 0, None), None);
+    // Before the first, past the last, and an operation the order does not know.
+    assert_eq!(place("colorin", 1, Some(&order)), Some(1));
+    assert_eq!(place("gamma", 0, Some(&order)), Some(4));
+    assert_eq!(place("exposure", 0, Some(&order)), None);
+    // One that runs reads at its own place, with or without the order.
+    assert_eq!(place("rgbcurve", 0, Some(&order)), Some(1));
+    assert_eq!(place("rgbcurve", 1, Some(&order)), Some(2));
 }
 
 /// `On` for Curves' Area on the tab `tab`.
@@ -1698,6 +1729,7 @@ fn a_picker_on_an_operation_in_the_viewport_s_tiles_reads_nothing_and_applies_no
         &mut driven.engine.pickers,
         &plan,
         &instances,
+        driven.engine.operations,
         &open.image,
         applied,
     )

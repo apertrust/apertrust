@@ -303,7 +303,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             "custom custom custom custom custom pickers group when_tab choice toggle when_tab choice \
              toggle when_tab choice toggle when_tab choice toggle when_tab choice toggle",
         ),
-        ("levels", "custom custom custom custom"),
+        ("levels", "custom custom custom custom pickers pickers"),
         ("haze_removal", "slider slider"),
         (
             "primaries",
@@ -424,6 +424,10 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
             ),
             ("colour_equalizer", vec!["white_point"]),
             ("curves", vec!["point", "area"]),
+            (
+                "levels",
+                vec!["black", "grey", "white", "fit_area", "whole_photo"]
+            ),
         ]
     );
     // Every slider's end item picks, which `ProcessingDefinition::check` holds them to;

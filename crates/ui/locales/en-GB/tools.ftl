@@ -1629,6 +1629,30 @@ tool-levels-control-preserve_colours-option-average_rgb = Average RGB
 tool-levels-control-preserve_colours-option-sum_rgb = Sum RGB
 tool-levels-control-preserve_colours-option-norm_rgb = Norm RGB
 tool-levels-control-preserve_colours-option-basic_power = Basic power
+# The pickers under the graph (docs/tools/levels.md, The pickers): darktable's three point
+# pickers and its auto levels, each reading the shown tab's channel, luminance on Luma.
+tool-levels-group-fit_to_photo = Fit to photo
+tool-levels-picker-black-label = Black
+tool-levels-picker-black-full = Pick black
+tool-levels-picker-black-promise = Sets black from a spot of the photo, in the shown tab’s channel (darktable: pick black point from image).
+tool-levels-picker-black-what = Click a spot to make its tone black.
+tool-levels-picker-black-what-touch = Tap a spot to make its tone black.
+tool-levels-picker-grey-label = Grey
+tool-levels-picker-grey-full = Pick grey
+tool-levels-picker-grey-promise = Sets middle grey from a spot of the photo, in the shown tab’s channel (darktable: pick medium gray point from image).
+tool-levels-picker-grey-what = Click a spot to make its tone middle grey.
+tool-levels-picker-grey-what-touch = Tap a spot to make its tone middle grey.
+tool-levels-picker-white-label = White
+tool-levels-picker-white-full = Pick white
+tool-levels-picker-white-promise = Sets white from a spot of the photo, in the shown tab’s channel (darktable: pick white point from image).
+tool-levels-picker-white-what = Click a spot to make its tone white.
+tool-levels-picker-white-what-touch = Tap a spot to make its tone white.
+tool-levels-picker-fit_area-label = Fit to an area
+tool-levels-picker-fit_area-full = Fit to an area
+tool-levels-picker-fit_area-promise = Sets black and white to the darkest and brightest tones of an area you draw, and grey halfway, in the shown tab’s channel. Right-click or Esc to stop (darktable: auto region).
+tool-levels-picker-whole_photo-label = Whole photo
+tool-levels-picker-whole_photo-full = Fit to the whole photo
+tool-levels-picker-whole_photo-promise = Sets black and white to the photo’s darkest and brightest tones, and grey halfway, in the shown tab’s channel (darktable: auto levels).
 
 ## Haze removal (docs/tools/haze-removal.md): darktable's haze removal, its labels and
 ## tooltips in British English.

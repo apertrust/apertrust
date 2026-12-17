@@ -424,9 +424,9 @@ pub(crate) fn panel(
             |ui, panel: &mut Panel| {
                 panel.state.presets = presets(panel.tool, &panel.state, &panel.image);
                 let groups = |group: &str| panel.groups.get(group).copied().unwrap_or(GROUP_OPEN);
-                // Sample's pickers, White balance's, at the end of Light, and Curves'.
+                // Sample's pickers, White balance's, at the end of Light, Curves' and Levels'.
                 let pickers = Pickers {
-                    drawn: &["sample", "white_balance", "curves"],
+                    drawn: &["sample", "white_balance", "curves", "levels"],
                     on: panel.on,
                     readouts: &panel.mode_readouts,
                     reading: panel.mode_reading,

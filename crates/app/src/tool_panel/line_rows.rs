@@ -893,7 +893,20 @@ pub(super) fn line_row(
         shown.extend(curve_readout(page.words, page.curve_at.get()));
     }
     let shown = (!shown.is_empty()).then_some(shown);
+    let words = page.end_words(ui.ctx(), end);
+    // A spread line's pickers, each after its label.
+    let spread: Option<Vec<String>> = matches!(start, LineStart::Spread).then(|| {
+        (words.iter())
+            .map(|item| match item {
+                EndWords::Picker(id, _) => page.words.text(&messages::picker(tool, id)[0]),
+                _ => String::new(),
+            })
+            .collect()
+    });
     let line_start = match (&warning, &control_words, &label, &shown) {
+        _ if spread.is_some() => {
+            parts::LineStart::Spread((spread.iter().flatten()).map(String::as_str).collect())
+        }
         (Some([text, tip]), ..) => parts::LineStart::Warning { text, tip },
         (None, Some(([label, full, promise], enabled, _)), _, _) => parts::LineStart::Control {
             label,
@@ -914,7 +927,6 @@ pub(super) fn line_row(
         ),
         (None, None, None, None) => parts::LineStart::None,
     };
-    let words = page.end_words(ui.ctx(), end);
     match LineRow::new(line_start, end_items(&words)).show(ui) {
         Some(LineAction::Reset) => {
             if let Some((_, _, control)) = control_words {

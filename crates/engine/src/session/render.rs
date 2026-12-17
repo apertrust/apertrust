@@ -778,6 +778,7 @@ impl Engine {
                     &mut self.pickers,
                     &plan,
                     &bound.instances,
+                    self.operations,
                     image,
                     self.applied,
                 )

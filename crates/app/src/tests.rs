@@ -128,6 +128,7 @@ mod import_window;
 mod keys;
 mod learn_panel;
 mod levels_page;
+mod levels_pickers;
 mod menu_bar;
 mod one_shot_pickers;
 mod open_folders;

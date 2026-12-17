@@ -6,7 +6,7 @@ It is darktable's rgb levels in the first pass (decision 2), a darktable tool wi
 
 It drives up to two instances of one operation, `rgblevels` ([../ports/rgblevels.md](../ports/rgblevels.md)), at darktable's place, working 43, after Curves' and before the tone mapper (decision 22): 0 Luma's, then 1 for Red, Green and Blue together (decisions 140 and 150). Users see one tool, never its instances.
 
-**Status:** built: the four tabs over two instances, their levels with grey held between black and white, the dot on a tab off its defaults, Preserve colours kept with no row, the mapping table, and each tab's graph with its three handles. Planned, as the board draws them: the graph's histogram, the Black, Grey and White pickers, Fit to photo, and the import of darktable's edits (decision 51), with `rgblevels`' decoder of darktable's values.
+**Status:** built: the four tabs over two instances, their levels with grey held between black and white, the dot on a tab off its defaults, Preserve colours kept with no row, the mapping table, each tab's graph with its three handles, the Black, Grey and White pickers and Fit to photo. Planned, as the board draws them: the graph's histogram, and the import of darktable's edits (decision 51), with `rgblevels`' decoder of darktable's values.
 
 - Its tab is the Complete workspace's Adjust, after Curves and before Colour balance (decision 38).
 - A tolerance marked proposed is open.
@@ -47,13 +47,21 @@ It drives up to two instances of one operation, `rgblevels` ([../ports/rgblevels
 - **Screen readers:** the plot is a group named by the tool and the tab ("Levels, Luma"); each handle is a slider ("Luma black") in percent, with AccessKit's step and set actions, reachable by Tab.
 - **Where it sits:** the component reports where a handle was put and the share it keeps (`LevelsAction`); `levels::moved` in `apertrust-tools` makes the three levels, and the app writes them as controls, the handle first and grey after it, so the follow writes hold the new neighbours.
 
-### Planned
+### The pickers
 
-As the board draws them, with the steps of the tool's issue:
+Under the graph, two lines of `Row::Line` (decision 107), as the board draws them. Every picker reads the shown tab's channel at that tab's instance (decision 140): its own channel on Red, Green and Blue, luminance on Luma (`Space::Tone`; [pickers.md](../pickers.md#the-first-passs-pickers)). A pick writes the tab's levels as one history step; the first pick on a photo with Levels off turns it on, a step of its own, as any first write does.
 
-- **The graph's histogram:** the input's histogram behind the handles, in the tab's channel, luminance on Luma, a readout at each instance's place (decision 19).
-- **The Black, Grey and White pickers** under the graph, point pickers (decision 105), each setting its level on the shown tab from a picked point, by darktable's rule ([pickers.md](../pickers.md)).
-- **Fit to photo:** Whole photo, darktable's auto, a one-shot picker over the whole photo, and Fit to an area, its auto region, an area picker (decision 107).
+- **Black, Grey and White,** a line of `LineStart::Spread`, each its word then its pipette across the line's width, point pickers (decision 105): a click sets the level and a drag moves it. A pick is darktable's rule (`color_picker_apply`, `rgblevels.c:774-838`): black takes the reading unless it is above grey, then grey less `FLT_EPSILON`; grey takes it only between black and white, otherwise it is left; white takes it unless it is below grey, then grey plus `FLT_EPSILON`. A reading equal to the last one picked writes nothing, and a level is held within 0 to 1. A pick keeps darktable's gaps, so it may leave grey nearer black or white than the handles and follow writes allow (L4 holds the follow writes; L6 the picks).
+- **Fit to photo,** a line with its label then two area pickers at its end: Fit to an area (the area icon), darktable's auto region, and Whole photo (a text button), its auto, a one-shot pick over the whole photo that leaves no picker on (`Picker::once`, decision 107). Both set black to the darkest value and white to the brightest in the tab's channel, clamped to 0 to 1, and grey halfway between (`_auto_levels`, `rgblevels.c`), one history step. A region whose brightest value is not above its darkest writes nothing.
+- **Where the instance does not run.** At its defaults a tab plans no instance (decision 150), so the engine reads a pick where `rgblevels` would run, at working 43 before the tone mapper, with no instance of it planned (`place` in `session/pickers.rs`).
+
+**Differences from darktable:**
+
+- darktable reads the first channel for every tab; the tabs here read their own channel, luminance on Luma, which is what their graph and levels act on.
+- Luma reads luminance whatever Preserve colours holds, since Preserve colours has no row.
+- darktable's auto levels skips samples below 0, so its black is the smallest non-negative sample, and a region of only negative samples gives black 1 and white 0. The picker's reduction gives the minimum and maximum of every sample, so a region with any negative sample fits black at 0 (the minimum clamped), and one with only negative samples, white at 0 too, writes nothing.
+- A Fit whose maximum is not above its minimum writes nothing; darktable writes the equal levels.
+- Moving a handle does not forget the last reading (`last_picked_color = -1`); picking again the same value after a move writes nothing.
 
 ### Left out
 
@@ -97,7 +105,7 @@ A darktable edit's `rgblevels` instances import into Levels' tabs (decision 51),
 
 ## Invariants
 
-Every row reads the frame, colorout's output before it is rounded to 8 bits; synthetic images enter after demosaic, already in the working space. L0 to L2 are every switched tool's rows; L3 and L4 Levels' own. Rows measured so far are in [Results](#results).
+Every row reads the frame, colorout's output before it is rounded to 8 bits; synthetic images enter after demosaic, already in the working space. L0 to L2 are every switched tool's rows; L3, L4 and L6 Levels' own. Rows measured so far are in [Results](#results).
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -107,10 +115,11 @@ Every row reads the frame, colorout's output before it is rounded to 8 bits; syn
 | L3 | Which instances run | Each level moved alone and written at its default; each Preserve colours option alone; Luma's and Blue's together; Preserve colours with Green's | The plan's `rgblevels` instances | Instance 0 only with one of Luma's values off its default, Preserve colours included; 1 only with one of Red, Green and Blue's levels off its default | Exact | CPU |
 | L4 | Grey between black and white | Each level written to 0, 0.05, 0.2, 0.45, 0.5, 0.55, 0.8, 0.95 and 1 over a grid of starting levels, on each tab, through the session; the graph's moves, a handle then grey, from the same starts | The stored levels | Each within 0 to 1; white at least black plus 0.1; grey at least 0.05 from each; the written level where it was put, or at its bound; after a graph move, the levels `levels::moved` makes, darktable's rule | Exact | CPU |
 | L5 | Every tab at once | Luma's levels and Red, Green and Blue's together | Frame | As darktable's two rgb levels instances set up the same way, linked then independent | `Tolerance::DARKTABLE` | mire1.cr2 (`levels-tabs`) |
+| L6 | A pick | Black, Grey and White on each tab, over starting levels and readings below, at, inside and past the others; both Fits over ranges; a reading repeated; a picker the tool does not declare | The levels a pick writes, through the tool's `pick` and the session | darktable's rule restated: each level within 0 to 1, in order, a level where the rule puts it, a repeated reading or a fit of no range writing nothing; a Fit's black and white the range clamped and grey halfway; what a pick stores `rgblevels::prepare` takes; a pick on a tab that plans no instance read where `rgblevels` would run | Exact | CPU |
 
 ## Results
 
-L0 to L4 run on CI's software GPUs and on the Apple M4 (Metal); L5 on the Apple M4 against darktable's macOS build of the reference release. The corpus rows are not run yet.
+L0 to L4 and L6 run on CI's software GPUs and on the Apple M4 (Metal); L5 on the Apple M4 against darktable's macOS build of the reference release. The corpus rows are not run yet.
 
 | Row | Result |
 | --- | --- |
@@ -120,8 +129,9 @@ L0 to L4 run on CI's software GPUs and on the Apple M4 (Metal); L5 on the Apple 
 | L3 | Holds, exactly |
 | L4 | Holds over 2,700 moves, and the graph's moves land where darktable's drag keeps them |
 | L5 | Holds: `levels-tabs`, a mean ΔE2000 of 0.0047, p95 0.021 and a max of 0.080, no pixel over 2.3. Each tab alone, darktable's rgb levels set up as it: Luma, `rgblevels` (test 0054), 0.0010 and 0.029; Red, Green and Blue, `rgblevels-independent` (test 0055), 0.0016 and 0.018 ([the port's results](../ports/rgblevels.md#results)). Each case's instances come back from Levels' `unbind` then `bind` (`each_rgblevels_case_is_what_levels_binds`), every way of preserving colours among them, so the cases' ΔE is Levels' |
+| L6 | Holds: each picker on each tab over every reading of the table, both Fits, and the session's reads of Luma, Red and Blue with no instance planned |
 
 ## Phases
 
-- **Built:** Levels, its four tabs over two instances (decision 150), the follow writes, the dot, Preserve colours kept with no row, its mapping table, each tab's graph with its three handles; rows L0 to L5 ([Results](#results)).
-- **Planned:** the graph's histogram, the pickers and Fit to photo, then `rgblevels`' decoder of darktable's values and the import of darktable's edits (decision 51).
+- **Built:** Levels, its four tabs over two instances (decision 150), the follow writes, the dot, Preserve colours kept with no row, its mapping table, each tab's graph with its three handles, the Black, Grey and White pickers and Fit to photo; rows L0 to L6 ([Results](#results)).
+- **Planned:** the graph's histogram, then `rgblevels`' decoder of darktable's values and the import of darktable's edits (decision 51).

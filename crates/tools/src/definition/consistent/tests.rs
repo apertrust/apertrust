@@ -998,6 +998,38 @@ fn a_one_shot_picker_is_a_line_s_icon_or_text() {
     assert_eq!(picking(&[once(either)], &[CONTRAST, alone]), refused);
 }
 
+/// A spread line (`LineStart::Spread`) draws labelled pickers alone: an action beside them
+/// or a one-shot picker among them is refused (decision 107).
+#[test]
+fn a_spread_line_holds_pickers_that_are_not_one_shot() {
+    const CONTRAST: Row = Row::Slider(Slider::new("contrast"));
+    let spread = |end: Vec<End>| Row::Line {
+        start: LineStart::Spread,
+        readouts: &[],
+        end: Box::leak(end.into()),
+    };
+    let once = Picker {
+        id: "fit",
+        once: Some(Face::Text),
+        icon: None,
+        ..LEVEL
+    };
+    let spot = Picker {
+        id: "spot",
+        ..LEVEL
+    };
+    let plain = spread(vec![End::Picker("level"), End::Picker("spot")]);
+    assert_eq!(picking(&[LEVEL, spot], &[CONTRAST, plain]), Ok(()));
+    let refused = Err(DefinitionError::SpreadLine);
+    let acting = spread(vec![
+        End::Picker("level"),
+        action("rotate", Face::Icon(ButtonIcon::RotateLeft), false),
+    ]);
+    assert_eq!(picking(&[LEVEL], &[CONTRAST, acting]), refused);
+    let one_shot = spread(vec![End::Picker("level"), End::Picker("fit")]);
+    assert_eq!(picking(&[LEVEL, once], &[CONTRAST, one_shot]), refused);
+}
+
 /// A readout of a photo mode's reading shows a reading Adjust photo mode of its tool's,
 /// with a dash for no reading; and two readouts share a line (decision 139).
 #[test]
