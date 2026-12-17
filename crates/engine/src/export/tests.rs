@@ -14,7 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use apertrust_operations::hazeremoval::HazeRemoval;
+use apertrust_operations::toneequal::ToneEqual;
 use apertrust_operations::{OPERATIONS, bloom, hazeremoval};
+use apertrust_plugin::{
+    Domain, Extent, Geometry, Kernel, Manifest, NotPorted, Operation, ParamValues, Prepared,
+    Schema, Slot, Stage,
+};
 use apertrust_tools::testing as tools;
 
 use super::*;
@@ -375,6 +381,239 @@ fn tiles_cover_the_image_and_none_is_narrower_than_demosaic_needs() {
     for length in [1, 31, 32, 33, 98, 1000, 6336, 9504] {
         for size in [24, 37, 64, 256, 2048, 8192] {
             check(length, size);
+        }
+    }
+}
+
+/// A test operation's manifest, at `order` in camera RGB.
+const fn manifest(id: &'static str, order: f32) -> Manifest {
+    Manifest {
+        id,
+        version: 1,
+        slot: Slot {
+            stage: Stage::CameraRgb,
+            order,
+        },
+        domain: Domain::Scene,
+        layers: false,
+        differentiable: false,
+        radius: 0,
+        default_enabled: false,
+        photo_mode_views: &[],
+        views: &[],
+        readouts: &[],
+        provenance: None,
+    }
+}
+
+static LEAD: Manifest = manifest("lead", 13.0);
+static MAGNIFY: Manifest = manifest("magnify", 15.5);
+static NO_PARAMS: Schema = Schema {
+    version: 1,
+    params: &[],
+};
+static NO_KERNEL: Kernel = Kernel {
+    name: "planned only",
+    wgsl: "",
+    derivatives: false,
+};
+
+/// A per-pixel operation before haze removal, so an export of an RGBA image starts its
+/// tiles after it, as after the raw stage.
+struct Lead;
+
+impl Operation for Lead {
+    fn manifest(&self) -> &'static Manifest {
+        &LEAD
+    }
+
+    fn schema(&self) -> &'static Schema {
+        &NO_PARAMS
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        &NO_KERNEL
+    }
+
+    fn prepare(
+        &self,
+        _: &ParamValues,
+        _: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        Ok(Prepared::per_pixel(input, Vec::new(), Vec::new()))
+    }
+}
+
+/// A geometry between haze removal and the tone equalizer that magnifies its stage
+/// twice, its output twice as large on each side, as lens correction's scale or rotate
+/// and perspective's autoscale magnify (decision 16).
+struct Magnify;
+
+impl Geometry for Magnify {
+    fn extent(&self, [width, height]: [u32; 2]) -> [u32; 2] {
+        [2 * width, 2 * height]
+    }
+
+    fn input_region(&self, input: &Extent, [x, y, width, height]: [u32; 4]) -> [u32; 4] {
+        let [stage_width, stage_height] = input.scaled;
+        let right = (x + width).div_ceil(2).min(stage_width);
+        let bottom = (y + height).div_ceil(2).min(stage_height);
+        [x / 2, y / 2, right - x / 2, bottom - y / 2]
+    }
+
+    fn forward(&self, _: [u32; 2], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
+        Some([2.0 * x, 2.0 * y])
+    }
+
+    fn backward(&self, _: [u32; 2], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
+        Some([x / 2.0, y / 2.0])
+    }
+}
+
+impl Operation for Magnify {
+    fn manifest(&self) -> &'static Manifest {
+        &MAGNIFY
+    }
+
+    fn schema(&self) -> &'static Schema {
+        &NO_PARAMS
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        &NO_KERNEL
+    }
+
+    /// Its output region, from its input region.
+    fn prepare(
+        &self,
+        _: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        let [.., width, height] = image
+            .output_region
+            .expect("a geometry is told its output region");
+        let mut prepared = Prepared::per_pixel(input, Vec::new(), Vec::new());
+        (prepared.output.width, prepared.output.height) = (width, height);
+        Ok(prepared)
+    }
+
+    fn geometry(&self, _: &ParamValues, _: &ImageContext) -> Option<Box<dyn Geometry>> {
+        Some(Box::new(Magnify))
+    }
+}
+
+/// Whether every tile of every round of an export of `whole` in tiles of `edge`, planned
+/// as `render_export` plans them, fits `limits`: binds within them, and its buffers but
+/// the whole-image scratch the export holds come within the budget. Each round named by
+/// its operation, the last round by "last".
+fn rounds_fit(
+    whole: &Plan,
+    instances: &[Instance],
+    image: &ImageContext,
+    limits: &Limits,
+    resample: Option<Resample>,
+    edge: u32,
+) -> Vec<(&'static str, bool)> {
+    let (split, _) = split_at_size(whole);
+    let runs = runs(&whole.operations, split);
+    let (_, after) = divide(instances, whole, split);
+    let regions = regions(output_extent(whole), [edge, edge]);
+    let rounds = TileRounds {
+        whole,
+        after: &after,
+        image,
+        source: whole.operations[split - 1].output_desc,
+        regions: &regions,
+        size: [edge, edge],
+        resample,
+        limits,
+    };
+    let fit = |plans: Vec<Plan>| {
+        plans.iter().all(|plan| {
+            plan.binds_within(limits) && plan.bytes() - held_bytes(plan, &runs) <= limits.budget
+        })
+    };
+    let mut fits: Vec<(&'static str, bool)> = (0..runs.len())
+        .map(|k| (runs[k], fit(rounds.first(runs[k], &runs[..k]).unwrap())))
+        .collect();
+    fits.push(("last", fit(rounds.last(&runs).unwrap())));
+    fits
+}
+
+/// The tiles `auto_tile` picks for an export of a 1536 by 1024 RGBA image fit every
+/// round, each first round's tiles in their own stage at their own scale: haze removal
+/// before a geometry that magnifies twice, whose tiles of its stage at the output's edge
+/// are four times those of the output walked back to it, and the tone equalizer after
+/// one, each at full size, upscaled twice and downscaled to half, under a tight binding
+/// and under a budget of 32 MiB. Sized on the last round's tiles alone, haze removal's
+/// first round at full size took more than the budget.
+#[test]
+fn every_round_of_an_auto_tiled_export_fits() {
+    let [width, height] = [1536, 1024];
+    let image = ImageContext::full(width, height);
+    // Of the output, twice the image on each side.
+    let resample = |scale: f64| Resample {
+        output: [width, height].map(|side| (f64::from(2 * side) * scale) as u32),
+        scale: scale as f32,
+        finalscale: scale > 1.0,
+    };
+    // Each binding less than the output's RGBA image, 96 MiB, and more than the
+    // whole-image scratch the export binds whole: haze removal's, 16 bytes a pixel of its
+    // stage, 24 MiB.
+    let cases: [(&str, [&dyn Operation; 3], u64); 2] = [
+        (
+            "haze removal before it",
+            [&Lead, &HazeRemoval, &Magnify],
+            32 << 20,
+        ),
+        (
+            "the tone equalizer after it",
+            [&Lead, &Magnify, &ToneEqual],
+            8 << 20,
+        ),
+    ];
+    for (name, operations, binding) in cases {
+        let instances = operations.map(|operation| Instance {
+            operation,
+            params: ParamValues::new(),
+            number: 0,
+        });
+        for resample in [None, Some(resample(2.0)), Some(resample(0.5))] {
+            let binding = Limits {
+                binding,
+                ..Limits::NONE
+            };
+            let budget = Limits {
+                budget: 32 << 20,
+                ..Limits::NONE
+            };
+            for limits in [binding, budget] {
+                let scale = resample.map_or(1.0, |resample| resample.scale);
+                let case = format!("{name} at {scale}, {limits:?}");
+                let pipe = resample.map_or(Pipe::Export, Pipe::Resampled);
+                let input = ImageDesc::rgba(width, height);
+                let whole = pipeline::plan(&instances, &image, input, pipe, &limits).unwrap();
+                let (split, _) = split_at_size(&whole);
+                // Always tiles, from the search's largest edge, as a job's export does.
+                let tiles = auto_tile(
+                    &whole,
+                    split,
+                    &instances,
+                    &image,
+                    &limits,
+                    resample,
+                    Some(8192),
+                );
+                let [edge, _] = tiles.unwrap().expect("tiles");
+                let fits = rounds_fit(&whole, &instances, &image, &limits, resample, edge);
+                assert_eq!(fits.len(), 2, "{case}: a first round and the last");
+                assert!(
+                    fits.iter().all(|&(_, fits)| fits),
+                    "{case}: {edge}: {fits:?}"
+                );
+            }
         }
     }
 }

@@ -222,10 +222,6 @@ enum Turns<'a> {
 }
 
 /// [`export_at`], its renders reaching the GPU as `turns` says.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one export's render, step by step, in the order its work reaches the GPU"
-)]
 async fn render_export(
     gpu: &GpuContext,
     instances: &[Instance<'_>],
@@ -238,7 +234,6 @@ async fn render_export(
     let start = Instant::now();
     let image = &with_raw_histogram(gpu, instances, image, &input, &mut turns).await?;
     let pipe = resample.map_or(Pipe::Export, Pipe::Resampled);
-    let tile = |region| Pipe::Tile { region, resample };
     let limits = match tiling {
         Tiling::Auto { budget } | Tiling::AtMost { budget, .. } => Limits {
             budget,
@@ -335,94 +330,20 @@ async fn render_export(
             n => format!(", {} rounds for {}", n + 1, runs.join(", ")),
         }
     );
-    // A first round of tiles per operation with whole-image passes after demosaic
-    // (decision 15): each tile runs up to it and through its whole-image passes that read
-    // its input, writing its part of their result into scratch the export holds, and the
-    // last tile then runs the passes that read only scratch. Its tiles grow to the right
-    // and below by its operation's overlap, a pixel unless it says more, so a grid sample
-    // on a tile's edge reads its next node there.
-    // Each run's tiles are of the image it covers, by its place against the resample in
-    // the plan (decision 15): after the resample, or at full size, the output image's,
-    // walked back through the resample as the last round's are; before it, at
-    // finalscale's place or without high quality haze removal's, the image's at full
-    // resolution, none larger than the region the largest output tile walks back to less
-    // its taps' reach, so a tile size the last round fits fits them (decision 56). One
-    // export may take both, haze removal's at full resolution and the tone equalizer's at
-    // the export's scale.
-    // A run before a geometry, haze removal's before orientation's turn, covers its own
-    // stage, the photo before the turn: its tiles are of that stage, which its plans
-    // without the geometry make (decision 16). Before one that keeps part of the stage,
-    // as crop's window, the run covers that part, the window the untiled plan told it, at
-    // full size and at full resolution before an export's resample alike: its tiles are
-    // of the window, and its plans are told it, which they work back through a geometry
-    // they hold, as orientation's turn before the tone equalizer.
-    let stage_of = |run: &str| {
-        whole
-            .operations
-            .iter()
-            .find(|op| op.id == run)
-            .map_or(whole.extent(), |op| op.extent)
-    };
-    let window_of = |run: &str| whole.operations.iter().find(|op| op.id == run)?.window;
-    let full_resolution = |run: &str| {
-        resample.map(|resample| {
-            let full = stage_of(run);
-            let largest = |axis: usize| regions.iter().map(|r| r[axis + 2]).max().unwrap_or(1);
-            // The output's tiles in the stage's own frame: a quarter turn's sides swapped.
-            let output = whole.extent();
-            let turned = full != output && full == [output[1], output[0]];
-            let edge = [0, 1].map(|axis| {
-                let axis = if turned { 1 - axis } else { axis };
-                let side = f64::from(largest(axis)) / f64::from(resample.scale);
-                (side.ceil() as u32).max(1)
-            });
-            (full, edge)
-        })
+    let rounds = TileRounds {
+        whole: &whole,
+        after: &after,
+        image,
+        source: source.desc(),
+        regions: &regions,
+        size: [tile_width, tile_height],
+        resample,
+        limits: &limits,
     };
     let mut held: Vec<(&'static str, Vec<Option<wgpu::Buffer>>)> = Vec::new();
     for &run in &runs {
-        let through = &instances_through(&after, run);
-        let own_stage;
-        let mut window = None;
-        // The run's own stage and its tiles' size, where it does not cover the output's.
-        let in_stage = match full_resolution(run) {
-            Some((full, edge)) if !past_the_resample(&whole, run) => Some((full, edge)),
-            None if stage_of(run) != extent => {
-                let stage = stage_of(run);
-                let [.., width, height] = covered(stage, window_of(run));
-                let edge = if [width, height] == [extent[1], extent[0]] {
-                    [tile_height, tile_width]
-                } else {
-                    [tile_width, tile_height]
-                };
-                Some((stage, edge))
-            }
-            _ => None,
-        };
-        let (round_extent, round_regions, round_resample) = match in_stage {
-            Some((stage, edge)) => {
-                window = window_of(run);
-                let (end, tiles) = window_tiles(stage, window, edge);
-                own_stage = tiles;
-                (end, &own_stage, None)
-            }
-            None => (extent, &regions, resample),
-        };
-        let image = &ImageContext {
-            window,
-            ..image.clone()
-        };
         let earlier: Vec<&str> = held.iter().map(|&(id, _)| id).collect();
-        let round = Round {
-            run,
-            overlap: overlap(&whole, run),
-            extent: round_extent,
-            regions: round_regions,
-            resample: round_resample,
-            detail: None,
-            as_region: None,
-        };
-        let plans = round.plans(through, image, source.desc(), &earlier, &limits)?;
+        let plans = rounds.first(run, &earlier)?;
         let mut tiles =
             Pipeline::holding(gpu, largest(&plans).clone(), source.clone(), &held).await?;
         held.push((run, tiles.scratch_of(run).into_iter().map(Some).collect()));
@@ -432,18 +353,8 @@ async fn render_export(
         }
     }
 
-    // The last round, every tile through every operation, without the whole-image passes
-    // the first rounds ran, binding their results.
-    let plans = regions
-        .iter()
-        .map(|&region| {
-            let mut plan = pipeline::plan(&after, image, source.desc(), tile(region), &limits)?;
-            for (id, _) in &held {
-                plan.retain_passes(id, |pass| pass.kind != PassKind::Reduction);
-            }
-            Ok(plan)
-        })
-        .collect::<Result<Vec<_>, PlanError>>()?;
+    let earlier: Vec<&str> = held.iter().map(|&(id, _)| id).collect();
+    let plans = rounds.last(&earlier)?;
     // Buffers for the largest tile, so every other one fits them.
     let mut tiles = Pipeline::holding(gpu, largest(&plans).clone(), source, &held).await?;
     let (width, height) = (extent[0] as usize, extent[1] as usize);
@@ -475,6 +386,170 @@ async fn render_export(
         tiles: regions.len(),
         rounds: 1 + runs.len(),
     })
+}
+
+/// An export's rounds of tiles of `size`, the output image cut as `regions`, through
+/// `after`, the operations in the tiles, from `source`, the image the tiles start from.
+struct TileRounds<'a> {
+    whole: &'a Plan,
+    after: &'a [Instance<'a>],
+    image: &'a ImageContext,
+    source: ImageDesc,
+    regions: &'a [[u32; 4]],
+    size: [u32; 2],
+    resample: Option<Resample>,
+    limits: &'a Limits,
+}
+
+impl TileRounds<'_> {
+    /// The plans of the first round of `run`, binding the results of the operations
+    /// `earlier` names.
+    fn first(&self, run: &'static str, earlier: &[&str]) -> Result<Vec<Plan>, PlanError> {
+        let TileRounds {
+            whole,
+            after,
+            image,
+            source,
+            regions,
+            size: [tile_width, tile_height],
+            resample,
+            limits,
+        } = *self;
+        let extent = output_extent(whole);
+        // A first round of tiles per operation with whole-image passes after demosaic
+        // (decision 15): each tile runs up to it and through its whole-image passes that read
+        // its input, writing its part of their result into scratch the export holds, and the
+        // last tile then runs the passes that read only scratch. Its tiles grow to the right
+        // and below by its operation's overlap, a pixel unless it says more, so a grid sample
+        // on a tile's edge reads its next node there.
+        // Each run's tiles are of the image it covers, by its place against the resample in
+        // the plan (decision 15): after the resample, or at full size, the output image's,
+        // walked back through the resample as the last round's are; before it, at
+        // finalscale's place or without high quality haze removal's, the image's at full
+        // resolution, none larger than the region the largest output tile walks back to less
+        // its taps' reach (decision 56); `auto_tile` sizes them on these plans too. One
+        // export may take both, haze removal's at full resolution and the tone equalizer's at
+        // the export's scale.
+        // A run before a geometry, haze removal's before orientation's turn, covers its own
+        // stage, the photo before the turn: its tiles are of that stage, which its plans
+        // without the geometry make (decision 16). Before one that keeps part of the stage,
+        // as crop's window, the run covers that part, the window the untiled plan told it, at
+        // full size and at full resolution before an export's resample alike: its tiles are
+        // of the window, and its plans are told it, which they work back through a geometry
+        // they hold, as orientation's turn before the tone equalizer.
+        let stage_of = |run: &str| {
+            whole
+                .operations
+                .iter()
+                .find(|op| op.id == run)
+                .map_or(whole.extent(), |op| op.extent)
+        };
+        let window_of = |run: &str| whole.operations.iter().find(|op| op.id == run)?.window;
+        let full_resolution = |run: &str| {
+            resample.map(|resample| {
+                let full = stage_of(run);
+                let largest = |axis: usize| regions.iter().map(|r| r[axis + 2]).max().unwrap_or(1);
+                // The output's tiles in the stage's own frame: a quarter turn's sides swapped.
+                let output = whole.extent();
+                let turned = full != output && full == [output[1], output[0]];
+                let edge = [0, 1].map(|axis| {
+                    let axis = if turned { 1 - axis } else { axis };
+                    let side = f64::from(largest(axis)) / f64::from(resample.scale);
+                    (side.ceil() as u32).max(1)
+                });
+                (full, edge)
+            })
+        };
+        let through = &instances_through(after, run);
+        let own_stage;
+        let mut window = None;
+        // The run's own stage and its tiles' size, where it does not cover the output's.
+        let in_stage = match full_resolution(run) {
+            Some((full, edge)) if !past_the_resample(whole, run) => Some((full, edge)),
+            None if stage_of(run) != extent => {
+                let stage = stage_of(run);
+                let [.., width, height] = covered(stage, window_of(run));
+                let edge = if [width, height] == [extent[1], extent[0]] {
+                    [tile_height, tile_width]
+                } else {
+                    [tile_width, tile_height]
+                };
+                Some((stage, edge))
+            }
+            _ => None,
+        };
+        let (round_extent, round_regions, round_resample) = match in_stage {
+            Some((stage, edge)) => {
+                window = window_of(run);
+                let (end, tiles) = window_tiles(stage, window, edge);
+                own_stage = tiles;
+                (end, &own_stage[..], None)
+            }
+            None => (extent, regions, resample),
+        };
+        let image = &ImageContext {
+            window,
+            ..image.clone()
+        };
+        let round = Round {
+            run,
+            overlap: overlap(whole, run),
+            extent: round_extent,
+            regions: round_regions,
+            resample: round_resample,
+            detail: None,
+            as_region: None,
+        };
+        round.plans(through, image, source, earlier, limits)
+    }
+
+    /// The bytes of the largest tile's buffers in any round, less the whole-image scratch
+    /// of the operations in `runs` the export holds, where every tile of every round, the
+    /// first rounds' as their own plans make them, fits the budget and binds; `None` where
+    /// one does not.
+    fn fit(&self, runs: &[&'static str]) -> Result<Option<u64>, PlanError> {
+        let mut largest = 0;
+        for k in 0..=runs.len() {
+            let plans = match runs.get(k) {
+                Some(&run) => self.first(run, &runs[..k])?,
+                None => self.last(runs)?,
+            };
+            for plan in &plans {
+                let own = plan.bytes() - held_bytes(plan, runs);
+                if own > self.limits.budget || !plan.binds_within(self.limits) {
+                    return Ok(None);
+                }
+                largest = largest.max(own);
+            }
+        }
+        Ok(Some(largest))
+    }
+
+    /// The plans of the last round, every tile through every operation, without the
+    /// whole-image passes the first rounds of the operations `held` names ran, binding
+    /// their results.
+    fn last(&self, held: &[&str]) -> Result<Vec<Plan>, PlanError> {
+        let TileRounds {
+            after,
+            image,
+            source,
+            regions,
+            resample,
+            limits,
+            ..
+        } = *self;
+        let tile = |region| Pipe::Tile { region, resample };
+        regions
+            .iter()
+            .map(|&region| {
+                let mut plan = pipeline::plan(after, image, source, tile(region), limits)?;
+                for id in held {
+                    plan.retain_passes(id, |pass| pass.kind != PassKind::Reduction);
+                }
+                Ok(plan)
+            })
+            .collect()
+    }
 }
 
 /// Renders `pipeline` once: here, waiting, its timings kept in `renders`, or handed.
@@ -1041,8 +1116,9 @@ pub(crate) fn log_held(
 }
 
 /// No tiles when the whole image fits; otherwise the largest square tiles, halving from
-/// 8192 to [`SMALLEST_TILE`], whose plans all fit beside the image the tiles start from,
-/// each tile planned as large as the widest first round grows it ([`grown`]).
+/// 8192 to [`SMALLEST_TILE`], whose plans in every round all fit beside the image the
+/// tiles start from: each first round's tiles of its own stage at its own scale, grown by
+/// its operation's overlap, and the last round's ([`TileRounds::fit`]).
 /// Both are sized without the whole-image scratch the export holds across its rounds,
 /// which no tile size changes, so an export whose other buffers fit runs whole, in one
 /// round; that scratch is logged where it and the largest plan's other buffers exceed
@@ -1070,28 +1146,21 @@ fn auto_tile(
     }
     held_scratch_binds(whole, &runs, limits)?;
     let (_, after) = divide(instances, whole, split);
-    let source = whole.operations[split - 1].output_desc;
-    // Each tile as large as a first round grows it, so its round fits too.
-    let grow = runs
-        .iter()
-        .map(|run| overlap(whole, run))
-        .max()
-        .unwrap_or(0);
+    let extent = output_extent(whole);
     let mut edge = at_most.unwrap_or(8192);
     while edge >= SMALLEST_TILE {
-        let mut largest = Some(0);
-        for region in regions(output_extent(whole), [edge, edge]) {
-            let region = grown(region, output_extent(whole), grow);
-            let pipe = Pipe::Tile { region, resample };
-            let plan = pipeline::plan(&after, image, source, pipe, limits)?;
-            let own = plan.bytes() - held_bytes(&plan, &runs);
-            if own > limits.budget || !plan.binds_within(limits) {
-                largest = None;
-                break;
-            }
-            largest = largest.map(|bytes: u64| bytes.max(own));
-        }
-        if let Some(largest) = largest {
+        let regions = regions(extent, [edge, edge]);
+        let rounds = TileRounds {
+            whole,
+            after: &after,
+            image,
+            source: whole.operations[split - 1].output_desc,
+            regions: &regions,
+            size: [edge, edge],
+            resample,
+            limits,
+        };
+        if let Some(largest) = rounds.fit(&runs)? {
             log_held("export", held, largest, &runs, "each tile", limits);
             return Ok(Some([edge, edge]));
         }
