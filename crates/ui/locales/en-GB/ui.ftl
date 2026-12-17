@@ -231,6 +231,8 @@ presets-save-button = Save
 # Under the name, why it can't be taken: $tool is the tool's title.
 presets-name-empty = A preset needs a name
 presets-name-taken = { $tool } already has a preset with this name
+# Under the name, once Save found the file can't be written: $error is the write's own words.
+presets-save-failed = Can’t save the preset: { $error }
 # The presets built in, by tool, each `preset-<tool>-<id>`: Export's two, then darktable's
 # presets of the processing tools under their names (docs/ports/*.md, Presets).
 preset-export-for-sharing = For sharing
@@ -2719,6 +2721,11 @@ alert-discard-button = Discard History
 alert-preset-update-title = Update the preset “{ $name }” with the tool’s current values?
 alert-preset-update-message = Its file is replaced.
 alert-preset-update-button = Update
+# Why a preset's Update could not write its file: $name is the preset's name, $error the
+# write's own words.
+alert-preset-failed-title = Can’t update the preset “{ $name }”
+alert-preset-failed-message = { app-name } can’t write its file: { $error }
+alert-preset-failed-button = OK
 # Delete's button, the Styles tool's Delete Style… asking with it; Cancel the default.
 alert-preset-delete-button = Delete
 alert-style-delete-title = Delete the style “{ $name }”?

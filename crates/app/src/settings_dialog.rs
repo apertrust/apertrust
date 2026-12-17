@@ -390,7 +390,10 @@ impl Dialog for Settings {
             }
             Handed::Hardware { running, changes } => self.set_hardware(running, &changes),
             Handed::Settings(changes) => self.set_values(&changes),
-            Handed::Storage(_) | Handed::Library(_) | Handed::Folder(_) => false,
+            Handed::Storage(_)
+            | Handed::Library(_)
+            | Handed::Folder(_)
+            | Handed::PresetNotSaved(_) => false,
         }
     }
 }

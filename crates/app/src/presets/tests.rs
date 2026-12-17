@@ -248,6 +248,31 @@ fn save_as_preset_writes_the_tool_s_values() {
     let _ = fs::remove_dir_all(&folder);
 }
 
+/// Save asks for the file and leaves the dialog open, for the app to close once it is
+/// written or to say why it cannot be; Cancel closes it at once.
+#[test]
+fn save_leaves_the_dialog_to_the_app_and_cancel_closes_it() {
+    for (button, closes, asks) in [("Save", false, 1), ("Cancel", true, 0)] {
+        let dialog = NameDialog::save("exposure", "Exposure".to_owned(), vec![], "Soft".to_owned());
+        let mut harness = harness()
+            .with_size(egui::vec2(400.0, 240.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+            .build_ui_state(
+                |ui, (dialog, drawn): &mut (Sheet<NameDialog>, Vec<crate::dialog_host::Drawn>)| {
+                    drawn.push(crate::dialog_host::draw(ui, dialog));
+                },
+                (Sheet(dialog), Vec::new()),
+            );
+        harness.run();
+        harness.get_by_role_and_label(Role::Button, button).click();
+        harness.run();
+        let drawn = &harness.state().1;
+        assert_eq!(drawn.iter().any(|frame| frame.close), closes, "{button}");
+        let outputs: usize = drawn.iter().map(|frame| frame.outputs.len()).sum();
+        assert_eq!(outputs, asks, "{button}");
+    }
+}
+
 #[test]
 fn a_name_taken_or_empty_disables_save_and_says_why() {
     let taken = vec!["Bright".to_owned()];

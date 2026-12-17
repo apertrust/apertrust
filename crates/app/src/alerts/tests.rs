@@ -301,6 +301,30 @@ fn a_preset_s_update_and_a_style_s_delete_ask_and_run_on_a_yes() {
     }
 }
 
+/// The alert for a preset's Update that could not write its file names the preset and says
+/// the write's reason, in every language, with one button that Return and Escape both press,
+/// and asks nothing of the app after.
+#[test]
+fn a_preset_that_could_not_be_updated_says_why_with_one_button() {
+    let (mirror, _) = exporting();
+    let mut guard = Guard::default();
+    for locale in Locale::ALL {
+        let request = preset_failed_request(&context(locale), "Bright", "Permission denied");
+        assert!(request.title.contains("Bright"), "{locale:?}");
+        assert!(request.message.contains("Permission denied"), "{locale:?}");
+        assert_eq!(request.check(), Ok(()), "{locale:?}");
+        assert_eq!(request.buttons.len(), 1, "{locale:?}");
+        assert_eq!(
+            (request.default, request.cancel()),
+            (0, Some(0)),
+            "{locale:?}"
+        );
+    }
+    let purpose = Purpose::PresetFailed;
+    let told = then(purpose, Answer::Pressed(0), &mut guard, &mirror);
+    assert_eq!(told, Then::Told);
+}
+
 /// A mirror with an export of the user's running, and its job.
 fn exporting() -> (Mirror, JobId) {
     let job = crate::testing::jobs::ids(1)[0];

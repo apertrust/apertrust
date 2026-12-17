@@ -132,6 +132,7 @@ mod panning;
 mod photo_opening;
 mod picker_settings;
 mod pointers;
+mod preset_failures;
 mod preset_rows;
 mod quitting;
 mod reading;

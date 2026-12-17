@@ -285,7 +285,10 @@ impl Dialog for TaskWindow {
         match handed {
             Handed::Library(event) => self.content.receive(&event),
             Handed::Folder(folder) => self.content.folder_chosen(&folder),
-            Handed::Storage(_) | Handed::Hardware { .. } | Handed::Settings(_) => return false,
+            Handed::Storage(_)
+            | Handed::Hardware { .. }
+            | Handed::Settings(_)
+            | Handed::PresetNotSaved(_) => return false,
         }
         true
     }
@@ -490,7 +493,10 @@ impl Inside {
         match handed {
             Handed::Library(event) => self.content.receive(&event),
             Handed::Folder(folder) => self.content.folder_chosen(&folder),
-            Handed::Storage(_) | Handed::Hardware { .. } | Handed::Settings(_) => {}
+            Handed::Storage(_)
+            | Handed::Hardware { .. }
+            | Handed::Settings(_)
+            | Handed::PresetNotSaved(_) => {}
         }
     }
 

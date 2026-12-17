@@ -331,8 +331,9 @@ pub trait Dialog: Any + std::fmt::Debug {
     }
     /// Takes what the app hands the dialog open or asked for ([`Dialogs::hand`]): a task
     /// window's library events and the folder chooser's answer, Settings' Storage view,
-    /// Hardware acceleration group and what the main window changed of its rows; nothing for
-    /// any other. Says whether it took it, so its window is drawn again.
+    /// Hardware acceleration group and what the main window changed of its rows, Save as
+    /// Preset…'s reason for a file not written; nothing for any other. Says whether it took
+    /// it, so its window is drawn again.
     fn hand(&mut self, handed: Handed) -> bool {
         let _ = handed;
         false
@@ -362,6 +363,9 @@ pub enum Handed {
     /// What the main window changed of the settings Settings' rows show, as View › Touch
     /// Mode and View › Toolbar Labels do, each as the settings keep it now.
     Settings(Vec<crate::settings_dialog::Change>),
+    /// Why Save as Preset…'s file could not be written, in the write's own words: the
+    /// dialog stays open and says it under the name.
+    PresetNotSaved(String),
 }
 
 /// What a dialog asked of the app, which takes it before its next frame.

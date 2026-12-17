@@ -17,10 +17,12 @@
 //! A tool's presets as the app carries them out (decision 106; [`crate::presets`]): an
 //! item of a tool's pull-down, applied as one history step for a processing tool or to the
 //! settings of a utility the app holds with none; Save as Preset…, its dialog and what it
-//! asked; Update, its alert and its yes.
+//! asked, a file it cannot write said in the dialog; Update, its alert and its yes, a file it
+//! cannot write said in an alert.
 
 use std::path::Path;
 
+use apertrust_library::presets::PresetError;
 use eframe::egui;
 
 use crate::{App, alerts, dialog_host, presets, tool_panel};
@@ -130,43 +132,54 @@ impl App {
 
     /// What Save as Preset… asked as its button was pressed: the tool's values now, or a
     /// utility's settings but those `--conf` gives, written as a preset, which is then the
-    /// one Update acts on. A file that cannot be written is logged under `-d settings`.
+    /// one Update acts on, and the dialog closed. A file that cannot be written leaves the
+    /// dialog open, saying why under its name.
     pub(crate) fn preset_named(&mut self, asked: presets::Asked) {
         let presets::Asked::Save {
             tool,
             name,
             description,
         } = asked;
-        let Some(folder) = self.shell.presets.folder(tool) else {
-            return;
-        };
         let build = apertrust_base::program!().version;
         let named = (name.as_str(), description.as_deref());
-        let done = if let Some(utility) = self.held_utility(tool) {
-            let Some(settings) = utility.preset_settings() else {
-                return;
-            };
-            let done = presets::save_settings(&folder, tool, settings, named, build);
-            utility.presets_written(&folder);
-            done
-        } else {
-            let Some(found) = self.tool(tool) else {
-                return;
-            };
-            let Some(state) = self.mirror.values.tools.iter().find(|s| s.tool == tool) else {
-                return;
-            };
-            presets::save(&folder, found, state, named, build)
-        };
-        match done {
-            Ok(_) => self.shell.presets.choose(tool, &name),
-            Err(error) => tracing::warn!(target: "settings", "{tool}'s preset {name}: {error}"),
+        match self.write_preset(tool, named, build) {
+            Some(Err(error)) => {
+                tracing::warn!(target: "settings", "{tool}'s preset {name}: {error}");
+                let why = error.to_string();
+                self.dialogs.hand(dialog_host::Handed::PresetNotSaved(why));
+            }
+            Some(Ok(())) => {
+                self.shell.presets.choose(tool, &name);
+                self.dialogs.close();
+            }
+            None => self.dialogs.close(),
         }
     }
 
+    /// `tool`'s values now, or a utility's settings, written as the preset `named`; none
+    /// where there is nothing to write them from.
+    fn write_preset(
+        &mut self,
+        tool: &'static str,
+        named: (&str, Option<&str>),
+        build: &str,
+    ) -> Option<Result<(), PresetError>> {
+        let folder = self.shell.presets.folder(tool)?;
+        if let Some(utility) = self.held_utility(tool) {
+            let settings = utility.preset_settings()?;
+            let done = presets::save_settings(&folder, tool, settings, named, build);
+            utility.presets_written(&folder);
+            return Some(done.map(drop));
+        }
+        let found = self.tool(tool)?;
+        let state = self.mirror.values.tools.iter().find(|s| s.tool == tool)?;
+        Some(presets::save(&folder, found, state, named, build).map(drop))
+    }
+
     /// The alert asked for a preset's Update answered yes: the tool's values now, or a
-    /// utility's settings, written over it.
-    pub(crate) fn preset_confirmed(&mut self) {
+    /// utility's settings, written over it. A file that cannot be written is told in an
+    /// alert.
+    pub(crate) fn preset_confirmed(&mut self, ctx: &egui::Context) {
         let Some(presets::Confirming::Preset { tool, name }) = self.preset_asked.take() else {
             return;
         };
@@ -192,6 +205,12 @@ impl App {
         };
         if let Err(error) = done {
             tracing::warn!(target: "settings", "{tool}'s preset {name}: {error}");
+            let request = alerts::preset_failed_request(ctx, &name, &error.to_string());
+            let purpose = alerts::Purpose::PresetFailed;
+            let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
+            if asked != dialog_host::Ask::Shown {
+                tracing::warn!(target: "settings", "{tool}'s preset {name} not told: {asked:?}");
+            }
         }
     }
 

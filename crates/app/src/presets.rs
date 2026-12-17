@@ -35,6 +35,9 @@
 //! - **Save as Preset…** asks for a name in a dialog of the host's ([`NameDialog`]), a
 //!   sheet on the Mac; **Update** asks first with the system's alert (`alerts.rs`), and
 //!   rests where the platform shows none.
+//! - **A file that cannot be written** is said where the person acted: Save's dialog stays
+//!   open with the write's reason under its name ([`Handed::PresetNotSaved`]), and Update's
+//!   alert says why ([`Purpose::PresetFailed`](crate::alerts::Purpose::PresetFailed)).
 //! - **A utility's presets,** Export's, are the same pull-down ([`pull_down`]), dialogs
 //!   and alerts over the settings its page stores ([`Settings`]): its built-in presets
 //!   ([`builtins`]), then the person's ([`read_settings`]), each applied through the
@@ -58,7 +61,7 @@ use apertrust_ui::popup::{Entry as MenuEntry, Item as MenuItem};
 use apertrust_ui::{Theme, Translator, theme, tr, translator};
 use eframe::egui::{self, Label, RichText, os::OperatingSystem};
 
-use crate::dialog_host::{Asks, Dialog, Form, Keys, Look, Output, platform};
+use crate::dialog_host::{Asks, Dialog, Form, Handed, Keys, Look, Output, platform};
 
 /// The message id of a preset's history note, its name as `name`.
 pub const NOTE: &str = "history-preset";
@@ -650,6 +653,9 @@ pub struct NameDialog {
     description: String,
     /// Whether the name has had the focus, given as the dialog first draws.
     focused: bool,
+    /// Why the file could not be written, the write's own words, once the app tried: said
+    /// under the name, the dialog open.
+    failed: Option<String>,
 }
 
 impl NameDialog {
@@ -662,6 +668,7 @@ impl NameDialog {
             name,
             description: String::new(),
             focused: false,
+            failed: None,
         }
     }
 
@@ -769,6 +776,17 @@ pub trait SheetContent: std::fmt::Debug {
     fn button(&self, words: &Translator) -> (String, bool);
     /// What its button asks of the app.
     fn output(&self) -> Output;
+    /// Whether its button closes it: where the app may refuse what it asked, it closes the
+    /// dialog itself once that is done.
+    fn closes(&self) -> bool {
+        true
+    }
+    /// Takes what the app hands the dialog open. Says whether it took it, so its window is
+    /// drawn again.
+    fn hand(&mut self, handed: &Handed) -> bool {
+        let _ = handed;
+        false
+    }
 }
 
 /// A name dialog (decision 41): a sheet on the Mac, a modal window elsewhere, [`WIDTH`]
@@ -806,6 +824,10 @@ impl<C: SheetContent + 'static> Dialog for Sheet<C> {
         Form::Sheet
     }
 
+    fn hand(&mut self, handed: Handed) -> bool {
+        self.0.hand(&handed)
+    }
+
     fn look(&self, t: &Theme) -> Look {
         Look::spaced(t)
     }
@@ -841,7 +863,7 @@ impl<C: SheetContent + 'static> Dialog for Sheet<C> {
             } else {
                 Vec::new()
             },
-            close: confirmed || pressed == Some(1),
+            close: confirmed && content.closes() || pressed == Some(1),
             // Escape cancels from the field too, which takes nothing of it.
             gives_escape: true,
             ..Asks::default()
@@ -865,6 +887,15 @@ impl SheetContent for NameDialog {
         let taken = &self.taken;
         let refused = |name: &str| refusal(name, taken, messages, &args, words);
         let enter = name_rows(ui, &mut self.name, &mut self.focused, refused);
+        if let Some(error) = &self.failed {
+            let t = theme(ui.ctx());
+            let mut args = Args::new();
+            args.set("error", error.as_str());
+            let why = RichText::new(words.text_with("presets-save-failed", Some(&args)))
+                .size(t.text.small)
+                .color(t.colors.error);
+            ui.add(Label::new(why).selectable(false));
+        }
         description_rows(ui, &mut self.description);
         enter
     }
@@ -876,6 +907,19 @@ impl SheetContent for NameDialog {
 
     fn output(&self) -> Output {
         Output::Preset(self.asked())
+    }
+
+    /// Save is the app's to close once the file is written.
+    fn closes(&self) -> bool {
+        false
+    }
+
+    fn hand(&mut self, handed: &Handed) -> bool {
+        let Handed::PresetNotSaved(error) = handed else {
+            return false;
+        };
+        self.failed = Some(error.clone());
+        true
     }
 }
 

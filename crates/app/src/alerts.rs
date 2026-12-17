@@ -35,7 +35,7 @@
 //!   with flags for one run is refused (decision 89), and the instance's window, brought
 //!   forward, says to quit it first.
 //! - **Update a tool's preset** ([`Purpose::UpdatePreset`]): darktable's "update preset?"
-//!   (decision 106; `presets.rs`).
+//!   (decision 106; `presets.rs`), and **why it was not written** ([`Purpose::PresetFailed`]).
 //! - **Delete a style** ([`Purpose::DeleteStyle`]): the Styles tool's Delete Style… asks
 //!   first (decision 106).
 //! - **Clear Metadata Fields** ([`Purpose::ClearMetadata`]): the Metadata tool's ⋯ asks
@@ -81,6 +81,8 @@ pub enum Purpose {
     Running,
     /// A tool's preset is to be updated with its values now: yes writes it.
     UpdatePreset,
+    /// A tool's preset could not be written: the alert only says why.
+    PresetFailed,
     /// A style is to be deleted: yes removes its file.
     DeleteStyle,
     /// The Metadata tool's fields are to be cleared: yes clears them.
@@ -320,6 +322,18 @@ pub fn update_preset_request(ctx: &egui::Context, name: &str) -> Request {
         .button(tr(ctx, "alert-cancel"), Role::Cancel)
 }
 
+/// "Can't update the preset "…"", saying why its file could not be written, `error`, with
+/// one button, which Return and Escape both press.
+pub fn preset_failed_request(ctx: &egui::Context, name: &str, error: &str) -> Request {
+    let words = translator(ctx);
+    let mut args = Args::new();
+    args.set("name", name);
+    let title = words.text_with("alert-preset-failed-title", Some(&args));
+    args.set("error", error);
+    let message = words.text_with("alert-preset-failed-message", Some(&args));
+    Request::new(title, message).button(tr(ctx, "alert-preset-failed-button"), Role::Cancel)
+}
+
 /// "Delete the style "…"?", as the Styles tool's Delete Style… asks it of the style
 /// `name`: Delete, destructive, and Cancel, the default.
 pub fn delete_request(ctx: &egui::Context, name: &str) -> Request {
@@ -543,7 +557,9 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
         | Purpose::ClearMetadata
         | Purpose::Help
         | Purpose::Samples => Then::Nothing,
-        Purpose::Refused | Purpose::Running | Purpose::SamplesFailed => Then::Told,
+        Purpose::Refused | Purpose::Running | Purpose::PresetFailed | Purpose::SamplesFailed => {
+            Then::Told
+        }
     }
 }
 
