@@ -31,6 +31,9 @@
 //!   Each reads the tab's channel at the input of its instance, at its place whether or not
 //!   it runs: luminance on Luma, the channel on Red, Green and Blue (decisions 79, 105
 //!   and 150).
+//! - **The histogram behind the graph,** `rgblevels`' [`HISTOGRAM`] readout, one reading at
+//!   the tool's input, whatever the tab shown (decision 140): red, green, blue and
+//!   luminance, each tab drawing the channel its levels act on ([`histogram`]).
 //!
 //! It is switched (decision 32), as darktable leaves rgb levels off on a new photo. On,
 //! each instance runs only while one of its values is off its default, Luma's too, so on
@@ -47,7 +50,9 @@ use crate::definition::{
 };
 use crate::mapping::{self, Map, Mapping};
 use crate::pick::{PickKeys, Picked, Reading, Shown};
-use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
+use crate::{
+    Base, ControlValue, Controls, OperationReadout, Owned, ProcessingTool, Setting, ToolValues,
+};
 
 pub struct Levels;
 
@@ -84,6 +89,10 @@ pub const WHOLE_PHOTO: &str = "whole_photo";
 
 /// The words of the line Fit to photo's pickers sit on.
 const FIT_TO_PHOTO: &str = "fit_to_photo";
+
+/// `rgblevels`' readout of its input, by its id: red, green, blue and luminance (decision
+/// 19), read at the tool's input (decision 140).
+pub const HISTOGRAM: &str = "input_histogram";
 
 /// Luma's norm, kept with no row (decision 126).
 pub const PRESERVE: &str = "preserve_colours";
@@ -142,6 +151,12 @@ fn tab_of(channel: Option<&str>) -> &'static TabLevels {
         .into_iter()
         .find(|found| Some(found.tab) == channel)
         .unwrap_or(&LUMA_TAB)
+}
+
+/// The histogram of [`HISTOGRAM`] the tab `tab` draws behind its graph, by channel, red 0,
+/// green 1, blue 2 and luminance 3: the channel its levels act on, as its pickers read.
+pub fn histogram(tab: &str) -> usize {
+    reads(tab_of(Some(tab)))
 }
 
 /// The channel of a reading a tab's levels act on: the fourth, luminance
@@ -397,7 +412,10 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     ],
     follows_actions: &[],
     show_as: &[],
-    readouts: &[],
+    readouts: &[OperationReadout {
+        id: HISTOGRAM,
+        operation: RGB_LEVELS,
+    }],
 };
 
 /// `rgblevels`' parameters, as its schema names them.
