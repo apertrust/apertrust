@@ -49,7 +49,7 @@ Algorithmically it is a generalised log-logistic curve, `white · (F / (P + F))^
 - **Per channel** (darktable's default): in a space whose primaries are inset towards white and rotated, with the middle channel's hue partly restored.
 - **RGB ratio:** to the channels' mean, scaling the pixel, with a hyperbolic chroma compression into the display's range.
 
-In the first pass it is the Sigmoid method of Dynamic range, the one tool over the tone mappers in the Default workspace's Adjust tab, one tone mapper per edit (decisions 2 and 142; `docs/tools/README.md`, Tone mappers).
+In the first pass it is the Sigmoid method of Dynamic range, the one tool over the tone mappers in the Complete workspace's Adjust tab, one tone mapper per edit (decisions 2 and 142; `docs/tools/README.md`, Tone mappers).
 
 ## Pipeline
 

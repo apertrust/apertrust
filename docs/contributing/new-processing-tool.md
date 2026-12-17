@@ -404,7 +404,7 @@ cargo test -p apertrust-tools --test vignetting   # the invariant rows
 
 ### 5.4 Where it appears
 
-The Default workspace's tabs and their order are data, in `data/workspaces/default.toml`. Add the tool's id to its tab's list under `[order]`, at the place [tools/README.md](../tools/README.md#the-tools-by-tab) gives it:
+The Complete workspace's tabs and their order are data, in `data/workspaces/complete.toml`. Add the tool's id to its tab's list under `[order]`, at the place [tools/README.md](../tools/README.md#the-tools-by-tab) gives it:
 
 ```toml
 effects = ["vignetting", "grain", "soften"]
@@ -623,7 +623,7 @@ The long form, with darktable's source map, the spec template and the common pit
 - [ ] `crates/tools/src/processing/<name>.rs`: definition, `owns`, `bind`; `pub mod <name>;` in `processing.rs` and its entry in `TOOLS`.
 - [ ] Its page from darktable's: tabs, groups, rows, sliders checked with `testing::slider_differences`.
 - [ ] Invariants table on `docs/tools/<name>.md`, each row a test in `crates/tools/tests/<name>.rs`.
-- [ ] Its id in `data/workspaces/default.toml`.
+- [ ] Its id in `data/workspaces/complete.toml`.
 - [ ] Messages in `en-GB`, `uk` and `pl` (`en-US` where spelled differently).
 - [ ] Rendered with `apertrust-cli export --set` and seen in the app.
 - [ ] fmt, clippy, tests, licence headers, UI strings, `build-kernels.sh --check`; `cargo deny check` for a new dependency.

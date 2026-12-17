@@ -25,11 +25,11 @@ Every tool in the Tools panel has one header, one page and one ⋯, and is one o
 
 Every ported operation keeps darktable's place, darktable's v5.0 order throughout (decision 22; `src/common/iop_order.c`; [engine.md](../engine.md), Order): the tone equalizer at camera RGB 24.0, rgb curve and rgb levels at 42 and 43, before the tone mapper. Curves runs rgb curve as up to three instances at its place, in a fixed order (decision 140). An operation of Apertrust's own takes a number between darktable's around its place: `tones` at working 44.5, after RGB levels and before the tone mappers (decision 131).
 
-The Default workspace's tabs are Photos, Adjust, Detail, Geometry, Effects, Raw and History (decision 38): the tools grouped by editing stage, so that a normal edit stays in one tab, between Apertrust's own Photos and History, with no quick access panel or active-modules tab. Each tab lists its tools top to bottom in editing order, the order a person reaches for them; Raw, the raw stage's tools and the colour profiles, lists them in processing order. The lists are display order only: the processing order stays the pipeline's whatever a tab lists. These lists are the Default workspace's defaults: `data/workspaces/default.toml` holds them for the built tools, and a test holds them to decision 38's lists and each tool the Default workspace places in a tab to exactly one of them, a tool hidden by default in Edit, as the Colour picker will be, excepted. A tab with no tool built yet, Detail for now, is drawn disabled, saying it is to come. Each workspace's tabs, each tab's tools and the tools it hides are kept in the workspace's own file; a person is to reorder, pin, move, hide and float sections on screen, never the processing order, through a tool's ⋯ (Pin Tool, Move Tool to Tab ▸, Remove Tool, and Show Tool in Tab ▸ for a hidden tool), a drag of its header, keys and screen readers' actions, and a tool in no tab of a workspace is hidden, still reached from the Hidden tab and by Find Tool…, which matches a tool's name and darktable's (decisions 83 and 96; built: Phase 2's steps 1 to 4 and 6; planned: steps 5 and 7, floating in Phase 3). A new tool goes into its default tab where the workspace has one, else it is hidden. How the bar looks and behaves is [gui.md](../gui.md)'s (The Tools panel).
+The Complete workspace's tabs are Photos, Adjust, Detail, Geometry, Effects, Raw and History (decision 38): the tools grouped by editing stage, so that a normal edit stays in one tab, between Apertrust's own Photos and History, with no quick access panel or active-modules tab. Each tab lists its tools top to bottom in editing order, the order a person reaches for them; Raw, the raw stage's tools and the colour profiles, lists them in processing order. The lists are display order only: the processing order stays the pipeline's whatever a tab lists. These lists are the Complete workspace's defaults: `data/workspaces/complete.toml` holds them for the built tools, and a test holds them to decision 38's lists and each tool the Complete workspace places in a tab to exactly one of them, a tool hidden by default in Edit, as the Colour picker will be, excepted. A tab with no tool built yet, Detail for now, is drawn disabled, saying it is to come. Each workspace's tabs, each tab's tools and the tools it hides are kept in the workspace's own file; a person is to reorder, pin, move, hide and float sections on screen, never the processing order, through a tool's ⋯ (Pin Tool, Move Tool to Tab ▸, Remove Tool, and Show Tool in Tab ▸ for a hidden tool), a drag of its header, keys and screen readers' actions, and a tool in no tab of a workspace is hidden, still reached from the Hidden tab and by Find Tool…, which matches a tool's name and darktable's (decisions 83 and 96; built: Phase 2's steps 1 to 4 and 6; planned: steps 5 and 7, floating in Phase 3). A new tool goes into its default tab where the workspace has one, else it is hidden. How the bar looks and behaves is [gui.md](../gui.md)'s (The Tools panel).
 
 No built-in workspace keeps darktable's scene-referred groups; a person who wants them writes them as a workspace of their own (decisions 38 and 96). Essentials, a built-in workspace of a few tools, is [below](#the-essentials-workspace).
 
-The tables below are in the Default workspace's order:
+The tables below are in the Complete workspace's order:
 
 - **Built** means the tool is in `apertrust-tools`'s `TOOLS` and in the app; the details are on its page.
 - **Switched** means a tool darktable leaves off on a new photo, or a tool over an operation of Apertrust's own ([rule 4](#the-rules)); every other tool is on by default or always on, as rule 4 lists them.
@@ -37,7 +37,7 @@ The tables below are in the Default workspace's order:
 
 ### Adjust
 
-Light and colour together, since a scene-referred edit interleaves them. Dynamic range holds the tone mappers as its methods, Sigmoid and AgX now, Filmic and Spektrafilm as they are ported, its Method row choosing the edit's ([Tone mappers](#tone-mappers)). darktable's color harmonizer is not in the first pass. The Default workspace opens on this tab.
+Light and colour together, since a scene-referred edit interleaves them. Dynamic range holds the tone mappers as its methods, Sigmoid and AgX now, Filmic and Spektrafilm as they are ported, its Method row choosing the edit's ([Tone mappers](#tone-mappers)). darktable's color harmonizer is not in the first pass. The Complete workspace opens on this tab.
 
 | Tool | darktable module | Operation, slot | Layers | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -121,7 +121,7 @@ The raw stage's tools and the colour profiles, set up rather than edited and rar
 
 ### The Essentials workspace
 
-A built-in workspace beside Default (decision 96), `data/workspaces/essentials.toml`, id `essentials`, chosen from View › Workspace, with the tools most edits need. It opens on Adjust.
+A built-in workspace beside Complete (decision 96), `data/workspaces/essentials.toml`, id `essentials`, chosen from View › Workspace, with the tools most edits need. It opens on Adjust.
 
 | Tab | Tools, top to bottom |
 | --- | --- |

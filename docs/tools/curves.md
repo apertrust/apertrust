@@ -8,7 +8,7 @@ It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve
 
 **Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, an options group, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers, Point and Area, under the curve, each reading the tab shown and marking its reading on the curve, and the Input and Output readout, the histograms behind the curve, and darktable's presets, built in ([Presets](#presets)). Planned: the import of darktable's edits (decision 51).
 
-- Its tab is the Default workspace's Adjust, after Haze removal and before RGB levels (decision 38).
+- Its tab is the Complete workspace's Adjust, after Haze removal and before RGB levels (decision 38).
 - A tolerance marked proposed is open.
 - Measures and test images are in [README.md](README.md).
 

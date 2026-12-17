@@ -81,7 +81,7 @@ The main way to split, an item of the tab bar's menu, on a right-click on a tab,
 
 - **F6** visits the regions in the order Toolbar, viewer bar, Viewer, Tools, Second Tools panel, Floating panels, Browser, whichever side each is on, so a person's keys never change with the layout. While the second panel is off or merged, F6 skips it.
 - **Every part is reachable without a drag:** the toggle from View › Panels and the tab bar's menu, Move to Other Panel from a tab's menu by Shift+F10 and from ⋮, the edge by Tab and its keys.
-- **The tab keys,** `panel-tab-1` to `panel-tab-12` (Ctrl+1 to Ctrl+5 the first five), and View › Tools Panel Tab follow the workspace's order of tabs, whichever panel holds the tab, so Ctrl+1 stays Photos in the Default workspace however the panels are arranged, merged or split. A key chooses the tab in its panel and leaves the other panel as it is.
+- **The tab keys,** `panel-tab-1` to `panel-tab-12` (Ctrl+1 to Ctrl+5 the first five), and View › Tools Panel Tab follow the workspace's order of tabs, whichever panel holds the tab, so Ctrl+1 stays Photos in the Complete workspace however the panels are arranged, merged or split. A key chooses the tab in its panel and leaves the other panel as it is.
 - **Actions on "the tab shown,"** Reset Tab, Processing Order, Add Tool ▸ from ⋮ and `tab-processing-order`, act on the tab shown in the panel whose menu ran them, or for a key, in the panel holding the focus, else in the Tools panel.
 - **Find Tool…** opens in the tab bar of the panel whose menu asked for it; its key, in the panel holding the focus, else in the Tools panel. Its results say each tool's tab, as now.
 - **Revealing a tool,** by View › Collections (L), Export… (Ctrl+E), Add Tool ▸ or History's Shift-click, chooses the first tab holding it in the workspace's order, in whichever panel holds that tab, and leaves the other panel's tab as it is.
@@ -100,7 +100,7 @@ A section several tabs hold, as Scopes in the editing tabs, may be in the tab sh
 
   - `on`, false or absent, is off; `tabs` names the tabs it holds while on, or held last while off, each among the workspace's `[[tabs]]`; absent, the first time's Photos and History. An id the workspace does not show is skipped and kept, as any unknown id in the file is.
   - Written as every layout change is: whole, a second after the layout stands still, never for a file a newer build wrote (96).
-- **Default and Essentials ship with it off:** their bundled files write no `second_panel`. Workspace ▸'s Restore Defaults, deleting a built-in's file, turns it off.
+- **Complete and Essentials ship with it off:** their bundled files write no `second_panel`. Workspace ▸'s Restore Defaults, deleting a built-in's file, turns it off.
 - **`state.toml`** keeps the tab last shown in the second panel of each workspace, `[second_tab]` keyed by workspace id, beside `[tab]`.
 - **A switch of workspace** shows that workspace's panels as it keeps them, the Tools panel's side from its layout (96); the widths are app-wide.
 
@@ -134,7 +134,7 @@ After decision 96's tab bar's menu (its step 5), in Phase 3 beside the floating 
 - **A drag as the main way:** out of reach of the keyboard and of a person who has not found it; a menu item first, the drag later as a second way.
 - **The toggle at the View menu's top level:** View's top level shows and sets what the Viewer and the Browser show; View › Panels already holds the window's panels' items, Tools among them, and stays as it is.
 - **Free docking,** any section docked anywhere, at either side or edge of the window: a layout model of its own to learn, keep and restore, where a section already moves to any tab and floats over the photo (83), and the tabs are what a person arranges.
-- **The tab keys following the order shown,** the Tools panel's tabs then the second panel's: with the Photos and History tabs in the second panel, Photos, first in the Default workspace, would move from Ctrl+1 to sixth, past the five keys, so Ctrl+1 would change meaning as the panel is turned on.
+- **The tab keys following the order shown,** the Tools panel's tabs then the second panel's: with the Photos and History tabs in the second panel, Photos, first in the Complete workspace, would move from Ctrl+1 to sixth, past the five keys, so Ctrl+1 would change meaning as the panel is turned on.
 - **The panels trading sides** when the Tools panel's last tab is moved, so it shows where it was sent: a move that rearranges the whole window, where a disabled item with its tip says plainly why.
 - **A fixed, larger width for the split,** as 1280 points: a second rule beside the half-window one the Tools panel already follows.
 - **Move to Other Panel bringing back the remembered tabs too** when the panel is off: more than the person asked for; Second Tools Panel brings them back.
@@ -143,7 +143,7 @@ After decision 96's tab bar's menu (its step 5), in Phase 3 beside the floating 
 ## Consequences
 
 - **`crates/app`:** the layout model's second panel (`workspaces.rs`: `second_panel` read and written, each tab in one panel, the first time's tabs); the shell drawing a second panel with its own tab bar, ⋮, `PanelEdge` and region; the actions `second-tools-panel` and `tab-move-to-other-panel`, in View › Panels and the tab bar's menu; F6's order; the fold; their messages in British and American English, Ukrainian and Polish.
-- **`data/settings.schema.toml`:** `tools_panel.second_width`. **`state.toml`:** `[second_tab]`. **`data/workspaces/`:** no change; Default and Essentials ship with it off.
+- **`data/settings.schema.toml`:** `tools_panel.second_width`. **`state.toml`:** `[second_tab]`. **`data/workspaces/`:** no change; Complete and Essentials ship with it off.
 - **Decision 96**'s workspace gains `second_panel`; **decision 95** names the second Tools panel; **decision 83**'s floating panels lie over neither Tools panel, F6 visiting them after both.
 - **Docs:** [gui.md](../gui.md#the-second-tools-panel) describes it, with the shell's names and regions, View › Panels, the tab bar's menu, workspaces, the positions, F6, narrow windows and Touch mode; [settings.md](../settings.md) the width and `[second_tab]`; the roadmap's Phase 3 its steps.
 - **The UI wireframe** gains boards for it, and the agent kit's `ui-conventions` skill the second Tools panel, once this lands.
