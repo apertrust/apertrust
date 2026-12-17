@@ -17,7 +17,8 @@
 //! The reorder helper on a list of five rows with a gap between them: the place a drag lands
 //! is counted in the row pitch, not the row's height, and where the pointer let go, not where
 //! it moved to in the same frame; only the primary button drags; Esc
-//! cancels a drag and is taken, so a dialog it would close does not see it.
+//! cancels a drag and is taken, so a dialog it would close does not see it, and so does the
+//! window losing the focus, until a new press.
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Sense, pos2, vec2};
 use egui_kittest::Harness;
@@ -167,5 +168,29 @@ fn a_drop_lands_where_the_pointer_let_go() {
     });
     events.push(Event::PointerMoved(from + vec2(0.0, 3.0 * PITCH)));
     harness.run();
+    assert_eq!(harness.state().moved, Some(3));
+}
+
+/// The window losing the focus in the middle of a drag cancels it, though it has the focus
+/// again when the button is let go; a press after it drags as before.
+#[test]
+fn losing_the_focus_cancels_a_drag_until_the_next_press() {
+    let mut harness = list();
+    let from = grip(&harness, 1);
+    let to = from + vec2(0.0, 2.0 * PITCH);
+    harness.hover_at(from);
+    harness.run();
+    press(&mut harness, from, PointerButton::Primary, true);
+    harness.event(Event::PointerMoved(to));
+    harness.run();
+    harness.input_mut().focused = false;
+    harness.event(Event::WindowFocused(false));
+    harness.run();
+    harness.input_mut().focused = true;
+    harness.event(Event::WindowFocused(true));
+    harness.run();
+    press(&mut harness, to, PointerButton::Primary, false);
+    assert_eq!(harness.state().moved, None);
+    drag(&mut harness, from, to, PointerButton::Primary);
     assert_eq!(harness.state().moved, Some(3));
 }

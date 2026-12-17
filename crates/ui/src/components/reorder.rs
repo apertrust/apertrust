@@ -17,10 +17,11 @@
 //! Reordering the rows of a vertical list by a grip, with the rules of the Toolbar's customise
 //! mode (`toolbar/edit.rs`, decision 92): a press lifts its row once it has moved [`LIFT`]
 //! points, never by egui's held-press timer, and only the primary button's; Esc, taken so a
-//! dialog does not close with it, or the window losing the focus, cancels the drag; Alt+↑ and Alt+↓ on the focused row move it one
-//! place, the keys the Toolbar's Alt+← and Alt+→ are. The row goes where the pointer lets go
-//! of it, once taken out and put back, though the pointer moved on in the same frame, and a
-//! line shows the place while it is dragged, where the pointer is.
+//! dialog does not close with it, or the window losing the focus, cancels the drag, which stays
+//! cancelled until a new press; Alt+↑ and Alt+↓ on the focused row move it one place, the
+//! keys the Toolbar's Alt+← and Alt+→ are. The row goes where the pointer lets go of it, once
+//! taken out and put back, though the pointer moved on in the same frame, and a line shows
+//! the place while it is dragged, where the pointer is.
 
 use egui::{Key, Modifiers, PointerButton, Rect, Response, Sense, Stroke, Ui};
 
@@ -59,6 +60,11 @@ pub fn reorder(
     );
     let primary = PointerButton::Primary;
     let (grabbed, active) = (row.id.with("grabbed"), row.id.with("active"));
+    // The window losing the focus cancels the drag, which stays cancelled until a new press
+    // starts another.
+    if !ui.input(|i| i.focused) {
+        ui.data_mut(|d| d.insert_temp(active, false));
+    }
     let pointer = ui.input(|i| i.pointer.interact_pos());
     if handle.drag_started() {
         // Only a drag by the primary button reorders: a secondary one is no one's here.
@@ -105,9 +111,7 @@ pub fn reorder(
     if !handle.drag_stopped_by(primary) {
         return None;
     }
-    // A release as the window loses the focus cancels it too.
-    let focused = ui.input(|i| i.focused);
-    (lifted && focused && to != at).then_some(to)
+    (lifted && to != at).then_some(to)
 }
 
 #[cfg(test)]
