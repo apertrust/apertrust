@@ -228,6 +228,44 @@ pub enum Widget {
 }
 
 impl Widget {
+    /// Its id, snake_case, as a tool's main controls name it
+    /// ([`super::ToolDefinition::main_controls`], decision 152): every row of the tool
+    /// drawing it, as Curves' curve on each of its five tabs.
+    pub const fn id(self) -> &'static str {
+        match self {
+            Widget::Curve => "curve",
+            Widget::ColourWheels => "colour_wheels",
+            Widget::Equalizer => "equalizer",
+            Widget::ZonesHistogram => "zones_histogram",
+            Widget::TonalRanges => "tonal_ranges",
+            Widget::AgxCurve => "agx_curve",
+            Widget::SigmoidCurve => "sigmoid_curve",
+            Widget::HueCurve => "hue_curve",
+            Widget::Levels => "levels",
+            Widget::Swatches => "swatches",
+            Widget::History => "history",
+            Widget::Scopes => "scopes",
+            Widget::CollectionsTopLine => "collections_top_line",
+            Widget::CollectionsGroups => "collections_groups",
+            Widget::Styles => "styles",
+            Widget::ExportStorage => "export_storage",
+            Widget::ExportPath => "export_path",
+            Widget::ExportSize => "export_size",
+            Widget::ExportLater => "export_later",
+            Widget::ExportEnd => "export_end",
+            Widget::MetadataRating => "metadata_rating",
+            Widget::MetadataLabels => "metadata_labels",
+            Widget::MetadataMap => "metadata_map",
+            Widget::Info => "info",
+            Widget::ImportPlaces => "import_places",
+            Widget::ImportFolders => "import_folders",
+            Widget::ImportName => "import_name",
+            Widget::ImportFolder => "import_folder",
+            Widget::ImportSubfolder => "import_subfolder",
+            Widget::ImportFileName => "import_file_name",
+        }
+    }
+
     /// Whether it is a utility's own widget, drawn by its `UtilityTool::body`, which only a
     /// utility's page shows; the others are a processing tool's, drawn over its controls
     /// (decision 93).

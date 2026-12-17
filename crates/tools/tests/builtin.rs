@@ -997,6 +997,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
         }],
         before: &[],
         after: &[],
+        main_controls: &[],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

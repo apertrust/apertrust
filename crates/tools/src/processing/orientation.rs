@@ -128,6 +128,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         after: &[],
         // Its four buttons as Orientation ▸ in the photo's menu, after Background ▸
         // (decision 91).
+        main_controls: &[],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

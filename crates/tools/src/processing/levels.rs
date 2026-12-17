@@ -305,6 +305,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         ],
         before: &[],
         after: &[LEVEL_PICKERS, FIT],
+        main_controls: &[],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

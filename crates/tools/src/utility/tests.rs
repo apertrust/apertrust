@@ -34,6 +34,7 @@ fn with(rows: &'static [Row]) -> UtilityDefinition {
             tabs: Box::leak(Box::new([Tab { id: None, rows }])),
             before: &[],
             after: &[],
+            main_controls: &[],
             reset: Reset::None,
             presets: false,
             open_at_first: false,

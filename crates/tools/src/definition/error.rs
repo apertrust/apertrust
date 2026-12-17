@@ -392,4 +392,16 @@ pub enum DefinitionError {
     EndNotBuilt(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the compute {0} is drawn with an icon of each of two states, an action's face alone")]
     EitherCompute(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// A main control (decision 152) that no row of the tool's page shows: no control,
+    /// preset row or coordinate of a row, no group or line's label, and no widget.
+    #[error("the main control {0} is no control, group or widget of the tool's page")]
+    MainControlUnknown(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// A main control that is an options group, or shows only inside one, which never
+    /// shows first (decision 152, rule 8).
+    #[error("the main control {0} is an options group or only inside one, never shown first")]
+    MainControlOptions(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// Main controls that leave out the tool's Method row, which is always one (decision
+    /// 152, rule 7).
+    #[error("the main controls leave out the Method row, which is always one")]
+    MainControlsMethod,
 }

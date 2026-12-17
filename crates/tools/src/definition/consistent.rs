@@ -101,7 +101,8 @@ impl ProcessingDefinition {
     /// picker, on the Viewer alone, with no gestures and no amounts ([`ToolCursor`]).
     /// An Adjust photo mode that reads takes a click alone, its place, and no secondary
     /// press ([`AdjustDef::reads`]); one that takes the scroll reads
-    /// ([`AdjustDef::scroll`]).
+    /// ([`AdjustDef::scroll`]). Its main controls name rows of its page, no options group,
+    /// and its Method row where it has one ([`ToolDefinition::main_controls`]).
     #[expect(
         clippy::too_many_lines,
         reason = "one check per rule of a definition, each a few lines, its helpers beside it"
@@ -943,7 +944,8 @@ impl ProcessingDefinition {
             .collect();
         check_toolbar(self.tool.toolbar, Some(MOST_ON_TOOLBAR), &buttons)?;
         check_shortcuts(self.tool.shortcuts, &runnable)?;
-        self.check_cursors()
+        self.check_cursors()?;
+        self.check_main_controls()
     }
 
     /// Whether the tab `tab` can be shown as sliders and as a view of the tool's own
