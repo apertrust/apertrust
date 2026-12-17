@@ -207,6 +207,11 @@ pub struct Colors {
     /// A field row's well under the pointer (decision 110): a step from `sunken`.
     #[serde(with = "hex")]
     pub sunken_hover: Color32,
+    /// The hairline inside a text input under the pointer: neutral, never the accent, so it
+    /// is never taken for focus; 3:1 against `sunken` and `sunken_hover`, which a field row's
+    /// well takes under the pointer with it.
+    #[serde(with = "hex")]
+    pub input_hover_border: Color32,
     /// Around the photo in Edit and Compare. Neutral grey only, so it never tints how a
     /// colour is judged.
     #[serde(with = "hex")]
@@ -799,7 +804,7 @@ pub enum Issue {
         token: &'static str,
         against: &'static str,
     },
-    /// The photo's surround has a tint, or is transparent.
+    /// A neutral token, the photo's surround or a hover border, has a tint or is transparent.
     NotNeutral { token: &'static str },
     /// A size smaller than the parts it holds, which would then spill out of it.
     TooSmall {
@@ -1161,6 +1166,21 @@ impl Theme {
                 c.sunken,
                 CONTROL,
             ),
+            // A text input's border under the pointer, on its well at rest and lit.
+            (
+                "input_hover_border",
+                c.input_hover_border,
+                "sunken",
+                c.sunken,
+                CONTROL,
+            ),
+            (
+                "input_hover_border",
+                c.input_hover_border,
+                "sunken_hover",
+                c.sunken_hover,
+                CONTROL,
+            ),
             // A tool's rocker while the tool is off, its paddle's outer end, flush with its
             // track's, and high contrast's outline on the header (decision 115).
             ("rocker", c.rocker, "panel", c.panel, CONTROL),
@@ -1360,11 +1380,14 @@ impl Theme {
                 }
             }
         }
-        let [r, g, b, a] = c.photo_surround.to_srgba_unmultiplied();
-        if r != g || g != b || a != 255 {
-            issues.push(Issue::NotNeutral {
-                token: "photo_surround",
-            });
+        for (token, colour) in [
+            ("photo_surround", c.photo_surround),
+            ("input_hover_border", c.input_hover_border),
+        ] {
+            let [r, g, b, a] = colour.to_srgba_unmultiplied();
+            if r != g || g != b || a != 255 {
+                issues.push(Issue::NotNeutral { token });
+            }
         }
         // The slider row is built upwards from its bottom: its padding under the track, the
         // track's strip, then the top line, a field high and at least a target. What is left
@@ -1394,6 +1417,7 @@ impl Theme {
             ("scrim", c.scrim),
             ("sunken", c.sunken),
             ("sunken_hover", c.sunken_hover),
+            ("input_hover_border", c.input_hover_border),
             ("photo_surround", c.photo_surround),
             ("surround_text", c.surround_text),
             ("surround_text_on_light", c.surround_text_on_light),

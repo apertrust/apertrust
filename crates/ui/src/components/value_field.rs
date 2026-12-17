@@ -33,7 +33,8 @@
 //! included, as the wireframe draws it. It is `sizes.value_column` wide, or as wide as its
 //! number with 5 points at each end needs (`width`), so a number is never cut (decision
 //! 42). Nothing in it turns the accent: the text stays in the text colour, the selection is
-//! `field_selection` and the cursor the text colour.
+//! `field_selection` and the cursor the text colour. Under the pointer it shows the hover
+//! border every text input does ([`super::InputHover`]).
 
 use std::ops::{Range, RangeInclusive};
 
@@ -44,7 +45,7 @@ use egui::{
     TextEdit, Ui, UiBuilder, vec2,
 };
 
-use super::{FieldLook, field_inset, focus_tab, keep_keys};
+use super::{FieldLook, InputHover, field_inset, focus_tab, keep_keys};
 use crate::{Theme, Translator, theme, translator};
 
 pub struct ValueField<'a> {
@@ -257,6 +258,7 @@ impl<'a> ValueField<'a> {
         } else {
             t.shape.radius_small
         };
+        let hover = InputHover::of(ui, self.id, rect, true);
         if let Some(fill) = look.fill {
             ui.painter().rect_filled(rect, radius, fill);
         }
@@ -265,6 +267,7 @@ impl<'a> ValueField<'a> {
             ui.painter()
                 .rect_stroke(rect, radius, stroke, StrokeKind::Inside);
         }
+        hover.border(ui.painter(), rect, radius, &t);
         // The padding is the frame's: egui drops `TextEdit::margin` once the caller gives a
         // frame, and its own frame would draw a stroke while focused.
         let suffix = self.suffix_room(ui);

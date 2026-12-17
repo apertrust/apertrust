@@ -59,6 +59,7 @@ mod help_button;
 mod histogram;
 mod hue_curve;
 mod icon_button;
+mod input_hover;
 mod jobs;
 mod learn;
 mod line_row;
@@ -139,6 +140,7 @@ pub use histogram::{
 };
 pub use hue_curve::{HueCurve, HueCurveAction};
 pub use icon_button::{IconButton, ToolButton};
+pub(crate) use input_hover::InputHover;
 pub use jobs::{
     ActivityAction, FileManager, Job, JobArg, JobFailure, JobId, JobMessage, JobPhase, Jobs,
     RowMenu, failure_line, kind_icon,

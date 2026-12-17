@@ -223,7 +223,8 @@ fn the_wheel_over_the_box_scrolls_the_page_and_changes_nothing() {
             let before = top(&harness);
             let at = harness.get_by_label(target).rect().center();
             harness.hover_at(at);
-            harness.run();
+            // The hover border fades over more passes than `run` allows.
+            harness.run_steps(8);
             harness.event(Event::MouseWheel {
                 unit: egui::MouseWheelUnit::Point,
                 delta: vec2(0.0, -8.0),
@@ -565,7 +566,8 @@ fn a_press_on_a_button_while_typing_keeps_what_is_typed() {
     assert_eq!(*harness.state(), 1024.0, "nothing set while typing");
     let more = centre(&harness, "Increase Memory budget");
     harness.hover_at(more);
-    harness.run();
+    // The hover border fades over more passes than `run` allows.
+    harness.run_steps(8);
     button(&mut harness, more, true, Modifiers::NONE);
     assert_eq!(*harness.state(), 1536.0, "after the press");
     button(&mut harness, more, false, Modifiers::NONE);
@@ -666,7 +668,8 @@ fn a_refused_value_takes_a_step_of_its_pass_with_it() {
     harness.run();
     let more = centre(&harness, "Increase Memory budget");
     harness.hover_at(more);
-    harness.run();
+    // The hover border fades over more passes than `run` allows.
+    harness.run_steps(8);
     harness.input_mut().events.extend([
         pointer(more, true, Modifiers::NONE),
         pointer(more, false, Modifiers::NONE),

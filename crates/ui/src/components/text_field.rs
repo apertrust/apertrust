@@ -24,7 +24,8 @@
 //!   Export tool's error outlines the field in `error` ([`TextField::error`]); the Import
 //!   tool's draws its text in `error`, no outline round the field, which keeps its fill
 //!   ([`TextField::problem`]). Screen readers hear it as a text input named by the
-//!   control's full name.
+//!   control's full name. Under the pointer, while enabled, it shows the hover border
+//!   ([`super::InputHover`]).
 //! - **`PathField`**: a text field that offers the variables a path may hold. While the
 //!   caret stands just after `$(` and the letters of a name, a list under the field shows
 //!   the variables that name begins, each with its description. A click inserts one, with
@@ -39,7 +40,7 @@ use egui::{
     TextEdit, Ui, UiBuilder, WidgetInfo, vec2,
 };
 
-use super::{FieldLook, field_inset, focus_ring, keep_keys, truncated};
+use super::{FieldLook, InputHover, field_inset, focus_ring, keep_keys, truncated};
 use crate::{Theme, theme, translator};
 
 /// The most variables the path field's list shows at once.
@@ -164,6 +165,7 @@ impl<'a> TextField<'a> {
         } else {
             look.colour
         };
+        let hover = InputHover::of(ui, self.id, rect, self.enabled);
         if let Some(fill) = look.fill {
             ui.painter().rect_filled(rect, radius, fill);
         }
@@ -172,6 +174,7 @@ impl<'a> TextField<'a> {
             ui.painter()
                 .rect_stroke(rect, radius, stroke, StrokeKind::Inside);
         }
+        hover.border(ui.painter(), rect, radius, &t);
         let mut text = self.text.to_owned();
         let padding = Margin {
             left: (field_inset(&t) + look.lead) as i8,

@@ -25,9 +25,10 @@
 //!   A note may follow the well in `text_secondary` ("2 of 3").
 //! - **At rest** the well shows up to three lines, the rest cut with …, the whole text in
 //!   its tooltip; empty, it is one line, with no hint. **Under the pointer** it is
-//!   `sunken_hover` with the I-beam. **Editing**, it grows to six lines, then scrolls, with
-//!   no border, as a value field; given the focus by Tab, its whole text is selected and
-//!   the focus ring drawn round it.
+//!   `sunken_hover` with the I-beam and the hover border ([`super::InputHover`]).
+//!   **Editing**, it grows to six lines, then scrolls, with no border of its own, as a
+//!   value field, the hover border staying while the pointer is over it; given the focus by
+//!   Tab, its whole text is selected and the focus ring drawn round it.
 //! - **Commit and cancel:** Return, Tab, Shift+Tab, a press elsewhere, the window losing the
 //!   focus and closing commit ([`FieldOutput::committed`], the text whole, only where it
 //!   changed); Esc puts the text back as it was when editing began and commits nothing
@@ -54,7 +55,7 @@ use egui::{
     StrokeKind, TextBuffer, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
-use super::{field_inset, focus_ring, keep_keys, pull_down, truncated, under_pointer};
+use super::{InputHover, field_inset, focus_ring, keep_keys, pull_down, truncated};
 use crate::Tip as _;
 use crate::pointer::{self, Pointer};
 use crate::popup::{self, Entry, Item, Request};
@@ -309,12 +310,8 @@ impl<'a> FieldWell<'a> {
             commit = true;
         }
 
-        let hovered = self.enabled && under_pointer(ui, well, Some(self.id)) && editing.is_none();
-        let fill = if hovered {
-            t.colors.sunken_hover
-        } else {
-            t.colors.sunken
-        };
+        let hover = InputHover::of(ui, self.id, well, self.enabled);
+        let fill = hover.lifted(editing.is_some(), &t);
         let painter = ui.painter();
         painter.rect_filled(well, t.shape.radius_small, fill);
         // The high-contrast theme's edge, where every ground is black and a well has no tone.
@@ -322,6 +319,7 @@ impl<'a> FieldWell<'a> {
             let edge = Stroke::new(t.shape.hairline, t.colors.button_edge);
             painter.rect_stroke(well, t.shape.radius_small, edge, StrokeKind::Inside);
         }
+        hover.border(painter, well, t.shape.radius_small, &t);
 
         if let Some(options) = self.choice {
             let field = Rect::from_min_max(well.min, well.max - vec2(warning_side, 0.0));
