@@ -170,6 +170,7 @@ fn the_tab_shown_stays_the_one_shown_as_the_tabs_are_reordered() {
         tabs,
         shown: inner,
         dropped: Vec::new(),
+        panels: workspace.layout.panels,
     }));
     let written = Written {
         workspace: workspace.id.clone(),
@@ -205,6 +206,7 @@ fn another_workspace_is_changed_without_touching_the_one_shown() {
         tabs,
         shown: workspace.shown.clone(),
         dropped: Vec::new(),
+        panels: workspace.layout.panels,
     };
     let written = Written {
         workspace: other.to_owned(),
@@ -219,4 +221,60 @@ fn another_workspace_is_changed_without_touching_the_one_shown() {
     assert_eq!(tab_ids(&harness), before);
     let (again, _) = harness.state().shell.workspace.workspaces.open(other);
     assert_eq!(again.tabs().len(), workspace.tabs().len() + 1);
+}
+
+/// The window's Browser row, then Done: the workspace shown lays the Browser out there, its
+/// file is written once with the position, settings are not; Restore Defaults then Done
+/// deletes the file and the bundled position comes back with the tabs.
+#[test]
+fn done_sets_the_browser_s_position_and_restore_defaults_brings_it_back() {
+    use apertrust_ui::components::BrowserPosition;
+    let (mut harness, host) = app();
+    let folder = crate::testing::settings::Folder::new("customise-workspace-positions");
+    harness.state_mut().shell.workspace.files = crate::workspaces::Files::new(folder.0.clone());
+    let id = harness.state().shell.workspace.shown.id.clone();
+    let file = folder.0.join(format!("{id}.toml"));
+    assert_eq!(
+        harness.state().shell.browser.position,
+        BrowserPosition::Left
+    );
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window
+        .get_by_role_and_label(Role::RadioButton, "Bottom")
+        .click();
+    window.run();
+    window.get_by_role_and_label(Role::Button, "Done").click();
+    window.run();
+    host.gone(None);
+    harness.step();
+    let state = harness.state();
+    assert_eq!(state.shell.browser.position, BrowserPosition::Bottom);
+    let waiting = state.shell.workspace.files.pending(&id);
+    assert!(matches!(waiting, [Move::Arrange(_)]), "{waiting:?}");
+    let files = &mut harness.state_mut().shell.workspace.files;
+    files.write_now();
+    files.wait();
+    let written = std::fs::read_to_string(&file).expect("written");
+    assert!(written.contains("browser = \"bottom\""), "{written}");
+    // Restore Defaults, then Done: the file goes and the bundled position is back.
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window
+        .get_by_role_and_label(Role::Button, "Restore Defaults")
+        .click();
+    window.run();
+    window.get_by_role_and_label(Role::Button, "Done").click();
+    window.run();
+    host.gone(None);
+    harness.step();
+    assert_eq!(
+        harness.state().shell.browser.position,
+        BrowserPosition::Left
+    );
+    let files = &mut harness.state_mut().shell.workspace.files;
+    assert_eq!(files.pending(&id), [Move::Restore]);
+    files.write_now();
+    files.wait();
+    assert!(!file.exists(), "the file is deleted");
 }

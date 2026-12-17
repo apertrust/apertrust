@@ -700,7 +700,12 @@ pub(super) fn parts(
     restart: restart::Restart,
 ) -> Parts {
     let (keeper, _) = Keeper::nowhere();
-    let workspaces = workspaces::Workspaces::builtin();
+    // Each workspace placing the panels where the settings do, as a test sets them.
+    let positions = workspaces::Positions {
+        tools_panel: settings.panel_position,
+        browser: settings.browser.position,
+    };
+    let workspaces = workspaces::Workspaces::builtin().placed(positions);
     let (workspace, _) = workspaces.open(&settings.workspace);
     let (kept, _) = apertrust_base::log::Kept::scoped::<&str>(&[]).expect("a log");
     Parts {
@@ -1199,6 +1204,56 @@ pub(super) fn bench_remembering(file: &Path) -> Harness<'static, Bench> {
     )
 }
 
+/// The bench on Linux started as `launch` starts the app on the user data folder `folder`:
+/// its `settings.toml` read by a keeper, `--conf`'s `given` over it, its `workspaces`
+/// folder read and written, the workspace the settings name shown.
+pub(super) fn bench_started_in(
+    folder: &crate::testing::settings::Folder,
+    given: &[&str],
+) -> Harness<'static, Bench> {
+    let os = OperatingSystem::Nix;
+    let given: Vec<String> = given.iter().map(|&setting| setting.to_owned()).collect();
+    let given = settings::overrides(&given).expect("settings for the run");
+    let (keeper, settings) = Keeper::open_with(folder.storage(), &given);
+    let files = folder.0.join("workspaces");
+    let (workspaces, warnings) = workspaces::Workspaces::read(Some(&files));
+    // A newer build's file warns, as a test of one means.
+    assert!(warnings.iter().all(|w| w.contains("newer")), "{warnings:?}");
+    let (workspace, _) = workspaces.open(&settings.workspace);
+    let mut harness = harness()
+        .with_size(egui::vec2(1200.0, 600.0))
+        .with_os(os)
+        .with_context_setup(move |ctx| ctx.set_os(os))
+        .build_eframe(move |cc| {
+            let (record, stand, host) =
+                (Recorded::default(), Standing::default(), FakeHost::on(os));
+            answering_views(&record);
+            let restart = restart::Restart::new(Vec::new(), false, restart::Slot::default());
+            let parts = Parts {
+                keeper,
+                workspaces,
+                workspace,
+                workspaces_folder: Some(files),
+                ..parts(&settings, &record, &stand, &host, restart)
+            };
+            let mut bench = Bench {
+                app: App::with(&cc.egui_ctx, parts),
+                record,
+                stand,
+                host,
+                relaunch: restart::Slot::default(),
+                seen: 0,
+                at_frame_end: None,
+            };
+            bench.shell.caption_buttons = false;
+            bench.open_photo();
+            bench
+        });
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
 /// [`bench_on`], built from `builder`, with `settings`, `--conf`'s settings for the run
 /// over them, and `state.toml`'s `recents`.
 fn bench_from(
@@ -1235,6 +1290,19 @@ fn bench_from(
     harness
 }
 
+/// The view each `View` asks for, told at once, so nothing waits on the clock for a frame
+/// that never comes (decision 120).
+fn answering_views(record: &Recorded) {
+    record.answer(|command, through| match command {
+        Command::View(view) => vec![Event::View(apertrust_engine::session::ViewState {
+            through,
+            view: view.normalized(),
+            placement: None,
+        })],
+        _ => Vec::new(),
+    });
+}
+
 /// The bench's app, made in `cc` by [`App::with`] of [`parts`] with `settings` and
 /// `--conf`'s `given` for the run, `state.toml`'s `recents`, the dialog host `host` and
 /// Restart now made by `restart` on its slot, nothing open yet.
@@ -1246,16 +1314,7 @@ fn made(
     restart: impl FnOnce(restart::Slot) -> restart::Restart,
 ) -> Bench {
     let (record, stand) = (Recorded::default(), Standing::default());
-    // The view each `View` asks for, told at once, so nothing waits on the clock for a
-    // frame that never comes (decision 120).
-    record.answer(|command, through| match command {
-        Command::View(view) => vec![Event::View(apertrust_engine::session::ViewState {
-            through,
-            view: view.normalized(),
-            placement: None,
-        })],
-        _ => Vec::new(),
-    });
+    answering_views(&record);
     let relaunch = restart::Slot::default();
     let restart = restart(relaunch.clone());
     let mut parts = parts(settings, &record, &stand, &host, restart);

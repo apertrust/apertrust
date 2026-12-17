@@ -25,7 +25,9 @@ use std::time::Instant;
 
 use apertrust_engine::session::PhotoModeRef;
 use apertrust_tools::ToolDefinition;
-use apertrust_ui::components::{FindBar, FindBarAction, PanelTab, TabBar, TabBarAction};
+use apertrust_ui::components::{
+    BrowserPosition, FindBar, FindBarAction, PanelTab, TabBar, TabBarAction, ToolsPanelPosition,
+};
 use apertrust_ui::{Translator, components, popup, theme, tr, translator};
 use eframe::egui;
 
@@ -206,6 +208,55 @@ impl Shell {
         let place = place.filter(|place| enabled[*place]);
         self.workspace.panel_tab = place.unwrap_or_else(|| workspace.opening());
         self.workspace.shown = workspace;
+        self.place_panels();
+    }
+
+    /// Lays the Tools panel and the Browser out where the workspace shown puts them, its
+    /// `[layout]`'s keys, the app-wide settings where it leaves one out, a position
+    /// `--conf` sets staying over every workspace (decision 96, The panels' positions).
+    /// Their sizes are the app's, and stay.
+    pub(crate) fn place_panels(&mut self) {
+        let app = self.workspace.workspaces.app_wide();
+        let at = self.workspace.shown.positions(app);
+        if !self.panel_position_given {
+            self.panel_position = at.tools_panel;
+        }
+        if !self.browser_position_given {
+            self.browser.position = at.browser;
+        }
+    }
+
+    /// Puts the Tools panel on `side`, kept in the workspace shown, never in the app-wide
+    /// settings; nothing where `--conf` sets it.
+    pub(crate) fn put_tools_panel(&mut self, side: ToolsPanelPosition) {
+        if !self.panel_position_given && side != self.panel_position {
+            self.panel_position = side;
+            self.keep_in_workspace(workspaces::Move::ToolsPanel(side));
+        }
+    }
+
+    /// Puts the Browser at `place`, kept in the workspace shown, never in the app-wide
+    /// settings; nothing where `--conf` sets it.
+    pub(crate) fn put_browser(&mut self, place: BrowserPosition) {
+        if !self.browser_position_given && place != self.browser.position {
+            self.browser.position = place;
+            self.keep_in_workspace(workspaces::Move::Browser(place));
+        }
+    }
+
+    /// Applies `change` to the workspace shown and has its file written once the layout
+    /// has stood still, as a move of the Tools panel's ⋯ is (decision 96); a newer build's
+    /// file says it keeps no change.
+    fn keep_in_workspace(&mut self, change: workspaces::Move) {
+        if !self.workspace.shown.apply(&change) {
+            return;
+        }
+        self.workspace.workspaces.keep(&self.workspace.shown);
+        self.workspace.newer_shown |= self.workspace.shown.newer;
+        let now = Instant::now();
+        self.workspace
+            .files
+            .moved(&self.workspace.shown, change, now);
     }
 
     /// Shows the workspace `id`, chosen by the person (decision 96, Switching): kept in
@@ -461,6 +512,7 @@ impl Shell {
         }
         let place = tab.and_then(|tab| shown.position(&tab));
         self.workspace.panel_tab = place.unwrap_or_else(|| shown.opening());
+        self.place_panels();
         self.workspace.workspaces.keep(&self.workspace.shown);
         self.workspace.newer_shown |= self.workspace.shown.newer;
         self.workspace
@@ -584,6 +636,8 @@ impl Shell {
             | workspaces::Move::Arrange(_)
             | workspaces::Move::Toolbar(_)
             | workspaces::Move::ResetToolbar
+            | workspaces::Move::ToolsPanel(_)
+            | workspaces::Move::Browser(_)
             | workspaces::Move::Restore => return String::new(),
         };
         words.text_with(message, Some(&args))

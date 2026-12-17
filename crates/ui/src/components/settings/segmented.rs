@@ -21,6 +21,11 @@
 //! target high ([`crate::theme::Sizes::target_of`]), the well's whole height in Touch mode.
 //! To screen readers a radio group named by the row's label, each option a radio button.
 //!
+//! Given icons ([`Segmented::icons`]), each option is its icon, the chosen one's its
+//! `-filled` variant, centred in its segment, with the option's words as its tooltip and its
+//! accessible name; a reason given with [`Segmented::why_disabled`] is the tooltip of every
+//! option while the row is disabled.
+//!
 //! In the high-contrast theme, where `button` and the well are both black, the chosen one is
 //! outlined with `button_edge`.
 
@@ -28,12 +33,15 @@ use egui::{Color32, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
 use super::super::plate::{paint_chosen_edge, undimmed_painter};
 use super::{body, dimmed, paint_well, ring};
-use crate::theme;
+use crate::tip::Tip;
+use crate::{Icon, theme};
 
 pub struct Segmented<'a> {
     name: &'a str,
     options: &'a [&'a str],
     selected: Option<usize>,
+    icons: Option<&'a [Icon]>,
+    why_disabled: Option<&'a str>,
 }
 
 impl<'a> Segmented<'a> {
@@ -43,7 +51,22 @@ impl<'a> Segmented<'a> {
             name,
             options,
             selected,
+            icons: None,
+            why_disabled: None,
         }
+    }
+
+    /// Draws each option as its icon, one for each of the options, whose words stay the
+    /// tooltip and the accessible name.
+    pub fn icons(mut self, icons: &'a [Icon]) -> Self {
+        self.icons = Some(icons);
+        self
+    }
+
+    /// The tooltip of every option while the row is disabled: why it is.
+    pub fn why_disabled(mut self, why: &'a str) -> Self {
+        self.why_disabled = Some(why);
+        self
     }
 
     /// Draws it across `ui`'s width; returns the option chosen this frame.
@@ -97,21 +120,38 @@ impl<'a> Segmented<'a> {
                     t.colors.text_secondary
                 },
             );
-            let room = rect.width() - 2.0 * t.spacing.xs;
-            let words = painter.layout_job(super::super::truncated(
-                option,
-                body(&t),
-                room.max(0.0),
-                Color32::PLACEHOLDER,
-            ));
-            let at = rect.center() - words.size() / 2.0;
-            painter.galley(at, words, colour);
+            match self.icons.and_then(|icons| icons.get(i)) {
+                Some(icon) => {
+                    let icon = if on { icon.filled() } else { *icon };
+                    let side =
+                        Rect::from_center_size(rect.center(), vec2(t.sizes.icon, t.sizes.icon));
+                    icon.paint(&painter, side, colour);
+                }
+                None => {
+                    let room = rect.width() - 2.0 * t.spacing.xs;
+                    let words = painter.layout_job(super::super::truncated(
+                        option,
+                        body(&t),
+                        room.max(0.0),
+                        Color32::PLACEHOLDER,
+                    ));
+                    let at = rect.center() - words.size() / 2.0;
+                    painter.galley(at, words, colour);
+                }
+            }
             if response.has_focus() {
                 ring(&painter, rect, &t);
             }
             response.widget_info(|| WidgetInfo::selected(Role::RadioButton, enabled, on, option));
             if response.clicked() && enabled && !on {
                 chosen = Some(i);
+            }
+            if self.icons.is_some() {
+                let shown = match self.why_disabled {
+                    Some(why) if !enabled => format!("{option}\n{why}"),
+                    _ => (*option).to_owned(),
+                };
+                response.tip(shown);
             }
         }
         chosen

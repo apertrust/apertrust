@@ -95,6 +95,7 @@ fn the_browser_s_rows_are_kept_and_never_more_than_half_the_window() {
     let (_, settings) = Keeper::open(folder.storage());
     assert_eq!(settings.browser.rows, 3);
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
+    shell.browser.position = apertrust_ui::components::BrowserPosition::Bottom;
     // A window where two rows of Medium fit in half its height shows two, keeping three.
     let size = ThumbnailSize::Medium;
     let window = 2.0 * browser_height(&ctx, size, true, 2) + 1.0;
@@ -391,15 +392,13 @@ fn the_tools_panel_s_options_move_it_left_and_right() {
     );
     harness.key_press(Key::Escape);
     harness.run();
-    // Kept, and read as the app starts.
+    // The workspace's, never settings': the app-wide setting stays as it was.
     let ctx = egui::Context::default();
     keeper.frame(Instant::now(), &harness.state().shell.to_settings(&ctx));
     keeper.flush();
-    assert!(folder.text().contains("[tools_panel]\nposition = \"left\""));
-    let (_, kept) = Keeper::open(folder.storage());
-    assert_eq!(kept.panel_position, ToolsPanelPosition::Left);
-    let shell = Shell::new(&kept, Locale::EnGb, OperatingSystem::Mac);
-    let state = shell.state(&ctx, false, false);
+    let kept = std::fs::read_to_string(folder.settings()).unwrap_or_default();
+    assert!(!kept.contains("position"), "{kept}");
+    let state = harness.state().shell.state(&ctx, false, false);
     let checked = |id: ActionId| registry().action(id).unwrap().checked(&state);
     assert_eq!(checked(ActionId::TOOLS_PANEL_POSITION[0]), Some(true));
     assert_eq!(checked(ActionId::TOOLS_PANEL_POSITION[1]), Some(false));

@@ -46,7 +46,9 @@ impl Shell {
             single_tool: self.workspace.single_tool,
             two_views_open_in: self.two_views_open_in,
             show_hidden: self.workspace.show_hidden,
-            panel_position: self.panel_position,
+            // The app-wide setting, which a change of the panel's place in a workspace
+            // leaves as it is.
+            panel_position: self.workspace.workspaces.app_wide().tools_panel,
             panel_shown: self.panel_shown,
             panel_width: self.panel_width,
             viewer: self.viewer,
@@ -59,7 +61,10 @@ impl Shell {
                 show_as_sliders: self.show_as_sliders.clone(),
             },
             scopes: self.scopes,
-            browser: self.browser,
+            browser: settings::BrowserSettings {
+                position: self.workspace.workspaces.app_wide().browser,
+                ..self.browser
+            },
             keys: self.keymap.overrides().clone(),
             export: self.kept_export.clone(),
             metadata: self.kept_metadata.clone(),

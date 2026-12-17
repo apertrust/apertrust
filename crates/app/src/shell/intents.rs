@@ -19,6 +19,7 @@
 //! and Tab's move through the regions, which F6's shares.
 
 use apertrust_engine::session::Command;
+use apertrust_ui::components::BrowserBarAction;
 use apertrust_ui::{popup, tr};
 use eframe::egui;
 
@@ -264,6 +265,7 @@ impl Shell {
                 }
                 self.choose_cursor(cursor, ctx);
             }
+            Intent::BrowserBar(BrowserBarAction::Position(place)) => self.put_browser(place),
             Intent::BrowserBar(chosen) => self.browser.apply(chosen),
             // Hidden or shown again as it was: its place, lines, sort and size are kept.
             Intent::Browser => self.flip_browser(),
@@ -272,7 +274,7 @@ impl Shell {
             Intent::BrowserGrid => self.set_grid(!self.grid.on),
             // Hidden or shown again as it was: its tab, sections, width and side are kept.
             Intent::ToolsPanel => self.flip_panel(),
-            Intent::ToolsPanelPosition(position) => self.panel_position = position,
+            Intent::ToolsPanelPosition(position) => self.put_tools_panel(position),
             Intent::Background(background) => {
                 self.viewer.background = Some(background);
                 apertrust_ui::set_theme(ctx, self.look());

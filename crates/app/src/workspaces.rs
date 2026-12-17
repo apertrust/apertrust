@@ -20,8 +20,9 @@
 //! - **A workspace's file,** [`Layout`]: its `version`, its `name`, its tabs in order,
 //!   each an id with a title and an icon, each tab's pinned tools and the rest by tab id
 //!   (`[pinned]`, `[order]`), the tools it hides (`hidden`), every tool the build that
-//!   wrote it knew (`seen`), and the Toolbar's item ids in order (`toolbar`, decision 92).
-//!   A person's own is `<user data>/workspaces/<id>.toml`.
+//!   wrote it knew (`seen`), the Toolbar's item ids in order (`toolbar`, decision 92) and
+//!   where its two panels sit (`[layout]`, [`Panels`]). A person's own is
+//!   `<user data>/workspaces/<id>.toml`.
 //! - **Built in:** the Default workspace, `data/workspaces/default.toml`, and Essentials,
 //!   `data/workspaces/essentials.toml`, embedded and read as a person's own is
 //!   ([`Layout::defaults`]); a person's changed copy of one, in the user data folder, takes
@@ -56,8 +57,10 @@ use std::collections::{BTreeMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use apertrust_base::settings::Choice;
 use apertrust_tools::Lives;
 use apertrust_ui::Icon;
+use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 use toml::{Table, Value};
 
 pub mod files;
@@ -124,6 +127,89 @@ pub struct TabEntry {
     pub icon: Option<String>,
 }
 
+/// Where a workspace puts its two panels (decision 96, The panels' positions): the keys of
+/// its `[layout]` table, each optional. A key the file leaves out, or whose value this
+/// build does not know, takes the app-wide setting of the same meaning ([`Positions`]).
+/// Sizes are never the workspace's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Panels {
+    /// `tools_panel`: the Tools panel's side.
+    pub tools_panel: Option<ToolsPanelPosition>,
+    /// `browser`: the Browser's position.
+    pub browser: Option<BrowserPosition>,
+}
+
+/// Where the two panels are: the app-wide settings `tools_panel.position` and
+/// `browser.position`, which a workspace's [`Panels`] override key by key, or what a
+/// workspace works out from both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Positions {
+    pub tools_panel: ToolsPanelPosition,
+    pub browser: BrowserPosition,
+}
+
+impl Default for Positions {
+    /// The settings' defaults.
+    fn default() -> Positions {
+        Positions {
+            tools_panel: crate::settings::registry::TOOLS_PANEL_POSITION.default(),
+            browser: crate::settings::registry::BROWSER_POSITION.default(),
+        }
+    }
+}
+
+impl Panels {
+    /// Where the panels are with these keys, `app` where one is left out.
+    pub fn or(self, app: Positions) -> Positions {
+        Positions {
+            tools_panel: self.tools_panel.unwrap_or(app.tools_panel),
+            browser: self.browser.unwrap_or(app.browser),
+        }
+    }
+
+    /// The panels `table`, a workspace's `[layout]`, places, with a warning for each key
+    /// whose value is not one this build knows, which then follows the app-wide setting.
+    fn read(table: &Table, warnings: &mut Vec<String>) -> Panels {
+        fn key<T: Choice>(table: &Table, key: &str, warnings: &mut Vec<String>) -> Option<T> {
+            let value = table.get(key)?;
+            let found = value.as_str().and_then(T::from_id);
+            if found.is_none() {
+                let options: Vec<&str> = T::OPTIONS.iter().map(|(_, id)| *id).collect();
+                let options = options.join(", ");
+                warnings.push(format!(
+                    "layout.{key} is none of {options}; the app-wide setting used"
+                ));
+            }
+            found
+        }
+        Panels {
+            tools_panel: key(table, "tools_panel", warnings),
+            browser: key(table, "browser", warnings),
+        }
+    }
+
+    /// Writes the keys it has into `table`, a workspace's file as read, in its `[layout]`;
+    /// a key it lacks, an unknown value's included, stays as the file has it.
+    fn write_into(self, table: &mut Table) {
+        let id = |key: &str, id: &str, layout: &mut Table| {
+            layout.insert(key.into(), id.into());
+        };
+        let mut layout = match table.get("layout") {
+            Some(Value::Table(layout)) => layout.clone(),
+            _ => Table::new(),
+        };
+        if let Some(side) = self.tools_panel {
+            id("tools_panel", side.id(), &mut layout);
+        }
+        if let Some(place) = self.browser {
+            id("browser", place.id(), &mut layout);
+        }
+        if !layout.is_empty() {
+            table.insert("layout".into(), Value::Table(layout));
+        }
+    }
+}
+
 /// A workspace as its file holds it, what this build reads of it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Layout {
@@ -143,6 +229,8 @@ pub struct Layout {
     /// The Toolbar's item ids in order (decision 92), those this build does not know
     /// included; none where the file has no `toolbar` list, the defaults' then drawn.
     pub toolbar: Option<Vec<String>>,
+    /// Where it puts the Tools panel and the Browser, `[layout]`.
+    pub panels: Panels,
 }
 
 /// Why a file cannot be a workspace.
@@ -242,6 +330,14 @@ impl Layout {
             }
             listed.then(|| ids(value, "toolbar", &mut warnings))
         });
+        let panels = match table.get("layout") {
+            None => Panels::default(),
+            Some(Value::Table(layout)) => Panels::read(layout, &mut warnings),
+            Some(_) => {
+                warnings.push("layout is no table; not read".to_owned());
+                Panels::default()
+            }
+        };
         let layout = Layout {
             version,
             name,
@@ -251,6 +347,7 @@ impl Layout {
             hidden,
             seen,
             toolbar,
+            panels,
         };
         Ok((layout, warnings))
     }
@@ -603,6 +700,8 @@ pub struct Arranged {
     /// among them: no longer shown, and not kept with the tabs the file lists that were
     /// never shown.
     pub dropped: Vec<String>,
+    /// Where it puts the Tools panel and the Browser.
+    pub panels: Panels,
 }
 
 /// A change a person makes to a workspace's layout (decisions 83 and 96): display order
@@ -648,6 +747,11 @@ pub enum Move {
     /// Reset Toolbar (decision 92): the file's `toolbar` list taken out, so the Toolbar
     /// follows each build's default again; every other key stays as the file has it.
     ResetToolbar,
+    /// The Tools panel's side as a workspace now puts it (decision 96, The panels'
+    /// positions): its `[layout]`'s `tools_panel`, every other key staying.
+    ToolsPanel(ToolsPanelPosition),
+    /// The Browser's position, `[layout]`'s `browser`.
+    Browser(BrowserPosition),
     /// The visual editor's Restore Defaults, then Done, with nothing changed after it
     /// (decision 96): a built-in workspace follows its bundled file again, its own file
     /// deleted by the writer, which drops the moves before it and applies the ones after
@@ -657,7 +761,8 @@ pub enum Move {
 }
 
 impl Move {
-    /// The tool it moves; none for the Toolbar's list and an arrangement.
+    /// The tool it moves; none for the Toolbar's list, the panels' positions and an
+    /// arrangement.
     pub fn tool(&self) -> Option<&'static str> {
         match self {
             Move::Up { tool, .. }
@@ -668,7 +773,12 @@ impl Move {
             | Move::Add { tool, .. }
             | Move::Remove { tool, .. }
             | Move::Hide { tool } => Some(tool),
-            Move::Arrange(_) | Move::Toolbar(_) | Move::ResetToolbar | Move::Restore => None,
+            Move::Arrange(_)
+            | Move::Toolbar(_)
+            | Move::ResetToolbar
+            | Move::ToolsPanel(_)
+            | Move::Browser(_)
+            | Move::Restore => None,
         }
     }
 }
@@ -980,6 +1090,7 @@ impl Layout {
                     !ids.contains(&tab.id.as_str()) && !arranged.dropped.contains(&tab.id)
                 });
                 layout.tabs = arranged.tabs.iter().chain(kept).cloned().collect();
+                layout.panels = arranged.panels;
                 let moved = layout != *self;
                 *self = layout;
                 moved
@@ -990,6 +1101,16 @@ impl Layout {
                 moved
             }
             Move::ResetToolbar => self.toolbar.take().is_some(),
+            Move::ToolsPanel(side) => {
+                let moved = self.panels.tools_panel != Some(*side);
+                self.panels.tools_panel = Some(*side);
+                moved
+            }
+            Move::Browser(place) => {
+                let moved = self.panels.browser != Some(*place);
+                self.panels.browser = Some(*place);
+                moved
+            }
             // The workspace's own layout is put back by `Workspace::apply`, which knows its
             // id, and its file deleted by the writer.
             Move::Restore => false,
@@ -1031,7 +1152,7 @@ impl Layout {
     /// kept as it is: `version`, `hidden`, `seen`, `[pinned]` and `[order]` (decision 96),
     /// and `toolbar` where the layout has a list, taken out where the file's list is one
     /// Reset Toolbar took away (decision 92); a `toolbar` that is no list, which the layout
-    /// reads as none, stays.
+    /// reads as none, stays. `[layout]`'s keys where the layout has them, the others stay.
     /// A list for a tab id it lacks, which no move changes, stays as the file has it, an
     /// item this build skips included.
     pub fn write_into(&self, table: &mut Table) {
@@ -1058,6 +1179,7 @@ impl Layout {
             }
             None => {}
         }
+        self.panels.write_into(table);
         if self.pinned.is_empty() {
             table.remove("pinned");
         } else {
@@ -1196,6 +1318,9 @@ impl Listed {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Workspaces {
     listed: Vec<Listed>,
+    /// The app-wide positions of the two panels, which a workspace's `[layout]` overrides
+    /// key by key.
+    app: Positions,
 }
 
 impl Workspaces {
@@ -1214,6 +1339,7 @@ impl Workspaces {
         });
         Workspaces {
             listed: listed.collect(),
+            app: Positions::default(),
         }
     }
 
@@ -1250,6 +1376,31 @@ impl Workspaces {
         own.sort_by(|a, b| shown(a).cmp(&shown(b)).then_with(|| a.id.cmp(&b.id)));
         workspaces.listed.extend(own);
         (workspaces, warnings)
+    }
+
+    /// Takes `app` as the positions a workspace's `[layout]` leaves out.
+    pub fn set_app_wide(&mut self, app: Positions) {
+        self.app = app;
+    }
+
+    /// The app-wide positions of the two panels, `tools_panel.position` and
+    /// `browser.position`.
+    pub fn app_wide(&self) -> Positions {
+        self.app
+    }
+
+    /// These workspaces with every one placing the panels at `positions` in its `[layout]`,
+    /// as a test that needs the panels somewhere sets them.
+    #[cfg(test)]
+    pub fn placed(mut self, positions: Positions) -> Workspaces {
+        for listed in &mut self.listed {
+            listed.layout.panels = Panels {
+                tools_panel: Some(positions.tools_panel),
+                browser: Some(positions.browser),
+            };
+        }
+        self.app = positions;
+        self
     }
 
     /// Every workspace, in View › Workspace's order.
@@ -1385,6 +1536,12 @@ impl Workspace {
     /// Whether `tool` is hidden: in no tab shown, so only the Hidden tab holds it.
     pub fn hides(&self, tool: &str) -> bool {
         self.shown.hidden.contains(&tool)
+    }
+
+    /// Where the workspace puts the two panels: its `[layout]`'s keys, `app` where it
+    /// leaves one out (decision 96, The panels' positions).
+    pub fn positions(&self, app: Positions) -> Positions {
+        self.layout.panels.or(app)
     }
 
     /// The Toolbar's item ids in order (decision 92), as [`Shown::toolbar`] has them.

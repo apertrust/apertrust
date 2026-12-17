@@ -140,6 +140,7 @@ impl Shell {
             workspace_given: self.workspace.given,
             panel_position: self.panel_position,
             panel_position_given: self.panel_position_given,
+            browser_position_given: self.browser_position_given,
             panel_shown: self.panel_shown,
             panel_shown_given: self.panel_shown_given,
             sheet: self.sheet_shown(ctx),

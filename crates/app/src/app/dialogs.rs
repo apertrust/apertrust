@@ -280,7 +280,12 @@ pub(crate) fn open_customise_workspace(
         shell.workspace.workspaces.clone(),
         &shell.workspace.shown.id,
     );
-    let window = customise_workspace_dialog::CustomiseWorkspace::new(draft);
+    let window = customise_workspace_dialog::CustomiseWorkspace::new(draft).given(
+        shell.panel_position_given.then_some(shell.panel_position),
+        shell
+            .browser_position_given
+            .then_some(shell.browser.position),
+    );
     dialogs.open(window, None, ctx);
 }
 

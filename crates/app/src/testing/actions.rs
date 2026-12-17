@@ -102,6 +102,7 @@ pub(crate) fn everything() -> State {
         workspace_given: false,
         panel_position: ToolsPanelPosition::Right,
         panel_position_given: false,
+        browser_position_given: false,
         panel_shown: true,
         panel_shown_given: false,
         sheet: false,

@@ -20,14 +20,16 @@
 //! [`crate::workspaces`] ([`Move::Up`], [`Move::Pin`], [`Move::Add`], [`Move::ToTab`] and
 //! the rest), as the Tools panel's ⋯ changes the workspace shown, so the rules of where a
 //! tool may go are the layout's alone; the tabs' own edits, a new tab, a name and the order,
-//! are one [`Move::Arrange`] of the tabs as they now stand. Nothing is written until Done,
+//! are one [`Move::Arrange`] of the tabs as they now stand, which also holds where the
+//! workspace puts its two panels ([`Move::ToolsPanel`], [`Move::Browser`]). Nothing is written until Done,
 //! which writes the workspace once ([`Draft::written`]); Cancel, Esc and closing the window
 //! drop it. Choosing another workspace in the dialog drops the edits not yet done.
 
 use crate::workspaces::{
-    Arranged, HIDDEN, Listed, MOST_TABS, Move, Tab, TabEntry, Workspace, Workspaces,
+    Arranged, HIDDEN, Listed, MOST_TABS, Move, Positions, Tab, TabEntry, Workspace, Workspaces,
 };
 use apertrust_ui::Icon;
+use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 
 /// What the right column shows: a tab by its place among those shown, or the Hidden tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +78,7 @@ fn arranged(workspace: &Workspace) -> Arranged {
         tabs: workspace.shown.tabs.iter().map(entry).collect(),
         shown: workspace.shown.clone(),
         dropped: Vec::new(),
+        panels: workspace.layout.panels,
     }
 }
 
@@ -144,6 +147,22 @@ impl Draft {
         &self.work.shown.hidden
     }
 
+    /// Where the draft puts the Tools panel and the Browser: its `[layout]`'s keys, the
+    /// app-wide settings where it leaves one out (decision 96, The panels' positions).
+    pub fn positions(&self) -> Positions {
+        self.work.positions(self.workspaces.app_wide())
+    }
+
+    /// Puts the Tools panel on `side` in the draft: whether it changed anything.
+    pub fn set_tools_panel(&mut self, side: ToolsPanelPosition) -> bool {
+        self.work.apply(&Move::ToolsPanel(side))
+    }
+
+    /// Puts the Browser at `place` in the draft: whether it changed anything.
+    pub fn set_browser(&mut self, place: BrowserPosition) -> bool {
+        self.work.apply(&Move::Browser(place))
+    }
+
     /// Whether the workspace can take one more tab: at most [`MOST_TABS`] show.
     pub fn can_add_tab(&self) -> bool {
         self.tabs().len() < MOST_TABS
@@ -158,10 +177,12 @@ impl Draft {
     fn arrange(&mut self, tabs: Vec<TabEntry>) -> bool {
         let shown = self.work.shown.clone();
         let dropped = Vec::new();
+        let panels = self.work.layout.panels;
         let change = Move::Arrange(Box::new(Arranged {
             tabs,
             shown,
             dropped,
+            panels,
         }));
         self.work.apply(&change)
     }

@@ -36,6 +36,13 @@ toolbar = [
     "tools-panel",
 ]
 
+# Where its two panels sit (decision 96): the Tools panel at the right, the Browser at the
+# left, as the app-wide settings default. A key left out takes the setting of the same
+# meaning, `tools_panel.position` or `browser.position`. Sizes are never a workspace's.
+[layout]
+tools_panel = "right"
+browser = "left"
+
 [[tabs]]
 id = "photos"
 icon = "photos"
