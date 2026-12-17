@@ -182,6 +182,16 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
+        "levels",
+        "rgblevels.c",
+        [
+            "corrective and creative",
+            "linear, RGB, display-referred",
+            "non-linear, RGB",
+            "non-linear, RGB, display-referred",
+        ],
+    ),
+    (
         "haze_removal",
         "hazeremoval.c",
         [

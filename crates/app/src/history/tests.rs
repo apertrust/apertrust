@@ -79,17 +79,17 @@ fn undo_and_redo_name_the_steps_as_history_does() {
         &["exposure"],
         Some(Note::Text("Brighter".to_owned())),
     ));
-    // An operation's unowned parameters, which no tool's title names: rgblevels's here,
+    // An operation's unowned parameters, which no tool's title names: bilat's here,
     // a state made for the test, since every operation an unedited photo runs has its
     // tool now and no edit could hold one.
-    steps.push(step(9, &["rgblevels"], None));
+    steps.push(step(9, &["bilat"], None));
     steps.push(step(10, &[], None));
     steps.extend(batched(
         7,
         vec![
-            step(11, &["rgblevels"], None),
+            step(11, &["bilat"], None),
             step(12, &["exposure"], None),
-            step(13, &["rgblevels"], None),
+            step(13, &["bilat"], None),
             step(14, &["dynamic_range"], None),
         ],
     ));
@@ -2353,9 +2353,9 @@ fn a_line_says_what_changed_and_which_way() {
     );
     assert_eq!(said("lens_2030", Vec::new()), None);
     // An operation's unowned parameter, with no definition: its name, as the tooltip's;
-    // rgblevels's, a state made for the test, as no tool owns it yet.
+    // bilat's, a state made for the test, as no tool owns it yet.
     assert_eq!(
-        said("rgblevels", vec![number("gamma", 1.0, 1.2)]),
+        said("bilat", vec![number("gamma", 1.0, 1.2)]),
         shown("gamma ↑")
     );
     let lines = lines_in(Some(&photo_s(3)), Locale::EnGb);

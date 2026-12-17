@@ -94,6 +94,7 @@ adjust = [
     "tone_equalizer",
     "haze_removal",
     "curves",
+    "levels",
     "colour_balance",
     "colour_equalizer",
     "primaries",

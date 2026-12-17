@@ -1495,6 +1495,63 @@ tool-curves-picker-area-label = Область
 tool-curves-picker-area-full = Вибрати область
 tool-curves-picker-area-promise = Затіняє тони області на кривій і вибирає точку на їхньому середньому, додаючи її, якщо там немає
 
+## Рівні (docs/tools/levels.md)
+
+tool-levels-title = Рівні
+    .search = rgb levels|рівні rgb|рівні|точка чорного|точка білого|контраст
+tool-levels-description = Задає, де лягають чорний, середній сірий і білий, розтягуючи тони знімка чи зсуваючи його середні тони, за яскравістю або в кожному колірному каналі. Скористайтеся ними, щоб оживити пласкій знімок чи виправити колірний відтінок.
+tool-levels-enable = Увімкнути або вимкнути: { tool-levels-title }
+tool-levels-tab-luma = Яскравість
+tool-levels-tab-red = Червоний
+tool-levels-tab-green = Зелений
+tool-levels-tab-blue = Синій
+tool-levels-control-luma_black-label = Чорний
+tool-levels-control-luma_black-full = Яскравість, чорний
+tool-levels-control-luma_black-promise = Тон, що стає чорним; усе темніше теж стає чорним. Зберігає кольори (darktable: чорний).
+tool-levels-control-luma_grey-label = Сірий
+tool-levels-control-luma_grey-full = Яскравість, сірий
+tool-levels-control-luma_grey-promise = Тон, що стає середнім сірим: нижче освітлює середні тони, вище затемнює їх (darktable: сірий).
+tool-levels-control-luma_white-label = Білий
+tool-levels-control-luma_white-full = Яскравість, білий
+tool-levels-control-luma_white-promise = Тон, що стає білим. Зберігає кольори (darktable: білий).
+tool-levels-control-red_black-label = Чорний
+tool-levels-control-red_black-full = Червоний, чорний
+tool-levels-control-red_black-promise = Червоний, що зникає; менший теж зникає (darktable: чорний).
+tool-levels-control-red_grey-label = Сірий
+tool-levels-control-red_grey-full = Червоний, сірий
+tool-levels-control-red_grey-promise = Червоний, що стає червоним середнього сірого: нижче освітлює червоний у середніх тонах, вище затемнює його (darktable: сірий).
+tool-levels-control-red_white-label = Білий
+tool-levels-control-red_white-full = Червоний, білий
+tool-levels-control-red_white-promise = Червоний, що стає повним червоним (darktable: білий).
+tool-levels-control-green_black-label = Чорний
+tool-levels-control-green_black-full = Зелений, чорний
+tool-levels-control-green_black-promise = Зелений, що зникає; менший теж зникає (darktable: чорний).
+tool-levels-control-green_grey-label = Сірий
+tool-levels-control-green_grey-full = Зелений, сірий
+tool-levels-control-green_grey-promise = Зелений, що стає зеленим середнього сірого: нижче освітлює зелений у середніх тонах, вище затемнює його (darktable: сірий).
+tool-levels-control-green_white-label = Білий
+tool-levels-control-green_white-full = Зелений, білий
+tool-levels-control-green_white-promise = Зелений, що стає повним зеленим (darktable: білий).
+tool-levels-control-blue_black-label = Чорний
+tool-levels-control-blue_black-full = Синій, чорний
+tool-levels-control-blue_black-promise = Синій, що зникає; менший теж зникає (darktable: чорний).
+tool-levels-control-blue_grey-label = Сірий
+tool-levels-control-blue_grey-full = Синій, сірий
+tool-levels-control-blue_grey-promise = Синій, що стає синім середнього сірого: нижче освітлює синій у середніх тонах, вище затемнює його (darktable: сірий).
+tool-levels-control-blue_white-label = Білий
+tool-levels-control-blue_white-full = Синій, білий
+tool-levels-control-blue_white-promise = Синій, що стає повним синім (darktable: білий).
+tool-levels-control-preserve_colours-label = Збереження кольорів
+tool-levels-control-preserve_colours-full = Збереження кольорів у рівнях яскравості
+tool-levels-control-preserve_colours-promise = Те, на що діють рівні яскравості в кожному пікселі, змінюючи три його канали однаково, щоб колір лишався (darktable: метод збереження кольорів).
+tool-levels-control-preserve_colours-option-none = Немає
+tool-levels-control-preserve_colours-option-luminance = Світність
+tool-levels-control-preserve_colours-option-max_rgb = Максимум RGB
+tool-levels-control-preserve_colours-option-average_rgb = Середнє RGB
+tool-levels-control-preserve_colours-option-sum_rgb = Сума RGB
+tool-levels-control-preserve_colours-option-norm_rgb = Норма RGB
+tool-levels-control-preserve_colours-option-basic_power = Базовий степеневий
+
 ## Видалення серпанку (docs/tools/haze-removal.md): терміни з українського перекладу
 ## darktable.
 

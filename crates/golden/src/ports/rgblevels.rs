@@ -20,16 +20,21 @@
 use anyhow::{Context, Result, ensure};
 use apertrust_color::{RgbNorm, WorkingProfile};
 use apertrust_operations::rgblevels::{self, Point};
+use apertrust_plugin::ParamValues;
 
 use super::{KernelInputs, words};
 use crate::cases::Case;
-use crate::xmp::module_params;
+use crate::xmp::{ModuleParams, instance_params, module_params};
 
-/// darktable `dt_iop_rgblevels_params_t`, version 1, the only one: 44 bytes,
-/// `autoscale` and `preserve_colors` (i32), then `levels[3][3]`, each channel's black,
-/// grey and white points (f32).
+/// The sidecar's active rgblevels entry's settings ([`decoded`]).
 fn rgblevels_settings(xmp: &str) -> Result<rgblevels::Settings> {
-    let params = module_params(xmp, "rgblevels")?;
+    decoded(&module_params(xmp, "rgblevels")?)
+}
+
+/// The settings of one rgblevels entry: darktable `dt_iop_rgblevels_params_t`, version 1,
+/// the only one, 44 bytes, `autoscale` and `preserve_colors` (i32), then `levels[3][3]`,
+/// each channel's black, grey and white points (f32).
+fn decoded(params: &ModuleParams) -> Result<rgblevels::Settings> {
     ensure!(
         params.version == 1,
         "rgblevels params version {} is not supported",
@@ -55,6 +60,21 @@ fn rgblevels_settings(xmp: &str) -> Result<rgblevels::Settings> {
             .with_context(|| format!("unknown rgblevels preserve colors {}", int(1)))?,
         levels: [levels(0), levels(1), levels(2)],
     })
+}
+
+/// The schema values of each rgblevels instance of a case whose sidecar holds several
+/// (decision 140), in their numbers' order, as the engine plans them one after another;
+/// `None` for a case of one instance, which runs as the kernel.
+pub(super) fn rgblevels_instances(case: &Case) -> Result<Option<Vec<ParamValues>>> {
+    let instances = instance_params(case.xmp, "rgblevels")?;
+    if instances.len() < 2 {
+        return Ok(None);
+    }
+    instances
+        .iter()
+        .map(|params| decoded(params).map(|settings| rgblevels::values(&settings)))
+        .collect::<Result<_>>()
+        .map(Some)
 }
 
 /// The levels an rgblevels case's gradient check moves, and their names.
@@ -142,6 +162,13 @@ pub(super) fn rgblevels_inputs(prepared: &rgblevels::Prepared) -> KernelInputs {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_operations::OPERATIONS;
+    use apertrust_plugin::Operation;
+    use apertrust_tools::ProcessingTool;
+    use apertrust_tools::check;
+    use apertrust_tools::mapping::Params;
+    use apertrust_tools::processing::levels::{Levels, read_by_setup};
+
     use super::*;
     use crate::cases;
     use crate::ports::{gradient_parameters, kernel_inputs, perturbed_inputs};
@@ -171,6 +198,7 @@ mod tests {
         for case in cases::CASES
             .iter()
             .filter(|case| case.operation == "rgblevels")
+            .filter(|case| rgblevels_instances(case).unwrap().is_none())
         {
             let inputs = kernel_inputs(case).unwrap().unwrap();
             assert_eq!(inputs.params.len(), rgblevels::PARAMS_SIZE, "{}", case.name);
@@ -191,5 +219,65 @@ mod tests {
         // Every way of preserving colours has a case.
         norms.sort_by_key(|norm| norm.to_darktable());
         assert_eq!(norms, RgbNorm::ALL);
+    }
+
+    /// The tabs case's instances are its sidecar's, in `multi_priority` order: test 0054's
+    /// linked levels, then the independent ones; no other case has several.
+    #[test]
+    fn the_tabs_case_reads_each_instance_as_its_schema_values() {
+        let case = cases::find("levels-tabs").unwrap();
+        let instances = rgblevels_instances(case).unwrap().unwrap();
+        let settings: Vec<_> = (instances.iter())
+            .map(|values| {
+                let resolved = rgblevels::RgbLevels.schema().resolve(values).unwrap();
+                rgblevels::settings(&resolved)
+            })
+            .collect();
+        let linked = rgblevels_settings(cases::find("rgblevels").unwrap().xmp).unwrap();
+        assert_eq!(settings[0], linked);
+        assert_eq!(settings[1].mode, rgblevels::Mode::Independent);
+        assert_eq!(settings.len(), 2);
+        for case in cases::CASES.iter().filter(|c| c.name != case.name) {
+            assert!(
+                rgblevels_instances(case).unwrap().is_none(),
+                "{}",
+                case.name
+            );
+        }
+    }
+
+    /// Each rgblevels case's instances are what Levels sets up for its tabs: each comes
+    /// back from Levels' `unbind` then `bind` (decision 51), so the case's ΔE is Levels'.
+    /// The linked cases are Luma's instance, with each way of preserving colours, the
+    /// independent one Red, Green and Blue's, the tabs case both.
+    #[test]
+    fn each_rgblevels_case_is_what_levels_binds() {
+        let image = apertrust_tools::testing::image();
+        let reads = |_: &str, param: &str, stored: &ParamValues| read_by_setup(param, stored);
+        let mut checked = 0;
+        for case in (cases::CASES.iter()).filter(|case| case.operation == "rgblevels") {
+            let instances = match rgblevels_instances(case).unwrap() {
+                Some(instances) => instances,
+                None => vec![rgblevels::values(&rgblevels_settings(case.xmp).unwrap())],
+            };
+            let mut params = Params::new();
+            let mut tabs = Vec::new();
+            for values in instances {
+                let values = rgblevels::RgbLevels.schema().resolve(&values).unwrap();
+                let instance = Levels.instance_of("rgblevels", &values);
+                tabs.push(instance);
+                params.set("rgblevels", instance, values);
+            }
+            let expected: &[u32] = match case.name {
+                "rgblevels-independent" => &[1],
+                "levels-tabs" => &[0, 1],
+                _ => &[0],
+            };
+            assert_eq!(tabs, expected, "{}", case.name);
+            let problems = check::round_trip(&Levels, OPERATIONS, &params, &image, &reads);
+            assert!(problems.is_empty(), "{}: {problems:#?}", case.name);
+            checked += 1;
+        }
+        assert_eq!(checked, 9);
     }
 }

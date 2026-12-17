@@ -498,6 +498,21 @@ pub const CASES: &[Case] = &[
         tolerance: Tolerance::DARKTABLE,
         reference: Reference::Release,
     },
+    Case {
+        // Levels' tabs at once (decision 150): Luma's instance, test 0054's linked levels
+        // preserving colours by luminance, then Red, Green and Blue's, independent, levels
+        // (0, 0.48, 0.95), (0.01, 0.5, 1) and (0.02, 0.55, 0.9), `multi_priority` 0 and 1,
+        // in darktable's order.
+        name: "levels-tabs",
+        operation: "rgblevels",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/levels-tabs.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
+    },
     // The other ways of preserving colours, each test 0054's sidecar with the rgblevels
     // entry's preserve colours and red (linked) levels edited, green's and blue's kept:
     // powers below 1 and above, black at 0 and white at 1 among them. No black point is

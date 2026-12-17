@@ -1571,6 +1571,65 @@ tool-curves-picker-area-label = Area
 tool-curves-picker-area-full = Pick an area
 tool-curves-picker-area-promise = Shades an area’s tones on the curve and selects the point at their average, adding one where there is none
 
+## Levels (docs/tools/levels.md): darktable's rgb levels on four tabs applied at once,
+## its labels and tooltips in British English. A full name says which tab a short label
+## is on.
+
+tool-levels-title = Levels
+    .search = rgb levels|levels|black point|white point|contrast
+tool-levels-description = Sets where black, middle grey and white fall, stretching the photo’s tones or shifting its mid-tones, on luminance or on each colour channel. Reach for it to bring a flat photo to life or to correct a colour cast.
+tool-levels-enable = Turn { tool-levels-title } on or off
+tool-levels-tab-luma = Luma
+tool-levels-tab-red = Red
+tool-levels-tab-green = Green
+tool-levels-tab-blue = Blue
+tool-levels-control-luma_black-label = Black
+tool-levels-control-luma_black-full = Luma black
+tool-levels-control-luma_black-promise = The tone that becomes black; anything darker turns black too. Keeps colours (darktable: black).
+tool-levels-control-luma_grey-label = Grey
+tool-levels-control-luma_grey-full = Luma grey
+tool-levels-control-luma_grey-promise = The tone that becomes middle grey: lower brightens the mid-tones, higher darkens them (darktable: gray).
+tool-levels-control-luma_white-label = White
+tool-levels-control-luma_white-full = Luma white
+tool-levels-control-luma_white-promise = The tone that becomes white. Keeps colours (darktable: white).
+tool-levels-control-red_black-label = Black
+tool-levels-control-red_black-full = Red black
+tool-levels-control-red_black-promise = The red that becomes none; any less turns to none too (darktable: black).
+tool-levels-control-red_grey-label = Grey
+tool-levels-control-red_grey-full = Red grey
+tool-levels-control-red_grey-promise = The red that becomes middle grey’s: lower brightens the red in the mid-tones, higher darkens it (darktable: gray).
+tool-levels-control-red_white-label = White
+tool-levels-control-red_white-full = Red white
+tool-levels-control-red_white-promise = The red that becomes full red (darktable: white).
+tool-levels-control-green_black-label = Black
+tool-levels-control-green_black-full = Green black
+tool-levels-control-green_black-promise = The green that becomes none; any less turns to none too (darktable: black).
+tool-levels-control-green_grey-label = Grey
+tool-levels-control-green_grey-full = Green grey
+tool-levels-control-green_grey-promise = The green that becomes middle grey’s: lower brightens the green in the mid-tones, higher darkens it (darktable: gray).
+tool-levels-control-green_white-label = White
+tool-levels-control-green_white-full = Green white
+tool-levels-control-green_white-promise = The green that becomes full green (darktable: white).
+tool-levels-control-blue_black-label = Black
+tool-levels-control-blue_black-full = Blue black
+tool-levels-control-blue_black-promise = The blue that becomes none; any less turns to none too (darktable: black).
+tool-levels-control-blue_grey-label = Grey
+tool-levels-control-blue_grey-full = Blue grey
+tool-levels-control-blue_grey-promise = The blue that becomes middle grey’s: lower brightens the blue in the mid-tones, higher darkens it (darktable: gray).
+tool-levels-control-blue_white-label = White
+tool-levels-control-blue_white-full = Blue white
+tool-levels-control-blue_white-promise = The blue that becomes full blue (darktable: white).
+tool-levels-control-preserve_colours-label = Preserve colours
+tool-levels-control-preserve_colours-full = Preserve colours in the Luma levels
+tool-levels-control-preserve_colours-promise = What the Luma levels act on in each pixel, scaling its three channels alike so its colour stays (darktable: preserve colors).
+tool-levels-control-preserve_colours-option-none = None
+tool-levels-control-preserve_colours-option-luminance = Luminance
+tool-levels-control-preserve_colours-option-max_rgb = Max RGB
+tool-levels-control-preserve_colours-option-average_rgb = Average RGB
+tool-levels-control-preserve_colours-option-sum_rgb = Sum RGB
+tool-levels-control-preserve_colours-option-norm_rgb = Norm RGB
+tool-levels-control-preserve_colours-option-basic_power = Basic power
+
 ## Haze removal (docs/tools/haze-removal.md): darktable's haze removal, its labels and
 ## tooltips in British English.
 

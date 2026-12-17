@@ -1647,10 +1647,11 @@ fn bind(
 /// The instances `edit` renders on `image` (decision 28): every operation an unedited
 /// photo runs, with the edit's parameters no tool owns, and every other operation only
 /// while a binding sets one of its parameters or a switched tool owning one of them is
-/// on (decision 32), each with what the bindings set, in the order of `operations`. A
-/// tool is bound only with its controls off their defaults for the photo, and not at
-/// all when it has none, but a switched tool on, bound with none, so its operations run
-/// at their own defaults; a tool off is never bound. A tool on by default that is off,
+/// on (decision 32), but for one that runs none at its defaults, as Levels (decision
+/// 150, `ProcessingTool::planned_while_on`), each with what the bindings set, in the
+/// order of `operations`. A tool is bound only with its controls off their defaults for
+/// the photo, and not at all when it has none, but a switched tool on, bound with none,
+/// so its operations run at their own defaults; a tool off is never bound. A tool on by default that is off,
 /// turned off or left not applied by the history (decisions 78 and 115), leaves out each
 /// operation it owns a parameter of, as darktable's pipe skips a module off. So an empty
 /// edit, or one whose tools are all at their defaults, the switched ones off, gives
@@ -1680,8 +1681,8 @@ pub fn instances<'a>(
         match bind(tool, edit, operations, image, &mut base) {
             Ok(settings) => {
                 // A switched tool on plans each operation it owns a parameter of, its
-                // first instance.
-                if tool.definition().switched && edit.is_on(tool) {
+                // first instance, but one that runs none at its defaults (decision 150).
+                if tool.definition().switched && edit.is_on(tool) && tool.planned_while_on() {
                     for owned in tool.owns().iter().filter(|owned| owned.instance == 0) {
                         bound.entry((owned.operation, 0)).or_default();
                     }

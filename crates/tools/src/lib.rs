@@ -85,7 +85,7 @@ pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 /// Raw black/white point, Highlight reconstruction, Demosaic, AgX and Output colour
 /// profile, in the Profile tab's order, Input colour profile among them after Demosaic;
 /// then White balance, Rotate and perspective, Orientation, Exposure, Colour calibration, Tone equalizer, Colour
-/// balance RGB, the Colour equalizer, Curves, Haze removal, then Primaries,
+/// balance RGB, the Colour equalizer, Curves, Levels, Haze removal, then Primaries,
 /// Grain, Soften and Vignetting, as the Tools panel's Profile and Adjust tabs listed them
 /// in earlier builds, then Crop, then Tones, Apertrust's own (decision 131); the order
 /// the Tools panel shows them in is the app's (decision 38). The first pass's other tools
@@ -106,6 +106,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::colour_balance::ColourBalance,
     &processing::colour_equalizer::ColourEqualizer,
     &processing::curves::Curves,
+    &processing::levels::Levels,
     &processing::haze_removal::HazeRemoval,
     &processing::primaries::Primaries,
     &processing::grain::Grain,
@@ -844,6 +845,14 @@ pub trait ProcessingTool: Send + Sync {
     /// turned off. `None`, as provided: its operations run as the plan's rules say.
     fn runs(&self, _values: &ToolValues) -> Option<&'static [&'static str]> {
         None
+    }
+
+    /// Whether a switched tool's being on plans the first instance of each operation it
+    /// owns, at the operation's defaults where its binding sets nothing (decision 32):
+    /// true, as provided. False for a tool each of whose instances runs only while its
+    /// binding sets it, as Levels', which runs none at its defaults (decision 150).
+    fn planned_while_on(&self) -> bool {
+        true
     }
 
     /// Values saved by version `from`, brought up to this version. A tool raises its

@@ -6,13 +6,13 @@ Source: darktable (the reference release, commit 20891f6c6f), `src/iop/rgblevels
 
 Ported. Every mode is in Slang (`crates/op/rgblevels`), with its manifest and schema: linked and independent channels, and all seven ways of preserving colours.
 
-- The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). The RGB levels tool will (decision 2).
+- The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28): Levels', as up to two instances, Luma's and Red, Green and Blue's (decision 150; [tools/levels.md](../tools/levels.md)).
 - `prepare` takes the levels darktable's own invariant allows, 0 ≤ black ≤ grey ≤ white with white above black, and returns `NotPorted` for any other.
 - The kernel copies darktable's table within its first 4 entries above black, to match darktable, and evaluates the curve beyond (Deliberate differences).
 
-Golden result: eight cases on tests 0054 and 0055's mire1.cr2, 3908×2602, Apple M4, 48-byte pass header. Every case passes, ΔE2000 mean 0.0004 to 0.0038, max 1.52 at most (Results).
+Golden result: nine cases on tests 0054 and 0055's mire1.cr2, 3908×2602, Apple M4, 48-byte pass header, one of them Levels' two instances at once. Every case passes, ΔE2000 mean 0.0004 to 0.0047, max 1.52 at most (Results).
 
-Gradients: every parameter passes on every case, and on the synthetic sweep but one, the black point at worst 3.2e-3 on the test image and 2.7e-3 on the sweep, the others 1.0e-4 or better; forward and reverse mode agree within 3.3e-7 (Gradients). `rgblevels-average`'s black is 0, the bottom of its range, so its finite differences step above it alone: 3.1e-3 on the RTX 5060, and sweep-blind on the synthetic sweep (Gradients, The black point at 0).
+Gradients: every parameter passes on every case of one instance (`levels-tabs`' instances are checked by those cases), and on the synthetic sweep but one, the black point at worst 3.2e-3 on the test image and 2.7e-3 on the sweep, the others 1.0e-4 or better; forward and reverse mode agree within 3.3e-7 (Gradients). `rgblevels-average`'s black is 0, the bottom of its range, so its finite differences step above it alone: 3.1e-3 on the RTX 5060, and sweep-blind on the synthetic sweep (Gradients, The black point at 0).
 
 ## Purpose
 
@@ -137,15 +137,16 @@ flowchart TD
   - a grey outside black and white.
 
   Unused channels are not checked: darktable reads only the first channel's levels when linked.
-- **No auto levels, pickers or histogram:** they are GUI, for the RGB levels tool (Tool binding notes).
+- **Levels outside 0 to 1:** darktable's pickers can store a level below 0 or above 1, a picked mean of negative channels or of highlights; the schema keeps darktable's handles' 0 to 1, so Levels' `unbind` refuses such a value as one no control holds (decision 51).
+- **No auto levels, pickers or histogram:** they are GUI, for Levels, planned (Tool binding notes).
 
 ## Tool binding notes
 
-In the first pass (decision 2) the RGB levels tool is darktable's: mode, black, grey and white levels with R, G and B tabs while independent, and preserve colours (`docs/tools/README.md`).
+In the first pass (decision 2) the tool is Levels, darktable's rgb levels with a page of Apertrust's own (decision 150; [tools/levels.md](../tools/levels.md)): four tabs applied at once, Luma one linked instance preserving colours, instance 0, and Red, Green and Blue one independent instance, instance 1, each tab's black, grey and white darktable's levels. Built: the tabs, their levels and the mapping table. Planned: the graph, the pickers and Fit to photo, darktable's auto, and the decoder of darktable's values.
 
-- **Grey point:** darktable's handles move grey with black and white, keeping its relative position (`drag_start_percentage`), and so the power; the tool keeps darktable's behaviour.
-- **Preserve colours:** every norm stays, a choice of the tool as in darktable, as for RGB curve (`docs/ports/rgbcurve.md`, Tool binding notes). Both operations take darktable's `dt_iop_rgb_norms_t`, here `RgbNorm` in `apertrust-color`, and its kernel twin `rgb_norm` in `color.slang`. Every norm is checked by a golden case here too.
-- **Auto levels** is GUI in darktable. On the preview pipe, `process()` takes the minimum and maximum of the input's non-negative channels (independent, or linked without a norm) or its non-negative norm, over the image or a drawn region. It clamps them to [0, 1], and sets black and white to them and grey to their middle, a power of 1. In Apertrust it would be an Auto for the tool's levels: a reduction over the tool's input (decision 15) that the binding reads, not part of this operation.
+- **Grey point:** darktable's handles move grey with black and white, keeping its relative position (`drag_start_percentage`), and so the power, and keep grey 0.05 from each. Levels' follow writes keep the gap, pushing grey with black or white, built; keeping its relative position comes with the graph's drag, planned.
+- **Preserve colours:** every norm stays, kept by Levels with no row (decision 126), as for RGB curve (`docs/ports/rgbcurve.md`, Tool binding notes). Both operations take darktable's `dt_iop_rgb_norms_t`, here `RgbNorm` in `apertrust-color`, and its kernel twin `rgb_norm` in `color.slang`. Every norm is checked by a golden case here too.
+- **Auto levels** is GUI in darktable, Levels' Fit to photo, planned. On the preview pipe, `process()` takes the minimum and maximum of the input's non-negative channels (independent, or linked without a norm) or its non-negative norm, over the image or a drawn region. It clamps them to [0, 1], and sets black and white to them and grey to their middle, a power of 1. In Apertrust it would be an Auto for the tool's levels: a reduction over the tool's input (decision 15) that the binding reads, not part of this operation.
 - **Pickers:** darktable's black, grey and white pickers set a level to the picked point's mean, a point picker's alone, never switched to an area (decision 105), keeping black below grey and white above it by FLT_EPSILON, and grey between them. They are the binding's. A picked mean can lie below 0 (negative channels) or above 1, which `prepare` and the schema refuse. The schema keeps darktable's 0 to 1, as its handles do. A picked point is stored by darktable's rule (`rgblevels.c:774-838`): the first channel's mean (`*self->picked_color`, `:786`), applied only when it differs from the last picked; black takes it unless it is above grey, then grey − `FLT_EPSILON`; grey takes it only between black and white, otherwise left unchanged; white takes it unless it is below grey, then grey + `FLT_EPSILON`; its one other bound the parameter's 0 to 1 ([pickers.md](../pickers.md#what-a-pick-writes), decision 79).
 - **Presets:** darktable has none.
 - **The default levels are not a no-op on every pixel.**
@@ -153,7 +154,7 @@ In the first pass (decision 2) the RGB levels tool is darktable's: mode, black, 
   - Below that, where darktable's table rounds every value to 16 bits, they round a channel or norm down to darktable's entry, a multiple of 1/65536.
   - In the channel modes they turn a negative channel to 0, and with a norm they turn a pixel whose norm is 0 or less to black, as darktable does.
 
-  So the operation is left out of the plan while its levels are the defaults, as `edit::instances` does (decision 28), and as Curves' RGB and Red, Green and Blue instances are while their values are darktable's defaults (decision 140); its no-op invariant test is the binding's. The RGB levels tool becomes a switched tool (decision 32): off until a control changes, then on until its reset, the default levels then rendering as darktable's do.
+  So each instance is left out of the plan while its values are the defaults, as `edit::instances` does (decision 28), and as Curves' RGB and Red, Green and Blue instances are while their values are darktable's defaults (decision 140): Levels is switched (decision 32), and on at every default it plans none, Luma's included (decision 150, `ProcessingTool::planned_while_on`), so it renders as no edit where darktable's module turned on at its defaults changes those pixels. Its no-op rows are the tool's ([tools/levels.md](../tools/levels.md#invariants), L0).
 
 ## Gradients
 
@@ -232,6 +233,7 @@ Apple M4, 48-byte pass header (decision 14's), every case `Tolerance::DARKTABLE`
 | `rgblevels-sum` | 1.44 | 7.11 | 0.0004 | 0.0013 | 0.0068 | 0 | pass |
 | `rgblevels-norm` | 0.50 | 15.93 | 0.0007 | 0.0023 | 1.15 | 0 | pass |
 | `rgblevels-power` | 1.85 | 18.26 | 0.0007 | 0.0015 | 0.0044 | 0 | pass |
+| `levels-tabs` | 1.34; 1.03, 0.98, 1.60 | 15.98 | 0.0047 | 0.0208 | 0.080 | 0 | pass |
 
 ### darktable's table near black
 
@@ -275,10 +277,11 @@ All in `crates/golden/src/cases.rs`, on mire1.cr2, `disable: &[]` (no later modu
 | `rgblevels-sum` | edited | linked, sum (a sum often passes white) | 0.05, 0.6, 1 | 1.44 |
 | `rgblevels-norm` | edited | linked, norm | 0.008, 0.25, 0.7 | 0.50 |
 | `rgblevels-power` | edited | linked, basic power | 0.03, 0.55, 0.85 | 1.85 |
+| `levels-tabs` | Levels' tabs at once (decision 150): test 0054's entry, then an independent one, `multi_priority` 0 and 1 | linked, luminance; then independent | test 0054's; then R 0, 0.48, 0.95, G 0.01, 0.5, 1, B 0.02, 0.55, 0.9 | 1.34; 1.03, 0.98, 1.60 |
 
 Every norm is covered, powers above and below 1, two of them (0.50 and 0.60) low enough to need darktable's table band, black at 0 and white at 1. The low-power cases' blacks lie off the synthetic sweep's values, so `gradient --synthetic` measures the black point away from its kink (Gradients).
 
-All eight run the operation where tests 0054 and 0055 do, at darktable's 43 before the tone mapper, which is where Apertrust runs it.
+All nine run the operation where tests 0054 and 0055 do, `levels-tabs` as two instances, planned as the engine plans them (`ports::plan_instances`), at darktable's 43 before the tone mapper, which is where Apertrust runs it.
 
 ### Tolerance
 
@@ -296,7 +299,7 @@ All eight run the operation where tests 0054 and 0055 do, at darktable's 43 befo
   - linked levels are the first channel's, the others unchecked;
   - a level that is not finite, a black below 0, a white at or below black and a grey outside black and white (black 0, grey 1, white 0.05 among them) are `NotPorted`, each with its own message, and grey at black or at white is accepted;
   - the uniform's layout; a slot moves its level; the schema's defaults are darktable's, and every parameter reaches the settings; the norms are darktable's.
-- **In `ports/rgblevels.rs`:** test 0054's stored params read as darktable stores them, and test 0055's second entry is the active one; every case has kernel inputs and its gradient slots, each moving the kernel's inputs, and every norm has a case.
+- **In `ports/rgblevels.rs`:** test 0054's stored params read as darktable stores them, and test 0055's second entry is the active one; every case of one instance has kernel inputs and its gradient slots, each moving the kernel's inputs, and every norm has a case; `levels-tabs` reads each instance as its schema values, and no other case has several; each case's instances come back from Levels' `unbind` then `bind` (`each_rgblevels_case_is_what_levels_binds`).
 
 ## Changes after the reference release
 

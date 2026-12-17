@@ -303,6 +303,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             "custom custom custom custom custom pickers group when_tab choice toggle when_tab choice \
              toggle when_tab choice toggle when_tab choice toggle when_tab choice toggle",
         ),
+        ("levels", ""),
         ("haze_removal", "slider slider"),
         (
             "primaries",
@@ -633,12 +634,13 @@ fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
 /// `default_enabled` and no auto-applied preset, each over operations an unedited photo
 /// does not run; Curves, darktable's rgbcurve, among them; and Tones, a tool over
 /// an operation of Apertrust's own, switched by decision 131.
-const SWITCHED: [&str; 12] = [
+const SWITCHED: [&str; 13] = [
     "rotate_and_perspective",
     "tone_equalizer",
     "colour_balance",
     "colour_equalizer",
     "curves",
+    "levels",
     "haze_removal",
     "primaries",
     "grain",

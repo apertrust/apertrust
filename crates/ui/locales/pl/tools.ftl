@@ -1493,6 +1493,63 @@ tool-curves-picker-area-label = Obszar
 tool-curves-picker-area-full = Wskaż obszar
 tool-curves-picker-area-promise = Zacienia tony obszaru na krzywej i zaznacza punkt w ich średniej, dodając go, jeśli go tam nie ma
 
+## Poziomy (docs/tools/levels.md)
+
+tool-levels-title = Poziomy
+    .search = rgb levels|poziomy rgb|poziomy|punkt czerni|punkt bieli|kontrast
+tool-levels-description = Ustala, gdzie wypadają czerń, średnia szarość i biel, rozciągając tony zdjęcia lub przesuwając jego tony średnie, według jasności albo w każdym kanale koloru. Sięgnij po nie, by ożywić płaskie zdjęcie lub usunąć zafarb.
+tool-levels-enable = Włącz lub wyłącz: { tool-levels-title }
+tool-levels-tab-luma = Jasność
+tool-levels-tab-red = Czerwony
+tool-levels-tab-green = Zielony
+tool-levels-tab-blue = Niebieski
+tool-levels-control-luma_black-label = Czerń
+tool-levels-control-luma_black-full = Jasność, czerń
+tool-levels-control-luma_black-promise = Ton, który staje się czernią; wszystko ciemniejsze też staje się czarne. Zachowuje kolory (darktable: czerń).
+tool-levels-control-luma_grey-label = Szarość
+tool-levels-control-luma_grey-full = Jasność, szarość
+tool-levels-control-luma_grey-promise = Ton, który staje się średnią szarością: niżej rozjaśnia tony średnie, wyżej je przyciemnia (darktable: szary).
+tool-levels-control-luma_white-label = Biel
+tool-levels-control-luma_white-full = Jasność, biel
+tool-levels-control-luma_white-promise = Ton, który staje się bielą. Zachowuje kolory (darktable: biały).
+tool-levels-control-red_black-label = Czerń
+tool-levels-control-red_black-full = Czerwony, czerń
+tool-levels-control-red_black-promise = Czerwień, która znika; mniejsza też znika (darktable: czerń).
+tool-levels-control-red_grey-label = Szarość
+tool-levels-control-red_grey-full = Czerwony, szarość
+tool-levels-control-red_grey-promise = Czerwień, która staje się czerwienią średniej szarości: niżej rozjaśnia czerwień w tonach średnich, wyżej ją przyciemnia (darktable: szary).
+tool-levels-control-red_white-label = Biel
+tool-levels-control-red_white-full = Czerwony, biel
+tool-levels-control-red_white-promise = Czerwień, która staje się pełną czerwienią (darktable: biały).
+tool-levels-control-green_black-label = Czerń
+tool-levels-control-green_black-full = Zielony, czerń
+tool-levels-control-green_black-promise = Zieleń, która znika; mniejsza też znika (darktable: czerń).
+tool-levels-control-green_grey-label = Szarość
+tool-levels-control-green_grey-full = Zielony, szarość
+tool-levels-control-green_grey-promise = Zieleń, która staje się zielenią średniej szarości: niżej rozjaśnia zieleń w tonach średnich, wyżej ją przyciemnia (darktable: szary).
+tool-levels-control-green_white-label = Biel
+tool-levels-control-green_white-full = Zielony, biel
+tool-levels-control-green_white-promise = Zieleń, która staje się pełną zielenią (darktable: biały).
+tool-levels-control-blue_black-label = Czerń
+tool-levels-control-blue_black-full = Niebieski, czerń
+tool-levels-control-blue_black-promise = Niebieski, który znika; mniejszy też znika (darktable: czerń).
+tool-levels-control-blue_grey-label = Szarość
+tool-levels-control-blue_grey-full = Niebieski, szarość
+tool-levels-control-blue_grey-promise = Niebieski, który staje się niebieskim średniej szarości: niżej rozjaśnia niebieski w tonach średnich, wyżej go przyciemnia (darktable: szary).
+tool-levels-control-blue_white-label = Biel
+tool-levels-control-blue_white-full = Niebieski, biel
+tool-levels-control-blue_white-promise = Niebieski, który staje się pełnym niebieskim (darktable: biały).
+tool-levels-control-preserve_colours-label = Zachowaj kolory
+tool-levels-control-preserve_colours-full = Zachowanie kolorów w poziomach jasności
+tool-levels-control-preserve_colours-promise = To, na co działają poziomy jasności w każdym pikselu, zmieniając jego trzy kanały jednakowo, aby kolor pozostał (darktable: ochrona kolorów).
+tool-levels-control-preserve_colours-option-none = Brak
+tool-levels-control-preserve_colours-option-luminance = Luminancja
+tool-levels-control-preserve_colours-option-max_rgb = Maksimum RGB
+tool-levels-control-preserve_colours-option-average_rgb = Średnia RGB
+tool-levels-control-preserve_colours-option-sum_rgb = Suma RGB
+tool-levels-control-preserve_colours-option-norm_rgb = Norma RGB
+tool-levels-control-preserve_colours-option-basic_power = Potęga podstawowa
+
 ## Usuwanie zamglenia (docs/tools/haze-removal.md): terminy z polskiego tłumaczenia
 ## darktable.
 
