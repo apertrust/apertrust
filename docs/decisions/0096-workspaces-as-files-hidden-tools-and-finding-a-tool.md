@@ -28,7 +28,7 @@ A workspace is interface state, never the edit's ([0037](0037-one-view-the-photo
 | Its toolbar | The Toolbar's items in order ([0092](0092-the-toolbar.md), built) |
 | The tools that float | Each with the tab it left (83, Phase 3) |
 | The second Tools panel | Whether it is on and the tabs it holds, `second_panel` ([0121](0121-a-second-tools-panel.md), planned) |
-| Main controls first | Whether each tool shows its main controls first, the rest behind More, `main_controls_first` ([0152](0152-main-controls-first.md), planned) |
+| Main controls first | Whether each tool shows its main controls first, the rest behind More, `main_controls_first` ([0152](0152-main-controls-first.md), built; nothing in the Tools panel uses it yet) |
 | Its panels' positions | The Tools panel's side and the Browser's position, `[layout]` ([The panels' positions](#the-panels-positions)) |
 
 Not the Tools panels' widths, the Browser's columns and rows, a floating panel's place, a section's open state, which tools' More is open, which controls are a tool's main ones ([0152](0152-main-controls-first.md)), the theme or the keys: they suit a screen or a person, not a task, and stay app-wide in `settings.toml`. Nor whether the Tools panel and the Browser show, nor the browser bar's thumbnail size, sort and labels. Never a photo or an edit.
@@ -53,7 +53,7 @@ hidden = ["vignette", "grain"]
 seen = ["collections", "export", "scopes", "history", "temperature", "exposure", "…"]
 toolbar = ["import", "export", "undo", "redo", "flexible-space", "cursors"]   # decision 92
 second_panel = { on = true, tabs = ["photos", "history"] }   # decision 121, planned
-main_controls_first = true              # decision 152, planned
+main_controls_first = true              # decision 152
 
 [[tabs]]
 id = "photos"
@@ -89,7 +89,7 @@ browser = "bottom"                      # left | right | bottom
   - A person's own tab has the `title` written, the same in every language, and its icon by name, one of `apertrust-ui`'s icons as a toolbar item's is (92); with no title its id shows, and with no icon or an unknown one Lucide's `square`.
   - `hidden` is reserved, the Hidden tab's id. At most 12 of the file's tabs show, `panel-tab-1` to `panel-tab-12` choosing them by position; a tab past them is not shown, with a warning, and stays in the file. Such a tab counts as absent: the tools only it holds are in no tab, so they show in the Hidden tab and Find Tool… reaches them, without being written into `hidden`, and a new tool is never placed there. The Hidden tab is not one of them: shown, it comes after them, a thirteenth at most, chosen by its own `panel-tab-hidden`. A workspace whose file lists no tab is refused, with a warning: a built-in's defaults apply, or a person's own is not listed.
 - **`second_panel`** (planned, [0121](0121-a-second-tools-panel.md)): `on`, false or absent being off, and `tabs`, the tabs the second Tools panel holds while on, or held last while off, by id, an id the workspace does not show skipped and kept; absent, the Photos and History tabs the first time it is turned on. Complete's and Essentials' bundled files write none.
-- **`main_controls_first`** (planned, [0152](0152-main-controls-first.md)): `true` or `false`, absent being off, so the file's `version` does not change. Essentials' bundled file writes it on and Complete's off, and both are fixed: Customise Workspace's toggle is disabled for a built-in. A new workspace starts with it off, a duplicate keeps it, and Export Workspace… and Import Workspace… carry it.
+- **`main_controls_first`** (built, [0152](0152-main-controls-first.md); nothing in the Tools panel uses it yet): `true` or `false`, absent being off, so the file's `version` does not change, written back wherever the file is written. Essentials' bundled file writes it on and Complete's off, and both are fixed: Customise Workspace's toggle is disabled for a built-in, and a built-in reads its bundled value whatever a changed copy says. A new workspace starts with it off, a duplicate keeps it, and Export Workspace… and Import Workspace… carry it.
 - **`[layout]`**: the panels' positions, every key optional ([The panels' positions](#the-panels-positions)).
 - **`[pinned]` and `[order]`,** keyed by tab id, each a list of tool ids, top first: a tab's pinned tools and the rest (83). A list for a tab id `tabs` lacks is skipped and kept.
 - **`hidden`,** the tools the workspace hides; **`seen`,** every tool the build that wrote the file knew, so a new build's new tool is told from one hidden.
@@ -266,7 +266,7 @@ Phase 3:
 **Customise Workspace** (built; [gui.md](../gui.md#customise-workspace)): the visual editor for workspaces, a modal dialog of the host (41) opened by Workspace ▸'s last item, `customise-workspace`.
 
 - **The window:** the Workspace choice and the tabs, each with a grip, its icon, its name and the number of its tools, the Hidden tab among them, and Add Tab, at most 12; the tab chosen's Name and tools, each with a grip, a pin button and a remove button, Export's disabled, and Add Tool; Restore Defaults, enabled for a built-in with a file that is not a newer build's, which puts the bundled layout in the draft, Cancel and Done. The window is 700 points wide and as tall as the Settings dialog, and every part a component of it or the app's tree row.
-- **Main controls first** (planned, [0152](0152-main-controls-first.md)): a toggle row under the Workspace choice, its tooltip "Each tool shows its main controls first; More shows the rest.", set in the draft and written at Done, disabled for a built-in workspace with its tooltip saying why.
+- **Main controls first** (built, [0152](0152-main-controls-first.md)): a toggle row under the Workspace choice, its tooltip "Each tool shows its main controls first; More shows the rest.", set in the draft and written at Done, disabled for a built-in workspace with its tooltip saying why.
 - **What it changes:** one `Move::Arrange` for the tabs (their order, names and the layout they show), `Move::Add` and `Move::Remove` for a tool in a tab, a tool in several tabs allowed, and the layout's own moves for pinning, ordering and showing a hidden tool, so the rules of where a tool may go are the layout's alone.
 - **When:** nothing is written until Done, which writes the workspace once through its writer, the file's tabs now written from the layout; after Restore Defaults with nothing changed since, Done instead deletes the built-in workspace's file through the writer (`Move::Restore`, ordered after the moves pending, so a later write does not bring it back), never a newer build's or a person's own, and the workspace follows its bundled file again. The Tools panel's and the Browser's places are app-wide, so the window does not set them: View › Tools Panel Position and Browser Position keep them. Cancel, Escape and closing drop the draft.
 

@@ -644,6 +644,10 @@ pub fn write(
     let defaults = Layout::defaults(if builtin { id } else { COMPLETE }).expect("built in");
     let (shown_now, _) = super::resolve(&layout, &[&defaults], &known);
     let mut layout = layout.settled(&shown_now, &known);
+    if builtin {
+        // A built-in's switch is fixed at its bundled file's (decision 152).
+        layout.main_controls_first = defaults.main_controls_first;
+    }
     for change in moves {
         layout.apply(change, &known);
     }

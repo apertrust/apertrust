@@ -160,7 +160,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 **Main controls first,** for 0.1 (decision 152; [gui.md](gui.md#main-controls-first)): each processing tool's main controls declared once, the same in every workspace; a workspace with Main controls first on, Essentials, showing only those, the rest behind More (n) at the tool's foot; Complete showing every control. Three steps after the record, each one pull request:
 
 - [ ] 152.1. Each tool's main controls: `ToolDefinition::main_controls`, `check`'s refusals, the helper saying which rows show and what More (n) counts, and each tool's list on its page.
-- [ ] 152.2. A workspace's switch: `main_controls_first` in its file, Essentials on and Complete off, fixed; its toggle row in Customise Workspace; New Workspace… off, Duplicate Workspace…, Export and Import keeping it.
+- [x] 152.2. A workspace's switch: `main_controls_first` in its file, Essentials on and Complete off, fixed; its toggle row in Customise Workspace; New Workspace… off, Duplicate Workspace…, Export and Import keeping it.
 - [ ] 152.3. More and Less in the Tools panel: the line with its count, the dot and "· N changed", ⋯ › Show All Controls, the open state per tool, app-wide, hidden tabs, and Find Tool…, actions and reveals opening More.
 
 **Actions and shortcuts after darktable** (decision 98; [gui.md](gui.md#actions-after-darktable)): darktable's action and shortcut framework ported whole, by stable ids, `[keys]` keeping the differences. Phase 2's four steps, each one pull request usable on its own; steps 5 to 9 are [Phase 3's](#shortcuts):

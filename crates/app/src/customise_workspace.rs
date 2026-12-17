@@ -21,7 +21,8 @@
 //! the rest), as the Tools panel's ⋯ changes the workspace shown, so the rules of where a
 //! tool may go are the layout's alone; the tabs' own edits, a new tab, a name and the order,
 //! are one [`Move::Arrange`] of the tabs as they now stand, which also holds where the
-//! workspace puts its two panels ([`Move::ToolsPanel`], [`Move::Browser`]). Nothing is written until Done,
+//! workspace puts its two panels ([`Move::ToolsPanel`], [`Move::Browser`]) and its switch, Main
+//! controls first ([`Move::MainControlsFirst`]). Nothing is written until Done,
 //! which writes the workspace once ([`Draft::written`]); Cancel, Esc and closing the window
 //! drop it. Choosing another workspace in the dialog drops the edits not yet done.
 
@@ -90,6 +91,7 @@ fn arranged(workspace: &Workspace) -> Arranged {
         tabs: workspace.shown.tabs.iter().map(entry).collect(),
         shown: workspace.shown.clone(),
         dropped: Vec::new(),
+        main_controls_first: workspace.layout.main_controls_first,
         panels: workspace.layout.panels,
     }
 }
@@ -233,6 +235,12 @@ impl Draft {
         self.work.apply(&Move::Browser(place))
     }
 
+    /// Sets Main controls first in the draft (decision 152): whether it changed anything,
+    /// never for a built-in workspace, whose switch is fixed.
+    pub fn set_main_controls_first(&mut self, on: bool) -> bool {
+        self.work.apply(&Move::MainControlsFirst(on))
+    }
+
     /// Whether the workspace can take one more tab: at most [`MOST_TABS`] show.
     pub fn can_add_tab(&self) -> bool {
         self.tabs().len() < MOST_TABS
@@ -248,10 +256,12 @@ impl Draft {
         let shown = self.work.shown.clone();
         let dropped = Vec::new();
         let panels = self.work.layout.panels;
+        let main_controls_first = self.work.layout.main_controls_first;
         let change = Move::Arrange(Box::new(Arranged {
             tabs,
             shown,
             dropped,
+            main_controls_first,
             panels,
         }));
         self.work.apply(&change)

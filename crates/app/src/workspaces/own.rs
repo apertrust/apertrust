@@ -173,7 +173,8 @@ impl Workspaces {
 impl Layout {
     /// A new workspace named `name`: a Photos tab holding Collections, pinned, and Export,
     /// then one empty tab named `new_tab`, with Adjust's icon as Add Tab gives, every other
-    /// tool hidden, its panels where `panels` puts them and its Toolbar the default's.
+    /// tool hidden, its panels where `panels` puts them, its Toolbar the default's and Main
+    /// controls first off.
     pub fn started(name: &str, new_tab: &str, panels: Panels) -> Layout {
         let tab = |id: &str, title: Option<&str>, icon: Icon| TabEntry {
             id: id.to_owned(),
@@ -194,6 +195,7 @@ impl Layout {
             // Every tool this build has is known, so none counts as new and lands in a tab.
             seen: known().iter().map(|tool| (*tool).to_owned()).collect(),
             toolbar: None,
+            main_controls_first: false,
             panels,
         };
         layout.completed()

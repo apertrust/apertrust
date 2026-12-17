@@ -21,7 +21,7 @@ What constrains it:
 - **A pure helper** in `apertrust-tools`, given the tool's definition and values, says which rows show and what More (n) counts, following the rules below. The app draws from it, so the count follows the tool's mode and method.
 - **Each tool's page,** `docs/tools/<tool>.md`, lists its main controls in a section of its own.
 
-**A workspace's one switch,** Main controls first, `main_controls_first` in its file (planned):
+**A workspace's one switch,** Main controls first, `main_controls_first` in its file (built):
 
 - `main_controls_first = true` or `false`; a file that leaves it out reads it as off, so the file's `version` does not change.
 - **Built in:** `data/workspaces/essentials.toml` on, `complete.toml` off. Both are fixed: in Customise Workspace the toggle is disabled for a built-in workspace, its tooltip saying why. A person's own workspace has it either way.

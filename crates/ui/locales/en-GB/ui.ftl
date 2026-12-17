@@ -2025,6 +2025,10 @@ customise-workspace-most-tabs = A workspace has at most 12 tabs
 # Where the workspace puts its panels: the two rows at the foot of the left column (decision 96).
 customise-workspace-tools-panel = Tools panel
 customise-workspace-browser = Browser
+# The switch under the Workspace choice (decision 152); a built-in workspace's is fixed.
+customise-workspace-main-controls-first = Main controls first
+customise-workspace-main-controls-first-tip = Each tool shows its main controls first; More shows the rest.
+customise-workspace-main-controls-first-built-in = A built-in workspace keeps this setting: on in Essentials, off in Complete
 customise-workspace-name = Name
 customise-workspace-tools = Tools in this tab
 customise-workspace-hidden-tools = Hidden tools

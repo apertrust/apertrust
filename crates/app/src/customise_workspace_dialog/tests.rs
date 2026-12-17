@@ -524,14 +524,29 @@ fn the_add_buttons_follow_their_lists() {
     let browser = rect(&harness, Role::RadioGroup, "Browser").bottom();
     let add_tool = rect(&harness, Role::Button, "Add Tool").bottom();
     assert!((browser - add_tool).abs() < 0.5, "{browser} {add_tool}");
-    // Add Tab stays right under the Hidden row with twelve tabs, the panels below it.
-    for _ in 7..12 {
+    // Add Tab follows the tab list as Add Tool does: right under Hidden while the tabs fit,
+    // then, at twelve, where the Main controls first row leaves the list a few points short,
+    // at its visible end, the list scrolling and the panels still below it.
+    for _ in 7..11 {
         button(&mut harness, "+ Add Tab");
     }
     let hidden = rect(&harness, Role::ListItem, "Hidden");
+    let fitted = rect(&harness, Role::Button, "+ Add Tab");
+    assert_eq!(
+        fitted.top() - hidden.bottom(),
+        gap,
+        "right under Hidden at eleven"
+    );
+    button(&mut harness, "+ Add Tab");
     let add_tab = rect(&harness, Role::Button, "+ Add Tab");
-    assert_eq!(add_tab.top() - hidden.bottom(), gap, "right under Hidden");
-    assert!(add_tab.bottom() < rect(&harness, Role::RadioGroup, "Tools panel").top());
+    let lower = add_tab.top() - fitted.top();
+    assert!(lower > 0.0, "lower with a tab");
+    assert!(
+        lower < hidden.height(),
+        "at the list's visible end: {lower}"
+    );
+    let panels = rect(&harness, Role::RadioGroup, "Tools panel");
+    assert!(add_tab.bottom() < panels.top(), "{add_tab:?} {panels:?}");
 }
 
 /// A tab with more tools than the column holds, in the dark theme: its list scrolls and
@@ -1356,4 +1371,78 @@ fn the_warning_button_is_photographed() {
         results.extend_harness(&mut harness);
     }
     results.unwrap();
+}
+
+/// The Main controls first row's switch, by its accessible name.
+fn main_controls_switch<'h>(harness: &'h Harness<'static, Bench>) -> egui_kittest::Node<'h> {
+    harness.get_by_role_and_label(egui::accesskit::Role::Switch, "Main controls first")
+}
+
+/// The row under the Workspace choice shows the workspace's setting, its tooltip says what it
+/// does, a click sets it in the draft and Done sends it; Cancel drops it.
+#[test]
+fn the_main_controls_first_row_sets_the_draft_and_done_sends_it() {
+    let mut harness = window_among(with_own(), "wedding");
+    let toggled = |harness: &Harness<'static, Bench>| {
+        main_controls_switch(harness).accesskit_node().toggled()
+    };
+    assert_eq!(toggled(&harness), Some(egui::accesskit::Toggled::False));
+    assert!(
+        !main_controls_switch(&harness)
+            .accesskit_node()
+            .is_disabled()
+    );
+    main_controls_switch(&harness).hover();
+    harness.run();
+    harness.get_by_label("Each tool shows its main controls first; More shows the rest.");
+    main_controls_switch(&harness).click();
+    harness.run();
+    assert_eq!(toggled(&harness), Some(egui::accesskit::Toggled::True));
+    let draft = harness.state().content.draft();
+    assert!(draft.workspace().main_controls_first());
+    assert!(harness.state().outputs.is_empty(), "nothing before Done");
+    button(&mut harness, "Done");
+    let [Output::Workspace(written)] = &harness.state().outputs[..] else {
+        panic!("one output: {:?}", harness.state().outputs);
+    };
+    let [Move::Arrange(arranged)] = &written.moves[..] else {
+        panic!("an arrangement");
+    };
+    assert!(arranged.main_controls_first);
+    // Cancel drops it.
+    let mut harness = window_among(with_own(), "wedding");
+    main_controls_switch(&harness).click();
+    harness.run();
+    button(&mut harness, "Cancel");
+    assert!(harness.state().outputs.is_empty());
+}
+
+/// A built-in workspace's switch is drawn disabled, Essentials on and Complete off, its
+/// tooltip saying why too, and takes no click.
+#[test]
+fn the_main_controls_first_row_is_disabled_for_a_built_in_saying_why() {
+    for (id, on) in [("essentials", true), ("complete", false)] {
+        let mut harness = window_of(id, Builtin::Dark, Locale::EnGb);
+        let node = main_controls_switch(&harness);
+        assert!(node.accesskit_node().is_disabled(), "{id}");
+        let state = if on {
+            egui::accesskit::Toggled::True
+        } else {
+            egui::accesskit::Toggled::False
+        };
+        assert_eq!(node.accesskit_node().toggled(), Some(state), "{id}");
+        node.click();
+        harness.run();
+        assert_eq!(
+            main_controls_switch(&harness).accesskit_node().toggled(),
+            Some(state),
+            "{id}"
+        );
+        button(&mut harness, "Done");
+        assert!(harness.state().outputs.is_empty(), "{id}");
+    }
+    let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
+    harness.hover_at(main_controls_switch(&harness).rect().center());
+    harness.run();
+    harness.get_by_label_contains("A built-in workspace keeps this setting");
 }

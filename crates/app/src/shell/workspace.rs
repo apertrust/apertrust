@@ -644,6 +644,7 @@ impl Shell {
             | workspaces::Move::ResetToolbar
             | workspaces::Move::ToolsPanel(_)
             | workspaces::Move::Browser(_)
+            | workspaces::Move::MainControlsFirst(_)
             | workspaces::Move::Restore => return String::new(),
         };
         words.text_with(message, Some(&args))
