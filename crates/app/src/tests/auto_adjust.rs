@@ -24,6 +24,8 @@ use std::sync::Arc;
 
 use apertrust_engine::session::{AutoAdjustTool, Move, StepId};
 
+use crate::actions::SectionMove;
+
 use super::*;
 
 const EXPOSURE: &str = "exposure";
@@ -273,4 +275,35 @@ fn a_list_kept_before_the_exclusion_checks_one_of_white_balance_and_colour_calib
     };
     assert!(run.contains(&"white_balance"), "{run:?}");
     assert!(!run.contains(&"colour_calibration"), "{run:?}");
+}
+
+/// Hides or shows `tool`'s section in the current workspace, as its ⋯ does.
+fn move_tool(harness: &mut Harness<'static, Bench>, tool: &'static str, change: SectionMove) {
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.move_section(tool, change, &ctx);
+    harness.run();
+}
+
+/// A tool the workspace hides is left out of the Toolbar's run and its list, with its
+/// check in `auto_adjust.skipped` untouched, and back in both, checked as it was, once it
+/// is shown again; its own wand stays where it is shown.
+#[test]
+fn a_tool_the_workspace_hides_is_left_out_of_the_toolbar_s_auto_adjust() {
+    let mut harness = wand_bench(false);
+    let skipped = harness.state().shell.auto_adjust_skipped.clone();
+    let whole = [["white_balance", EXPOSURE, DYNAMIC_RANGE]];
+    assert_eq!(face_runs(&mut harness), whole);
+
+    move_tool(&mut harness, DYNAMIC_RANGE, SectionMove::Hide);
+    assert_eq!(face_runs(&mut harness), [["white_balance", EXPOSURE]]);
+    let items = listed(&mut harness);
+    assert_eq!(checked(&items, "Dynamic range"), None);
+    assert_eq!(checked(&items, "Exposure"), Some(true));
+    assert_eq!(harness.state().shell.auto_adjust_skipped, skipped);
+
+    move_tool(&mut harness, DYNAMIC_RANGE, SectionMove::Show);
+    let items = listed(&mut harness);
+    assert_eq!(checked(&items, "Dynamic range"), Some(true));
+    assert_eq!(face_runs(&mut harness), whole);
+    assert_eq!(harness.state().shell.auto_adjust_skipped, skipped);
 }

@@ -13,7 +13,7 @@ A person who presses a wand on a tool of four sliders expects all four set. Dyna
 ### What a person sees
 
 - **The wand** in Tones' header, left of ↺, as every auto adjust's (decision 143), its tooltip "Set the highlights, shadows, whites and blacks from the photo" (`tool-tones-auto_adjust`). One click writes the four sliders as one change of source Auto, which one Undo reverts. Tones is switched and off on a new photo: the click turns it on, as a one-shot pick turns its tool on.
-- **The Toolbar's Auto adjust** lists Tones in pipeline order, after Colour calibration and before Dynamic range, checked by default.
+- **The Toolbar's Auto adjust** lists Tones in pipeline order, after Colour calibration and before Dynamic range, checked by default, while the workspace shows Tones: where it hides it, as Complete does, the run and the list leave it out (decision 143), its check kept.
 - **The Photo menu's Auto adjust ▸** lists it with the others, when that menu is built.
 - **It overwrites,** as every auto adjust does: values set by hand are written over.
 

@@ -346,8 +346,8 @@ impl Shell {
     }
 
     /// Auto adjust's list of tools on `button` (decision 143; `docs/gui.md`, Auto adjust):
-    /// its chevron opens a check item for each tool with an auto adjust, in the pipeline's
-    /// order, while the face is disabled too, but not where no tool has one, there being
+    /// its chevron opens a check item for each tool with an auto adjust the workspace shows,
+    /// in the pipeline's order, while the face is disabled too, but not where no tool has one, there being
     /// nothing to open; under » the button is a submenu, the action itself, a line, then
     /// the items.
     fn auto_adjust_list(
@@ -357,7 +357,9 @@ impl Shell {
         state: &State,
         words: &apertrust_ui::Translator,
     ) -> ToolbarButton {
-        let tools = auto_adjust::listed();
+        let tools = auto_adjust::shown(auto_adjust::listed(), |tool| {
+            self.workspace.shown.hides(tool)
+        });
         let (checks, ids) = menus::auto_adjust_checks(&tools, &self.auto_adjust_skipped, words);
         let folded = menus::auto_adjust_folded(&checks, os, self.bound(), state, words);
         let name = words.text("toolbar-auto-adjust-options");

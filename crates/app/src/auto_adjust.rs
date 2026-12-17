@@ -16,8 +16,8 @@
 
 //! Auto adjust (decision 143; `docs/gui.md`, A section's header and Auto adjust): a
 //! processing tool's wand, the one command it sends and the Toolbar's Auto adjust sends
-//! with every checked tool, the tools its list holds in the pipeline's order, and which of
-//! them can run now.
+//! with every checked tool, the tools its list holds in the pipeline's order, those the
+//! workspace shows, and which of them can run now.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -86,6 +86,19 @@ pub fn offered(
 /// [`offered`] of this build's tools and pipeline: what the Toolbar's list holds.
 pub fn listed() -> Vec<&'static dyn ProcessingTool> {
     offered(apertrust_tools::TOOLS, apertrust_operations::OPERATIONS)
+}
+
+/// `tools` without those `hides` says the current workspace hides, in no tab (decision 96;
+/// a floating one is in a tab's place, never hidden): what the Toolbar's list holds and its
+/// run covers. `auto_adjust.skipped` is not read or written here, so a tool hidden comes
+/// back checked or unchecked as it was once shown again.
+pub fn shown(
+    tools: Vec<&'static dyn ProcessingTool>,
+    hides: impl Fn(&str) -> bool,
+) -> Vec<&'static dyn ProcessingTool> {
+    let mut tools = tools;
+    tools.retain(|tool| !hides(tool.definition().tool.id));
+    tools
 }
 
 /// Whether `tool` is checked in the Toolbar's list while `skipped` holds the tools
@@ -194,13 +207,15 @@ pub fn why_not(editable: bool, view_only: bool, ready: bool) -> Option<&'static 
 
 impl App {
     /// The tools the Toolbar's Auto adjust runs now, in the pipeline's order: those of its
-    /// list that are checked and can run on the values the mirror shows
-    /// ([`runs`]); none while the photo takes no edits, as the session refuses them then.
+    /// list that the workspace shows ([`shown`]), are checked and can run on the values the
+    /// mirror shows ([`runs`]); none while the photo takes no edits, as the session refuses
+    /// them then.
     pub(crate) fn auto_adjust_tools(&self) -> Vec<&'static str> {
         if !self.mirror.takes_edits() {
             return Vec::new();
         }
         let listed = offered(self.mirror.tools(), apertrust_operations::OPERATIONS);
+        let listed = shown(listed, |tool| self.shell.workspace.shown.hides(tool));
         let skipped = &self.shell.auto_adjust_skipped;
         let settings = &self.shell.tool_settings;
         let shown = &self.mirror.values.tools;
@@ -271,6 +286,24 @@ mod tests {
             .collect();
         assert_eq!(ids, ["lifting", "leveling"]);
         assert!(offered(&[&Sample], apertrust_operations::OPERATIONS).is_empty());
+    }
+
+    /// The list holds the tools the workspace shows: one it hides is left out, whatever
+    /// `skipped` says of it.
+    #[test]
+    fn the_list_leaves_out_the_tools_the_workspace_hides() {
+        let given: [&'static dyn ProcessingTool; 2] = [&Lifting, &Leveling];
+        let listed = offered(&given, apertrust_operations::OPERATIONS);
+        let ids = |tools: &[&'static dyn ProcessingTool]| -> Vec<&'static str> {
+            tools.iter().map(|tool| tool.definition().tool.id).collect()
+        };
+        let kept = shown(listed.clone(), |tool| tool == "lifting");
+        assert_eq!(ids(&kept), ["leveling"]);
+        assert_eq!(
+            ids(&shown(listed.clone(), |_| false)),
+            ["lifting", "leveling"]
+        );
+        assert!(shown(listed, |_| true).is_empty());
     }
 
     /// A tool is checked unless `skipped` holds it, and a click flips it, leaving the ids
