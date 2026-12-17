@@ -26,21 +26,26 @@
 //! accessible name; a reason given with [`Segmented::why_disabled`] is the tooltip of every
 //! option while the row is disabled.
 //!
+//! With [`Segmented::item_size`] each option is that size, centred in its segment, and the
+//! well takes the room of its options, their gaps and padding alone ([`Segmented::width_of`]),
+//! never the column's width: a caller puts it at the row's end (a right-to-left layout).
+//!
 //! In the high-contrast theme, where `button` and the well are both black, the chosen one is
 //! outlined with `button_edge`.
 
-use egui::{Color32, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
+use egui::{Color32, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2};
 
 use super::super::plate::{paint_chosen_edge, undimmed_painter};
 use super::{body, dimmed, paint_well, ring};
 use crate::tip::Tip;
-use crate::{Icon, theme};
+use crate::{Icon, Theme, theme};
 
 pub struct Segmented<'a> {
     name: &'a str,
     options: &'a [&'a str],
     selected: Option<usize>,
     icons: Option<&'a [Icon]>,
+    item_size: Option<Vec2>,
     why_disabled: Option<&'a str>,
 }
 
@@ -52,6 +57,7 @@ impl<'a> Segmented<'a> {
             options,
             selected,
             icons: None,
+            item_size: None,
             why_disabled: None,
         }
     }
@@ -63,25 +69,50 @@ impl<'a> Segmented<'a> {
         self
     }
 
+    /// Makes each option `size` points, at least a target wide (Touch mode's 44), and the well
+    /// as wide and high as its options and their padding and gaps, not the column wide: where
+    /// the row puts a few icons at a fixed pitch.
+    pub fn item_size(mut self, size: Vec2) -> Self {
+        self.item_size = Some(size);
+        self
+    }
+
+    /// The width of a well of `count` options of `item` size, as [`Segmented::item_size`]
+    /// makes it: the options, a gap between each and the padding round them.
+    pub fn width_of(t: &Theme, item: Vec2, count: usize) -> f32 {
+        let count = count as f32;
+        t.sizes.target_of(item.x) * count + t.spacing.xxs * (count + 1.0)
+    }
+
     /// The tooltip of every option while the row is disabled: why it is.
     pub fn why_disabled(mut self, why: &'a str) -> Self {
         self.why_disabled = Some(why);
         self
     }
 
-    /// Draws it across `ui`'s width; returns the option chosen this frame.
+    /// Draws it across `ui`'s width, or as [`Segmented::item_size`] gives; returns the option chosen this frame.
     pub fn show(self, ui: &mut Ui) -> Option<usize> {
         let t = theme(ui.ctx());
         let enabled = ui.is_enabled();
-        let size = vec2(ui.available_width(), t.sizes.setting_control);
+        let pad = t.spacing.xxs;
+        let size = match self.item_size {
+            Some(item) => vec2(
+                Self::width_of(&t, item, self.options.len()),
+                item.y + 2.0 * pad,
+            ),
+            None => vec2(ui.available_width(), t.sizes.setting_control),
+        };
         let (well, group) = ui.allocate_exact_size(size, Sense::hover());
         group.widget_info(|| WidgetInfo::labeled(Role::RadioGroup, enabled, self.name));
         let painter = undimmed_painter(ui);
         paint_well(&painter, well, &t);
-        let pad = t.spacing.xxs;
         let count = self.options.len().max(1) as f32;
         let inner = well.shrink(pad);
-        let segment = inner.width() / count;
+        // Options of a fixed size are `pad` apart, the others share the well's width.
+        let (segment, step) = match self.item_size {
+            Some(item) => (t.sizes.target_of(item.x), t.sizes.target_of(item.x) + pad),
+            None => (inner.width() / count, inner.width() / count),
+        };
         // The options are the group's, for screen readers.
         let inside = ui.new_child(
             UiBuilder::new()
@@ -91,7 +122,7 @@ impl<'a> Segmented<'a> {
         let mut chosen = None;
         for (i, option) in self.options.iter().enumerate() {
             let rect = Rect::from_min_size(
-                pos2(inner.left() + i as f32 * segment, inner.top()),
+                pos2(inner.left() + i as f32 * step, inner.top()),
                 vec2(segment, inner.height()),
             );
             let sense = if enabled {

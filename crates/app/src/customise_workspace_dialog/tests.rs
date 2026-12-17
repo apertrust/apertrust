@@ -668,6 +668,45 @@ fn a_position_set_by_conf_is_disabled_in_its_row() {
     assert!(!node.accesskit_node().is_disabled());
 }
 
+/// Each item of the two switches is 32 by 26 points, whatever the row's width or the
+/// language: the Tools panel's two and the Browser's three are the same size each, the
+/// switches end at the same edge, and the label stays at the start.
+#[test]
+fn the_panels_switches_have_items_of_a_fixed_size() {
+    for locale in [Locale::EnGb, Locale::Uk] {
+        let harness = window_of("complete", Builtin::Dark, locale);
+        let radio = egui::accesskit::Role::RadioGroup;
+        let groups = ["Tools panel", "Browser"];
+        let names = match locale {
+            Locale::Uk => ["Панель інструментів", "Оглядач"],
+            _ => groups,
+        };
+        let rects: Vec<egui::Rect> = names
+            .iter()
+            .map(|name| harness.get_by_role_and_label(radio, name).rect())
+            .collect();
+        assert_eq!(rects[0].right(), rects[1].right(), "end together");
+        for (rect, count) in rects.iter().zip([2.0, 3.0]) {
+            assert_eq!(rect.width(), count * 32.0 + (count + 1.0) * 2.0);
+            assert_eq!(rect.height(), 26.0 + 4.0);
+        }
+        // The options' names are English's; the other language has the same sizes.
+        let items = [("Tools panel", "Left"), ("Browser", "Bottom")];
+        for (group, name) in items.into_iter().filter(|_| locale == Locale::EnGb) {
+            let item = segment(&harness, group, name).rect();
+            assert_eq!(item.size(), vec2(32.0, 26.0), "{group} {name}");
+        }
+        let label = harness
+            .get_all_by_role_and_label(egui::accesskit::Role::Label, names[1])
+            .next()
+            .expect("the Browser's label");
+        assert!(
+            label.rect().right() <= rects[1].left(),
+            "label before switch"
+        );
+    }
+}
+
 /// The rows' labels are as wide as their words, in each language, so none is cut.
 #[test]
 fn the_panels_rows_labels_are_never_cut() {

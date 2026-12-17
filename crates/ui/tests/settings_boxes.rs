@@ -20,7 +20,7 @@
 
 use apertrust_ui::components::settings::{Combo, Folder, Segmented, Text, TextArea};
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Theme, install};
+use apertrust_ui::{Mode, Theme, install};
 use egui::accesskit::{Role, Toggled};
 use egui::{Rect, vec2};
 use egui_kittest::Harness;
@@ -412,4 +412,79 @@ fn a_disabled_combo_takes_no_focus() {
     harness.run();
     let after = harness.get_by_role_and_label(Role::TextInput, "After");
     assert!(after.accesskit_node().is_focused());
+}
+
+/// With an item size, each option is that size and the well is the options' and their
+/// padding alone, at the end of a right-to-left row, whatever the column's width.
+#[test]
+fn a_segmented_of_fixed_items_is_as_wide_as_its_items() {
+    let item = vec2(32.0, 26.0);
+    let mut harness = harness()
+        .with_size(vec2(COLUMN + 20.0, 100.0))
+        .with_context_setup(|ctx| install(ctx, Theme::default()))
+        .build_ui(|ui| {
+            ui.set_width(COLUMN);
+            Combo::new("Theme", &THEMES, Some(0)).show(ui);
+            let end = egui::Layout::right_to_left(egui::Align::Center);
+            ui.with_layout(end, |ui| {
+                Segmented::new("Position", &SHAPES, Some(1))
+                    .item_size(item)
+                    .show(ui)
+            });
+        });
+    harness.run();
+    let group = rect_of(&harness, Role::RadioGroup, "Position");
+    let pad = Theme::default().spacing.xxs;
+    assert_eq!(
+        group.width(),
+        Segmented::width_of(&Theme::default(), item, 3)
+    );
+    assert_eq!(group.height(), item.y + 2.0 * pad);
+    assert_eq!(
+        group.right(),
+        rect_of(&harness, Role::ComboBox, "Theme").right()
+    );
+    let items: Vec<Rect> = SHAPES
+        .iter()
+        .map(|name| rect_of(&harness, Role::RadioButton, name))
+        .collect();
+    for (i, r) in items.iter().enumerate() {
+        assert_eq!(r.size(), item, "{i}");
+        assert_eq!(r.left(), group.left() + pad + i as f32 * (item.x + pad));
+    }
+}
+
+/// In Touch mode an option of a fixed size is at least a target wide, so a finger presses one
+/// and not its neighbour, and the well grows with its options.
+#[test]
+fn a_segmented_of_fixed_items_is_a_target_wide_in_touch_mode() {
+    let item = vec2(32.0, 26.0);
+    let touch = Theme::default().in_mode(Mode::Touch);
+    let target = touch.sizes.target;
+    assert!(target > item.x);
+    let mut harness = harness()
+        .with_size(vec2(COLUMN + 20.0, 100.0))
+        .with_context_setup(move |ctx| install(ctx, Theme::default().in_mode(Mode::Touch)))
+        .build_ui(|ui| {
+            Segmented::new("Position", &SHAPES, Some(1))
+                .item_size(item)
+                .show(ui);
+        });
+    harness.run();
+    let group = rect_of(&harness, Role::RadioGroup, "Position");
+    assert_eq!(group.width(), Segmented::width_of(&touch, item, 3));
+    let items: Vec<Rect> = SHAPES
+        .iter()
+        .map(|name| rect_of(&harness, Role::RadioButton, name))
+        .collect();
+    for (i, r) in items.iter().enumerate() {
+        assert!(r.width() >= target, "{i}: {}", r.width());
+    }
+    for pair in items.windows(2) {
+        assert!(pair[0].right() <= pair[1].left(), "{pair:?}");
+    }
+}
+
+fn rect_of(harness: &Harness<'_, ()>, role: Role, name: &str) -> Rect {
+    harness.get_by_role_and_label(role, name).rect()
 }
