@@ -178,11 +178,17 @@ impl<'a> Segmented<'a> {
                 chosen = Some(i);
             }
             if self.icons.is_some() {
-                let shown = match self.why_disabled {
-                    Some(why) if !enabled => format!("{option}\n{why}"),
-                    _ => (*option).to_owned(),
-                };
-                response.tip(shown);
+                match self.why_disabled {
+                    // `tip` for screen readers and a long press, `disabled_tip` for the
+                    // hover, which egui shows on no disabled widget.
+                    Some(why) if !enabled => {
+                        let shown = format!("{option}\n{why}");
+                        response.tip(shown.clone()).disabled_tip(shown);
+                    }
+                    _ => {
+                        response.tip(*option);
+                    }
+                }
             }
         }
         chosen
