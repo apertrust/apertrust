@@ -393,7 +393,8 @@ impl Dialog for Settings {
             Handed::Storage(_)
             | Handed::Library(_)
             | Handed::Folder(_)
-            | Handed::PresetNotSaved(_) => false,
+            | Handed::PresetNotSaved(_)
+            | Handed::Workspace(_) => false,
         }
     }
 }

@@ -312,6 +312,8 @@ pub(crate) fn take_dialogs(
     let mut renamed = Vec::new();
     let mut tasks = Vec::new();
     let mut workspaces = Vec::new();
+    let mut made = Vec::new();
+    let mut deleting = Vec::new();
     for output in dialogs.outputs() {
         match output {
             dialog_host::Output::Keys(keys) => actions.extend(actions::read_from_dialog(
@@ -351,6 +353,8 @@ pub(crate) fn take_dialogs(
             } => renamed.push((from, file, to, copy)),
             dialog_host::Output::Task(task, asked) => tasks.push((task, asked)),
             dialog_host::Output::Workspace(written) => workspaces.push(written),
+            dialog_host::Output::WorkspaceOp(op) => made.push(op),
+            dialog_host::Output::DeleteWorkspace { id, name } => deleting.push((id, name)),
         }
     }
     let held = hold_close(ctx, dialogs);
@@ -368,6 +372,8 @@ pub(crate) fn take_dialogs(
         renamed,
         tasks,
         workspaces,
+        made,
+        deleting,
         actions,
     }
 }
@@ -397,6 +403,11 @@ pub(crate) struct Taken {
     pub(crate) tasks: Vec<(&'static str, task::Asked)>,
     /// What Customise Workspace's Done wrote, in order (decision 96).
     pub(crate) workspaces: Vec<crate::customise_workspace::Written>,
+    /// The workspaces Customise Workspace's ⋯ made, copied or renamed, in order, already
+    /// shown in the window.
+    pub(crate) made: Vec<crate::workspaces::Op>,
+    /// The workspaces its Delete… asked to delete, each with its name, in order.
+    pub(crate) deleting: Vec<(String, String)>,
     /// The actions the app's keys asked for in a dialog's own window, in order.
     pub(crate) actions: Vec<ActionId>,
 }

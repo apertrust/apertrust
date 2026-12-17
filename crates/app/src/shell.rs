@@ -31,6 +31,7 @@ mod help;
 mod history;
 mod intents;
 mod menus;
+mod own_workspaces;
 mod panel_shown;
 mod panels;
 mod recents;

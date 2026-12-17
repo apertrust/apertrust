@@ -2039,6 +2039,23 @@ customise-workspace-show-nowhere = No tab takes it yet
 customise-workspace-restore = Restore Defaults
 customise-workspace-cancel = Cancel
 customise-workspace-done = Done
+# The ⋯ beside the Workspace choice: its tooltip and accessible name, and its menu (decision 96).
+customise-workspace-options = Workspace options
+customise-workspace-options-tip = New, Duplicate, Rename, Delete, Import and Export
+customise-workspace-new = New Workspace…
+customise-workspace-duplicate = Duplicate Workspace…
+customise-workspace-rename = Rename…
+customise-workspace-delete = Delete…
+customise-workspace-import = Import Workspace…
+customise-workspace-export = Export Workspace…
+customise-workspace-rename-built-in = A built-in workspace keeps its name
+customise-workspace-delete-built-in = A built-in workspace can't be deleted
+customise-workspace-newer = A newer Apertrust wrote this workspace, so it is left as it is
+# The name asked for a new, copied or renamed workspace; $name is the workspace copied.
+customise-workspace-name-new = New workspace
+customise-workspace-name-copy = { $name } copy
+customise-workspace-name-empty = Name the workspace
+customise-workspace-name-taken = Another workspace has this name
 # View › Panels: the panels' own items, the Toolbar's among them (decision 92).
 menu-panels = Panels
 # A tool's ⋯, its layout items (decisions 83 and 96): its tabs by name under each.
@@ -2755,6 +2772,8 @@ alert-preset-failed-button = OK
 alert-preset-delete-button = Delete
 alert-style-delete-title = Delete the style “{ $name }”?
 alert-style-delete-message = Its file is removed. Photos it was applied to keep their edits.
+alert-workspace-delete-title = Delete the workspace “{ $name }”?
+alert-workspace-delete-message = Its file is removed. Photos and their edits are not touched.
 # The Metadata tool's Clear Metadata Fields… (decision 110): $count the photos.
 alert-clear-metadata-title =
     { $count ->

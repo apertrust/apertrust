@@ -26,7 +26,8 @@
 //! drop it. Choosing another workspace in the dialog drops the edits not yet done.
 
 use crate::workspaces::{
-    Arranged, HIDDEN, Listed, MOST_TABS, Move, Positions, Tab, TabEntry, Workspace, Workspaces,
+    Arranged, DEFAULT, HIDDEN, Layout, Listed, MOST_TABS, Move, Op, Panels, Positions, Tab,
+    TabEntry, Workspace, Workspaces,
 };
 use apertrust_ui::Icon;
 use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
@@ -36,6 +37,15 @@ use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 pub enum Chosen {
     Tab(usize),
     Hidden,
+}
+
+/// What the window's ⋯ asks a name for (decision 96): a workspace new, a copy of the one
+/// arranged, or the one arranged under another name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Naming {
+    New,
+    Duplicate,
+    Rename,
 }
 
 /// What Done writes ([`Draft::written`]): the workspace `workspace`, one move.
@@ -113,6 +123,64 @@ impl Draft {
     pub fn open(&mut self, id: &str) {
         if self.work.id != id && self.workspaces.listed().iter().any(|w| w.id == id) {
             *self = Draft::new(self.workspaces.clone(), id);
+        }
+    }
+
+    /// Whether the workspace being arranged can be renamed or deleted: one of the person's
+    /// own whose file is not a newer build's, which is never moved or removed.
+    pub fn can_change(&self) -> bool {
+        !self.work.builtin && !self.work.newer
+    }
+
+    /// The operation a name typed for `naming` asks, with `name` trimmed: a new workspace
+    /// whose empty tab is called `new_tab`, a copy of the workspace as it is arranged now,
+    /// edits not yet done included, or the workspace arranged renamed, its file moving to
+    /// the id the name makes. Its id is one no workspace has.
+    pub fn op(&self, naming: Naming, name: &str, new_tab: &str) -> Op {
+        let name = name.trim();
+        let renamed = (naming == Naming::Rename).then_some(self.work.id.as_str());
+        let id = self.workspaces.unused_id(name, renamed);
+        match naming {
+            Naming::New => {
+                let panels = self.positions();
+                let panels = Panels {
+                    tools_panel: Some(panels.tools_panel),
+                    browser: Some(panels.browser),
+                };
+                let layout = Layout::started(name, new_tab, panels);
+                Op::Add { id, layout }
+            }
+            Naming::Duplicate => Op::Add {
+                id,
+                layout: self.work.copied(name),
+            },
+            Naming::Rename => Op::Rename {
+                from: self.work.id.clone(),
+                to: id,
+                name: name.to_owned(),
+            },
+        }
+    }
+
+    /// Takes in `op`, made by [`Draft::op`] or by the app, which does the same to its own
+    /// list and the files. A workspace made is chosen, as another is, dropping the edits not
+    /// yet done; a rename of the workspace being arranged keeps them, under its new name;
+    /// a deletion of it chooses the first built-in workspace.
+    pub fn operate(&mut self, op: &Op) {
+        if !self.workspaces.apply(op) {
+            return;
+        }
+        match op {
+            Op::Add { id, .. } => *self = Draft::new(self.workspaces.clone(), id),
+            Op::Rename { from, to, name } if self.work.id == *from => {
+                self.work.id.clone_from(to);
+                self.work.layout.name = Some(name.clone());
+            }
+            Op::Rename { .. } => {}
+            Op::Delete { id } if self.work.id == *id => {
+                *self = Draft::new(self.workspaces.clone(), DEFAULT);
+            }
+            Op::Delete { .. } => {}
         }
     }
 

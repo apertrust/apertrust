@@ -70,6 +70,7 @@ impl App {
             alerts::Then::Leave => self.quit_again = true,
             alerts::Then::UpdatePreset => self.preset_confirmed(ctx),
             alerts::Then::DeleteStyle => self.style_confirmed(ctx),
+            alerts::Then::DeleteWorkspace => self.workspace_confirmed(ctx),
             alerts::Then::ClearMetadata => {
                 if let Some(command) = self.metadata.cleared(true) {
                     let sent = command.clone();

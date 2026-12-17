@@ -32,7 +32,8 @@
 use std::hash::Hash;
 
 use egui::{
-    Frame, Id, Margin, Rect, ScrollArea, Sense, Stroke, TextEdit, Ui, UiBuilder, pos2, vec2,
+    Frame, Id, Margin, Rect, Response, ScrollArea, Sense, Stroke, TextEdit, Ui, UiBuilder, pos2,
+    vec2,
 };
 
 use super::super::plate::undimmed_painter;
@@ -51,6 +52,7 @@ pub struct Text<'a> {
     text: &'a str,
     hint: Option<&'a str>,
     mono: bool,
+    problem: bool,
     variables: Option<&'a [Variable<'a>]>,
 }
 
@@ -63,8 +65,16 @@ impl<'a> Text<'a> {
             text,
             hint: None,
             mono: false,
+            problem: false,
             variables: None,
         }
+    }
+
+    /// Its text in the error colour, the field keeping its fill and getting no outline
+    /// ([`TextField::problem`]).
+    pub fn problem(mut self, on: bool) -> Self {
+        self.problem = on;
+        self
     }
 
     /// What it shows while empty, translated.
@@ -88,6 +98,12 @@ impl<'a> Text<'a> {
 
     /// Draws it across `ui`'s width; returns the whole text once the user changed it.
     pub fn show(self, ui: &mut Ui) -> Option<String> {
+        self.show_with_response(ui).1
+    }
+
+    /// As [`show`](Self::show), with the field's response too, for a caller that gives it
+    /// the focus or reads Return in it.
+    pub fn show_with_response(self, ui: &mut Ui) -> (Response, Option<String>) {
         let t = theme(ui.ctx());
         let width = ui.available_width();
         let look = field_look(&t, self.mono);
@@ -95,20 +111,23 @@ impl<'a> Text<'a> {
             Some(variables) => {
                 let mut field = PathField::new(self.id, self.name, self.text, variables)
                     .width(width)
-                    .look(look);
+                    .look(look)
+                    .problem(self.problem);
                 if let Some(hint) = self.hint {
                     field = field.hint(hint);
                 }
-                field.show(ui).text
+                let drawn = field.show(ui);
+                (drawn.response, drawn.text)
             }
             None => {
                 let mut field = TextField::new(self.id, self.name, self.text)
                     .width(width)
-                    .look(look);
+                    .look(look)
+                    .problem(self.problem);
                 if let Some(hint) = self.hint {
                     field = field.hint(hint);
                 }
-                field.show(ui).1
+                field.show(ui)
             }
         }
     }

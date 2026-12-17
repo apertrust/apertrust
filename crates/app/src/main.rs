@@ -2444,6 +2444,12 @@ impl App {
         for (task, asked) in std::mem::take(&mut taken.tasks) {
             self.shell.task_asked(task, asked, &mut self.mirror.jobs);
         }
+        for op in std::mem::take(&mut taken.made) {
+            self.shell.workspace_operated(op, ctx);
+        }
+        for (id, name) in std::mem::take(&mut taken.deleting) {
+            self.ask_delete_workspace(id, &name, ctx);
+        }
         for written in std::mem::take(&mut taken.workspaces) {
             self.shell.workspace_customised(written, ctx);
         }

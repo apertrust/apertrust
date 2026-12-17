@@ -22,7 +22,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
 use crate::dialog_host;
-use crate::workspaces::Workspaces;
+use crate::workspaces::{Layout, Op, Panels, Workspaces};
 use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 
 /// The dialog as the host draws it, and what its frames asked.
@@ -37,6 +37,24 @@ fn window_of(id: &str, which: Builtin, locale: Locale) -> Harness<'static, Bench
     window_given(id, which, locale, (None, None))
 }
 
+/// The window over the workspace `id` among `workspaces`, in the dark theme.
+fn window_among(workspaces: Workspaces, id: &str) -> Harness<'static, Bench> {
+    let content = CustomiseWorkspace::new(Draft::new(workspaces, id));
+    bench_of(content, Builtin::Dark, Locale::EnGb)
+}
+
+/// The builtin workspaces and the person's own, "Wedding" and "Wedding copy" the ones
+/// there are.
+fn with_own() -> Workspaces {
+    let mut workspaces = Workspaces::builtin();
+    for name in ["Wedding", "Wedding copy"] {
+        let id = workspaces.unused_id(name, None);
+        let layout = Layout::started(name, "New tab", Panels::default());
+        assert!(workspaces.apply(&Op::Add { id, layout }));
+    }
+    workspaces
+}
+
 /// [`window_of`] with the Tools panel's position and the Browser's set by `--conf`, as
 /// `given` says.
 fn window_given(
@@ -47,6 +65,15 @@ fn window_given(
 ) -> Harness<'static, Bench> {
     let draft = Draft::new(Workspaces::builtin(), id);
     let content = CustomiseWorkspace::new(draft).given(given.0, given.1);
+    bench_of(content, which, locale)
+}
+
+/// `content` drawn on Linux in `which` theme and `locale`, as the host draws it.
+fn bench_of(
+    content: CustomiseWorkspace,
+    which: Builtin,
+    locale: Locale,
+) -> Harness<'static, Bench> {
     let mut harness = harness()
         .with_size(vec2(WIDTH + 40.0, 760.0))
         .with_os(OperatingSystem::Nix)
@@ -86,6 +113,21 @@ fn the_window_in_both_themes_and_the_pseudo_locale() {
         results.extend_harness(&mut harness);
     }
     results.unwrap();
+}
+
+/// The name asked for in the Workspace choice's place, with the reason a name typed is
+/// refused under it.
+#[test]
+fn the_name_asked_for_is_photographed() {
+    let mut harness = window_of("essentials", Builtin::Dark, Locale::EnGb);
+    options(&mut harness, "Duplicate Workspace…");
+    let active = harness.state_mut().content.naming.as_mut().expect("asked");
+    active.text = "Essentials".to_owned();
+    harness.run();
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+    harness.fit_contents();
+    harness.snapshot("customise-workspace-naming");
 }
 
 fn click(harness: &mut Harness<'static, Bench>, role: egui::accesskit::Role, name: &str) {
@@ -553,4 +595,205 @@ fn the_panels_rows_labels_are_never_cut() {
             assert!(shown + 0.5 >= natural, "{label}: {shown} of {natural}");
         }
     }
+}
+
+/// Opens the ⋯ and chooses its item `name`.
+fn options(harness: &mut Harness<'static, Bench>, name: &str) {
+    use egui::accesskit::Role;
+    click(harness, Role::Button, "Workspace options");
+    click(harness, Role::MenuItem, name);
+}
+
+/// The ⋯'s menu has New, Duplicate, Rename and Delete, a line, then Import and Export,
+/// drawn disabled until they are built; Rename and Delete are disabled for a built-in
+/// workspace and enabled for the person's own.
+#[test]
+fn the_options_menu_lists_its_items_and_disables_what_cannot_run() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    click(&mut harness, Role::Button, "Workspace options");
+    let disabled = |harness: &Harness<'static, Bench>, name: &str| {
+        harness
+            .get_by_role_and_label(Role::MenuItem, name)
+            .accesskit_node()
+            .is_disabled()
+    };
+    assert!(!disabled(&harness, "New Workspace…"));
+    assert!(!disabled(&harness, "Duplicate Workspace…"));
+    assert!(disabled(&harness, "Rename…"));
+    assert!(disabled(&harness, "Delete…"));
+    assert!(disabled(&harness, "Import Workspace…"));
+    assert!(disabled(&harness, "Export Workspace…"));
+    harness.key_press(Key::Escape);
+    harness.run();
+    let mut harness = window_among(with_own(), "wedding");
+    click(&mut harness, Role::Button, "Workspace options");
+    assert!(!disabled(&harness, "Rename…"));
+    assert!(!disabled(&harness, "Delete…"));
+    assert!(disabled(&harness, "Import Workspace…"));
+}
+
+/// New Workspace… asks for a name in the Workspace choice's place, offering "New
+/// workspace"; Return makes it, shown in the window at once, and tells the app.
+#[test]
+fn new_asks_for_a_name_and_shows_the_workspace() {
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    options(&mut harness, "New Workspace…");
+    let naming = harness.state().content.naming.as_ref().expect("asked");
+    assert_eq!(naming.text, "New workspace");
+    harness.key_press(Key::Enter);
+    harness.run();
+    let bench = harness.state();
+    assert!(bench.content.naming.is_none());
+    let draft = bench.content.draft();
+    assert_eq!(draft.workspace().id, "new-workspace");
+    let tabs: Vec<_> = draft.tabs().iter().map(|tab| tab.id.as_str()).collect();
+    assert_eq!(tabs, ["photos", "tab-1"]);
+    let [Output::WorkspaceOp(Op::Add { id, layout })] = &bench.outputs[..] else {
+        panic!("one output: {:?}", bench.outputs);
+    };
+    assert_eq!(id, "new-workspace");
+    assert_eq!(layout.name.as_deref(), Some("New workspace"));
+    assert_eq!(bench.closes, 0);
+    // Done after it writes nothing: the window shows the new workspace as it was made.
+    button(&mut harness, "Done");
+    assert_eq!(harness.state().outputs.len(), 1);
+}
+
+/// A name another workspace has, or none, is refused with its reason and keeps the field;
+/// Escape cancels the question and not the window.
+#[test]
+fn a_name_taken_is_refused_and_escape_cancels_only_the_name() {
+    let mut harness = window_of("default", Builtin::Dark, Locale::EnGb);
+    options(&mut harness, "New Workspace…");
+    for (typed, why) in [
+        ("Essentials", "Another workspace has this name"),
+        ("  ", "Name the workspace"),
+    ] {
+        let active = harness.state_mut().content.naming.as_mut().expect("asked");
+        active.text = typed.to_owned();
+        harness.run();
+        assert!(harness.query_by_label(why).is_some(), "{why}");
+        harness.key_press(Key::Enter);
+        harness.run();
+        assert!(
+            harness.state().content.naming.is_some(),
+            "kept for {typed:?}"
+        );
+        assert!(harness.state().outputs.is_empty());
+    }
+    harness.key_press(Key::Escape);
+    harness.run();
+    let bench = harness.state();
+    assert!(bench.content.naming.is_none());
+    assert_eq!(bench.closes, 0, "the Esc was the name's");
+    assert!(bench.outputs.is_empty());
+    assert_eq!(bench.content.draft().workspace().id, "default");
+}
+
+/// Duplicate Workspace… offers "<name> copy", then "<name> copy 2", and copies the workspace
+/// as the window arranges it, edits not yet done included, shown at once.
+#[test]
+fn duplicate_copies_the_draft_under_a_name_never_taken() {
+    let mut harness = window_among(with_own(), "wedding");
+    button(&mut harness, "+ Add Tab");
+    options(&mut harness, "Duplicate Workspace…");
+    let naming = harness.state().content.naming.as_ref().expect("asked");
+    assert_eq!(naming.text, "Wedding copy 2");
+    harness.key_press(Key::Enter);
+    harness.run();
+    let bench = harness.state();
+    let draft = bench.content.draft();
+    assert_eq!(draft.workspace().id, "wedding-copy-2");
+    assert_eq!(
+        draft.tabs().len(),
+        3,
+        "the tab added and not done is copied"
+    );
+    let [Output::WorkspaceOp(Op::Add { layout, .. })] = &bench.outputs[..] else {
+        panic!("one output: {:?}", bench.outputs);
+    };
+    assert_eq!(layout.tabs.len(), 3);
+    assert_eq!(layout.name.as_deref(), Some("Wedding copy 2"));
+    // The workspace it was made from is untouched.
+    let listed = draft.listed().iter();
+    let original = listed.clone().find(|w| w.id == "wedding").expect("listed");
+    assert_eq!(original.layout.tabs.len(), 2);
+}
+
+/// Rename… of the person's own workspace asks with its name, keeps the edits not yet done
+/// under the new id, and Done then writes the arrangement under it.
+#[test]
+fn rename_moves_the_workspace_and_keeps_the_edits() {
+    let mut harness = window_among(with_own(), "wedding");
+    button(&mut harness, "+ Add Tab");
+    options(&mut harness, "Rename…");
+    let active = harness.state_mut().content.naming.as_mut().expect("asked");
+    assert_eq!(active.text, "Wedding");
+    active.text = "Vows".to_owned();
+    harness.key_press(Key::Enter);
+    harness.run();
+    let draft = harness.state().content.draft();
+    assert_eq!(draft.workspace().id, "vows");
+    assert_eq!(draft.tabs().len(), 3, "the edit is kept");
+    let ids: Vec<_> = draft.listed().iter().map(|l| l.id.as_str()).collect();
+    assert!(ids.contains(&"vows") && !ids.contains(&"wedding"));
+    button(&mut harness, "Done");
+    let outputs = &harness.state().outputs;
+    let [
+        Output::WorkspaceOp(Op::Rename { from, to, name }),
+        Output::Workspace(written),
+    ] = &outputs[..]
+    else {
+        panic!("a rename, then Done: {outputs:?}");
+    };
+    assert_eq!(
+        (from.as_str(), to.as_str(), name.as_str()),
+        ("wedding", "vows", "Vows")
+    );
+    assert_eq!(written.workspace, "vows");
+}
+
+/// A name that is the workspace's own is no rename.
+#[test]
+fn renaming_to_the_same_name_does_nothing() {
+    let mut harness = window_among(with_own(), "wedding");
+    options(&mut harness, "Rename…");
+    harness.key_press(Key::Enter);
+    harness.run();
+    let bench = harness.state();
+    assert!(bench.content.naming.is_none());
+    assert!(bench.outputs.is_empty());
+}
+
+/// Delete… asks the app to ask first, changing nothing here; once the app has deleted it,
+/// the window shows the first built-in workspace.
+#[test]
+fn delete_asks_the_app_and_shows_the_first_built_in_once_done() {
+    let mut harness = window_among(with_own(), "wedding");
+    options(&mut harness, "Delete…");
+    let bench = harness.state();
+    let [Output::DeleteWorkspace { id, name }] = &bench.outputs[..] else {
+        panic!("one output: {:?}", bench.outputs);
+    };
+    assert_eq!((id.as_str(), name.as_str()), ("wedding", "Wedding"));
+    assert_eq!(bench.content.draft().workspace().id, "wedding");
+    let done = Op::Delete { id: id.clone() };
+    harness.state_mut().content.hand(Handed::Workspace(done));
+    harness.run();
+    let draft = harness.state().content.draft();
+    assert_eq!(draft.workspace().id, "default");
+    assert!(draft.listed().iter().all(|w| w.id != "wedding"));
+}
+
+/// A deletion of another workspace, handed meanwhile, leaves the one arranged.
+#[test]
+fn another_workspace_deleted_leaves_the_one_arranged() {
+    let mut harness = window_among(with_own(), "wedding");
+    let done = Op::Delete {
+        id: "wedding-copy".to_owned(),
+    };
+    harness.state_mut().content.hand(Handed::Workspace(done));
+    harness.run();
+    assert_eq!(harness.state().content.draft().workspace().id, "wedding");
 }

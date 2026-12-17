@@ -220,4 +220,25 @@ impl App {
             self.delete_style(&file, ctx);
         }
     }
+
+    /// Customise Workspace's Delete… for the workspace `id`, named `name`: its alert first,
+    /// the answer carried out by [`App::workspace_confirmed`].
+    pub(crate) fn ask_delete_workspace(&mut self, id: String, name: &str, ctx: &egui::Context) {
+        let request = alerts::delete_workspace_request(ctx, name);
+        let purpose = alerts::Purpose::DeleteWorkspace;
+        let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
+        if asked == dialog_host::Ask::Shown {
+            self.preset_asked = Some(presets::Confirming::Workspace { id });
+        }
+    }
+
+    /// The alert asked for a workspace's Delete… answered yes: the workspace and its file
+    /// gone, and the window, which shows the workspaces, told.
+    pub(crate) fn workspace_confirmed(&mut self, ctx: &egui::Context) {
+        if let Some(presets::Confirming::Workspace { id }) = self.preset_asked.take() {
+            let op = crate::workspaces::Op::Delete { id };
+            self.shell.workspace_operated(op.clone(), ctx);
+            self.dialogs.hand(dialog_host::Handed::Workspace(op));
+        }
+    }
 }
