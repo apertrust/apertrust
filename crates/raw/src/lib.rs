@@ -26,8 +26,10 @@
 //! its EXIF, its embedded picture, then the decode. A corpus test holds the metadata read
 //! equal to the decode's but for the pixels.
 
+use std::io::Read;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use rawler::cfa::CFAColor;
@@ -381,6 +383,69 @@ pub fn read_exif_file(path: impl AsRef<Path>) -> Result<Exif, Error> {
         source,
     })?;
     read_exif_source(&source)
+}
+
+/// How much of a raw [`read_capture_exif_file`] reads first, from its start: 2 MiB, sized
+/// from the raw corpus, where an ORF's maker note needs most, 1.8 MiB. A CR3 and a Phase One
+/// IIQ, whose metadata reaches the file's end, and an older Pentax PEF, the K100D's, whose
+/// metadata follows its pixels, need the whole file; a 3FR, a GPR and an X3F, whose EXIF
+/// rawler cannot read, are read whole and fail either way.
+pub const EXIF_PREFIX: usize = 2 << 20;
+
+/// Reads a raw file's EXIF for its capture time, a folder's many at once: from its first
+/// [`EXIF_PREFIX`] bytes, as [`read_capture_exif_from`]. The bound may drop maker-note
+/// fields a raw keeps past them, which a capture time never needs; every other reader
+/// takes [`read_exif_file`].
+pub fn read_capture_exif_file(path: impl AsRef<Path>) -> Result<Exif, Error> {
+    let path = path.as_ref();
+    let read_error = |source| Error::Read {
+        path: path.to_owned(),
+        source,
+    };
+    let file = std::fs::File::open(path).map_err(read_error)?;
+    let len = file.metadata().map_err(read_error)?.len();
+    read_capture_exif_from(file, len, path)
+}
+
+/// [`read_capture_exif_file`]'s read of the raw `reader` gives from its start, `len` bytes
+/// long, the file at `path`: its first [`EXIF_PREFIX`] bytes, then, once, the rest where
+/// rawler cannot read the EXIF or the capture time from those, so a raw on a network share is not read whole
+/// for a few hundred bytes. It reads into memory and never maps the file, whose map rawler
+/// asks to be read whole at once.
+pub fn read_capture_exif_from(mut reader: impl Read, len: u64, path: &Path) -> Result<Exif, Error> {
+    let read_error = |source| Error::Read {
+        path: path.to_owned(),
+        source,
+    };
+    let mut contents = Vec::with_capacity(EXIF_PREFIX);
+    (&mut reader)
+        .take(EXIF_PREFIX as u64)
+        .read_to_end(&mut contents)
+        .map_err(read_error)?;
+    let whole = contents.len() < EXIF_PREFIX;
+    let source = |contents| RawSource::new_from_shared_vec(contents).with_path(path);
+    let contents = Arc::new(contents);
+    let exif = read_exif_source(&source(Arc::clone(&contents)));
+    // rawler skips an entry whose value lies past the bytes it is given, so the start may
+    // parse and still miss the time. An offset skipped beside a time read is not told
+    // apart, which would take a parse of the Exif directory of its own: the time keeps no
+    // offset then.
+    if whole || exif.as_ref().is_ok_and(|exif| exif.taken.is_some()) {
+        return exif;
+    }
+    let name = path
+        .file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy();
+    tracing::debug!(target: "raw", "EXIF of {name} needed the whole file");
+    let mut contents = Arc::try_unwrap(contents).unwrap_or_else(|shared| (*shared).clone());
+    // Its size up front, so a reader's buffer is not doubled on the way.
+    let rest = usize::try_from(len)
+        .unwrap_or(0)
+        .saturating_sub(contents.len());
+    contents.reserve_exact(rest);
+    reader.read_to_end(&mut contents).map_err(read_error)?;
+    read_exif_source(&source(Arc::new(contents)))
 }
 
 /// Reads a raw file's shooting data from its contents.
@@ -855,6 +920,46 @@ mod tests {
         }
         dng.close().unwrap();
         file.into_inner()
+    }
+
+    /// A DNG whose Exif directory lies in its first [`EXIF_PREFIX`] bytes but whose
+    /// DateTimeOriginal lies past them, which rawler skips on the start alone: the capture
+    /// time comes from the whole file.
+    #[test]
+    fn a_capture_time_past_the_start_is_read_from_the_whole_file() {
+        let mut file = Cursor::new(Vec::new());
+        let mut dng = DngWriter::new(&mut file, DNG_VERSION_V1_4).unwrap();
+        let mut raw = dng.subframe(0);
+        raw.rgb_image_u16(&[1000; 8 * 6 * 3], 8, 6, DngCompression::Uncompressed, 1)
+            .unwrap();
+        raw.finalize().unwrap();
+        let time = "2024:02:29 12:34:56";
+        dng.exif_ifd_mut()
+            .add_tag(ExifTag::DateTimeOriginal, time.to_owned());
+        dng.close().unwrap();
+        let mut file = file.into_inner();
+        // The entry, as the writer writes it in the machine's byte order: the tag, ASCII,
+        // 20 bytes, then the value's offset, moved past the start.
+        let entry: Vec<u8> = [0x9003u16.to_ne_bytes(), 2u16.to_ne_bytes()]
+            .concat()
+            .into_iter()
+            .chain(20u32.to_ne_bytes())
+            .collect();
+        let at = file.windows(8).position(|w| w == entry).unwrap() + 8;
+        assert!(at < EXIF_PREFIX);
+        let value = EXIF_PREFIX + 1024;
+        file.resize(value, 0);
+        file.extend(time.as_bytes());
+        file.push(0);
+        file[at..at + 4].copy_from_slice(&(value as u32).to_ne_bytes());
+
+        let path = Path::new("past.dng");
+        let exif = read_capture_exif_from(Cursor::new(&file), file.len() as u64, path).unwrap();
+
+        let taken = exif.taken.expect("the capture time");
+        assert_eq!((taken.year, taken.month, taken.day), (2024, 2, 29));
+        assert_eq!((taken.hour, taken.minute, taken.second), (12, 34, 56));
+        assert_eq!(read_exif(&file).unwrap().taken, Some(taken));
     }
 
     /// darktable's `_check_usercrop`, on the values alone.

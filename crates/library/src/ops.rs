@@ -831,7 +831,8 @@ fn open_in_chunks(
 }
 
 /// When each of `names`, raws of `folder`, was taken, from their EXIF and not their
-/// pixels, read [`READERS`] at a time; `None` once `cancel` answers true. A raw that
+/// pixels, each from its start ([`apertrust_raw::read_capture_exif_file`]), read
+/// [`READERS`] at a time; `None` once `cancel` answers true. A raw that
 /// cannot be read, whose reading panics, or a cloud file not on the disk, which is not
 /// read ([`raw_state`]), has no time.
 fn capture_times(
@@ -850,7 +851,7 @@ fn capture_times(
             #[cfg(any(test, feature = "testing"))]
             crate::testing::read(path);
             panic::catch_unwind(AssertUnwindSafe(|| {
-                apertrust_raw::read_exif_file(path).ok()?.taken
+                apertrust_raw::read_capture_exif_file(path).ok()?.taken
             }))
             .unwrap_or(None)
         },
