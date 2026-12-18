@@ -18,12 +18,15 @@
 //! Main controls first): "More (5)" while the rest of the tool's rows are hidden, "Less" once
 //! they show, after the tool's last row.
 //!
-//! - The row is a collapsible group's, a panel line (`sizes.panel_line`) with 4 points above
-//!   it, its words in `text_secondary` at the start, a `divider` hairline after them and a
-//!   chevron at the row's end on the value fields' end edge, pointing to the end while the
-//!   rest is hidden and down while it shows. The whole row is the target and one focus stop,
-//!   with the hover band across it under the pointer and the focus ring after a key; Enter
-//!   or Space presses it.
+//! - The row is a panel line (`sizes.panel_line`) with 4 points above it: its words in
+//!   `text_secondary` centred between its start and the chevron, a `divider` hairline on
+//!   each side of them, and a chevron at the row's end on the value fields' end edge,
+//!   pointing down while the rest is hidden, as the rows open below it, and up while it
+//!   shows, as Less folds them back up. Where the words are too long, the hairlines go
+//!   first, then the words are cut with …. It is never drawn as a collapsible group's
+//!   header, whose words start the row and whose chevron points to the end. The whole row
+//!   is the target and one focus stop, with the hover band across it under the pointer and
+//!   the focus ring after a key; Enter or Space presses it.
 //! - Hidden rows off their defaults add words after the first, "· 2 changed", in the same
 //!   colour ([`MoreLine::changed`]); they are the caller's, said only while the rest is hidden.
 //! - To screen readers it is a button with its open state, named as the caller says
@@ -92,28 +95,42 @@ impl<'a> MoreLine<'a> {
             let colour = t.colors.text_secondary;
             let middle = row.center().y;
             let gap = t.spacing.s;
-            let side = Icon::ChevronEnd.size();
+            let side = Icon::ChevronDown.size();
             let chevron =
                 Rect::from_center_size(pos2(row.right() - side / 2.0, middle), vec2(side, side));
             let font = FontId::proportional(t.text.body);
-            let mut x = row.left();
-            let end = chevron.left() - gap;
-            for text in [Some(self.words), self.changed].into_iter().flatten() {
-                let room = (end - gap - t.spacing.l - x).max(0.0);
-                let galley = painter.layout_job(truncated(text, font.clone(), room, colour));
+            let stroke = Stroke::new(t.shape.hairline, t.colors.divider);
+            let y = painter.round_to_pixel_center(middle);
+            // The words and what changed, one run centred between the row's start and the
+            // chevron's gap, cut with … where too long; the hairline on each side of it,
+            // gone before the words shrink.
+            let (start, end) = (row.left(), chevron.left() - gap);
+            let span = (end - start).max(0.0);
+            let words = painter.layout_job(truncated(self.words, font.clone(), span, colour));
+            let after = (span - words.size().x - gap).max(0.0);
+            let changed = self
+                .changed
+                .filter(|_| after > 0.0)
+                .map(|text| painter.layout_job(truncated(text, font.clone(), after, colour)));
+            let run = words.size().x + changed.as_ref().map_or(0.0, |c| gap + c.size().x);
+            let mut x = start + ((span - run) / 2.0).max(0.0);
+            if x - gap > start {
+                painter.hline(start..=x - gap, y, stroke);
+            }
+            for galley in std::iter::once(words).chain(changed) {
                 let width = galley.size().x;
                 painter.galley(pos2(x, middle - galley.size().y / 2.0), galley, colour);
                 x += width + gap;
             }
-            painter.hline(
-                x..=end,
-                painter.round_to_pixel_center(middle),
-                Stroke::new(t.shape.hairline, t.colors.divider),
-            );
+            if x < end {
+                painter.hline(x..=end, y, stroke);
+            }
+            // Down while the rest is hidden, as it opens below; up while it shows, as Less
+            // folds it back up.
             let icon = if self.open {
-                Icon::ChevronDown
+                Icon::ChevronUp
             } else {
-                Icon::ChevronEnd
+                Icon::ChevronDown
             };
             icon.paint(painter, chevron, colour);
             if response.has_focus() {
