@@ -26,7 +26,8 @@
 //!   Duplicate, Rename, Delete, Import and Export (the name asked for in the choice's place,
 //!   Return accepting and Escape cancelling; Delete asks in an alert; Import and Export ask
 //!   the app for the system's file dialogs), and, after an import that left tools out, a
-//!   warning button naming them, lists its tabs, each with its
+//!   warning button naming them, then the Main controls first row (decision 152: a label and a
+//!   switch, disabled for a built-in workspace, saying why), lists its tabs, each with its
 //!   icon and the number of its tools, and the Hidden tab after them with the tools in no
 //!   tab, then Add Tab right under that last row, drawn disabled at the most tabs a
 //!   workspace shows, and, at the column's foot, the Tools panel's and the Browser's rows: a
@@ -51,7 +52,7 @@
 //! back as [`Handed::WorkspaceImported`].
 
 use apertrust_ui::components::settings::Segmented;
-use apertrust_ui::components::settings::{Combo, IconChoice, Text};
+use apertrust_ui::components::settings::{Combo, IconChoice, Switch, Text};
 use apertrust_ui::components::{
     BrowserPosition, Button, IconButton, Problem, ToolsPanelPosition, WarningButton, reorder,
 };
@@ -162,6 +163,8 @@ enum Edit {
     AddTool(&'static str),
     ToolsPanel(ToolsPanelPosition),
     Browser(BrowserPosition),
+    /// The switch Main controls first, to the state given.
+    MainControlsFirst(bool),
     Restore,
     /// The ⋯'s item, by its id ([`item`]).
     Menu(String),
@@ -258,6 +261,9 @@ impl CustomiseWorkspace {
                     self.draft.apply(&Move::Add { tool, tab });
                 }
                 self.adding = None;
+            }
+            Edit::MainControlsFirst(on) => {
+                self.draft.set_main_controls_first(on);
             }
             Edit::ToolsPanel(side) => {
                 self.draft.set_tools_panel(side);
@@ -593,6 +599,7 @@ impl CustomiseWorkspace {
             true => self.naming_row(ui, t, &words, edits),
             false => self.workspace_row(ui, t, &words, edits),
         }
+        self.main_controls_row(ui, t, &words, edits);
         group_title(ui, t, &words.text("customise-workspace-tabs"), width);
         // Add Tab follows the list's last row, the Hidden tab's, and the panels' rows stay at
         // the column's bottom: the list takes the room above them, and shrinks to its rows
@@ -676,6 +683,52 @@ impl CustomiseWorkspace {
                 edits.push(Edit::Menu(item));
             }
         });
+    }
+
+    /// The Main controls first row under the Workspace choice (decision 152): its label, its
+    /// tooltip the sentence saying what it does, and a switch at the end. A built-in
+    /// workspace's is fixed: the row is drawn disabled, its tooltip saying why too.
+    fn main_controls_row(&self, ui: &mut Ui, t: &Theme, words: &Translator, edits: &mut Vec<Edit>) {
+        let label = words.text("customise-workspace-main-controls-first");
+        let tip = words.text("customise-workspace-main-controls-first-tip");
+        let fixed = self.draft.workspace().builtin;
+        let tip = match fixed {
+            true => format!(
+                "{tip}\n{}",
+                words.text("customise-workspace-main-controls-first-built-in")
+            ),
+            false => tip,
+        };
+        let mut on = self.draft.workspace().main_controls_first();
+        let was = on;
+        ui.add_space(t.spacing.s);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = t.spacing.m;
+            let reach = t.sizes.target_of(t.sizes.setting_switch_width);
+            let room = ui.available_width() - reach - t.spacing.m;
+            ui.allocate_ui_with_layout(
+                vec2(room, t.sizes.setting_control),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.set_min_width(room);
+                    let colour = if fixed {
+                        t.colors.text_disabled
+                    } else {
+                        t.colors.text
+                    };
+                    let words = egui::RichText::new(&label).size(t.text.body).color(colour);
+                    let shown = ui.add(egui::Label::new(words).truncate());
+                    shown.tip(&tip).disabled_tip(&tip);
+                },
+            );
+            let response = ui
+                .add_enabled_ui(!fixed, |ui| Switch::new(&mut on, &label).show(ui))
+                .inner;
+            response.tip(&tip).disabled_tip(&tip);
+        });
+        if on != was {
+            edits.push(Edit::MainControlsFirst(on));
+        }
     }
 
     /// The ⋯, no plate at rest, and its menu: New, Duplicate, Rename and Delete, a line,

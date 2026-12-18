@@ -459,3 +459,69 @@ fn choosing_another_workspace_drops_the_positions_not_done() {
     assert_eq!(draft.positions(), Positions::default());
     assert_eq!(draft.written(), None);
 }
+
+/// The draft of the built-in workspace `id`.
+fn built_in_draft(id: &str) -> Draft {
+    Draft::new(Workspaces::builtin(), id)
+}
+
+/// Main controls first is set in the draft of a person's own workspace and written at Done
+/// with the arrangement; a built-in's is fixed, so the draft refuses it and writes nothing.
+#[test]
+fn main_controls_first_is_set_in_the_draft_and_written_at_done() {
+    let mut workspaces = Workspaces::builtin();
+    let layout = Layout::started("Street", "New tab", Panels::default());
+    assert!(workspaces.apply(&Op::Add {
+        id: "street".to_owned(),
+        layout
+    }));
+    let mut draft = Draft::new(workspaces, "street");
+    assert!(!draft.workspace().main_controls_first());
+    assert_eq!(draft.written(), None);
+    assert!(draft.set_main_controls_first(true));
+    assert!(draft.workspace().main_controls_first());
+    let written = draft.written().expect("a change");
+    let [Move::Arrange(arranged)] = &written.moves[..] else {
+        panic!("an arrangement: {:?}", written.moves);
+    };
+    assert!(arranged.main_controls_first);
+    // Put back as it was, it writes nothing again.
+    assert!(draft.set_main_controls_first(false));
+    assert_eq!(draft.written(), None);
+    // A built-in's is fixed.
+    for id in [COMPLETE, ESSENTIALS] {
+        let mut draft = built_in_draft(id);
+        let on = draft.workspace().main_controls_first();
+        assert!(!draft.set_main_controls_first(!on), "{id}");
+        assert_eq!(draft.workspace().main_controls_first(), on, "{id}");
+        assert_eq!(draft.written(), None, "{id}");
+    }
+}
+
+/// New starts with it off, Duplicate keeps it as the draft has it now, edits not yet done
+/// included.
+#[test]
+fn new_starts_off_and_duplicate_keeps_it() {
+    let mut workspaces = Workspaces::builtin();
+    let layout = Layout::started("Street", "New tab", Panels::default());
+    assert!(workspaces.apply(&Op::Add {
+        id: "street".to_owned(),
+        layout
+    }));
+    let mut draft = Draft::new(workspaces, "street");
+    assert!(draft.set_main_controls_first(true));
+    let Op::Add { layout, .. } = draft.op(Naming::New, "Fresh", "New tab") else {
+        panic!("an addition");
+    };
+    assert!(!layout.main_controls_first);
+    let Op::Add { layout, .. } = draft.op(Naming::Duplicate, "Street copy", "New tab") else {
+        panic!("an addition");
+    };
+    assert!(layout.main_controls_first);
+    // A built-in's copy takes its fixed value.
+    let essentials = built_in_draft(ESSENTIALS);
+    let Op::Add { layout, .. } = essentials.op(Naming::Duplicate, "Mine", "New tab") else {
+        panic!("an addition");
+    };
+    assert!(layout.main_controls_first);
+}

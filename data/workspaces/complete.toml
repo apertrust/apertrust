@@ -13,6 +13,8 @@
 
 version = 1
 hidden = []
+# Each tool shows every control (decision 152), fixed for a built-in.
+main_controls_first = false
 
 # The Toolbar's items in order (decision 92): the default list. The menu button is no item:
 # on Windows and Linux it stands first whatever the list holds.

@@ -20,7 +20,9 @@
 //! - **A workspace's file,** [`Layout`]: its `version`, its `name`, its tabs in order,
 //!   each an id with a title and an icon, each tab's pinned tools and the rest by tab id
 //!   (`[pinned]`, `[order]`), the tools it hides (`hidden`), every tool the build that
-//!   wrote it knew (`seen`), the Toolbar's item ids in order (`toolbar`, decision 92) and
+//!   wrote it knew (`seen`), the Toolbar's item ids in order (`toolbar`, decision 92),
+//!   whether its tools show their main controls first (`main_controls_first`, decision
+//!   152; off where the file leaves it out, a built-in's fixed at its bundled file's) and
 //!   where its two panels sit (`[layout]`, [`Panels`]). A person's own is
 //!   `<user data>/workspaces/<id>.toml`.
 //! - **Built in:** the Complete workspace, `data/workspaces/complete.toml`, and Essentials,
@@ -239,6 +241,9 @@ pub struct Layout {
     /// The Toolbar's item ids in order (decision 92), those this build does not know
     /// included; none where the file has no `toolbar` list, the defaults' then drawn.
     pub toolbar: Option<Vec<String>>,
+    /// `main_controls_first` (decision 152): whether its tools show their main controls
+    /// first; off where the file leaves it out.
+    pub main_controls_first: bool,
     /// Where it puts the Tools panel and the Browser, `[layout]`.
     pub panels: Panels,
 }
@@ -343,6 +348,13 @@ impl Layout {
             }
             listed.then(|| ids(value, "toolbar", &mut warnings))
         });
+        let main_controls_first = match table.get("main_controls_first") {
+            None => false,
+            Some(value) => value.as_bool().unwrap_or_else(|| {
+                warnings.push("main_controls_first is no true or false; read as false".to_owned());
+                false
+            }),
+        };
         let panels = match table.get("layout") {
             None => Panels::default(),
             Some(Value::Table(layout)) => Panels::read(layout, &mut warnings),
@@ -360,6 +372,7 @@ impl Layout {
             hidden,
             seen,
             toolbar,
+            main_controls_first,
             panels,
         };
         Ok((layout, warnings))
@@ -752,6 +765,8 @@ pub struct Arranged {
     /// among them: no longer shown, and not kept with the tabs the file lists that were
     /// never shown.
     pub dropped: Vec<String>,
+    /// Whether its tools show their main controls first.
+    pub main_controls_first: bool,
     /// Where it puts the Tools panel and the Browser.
     pub panels: Panels,
 }
@@ -804,6 +819,9 @@ pub enum Move {
     ToolsPanel(ToolsPanelPosition),
     /// The Browser's position, `[layout]`'s `browser`.
     Browser(BrowserPosition),
+    /// The workspace's switch, Main controls first (decision 152): its `main_controls_first`,
+    /// never a built-in's, which is fixed.
+    MainControlsFirst(bool),
     /// The visual editor's Restore Defaults, then Done (decision 96), alone or followed by
     /// the [`Move::Arrange`] of an edit made since: a built-in workspace follows its bundled
     /// file again, its Toolbar too, its own file deleted by the writer, which drops the
@@ -830,6 +848,7 @@ impl Move {
             | Move::ResetToolbar
             | Move::ToolsPanel(_)
             | Move::Browser(_)
+            | Move::MainControlsFirst(_)
             | Move::Restore => None,
         }
     }
@@ -1141,6 +1160,7 @@ impl Layout {
                 });
                 layout.tabs = arranged.tabs.iter().chain(kept).cloned().collect();
                 layout.panels = arranged.panels;
+                layout.main_controls_first = arranged.main_controls_first;
                 let moved = layout != *self;
                 *self = layout;
                 moved
@@ -1159,6 +1179,11 @@ impl Layout {
             Move::Browser(place) => {
                 let moved = self.panels.browser != Some(*place);
                 self.panels.browser = Some(*place);
+                moved
+            }
+            Move::MainControlsFirst(on) => {
+                let moved = self.main_controls_first != *on;
+                self.main_controls_first = *on;
                 moved
             }
             // The workspace's own layout is put back by `Workspace::apply`, which knows its
@@ -1202,7 +1227,8 @@ impl Layout {
     /// kept as it is: `version`, `hidden`, `seen`, `[pinned]` and `[order]` (decision 96),
     /// and `toolbar` where the layout has a list, taken out where the file's list is one
     /// Reset Toolbar took away (decision 92); a `toolbar` that is no list, which the layout
-    /// reads as none, stays. `[layout]`'s keys where the layout has them, the others stay.
+    /// reads as none, stays. `main_controls_first` (decision 152). `[layout]`'s keys where
+    /// the layout has them, the others stay.
     /// A list for a tab id it lacks, which no move changes, stays as the file has it, an
     /// item this build skips included.
     pub fn write_into(&self, table: &mut Table) {
@@ -1229,6 +1255,10 @@ impl Layout {
             }
             None => {}
         }
+        table.insert(
+            "main_controls_first".into(),
+            self.main_controls_first.into(),
+        );
         self.panels.write_into(table);
         if self.pinned.is_empty() {
             table.remove("pinned");
@@ -1407,7 +1437,9 @@ impl Workspaces {
         let mut warnings = Vec::new();
         let mut workspaces = Workspaces::builtin();
         for listed in &mut workspaces.listed {
-            if let Some(layout) = read_in(folder, &listed.id, &mut warnings) {
+            if let Some(mut layout) = read_in(folder, &listed.id, &mut warnings) {
+                // Fixed for a built-in whatever its changed copy says (decision 152).
+                layout.main_controls_first = listed.defaults().main_controls_first;
                 listed.newer = layout.version > VERSION;
                 listed.file = true;
                 listed.layout = layout;
@@ -1597,6 +1629,12 @@ impl Workspace {
         self.layout.panels.or(app)
     }
 
+    /// Whether its tools show their main controls first (decision 152): fixed for a
+    /// built-in, Essentials on and Complete off.
+    pub fn main_controls_first(&self) -> bool {
+        self.layout.main_controls_first
+    }
+
     /// The Toolbar's item ids in order (decision 92), as [`Shown::toolbar`] has them.
     pub fn toolbar(&self) -> &[String] {
         &self.shown.toolbar
@@ -1738,6 +1776,10 @@ impl Workspace {
     /// [`Layout::apply`]), and works out the layout shown again: whether anything moved.
     pub fn apply(&mut self, change: &Move) -> bool {
         let known = known();
+        // A built-in's switch is fixed (decision 152).
+        if self.builtin && matches!(change, Move::MainControlsFirst(_)) {
+            return false;
+        }
         let layout = if *change == Move::Restore {
             // Its bundled file, as a first write starts from it, with no `toolbar`: a
             // person's own has none, so nothing moves.

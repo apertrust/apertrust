@@ -291,6 +291,7 @@ fn the_tab_shown_stays_the_one_shown_as_the_tabs_are_reordered() {
         tabs,
         shown: inner,
         dropped: Vec::new(),
+        main_controls_first: workspace.layout.main_controls_first,
         panels: workspace.layout.panels,
     }));
     let written = Written {
@@ -367,6 +368,7 @@ fn another_workspace_is_changed_without_touching_the_one_shown() {
         tabs,
         shown: workspace.shown.clone(),
         dropped: Vec::new(),
+        main_controls_first: workspace.layout.main_controls_first,
         panels: workspace.layout.panels,
     };
     let written = Written {
@@ -438,6 +440,44 @@ fn done_sets_the_browser_s_position_and_restore_defaults_brings_it_back() {
     files.write_now();
     files.wait();
     assert!(!file.exists(), "the file is deleted");
+}
+
+/// The window's Main controls first switch.
+fn switch<'w>(window: &'w egui_kittest::Harness<'static>) -> egui_kittest::Node<'w> {
+    window.get_by_role_and_label(Role::Switch, "Main controls first")
+}
+
+/// The window's Main controls first row, then Done: the workspace's file says so once
+/// written, the window's draft having held it until then; on a built-in workspace the row is
+/// disabled and Done writes nothing.
+#[test]
+fn done_writes_main_controls_first_and_a_built_in_s_row_is_disabled() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-main-controls");
+    // A built-in workspace's: disabled.
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let mut window = host.draw(OperatingSystem::Nix);
+    assert!(switch(&window).accesskit_node().is_disabled());
+    window.get_by_role_and_label(Role::Button, "Done").click();
+    window.run();
+    host.gone(None);
+    harness.step();
+    written(&mut harness);
+    assert_eq!(folder.files(), Vec::<String>::new());
+    // A person's own: on at first, turned off by the row, written at Done.
+    street(&mut harness);
+    assert!(harness.state().shell.workspace.shown.main_controls_first());
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let mut window = host.draw(OperatingSystem::Nix);
+    assert!(!switch(&window).accesskit_node().is_disabled());
+    switch(&window).click();
+    window.run();
+    window.get_by_role_and_label(Role::Button, "Done").click();
+    window.run();
+    host.gone(None);
+    harness.step();
+    written(&mut harness);
+    let text = std::fs::read_to_string(folder.0.join("street.toml")).expect("written");
+    assert!(text.contains("main_controls_first = false"), "{text}");
 }
 
 /// A workspace made in the window is the app's too: listed in View › Workspace with its
@@ -702,6 +742,7 @@ fn street(harness: &mut Harness<'static, Dialogged>) -> Layout {
         assert!(complete.apply(&change), "{change:?}");
     }
     let mut layout = complete.copied("Street");
+    layout.main_controls_first = true;
     layout.toolbar = Some(
         ["undo", "flexible-space", "export"]
             .map(String::from)
@@ -760,6 +801,7 @@ fn a_workspace_exported_and_imported_comes_back_as_one_of_the_person_s_own() {
     assert!(!copy.builtin && copy.file && !copy.newer);
     assert_eq!(copy.shown, original.shown);
     assert_eq!(copy.layout.panels, original.layout.panels);
+    assert!(original.main_controls_first() && copy.main_controls_first());
     assert_eq!(copy.layout.toolbar, layout.toolbar);
     assert!(
         copy.hides("grain") && copy.hides("vignetting"),

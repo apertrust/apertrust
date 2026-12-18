@@ -31,6 +31,7 @@ fn arranged(workspace: &Workspace) -> Arranged {
         tabs,
         shown: workspace.shown.clone(),
         dropped: Vec::new(),
+        main_controls_first: workspace.layout.main_controls_first,
         panels: workspace.layout.panels,
     }
 }

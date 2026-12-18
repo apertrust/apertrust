@@ -2658,6 +2658,7 @@ fn each_tool_lives_in_one_place_and_import_never_in_the_tools_panel() {
 
 mod arranging;
 mod layout;
+mod main_controls;
 mod own;
 mod share;
 
