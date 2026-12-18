@@ -16,14 +16,15 @@
 
 //! Tools with an auto adjust (decision 143), for the tests of the session's
 //! `Command::AutoAdjust` and of the header's wand: [`Lifting`] on exposure and
-//! [`Leveling`], switched, on grain, which the pipeline runs after it.
+//! [`Leveling`], switched, on grain, which the pipeline runs after it, and [`Metering`],
+//! switched, whose auto adjust computes from a readout of sigmoid's, between the two.
 
-use apertrust_plugin::ImageContext;
+use apertrust_plugin::{ImageContext, ReadoutValue};
 
 use super::{Sample, grey};
 use crate::definition::{
-    AutoAdjust, Control, End, Picker, PickerKind, ProcessingDefinition, Row, Slider, Space, Tab,
-    ToolDefinition, Unit,
+    AutoAdjust, Control, End, OperationReadout, Picker, PickerKind, ProcessingDefinition, Row,
+    Slider, Space, Tab, ToolDefinition, Unit,
 };
 use crate::pick::{PickKeys, Picked, Reading};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Reason, Setting, ToolValues};
@@ -230,5 +231,101 @@ impl ProcessingTool for Leveling {
             writes,
             shown: Default::default(),
         })
+    }
+}
+
+/// A switched tool whose auto adjust computes, off by default: `level`, from 0 to 10 at 0,
+/// owning sigmoid's middle grey contrast, so sigmoid runs while it is on, and binding
+/// nothing; its readout, sigmoid's input histogram, and its compute [`METER`], which writes
+/// ten times the histogram's mean position. Its auto adjust is that compute, always ready;
+/// it works out nothing from a histogram with no pixels, or where `level` is already over
+/// [`METERED_ENOUGH`].
+pub struct Metering;
+
+/// [`Metering`]'s compute, and its auto adjust.
+pub const METER: &str = "meter";
+
+/// [`Metering`]'s readout, sigmoid's input histogram.
+pub const METERED: &str = "sigmoid_input_histogram";
+
+/// The `level` over which [`Metering`] has nothing to work out.
+pub const METERED_ENOUGH: f32 = 5.0;
+
+static METERING: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition::processing(
+        "metering",
+        &[Tab {
+            id: None,
+            rows: &[Row::Slider(Slider::new("level"))],
+        }],
+    ),
+    version: 1,
+    layers: false,
+    auto_adjust: Some(AutoAdjust::Compute(METER)),
+    auto_adjust_excludes: &[],
+    switched: true,
+    always_on: false,
+    reads_stage: false,
+    copy_safe: true,
+    in_styles: false,
+    publishes: &[],
+    adjust: &[],
+    followed: &[],
+    kept: &[],
+    mapping: &[],
+    follows_actions: &[],
+    show_as: &[],
+    readouts: &[OperationReadout {
+        id: METERED,
+        operation: "sigmoid",
+    }],
+    controls: &[Control::number("level", (0.0, 10.0), 0.01, 0.0, None)],
+    preset_rows: &[],
+    views: &[],
+    pickers: &[],
+    facts: None,
+};
+
+static METERING_OWNS: [Owned; 1] = [Owned::new("sigmoid", "middle_grey_contrast")];
+
+impl ProcessingTool for Metering {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &METERING
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        &METERING_OWNS
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
+    }
+
+    fn apply(
+        &self,
+        compute: &str,
+        readings: &[(&str, &ReadoutValue)],
+        values: &Controls,
+    ) -> Option<Controls> {
+        if values.number("level") > METERED_ENOUGH {
+            return None;
+        }
+        let (_, ReadoutValue::Histogram(histogram)) =
+            readings.iter().find(|(id, _)| *id == METERED)?
+        else {
+            return None;
+        };
+        let counts = histogram.channels.first()?;
+        let total: f64 = counts.iter().map(|&count| f64::from(count)).sum();
+        if compute != METER || total == 0.0 {
+            return None;
+        }
+        let weighted: f64 = (counts.iter().enumerate())
+            .map(|(bin, &count)| (bin as f64 + 0.5) * f64::from(count))
+            .sum();
+        let mean = weighted / total / counts.len() as f64;
+        let mut writes = Controls::new();
+        writes.set("level", ControlValue::Number((10.0 * mean) as f32));
+        Some(writes)
     }
 }

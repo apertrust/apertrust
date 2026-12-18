@@ -780,6 +780,45 @@ fn an_auto_adjust_picks_with_a_picker_of_the_tool_s() {
     );
 }
 
+/// An auto adjust that computes reads a readout of the tool's and is a compute's id, never
+/// the wand's own (decision 147); its compute is one the tool runs ([`ProcessingDefinition::computes`]).
+#[test]
+fn an_auto_adjust_computes_from_a_readout_under_an_id_of_its_own() {
+    static READOUTS: [OperationReadout; 1] = [OperationReadout {
+        id: "histogram",
+        operation: "sigmoid",
+    }];
+    let rows = with_mode(&[Row::Slider(Slider::new("contrast"))]);
+    let computing = |readouts: &'static [OperationReadout], id| ProcessingDefinition {
+        readouts,
+        auto_adjust: Some(AutoAdjust::Compute(id)),
+        auto_adjust_excludes: &[],
+        ..page(rows)
+    };
+    let holds = computing(&READOUTS, "meter");
+    assert_eq!(holds.check(), Ok(()));
+    assert_eq!(holds.computes().collect::<Vec<_>>(), ["meter"]);
+    assert_eq!(
+        holds.auto_adjust.unwrap().operation(holds.readouts),
+        Some("sigmoid")
+    );
+    assert_eq!(
+        computing(&[], "meter").check(),
+        Err(DefinitionError::AutoAdjustCompute("meter"))
+    );
+    assert_eq!(
+        computing(&READOUTS, crate::definition::AUTO_ADJUST).check(),
+        Err(DefinitionError::ReservedAction(
+            crate::definition::AUTO_ADJUST
+        ))
+    );
+    // With no readout it places the tool nowhere.
+    assert_eq!(
+        computing(&[], "meter").auto_adjust.unwrap().operation(&[]),
+        None
+    );
+}
+
 /// An auto adjust excludes other tools, each named once by its id, and hands back only
 /// where it picks, its control, option and reason ids (decision 143); a tool with no auto
 /// adjust excludes none.

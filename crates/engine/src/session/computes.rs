@@ -22,6 +22,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_plugin::ReadoutValue;
+use apertrust_tools::{ControlValue, ProcessingTool};
 
 use super::{Command, Engine, SessionError};
 use crate::edit;
@@ -61,20 +62,36 @@ impl Engine {
             })
             .collect::<Option<_>>()
             .ok_or_else(not_computed)?;
+        let values = self
+            .apply_compute(processing, &compute, &readings)
+            .ok_or_else(not_computed)?;
+        Ok(Command::SetControls { tool, values })
+    }
+
+    /// What `processing`'s `compute` writes from `readings` over the open photo's edit, as
+    /// the controls to set: none where the tool works out nothing, or its code panics.
+    pub(super) fn apply_compute(
+        &self,
+        processing: &dyn ProcessingTool,
+        compute: &str,
+        readings: &[(&str, &ReadoutValue)],
+    ) -> Option<Vec<(String, ControlValue)>> {
+        let open = self.open.as_ref()?;
         let values = open.edit.every(processing, &open.image);
         let applied = catch_unwind(AssertUnwindSafe(|| {
-            processing.apply(&compute, &readings, &values)
+            processing.apply(compute, readings, &values)
         }));
         let writes = applied
             .inspect_err(|_| {
+                let tool = processing.definition().tool.id;
                 tracing::error!(target: "control", "{tool}'s {compute} panicked");
             })
             .ok()
-            .flatten()
-            .ok_or_else(not_computed)?;
-        let values = (writes.iter())
-            .map(|(control, value)| (control.to_owned(), value.clone()))
-            .collect();
-        Ok(Command::SetControls { tool, values })
+            .flatten()?;
+        Some(
+            (writes.iter())
+                .map(|(control, value)| (control.to_owned(), value.clone()))
+                .collect(),
+        )
     }
 }

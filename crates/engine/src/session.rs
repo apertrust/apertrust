@@ -1106,6 +1106,8 @@ impl Engine {
         // A scroll on the photo waiting for its place's reading, applied as it arrives.
         events.extend(self.scroll_read());
         events.extend(self.picked());
+        // An auto adjust's compute whose readings are in, and the tools after it.
+        self.auto_adjust_computed(&mut events);
         self.thumbnail_tick(false);
         // A histogram counted after a failure, by a batch, a newer sidecar or the tick: the
         // values and the frame again, last in the turn, so that only a frame of its own

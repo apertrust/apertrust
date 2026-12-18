@@ -176,7 +176,8 @@ pub struct ProcessingDefinition {
     /// would, over what is there, run from its header's wand and the Toolbar's Auto adjust
     /// through `Command::AutoAdjust`; none for a tool with none, every built-in tool's but
     /// Exposure's, White balance's, Colour calibration's and Dynamic range's.
-    /// [`Self::check`] holds a [`AutoAdjust::Pick`] to one of its `pickers`.
+    /// [`Self::check`] holds a [`AutoAdjust::Pick`] to one of its `pickers`, and an
+    /// [`AutoAdjust::Compute`] to a tool with readouts and an id that is not the wand's own.
     pub auto_adjust: Option<AutoAdjust>,
     /// The tools whose auto adjust excludes its own (decision 143), as White balance and
     /// Colour calibration exclude each other, both setting the photo's light: the
@@ -445,14 +446,18 @@ impl Picker {
 }
 
 /// How a tool adjusts itself from the photo (decision 143;
-/// [`ProcessingDefinition::auto_adjust`]), as one change of source Auto. Later kinds, such
-/// as a compute the tool already has, come with the tools that need them.
+/// [`ProcessingDefinition::auto_adjust`]), as one change of source Auto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AutoAdjust {
     /// One of the tool's pickers read once over its default area, darktable's 2 % to 98 %
     /// of the photo on each axis, never shown on it, its pick applied as a one-shot pick's
     /// (`PhotoModeCommand::Once`): what the picker turned on there writes.
     Pick(&'static Picker),
+    /// One of the tool's computes (decision 147), named by its id: what the tool's pure
+    /// [`crate::ProcessingTool::apply`] works out from the current reading of each of its
+    /// readouts, the first of which places the tool in the pipeline's order. The compute
+    /// may have no end item on any row, where the wand is its only door.
+    Compute(&'static str),
 }
 
 /// Another tool whose auto adjust excludes a tool's own (decision 143;
@@ -482,10 +487,13 @@ pub struct HandBack {
 }
 
 impl AutoAdjust {
-    /// The operation it reads, which places the tool in the pipeline's order.
-    pub fn operation(&self) -> &'static str {
+    /// The operation it reads, which places the tool in the pipeline's order: the
+    /// picker's, or for a compute the first of the tool's `readouts`, `None` where it has
+    /// none ([`ProcessingDefinition::check`] refuses that).
+    pub fn operation(&self, readouts: &[OperationReadout]) -> Option<&'static str> {
         match self {
-            AutoAdjust::Pick(picker) => picker.operation,
+            AutoAdjust::Pick(picker) => Some(picker.operation),
+            AutoAdjust::Compute(_) => readouts.first().map(|readout| readout.operation),
         }
     }
 }
@@ -769,12 +777,18 @@ impl ProcessingDefinition {
     }
 
     /// The ids of its built `Compute` end items (decision 107), at a line's end, a slider's or
-    /// a group's header's, each run by the session through [`crate::ProcessingTool::apply`].
+    /// a group's header's, and of the compute its auto adjust names (decision 147), each run
+    /// by the session through [`crate::ProcessingTool::apply`].
     pub fn computes(&self) -> impl Iterator<Item = &'static str> {
+        let wand = match self.auto_adjust {
+            Some(AutoAdjust::Compute(id)) => Some(id),
+            _ => None,
+        };
         (self.rows().flat_map(Row::end))
             .filter_map(End::compute)
             .filter(|compute| !compute.unported)
             .map(|compute| compute.id)
+            .chain(wand)
     }
 
     /// Its `View` end items (decision 107), at a line's end, a slider's or a group's header,

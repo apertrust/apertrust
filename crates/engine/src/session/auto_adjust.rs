@@ -24,6 +24,14 @@
 //! as the one before it is handled, and holds back the step each would make, so the run's
 //! end makes one step per tool it wrote, sharing a batch, which Undo takes back whole.
 //!
+//! A tool's auto adjust that computes, [`AutoAdjust::Compute`], is its compute run over
+//! its readouts (decision 147), measured on the render with the earlier tools' writes: the
+//! tool is turned on as a pick turns it on, its readouts are asked for the run, whether
+//! or not the client asked for them, and once each reading is current the tool's
+//! [`ProcessingTool::apply`] writes what it works out, held for the run's step. A tool
+//! that works out nothing is left as it was, turned off again where the run turned it on.
+//! The run waits for the readings across turns, as they arrive from the GPU.
+//!
 //! A tool whose picker is unavailable for the reason a hand-back of its ends
 //! ([`ProcessingDefinition::hand_back`]) first has the other tool's control set as
 //! [`Command::SetControl`] sets it, with that tool's follow writes, held for the run's
@@ -41,11 +49,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_tools::{AutoAdjust, ControlValue, Picker, ProcessingTool};
 
-use crate::edit::{self, panic_message};
+use crate::edit::{self, ToolState, panic_message};
 use crate::history::StepSource;
 use crate::picker::{DEFAULT_AREA, PhotoModeRef, PickKeys};
 
 use super::pickers::{PickerEffect, Start, check_settings};
+use super::readouts::Readings;
 use super::{AutoAdjustTool, Command, Engine, Event, SessionError, values};
 
 /// The drag a run's owed answer waits for ([`super::pickers::Pickers::owed`]): none
@@ -59,6 +68,18 @@ pub(super) struct Run {
     command: u64,
     /// The tools still to measure, in the pipeline's order, with their pickers' settings.
     queue: VecDeque<Entry>,
+    /// The compute the run waits on the readings of, while it does.
+    computing: Option<Computing>,
+}
+
+/// A tool's compute a run waits on.
+struct Computing {
+    tool: &'static dyn ProcessingTool,
+    compute: &'static str,
+    /// The tool as the edit held it before it was turned on for the compute, put back where
+    /// it works out nothing or the run ends first: its own state alone, so what else the
+    /// edit took in meanwhile, as a newer sidecar's, stays.
+    before: ToolState,
 }
 
 /// A tool a run is to measure, with its pickers' settings.
@@ -86,7 +107,8 @@ impl Engine {
         // In the pipeline's order, each measured with what those before it wrote; a tool
         // with no auto adjust skipped.
         let at = |tool: &dyn ProcessingTool| {
-            let operation = tool.definition().auto_adjust?.operation();
+            let definition = tool.definition();
+            let operation = definition.auto_adjust?.operation(definition.readouts)?;
             (self.operations.iter()).position(|op| op.manifest().id == operation)
         };
         queue.retain(|(tool, _)| at(*tool).is_some());
@@ -98,6 +120,7 @@ impl Engine {
         let run = Run {
             command: self.applied,
             queue: queue.into(),
+            computing: None,
         };
         // Owed an answer until the run ends, whatever its tools' picks write meanwhile.
         self.pickers.owed.push((run.command, RUN_END));
@@ -118,8 +141,23 @@ impl Engine {
             if !self.auto_adjust_ready(tool, &settings) {
                 continue;
             }
-            let Some(AutoAdjust::Pick(picker)) = tool.definition().auto_adjust else {
-                continue;
+            let picker = match tool.definition().auto_adjust {
+                Some(AutoAdjust::Pick(picker)) => picker,
+                Some(AutoAdjust::Compute(compute)) => {
+                    match self.auto_adjust_compute(tool, compute) {
+                        Ok((computing, effect)) => {
+                            run.computing = Some(computing);
+                            self.pickers.auto_adjust = Some(run);
+                            return Some(effect);
+                        }
+                        Err(error) => {
+                            let id = tool.definition().tool.id;
+                            tracing::info!(target: "pipe", "auto adjust skips {id}: {error}");
+                            continue;
+                        }
+                    }
+                }
+                None => continue,
             };
             let handed = match self.auto_adjust_hand_back(tool, picker) {
                 Ok(handed) => handed,
@@ -149,6 +187,34 @@ impl Engine {
             }
         }
         None
+    }
+
+    /// Starts `tool`'s compute: the tool turned on, its change held for the run's step, and
+    /// its readouts asked for the run, the render to follow counting them.
+    fn auto_adjust_compute(
+        &mut self,
+        tool: &'static dyn ProcessingTool,
+        compute: &'static str,
+    ) -> Result<(Computing, PickerEffect), SessionError> {
+        let id = tool.definition().tool.id;
+        let before = (self.open.as_ref())
+            .ok_or(SessionError::NotReady)?
+            .edit
+            .tool_state(id);
+        let changed = self.turn_tool_on(tool, true)?;
+        self.readouts.ask_run(tool);
+        let computing = Computing {
+            tool,
+            compute,
+            before,
+        };
+        // Rendered even where the tool was on, so what the earlier tools wrote is counted.
+        let effect = PickerEffect {
+            values: changed,
+            render: true,
+            ..PickerEffect::default()
+        };
+        Ok((computing, effect))
     }
 
     /// Whether `tool`'s auto adjust can start over the edit as it stands
@@ -236,22 +302,7 @@ impl Engine {
         self.pickers.gesture = None;
         self.picker_off(events);
         match self.auto_adjust_next(run, events) {
-            Some(effect) => {
-                if effect.values
-                    && let Some(open) = &mut self.open
-                {
-                    let values = open.values(self.operations, &self.tools, self.applied);
-                    events.push(Event::Values(values));
-                }
-                if effect.render {
-                    match self.render(std::time::Instant::now(), false, events) {
-                        Ok(Some(frame)) => events.push(Event::Frame(frame)),
-                        Ok(None) => {}
-                        Err(error) => events.push(Event::Failed(error)),
-                    }
-                }
-                self.probe_alone(events);
-            }
+            Some(effect) => self.auto_adjust_started(&effect, events),
             None => {
                 self.auto_adjust_over();
                 events.extend(self.history_event());
@@ -260,22 +311,132 @@ impl Engine {
         true
     }
 
+    /// What a tool started changed, told: the values, the frame, a picker's measure, and
+    /// for a compute the readouts no render counted.
+    fn auto_adjust_started(&mut self, effect: &PickerEffect, events: &mut Vec<Event>) {
+        if effect.values
+            && let Some(open) = &mut self.open
+        {
+            let values = open.values(self.operations, &self.tools, self.applied);
+            events.push(Event::Values(values));
+        }
+        if effect.render {
+            match self.render(std::time::Instant::now(), false, events) {
+                Ok(Some(frame)) => events.push(Event::Frame(frame)),
+                Ok(None) => {}
+                Err(error) => events.push(Event::Failed(error)),
+            }
+        }
+        self.probe_alone(events);
+        if (self.pickers.auto_adjust.as_ref()).is_some_and(|run| run.computing.is_some()) {
+            self.read_out_alone(events);
+        }
+    }
+
+    /// Where a run waits for a compute's readings, handles them once each is current: the
+    /// tool's writes set as [`Command::SetControls`] sets them, held for the run's step,
+    /// or, where a reading never comes or the tool works out nothing, the tool left as it
+    /// was; then the run's next tool started, or its end. Called every turn, as the readings
+    /// arrive from the GPU.
+    pub(super) fn auto_adjust_computed(&mut self, events: &mut Vec<Event>) {
+        let mut dirty = false;
+        while let Some(computing) =
+            (self.pickers.auto_adjust.as_ref()).and_then(|run| run.computing.as_ref())
+        {
+            let (tool, compute) = (computing.tool, computing.compute);
+            let id = tool.definition().tool.id;
+            let Some(pipeline) = (self.open.as_ref())
+                .and_then(|open| open.viewport.pipeline.as_ref())
+                .filter(|pipeline| pipeline.rendered())
+            else {
+                return;
+            };
+            self.readouts.resolve(pipeline.plan());
+            let readouts = tool.definition().readouts;
+            let worked = match self.readouts.readings(id, readouts, pipeline) {
+                Readings::Pending => return,
+                Readings::Absent => None,
+                Readings::Current(readings) => self.apply_compute(tool, compute, &readings),
+            };
+            let Some(mut run) = self.pickers.auto_adjust.take() else {
+                return;
+            };
+            let Some(computing) = run.computing.take() else {
+                return;
+            };
+            self.readouts.drop_run();
+            let wrote = worked.map(|values| {
+                let command = Command::SetControls {
+                    tool: id.to_owned(),
+                    values,
+                };
+                self.apply_command(command)
+            });
+            match wrote {
+                Some(Ok(effect)) => dirty |= effect.render,
+                other => {
+                    if let Some(Err(error)) = other {
+                        tracing::info!(target: "pipe", "auto adjust skips {id}: {error}");
+                    }
+                    dirty |= self.auto_adjust_revert(id, computing.before);
+                }
+            }
+            match self.auto_adjust_next(run, events) {
+                Some(effect) => {
+                    let effect = PickerEffect {
+                        values: effect.values || dirty,
+                        render: effect.render || dirty,
+                        ..effect
+                    };
+                    dirty = false;
+                    self.auto_adjust_started(&effect, events);
+                }
+                None => {
+                    let effect = PickerEffect {
+                        values: dirty,
+                        render: dirty,
+                        ..PickerEffect::default()
+                    };
+                    self.auto_adjust_started(&effect, events);
+                    self.auto_adjust_over();
+                    events.extend(self.history_event());
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Puts back the tool `id` a compute turned on as it was. Whether the edit changed.
+    fn auto_adjust_revert(&mut self, id: &str, before: ToolState) -> bool {
+        let put_back = self.change(|edit, _, _, _| {
+            edit.put_back(id, before);
+            Ok(())
+        });
+        put_back.unwrap_or(false)
+    }
+
     /// Ends a run under way, as a picker turning off, a command on the edit, a move
     /// through the history or the pickers' failure ends it: what it wrote so far its
     /// change, its step sent by the caller. Whether one was under way.
     pub(super) fn auto_adjust_end(&mut self) -> bool {
-        let ended = self.pickers.auto_adjust.take().is_some();
-        if ended {
-            self.pickers.gesture = None;
-            self.auto_adjust_over();
+        let Some(run) = self.pickers.auto_adjust.take() else {
+            return false;
+        };
+        // A tool turned on for a compute not yet worked out is left as it was.
+        if let Some(computing) = run.computing {
+            let id = computing.tool.definition().tool.id;
+            self.auto_adjust_revert(id, computing.before);
         }
-        ended
+        self.pickers.gesture = None;
+        self.auto_adjust_over();
+        true
     }
 
     /// A run's end: what its tools wrote one step of source Auto, a step of each tool, and
     /// its command answered, by that step's save or, where it wrote nothing, by the edit
     /// reported held.
     fn auto_adjust_over(&mut self) {
+        self.readouts.drop_run();
         self.pickers.owed.retain(|&(_, drag)| drag != RUN_END);
         self.step(StepSource::Auto, None);
         if self.needs_save() {

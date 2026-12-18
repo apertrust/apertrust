@@ -860,6 +860,16 @@ impl ProcessingDefinition {
         {
             return Err(DefinitionError::AutoAdjustPicker(picker.id));
         }
+        // An auto adjust that computes reads a readout of the tool's, and takes the id of a
+        // compute, never the wand's own action (decision 147).
+        if let Some(AutoAdjust::Compute(id)) = self.auto_adjust {
+            if id == AUTO_ADJUST {
+                return Err(DefinitionError::ReservedAction(id));
+            }
+            if self.readouts.is_empty() {
+                return Err(DefinitionError::AutoAdjustCompute(id));
+            }
+        }
         // The tools its auto adjust excludes: others, each once, and a hand-back only where
         // it picks.
         for (i, excluded) in self.auto_adjust_excludes.iter().enumerate() {
