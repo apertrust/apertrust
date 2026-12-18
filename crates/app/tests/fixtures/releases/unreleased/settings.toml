@@ -1,0 +1,82 @@
+# Apertrust's settings. Apertrust writes here only what changes, without comments;
+# keys it does not know stay.
+
+version = 1
+accent = "#3a7bd5"
+locale = "pl"
+scale = 1.25
+theme = "light"
+workspace = "essentials"
+future_option = "kept"
+
+[browser]
+columns = 6
+descending = true
+thumbnails = "large"
+
+[cache]
+limit = 20.0
+
+[engine]
+future_engine_key = 3
+lower_slow_drags = false
+memory_budget = 4096
+
+[export]
+ask_before_overwrite = false
+format = "png"
+
+[export.jpeg]
+quality = 90
+
+[export.png]
+compression = 7
+
+[export.size]
+width = 3000
+
+[history]
+ask_before_discard = false
+
+[interface]
+mode = "touch"
+
+[library]
+reopen_last = false
+
+[scopes]
+graph = "waveform"
+scale = "logarithmic"
+shadow_clipping = true
+
+[settings_window]
+page = "storage"
+
+[toolbar]
+labels = false
+
+[tools.colour_calibration]
+target_hue = 120.0
+
+[tools.exposure]
+lightness = 45.0
+
+[tools_panel]
+position = "left"
+single_tool = true
+tab_names = false
+width = 360
+
+[viewer]
+margin = 24
+
+[window]
+maximized = true
+position = [40, 30]
+scale_factor = 1.5
+size = [1800, 1100]
+system_title_bar = true
+
+[future_group]
+key = true
+list = ["a", "b"]

@@ -146,6 +146,7 @@ mod preset_failures;
 mod preset_rows;
 mod quitting;
 mod reading;
+mod release_files;
 mod reveals;
 mod sample_photos;
 mod scopes_section;
