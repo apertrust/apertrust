@@ -549,7 +549,7 @@ pub(super) fn probing(
     let active = pickers.active?;
     let on = active.tool?;
     let operation = on.picker.operation;
-    let order = order_of(operations, on.unplanned);
+    let order = order_of(operations, instances, on.unplanned);
     let planned = (plan.operations.iter()).map(|planned| (planned.id, planned.instance));
     let op = place(planned, operation, on.instance, order.as_deref())
         .filter(|&op| op < plan.operations.len())?;
@@ -875,7 +875,7 @@ impl Engine {
             let unplanned = reads_unplanned(found);
             let numbered = (bound.instances.iter())
                 .map(|instance| (instance.operation.manifest().id, instance.number));
-            let order = order_of(self.operations, unplanned);
+            let order = order_of(self.operations, &bound.instances, unplanned);
             if place(numbered, declared.operation, instance, order.as_deref()).is_none() {
                 return Err(SessionError::UnknownPhotoMode);
             }
@@ -1995,13 +1995,27 @@ pub(super) fn reads_unplanned(tool: &dyn ProcessingTool) -> bool {
 }
 
 /// The order operations run in, their ids, for a picker or a readout that reads where its
-/// operation would run ([`reads_unplanned`]); `None` for any other, whose operation must
-/// run.
+/// operation would run ([`reads_unplanned`]): each at the slot the edit's `instances` of it
+/// run at, its second where its tool places them there (decision 151), else its manifest's;
+/// `None` for any other, whose operation must run.
 pub(super) fn order_of<'a>(
     operations: &[&'a dyn Operation],
+    instances: &[Instance],
     unplanned: bool,
 ) -> Option<Vec<&'a str>> {
-    unplanned.then(|| operations.iter().map(|op| op.manifest().id).collect())
+    unplanned.then(|| {
+        let mut order: Vec<_> = (operations.iter())
+            .map(|op| {
+                let manifest = op.manifest();
+                let running = instances
+                    .iter()
+                    .find(|i| i.operation.manifest().id == manifest.id);
+                (manifest.id, running.map_or(manifest.slot, Instance::slot))
+            })
+            .collect();
+        order.sort_by(|(_, a), (_, b)| a.pipeline_order(b));
+        order.into_iter().map(|(id, _)| id).collect()
+    })
 }
 
 /// What a reading at the operation waiting for a staging buffer passes on to the newer one

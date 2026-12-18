@@ -48,6 +48,7 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::WorkingSpace,
         order: 45.3,
     },
+    second_slot: None,
     domain: Domain::Scene,
     // Background only: the tone mapper's parameters are global (decision 33).
     layers: false,

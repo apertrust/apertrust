@@ -833,6 +833,7 @@ fn default_instances(settings: &[(&str, &str, Value)]) -> Vec<Instance<'static>>
                 operation,
                 params,
                 number: 0,
+                second_slot: false,
             }
         })
         .collect()

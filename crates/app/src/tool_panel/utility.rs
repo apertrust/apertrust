@@ -645,7 +645,8 @@ pub fn resettable(
 /// still a design question, says nothing, as before.
 fn about(words: &Translator, definition: &ToolDefinition) -> Option<parts::About> {
     let id = definition.id;
-    (words.has(&messages::description(id))).then(|| tool_panel::header::about(words, id, None))
+    (words.has(&messages::description(id)))
+        .then(|| tool_panel::header::about(words, id, None, None))
 }
 
 /// The utility `definition`'s title, its ↺'s name, and its presets button's name where it

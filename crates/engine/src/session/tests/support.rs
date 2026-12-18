@@ -506,6 +506,7 @@ pub(super) fn direct(
                 operation,
                 params,
                 number: 0,
+                second_slot: false,
             }
         })
         .collect();

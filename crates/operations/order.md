@@ -1,6 +1,6 @@
 # Operation order
 
-Every built operation's slot, in pipeline order: the stage it reads and its number (decisions 21 and 22), whether an unedited photo runs it, its place in darktable's v5.0 order (`src/common/iop_order.c`, `v50_order`), and the tool that drives it, of the first pass's tools, darktable's (decision 2, [tools/README.md](../../docs/tools/README.md)). The rules for choosing a slot are in [engine.md, Order](../../docs/engine.md#order).
+Every built operation's slot, in pipeline order: the stage it reads and its number (decisions 21 and 22), and an operation's second slot, where its tool may move it, in a row of its own after its first, marked so (decision 151), whether an unedited photo runs it, its place in darktable's v5.0 order (`src/common/iop_order.c`, `v50_order`), and the tool that drives it, of the first pass's tools, darktable's (decision 2, [tools/README.md](../../docs/tools/README.md)). The rules for choosing a slot are in [engine.md, Order](../../docs/engine.md#order).
 
 `crates/operations/tests/order.rs` reads this table and holds every built-in operation's manifest to it, so it changes with the manifests. It lives beside the test, in the crate, so that nothing under `docs/` is read by code and every edit to the documentation skips the code's checks (decision 70); an edit here runs them.
 
@@ -21,12 +21,13 @@ Every built operation's slot, in pipeline order: the stage it reads and its numb
 | primaries | working space 28.9 | no, as in darktable | 28.5, last of its group | RGB primaries |
 | colorequal | working space 41.2 | no | 41.2, after colorbalance, before color balance rgb | Colour equalizer |
 | colorbalancergb | working space 41.5 | no, as in darktable (decision 32) | 41.5 | Colour balance |
-| rgbcurve | working space 42 | no | 42.0, before rgb levels and the tone mappers | RGB curve, one instance |
+| rgbcurve | working space 42 | no | 42.0, before rgb levels and the tone mappers | Curves, while it works on Captured light, its default |
 | rgblevels | working space 43 | no | 43.0, after rgb curve, before the tone mappers | RGB levels |
 | tones | working space 44.5 | no | none: Apertrust's own (decision 131), after rgb levels (43) and before sigmoid (45.3) | Tones (decision 131) |
 | sigmoid | working space 45.3 | no | 45.3, before agx | Sigmoid, once an edit can choose it as its tone mapper (decision 33) |
 | agx | working space 45.5 | yes | 45.5 | AgX, while it is the edit's tone mapper (decision 33) |
 | filmicrgb | working space 46 | no | 46.0, after agx | Filmic RGB, once an edit can choose it as its tone mapper (decision 33) |
+| rgbcurve (second slot) | working space 46.2 | no | none: after the tone mappers, where darktable's legacy order placed rgb curve (50.5) | Curves, while it works on Final tones (decision 151) |
 | bilat (local contrast) | display 54 | no | 54 | Local contrast |
 | bloom | display 61 | no | 61 | Bloom |
 | grain | display 65 | no | 65 | Grain |

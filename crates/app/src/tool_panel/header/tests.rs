@@ -21,6 +21,7 @@ use crate::testing::actions::{bound, registry};
 use crate::testing::tool_panel::{Panel, VIGNETTING, panel, set, untouched, vignetting};
 use crate::tool_panel::*;
 use apertrust_engine::session::ToolState;
+use apertrust_tools::processing::curves::{CAPTURED_LIGHT, Curves, FINAL_TONES, WORKS_ON};
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::input_colour_profile::InputColourProfile;
 use apertrust_tools::processing::vignetting::Vignetting;
@@ -38,18 +39,20 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 #[test]
 fn a_header_s_tooltip_tells_utilities_darktable_s_tools_and_others_apart() {
     let words = Translator::new(apertrust_ui::Locale::EnGb);
-    let scopes = about(&words, "scopes", None);
+    let scopes = about(&words, "scopes", None, None);
     assert_eq!(scopes.kind.as_deref(), Some("Edits nothing of its own"));
     assert_eq!(
         scopes.place,
         Some(parts::Place::Measures("The finished picture".to_owned()))
     );
     assert_eq!(scopes.facts, None);
-    let history = about(&words, "history", Exposure.definition().facts.as_ref());
+    let facts = Exposure.definition().facts.as_ref();
+    let works_on = Exposure.works_on(&Exposure.definition().defaults());
+    let history = about(&words, "history", facts, works_on);
     assert_eq!(history.kind.as_deref(), Some("Edits nothing of its own"));
     assert_eq!((history.place, history.facts), (None, None));
 
-    let exposure = about(&words, "exposure", Exposure.definition().facts.as_ref());
+    let exposure = about(&words, "exposure", facts, works_on);
     assert_eq!(
         exposure.kind.as_deref(),
         Some("Fixes a problem and shapes the look")
@@ -63,12 +66,42 @@ fn a_header_s_tooltip_tells_utilities_darktable_s_tools_and_others_apart() {
         Some("linear, RGB")
     );
 
-    let sample = about(&words, "sample", Sample.definition().facts.as_ref());
+    let sample = about(&words, "sample", Sample.definition().facts.as_ref(), None);
     assert_eq!(sample.description, words.text("tool-sample-description"));
     assert_eq!(
         (sample.kind, sample.place, sample.facts),
         (None, None, None)
     );
+}
+
+/// Curves' header says what its Works on chooses, The light as captured on Captured light
+/// and The finished picture on Final tones, in place of what darktable's description would
+/// give, its Input, Process and Output lines darktable's either way (decision 151).
+#[test]
+fn curves_header_says_what_its_works_on_chooses() {
+    let said = |place: u32| {
+        let mut state = untouched(&Curves);
+        set(&mut state, WORKS_ON, ControlValue::Choice(place), None);
+        let mut harness = panel(&Curves, state);
+        harness.run();
+        header_said(&harness, "Curves")
+    };
+    let (captured, finished) = (said(CAPTURED_LIGHT), said(FINAL_TONES));
+    assert!(
+        captured.contains("Works on: The light as captured"),
+        "{captured}"
+    );
+    assert!(
+        finished.contains("Works on: The finished picture"),
+        "{finished}"
+    );
+    let lines = |said: &str| -> Vec<String> {
+        (said.lines())
+            .filter(|line| !line.starts_with("Works on"))
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(lines(&captured), lines(&finished));
 }
 
 #[test]

@@ -669,3 +669,54 @@ fn a_drag_leaves_one_point_where_it_ends_and_a_moved_point_stays() {
     };
     assert_eq!(kept.len(), MEDIUM.len() + 2);
 }
+
+/// Works on (decision 151) binds no parameter, at either place: the settings of a bent
+/// curve are the same on Captured light and on Final tones, and Final tones alone, every
+/// curve straight, binds nothing, as the tool on at its defaults.
+#[test]
+fn works_on_binds_no_parameter() {
+    let bent = (LUMA, points(&[[0.0, 0.0], [0.4, 0.6], [1.0, 1.0]]));
+    let final_tones = (WORKS_ON, ControlValue::Choice(FINAL_TONES));
+    assert_eq!(bind(&[bent.clone(), final_tones.clone()]), bind(&[bent]));
+    assert_eq!(bind(&[final_tones]), []);
+}
+
+/// Final tones places the operation at its second slot, Captured light and no value at its
+/// first; the header says The light as captured or The finished picture (decision 151).
+#[test]
+fn works_on_chooses_the_slot_and_what_the_header_says() {
+    let mut values = ToolValues::new();
+    let mut shown = DEFINITION.defaults();
+    assert!(!Curves.second_slot(&values));
+    assert_eq!(Curves.works_on(&shown), Some(WorksOn::Scene));
+    for (place, second, says) in [
+        (CAPTURED_LIGHT, false, WorksOn::Scene),
+        (FINAL_TONES, true, WorksOn::Display),
+    ] {
+        values.set(WORKS_ON, ControlValue::Choice(place));
+        shown.set(WORKS_ON, ControlValue::Choice(place));
+        assert_eq!(
+            Curves.second_slot(&values),
+            second,
+            "{}",
+            PLACES[place as usize]
+        );
+        assert_eq!(
+            Curves.works_on(&shown),
+            Some(says),
+            "{}",
+            PLACES[place as usize]
+        );
+    }
+}
+
+/// Each of Works on's options has its own tooltip (decision 151).
+#[test]
+fn each_works_on_option_has_its_own_tooltip() {
+    let known: std::collections::BTreeSet<String> =
+        apertrust_ui::i18n::message_ids().into_iter().collect();
+    for place in PLACES {
+        let id = crate::messages::option_promise("curves", WORKS_ON, place);
+        assert!(known.contains(&id), "{id}");
+    }
+}

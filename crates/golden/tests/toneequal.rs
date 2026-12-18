@@ -72,6 +72,7 @@ fn plan_on(settings: &Settings, image: &ImageContext) -> pipeline::Plan {
         operation: &toneequal::ToneEqual,
         params: toneequal::values(settings),
         number: 0,
+        second_slot: false,
     }];
     let limits = Limits::of(&gpu().context);
     pipeline::plan(
@@ -812,11 +813,13 @@ fn a_tiled_export_in_two_rounds_equals_the_whole_one() {
                 operation: &apertrust_operations::exposure::Exposure,
                 params: Default::default(),
                 number: 0,
+                second_slot: false,
             },
             Instance {
                 operation: &toneequal::ToneEqual,
                 params: toneequal::values(settings),
                 number: 0,
+                second_slot: false,
             },
         ];
         let run = |tiling| {
@@ -920,6 +923,7 @@ fn the_viewport_follows_the_export() {
                 operation,
                 params: params.clone(),
                 number: 0,
+                second_slot: false,
             })
             .into_iter()
             .collect();

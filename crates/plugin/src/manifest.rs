@@ -32,6 +32,10 @@ pub struct Manifest {
     /// The operation's own version, raised when its output changes.
     pub version: u32,
     pub slot: Slot,
+    /// Its second place, after the tone mappers, where its tool lets an edit move every
+    /// instance of it (decision 151): rgb curve's, in the same stage as its first. `None`
+    /// for every other operation.
+    pub second_slot: Option<Slot>,
     pub domain: Domain,
     /// Whether the operation can run on a masked layer.
     pub layers: bool,

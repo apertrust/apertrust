@@ -324,6 +324,7 @@ fn fake(id: &'static str, stage: Stage, order: f32) -> Fake {
             id,
             version: 1,
             slot: Slot { stage, order },
+            second_slot: None,
             domain: Domain::Scene,
             layers: true,
             differentiable: true,
@@ -350,6 +351,7 @@ fn instance(operation: &dyn Operation) -> Instance<'_> {
         operation,
         params: ParamValues::new(),
         number: 0,
+        second_slot: false,
     }
 }
 
@@ -1713,6 +1715,7 @@ static WIDEN: Manifest = Manifest {
         stage: Stage::CameraRgb,
         order: 16.0,
     },
+    second_slot: None,
     domain: Domain::Scene,
     layers: false,
     differentiable: false,
@@ -1833,6 +1836,7 @@ fn synthetic_plan_with(
                 operation,
                 params,
                 number: 0,
+                second_slot: false,
             }
         })
         .collect();

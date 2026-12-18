@@ -131,6 +131,7 @@ impl Bench {
             operation: apertrust_operations::operation("colorbalancergb").unwrap(),
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         });
         self.keep(instances, measure)
     }

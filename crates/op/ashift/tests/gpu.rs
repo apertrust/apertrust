@@ -607,17 +607,20 @@ fn neutral_leaves_the_plan() {
             operation: &Ashift,
             params: neutral,
             number: 0,
+            second_slot: false,
         },
         Instance {
             operation: &Flip,
             params: turn.clone(),
             number: 0,
+            second_slot: false,
         },
     ];
     let without = [Instance {
         operation: &Flip,
         params: turn,
         number: 0,
+        second_slot: false,
     }];
     let image = ImageContext::full(STAGE[0], STAGE[1]);
     let input = ImageDesc::rgba(STAGE[0], STAGE[1]);

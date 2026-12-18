@@ -823,6 +823,14 @@ pub trait ProcessingTool: Send + Sync {
         false
     }
 
+    /// What its header's tooltip says it works on while its controls hold `values`
+    /// (`docs/gui.md`, The header's tooltip): its facts' ([`about::Facts::works_on`]), as
+    /// provided. A tool whose Works on chooses where it runs says what it chooses, as
+    /// Curves' does (decision 151).
+    fn works_on(&self, _values: &Controls) -> Option<about::WorksOn> {
+        (self.definition().facts).and_then(|facts| facts.works_on())
+    }
+
     /// The tabs its page shows while its controls hold `values`, of its definition's: a
     /// tool whose tabs each belong to one choice shows those of the option chosen, as Tone
     /// mapping shows its chosen method's (decision 142). Every tab, as provided.
@@ -845,6 +853,14 @@ pub trait ProcessingTool: Send + Sync {
     /// binding sets it, as Levels', which runs none at its defaults (decision 150).
     fn planned_while_on(&self) -> bool {
         true
+    }
+
+    /// Whether every instance of each operation it owns runs at the operation's second
+    /// slot, after the tone mappers, while the edit holds `values` for it, as Curves' Works
+    /// on Final tones (decision 151): all of its instances together, each where its
+    /// manifest declares one. False, as provided: at their first.
+    fn second_slot(&self, _values: &ToolValues) -> bool {
+        false
     }
 
     /// Values saved by version `from`, brought up to this version. A tool raises its

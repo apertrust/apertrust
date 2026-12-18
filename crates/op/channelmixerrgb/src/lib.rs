@@ -56,6 +56,7 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::WorkingSpace,
         order: 28.5,
     },
+    second_slot: None,
     domain: Domain::Scene,
     // White balance works on layers (decision 2).
     layers: true,

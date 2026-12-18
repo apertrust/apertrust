@@ -615,7 +615,7 @@ impl Engine {
                 let cost = |held: &Plan| {
                     let from = super::drag_scale::from(held, tool?)?;
                     let mut hosted = held.clone();
-                    readouts::host(&mut hosted, &reading, self.operations);
+                    readouts::host(&mut hosted, &reading, self.operations, &bound.instances);
                     previous?.drag_cost(&hosted, from)
                 };
                 // With `engine.lower_slow_drags` off, no drag is lowered.
@@ -808,7 +808,7 @@ impl Engine {
             })
             .flatten();
         // The readouts of `reading`, hosted where their operation would run.
-        readouts::host(&mut plan, &reading, self.operations);
+        readouts::host(&mut plan, &reading, self.operations, &bound.instances);
         open.viewport.fitted_limits = Some(fitted_limits);
         let pipeline = match (open.viewport.pipeline.take(), open.viewport.trimmed.take()) {
             (Some(pipeline), _) => pollster::block_on(pipeline.update(&self.gpu, plan))?,

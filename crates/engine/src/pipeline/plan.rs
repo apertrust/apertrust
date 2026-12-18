@@ -94,6 +94,25 @@ pub struct Instance<'a> {
     /// but where a tool binds several, which run one after another at the operation's
     /// slot in their numbers' order.
     pub number: u32,
+    /// Whether it runs at its operation's second slot, after the tone mappers, where the
+    /// manifest declares one ([`Manifest::second_slot`]) and its tool chooses it, as Curves'
+    /// Works on Final tones does for every instance of `rgbcurve` (decision 151); otherwise
+    /// at its first.
+    ///
+    /// [`Manifest::second_slot`]: apertrust_plugin::Manifest::second_slot
+    pub second_slot: bool,
+}
+
+impl Instance<'_> {
+    /// Where it runs: its operation's second slot while it is placed there and the
+    /// manifest declares one, else its first (decision 151).
+    pub fn slot(&self) -> Slot {
+        let manifest = self.operation.manifest();
+        match manifest.second_slot {
+            Some(second) if self.second_slot => second,
+            _ => manifest.slot,
+        }
+    }
 }
 
 /// An export at a size other than full resolution (decision 56;
@@ -1271,17 +1290,11 @@ fn output_profile(
     Ok(profile)
 }
 
-/// `instances` in pipeline order, the instances of one operation in their numbers' order
-/// at its slot (decision 140).
+/// `instances` in pipeline order, each at the slot it runs at (decision 151), the
+/// instances of one operation in their numbers' order at its slot (decision 140).
 fn in_pipeline_order<'b, 'a>(instances: &'b [Instance<'a>]) -> Vec<&'b Instance<'a>> {
     let mut ordered: Vec<&Instance> = instances.iter().collect();
-    ordered.sort_by(|a, b| {
-        a.operation
-            .manifest()
-            .slot
-            .pipeline_order(&b.operation.manifest().slot)
-            .then(a.number.cmp(&b.number))
-    });
+    ordered.sort_by(|a, b| (a.slot().pipeline_order(&b.slot())).then(a.number.cmp(&b.number)));
     ordered
 }
 

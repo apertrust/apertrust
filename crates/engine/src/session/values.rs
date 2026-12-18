@@ -87,17 +87,10 @@ fn computed(
     let target = instances
         .iter()
         .find(|instance| instance.operation.manifest().id == computed.operation)?;
-    let slot = &target.operation.manifest().slot;
+    let slot = target.slot();
     let before: Vec<pipeline::Instance> = instances
         .iter()
-        .filter(|instance| {
-            instance
-                .operation
-                .manifest()
-                .slot
-                .pipeline_order(slot)
-                .is_le()
-        })
+        .filter(|instance| instance.slot().pipeline_order(&slot).is_le())
         .cloned()
         .collect();
     let start = Instant::now();
@@ -201,18 +194,22 @@ pub(super) fn turned(
 }
 
 /// Where `tool`'s first owned operation falls among `instances`: how many come before it,
-/// and how many up to it, itself among them; `None` for a tool that owns no operation.
+/// and how many up to it, itself among them; `None` for a tool that owns no operation. At
+/// the slot its instance runs at where one is planned (decision 151), else its first.
 fn place(
     tool: &dyn ProcessingTool,
     operations: &[&dyn Operation],
     instances: &[pipeline::Instance],
 ) -> Option<(usize, usize)> {
-    let owned = tool.owns().first().map(|owned| owned.operation);
-    let slot = (operations.iter())
-        .find(|operation| Some(operation.manifest().id) == owned)
-        .map(|operation| operation.manifest().slot)?;
-    let order =
-        |instance: &pipeline::Instance| instance.operation.manifest().slot.pipeline_order(&slot);
+    let owned = tool.owns().first().map(|owned| owned.operation)?;
+    let planned = (instances.iter()).find(|instance| instance.operation.manifest().id == owned);
+    let slot = match planned {
+        Some(instance) => instance.slot(),
+        None => (operations.iter())
+            .find(|operation| operation.manifest().id == owned)
+            .map(|operation| operation.manifest().slot)?,
+    };
+    let order = |instance: &pipeline::Instance| instance.slot().pipeline_order(&slot);
     let before = instances.iter().filter(|i| order(i).is_lt()).count();
     let through = instances.iter().filter(|i| order(i).is_le()).count();
     Some((before, through))

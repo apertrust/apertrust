@@ -67,6 +67,7 @@ const fn manifest(id: &'static str, order: f32) -> Manifest {
             stage: Stage::CameraRgb,
             order,
         },
+        second_slot: None,
         domain: Domain::Scene,
         layers: false,
         differentiable: false,
@@ -265,6 +266,7 @@ fn instance(operation: &dyn Operation) -> Instance<'_> {
         operation,
         params: ParamValues::new(),
         number: 0,
+        second_slot: false,
     }
 }
 
@@ -507,6 +509,7 @@ fn a_plan_with_geometry_refuses_what_it_cannot_place() {
         operation: &Uncovered,
         params: tone_equalizer(),
         number: 0,
+        second_slot: false,
     };
     assert_eq!(
         refused(&[uncovered, instance(&window)], ImageDesc::rgba(37, 23)),
@@ -752,6 +755,7 @@ fn a_tiled_export_through_a_turn_and_the_tone_equalizer_equals_the_whole_one() {
         operation: &ToneEqual,
         params: tone_equalizer(),
         number: 0,
+        second_slot: false,
     };
     let cases = [
         (vec![instance(&Turn), tone.clone()], [76, 98], 2),
@@ -947,6 +951,7 @@ fn whole_image_passes_after_a_turn_or_a_window_see_that_image() {
             operation: &ToneEqual,
             params: tone_equalizer(),
             number: 0,
+            second_slot: false,
         },
     ];
     for operation in &operations {
@@ -1033,6 +1038,7 @@ fn haze_removal(strength: f32) -> Instance<'static> {
             distance: 0.5,
         }),
         number: 0,
+        second_slot: false,
     }
 }
 
@@ -1140,6 +1146,7 @@ fn the_tone_equalizers_mask_follows_the_window() {
                 operation: &ToneEqual,
                 params: toneequal::values(&tone),
                 number: 0,
+                second_slot: false,
             },
             instance(window),
         ];
@@ -1429,6 +1436,7 @@ fn haze_removal_before_orientation_tiles_as_it_runs_whole() {
                 distance: 0.5,
             }),
             number: 0,
+            second_slot: false,
         });
         instances.sort_by(|a, b| {
             let (a, b) = (a.operation.manifest(), b.operation.manifest());
@@ -1504,6 +1512,7 @@ fn whole_image_passes_after_a_turn_cover_their_stage_before_finalscale() {
         operation: &ToneEqual,
         params: tone_equalizer(),
         number: 0,
+        second_slot: false,
     };
     let shifts = Shifts {
         highlights: -1.0,
@@ -1515,6 +1524,7 @@ fn whole_image_passes_after_a_turn_cover_their_stage_before_finalscale() {
         operation: &Tones,
         params: tones::values(&shifts),
         number: 0,
+        second_slot: false,
     };
     let (bloom, soften, color_equal) = (instance(&Bloom), instance(&Soften), instance(&ColorEqual));
     let haze = haze_removal(0.6);
@@ -1650,6 +1660,7 @@ fn a_vignette_after_orientation_frames_the_turned_image() {
         operation: &Vignette,
         params,
         number: 0,
+        second_slot: false,
     };
     let flip = |bits: u32| {
         let mut params = ParamValues::new();
@@ -1658,6 +1669,7 @@ fn a_vignette_after_orientation_frames_the_turned_image() {
             operation: &Flip,
             params,
             number: 0,
+            second_slot: false,
         }
     };
     let alone = exported(
@@ -1970,6 +1982,7 @@ fn a_plan_without_a_resample_is_planned_as_before() {
             operation: if old { &by_kind } else { operation },
             params: params.clone(),
             number: 0,
+            second_slot: false,
         };
         let plan = |instances: &[Instance], image: &ImageContext, input, pipe, limits| {
             pipeline::plan(instances, image, input, pipe, limits)
@@ -2065,11 +2078,13 @@ fn plans_at_a_size() -> Vec<(&'static str, Plan)> {
             operation: &ToneEqual,
             params: tone_equalizer(),
             number: 0,
+            second_slot: false,
         },
         Instance {
             operation: &Bloom,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         },
     ]);
     let plan = |instances: &[Instance], input: ImageDesc, pipe: Pipe| {
@@ -2085,6 +2100,7 @@ fn plans_at_a_size() -> Vec<(&'static str, Plan)> {
             distance: 0.8,
         }),
         number: 0,
+        second_slot: false,
     });
     let half = at(0.5, false);
     let exported = export(&instances, half);
@@ -2753,6 +2769,7 @@ fn the_output_region_is_told_to_a_geometry_alone() {
                 operation: told,
                 params: i.params.clone(),
                 number: 0,
+                second_slot: false,
             })
             .collect();
         let viewport = Pipe::Viewport {
@@ -2853,6 +2870,7 @@ fn with_ashift(mut instances: Vec<Instance<'static>>) -> Vec<Instance<'static>> 
         operation: &Ashift,
         params: ashift_values(),
         number: 0,
+        second_slot: false,
     });
     instances
 }
@@ -2868,6 +2886,7 @@ fn with_ashift_middle(mut instances: Vec<Instance<'static>>) -> Vec<Instance<'st
         operation: &Ashift,
         params: middle,
         number: 0,
+        second_slot: false,
     });
     instances
 }
@@ -2947,6 +2966,7 @@ fn a_tiled_ashift_export_equals_the_untiled_one() {
                 operation: &Ashift,
                 params: values.clone(),
                 number: 0,
+                second_slot: false,
             });
             let whole = raw.export(&gpu, &instances, Tiling::Whole);
             let [.., width, height] = raw.declared;
@@ -3015,6 +3035,7 @@ fn a_window_wholly_off_the_warped_photo_is_the_exports_corner() {
         operation: &Ashift,
         params: rotated,
         number: 0,
+        second_slot: false,
     });
     let whole = raw.export(&gpu, &instances, Tiling::Whole);
     let [width, height] = [whole.desc.width, whole.desc.height];
@@ -3165,6 +3186,7 @@ fn haze_removal_before_a_cropping_ashift_tiles_at_a_size_as_it_runs_whole() {
             distance: 0.5,
         }),
         number: 0,
+        second_slot: false,
     });
     let extent = pipeline::extent(&instances, &image).unwrap();
     let at = |scale: f64, finalscale| pipeline::Resample {
@@ -3332,6 +3354,7 @@ fn cropped(frame: [f32; 4], ratio: [i64; 2]) -> Instance<'static> {
         operation: &Crop,
         params: crop_values(frame, ratio),
         number: 0,
+        second_slot: false,
     }
 }
 
@@ -3510,6 +3533,7 @@ fn crops_kernel_is_its_backward_map() {
                 operation,
                 params: params.clone(),
                 number: 0,
+                second_slot: false,
             }]
         };
         for tiling in [Tiling::Whole, Tiling::Tiles([24, 20])] {

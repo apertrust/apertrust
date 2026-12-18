@@ -16,9 +16,9 @@
 
 //! Curves' invariants (`docs/tools/curves.md`, Invariants), one test per row, each named
 //! after its row: T0, T1, T4 to T8, T11, T16 and T17 on the Luma tab, T4 and T5 for each
-//! Preserve colours option, and T21, T23 to T27 on the tabs together; and a switched
-//! tool's (decision 32): T0 off and on at darktable's defaults. The synthetic ramp and
-//! sweep run on CI's software GPUs:
+//! Preserve colours option, T21, T23 to T27 on the tabs together, and T30, Works on
+//! (decision 151); and a switched tool's (decision 32): T0 off and on at darktable's
+//! defaults. The synthetic ramp and sweep run on CI's software GPUs:
 //!
 //! ```sh
 //! cargo test --release -p apertrust-tools --test curves -- --nocapture
@@ -28,7 +28,8 @@
 //! the tool's output plans RGB curve's instances alone on the image, so the curves see the
 //! image as it is, and compares it with the image; a row that reads the frame runs the
 //! pipeline from exposure on, leaving colorin out, RGB curve before AgX as in darktable
-//! (decision 22), and reads colorout's output before it is rounded to 8 bits.
+//! (decision 22), or after it on Final tones (decision 151), and reads colorout's output
+//! before it is rounded to 8 bits.
 
 #[expect(
     dead_code,
@@ -50,9 +51,9 @@ use apertrust_operations::rgbcurve;
 use apertrust_plugin::{ImageContext, ParamValues};
 use apertrust_tools::pick::{PickKeys, Reading, Stats};
 use apertrust_tools::processing::curves::{
-    self, BLUE, BLUE_SHAPE, CHANNELS_MIDDLE_GREY, CORNERS, Curves, GREEN, GREEN_SHAPE, LUMA,
-    LUMA_MIDDLE_GREY, LUMA_SHAPE, LUMINANCE, LumaCurve, NORMS, PRESERVE, RED, RED_SHAPE, RGB,
-    RGB_MIDDLE_GREY, RGB_SHAPE,
+    self, BLUE, BLUE_SHAPE, CAPTURED_LIGHT, CHANNELS_MIDDLE_GREY, CORNERS, Curves, FINAL_TONES,
+    GREEN, GREEN_SHAPE, LUMA, LUMA_MIDDLE_GREY, LUMA_SHAPE, LUMINANCE, LumaCurve, NORMS, PLACES,
+    PRESERVE, RED, RED_SHAPE, RGB, RGB_MIDDLE_GREY, RGB_SHAPE, WORKS_ON,
 };
 use apertrust_tools::{Base, ControlValue, MAX_POINTS, MIN_GAP, ProcessingTool, TOOLS};
 use golden::synthetic;
@@ -124,6 +125,7 @@ impl Bench {
             operation: apertrust_operations::operation(RGB_CURVE).unwrap(),
             params,
             number: 0,
+            second_slot: false,
         });
         self.keep(instances, measure)
     }
@@ -1172,5 +1174,130 @@ fn t27_a_tab_s_curve_shape_sets_its_own_curve_type_alone() {
             let own = [0, 3, 6, 7, 8][k];
             assert_eq!(changed, [own], "T27, {shape} {option}");
         }
+    }
+}
+
+// T30: Works on, Captured light or Final tones (decision 151).
+
+/// Each instance `edit` plans: its operation, its number and the slot it runs at.
+fn placed(edit: &Edit) -> Vec<(&'static str, u32, String)> {
+    let image = common::photo();
+    let instances = edit::instances(edit, OPERATIONS, TOOLS, &image)
+        .all()
+        .unwrap();
+    (instances.iter())
+        .map(|instance| (id(instance), instance.number, instance.slot().to_string()))
+        .collect()
+}
+
+/// A curve bent through (0.25, 0.35).
+fn bent() -> ControlValue {
+    ControlValue::Points(vec![[0.0, 0.0], [0.25, 0.35], [1.0, 1.0]])
+}
+
+/// Edits on with each set of instances: Luma's straight, Luma's bent, and all three bent.
+fn on_edits() -> Vec<Vec<(&'static str, ControlValue)>> {
+    vec![
+        vec![(LUMA, ControlValue::Points(CORNERS.to_vec()))],
+        vec![(LUMA, bent())],
+        vec![(LUMA, bent()), (RGB, bent()), (GREEN, bent())],
+    ]
+}
+
+/// `set` with Works on at `place` after it.
+fn at_place(set: &[(&'static str, ControlValue)], place: u32) -> Edit {
+    let mut set = set.to_vec();
+    set.push((WORKS_ON, ControlValue::Choice(place)));
+    edit_of(&set)
+}
+
+/// Captured light, chosen or left at its default, plans the very instances, slots and keys
+/// and renders the very frame of the edit as it was before Works on.
+#[test]
+fn t30_captured_light_renders_exactly_as_before() {
+    let (picture, image) = ramp();
+    let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    for set in on_edits() {
+        let (before, captured) = (edit_of(&set), at_place(&set, CAPTURED_LIGHT));
+        assert_eq!(placed(&captured), placed(&before), "T30: {set:?}");
+        let frame = bench.edit(&before, Measure::Frame);
+        assert!(
+            exact(&frame, &bench.edit(&captured, Measure::Frame)),
+            "T30: {set:?}"
+        );
+    }
+}
+
+/// Final tones runs every instance planned at `rgbcurve`'s second slot, right after AgX,
+/// in their numbers' order, so a bent curve renders another frame.
+#[test]
+fn t30_final_tones_runs_every_instance_right_after_the_tone_mapper() {
+    let (picture, image) = ramp();
+    let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    let around = |edit: &Edit| -> Vec<(&'static str, u32, String)> {
+        let kept = ["rgbcurve", "agx", "colorout"];
+        (placed(edit).into_iter())
+            .filter(|(operation, _, _)| kept.contains(operation))
+            .collect()
+    };
+    let at = |operation, number, slot: &str| (operation, number, slot.to_owned());
+    for (set, numbers) in on_edits().into_iter().zip([&[0][..], &[0], &[0, 1, 2]]) {
+        let moved = (numbers.iter()).map(|&number| at(RGB_CURVE, number, "working space 46.2"));
+        let mut expected = vec![at("agx", 0, "working space 45.5")];
+        expected.extend(moved);
+        expected.push(at("colorout", 0, "display 70"));
+        let final_tones = at_place(&set, FINAL_TONES);
+        assert_eq!(around(&final_tones), expected, "T30: {set:?}");
+    }
+    let set = [(LUMA, bent())];
+    let captured = bench.edit(&at_place(&set, CAPTURED_LIGHT), Measure::Frame);
+    let finished = bench.edit(&at_place(&set, FINAL_TONES), Measure::Frame);
+    assert!(!same_pixels(&captured, &finished), "T30");
+}
+
+/// Off, holding a bent curve on either place, the tool plans and renders as no edit.
+#[test]
+fn t30_off_is_a_no_op_in_either_place() {
+    let (picture, image) = ramp();
+    let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    let none = bench.edit(&Edit::default(), Measure::Frame);
+    for place in [CAPTURED_LIGHT, FINAL_TONES] {
+        for set in on_edits() {
+            let mut edit = at_place(&set, place);
+            edit.enable(&Curves, false).unwrap();
+            assert_eq!(placed(&edit), placed(&Edit::default()), "T30: {set:?}");
+            assert!(
+                exact(&none, &bench.edit(&edit, Measure::Frame)),
+                "T30: {}, {set:?}",
+                PLACES[place as usize]
+            );
+        }
+    }
+}
+
+/// The tool off, its place switched while it stays off, as a paste of its values does
+/// (`Edit::set_tool`): the plan and the frame do not change. Choosing a place in the row is
+/// a control's change, which turns the tool on as any does (decision 115).
+#[test]
+fn t30_a_place_switched_while_the_tool_stays_off_changes_nothing() {
+    let (picture, image) = ramp();
+    let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    for set in on_edits() {
+        let mut edit = at_place(&set, CAPTURED_LIGHT);
+        edit.enable(&Curves, false).unwrap();
+        let off = bench.edit(&edit, Measure::Frame);
+        let mut values = edit.tool("curves").unwrap().clone();
+        values.set(WORKS_ON, ControlValue::Choice(FINAL_TONES));
+        let mut switched = edit.clone();
+        switched
+            .set_tool(&Curves, &values, &common::photo())
+            .unwrap();
+        assert!(!switched.is_on(&Curves), "T30: {set:?}");
+        assert_ne!(switched, edit, "T30: {set:?}");
+        assert_eq!(placed(&switched), placed(&edit), "T30: {set:?}");
+        assert!(
+            exact(&off, &bench.edit(&switched, Measure::Frame)),
+            "T30: {set:?}"
+        );
     }
 }

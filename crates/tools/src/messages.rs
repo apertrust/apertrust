@@ -137,7 +137,8 @@ pub fn option(tool: &str, control: &str, option: &str) -> String {
 
 /// A segmented choice's option's own tooltip, where its words have one, in place of the
 /// control's promise: what the option is for, as each of Dynamic range's methods says
-/// (decision 142).
+/// (decision 142); a listed choice's, shown in its list where every option has one, as
+/// Curves' Works on's (decision 151).
 pub fn option_promise(tool: &str, control: &str, option: &str) -> String {
     format!("{}-promise", self::option(tool, control, option))
 }

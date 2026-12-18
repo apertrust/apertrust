@@ -15,9 +15,9 @@ The OpenCL kernel is `data/kernels/rgbcurve.cl`, with `color_conversion.h` and `
 
 Ported. Every mode is in Slang (`crates/op/rgbcurve`), with its manifest and schema: linked and independent channels, the three interpolations, all seven ways of preserving colours, and middle grey compensated or not.
 
-The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). Curves runs it as up to three instances, one for each of darktable's setups (decision 140; [Tool binding notes](#tool-binding-notes)).
+The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). Curves runs it as up to three instances, one for each of darktable's setups (decision 140; [Tool binding notes](#tool-binding-notes)), at working 42 or, where Curves' Works on chooses Final tones, all three at the second slot, working 46.2, right after the tone mapper (decision 151).
 
-Golden result: nine cases on test 0060's mire1.cr2, 3908×2602, Apple M4, ΔE2000 mean 0.0007 to 0.0038, max 0.47 at most, and a tenth of two instances, the engine's several instances of one operation (decision 140), on an RTX 5060, mean 0.0055, max 1.83 (Results).
+Golden result: nine cases on test 0060's mire1.cr2, 3908×2602, Apple M4, ΔE2000 mean 0.0007 to 0.0038, max 0.47 at most, and a tenth of two instances, the engine's several instances of one operation (decision 140), on an RTX 5060, mean 0.0055, max 1.83 (Results). Curves' cases add five more, `curves-final-tones` among them, rgb curve right after AgX as Works on Final tones runs it: on the M4, mean 0.0022, max 0.462 ([Curves' tabs](#curves-tabs)).
 
 ## Purpose
 
@@ -31,9 +31,9 @@ Algorithmically, each curve is an interpolating spline through up to 20 nodes, e
 ## Pipeline
 
 - **darktable position:** 42.0 in the v5.0 order (and the v3.0 order test 0060 uses), after color balance rgb (41.5), before rgb levels (43.0), sigmoid (45.3), AgX (45.5) and filmic rgb (46.0).
-- **Apertrust slot:** darktable's, working space 42, after color balance rgb and before RGB levels (43) and the tone mapper (decision 22; `docs/engine.md`, Order). The manifest has working space 42 and the scene domain. Planned, a second slot at working 46.2, right after the tone mapper, before rgb levels' second (46.3), where Curves' Works on chooses Final tones (decision 151).
-- **Domain:** either. darktable's description calls its input display-referred ("linear, RGB, display-referred" in, "non-linear, RGB" out), and its manual calls it incompatible with a scene-referred workflow, yet its v3.0 and v5.0 orders place it before the tone mappers, and its legacy order after them. The maths is the same in both: a per-channel table on linear working RGB, values above 1 meeting the extrapolation past the last node, as in darktable. So Curves' Works on chooses the place: Captured light, the default, darktable's v5.0 place, or Final tones, right after the tone mapper (decision 151, planned).
-- **Input and output:** RGBA in the working space, linear Rec2020, scene-referred before the tone mapper, or display-referred after it on Final tones (decision 151, planned); alpha passes through.
+- **Apertrust slot:** darktable's, working space 42, after color balance rgb and before RGB levels (43) and the tone mapper (decision 22; `docs/engine.md`, Order). The manifest has working space 42 and the scene domain, and its second slot (`Manifest::second_slot`) at working 46.2, right after the tone mapper, before rgb levels' planned second (46.3), where Curves' Works on chooses Final tones (decision 151).
+- **Domain:** either. darktable's description calls its input display-referred ("linear, RGB, display-referred" in, "non-linear, RGB" out), and its manual calls it incompatible with a scene-referred workflow, yet its v3.0 and v5.0 orders place it before the tone mappers, and its legacy order after them. The maths is the same in both: a per-channel table on linear working RGB, values above 1 meeting the extrapolation past the last node, as in darktable. So Curves' Works on chooses the place: Captured light, the default, darktable's v5.0 place, or Final tones, right after the tone mapper (decision 151).
+- **Input and output:** RGBA in the working space, linear Rec2020, scene-referred before the tone mapper, or display-referred after it on Final tones (decision 151); alpha passes through.
 - **Assumes earlier modules:** demosaic and the input profile. The luminance norm and middle grey compensation read the working space's matrices.
 - **Layer support:** yes: per pixel, no statistics of the image.
 
@@ -134,6 +134,7 @@ The kernel (`slang/rgbcurve.slang`) does the same with `C(v) = v < x₀ ? clamp(
 
 ## Deliberate differences
 
+- **A second place, working 46.2** (decision 151): after filmic rgb, where Curves' Works on Final tones runs every instance, neither darktable's v5.0 place (42) nor its legacy order's (50.5, after colisa, tone curve and levels, which Apertrust leaves out). With no operation between AgX and filmic rgb on, it is the pipe darktable runs with rgb curve moved right after agx in an edit's `iop_order_list`.
 - **No table: the curve is evaluated at the pixel's value.** darktable's 16-bit table makes the curve a staircase, with no derivative with respect to its nodes or its input; the kernel evaluates the cubic darktable samples. They differ by about 1e-5 of the curve's range, more where the curve is steep. That is visible in one place: a norm within a table step or two of the first node, where a spline leaves 0 steeply, makes `C(n)/n` of very dark saturated colours differ by up to a factor of two (case `rgbcurve-luminance`'s max, 0.47; Results). The kernel needs no 768 KB table upload per change, and keeps a 960-byte one.
 - **The cubic spline in Hermite form:** the same cubic, with the slopes taken from darktable's second derivatives; rounding differs by under 2e-6 (`the_hermite_form_is_darktables_cubic_spline`).
 - **The extrapolation fitted to the curve, not to its table:** y₀ is the last node's y rather than its 16-bit sample, so the curve is continuous at the last node, and the identity curve stays the identity above 1 within 1e-6.
@@ -145,7 +146,7 @@ The kernel (`slang/rgbcurve.slang`) does the same with `C(v) = v < x₀ ? clamp(
 
 ## Tool binding notes
 
-In the first pass (decision 2) Curves runs this operation as up to three instances at its place, working 42, or 46.2 where its Works on chooses Final tones (decision 151, planned), each one of darktable's setups, in a fixed order (decision 140; `docs/tools/curves.md`):
+In the first pass (decision 2) Curves runs this operation as up to three instances at its place, working 42, or 46.2 where its Works on chooses Final tones (decision 151), each one of darktable's setups, in a fixed order (decision 140; `docs/tools/curves.md`):
 
 | Instance | Curves' tab | `curve_autoscale` | `preserve_colors` | Curves read |
 | --- | --- | --- | --- | --- |
@@ -267,6 +268,8 @@ The same run gives `rgbcurve` and `rgbcurve-luminance`, its two instances alone,
 | `curves-channels` | 0.0029 | 0.0082 | 0.0280 | 0 | 0.85 ms, 1 pass | passes, 4 parameters, relative error ≤ 4.7e-5 |
 | `curves-tabs` | 0.0039 | 0.0115 | 0.0990 | 0 | 2.53 ms, 3 passes | the single cases' |
 
+`curves-final-tones` is Curves' Works on Final tones (decision 151): the Luma setup right after AgX, at darktable's defaults, the sidecar's `iop_order_list` darktable's v3.0 order with rgb curve moved after agx. On the Apple M4 (Metal), two runs alike, `Tolerance::DARKTABLE`: a mean ΔE2000 of 0.0022, p95 0.0079, max 0.462, no pixel over the max, 3.5 ms a pass; its gradient check passes, 4 parameters, relative error ≤ 8.8e-5, and with `--synthetic` ≤ 3.4e-5. `curves-luma`, `curves-rgb`, `curves-channels` and `curves-tabs` give the same ΔE2000 on the M4 as above.
+
 ### On the Radeon 780M
 
 On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103): `apertrust-golden run` with one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median, and `gradient`. Every case passes its tolerance with no pixel over its max.
@@ -303,7 +306,7 @@ All in `crates/golden/src/cases.rs`, on mire1.cr2, `disable: &[]` (no later modu
 
 Every interpolation meets both modes, every norm is covered, and compensation is on in half of them.
 
-All nine run the operation where test 0060 does, at darktable's 42 on scene-referred values with no tone mapper, which is where Apertrust runs it.
+All nine run the operation where test 0060 does, at darktable's 42 on scene-referred values with no tone mapper, which is where Apertrust runs it by default.
 
 `rgbcurve-instances` holds two instances of the module (decision 140): `rgbcurve-luminance`'s entry as `multi_priority` 0, then `rgbcurve`'s, test 0060's independent curves, as a second entry of `multi_priority` 1, with an `iop_order_list`, darktable's v3.0 order with `rgbcurve,1` after `rgbcurve,0`, so darktable runs them in that order. The harness reads each instance's active entry (`xmp::instance_params`) and plans them as the engine plans a tool's instances, numbered in that order (`ports::plan_instances`). Its gradients are the single cases'.
 
@@ -315,6 +318,9 @@ Curves' cases are the same sidecar with their own entries, written to Curves' se
 | `curves-rgb` | linked, none: the RGB tab | (0, 0.02), (0.18, 0.25), (0.6, 0.7), (1, 0.95) | Catmull-Rom | no |
 | `curves-channels` | independent: Red, Green and Blue | red (0, 0), (0.3, 0.4), (1, 1); green (0, 0.03), (0.5, 0.45), (0.97, 1); blue (0, 0), (0.4, 0.3), (1, 0.9) | monotone Hermite, monotone Hermite, cubic spline | no |
 | `curves-tabs` | the three, `multi_priority` 0, 1 and 2, in that order | as above | as above | as above |
+| `curves-final-tones` | `curves-luma`'s, after AgX at darktable's defaults | (0, 0), (0.25, 0.2), (0.5, 0.55), (0.8, 0.85), (1, 1) | monotone Hermite | yes |
+
+`curves-final-tones` keeps its ends at the corners: the input render holds AgX's black a hair below 0 (−9.7e-10) after output colour's conversion, where darktable's pipe has it a hair above, so a lifted black end lifts it in darktable and leaves it black here, a ΔE2000 of 2.33 on 1151 pixels with `curves-luma`'s ends. AgX's output stays below the last node, so its fourth gradient slot is a knot's y, not the end power.
 
 ### Tolerance
 

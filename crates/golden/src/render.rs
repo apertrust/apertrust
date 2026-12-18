@@ -96,7 +96,7 @@ pub fn developed_before(
     )
     .all()?
     .into_iter()
-    .filter(|i| i.operation.manifest().slot.pipeline_order(place) == Ordering::Less)
+    .filter(|i| i.slot().pipeline_order(place) == Ordering::Less)
     .collect();
     let tiling = Tiling::Auto { budget: BUDGET };
     let developed = pollster::block_on(export(gpu, &before, &context, mosaic?, tiling))?;

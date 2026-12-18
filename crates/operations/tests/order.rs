@@ -16,12 +16,14 @@
 
 //! The pipeline order (decision 22): no two operations share a slot, the numbers rise
 //! with the stages so the number alone gives the order, and every built-in operation sits
-//! where `crates/operations/order.md`'s table puts it, on an unedited photo or not as it says.
+//! where `crates/operations/order.md`'s table puts it, on an unedited photo or not as it says,
+//! its second slot too where it has one (decision 151).
 
 use apertrust_operations::{KERNELS, OPERATIONS};
 
-/// One row of `crates/operations/order.md`'s table: the operation's id, its slot as a manifest
-/// prints it (`working space 28.5`), and whether an unedited photo runs it.
+/// One row of `crates/operations/order.md`'s table: the operation's id, one of its slots as a
+/// manifest prints it (`working space 28.5`), and whether an unedited photo runs it. An
+/// operation with a second slot has a second row, after its first.
 struct Row {
     id: String,
     slot: String,
@@ -55,12 +57,22 @@ fn every_operation_sits_where_the_order_table_puts_it() {
     assert!(rows.len() >= OPERATIONS.len(), "{} rows", rows.len());
     for operation in OPERATIONS {
         let manifest = operation.manifest();
-        let row = rows
-            .iter()
-            .find(|row| row.id == manifest.id)
-            .unwrap_or_else(|| panic!("{} is not in order.md's table", manifest.id));
-        assert_eq!(manifest.slot.to_string(), row.slot, "{}", manifest.id);
-        assert_eq!(manifest.default_enabled, row.unedited, "{}", manifest.id);
+        let listed: Vec<&Row> = rows.iter().filter(|row| row.id == manifest.id).collect();
+        assert!(
+            !listed.is_empty(),
+            "{} is not in order.md's table",
+            manifest.id
+        );
+        let slots: Vec<&str> = listed.iter().map(|row| row.slot.as_str()).collect();
+        let declared: Vec<String> = [Some(manifest.slot), manifest.second_slot]
+            .into_iter()
+            .flatten()
+            .map(|slot| slot.to_string())
+            .collect();
+        assert_eq!(slots, declared, "{}", manifest.id);
+        for row in listed {
+            assert_eq!(manifest.default_enabled, row.unedited, "{}", manifest.id);
+        }
     }
     // The table's own numbers rise, each once, so its order is the numbers' order.
     let numbers: Vec<f32> = rows
@@ -89,6 +101,34 @@ fn slots_are_unique_and_their_numbers_rise_with_the_stages() {
             a.slot,
             b.id,
             b.slot
+        );
+    }
+}
+
+#[test]
+fn a_second_slot_is_after_the_tone_mappers_in_its_first_s_stage_and_shares_no_number() {
+    let firsts = OPERATIONS.iter().map(|operation| operation.manifest().slot);
+    let seconds = OPERATIONS
+        .iter()
+        .filter_map(|operation| operation.manifest().second_slot);
+    let mut numbers: Vec<f32> = firsts.chain(seconds).map(|slot| slot.order).collect();
+    numbers.sort_by(f32::total_cmp);
+    assert!(
+        numbers.windows(2).all(|pair| pair[0] < pair[1]),
+        "{numbers:?}"
+    );
+    // The last tone mapper, Dynamic range's last method (decision 151).
+    let filmic = apertrust_operations::operation("filmicrgb").expect("filmic rgb is built");
+    for operation in OPERATIONS {
+        let manifest = operation.manifest();
+        let Some(second) = manifest.second_slot else {
+            continue;
+        };
+        assert_eq!(second.stage, manifest.slot.stage, "{}", manifest.id);
+        assert!(
+            second.pipeline_order(&filmic.manifest().slot).is_gt(),
+            "{} ({second}) comes before filmic rgb",
+            manifest.id
         );
     }
 }

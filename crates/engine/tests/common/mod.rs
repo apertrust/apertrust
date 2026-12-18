@@ -133,6 +133,7 @@ pub fn instances(image: &ImageContext, settings: &[(&str, &str, f32)]) -> Vec<In
                     operation,
                     params: ParamValues::new(),
                     number: 0,
+                    second_slot: false,
                 });
                 joined.len() - 1
             }

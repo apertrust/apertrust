@@ -955,6 +955,7 @@ mod tests {
             operation: &ColorEqual,
             params: params.expect("darktable's defaults"),
             number: 0,
+            second_slot: false,
         }];
         let limits = Limits {
             budget: 8 << 30,
@@ -999,6 +1000,7 @@ mod tests {
             operation: &ColorEqual,
             params: params.expect("darktable's defaults"),
             number: 0,
+            second_slot: false,
         }];
         let limits = Limits {
             budget: 8 << 30,
@@ -1089,6 +1091,7 @@ mod tests {
             operation: &ColorEqual,
             params: params.expect("darktable's defaults"),
             number: 0,
+            second_slot: false,
         }];
         let limits = Limits {
             budget: 2 << 30,
@@ -1156,6 +1159,7 @@ mod tests {
             operation: &ColorEqual,
             params: params.expect("darktable's defaults"),
             number: 0,
+            second_slot: false,
         }];
         let limits = Limits {
             budget: 1600 << 20,

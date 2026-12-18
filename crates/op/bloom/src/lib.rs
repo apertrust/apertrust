@@ -52,6 +52,7 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::Display,
         order: 61.0,
     },
+    second_slot: None,
     domain: Domain::Display,
     // Bloom works on layers.
     layers: true,

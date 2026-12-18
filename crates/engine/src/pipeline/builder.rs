@@ -230,7 +230,7 @@ pub(super) fn build(
     let mut tiled = Vec::new();
     let mut started = false;
     for (index, &instance) in ordered.iter().enumerate() {
-        let stage = instance.operation.manifest().slot.stage;
+        let stage = instance.slot().stage;
         if stage != Stage::Raw {
             builder.viewport(&tiled)?;
             builder.detail_start()?;
@@ -276,7 +276,7 @@ pub(super) fn resample_place(
     image: &ImageContext,
     finalscale: bool,
 ) -> Result<usize, PlanError> {
-    let slot = |instance: &&Instance| instance.operation.manifest().slot;
+    let slot = |instance: &&Instance| instance.slot();
     let first = |past: &dyn Fn(Slot) -> bool| {
         ordered
             .iter()
@@ -615,7 +615,7 @@ impl Builder {
             (id, instance.number),
             manifest.version,
             operation.kernel(),
-            &manifest.slot.to_string(),
+            &instance.slot().to_string(),
             place,
             prepared.output,
             prepared.passes,

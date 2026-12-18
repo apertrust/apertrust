@@ -22,7 +22,8 @@
 //!
 //! It is in `OPERATIONS` with `default_enabled` off: an unedited photo does not run
 //! it, and the session plans it only while a tool's binding sets one of its
-//! parameters, Curves' (decision 28).
+//! parameters, Curves' (decision 28), at darktable's place or, while Curves works on
+//! Final tones, at its second slot after the tone mappers (decision 151).
 
 mod darktable;
 mod setup;
@@ -54,6 +55,12 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::WorkingSpace,
         order: 42.0,
     },
+    // Right after the tone mappers, after filmic rgb (46), where Curves' Works on Final
+    // tones moves it (decision 151).
+    second_slot: Some(PipelineSlot {
+        stage: Stage::WorkingSpace,
+        order: 46.2,
+    }),
     domain: Domain::Scene,
     layers: true,
     differentiable: true,

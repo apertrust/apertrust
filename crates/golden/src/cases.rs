@@ -472,6 +472,22 @@ pub const CASES: &[Case] = &[
         reference: Reference::Release,
     },
     Case {
+        // Curves' Works on Final tones (decision 151): `curves-luma`'s Luma curve, its ends
+        // at the corners, right after AgX at darktable's defaults, where the sidecar's
+        // `iop_order_list`, darktable's v3.0 order with rgb curve moved after agx, runs it.
+        // The input render holds AgX's black a hair below 0, where darktable's pipe has it
+        // a hair above, so a lifted black end would leave it black here and lift it there.
+        name: "curves-final-tones",
+        operation: "rgbcurve",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/curves-final-tones.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
+    },
+    Case {
         // Test 0054-rgblevels-linked: linked, preserve colours by luminance, levels
         // 0.0116, 0.355 and 0.621 (power 1.34). No later module to disable.
         name: "rgblevels",

@@ -957,7 +957,7 @@ pub(crate) fn largest(plans: &[Plan]) -> &Plan {
 
 /// The instances in the tiles up to and including the operation `id`, for its first round.
 pub(crate) fn instances_through<'a>(instances: &[Instance<'a>], id: &str) -> Vec<Instance<'a>> {
-    let slot = |instance: &Instance| instance.operation.manifest().slot;
+    let slot = Instance::slot;
     let last = instances
         .iter()
         .find(|instance| instance.operation.manifest().id == id)

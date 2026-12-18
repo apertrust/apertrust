@@ -80,6 +80,7 @@ fn plan_in(
                 .resolve(&colorequal::values(settings))
                 .unwrap(),
             number: 0,
+            second_slot: false,
         })
         .into_iter()
         .collect();
@@ -556,6 +557,7 @@ fn exported(settings: &Settings, input: &GpuImage) -> Vec<[f32; 4]> {
             .resolve(&colorequal::values(settings))
             .unwrap(),
         number: 0,
+        second_slot: false,
     }];
     let image = ImageContext::full(desc.width, desc.height);
     let tiling = Tiling::Auto { budget: BUDGET };

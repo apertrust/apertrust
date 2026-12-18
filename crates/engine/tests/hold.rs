@@ -72,6 +72,7 @@ fn instances(raw: &Raw, rotation: f32, middle: bool, shift: f32) -> Vec<Instance
         operation: &Ashift,
         params,
         number: 0,
+        second_slot: false,
     });
     instances
 }

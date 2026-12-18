@@ -70,11 +70,13 @@ fn exposure_then_agx_match_their_kernels_run_alone() {
             operation: &Agx,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         },
         Instance {
             operation: &Exposure,
             params: exposure,
             number: 0,
+            second_slot: false,
         },
     ];
 
@@ -195,6 +197,7 @@ fn manifest(id: &'static str, order: f32) -> &'static Manifest {
             stage: Stage::Raw,
             order,
         },
+        second_slot: None,
         domain: Domain::Scene,
         layers: false,
         differentiable: false,
@@ -314,11 +317,13 @@ fn a_mosaic_is_cropped_and_spread_through_scratch() {
             operation: &Spread,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         },
         Instance {
             operation: &Unpack,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         },
     ];
     let image = ImageContext::full(CROP[2], CROP[3]);
@@ -404,11 +409,13 @@ fn the_raw_stage_crops_scales_and_white_balances_each_photosite() {
             operation: &Temperature,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         },
         Instance {
             operation: &Rawprepare,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         },
     ];
     let plan = pipeline::plan(
@@ -526,6 +533,7 @@ fn demosaic_grey(cfa: Pattern<u32>) {
             operation,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         })
         .collect();
     let plan = pipeline::plan(
@@ -567,6 +575,7 @@ static WITNESS_MANIFEST: Manifest = Manifest {
         stage: Stage::WorkingSpace,
         order: 40.0,
     },
+    second_slot: None,
     domain: Domain::Scene,
     layers: false,
     differentiable: false,
@@ -621,6 +630,7 @@ fn witnessed(
         operation: &witness,
         params: ParamValues::new(),
         number: 0,
+        second_slot: false,
     }];
     if let Some(profile) = profile {
         let index = PROFILES.iter().position(|&p| p == profile).unwrap() as u32;
@@ -630,6 +640,7 @@ fn witnessed(
             operation: &Colorout,
             params,
             number: 0,
+            second_slot: false,
         });
     }
     let (width, height) = (8, 6);
@@ -716,6 +727,7 @@ fn colorout_of_gamut(gpu: &GpuContext, pipe: Pipe, image: &ImageContext) -> Vec<
         operation: &Colorout,
         params,
         number: 0,
+        second_slot: false,
     }];
     let input = ImageDesc::rgba(width, height);
     let plan = pipeline::plan(&instances, image, input, pipe, &Limits::NONE).unwrap();
@@ -786,6 +798,7 @@ fn a_viewport_whose_scale_rounds_to_1_lays_blooms_scratch_out_as_its_input() {
         operation: &Bloom,
         params: ParamValues::new(),
         number: 0,
+        second_slot: false,
     }];
     let pipe = Pipe::Viewport {
         width: 200,
@@ -829,6 +842,7 @@ fn after_the_resample() -> Vec<Instance<'static>> {
             operation,
             params,
             number: 0,
+            second_slot: false,
         })
         .collect()
 }
@@ -923,6 +937,7 @@ fn whole_image_passes_after_an_exports_resample_cover_its_output() {
         operation: &apertrust_operations::bloom::Bloom,
         params: ParamValues::new(),
         number: 0,
+        second_slot: false,
     };
     let resampled = pipeline::plan(&[], &image, input, Pipe::Resampled(resample), &Limits::NONE)
         .unwrap()
@@ -962,11 +977,13 @@ fn an_export_at_a_size_resamples_right_after_haze_removal() {
             operation: &apertrust_operations::toneequal::ToneEqual,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         },
         Instance {
             operation: &apertrust_operations::hazeremoval::HazeRemoval,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         },
     ];
     let plan = |pipe| pipeline::plan(&instances, &image, input, pipe, &Limits::NONE).unwrap();

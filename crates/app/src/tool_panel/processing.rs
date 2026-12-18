@@ -158,7 +158,12 @@ pub fn section(
     // one at its defaults, which its rocker turns off, on one on by default turned off at
     // its defaults, which its rocker turns on, nor on an untouched always-on tool.
     let resettable = state.edited;
-    let about = about(&words, id, definition.facts.as_ref());
+    // What it works on, which its Works on may choose (decision 151); the tool's code runs
+    // on the UI thread, so one that panics says its facts'.
+    let facts = definition.facts.as_ref();
+    let works_on = catch_unwind(AssertUnwindSafe(|| tool.works_on(&values)))
+        .unwrap_or_else(|_| facts.and_then(|facts| facts.works_on()));
+    let about = about(&words, id, facts, works_on);
     let (photo, layout, unready) = (head.photo, head.layout, head.unready);
     let reset = editable && resettable;
     let presets = head.presets.clone().filter(|_| editable);
@@ -1419,6 +1424,17 @@ fn choice_row(
             let later_tip = words.text("choice-option-later");
             let unlisted_tip = words.text("choice-option-unavailable");
             let at = listed.iter().position(|&i| i == index).unwrap_or_default();
+            // Each option's own tooltip in the list, where the words give every one, as
+            // Curves' Works on's (decision 151).
+            let own: Vec<String> = (listed.iter())
+                .map(|&i| messages::option_promise(tool, id, options[i]))
+                .collect();
+            let tips: Vec<String> = if own.iter().all(|own| words.has(own)) {
+                own.iter().map(|own| words.text(own)).collect()
+            } else {
+                Vec::new()
+            };
+            let tips: Vec<&str> = tips.iter().map(String::as_str).collect();
             let mut row = Choice::new(&label, &names, at)
                 .name(&full)
                 .promise(&promise)
@@ -1426,7 +1442,8 @@ fn choice_row(
                 .mark(mark(shown.mark))
                 .wheel(Wheel::Pointer)
                 .enabled(shown.available)
-                .disabled_options(&later, &later_tip);
+                .disabled_options(&later, &later_tip)
+                .option_tips(&tips);
             if let Some(stored) = stored {
                 row = row.unlisted(stored, &unlisted_tip);
             }

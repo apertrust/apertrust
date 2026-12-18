@@ -46,6 +46,7 @@ fn a_handed_export_equals_one_rendered_where_it_runs() {
         operation: &bloom::Bloom,
         params: bloom::values(&settings),
         number: 0,
+        second_slot: false,
     });
     let input = || GpuImage::upload_mosaic(&gpu, 96, 72, &tools::mosaic()).unwrap();
     // The synthetic photo is 84 × 62.
@@ -65,6 +66,7 @@ fn a_handed_export_equals_one_rendered_where_it_runs() {
             distance: 0.8,
         }),
         number: 0,
+        second_slot: false,
     });
     // A job's tiling, which tiles where the budget would not: two tiles across.
     let job = Tiling::AtMost {
@@ -327,6 +329,7 @@ fn a_runs_side_of_the_resample_is_its_place_in_the_plan() {
             operation,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         });
     let resample = Resample {
         output: [width, height],
@@ -394,6 +397,7 @@ const fn manifest(id: &'static str, order: f32) -> Manifest {
             stage: Stage::CameraRgb,
             order,
         },
+        second_slot: None,
         domain: Domain::Scene,
         layers: false,
         differentiable: false,
@@ -690,6 +694,7 @@ fn every_round_of_an_auto_tiled_export_fits() {
             operation,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         });
         for resample in [None, Some(resample(2.0)), Some(resample(0.5))] {
             let binding = Limits {
@@ -747,6 +752,7 @@ fn a_run_before_a_size_keeping_geometry_is_tiled_over_its_window() {
             distance: 0.5,
         }),
         number: 0,
+        second_slot: false,
     };
     let instances = [
         haze,
@@ -754,6 +760,7 @@ fn a_run_before_a_size_keeping_geometry_is_tiled_over_its_window() {
             operation: &Centre,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         },
     ];
     let scene: Vec<[f32; 4]> = (0..width * height)
