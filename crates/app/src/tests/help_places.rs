@@ -261,7 +261,7 @@ fn settings_help_opens_the_page_shown() {
     window.run();
     harness.run();
     assert_eq!(harness.state().stand.urls(), [page("settings/general")]);
-    window.get_by_label("Storage").click();
+    window.get_by_role_and_label(Role::Tab, "Storage").click();
     window.run();
     window.get_by_role_and_label(Role::Button, "Help").click();
     window.run();
@@ -323,7 +323,7 @@ fn the_mac_s_settings_help_sits_at_the_page_s_bottom_start() {
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.run();
     assert_eq!(harness.state().stand.urls(), [page("settings/general")]);
-    window.get_by_label("Storage").click();
+    window.get_by_role_and_label(Role::Tab, "Storage").click();
     window.run();
     window.get_by_role_and_label(Role::Button, "Help").click();
     window.run();

@@ -43,9 +43,14 @@ struct Bench {
 
 /// Settings on its Storage page showing `view`, in British English.
 fn page(view: View) -> Harness<'static, Bench> {
+    page_on(view, apertrust_base::settings::Page::Storage)
+}
+
+/// The dialog as [`page`] draws it, open on `at`.
+fn page_on(view: View, at: apertrust_base::settings::Page) -> Harness<'static, Bench> {
     let (keeper, _) = Keeper::nowhere();
     let mut content = Settings::new(&keeper, false).with_storage(view);
-    content.page = apertrust_base::settings::Page::Storage;
+    content.page = at;
     let mut harness = harness()
         .with_size(vec2(settings_dialog::WIDTH, 700.0))
         .with_os(OperatingSystem::Mac)
@@ -99,7 +104,8 @@ fn the_page_shows_the_folders_and_the_sizes_and_asks_for_them() {
         "1 library, 5.0 kB",
         "120 kB of 4.0 GB",
     ] {
-        harness.get_by_label(text);
+        // Photos' own Thumbnails title is in the one list too.
+        assert!(harness.query_all_by_label(text).count() >= 1, "{text}");
     }
     assert!(enabled(&harness, "Clear the thumbnails"));
     assert!(enabled(&harness, "Clear the pipelines"));
@@ -196,20 +202,45 @@ fn clear_asks_and_its_button_waits_for_its_job_to_end() {
     assert_eq!(other.view(&folders()).refused, None);
 }
 
-/// The page asks for the sizes each time it is shown: as it opens, and after another
-/// page.
+/// Find a setting leaves the cache's lines alone on the page while another page is the one
+/// chosen: its sizes are asked for then too, or they read 0 until the filter is cleared.
 #[test]
-fn the_page_asks_for_the_sizes_each_time_it_is_shown() {
+fn finding_the_cache_asks_for_the_sizes_though_another_page_is_chosen() {
+    let mut harness = page_on(sample(), apertrust_base::settings::Page::General);
+    harness.run();
+    assert_eq!(harness.state().asked, [], "Storage is out of view");
+    let find = harness.get_by_role_and_label(Role::TextInput, "Find a setting");
+    find.focus();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::TextInput, "Find a setting")
+        .type_text("cache");
+    harness.run_steps(3);
+    assert_eq!(harness.state().asked, [Asked::Sizes]);
+    assert_eq!(
+        harness.state().content.page,
+        apertrust_base::settings::Page::General,
+        "the chosen page stays General while Find a setting holds a query"
+    );
+}
+
+/// The page asks for the sizes once, as it opens: not again as the list scrolls away and
+/// comes back, which would walk the cache folder each time.
+#[test]
+fn the_page_asks_for_the_sizes_once_it_is_open() {
     let mut harness = page(sample());
     assert_eq!(harness.state().asked, [Asked::Sizes]);
     harness.run_steps(5);
     assert_eq!(harness.state().asked, [Asked::Sizes], "once while shown");
-    harness.get_by_label("General").click();
-    harness.run();
-    harness.get_by_label("Storage").click();
-    harness.run();
-    harness.run_steps(3);
-    assert_eq!(harness.state().asked, [Asked::Sizes, Asked::Sizes]);
+    harness.get_by_role_and_label(Role::Tab, "General").click();
+    harness.run_steps(8);
+    harness.get_by_role_and_label(Role::Tab, "Storage").click();
+    harness.run_steps(8);
+    assert_eq!(
+        harness.state().asked,
+        [Asked::Sizes],
+        "not again as it comes back"
+    );
 }
 
 /// A path too long for the page is cut in its middle, so its start and its end show.
@@ -429,11 +460,10 @@ fn a_fast_second_press_asks_nothing_more() {
 /// keeps the page and asks for the sizes.
 #[test]
 fn a_change_and_an_ask_in_one_frame_both_arrive_in_order() {
-    let mut harness = page(sample());
-    harness.get_by_label("General").click();
+    let mut harness = page_on(sample(), apertrust_base::settings::Page::General);
     harness.run();
     harness.state_mut().outputs.clear();
-    harness.get_by_label("Storage").click();
+    harness.get_by_role_and_label(Role::Tab, "Storage").click();
     harness.run();
     let outputs = &harness.state().outputs;
     assert!(

@@ -26,8 +26,11 @@
 //!   tab is as high as the tallest, the icons on one line and the names under them.
 //! - **The chosen tab's** icon and name are in `accent_text` on a `raised` plate; a tab that
 //!   holds nothing yet is `text_disabled`, takes no click and says why in its tooltip; one
-//!   that is only dimmed (nothing matches Find a setting) is `text_secondary`, and is chosen
-//!   as any other.
+//!   that is only dimmed (nothing matches Find a setting) is `text_disabled` too, with no
+//!   tooltip, and cannot be chosen either: the arrows and Home and End pass it by, and a
+//!   click leaves things as they are. While the strip is not [lit](PageTabs::lit), none is: the chosen one
+//!   draws as the others do, a click on it chooses it, and the tabs are all unselected to
+//!   screen readers.
 //! - **Keys:** the toolbar is one Tab stop, the chosen tab; ← and → on it move to the next
 //!   tab that can be chosen, choosing it, the focus going with it, and stop at the ends;
 //!   Home and End go to the first and the last that can be chosen. To screen readers a tab
@@ -68,7 +71,8 @@ pub struct PageTab<'a> {
     pub icon: Icon,
     /// Whether it can be chosen: false for a page that holds nothing yet.
     pub enabled: bool,
-    /// Whether nothing matches Find a setting on it: drawn in `text_secondary`, chosen still.
+    /// Whether nothing matches Find a setting on it: drawn in `text_disabled`, passed by the
+    /// keys; the caller leaves a click on it be.
     pub dimmed: bool,
 }
 
@@ -78,6 +82,7 @@ pub struct PageTabs<'a> {
     name: &'a str,
     tabs: &'a [PageTab<'a>],
     selected: usize,
+    lit: bool,
     later: &'a str,
     end: f32,
 }
@@ -90,9 +95,17 @@ impl<'a> PageTabs<'a> {
             name,
             tabs,
             selected,
+            lit: true,
             later,
             end: 0.0,
         }
+    }
+
+    /// Whether the chosen tab shows as chosen, true unless the caller has none to show:
+    /// the focus stop stays on it, and a click on it still chooses it.
+    pub fn lit(mut self, lit: bool) -> Self {
+        self.lit = lit;
+        self
     }
 
     /// Keeps `width` points at the strip's end free of tabs, for what the caller draws there.
@@ -153,20 +166,19 @@ impl<'a> PageTabs<'a> {
         for (i, ((tab, name), width)) in self.tabs.iter().zip(names).zip(widths).enumerate() {
             let rect = Rect::from_min_size(pos2(left, strip.top()), vec2(width, high));
             left += width + GAP;
-            let shown = i == self.selected;
+            let stop = i == self.selected;
+            let shown = stop && self.lit;
             // One Tab stop: the chosen tab alone takes the focus from Tab, the others only
             // a click or the arrows.
-            let sense = match (tab.enabled, shown) {
+            let sense = match (tab.enabled, stop) {
                 (false, _) => Sense::hover(),
                 (true, true) => Sense::click(),
                 (true, false) => Sense::CLICK,
             };
             let response = inside.interact(rect, tab.id, sense);
             touch::disabled(&response, !tab.enabled);
-            let colour = if !tab.enabled {
+            let colour = if !tab.enabled || tab.dimmed {
                 t.colors.text_disabled
-            } else if tab.dimmed {
-                t.colors.text_secondary
             } else if shown {
                 t.colors.accent_text
             } else {
@@ -188,7 +200,12 @@ impl<'a> PageTabs<'a> {
             if response.has_focus() {
                 focus_ring_centred(painter, rect, &t);
                 keep_arrows(&ctx, response.id);
-                if let Some(to) = step(&ctx, i, |at| self.tabs[at].enabled, self.tabs.len()) {
+                if let Some(to) = step(
+                    &ctx,
+                    i,
+                    |at| self.tabs[at].enabled && !self.tabs[at].dimmed,
+                    self.tabs.len(),
+                ) {
                     moved = Some(to);
                 }
             }
@@ -197,13 +214,14 @@ impl<'a> PageTabs<'a> {
             } else {
                 response.tip(self.later)
             };
-            if response.clicked() && !shown {
+            // A click on the chosen tab too: the list is scrolled back to its section.
+            if response.clicked() {
                 chosen = Some(i);
             }
         }
         if let Some(to) = moved {
             ctx.memory_mut(|m| m.request_focus(self.tabs[to].id));
-            chosen = Some(to).filter(|to| *to != self.selected);
+            chosen = Some(to).filter(|to| *to != self.selected || !self.lit);
         } else if let Some(tab) = self.tabs.get(self.selected) {
             // The focus left on a tab no longer chosen, as Ctrl+Tab leaves it, goes to the
             // chosen one, the toolbar's one stop, rather than out of the window.

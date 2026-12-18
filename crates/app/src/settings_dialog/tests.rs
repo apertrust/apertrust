@@ -186,7 +186,9 @@ fn the_apps_changes_leave_a_row_set_by_conf() {
 
 /// Shows Processing, its graphics cards listed, and forgets the page's change.
 fn processing(harness: &mut Harness<'_, Bench>) {
-    harness.get_by_label("Processing").click();
+    harness
+        .get_by_role_and_label(Role::Tab, "Processing")
+        .click();
     harness.run();
     listed(harness);
     harness.state_mut().changes.clear();
@@ -217,6 +219,28 @@ fn dialog() -> Harness<'static, Bench> {
 }
 
 /// The keeper's settings with the 3 stars' and the purple label's notes given.
+/// The labels of `page`'s own section of the one list, among `words`: those drawn from its
+/// heading to the next page's.
+fn section_of(harness: &Harness<'_, Bench>, page: Page, words: &[&str]) -> Vec<String> {
+    let name =
+        |page: Page| Translator::new(Locale::EnGb).text(&format!("settings-page-{}", page.id()));
+    let top = |page: Page| {
+        let name = name(page);
+        let heading = harness.query_by_role_and_label(Role::Heading, &name);
+        heading.map(|node| node.rect().top())
+    };
+    let start = top(page).expect("the page's heading");
+    let end = (Page::ALL.iter())
+        .filter_map(|other| top(*other))
+        .filter(|at| *at > start)
+        .fold(f32::INFINITY, f32::min);
+    (harness.get_all_by_role(Role::Label))
+        .filter(|node| (start..end).contains(&node.rect().top()))
+        .filter_map(|node| node.accesskit_node().value())
+        .filter(|label| words.contains(&label.as_str()))
+        .collect()
+}
+
 fn noted() -> Keeper {
     let (mut keeper, settings) = Keeper::nowhere();
     let three = "Print candidates".into();
@@ -235,12 +259,13 @@ fn noted() -> Keeper {
 #[test]
 fn the_photos_page_takes_a_note_for_each_rating_and_label() {
     let mut harness = dialog_of(&noted(), Builtin::Dark);
-    harness.get_by_label("Photos").click();
+    harness.get_by_role_and_label(Role::Tab, "Photos").click();
     harness.run();
-    let titles: Vec<String> = (harness.get_all_by_role(Role::Label))
-        .filter_map(|node| node.accesskit_node().value())
-        .filter(|name| ["Thumbnails", "Ratings and labels"].contains(&name.as_str()))
-        .collect();
+    let titles = section_of(
+        &harness,
+        Page::Photos,
+        &["Thumbnails", "Ratings and labels"],
+    );
     assert_eq!(titles, ["Thumbnails", "Ratings and labels"]);
     let rows: Vec<String> = (harness.get_all_by_role(Role::TextInput))
         .filter_map(|node| node.accesskit_node().label())
@@ -250,6 +275,10 @@ fn the_photos_page_takes_a_note_for_each_rating_and_label() {
         "Reject", "1 star", "2 stars", "3 stars", "4 stars", "5 stars", "Red", "Yellow", "Green",
         "Blue", "Purple",
     ];
+    let rows: Vec<String> = rows
+        .into_iter()
+        .filter(|r| labels.contains(&r.as_str()))
+        .collect();
     assert_eq!(rows, labels);
     let words = translator(&harness.ctx);
     for (id, what) in [
@@ -291,7 +320,7 @@ fn the_photos_page_takes_a_note_for_each_rating_and_label() {
 #[test]
 fn the_import_page_shows_default_folder_and_subfolder_under_folders() {
     let mut harness = dialog();
-    harness.get_by_label("Import").click();
+    harness.get_by_role_and_label(Role::Tab, "Import").click();
     harness.run();
     assert_eq!(harness.state().content.page, Page::Import);
     let words = [
@@ -306,10 +335,7 @@ fn the_import_page_shows_default_folder_and_subfolder_under_folders() {
         "Window",
         "Open Import",
     ];
-    let labels: Vec<String> = (harness.get_all_by_role(Role::Label))
-        .filter_map(|node| node.accesskit_node().value())
-        .filter(|name| words.contains(&name.as_str()))
-        .collect();
+    let labels = section_of(&harness, Page::Import, &words);
     let shown = [
         "Folders",
         "Default folder",
@@ -325,7 +351,7 @@ fn the_import_page_shows_default_folder_and_subfolder_under_folders() {
             let node = node.accesskit_node();
             Some((node.label()?, node.value().unwrap_or_default()))
         })
-        .filter(|(name, _)| name != "Find a setting")
+        .filter(|(name, _)| ["Default folder", "Subfolder"].contains(&name.as_str()))
         .collect();
     let defaults = [
         ("Default folder", "$(FOLDER.PICTURES)/Apertrust"),
@@ -368,7 +394,7 @@ fn the_import_page_shows_default_folder_and_subfolder_under_folders() {
 fn the_import_page_shows_when_a_card_is_connected_under_cards() {
     const ROW: &str = "When a card is connected";
     let mut harness = dialog();
-    harness.get_by_label("Import").click();
+    harness.get_by_role_and_label(Role::Tab, "Import").click();
     harness.run();
     let combo = harness.get_by_role_and_label(Role::ComboBox, ROW);
     let value = combo.accesskit_node().value();
@@ -408,7 +434,7 @@ fn the_import_page_shows_when_a_card_is_connected_under_cards() {
 fn the_import_page_shows_open_import_under_window() {
     const ROW: &str = "Open Import";
     let mut harness = dialog();
-    harness.get_by_label("Import").click();
+    harness.get_by_role_and_label(Role::Tab, "Import").click();
     harness.run();
     let combo = harness.get_by_role_and_label(Role::ComboBox, ROW);
     let value = combo.accesskit_node().value();
@@ -529,15 +555,13 @@ fn a_page_shows_its_groups_and_rows_and_the_page_chosen_is_kept() {
         .filter(|name| general.contains(&name.as_str()))
         .collect();
     assert_eq!(names, general);
-    assert!(harness.query_by_label("Square thumbnails").is_none());
-    harness.get_by_label("Photos").click();
+    harness.get_by_role_and_label(Role::Tab, "Photos").click();
     harness.run();
     assert_eq!(
         harness.state().changes,
         [Change::Set("settings_window.page", "photos".into())]
     );
     harness.get_by_role_and_label(Role::Switch, "Square thumbnails");
-    harness.get_by_role_and_label(Role::Label, "Thumbnails");
     // → moves to the next page that holds rows: Editing.
     harness.get_by_role_and_label(Role::Tab, "Photos").focus();
     harness.run();
@@ -558,6 +582,101 @@ fn a_page_shows_its_groups_and_rows_and_the_page_chosen_is_kept() {
     assert_eq!(Settings::new(&keeper, false).page, Page::Processing);
     keeper.apply(&settings, "settings_window.page", Some(&"ai".into()));
     assert_eq!(Settings::new(&keeper, false).page, Page::General);
+}
+
+/// The section chosen stays where it is as the sections above it grow, as the graphics
+/// card listing comes in, until the person scrolls.
+#[test]
+fn the_chosen_section_stays_in_place_as_the_content_above_it_loads() {
+    let mut harness = dialog();
+    harness.get_by_role_and_label(Role::Tab, "Storage").click();
+    harness.run_steps(6);
+    let top = |harness: &Harness<'_, Bench>| rect_of(harness, Role::Heading, "Storage").top();
+    let before = top(&harness);
+    // The content above takes more room as it comes in: Storage is at the same place after.
+    let mut moved = false;
+    for _ in 0..40 {
+        harness.run_steps(1);
+        moved |= (top(&harness) - before).abs() > 1.0;
+    }
+    assert!(moved, "the content above grew, moving the section");
+    assert!((top(&harness) - before).abs() < 1.0, "the section is back");
+    assert_eq!(harness.state().content.page, Page::Storage);
+}
+
+/// Ctrl+Tab chooses the only page that has a match, though it is the page chosen already,
+/// lighting its tab; and a click on the tab lit scrolls the list back to its section.
+#[test]
+fn a_tab_or_ctrl_tab_chooses_the_page_already_chosen() {
+    let mut harness = dialog();
+    let selected = |harness: &Harness<'_, Bench>| {
+        let tab = harness.get_by_role_and_label(Role::Tab, "General");
+        tab.accesskit_node().toggled() == Some(Toggled::True)
+    };
+    harness.state_mut().content.query = "keep a log".to_owned();
+    harness.run_steps(3);
+    assert!(!selected(&harness));
+    harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
+    harness.run_steps(3);
+    assert!(selected(&harness), "General is the only page with a match");
+    // Scrolled within General, a click on its tab goes back to the section's start.
+    harness.state_mut().content.query.clear();
+    harness.run_steps(3);
+    let top = |harness: &Harness<'_, Bench>| rect_of(harness, Role::Heading, "General").top();
+    let start = top(&harness);
+    harness.hover_at(pos2(450.0, 400.0));
+    harness.event(Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0.0, -80.0),
+        modifiers: Modifiers::NONE,
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+    });
+    harness.run_steps(30);
+    assert!(top(&harness) < start - 20.0, "scrolled");
+    assert_eq!(harness.state().content.page, Page::General);
+    harness.get_by_role_and_label(Role::Tab, "General").click();
+    harness.run_steps(6);
+    assert!((top(&harness) - start).abs() < 1.0, "back at the start");
+}
+
+/// The arrows on the toolbar pass the pages with no match by, as a click on one does
+/// nothing: from the page chosen, dimmed itself, → reaches the next page that has one.
+#[test]
+fn the_arrows_pass_the_pages_with_no_match_by() {
+    let mut harness = dialog();
+    harness.state_mut().content.query = "cache".to_owned();
+    harness.run_steps(3);
+    assert_eq!(harness.state().content.page, Page::General);
+    harness.get_by_role_and_label(Role::Tab, "General").focus();
+    harness.run();
+    harness.key_press(Key::ArrowRight);
+    harness.run_steps(3);
+    let page = harness.state().content.page;
+    let words = translator(&harness.ctx);
+    let found = harness
+        .state()
+        .content
+        .finds(page, &words, harness.ctx.os());
+    assert!(found, "{page:?} has a match");
+    assert_ne!(page, Page::General);
+    assert_ne!(page, Page::Import, "Import has none");
+}
+
+/// A page the list is scrolled to, not chosen by its tab, is kept as the tab's is, so
+/// that the window opens on it again.
+#[test]
+fn the_page_scrolled_to_is_kept_as_the_chosen_one_is() {
+    let mut harness = dialog();
+    harness.state_mut().changes.clear();
+    harness
+        .get_by_role_and_label(Role::Switch, "Square thumbnails")
+        .scroll_to_me();
+    harness.run_steps(30);
+    let page = harness.state().content.page;
+    assert_ne!(page, Page::General);
+    let kept = Change::Set("settings_window.page", page.id().into());
+    assert_eq!(harness.state().changes, [kept]);
 }
 
 /// The Photos page's old id, `library`, which earlier builds kept, is a value this build
@@ -1129,7 +1248,12 @@ fn the_graphics_api_is_drawn_on_windows_alone() {
         let mut harness = dialog_on(&keeper, Builtin::Dark, Locale::EnGb, os);
         processing(&mut harness);
         harness.get_by_role_and_label(Role::Label, "Hardware acceleration");
-        assert!(harness.query_by_label("GPU").is_none(), "{os:?}");
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Label, "GPU")
+                .is_none(),
+            "{os:?}"
+        );
         let windows = os == OperatingSystem::Windows;
         let mut rows = vec!["Graphics card", "Graphics API"];
         if !windows {
@@ -1246,7 +1370,7 @@ fn use_the_system_s_title_bar_shows_on_windows_and_linux_alone() {
 #[test]
 fn a_row_is_disabled_while_the_boolean_it_requires_is_off() {
     let mut harness = dialog();
-    harness.get_by_label("Storage").click();
+    harness.get_by_role_and_label(Role::Tab, "Storage").click();
     harness.run();
     let disabled = |harness: &Harness<'_, Bench>| {
         let field = harness.get_by_role_and_label(Role::TextInput, "Cache limit, in GB");
@@ -1266,7 +1390,8 @@ fn a_row_is_disabled_while_the_boolean_it_requires_is_off() {
         Some("Off while “Limit the cache's size” is off")
     );
     harness.get_by_role_and_label(Role::Switch, limited).click();
-    harness.run();
+    // The sections above Storage have grown by now, and the list scrolls back to it.
+    harness.run_steps(8);
     assert!(!disabled(&harness));
 }
 
@@ -1407,10 +1532,9 @@ fn find_a_setting_finds_labels_and_help() {
     harness.run();
     assert!(drawn(&harness, "Log"));
     assert!(!drawn(&harness, "Keep a log of this session"));
-    // A page with no match is chosen still, and shows nothing but that none matches.
-    harness.get_by_label("Photos").click();
+    // Where nothing matches, the list is empty but for the note that none does.
+    harness.state_mut().content.query = "zzz".to_owned();
     harness.run();
-    assert_eq!(harness.state().content.page, Page::Photos);
     harness.get_by_role_and_label(Role::Label, "No setting matches");
     // Cleared, everything is there as usual.
     harness.state_mut().content.query.clear();
@@ -2046,7 +2170,7 @@ fn a_value_typed_is_kept_as_another_page_is_chosen() {
             harness.hover_at(photos);
             press(&mut harness, photos, PointerButton::Primary);
         }
-        harness.run();
+        harness.run_steps(12);
         let said = format!("{field}, a screen reader's: {screen_reader}");
         let page = Change::Set("settings_window.page", "photos".into());
         assert_eq!(harness.state().changes, [kept, page], "{said}");
@@ -2244,7 +2368,7 @@ fn an_api_change_drops_a_card_the_new_api_lacks() {
     assert_eq!(last, Some(vec![backend("vulkan"), reset]));
     harness.get_by_label(said);
     // Another page shown, and it goes.
-    harness.get_by_label("Storage").click();
+    harness.get_by_role_and_label(Role::Tab, "Storage").click();
     harness.run();
     processing(&mut harness);
     assert!(harness.query_by_label(said).is_none());
@@ -2284,7 +2408,9 @@ fn an_api_change_before_the_old_listing_is_in_waits_for_it() {
     let os = OperatingSystem::Windows;
     let keeper = keeper_with("engine.adapter", "cpu");
     let mut harness = dialog_on(&keeper, Builtin::Dark, Locale::EnGb, os);
-    harness.get_by_label("Processing").click();
+    harness
+        .get_by_role_and_label(Role::Tab, "Processing")
+        .click();
     harness.run();
     choose(&mut harness, "Graphics API", "Vulkan");
     listed_for(&mut harness, Backend::Vulkan);
@@ -2304,13 +2430,32 @@ fn an_api_change_before_the_old_listing_is_in_waits_for_it() {
     // Left for another page before the new API's listing is in: nothing is said after.
     let mut harness = windows(&keeper);
     choose(&mut harness, "Graphics API", "Vulkan");
-    harness.get_by_label("Storage").click();
+    harness.get_by_role_and_label(Role::Tab, "Storage").click();
     harness.run();
     listed(&mut harness);
-    harness.get_by_label("Processing").click();
+    harness
+        .get_by_role_and_label(Role::Tab, "Processing")
+        .click();
     harness.run();
     listed(&mut harness);
     assert!(harness.query_by_label_contains("isn’t available").is_none());
+    let reset = Change::Reset("engine.adapter");
+    assert!(!harness.state().changes.contains(&reset));
+}
+
+/// A search that takes Processing's section from the list, its tab still chosen, says
+/// nothing of a card the API change left out: the listing coming in resets nothing.
+#[test]
+fn a_search_that_hides_processing_cancels_the_card_reset() {
+    let mut harness = windows(&keeper_with("engine.adapter", "cpu"));
+    choose(&mut harness, "Graphics API", "Vulkan");
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::F);
+    harness.run();
+    let field = harness.get_by_role_and_label(Role::TextInput, "Find a setting");
+    field.type_text("Cache limit");
+    harness.run();
+    assert_eq!(harness.state().content.page, Page::Processing);
+    listed(&mut harness);
     let reset = Change::Reset("engine.adapter");
     assert!(!harness.state().changes.contains(&reset));
 }
@@ -2338,8 +2483,6 @@ fn listing_says_so_only_after_a_moment() {
     }));
     let keeper = Keeper::nowhere().0;
     let mut harness = dialog_with(&keeper, Builtin::Dark, Locale::EnGb, os, running);
-    harness.get_by_label("Processing").click();
-    harness.run();
     let looking = "Looking for graphics cards…";
     let after_restart = Some("after a restart".to_owned());
     assert_eq!(
@@ -2497,7 +2640,7 @@ fn the_photos_page_in_both_themes() {
         (Builtin::Light, "settings-photos-light"),
     ] {
         let mut harness = dialog_of(&noted(), which);
-        harness.get_by_label("Photos").click();
+        harness.get_by_role_and_label(Role::Tab, "Photos").click();
         harness.event(Event::PointerGone);
         harness.run();
         fitted(&mut harness).snapshot(name);
@@ -2582,7 +2725,7 @@ fn a_card_not_found_and_the_processor_in_use_in_the_dark_theme() {
 fn the_storage_page_in_the_dark_theme() {
     let mut harness = dialog();
     harness.state_mut().content.storage = crate::testing::storage::sample();
-    harness.get_by_label("Storage").click();
+    harness.get_by_role_and_label(Role::Tab, "Storage").click();
     harness.event(Event::PointerGone);
     harness.run();
     fitted(&mut harness).snapshot("settings-storage-dark");
@@ -2623,7 +2766,8 @@ fn colour_of(harness: &Harness<'_, Bench>, text: &str) -> egui::Color32 {
             _ => None,
         })
         .collect();
-    assert_eq!(colours.len(), 1, "{text} drawn once: {colours:?}");
+    // A page's own title in the list is drawn in the same words, after its tab.
+    assert!(!colours.is_empty(), "{text} drawn: {colours:?}");
     colours[0]
 }
 
@@ -2801,8 +2945,8 @@ fn a_page_shows_its_groups_stacked_under_their_titles() {
     );
 }
 
-/// Find a setting dims the pages with no match, which are chosen still, and the others
-/// stay as they were.
+/// Find a setting dims the pages with no match, which are not chosen, and the others stay
+/// as they were.
 #[test]
 fn find_a_setting_dims_the_pages_with_no_match() {
     let mut harness = dialog();
@@ -2811,19 +2955,55 @@ fn find_a_setting_dims_the_pages_with_no_match() {
     assert_eq!(colour_of(&harness, "Photos"), t.colors.text);
     harness.state_mut().content.query = "keep a log".to_owned();
     harness.run();
-    // General holds the match, Photos none; the page shown is dimmed too where it holds
-    // none, and a page that holds nothing yet keeps its own colour.
-    assert_eq!(colour_of(&harness, "General"), t.colors.accent_text);
-    assert_eq!(colour_of(&harness, "Photos"), t.colors.text_secondary);
+    // General holds the match, Photos none; a page that holds nothing yet keeps its own
+    // colour. No tab is chosen yet, so General is available, not in the accent.
+    assert_eq!(colour_of(&harness, "General"), t.colors.text);
+    assert_eq!(colour_of(&harness, "Photos"), t.colors.text_disabled);
     assert_eq!(colour_of(&harness, "Shortcuts"), t.colors.text_disabled);
-    // Dimmed, a tab is chosen as any other.
+    // Dimmed, a tab is not chosen, as one that holds nothing yet is not: the page stays.
     harness.get_by_role_and_label(Role::Tab, "Photos").click();
     harness.run();
-    assert_eq!(harness.state().content.page, Page::Photos);
+    assert_eq!(harness.state().content.page, Page::General);
     // The matches gone, the tabs are as they were.
     harness.state_mut().content.query.clear();
     harness.run();
     assert_eq!(colour_of(&harness, "Import"), t.colors.text);
+}
+
+/// While Find a setting holds anything no tab shows as chosen, until one that is available
+/// is pressed; clearing the field brings the page back.
+#[test]
+fn no_tab_is_chosen_while_finding_until_an_available_one_is_pressed() {
+    let mut harness = dialog();
+    let t = theme(&harness.ctx);
+    let selected = |harness: &Harness<'_, Bench>, name| {
+        let tab = harness.get_by_role_and_label(Role::Tab, name);
+        tab.accesskit_node().toggled() == Some(Toggled::True)
+    };
+    assert!(selected(&harness, "General"));
+    assert_eq!(colour_of(&harness, "General"), t.colors.accent_text);
+    // "keep a log" is found on General alone, the page chosen.
+    harness.state_mut().content.query = "keep a log".to_owned();
+    harness.run_steps(3);
+    assert!(!selected(&harness, "General"), "none is chosen");
+    assert_eq!(colour_of(&harness, "General"), t.colors.text, "available");
+    assert_eq!(colour_of(&harness, "Photos"), t.colors.text_disabled);
+    // A tab with no match does nothing; one with a match is chosen.
+    harness.get_by_role_and_label(Role::Tab, "Photos").click();
+    harness.run_steps(3);
+    assert!(!selected(&harness, "Photos"));
+    assert!(!selected(&harness, "General"));
+    harness.get_by_role_and_label(Role::Tab, "General").click();
+    harness.run_steps(3);
+    assert!(selected(&harness, "General"));
+    assert_eq!(colour_of(&harness, "General"), t.colors.accent_text);
+    // Cleared, the page chosen shows as before, and the next search starts with none.
+    harness.state_mut().content.query.clear();
+    harness.run_steps(3);
+    assert!(selected(&harness, "General"));
+    harness.state_mut().content.query = "keep a log".to_owned();
+    harness.run_steps(3);
+    assert!(!selected(&harness, "General"));
 }
 
 /// Where Find a setting sits: in the window's frame strip, the title bar's row, left of
@@ -2931,8 +3111,8 @@ fn find_a_setting_in_the_strip_finds_and_takes_ctrl_f() {
         .type_text("theme");
     harness.run();
     assert_eq!(harness.state().content.query, "theme");
-    assert_eq!(colour_of(&harness, "Photos"), t.colors.text_secondary);
-    assert_eq!(colour_of(&harness, "General"), t.colors.accent_text);
+    assert_eq!(colour_of(&harness, "Photos"), t.colors.text_disabled);
+    assert_eq!(colour_of(&harness, "General"), t.colors.text);
     assert!(drawn(&harness, "Theme"));
 }
 
