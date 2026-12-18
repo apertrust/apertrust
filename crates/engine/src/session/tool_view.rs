@@ -19,12 +19,16 @@
 //! edit. View state the open photo holds, as `Hide`'s, never the edit's: its operation
 //! and word go to the live frame's plans alone ([`super::Open::live_image`]), whose
 //! planner leaves out the operations after it but those that move pixels for a view shown
-//! alone (`ViewDef::alone`), and keeps them for colour balance's ranges.
+//! alone (`ViewDef::alone`), and keeps them for colour balance's ranges. While one is on,
+//! the scopes and the Colour picker read the edit's own frame beside it, rendered for them
+//! alone ([`EditFrame`]), as darktable's preview pipe never shows the mask.
 
 use apertrust_plugin::{Checkerboard, OperationView};
 
-use super::{Engine, SessionError, ViewRef};
+use super::view::viewport_limits;
+use super::{Engine, Event, PhotoModeRef, SessionError, ViewRef, photo_mode};
 use crate::edit;
+use crate::pipeline::{self, Pipe};
 
 /// The view on: its tool, its id, the operation that shows it and the checkerboard the
 /// client sent with it.
@@ -45,6 +49,18 @@ impl ViewOn {
             checkerboard: self.checkerboard,
         }
     }
+}
+
+/// The edit's own frame while a view is on, which the scopes and the Colour picker read in
+/// place of the view's: the viewport pipe's plan without the view, at the live frame's
+/// size, rendered beside it ([`pipeline::Pipeline::beside`]) only when they read a frame,
+/// and kept while that plan's output stays the same; dropped as the view ends and by
+/// [`super::Command::FreeMemory`].
+pub(super) struct EditFrame {
+    /// Its plan's output key.
+    key: u64,
+    size: [u32; 2],
+    buffer: wgpu::Buffer,
 }
 
 impl Engine {
@@ -80,6 +96,9 @@ impl Engine {
         let Some(open) = &mut self.open else {
             return Ok(false);
         };
+        if on.is_none() {
+            open.viewport.edit_frame = None;
+        }
         Ok(std::mem::replace(&mut open.view, on) != on)
     }
 
@@ -95,7 +114,117 @@ impl Engine {
         let renders = edit::tool(&self.tools, on.tool).is_ok_and(|tool| open.shown().is_on(tool));
         if !renders {
             open.view = None;
+            open.viewport.edit_frame = None;
         }
         !renders
+    }
+
+    /// Where a turn keeps the frame shown while a view is on, a change the view plans out
+    /// (Dynamic range's under Tone equalizer's zones) still changes the edit: the scopes and
+    /// the Colour picker read its frame again where it is not the one kept beside the view.
+    pub(super) fn edit_reread(&mut self, events: &mut Vec<Event>) {
+        let Some(open) = self.open.as_ref().filter(|open| open.view.is_some()) else {
+            return;
+        };
+        let kept = (open.viewport.edit_frame.as_ref()).map(|kept| (kept.key, kept.size));
+        let Some((buffer, size)) = self.edit_readable() else {
+            return;
+        };
+        let open = self.open.as_ref().expect("a photo open");
+        let now = (open.viewport.edit_frame.as_ref()).map(|kept| (kept.key, kept.size));
+        if now != kept {
+            self.count(&buffer, size, self.applied, events);
+            self.sample(&buffer, size, events);
+        }
+    }
+
+    /// The edit's frame while a view is on, where the scopes or the Colour picker read it.
+    fn edit_readable(&mut self) -> Option<(wgpu::Buffer, [u32; 2])> {
+        let counts = self.scopes.graphs.is_some() && !self.scopes.failed;
+        let colour_picker = self.pickers.on_picker() == Some(PhotoModeRef::ColourPicker);
+        if !counts && !colour_picker {
+            return None;
+        }
+        self.edit_frame()
+    }
+
+    /// What the scopes and the active picker read of the live frame in `buffer`, of `size`
+    /// pixels: that frame, or while a view is on the edit's own beside it
+    /// ([`Self::edit_frame`]), and nothing where that cannot be rendered, or neither the
+    /// scopes nor the Colour picker read a frame, a tool's picker measuring nothing under a
+    /// view, so no edit's frame is rendered for nothing.
+    pub(super) fn frame_read(
+        &mut self,
+        buffer: &wgpu::Buffer,
+        size: [u32; 2],
+    ) -> Option<(wgpu::Buffer, [u32; 2])> {
+        if self.open.as_ref().is_none_or(|open| open.view.is_none()) {
+            return Some((buffer.clone(), size));
+        }
+        self.edit_readable()
+    }
+
+    /// The edit's own frame while a view is on ([`EditFrame`]): the one kept where its plan's
+    /// output is the same, else rendered beside the live pipe's, at its size, reading its
+    /// cache points in place. Nothing where the plan fails, no live pipeline is built, or
+    /// the render fails, which is logged; the frames go on.
+    fn edit_frame(&mut self) -> Option<(wgpu::Buffer, [u32; 2])> {
+        let (open, (width, height)) = (self.open.as_ref()?, self.size?);
+        let pipeline = open.viewport.pipeline.as_ref();
+        // At the live frame's own size, a slider drag's lower one too (decision 132), and
+        // within its own limits, zoomed the smaller ones that tile it beside the detail
+        // (decision 99), so it starts from the cache points the live pipe holds.
+        let (pipe, limits) = match (pipeline, open.viewport.fitted_limits) {
+            (Some(pipeline), Some(limits)) => (pipeline.plan().pipe, limits),
+            _ => (
+                Pipe::Viewport { width, height },
+                viewport_limits(&self.limits, [width, height], &open.raw.sensor),
+            ),
+        };
+        let live = photo_mode::live(&open.image, open.photo_mode.as_ref(), None);
+        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+        let plan = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits);
+        let plan = plan
+            .inspect_err(
+                |error| tracing::debug!(target: "pipe", "no edit beside the view: {error}"),
+            )
+            .ok()?;
+        let key = plan.operations.last()?.key;
+        let desc = plan.output().1;
+        let size = [desc.width, desc.height];
+        if let Some(kept) =
+            (open.viewport.edit_frame.as_ref()).filter(|kept| (kept.key, kept.size) == (key, size))
+        {
+            return Some((kept.buffer.clone(), size));
+        }
+        // With no live pipeline, nothing holds the cache points it reads.
+        pipeline?;
+        let budget = self.still_budget(open);
+        let (rendered, error) = self.caught(|engine| {
+            let pipeline = (engine.open.as_mut())?.viewport.pipeline.as_mut()?;
+            Some(pollster::block_on(pipeline.beside(
+                &engine.gpu,
+                &plan,
+                budget,
+            )))
+        });
+        #[cfg(test)]
+        {
+            self.seams.edit_frames += 1;
+        }
+        let open = self.open.as_mut()?;
+        open.viewport.edit_frame = None;
+        let rendered = rendered?;
+        if let Some(error) = error.or_else(|| rendered.as_ref().err().map(ToString::to_string)) {
+            tracing::error!(target: "pipe", "no edit beside the view: {error}");
+            return None;
+        }
+        let buffer = rendered.ok()?;
+        open.viewport.edit_frame = Some(EditFrame {
+            key,
+            size,
+            buffer: buffer.clone(),
+        });
+        Some((buffer, size))
     }
 }

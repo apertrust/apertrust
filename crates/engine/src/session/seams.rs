@@ -119,6 +119,8 @@ pub(super) struct Seams {
     pub(super) compiled: usize,
     /// How many sample-only renders the readouts asked with no render have made.
     pub(super) readout_samples: usize,
+    /// How many of the edit's frames beside a view the session has rendered (decision 107).
+    pub(super) edit_frames: usize,
     /// How many edits the session has handed the writer: the writer writes only the latest
     /// of those still waiting, so its saves count fewer.
     pub(super) handed: usize,

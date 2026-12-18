@@ -462,7 +462,7 @@ impl Engine {
     /// and the results it keeps parked (decision 117). Where the fitted pipeline is tiled, the still makes its own
     /// full-resolution raw stage, 2.5 GB on a 61 MP photo, which the ceiling keeps within
     /// the GPU's free memory beside them.
-    fn still_budget(&self, open: &Open) -> u64 {
+    pub(in crate::session) fn still_budget(&self, open: &Open) -> u64 {
         let Some(ceiling) = self.view.ceiling else {
             return self.limits.budget;
         };
