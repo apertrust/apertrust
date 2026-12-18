@@ -529,6 +529,20 @@ pub const CASES: &[Case] = &[
         tolerance: Tolerance::DARKTABLE,
         reference: Reference::Release,
     },
+    Case {
+        // Levels' Works on Final tones (decision 151): test 0054's linked levels, Luma's
+        // instance, right after AgX at darktable's defaults, where the sidecar's
+        // `iop_order_list`, darktable's v3.0 order with rgb levels moved after agx, runs it.
+        name: "levels-final-tones",
+        operation: "rgblevels",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/levels-final-tones.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
+    },
     // The other ways of preserving colours, each test 0054's sidecar with the rgblevels
     // entry's preserve colours and red (linked) levels edited, green's and blue's kept:
     // powers below 1 and above, black at 0 and white at 1 among them. No black point is
