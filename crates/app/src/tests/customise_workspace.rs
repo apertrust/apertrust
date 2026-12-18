@@ -23,7 +23,7 @@ use eframe::egui::accesskit::Role;
 use super::*;
 use crate::customise_workspace::Written;
 use crate::testing::settings::Folder;
-use crate::workspaces::{Arranged, Layout, Move, Op, TabEntry};
+use crate::workspaces::{Arranged, Layout, Move, Op, TabEntry, Ticket};
 use apertrust_ui::components::{BrowserPosition, ToolsPanelPosition};
 
 /// The app with a host showing modal windows as Windows and Linux do.
@@ -64,6 +64,17 @@ fn made(
     item: &str,
     typed: Option<&str>,
 ) {
+    asked(harness, host, item, typed);
+    operated(harness);
+}
+
+/// [`made`], but for the writer's answer: the app's frame has taken in what was asked of it.
+fn asked(
+    harness: &mut Harness<'static, Dialogged>,
+    host: &FakeHost,
+    item: &str,
+    typed: Option<&str>,
+) {
     press_action(harness, ActionId::CUSTOMISE_WORKSPACE);
     let mut window = host.draw(OperatingSystem::Nix);
     window
@@ -89,7 +100,6 @@ fn made(
     window.key_press(egui::Key::Enter);
     window.run();
     harness.step();
-    operated(harness);
 }
 
 /// The window closed with Cancel, and the app's frame taking that in.
@@ -752,7 +762,7 @@ fn street(harness: &mut Harness<'static, Dialogged>) -> Layout {
     let ctx = harness.ctx.clone();
     let op = Op::Add { id, layout };
     let shell = &mut harness.state_mut().shell;
-    shell.workspace_operated(op.clone(), &ctx);
+    shell.workspace_operated(Ticket::next(), op.clone(), &ctx);
     operated(harness);
     harness.state_mut().shell.switch_workspace("street");
     let Op::Add { layout, .. } = op else {
@@ -785,7 +795,10 @@ fn a_workspace_exported_and_imported_comes_back_as_one_of_the_person_s_own() {
     assert_eq!(sent.files(), ["Street.toml"]);
     from_options(&mut harness, &host, "Import Workspace…");
     let picks = harness.state().stand.person().picks.clone();
-    assert_eq!(picks.last(), Some(&dialogs::Pick::ImportWorkspace));
+    assert!(matches!(
+        picks.last(),
+        Some(dialogs::Pick::ImportWorkspace(_))
+    ));
     harness.state().stand.person().answer = Some(Some(vec![target]));
     until(&mut harness, "the workspace is imported", |app| {
         let listed = app.shell.workspace.workspaces.listed().iter();
@@ -1259,4 +1272,179 @@ fn a_second_import_of_the_same_name_waits_for_the_first() {
     written(&mut harness);
     assert_eq!(folder.files(), ["odd-2.toml", "odd.toml"]);
     assert!(host.0.borrow().alerts.is_empty());
+}
+
+/// A workspace file named `name` in `folder`, as another computer's export would be.
+fn workspace_file(folder: &Folder, name: &str) -> std::path::PathBuf {
+    let file = folder.0.join(format!("{name}.toml"));
+    let text = format!("name = \"{name}\"\n\n[[tabs]]\nid = \"adjust\"\n");
+    std::fs::write(&file, text).expect("a file");
+    file
+}
+
+/// The window open, its ⋯'s Import Workspace… chosen and `file` answered, as the person's
+/// next pick.
+fn import_chosen(harness: &mut Harness<'static, Dialogged>, host: &FakeHost, file: &Path) {
+    from_options(harness, host, "Import Workspace…");
+    harness.state().stand.person().answer = Some(Some(vec![file.to_owned()]));
+}
+
+/// The name the window's Workspace choice shows.
+fn shown_workspace(host: &FakeHost) -> String {
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    let choice = window.get_by_role_and_label(Role::ComboBox, "Workspace");
+    choice.accesskit_node().value().unwrap_or_default()
+}
+
+/// Three imports chosen while the first one's file is still being written are all taken in,
+/// each in its turn: a file read while another is awaited is queued, never replaced by the
+/// next, so none goes missing without an alert.
+#[test]
+fn three_imports_while_the_first_is_written_all_arrive() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-import-thrice");
+    let sent = Folder::new("customise-workspace-import-thrice-files");
+    let files = ["First", "Second", "Third"].map(|name| workspace_file(&sent, name));
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    harness.state_mut().shell.workspace.files.holding = true;
+    import_chosen(&mut harness, &host, &files[0]);
+    until(&mut harness, "the first import is asked", |app| {
+        !app.workspace_importing.is_empty()
+    });
+    for file in [&files[1], &files[2]] {
+        import_chosen(&mut harness, &host, file);
+        // Time enough for the file to be chosen and read while the first is awaited.
+        for _ in 0..30 {
+            harness.step();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    harness.state_mut().shell.workspace.files.holding = false;
+    until(&mut harness, "all three are imported", |app| {
+        app.shell.workspace.workspaces.listed().len() == 5
+    });
+    written(&mut harness);
+    assert_eq!(folder.files(), ["first.toml", "second.toml", "third.toml"]);
+    assert!(host.0.borrow().alerts.is_empty());
+    assert_eq!(shown_workspace(&host), "Third");
+}
+
+/// Two refused files chosen while an import's file is written are each told in an alert of
+/// its own, in turn: the second is read only once the first's alert has gone.
+#[test]
+fn two_refused_files_queued_behind_an_import_are_each_told() {
+    let (mut harness, host, _folder) = app_with_files("customise-workspace-refused-queued");
+    let sent = Folder::new("customise-workspace-refused-queued-files");
+    let good = workspace_file(&sent, "First");
+    let refused = ["one.toml", "two.toml"].map(|name| {
+        let file = sent.0.join(name);
+        std::fs::write(&file, b"name = \"Oops").expect("a file");
+        file
+    });
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    harness.state_mut().shell.workspace.files.holding = true;
+    import_chosen(&mut harness, &host, &good);
+    until(&mut harness, "the first import is asked", |app| {
+        !app.workspace_importing.is_empty()
+    });
+    for file in &refused {
+        import_chosen(&mut harness, &host, file);
+        // Time enough for the file to be chosen and read while the first is awaited.
+        for _ in 0..30 {
+            harness.step();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    harness.state_mut().shell.workspace.files.holding = false;
+    for name in ["one.toml", "two.toml"] {
+        until(&mut harness, "the alert is asked", |_| {
+            !host.0.borrow().alerts.is_empty()
+        });
+        // Frames go on while the alert is up, as the app's do.
+        for _ in 0..10 {
+            harness.step();
+        }
+        let asked = host.0.borrow().alerts.clone();
+        assert_eq!(asked.len(), 1, "{name}");
+        assert!(asked[0].title.contains(name), "{}", asked[0].title);
+        answer_alert(&host, dialog_host::Answer::Pressed(0));
+        host.0.borrow_mut().alerts.clear();
+        harness.step();
+    }
+}
+
+/// A New Workspace… asked again in a window opened after the first was closed, before the
+/// first's file fails, is the new window's own: the first's failure is no answer to it, and
+/// the window keeps holding its input until its own file is done.
+#[test]
+fn a_failure_of_an_equal_request_of_a_closed_window_is_not_the_next_one_s() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-equal-requests");
+    crate::workspaces::files::fail_next_write(&folder.0.join("new-workspace.toml"));
+    harness.state_mut().shell.workspace.files.holding = true;
+    made(&mut harness, &host, "New Workspace…", None);
+    cancelled(&mut harness, &host);
+    asked(&mut harness, &host, "New Workspace…", None);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    assert!(button_disabled(&window, "Done"), "asked");
+    // The disk catches up, an answer a frame: the first New fails, the second is made.
+    let files = &mut harness.state_mut().shell.workspace.files;
+    (files.holding, files.one_at_a_time) = (false, true);
+    operated(&mut harness);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    assert!(window.query_by_label_contains(NOT_DONE).is_none());
+    assert!(button_disabled(&window, "Done"), "still awaiting its file");
+    operated(&mut harness);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    assert!(window.query_by_label_contains(NOT_DONE).is_none());
+    assert!(!button_disabled(&window, "Done"));
+    written(&mut harness);
+    assert_eq!(folder.files(), ["new-workspace.toml"]);
+    assert_eq!(harness.state().shell.workspace.workspaces.listed().len(), 3);
+}
+
+/// An import written after its window was closed is not taken into a window opened since
+/// that asked an import of its own: the window takes in only the answer to its own request,
+/// its edits made meanwhile kept until then.
+#[test]
+fn an_import_of_a_closed_window_is_not_taken_into_one_that_imports_too() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-import-closed");
+    let sent = Folder::new("customise-workspace-import-closed-files");
+    let (old, new) = (workspace_file(&sent, "Old"), workspace_file(&sent, "New"));
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    harness.state_mut().shell.workspace.files.holding = true;
+    import_chosen(&mut harness, &host, &old);
+    until(&mut harness, "the first import is asked", |app| {
+        !app.workspace_importing.is_empty()
+    });
+    cancelled(&mut harness, &host);
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window
+        .get_by_role_and_label(Role::Button, "+ Add Tab")
+        .click();
+    window.run();
+    import_chosen(&mut harness, &host, &new);
+    for _ in 0..30 {
+        harness.step();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // The first file is done: the new window is still on the workspace it opened on, with
+    // the tab it added.
+    harness.state_mut().shell.workspace.files.holding = false;
+    operated(&mut harness);
+    assert_eq!(harness.state().shell.workspace.workspaces.listed().len(), 3);
+    assert_eq!(shown_workspace(&host), "Complete (built in)");
+    let window = host.draw(OperatingSystem::Nix);
+    let tabs = window.get_all_by_label("New tab").count();
+    assert_eq!(tabs, 1, "the tab added is kept");
+    // Its own import then comes in, as the one the window shows.
+    until(&mut harness, "its own import is done", |app| {
+        app.shell.workspace.workspaces.listed().len() == 4
+    });
+    assert_eq!(shown_workspace(&host), "New");
+    written(&mut harness);
+    assert_eq!(folder.files(), ["new.toml", "old.toml"]);
 }

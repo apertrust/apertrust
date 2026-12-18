@@ -50,6 +50,7 @@ use std::task::{Context, Poll, Wake, Waker};
 use eframe::egui;
 
 use crate::dialog_host::Parent;
+use crate::workspaces::Ticket;
 
 /// What a dialog asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,7 +67,7 @@ pub enum Pick {
     /// The Import tool's Folder, for its folder button and the fix Choose a folder….
     ImportFolder,
     /// One workspace file, for Customise Workspace's Import Workspace….
-    ImportWorkspace,
+    ImportWorkspace(Ticket),
     /// Where to save the workspace file `text`, offered as `file`, for Customise
     /// Workspace's Export Workspace….
     ExportWorkspace { file: String, text: String },
@@ -206,7 +207,7 @@ fn asked(
             }
             Box::pin(dialog.pick_files())
         }
-        Pick::ImportWorkspace | Pick::ExportWorkspace { .. } => {
+        Pick::ImportWorkspace(_) | Pick::ExportWorkspace { .. } => {
             // Case matters to a portal's chooser, as for the raws.
             let extensions = ["toml", "TOML"];
             dialog = dialog.add_filter(tr(ctx, "customise-workspace-file-filter"), &extensions);

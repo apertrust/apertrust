@@ -22,16 +22,16 @@
 use eframe::egui;
 
 use crate::Shell;
-use crate::workspaces::{self, Op};
+use crate::workspaces::{self, Op, Ticket};
 
 impl Shell {
-    /// Asks the workspaces' writer to do `op`, which the person asked, and changes nothing
-    /// else: the app takes it in once the file is done ([`Shell::workspace_done`]), or not
-    /// at all where it failed, the writer's answer coming through
-    /// [`Files::operated`](crate::workspaces::Files::operated).
-    pub(crate) fn workspace_operated(&mut self, op: Op, ctx: &egui::Context) {
+    /// Asks the workspaces' writer to do `op`, which the person asked, under `ticket`, and
+    /// changes nothing else: the app takes it in once the file is done
+    /// ([`Shell::workspace_done`]), or not at all where it failed, the writer's answer
+    /// coming through [`Files::operated`](crate::workspaces::Files::operated).
+    pub(crate) fn workspace_operated(&mut self, ticket: Ticket, op: Op, ctx: &egui::Context) {
         ctx.request_repaint();
-        self.workspace.files.operate(&op);
+        self.workspace.files.operate(ticket, &op);
     }
 
     /// Takes in `op`, whose file is done: the list the app keeps, at once, apart from the

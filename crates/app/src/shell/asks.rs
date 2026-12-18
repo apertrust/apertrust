@@ -24,6 +24,7 @@ use std::path::PathBuf;
 use apertrust_tools::help::Topic;
 
 use crate::help::Feedback;
+use crate::workspaces::Ticket;
 use crate::{Shell, rating, task};
 
 /// A request the shell makes of the app, answered once.
@@ -100,7 +101,7 @@ pub(crate) enum Ask {
     /// Locate… on a missing recent: the folder dialog to find it.
     Locate(PathBuf),
     /// Customise Workspace's Import Workspace…: the open dialog for a workspace file.
-    ImportWorkspace,
+    ImportWorkspace(Ticket),
     /// Customise Workspace's Export Workspace…: the save dialog, offering `file`, for the
     /// workspace's file `text`.
     ExportWorkspace { file: String, text: String },
@@ -121,7 +122,7 @@ pub(crate) enum When {
 impl Ask {
     /// Whether it is Customise Workspace's Import Workspace… or Export Workspace….
     pub(crate) fn is_workspace_file(&self) -> bool {
-        matches!(self, Ask::ImportWorkspace | Ask::ExportWorkspace { .. })
+        matches!(self, Ask::ImportWorkspace(_) | Ask::ExportWorkspace { .. })
     }
 
     /// When the app answers it, and its place in the order it answers asks in. After the
@@ -166,7 +167,7 @@ impl Ask {
             Ask::OpenFolder => (When::FrameEnd, 24),
             Ask::ImportFolder(_) => (When::FrameEnd, 25),
             Ask::Locate(_) => (When::FrameEnd, 26),
-            Ask::ImportWorkspace => (When::FrameEnd, 27),
+            Ask::ImportWorkspace(_) => (When::FrameEnd, 27),
             Ask::ExportWorkspace { .. } => (When::FrameEnd, 28),
         }
     }

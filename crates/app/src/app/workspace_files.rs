@@ -26,7 +26,10 @@
 //!   ([`Shell::workspace_operated`](crate::Shell::workspace_operated)), and once its file is
 //!   done ([`App::workspace_operated`]) it is added, and the window, if it is still open,
 //!   shows it ([`Handed::WorkspaceImported`]); where the file cannot be made, nothing is
-//!   added and an alert says why ([`NotImported::NotWritten`]).
+//!   added and an alert says why ([`NotImported::NotWritten`]). Each import carries the
+//!   [`Ticket`] its window asked with, so the answer reaches that window and no other, and
+//!   the files chosen wait in a queue, read at once and taken in one at a time, each when
+//!   the one before has its file done, so none is dropped.
 //! - **Every operation's answer** of the workspaces' writer, New, Duplicate, Rename, Delete
 //!   and Import alike, is taken in here ([`App::workspace_operated`]): done, the app changes
 //!   ([`Shell::workspace_done`](crate::Shell::workspace_done)) and then the window; not
@@ -46,7 +49,7 @@ use crate::alerts::{self, NotImported};
 use crate::customise_workspace_dialog::workspace_name;
 use crate::dialog_host::{Ask, Handed};
 use crate::workspaces::share::{self, Imported};
-use crate::workspaces::{Op, Refused};
+use crate::workspaces::{Refused, Ticket};
 use crate::{App, dialogs};
 
 /// The most a workspace file read may hold: a workspace is a few kilobytes of text, so a
@@ -55,17 +58,20 @@ const LARGEST: u64 = 1 << 20;
 
 /// A workspace file imported and asked of the files, whose answer is awaited.
 pub(crate) struct Importing {
-    /// The id of the workspace added.
-    id: String,
+    /// What the window that asked the import asked it with, and the writer echoes back.
+    ticket: Ticket,
     /// The file's name, for an alert.
     file: String,
     /// The ids of the tools the file names that this build lacks.
     left_out: Vec<String>,
 }
 
-/// The workspace file being read: the file, and its bytes or why they could not be read,
-/// once the thread has them.
-pub(crate) struct Reading(Receiver<(PathBuf, io::Result<Vec<u8>>)>);
+/// A workspace file being read for the import asked with `ticket`: the file, and its bytes or
+/// why they could not be read, once the thread has them.
+pub(crate) struct Reading {
+    ticket: Ticket,
+    read: Receiver<(PathBuf, io::Result<Vec<u8>>)>,
+}
 
 /// The bytes of `file`, at most [`LARGEST`] of them.
 fn read_limited(file: &Path) -> io::Result<Vec<u8>> {
@@ -90,9 +96,9 @@ impl App {
     ) -> Option<dialogs::Chosen> {
         let dialogs::Chosen { pick, paths } = chosen;
         match pick {
-            dialogs::Pick::ImportWorkspace => {
+            dialogs::Pick::ImportWorkspace(ticket) => {
                 if let Some(file) = paths.into_iter().next() {
-                    self.read_workspace(file, ctx);
+                    self.read_workspace(ticket, file, ctx);
                 }
                 None
             }
@@ -110,22 +116,22 @@ impl App {
     /// order asked: a file done changes the app and is handed to the window; one not done
     /// changes nothing, the window saying why, or, for an import, an alert.
     pub(crate) fn workspace_operated(&mut self, ctx: &egui::Context) {
-        for (op, result) in self.shell.workspace.files.operated() {
-            let imported = match &op {
-                Op::Add { id, .. } => {
-                    let at = self.workspace_importing.iter().position(|i| i.id == *id);
-                    at.map(|at| self.workspace_importing.remove(at))
-                }
-                Op::Rename { .. } | Op::Delete { .. } => None,
-            };
+        for (ticket, op, result) in self.shell.workspace.files.operated() {
+            let at = self
+                .workspace_importing
+                .iter()
+                .position(|i| i.ticket == ticket);
+            let imported = at.map(|at| self.workspace_importing.remove(at));
             match (result, imported) {
                 (Ok(()), imported) => {
                     self.shell.workspace_done(op.clone(), ctx);
                     let handed = match imported {
-                        Some(Importing { left_out, .. }) => {
-                            Handed::WorkspaceImported { op, left_out }
-                        }
-                        None => Handed::Workspace(op),
+                        Some(Importing { left_out, .. }) => Handed::WorkspaceImported {
+                            ticket,
+                            op,
+                            left_out,
+                        },
+                        None => Handed::Workspace { ticket, op },
                     };
                     self.dialogs.hand(handed);
                 }
@@ -133,44 +139,51 @@ impl App {
                     tracing::warn!(target: "control", "workspace file {file} not imported: {why}");
                     self.tell_not_imported(&file, &NotImported::NotWritten(why), ctx);
                 }
-                (Err(why), None) => self.dialogs.hand(Handed::WorkspaceNotDone { op, why }),
+                (Err(why), None) => {
+                    let not_done = Handed::WorkspaceNotDone { ticket, op, why };
+                    self.dialogs.hand(not_done);
+                }
             }
         }
     }
 
-    /// Starts reading `file`, the workspace file chosen, on a thread of its own, asking for
-    /// a frame when it is read ([`App::workspace_read`]).
-    fn read_workspace(&mut self, file: PathBuf, ctx: &egui::Context) {
-        let (send, receive) = mpsc::channel();
+    /// Starts reading `file`, the workspace file chosen for the import asked with `ticket`,
+    /// on a thread of its own, asking for a frame when it is read ([`App::workspace_read`]);
+    /// it waits in the queue behind the files chosen before it.
+    fn read_workspace(&mut self, ticket: Ticket, file: PathBuf, ctx: &egui::Context) {
+        let (send, read) = mpsc::channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let bytes = read_limited(&file);
             _ = send.send((file, bytes));
             ctx.request_repaint();
         });
-        self.workspace_reading = Some(Reading(receive));
+        self.workspace_reading.push_back(Reading { ticket, read });
     }
 
-    /// Takes in the workspace file once its read is done: added as one of the person's own
-    /// and handed to the window, or told in an alert. One read waits while an import before
-    /// it is awaiting its file, so the two do not ask for the same name and id: it is
-    /// taken in once the first has joined the workspaces listed.
+    /// Takes in the first workspace file of the queue once its read is done: added as one of
+    /// the person's own and handed to the window, or told in an alert. A read waits while an
+    /// import before it is awaiting its file, so the two do not ask for the same name and
+    /// id: it is taken in once the first has joined the workspaces listed. It waits, too,
+    /// while an alert is up, so a refused file's alert is never lost behind another's.
     pub(crate) fn workspace_read(&mut self, ctx: &egui::Context) {
-        if !self.workspace_importing.is_empty() {
+        if !self.workspace_importing.is_empty() || self.alerts.pending().is_some() {
             return;
         }
-        let Some(Reading(receive)) = &self.workspace_reading else {
+        let Some(Reading { read, .. }) = self.workspace_reading.front() else {
             return;
         };
-        let (file, bytes) = match receive.try_recv() {
-            Ok(read) => read,
+        let read = match read.try_recv() {
+            Ok(read) => Some(read),
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => {
-                self.workspace_reading = None;
-                return;
-            }
+            Err(TryRecvError::Disconnected) => None,
         };
-        self.workspace_reading = None;
+        let Some(Reading { ticket, .. }) = self.workspace_reading.pop_front() else {
+            return;
+        };
+        let Some((file, bytes)) = read else {
+            return;
+        };
         let name =
             (file.file_name()).map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let stem =
@@ -189,12 +202,13 @@ impl App {
                 let listed = self.shell.workspace.workspaces.listed().iter();
                 let taken: Vec<String> = listed.map(|l| workspace_name(&words, l)).collect();
                 let op = (self.shell.workspace.workspaces).imported(layout, &stem, &taken);
-                if let Op::Add { id, .. } = &op {
-                    let (id, file) = (id.clone(), name);
-                    self.workspace_importing
-                        .push(Importing { id, file, left_out });
-                }
-                self.shell.workspace_operated(op, ctx);
+                let importing = Importing {
+                    ticket,
+                    file: name,
+                    left_out,
+                };
+                self.workspace_importing.push(importing);
+                self.shell.workspace_operated(ticket, op, ctx);
             }
             Err(why) => {
                 tracing::warn!(target: "control", "workspace file {name} not imported: {why:?}");

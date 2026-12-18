@@ -569,7 +569,7 @@ pub(crate) fn answered(shell: &mut Shell, chosen: dialogs::Chosen) -> Option<Ope
         // ([`App::workspace_file_chosen`]).
         dialogs::Pick::Destination(_)
         | dialogs::Pick::ImportFolder
-        | dialogs::Pick::ImportWorkspace
+        | dialogs::Pick::ImportWorkspace(_)
         | dialogs::Pick::ExportWorkspace { .. } => None,
         dialogs::Pick::Files => dropped::chosen(&paths).map(dropped_opens),
         dialogs::Pick::Folder => paths.into_iter().next().map(|p| Ok(Opens::Folder(p))),

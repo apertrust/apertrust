@@ -372,8 +372,9 @@ struct App {
     kept: apertrust_base::log::Kept,
     /// The log window's save dialog, while it asks.
     saving: Option<dialogs::Saving>,
-    /// The workspace file Import Workspace… chose, being read on a thread of its own.
-    workspace_reading: Option<app::workspace_files::Reading>,
+    /// The workspace files Import Workspace… chose, each being read on a thread of its own,
+    /// in the order chosen, taken in one at a time.
+    workspace_reading: VecDeque<app::workspace_files::Reading>,
     /// The workspace files imported and asked of the files, whose answer is awaited.
     workspace_importing: Vec<app::workspace_files::Importing>,
     /// When the session started, to the minute, which names a saved log.
@@ -1288,7 +1289,7 @@ impl App {
             thumbnails_asked: thumbnails::Asking::default(),
             kept,
             saving: None,
-            workspace_reading: None,
+            workspace_reading: VecDeque::new(),
             workspace_importing: Vec::new(),
             started: apertrust_engine::names::now(),
             downloads: paths::downloads(),
@@ -1699,7 +1700,7 @@ impl App {
             Some(dialogs::Pick::Destination(_)) => destination.map(|look| look.start),
             Some(dialogs::Pick::ImportFolder) => import_folder.map(|look| look.start),
             // Where a file somebody sent lands, and a person looks first for one to send.
-            Some(dialogs::Pick::ImportWorkspace | dialogs::Pick::ExportWorkspace { .. }) => {
+            Some(dialogs::Pick::ImportWorkspace(_) | dialogs::Pick::ExportWorkspace { .. }) => {
                 Some(self.downloads.clone())
             }
             asked => dialogs::locate_start(asked.as_ref()),
@@ -2462,8 +2463,8 @@ impl App {
         for (task, asked) in std::mem::take(&mut taken.tasks) {
             self.shell.task_asked(task, asked, &mut self.mirror.jobs);
         }
-        for op in std::mem::take(&mut taken.made) {
-            self.shell.workspace_operated(op, ctx);
+        for (ticket, op) in std::mem::take(&mut taken.made) {
+            self.shell.workspace_operated(ticket, op, ctx);
         }
         for (id, name) in std::mem::take(&mut taken.deleting) {
             self.ask_delete_workspace(id, &name, ctx);
