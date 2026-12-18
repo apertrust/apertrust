@@ -19,7 +19,7 @@
 //! `commit_params()` and `_compute_lut()`. See `docs/ports/rgblevels.md`.
 
 use apertrust_color::{RgbNorm, WorkingProfile};
-use apertrust_plugin::NotPorted;
+use apertrust_plugin::{Histogram, NotPorted, ReadoutPass};
 
 /// darktable `dt_iop_rgblevels_autoscale_t`: whether one set of levels drives every
 /// channel or each channel has its own.
@@ -211,6 +211,7 @@ impl Prepared {
         }
         put((self.mode.to_darktable() as u32).to_le_bytes());
         put((self.preserve_colors.to_darktable() as u32).to_le_bytes());
+        // The input's size, the readout's, 0 in main's.
         put(0u32.to_le_bytes());
         put(0u32.to_le_bytes());
         for slot in &self.gradient {
@@ -227,6 +228,71 @@ impl Prepared {
     pub fn value_mut(&mut self, slot: Slot) -> &mut f32 {
         self.levels[slot.channel].get_mut(slot.point)
     }
+
+    /// The readout's pass (decision 19): [`INPUT_HISTOGRAM`], the input counted into
+    /// [`HISTOGRAMS`] histograms of [`HISTOGRAM_BINS`] bins, 4 × 4 pixels an invocation over
+    /// the whole input, `input` wide and high, with [`Self::readout_params`], so the levels
+    /// leave its key alone.
+    pub fn readouts(&self, input: [u32; 2]) -> Vec<ReadoutPass> {
+        let words = (HISTOGRAMS * HISTOGRAM_BINS) as u32;
+        let params = self.readout_params(input);
+        vec![ReadoutPass::input_count(
+            INPUT_HISTOGRAM,
+            params,
+            input,
+            COUNT_BLOCK,
+            words,
+        )]
+    }
+
+    /// `RgbLevelsParams` as the readout reads it: the luminance row and the input's size,
+    /// `input`, zeros elsewhere.
+    pub fn readout_params(&self, input: [u32; 2]) -> Vec<u8> {
+        let mut bytes = vec![0; PARAMS_SIZE];
+        let words = [
+            (LUMINANCE, self.luminance[0].to_bits()),
+            (LUMINANCE + 4, self.luminance[1].to_bits()),
+            (LUMINANCE + 8, self.luminance[2].to_bits()),
+            (INPUT_SIZE, input[0]),
+            (INPUT_SIZE + 4, input[1]),
+        ];
+        for (at, word) in words {
+            bytes[at..at + 4].copy_from_slice(&word.to_le_bytes());
+        }
+        bytes
+    }
+}
+
+/// Where `RgbLevelsParams` holds the luminance row and the input's size, in bytes.
+const LUMINANCE: usize = 48;
+const INPUT_SIZE: usize = 72;
+
+/// The readout of the instance's input, by its id: four histograms, red, green, blue and
+/// luminance, which Levels draws behind the graph of the tab shown, its channel or
+/// luminance on Luma (decision 19; `docs/tools/levels.md`, The graph).
+pub const INPUT_HISTOGRAM: &str = "input_histogram";
+/// Its histograms: red, green, blue and luminance, as `CHANNEL_HISTOGRAMS` in the kernel.
+pub const HISTOGRAMS: usize = 4;
+/// Each histogram's bins, darktable's 256 of its histogram request, bin `k` holding the
+/// values from `k / 255` up to `(k + 1) / 255` and the last 1 and above, as
+/// `HISTOGRAM_BINS` in the kernel.
+pub const HISTOGRAM_BINS: usize = 256;
+/// The pixels across and down one invocation of its count, as `COUNT_BLOCK` in the kernel.
+const COUNT_BLOCK: u32 = 4;
+
+/// The readout's counts decoded: the four histograms in their order, each bin `k` at
+/// `k / 255`, where darktable's graph draws it, so the bins run over 0 to 1; the pixels,
+/// one count each a histogram; no percentiles. `None` for counts of another size.
+pub fn histograms(counts: &[u32]) -> Option<Histogram> {
+    if counts.len() != HISTOGRAMS * HISTOGRAM_BINS {
+        return None;
+    }
+    let mut histogram = Histogram::of_counts(&counts[..HISTOGRAM_BINS], HISTOGRAM_BINS, 1)?;
+    histogram.range = [0.0, 1.0];
+    histogram.channels = (counts.chunks(HISTOGRAM_BINS))
+        .map(<[u32]>::to_vec)
+        .collect();
+    Some(histogram)
 }
 
 const OPERATION: &str = "rgblevels";

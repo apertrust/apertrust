@@ -18,22 +18,32 @@
 //! pass compiled with a counts buffer of its own, and a readout of places with its places'
 //! block (decision 139), recorded right after its operation's last pass while a client
 //! asks for it and its key has changed, and its counts handed to the session to read
-//! back.
+//! back. A readout of an instance the plan does not run is planned where the instance
+//! would run, after the operation planned next, whose input it reads (`Plan::host_readouts`,
+//! decision 150).
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use apertrust_plugin::ReadoutPlace;
 use wgpu::util::DeviceExt;
 
+use super::builder::{Of, planned_readout};
 use super::kernels::{Kernels, Resources, bind_group, readout_block, workgroups};
-use super::{Buffer, Dispatch, Pipeline, Plan, PlannedOperation, PlannedReadout};
+use super::{
+    Buffer, Dispatch, Instance, Pipe, Pipeline, Plan, PlanError, PlannedOperation, PlannedReadout,
+    resolve,
+};
 use crate::compute::ComputeError;
 use crate::gpu::GpuContext;
 
 /// A readout's pass compiled, with its counts.
 pub(super) struct CompiledReadout {
-    /// Its operation, as an index into [`Plan::operations`].
+    /// The operation it is counted after, as an index into [`Plan::operations`]: its own,
+    /// or the one planned next where its own does not run (`Plan::host_readouts`).
     op: usize,
+    /// Its operation and its instance's number ([`PlannedReadout::operation`]).
+    operation: &'static str,
+    instance: u32,
     id: &'static str,
     /// Its key in the plan ([`PlannedReadout::key`]).
     planned: u64,
@@ -149,7 +159,7 @@ pub(super) async fn compile(
         for readout in &op.readouts {
             let pass = &readout.pass;
             let label = pass.entry_point;
-            let kernel = kernels.get(gpu, op.kernel, label, label).await?;
+            let kernel = kernels.get(gpu, readout.kernel, label, label).await?;
             let counts = gpu.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
                 size: u64::from(readout.words.max(1)) * 4,
@@ -210,6 +220,8 @@ pub(super) async fn compile(
             });
             compiled.push(CompiledReadout {
                 op: index,
+                operation: readout.operation,
+                instance: readout.instance,
                 id: readout.id,
                 planned: readout.key,
                 key: placed_key(readout.key, places.as_ref()),
@@ -223,13 +235,52 @@ pub(super) async fn compile(
                 asked: false,
                 // Counted again where its key, at the places it is asked at next, differs.
                 counted: (counted.iter())
-                    .find(|&&(o, n, r, _)| (o, n, r) == (op.id, op.instance, readout.id))
+                    .find(|&&(o, n, r, _)| {
+                        (o, n, r) == (readout.operation, readout.instance, readout.id)
+                    })
                     .map(|&(_, _, _, key)| key),
                 fresh: false,
             });
         }
     }
     Ok(compiled)
+}
+
+impl Plan {
+    /// Plans the readouts of `instance`, which the plan does not run, where it would run
+    /// (decision 150): counted after the operation `at`, the first planned after its place,
+    /// reading `at`'s input, which is what the instance would read; prepared at its
+    /// parameters for that input, and keyed as its own readouts would be there. In the
+    /// fitted viewport alone, outside its tiles, and only after the plan's first operation
+    /// and before its end: elsewhere none.
+    pub(crate) fn host_readouts(
+        &mut self,
+        at: usize,
+        instance: &Instance,
+    ) -> Result<(), PlanError> {
+        let tiled = (self.tiled.as_ref()).is_some_and(|tiles| at < tiles.end);
+        let viewport = matches!(self.pipe, Pipe::Viewport { .. });
+        if !viewport || tiled || at == 0 || at >= self.operations.len() {
+            return Ok(());
+        }
+        let before = &self.operations[at - 1];
+        let (input, desc) = (before.key, before.output_desc);
+        let operation = instance.operation;
+        let params = resolve(instance, &self.image)?;
+        let prepared = operation.prepare(&params, &self.image, &desc)?;
+        let of = Of {
+            manifest: operation.manifest(),
+            kernel: operation.kernel(),
+            instance: instance.number,
+            own: false,
+        };
+        let host = &self.operations[at];
+        let hosted = (prepared.readouts.into_iter())
+            .map(|readout| planned_readout(input, &of, host, readout))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.operations[at].readouts.extend(hosted);
+        Ok(())
+    }
 }
 
 impl CompiledReadout {
@@ -247,8 +298,7 @@ impl Pipeline {
     /// its places. A readout not asked keeps its places.
     pub(crate) fn ask_readouts(&mut self, gpu: &GpuContext, asked: &[Asked]) {
         for readout in &mut self.readouts {
-            let op = &self.plan.operations[readout.op];
-            let (operation, instance) = (op.id, op.instance);
+            let (operation, instance) = (readout.operation, readout.instance);
             let found = (asked.iter()).find(|asked| {
                 (asked.operation, asked.instance, asked.readout)
                     == (operation, instance, readout.id)
@@ -277,10 +327,8 @@ impl Pipeline {
     /// The index of the readout `readout` of instance `instance` of the operation
     /// `operation` among its readouts.
     fn readout_index(&self, operation: &str, instance: u32, readout: &str) -> Option<usize> {
-        (self.readouts.iter()).position(|r| {
-            let op = &self.plan.operations[r.op];
-            (op.id, op.instance, r.id) == (operation, instance, readout)
-        })
+        (self.readouts.iter())
+            .position(|r| (r.operation, r.instance, r.id) == (operation, instance, readout))
     }
 
     /// The key of the readout `readout` of instance `instance` of the operation `operation`
@@ -366,12 +414,11 @@ impl Pipeline {
 
     /// The counts its renders recorded since the last call, for the session to read back.
     pub(crate) fn take_counted(&mut self) -> Vec<Counted> {
-        let operations = &self.plan.operations;
         (self.readouts.iter_mut())
             .filter_map(|readout| std::mem::take(&mut readout.fresh).then_some(&*readout))
             .map(|readout| Counted {
-                operation: operations[readout.op].id,
-                instance: operations[readout.op].instance,
+                operation: readout.operation,
+                instance: readout.instance,
                 readout: readout.id,
                 // The key its counts were recorded at, never one a later ask moved.
                 key: readout.counted.unwrap_or(readout.key),
@@ -384,8 +431,8 @@ impl Pipeline {
     pub(super) fn counted_keys(&self) -> CountedKeys {
         (self.readouts.iter())
             .filter_map(|readout| {
-                let op = &self.plan.operations[readout.op];
-                Some((op.id, op.instance, readout.id, readout.counted?))
+                let counted = readout.counted?;
+                Some((readout.operation, readout.instance, readout.id, counted))
             })
             .collect()
     }

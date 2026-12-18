@@ -17,10 +17,12 @@
 //! Readouts in the session (decision 19; `docs/engine.md`, Readouts): the readouts a client
 //! asks for by tool, resolved to their operations, each read at the input of its
 //! operation's first instance planned, for a tool over several instances its input
-//! (decision 140); their counts read back after the render that counted them, decoded by
-//! their operation and sent as [`Event::Readout`]; a count
-//! owed with no render made by a render from the newest cache point before the operation;
-//! and their failure, which turns them off for the session, never the frame.
+//! (decision 140), or for a tool that reads where its operation would run while none of it
+//! runs, there, the plan holding the readout after the operation planned next ([`host`],
+//! decision 150); their counts read back after the render that counted them, decoded by
+//! their operation and sent as [`Event::Readout`]; a count owed with no render made by a
+//! render from the newest cache point before the operation; and their failure, which turns
+//! them off for the session, never the frame.
 //!
 //! Beside the clients' readouts, the session's own ask for a reading Adjust photo mode
 //! (decision 139): its readout at its places, the pointer's and the fixed one, given in the
@@ -29,12 +31,14 @@
 //! runs none of the operation's own passes, its readings going into the `PhotoMode` fact
 //! ([`ModeRead`]), never [`Event::Readout`].
 
-use apertrust_plugin::{ImageContext, PlaceStats, ReadoutPlace, ReadoutValue};
+use apertrust_plugin::{
+    ImageContext, Operation, ParamValues, PlaceStats, ReadoutPlace, ReadoutValue,
+};
 use apertrust_tools::{OperationReadout, ProcessingTool};
 
-use super::{Engine, Event, ReadoutId, ReadoutReading, SessionError, photo_mode};
+use super::{Engine, Event, ReadoutId, ReadoutReading, SessionError, photo_mode, pickers};
 use crate::compute::ComputeError;
-use crate::edit;
+use crate::edit::{self, Edit};
 use crate::gpu::GpuContext;
 use crate::picker::{self, Geometries, Place};
 use crate::pipeline::{Asked, Instance, Pipeline, Plan};
@@ -64,7 +68,8 @@ struct Readout {
     operation: &'static str,
     readout: &'static str,
     /// The instance the plan last resolved counts it at ([`counted_at`]): `None` while no
-    /// instance of its operation is planned.
+    /// instance of its operation is planned, nor its readout where one would run
+    /// ([`host`]).
     at: Option<u32>,
     /// Whether the client asks for it now.
     asked: bool,
@@ -118,14 +123,66 @@ pub(super) struct ModeRead {
 }
 
 /// The instance of `operation` a plan counts its readouts at, `planned` the plan's
-/// operations' ids and instances in the order they run (decision 140): the first planned,
-/// whose input is the input of a tool over several instances, as nothing runs between the
-/// tool's slot and it; `None` where none is.
+/// operations' ids and instances in the order they run ([`planned`]) (decision 140): the
+/// first planned, whose input is the input of a tool over several instances, as nothing
+/// runs between the tool's slot and it; `None` where none is.
 pub(super) fn counted_at<'a>(
     mut planned: impl Iterator<Item = (&'a str, u32)>,
     operation: &str,
 ) -> Option<u32> {
     planned.find_map(|(id, instance)| (id == operation).then_some(instance))
+}
+
+/// The ids and instances of `plan`'s operations in the order they run, each after the
+/// instances whose readouts it counts where they would run, which read its input
+/// ([`host`]).
+fn planned(plan: &Plan) -> impl Iterator<Item = (&'static str, u32)> + '_ {
+    (plan.operations.iter()).flat_map(|op| {
+        let hosted = (op.readouts.iter())
+            .map(|readout| (readout.operation, readout.instance))
+            .filter(move |&of| of != (op.id, op.instance));
+        hosted.chain([(op.id, op.instance)])
+    })
+}
+
+/// Plans in `plan`, the fitted viewport's, the readouts of each tool `edit` has on that
+/// reads where its operation would run ([`pickers::reads_unplanned`]) while it runs none of
+/// it, Levels at its defaults (decision 150): each readout's operation, as its first
+/// instance would be at its defaults, counted after the first operation planned after its
+/// place, whose input it reads, as its pickers read there ([`pickers::place`]). One that
+/// cannot be planned is left out, logged: its tool then draws none.
+pub(super) fn host(
+    plan: &mut Plan,
+    edit: &Edit,
+    tools: &[&dyn ProcessingTool],
+    operations: &[&dyn Operation],
+) {
+    let order = pickers::order_of(operations, true);
+    let reading =
+        (tools.iter()).filter(|&&tool| pickers::reads_unplanned(tool) && edit.is_on(tool));
+    for &tool in reading {
+        for declared in tool.definition().readouts {
+            let id = declared.operation;
+            if counted_at(planned(plan), id).is_some() {
+                continue;
+            }
+            let Some(&operation) = (operations.iter()).find(|op| op.manifest().id == id) else {
+                continue;
+            };
+            let ran = (plan.operations.iter()).map(|op| (op.id, op.instance));
+            let Some(at) = pickers::place(ran, id, 0, order.as_deref()) else {
+                continue;
+            };
+            let instance = Instance {
+                operation,
+                params: ParamValues::new(),
+                number: 0,
+            };
+            if let Err(error) = plan.host_readouts(at, &instance) {
+                tracing::error!(target: "pipe", "{id}: its readouts left out: {error}");
+            }
+        }
+    }
 }
 
 impl Readout {
@@ -154,8 +211,7 @@ impl Readout {
     /// Where `plan` counts it ([`counted_at`]); a count of another place, on its way or
     /// arrived, is not of it, so it is counted again there.
     fn resolve(&mut self, plan: &Plan) {
-        let planned = (plan.operations.iter()).map(|op| (op.id, op.instance));
-        let at = counted_at(planned, self.operation);
+        let at = counted_at(planned(plan), self.operation);
         if at != self.at {
             (self.key, self.counts, self.readback) = (None, None, None);
             self.at = at;

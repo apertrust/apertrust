@@ -417,6 +417,25 @@ fn each_tab_is_the_graph_over_its_three_levels() {
     }
 }
 
+/// The histogram is `rgblevels`' readout of its input, the operation's, one reading
+/// whatever the tab (decision 140); each tab draws its own channel of it, luminance on
+/// Luma, the one its pickers read.
+#[test]
+fn each_tab_draws_its_channel_of_one_histogram() {
+    let [readout] = DEFINITION.readouts else {
+        panic!("{:?}", DEFINITION.readouts);
+    };
+    assert_eq!(
+        (readout.id, readout.operation),
+        (rgblevels::INPUT_HISTOGRAM, "rgblevels")
+    );
+    assert_eq!(Levels.drawn_readout(&DEFINITION.defaults()), Some(readout));
+    for (tab, channel) in [(LUMA, 3), (RED, 0), (GREEN, 1), (BLUE, 2)] {
+        assert_eq!(histogram(tab), channel, "{tab}");
+        assert_eq!(histogram(tab), reads(tab_of(Some(tab))), "{tab}");
+    }
+}
+
 /// darktable's rgb levels instance at `autoscale` and `preserve`, with `levels`, each
 /// channel's black, grey and white.
 fn stored(autoscale: u32, preserve: u32, levels: [[f32; 3]; 3]) -> ParamValues {

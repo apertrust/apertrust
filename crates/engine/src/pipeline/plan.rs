@@ -262,7 +262,9 @@ pub struct PlannedOperation {
     pub window: Option<[u32; 4]>,
     /// In the fitted viewport pipe, outside its tiles, its readouts' passes (decision 19),
     /// which a render dispatches after its last pass while a client asks for them and their
-    /// key has changed; none in every other pipe.
+    /// key has changed, and after them those of an instance the plan does not run whose
+    /// input is this one's (`Plan::host_readouts`, decision 150); none in every other
+    /// pipe.
     pub readouts: Vec<PlannedReadout>,
 }
 
@@ -272,6 +274,13 @@ pub struct PlannedOperation {
 pub struct PlannedReadout {
     /// One of its operation's `Manifest::readouts`.
     pub id: &'static str,
+    /// Its operation and its instance's number: the planned operation's own, or for one
+    /// counted where its operation does not run, that operation's and instance's
+    /// (`Plan::host_readouts`, decision 150).
+    pub operation: &'static str,
+    pub instance: u32,
+    /// The kernel its pass is an entry point of: its operation's.
+    pub kernel: &'static Kernel,
     pub pass: Pass,
     /// Its counts buffer's size, in 32-bit words.
     pub words: u32,
@@ -695,6 +704,8 @@ impl Plan {
                 && a.readouts.len() == b.readouts.len()
                 && a.readouts.iter().zip(&b.readouts).all(|(p, q)| {
                     (
+                        p.operation,
+                        p.instance,
                         p.id,
                         p.words,
                         p.places,
@@ -702,6 +713,8 @@ impl Plan {
                         &p.pass.bindings,
                         p.pass.params.len(),
                     ) == (
+                        q.operation,
+                        q.instance,
                         q.id,
                         q.words,
                         q.places,

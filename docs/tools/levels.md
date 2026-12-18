@@ -6,7 +6,7 @@ It is darktable's rgb levels in the first pass (decision 2), a darktable tool wi
 
 It drives up to two instances of one operation, `rgblevels` ([../ports/rgblevels.md](../ports/rgblevels.md)), at darktable's place, working 43, after Curves' and before the tone mapper (decision 22): 0 Luma's, then 1 for Red, Green and Blue together (decisions 140 and 150). Users see one tool, never its instances.
 
-**Status:** built: the four tabs over two instances, their levels with grey held between black and white, the dot on a tab off its defaults, Preserve colours kept with no row, the mapping table, each tab's graph with its three handles, the Black, Grey and White pickers and Fit to photo. Planned, as the board draws them: the graph's histogram, and the import of darktable's edits (decision 51), with `rgblevels`' decoder of darktable's values.
+**Status:** built: the four tabs over two instances, their levels with grey held between black and white, the dot on a tab off its defaults, Preserve colours kept with no row, the mapping table, each tab's graph with its three handles and its histogram, the Black, Grey and White pickers and Fit to photo. Planned: the import of darktable's edits (decision 51), with `rgblevels`' decoder of darktable's values.
 
 - Its tab is the Complete workspace's Adjust, after Curves and before Colour balance (decision 38).
 - A tolerance marked proposed is open.
@@ -40,7 +40,9 @@ It drives up to two instances of one operation, `rgblevels` ([../ports/rgblevels
 
 `Widget::Levels`, a custom row of the tab's three levels, black, grey and white, in that order (`LevelsGraph` in `apertrust-ui`): darktable's rgb levels widget as the board draws it, a plot 96 points tall.
 
-- **Drawing:** a sunken plot with a grid at quarters, black, grey and white as vertical lines, each with a handle under the plot in its tone, a triangle as darktable's. The handle chosen or dragged is drawn larger and edged in the accent, its value in percent at the plot's top right. The row is the page's full width, the end handles overflowing the plot a few points.
+- **Drawing:** a sunken plot with a grid at quarters, the histogram behind it, black, grey and white as vertical lines, each with a handle under the plot in its tone, a triangle as darktable's. The handle chosen or dragged is drawn larger and edged in the accent, its value in percent at the plot's top right. The row is the page's full width, the end handles overflowing the plot a few points.
+- **The histogram behind the graph,** as darktable draws it (`rgblevels.c:457-495`): `rgblevels`' `input_histogram` readout, one reading at the tool's input, as darktable counts its module's input (decisions 19 and 140): the input of the first instance planned, histograms of 256 bins of red, green, blue and luminance, the working space's, as Luma's instance preserves it, each value in darktable's bin `(int)(255 v)` clamped to 0 to 255, bin k drawn from k / 256 to (k + 1) / 256, as Curves draws its own, so the last, what reaches 1, ends at the right edge. The app asks for it once, the same on every tab, while the section is open ([engine.md](../engine.md#readouts)). Each tab draws the channel its levels act on: luminance in grey on Luma, red, green or blue in its colour on its own tab (`levels::histogram`). Every tab is drawn on one scale, the Scopes' histogram's peak of the four channels, the tallest bin but the ends, or the taller end where a channel has pixels only there, linear or logarithmic as the Scopes' histogram is, as darktable's graph follows its histogram's, so a channel keeps its height whatever the tab. None while Levels is off.
+- **Where no instance runs.** At its defaults Levels plans no instance (decision 150), so the viewport's plan counts the readout where `rgblevels` would run, after the first operation it runs past `rgblevels`' place, from that operation's input, the place its pickers read (`place` in `session/pickers.rs`), with `rgblevels`' own kernel and under its instance 0's name and key, so moving a Luma level, which plans instance 0 at that place, counts nothing again; moving a Red, Green or Blue level plans instance 1 there, which counts once more.
 - **Dragging** a handle moves it to the pointer with the offset where it was grabbed; a press near no handle chooses and moves the nearest. Black and white carry grey with them in proportion; grey stays between them. One drag is one history step, the controls written as it goes and the step closed on release.
 - **Keys:** the handle chosen is the one with focus; the arrows move it a step of the control, 0.02, Shift ten times, Ctrl a tenth (Option on the Mac), as a slider's. A key moves grey with black or white as a drag does.
 - **A double-click** resets the tab's three levels to darktable's defaults, one step, as darktable's does.
@@ -57,6 +59,7 @@ Under the graph, two lines of `Row::Line` (decision 107), as the board draws the
 
 **Differences from darktable:**
 
+- **The histogram:** darktable's linked setup draws red, green and blue overlaid, scaled to the tallest bin of the three, and its independent setup the channel, scaled to its own tallest bin; Luma draws luminance, what its levels act on, and every tab one scale, the Scopes' peak over the four channels.
 - darktable reads the first channel for every tab; the tabs here read their own channel, luminance on Luma, which is what their graph and levels act on.
 - Luma reads luminance whatever Preserve colours holds, since Preserve colours has no row.
 - darktable's auto levels skips samples below 0, so its black is the smallest non-negative sample, and a region of only negative samples gives black 1 and white 0. The picker's reduction gives the minimum and maximum of every sample, so a region with any negative sample fits black at 0 (the minimum clamped), and one with only negative samples, white at 0 too, writes nothing.
@@ -105,7 +108,7 @@ A darktable edit's `rgblevels` instances import into Levels' tabs (decision 51),
 
 ## Invariants
 
-Every row reads the frame, colorout's output before it is rounded to 8 bits; synthetic images enter after demosaic, already in the working space. L0 to L2 are every switched tool's rows; L3, L4 and L6 Levels' own. Rows measured so far are in [Results](#results).
+Every row reads the frame, colorout's output before it is rounded to 8 bits; synthetic images enter after demosaic, already in the working space. L0 to L2 are every switched tool's rows; L3, L4, L6 and L7 Levels' own. Rows measured so far are in [Results](#results).
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -116,10 +119,11 @@ Every row reads the frame, colorout's output before it is rounded to 8 bits; syn
 | L4 | Grey between black and white | Each level written to 0, 0.05, 0.2, 0.45, 0.5, 0.55, 0.8, 0.95 and 1 over a grid of starting levels, on each tab, through the session; the graph's moves, a handle then grey, from the same starts | The stored levels | Each within 0 to 1; white at least black plus 0.1; grey at least 0.05 from each; the written level where it was put, or at its bound; after a graph move, the levels `levels::moved` makes, darktable's rule | Exact | CPU |
 | L5 | Every tab at once | Luma's levels and Red, Green and Blue's together | Frame | As darktable's two rgb levels instances set up the same way, linked then independent | `Tolerance::DARKTABLE` | mire1.cr2 (`levels-tabs`) |
 | L6 | A pick | Black, Grey and White on each tab, over starting levels and readings below, at, inside and past the others; both Fits over ranges; a reading repeated; a picker the tool does not declare | The levels a pick writes, through the tool's `pick` and the session | darktable's rule restated: each level within 0 to 1, in order, a level where the rule puts it, a repeated reading or a fit of no range writing nothing; a Fit's black and white the range clamped and grey halfway; what a pick stores `rgblevels::prepare` takes; a pick on a tab that plans no instance read where `rgblevels` would run | Exact | CPU |
+| L7 | The histogram | Greys at each bin's centre, colours, values at and past 0 and 1, on the linked and the independent setup; the tool on at its defaults, then a level moved, then off | The readout's counts and key, through the pipeline and the session | Each value in darktable's bin of each channel, luminance with the working space's row; one reading at the tool's input whatever the tab; with no instance planned, counted where `rgblevels` would run, with the counts and key of its own; none while the tool is off | Exact | Synthetic; the small raw through the viewport |
 
 ## Results
 
-L0 to L4 and L6 run on CI's software GPUs and on the Apple M4 (Metal); L5 on the Apple M4 against darktable's macOS build of the reference release. The corpus rows are not run yet.
+L0 to L4, L6 and L7 run on CI's software GPUs and on the Apple M4 (Metal); L5 on the Apple M4 against darktable's macOS build of the reference release. The corpus rows are not run yet.
 
 | Row | Result |
 | --- | --- |
@@ -130,8 +134,9 @@ L0 to L4 and L6 run on CI's software GPUs and on the Apple M4 (Metal); L5 on the
 | L4 | Holds over 2,700 moves, and the graph's moves land where darktable's drag keeps them |
 | L5 | Holds: `levels-tabs`, a mean ΔE2000 of 0.0047, p95 0.021 and a max of 0.080, no pixel over 2.3. Each tab alone, darktable's rgb levels set up as it: Luma, `rgblevels` (test 0054), 0.0010 and 0.029; Red, Green and Blue, `rgblevels-independent` (test 0055), 0.0016 and 0.018 ([the port's results](../ports/rgblevels.md#results)). Each case's instances come back from Levels' `unbind` then `bind` (`each_rgblevels_case_is_what_levels_binds`), every way of preserving colours among them, so the cases' ΔE is Levels' |
 | L6 | Holds: each picker on each tab over every reading of the table, both Fits, and the session's reads of Luma, Red and Blue with no instance planned |
+| L7 | Holds, exactly: every bin of the four channels on both setups, the hosted readout's counts and key equal to `rgblevels`' own (`crates/engine/src/pipeline/readouts/tests/rgblevels_histograms.rs`); the session's reading on at the defaults, kept when Luma's instance starts to run, none when off (`levels_histogram_is_read_where_rgblevels_would_run`); each tab's channel on one scale (`crates/app/src/tests/levels_histogram.rs`) |
 
 ## Phases
 
-- **Built:** Levels, its four tabs over two instances (decision 150), the follow writes, the dot, Preserve colours kept with no row, its mapping table, each tab's graph with its three handles, the Black, Grey and White pickers and Fit to photo; rows L0 to L6 ([Results](#results)).
-- **Planned:** the graph's histogram, then `rgblevels`' decoder of darktable's values and the import of darktable's edits (decision 51).
+- **Built:** Levels, its four tabs over two instances (decision 150), the follow writes, the dot, Preserve colours kept with no row, its mapping table, each tab's graph with its three handles and its histogram, the Black, Grey and White pickers and Fit to photo; rows L0 to L7 ([Results](#results)).
+- **Planned:** `rgblevels`' decoder of darktable's values and the import of darktable's edits (decision 51).

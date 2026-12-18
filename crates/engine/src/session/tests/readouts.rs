@@ -17,9 +17,10 @@
 //! The readouts through the session (decision 19): counted only while asked and their key
 //! changes, read back never waited for, `None` while their operation is not planned.
 
-use apertrust_plugin::ReadoutValue;
+use apertrust_plugin::{Histogram, ReadoutValue};
 use apertrust_tools::processing::curves::{self, Curves};
 use apertrust_tools::processing::dynamic_range::DynamicRange;
+use apertrust_tools::processing::levels::{self, Levels};
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
 
 use super::*;
@@ -562,5 +563,77 @@ fn curves_histogram_is_read_at_the_tool_s_input() {
         panic!("{events:?}");
     };
     assert_eq!(again.value, reading.value);
+    remove(&path);
+}
+
+/// Levels' histogram in `reading`, with every pixel of `pixels` in a bin of each of its
+/// four histograms.
+fn levels_histogram(reading: &ReadoutReading, pixels: u64) -> &Histogram {
+    let Some(ReadoutValue::Histogram(histogram)) = &reading.value else {
+        panic!("{reading:?}");
+    };
+    assert_eq!(histogram.pixels, pixels);
+    assert_eq!(histogram.channels.len(), 4);
+    for bins in &histogram.channels {
+        let counted: u64 = bins.iter().map(|&count| u64::from(count)).sum();
+        assert_eq!(counted, pixels);
+    }
+    histogram
+}
+
+/// Levels' histogram, one reading at the tool's input, read where `rgblevels` would run
+/// while it plans no instance (decision 150): none while the tool is off; on at its
+/// defaults, which plans no `rgblevels`, counted where it would run; with Luma's levels
+/// moved, which plans its instance, at that instance's input, the same image and key, so
+/// not counted again; off again, none.
+#[test]
+fn levels_histogram_is_read_where_rgblevels_would_run() {
+    static TOOLS: [&dyn ProcessingTool; 1] = [&Levels];
+    let path = scratch("readouts-levels");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    let asked = ReadoutId {
+        tool: "levels".to_owned(),
+        readout: levels::HISTOGRAM.to_owned(),
+    };
+    let rgblevels = |driven: &Driven| {
+        let open = driven.engine.open.as_ref().expect("a photo open");
+        let plan = open.viewport.pipeline.as_ref().expect("a pipeline").plan();
+        (plan.operations.iter()).any(|op| op.id == "rgblevels")
+    };
+    let enable = |on| Command::Enable {
+        tool: "levels".to_owned(),
+        on,
+    };
+    let events = driven.run([Command::Readouts(vec![asked])]);
+    let [off] = &read(&events)[..] else {
+        panic!("{events:?}");
+    };
+    assert!(off.value.is_none(), "{off:?}");
+    // On at its defaults: no instance, read where it would run.
+    let events = driven.run([enable(true)]);
+    let pixels = frame_size(&events);
+    assert!(!rgblevels(&driven));
+    let readings = driven.readout_readings();
+    let [reading] = &readings[..] else {
+        panic!("{readings:?}");
+    };
+    levels_histogram(reading, pixels);
+    // Luma's instance runs: its input is the same image, at the key it was counted at.
+    let events = driven.run([Command::SetControl {
+        tool: "levels".to_owned(),
+        control: levels::LUMA_WHITE.to_owned(),
+        value: ControlValue::Number(0.6),
+        done: true,
+    }]);
+    assert!(rgblevels(&driven));
+    assert!(framed(&events) && read(&events).is_empty(), "{events:?}");
+    assert!(driven.readout_readings().is_empty());
+    // Off: none.
+    let events = driven.run([enable(false)]);
+    let [off] = &read(&events)[..] else {
+        panic!("{events:?}");
+    };
+    assert!(off.value.is_none(), "{off:?}");
     remove(&path);
 }
