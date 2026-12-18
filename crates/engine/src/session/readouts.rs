@@ -145,21 +145,29 @@ fn planned(plan: &Plan) -> impl Iterator<Item = (&'static str, u32)> + '_ {
     })
 }
 
-/// Plans in `plan`, the fitted viewport's, the readouts of each tool `edit` has on that
-/// reads where its operation would run ([`pickers::reads_unplanned`]) while it runs none of
-/// it, Levels at its defaults (decision 150): each readout's operation, as its first
-/// instance would be at its defaults, counted after the first operation planned after its
-/// place, whose input it reads, as its pickers read there ([`pickers::place`]). One that
-/// cannot be planned is left out, logged: its tool then draws none.
+/// The tools `edit` has on that read where their operation would run
+/// ([`pickers::reads_unplanned`]), whose readouts [`host`] plans.
+pub(super) fn reading<'t>(
+    edit: &Edit,
+    tools: &[&'t dyn ProcessingTool],
+) -> Vec<&'t dyn ProcessingTool> {
+    (tools.iter().copied())
+        .filter(|&tool| pickers::reads_unplanned(tool) && edit.is_on(tool))
+        .collect()
+}
+
+/// Plans in `plan`, the fitted viewport's, the readouts of each tool of `reading`
+/// ([`reading`]) while it runs none of its operation, Levels at its defaults
+/// (decision 150): each readout's operation, as its first instance would be at its
+/// defaults, counted after the first operation planned after its place, whose input it
+/// reads, as its pickers read there ([`pickers::place`]). One already planned is left as
+/// it is, and one that cannot be planned is left out, logged: its tool then draws none.
 pub(super) fn host(
     plan: &mut Plan,
-    edit: &Edit,
-    tools: &[&dyn ProcessingTool],
+    reading: &[&dyn ProcessingTool],
     operations: &[&dyn Operation],
 ) {
     let order = pickers::order_of(operations, true);
-    let reading =
-        (tools.iter()).filter(|&&tool| pickers::reads_unplanned(tool) && edit.is_on(tool));
     for &tool in reading {
         for declared in tool.definition().readouts {
             let id = declared.operation;

@@ -552,7 +552,11 @@ impl Engine {
         // The edit as shown, the tools `Hide` hides as if reset, planned with the Adjust
         // photo mode on's view (decision 124) and the View on (decision 107).
         let live = photo_mode::live(&open.image, open.photo_mode.as_ref(), open.view.as_ref());
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+        let shown_edit = open.shown();
+        let bound = edit::instances(&shown_edit, self.operations, &self.tools, &live);
+        // The tools whose readouts the plan hosts where their operation would run, which
+        // no instance planned counts (decision 150).
+        let reading = readouts::reading(&shown_edit, &self.tools);
         let failing: BTreeSet<&'static str> = bound.failed.iter().map(|(id, _)| *id).collect();
         for (tool, source) in bound.failed {
             if !open.viewport.failing.contains(tool) {
@@ -594,9 +598,13 @@ impl Engine {
                     let pipe = Pipe::Viewport { width, height };
                     pipeline::plan(&bound.instances, &live, sensor, pipe, &limits)
                 };
+                // Of the plan as it renders, its readouts hosted, as the previous
+                // pipeline's are.
                 let cost = |held: &Plan| {
                     let from = super::drag_scale::from(held, tool?)?;
-                    previous?.drag_cost(held, from)
+                    let mut hosted = held.clone();
+                    readouts::host(&mut hosted, &reading, self.operations);
+                    previous?.drag_cost(&hosted, from)
                 };
                 // With `engine.lower_slow_drags` off, no drag is lowered.
                 let lowers = self.lower_slow_drags;
@@ -786,9 +794,8 @@ impl Engine {
                 )
             })
             .flatten();
-        // The readouts a tool on reads where its operation would run, which no instance
-        // planned counts (decision 150).
-        readouts::host(&mut plan, &open.shown(), &self.tools, self.operations);
+        // The readouts of `reading`, hosted where their operation would run.
+        readouts::host(&mut plan, &reading, self.operations);
         let pipeline = match (open.viewport.pipeline.take(), open.viewport.trimmed.take()) {
             (Some(pipeline), _) => pollster::block_on(pipeline.update(&self.gpu, plan))?,
             (None, trimmed) => {
