@@ -30,7 +30,7 @@ use super::*;
 pub(super) const PHOTOS: usize = 0;
 pub(super) const ADJUST: usize = 1;
 
-/// The Complete workspace's Geometry tab, which lists Crop, Rotate and perspective and
+/// The Complete workspace's Geometry tab, which lists Rotate and perspective, Crop and
 /// Orientation.
 pub(super) const GEOMETRY: usize = 3;
 pub(super) const HISTORY: usize = 6;

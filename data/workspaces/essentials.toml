@@ -1,7 +1,9 @@
-# The Essentials workspace, built in (decision 96): Photos, Adjust with the tools most
-# edits need, then History, Collections pinned over Photos and Scopes over Adjust. Every
-# other tool is in no tab, so hidden: a workspace decides only what is shown, and a hidden
-# tool is still processed.
+# The Essentials workspace, built in (decision 96): the tools a proper edit needs in the
+# layout of a commercial raw editor: Complete's tabs but Raw, the tools it shows in the one
+# order the built-in workspaces share, Collections pinned over Photos and Scopes over the
+# four editing tabs.
+# Every other tool is in no tab, so hidden: a workspace decides only what is shown, and a
+# hidden tool is still processed.
 # The app embeds this file and reads it as it reads a person's own
 # (crates/app/src/workspaces.rs). A person's changed copy is
 # <user data>/workspaces/essentials.toml, in the same format.
@@ -55,6 +57,18 @@ id = "adjust"
 icon = "sliders"
 
 [[tabs]]
+id = "detail"
+icon = "detail"
+
+[[tabs]]
+id = "geometry"
+icon = "compass"
+
+[[tabs]]
+id = "effects"
+icon = "sparkles"
+
+[[tabs]]
 id = "history"
 icon = "history"
 
@@ -63,16 +77,26 @@ icon = "history"
 [pinned]
 photos = ["collections"]
 adjust = ["scopes"]
+detail = ["scopes"]
+geometry = ["scopes"]
+effects = ["scopes"]
 
+# Each tab's tools top to bottom, in the shared order. Dynamic range holds the edit's tone
+# mapper. Detail is drawn disabled until its first tool.
 [order]
-photos = ["collections", "export"]
+photos = ["collections", "metadata", "styles", "export"]
 adjust = [
     "white_balance",
     "exposure",
     "dynamic_range",
     "tones",
+    "haze_removal",
+    "levels",
+    "curves",
     "colour_balance",
-    "orientation",
-    "crop",
+    "colour_equalizer",
 ]
+detail = []
+geometry = ["rotate_and_perspective", "crop", "orientation"]
+effects = ["vignetting", "grain"]
 history = ["history"]

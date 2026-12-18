@@ -92,8 +92,7 @@ fn view_collections_chooses_the_first_tab_holding_collections_and_pressed_again_
 
 /// `Shell::reveal` on the Metadata tool, which `App::tools_panel` runs for the Info
 /// tool's Show in Metadata, opens it in its tab from another, as Add Tool ▸ shows a tool:
-/// the Photos tab in the Complete workspace, the Hidden tab in Essentials, which places it
-/// in none.
+/// the Photos tab in the Complete workspace and in Essentials alike.
 #[test]
 fn show_in_metadata_opens_the_metadata_tool_in_its_tab() {
     let metadata = &metadata::definition().tool;
@@ -106,10 +105,7 @@ fn show_in_metadata_opens_the_metadata_tool_in_its_tab() {
     let folder = crate::testing::settings::Folder::new("show-in-metadata");
     let mut shell = essentials(&folder, false);
     shell.reveal(metadata::ID, &egui::Context::default());
-    assert_eq!(
-        shell.shown_tab().map(|tab| tab.id.as_str()),
-        Some(workspaces::HIDDEN)
-    );
+    assert_eq!(shell.shown_tab().map(|tab| tab.id.as_str()), Some("photos"));
     assert!(shell.section_open(metadata));
 }
 

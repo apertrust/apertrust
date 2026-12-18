@@ -8,7 +8,7 @@ It drives up to two instances of one operation, `rgblevels` ([../ports/rgblevels
 
 **Status:** built: the four tabs over two instances, their levels with grey held between black and white, the dot on a tab off its defaults, Preserve colours kept with no row, the mapping table, each tab's graph with its three handles and its histogram, the Black, Grey and White pickers and Fit to photo. Planned: the import of darktable's edits (decision 51), with `rgblevels`' decoder of darktable's values.
 
-- Its tab is the Complete workspace's Adjust, after Curves and before Colour balance (decision 38).
+- Its tab is Adjust in both built-in workspaces, after Haze removal and before Curves (decisions 38 and 96).
 - A tolerance marked proposed is open.
 - Measures and test images are in [README.md](README.md).
 

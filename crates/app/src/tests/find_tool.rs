@@ -118,12 +118,12 @@ fn find_tool_finds_hidden_tools_and_says_when_nothing_matches() {
     let mut harness = find_bench(900.0);
     let (workspace, _) = workspaces::Workspaces::builtin().open(workspaces::ESSENTIALS);
     harness.state_mut().shell.open_workspace(workspace);
-    assert!(harness.state().shell.workspace.shown.hides("vignetting"));
+    assert!(harness.state().shell.workspace.shown.hides("soften"));
     harness.state_mut().shell.toggle_find();
     harness.run();
-    find_field(&harness).type_text("vignetting");
+    find_field(&harness).type_text("soften");
     harness.run();
-    let found = harness.get_by_role_and_label(Role::Button, "Vignetting");
+    let found = harness.get_by_role_and_label(Role::Button, "Soften");
     let said = found.accesskit_node().description().unwrap_or_default();
     assert!(said.starts_with("hidden"), "{said}");
     // A tool a tab holds, by darktable's alias: Colour calibration's "white balance",
@@ -733,8 +733,8 @@ fn a_reveal_closes_the_search_only_where_it_reveals_a_tool() {
     assert!(shell.workspace.find.is_some());
     assert_eq!(shell.workspace.reveal, None);
     // Hidden in Essentials, revealed in the Hidden tab.
-    assert!(shell.workspace.shown.hides("vignetting"));
-    shell.reveal("vignetting", &egui::Context::default());
+    assert!(shell.workspace.shown.hides("soften"));
+    shell.reveal("soften", &egui::Context::default());
     assert!(shell.workspace.find.is_none());
     assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     // In a tab.
