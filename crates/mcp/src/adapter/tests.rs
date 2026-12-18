@@ -207,7 +207,7 @@ fn view_refuses_an_edit_and_renders_a_png() {
 
 /// An edit whose `seen` is older than the photo's last change is refused, as are an
 /// unknown tool or control, naming the nearest ids, and a value out of range, giving the
-/// range; none of them changes the photo. A call past the burst is refused.
+/// range; none of them changes the photo.
 #[test]
 fn a_stale_unknown_or_out_of_range_edit_is_refused() {
     let Some(mut adapter) = adapter(Level::Edit) else {
@@ -236,13 +236,6 @@ fn a_stale_unknown_or_out_of_range_edit_is_refused() {
     assert!(out.contains("outside"), "{out}");
     let steps = history(&mut adapter);
     assert_eq!(steps[0]["note"], "Brighter", "nothing changed");
-
-    // Calls naming no MCP tool count too.
-    let mut refused = None;
-    for _ in 0..=crate::rate::BURST as usize {
-        refused = adapter.call("no_such_tool", None);
-    }
-    assert!(refused.is_some_and(|words| words.is_err_and(|w| w.starts_with("Too many calls"))));
 }
 
 /// A render after an edit that leaves the image as it was, which the session renders no

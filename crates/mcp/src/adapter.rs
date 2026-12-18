@@ -24,7 +24,6 @@
 //! `NotOwnChange`, so it never takes back the person's change (section 6).
 
 use std::collections::HashSet;
-use std::time::Instant;
 
 use apertrust_engine::session::{Command, History, Note, StepId, StepSource, ToolState};
 use apertrust_tools::{Control, ProcessingDefinition, ProcessingTool};
@@ -35,7 +34,6 @@ use serde_json::{Map, Value, json};
 use crate::access::{self, Level};
 use crate::headless::{Headless, SETTLE};
 use crate::mcp_tools::{self, McpTool};
-use crate::rate::{self, Limit};
 use crate::{catalogue, values};
 
 /// The steps of the history `get_state` gives, newest first.
@@ -54,10 +52,9 @@ pub enum Reply {
     Image { png: Vec<u8>, json: Value },
 }
 
-/// The adapter: the access granted, the rate limit and the session.
+/// The adapter: the access granted and the session.
 pub struct Adapter {
     level: Level,
-    limit: Limit,
     headless: Headless,
     tools: &'static [&'static dyn ProcessingTool],
     /// The steps this run's edits made, on any photo, which its undo may take back where
@@ -70,7 +67,6 @@ impl Adapter {
     pub fn new(headless: Headless, level: Level) -> Adapter {
         Adapter {
             level,
-            limit: Limit::new(Instant::now()),
             headless,
             tools: apertrust_tools::TOOLS,
             own: HashSet::new(),
@@ -94,15 +90,6 @@ impl Adapter {
         name: &str,
         arguments: Option<JsonObject>,
     ) -> Option<Result<Reply, String>> {
-        // Every call counts, one naming no MCP tool too.
-        if !self.limit.take(Instant::now()) {
-            return Some(Err(format!(
-                "Too many calls: apertrust-mcp takes at most {} a second, {} in a burst. Slow \
-                 down and try again in a moment.",
-                rate::PER_SECOND,
-                rate::BURST
-            )));
-        }
         let tool = McpTool::named(name)?;
         Some(self.call_tool(tool, arguments.unwrap_or_default()))
     }
