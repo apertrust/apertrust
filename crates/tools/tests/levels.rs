@@ -15,17 +15,19 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Levels' invariants (`docs/tools/levels.md`, Invariants), one test per row, each named
-//! after its row: L0 to L2, a switched tool's (decision 32), L3, which instances run, and
-//! L4, grey between black and white; L5 is the golden case `levels-tabs`. The synthetic
-//! ramp and sweep run on CI's software GPUs, L3 and L4 on the CPU:
+//! after its row: L0 to L2, a switched tool's (decision 32), L3, which instances run, L4,
+//! grey between black and white, and L8, Works on (decision 151); L5 is the golden case
+//! `levels-tabs`. The synthetic ramp and sweep run on CI's software GPUs, L3 and L4 on the
+//! CPU:
 //!
 //! ```sh
 //! cargo test --release -p apertrust-tools --test levels -- --nocapture
 //! ```
 //!
 //! Synthetic images enter after demosaic, already in the working space: their rows plan
-//! the operations from exposure on and leave colorin out. Every row reads the frame,
-//! colorout's output before it is rounded to 8 bits.
+//! the operations from exposure on and leave colorin out, RGB levels before AgX as in
+//! darktable (decision 22), or after it on Final tones (decision 151). Every row reads the
+//! frame, colorout's output before it is rounded to 8 bits.
 
 #[expect(
     dead_code,
@@ -44,13 +46,13 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::levels::{
-    self, BLUE_BLACK, BLUE_GREY, BLUE_WHITE, DEFAULTS, GAP, GREEN_BLACK, GREEN_GREY, GREEN_WHITE,
-    LUMA_BLACK, LUMA_GREY, LUMA_WHITE, LUMINANCE, Levels, NORMS, PRESERVE, RED_BLACK, RED_GREY,
-    RED_WHITE,
+    self, BLUE_BLACK, BLUE_GREY, BLUE_WHITE, CAPTURED_LIGHT, DEFAULTS, FINAL_TONES, GAP,
+    GREEN_BLACK, GREEN_GREY, GREEN_WHITE, LUMA_BLACK, LUMA_GREY, LUMA_WHITE, LUMINANCE, Levels,
+    NORMS, PLACES, PRESERVE, RED_BLACK, RED_GREY, RED_WHITE, WORKS_ON,
 };
 use apertrust_tools::{ControlValue, ProcessingTool, TOOLS, check};
 
-use common::{Bench, Picture, exact, id, small_raw, sweep};
+use common::{Bench, Picture, exact, id, same_pixels, small_raw, sweep};
 use switched::{Frame, Rows};
 
 const RGB_LEVELS: &str = "rgblevels";
@@ -358,4 +360,130 @@ fn l4_the_graph_s_moves_land_where_the_drag_keeps_them() {
         }
     }
     println!("L4's graph moves land over {checked} moves");
+}
+
+// L8: Works on, Captured light or Final tones (decision 151).
+
+/// Each instance `edit` plans: its operation, its number and the slot it runs at.
+fn placed(edit: &Edit) -> Vec<(&'static str, u32, String)> {
+    let image = common::photo();
+    let instances = edit::instances(edit, OPERATIONS, TOOLS, &image)
+        .all()
+        .unwrap();
+    (instances.iter())
+        .map(|instance| (id(instance), instance.number, instance.slot().to_string()))
+        .collect()
+}
+
+/// Edits on with each set of instances: Luma's, Red, Green and Blue's, and both.
+fn on_edits() -> Vec<Set> {
+    let number = ControlValue::Number;
+    vec![
+        vec![(LUMA_GREY, number(0.4))],
+        vec![(RED_WHITE, number(0.85))],
+        vec![(LUMA_BLACK, number(0.1)), (BLUE_GREY, number(0.6))],
+    ]
+}
+
+/// `set` with Works on at `place` after it.
+fn at_place(set: &[(&'static str, ControlValue)], place: u32) -> Edit {
+    let mut set = set.to_vec();
+    set.push((WORKS_ON, ControlValue::Choice(place)));
+    edit_of(&set)
+}
+
+/// Captured light, chosen or left at its default, plans the very instances, slots and keys
+/// and renders the very frame of the edit as it was before Works on.
+#[test]
+fn l8_captured_light_renders_exactly_as_before() {
+    let (picture, image) = sweep(-0.67);
+    let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    for set in on_edits() {
+        let (before, captured) = (edit_of(&set), at_place(&set, CAPTURED_LIGHT));
+        assert_eq!(placed(&captured), placed(&before), "L8: {set:?}");
+        let frame = bench.edit(&before, Frame);
+        assert!(exact(&frame, &bench.edit(&captured, Frame)), "L8: {set:?}");
+    }
+}
+
+/// Final tones runs every instance planned at `rgblevels`' second slot, right after AgX,
+/// in their numbers' order, so moved levels render another frame; on at every level's
+/// default it plans none there either, and renders as no edit.
+#[test]
+fn l8_final_tones_runs_every_instance_right_after_the_tone_mapper() {
+    let (picture, image) = sweep(-0.67);
+    let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    let around = |edit: &Edit| -> Vec<(&'static str, u32, String)> {
+        let kept = [RGB_LEVELS, "agx", "colorout"];
+        (placed(edit).into_iter())
+            .filter(|(operation, _, _)| kept.contains(operation))
+            .collect()
+    };
+    let at = |operation, number, slot: &str| (operation, number, slot.to_owned());
+    for (set, numbers) in on_edits().into_iter().zip([&[0][..], &[1], &[0, 1]]) {
+        let moved = (numbers.iter()).map(|&number| at(RGB_LEVELS, number, "working space 46.3"));
+        let mut expected = vec![at("agx", 0, "working space 45.5")];
+        expected.extend(moved);
+        expected.push(at("colorout", 0, "display 70"));
+        let final_tones = at_place(&set, FINAL_TONES);
+        assert_eq!(around(&final_tones), expected, "L8: {set:?}");
+        let captured = bench.edit(&at_place(&set, CAPTURED_LIGHT), Frame);
+        let finished = bench.edit(&final_tones, Frame);
+        assert!(!same_pixels(&captured, &finished), "L8: {set:?}");
+    }
+    let none = bench.edit(&Edit::default(), Frame);
+    let alone = at_place(&[], FINAL_TONES);
+    assert!(alone.is_on(&Levels), "L8");
+    assert_eq!(placed(&alone), placed(&Edit::default()), "L8");
+    assert!(exact(&none, &bench.edit(&alone, Frame)), "L8");
+}
+
+/// Off, holding moved levels on either place, the tool plans and renders as no edit.
+#[test]
+fn l8_off_is_a_no_op_in_either_place() {
+    let (picture, image) = sweep(-0.67);
+    let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    let none = bench.edit(&Edit::default(), Frame);
+    for place in [CAPTURED_LIGHT, FINAL_TONES] {
+        for set in on_edits() {
+            let mut edit = at_place(&set, place);
+            edit.enable(&Levels, false).unwrap();
+            assert_eq!(placed(&edit), placed(&Edit::default()), "L8: {set:?}");
+            assert!(
+                exact(&none, &bench.edit(&edit, Frame)),
+                "L8: {}, {set:?}",
+                PLACES[place as usize]
+            );
+        }
+    }
+}
+
+/// The tool off, its place switched while it stays off, as a paste of its values does
+/// (`Edit::set_tool`): the plan and the frame do not change. Choosing a place in the row is
+/// a control's change, which turns the tool on as any does (decision 115).
+#[test]
+fn l8_a_place_switched_while_the_tool_stays_off_changes_nothing() {
+    let (picture, image) = sweep(-0.67);
+    let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    for set in on_edits() {
+        let mut edit = at_place(&set, CAPTURED_LIGHT);
+        edit.enable(&Levels, false).unwrap();
+        let off = bench.edit(&edit, Frame);
+        let mut values = edit.tool("levels").unwrap().clone();
+        values.set(WORKS_ON, ControlValue::Choice(FINAL_TONES));
+        let mut switched = edit.clone();
+        switched
+            .set_tool(&Levels, &values, &common::photo())
+            .unwrap();
+        assert!(!switched.is_on(&Levels), "L8: {set:?}");
+        assert_ne!(switched, edit, "L8: {set:?}");
+        assert_eq!(placed(&switched), placed(&edit), "L8: {set:?}");
+        assert!(exact(&off, &bench.edit(&switched, Frame)), "L8: {set:?}");
+    }
+    let mut chosen = Edit::default();
+    set(&mut chosen, WORKS_ON, ControlValue::Choice(FINAL_TONES));
+    assert!(
+        chosen.is_on(&Levels),
+        "L8: choosing a place turns the tool on"
+    );
 }

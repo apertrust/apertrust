@@ -1636,6 +1636,14 @@ tool-levels-control-preserve_colours-option-average_rgb = Average RGB
 tool-levels-control-preserve_colours-option-sum_rgb = Sum RGB
 tool-levels-control-preserve_colours-option-norm_rgb = Norm RGB
 tool-levels-control-preserve_colours-option-basic_power = Basic power
+tool-levels-collapsible-options = Options
+tool-levels-control-works_on-label = Works on
+tool-levels-control-works_on-full = Works on
+tool-levels-control-works_on-promise = What the tool works on: the light the camera captured, before Dynamic range, or the final tones you see, after it.
+tool-levels-control-works_on-option-captured_light = Captured light
+tool-levels-control-works_on-option-captured_light-promise = Before Dynamic range, on the light as captured; highlights above the graph’s top continue the curve. As darktable places rgb levels.
+tool-levels-control-works_on-option-final_tones = Final tones
+tool-levels-control-works_on-option-final_tones-promise = After Dynamic range, on the tones the screen shows; the histogram then resembles Scopes’.
 # The pickers under the graph (docs/tools/levels.md, The pickers): darktable's three point
 # pickers and its auto levels, each reading the shown tab's channel, luminance on Luma.
 tool-levels-group-fit_to_photo = Fit to photo

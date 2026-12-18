@@ -12,7 +12,7 @@ Their maths is the same in either place: a per-channel table on linear working R
 
 ## Decision
 
-**Curves and Levels each get a Works on choice: Captured light, the default, or Final tones.** Built for Curves; planned for Levels, for 0.1.
+**Curves and Levels each get a Works on choice: Captured light, the default, or Final tones.** Built, for 0.1.
 
 - **Captured light:** before Dynamic range, at darktable's place in its v5.0 order, working 42 for `rgbcurve` and 43 for `rgblevels`. An edit renders exactly as before this decision.
 - **Final tones:** right after Dynamic range, where darktable's legacy order put them after the tone mappers. The graph's 0 to 1 then means the tones the screen shows, and the histogram resembles Scopes'.

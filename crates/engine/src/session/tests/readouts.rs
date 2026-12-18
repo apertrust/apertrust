@@ -637,3 +637,56 @@ fn levels_histogram_is_read_where_rgblevels_would_run() {
     assert!(off.value.is_none(), "{off:?}");
     remove(&path);
 }
+
+/// Levels' histogram on Final tones (decision 151): on at its defaults, which plans no
+/// `rgblevels`, counted where it would run at its second slot, after the tone mapper, so
+/// other counts than at its first; with Luma's levels moved, which plans its instance
+/// there, at that instance's input, the same image and key, so not counted again.
+#[test]
+fn levels_histogram_is_read_where_works_on_places_rgblevels() {
+    static TOOLS: [&dyn ProcessingTool; 1] = [&Levels];
+    let path = scratch("readouts-levels-final-tones");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    let asked = ReadoutId {
+        tool: "levels".to_owned(),
+        readout: levels::HISTOGRAM.to_owned(),
+    };
+    let set = |control: &str, value| Command::SetControl {
+        tool: "levels".to_owned(),
+        control: control.to_owned(),
+        value,
+        done: true,
+    };
+    driven.run([Command::Readouts(vec![asked])]);
+    let events = driven.run([Command::Enable {
+        tool: "levels".to_owned(),
+        on: true,
+    }]);
+    let pixels = frame_size(&events);
+    let readings = driven.readout_readings();
+    let [captured] = &readings[..] else {
+        panic!("{readings:?}");
+    };
+    let captured = levels_histogram(captured, pixels).clone();
+    // Final tones: still no instance, counted after the tone mapper.
+    let choice = ControlValue::Choice(levels::FINAL_TONES);
+    let events = driven.run([set(levels::WORKS_ON, choice)]);
+    assert!(framed(&events), "{events:?}");
+    let readings = driven.readout_readings();
+    let [finished] = &readings[..] else {
+        panic!("{readings:?}");
+    };
+    let finished = levels_histogram(finished, pixels);
+    assert_ne!(finished.channels, captured.channels);
+    // Luma's instance runs at the second slot: the same image, at the same key.
+    let events = driven.run([set(levels::LUMA_WHITE, ControlValue::Number(0.6))]);
+    let open = driven.engine.open.as_ref().expect("a photo open");
+    let plan = open.viewport.pipeline.as_ref().expect("a pipeline").plan();
+    let order: Vec<&str> = plan.operations.iter().map(|op| op.id).collect();
+    let at = |id: &str| order.iter().position(|found| *found == id);
+    assert!(at("rgblevels") > at("agx"), "{order:?}");
+    assert!(framed(&events) && read(&events).is_empty(), "{events:?}");
+    assert!(driven.readout_readings().is_empty());
+    remove(&path);
+}

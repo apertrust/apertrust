@@ -24,6 +24,7 @@ use apertrust_engine::session::ToolState;
 use apertrust_tools::processing::curves::{CAPTURED_LIGHT, Curves, FINAL_TONES, WORKS_ON};
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::input_colour_profile::InputColourProfile;
+use apertrust_tools::processing::levels::Levels;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::testing::{LIFTING_BRIGHT, Lifting, Sample};
 use apertrust_tools::{ProcessingTool, messages};
@@ -74,34 +75,39 @@ fn a_header_s_tooltip_tells_utilities_darktable_s_tools_and_others_apart() {
     );
 }
 
-/// Curves' header says what its Works on chooses, The light as captured on Captured light
-/// and The finished picture on Final tones, in place of what darktable's description would
-/// give, its Input, Process and Output lines darktable's either way (decision 151).
+/// Curves' and Levels' headers say what their Works on chooses, The light as captured on
+/// Captured light and The finished picture on Final tones, in place of what darktable's
+/// description would give, their Input, Process and Output lines darktable's either way
+/// (decision 151).
 #[test]
-fn curves_header_says_what_its_works_on_chooses() {
-    let said = |place: u32| {
-        let mut state = untouched(&Curves);
-        set(&mut state, WORKS_ON, ControlValue::Choice(place), None);
-        let mut harness = panel(&Curves, state);
-        harness.run();
-        header_said(&harness, "Curves")
-    };
-    let (captured, finished) = (said(CAPTURED_LIGHT), said(FINAL_TONES));
-    assert!(
-        captured.contains("Works on: The light as captured"),
-        "{captured}"
-    );
-    assert!(
-        finished.contains("Works on: The finished picture"),
-        "{finished}"
-    );
-    let lines = |said: &str| -> Vec<String> {
-        (said.lines())
-            .filter(|line| !line.starts_with("Works on"))
-            .map(str::to_owned)
-            .collect()
-    };
-    assert_eq!(lines(&captured), lines(&finished));
+fn curves_and_levels_headers_say_what_their_works_on_chooses() {
+    let tools: [(&'static dyn ProcessingTool, &str); 2] =
+        [(&Curves, "Curves"), (&Levels, "Levels")];
+    for (tool, title) in tools {
+        let said = |place: u32| {
+            let mut state = untouched(tool);
+            set(&mut state, WORKS_ON, ControlValue::Choice(place), None);
+            let mut harness = panel(tool, state);
+            harness.run();
+            header_said(&harness, title)
+        };
+        let (captured, finished) = (said(CAPTURED_LIGHT), said(FINAL_TONES));
+        assert!(
+            captured.contains("Works on: The light as captured"),
+            "{title}: {captured}"
+        );
+        assert!(
+            finished.contains("Works on: The finished picture"),
+            "{title}: {finished}"
+        );
+        let lines = |said: &str| -> Vec<String> {
+            (said.lines())
+                .filter(|line| !line.starts_with("Works on"))
+                .map(str::to_owned)
+                .collect()
+        };
+        assert_eq!(lines(&captured), lines(&finished), "{title}");
+    }
 }
 
 #[test]

@@ -6,7 +6,7 @@ In what order do operations run, and which run on a photo nobody has edited? dar
 
 ## Decision
 
-**darktable's v5.0 order throughout** (`src/common/iop_order.c`, `v50_order`). Every ported operation keeps darktable's place: the tone equalizer at camera RGB 24.0, after exposure and before input colour; rgb curve at 42 and rgb levels at 43, before the tone mapper, or right after it, at their second slots, where Curves' and Levels' Works on chooses Final tones ([0151](0151-curves-and-levels-work-on-captured-light-or-final-tones.md), planned); grain and vignette at 65 and 68, after it.
+**darktable's v5.0 order throughout** (`src/common/iop_order.c`, `v50_order`). Every ported operation keeps darktable's place: the tone equalizer at camera RGB 24.0, after exposure and before input colour; rgb curve at 42 and rgb levels at 43, before the tone mapper, or right after it, at their second slots, where Curves' and Levels' Works on chooses Final tones ([0151](0151-curves-and-levels-work-on-captured-light-or-final-tones.md)); grain and vignette at 65 and 68, after it.
 
 **An image that is not a raw takes darktable's v5.0 JPEG order** (`v50_jpg_order`), which moves the operations between demosaic and colorin after colorin, in that list's order; each such slot gains its number there, between 28 and 28.5 (`Slot::non_raw`, planned), and the table and the test hold it ([0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)). An unedited one runs no raw stage, exposure, colour calibration or tone mapper: colorin, orientation and colorout, after the engine's unpack of its samples.
 
