@@ -268,3 +268,47 @@ fn the_clipping_toggles_mark_what_clips_on_the_photo() {
     toggle(&mut harness, "Show shadow clipping");
     assert_eq!(marks(&mut harness), unmarked);
 }
+
+/// While a tool's view is on, the clipping overlay marks nothing on its frame, which is not
+/// the edit's, the toggles kept on; once it ends, the marks come back.
+#[test]
+fn the_clipping_overlay_marks_nothing_while_a_view_shows() {
+    let mut harness = bench_drawing_the_photo(egui::vec2(1000.0, 600.0), 1.0);
+    harness.state().open_sized([3000, 2000]);
+    let pixel = |x: u32, _| {
+        let v = if x < 150 { 1.2 } else { -0.1 };
+        [v, v, v, 1.0]
+    };
+    harness.state().frame_drawn([3000, 2000], pixel);
+    harness.run();
+    let colors = &apertrust_ui::theme(&harness.ctx).colors;
+    let (highlights, shadows) = (colors.clip_highlights, colors.clip_shadows);
+    let marks = |harness: &mut Harness<'_, Bench>| {
+        (painted(harness, highlights), painted(harness, shadows))
+    };
+    let unmarked = marks(&mut harness);
+    for name in ["Show highlight clipping", "Show shadow clipping"] {
+        harness.get_by_label(name).click();
+        harness.run();
+    }
+    let marked = marks(&mut harness);
+    assert!(
+        marked.0 > unmarked.0 + 5_000 && marked.1 > unmarked.1 + 5_000,
+        "{unmarked:?} then {marked:?}"
+    );
+    // The session reports the Tone equalizer's zones on, then off.
+    let report = |harness: &mut Harness<'_, Bench>, view| {
+        let mut values = photo_values(0.0, harness.state().record.count());
+        values.extent = [3000, 2000];
+        let at = values.tools.iter().position(|t| t.tool == "tone_equalizer");
+        values.tools[at.expect("the Tone equalizer among the tools")].view = view;
+        harness.state().queue(Event::Values(values));
+        harness.run();
+    };
+    report(&mut harness, Some("zones"));
+    assert_eq!(marks(&mut harness), unmarked);
+    let view = harness.state().shell.scopes;
+    assert!(view.highlight_clipping && view.shadow_clipping);
+    report(&mut harness, None);
+    assert_eq!(marks(&mut harness), marked);
+}
