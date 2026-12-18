@@ -55,6 +55,9 @@ parts:
   apertrust:
     plugin: dump
     source: "@TARBALL@"
+    # The tarball's own checksum, which snapcraft checks, and which makes it unpack again a
+    # changed tarball of the same name in the instance it keeps between packs.
+    source-checksum: "sha256/@SHA256@"
     # The tarball's share/ is a prefix's; snapcraft finds the desktop file's icon, and the
     # system the desktop, MIME and icon files, under usr/share.
     organize:

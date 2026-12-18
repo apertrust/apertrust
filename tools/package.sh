@@ -454,7 +454,7 @@ check_snapcraft() {
 
 # The snap, packed beside the tarball $1 (Linux, --snap and --snap-from): packaging/linux/
 # snap/snapcraft.yaml filled in with the package's binaries, desktop id and grade and the
-# tarball it unpacks, in a folder of its own that snapcraft builds, in LXD or, where
+# tarball it unpacks with its SHA-256, in a folder of its own that snapcraft builds, in LXD or, where
 # SNAPCRAFT_BUILD_ENVIRONMENT=host says so, on this machine, then named as the other
 # packages are, its version the .deb's and its architecture $2, Debian's. The snap is
 # always `apertrust`: Apertrust Nightly's is its grade devel build, for the store's edge
@@ -473,7 +473,8 @@ pack_snap() {
     cp packaging/linux/snap/xdg-env.sh "$dir/snap/local/"
     sed -e "s|@BINARY@|$package|g" -e "s|@ID@|$id|g" \
         -e "s|@GRADE@|$grade|g" -e "s|@VERSION@|$version|g" -e "s|@ARCH@|$arch|g" \
-        -e "s|@TARBALL@|${tarball##*/}|g" packaging/linux/snap/snapcraft.yaml \
+        -e "s|@TARBALL@|${tarball##*/}|g" -e "s|@SHA256@|$(sha256sum "$tarball" | cut -d' ' -f1)|g" \
+        packaging/linux/snap/snapcraft.yaml \
         >"$dir/snap/snapcraft.yaml"
     # snapcraft packs in LXD, which sees only the project folder, so the snap is packed
     # there under snapcraft's own name and moved beside the tarball.
