@@ -345,6 +345,117 @@ fn the_customise_mode_is_photographed() {
     }
 }
 
+/// The Toolbar's customise mode on a bench 960 points wide, in the frame of `os`.
+fn customising_at_960(os: OperatingSystem) -> Harness<'static, Bench> {
+    let folder = crate::testing::settings::Folder::new("customise-last");
+    let mut harness = bench_in(os, &Settings::default(), egui::vec2(960.0, 600.0), 1.0);
+    let bench = harness.state_mut();
+    if os != OperatingSystem::Mac {
+        bench.shell.caption_buttons = true;
+        bench.shell.caption_style = CaptionStyle::Linux;
+    }
+    bench.shell.workspace.files = workspaces::Files::new(folder.0.join("workspaces"));
+    harness.run();
+    let ctx = harness.ctx.clone();
+    let state = harness.state().shell.state(&ctx, false, false);
+    harness
+        .state_mut()
+        .shell
+        .run(ActionId::CUSTOMISE_TOOLBAR, &state, &ctx, &[]);
+    harness.run_steps(60);
+    harness
+}
+
+/// The last entry's plate, as the line left it of it, and where the line ends: a gap
+/// before » (a Toolbar button wide), which stands a gap before Done.
+fn last_entry_and_line_end(harness: &Harness<'_, Bench>) -> (egui::Rect, f32) {
+    let t = apertrust_ui::theme(&harness.ctx);
+    let done = harness
+        .get_by_role_and_label(Role::DefaultButton, "Done")
+        .rect();
+    let end = done.left() - t.spacing.m - t.sizes.toolbar_button - t.spacing.xxs;
+    let last = harness.query_all_by_role(Role::ListBoxOption).last();
+    (last.expect("the list's last entry").rect(), end)
+}
+
+/// Decision 92: at 960 points, customising, the Toolbar never folds, so its last entry can
+/// be scrolled whole into view, by the wheel to the end and by End or → selecting it: its
+/// plate then ends the 2 points of its inset short of the line's end, left of » and Done,
+/// the end's fade gone, and the line has not scrolled past it. Home brings the start back,
+/// the last entry out of view again. (#1285)
+#[test]
+fn the_customising_toolbar_scrolls_to_its_last_entry_at_960_points() {
+    const INSET: f32 = 2.0;
+    let wheel = |delta: f32| egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(-delta, 0.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    };
+    // The plate whole and nothing laid over its end: the pixel just inside the line's end
+    // is the plate's own fill, as one at the plate's start.
+    let whole = |harness: &mut Harness<'_, Bench>| {
+        let (last, end) = last_entry_and_line_end(harness);
+        assert!(
+            (end - INSET - last.right()).abs() < 0.01,
+            "the last plate ends at {}, the line at {end}",
+            last.right()
+        );
+        let ppp = harness.ctx.pixels_per_point();
+        let image = harness.render().expect("drawn");
+        let at = |x: f32| *image.get_pixel((x * ppp) as u32, ((last.top() + 4.0) * ppp) as u32);
+        assert_eq!(at(last.right() - 8.0), at(last.left() + 8.0), "faded");
+    };
+    for os in [OperatingSystem::Mac, OperatingSystem::Nix] {
+        let mut harness = customising_at_960(os);
+        let (last, end) = last_entry_and_line_end(&harness);
+        assert!(
+            last.right() > end,
+            "{os:?}: the last plate is out of view at the start"
+        );
+
+        // The wheel, further than the line goes.
+        let over = toolbar(&harness).center();
+        frame(&mut harness, [egui::Event::PointerMoved(over)]);
+        for _ in 0..6 {
+            frame(&mut harness, [wheel(2000.0)]);
+            harness.run_steps(30);
+        }
+        whole(&mut harness);
+        let wheeled = last_entry_and_line_end(&harness).0;
+        // One more flick moves nothing: the scroll ends with the plate.
+        frame(&mut harness, [wheel(500.0)]);
+        harness.run_steps(30);
+        assert_eq!(last_entry_and_line_end(&harness).0, wheeled);
+
+        // Home, then End: the selection brings the plate in view.
+        harness.key_press(Key::Home);
+        harness.run_steps(30);
+        assert!(
+            last_entry_and_line_end(&harness).0.right() > end,
+            "{os:?}: Home"
+        );
+        harness.key_press(Key::End);
+        harness.run_steps(30);
+        whole(&mut harness);
+        assert_eq!(last_entry_and_line_end(&harness).0, wheeled);
+
+        // Home, then → one entry at a time to the last.
+        harness.key_press(Key::Home);
+        harness.run_steps(30);
+        let entries = harness.query_all_by_role(Role::ListBoxOption).count();
+        for _ in 1..entries {
+            harness.key_press(Key::ArrowRight);
+            harness.run_steps(30);
+        }
+        whole(&mut harness);
+        assert_eq!(last_entry_and_line_end(&harness).0, wheeled);
+        let selected = harness.query_all_by_role(Role::ListBoxOption).last();
+        assert_eq!(selected.unwrap().accesskit_node().is_selected(), Some(true));
+    }
+}
+
 /// Decision 92: the Tools panel's keys rest while customising, the panel dimmed: Ctrl+1
 /// and L choose no tab, Ctrl+Shift+F opens no search, and the tab kept is unchanged;
 /// at rest Ctrl+1 still chooses Photos.
