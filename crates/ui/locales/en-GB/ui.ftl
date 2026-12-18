@@ -1761,6 +1761,12 @@ action-get-sample-photos = Get Sample Photos…
 alert-samples-title = Get the sample photos?
 alert-samples-message = { app-name } downloads its sample photos, { $size }, into { $folder } and opens them.
 alert-samples-button = Get Photos
+# Asked instead, where the sample photos' folder is there already: Open Folder opens it,
+# Get Again downloads them again over it, Cancel does nothing. $size and $folder as above.
+alert-samples-again-title = Get the sample photos again?
+alert-samples-again-message = They are already in { $folder }. Getting them again downloads { $size } and replaces the edits made to them.
+alert-samples-again-open = Open Folder
+alert-samples-again-button = Get Again
 # Why the sample photos were not got, or their release not looked up. $status is the
 # server's answer, a number such as 404; $release the release's number, this version's or
 # the one settings.toml's samples.release names; $path a file or folder and $reason the

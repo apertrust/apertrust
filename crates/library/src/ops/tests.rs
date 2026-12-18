@@ -515,6 +515,7 @@ fn got_samples(parent: &Path) -> Vec<LibraryEvent> {
         downloads,
         &release,
         parent,
+        false,
         &tell,
         &mut |_, _| {},
         &|| false,

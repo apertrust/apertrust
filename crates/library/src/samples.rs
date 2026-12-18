@@ -21,11 +21,15 @@
 //! - [`release`]: the release `samples.release` names, the build's where it is unset or 0,
 //!   looked up from its own downloads, never GitHub's API ([`Release::look_up`]): its zip's
 //!   SHA-256 from the release's `SHA256SUMS`, its size from a `HEAD` on the zip.
-//! - [`get`]: the folder there already returned at once; else the zip fetched beside it,
-//!   checked against the release looked up, unpacked into a hidden folder beside it, an
-//!   entry whose path would leave that folder refused, its one top folder renamed into
-//!   place, the zip and the hidden folder deleted. A failure or a cancel leaves no folder
-//!   at the destination; a cancelled download keeps its partial file, which the next
+//! - [`get`]: the folder there already returned at once, unless it is to be replaced; else
+//!   the zip fetched beside it, checked against the release looked up, unpacked into a
+//!   hidden folder beside it, an entry whose path would leave that folder refused, its one
+//!   top folder renamed into place, or, replacing, each of its files moved over the file of
+//!   the same path in the folder there, which keeps every other file; the zip and the
+//!   hidden folder deleted. A failure or a cancel of a first get leaves no folder at the
+//!   destination; of a replace, it leaves the folder there as it was where it comes before
+//!   the moves, and a move that fails leaves the files moved before it replaced, each
+//!   whole. A cancelled download keeps its partial file, which the next
 //!   [`get`] of the same release resumes, while a zip that has arrived is removed, whether
 //!   it unpacked, failed to or was cancelled unpacking.
 //!
@@ -152,20 +156,26 @@ pub fn destination(parent: &Path) -> PathBuf {
 }
 
 /// Gets `release`'s photos into Apertrust Sample Photos in `parent`, the Pictures folder,
-/// and returns that folder: at once, downloading nothing, where it is there already. Its
-/// zip is the one under `downloads`, [`DOWNLOADS`] but in a test, checked against the
-/// release's size and SHA-256. `progress` is given the zip's bytes done and its size,
-/// `cancel` asked as it downloads and between the zip's entries as it unpacks.
+/// and returns that folder: at once, downloading nothing, where it is there already and
+/// `replace` is false. Its zip is the one under `downloads`, [`DOWNLOADS`] but in a test,
+/// checked against the release's size and SHA-256. `progress` is given the zip's bytes
+/// done and its size, `cancel` asked as it downloads and between the zip's entries as it
+/// unpacks. With `replace`, the folder there is kept and each file of the release moved
+/// over the one of the same path in it, so a file the person added stays; a failure or a
+/// cancel before the moves leaves it as it was, and a move that fails leaves the files
+/// moved before it replaced, each whole.
 pub fn get(
     downloader: &Downloader,
     downloads: &str,
     release: &Release,
     parent: &Path,
+    replace: bool,
     progress: &mut dyn FnMut(u64, u64),
     cancel: &dyn Fn() -> bool,
 ) -> Result<PathBuf, Error> {
     let destination = destination(parent);
-    if destination.try_exists().map_err(file_error(&destination))? {
+    let there = destination.try_exists().map_err(file_error(&destination))?;
+    if there && !replace {
         return Ok(destination);
     }
     fs::create_dir_all(parent).map_err(file_error(parent))?;
@@ -179,7 +189,7 @@ pub fn get(
         sha256: &release.sha256,
     };
     downloader.fetch(&pinned, &zip, progress, cancel)?;
-    let unpacked = unpack(&zip, parent, &destination, cancel);
+    let unpacked = unpack(&zip, parent, &destination, there, cancel);
     // Removed whether it unpacked or not, so the next get fetches it again whole.
     match fs::remove_file(&zip) {
         Ok(()) => {}
@@ -192,12 +202,14 @@ pub fn get(
 }
 
 /// Unpacks the zip at `zip` into a hidden folder in `parent`, then renames its one top
-/// folder to `destination`, `cancel` asked before each entry. The hidden folder is removed,
-/// whatever happens.
+/// folder to `destination`, or, where `there` is the folder already, moves its files over
+/// that folder's, `cancel` asked before each entry and once more before the moves. The
+/// hidden folder is removed, whatever happens.
 fn unpack(
     zip: &Path,
     parent: &Path,
     destination: &Path,
+    there: bool,
     cancel: &dyn Fn() -> bool,
 ) -> Result<(), Error> {
     let temp = Unpacking::make(parent.join(format!(".{FOLDER}.unpacking")))?;
@@ -226,6 +238,10 @@ fn unpack(
             .and_then(|_| out.sync_all())
             .map_err(file_error(&path))?;
     }
+    // A cancel during the last entry still stops before anything is moved.
+    if cancel() {
+        return Err(download::Error::Cancelled.into());
+    }
 
     let mut tops = fs::read_dir(&temp.0)
         .and_then(Iterator::collect::<io::Result<Vec<_>>>)
@@ -234,7 +250,29 @@ fn unpack(
         Some(top) if tops.is_empty() && top.path().is_dir() => top.path(),
         _ => return Err(Error::Layout),
     };
-    fs::rename(&top, destination).map_err(file_error(destination))
+    if there {
+        move_over(&top, destination)
+    } else {
+        fs::rename(&top, destination).map_err(file_error(destination))
+    }
+}
+
+/// Moves each file under `from` over the file of the same path under `to`, making the
+/// subfolders it needs; every other file under `to` stays.
+fn move_over(from: &Path, to: &Path) -> Result<(), Error> {
+    fs::create_dir_all(to).map_err(file_error(to))?;
+    let entries = fs::read_dir(from).map_err(file_error(from))?;
+    for entry in entries {
+        let entry = entry.map_err(file_error(from))?;
+        let path = entry.path();
+        let target = to.join(entry.file_name());
+        if path.is_dir() {
+            move_over(&path, &target)?;
+        } else {
+            fs::rename(&path, &target).map_err(file_error(&target))?;
+        }
+    }
+    Ok(())
 }
 
 /// Where `entry` goes in the folder it is unpacked into, none for an entry that could leave

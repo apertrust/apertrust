@@ -20,12 +20,13 @@
 //!
 //! - **Whether the folder is there** is asked of the disk on a thread of its own, never the
 //!   interface's, as drops are ([`Samples::look`]); a later frame takes the answer.
-//! - **There already,** it opens as a drop of it would, nothing asked or downloaded.
-//! - **Else its release is looked up first,** the build's or the one `samples.release`
-//!   names, by `LookUpSamples`, kept by its number ([`Samples::asked`]); its answer asks
-//!   ([`request`]), naming the zip's size and the folder: Get Photos and Cancel. A lookup
-//!   that fails, offline say, says why in an alert instead ([`failed_request`]), nothing
-//!   asked.
+//! - **Its release is looked up first,** the build's or the one `samples.release` names,
+//!   by `LookUpSamples`, kept by its number ([`Samples::asked`]); its answer asks, naming
+//!   the zip's size and the folder: Get Photos and Cancel ([`request`]). A lookup that
+//!   fails, offline say, says why in an alert instead ([`failed_request`]), nothing asked.
+//! - **There already,** the answer asks ([`again_request`]) with the size too: Open Folder
+//!   opens it as a drop of it would, nothing downloaded; Get Again gets the release over
+//!   the folder, so the edits made to the photos are replaced; Cancel does nothing.
 //! - **Get Photos** sends `GetSamples` with the release looked up ([`Samples::release`]),
 //!   whose job shows its progress and Cancel in the jobs window; its answer, kept by its
 //!   number ([`Samples::sent`]), opens the folder as a drop of it would, or says why not in
@@ -79,6 +80,8 @@ pub struct Samples {
     pub asked: Option<u64>,
     /// The release looked up, which Get Photos gets.
     pub release: Option<Release>,
+    /// The folder there already, until its question is answered, as the last look found it.
+    pub folder: Option<PathBuf>,
     /// The number of the `GetSamples` sent, whose answer opens the folder or says why not.
     pub sent: Option<u64>,
 }
@@ -153,6 +156,29 @@ pub fn request(
     let message = words.text_with("alert-samples-message", Some(&args));
     Request::new(tr(ctx, "alert-samples-title"), message)
         .button(tr(ctx, "alert-samples-button"), Role::Default)
+        .button(tr(ctx, "alert-cancel"), Role::Cancel)
+}
+
+/// "Get the sample photos again?", where they are already in the folder under `pictures`,
+/// naming the size of `release`, as looked up: Open Folder, the default, Get Again and
+/// Cancel, its answers index 0, 1 and 2.
+pub fn again_request(
+    ctx: &egui::Context,
+    release: &Release,
+    pictures: &Path,
+    home: Option<&Path>,
+) -> Request {
+    let words = translator(ctx);
+    let mut args = Args::new();
+    args.set(
+        "folder",
+        home_relative(&samples::destination(pictures), home),
+    );
+    args.set("size", format::size(release.size, &words));
+    let message = words.text_with("alert-samples-again-message", Some(&args));
+    Request::new(tr(ctx, "alert-samples-again-title"), message)
+        .button(tr(ctx, "alert-samples-again-open"), Role::Default)
+        .button(tr(ctx, "alert-samples-again-button"), Role::Destructive)
         .button(tr(ctx, "alert-cancel"), Role::Cancel)
 }
 

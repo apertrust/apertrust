@@ -79,7 +79,9 @@ impl App {
                 }
             }
             alerts::Then::Help => self.help_answered(ctx),
-            alerts::Then::Samples => self.samples_confirmed(),
+            alerts::Then::Samples => self.samples_confirmed(false),
+            alerts::Then::SamplesFolder => self.samples_opened(ctx),
+            alerts::Then::SamplesAgain => self.samples_again(),
             alerts::Then::Told => {}
         }
         if purpose == alerts::Purpose::ClearMetadata {

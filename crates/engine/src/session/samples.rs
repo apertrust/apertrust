@@ -58,7 +58,8 @@ impl Engine {
 
     /// [`LibraryCommand::GetSamples`], the command numbered [`Self::applied`]: the sample
     /// photos of `release`, as looked up, its zip's address built from its number under the
-    /// session's own downloads, got into `parent` by a job of kind `samples`
+    /// session's own downloads, got into `parent`, replacing the folder there where `replace`,
+    /// by a job of kind `samples`
     /// on darktable's `UserForeground` queue, as Import's copy, cancellable, its title
     /// "Getting the sample photos", its progress the zip's bytes and its destination the
     /// folder they go to, through a downloader made with the session's build; answered in
@@ -67,7 +68,12 @@ impl Engine {
     /// nothing for a cancel.
     ///
     /// [`LibraryCommand::GetSamples`]: apertrust_library::ops::LibraryCommand::GetSamples
-    pub(super) fn get_samples(&mut self, release: samples::Release, parent: PathBuf) {
+    pub(super) fn get_samples(
+        &mut self,
+        release: samples::Release,
+        parent: PathBuf,
+        replace: bool,
+    ) {
         let asked = self.applied;
         let outbox = self.jobs.outbox.clone();
         let downloader = Downloader::new(&self.build);
@@ -92,6 +98,7 @@ impl Engine {
                     &downloads,
                     &release,
                     &parent,
+                    replace,
                     &tell,
                     &mut progress,
                     &cancel,

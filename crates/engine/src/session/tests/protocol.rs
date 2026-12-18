@@ -477,6 +477,7 @@ pub(super) fn every_command() -> Vec<Command> {
         Command::Library(LibraryCommand::GetSamples {
             release: release(),
             parent: PathBuf::from("/Users/ana/Pictures"),
+            replace: true,
         }),
         Command::Selection(SelectionCommand::Set(vec![photo(), other()])),
         Command::Selection(SelectionCommand::Add(photo())),
@@ -2625,6 +2626,7 @@ fn every_command_states_its_access() {
             Command::Library(LibraryCommand::GetSamples {
                 release: release(),
                 parent: PathBuf::from("/Users/ana/Pictures"),
+                replace: false,
             }),
             Access::Organise,
         ),
