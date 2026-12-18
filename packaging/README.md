@@ -57,6 +57,7 @@ The packages land in `target/package/<target>/out`. The version comes from the n
   ```sh
   sudo snap install --dangerous apertrust-*-linux-amd64.snap
   apertrust.apertrust-cli gpu
+  apertrust.apertrust-mcp --help
   sudo snap connect apertrust:removable-media    # a card under /media, until the store grants it
   ```
 

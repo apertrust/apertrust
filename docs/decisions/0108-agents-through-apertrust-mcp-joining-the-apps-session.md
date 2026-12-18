@@ -13,7 +13,7 @@ The constraints:
 
 ## Decision
 
-**Agents reach Apertrust through `apertrust-mcp`, a program of its own that speaks MCP over stdio and joins the running app's session over a local channel, as a remote client of the session protocol.** Everything is planned for Phase 6 with MCP, but for two foundation pieces planned now (9 below). [session-protocol.md](../session-protocol.md#agents) holds the details.
+**Agents reach Apertrust through `apertrust-mcp`, a program of its own that speaks MCP over stdio and joins the running app's session over a local channel, as a remote client of the session protocol.** Everything is planned for Phase 6 with MCP, but for two foundation pieces (9 below) and the headless slice, built first (10 below). [session-protocol.md](../session-protocol.md#agents) holds the details.
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ flowchart LR
 
 ### 1. Where MCP runs
 
-- **`apertrust-mcp`** is the binary of the planned `apertrust-mcp` crate, beside the library it runs ([0006](0006-two-programs-on-three-desktop-platforms.md)). There is no `apertrust-cli mcp`.
+- **`apertrust-mcp`** is the binary of the `apertrust-mcp` crate, beside the library it runs ([0006](0006-two-programs-on-three-desktop-platforms.md)). There is no `apertrust-cli mcp`.
 - **It speaks MCP over stdio,** through `rmcp`. Its stdout carries JSON-RPC alone; logs and the debug domains go to stderr.
 - **It joins the app's session over a local channel,** speaking the session protocol ([0059](0059-one-event-system.md)'s remote protocol, of which it is the first client): JSON commands and events tagged by `type`, binary frames and stills, `Hello` and `Welcome`.
 - **The app never speaks MCP itself.** It serves the session protocol on the channel, and checks and enforces what each connection may do. It has no HTTP endpoint. A client that needs a URL would get a shim over this channel, if one is ever needed.
@@ -49,7 +49,7 @@ A second endpoint beside [0089](0089-one-instance-and-one-window-per-user-data-f
 
 - **Without `--headless`,** `apertrust-mcp` tries the folder's `instance.lock`, letting it go at once where it takes it. Free: each MCP tool answers "Apertrust isn't running; open it to edit live". Held, with no channel to join: "Apertrust has this folder open with assistants not allowed (Settings › Assistants), or another assistant has it open headless".
 - **`--headless`** starts a session of its own in the adapter's process, as `apertrust-cli export` does, on a software GPU where there is no hardware one ([0007](0007-a-software-gpu-instead-of-a-cpu-path.md)). It is never a silent fallback: a person editing live would not see what the agent did.
-- **A headless run holds the user data folder's `instance.lock` while it runs,** so the app refuses to start on that folder meanwhile, with [0089](0089-one-instance-and-one-window-per-user-data-folder.md)'s refusal worded for an assistant: on Windows and Linux the adapter answers the hand-off channel with Refused and that reason, and on macOS the refusal says that Apertrust or an assistant has the folder open. A headless run on a folder the app holds is refused the same way. A run with its own `--user-data-dir` works beside the app.
+- **A headless run holds the user data folder's `instance.lock` while it runs,** so the app refuses to start on that folder meanwhile, with [0089](0089-one-instance-and-one-window-per-user-data-folder.md)'s refusal worded for an assistant, planned: on Windows and Linux the adapter answers the hand-off channel with Refused and that reason, and on macOS the refusal says that Apertrust or an assistant has the folder open. A headless run on a folder the app holds is refused the same way. A run with its own `--user-data-dir` works beside the app.
 
 ### 4. Shared and per client
 
@@ -113,6 +113,13 @@ A second endpoint beside [0089](0089-one-instance-and-one-window-per-user-data-f
 - **108.1 The protocol's types serializable:** `Command`, `Event` and what they carry, with a test that every command and event goes to JSON and back unchanged, built through exhaustive matches so a new variant must join it. `Frame`'s GPU buffer is the known exception: an encoded frame for remote clients.
 - **108.2 `Command::access()`,** returning `Access`: each command's class through an exhaustive match beside `on_edit`, so each new command states where it belongs, one of the five levels or `Access::Person`, by the table above.
 
+### 10. The headless slice, built first
+
+- **`apertrust-mcp --headless`,** with no interface, so an agent edits with Apertrust before the live connection and its consent exist. `--headless` is required until the live connection lands; without it the binary says that joining the running app is not built yet.
+- **Two levels,** `--access view`, the default, and `--access edit`, `View` and `EditOpenPhoto`; Photos, Export and Organise come with their MCP tools.
+- **Six MCP tools:** `list_tools`, `open_photo`, `get_state` and `render` at View; `edit`, one `Step { source: Assistant, note }` with its `seen`, and `undo`, the run's own newest step alone, at Edit the open photo.
+- **Its own session narrows three commands:** `Open` and `Resize` need View there, and `Undo` Edit the open photo, since the session, its view and its photo are the adapter's alone and the agent undoes only its own step; every other command keeps its class. The adapter refuses a stale `seen` and another's step itself until the session holds `Stale` and `NotOwnChange` with the remote side.
+
 ## Options considered
 
 - **MCP hosted in the app, with a stdio bridge passing its bytes through:** the app would carry `rmcp` and MCP's churn between revisions, and `--headless` would need a second copy of the server.
@@ -132,6 +139,6 @@ A second endpoint beside [0089](0089-one-instance-and-one-window-per-user-data-f
 ## Consequences
 
 - [0006](0006-two-programs-on-three-desktop-platforms.md): three programs, `apertrust-mcp` the third. [0058](0058-a-native-engine-every-client-through-the-session-protocol.md) and [0059](0059-one-event-system.md): MCP through `apertrust-mcp` over the local channel, the remote protocol's first client. [0078](0078-undo-redo-and-the-edits-history.md): an Assistant step never merges, but with the setting. [0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md): an agent's `Once` of source Assistant. [0089](0089-one-instance-and-one-window-per-user-data-folder.md): the second channel, and a headless adapter holding the lock. [0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md): one view per session, an agent rendering its own.
-- Code, planned: `apertrust-mcp`'s library and binary; the engine's protocol module with the remote side (queues, coalescing, client identity, per-client topics, `GestureUnderway`, `Stale`, `NotOwnChange`, `NoAccess`, `PhotoModeInUse`); the app's listener, approval sheet, Settings › Assistants and the Toolbar's connection; the app's side of the channel's platform calls (the named pipe's security descriptor and token check, `getpeereid`) in `apertrust-display`, as the hand-off's, and `apertrust-mcp`'s checks of the server placed with that crate by [0065](0065-names-and-crates.md)'s rule, so it never links the window's code.
+- Code: built, `apertrust-mcp`'s library and binary with the headless slice (10); planned, joining the app; the engine's protocol module with the remote side (queues, coalescing, client identity, per-client topics, `GestureUnderway`, `Stale`, `NotOwnChange`, `NoAccess`, `PhotoModeInUse`); the app's listener, approval sheet, Settings › Assistants and the Toolbar's connection; the app's side of the channel's platform calls (the named pipe's security descriptor and token check, `getpeereid`) in `apertrust-display`, as the hand-off's, and `apertrust-mcp`'s checks of the server placed with that crate by [0065](0065-names-and-crates.md)'s rule, so it never links the window's code.
 - Tests: the round-trip of every command and event (108.1); `access()` over every command (108.2); with Phase 6, the adapter driving the app and a headless session over stdio on a temporary user data folder, a connection from another user refused, the gesture refusal and its retry, the agent's own undo, the `through` guard and the refusals by access.
 - Docs: [session-protocol.md](../session-protocol.md#agents), [events.md](../events.md), [history.md](../history.md), [pickers.md](../pickers.md#a-one-shot-pick), [ai.md](../ai.md#agents), [gui.md](../gui.md), [settings.md](../settings.md#the-settings-dialog), [architecture.md](../architecture.md#programs), [crates.md](../crates.md) and [roadmap.md](../roadmap.md).

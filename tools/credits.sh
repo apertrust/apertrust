@@ -40,13 +40,15 @@ if [[ "$installed" != "$ABOUT" ]]; then
     exit 1
 fi
 
-# One line a library: `- name version: licence`. Not the workspace's own crates, which
-# cargo shows with their path.
+# One line a library of the app, the CLI and the MCP server: `- name version: licence`.
+# Not the workspace's own crates, which cargo shows with their path, nor jiff-static,
+# which jiff names only under cfg(any()), a target no build has, to pin its version, so
+# it is never compiled, though `--target all` lists it.
 list=$(
     cargo tree --locked --edges normal --target all -p apertrust -p apertrust-cli \
-        --no-dedupe --prefix none --format '{p}|{l}' |
+        -p apertrust-mcp --no-dedupe --prefix none --format '{p}|{l}' |
         sed -e 's/ (proc-macro)//' |
-        grep -v ' (/' |
+        grep -v -e ' (/' -e '^jiff-static v' |
         LC_ALL=C sort -u |
         awk -F'|' '$1 != "" { split($1, p, " v"); printf "- %s %s: %s\n", p[1], p[2], $2 }'
 )
@@ -58,7 +60,7 @@ new=$(LIST="$list" awk -v begin="$begin" -v end="$end" '
 ' "$file")
 
 # The licences' texts, from every workspace crate's normal dependencies on every
-# platform: the app's and the CLI's, and a few crates the tests alone use, which
+# platform: the app's, the CLI's and the MCP server's, and a few crates the tests alone use, which
 # cargo-about cannot tell apart since cargo resolves the features of the tests'
 # dependencies with the rest. Offline, after fetching every crate, so a text is the
 # crate's own file as Cargo.lock pins it, or else the licence's standard one, the same on

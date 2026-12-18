@@ -55,7 +55,7 @@ Most icons are derived from [Lucide](https://lucide.dev), © Lucide Icons and Co
 
 ## Components
 
-The libraries Apertrust and its command line are built from, on every platform, each under its own licence. The full texts of these licences and the Android app's, with each component's own notice where it publishes one, are in `licences/components.md` in every package.
+The libraries Apertrust, its command line and its MCP server are built from, on every platform, each under its own licence. The full texts of these licences and the Android app's, with each component's own notice where it publishes one, are in `licences/components.md` in every package.
 
 <!-- components: written by tools/credits.sh, not by hand -->
 
@@ -166,6 +166,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - document-features 0.2.12: MIT OR Apache-2.0
 - downcast-rs 1.2.1: MIT/Apache-2.0
 - dpi 0.1.2: Apache-2.0 AND MIT
+- dyn-clone 1.0.20: MIT OR Apache-2.0
 - ecolor 0.38.0: MIT OR Apache-2.0
 - eframe 0.38.0: MIT OR Apache-2.0
 - egui 0.38.0: MIT OR Apache-2.0
@@ -212,10 +213,14 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - foreign-types-macros 0.2.4: MIT/Apache-2.0
 - foreign-types-shared 0.3.1: MIT/Apache-2.0
 - form_urlencoded 1.2.3: MIT OR Apache-2.0
+- futures 0.3.34: MIT OR Apache-2.0
+- futures-channel 0.3.34: MIT OR Apache-2.0
 - futures-core 0.3.34: MIT OR Apache-2.0
+- futures-executor 0.3.34: MIT OR Apache-2.0
 - futures-io 0.3.34: MIT OR Apache-2.0
 - futures-lite 2.6.1: Apache-2.0 OR MIT
 - futures-macro 0.3.34: MIT OR Apache-2.0
+- futures-sink 0.3.34: MIT OR Apache-2.0
 - futures-task 0.3.34: MIT OR Apache-2.0
 - futures-util 0.3.34: MIT OR Apache-2.0
 - gethostname 1.1.0: Apache-2.0
@@ -271,6 +276,8 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - itertools 0.14.0: MIT OR Apache-2.0
 - itertools 0.15.0: MIT OR Apache-2.0
 - itoa 1.0.19: MIT OR Apache-2.0
+- jiff 1.1.1: Unlicense OR MIT
+- jiff-core 1.1.1: Unlicense OR MIT
 - jni 0.22.4: MIT OR Apache-2.0
 - jni-macros 0.22.4: MIT OR Apache-2.0
 - jni-sys 0.3.1: MIT OR Apache-2.0
@@ -316,6 +323,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - memoffset 0.9.1: MIT
 - miniz_oxide 0.8.9: MIT OR Zlib OR Apache-2.0
 - miniz_oxide 0.9.1: MIT OR Zlib OR Apache-2.0
+- mio 1.2.6: MIT
 - moxcms 0.8.2: BSD-3-Clause OR Apache-2.0
 - moxcms 0.9.3: BSD-3-Clause OR Apache-2.0
 - muda 0.22.2: Apache-2.0 OR MIT
@@ -367,6 +375,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - parking 2.2.1: Apache-2.0 OR MIT
 - parking_lot 0.12.5: MIT OR Apache-2.0
 - parking_lot_core 0.9.12: MIT OR Apache-2.0
+- pastey 0.2.3: MIT OR Apache-2.0
 - peniko 0.6.1: Apache-2.0 OR MIT
 - percent-encoding 2.3.2: MIT OR Apache-2.0
 - petgraph 0.8.3: MIT OR Apache-2.0
@@ -410,6 +419,8 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - redox_syscall 0.5.18: MIT
 - redox_syscall 0.9.5: MIT
 - redox_users 0.5.3: MIT
+- ref-cast 1.0.27: MIT OR Apache-2.0
+- ref-cast-impl 1.0.27: MIT OR Apache-2.0
 - regex-automata 0.4.18: MIT OR Apache-2.0
 - regex-syntax 0.8.11: MIT OR Apache-2.0
 - renderdoc-sys 1.1.0: MIT OR Apache-2.0
@@ -418,6 +429,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - rgb 0.8.53: MIT
 - ring 0.17.14: Apache-2.0 AND ISC
 - rle-decode-fast 1.0.3: MIT OR Apache-2.0
+- rmcp 3.16.0: Apache-2.0
 - roxmltree 0.21.2: MIT OR Apache-2.0
 - rustc-demangle 0.1.28: MIT/Apache-2.0
 - rustc-hash 1.1.0: Apache-2.0/MIT
@@ -428,6 +440,8 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - rustls-pki-types 1.16.0: MIT OR Apache-2.0
 - rustls-webpki 0.103.17: ISC
 - rustversion 1.0.23: MIT OR Apache-2.0
+- schemars 1.2.3: MIT
+- schemars_derive 1.2.3: MIT
 - scoped-tls 1.0.1: MIT/Apache-2.0
 - scopeguard 1.2.0: MIT OR Apache-2.0
 - sctk-adwaita 0.10.1: MIT
@@ -436,6 +450,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - serde 1.0.230: MIT OR Apache-2.0
 - serde_core 1.0.230: MIT OR Apache-2.0
 - serde_derive 1.0.230: MIT OR Apache-2.0
+- serde_derive_internals 0.30.0: MIT OR Apache-2.0
 - serde_json 1.0.157: MIT OR Apache-2.0
 - serde_repr 0.1.21: MIT OR Apache-2.0
 - serde_spanned 0.6.9: MIT OR Apache-2.0
@@ -456,6 +471,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - smithay-client-toolkit 0.20.0: MIT
 - smithay-clipboard 0.7.3: MIT
 - smol_str 0.2.2: MIT OR Apache-2.0
+- socket2 0.6.7: MIT OR Apache-2.0
 - spirv 0.4.0+sdk-1.4.341.0: Apache-2.0
 - stable_deref_trait 1.2.1: MIT OR Apache-2.0
 - static_assertions 1.1.0: MIT OR Apache-2.0
@@ -480,7 +496,10 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - tiny-skia-path 0.11.4: BSD-3-Clause
 - tiny-skia-path 0.12.0: BSD-3-Clause
 - tinystr 0.8.5: Unicode-3.0
+- tinyvec 1.13.3: Zlib OR Apache-2.0 OR MIT
 - tokio 1.54.1: MIT
+- tokio-macros 2.7.2: MIT
+- tokio-util 0.7.20: MIT
 - toml 0.8.23: MIT OR Apache-2.0
 - toml 1.2.3+spec-1.1.0: MIT OR Apache-2.0
 - toml_datetime 0.6.11: MIT OR Apache-2.0
@@ -505,6 +524,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - unicase 2.10.0: MIT OR Apache-2.0
 - unicode-general-category 1.1.0: Apache-2.0
 - unicode-ident 1.0.27: (MIT OR Apache-2.0) AND Unicode-3.0
+- unicode-normalization 0.1.26: (MIT OR Apache-2.0) AND Unicode-3.0
 - unicode-properties 0.1.5: (MIT OR Apache-2.0) AND Unicode-3.0
 - unicode-segmentation 1.13.3: MIT OR Apache-2.0
 - unicode-width 0.2.3: MIT OR Apache-2.0

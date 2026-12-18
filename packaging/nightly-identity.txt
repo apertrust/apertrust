@@ -17,6 +17,7 @@ productName = "Apertrust" => productName = "Apertrust Nightly"
 identifier = "org.apertrust.Apertrust" => identifier = "org.apertrust.Apertrust.Nightly"
 { path = "apertrust", main = true } => { path = "apertrust-nightly", main = true }
 { path = "apertrust-cli" } => { path = "apertrust-nightly-cli" }
+{ path = "apertrust-mcp" } => { path = "apertrust-nightly-mcp" }
 name = "Apertrust.RawImage" => name = "Apertrust.Nightly.RawImage"
 name = "Apertrust.Edit" => name = "Apertrust.Nightly.Edit"
 # Its own picture, the night plate: the bundle's .icns, the installer's .ico and the hicolor
@@ -45,3 +46,4 @@ StartupWMClass=org.apertrust.Apertrust => StartupWMClass=org.apertrust.Apertrust
 <icon type="stock">org.apertrust.Apertrust</icon> => <icon type="stock">org.apertrust.Apertrust.Nightly</icon>
 <binary>apertrust</binary> => <binary>apertrust-nightly</binary>
 <binary>apertrust-cli</binary> => <binary>apertrust-nightly-cli</binary>
+<binary>apertrust-mcp</binary> => <binary>apertrust-nightly-mcp</binary>

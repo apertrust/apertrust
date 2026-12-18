@@ -347,6 +347,7 @@ The foundation of Phase 6's MCP, laid now so every command added from here on is
 
 - [x] 108.1 The session protocol's types serializable: every command and event to JSON and back unchanged in a test, built through exhaustive matches so a new variant must join it, `Frame`'s GPU buffer the known exception.
 - [x] 108.2 `Command::access()`: each command's access for agents (View, Edit the open photo, Photos, Export or Organise, or `Access::Person` for the commands never granted to an agent, the one view, the live picker and the history's moves) through an exhaustive match, so each new command states where it belongs.
+- [x] `apertrust-mcp --headless`, for 0.1 ([#1800](https://github.com/apertrust/apertrust/issues/1800); [crates.md](crates.md#apertrust-mcp)): an MCP server over stdio with a session of its own, holding the folder's lock, at `--access view` or `edit`, with six MCP tools, `list_tools`, `open_photo`, `get_state`, `render`, `edit` as one Assistant step with its note and `seen`, and `undo` of its own newest step; rate-limited; in every desktop package.
 
 ### Scopes
 
@@ -637,7 +638,7 @@ Goal: the signature features.
   - [ ] each connection approved in Apertrust's window at five levels of access from View, read-only, to Organise, a client remembered at the two lowest connecting with no sheet; remembered clients and Allow assistants to connect in Settings › Assistants;
   - [ ] an agent's edit, or its opening or closing a photo, refused while you drag, retried; each request one Assistant step that never merges, unless Merge an assistant's quick changes is on; the agent undoing only its own newest change;
   - [ ] the Toolbar's assistant connection, with the access granted, Disconnect and Undo the assistant's last change;
-  - [ ] MCP tools generated from the tools' definitions and the library's commands, `get_state` and the `through` guard; `--headless` for a session of its own.
+  - [ ] MCP tools generated from the library's commands; `get_state` and the `through` guard on the app's session, the tools' MCP tools built with `--headless` (above, The protocol, ready for agents).
 
 ## Phase 7: remote, HDR and packaging
 

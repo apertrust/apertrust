@@ -772,7 +772,8 @@ fn apertrust_nightly_is_named_by_its_own_id_in_every_package() {
         binaries,
         [
             ("apertrust-nightly", true),
-            ("apertrust-nightly-cli", false)
+            ("apertrust-nightly-cli", false),
+            ("apertrust-nightly-mcp", false)
         ]
     );
     let associations = config["fileAssociations"].as_array().expect("associations");
@@ -838,6 +839,7 @@ fn apertrust_nightly_is_named_by_its_own_id_in_every_package() {
         format!("<icon type=\"stock\">{id}</icon>"),
         "<binary>apertrust-nightly</binary>".to_owned(),
         "<binary>apertrust-nightly-cli</binary>".to_owned(),
+        "<binary>apertrust-nightly-mcp</binary>".to_owned(),
     ] {
         assert!(metainfo.contains(&element), "{element} in {metainfo}");
     }
