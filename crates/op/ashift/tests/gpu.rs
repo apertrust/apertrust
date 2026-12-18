@@ -507,27 +507,28 @@ fn the_derivatives_are_finite_differences_inside_the_photo() {
     let (size, _, params) = render(&base);
     let count = (size[0] * size[1]) as usize;
     let header = header([0, 0, size[0], size[1]], 1.0);
-    let derivative = |kernel: &ImageKernel, weights: [f32; 4]| {
+    let derivative = |kernel: &ImageKernel, input: &GpuImage, weights: [f32; 4]| {
         let weights = vec![weights; count];
         let weights = GpuImage::upload(&gpu.context, size[0], size[1], &weights).unwrap();
         let out = GpuImage::new(&gpu.context, size[0], size[1]);
-        kernel.dispatch_derivative_with(
-            &gpu.context,
-            &header,
-            &input,
-            &weights,
-            &out,
-            &params,
-            &[],
-        );
+        kernel.dispatch_derivative_with(&gpu.context, &header, input, &weights, &out, &params, &[]);
         out.download(&gpu.context).unwrap()
     };
-    let reverse = derivative(&gpu.backward, [1.0, 1.0, 1.0, 0.0]);
+    let reverse = derivative(&gpu.backward, &input, [1.0, 1.0, 1.0, 0.0]);
+    // Through bicubic taps a coordinate image gives each position, so its derivative is
+    // the position's own, inside the photo where no tap mirrors.
+    let coordinates = coordinates([0, 0, STAGE[0], STAGE[1]]);
+    let coordinates = GpuImage::upload(&gpu.context, STAGE[0], STAGE[1], &coordinates).unwrap();
+    let largest = pixels
+        .iter()
+        .map(|pixel| pixel[0].abs() + pixel[1].abs() + pixel[2].abs())
+        .fold(0.0, f32::max);
     let mut checked = 0;
     for (slot, (name, step)) in slots.into_iter().enumerate() {
         let mut direction = [0.0; 4];
         direction[slot] = 1.0;
-        let forward = derivative(&gpu.forward, direction);
+        let forward = derivative(&gpu.forward, &input, direction);
+        let speeds = derivative(&gpu.forward, &coordinates, direction);
         let moved = |delta: f32| {
             let mut values = base.clone();
             values.set(name, Value::Float(base.float(name) + delta));
@@ -557,10 +558,21 @@ fn the_derivatives_are_finite_differences_inside_the_photo() {
                 analytic += f64::from(forward[k][c]);
                 numeric += f64::from(difference);
             }
+            // Each entry point sums the taps' terms, a weight's derivative times the
+            // position's speed times a pixel, which cancel to a derivative over ten
+            // thousand times smaller: so their f32 rounding is in units of the speed
+            // times the image's largest sum of R, G and B, not of the derivative.
+            // Against a float64 model each entry point is within 5.7e-7 of that unit on
+            // an RTX 5060 and on lavapipe; where a GPU compiles the two alike they agree
+            // to 5e-9 of it, where it does not, as the RTX 5060, to 4.1e-7
+            // (docs/ports/ashift.md, Gradients). The bound is the two's worst together,
+            // 1.14e-6, with room; a reverse mode dropping a channel misses by thousands
+            // of times it.
             let summed = forward[k][0] + forward[k][1] + forward[k][2];
+            let speed = speeds[k][0].abs() + speeds[k][1].abs();
             assert!(
-                (reverse[k][slot] - summed).abs() <= 1e-5 * (1.0 + summed.abs()),
-                "{name} at {at:?}: reverse {} against forward {summed}",
+                (reverse[k][slot] - summed).abs() <= 2e-6 * speed * largest,
+                "{name} at {at:?}: reverse {} against forward {summed}, speed {speed}",
                 reverse[k][slot]
             );
         }
