@@ -13,6 +13,7 @@ members = [
     "crates/golden",
     "crates/gpu-memory",
     "crates/library",
+    "crates/mcp",
     "crates/operations",
     "crates/plugin",
     "crates/raw",
@@ -38,6 +39,7 @@ apertrust-export = { path = "crates/export" }
 apertrust-golden = { path = "crates/golden" }
 apertrust-gpu-memory = { path = "crates/gpu-memory" }
 apertrust-library = { path = "crates/library" }
+apertrust-mcp = { path = "crates/mcp" }
 apertrust-op-agx = { path = "crates/op/agx" }
 apertrust-op-ashift = { path = "crates/op/ashift" }
 apertrust-op-bilat = { path = "crates/op/bilat" }
@@ -150,6 +152,9 @@ rawler = "0.8.0"
 # the XDG desktop portal on Linux, which loads the system's libdbus at run time; never its
 # GTK backend (decision 5).
 rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal", "wayland"] }
+# MCP, the Model Context Protocol, over stdio for apertrust-mcp (decision 108): the server
+# and its stdio transport alone, the tools written by hand, so no macros and no chrono.
+rmcp = { version = "3.16.0", default-features = false, features = ["server", "transport-io"] }
 # SVG icons only: no text, system fonts or bitmap images.
 resvg = { version = "0.51.0", default-features = false }
 # The checked copy's read past the system's cache on Unix (apertrust-base's fs): macOS's
@@ -162,12 +167,15 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # The session protocol's types (decision 108) and the design system's; `rc` for the `Arc`
 # fields they carry, each read back as an `Arc` of its own.
 serde = { version = "1.0.229", features = ["derive", "rc"] }
-# JSON, for the session protocol's round-trip tests (apertrust-engine and apertrust-base);
-# later the MCP adapter's (decision 108).
+# JSON, for the session protocol's round-trip tests (apertrust-engine and apertrust-base),
+# and apertrust-mcp's MCP tools' arguments and results (decision 108).
 serde_json = "1.0.154"
 # The downloader's SHA-256, each pinned file's check (apertrust-base's download, decision
 # 129).
 sha2 = "0.11.3"
+# The edit distance that names the nearest ids to an unknown one in apertrust-mcp; clap
+# builds it already.
+strsim = "0.11.1"
 # The volumes mounted and their free space for Import (apertrust-library, decision 85): its
 # disk part alone, the system's own calls on macOS, Linux and Windows, with no `unsafe` of
 # Apertrust's; with `linux-netdevs`, Linux's CIFS and NFS mounts, a NAS among them, which
@@ -178,6 +186,9 @@ sysinfo = { version = "0.40.4", default-features = false, features = ["disk", "l
 # (apertrust-export's disk, decision 56).
 tempfile = "3.27.0"
 thiserror = "2.0.21"
+# rmcp's runtime, for apertrust-mcp's stdio server: one thread, its calls run on a blocking
+# thread, since the session's waits block.
+tokio = { version = "1.54.1", default-features = false, features = ["rt"] }
 toml = "1.1.8"
 # The settings generator's reader (crates/base): toml's own, with each item's place in the
 # file and the comments above it.
@@ -225,6 +236,11 @@ why = "the app reaches the raw and the four layers of the library through the se
 may = "any"
 never = ["apertrust", "apertrust-ui", "apertrust-display", "egui", "eframe", "winit"]
 why = "the CLI is headless: it reaches the engine and the libraries, never the app, the design system or the window (decision 58)"
+
+[workspace.metadata.crate-deps.apertrust-mcp]
+may = "any"
+never = ["apertrust", "apertrust-ui", "apertrust-display", "egui", "eframe", "winit"]
+why = "apertrust-mcp is headless: it reaches the engine and the libraries, never the app, the design system or the window (decision 108)"
 
 [workspace.metadata.crate-deps.apertrust-golden]
 may = "any"

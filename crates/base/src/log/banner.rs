@@ -303,13 +303,15 @@ pub fn about(program: Program, build: &[Item]) -> String {
 }
 
 /// The program as a person writes it: `Apertrust` for the app, `Apertrust CLI` for
-/// `apertrust-cli`, and `Apertrust golden` for `apertrust-golden`; `Apertrust Nightly`,
-/// `Apertrust Nightly CLI` and so on for a development build.
+/// `apertrust-cli`, `Apertrust MCP` for `apertrust-mcp`, and `Apertrust golden` for
+/// `apertrust-golden`; `Apertrust Nightly`, `Apertrust Nightly CLI` and so on for a
+/// development build.
 fn display_name(program: &Program) -> String {
     let app = program.app_name();
     match program.name.strip_prefix("apertrust") {
         Some("") => app.to_owned(),
         Some("-cli") => format!("{app} CLI"),
+        Some("-mcp") => format!("{app} MCP"),
         Some(rest) if rest.starts_with('-') => format!("{app} {}", &rest[1..]),
         _ => program.name.to_owned(),
     }
@@ -401,6 +403,7 @@ mod tests {
         assert_eq!(dev("apertrust").app_id(), "org.apertrust.Apertrust.Nightly");
         assert_eq!(display_name(&dev("apertrust")), "Apertrust Nightly");
         assert_eq!(display_name(&dev("apertrust-cli")), "Apertrust Nightly CLI");
+        assert_eq!(display_name(&dev("apertrust-mcp")), "Apertrust Nightly MCP");
         assert_eq!(
             display_name(&dev("apertrust-golden")),
             "Apertrust Nightly golden"
