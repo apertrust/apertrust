@@ -1098,3 +1098,165 @@ fn an_import_whose_file_fails_adds_nothing_and_says_why() {
     assert_eq!(harness.state().shell.workspace.workspaces, before);
     assert_eq!(folder.files(), Vec::<String>::new());
 }
+
+/// The workspace "New workspace" made and shown, as a person's own, with the app's frame
+/// having taken it in and its tab last shown remembered.
+fn made_and_shown(harness: &mut Harness<'static, Dialogged>, host: &FakeHost) {
+    made(harness, host, "New Workspace…", None);
+    cancelled(harness, host);
+    harness.state_mut().shell.switch_workspace("new-workspace");
+    let recents = &mut harness.state_mut().shell.recents;
+    recents.set_tab("new-workspace", "tab-1");
+    written(harness);
+}
+
+/// Whether the button `name` of the window drawn is disabled.
+fn button_disabled(window: &egui_kittest::Harness<'static>, name: &str) -> bool {
+    let node = window.get_by_role_and_label(Role::Button, name);
+    node.accesskit_node().is_disabled()
+}
+
+/// While a rename's file is not yet done the window takes no other input: Done and the
+/// layout's controls are disabled, a click on Done closes nothing and writes nothing under
+/// the old id; once the file is done they are enabled again and Done writes the arrangement
+/// under the new id.
+#[test]
+fn done_waits_for_a_rename_whose_file_is_not_yet_done() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-rename-pending");
+    made_and_shown(&mut harness, &host);
+    harness.state_mut().shell.workspace.files.holding = true;
+    made(&mut harness, &host, "Rename…", Some("Vows"));
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    assert!(button_disabled(&window, "Done"));
+    assert!(button_disabled(&window, "+ Add Tab"));
+    window.get_by_role_and_label(Role::Button, "Done").click();
+    window.run();
+    harness.step();
+    assert_eq!(open(&host), Some("customise-workspace"));
+    assert!(harness.state().shell.workspace.files.pending_workspaces() == 0);
+    // The disk catches up: the rename lands and the window takes input again.
+    harness.state_mut().shell.workspace.files.holding = false;
+    operated(&mut harness);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    assert!(!button_disabled(&window, "Done"));
+    window
+        .get_by_role_and_label(Role::Button, "+ Add Tab")
+        .click();
+    window.run();
+    window.get_by_role_and_label(Role::Button, "Done").click();
+    window.run();
+    harness.step();
+    written(&mut harness);
+    assert_eq!(folder.files(), ["vows.toml"]);
+    let text = std::fs::read_to_string(folder.0.join("vows.toml")).expect("file");
+    assert!(text.contains("tab-2"), "{text}");
+}
+
+/// A new workspace whose file lands after the window was closed and opened again is in the
+/// app's list, its file made, but is not taken into the new window: its draft stays as it
+/// was, on the workspace it opened on.
+#[test]
+fn a_workspace_made_after_the_window_closed_is_not_taken_into_the_next_one() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-stale-new");
+    harness.state_mut().shell.workspace.files.holding = true;
+    made(&mut harness, &host, "New Workspace…", None);
+    cancelled(&mut harness, &host);
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    harness.state_mut().shell.workspace.files.holding = false;
+    operated(&mut harness);
+    let state = harness.state();
+    assert_eq!(state.shell.workspace.workspaces.listed().len(), 3);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    let choice = window.get_by_role_and_label(Role::ComboBox, "Workspace");
+    assert_eq!(
+        choice.accesskit_node().value().as_deref(),
+        Some("Complete (built in)")
+    );
+    written(&mut harness);
+    assert_eq!(folder.files(), ["new-workspace.toml"]);
+}
+
+/// A rename that lands after the window was closed and opened again moves the new window's
+/// draft to the renamed workspace too, so its Done writes the arrangement there, not to the
+/// workspace a missing id would fall back to.
+#[test]
+fn a_rename_after_the_window_closed_follows_into_the_next_one() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-stale-rename");
+    made_and_shown(&mut harness, &host);
+    harness.state_mut().shell.workspace.files.holding = true;
+    made(&mut harness, &host, "Rename…", Some("Vows"));
+    cancelled(&mut harness, &host);
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    harness.state_mut().shell.workspace.files.holding = false;
+    operated(&mut harness);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    window
+        .get_by_role_and_label(Role::Button, "+ Add Tab")
+        .click();
+    window.run();
+    window.get_by_role_and_label(Role::Button, "Done").click();
+    window.run();
+    harness.step();
+    written(&mut harness);
+    assert_eq!(folder.files(), ["vows.toml"]);
+    let text = std::fs::read_to_string(folder.0.join("vows.toml")).expect("file");
+    assert!(text.contains("tab-2"), "{text}");
+}
+
+/// A rename that fails after the window was closed and opened again does not put its reason
+/// in the new window's name field.
+#[test]
+fn a_failure_after_the_window_closed_is_not_said_in_the_next_one() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-stale-fails");
+    made_and_shown(&mut harness, &host);
+    crate::workspaces::files::fail_next_write(&folder.0.join("new-workspace.toml"));
+    harness.state_mut().shell.workspace.files.holding = true;
+    made(&mut harness, &host, "Rename…", Some("Vows"));
+    cancelled(&mut harness, &host);
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    from_options(&mut harness, &host, "New Workspace…");
+    harness.state_mut().shell.workspace.files.holding = false;
+    operated(&mut harness);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    assert!(window.query_by_label_contains(NOT_DONE).is_none());
+    let field = window.get_all_by_role_and_label(Role::TextInput, "Name");
+    assert_eq!(field.count(), 2, "the workspace’s name and the tab’s");
+    assert_eq!(folder.files(), ["new-workspace.toml"]);
+}
+
+/// A second import of a file of the same name, asked while the first is awaiting its file,
+/// waits for it and takes the next name and id, rather than asking for the first's.
+#[test]
+fn a_second_import_of_the_same_name_waits_for_the_first() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-import-twice");
+    let sent = crate::testing::settings::Folder::new("customise-workspace-import-twice-files");
+    let file = sent.0.join("odd.toml");
+    std::fs::write(&file, "name = \"Odd\"\n\n[[tabs]]\nid = \"adjust\"\n").expect("a file");
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    harness.state_mut().shell.workspace.files.holding = true;
+    from_options(&mut harness, &host, "Import Workspace…");
+    harness.state().stand.person().answer = Some(Some(vec![file.clone()]));
+    until(&mut harness, "the first import is asked", |app| {
+        !app.workspace_importing.is_empty()
+    });
+    from_options(&mut harness, &host, "Import Workspace…");
+    harness.state().stand.person().answer = Some(Some(vec![file]));
+    // Time enough for the second file to be read and, were it not held, asked.
+    for _ in 0..30 {
+        harness.step();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(harness.state().workspace_importing.len(), 1);
+    harness.state_mut().shell.workspace.files.holding = false;
+    until(&mut harness, "both are imported", |app| {
+        app.shell.workspace.workspaces.listed().len() == 4
+    });
+    written(&mut harness);
+    assert_eq!(folder.files(), ["odd-2.toml", "odd.toml"]);
+    assert!(host.0.borrow().alerts.is_empty());
+}

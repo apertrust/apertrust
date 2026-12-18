@@ -951,7 +951,13 @@ fn new_asks_for_a_name_and_shows_the_workspace() {
     harness.key_press(Key::Enter);
     harness.run();
     let bench = harness.state();
-    assert!(bench.content.naming.as_ref().is_some_and(|n| n.pending));
+    assert!(
+        bench
+            .content
+            .naming
+            .as_ref()
+            .is_some_and(|n| n.pending.is_some())
+    );
     assert_eq!(bench.content.draft().workspace().id, "complete");
     let [Output::WorkspaceOp(Op::Add { id, layout })] = &bench.outputs[..] else {
         panic!("one output: {:?}", bench.outputs);
@@ -1097,7 +1103,7 @@ fn a_file_not_done_keeps_the_name_field_and_says_why() {
         harness.run();
         let bench = harness.state();
         let active = bench.content.naming.as_ref().expect("the field stays");
-        assert!(!active.pending, "{item}");
+        assert!(active.pending.is_none(), "{item}");
         assert_eq!(bench.content.draft().workspace().id, "wedding", "{item}");
         let said = "The workspace’s file could not be changed: Permission denied";
         assert!(harness.query_by_label(said).is_some(), "{item}");
@@ -1293,6 +1299,7 @@ fn a_built_in_workspace_exports_a_copy_that_names_itself() {
 fn an_imported_workspace_is_shown_and_names_the_tools_left_out_in_a_warning_button() {
     use egui::accesskit::Role;
     let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    harness.state_mut().content.importing = true;
     let none = |harness: &Harness<'static, Bench>| {
         harness
             .query_by_label_contains("tools this version doesn’t have")
@@ -1324,6 +1331,7 @@ fn an_imported_workspace_is_shown_and_names_the_tools_left_out_in_a_warning_butt
 #[test]
 fn the_warning_names_one_tool_alone_and_three_with_an_and() {
     let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    harness.state_mut().content.importing = true;
     harness
         .state_mut()
         .content
@@ -1361,6 +1369,7 @@ fn the_warning_button_is_photographed() {
         (Builtin::Light, "customise-workspace-left-out-light"),
     ] {
         let mut harness = window_of("essentials", which, Locale::EnGb);
+        harness.state_mut().content.importing = true;
         let handed = imported("Street", &["retouch", "lens_correction"]);
         harness.state_mut().content.hand(handed);
         harness.run();
@@ -1445,4 +1454,79 @@ fn the_main_controls_first_row_is_disabled_for_a_built_in_saying_why() {
     harness.hover_at(main_controls_switch(&harness).rect().center());
     harness.run();
     harness.get_by_label_contains("A built-in workspace keeps this setting");
+}
+
+/// A rename awaiting its file holds the window's other input: Done, Restore Defaults and the
+/// columns are disabled, so Done cannot write under an id the file is leaving, and
+/// an edit asked all the same is dropped; the answer gives the input back.
+#[test]
+fn input_is_held_while_a_name_awaits_its_file() {
+    use egui::accesskit::Role;
+    let mut harness = window_among(with_own(), "wedding");
+    let disabled = |harness: &Harness<'static, Bench>, role: Role, name: &str| {
+        let node = harness.get_by_role_and_label(role, name);
+        node.accesskit_node().is_disabled()
+    };
+    assert!(!disabled(&harness, Role::Button, "Done"));
+    options(&mut harness, "Rename…");
+    harness.state_mut().content.naming.as_mut().unwrap().text = "Vows".to_owned();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(harness.state().content.busy());
+    assert!(disabled(&harness, Role::Button, "Done"));
+    assert!(disabled(&harness, Role::Button, "+ Add Tab"));
+    // Cancel stays: the person can still leave.
+    assert!(!disabled(&harness, Role::Button, "Cancel"));
+    // An edit that gets through anyway changes nothing.
+    let tabs = harness.state().content.draft().tabs().len();
+    let ctx = harness.ctx.clone();
+    harness.state_mut().content.take(Edit::AddTab, &ctx);
+    assert_eq!(harness.state().content.draft().tabs().len(), tabs);
+    button(&mut harness, "Done");
+    let bench = harness.state();
+    assert_eq!(bench.closes, 0);
+    assert_eq!(bench.outputs.len(), 1, "{:?}", bench.outputs);
+    done(&mut harness);
+    assert!(!harness.state().content.busy());
+    assert_eq!(harness.state().content.draft().workspace().id, "vows");
+    assert!(!disabled(&harness, Role::Button, "Done"));
+    assert!(!disabled(&harness, Role::Button, "+ Add Tab"));
+}
+
+/// An answer takes in only for the window that asked: one for a name this window never asked
+/// leaves its field as it is, whether the file was done or not, though a rename done moves
+/// the draft with its workspace; a workspace imported counts only where the window asked for
+/// an import.
+#[test]
+fn an_answer_for_another_window_is_not_taken_in() {
+    let mut harness = window_among(with_own(), "wedding");
+    let renamed = Op::Rename {
+        from: "wedding".to_owned(),
+        to: "vows".to_owned(),
+        name: "Vows".to_owned(),
+    };
+    let handed = Handed::Workspace(renamed.clone());
+    assert!(harness.state_mut().content.hand(handed), "drawn again");
+    assert_eq!(harness.state().content.draft().workspace().id, "vows");
+    options(&mut harness, "Rename…");
+    let why = "Permission denied".to_owned();
+    let not_done = Handed::WorkspaceNotDone { op: renamed, why };
+    assert!(!harness.state_mut().content.hand(not_done));
+    let active = harness.state().content.naming.as_ref().expect("the field");
+    assert!(active.failed.is_none() && active.pending.is_none());
+    harness.state_mut().content.importing = false;
+    let handed = imported("Street", &[]);
+    assert!(!harness.state_mut().content.hand(handed));
+    assert_eq!(harness.state().content.draft().workspace().id, "vows");
+    // A name asked for another is no answer to this one.
+    harness.state_mut().content.naming.as_mut().unwrap().text = "Bride".to_owned();
+    harness.key_press(Key::Enter);
+    harness.run();
+    let other = Op::Rename {
+        from: "vows".to_owned(),
+        to: "other".to_owned(),
+        name: "Other".to_owned(),
+    };
+    harness.state_mut().content.hand(Handed::Workspace(other));
+    assert!(harness.state().content.busy());
 }

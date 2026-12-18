@@ -50,6 +50,11 @@
 //! ([`Handed::WorkspaceNotDone`]). Import and Export are sent as
 //! [`Output::ImportWorkspace`] and [`Output::ExportWorkspace`], the workspace imported coming
 //! back as [`Handed::WorkspaceImported`].
+//!
+//! While a name asked is awaiting its file the window takes no other input but Cancel: its
+//! columns and Restore Defaults and Done are drawn disabled, so Done never writes under an id
+//! the file has left and the draft is never replaced under an edit. An answer is taken in
+//! only by the window that asked: one that reaches a window opened since is left to the app.
 
 use apertrust_ui::components::settings::Segmented;
 use apertrust_ui::components::settings::{Combo, IconChoice, Switch, Text};
@@ -109,6 +114,8 @@ pub struct CustomiseWorkspace {
     /// Why the last deletion asked could not be done, which the warning button beside the
     /// Workspace choice says until another item of the ⋯ is chosen.
     not_deleted: Option<String>,
+    /// Whether this window asked for an import, whose workspace only it takes in.
+    importing: bool,
 }
 
 /// A name being typed for a workspace to make, copy or rename.
@@ -118,8 +125,9 @@ struct Active {
     text: String,
     /// Whether the field has been given the focus.
     focused: bool,
-    /// Whether the name has been asked of the app, which has not yet said the file is done.
-    pending: bool,
+    /// The operation asked of the app for this name, whose file the app has not yet said is
+    /// done: while it is, the window takes no other input, and only its answer is taken in.
+    pending: Option<Op>,
     /// Why the file could not be made or moved, until the name is typed again.
     failed: Option<String>,
 }
@@ -194,6 +202,7 @@ impl CustomiseWorkspace {
             asked: Vec::new(),
             left_out: None,
             not_deleted: None,
+            importing: false,
         }
     }
 
@@ -216,6 +225,10 @@ impl CustomiseWorkspace {
 
     /// Takes in what a frame asked.
     fn take(&mut self, edit: Edit, ctx: &egui::Context) {
+        // A name awaiting its file holds every other edit, whatever drew it.
+        if self.busy() && !matches!(edit, Edit::CancelName) {
+            return;
+        }
         match edit {
             Edit::Choose(chosen) => self.draft.choose(chosen),
             Edit::Workspace(at) => {
@@ -275,7 +288,7 @@ impl CustomiseWorkspace {
             Edit::Accept => self.accept(ctx),
             // A name already asked for is answered by the app; Cancel waits for it.
             Edit::CancelName => {
-                if !self.naming.as_ref().is_some_and(|active| active.pending) {
+                if !self.busy() {
                     self.naming = None;
                 }
             }
@@ -286,6 +299,11 @@ impl CustomiseWorkspace {
                 self.named = None;
             }
         }
+    }
+
+    /// Whether a name is awaiting its file, the app not yet having said it is done or not.
+    fn busy(&self) -> bool {
+        (self.naming.as_ref()).is_some_and(|active| active.pending.is_some())
     }
 
     /// The name of the workspace being arranged, as the Workspace choice shows it.
@@ -326,6 +344,7 @@ impl CustomiseWorkspace {
                 return;
             }
             item::IMPORT => {
+                self.importing = true;
                 self.import();
                 return;
             }
@@ -349,7 +368,7 @@ impl CustomiseWorkspace {
             naming,
             text,
             focused: false,
-            pending: false,
+            pending: None,
             failed: None,
         });
     }
@@ -365,7 +384,7 @@ impl CustomiseWorkspace {
         let taken = self.taken(&words, naming);
         let current = self.current_name(&words);
         let new_tab = tr(ctx, "customise-workspace-new-tab");
-        let Some(active) = self.naming.as_mut().filter(|active| !active.pending) else {
+        let Some(active) = (self.naming.as_mut()).filter(|active| active.pending.is_none()) else {
             return;
         };
         let name = active.text.trim().to_owned();
@@ -377,17 +396,35 @@ impl CustomiseWorkspace {
             self.naming = None;
             return;
         }
-        active.pending = true;
         active.failed = None;
         let op = self.draft.op(naming, &name, &new_tab);
+        active.pending = Some(op.clone());
         self.asked.push(Output::WorkspaceOp(op));
     }
 
+    /// Whether `op`'s answer is for this window: the name it is awaiting made it, or it is a
+    /// deletion, which changes the list whichever window asked, and which a window opened
+    /// since lists as it was before. A window opened since never takes in an addition or a
+    /// rename another window asked.
+    fn asked_by_it(&self, op: &Op) -> bool {
+        match op {
+            Op::Delete { .. } => true,
+            Op::Add { .. } | Op::Rename { .. } => self
+                .naming
+                .as_ref()
+                .is_some_and(|active| active.pending.as_ref() == Some(op)),
+        }
+    }
+
     /// Takes in what the app did, as the person asked it: a workspace made, copied,
-    /// renamed or, confirmed, deleted, its file done.
+    /// renamed or, confirmed, deleted, its file done. A name asked for closes, but for one
+    /// awaiting another operation's file.
     fn done(&mut self, op: &Op) {
         self.draft.operate(op);
-        self.naming = None;
+        let waiting = (self.naming.as_ref()).and_then(|active| active.pending.as_ref());
+        if waiting.is_none_or(|pending| pending == op) {
+            self.naming = None;
+        }
         self.not_deleted = None;
     }
 
@@ -398,7 +435,7 @@ impl CustomiseWorkspace {
         match op {
             Op::Add { .. } | Op::Rename { .. } => {
                 if let Some(active) = self.naming.as_mut() {
-                    active.pending = false;
+                    active.pending = None;
                     active.focused = false;
                     active.failed = Some(why);
                 }
@@ -511,16 +548,30 @@ impl Dialog for CustomiseWorkspace {
     fn hand(&mut self, handed: Handed) -> bool {
         match handed {
             Handed::Workspace(op) => {
-                self.done(&op);
-                true
+                if self.asked_by_it(&op) {
+                    self.done(&op);
+                    true
+                } else if matches!(op, Op::Rename { .. }) {
+                    // Another window's rename still moves this draft with its workspace,
+                    // so Done never writes under the id the rename left.
+                    self.draft.operate(&op);
+                    true
+                } else {
+                    false
+                }
             }
             Handed::WorkspaceNotDone { op, why } => {
-                self.not_done(&op, why);
-                true
+                let took = self.asked_by_it(&op);
+                if took {
+                    self.not_done(&op, why);
+                }
+                took
             }
             Handed::WorkspaceImported { op, left_out } => {
-                self.imported(&op, left_out);
-                true
+                if self.importing {
+                    self.imported(&op, left_out);
+                }
+                self.importing
             }
             Handed::Library(_)
             | Handed::Folder(_)
@@ -543,6 +594,7 @@ impl Dialog for CustomiseWorkspace {
         let rows = ui.spacing().item_spacing;
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let body = height(ui.ctx()) - footer_height(&t) - 2.0 * t.spacing.l;
+        let enabled = !self.busy();
         egui::Frame::NONE
             .inner_margin(egui::Margin::same(t.spacing.l as i8))
             .show(ui, |ui| {
@@ -556,14 +608,14 @@ impl Dialog for CustomiseWorkspace {
                         ui.spacing_mut().item_spacing = rows;
                         ui.set_width(LEFT);
                         ui.set_min_height(body);
-                        self.left(ui, &t, &mut edits);
+                        ui.add_enabled_ui(enabled, |ui| self.left(ui, &t, &mut edits));
                     });
                     ui.add_space(gap);
                     ui.allocate_ui_with_layout(vec2(right, body), top_down, |ui| {
                         ui.spacing_mut().item_spacing = rows;
                         ui.set_width(right);
                         ui.set_min_height(body);
-                        self.right(ui, &t, &mut edits);
+                        ui.add_enabled_ui(enabled, |ui| self.right(ui, &t, &mut edits));
                     });
                 });
             });
@@ -1302,11 +1354,12 @@ impl CustomiseWorkspace {
                     ui.spacing_mut().interact_size.y = high;
                     let button = Button::new(&restore)
                         .height(high)
-                        .enabled(self.draft.can_restore());
+                        .enabled(self.draft.can_restore() && !self.busy());
                     if button.show(ui).clicked() {
                         edits.push(Edit::Restore);
                     }
-                    match crate::presets::buttons(ui, &[(&done, true), (&cancel, true)]) {
+                    let buttons = [(&*done, !self.busy()), (&*cancel, true)];
+                    match crate::presets::buttons(ui, &buttons) {
                         Some(0) => Some(Ended::Done),
                         Some(_) => Some(Ended::Cancel),
                         None => None,

@@ -152,8 +152,13 @@ impl App {
     }
 
     /// Takes in the workspace file once its read is done: added as one of the person's own
-    /// and handed to the window, or told in an alert.
+    /// and handed to the window, or told in an alert. One read waits while an import before
+    /// it is awaiting its file, so the two do not ask for the same name and id: it is
+    /// taken in once the first has joined the workspaces listed.
     pub(crate) fn workspace_read(&mut self, ctx: &egui::Context) {
+        if !self.workspace_importing.is_empty() {
+            return;
+        }
         let Some(Reading(receive)) = &self.workspace_reading else {
             return;
         };
