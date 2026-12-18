@@ -26,11 +26,11 @@ impl Engine {
     /// [`super::Command::FreeMemory`], last in its turn: the open photo's detail pipeline
     /// dropped, with its whole-image results and its display pair, which a client holding
     /// the frame shown still draws from; the edited thumbnail owed started, as a departure
-    /// starts it, its still reading the live pipeline first; and its fitted pipeline trimmed
-    /// to its kernels and the raw stage's output ([`pipeline::Pipeline::trim`]), which the
-    /// next render builds it again from. Nothing is rendered, and the session's display
-    /// buffers, the frame shown, stay. Logged under `-d memory`. With no photo live,
-    /// nothing.
+    /// starts it, its still reading the live pipeline first; the edit's frame kept beside a
+    /// view dropped; and its fitted pipeline trimmed to its kernels and the raw stage's
+    /// output ([`pipeline::Pipeline::trim`]), which the next render builds it again from.
+    /// Nothing is rendered, and the session's display buffers, the frame shown, stay.
+    /// Logged under `-d memory`. With no photo live, nothing.
     pub(super) fn free_memory(&mut self) {
         let Some(open) = &mut self.open else {
             return;
@@ -56,6 +56,8 @@ impl Engine {
         let Some(open) = &mut self.open else {
             return;
         };
+        // The edit's frame kept beside a view, which the next reading renders again.
+        open.viewport.edit_frame = None;
         let Some(fitted) = open.viewport.pipeline.take() else {
             return;
         };

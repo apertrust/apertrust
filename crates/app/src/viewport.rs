@@ -123,13 +123,14 @@ pub struct Clipping {
 }
 
 impl Clipping {
-    /// The overlays `view` turns on, in the theme's `colors`, while the frame is `live`;
-    /// none before, over the opening picture or a thumbnail (decision 77).
-    pub fn of(view: ScopeView, colors: &Colors, live: bool) -> Clipping {
+    /// The overlays `view` turns on, in the theme's `colors`, while the frame is the live
+    /// photo's `edit`; none before, over the opening picture or a thumbnail (decision 77),
+    /// nor over a tool's view (decision 107).
+    pub fn of(view: ScopeView, colors: &Colors, edit: bool) -> Clipping {
         Clipping {
-            highlights: (live && view.highlight_clipping).then_some(colors.clip_highlights),
-            shadows: (live && view.shadow_clipping).then_some(colors.clip_shadows),
-            gamut: (live && view.gamut_clipping).then_some(colors.clip_gamut),
+            highlights: (edit && view.highlight_clipping).then_some(colors.clip_highlights),
+            shadows: (edit && view.shadow_clipping).then_some(colors.clip_shadows),
+            gamut: (edit && view.gamut_clipping).then_some(colors.clip_gamut),
         }
     }
 }

@@ -1833,10 +1833,12 @@ impl Engine {
             && let Some(display) = &self.display
         {
             // The frame shown, where no new frame was, counted again for what it was not
-            // counted for.
+            // counted for; while a view is on, the edit's beside it (decision 107).
             let buffer = display.buffers[display.published].clone();
             let (size, through) = ([display.size.0, display.size.1], display.through);
-            self.count(&buffer, size, through, &mut events);
+            if let Some((read, size)) = self.frame_read(&buffer, size) {
+                self.count(&read, size, through, &mut events);
+            }
         }
         // Where the fitted frame follows the detail, its own frame samples it.
         if turn.resample
@@ -1845,10 +1847,13 @@ impl Engine {
             && let Some(display) = &self.display
         {
             // The frame shown, measured under the picker's new region, where no new frame
-            // was: none rendered, or the render failed or had nothing to show.
+            // was: none rendered, or the render failed or had nothing to show; while a
+            // view is on, the edit's beside it (decision 107).
             let buffer = display.buffers[display.published].clone();
             let size = [display.size.0, display.size.1];
-            self.sample(&buffer, size, &mut events);
+            if let Some((read, size)) = self.frame_read(&buffer, size) {
+                self.sample(&read, size, &mut events);
+            }
         }
         // A tool's picker at its operation, where the batch's render did not measure it:
         // a sample-only render after the frame.

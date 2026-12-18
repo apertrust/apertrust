@@ -98,6 +98,21 @@ pub(crate) struct Sources {
     hurry: Arc<AtomicBool>,
 }
 
+/// A still's commands as [`Pipeline::record`] records them, before anything is submitted:
+/// how many of them, from the first, read the live pipe, what they read of it by key, and
+/// the buffer of the output they write, the still's own.
+struct Recorded {
+    commands: VecDeque<wgpu::CommandBuffer>,
+    reading: usize,
+    images: Vec<u64>,
+    results: Vec<(&'static str, Reused)>,
+    output: wgpu::Buffer,
+    #[cfg(test)]
+    reused_results: usize,
+    #[cfg(test)]
+    bands: usize,
+}
+
 /// A whole-image result a still reads: all of an operation's whole-image passes', or
 /// their full-resolution part's, by its key.
 #[derive(Debug, Clone, Copy)]
@@ -151,16 +166,89 @@ impl Pipeline {
     /// live pipe holds at the same keys, reading both in place ([`Sources`]). Its own
     /// working buffers, scratch, uniforms and tables keep it from writing anything of the
     /// live pipe's. Nothing is submitted here. `budget` bounds the bytes it makes.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one still recorded step by step, from the live pipe's cache point to the thumbnail"
-    )]
     pub(crate) async fn still(
         &mut self,
         gpu: &GpuContext,
         plan: Plan,
         budget: u64,
     ) -> Result<(Still, Sources), StillError> {
+        let recorded = self.record(gpu, &plan, budget, "thumbnail still").await?;
+        let Recorded {
+            mut commands,
+            reading,
+            images,
+            results,
+            output,
+            #[cfg(test)]
+            reused_results,
+            #[cfg(test)]
+            bands,
+        } = recorded;
+        let desc = plan.output().1;
+        let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("thumbnail readback"),
+            size: desc.buffer_size(),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, desc.buffer_size());
+        commands.push_back(encoder.finish());
+        let sources = Sources {
+            images,
+            results,
+            released: Arc::new(AtomicBool::new(reading == 0)),
+            hurry: Arc::default(),
+        };
+        let still = Still {
+            commands,
+            reading,
+            released: Arc::clone(&sources.released),
+            hurry: Arc::clone(&sources.hurry),
+            yields_to: None,
+            readback,
+            mapped: None,
+            size: [desc.width, desc.height],
+            #[cfg(test)]
+            reused_results,
+            #[cfg(test)]
+            bands,
+        };
+        Ok((still, sources))
+    }
+
+    /// The edit's frame while a tool's view shows in the live pipe's (decision 107): `plan`,
+    /// the same viewport pipe without the view, recorded as [`Self::still`] records one,
+    /// reading the live pipe's cache points and whole-image results in place, and
+    /// submitted at once, after the live frame that wrote them. Its output's buffer, its
+    /// own, which the scopes and the Colour picker read in the submissions after it.
+    /// `budget` bounds the bytes it makes.
+    pub(crate) async fn beside(
+        &mut self,
+        gpu: &GpuContext,
+        plan: &Plan,
+        budget: u64,
+    ) -> Result<wgpu::Buffer, StillError> {
+        let recorded = self
+            .record(gpu, plan, budget, "the edit beside a view")
+            .await?;
+        gpu.submit(recorded.commands);
+        Ok(recorded.output)
+    }
+
+    /// [`Self::still`]'s commands for `plan`, `what` naming it in the log, with what they
+    /// read of the live pipe and the buffer of the output they write, nothing submitted.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one still recorded step by step, from the live pipe's cache point to its output"
+    )]
+    async fn record(
+        &mut self,
+        gpu: &GpuContext,
+        plan: &Plan,
+        budget: u64,
+        what: &str,
+    ) -> Result<Recorded, StillError> {
         // The cache points the live pipe holds at the still's keys and sizes.
         let mut first = 0;
         let mut cached = Vec::new();
@@ -292,7 +380,7 @@ impl Pipeline {
         }
         tracing::debug!(
             target: "memory",
-            "thumbnail still: {:.1} MiB of its own, the live pipe's {:.1} MiB",
+            "{what}: {:.1} MiB of its own, the live pipe's {:.1} MiB",
             mib(bytes),
             mib(self.plan.bytes())
         );
@@ -435,38 +523,19 @@ impl Pipeline {
                 reading = commands.len();
             }
         }
-        let (buffer, desc) = plan.output();
-        let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("thumbnail readback"),
-            size: desc.buffer_size(),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        encoder.copy_buffer_to_buffer(image(buffer).buffer(), 0, &readback, 0, desc.buffer_size());
-        commands.push_back(encoder.finish());
+        let output = image(plan.output().0).buffer().clone();
         self.kernels = kernels;
-        let sources = Sources {
-            images,
-            results,
-            released: Arc::new(AtomicBool::new(reading == 0)),
-            hurry: Arc::default(),
-        };
-        let still = Still {
+        Ok(Recorded {
             commands,
             reading,
-            released: Arc::clone(&sources.released),
-            hurry: Arc::clone(&sources.hurry),
-            yields_to: None,
-            readback,
-            mapped: None,
-            size: [desc.width, desc.height],
+            images,
+            results,
+            output,
             #[cfg(test)]
             reused_results: skipped.iter().filter(|&&passes| passes > 0).count(),
             #[cfg(test)]
             bands: banded,
-        };
-        Ok((still, sources))
+        })
     }
 
     /// Whether the next render, of the plan the last update gave, writes what `sources`

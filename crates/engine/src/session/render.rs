@@ -29,6 +29,7 @@ use super::Poison;
 use super::view::{bound_detail, detail_region, viewport_limits};
 use super::{
     Detail, Display, Engine, Event, Frame, Overview, SessionError, photo_mode, pickers, readouts,
+    tool_view,
 };
 #[cfg(test)]
 use crate::compute::ComputeError;
@@ -119,6 +120,13 @@ pub(super) struct Viewport {
     /// The scale a slider drag at Fit renders at, chosen once for its gesture (decision
     /// 132).
     pub(super) lowering: pipeline::Lowering,
+    /// The limits the fitted pipeline's plan was made within: the viewport's, or zoomed the
+    /// smaller ones that tile it beside the detail (decision 99), which the edit's frame
+    /// beside a view is planned within too.
+    pub(super) fitted_limits: Option<pipeline::Limits>,
+    /// The edit's own frame while a view is on, which the scopes and the Colour picker
+    /// read in place of the view's (decision 107).
+    pub(super) edit_frame: Option<tool_view::EditFrame>,
 }
 
 /// The open photo's raw histogram's failure, and the stale frame it leaves (decision 87):
@@ -243,7 +251,8 @@ impl Engine {
     /// and renders the fitted frame alone (decision 99). Where the frame shown is the one it
     /// would render, the fitted pipeline's of its plan and, zoomed, the detail's of its own,
     /// as a change its view plans out leaves it, nothing is rendered or published
-    /// ([`Self::shown_current`]).
+    /// ([`Self::shown_current`]), but while a tool's view is on, the edit's frame beside it
+    /// for the scopes and the Colour picker ([`Self::edit_reread`]).
     ///
     /// Under `-d perf`, a frame's line follows its pipelines': its time, its passes' GPU
     /// time, its submissions and their summed wait for the submit gate (decision 112's
@@ -566,6 +575,9 @@ impl Engine {
         }
         open.viewport.failing = failing;
         let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
+        // The limits the fitted plan is made within: these, or zoomed the smaller ones
+        // that tile it beside the detail.
+        let mut fitted_limits = limits;
         let mut plan = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits)?;
         let extent = plan.extent();
         let placed = crate::view::zoomed(extent, (width, height), &self.view.zoom);
@@ -709,6 +721,7 @@ impl Engine {
                     pipeline::plan_held(instances, image, open.raw.sensor, pipe, &within, hold)
                 };
                 plan = (open.viewport.holding).plan(dragging, previous, tiled, &within, plan_at);
+                fitted_limits = within;
                 detail = plan_detail(&plan);
             }
         }
@@ -796,6 +809,7 @@ impl Engine {
             .flatten();
         // The readouts of `reading`, hosted where their operation would run.
         readouts::host(&mut plan, &reading, self.operations);
+        open.viewport.fitted_limits = Some(fitted_limits);
         let pipeline = match (open.viewport.pipeline.take(), open.viewport.trimmed.take()) {
             (Some(pipeline), _) => pollster::block_on(pipeline.update(&self.gpu, plan))?,
             (None, trimmed) => {
@@ -1016,9 +1030,11 @@ impl Engine {
             // and scale, not pending, beside the fitted frame of its pipeline's plan, which went
             // out as its overview, with no round to run and nothing for a tool's picker to
             // measure, as a change the view plans out leaves it. Nothing is rendered or
-            // published, as at Fit. The fitted pipeline beside the detail never renders a
-            // slider drag's lower scale (decision 132), and a lowered frame shown is a fitted
-            // one, so the zoom shown differs and renders.
+            // published, as at Fit, but while a tool's view is on, the edit's frame beside it
+            // is read for the scopes and the Colour picker (decision 107). The fitted
+            // pipeline beside the detail never renders a slider drag's lower scale (decision
+            // 132), and a lowered frame shown is a fitted one, so the zoom shown differs and
+            // renders.
             if !fitted_due
                 && !detail_due
                 && rounds.is_empty()
@@ -1036,6 +1052,7 @@ impl Engine {
                     pending: false,
                 });
                 self.shown_current();
+                self.edit_reread(events);
                 return Ok(None);
             }
             let detail_next = if detail_due {
@@ -1228,12 +1245,13 @@ impl Engine {
             open.history.published(published);
             // The scopes and the Colour picker read the fitted frame, so they give the
             // same values at every zoom (decisions 19, 79 and 99): where it follows, as
-            // it does.
+            // it does; while a view is on, the edit's beside it (decision 107).
             self.probed(probing, recorded, events);
-            if let Some(overview) = &overview {
-                let whole = [desc.width, desc.height];
-                self.count(&overview.buffer, whole, self.applied, events);
-                self.sample(&overview.buffer, whole, events);
+            let whole = [desc.width, desc.height];
+            let read = (overview.as_ref()).and_then(|o| self.frame_read(&o.buffer, whole));
+            if let Some((read, size)) = read {
+                self.count(&read, size, self.applied, events);
+                self.sample(&read, size, events);
             }
             return Ok(Some(Frame {
                 buffer,
@@ -1263,13 +1281,16 @@ impl Engine {
         // plan in the display at this place, with nothing for a tool's picker to measure, as
         // a change the view plans out leaves it (Crop's margins while its photo mode shows
         // the photo uncropped). Nothing is rendered or published, so the turn's facts go out
-        // at once.
+        // at once, but while a tool's view is on, the edit's frame beside it is read for the
+        // scopes and the Colour picker, which a change the view plans out moves (decision
+        // 107).
         if fitted_current
             && display.place == Some(place)
             && probing.is_none()
             && shown == (None, detail_pending)
         {
             self.shown_current();
+            self.edit_reread(events);
             return Ok(None);
         }
         let probe = Self::probe(
@@ -1312,10 +1333,13 @@ impl Engine {
         open.history.published(published);
         let buffer = display.buffers[next].clone();
         // The reading at the operation on its way; then counted after the copy, if a
-        // client asks, then measured under the colour picker on; the readings come later.
+        // client asks, then measured under the colour picker on, while a view is on the
+        // edit's frame beside it (decision 107); the readings come later.
         self.probed(probing, recorded, events);
-        self.count(&buffer, [desc.width, desc.height], self.applied, events);
-        self.sample(&buffer, [desc.width, desc.height], events);
+        if let Some((read, size)) = self.frame_read(&buffer, [desc.width, desc.height]) {
+            self.count(&read, size, self.applied, events);
+            self.sample(&read, size, events);
+        }
         Ok(Some(Frame {
             buffer,
             width: desc.width,

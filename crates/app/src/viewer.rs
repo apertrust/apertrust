@@ -840,7 +840,8 @@ impl App {
     /// Draws `frame` in the photo area `area` as the view `placement` shows it, the
     /// overview under it where it has one, with the guides over the whole photo's
     /// rectangle `whole`, all cut to the area (`docs/gui.md`, While the view renders);
-    /// what clips marked as the Scopes' toggles ask while the photo is live.
+    /// what clips marked as the Scopes' toggles ask while the photo is live and no tool's
+    /// view is on, whose frame is not the edit's (decision 107).
     fn photo_at(
         &self,
         ui: &egui::Ui,
@@ -853,8 +854,10 @@ impl App {
         // Cut to the area, and to the slot should a frame still be larger than it.
         let painter = ui.painter_at(area.intersect(slot));
         let colors = &apertrust_ui::theme(ui.ctx()).colors;
-        let live = self.mirror.live();
-        let clipping = viewport::Clipping::of(self.shell.scopes, colors, live);
+        // A view's frame shows what its tool acts on, not the edit: nothing marked on it,
+        // the toggles kept for the edit once it ends.
+        let edit = self.mirror.live() && tool_views::on(&self.mirror.values).is_none();
+        let clipping = viewport::Clipping::of(self.shell.scopes, colors, edit);
         let overview = (frame.overview.as_ref()).map(|o| [o.width, o.height]);
         let (under, shown) = photo_layers(&frame.place, overview, placement);
         if let (Some(overview), Some(under)) = (&frame.overview, under) {
