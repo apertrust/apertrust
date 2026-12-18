@@ -159,6 +159,17 @@ static RGBCURVE_GRADIENTS: &[RgbCurveGradient] = &[
         ],
     },
     RgbCurveGradient {
+        // AgX's output stays below the last node, so a knot's y in place of the end.
+        case: "curves-final-tones",
+        names: ["R2 y", "R3 tangent", "R1 x", "R3 y"],
+        slots: [
+            slot(0, 2, SlotKind::Y),
+            slot(0, 3, SlotKind::Tangent),
+            slot(0, 1, SlotKind::X),
+            slot(0, 3, SlotKind::Y),
+        ],
+    },
+    RgbCurveGradient {
         case: "curves-rgb",
         names: ["R1 y", "R2 tangent", "R2 x", "R end power"],
         slots: [
@@ -298,6 +309,7 @@ mod tests {
             "curves-rgb",
             "curves-channels",
             "curves-tabs",
+            "curves-final-tones",
         ] {
             let case = cases::find(name).unwrap();
             let instances = match rgbcurve_instances(case).unwrap() {
@@ -312,7 +324,7 @@ mod tests {
                 params.set("rgbcurve", instance, values);
             }
             let expected: &[u32] = match name {
-                "curves-luma" => &[0],
+                "curves-luma" | "curves-final-tones" => &[0],
                 "curves-rgb" => &[1],
                 "curves-channels" => &[2],
                 _ => &[0, 1, 2],
