@@ -26,7 +26,6 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
-use apertrust_engine::gpu::GpuContext;
 use apertrust_engine::jobs::{JobEvent, JobId};
 use apertrust_engine::session::{self, Command, Event, ExportSettings, Session, SessionError};
 use apertrust_engine::settings as engine;
@@ -191,23 +190,16 @@ pub(crate) fn linked(path: &Path, folder: &Path) -> Result<PathBuf> {
 }
 
 fn measure(photo: &Path, folder: &Path, options: &Options, engine: engine::Options) -> Result<()> {
-    let gpu = pollster::block_on(GpuContext::new(&engine.gpu))?;
-    println!("GPU: {}", gpu.adapter.get_info().name);
-    let view = engine.view(&gpu);
-    let (woken, wakes) = mpsc::channel();
-    let session = Session::start(
-        gpu,
+    // The CLI writes no disk cache: none of its commands keeps anything there yet, and it
+    // creates no folder (decision 43).
+    let (session, gpu, wakes) = Session::headless(
+        &engine,
         OPERATIONS,
         TOOLS,
         apertrust_base::program!().version,
-        view,
-        // The CLI writes no disk cache: none of its commands keeps anything there yet, and
-        // it creates no folder (decision 43).
         None,
-        move || {
-            let _ = woken.send(());
-        },
-    );
+    )?;
+    println!("GPU: {}", gpu.adapter.get_info().name);
     let mut client = Client {
         session,
         wakes,

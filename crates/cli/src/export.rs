@@ -22,7 +22,6 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -314,22 +313,15 @@ fn export_in_session(
     places: Places,
     engine: engine::Options,
 ) -> Result<()> {
-    let gpu = pollster::block_on(GpuContext::new(&engine.gpu))?;
-    let view = engine.view(&gpu);
-    let (woken, wakes) = mpsc::channel();
-    let session = Session::start(
-        gpu,
+    // The CLI writes no disk cache: none of its commands keeps anything there yet, and it
+    // creates no folder (decision 43).
+    let (session, _, wakes) = Session::headless(
+        &engine,
         OPERATIONS,
         TOOLS,
         apertrust_base::program!().version,
-        view,
-        // The CLI writes no disk cache: none of its commands keeps anything there yet, and
-        // it creates no folder (decision 43).
         None,
-        move || {
-            let _ = woken.send(());
-        },
-    );
+    )?;
     let command = session.send(session::Command::Export {
         photos: files.to_vec(),
         settings,

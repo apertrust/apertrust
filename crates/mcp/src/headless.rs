@@ -106,21 +106,14 @@ pub struct Headless {
 impl Headless {
     /// Starts a session on the GPU `engine` names, `build` the version its edits record.
     pub fn start(engine: &engine::Options, build: &str) -> anyhow::Result<Headless> {
-        let gpu = pollster::block_on(GpuContext::new(&engine.gpu))?;
-        let view = engine.view(&gpu);
-        let (woken, wakes) = mpsc::channel();
-        let session = Session::start(
-            gpu.clone(),
+        // No disk cache, as the CLI keeps none (decision 43).
+        let (session, gpu, wakes) = Session::headless(
+            engine,
             apertrust_operations::OPERATIONS,
             apertrust_tools::TOOLS,
             build,
-            view,
-            // No disk cache, as the CLI keeps none (decision 43).
             None,
-            move || {
-                let _ = woken.send(());
-            },
-        );
+        )?;
         Ok(Headless::new(session, gpu, wakes))
     }
 
