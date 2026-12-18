@@ -22,6 +22,7 @@
 //! lowered; the scopes count a lowered frame, and a tool's picker measures nothing in it.
 //! Without timestamp queries no drag is lowered, and the tests that need one stop there.
 
+use apertrust_tools::processing::levels::Levels;
 use apertrust_tools::processing::rotate_and_perspective::{
     ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
 };
@@ -229,6 +230,39 @@ fn a_drag_is_lowered_only_while_the_setting_is_on() {
     driven.run([Command::LowerSlowDrags(true)]);
     let (again, _) = dragged(&mut driven, values);
     assert_eq!(again, Lowering::Lowered(QUARTER));
+    remove(&path);
+}
+
+/// Levels on at its defaults, which plans no `rgblevels` but hosts its histogram's readout
+/// where it would run (decision 150), a drag the budget would lower lowers, as with Levels
+/// off: its cost is of the plan as it renders, its readouts hosted.
+#[test]
+fn a_drag_lowers_with_levels_on_at_its_defaults() {
+    static TOOLS: [&dyn ProcessingTool; 2] = [&Sample, &Levels];
+    let path = scratch("drag-scale-levels");
+    let mut driven = slow(&TOOLS);
+    driven.open(&path);
+    driven.run([
+        Command::Enable {
+            tool: "levels".to_owned(),
+            on: true,
+        },
+        brightness(0.5, true),
+    ]);
+    // No instance planned, its readout hosted.
+    let open = driven.engine.open.as_ref().expect("a photo open");
+    let pipeline = open.viewport.pipeline.as_ref().expect("its pipeline");
+    let ops = pipeline.plan().operations.iter();
+    assert!(ops.clone().all(|op| op.id != "rgblevels"));
+    let mut hosted = ops.flat_map(|op| &op.readouts);
+    assert!(hosted.any(|readout| readout.operation == "rgblevels"));
+    if !timestamps(&driven) {
+        remove(&path);
+        return;
+    }
+    let (lowered, scales) = dragged(&mut driven, [0.6, 0.7, 0.8]);
+    assert_eq!(lowered, Lowering::Lowered(QUARTER));
+    assert!(scales.iter().all(|&scale| scale < fitted_scale_of(&driven)));
     remove(&path);
 }
 
