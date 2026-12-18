@@ -184,6 +184,7 @@ fn kind(event: &Event) -> Topic {
             | LibraryEvent::CardOut { .. }
             | LibraryEvent::ImportPreview { .. }
             | LibraryEvent::Imported { .. }
+            | LibraryEvent::SamplesRelease { .. }
             | LibraryEvent::SamplesGot { .. }
             | LibraryEvent::SamplesFailed { .. } => Topic::Notice,
         },

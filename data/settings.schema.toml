@@ -868,10 +868,10 @@ optional = true
 applies = "at-once"
 
 # The release of the sample photos Help's Get Sample Photos… downloads (decision 129): unset,
-# the build's own, pinned in apertrust-library's samples with its size and SHA-256; another
-# number, that release, its zip's size and SHA-256 read from GitHub's API, to try a new set
-# before a build pins it. A whole number above 0. Hidden: on no page of Settings, changed
-# only in settings.toml.
+# the build's own, named by its number in apertrust-library's samples; another number, that
+# release, to try a new set before a build names it. Either is looked up the same way, its
+# zip's SHA-256 from the release's SHA256SUMS and its size from a HEAD on the zip. A whole
+# number above 0. Hidden: on no page of Settings, changed only in settings.toml.
 [samples.release]
 owner = "app"
 kind = "number"

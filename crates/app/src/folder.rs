@@ -756,7 +756,9 @@ impl FolderState {
             // The cards coming in, which the mirror keeps for Import…'s mark.
             LibraryEvent::CardIn { .. } | LibraryEvent::CardOut { .. } => None,
             // Get Sample Photos…'s, numbered by its own command.
-            LibraryEvent::SamplesGot { .. } | LibraryEvent::SamplesFailed { .. } => None,
+            LibraryEvent::SamplesRelease { .. }
+            | LibraryEvent::SamplesGot { .. }
+            | LibraryEvent::SamplesFailed { .. } => None,
         }
     }
 

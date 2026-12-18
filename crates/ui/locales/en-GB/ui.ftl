@@ -1748,21 +1748,21 @@ learn-opens-in-browser = Opens in your browser
 # Help › Get Sample Photos… (decision 129): the sample photos downloaded into the Pictures
 # folder and opened in folder mode, or opened where they are there already.
 action-get-sample-photos = Get Sample Photos…
-# Asked before the sample photos are downloaded; Cancel downloads nothing. $size is the
-# download's size, "326 MB"; $folder is where they go, "~/Pictures/Apertrust Sample Photos".
+# Asked before the sample photos are downloaded, once their release is looked up; Cancel
+# downloads nothing. $size is the download's size, "343 MB"; $folder is where they go,
+# "~/Pictures/Apertrust Sample Photos".
 alert-samples-title = Get the sample photos?
 alert-samples-message = { app-name } downloads its sample photos, { $size }, into { $folder } and opens them.
-# The same for another release than this version's, as settings.toml's samples.release
-# names it, whose size isn't known before; $release is its number.
-alert-samples-message-release = { app-name } downloads release { $release } of its sample photos into { $folder } and opens them.
 alert-samples-button = Get Photos
-# Why the sample photos were not got. $status is the server's answer, a number such as
-# 404; $path a file or folder and $reason the system's words, "No space left on device".
+# Why the sample photos were not got, or their release not looked up. $status is the
+# server's answer, a number such as 404; $release the release's number, this version's or
+# the one settings.toml's samples.release names; $path a file or folder and $reason the
+# system's words, "No space left on device".
 alert-samples-failed-title = Can’t get the sample photos
 alert-samples-failed-connection = { app-name } can’t reach the server they come from. Check your internet connection and try again.
 alert-samples-failed-server = The server answered { $status } in place of the sample photos. Try again later.
 alert-samples-failed-damaged = The download isn’t the file expected, and was deleted. Try again.
-alert-samples-failed-release = Release { $release } of the sample photos, which samples.release names in settings.toml, can’t be found.
+alert-samples-failed-release = Release { $release } of the sample photos can’t be found.
 alert-samples-failed-file = { $path } can’t be written: { $reason }
 alert-samples-failed-button = OK
 # Why Get Sample Photos… is disabled where the platform can't show its question yet, as

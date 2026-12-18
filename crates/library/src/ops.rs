@@ -28,7 +28,8 @@
 //! ([`thumbnail`]), the camera's embedded pictures until Apertrust renders its own; and
 //! for Import, its source listed, a card's `DCIM` or a folder ([`list_source`]), and
 //! checked against the destination ([`check_source`]), and a card come in counted for its
-//! new photos ([`count_card`]); and the sample photos got ([`get_samples`]). The
+//! new photos ([`count_card`]); and the sample photos' release looked up
+//! ([`look_up_samples`]) and the photos got ([`get_samples`]). The
 //! session runs [`open`] and [`thumbnail`] as jobs' bodies and hands each an observer,
 //! which turns each [`LibraryEvent`] into its own event, and a cancel closure, the job's;
 //! the library knows nothing of the engine or its events (`docs/events.md`, Lower crates
@@ -210,17 +211,24 @@ pub enum LibraryCommand {
         photos: ImportPhotos,
         settings: ImportSettings,
     },
-    /// Gets the sample photos (decision 129) into Apertrust Sample Photos in `parent`, the
-    /// client's Pictures folder, the session reading no platform folder: the release
-    /// `release`, `samples.release`, names, the build's where it is none
-    /// ([`samples::release`]), downloaded and unpacked by
-    /// a cancellable job of kind `samples`, its progress the zip's bytes; the folder there
-    /// already is answered at once, nothing downloaded. Answered in this command's number by
-    /// [`LibraryEvent::SamplesGot`] or [`LibraryEvent::SamplesFailed`]; a cancel by nothing.
+    /// Looks up the sample photos' release `release`, `samples.release`, names, the build's
+    /// where it is none or 0 (decision 129; [`samples::release`]), from its own downloads:
+    /// its zip's size and SHA-256, so a client can name the size before it asks. Run off the
+    /// session's thread by a job of kind `samples release` with no progress, answered in
+    /// this command's number by [`LibraryEvent::SamplesRelease`] or
+    /// [`LibraryEvent::SamplesFailed`].
     ///
     /// [`samples::release`]: crate::samples::release
+    LookUpSamples { release: Option<u32> },
+    /// Gets the sample photos (decision 129) into Apertrust Sample Photos in `parent`, the
+    /// client's Pictures folder, the session reading no platform folder: `release`, as a
+    /// [`LibraryCommand::LookUpSamples`] answered, its zip's address the session's own from
+    /// its number, downloaded, checked against its size and SHA-256 and unpacked by a cancellable job of kind `samples`, its progress the zip's
+    /// bytes; the folder there already is answered at once, nothing downloaded. Answered in
+    /// this command's number by [`LibraryEvent::SamplesGot`] or
+    /// [`LibraryEvent::SamplesFailed`]; a cancel by nothing.
     GetSamples {
-        release: Option<u32>,
+        release: samples::Release,
         parent: PathBuf,
     },
 }
@@ -385,11 +393,18 @@ pub enum LibraryEvent {
         open: u64,
         photos: Vec<ImportedPhoto>,
     },
+    /// The sample photos' release, as the [`LibraryCommand::LookUpSamples`] numbered `open`
+    /// looked it up: its number and its zip's size and SHA-256.
+    SamplesRelease {
+        open: u64,
+        release: samples::Release,
+    },
     /// The sample photos are in `folder`, as the [`LibraryCommand::GetSamples`] numbered
     /// `open` asked: got, or there already.
     SamplesGot { open: u64, folder: PathBuf },
-    /// The sample photos could not be got, as the [`LibraryCommand::GetSamples`] numbered
-    /// `open` asked, and why.
+    /// The sample photos could not be looked up or got, as the
+    /// [`LibraryCommand::LookUpSamples`] or [`LibraryCommand::GetSamples`] numbered `open`
+    /// asked, and why.
     SamplesFailed { open: u64, failure: SamplesFailure },
 }
 
@@ -402,11 +417,13 @@ pub enum SamplesFailure {
     Connection,
     /// The server answered `status` in place of the file.
     Status { status: u16 },
-    /// What arrived is not what was pinned, or a zip that cannot be unpacked: its size or
-    /// SHA-256 another, unreadable, an entry that would leave its folder, or not one folder.
+    /// What arrived is not the release looked up, or a zip that cannot be unpacked: its
+    /// size or SHA-256 another, unreadable, an entry that would leave its folder, or not one
+    /// folder.
     Damaged,
-    /// Release `number`, as `samples.release` names it, gives no zip with its size and
-    /// SHA-256 that can be read.
+    /// Release `number`, the build's or the one `samples.release` names, cannot be looked
+    /// up: no `SHA256SUMS` or no zip, or no SHA-256 of the zip in its `SHA256SUMS`, or no
+    /// size for it.
     Release { number: u32 },
     /// The file or folder at `path` could not be read, written, renamed or removed:
     /// `reason`, the system's words, a full disk say.
@@ -432,8 +449,11 @@ impl SamplesFailure {
             | samples::Error::Zip(_)
             | samples::Error::Unsafe { .. }
             | samples::Error::Layout => SamplesFailure::Damaged,
-            // A pin that is no SHA-256, or an answer of the API's too long: the release's.
-            samples::Error::Download(Download::Pin { .. } | Download::TooLong { .. })
+            // A SHA-256 that is no SHA-256, a `SHA256SUMS` too long or a zip with no size:
+            // the release's.
+            samples::Error::Download(
+                Download::Pin { .. } | Download::TooLong { .. } | Download::NoSize { .. },
+            )
             | samples::Error::Release { .. } => SamplesFailure::Release { number },
             samples::Error::Download(Download::File { path, source })
             | samples::Error::File { path, source } => file(path, source),
@@ -463,6 +483,7 @@ impl LibraryEvent {
             | LibraryEvent::SourceChecked { open, .. }
             | LibraryEvent::ImportPreview { open, .. }
             | LibraryEvent::Imported { open, .. }
+            | LibraryEvent::SamplesRelease { open, .. }
             | LibraryEvent::SamplesGot { open, .. }
             | LibraryEvent::SamplesFailed { open, .. } => open,
             LibraryEvent::Volumes { .. }
@@ -681,31 +702,55 @@ pub fn walk(
     }
 }
 
-/// Gets the sample photos for the [`LibraryCommand::GetSamples`] numbered `open`: the
-/// release `setting`, `samples.release`, names ([`samples::release`]) into `parent` through `downloader`
-/// ([`samples::get`]), `progress` given the zip's bytes done and its size and `cancel`
-/// asked as it downloads, then tells `observer` [`LibraryEvent::SamplesGot`], or
-/// [`LibraryEvent::SamplesFailed`] with a warning, nothing for a cancel. A blocking call,
-/// made by a job's body.
+/// Looks up the sample photos' release for the [`LibraryCommand::LookUpSamples`] numbered
+/// `open`: the one `setting`, `samples.release`, names, under `downloads`,
+/// [`samples::DOWNLOADS`] but in a test ([`samples::release`]), through `downloader`, then
+/// tells `observer` [`LibraryEvent::SamplesRelease`], or [`LibraryEvent::SamplesFailed`]
+/// with a warning. A blocking call, made by a job's body.
+pub fn look_up_samples(
+    open: u64,
+    downloader: &Downloader,
+    downloads: &str,
+    setting: Option<u32>,
+    observer: &dyn Fn(LibraryEvent),
+) {
+    let error = match samples::release(downloader, downloads, setting) {
+        Ok(release) => return observer(LibraryEvent::SamplesRelease { open, release }),
+        Err(error) => error,
+    };
+    let number = samples::number(setting);
+    if let Some(failure) = SamplesFailure::of(&error, number) {
+        tracing::warn!("samples: release {number} not looked up: {error}");
+        observer(LibraryEvent::SamplesFailed { open, failure });
+    }
+}
+
+/// Gets the sample photos for the [`LibraryCommand::GetSamples`] numbered `open`:
+/// `release`, as looked up, its zip under `downloads`, [`samples::DOWNLOADS`] but in a test,
+/// into `parent` through `downloader` ([`samples::get`]),
+/// `progress` given the zip's bytes done and its size and `cancel` asked as it downloads,
+/// then tells `observer` [`LibraryEvent::SamplesGot`], or [`LibraryEvent::SamplesFailed`]
+/// with a warning, nothing for a cancel. A blocking call, made by a job's body.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the command's number, where the release comes from and goes, and the job's \
+              observer, progress and cancel"
+)]
 pub fn get_samples(
     open: u64,
     downloader: &Downloader,
-    setting: Option<u32>,
+    downloads: &str,
+    release: &samples::Release,
     parent: &Path,
     observer: &dyn Fn(LibraryEvent),
     progress: &mut dyn FnMut(u64, u64),
     cancel: &dyn Fn() -> bool,
 ) {
-    // The release a failure names: the build's, or the other the setting names.
-    let mut number = samples::other_release(setting).unwrap_or(samples::Release::pinned().number);
-    let got = samples::release(downloader, setting).and_then(|release| {
-        number = release.number;
-        samples::get(downloader, &release, parent, progress, cancel)
-    });
-    let error = match got {
+    let error = match samples::get(downloader, downloads, release, parent, progress, cancel) {
         Ok(folder) => return observer(LibraryEvent::SamplesGot { open, folder }),
         Err(error) => error,
     };
+    let number = release.number;
     if let Some(failure) = SamplesFailure::of(&error, number) {
         tracing::warn!("samples: release {number} not got: {error}");
         observer(LibraryEvent::SamplesFailed { open, failure });
