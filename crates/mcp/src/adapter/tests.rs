@@ -19,33 +19,12 @@
 //! as any. Each needs a GPU adapter; a software one counts, and with none they pass,
 //! saying so.
 
-use std::path::{Path, PathBuf};
-use std::sync::mpsc;
-
-use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::sidecar;
 use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
 
 use super::*;
-
-/// An adapter granted `level` over a synthetic session, or none with no GPU adapter.
-fn adapter(level: Level) -> Option<Adapter> {
-    let Ok(gpu) = pollster::block_on(GpuContext::new(&GpuOptions::default())) else {
-        eprintln!("no GPU adapter: a session needs one");
-        return None;
-    };
-    let (woken, wakes) = mpsc::channel();
-    let session = apertrust_engine::session::testing::start(
-        gpu.clone(),
-        apertrust_operations::OPERATIONS,
-        apertrust_tools::TOOLS,
-        "0.1.0",
-        move || {
-            let _ = woken.send(());
-        },
-    );
-    Some(Adapter::new(Headless::new(session, gpu, wakes), level))
-}
+use crate::testing::adapter;
 
 /// A photo's file in a folder of the test's own, which the synthetic session opens as a
 /// raw whatever it holds.
@@ -228,7 +207,7 @@ fn view_refuses_an_edit_and_renders_a_png() {
 
 /// An edit whose `seen` is older than the photo's last change is refused, as are an
 /// unknown tool or control, naming the nearest ids, and a value out of range, giving the
-/// range; none of them changes the photo. A call past the burst is refused.
+/// range; none of them changes the photo.
 #[test]
 fn a_stale_unknown_or_out_of_range_edit_is_refused() {
     let Some(mut adapter) = adapter(Level::Edit) else {
@@ -257,13 +236,6 @@ fn a_stale_unknown_or_out_of_range_edit_is_refused() {
     assert!(out.contains("outside"), "{out}");
     let steps = history(&mut adapter);
     assert_eq!(steps[0]["note"], "Brighter", "nothing changed");
-
-    // Calls naming no MCP tool count too.
-    let mut refused = None;
-    for _ in 0..=crate::rate::BURST as usize {
-        refused = adapter.call("no_such_tool", None);
-    }
-    assert!(refused.is_some_and(|words| words.is_err_and(|w| w.starts_with("Too many calls"))));
 }
 
 /// A render after an edit that leaves the image as it was, which the session renders no

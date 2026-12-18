@@ -21,7 +21,7 @@
 //! Built: the headless slice, `apertrust-mcp --headless`, a session of its own in this
 //! process, as `apertrust-cli export` runs one ([`Headless`]), with two levels of access,
 //! [`Level::View`] and [`Level::Edit`], and six MCP tools ([`Adapter`]): `list_tools`,
-//! `open_photo`, `get_state`, `render`, `edit` and `undo`. The adapter rate-limits every
+//! `open_photo`, `get_state`, `render`, `edit` and `undo`. The server rate-limits every
 //! MCP tool call ([`rate`]) and checks every command an MCP tool sends against the access
 //! granted ([`access`]). Planned: joining the running app's session over a local channel, and the
 //! Photos, Export and Organise levels.
@@ -36,6 +36,8 @@ mod headless;
 mod mcp_tools;
 pub mod rate;
 pub mod server;
+#[cfg(test)]
+mod testing;
 mod values;
 
 pub use access::Level;
