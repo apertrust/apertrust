@@ -306,8 +306,10 @@ Function PageLeaveReinstall
   StrCmp $R1 "1" reinst_done ; Same version? skip uninstalling
 
   reinst_uninstall:
-    ; The app and the server stopped here, asking as this installer's mode says, since
-    ; the old uninstaller below runs with /P and so would stop them without asking.
+    ; The app, the server and the CLI stopped here, asking as this installer's mode says:
+    ; the old uninstaller below runs with /P, and an install from before this check has an
+    ; uninstaller that asks about the app alone, where this version's would stop all three
+    ; without asking.
     Call StopAppAndServer
     HideWindow
     ClearErrors
@@ -410,10 +412,13 @@ FunctionEnd
   !include "{{this}}"
 {{/each}}
 
-; The MCP server's words, beside cargo-packager's for the app; the installer is English.
-LangString mcpRunningOkKill ${LANG_ENGLISH} "An assistant is connected through ${MAINBINARYNAME}-mcp.exe. Click OK to stop it: the assistant's connection to Apertrust closes, and its client may need reconnecting afterwards."
-LangString mcpRunning ${LANG_ENGLISH} "${MAINBINARYNAME}-mcp.exe is running. Close the assistant's client and try again."
-LangString failedToKillMcp ${LANG_ENGLISH} "${MAINBINARYNAME}-mcp.exe could not be stopped. Close the assistant's client and try again."
+; The words of the check for running programs (CheckIfAppIsRunning); the installer is English.
+LangString runningOkStop ${LANG_ENGLISH} "To go on, these must be stopped. Click OK to stop them, or Cancel to leave them running:"
+LangString runningApp ${LANG_ENGLISH} "- ${PRODUCTNAME}"
+LangString runningMcp ${LANG_ENGLISH} "- ${MAINBINARYNAME}-mcp.exe: an assistant's connection to Apertrust closes, and its client may need reconnecting afterwards"
+LangString runningCli ${LANG_ENGLISH} "- ${MAINBINARYNAME}-cli.exe: the command it runs stops"
+LangString runningFailed ${LANG_ENGLISH} "These could not be stopped. Close them and try again:"
+LangString runningCancelled ${LANG_ENGLISH} "These are still running. Close them and try again:"
 
 !macro SetContext
   !if "${INSTALLMODE}" == "currentUser"
@@ -501,61 +506,116 @@ SectionEnd
 {{unescape_newlines preinstall_section}}
 {{/if}}
 
-; Stops `EXE` where it runs, asking first but in silent and passive installs, with
-; `OKKILL` the question, `FAILED` the words where it could not be stopped and `RUNNING` where
-; it is left running; `ID` keeps the labels of each use apart.
-!macro CheckIfRunning EXE OKKILL FAILED RUNNING ID
-  nsis_tauri_utils::FindProcess "${EXE}"
-  Pop $R0
-  ${If} $R0 = 0
-      IfSilent kill_${ID} 0
-      ${IfThen} $PassiveMode != 1 ${|} MessageBox MB_OKCANCEL "${OKKILL}" IDOK kill_${ID} IDCANCEL cancel_${ID} ${|}
-      kill_${ID}:
-        nsis_tauri_utils::KillProcess "${EXE}"
-        Pop $R0
-        Sleep 500
-        ${If} $R0 = 0
-          Goto check_done_${ID}
-        ${Else}
-          ; Gone meanwhile, as when the person closes it while asked: nothing to stop.
-          nsis_tauri_utils::FindProcess "${EXE}"
-          Pop $R0
-          StrCmp $R0 0 0 check_done_${ID}
-          IfSilent silent_${ID} ui_${ID}
-          silent_${ID}:
-            System::Call 'kernel32::AttachConsole(i -1)i.r0'
-            ${If} $0 != 0
-              System::Call 'kernel32::GetStdHandle(i -11)i.r0'
-              System::call 'kernel32::SetConsoleTextAttribute(i r0, i 0x0004)' ; set red color
-              FileWrite $0 "${RUNNING}$\n"
-            ${EndIf}
-            Abort
-          ui_${ID}:
-            Abort "${FAILED}"
-        ${EndIf}
-      cancel_${ID}:
-        Abort "${RUNNING}"
+; Which of this install's programs run, `Running` listing them a line each for the
+; words, empty where none does. Variables of their own, not $R0 to $R9, which the
+; reinstall page keeps its state in.
+Var Running
+Var RunningApp
+Var RunningMcp
+Var RunningCli
+Var RunningTries
+Var RunningFile
+Var RunningDir
+
+; Whether the install's `EXE`, in `RunningDir`, runs, into `FLAG`, adding `LINE` to
+; `Running` where it does. Windows refuses to open a running executable for writing, so
+; this finds this install's copy alone, never another of the same name: a developer's
+; build, another user's install. Its read-only attribute, which would refuse it too, is
+; cleared first; the update replaces the file and the uninstall deletes it anyway.
+!macro IsRunning EXE FLAG LINE
+  StrCpy ${FLAG} 0
+  ${If} ${FileExists} "$RunningDir\${EXE}"
+    SetFileAttributes "$RunningDir\${EXE}" NORMAL
+    ClearErrors
+    FileOpen $RunningFile "$RunningDir\${EXE}" a
+    ${If} ${Errors}
+      StrCpy ${FLAG} 1
+      StrCpy $Running "$Running$\n${LINE}"
+    ${Else}
+      FileClose $RunningFile
+    ${EndIf}
   ${EndIf}
-  check_done_${ID}:
 !macroend
 
-; The app, then the MCP server, which an assistant's client keeps running as long as the
-; client is open: Windows refuses to overwrite or delete either while it runs, and an
-; update or uninstall run then would leave the old file in place.
-!macro CheckIfAppIsRunning
-  !insertmacro CheckIfRunning "${MAINBINARYNAME}.exe" "$(appRunningOkKill)" "$(failedToKillApp)" "$(appRunning)" app
-  !insertmacro CheckIfRunning "${MAINBINARYNAME}-mcp.exe" "$(mcpRunningOkKill)" "$(failedToKillMcp)" "$(mcpRunning)" mcp
+!macro FindRunning
+  StrCpy $Running ""
+  !insertmacro IsRunning "${MAINBINARYNAME}.exe" $RunningApp "$(runningApp)"
+  !insertmacro IsRunning "${MAINBINARYNAME}-mcp.exe" $RunningMcp "$(runningMcp)"
+  !insertmacro IsRunning "${MAINBINARYNAME}-cli.exe" $RunningCli "$(runningCli)"
+!macroend
+
+; Stops this install's app, MCP server and CLI where they run, asking once for all of
+; them first, but in silent and passive installs. Windows refuses to overwrite or delete
+; an executable while it runs, so an update or uninstall would leave the old one in place;
+; an MCP client keeps the server running as long as the client is open, and a long command
+; keeps the CLI. Stopped by name, as the plugin stops processes, only once this install's
+; copy is found running; then done once this install's files open again, within 5 s.
+; `WHERE` is `section`, or `page` for a page's leave function, which shows its words itself.
+!macro CheckIfAppIsRunning WHERE
+  ; The install's folder: on the reinstall page the old install's, whose uninstaller is
+  ; about to run, which /D may make another than $INSTDIR.
+  StrCpy $RunningDir $INSTDIR
+  !if "${WHERE}" == "page"
+    ReadRegStr $RunningDir SHCTX "${MANUPRODUCTKEY}" ""
+    StrCmp $RunningDir "" 0 +2
+      StrCpy $RunningDir $INSTDIR
+  !endif
+  !insertmacro FindRunning
+  ${If} $Running != ""
+    IfSilent running_stop 0
+    ${IfThen} $PassiveMode != 1 ${|} MessageBox MB_OKCANCEL "$(runningOkStop)$\n$Running" IDOK running_stop IDCANCEL running_cancelled ${|}
+    running_stop:
+      ${If} $RunningApp = 1
+        nsis_tauri_utils::KillProcess "${MAINBINARYNAME}.exe"
+        Pop $RunningFile
+      ${EndIf}
+      ${If} $RunningMcp = 1
+        nsis_tauri_utils::KillProcess "${MAINBINARYNAME}-mcp.exe"
+        Pop $RunningFile
+      ${EndIf}
+      ${If} $RunningCli = 1
+        nsis_tauri_utils::KillProcess "${MAINBINARYNAME}-cli.exe"
+        Pop $RunningFile
+      ${EndIf}
+      StrCpy $RunningTries 0
+      running_wait:
+        Sleep 500
+        !insertmacro FindRunning
+        StrCmp $Running "" running_done
+        IntOp $RunningTries $RunningTries + 1
+        IntCmp $RunningTries 10 0 running_wait 0
+      IfSilent 0 running_failed
+        System::Call 'kernel32::AttachConsole(i -1)i.r0'
+        ${If} $0 != 0
+          System::Call 'kernel32::GetStdHandle(i -11)i.r0'
+          System::call 'kernel32::SetConsoleTextAttribute(i r0, i 0x0004)' ; set red color
+          FileWrite $0 "$(runningFailed)$Running$\n"
+        ${EndIf}
+        Abort
+      running_failed:
+        ; A page's Abort only stays on the page, showing its words nowhere.
+        !if "${WHERE}" == "page"
+          MessageBox MB_OK|MB_ICONSTOP "$(runningFailed)$Running"
+        !endif
+        Abort "$(runningFailed)$Running"
+    running_cancelled:
+      !if "${WHERE}" == "page"
+        MessageBox MB_OK|MB_ICONINFORMATION "$(runningCancelled)$Running"
+      !endif
+      Abort "$(runningCancelled)$Running"
+  ${EndIf}
+  running_done:
 !macroend
 
 ; The same check for the update's uninstall of the old version (PageLeaveReinstall).
 Function StopAppAndServer
-  !insertmacro CheckIfAppIsRunning
+  !insertmacro CheckIfAppIsRunning page
 FunctionEnd
 
 Section Install
   SetOutPath $INSTDIR
 
-  !insertmacro CheckIfAppIsRunning
+  !insertmacro CheckIfAppIsRunning section
 
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
@@ -702,7 +762,7 @@ Function un.onInit
 FunctionEnd
 
 Section Uninstall
-  !insertmacro CheckIfAppIsRunning
+  !insertmacro CheckIfAppIsRunning section
 
   ; Delete the app directory and its content from disk
   ; Copy main executable
