@@ -12,7 +12,7 @@ Their maths is the same in either place: a per-channel table on linear working R
 
 ## Decision
 
-**Curves and Levels each get a Works on choice: Captured light, the default, or Final tones.** Planned, for 0.1.
+**Curves and Levels each get a Works on choice: Captured light, the default, or Final tones.** Built for Curves; planned for Levels, for 0.1.
 
 - **Captured light:** before Dynamic range, at darktable's place in its v5.0 order, working 42 for `rgbcurve` and 43 for `rgblevels`. An edit renders exactly as before this decision.
 - **Final tones:** right after Dynamic range, where darktable's legacy order put them after the tone mappers. The graph's 0 to 1 then means the tones the screen shows, and the histogram resembles Scopes'.
@@ -36,12 +36,12 @@ Their maths is the same in either place: a per-channel table on linear working R
 - **The plan** places each of a tool's instances at the slot its Works on chooses; all of a tool's instances move together, in their fixed order ([0140](0140-one-tool-over-several-instances-of-one-operation.md)). A change of Works on rebuilds the plan; the cache keys follow from the chain, so what runs before both places stays cached.
 - **With Dynamic range off,** Final tones runs at the same slot; between the two places run only `tones` (44.5, [0131](0131-tones-a-tool-of-apertrusts-own.md)) and the other of Curves and Levels while it stays at its own first slot, so moving either alone also moves it past the other.
 - **Wherever the tool runs,** the histogram reads at the tool's input and each picker at its tab's instance's input, as at the first slot ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md), [0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md), [0140](0140-one-tool-over-several-instances-of-one-operation.md)).
-- **A tool that is off** is a no-op in either place ([0032](0032-tools-off-until-first-touched.md)), and switching its place while it is off changes nothing.
+- **A tool that is off** is a no-op in either place ([0032](0032-tools-off-until-first-touched.md)). Choosing a place, as any control's change does, turns a switched tool on ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)); a place switched while the tool stays off, by a paste or a preset's values, changes nothing.
 
 **Tests:**
 
 - Golden cases `curves-final-tones` and `levels-final-tones`, rendered by darktable with an `iop_order_list` placing rgb curve or rgb levels after AgX; the existing cases unchanged.
-- Invariants: Captured light renders exactly as before; off is a no-op in either place; switching place while off changes nothing.
+- Invariants: Captured light renders exactly as before; off is a no-op in either place; a place switched while the tool stays off changes nothing.
 
 **darktable's edits** (with their import, [0051](0051-importing-darktables-edits.md), planned): the module's place in the edit's `iop_order_list` sets Works on, Final tones where it runs after the tone mapper, Captured light otherwise.
 

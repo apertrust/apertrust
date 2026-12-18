@@ -23,7 +23,7 @@
 
 use apertrust_color::WorkingProfile;
 use apertrust_tools::processing::colour_balance::ColourBalance;
-use apertrust_tools::processing::curves::Curves;
+use apertrust_tools::processing::curves::{self, Curves};
 use apertrust_tools::processing::orientation::Orientation;
 use apertrust_tools::{End, Picker, PickerKind, Space};
 
@@ -1189,6 +1189,43 @@ fn curves_pickers_read_each_tab_at_its_instance_in_its_tone() {
     assert!(
         (0..4).all(|c| close(again.mean[c], input.mean[c])),
         "{again:?}"
+    );
+    remove(&path);
+}
+
+/// On Final tones each tab's picker reads at its instance where it runs, right after the
+/// tone mapper (decision 151): Luma's at AgX's output rather than the light AgX reads, and
+/// RGB's, its instance not running, where it would, Luma's straight output there.
+#[test]
+fn curves_pickers_read_where_works_on_places_the_instances() {
+    static TOOLS: [&dyn ProcessingTool; 1] = [&Curves];
+    let path = scratch("picker-curves-final-tones");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    let read = |driven: &mut Driven, tab: &'static str| {
+        let events = driven.run([on_curves(tab)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        latest(&driven.picked()).input.unwrap()
+    };
+    let captured = read(&mut driven, "luma");
+    let events = driven.run([Command::SetControl {
+        tool: "curves".to_owned(),
+        control: "works_on".to_owned(),
+        value: ControlValue::Choice(curves::FINAL_TONES),
+        done: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let finished = read(&mut driven, "luma");
+    let moved = |a: Stats, b: Stats, c: usize| (a.mean[c] - b.mean[c]).abs() > 1e-3;
+    assert!(
+        (0..3).all(|c| moved(finished, captured, c)),
+        "{finished:?} {captured:?}"
+    );
+    let close = |a: f32, b: f32| (a - b).abs() <= 1e-4 * b.abs().max(1.0);
+    let rgb = read(&mut driven, "rgb");
+    assert!(
+        (0..3).all(|c| close(rgb.mean[c], finished.mean[c])),
+        "{rgb:?} {finished:?}"
     );
     remove(&path);
 }

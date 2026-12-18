@@ -26,6 +26,7 @@
         control:luma_middle_grey_in_centre="true"
         control:rgb_middle_grey_in_centre="false"
         control:channels_middle_grey_in_centre="false"
+        control:works_on="captured_light"
         control:preserve_colours="luminance"/>
      </rdf:li>
     </rdf:Seq>

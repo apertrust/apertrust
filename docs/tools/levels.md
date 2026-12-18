@@ -4,7 +4,7 @@ Tool `levels` (decisions 135, 136 and 150), version 1. It works on layers and ha
 
 It is darktable's rgb levels in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decision 131): four tabs, Luma, Red, Green and Blue, whose levels all apply at once, so darktable's Mode choice goes ([The page](#the-page)). Its processing and stored values are darktable's, instance by instance. The wireframe's board draws it (Simple tools · 10 · Levels).
 
-It drives up to two instances of one operation, `rgblevels` ([../ports/rgblevels.md](../ports/rgblevels.md)), at darktable's place, working 43, after Curves' and before the tone mapper (decision 22): 0 Luma's, then 1 for Red, Green and Blue together (decisions 140 and 150). Users see one tool, never its instances.
+It drives up to two instances of one operation, `rgblevels` ([../ports/rgblevels.md](../ports/rgblevels.md)), at darktable's place, working 43, after Curves' while it works on Captured light and before the tone mapper (decisions 22 and 151): 0 Luma's, then 1 for Red, Green and Blue together (decisions 140 and 150). Users see one tool, never its instances.
 
 **Status:** built: the four tabs over two instances, their levels with grey held between black and white, the dot on a tab off its defaults, Preserve colours kept with no row, the mapping table, each tab's graph with its three handles and its histogram, the Black, Grey and White pickers and Fit to photo. Planned: the import of darktable's edits (decision 51), with `rgblevels`' decoder of darktable's values.
 

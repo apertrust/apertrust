@@ -19,6 +19,8 @@
 //! plans no instance at its defaults, and writes the tab's levels as one step.
 
 use apertrust_color::WorkingProfile;
+use apertrust_tools::processing::curves::{self, Curves};
+use apertrust_tools::processing::dynamic_range::DynamicRange;
 use apertrust_tools::processing::levels::{self, DEFAULTS, Levels};
 
 use super::*;
@@ -132,6 +134,68 @@ fn a_picker_reads_where_rgblevels_would_run_with_no_instance_planned() {
     // Turning the tool on is one step, the first reading's pick another, both Auto's.
     assert_eq!(steps(&driven), [StepSource::Auto, StepSource::Auto]);
     remove(&path);
+}
+
+/// With Dynamic range off and Curves bent at Final tones, Levels at its defaults reads where
+/// rgblevels would run, before the moved curve (decision 151): as with no curve, where at
+/// Captured light it reads after it.
+#[test]
+fn levels_at_its_defaults_reads_before_a_curve_on_final_tones() {
+    static TOOLS: [&dyn ProcessingTool; 3] = [&Levels, &Curves, &DynamicRange];
+    let first_read = |name: &str, curve: Option<u32>| {
+        let path = scratch(&format!("levels-pick-before-curves-{name}"));
+        let mut driven = Driven::new(&TOOLS);
+        driven.open(&path);
+        let mut commands = vec![Command::Enable {
+            tool: "dynamic_range".to_owned(),
+            on: false,
+        }];
+        if let Some(place) = curve {
+            commands.extend([
+                Command::SetControl {
+                    tool: "curves".to_owned(),
+                    control: "luma".to_owned(),
+                    value: ControlValue::Points(vec![[0.0, 0.0], [0.25, 0.6], [1.0, 1.0]]),
+                    done: true,
+                },
+                Command::SetControl {
+                    tool: "curves".to_owned(),
+                    control: "works_on".to_owned(),
+                    value: ControlValue::Choice(place),
+                    done: true,
+                },
+            ]);
+        }
+        let events = driven.run(commands);
+        assert!(failures(&events).is_empty(), "{name}: {events:?}");
+        let events = driven.run([on("black", "luma")]);
+        assert!(failures(&events).is_empty(), "{name}: {events:?}");
+        // The first reading, taken with no instance planned, which the pick writes from.
+        let picked = driven.picked();
+        let input = (picked.iter())
+            .find_map(|e| match e {
+                Event::Picker {
+                    reading: Some(reading),
+                    ..
+                } => reading.tool.as_ref()?.input,
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{name}: a reading in {picked:?}"));
+        remove(&path);
+        input
+    };
+    let none = first_read("none", None);
+    let finished = first_read("final-tones", Some(curves::FINAL_TONES));
+    let captured = first_read("captured-light", Some(curves::CAPTURED_LIGHT));
+    let close = |a: f32, b: f32| (a - b).abs() <= 1e-4 * b.abs().max(1.0);
+    assert!(
+        (0..4).all(|c| close(finished.mean[c], none.mean[c])),
+        "{finished:?} {none:?}"
+    );
+    assert!(
+        (0..4).any(|c| !close(captured.mean[c], none.mean[c])),
+        "{captured:?} {none:?}"
+    );
 }
 
 /// Whole photo, a one-shot pick over the photo on the Red tab, reads red at instance 1's

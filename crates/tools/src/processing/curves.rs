@@ -16,17 +16,23 @@
 
 //! Curves (`docs/tools/curves.md`; decisions 135 and 140): darktable's rgb curve with a
 //! page of Apertrust's own, five curves on five tabs applied at once, before the tone
-//! mapper at darktable's place (decision 22).
+//! mapper at darktable's place (decision 22), or right after it, as its Works on chooses
+//! (decision 151).
 //!
 //! - **Luma, RGB, Red, Green and Blue:** each tab one of darktable's rgb curve setups, run
 //!   as `rgbcurve`'s instances 0 (Luma: linked, preserving colours), 1 (RGB: linked,
 //!   preserving none) and 2 (Red, Green and Blue: independent channels), in that order.
 //! - **Each curve's points** are stored whole, its ends among them, which start at the
 //!   corners and move like the rest (decision 31): `rgbcurve`'s nodes, unchanged.
-//! - **Options:** each tab's Curve shape, its curve's `curve_type`, and each instance's
-//!   Middle grey in the centre, `compensate_middle_grey`, which turned on or off moves its
-//!   instance's points to the new scale ([`ProcessingTool::follow`]), as darktable's
-//!   `gui_changed` does, so the photo does not change.
+//! - **Options:** first Works on ([`WORKS_ON`]), a control of the tool alone (decision
+//!   126): Captured light, the default, runs the three instances at darktable's place,
+//!   working 42, and Final tones at `rgbcurve`'s second slot, working 46.2, right after the
+//!   tone mapper, all three together ([`ProcessingTool::second_slot`], decision 151); its
+//!   header's tooltip says what it chooses ([`ProcessingTool::works_on`]). Then each tab's
+//!   Curve shape, its curve's `curve_type`, and each instance's Middle grey in the centre,
+//!   `compensate_middle_grey`, which turned on or off moves its instance's points to the
+//!   new scale ([`ProcessingTool::follow`]), as darktable's `gui_changed` does, so the
+//!   photo does not change.
 //! - **Preserve colours** is Luma's instance's norm, kept with no row (decision 126).
 //! - **Point and Area,** its pickers, read the shown tab's tone at the input of its
 //!   instance, at its place whether or not it runs (decision 140): luminance on Luma, the
@@ -34,7 +40,7 @@
 //!   point at that tone, or adds one there on the curve as it renders.
 //! - **The histograms behind the curve,** `rgbcurve`'s [`HISTOGRAM`] readout, one reading
 //!   at the tool's input, the input of its first instance planned, whatever the tab shown
-//!   (decision 140): red, green, blue and luminance on both of the curves' axes, linear and
+//!   (decision 140) and wherever it runs (decision 151): red, green, blue and luminance on both of the curves' axes, linear and
 //!   middle grey compensated, each tab drawing its own of them on its instance's axis
 //!   ([`histograms`]).
 //!
@@ -47,7 +53,7 @@ use apertrust_color::WorkingProfile;
 use apertrust_color::curve::{self, Interpolation, Knot};
 use apertrust_plugin::{ImageContext, ParamValues, Value};
 
-use crate::about::{Facts, Line, Purpose};
+use crate::about::{Facts, Line, Purpose, WorksOn};
 use crate::definition::{
     ButtonIcon, ChoiceStyle, Control, ControlKind, End, Group, GroupKind, LineStart, MAX_POINTS,
     MIN_GAP, OperationReadout, Picker, PickerKind, ProcessingDefinition, Reset, Row, Space, Tab,
@@ -83,6 +89,17 @@ pub const CHANNELS_MIDDLE_GREY: &str = "channels_middle_grey_in_centre";
 
 /// Luma's norm, kept with no row (decision 126).
 pub const PRESERVE: &str = "preserve_colours";
+
+/// Works on, a control of the tool alone (decision 151): where all three instances run.
+pub const WORKS_ON: &str = "works_on";
+
+/// Works on's options: Captured light, before the tone mapper at darktable's place, and
+/// Final tones, right after it at `rgbcurve`'s second slot.
+pub const PLACES: [&str; 2] = ["captured_light", "final_tones"];
+
+/// Works on's default, Captured light, and Final tones.
+pub const CAPTURED_LIGHT: u32 = 0;
+pub const FINAL_TONES: u32 = 1;
 
 /// `rgbcurve`'s readout of its input, by its id: red, green, blue and luminance on linear
 /// axes, then the same middle grey compensated (decision 19), read at the tool's input
@@ -276,6 +293,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 id: "options",
                 kind: GroupKind::Options,
                 rows: &[
+                    Row::Choice {
+                        control: WORKS_ON,
+                        style: ChoiceStyle::List,
+                        end: &[],
+                    },
                     options!(LUMA, LUMA_SHAPE, LUMA_MIDDLE_GREY),
                     options!(RGB, RGB_SHAPE, RGB_MIDDLE_GREY),
                     options!(RED, RED_SHAPE, CHANNELS_MIDDLE_GREY),
@@ -316,6 +338,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         Control::flag(LUMA_MIDDLE_GREY, false),
         Control::flag(RGB_MIDDLE_GREY, false),
         Control::flag(CHANNELS_MIDDLE_GREY, false),
+        choice(WORKS_ON, &PLACES, CAPTURED_LIGHT),
         choice(PRESERVE, &NORMS, LUMINANCE),
     ],
     preset_rows: &[],
@@ -433,9 +456,10 @@ impl ProcessingTool for Curves {
 
     /// Every value of Luma's instance, and of each other instance while one of its
     /// values is off its default (decision 140): its mapping table's rows, each value
-    /// made explicit, with its setup and its curves' nodes. Nothing for no value.
+    /// made explicit, with its setup and its curves' nodes. Nothing for no value but Works
+    /// on, which binds no parameter, only where the instances run (decision 151).
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
-        if values.values().next().is_none() {
+        if values.values().all(|(control, _)| control == WORKS_ON) {
             return Vec::new();
         }
         let mut every = ToolValues::new();
@@ -604,6 +628,21 @@ impl ProcessingTool for Curves {
     /// A tab's dot: its curve, the tab's id, off the straight line.
     fn tab_set(&self, tab: &str, values: &Controls) -> bool {
         matches!(values.get(tab), Some(ControlValue::Points(points)) if !straight(points))
+    }
+
+    /// Final tones runs all three instances at `rgbcurve`'s second slot, right after the
+    /// tone mapper (decision 151).
+    fn second_slot(&self, values: &ToolValues) -> bool {
+        values.choice(WORKS_ON) == Some(FINAL_TONES)
+    }
+
+    /// What Works on chooses, the light as captured or the finished picture, in place of
+    /// what darktable's description gives (decision 151).
+    fn works_on(&self, values: &Controls) -> Option<WorksOn> {
+        match values.get(WORKS_ON) {
+            Some(ControlValue::Choice(FINAL_TONES)) => Some(WorksOn::Display),
+            _ => Some(WorksOn::Scene),
+        }
     }
 }
 

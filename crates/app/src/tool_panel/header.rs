@@ -20,7 +20,7 @@
 //! title, its ↺'s name and its tooltip; and a processing tool's rocker (decision 115).
 
 use apertrust_engine::session::ToolState;
-use apertrust_tools::about::{self, Facts};
+use apertrust_tools::about::{self, Facts, WorksOn};
 use apertrust_tools::utility;
 use apertrust_tools::{Reset, ToolDefinition, messages};
 use apertrust_ui::components::{self as parts, Rocker, RockerForm, Section, SectionAction};
@@ -445,10 +445,16 @@ pub fn rocker(applied: Applied, name: &str) -> Rocker<'_> {
 /// What the header's tooltip of the tool or utility `id` says (`docs/gui.md`, The header's
 /// tooltip), in `words`: its sentence; for a utility ([`apertrust_tools::utility::UTILITIES`]),
 /// that it edits nothing and what it measures; for a tool with `facts`, its
-/// kind and what it works on in plain words and darktable's lines word for word, a tool of
-/// Apertrust's own giving its own in darktable's words; for a tool with none, its sentence
-/// alone.
-pub fn about(words: &Translator, id: &str, facts: Option<&Facts>) -> parts::About {
+/// kind and what it works on in plain words, `works_on`, which its facts give but where its
+/// Works on chooses (`ProcessingTool::works_on`, decision 151), and darktable's lines word
+/// for word, a tool of Apertrust's own giving its own in darktable's words; for a tool with
+/// none, its sentence alone.
+pub fn about(
+    words: &Translator,
+    id: &str,
+    facts: Option<&Facts>,
+    works_on: Option<WorksOn>,
+) -> parts::About {
     let description = words.text(&messages::description(id));
     if let Some(utility) = utility::utility(id) {
         // A utility's own Kind line where its words hold one, as the Metadata tool's, which
@@ -477,9 +483,7 @@ pub fn about(words: &Translator, id: &str, facts: Option<&Facts>) -> parts::Abou
     parts::About {
         description,
         kind: Some(words.text(facts.kind().message())),
-        place: facts
-            .works_on()
-            .map(|place| parts::Place::WorksOn(words.text(place.message()))),
+        place: works_on.map(|place| parts::Place::WorksOn(words.text(place.message()))),
         facts: Some(
             [facts.input, facts.process, facts.output].map(|fact| words.text(&fact.message())),
         ),

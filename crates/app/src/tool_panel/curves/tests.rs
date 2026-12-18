@@ -1028,7 +1028,7 @@ fn photograph_curves(which: Builtin, locale: Locale, name: &str) {
     let mut picked = crate::pickers::Picked::new();
     picked.apply(Some(&curves_reading(curves::LUMA, [0.32, 0.5, 0.71], 0.5)));
     let mut harness = harness()
-        .with_size(egui::vec2(320.0, 900.0))
+        .with_size(egui::vec2(320.0, 930.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));
             apertrust_ui::set_locale(ctx, locale);
