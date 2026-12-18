@@ -311,9 +311,11 @@ fn close(a: f32, b: f32, tolerance: f32) -> bool {
 }
 
 /// How far the kernel may stray from the CPU model of darktable's process, relative to
-/// the value or absolute below 1. On the M4 the two agree within f32 rounding; CI's
-/// paravirtual Metal device rounds its transcendentals differently, 2.2e-5 at shape
-/// 1.49, and an RTX 5060 4.5e-5 at shape 3.7 (`docs/ports/vignette.md`, Precision).
+/// the value or absolute below 1. On the M4 and lavapipe the two agree within f32
+/// rounding; CI's paravirtual Metal device differs by 2.2e-5 at shape 1.49, and an
+/// RTX 5060 and a Radeon 780M by 4.5e-5 at shape 3.7 on the vignette's centre column,
+/// where a fused multiply-add keeps the position's rounding that `pv^(2/shape)`
+/// magnifies (`docs/ports/vignette.md`, Precision).
 const TOLERANCE: f32 = 5e-5;
 
 #[test]
