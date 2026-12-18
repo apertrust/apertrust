@@ -1411,3 +1411,30 @@ fn a_tool_s_second_slot_moves_all_of_its_instances_after_the_tone_mapper() {
     edit.enable(&Stacked, false).unwrap();
     assert_eq!(planned(&Moved, &edit), planned(&Stacked, &Edit::default()));
 }
+
+/// The edit's order of operations ([`Bound::order`]) places each at the slot its tool
+/// places it (decision 151), planned or not: `rgbcurve` before the tone mappers for a tool
+/// at its first slot, after filmic rgb for one at its second, even off, where no instance
+/// of it runs; every other operation in its own place.
+#[test]
+fn the_order_places_each_operation_where_its_tool_places_it() {
+    let image = testing::image();
+    let mut edit = Edit::default();
+    edit.set_control(&Stacked, "luma", ControlValue::Number(0.9), &image)
+        .unwrap();
+    let order = |tool: &dyn ProcessingTool, edit: &Edit| -> Vec<&'static str> {
+        let kept = ["rgbcurve", "rgblevels", "agx", "filmicrgb", "colorout"];
+        let bound = instances(edit, OPERATIONS, &[tool], &image);
+        (bound.order.into_iter())
+            .filter(|id| kept.contains(id))
+            .collect()
+    };
+    let first = ["rgbcurve", "rgblevels", "agx", "filmicrgb", "colorout"];
+    let second = ["rgblevels", "agx", "filmicrgb", "rgbcurve", "colorout"];
+    assert_eq!(order(&Stacked, &edit), first);
+    assert_eq!(order(&Moved, &edit), second);
+    edit.enable(&Stacked, false).unwrap();
+    assert_eq!(order(&Moved, &edit), second);
+    let all = instances(&edit, OPERATIONS, &[&Moved], &image).order;
+    assert_eq!(all.len(), OPERATIONS.len());
+}

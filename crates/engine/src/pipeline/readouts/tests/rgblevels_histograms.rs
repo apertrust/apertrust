@@ -290,3 +290,40 @@ fn input_histogram_is_counted_where_rgblevels_would_run() {
         .expect("nothing to host");
     assert!(export.operations.iter().all(|op| op.readouts.is_empty()));
 }
+
+/// An instance at its second slot, after the tone mappers (decision 151), counts its input
+/// there, wherever the instances list it: AgX's output, which a pipeline of AgX alone
+/// makes, never the image AgX reads.
+#[test]
+fn an_instance_at_its_second_slot_counts_its_input_there() {
+    let gpu = gpu();
+    let [width, height] = SIZE.map(|side| side as usize);
+    let pixels: Vec<[f32; 3]> = (0..width * height)
+        .map(|i| {
+            let v = (i % 300) as f32 / 128.0;
+            [v, 0.5 * v, 2.0 - v]
+        })
+        .collect();
+    let agx = at_defaults(&Agx, 0);
+    let alone = rendered(&gpu, std::slice::from_ref(&agx), &pixels, SIZE);
+    let between = alone.output().download(&gpu).expect("it downloads");
+    let between: Vec<[f32; 3]> = between.into_iter().map(|[r, g, b, _]| [r, g, b]).collect();
+    assert_ne!(between, pixels, "AgX changes the image");
+    let count = |instances: &[Instance], pixels: &[[f32; 3]]| {
+        let mut pipeline = rendered(&gpu, instances, pixels, SIZE);
+        pipeline.ask_readouts(&gpu, &[Asked::whole("rgblevels", INPUT_HISTOGRAM)]);
+        pipeline.render(&gpu).expect("it renders");
+        let [(INPUT_HISTOGRAM, words)] = &counts(&gpu, &mut pipeline)[..] else {
+            panic!("one readout counted");
+        };
+        words.clone()
+    };
+    for set in SETUPS {
+        let moved = Instance {
+            second_slot: true,
+            ..rgblevels(set)
+        };
+        let expected = count(&[rgblevels(set)], &between);
+        assert_eq!(count(&[moved, agx.clone()], &pixels), expected, "{set:?}");
+    }
+}

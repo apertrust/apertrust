@@ -1738,6 +1738,7 @@ fn a_picker_on_an_operation_in_the_viewport_s_tiles_reads_nothing_and_applies_no
         &driven.engine.tools,
         &open.image,
     );
+    let order = bound.order;
     let instances: Vec<Instance> = (bound.instances.into_iter())
         .filter(|instance| instance.operation.manifest().id != "highlights")
         .collect();
@@ -1766,7 +1767,7 @@ fn a_picker_on_an_operation_in_the_viewport_s_tiles_reads_nothing_and_applies_no
         &mut driven.engine.pickers,
         &plan,
         &instances,
-        driven.engine.operations,
+        &order,
         &open.image,
         applied,
     )

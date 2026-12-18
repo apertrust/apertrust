@@ -107,11 +107,7 @@ impl Instance<'_> {
     /// Where it runs: its operation's second slot while it is placed there and the
     /// manifest declares one, else its first (decision 151).
     pub fn slot(&self) -> Slot {
-        let manifest = self.operation.manifest();
-        match manifest.second_slot {
-            Some(second) if self.second_slot => second,
-            _ => manifest.slot,
-        }
+        self.operation.manifest().slot_at(self.second_slot)
     }
 }
 
