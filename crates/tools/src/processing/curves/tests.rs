@@ -292,6 +292,26 @@ fn a_curve_draws_through_its_points_by_its_tab_s_shape() {
     assert!(Curves.curve(LUMA_SHAPE, &values).is_none());
 }
 
+/// Past its last point the curve is drawn as `rgbcurve` renders it, the power law fitted to
+/// the curve's tail, not the last segment's cubic carried on: a curve whose end is moved
+/// left along the top stays at the top to its right, whatever the shape.
+#[test]
+fn a_curve_past_its_last_point_goes_on_by_the_power_law() {
+    let mut values = DEFINITION.defaults();
+    // The cubic spline's last segment, carried on, falls to 0.3 here.
+    let ends_high = [[0.0, 0.0], [0.1, 1.0], [0.55, 1.0]];
+    for shape in 0..3 {
+        values.set(BLUE, points(&ends_high));
+        values.set(BLUE_SHAPE, ControlValue::Choice(shape));
+        let drawn = Curves.curve(BLUE, &values).unwrap();
+        for x in [0.6, 0.775, 1.0] {
+            assert!(drawn(x) > 0.99, "{shape}: {x} is {}", drawn(x));
+        }
+        // The points themselves are still on it.
+        assert!((drawn(0.55) - 1.0).abs() < 1e-6, "{shape}");
+    }
+}
+
 #[test]
 fn a_tab_shows_its_dot_while_its_curve_is_off_the_straight_line() {
     let mut values = DEFINITION.defaults();

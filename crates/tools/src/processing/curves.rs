@@ -743,7 +743,18 @@ fn drawn_curve(points: &[[f32; 2]], shape: u32) -> Option<Box<dyn Fn(f32) -> f32
         return Some(Box::new(|x| x));
     }
     let knots = drawn(points, interpolation(shape))?;
-    Some(Box::new(move |x| curve::evaluate(&knots, x)))
+    // Past the last point darktable's graph draws the power law its render uses
+    // (`rgbcurve.c`, `dt_iop_eval_exp`), not the last segment carried on, which a cubic
+    // spline lets swing far from the point.
+    let last = knots.last()?.x;
+    let (end, power) = curve::extrapolation(&knots);
+    Some(Box::new(move |x| {
+        if x > last {
+            (end * (x / last).powf(power)).clamp(0.0, 1.0)
+        } else {
+            curve::evaluate(&knots, x)
+        }
+    }))
 }
 
 /// The height at `x` of the curve through `points` as `rgbcurve` renders it, with Curve
