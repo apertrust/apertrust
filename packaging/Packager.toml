@@ -30,11 +30,12 @@ category = "Photography"
 
 # cargo-packager 0.11.8 reads its --binaries-dir flag but never applies it.
 binariesDir = '@BINARIES@'
-# The app first, which a package starts; the CLI beside it: in the bundle's
-# Contents/MacOS, the install folder on Windows, the AppImage's usr/bin.
+# The app first, which a package starts; the CLI and the MCP server beside it: in the
+# bundle's Contents/MacOS, the install folder on Windows, the AppImage's usr/bin.
 binaries = [
     { path = "apertrust", main = true },
     { path = "apertrust-cli" },
+    { path = "apertrust-mcp" },
 ]
 
 # The bundle's and the disk image's .icns, and the hicolor tree for Linux; the Windows

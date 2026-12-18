@@ -32,6 +32,7 @@
 	<provides>
 		<binary>apertrust</binary>
 		<binary>apertrust-cli</binary>
+		<binary>apertrust-mcp</binary>
 	</provides>
 	<supports>
 		<control>pointing</control>

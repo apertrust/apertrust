@@ -19,7 +19,7 @@
 # with cargo-packager (docs/packaging.md): on macOS the app bundle and its disk image, on
 # Windows the NSIS installer and a portable zip, on Linux the AppImage, the .deb, the .rpm
 # (from packaging/linux/rpm.toml with cargo-generate-rpm, as cargo-packager makes none)
-# and a tarball, each with the app, the CLI and the licences, into
+# and a tarball, each with the app, the CLI, the MCP server and the licences, into
 # target/package/<target>/out.
 #
 #   tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly] [--snap]
@@ -28,9 +28,9 @@
 #
 # --nightly packages Apertrust Nightly, a development build that installs and keeps its
 # settings beside Apertrust, as the nightly builds are (docs/packaging.md): the binaries
-# are built with APERTRUST_NIGHTLY=1 and named apertrust-nightly and apertrust-nightly-cli,
-# and the packages take the name, the id and the files packaging/nightly-identity.txt
-# gives.
+# are built with APERTRUST_NIGHTLY=1 and named apertrust-nightly, apertrust-nightly-cli and
+# apertrust-nightly-mcp, and the packages take the name, the id and the files
+# packaging/nightly-identity.txt gives.
 #
 # --snap (Linux) also packs the snap (decision 144; docs/packaging.md, Linux, the snap) from
 # the tarball with snapcraft, which builds it in LXD, as apertrust-<version>-linux-amd64.snap
@@ -543,7 +543,7 @@ if [[ "$snap" = true ]]; then
 fi
 
 build() {
-    cargo build --release --locked -p apertrust -p apertrust-cli "$@"
+    cargo build --release --locked -p apertrust -p apertrust-cli -p apertrust-mcp "$@"
 }
 
 # The asset catalog's compiled form, Assets.car, in the folder $1 (macOS only): the edit's
@@ -748,6 +748,7 @@ package() {
         mkdir -p "$stage/bin"
         cp "$bin_dir/apertrust$exe" "$stage/bin/$package$exe"
         cp "$bin_dir/apertrust-cli$exe" "$stage/bin/$package-cli$exe"
+        cp "$bin_dir/apertrust-mcp$exe" "$stage/bin/$package-mcp$exe"
         bin_dir=$stage/bin
     fi
     # The Linux desktop entry and metadata, named after the id, which the AppImage of
@@ -767,7 +768,7 @@ package() {
         rm -rf "$stage/tarball"
         mkdir -p "$prefix/bin" "$prefix/share/applications" "$prefix/share/metainfo" \
             "$prefix/share/mime/packages" "$prefix/share/icons"
-        cp "$bin_dir/$package" "$bin_dir/$package-cli" "$prefix/bin/"
+        cp "$bin_dir/$package" "$bin_dir/$package-cli" "$bin_dir/$package-mcp" "$prefix/bin/"
         cp "$stage/$id.desktop" "$prefix/share/applications/"
         cp "$stage/$id.metainfo.xml" "$prefix/share/metainfo/"
         cp packaging/linux/org.apertrust.Apertrust.mime.xml "$prefix/share/mime/packages/$id.xml"
@@ -787,7 +788,8 @@ package() {
         licences "$prefix/share/doc/$package"
         # The newest glibc the binaries need, which the .deb depends on; the .rpm's
         # requirements cargo-generate-rpm reads from the binaries itself.
-        glibc=$(objdump -T "$bin_dir/$package" "$bin_dir/$package-cli" |
+        glibc=$(objdump -T "$bin_dir/$package" "$bin_dir/$package-cli" \
+            "$bin_dir/$package-mcp" |
             grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1) || true
         glibc=${glibc#GLIBC_}
         if [[ -z "$glibc" ]]; then
@@ -858,12 +860,13 @@ package() {
         ;;
     windows)
         rename_package -setup.exe "$base-setup.exe"
-        # A portable zip: the two executables and the licences in one folder.
+        # A portable zip: the three executables and the licences in one folder.
         name=$base-portable
         tree=$stage/zip/$product
         rm -rf "$stage/zip"
         mkdir -p "$tree"
-        cp "$bin_dir/$package.exe" "$bin_dir/$package-cli.exe" "$tree/"
+        cp "$bin_dir/$package.exe" "$bin_dir/$package-cli.exe" "$bin_dir/$package-mcp.exe" \
+            "$tree/"
         licences "$tree"
         powershell -NoProfile -Command \
             "Compress-Archive -Path '$(cygpath -w "$tree")' -DestinationPath '$(cygpath -w "$out/$name.zip")' -Force"

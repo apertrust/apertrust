@@ -19,7 +19,8 @@
 # snap): the gnome extension's launcher, run before it, sets XDG_CONFIG_HOME to the
 # per-revision $SNAP_USER_DATA, which snapd copies at every refresh. The settings, the
 # recents and the cache stay in $SNAP_USER_COMMON, which it does not, as the platform's
-# default folders, so the app and the CLI share them and the window's title names no folder.
+# default folders, so the app, the CLI and the MCP server share them and the window's title
+# names no folder.
 # The launcher also writes the person's user-dirs.dirs (Pictures, Desktop, Downloads, with
 # the real home in place of $HOME) and user-dirs.locale there, which the app finds through
 # XDG_CONFIG_HOME: they are copied to the new one at each launch, so a change follows.

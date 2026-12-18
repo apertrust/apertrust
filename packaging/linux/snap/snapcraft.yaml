@@ -45,6 +45,11 @@ apps:
     command-chain: [snap/command-chain/xdg-env.sh]
     extensions: [gnome]
     plugs: [home, network, removable-media]
+  apertrust-mcp:
+    command: bin/@BINARY@-mcp
+    command-chain: [snap/command-chain/xdg-env.sh]
+    extensions: [gnome]
+    plugs: [home, removable-media]
 
 parts:
   apertrust:

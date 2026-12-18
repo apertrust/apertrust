@@ -1,7 +1,7 @@
 # cargo-about's configuration (https://github.com/EmbarkStudios/cargo-about), which
 # tools/credits.sh runs to write licences/components.md: the full texts of the licences
-# of the crates the app and the command line are built from, with each crate's own
-# notice, through the template tools/licences.hbs (docs/dependencies.md).
+# of the crates the app, the command line and the MCP server are built from, with each
+# crate's own notice, through the template tools/licences.hbs (docs/dependencies.md).
 
 # deny.toml's list, in the order a crate's choice between licences is made: MIT first,
 # then Apache-2.0, for a crate under either. A licence not here fails the file, as it
