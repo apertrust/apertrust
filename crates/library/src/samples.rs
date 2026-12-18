@@ -18,16 +18,16 @@
 //! its zip downloaded through base's downloader and unpacked into Apertrust Sample Photos
 //! in a folder its caller names, the Pictures folder.
 //!
-//! - [`Release::pinned`], the release this build downloads, its number, size and SHA-256
-//!   written here alone; [`other_release`], whether `samples.release` names another;
-//!   [`release`], the one it names, another read from GitHub's API
-//!   ([`Release::from_github`]).
+//! - [`release`]: the release `samples.release` names, the build's where it is unset or 0,
+//!   looked up from its own downloads, never GitHub's API ([`Release::look_up`]): its zip's
+//!   SHA-256 from the release's `SHA256SUMS`, its size from a `HEAD` on the zip.
 //! - [`get`]: the folder there already returned at once; else the zip fetched beside it,
-//!   unpacked into a hidden folder beside it, an entry whose path would leave that folder
-//!   refused, its one top folder renamed into place, the zip and the hidden folder deleted.
-//!   A failure or a cancel leaves no folder at the destination; a cancelled download keeps
-//!   its partial file, which the next [`get`] resumes, while a zip that has arrived is
-//!   removed, whether it unpacked, failed to or was cancelled unpacking.
+//!   checked against the release looked up, unpacked into a hidden folder beside it, an
+//!   entry whose path would leave that folder refused, its one top folder renamed into
+//!   place, the zip and the hidden folder deleted. A failure or a cancel leaves no folder
+//!   at the destination; a cancelled download keeps its partial file, which the next
+//!   [`get`] of the same release resumes, while a zip that has arrived is removed, whether
+//!   it unpacked, failed to or was cancelled unpacking.
 //!
 //! Blocking, on its caller's thread, a job's (decision 57).
 
@@ -36,29 +36,27 @@ use std::io::{self, BufReader};
 use std::path::{Component, Path, PathBuf};
 
 use apertrust_base::download::{self, Downloader, Pinned};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-/// The release this build downloads: raised, with its zip's size and SHA-256, when the
-/// sample repository publishes a new one (decision 129).
+/// The release this build downloads, by its number alone: raised when the sample
+/// repository publishes a set the build needs (decision 129).
 const PINNED: u32 = 1;
-const PINNED_SIZE: u64 = 326_178_772;
-const PINNED_SHA256: &str = "65b25a3aeef753ce5534f514fffefcf7a7008849efa2bd97fc47485f46ed9047";
 
-/// Where each release's zip is, before its number.
-const DOWNLOADS: &str = "https://github.com/apertrust/apertrust-sample-photos/releases/download";
-/// Where GitHub's API describes a release, before its number.
-const API: &str = "https://api.github.com/repos/apertrust/apertrust-sample-photos/releases/tags";
-/// The most of GitHub API's answer for a release that is read.
-const API_LIMIT: u64 = 1 << 20;
+/// Where each release's files are, its zip and its `SHA256SUMS`, before its tag.
+pub const DOWNLOADS: &str =
+    "https://github.com/apertrust/apertrust-sample-photos/releases/download";
+/// The most of a release's `SHA256SUMS` that is read.
+const SUMS_LIMIT: u64 = 64 * 1024;
 
 /// The folder the photos are unpacked as, in the Pictures folder.
 pub const FOLDER: &str = "Apertrust Sample Photos";
 
-/// A release of the sample photos: its number and its zip's address, size and SHA-256.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A release of the sample photos, as it was looked up: its number and its zip's size and
+/// SHA-256. Its zip's address is no part of it: whoever gets it builds that from the number
+/// and its own downloads ([`get`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Release {
     pub number: u32,
-    pub url: String,
     pub size: u64,
     pub sha256: String,
 }
@@ -66,11 +64,12 @@ pub struct Release {
 /// Why the sample photos could not be got, as a person needs to be told.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// The zip or GitHub's answer could not be downloaded, or was cancelled.
+    /// The zip or the release's `SHA256SUMS` could not be downloaded, or was cancelled.
     #[error("cannot download the sample photos: {0}")]
     Download(#[from] download::Error),
-    /// GitHub's answer for a release gave no zip with its size and SHA-256.
-    #[error("release {number} of the sample photos has no zip with a SHA-256: {reason}")]
+    /// Release `number` could not be looked up: no `SHA256SUMS` or no zip, or no line of
+    /// its `SHA256SUMS` giving the zip a SHA-256.
+    #[error("release {number} of the sample photos cannot be looked up: {reason}")]
     Release { number: u32, reason: String },
     /// The zip could not be read.
     #[error("cannot read the sample photos' zip: {0}")]
@@ -87,80 +86,64 @@ pub enum Error {
 }
 
 impl Release {
-    /// The release this build downloads.
-    pub fn pinned() -> Self {
-        Self {
-            number: PINNED,
-            url: zip_url(PINNED),
-            size: PINNED_SIZE,
-            sha256: PINNED_SHA256.to_owned(),
-        }
-    }
-
-    /// Release `number`, its zip's size and SHA-256 as GitHub's API gives them, to try a
-    /// set before a build pins it.
-    pub fn from_github(downloader: &Downloader, number: u32) -> Result<Self, Error> {
-        Self::from_api(downloader, &format!("{API}/photos-{number}"), number)
-    }
-
-    /// Release `number` from the API's answer at `url`: its asset of the zip's name, with
-    /// its `size` and its `digest`, `sha256:` and the hex digits.
-    fn from_api(downloader: &Downloader, url: &str, number: u32) -> Result<Self, Error> {
-        #[derive(Deserialize)]
-        struct Answer {
-            assets: Vec<Asset>,
-        }
-        #[derive(Deserialize)]
-        struct Asset {
-            name: String,
-            size: u64,
-            digest: Option<String>,
-        }
-
+    /// Release `number` as its own downloads under `downloads`, [`DOWNLOADS`] but in a
+    /// test, describe it: its zip's SHA-256 from the release's `SHA256SUMS`, its size from a
+    /// `HEAD` on the zip's address, through `downloader`.
+    pub fn look_up(downloader: &Downloader, downloads: &str, number: u32) -> Result<Self, Error> {
         let failed = |reason: String| Error::Release { number, reason };
-        // Not found: no such release, the release's fault rather than the connection's.
-        let answer = downloader
-            .read(url, API_LIMIT)
-            .map_err(|error| match error {
-                download::Error::Status { status: 404, .. } => failed("not found".to_owned()),
-                error => error.into(),
-            })?;
-        let answer: Answer =
-            serde_json::from_slice(&answer).map_err(|error| failed(error.to_string()))?;
+        // Not found: no such release or file, the release's fault rather than the
+        // connection's.
+        let not_found = |error| match error {
+            download::Error::Status { status: 404, url } => failed(format!("{url} not found")),
+            error => error.into(),
+        };
+        let sums = downloader
+            .read(
+                &format!("{downloads}/photos-{number}/SHA256SUMS"),
+                SUMS_LIMIT,
+            )
+            .map_err(not_found)?;
         let name = zip_name(number);
-        let asset = answer
-            .assets
-            .into_iter()
-            .find(|asset| asset.name == name)
-            .ok_or_else(|| failed(format!("no {name}")))?;
-        let sha256 = asset
-            .digest
-            .as_deref()
-            .and_then(|digest| digest.strip_prefix("sha256:"))
-            .ok_or_else(|| failed(format!("{name} has no SHA-256")))?;
+        let sha256 = sha256_of(&String::from_utf8_lossy(&sums), &name)
+            .ok_or_else(|| failed(format!("its SHA256SUMS gives {name} no SHA-256")))?;
+        let size = downloader
+            .size(&zip_url(downloads, number))
+            .map_err(not_found)?;
         Ok(Self {
             number,
-            url: zip_url(number),
-            size: asset.size,
-            sha256: sha256.to_owned(),
+            size,
+            sha256,
         })
     }
 }
 
-/// The release `setting`, `samples.release`, names where it is not the build's: none where
-/// it is unset, 0 or the build's number, so the build's pinned release is the one.
-pub fn other_release(setting: Option<u32>) -> Option<u32> {
-    // The setting is a whole number above 0, or unset (data/settings.schema.toml).
-    setting.filter(|&number| number != 0 && number != PINNED)
+/// The release `setting`, `samples.release`, names ([`number`]), looked up under
+/// `downloads`, [`DOWNLOADS`] but in a test ([`Release::look_up`]).
+pub fn release(
+    downloader: &Downloader,
+    downloads: &str,
+    setting: Option<u32>,
+) -> Result<Release, Error> {
+    Release::look_up(downloader, downloads, number(setting))
 }
 
-/// The release `samples.release` names ([`other_release`]): the build's, else that release
-/// as GitHub's API describes it, read through `downloader`.
-pub fn release(downloader: &Downloader, setting: Option<u32>) -> Result<Release, Error> {
-    match other_release(setting) {
-        None => Ok(Release::pinned()),
-        Some(number) => Release::from_github(downloader, number),
-    }
+/// The number of the release `setting`, `samples.release`, names: the build's where it is
+/// unset or 0.
+pub fn number(setting: Option<u32>) -> u32 {
+    // The setting is a whole number above 0, or unset (data/settings.schema.toml).
+    setting.filter(|&number| number != 0).unwrap_or(PINNED)
+}
+
+/// The SHA-256 `sums`, in `sha256sum`'s format, gives the file `name`, in lowercase: the
+/// 64 hex digits of the line naming it, before two spaces, or a space and `*` for a file
+/// read as binary; none where no line names it, or its digest is no SHA-256.
+fn sha256_of(sums: &str, name: &str) -> Option<String> {
+    let digest = sums.lines().find_map(|line| {
+        let (digest, file) = line.split_once(' ')?;
+        (file.strip_prefix([' ', '*'])? == name).then_some(digest)
+    })?;
+    let sha256 = digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit());
+    sha256.then(|| digest.to_ascii_lowercase())
 }
 
 /// The sample photos' folder in `parent`, the Pictures folder.
@@ -169,11 +152,13 @@ pub fn destination(parent: &Path) -> PathBuf {
 }
 
 /// Gets `release`'s photos into Apertrust Sample Photos in `parent`, the Pictures folder,
-/// and returns that folder: at once, downloading nothing, where it is there already.
-/// `progress` is given the zip's bytes done and its size, `cancel` asked as it downloads
-/// and between the zip's entries as it unpacks.
+/// and returns that folder: at once, downloading nothing, where it is there already. Its
+/// zip is the one under `downloads`, [`DOWNLOADS`] but in a test, checked against the
+/// release's size and SHA-256. `progress` is given the zip's bytes done and its size,
+/// `cancel` asked as it downloads and between the zip's entries as it unpacks.
 pub fn get(
     downloader: &Downloader,
+    downloads: &str,
     release: &Release,
     parent: &Path,
     progress: &mut dyn FnMut(u64, u64),
@@ -187,8 +172,9 @@ pub fn get(
 
     // Hidden beside the destination, its partial file resumed by the next get.
     let zip = parent.join(format!(".{}", zip_name(release.number)));
+    let url = zip_url(downloads, release.number);
     let pinned = Pinned {
-        url: &release.url,
+        url: &url,
         size: release.size,
         sha256: &release.sha256,
     };
@@ -302,9 +288,9 @@ fn zip_name(number: u32) -> String {
     format!("Apertrust-Sample-Photos-{number}.zip")
 }
 
-/// Release `number`'s zip's address, fixed to its tag.
-fn zip_url(number: u32) -> String {
-    format!("{DOWNLOADS}/photos-{number}/{}", zip_name(number))
+/// Release `number`'s zip's address under `downloads`, fixed to its tag.
+fn zip_url(downloads: &str, number: u32) -> String {
+    format!("{downloads}/photos-{number}/{}", zip_name(number))
 }
 
 #[cfg(test)]

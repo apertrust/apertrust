@@ -70,6 +70,9 @@ pub enum TestCommand {
     /// Chooses a slider drag's scale with this budget and target, in milliseconds
     /// (`Seams::drag_budget`).
     DragBudget([f64; 2]),
+    /// Looks the sample photos' releases up and gets them under this address, a test's
+    /// server, in place of `samples::DOWNLOADS`.
+    SamplesDownloads(String),
 }
 
 /// No test's command outside the engine's tests: no value, so no [`Command::Test`].
@@ -136,6 +139,9 @@ pub(super) struct Seams {
     /// (decision 132). With none, a test's drag is never lowered, whatever the GPU's
     /// times, so a slow software GPU's drags render fitted as each test expects.
     pub(super) drag_budget: Option<[f64; 2]>,
+    /// Where the sample photos' releases are looked up and got, in place of
+    /// `samples::DOWNLOADS`.
+    pub(super) samples_downloads: Option<String>,
 }
 
 impl Engine {
@@ -158,6 +164,7 @@ impl Engine {
             TestCommand::HoldChunks(hold) => self.seams.chunks = Some(hold),
             TestCommand::HoldClear(hold) => self.seams.clear = Some(hold),
             TestCommand::DragBudget(budget) => self.seams.drag_budget = Some(budget),
+            TestCommand::SamplesDownloads(url) => self.seams.samples_downloads = Some(url),
         }
     }
 

@@ -80,6 +80,10 @@ impl App {
     /// (`mirror.rs`), the one place events enter, and does what it asks in reply. One of
     /// `logic`'s steps, which eframe calls before each frame and alone while the window is
     /// minimised, after the picker's first follow and the task windows' jobs noted.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per reaction the mirror hands back, each a line or a few"
+    )]
     pub(crate) fn drain(&mut self, ctx: &egui::Context) {
         let mut show = jobs::Show::Nothing;
         for event in self.session.events() {
@@ -198,6 +202,9 @@ impl App {
                         self.view_sync.sent = None;
                     }
                     Reaction::Unzoomed { .. } => {}
+                    Reaction::SamplesRelease { open, release } => {
+                        self.samples_release(open, release, ctx);
+                    }
                     Reaction::Samples { open, got } => self.samples_answered(open, got, ctx),
                     Reaction::Batch(ended) => {
                         let time = ctx.input(|i| i.time);

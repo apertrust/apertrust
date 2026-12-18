@@ -19,7 +19,7 @@
 //! answers it reads, over HTTPS with rustls on ring and Mozilla's certificates, built in.
 //!
 //! - [`Downloader`], one per program, made with its version, which its `User-Agent`
-//!   names, as GitHub's API asks; blocking, so it runs on its caller's thread, a job's
+//!   names; blocking, so it runs on its caller's thread, a job's
 //!   (decision 57).
 //! - [`Downloader::fetch`] writes a pinned file to its destination through a partial file
 //!   beside it, `NAME.HHHHHHHHHHHH.part` with the SHA-256's first 12 hex digits, resumed
@@ -28,7 +28,9 @@
 //!   end; a wrong one deletes the partial file. The file is then synced and renamed into
 //!   place ([`crate::fs`]). It reports its progress and asks its `cancel` between reads; a
 //!   cancel keeps the partial file for the next fetch.
-//! - [`Downloader::read`] reads a short answer whole, such as GitHub API's, up to a limit.
+//! - [`Downloader::read`] reads a short answer whole, such as a release's `SHA256SUMS`, up
+//!   to a limit; [`Downloader::size`] asks a file's size with a `HEAD`, its
+//!   `Content-Length` after any redirect.
 //! - Connect and read timeouts; a few tries more with a growing pause after a 5xx, 408 or
 //!   429, a timeout or a dropped connection, never after another 4xx.
 
@@ -101,6 +103,9 @@ pub enum Error {
     /// A short answer was longer than its limit.
     #[error("{url}'s answer is longer than {limit} bytes")]
     TooLong { url: String, limit: u64 },
+    /// The server gave no size for the file.
+    #[error("{url} gives no size")]
+    NoSize { url: String },
     /// The caller cancelled; a fetch's partial file is kept for the next.
     #[error("cancelled")]
     Cancelled,
@@ -307,6 +312,34 @@ impl Downloader {
                 .into());
             }
             Ok(bytes)
+        })
+    }
+
+    /// The size in bytes of the file at `url`, its `Content-Length` as a `HEAD` answers,
+    /// after any redirect; an answer with none is an error, as is one that is no number,
+    /// which ureq refuses as a connection's.
+    pub fn size(&self, url: &str) -> Result<u64, Error> {
+        retrying(url, &|| false, || {
+            let response = self
+                .agent
+                .head(url)
+                .call()
+                .map_err(|error| failed(url, error))?;
+            let status = response.status();
+            if status != StatusCode::OK {
+                return Err(status_failed(url, status));
+            }
+            let size = response
+                .headers()
+                .get(header::CONTENT_LENGTH)
+                .and_then(|length| length.to_str().ok())
+                .and_then(|length| length.parse().ok());
+            size.ok_or_else(|| {
+                Error::NoSize {
+                    url: url.to_owned(),
+                }
+                .into()
+            })
         })
     }
 }

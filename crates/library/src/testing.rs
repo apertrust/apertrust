@@ -19,10 +19,14 @@
 //! it has freed, so a test needs no cloud provider; a count of the library's reads of
 //! each raw's bytes ([`reads`]): its fingerprint, its embedded picture and its EXIF; and a
 //! folder taken for a volume's mount point ([`mount`]), so a temporary tree stands in for
-//! a camera card without a mount.
+//! a camera card without a mount; and a server on 127.0.0.1 the sample photos are looked
+//! up and downloaded from ([`Server`]), so a test never reaches the Internet.
 
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
+use std::thread::JoinHandle;
 
 /// The raws marked as not on the disk.
 static EVICTED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
@@ -87,6 +91,67 @@ pub(crate) fn mount_of(path: &Path) -> Option<PathBuf> {
         .filter(|mount| path.starts_with(mount))
         .max_by_key(|mount| mount.components().count())
         .cloned()
+}
+
+/// A server on 127.0.0.1 answering each connection with `status` and the next body, a
+/// `HEAD` its `Content-Length` alone, then stopping: whatever path is asked, so [`url`]
+/// stands in for [`samples::DOWNLOADS`] and for a file's address alike.
+///
+/// [`url`]: Server::url
+/// [`samples::DOWNLOADS`]: crate::samples::DOWNLOADS
+pub struct Server {
+    pub url: String,
+    /// Each request's first line, as `HEAD /file/photos-1/SHA256SUMS HTTP/1.1`.
+    thread: JoinHandle<Vec<String>>,
+}
+
+impl Server {
+    /// A server answering each connection with 200 and the next of `bodies`.
+    pub fn start(bodies: Vec<Vec<u8>>) -> Self {
+        Self::answering("200 OK", bodies)
+    }
+
+    /// A server answering each connection with `status`, as `404 Not Found`, and the next
+    /// of `bodies`.
+    pub fn answering(status: &'static str, bodies: Vec<Vec<u8>>) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a port on 127.0.0.1");
+        let url = format!("http://{}/file", listener.local_addr().unwrap());
+        let thread = std::thread::spawn(move || {
+            let mut requests = Vec::new();
+            for body in bodies {
+                let (mut stream, _) = listener.accept().expect("a connection");
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut request = String::new();
+                reader.read_line(&mut request).unwrap();
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap() > 2 {
+                    line.clear();
+                }
+                let head = request.starts_with("HEAD ");
+                // The client may stop reading: a failed write is fine.
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                )
+                .and_then(|()| {
+                    if head {
+                        Ok(())
+                    } else {
+                        stream.write_all(&body)
+                    }
+                });
+                requests.push(request.trim_end().to_owned());
+            }
+            requests
+        });
+        Self { url, thread }
+    }
+
+    /// Waits until every body was asked for, and returns each request's first line.
+    pub fn done(self) -> Vec<String> {
+        self.thread.join().expect("the server's thread")
+    }
 }
 
 #[cfg(test)]

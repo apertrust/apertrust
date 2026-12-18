@@ -14,12 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Help › Get Sample Photos… (decision 129): asked first, naming the size and the folder;
-//! Cancel gets nothing; Get Photos sends `GetSamples`, whose answer opens the folder as a
-//! drop of it does or says why not; the folder there already opens with nothing asked;
-//! while they download, the item brings the jobs window forward; and where the platform
-//! shows no alert, or names no Pictures folder, the item rests, saying why. The session is
-//! the recorded one: nothing is downloaded.
+//! Help › Get Sample Photos… (decision 129): the release looked up, then asked first,
+//! naming its size and the folder, or why the lookup failed; Cancel gets nothing; Get
+//! Photos sends `GetSamples` with the release looked up, whose answer opens the folder as
+//! a drop of it does or says why not; the folder there already opens with nothing asked or
+//! looked up; while they download, the item brings the jobs window forward; and where the
+//! platform shows no alert, or names no Pictures folder, the item rests, saying why. The
+//! session is the recorded one: nothing is downloaded.
 
 use apertrust_engine::session::library::SamplesFailure;
 use apertrust_library::samples::{self as library_samples, Release};
@@ -85,17 +86,56 @@ fn choose(harness: &mut Harness<'_, Bench>) {
     harness.run();
 }
 
-/// The `GetSamples` sent, with its number, if one was.
-fn get_samples(harness: &Harness<'_, Bench>) -> Option<(u64, LibraryCommand)> {
+/// The last library command `kind` accepts sent, with its number, if one was.
+fn sent(
+    harness: &Harness<'_, Bench>,
+    kind: fn(&LibraryCommand) -> bool,
+) -> Option<(u64, LibraryCommand)> {
     let sent = harness.state().record.sent();
     sent.into_iter()
         .zip(1..)
-        .find_map(|(command, number)| match command {
-            Command::Library(command @ LibraryCommand::GetSamples { .. }) => {
-                Some((number, command))
-            }
+        .filter_map(|(command, number)| match command {
+            Command::Library(command) if kind(&command) => Some((number, command)),
             _ => None,
         })
+        .last()
+}
+
+/// The `GetSamples` sent, with its number, if one was.
+fn get_samples(harness: &Harness<'_, Bench>) -> Option<(u64, LibraryCommand)> {
+    sent(harness, |command| {
+        matches!(command, LibraryCommand::GetSamples { .. })
+    })
+}
+
+/// The last `LookUpSamples` sent, with its number, if one was.
+fn look_up(harness: &Harness<'_, Bench>) -> Option<(u64, LibraryCommand)> {
+    sent(harness, |command| {
+        matches!(command, LibraryCommand::LookUpSamples { .. })
+    })
+}
+
+/// Release `number` as a lookup answers it, 343 MB.
+fn release(number: u32) -> Release {
+    Release {
+        number,
+        size: 343_059_088,
+        sha256: "ab".repeat(32),
+    }
+}
+
+/// The session's answer to the last `LookUpSamples`, `release`, and a frame to take it.
+fn looked_up(harness: &mut Harness<'_, Bench>, release: Release) {
+    let (open, _) = look_up(harness).expect("looked up");
+    let answer = LibraryEvent::SamplesRelease { open, release };
+    harness.state().queue(Event::Library(answer));
+    harness.run();
+}
+
+/// Get Sample Photos… chosen, and its lookup answered with release 1: the question asked.
+fn asked(harness: &mut Harness<'_, Bench>) {
+    choose(harness);
+    looked_up(harness, release(1));
 }
 
 /// What a drop of `folder` onto a fresh app sends: how the sample photos' folder opens.
@@ -119,16 +159,24 @@ fn alerts(harness: &Harness<'_, Bench>) -> Vec<alert::Request> {
 }
 
 #[test]
-fn get_sample_photos_asks_first_naming_their_size_and_folder() {
+fn get_sample_photos_looks_the_release_up_then_asks_naming_its_size_and_folder() {
     let home = Home::new("samples-asks");
     let mut harness = sampled(&home);
     choose(&mut harness);
+    assert!(
+        alerts(&harness).is_empty(),
+        "nothing asked before the lookup answers"
+    );
+    let (_, sent) = look_up(&harness).expect("looked up");
+    assert_eq!(sent, LibraryCommand::LookUpSamples { release: None });
+    looked_up(&mut harness, release(1));
     let [request] = &alerts(&harness)[..] else {
         panic!("one alert");
     };
     assert_eq!(request.title, "Get the sample photos?");
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
-    let size = crate::format::size(Release::pinned().size, &words);
+    let size = crate::format::size(343_059_088, &words);
+    assert_eq!(size, "343 MB");
     assert_eq!(
         request.message,
         format!(
@@ -150,23 +198,17 @@ fn get_sample_photos_asks_first_naming_their_size_and_folder() {
 }
 
 #[test]
-fn another_release_is_asked_by_its_number_and_sent() {
+fn another_release_is_looked_up_by_its_number_and_got() {
     let home = Home::new("samples-release");
-    let release = Release::pinned().number + 1;
     let help = settings::Help {
-        samples: Some(release),
+        samples: Some(2),
         ..settings::Help::default()
     };
     let mut harness = sampled_on(OperatingSystem::Nix, with_drawn_alerts(), help, &home);
     choose(&mut harness);
-    let message = alerts(&harness)[0].message.clone();
-    assert_eq!(
-        message,
-        format!(
-            "Apertrust downloads release {release} of its sample photos into \
-             ~/Pictures/Apertrust Sample Photos and opens them."
-        )
-    );
+    let (_, sent) = look_up(&harness).expect("looked up");
+    assert_eq!(sent, LibraryCommand::LookUpSamples { release: Some(2) });
+    looked_up(&mut harness, release(2));
     answer_alert(
         &harness.state().host.clone(),
         dialog_host::Answer::Pressed(0),
@@ -174,8 +216,45 @@ fn another_release_is_asked_by_its_number_and_sent() {
     harness.run();
     let (_, sent) = get_samples(&harness).expect("sent");
     let parent = home.pictures.clone();
-    let release = Some(release);
+    let release = release(2);
     assert_eq!(sent, LibraryCommand::GetSamples { release, parent });
+}
+
+#[test]
+fn an_answer_to_another_lookup_asks_nothing() {
+    let home = Home::new("samples-other-lookup");
+    let mut harness = sampled(&home);
+    choose(&mut harness);
+    let (open, _) = look_up(&harness).expect("looked up");
+    let answer = LibraryEvent::SamplesRelease {
+        open: open - 1,
+        release: release(1),
+    };
+    harness.state().queue(Event::Library(answer));
+    harness.run();
+    assert!(alerts(&harness).is_empty(), "not its answer");
+}
+
+#[test]
+fn a_lookup_that_fails_says_why_in_an_alert_with_nothing_asked() {
+    let home = Home::new("samples-lookup-failed");
+    let mut harness = sampled(&home);
+    choose(&mut harness);
+    let (open, _) = look_up(&harness).expect("looked up");
+    harness.state_mut().forget_sent();
+    let failure = SamplesFailure::Release { number: 1 };
+    let failed = LibraryEvent::SamplesFailed { open, failure };
+    harness.state().queue(Event::Library(failed));
+    harness.run();
+    let [told] = &alerts(&harness)[..] else {
+        panic!("only why: {:?}", alerts(&harness));
+    };
+    assert_eq!(told.title, "Can’t get the sample photos");
+    assert_eq!(
+        told.message,
+        "Release 1 of the sample photos can’t be found."
+    );
+    assert!(harness.state().commands().is_empty(), "nothing sent");
 }
 
 #[test]
@@ -186,12 +265,13 @@ fn cancel_gets_nothing_and_the_item_asks_again() {
     ] {
         let home = Home::new("samples-cancel");
         let mut harness = sampled(&home);
-        choose(&mut harness);
+        asked(&mut harness);
+        harness.state_mut().forget_sent();
         answer_alert(&harness.state().host.clone(), answer);
         harness.run();
         assert_eq!(get_samples(&harness), None, "{answer:?}");
         assert!(harness.state().commands().is_empty(), "{answer:?}");
-        choose(&mut harness);
+        asked(&mut harness);
         assert_eq!(alerts(&harness).len(), 2, "{answer:?}: asked again");
     }
 }
@@ -211,7 +291,7 @@ fn the_folder_there_already_opens_as_a_drop_of_it_with_nothing_asked() {
 fn get_photos_gets_them_and_their_folder_opens_as_a_drop_of_it() {
     let home = Home::new("samples-got");
     let mut harness = sampled(&home);
-    choose(&mut harness);
+    asked(&mut harness);
     answer_alert(
         &harness.state().host.clone(),
         dialog_host::Answer::Pressed(0),
@@ -219,7 +299,7 @@ fn get_photos_gets_them_and_their_folder_opens_as_a_drop_of_it() {
     harness.run();
     let (number, sent) = get_samples(&harness).expect("sent on Get Photos");
     let parent = home.pictures.clone();
-    let release = None;
+    let release = release(1);
     assert_eq!(sent, LibraryCommand::GetSamples { release, parent });
     harness.state_mut().forget_sent();
     // The folder made by the job, as the session would.
@@ -243,7 +323,7 @@ fn get_photos_gets_them_and_their_folder_opens_as_a_drop_of_it() {
 fn a_failure_says_why_in_an_alert_and_opens_nothing() {
     let home = Home::new("samples-failed");
     let mut harness = sampled(&home);
-    choose(&mut harness);
+    asked(&mut harness);
     answer_alert(
         &harness.state().host.clone(),
         dialog_host::Answer::Pressed(0),
@@ -347,11 +427,12 @@ fn while_they_download_the_item_shows_the_jobs_window_and_gets_nothing() {
     assert_eq!(get_samples(&harness), None, "nothing sent");
     assert_eq!(host.0.borrow().jobs_opened.len(), opened + 1);
     assert_eq!(host.0.borrow().jobs_opened.last(), Some(&(None, true)));
+    assert_eq!(look_up(&harness), None, "nothing looked up");
     // Once it has ended, the item asks again, the jobs window closed.
     let ended = crate::testing::jobs::ended(job, State::Cancelled, None);
     harness.state().queue(ended);
     harness.run();
     host.0.borrow_mut().jobs = None;
-    choose(&mut harness);
+    asked(&mut harness);
     assert_eq!(alerts(&harness).len(), 1, "asked");
 }

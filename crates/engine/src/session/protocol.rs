@@ -867,10 +867,11 @@ impl Command {
                 // The person's setting `library.raw_thumbnails_from`.
                 LibraryCommand::RawThumbnails(_) => Access::Organise,
                 // It copies photos into the person's folders, or the sample photos into
-                // their Pictures folder.
-                LibraryCommand::Import { .. } | LibraryCommand::GetSamples { .. } => {
-                    Access::Organise
-                }
+                // their Pictures folder, or reaches the network for those photos' release
+                // before Get Sample Photos… asks.
+                LibraryCommand::Import { .. }
+                | LibraryCommand::LookUpSamples { .. }
+                | LibraryCommand::GetSamples { .. } => Access::Organise,
             },
             Command::Selection(selection) => match selection {
                 SelectionCommand::Set(_)

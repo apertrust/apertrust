@@ -32,6 +32,8 @@ enum Answer {
     Body(Vec<u8>),
     /// Only a status, with no body.
     Status(u16),
+    /// 200 with this `Content-Length`, or none, and no body, as a `HEAD` is answered.
+    Length(Option<&'static str>),
 }
 
 /// A server answering each connection with the next of its script, then stopping.
@@ -70,7 +72,7 @@ impl Server {
                     .find_map(|line| line.strip_prefix("range: bytes="))
                     .and_then(|range| range.strip_suffix('-'))
                     .map(|start| start.parse::<usize>().unwrap());
-                let (head, body) = match answer {
+                let (head, length, body) = match answer {
                     Answer::File { ranges: true } if range.is_some() => {
                         let start = range.unwrap();
                         let head = format!(
@@ -78,17 +80,28 @@ impl Server {
                             content.len() - 1,
                             content.len()
                         );
-                        (head, content[start..].to_vec())
+                        let body = content[start..].to_vec();
+                        (head, Some(body.len().to_string()), body)
                     }
-                    Answer::File { .. } => ("200 OK".to_owned(), content.clone()),
-                    Answer::Body(body) => ("200 OK".to_owned(), body),
-                    Answer::Status(status) => (format!("{status} Status"), Vec::new()),
+                    Answer::File { .. } => {
+                        let length = Some(content.len().to_string());
+                        ("200 OK".to_owned(), length, content.clone())
+                    }
+                    Answer::Body(body) => ("200 OK".to_owned(), Some(body.len().to_string()), body),
+                    Answer::Status(status) => {
+                        (format!("{status} Status"), Some("0".to_owned()), Vec::new())
+                    }
+                    Answer::Length(length) => {
+                        ("200 OK".to_owned(), length.map(str::to_owned), Vec::new())
+                    }
                 };
+                let length = length
+                    .map(|length| format!("Content-Length: {length}\r\n"))
+                    .unwrap_or_default();
                 // The client may stop reading, as a cancel does: a failed write is fine.
                 let _ = write!(
                     stream,
-                    "HTTP/1.1 {head}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                    body.len()
+                    "HTTP/1.1 {head}\r\n{length}Connection: close\r\n\r\n"
                 )
                 .and_then(|()| stream.write_all(&body));
                 requests.push(lines);
@@ -367,4 +380,32 @@ fn refuses_a_pin_that_is_not_a_sha256() {
     };
     let error = partial(&file, Path::new("file.bin")).unwrap_err();
     assert!(matches!(error, Error::Pin { .. }), "{error:?}");
+}
+
+#[test]
+fn asks_a_file_s_size_with_a_head() {
+    let server = Server::start(
+        &[],
+        vec![
+            Answer::Status(503),
+            Answer::Length(Some("343059088")),
+            Answer::Length(None),
+            Answer::Status(404),
+        ],
+    );
+    assert_eq!(downloader().size(&server.url).unwrap(), 343_059_088);
+    let error = downloader().size(&server.url).unwrap_err();
+    assert!(matches!(error, Error::NoSize { .. }), "{error:?}");
+    let error = downloader().size(&server.url).unwrap_err();
+    assert!(
+        matches!(error, Error::Status { status: 404, .. }),
+        "{error:?}"
+    );
+    let requests = server.requests();
+    assert!(
+        requests
+            .iter()
+            .all(|lines| lines[0].starts_with("HEAD /file.bin ")),
+        "{requests:?}"
+    );
 }

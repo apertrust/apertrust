@@ -496,15 +496,70 @@ fn a_cancel_returns_at_once_while_a_call_into_the_folder_is_stuck() {
     releaser.join().unwrap();
 }
 
-/// What `get_samples` tells for the command numbered 7, into `parent`, the build's release.
+/// What `get_samples` tells for the command numbered 7, into `parent`, a release nothing
+/// serves.
 fn got_samples(parent: &Path) -> Vec<LibraryEvent> {
     let events = Mutex::new(Vec::new());
     let downloader = Downloader::new("0.0.0");
     let tell = |event| events.lock().unwrap().push(event);
-    get_samples(7, &downloader, None, parent, &tell, &mut |_, _| {}, &|| {
-        false
-    });
+    let release = samples::Release {
+        number: 1,
+        size: 1,
+        sha256: "0".repeat(64),
+    };
+    // Nothing listens there: a request would fail the get.
+    let downloads = "http://127.0.0.1:9/never";
+    get_samples(
+        7,
+        &downloader,
+        downloads,
+        &release,
+        parent,
+        &tell,
+        &mut |_, _| {},
+        &|| false,
+    );
     events.into_inner().unwrap()
+}
+
+/// What `look_up_samples` tells for the command numbered 7 of the release `setting`
+/// names, served by `server`.
+fn looked_up_samples(server: crate::testing::Server, setting: Option<u32>) -> Vec<LibraryEvent> {
+    let events = Mutex::new(Vec::new());
+    let tell = |event| events.lock().unwrap().push(event);
+    look_up_samples(7, &Downloader::new("0.0.0"), &server.url, setting, &tell);
+    server.done();
+    events.into_inner().unwrap()
+}
+
+#[test]
+fn the_sample_photos_release_is_told_as_looked_up() {
+    let sums = format!("{}  Apertrust-Sample-Photos-3.zip\n", "ab".repeat(32));
+    let server = crate::testing::Server::start(vec![sums.into_bytes(), vec![0; 12]]);
+    let release = samples::Release {
+        number: 3,
+        size: 12,
+        sha256: "ab".repeat(32),
+    };
+    assert_eq!(
+        looked_up_samples(server, Some(3)),
+        [LibraryEvent::SamplesRelease { open: 7, release }]
+    );
+}
+
+#[test]
+fn the_sample_photos_release_not_found_is_told_failed_with_its_number() {
+    for (setting, number) in [(Some(4), 4), (None, samples::number(None))] {
+        let server = crate::testing::Server::answering("404 Not Found", vec![Vec::new()]);
+        assert_eq!(
+            looked_up_samples(server, setting),
+            [LibraryEvent::SamplesFailed {
+                open: 7,
+                failure: SamplesFailure::Release { number }
+            }],
+            "{setting:?}"
+        );
+    }
 }
 
 #[test]
@@ -596,6 +651,10 @@ fn each_failure_of_the_sample_photos_is_told_as_a_client_words_it_and_a_cancel_n
                 url: url(),
                 limit: 1,
             }),
+            Some(SamplesFailure::Release { number: 2 }),
+        ),
+        (
+            download(Download::NoSize { url: url() }),
             Some(SamplesFailure::Release { number: 2 }),
         ),
         (

@@ -167,6 +167,10 @@ impl Engine {
                 self.import(photos, settings, None);
                 return;
             }
+            LibraryCommand::LookUpSamples { release } => {
+                self.look_up_samples(release);
+                return;
+            }
             LibraryCommand::GetSamples { release, parent } => {
                 self.get_samples(release, parent);
                 return;

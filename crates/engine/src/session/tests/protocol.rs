@@ -43,6 +43,7 @@ use apertrust_library::ops::{
     Problem as ImportProblemKind, RawThumbnails, Row, SamplesFailure, Source, SourceFailure,
     SourceFile, SourceShot, SourceState, Thumbnail, Unreadable, Unwritable, Uses, Volume,
 };
+use apertrust_library::samples::Release;
 use apertrust_library::sidecar::{Newer, Problem, Reason, SidecarError};
 use apertrust_library::summary::{Facts, Summed};
 use apertrust_library::walk::WalkedFolder;
@@ -112,6 +113,15 @@ fn export_settings(format: Format) -> ExportSettings {
         on_conflict: OnConflict::OverwriteIfChanged,
         format,
         size: Request::default(),
+    }
+}
+
+/// A release of the sample photos, as `LookUpSamples` answers and `GetSamples` takes it.
+fn release() -> Release {
+    Release {
+        number: 2,
+        size: 343_059_088,
+        sha256: "ab".repeat(32),
     }
 }
 
@@ -463,8 +473,9 @@ pub(super) fn every_command() -> Vec<Command> {
             photos: import_photos(),
             settings: import_settings(),
         }),
+        Command::Library(LibraryCommand::LookUpSamples { release: Some(2) }),
         Command::Library(LibraryCommand::GetSamples {
-            release: Some(2),
+            release: release(),
             parent: PathBuf::from("/Users/ana/Pictures"),
         }),
         Command::Selection(SelectionCommand::Set(vec![photo(), other()])),
@@ -567,7 +578,7 @@ fn picker_variant(command: &PhotoModeCommand) -> usize {
     }
 }
 
-const LIBRARY_COMMAND_VARIANTS: usize = 17;
+const LIBRARY_COMMAND_VARIANTS: usize = 18;
 
 /// Each library command's variant; a new one takes the next index and raises the count.
 fn library_command_variant(command: &LibraryCommand) -> usize {
@@ -589,6 +600,7 @@ fn library_command_variant(command: &LibraryCommand) -> usize {
         LibraryCommand::WatchCards { .. } => 14,
         LibraryCommand::StopWatchingCards => 15,
         LibraryCommand::GetSamples { .. } => 16,
+        LibraryCommand::LookUpSamples { .. } => 17,
     }
 }
 
@@ -1367,6 +1379,10 @@ fn every_event() -> Vec<Event> {
             size: 256,
             image: None,
         }),
+        Event::Library(LibraryEvent::SamplesRelease {
+            open: 4,
+            release: release(),
+        }),
         Event::Library(LibraryEvent::SamplesGot {
             open: 4,
             folder: PathBuf::from("/Users/ana/Pictures/Apertrust Sample Photos"),
@@ -1941,7 +1957,7 @@ fn imported() -> Vec<ImportedPhoto> {
         .collect()
 }
 
-const LIBRARY_EVENT_VARIANTS: usize = 22;
+const LIBRARY_EVENT_VARIANTS: usize = 23;
 
 /// Each library event's variant; a new one takes the next index and raises the count.
 fn library_event_variant(event: &LibraryEvent) -> usize {
@@ -1968,6 +1984,7 @@ fn library_event_variant(event: &LibraryEvent) -> usize {
         LibraryEvent::PhotoRating { .. } => 19,
         LibraryEvent::SamplesGot { .. } => 20,
         LibraryEvent::SamplesFailed { .. } => 21,
+        LibraryEvent::SamplesRelease { .. } => 22,
     }
 }
 
@@ -2601,8 +2618,12 @@ fn every_command_states_its_access() {
             Access::Organise,
         ),
         (
+            Command::Library(LibraryCommand::LookUpSamples { release: None }),
+            Access::Organise,
+        ),
+        (
             Command::Library(LibraryCommand::GetSamples {
-                release: None,
+                release: release(),
                 parent: PathBuf::from("/Users/ana/Pictures"),
             }),
             Access::Organise,

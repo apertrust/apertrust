@@ -68,6 +68,7 @@ use apertrust_engine::session::{
     Selection, SessionError, ToolState, Values, ViewState, WarningState,
 };
 use apertrust_engine::{edit, sidecar};
+use apertrust_library::samples::Release;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::ProcessingTool;
 use apertrust_ui::components::SaveState;
@@ -134,8 +135,12 @@ pub enum Reaction {
     /// perspective's "Automatic cropping failed.": said over the photo once, for a status
     /// message's time, as darktable logs it.
     Notice(Message),
-    /// The `GetSamples` numbered `open` got the sample photos into this folder, or failed
-    /// (decision 129): the folder opens, or an alert says why, where it is the app's last.
+    /// The `LookUpSamples` numbered `open` looked the sample photos' release up (decision
+    /// 129): Get Sample Photos… asks, naming its size, where it is the app's last.
+    SamplesRelease { open: u64, release: Release },
+    /// The `GetSamples` numbered `open` got the sample photos into this folder, or it or
+    /// the `LookUpSamples` numbered `open` failed (decision 129): the folder opens, or an
+    /// alert says why, where it is the app's last.
     Samples {
         open: u64,
         got: Result<PathBuf, SamplesFailure>,
@@ -859,7 +864,10 @@ impl Mirror {
             Event::Summary { through, summary } => {
                 reactions.push(Reaction::Summary { through, summary });
             }
-            // The sample photos' answer, Get Sample Photos…'s (decision 129).
+            // The sample photos' answers, Get Sample Photos…'s (decision 129).
+            Event::Library(LibraryEvent::SamplesRelease { open, release }) => {
+                reactions.push(Reaction::SamplesRelease { open, release });
+            }
             Event::Library(LibraryEvent::SamplesGot { open, folder }) => {
                 reactions.push(Reaction::Samples {
                     open,

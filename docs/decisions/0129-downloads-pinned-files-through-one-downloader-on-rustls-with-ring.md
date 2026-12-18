@@ -10,7 +10,7 @@ Prior art: greycard, another raw editor in Rust, downloads its models with ureq 
 
 **Nothing is fetched on its own.** A download starts only on a person's click, or later on a feature's first use, after the app has said what it fetches, how big it is and, for a model, its licence. Help's pages open in the browser ([0097](0097-help-topics-and-the-apertrust-guide.md)), not through the downloader.
 
-**Every download is a pinned file** the build names: its URL, fixed (a release's asset or a commit, never "latest" or a branch), its size in bytes and its SHA-256. A file whose size or hash differs is refused and deleted.
+**Every download is a checked file:** its URL fixed (a release's asset or a commit, never "latest" or a branch), its size in bytes and its SHA-256 known before it starts, pinned in the build for a model, published with the release for the sample photos (below). A file whose size or hash differs is refused and deleted.
 
 **One downloader for every download** (built): `apertrust-base`'s `download` module, behind a `download` feature as base's other parts are, so only the crates that download build its libraries. Base is the lowest crate the app, the CLI and the AI code all reach, so there is no new crate ([0065](0065-names-and-crates.md)). For each file:
 
@@ -32,15 +32,16 @@ Prior art: greycard, another raw editor in Rust, downloads its models with ureq 
 
 **Two approvals, the maintainer's:**
 
-- **ring is an exception to [0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)**, recorded there as ONNX Runtime's is. It is reversible: rustls takes its provider as a setting, so graviola, a provider in pure Rust, could replace ring in that one place. rustls marks ring's provider deprecated, since 0.23.48, for its lack of post-quantum key exchange, so TLS agrees on a classical one: enough here, since what is fetched is public and its integrity is the pinned SHA-256, not TLS's.
+- **ring is an exception to [0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)**, recorded there as ONNX Runtime's is. It is reversible: rustls takes its provider as a setting, so graviola, a provider in pure Rust, could replace ring in that one place. rustls marks ring's provider deprecated, since 0.23.48, for its lack of post-quantum key exchange, so TLS agrees on a classical one: enough here, since what is fetched is public and its integrity is the SHA-256 it is checked against, not TLS's.
 - **webpki-roots' licence, CDLA-Permissive-2.0, is allowed in `deny.toml`**; the change lands with the code.
 
 **The sample photos, the first user:** `apertrust-library`'s `samples` module, `samples.release` and the item, all built.
 
-- **The build pins one release** of the sample repository by its number `N`, tagged `photos-N`, a counter raised whenever anything in its zip changes, with the zip's size and SHA-256, and downloads `https://github.com/apertrust/apertrust-sample-photos/releases/download/photos-N/Apertrust-Sample-Photos-N.zip`.
-- **`samples.release`,** a hidden setting with no Settings row, as `help.url`, is unset by default, which is the build's number. Set to another, the app reads that release's size and digest from GitHub's API (`/repos/apertrust/apertrust-sample-photos/releases/tags/photos-N`, the asset's `size` and `digest`) and checks the zip against them, so a new set can be tried before a commit pins it.
+- **The build names one release** of the sample repository by its number `N` alone, tagged `photos-N`, raised when a set no longer suits the builds naming the last one; a release can be published again under its number, its edits changed or a photo added, while every build naming it reads its sidecars. Its zip is `https://github.com/apertrust/apertrust-sample-photos/releases/download/photos-N/Apertrust-Sample-Photos-N.zip`.
+- **The release says how to check it:** beside the zip, the release's `SHA256SUMS`, in `sha256sum`'s format, holds its SHA-256, and a `HEAD` on the zip's URL gives its size. Both are read from the release's own downloads, never GitHub's API, once the item is chosen and before it asks, and the download is checked against them.
+- **`samples.release`,** a hidden setting with no Settings row, as `help.url`, is unset by default, which is the build's number. Set to another, the app gets that release the same way, so a new set can be tried before a commit names it.
 - **Unpacking:** into a temporary folder beside the destination, a zip with an entry whose path leaves that folder refused, then renamed to Apertrust Sample Photos in the platform's Pictures folder and opened in folder mode. Where that folder is already there, the item opens it and downloads nothing; replacing it with a newer set is planned.
-- **The item,** Help › Get Sample Photos…, asks first, with the size and the destination: Get Photos and Cancel. The download is a background job with its progress and Cancel; a failure is an alert with its reason ([0041](0041-dialogs-as-native-modal-windows.md)). A first-run assistant, when there is one, offers it through the same module.
+- **The item,** Help › Get Sample Photos…, looks the release up, then asks, with the zip's size and the destination: Get Photos and Cancel. Where the release can't be looked up, offline say, the alert says why instead, with nothing asked. The download is a background job with its progress and Cancel; a failure is an alert with its reason ([0041](0041-dialogs-as-native-modal-windows.md)). A first-run assistant, when there is one, offers it through the same module.
 
 **Models** (planned): a registry in the code, as greycard's, each model's files pinned with their URL (to a commit), size and SHA-256, its licence and source shown before the download and written beside the files. They go in a models folder of their own, kept until the person removes them, never the disk cache, which evicts ([0076](0076-the-cache-kinds-limits-and-control.md)). The acceleration packs of [0060](0060-ai-inference-with-onnx-runtime.md) are pinned files through the same downloader.
 
@@ -53,6 +54,9 @@ Prior art: greycard, another raw editor in Rust, downloads its models with ureq 
 - **`rustls-platform-verifier`** for the system's certificates: on Android it needs a Java and Kotlin part, more than [0122](0122-apertrust-on-android.md)'s one forwarding class.
 - **reqwest:** an async runtime for a few downloads on a job's thread.
 - **A download in the browser:** the app could not check, unpack or open it.
+- **The sample zip's size and SHA-256 pinned in the build:** every release published again under its number would be refused by every build naming it.
+- **The digest from GitHub's API:** a second service with its own rate limit, for what the release's own `SHA256SUMS` says.
+- **An approximate size in the build for the alert, or none:** the first a number to keep up, the second an alert that no longer says how much it downloads.
 
 ## Consequences
 

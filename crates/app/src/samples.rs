@@ -21,11 +21,15 @@
 //! - **Whether the folder is there** is asked of the disk on a thread of its own, never the
 //!   interface's, as drops are ([`Samples::look`]); a later frame takes the answer.
 //! - **There already,** it opens as a drop of it would, nothing asked or downloaded.
-//! - **Else it asks first** ([`request`]): the size, the build's release's, or the release
-//!   `samples.release` names where it is another, and the folder; Get Photos and Cancel.
-//! - **Get Photos** sends `GetSamples`, whose job shows its progress and Cancel in the jobs
-//!   window; its answer, kept by its number ([`Samples::sent`]), opens the folder as a drop
-//!   of it would, or says why not in an alert ([`failed_request`]); a cancel says nothing.
+//! - **Else its release is looked up first,** the build's or the one `samples.release`
+//!   names, by `LookUpSamples`, kept by its number ([`Samples::asked`]); its answer asks
+//!   ([`request`]), naming the zip's size and the folder: Get Photos and Cancel. A lookup
+//!   that fails, offline say, says why in an alert instead ([`failed_request`]), nothing
+//!   asked.
+//! - **Get Photos** sends `GetSamples` with the release looked up ([`Samples::release`]),
+//!   whose job shows its progress and Cancel in the jobs window; its answer, kept by its
+//!   number ([`Samples::sent`]), opens the folder as a drop of it would, or says why not in
+//!   an alert ([`failed_request`]); a cancel says nothing.
 //! - **While they download,** the item brings the jobs window to the front, asking nothing
 //!   and sending nothing, so one download runs at a time ([`JOB`]).
 //! - **Where the platform shows no alert,** or the system names no Pictures folder, the item
@@ -71,6 +75,10 @@ pub fn why_not(os: OperatingSystem, pictures: Option<&Path>) -> Option<&'static 
 pub struct Samples {
     /// The folder's look under way: the folder, and whether it is there, once asked.
     looking: Option<Receiver<(PathBuf, bool)>>,
+    /// The number of the `LookUpSamples` sent, whose answer asks or says why not.
+    pub asked: Option<u64>,
+    /// The release looked up, which Get Photos gets.
+    pub release: Option<Release>,
     /// The number of the `GetSamples` sent, whose answer opens the folder or says why not.
     pub sent: Option<u64>,
 }
@@ -126,12 +134,12 @@ impl Samples {
     }
 }
 
-/// "Get the sample photos?", naming the size of the release `setting` names, or its number
-/// where the build does not pin it, and the folder they go to in `pictures`, shown under
-/// `home` as `~/…`: Get Photos, the default, and Cancel, its answers index 0 and 1.
+/// "Get the sample photos?", naming the size of `release`, as looked up, and the folder
+/// they go to in `pictures`, shown under `home` as `~/…`: Get Photos, the default, and
+/// Cancel, its answers index 0 and 1.
 pub fn request(
     ctx: &egui::Context,
-    setting: Option<u32>,
+    release: &Release,
     pictures: &Path,
     home: Option<&Path>,
 ) -> Request {
@@ -141,17 +149,8 @@ pub fn request(
         "folder",
         home_relative(&samples::destination(pictures), home),
     );
-    let message = match samples::other_release(setting) {
-        None => {
-            args.set("size", format::size(Release::pinned().size, &words));
-            words.text_with("alert-samples-message", Some(&args))
-        }
-        // Another than the build's, whose size only GitHub's API gives: named by its number.
-        Some(number) => {
-            args.set("release", number);
-            words.text_with("alert-samples-message-release", Some(&args))
-        }
-    };
+    args.set("size", format::size(release.size, &words));
+    let message = words.text_with("alert-samples-message", Some(&args));
     Request::new(tr(ctx, "alert-samples-title"), message)
         .button(tr(ctx, "alert-samples-button"), Role::Default)
         .button(tr(ctx, "alert-cancel"), Role::Cancel)
