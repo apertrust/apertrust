@@ -362,6 +362,11 @@ pub fn gradient_step(case: &Case) -> Option<f32> {
         // of a pixel's value per unit, which f32 renders resolve from a step of 1e-2
         // (docs/ports/colorequal.md, Gradients).
         "colorequal" => Some(1e-2),
+        // At 1e-3 the f32 rounding of the sweep's brightest levels, up to 4, puts 1.7e-2
+        // into the strength's finite differences on an RTX 5060, where a float64 model's own
+        // miss by 5.5e-6; at 3e-2 they pass at 1.7e-4, and at 4.7e-5 on its own image
+        // (docs/ports/grain.md, Gradients).
+        "grain" if case.name == "grain-agx" => Some(3e-2),
         _ => None,
     }
 }

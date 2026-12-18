@@ -130,7 +130,7 @@ pub(super) fn grain_inputs(prepared: &grain::Prepared) -> KernelInputs {
 mod tests {
     use super::*;
     use crate::cases;
-    use crate::ports::{gradient_parameters, kernel_inputs, perturbed_inputs};
+    use crate::ports::{gradient_parameters, gradient_step, kernel_inputs, perturbed_inputs};
 
     #[test]
     fn grain_test_0059_reads_as_darktable_stores_it() {
@@ -190,6 +190,8 @@ mod tests {
                 &["strength"]
             };
             assert_eq!(gradient.names, checked, "{}", case.name);
+            let step = (case.name == "grain-agx").then_some(3e-2);
+            assert_eq!(gradient_step(case), step, "{}", case.name);
             for (index, name) in gradient.names.iter().enumerate() {
                 assert_eq!(gradient.slots[index].name(), *name, "{}", case.name);
                 let moved = perturbed_inputs(case, index, 1e-3).unwrap();
