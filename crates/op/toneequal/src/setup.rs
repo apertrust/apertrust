@@ -553,6 +553,7 @@ impl Prepared {
                 .collect(),
             size,
             strips: None,
+            bands: false,
         }
     }
 

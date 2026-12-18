@@ -742,9 +742,9 @@ impl Pipeline {
         )
         .await?;
         // A slot a pass, and room for the row strips a live render cuts those that take
-        // them into (decision 112).
+        // them or bands into (decision 112).
         let strips = (plan.passes())
-            .filter(|(_, pass)| pass.strips.is_some())
+            .filter(|(_, pass)| pass.strips.is_some() || pass.bands)
             .count();
         let slots = passes.len() + strips * (MOST_STRIPS as usize - 1);
         let timer =

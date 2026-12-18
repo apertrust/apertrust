@@ -238,7 +238,8 @@ impl Pipeline {
     /// What a render of the compiled passes `run` is cut between, in order, and each one's
     /// GPU time by the last render's ([`units`](fn@units)), a pass with no time yet taking
     /// the one its size gives it ([`untimed_ms`]): under a bound, a pass whose time passes
-    /// it, that can run in row strips and that the plan dispatches whole, cut into row
+    /// it, that can run in row strips or bands (`Pass::strips`, `Pass::bands`) and that
+    /// the plan dispatches whole, cut into row
     /// strips, each its own compute pass binding its images whole, as the pass does, with
     /// its own rows in its header, so it computes what the pass computes there (decision
     /// 14). A pass that binds a window of an image stays as the plan has it: one in strips
@@ -254,14 +255,7 @@ impl Pipeline {
             .map(|&pass| {
                 let compiled = &self.passes[pass];
                 let op = &self.plan.operations[compiled.op];
-                let planned = &op.passes[compiled.index];
-                // Dispatched once, binding its images whole, as each strip binds them.
-                let rows = match (planned.strips, op.dispatches[compiled.index].as_slice()) {
-                    (Some(strips), [whole]) if whole.input.is_none() && whole.output.is_none() => {
-                        Some([whole.rows[1], strips.granularity])
-                    }
-                    _ => None,
-                };
+                let rows = op.cuttable_rows(compiled.index);
                 // A pass with no time yet, as in a new plan's first render or on a device
                 // without timestamp queries, takes the time its size gives it.
                 Timed {

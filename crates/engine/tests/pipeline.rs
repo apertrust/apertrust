@@ -269,6 +269,7 @@ impl Operation for Spread {
             bindings,
             size: None,
             strips: None,
+            bands: false,
         };
         Ok(Prepared {
             output: ImageDesc {

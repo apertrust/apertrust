@@ -275,6 +275,7 @@ fn pass(
             .collect(),
         size,
         strips: None,
+        bands: false,
     }
 }
 

@@ -999,16 +999,17 @@ fn a_tiled_viewport_restarts_where_the_change_does() {
 
 /// Renders `edits` in turn, as a drag sends them, on `gpu` at `pipe`, in one submission
 /// and in chunks with the bound at nothing, every pass a chunk of its own and every pass
-/// that takes row strips cut into them (decision 112), and checks each render
+/// that takes row strips or bands cut into them (decision 112), and checks each render
 /// in chunks equal to the one submission's bit for bit, in several chunks, its passes
-/// timed as the one submission's are; and the row strips each render in chunks took.
+/// timed as the one submission's are, and every pass it ran that can be cut ([`cuttable`])
+/// cut; and the passes each render in chunks cut.
 fn chunks_equal_one_submission(
     gpu: &GpuContext,
     scene: &Scene,
     pipe: Pipe,
     edits: &[&[(&str, &str, f32)]],
     tiled: bool,
-) -> Vec<usize> {
+) -> Vec<Vec<&'static str>> {
     let fresh = |chunking| {
         let plan = scene.plan(gpu, edits[0], pipe);
         assert_eq!(plan.tiled.is_some(), tiled);
@@ -1036,7 +1037,24 @@ fn chunks_equal_one_submission(
             "{settings:?}: {} chunk",
             chunked.chunks()
         );
-        strips.push(chunked.strips());
+        let passes: Vec<&str> = (chunked.cut().iter()).map(|&(pass, _)| pass).collect();
+        let ran: Vec<&str> = cut.passes.iter().map(|&(name, _)| name).collect();
+        let can = cuttable(chunked.plan());
+        let expected: Vec<&str> = (ran.iter().copied())
+            .filter(|name| can.contains(name))
+            .collect();
+        // Every one where the timer has the slots for their strips, else those that fit.
+        if tiled {
+            let none = !expected.is_empty() && passes.is_empty();
+            assert!(!none, "{settings:?}: none cut of {expected:?}");
+            assert!(
+                passes.iter().all(|pass| expected.contains(pass)),
+                "{settings:?}: {passes:?}"
+            );
+        } else {
+            assert_eq!(passes, expected, "{settings:?}: the passes cut");
+        }
+        strips.push(passes);
         let names = |timings: &Timings| -> Vec<(&str, bool)> {
             (timings.passes.iter())
                 .map(|&(name, ms)| (name, ms.is_finite()))
@@ -1139,6 +1157,26 @@ fn a_new_tiled_plan_s_first_render_groups_its_untimed_passes() {
     );
 }
 
+/// The passes of `plan` a live render can cut into row strips, by their labels: those
+/// that take strips or bands (`Pass::strips`, `Pass::bands`), dispatched once binding
+/// their images whole, over more rows than one strip keeps (decision 112).
+fn cuttable(plan: &Plan) -> Vec<&'static str> {
+    let mut passes = Vec::new();
+    for op in &plan.operations {
+        for (index, pass) in op.passes.iter().enumerate() {
+            if let Some([rows, granularity]) = op.cuttable_rows(index)
+                && rows > granularity
+            {
+                passes.push(match pass.entry_point {
+                    "main" => op.id,
+                    entry_point => entry_point,
+                });
+            }
+        }
+    }
+    passes
+}
+
 /// `temperature`'s As shot, its `preset` index.
 const AS_SHOT: f32 = apertrust_operations::temperature::AS_SHOT as f32;
 
@@ -1150,10 +1188,15 @@ const FULL: Pipe = Pipe::Viewport {
 
 /// A white balance drag: the first render, then each step running the raw stage again,
 /// timed by the render before, then exposure alone after it, as the release of another
-/// tool's drag; and the row strips each render in chunks took ([`chunks_equal_one_submission`]).
+/// tool's drag; and the passes each render in chunks cut ([`chunks_equal_one_submission`]).
 /// Each step switches between As shot and Camera reference, since As shot applies the
 /// photo's own coefficients whatever the stored ones.
-fn white_balance_drag(scene: &Scene, gpu: &GpuContext, pipe: Pipe, tiled: bool) -> Vec<usize> {
+fn white_balance_drag(
+    scene: &Scene,
+    gpu: &GpuContext,
+    pipe: Pipe,
+    tiled: bool,
+) -> Vec<Vec<&'static str>> {
     let preset = |value| ("temperature", "preset", value);
     let (reference, as_shot) = (preset(CAMERA_REFERENCE), preset(AS_SHOT));
     let edits: [&[(&str, &str, f32)]; 4] = [
@@ -1165,11 +1208,12 @@ fn white_balance_drag(scene: &Scene, gpu: &GpuContext, pipe: Pipe, tiled: bool) 
     chunks_equal_one_submission(gpu, scene, pipe, &edits, tiled)
 }
 
-/// The raw stage's passes past the bound cut into row strips: Bayer and X-Trans, even
-/// and odd sides, at Fit and at 100%, equal to one submission bit for bit. The first
-/// render's passes have the times their sizes give them and the steps after it their
-/// last, so each is cut, in strips of every pass of the raw stage that takes them; the
-/// last runs no raw stage, so none is.
+/// The passes past the bound cut into row strips: Bayer (PPG and RCD) and X-Trans
+/// (Markesteijn), even and odd sides, at Fit and at 100%, equal to one submission bit for
+/// bit. The first render's passes have the times their sizes give them and the steps
+/// after it their last, so each is cut, every pass that takes strips or bands: the raw
+/// stage's, demosaic's and at Fit the downscale's; the last runs no raw stage and no
+/// pass that can be cut.
 #[test]
 fn a_render_in_row_strips_equals_one_submission() {
     let gpu = default_gpu();
@@ -1182,26 +1226,39 @@ fn a_render_in_row_strips_equals_one_submission() {
     ];
     for (name, scene, fit) in &scenes {
         for (view, pipe) in [("Fit", *fit), ("100%", FULL)] {
-            let strips = white_balance_drag(scene, &gpu, pipe, false);
-            let [steps @ .., last] = strips.as_slice() else {
+            let cut = white_balance_drag(scene, &gpu, pipe, false);
+            let [steps @ .., last] = cut.as_slice() else {
                 unreachable!()
             };
-            assert!(steps.iter().all(|&n| n > 0), "{name} at {view}: {strips:?}");
-            assert_eq!(*last, 0, "{name} at {view}: no raw stage");
+            // The raw stage's, demosaic's and the downscale's passes among them.
+            let demosaic = if name.contains("X-Trans") {
+                ["xt_initial", "xt_yuv"]
+            } else {
+                ["ppg_green", "rcd_write"]
+            };
+            for passes in steps {
+                for pass in ["rawprepare", "temperature"].iter().chain(&demosaic) {
+                    assert!(passes.contains(pass), "{name} at {view}: {pass} in {cut:?}");
+                }
+                let downscale = passes.contains(&"downscale");
+                assert_eq!(downscale, view == "Fit", "{name} at {view}: {cut:?}");
+            }
+            assert!(last.is_empty(), "{name} at {view}: {cut:?}");
         }
     }
 }
 
-/// A tiled viewport in chunks equals one submission, and on a GPU that binds less a
-/// white balance drag cuts no pass into row strips of its own: the raw stage keeps the
-/// plan's strips, and each tile's copy binds a window of the rows it needs (decision 14).
+/// A tiled viewport in chunks equals one submission. On a GPU that binds less, a white
+/// balance drag keeps the plan's strips of the raw stage and each tile's copy of the rows
+/// it needs, which bind windows (decision 14), and cuts the tiles' passes that take bands,
+/// demosaic's and the downscale's, while the timer has slots for their strips (decision
+/// 112).
 #[test]
 fn a_tiled_viewport_in_chunks_equals_one_submission() {
     let gpu = small_gpu();
     equalized_drag(&Scene::large(bayer()), &gpu, SMALL_VIEWPORT, true);
     equalized_drag(&Scene::large(x_trans()), &gpu, SMALL_VIEWPORT, true);
     for scene in [Scene::large(bayer()), Scene::large(x_trans())] {
-        let strips = white_balance_drag(&scene, &gpu, SMALL_VIEWPORT, true);
-        assert_eq!(strips, [0; 4], "the plan's strips and windows kept");
+        white_balance_drag(&scene, &gpu, SMALL_VIEWPORT, true);
     }
 }

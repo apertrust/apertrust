@@ -439,8 +439,11 @@ fn rcd(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepared {
             .map(|&(binding, resource)| Binding::new(binding, resource))
             .collect(),
         size: Some(size),
-        // Demosaic runs whole or in tiles of its own, never in strips (decision 14).
+        // Demosaic runs whole or in tiles of its own, never in windowed strips (decision
+        // 14), but its kernel takes its rows from the header, so a live render may cut a
+        // pass into bands of them (decision 112).
         strips: None,
+        bands: true,
     };
     let plane = |i: usize| (10 + i as u32, Resource::Scratch(i));
     let [cfa_plane, vh, pq, p, q, r, g, b] = [0, 1, 2, 3, 4, 5, 6, 7].map(plane);
@@ -507,8 +510,11 @@ fn markesteijn(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepar
             .map(|&(binding, resource)| Binding::new(binding, resource))
             .collect(),
         size: Some(size),
-        // Demosaic runs whole or in tiles of its own, never in strips (decision 14).
+        // Demosaic runs whole or in tiles of its own, never in windowed strips (decision
+        // 14), but its kernel takes its rows from the header, so a live render may cut a
+        // pass into bands of them (decision 112).
         strips: None,
+        bands: true,
     };
     let plane = |i: usize| (18 + i as u32, Resource::Scratch(i));
     let [r0, r1, r2, r3, aux, work] = [0, 1, 2, 3, 4, 5].map(plane);

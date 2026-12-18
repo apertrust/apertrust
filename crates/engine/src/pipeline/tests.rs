@@ -680,6 +680,7 @@ fn the_raw_stage_changes_size_and_format_and_gets_its_scratch() {
             ],
             size: Some([9, 7]),
             strips: None,
+            bands: false,
         },
         Pass {
             entry_point: "write",
@@ -692,6 +693,7 @@ fn the_raw_stage_changes_size_and_format_and_gets_its_scratch() {
             ],
             size: None,
             strips: None,
+            bands: false,
         },
     ];
     let exposure = fake("exposure", Stage::CameraRgb, 21.0);
@@ -813,6 +815,7 @@ fn a_reduction_plans_its_statistic_into_scratch_for_the_passes_after_it() {
             .collect(),
         size,
         strips: None,
+        bands: false,
     };
     highlights.passes = vec![
         pass(
@@ -1089,6 +1092,7 @@ fn banded_raw_stage() -> ([Fake; 2], ImageDesc, ImageDesc) {
             .collect(),
         size,
         strips,
+        bands: false,
     };
     reduce.passes = vec![
         pass(

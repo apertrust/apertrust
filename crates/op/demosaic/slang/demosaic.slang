@@ -142,12 +142,16 @@ float3 load_rgb(int idx)
     return float3(rgb0[idx], rgb1[idx], rgb2[idx]);
 }
 
-// The invocation's photosite, or false outside the mosaic.
+// The invocation's photosite, or false outside the mosaic or the header's rows. A pass
+// runs over the whole mosaic, its header's origin 0, or in a live render's bands of its
+// rows, each from the header's origin row and as many as its height, the images bound
+// whole (decision 112).
 bool photosite(uint3 id, out int col, out int row)
 {
     col = int(id.x);
-    row = int(id.y);
-    return col < int(params.demosaic.width) && row < int(params.demosaic.height);
+    row = int(params.pass.origin_y + id.y);
+    return id.y < params.pass.height && col < int(params.demosaic.width)
+        && row < int(params.demosaic.height);
 }
 
 // Colour c of a PPG border photosite of colour f: the mean of its neighbours of that
