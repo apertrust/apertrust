@@ -1261,7 +1261,14 @@ pub(super) fn bench_started_in(
 pub(super) fn bench_welcoming(
     folder: &crate::testing::settings::Folder,
 ) -> Harness<'static, Bench> {
-    let os = OperatingSystem::Nix;
+    bench_welcoming_on(folder, OperatingSystem::Nix)
+}
+
+/// [`bench_welcoming`] on `os`.
+pub(super) fn bench_welcoming_on(
+    folder: &crate::testing::settings::Folder,
+    os: OperatingSystem,
+) -> Harness<'static, Bench> {
     let given = Overrides::default();
     let found = folder.settings().exists();
     let (keeper, settings) = Keeper::open_with(folder.storage(), &given);

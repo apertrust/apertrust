@@ -1046,6 +1046,7 @@ welcome-step-done = Gotowe
 welcome-skip = Pomiń
 welcome-back = Wstecz
 welcome-next = Dalej
+welcome-close = Zamknij
 welcome-language-title = Witamy
 welcome-language-intro = Wybierz język. Wszystko tutaj można później zmienić w Ustawieniach.
 welcome-editing-title = Jak edytujesz teraz?
@@ -1439,6 +1440,7 @@ learn-keyboard-shortcuts = Skróty klawiszowe
 learn-later = Pojawi się w jednej z kolejnych wersji
 learn-opens-in-browser = Otwiera się w przeglądarce internetowej
 
+action-welcome = Witamy…
 action-get-sample-photos = Pobierz przykładowe zdjęcia…
 alert-samples-title = Pobrać przykładowe zdjęcia?
 alert-samples-message = { app-name } pobierze swoje przykładowe zdjęcia, { $size }, do { $folder } i otworzy je.

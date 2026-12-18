@@ -103,6 +103,9 @@ impl ActionId {
     pub const ABOUT: ActionId = ActionId("about");
     /// Help › Apertrust Guide: the Guide's start page (decision 97).
     pub const GUIDE: ActionId = ActionId("guide");
+    /// Help › Welcome…: the first-start assistant shown again in the start window, what is
+    /// open closed first (decision 155; `welcome`).
+    pub const WELCOME: ActionId = ActionId("welcome");
     /// Help › Get Sample Photos…: the sample photos opened, got first where they are not
     /// there (decision 129; `samples`).
     pub const SAMPLE_PHOTOS: ActionId = ActionId("get-sample-photos");
@@ -488,6 +491,9 @@ pub enum Intent {
     /// Get Sample Photos…: Apertrust Sample Photos opened, asked first and got where it is
     /// not there (decision 129; `samples`).
     GetSamples,
+    /// Help › Welcome…: what is open closed, the first-start assistant shown again in the
+    /// start window, the settings as they are chosen (decision 155; `welcome`).
+    Welcome,
     /// The log window, opened or brought to the front (`log_window`).
     ShowLog,
     /// The jobs window, opened or brought to the front as the spinner's click does, so it
