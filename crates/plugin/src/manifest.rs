@@ -33,8 +33,8 @@ pub struct Manifest {
     pub version: u32,
     pub slot: Slot,
     /// Its second place, after the tone mappers, where its tool lets an edit move every
-    /// instance of it (decision 151): rgb curve's, in the same stage as its first. `None`
-    /// for every other operation.
+    /// instance of it (decision 151): rgb curve's and rgb levels', in the same stage as their
+    /// first. `None` for every other operation.
     pub second_slot: Option<Slot>,
     pub domain: Domain,
     /// Whether the operation can run on a masked layer.
@@ -71,6 +71,15 @@ impl Manifest {
     /// Its readout `id`, where it lists one.
     pub fn readout(&self, id: &str) -> Option<&'static ReadoutDecl> {
         self.readouts.iter().find(|readout| readout.id == id)
+    }
+
+    /// Where it runs: its second slot where `second` places it there and it declares one,
+    /// else its first (decision 151).
+    pub fn slot_at(&self, second: bool) -> Slot {
+        match self.second_slot {
+            Some(slot) if second => slot,
+            _ => self.slot,
+        }
     }
 }
 

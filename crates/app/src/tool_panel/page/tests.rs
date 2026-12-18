@@ -88,6 +88,7 @@ fn every_collapsible_group_keeps_its_id() {
             ("import", "metadata"),
             ("import", "naming"),
             ("import", "source"),
+            ("levels", "options"),
             ("metadata", "basic"),
             ("metadata", "camera"),
             ("metadata", "content"),

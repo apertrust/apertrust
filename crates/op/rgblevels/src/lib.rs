@@ -51,7 +51,12 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::WorkingSpace,
         order: 43.0,
     },
-    second_slot: None,
+    // Right after the tone mappers, after rgb curve's second (46.2), where Levels' Works
+    // on Final tones moves it, so the two keep their order there (decision 151).
+    second_slot: Some(PipelineSlot {
+        stage: Stage::WorkingSpace,
+        order: 46.3,
+    }),
     domain: Domain::Scene,
     layers: true,
     differentiable: true,

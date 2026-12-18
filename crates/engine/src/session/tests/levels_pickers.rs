@@ -241,3 +241,71 @@ fn a_pick_on_luma_leaves_the_red_tab_reading_after_lumas_instance() {
     );
     remove(&path);
 }
+
+/// On Final tones (decision 151) Levels' pickers read where its instances run, right after
+/// the tone mapper: Black on Luma, no instance planned, reads where `rgblevels` would run
+/// there, after Curves' Luma instance, which Final tones runs straight before it, so the
+/// tone Curves' Luma picker reads there, AgX's output, and not the light AgX reads, where
+/// it reads on Captured light.
+#[test]
+fn levels_pickers_read_where_works_on_places_the_instances() {
+    use apertrust_tools::processing::curves::{self, Curves};
+    static BOTH: [&dyn ProcessingTool; 2] = [&Curves, &Levels];
+    let path = scratch("levels-pick-final-tones");
+    let mut driven = Driven::new(&BOTH);
+    driven.open(&path);
+    let works_on = |tool: &str| Command::SetControl {
+        tool: tool.to_owned(),
+        control: levels::WORKS_ON.to_owned(),
+        value: ControlValue::Choice(levels::FINAL_TONES),
+        done: true,
+    };
+    let curves_luma = Command::PhotoMode(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
+            tool: "curves",
+            mode: curves::POINT,
+        },
+        area: false,
+        keys: PickKeys::default(),
+        settings: Vec::new(),
+        channel: Some(curves::LUMA),
+    });
+    // The first reading: the one its pick writes from, before the instance it plans runs.
+    let read_by = |command: Command, driven: &mut Driven| {
+        let events = driven.run([command]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        let picked = driven.picked();
+        let first = picked.iter().find_map(|event| match event {
+            Event::Picker {
+                reading: Some(reading),
+                ..
+            } => reading.tool.as_ref()?.input,
+            _ => None,
+        });
+        first.unwrap_or_else(|| panic!("a reading in {picked:?}"))
+    };
+    let captured = read_by(curves_luma.clone(), &mut driven);
+    for tool in ["curves", "levels"] {
+        let events = driven.run([works_on(tool)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+    }
+    let open = driven.engine.open.as_ref().unwrap();
+    let planned = crate::edit::instances(&open.edit, OPERATIONS, &BOTH, &open.image);
+    assert!(
+        !(planned.instances.iter()).any(|i| i.operation.manifest().id == "rgblevels"),
+        "no instance of rgblevels is planned"
+    );
+    let finished = read_by(curves_luma, &mut driven);
+    let levels = read_by(on("black", "luma"), &mut driven);
+    let moved = |a: Stats, b: Stats, c: usize| (a.mean[c] - b.mean[c]).abs() > 1e-3;
+    assert!(
+        (0..3).all(|c| moved(finished, captured, c)),
+        "{finished:?} {captured:?}"
+    );
+    let close = |a: f32, b: f32| (a - b).abs() <= 1e-4 * b.abs().max(1.0);
+    assert!(
+        (0..4).all(|c| close(levels.mean[c], finished.mean[c])),
+        "{levels:?} {finished:?}"
+    );
+    remove(&path);
+}

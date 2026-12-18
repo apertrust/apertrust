@@ -39,7 +39,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_plugin::{Format, ImageContext, ImageDesc, Operation};
+use apertrust_plugin::{Format, ImageContext, ImageDesc};
 use apertrust_tools::pick::Picked;
 use apertrust_tools::{ControlValue, Controls, Picker, PickerKind, ProcessingTool, Space};
 
@@ -542,20 +542,20 @@ pub(super) fn probing(
     pickers: &mut Pickers,
     plan: &Plan,
     instances: &[Instance],
-    operations: &[&dyn Operation],
+    order: &[&'static str],
     image: &ImageContext,
     through: u64,
 ) -> Option<Probing> {
     let active = pickers.active?;
     let on = active.tool?;
     let operation = on.picker.operation;
-    let order = order_of(operations, instances, on.unplanned);
+    let order = order_of(order, on.unplanned);
     let planned = (plan.operations.iter()).map(|planned| (planned.id, planned.instance));
-    let op = place(planned, operation, on.instance, order.as_deref())
-        .filter(|&op| op < plan.operations.len())?;
+    let op =
+        place(planned, operation, on.instance, order).filter(|&op| op < plan.operations.len())?;
     let bound =
         (instances.iter()).map(|instance| (instance.operation.manifest().id, instance.number));
-    let before = place(bound, operation, on.instance, order.as_deref())?;
+    let before = place(bound, operation, on.instance, order)?;
     // A one-shot pick measures for its one reading alone.
     if active.once.is_some() && on.due.is_none() {
         return None;
@@ -875,8 +875,8 @@ impl Engine {
             let unplanned = reads_unplanned(found);
             let numbered = (bound.instances.iter())
                 .map(|instance| (instance.operation.manifest().id, instance.number));
-            let order = order_of(self.operations, &bound.instances, unplanned);
-            if place(numbered, declared.operation, instance, order.as_deref()).is_none() {
+            let order = order_of(&bound.order, unplanned);
+            if place(numbered, declared.operation, instance, order).is_none() {
                 return Err(SessionError::UnknownPhotoMode);
             }
             turned = Some(Geometries::of(&bound.instances, &open.image)?);
@@ -1388,7 +1388,7 @@ impl Engine {
             &mut self.pickers,
             pipeline.plan(),
             &bound.instances,
-            self.operations,
+            &bound.order,
             &live,
             through,
         );
@@ -1994,28 +1994,12 @@ pub(super) fn reads_unplanned(tool: &dyn ProcessingTool) -> bool {
     tool.definition().switched && !tool.planned_while_on()
 }
 
-/// The order operations run in, their ids, for a picker or a readout that reads where its
-/// operation would run ([`reads_unplanned`]): each at the slot the edit's `instances` of it
-/// run at, its second where its tool places them there (decision 151), else its manifest's;
-/// `None` for any other, whose operation must run.
-pub(super) fn order_of<'a>(
-    operations: &[&'a dyn Operation],
-    instances: &[Instance],
-    unplanned: bool,
-) -> Option<Vec<&'a str>> {
-    unplanned.then(|| {
-        let mut order: Vec<_> = (operations.iter())
-            .map(|op| {
-                let manifest = op.manifest();
-                let running = instances
-                    .iter()
-                    .find(|i| i.operation.manifest().id == manifest.id);
-                (manifest.id, running.map_or(manifest.slot, Instance::slot))
-            })
-            .collect();
-        order.sort_by(|(_, a), (_, b)| a.pipeline_order(b));
-        order.into_iter().map(|(id, _)| id).collect()
-    })
+/// `order`, the ids of the operations in the order they run for the edit, each at the slot
+/// its tool places it ([`edit::Bound::order`], decision 151), for a picker or a readout
+/// that reads where its operation would run ([`reads_unplanned`]); `None` for any other,
+/// whose operation must run.
+pub(super) fn order_of<'a>(order: &'a [&'static str], unplanned: bool) -> Option<&'a [&'a str]> {
+    unplanned.then_some(order)
 }
 
 /// What a reading at the operation waiting for a staging buffer passes on to the newer one

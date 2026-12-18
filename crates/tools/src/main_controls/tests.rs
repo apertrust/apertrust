@@ -385,8 +385,22 @@ static CASES: &[Case] = &[
         shows: &["curve", "curve", "curve", "curve", "curve", "line point"],
         more: 1,
     },
-    // Every row is a main control: shown whole.
-    whole("levels", &[]),
+    // Every row but Options, Works on's group (decision 151).
+    Case {
+        tool: "levels",
+        set: &[],
+        image,
+        tabs: &["luma", "red", "green", "blue"],
+        shows: &[
+            "levels",
+            "levels",
+            "levels",
+            "levels",
+            "line black",
+            "fit_to_photo",
+        ],
+        more: 1,
+    },
     Case {
         tool: "haze_removal",
         set: &[],

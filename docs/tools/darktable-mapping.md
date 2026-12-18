@@ -611,6 +611,8 @@ Operations: `rgblevels`.
 | ↳ Norm RGB (`norm_rgb`) | | `norm_rgb` |
 | ↳ Basic power (`basic_power`) | | `basic_power` |
 
+Moving no operation parameter when set alone: Works on (`works_on`).
+
 Owned, moved by no control probed alone: `rgblevels.autoscale`, `rgblevels.levels_1_black`, `rgblevels.levels_1_grey`, `rgblevels.levels_1_white`, `rgblevels.levels_2_black`, `rgblevels.levels_2_grey`, `rgblevels.levels_2_white`, `rgblevels.preserve_colors` of instance 1.
 
 ### Haze removal (`haze_removal`) — darktable's hazeremoval

@@ -6,11 +6,11 @@ Source: darktable (the reference release, commit 20891f6c6f), `src/iop/rgblevels
 
 Ported. Every mode is in Slang (`crates/op/rgblevels`), with its manifest and schema: linked and independent channels, and all seven ways of preserving colours.
 
-- The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28): Levels', as up to two instances, Luma's and Red, Green and Blue's (decision 150; [tools/levels.md](../tools/levels.md)).
+- The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28): Levels', as up to two instances, Luma's and Red, Green and Blue's (decision 150; [tools/levels.md](../tools/levels.md)), at working 43 or, where Levels' Works on chooses Final tones, both at the second slot, working 46.3, right after the tone mapper (decision 151).
 - `prepare` takes the levels darktable's own invariant allows, 0 ≤ black ≤ grey ≤ white with white above black, and returns `NotPorted` for any other.
 - The kernel copies darktable's table within its first 4 entries above black, to match darktable, and evaluates the curve beyond (Deliberate differences).
 
-Golden result: nine cases on tests 0054 and 0055's mire1.cr2, 3908×2602, Apple M4, 48-byte pass header, one of them Levels' two instances at once. Every case passes, ΔE2000 mean 0.0004 to 0.0047, max 1.52 at most (Results).
+Golden result: ten cases on tests 0054 and 0055's mire1.cr2, 3908×2602, Apple M4, 48-byte pass header, one of them Levels' two instances at once and one rgb levels right after AgX, as Levels' Works on Final tones runs it. Every case passes, ΔE2000 mean 0.0004 to 0.0047, max 1.52 at most (Results).
 
 Gradients: every parameter passes on every case of one instance (`levels-tabs`' instances are checked by those cases), and on the synthetic sweep but one, the black point at worst 3.2e-3 on the test image and 2.7e-3 on the sweep, the others 1.0e-4 or better; forward and reverse mode agree within 3.3e-7 (Gradients). `rgblevels-average`'s black is 0, the bottom of its range, so its finite differences step above it alone: 3.1e-3 on the RTX 5060, and sweep-blind on the synthetic sweep (Gradients, The black point at 0).
 
@@ -23,9 +23,9 @@ Algorithmically, each channel's levels give a power curve, `((v − black) / (wh
 ## Pipeline
 
 - **darktable position:** 43.0 in the v5.0 order (and the v3.0 order tests 0054 and 0055 use), after rgb curve (42.0), before base curve (44.0), sigmoid (45.3), AgX (45.5) and filmic rgb (46.0).
-- **Apertrust slot:** darktable's, working space 43, after RGB curve (42) and before the tone mapper (decision 22; `docs/engine.md`, Order). The manifest has working space 43 and the scene domain. Planned, a second slot at working 46.3, right after the tone mapper and rgb curve's second (46.2), where Levels' Works on chooses Final tones (decision 151).
-- **Domain:** either. darktable's description calls its input display-referred ("linear, RGB, display-referred" in, "non-linear, RGB, display-referred" out), yet its v3.0 and v5.0 orders place it before the tone mappers, and its legacy order after them. The maths is the same in both, values above 1 continuing the power curve, so Levels' Works on chooses the place: Captured light, the default, darktable's v5.0 place, or Final tones, right after the tone mapper (decision 151, planned).
-- **Input and output:** RGBA in the working space, linear Rec2020, before the tone mapper, or after it on Final tones (decision 151, planned); alpha passes through.
+- **Apertrust slot:** darktable's, working space 43, after RGB curve (42) and before the tone mapper (decision 22; `docs/engine.md`, Order). The manifest has working space 43 and the scene domain, and its second slot (`Manifest::second_slot`) at working 46.3, right after the tone mapper and rgb curve's second (46.2), where Levels' Works on chooses Final tones (decision 151).
+- **Domain:** either. darktable's description calls its input display-referred ("linear, RGB, display-referred" in, "non-linear, RGB, display-referred" out), yet its v3.0 and v5.0 orders place it before the tone mappers, and its legacy order after them. The maths is the same in both, values above 1 continuing the power curve, so Levels' Works on chooses the place: Captured light, the default, darktable's v5.0 place, or Final tones, right after the tone mapper (decision 151).
+- **Input and output:** RGBA in the working space, linear Rec2020, before the tone mapper, or after it on Final tones (decision 151); alpha passes through.
 - **Assumes earlier modules:** demosaic and the input profile. The luminance norm reads the working space's matrix.
 - **Layer support:** yes: per pixel, no statistics of the image.
 
@@ -122,6 +122,7 @@ flowchart TD
 
 ## Deliberate differences
 
+- **A second place, working 46.3** (decision 151): after filmic rgb and rgb curve's second (46.2), where Levels' Works on Final tones runs both instances, neither darktable's v5.0 place (43) nor its legacy order's (50.2, after colisa and tone curve, which Apertrust leaves out). With no operation between AgX and filmic rgb on, it is the pipe darktable runs with rgb levels moved right after agx in an edit's `iop_order_list`.
 - **No table beyond its first 4 entries above black: the curve is evaluated at the pixel's value.** darktable's table rounds the curve down to 1/65536 steps of the range, a staircase with no derivative with respect to the levels or the input. The kernel evaluates the power curve, continuous, which needs no 768 KB table upload per change. For a power of 1 or more they differ by at most power/65536 of the range: 2e-5 at test 0054's 1.34, 2.8e-5 at 1.85, 1.5e-4 at 10, the highest `prepare` accepts.
 - **darktable's table within its first 4 entries above black, to match darktable.** There, below a power of about 0.8, the curve is steep and the table coarse: entry 0 turns everything within 1/65536 of the range above black to 0 where the curve reaches (1/65536)^power, 3e-3 at a power of 0.5. The curve alone would put very dark pixels a ΔE of 8 to 10 from darktable's render, past the default tolerance; with the band, `rgblevels-average` and `rgblevels-norm` pass (Results).
   - The band is 4/65536 of the black-to-white range, about 6e-5 of it.
@@ -148,7 +149,7 @@ flowchart TD
 
 ## Tool binding notes
 
-In the first pass (decision 2) the tool is Levels, darktable's rgb levels with a page of Apertrust's own (decision 150; [tools/levels.md](../tools/levels.md)): four tabs applied at once, Luma one linked instance preserving colours, instance 0, and Red, Green and Blue one independent instance, instance 1, each tab's black, grey and white darktable's levels. Built: the tabs, their levels, the graph's three handles and its histogram, the pickers, Fit to photo and the mapping table. Planned: the decoder of darktable's values.
+In the first pass (decision 2) the tool is Levels, darktable's rgb levels with a page of Apertrust's own (decision 150; [tools/levels.md](../tools/levels.md)): four tabs applied at once, Luma one linked instance preserving colours, instance 0, and Red, Green and Blue one independent instance, instance 1, each tab's black, grey and white darktable's levels. Built: the tabs, their levels, the graph's three handles and its histogram, the pickers, Fit to photo, the mapping table and Works on, which places both instances at working 43 or 46.3 (decision 151). Planned: the decoder of darktable's values.
 
 - **Grey point:** darktable's handles move grey with black and white, keeping its relative position (`drag_start_percentage`), and so the power, and keep grey 0.05 from each. Levels' follow writes keep the gap, pushing grey with black or white, and the graph's drag keeps its relative position (`levels::moved`), both built.
 - **Preserve colours:** every norm stays, kept by Levels with no row (decision 126), as for RGB curve (`docs/ports/rgbcurve.md`, Tool binding notes). Both operations take darktable's `dt_iop_rgb_norms_t`, here `RgbNorm` in `apertrust-color`, and its kernel twin `rgb_norm` in `color.slang`. Every norm is checked by a golden case here too.
@@ -182,6 +183,7 @@ Results, Apple M4, step 1e-3, relative error of reverse mode against central fin
 | `rgblevels-sum` | 3.2e-3 | 1.4e-5 | 7.6e-5 | | 3.1e-7 |
 | `rgblevels-norm` | 2.3e-3 | 1.7e-5 | 7.4e-6 | | 2.4e-7 |
 | `rgblevels-power` | 2.4e-4 | 1.0e-5 | 2.2e-5 | | 3.2e-7 |
+| `levels-final-tones` | 7.3e-4 | 1.7e-5 | 2.5e-5 | | 3.2e-7 |
 
 With `--synthetic`:
 
@@ -195,6 +197,7 @@ With `--synthetic`:
 | `rgblevels-sum` | 8.8e-7 | 6.6e-5 | 5.5e-5 | | 9.6e-8 |
 | `rgblevels-norm` | 2.7e-3 | 2.9e-5 | 6.7e-6 | | 1.2e-7 |
 | `rgblevels-power` | 1.4e-4 | 7.2e-5 | 5.2e-5 | | 1.3e-7 |
+| `levels-final-tones` | 6.9e-6 | 1.0e-4 | 6.0e-5 | | 1.2e-7 |
 
 Every parameter passes on the test image and on the synthetic sweep, but `rgblevels-average`'s black, which the sweep skips (The black point at 0).
 
@@ -240,6 +243,9 @@ Apple M4, 48-byte pass header (decision 14's), every case `Tolerance::DARKTABLE`
 | `rgblevels-norm` | 0.50 | 15.93 | 0.0007 | 0.0023 | 1.15 | 0 | pass |
 | `rgblevels-power` | 1.85 | 18.26 | 0.0007 | 0.0015 | 0.0044 | 0 | pass |
 | `levels-tabs` | 1.34; 1.03, 0.98, 1.60 | 15.98 | 0.0047 | 0.0208 | 0.080 | 0 | pass |
+| `levels-final-tones` | 1.34 | 5.13 | 0.0009 | 0.0032 | 0.025 | 0 | pass |
+
+`levels-final-tones` is Levels' Works on Final tones (decision 151): test 0054's linked levels right after AgX at darktable's defaults. Two runs on the M4 give the same ΔE2000, 3.6 ms a pass; the other cases give the same as above.
 
 ### darktable's table near black
 
@@ -284,10 +290,11 @@ All in `crates/golden/src/cases.rs`, on mire1.cr2, `disable: &[]` (no later modu
 | `rgblevels-norm` | edited | linked, norm | 0.008, 0.25, 0.7 | 0.50 |
 | `rgblevels-power` | edited | linked, basic power | 0.03, 0.55, 0.85 | 1.85 |
 | `levels-tabs` | Levels' tabs at once (decision 150): test 0054's entry, then an independent one, `multi_priority` 0 and 1 | linked, luminance; then independent | test 0054's; then R 0, 0.48, 0.95, G 0.01, 0.5, 1, B 0.02, 0.55, 0.9 | 1.34; 1.03, 0.98, 1.60 |
+| `levels-final-tones` | Levels' Works on Final tones (decision 151): test 0054's entry after AgX at darktable's defaults | linked, luminance | test 0054's | 1.34 |
 
 Every norm is covered, powers above and below 1, two of them (0.50 and 0.60) low enough to need darktable's table band, black at 0 and white at 1. The low-power cases' blacks lie off the synthetic sweep's values, so `gradient --synthetic` measures the black point away from its kink (Gradients).
 
-All nine run the operation where tests 0054 and 0055 do, `levels-tabs` as two instances, planned as the engine plans them (`ports::plan_instances`), at darktable's 43 before the tone mapper, which is where Apertrust runs it.
+The first nine run the operation where tests 0054 and 0055 do, `levels-tabs` as two instances, planned as the engine plans them (`ports::plan_instances`), at darktable's 43 before the tone mapper, which is where Apertrust runs it by default. `levels-final-tones` runs it right after AgX, as Works on Final tones does: its sidecar's `iop_order_list` is darktable's v3.0 order with rgb levels moved after agx, and its history adds AgX at darktable's defaults, as `curves-final-tones`' does ([rgbcurve](rgbcurve.md#curves-tabs)).
 
 ### Tolerance
 

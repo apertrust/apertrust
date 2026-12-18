@@ -44,7 +44,7 @@ fn levels_with(set_to: &[(&str, f32)]) -> Harness<'static, Panel> {
         (state.enabled, state.off) = (true, false);
     }
     let mut harness = panel(&Levels, state);
-    harness.set_size(egui::vec2(400.0, 272.0));
+    harness.set_size(egui::vec2(400.0, 300.0));
     harness.run();
     // Half a second on, so no earlier click makes a double-click.
     for _ in 0..30 {

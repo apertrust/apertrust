@@ -550,3 +550,47 @@ fn a_level_outside_0_to_1_is_unbound() {
 }
 
 mod pickers;
+
+/// Works on (decision 151) binds no parameter, at either place: the settings of moved
+/// levels are the same on Captured light and on Final tones, and Final tones alone, every
+/// level at its default, binds nothing, as the tool on at its defaults.
+#[test]
+fn works_on_binds_no_parameter() {
+    let moved = [(LUMA_GREY, number(0.4)), (BLUE_WHITE, number(0.8))];
+    let final_tones = (WORKS_ON, ControlValue::Choice(FINAL_TONES));
+    let mut both = moved.to_vec();
+    both.push(final_tones.clone());
+    assert_eq!(bind(&both), bind(&moved));
+    assert_eq!(bind(&[final_tones]), []);
+}
+
+/// Final tones places the operation at its second slot, Captured light and no value at its
+/// first; the header says The light as captured or The finished picture (decision 151).
+#[test]
+fn works_on_chooses_the_slot_and_what_the_header_says() {
+    let mut values = ToolValues::new();
+    let mut shown = DEFINITION.defaults();
+    assert!(!Levels.second_slot(&values));
+    assert_eq!(Levels.works_on(&shown), Some(WorksOn::Scene));
+    for (place, second, says) in [
+        (CAPTURED_LIGHT, false, WorksOn::Scene),
+        (FINAL_TONES, true, WorksOn::Display),
+    ] {
+        values.set(WORKS_ON, ControlValue::Choice(place));
+        shown.set(WORKS_ON, ControlValue::Choice(place));
+        let name = PLACES[place as usize];
+        assert_eq!(Levels.second_slot(&values), second, "{name}");
+        assert_eq!(Levels.works_on(&shown), Some(says), "{name}");
+    }
+}
+
+/// Each of Works on's options has its own tooltip (decision 151).
+#[test]
+fn each_works_on_option_has_its_own_tooltip() {
+    let known: std::collections::BTreeSet<String> =
+        apertrust_ui::i18n::message_ids().into_iter().collect();
+    for place in PLACES {
+        let id = crate::messages::option_promise("levels", WORKS_ON, place);
+        assert!(known.contains(&id), "{id}");
+    }
+}

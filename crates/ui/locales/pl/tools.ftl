@@ -1556,6 +1556,14 @@ tool-levels-control-preserve_colours-option-average_rgb = Średnia RGB
 tool-levels-control-preserve_colours-option-sum_rgb = Suma RGB
 tool-levels-control-preserve_colours-option-norm_rgb = Norma RGB
 tool-levels-control-preserve_colours-option-basic_power = Potęga podstawowa
+tool-levels-collapsible-options = Opcje
+tool-levels-control-works_on-label = Działa na
+tool-levels-control-works_on-full = Działa na
+tool-levels-control-works_on-promise = Na czym działa narzędzie: na świetle uchwyconym przez aparat, przed „Zakresem dynamicznym”, lub na końcowych tonach, które widzisz, po nim.
+tool-levels-control-works_on-option-captured_light = Uchwycone światło
+tool-levels-control-works_on-option-captured_light-promise = Przed „Zakresem dynamicznym”, na świetle takim, jak uchwycone; światła ponad górą wykresu przedłużają krzywą. Tam, gdzie darktable umieszcza rgb levels.
+tool-levels-control-works_on-option-final_tones = Końcowe tony
+tool-levels-control-works_on-option-final_tones-promise = Po „Zakresie dynamicznym”, na tonach, które pokazuje ekran; histogram przypomina wtedy ten z „Wykresów”.
 # Próbniki pod wykresem (docs/tools/levels.md): trzy punktowe próbniki darktable i jego automatyczne poziomy, każdy czyta kanał pokazanej karty, na „Jasności” — jasność.
 tool-levels-group-fit_to_photo = Dopasuj do zdjęcia
 tool-levels-picker-black-label = Czerń

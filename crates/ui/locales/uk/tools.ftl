@@ -1558,6 +1558,14 @@ tool-levels-control-preserve_colours-option-average_rgb = Середнє RGB
 tool-levels-control-preserve_colours-option-sum_rgb = Сума RGB
 tool-levels-control-preserve_colours-option-norm_rgb = Норма RGB
 tool-levels-control-preserve_colours-option-basic_power = Базовий степеневий
+tool-levels-collapsible-options = Опції
+tool-levels-control-works_on-label = Працює з
+tool-levels-control-works_on-full = Працює з
+tool-levels-control-works_on-promise = З чим працює інструмент: зі світлом, яке зняла камера, до «Динамічного діапазону», або з остаточними тонами, які ви бачите, після нього.
+tool-levels-control-works_on-option-captured_light = Зняте світло
+tool-levels-control-works_on-option-captured_light-promise = До «Динамічного діапазону», зі світлом, як його знято; світла понад верхом графіка продовжують криву. Там, де darktable ставить rgb levels.
+tool-levels-control-works_on-option-final_tones = Остаточні тони
+tool-levels-control-works_on-option-final_tones-promise = Після «Динамічного діапазону», з тонами, які показує екран; гістограма тоді схожа на ту, що в «Графіках».
 # Піпетки під графіком (docs/tools/levels.md): три точкові піпетки darktable та його автоматичні рівні, кожна читає канал показаної вкладки, на «Яскравості» — яскравість.
 tool-levels-group-fit_to_photo = Підібрати до знімка
 tool-levels-picker-black-label = Чорний

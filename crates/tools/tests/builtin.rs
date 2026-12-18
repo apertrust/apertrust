@@ -303,7 +303,10 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             "custom custom custom custom custom pickers group choice when_tab choice toggle when_tab choice \
              toggle when_tab choice toggle when_tab choice toggle when_tab choice toggle",
         ),
-        ("levels", "custom custom custom custom pickers pickers"),
+        (
+            "levels",
+            "custom custom custom custom pickers pickers group choice",
+        ),
         ("haze_removal", "slider slider"),
         (
             "primaries",

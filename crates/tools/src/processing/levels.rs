@@ -16,7 +16,7 @@
 
 //! Levels (`docs/tools/levels.md`; decision 150): darktable's rgb levels with a page of
 //! Apertrust's own, four tabs applied at once, before the tone mapper at darktable's
-//! place (decision 22).
+//! place (decision 22), or right after it, as its Works on chooses (decision 151).
 //!
 //! - **Luma, Red, Green and Blue:** Luma one of darktable's rgb levels setups, run as
 //!   `rgblevels`' instance 0, linked and preserving colours; Red, Green and Blue
@@ -32,8 +32,15 @@
 //!   it runs: luminance on Luma, the channel on Red, Green and Blue (decisions 79, 105
 //!   and 150).
 //! - **The histogram behind the graph,** `rgblevels`' [`HISTOGRAM`] readout, one reading at
-//!   the tool's input, whatever the tab shown (decision 140): red, green, blue and
-//!   luminance, each tab drawing the channel its levels act on ([`histogram`]).
+//!   the tool's input, whatever the tab shown (decision 140) and wherever it runs
+//!   (decision 151): red, green, blue and luminance, each tab drawing the channel its
+//!   levels act on ([`histogram`]).
+//! - **Options:** Works on ([`WORKS_ON`]), a control of the tool alone (decision 126):
+//!   Captured light, the default, runs the two instances at darktable's place, working 43,
+//!   and Final tones at `rgblevels`' second slot, working 46.3, right after the tone mapper,
+//!   both together ([`ProcessingTool::second_slot`], decision 151); its header's tooltip
+//!   says what it chooses ([`ProcessingTool::works_on`]). Its ids and options are Curves'
+//!   own, its words Curves' but naming rgb levels.
 //!
 //! It is switched (decision 32), as darktable leaves rgb levels off on a new photo. On,
 //! each instance runs only while one of its values is off its default, Luma's too, so on
@@ -43,10 +50,11 @@ use apertrust_plugin::{ImageContext, ParamValues, Value};
 
 use apertrust_color::WorkingProfile;
 
-use crate::about::{Facts, Line, Purpose};
+use crate::about::{Facts, Line, Purpose, WorksOn};
 use crate::definition::{
-    ButtonIcon, Control, ControlKind, End, Face, Followed, LineStart, Picker, PickerKind,
-    ProcessingDefinition, Reset, Rewrite, Row, Space, Tab, ToolDefinition, Widget,
+    ButtonIcon, ChoiceStyle, Control, ControlKind, End, Face, Followed, Group, GroupKind,
+    LineStart, Picker, PickerKind, ProcessingDefinition, Reset, Rewrite, Row, Space, Tab,
+    ToolDefinition, Widget,
 };
 use crate::mapping::{self, Map, Mapping};
 use crate::pick::{PickKeys, Picked, Reading, Shown};
@@ -96,6 +104,10 @@ pub const HISTOGRAM: &str = "input_histogram";
 
 /// Luma's norm, kept with no row (decision 126).
 pub const PRESERVE: &str = "preserve_colours";
+
+/// Works on, a control of the tool alone where both instances run, and its options,
+/// Captured light, the default, and Final tones: Curves' ids (decision 151).
+pub use super::curves::{CAPTURED_LIGHT, FINAL_TONES, PLACES, WORKS_ON};
 
 /// darktable's default levels, black, grey and white (`rgblevels.c`, `init`).
 pub const DEFAULTS: [f32; 3] = [0.0, 0.5, 1.0];
@@ -304,7 +316,20 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             levels_tab!(BLUE, [BLUE_BLACK, BLUE_GREY, BLUE_WHITE]),
         ],
         before: &[],
-        after: &[LEVEL_PICKERS, FIT],
+        after: &[
+            LEVEL_PICKERS,
+            FIT,
+            Row::Group(Group {
+                id: "options",
+                kind: GroupKind::Options,
+                rows: &[Row::Choice {
+                    control: WORKS_ON,
+                    style: ChoiceStyle::List,
+                    end: &[],
+                }],
+                ..Group::NONE
+            }),
+        ],
         main_controls: &["levels", "fit_to_photo"],
         reset: Reset::Tool,
         presets: true,
@@ -335,6 +360,16 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         level(BLUE_BLACK, DEFAULTS[0]),
         level(BLUE_GREY, DEFAULTS[1]),
         level(BLUE_WHITE, DEFAULTS[2]),
+        Control {
+            id: WORKS_ON,
+            kind: ControlKind::Choice {
+                options: &PLACES,
+                default: CAPTURED_LIGHT,
+                unported: &[],
+            },
+            unit: None,
+            unported: false,
+        },
         Control {
             id: PRESERVE,
             kind: ControlKind::Choice {
@@ -463,7 +498,7 @@ impl ProcessingTool for Levels {
     /// Every value of each instance off its defaults (decision 150): its mapping table's
     /// rows, each value made explicit, with its setup. Nothing for an instance at its
     /// defaults, Luma's included: its levels darktable's and, for Luma's, Preserve colours
-    /// luminance.
+    /// luminance. Works on binds no parameter, only where the instances run (decision 151).
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
         let mut every = ToolValues::new();
         for control in DEFINITION.controls {
@@ -526,6 +561,21 @@ impl ProcessingTool for Levels {
 
     fn planned_while_on(&self) -> bool {
         false
+    }
+
+    /// Final tones runs both instances at `rgblevels`' second slot, right after the tone
+    /// mapper (decision 151).
+    fn second_slot(&self, values: &ToolValues) -> bool {
+        values.choice(WORKS_ON) == Some(FINAL_TONES)
+    }
+
+    /// What Works on chooses, the light as captured or the finished picture, in place of
+    /// what darktable's description gives (decision 151).
+    fn works_on(&self, values: &Controls) -> Option<WorksOn> {
+        match values.get(WORKS_ON) {
+            Some(ControlValue::Choice(FINAL_TONES)) => Some(WorksOn::Display),
+            _ => Some(WorksOn::Scene),
+        }
     }
 
     /// The shown tab's instance: Luma's 0, Red, Green and Blue's 1.

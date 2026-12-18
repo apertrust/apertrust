@@ -172,16 +172,18 @@ pub(super) fn reading<'t>(
 /// Plans in `plan`, the fitted viewport's, the readouts of each tool of `reading`
 /// ([`reading`]) while it runs none of its operation, Levels at its defaults
 /// (decision 150): each readout's operation, as its first instance would be at its
-/// defaults, counted after the first operation planned after its place, whose input it
-/// reads, as its pickers read there ([`pickers::place`]). One already planned is left as
-/// it is, and one that cannot be planned is left out, logged: its tool then draws none.
+/// defaults, counted after the first operation planned after its place in `order`, the
+/// edit's ([`edit::Bound::order`]), whose input it reads, as its pickers read there
+/// ([`pickers::place`]), at the slot its tool places it (decision 151). One already
+/// planned is left as it is, and one that cannot be planned is left out, logged: its tool
+/// then draws none.
 pub(super) fn host(
     plan: &mut Plan,
     reading: &[&dyn ProcessingTool],
     operations: &[&dyn Operation],
-    instances: &[Instance],
+    order: &[&'static str],
 ) {
-    let order = pickers::order_of(operations, instances, true);
+    let order = pickers::order_of(order, true);
     for &tool in reading {
         for declared in tool.definition().readouts {
             let id = declared.operation;
@@ -192,7 +194,7 @@ pub(super) fn host(
                 continue;
             };
             let ran = (plan.operations.iter()).map(|op| (op.id, op.instance));
-            let Some(at) = pickers::place(ran, id, 0, order.as_deref()) else {
+            let Some(at) = pickers::place(ran, id, 0, order) else {
                 continue;
             };
             let instance = Instance {

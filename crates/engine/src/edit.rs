@@ -1614,6 +1614,11 @@ pub struct Bound<'a> {
     /// Each tool whose binding set a parameter it does not own or a value its schema
     /// refuses, or panicked: none of its settings are in `instances`.
     pub failed: Vec<(&'static str, ToolError)>,
+    /// The id of every operation, in the order they run for the edit, each at the slot it
+    /// runs at, its second where its tool places it there (decision 151), planned or not:
+    /// where a picker or a readout of an operation none of whose instances runs reads
+    /// (`session::pickers::place`), as Levels' at its defaults (decision 150).
+    pub order: Vec<&'static str>,
 }
 
 impl<'a> Bound<'a> {
@@ -1796,7 +1801,21 @@ pub fn instances<'a>(
     // In pipeline order, as `operations` are, an operation at its second slot among those
     // after the tone mappers; a stable sort keeps one operation's instances in their order.
     instances.sort_by(|a, b| a.slot().pipeline_order(&b.slot()));
-    Bound { instances, failed }
+    let slot = |operation: &&dyn Operation| {
+        let manifest = operation.manifest();
+        manifest.slot_at(moved.contains(manifest.id))
+    };
+    let mut order: Vec<&dyn Operation> = operations.to_vec();
+    order.sort_by(|a, b| slot(a).pipeline_order(&slot(b)));
+    let order = order
+        .iter()
+        .map(|operation| operation.manifest().id)
+        .collect();
+    Bound {
+        instances,
+        failed,
+        order,
+    }
 }
 
 #[cfg(test)]

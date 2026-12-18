@@ -216,8 +216,10 @@ mod tests {
                 norms.push(settings.preserve_colors);
             }
         }
-        // Every way of preserving colours has a case.
+        // Every way of preserving colours has a case, luminance's two, `levels-final-tones`
+        // its second.
         norms.sort_by_key(|norm| norm.to_darktable());
+        norms.dedup();
         assert_eq!(norms, RgbNorm::ALL);
     }
 
@@ -278,6 +280,6 @@ mod tests {
             assert!(problems.is_empty(), "{}: {problems:#?}", case.name);
             checked += 1;
         }
-        assert_eq!(checked, 9);
+        assert_eq!(checked, 10);
     }
 }
