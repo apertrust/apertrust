@@ -19,33 +19,12 @@
 //! as any. Each needs a GPU adapter; a software one counts, and with none they pass,
 //! saying so.
 
-use std::path::{Path, PathBuf};
-use std::sync::mpsc;
-
-use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::sidecar;
 use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
 
 use super::*;
-
-/// An adapter granted `level` over a synthetic session, or none with no GPU adapter.
-fn adapter(level: Level) -> Option<Adapter> {
-    let Ok(gpu) = pollster::block_on(GpuContext::new(&GpuOptions::default())) else {
-        eprintln!("no GPU adapter: a session needs one");
-        return None;
-    };
-    let (woken, wakes) = mpsc::channel();
-    let session = apertrust_engine::session::testing::start(
-        gpu.clone(),
-        apertrust_operations::OPERATIONS,
-        apertrust_tools::TOOLS,
-        "0.1.0",
-        move || {
-            let _ = woken.send(());
-        },
-    );
-    Some(Adapter::new(Headless::new(session, gpu, wakes), level))
-}
+use crate::testing::adapter;
 
 /// A photo's file in a folder of the test's own, which the synthetic session opens as a
 /// raw whatever it holds.

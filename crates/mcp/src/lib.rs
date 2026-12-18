@@ -36,6 +36,8 @@ mod headless;
 mod mcp_tools;
 pub mod rate;
 pub mod server;
+#[cfg(test)]
+mod testing;
 mod values;
 
 pub use access::Level;
