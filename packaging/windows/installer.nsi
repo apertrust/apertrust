@@ -306,6 +306,9 @@ Function PageLeaveReinstall
   StrCmp $R1 "1" reinst_done ; Same version? skip uninstalling
 
   reinst_uninstall:
+    ; The app and the server stopped here, asking as this installer's mode says, since
+    ; the old uninstaller below runs with /P and so would stop them without asking.
+    Call StopAppAndServer
     HideWindow
     ClearErrors
 
@@ -407,6 +410,11 @@ FunctionEnd
   !include "{{this}}"
 {{/each}}
 
+; The MCP server's words, beside cargo-packager's for the app; the installer is English.
+LangString mcpRunningOkKill ${LANG_ENGLISH} "An assistant is connected through ${MAINBINARYNAME}-mcp.exe. Click OK to stop it: the assistant's connection to Apertrust closes, and its client may need reconnecting afterwards."
+LangString mcpRunning ${LANG_ENGLISH} "${MAINBINARYNAME}-mcp.exe is running. Close the assistant's client and try again."
+LangString failedToKillMcp ${LANG_ENGLISH} "${MAINBINARYNAME}-mcp.exe could not be stopped. Close the assistant's client and try again."
+
 !macro SetContext
   !if "${INSTALLMODE}" == "currentUser"
     SetShellVarContext current
@@ -493,36 +501,56 @@ SectionEnd
 {{unescape_newlines preinstall_section}}
 {{/if}}
 
-!macro CheckIfAppIsRunning
-  nsis_tauri_utils::FindProcess "${MAINBINARYNAME}.exe"
+; Stops `EXE` where it runs, asking first but in silent and passive installs, with
+; `OKKILL` the question, `FAILED` the words where it could not be stopped and `RUNNING` where
+; it is left running; `ID` keeps the labels of each use apart.
+!macro CheckIfRunning EXE OKKILL FAILED RUNNING ID
+  nsis_tauri_utils::FindProcess "${EXE}"
   Pop $R0
   ${If} $R0 = 0
-      IfSilent kill 0
-      ${IfThen} $PassiveMode != 1 ${|} MessageBox MB_OKCANCEL "$(appRunningOkKill)" IDOK kill IDCANCEL cancel ${|}
-      kill:
-        nsis_tauri_utils::KillProcess "${MAINBINARYNAME}.exe"
+      IfSilent kill_${ID} 0
+      ${IfThen} $PassiveMode != 1 ${|} MessageBox MB_OKCANCEL "${OKKILL}" IDOK kill_${ID} IDCANCEL cancel_${ID} ${|}
+      kill_${ID}:
+        nsis_tauri_utils::KillProcess "${EXE}"
         Pop $R0
         Sleep 500
         ${If} $R0 = 0
-          Goto app_check_done
+          Goto check_done_${ID}
         ${Else}
-          IfSilent silent ui
-          silent:
+          ; Gone meanwhile, as when the person closes it while asked: nothing to stop.
+          nsis_tauri_utils::FindProcess "${EXE}"
+          Pop $R0
+          StrCmp $R0 0 0 check_done_${ID}
+          IfSilent silent_${ID} ui_${ID}
+          silent_${ID}:
             System::Call 'kernel32::AttachConsole(i -1)i.r0'
             ${If} $0 != 0
               System::Call 'kernel32::GetStdHandle(i -11)i.r0'
               System::call 'kernel32::SetConsoleTextAttribute(i r0, i 0x0004)' ; set red color
-              FileWrite $0 "$(appRunning)$\n"
+              FileWrite $0 "${RUNNING}$\n"
             ${EndIf}
             Abort
-          ui:
-            Abort "$(failedToKillApp)"
+          ui_${ID}:
+            Abort "${FAILED}"
         ${EndIf}
-      cancel:
-        Abort "$(appRunning)"
+      cancel_${ID}:
+        Abort "${RUNNING}"
   ${EndIf}
-  app_check_done:
+  check_done_${ID}:
 !macroend
+
+; The app, then the MCP server, which an assistant's client keeps running as long as the
+; client is open: Windows refuses to overwrite or delete either while it runs, and an
+; update or uninstall run then would leave the old file in place.
+!macro CheckIfAppIsRunning
+  !insertmacro CheckIfRunning "${MAINBINARYNAME}.exe" "$(appRunningOkKill)" "$(failedToKillApp)" "$(appRunning)" app
+  !insertmacro CheckIfRunning "${MAINBINARYNAME}-mcp.exe" "$(mcpRunningOkKill)" "$(failedToKillMcp)" "$(mcpRunning)" mcp
+!macroend
+
+; The same check for the update's uninstall of the old version (PageLeaveReinstall).
+Function StopAppAndServer
+  !insertmacro CheckIfAppIsRunning
+FunctionEnd
 
 Section Install
   SetOutPath $INSTDIR
@@ -658,6 +686,12 @@ Function .onInstSuccess
 FunctionEnd
 
 Function un.onInit
+  ; /P read as .onInit reads it: a passive uninstall stops the app and the server without
+  ; asking. An update runs the old uninstaller with /P once its own check has stopped them.
+  ${GetOptions} $CMDLINE "/P" $PassiveMode
+  IfErrors +2 0
+    StrCpy $PassiveMode 1
+
   !insertmacro SetContext
 
   !if "${INSTALLMODE}" == "both"
