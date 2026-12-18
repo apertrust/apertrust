@@ -97,6 +97,9 @@ pub struct Files {
     /// none, [`Files::operate`] send ([`Files::operated`]).
     operated: Receiver<Operated>,
     done: Sender<Operated>,
+    /// Whether a test holds the answers back, as a slow disk would ([`Files::operated`]).
+    #[cfg(test)]
+    pub holding: bool,
 }
 
 impl Files {
@@ -111,6 +114,8 @@ impl Files {
             newer: None,
             operated,
             done,
+            #[cfg(test)]
+            holding: false,
         }
     }
 
@@ -149,6 +154,10 @@ impl Files {
     /// How each operation asked by [`Files::operate`] went since last asked, in the order
     /// asked: the app changes only after the file did.
     pub fn operated(&self) -> Vec<Operated> {
+        #[cfg(test)]
+        if self.holding {
+            return Vec::new();
+        }
         self.operated.try_iter().collect()
     }
 
