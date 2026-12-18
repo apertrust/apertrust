@@ -36,7 +36,8 @@
 //!   them at the end Open, the accent button, level with the last of the ways in.
 //! - **On a first start** the Welcome assistant takes the place of the ways in and of the
 //!   recents with Open ([`crate::welcome`], decision 155); the first column's logo, version
-//!   and tagline stay, and the strip, its close button and Close Window are as they are.
+//!   and tagline stay, and the strip, its close button and Close Window are as they are. In
+//!   Touch mode it fills the window instead, with no columns: a header under the strip.
 //! - The keys: ↑, ↓, Home and End choose in the list and Enter opens the recent chosen
 //!   while the list has the focus, as its chosen row does; Escape closes the window, as its
 //!   close button does. Tab follows the reading order, the first column then the second:
@@ -255,14 +256,18 @@ pub fn show(
     ui.painter().rect_filled(whole, 0.0, t.colors.panel);
 
     // The two columns: the first third on `sunken`, a `divider` rule at its end, as the
-    // Settings dialog's pages column has.
+    // Settings dialog's pages column has; none where the assistant fills the window, in
+    // Touch mode.
+    let filling = assistant.is_some() && welcome::fills(&ctx);
     let split = (whole.left() + whole.width() / 3.0).round();
     let first = Rect::from_min_max(whole.min, pos2(split, whole.bottom()));
     let second = Rect::from_min_max(pos2(split, whole.top()), whole.max);
-    ui.painter().rect_filled(first, 0.0, t.colors.sunken);
-    let line = t.shape.separator_width;
-    let edge = Rect::from_x_y_ranges(split - line..=split, first.y_range());
-    ui.painter().rect_filled(edge, 0.0, t.colors.divider);
+    if !filling {
+        ui.painter().rect_filled(first, 0.0, t.colors.sunken);
+        let line = t.shape.separator_width;
+        let edge = Rect::from_x_y_ranges(split - line..=split, first.y_range());
+        ui.painter().rect_filled(edge, 0.0, t.colors.divider);
+    }
     // Open's place at the second column's foot, which the ways in end level with.
     let foot = Rect::from_min_max(
         pos2(
@@ -285,6 +290,15 @@ pub fn show(
         asked.push(Asked::Move);
     } else if touch::secondary_clicked(&empty, Secondary::Menu) {
         asked.push(Asked::Menu);
+    }
+
+    // Filling the window, the assistant draws its own header in place of the first column.
+    if filling && let Some((assistant, current)) = assistant {
+        let columns = Columns::filling(whole, strip.bottom(), &t);
+        let welcome = welcome::show(ui, assistant, &current, columns, own_keys);
+        asked.extend(welcome.into_iter().map(Asked::Welcome));
+        end_strip(ui, strip, close, &mut asked);
+        return asked;
     }
 
     // The first column's top, what a splash screen would show: the logo, the version and
@@ -338,6 +352,7 @@ pub fn show(
             foot,
             top: strip.bottom(),
             inset,
+            filling: false,
         };
         let welcome = welcome::show(ui, assistant, &current, columns, own_keys);
         asked.extend(welcome.into_iter().map(Asked::Welcome));

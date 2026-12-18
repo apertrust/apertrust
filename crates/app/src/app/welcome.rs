@@ -27,7 +27,9 @@
 //! - **Download and Open** runs Get Sample Photos… with no question ([`App::welcome_samples`]),
 //!   its folder opening when the download ends, and a failure told on the page with Try
 //!   Again, the assistant staying ([`App::welcome_failed`]); **Choose Folder…** is Open
-//!   Folder….
+//!   Folder…; **Allow Access to
+//!   All Files…**, on Your photos where the assistant fills the window, is the start window's
+//!   own request ([`actions::ask_files`]).
 //! - **Next and Skip** write the page reached to `state.toml`; anything opened, from here or
 //!   any other way, ends the assistant for good ([`App::follow_welcome`]).
 //! - **Help › Welcome…** shows it again, the record done and kept so ([`App::welcome_again`]):
@@ -136,6 +138,7 @@ impl App {
                 }
                 Asked::Samples => self.welcome_samples(ctx),
                 Asked::OwnFolder => self.carry_out(vec![collections::Asked::OpenFolder], ctx),
+                Asked::AllowFiles => actions::ask_files(),
                 // A done record keeps no page, so shown again it keeps none.
                 Asked::Step(page) => {
                     self.shell.recents.set_welcome_step(page.id());

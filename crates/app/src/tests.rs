@@ -173,6 +173,7 @@ mod viewer_overlays;
 mod welcome;
 mod welcome_again;
 mod welcome_samples;
+mod welcome_touch;
 mod white_balance;
 mod window_frame;
 mod window_layout;
