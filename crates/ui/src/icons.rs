@@ -44,6 +44,9 @@ pub enum Icon {
     /// ⌄ turned to point to the end, of the same size and weight: a closed collapsible
     /// group's chevron, which turns to ⌄ when it opens.
     ChevronEnd,
+    /// ⌄ turned up, of the same size and weight: the Less line's, which hides the rows
+    /// above it.
+    ChevronUp,
     /// A step back, pointing left: a dialog's page back to the one before.
     Back,
     /// A choice list's ⌃⌄.
@@ -350,10 +353,11 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 182] = [
+    pub const ALL: [Icon; 183] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
+        Icon::ChevronUp,
         Icon::Back,
         Icon::UpDown,
         Icon::Wand,
@@ -633,6 +637,7 @@ impl Icon {
             Icon::Chevron => derived!("chevron", "chevron-right", 12.0),
             Icon::ChevronDown => derived!("chevron-down", "chevron-down", 10.0),
             Icon::ChevronEnd => derived!("chevron-end", "chevron-right", 10.0),
+            Icon::ChevronUp => derived!("chevron-up", "chevron-up", 10.0),
             Icon::Back => derived!("back", "chevron-left", 12.0),
             Icon::UpDown => derived!("up-down", "chevrons-up-down", 12.0),
             Icon::Wand => derived!("wand", "wand", 14.0),
