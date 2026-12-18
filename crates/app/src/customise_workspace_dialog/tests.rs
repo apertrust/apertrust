@@ -927,14 +927,15 @@ fn the_options_menu_lists_its_items_and_disables_what_cannot_run() {
 
 /// The operation the app was asked for by the last Return, handed back as done.
 fn done(harness: &mut Harness<'static, Bench>) -> Op {
-    let op = match harness.state().outputs.last() {
-        Some(Output::WorkspaceOp(op)) => op.clone(),
+    let (ticket, op) = match harness.state().outputs.last() {
+        Some(Output::WorkspaceOp { ticket, op }) => (*ticket, op.clone()),
         other => panic!("a workspace operation asked: {other:?}"),
     };
-    harness
-        .state_mut()
-        .content
-        .hand(Handed::Workspace(op.clone()));
+    let handed = Handed::Workspace {
+        ticket,
+        op: op.clone(),
+    };
+    harness.state_mut().content.hand(handed);
     harness.run();
     op
 }
@@ -959,7 +960,13 @@ fn new_asks_for_a_name_and_shows_the_workspace() {
             .is_some_and(|n| n.pending.is_some())
     );
     assert_eq!(bench.content.draft().workspace().id, "complete");
-    let [Output::WorkspaceOp(Op::Add { id, layout })] = &bench.outputs[..] else {
+    let [
+        Output::WorkspaceOp {
+            op: Op::Add { id, layout },
+            ..
+        },
+    ] = &bench.outputs[..]
+    else {
         panic!("one output: {:?}", bench.outputs);
     };
     assert_eq!(id, "new-workspace");
@@ -1033,7 +1040,13 @@ fn duplicate_copies_the_draft_under_a_name_never_taken() {
         3,
         "the tab added and not done is copied"
     );
-    let [Output::WorkspaceOp(Op::Add { layout, .. })] = &bench.outputs[..] else {
+    let [
+        Output::WorkspaceOp {
+            op: Op::Add { layout, .. },
+            ..
+        },
+    ] = &bench.outputs[..]
+    else {
         panic!("one output: {:?}", bench.outputs);
     };
     assert_eq!(layout.tabs.len(), 3);
@@ -1066,7 +1079,10 @@ fn rename_moves_the_workspace_and_keeps_the_edits() {
     button(&mut harness, "Done");
     let outputs = &harness.state().outputs;
     let [
-        Output::WorkspaceOp(Op::Rename { from, to, name }),
+        Output::WorkspaceOp {
+            op: Op::Rename { from, to, name },
+            ..
+        },
         Output::Workspace(written),
     ] = &outputs[..]
     else {
@@ -1094,11 +1110,12 @@ fn a_file_not_done_keeps_the_name_field_and_says_why() {
         harness.state_mut().content.naming.as_mut().unwrap().text = text.to_owned();
         harness.key_press(Key::Enter);
         harness.run();
-        let Some(Output::WorkspaceOp(op)) = harness.state().outputs.last().cloned() else {
+        let Some(Output::WorkspaceOp { ticket, op }) = harness.state().outputs.last().cloned()
+        else {
             panic!("asked");
         };
         let why = "Permission denied".to_owned();
-        let not_done = Handed::WorkspaceNotDone { op, why };
+        let not_done = Handed::WorkspaceNotDone { ticket, op, why };
         harness.state_mut().content.hand(not_done);
         harness.run();
         let bench = harness.state();
@@ -1116,14 +1133,15 @@ fn a_file_not_done_keeps_the_name_field_and_says_why() {
         harness.key_press(Key::Escape);
         harness.run();
         assert!(harness.state().content.naming.is_some(), "{item}");
-        let Some(Output::WorkspaceOp(op)) = harness.state().outputs.last().cloned() else {
+        let Some(Output::WorkspaceOp { ticket, op }) = harness.state().outputs.last().cloned()
+        else {
             panic!("asked again");
         };
         let why = "Permission denied".to_owned();
         harness
             .state_mut()
             .content
-            .hand(Handed::WorkspaceNotDone { op, why });
+            .hand(Handed::WorkspaceNotDone { ticket, op, why });
         harness.run();
         harness.key_press(Key::Escape);
         harness.run();
@@ -1140,10 +1158,11 @@ fn a_deletion_not_done_leaves_the_workspace_and_says_why() {
         id: "wedding".to_owned(),
     };
     let why = "Permission denied".to_owned();
+    let ticket = Ticket::next();
     harness
         .state_mut()
         .content
-        .hand(Handed::WorkspaceNotDone { op, why });
+        .hand(Handed::WorkspaceNotDone { ticket, op, why });
     harness.run();
     let bench = harness.state();
     assert_eq!(bench.content.draft().workspace().id, "wedding");
@@ -1178,7 +1197,7 @@ fn delete_asks_the_app_and_shows_the_first_built_in_once_done() {
     assert_eq!((id.as_str(), name.as_str()), ("wedding", "Wedding"));
     assert_eq!(bench.content.draft().workspace().id, "wedding");
     let done = Op::Delete { id: id.clone() };
-    harness.state_mut().content.hand(Handed::Workspace(done));
+    harness.state_mut().content.hand(deleted(done));
     harness.run();
     let draft = harness.state().content.draft();
     assert_eq!(draft.workspace().id, "complete");
@@ -1195,7 +1214,7 @@ fn a_deletion_done_closes_a_name_being_typed() {
     let done = Op::Delete {
         id: "wedding".to_owned(),
     };
-    harness.state_mut().content.hand(Handed::Workspace(done));
+    harness.state_mut().content.hand(deleted(done));
     harness.run();
     assert!(harness.state().content.naming.is_none());
 }
@@ -1207,14 +1226,28 @@ fn another_workspace_deleted_leaves_the_one_arranged() {
     let done = Op::Delete {
         id: "wedding-copy".to_owned(),
     };
-    harness.state_mut().content.hand(Handed::Workspace(done));
+    harness.state_mut().content.hand(deleted(done));
     harness.run();
     assert_eq!(harness.state().content.draft().workspace().id, "wedding");
 }
 
-/// A workspace file the app imported, as the app hands it: the addition of the workspace
-/// `name`, whose file named the tools `left_out` that this build lacks.
-fn imported(name: &str, left_out: &[&str]) -> Handed {
+/// A deletion done, as the app hands it, under a ticket of its own: it is the app that asks.
+fn deleted(op: Op) -> Handed {
+    let ticket = Ticket::next();
+    Handed::Workspace { ticket, op }
+}
+
+/// An import this window asks for, as its ⋯'s item does: the ticket the app answers with.
+fn asked_import(harness: &mut Harness<'static, Bench>) -> Ticket {
+    let ticket = Ticket::next();
+    harness.state_mut().content.importing.push(ticket);
+    ticket
+}
+
+/// A workspace file the app imported for the import asked with `ticket`, as the app hands
+/// it: the addition of the workspace `name`, whose file named the tools `left_out` that this
+/// build lacks.
+fn imported(ticket: Ticket, name: &str, left_out: &[&str]) -> Handed {
     let mut layout = Layout::started(name, "New tab", Panels::default());
     layout.name = Some(name.to_owned());
     let op = Op::Add {
@@ -1222,7 +1255,11 @@ fn imported(name: &str, left_out: &[&str]) -> Handed {
         layout,
     };
     let left_out = left_out.iter().map(|id| (*id).to_owned()).collect();
-    Handed::WorkspaceImported { op, left_out }
+    Handed::WorkspaceImported {
+        ticket,
+        op,
+        left_out,
+    }
 }
 
 /// Import Workspace… asks the app for the system's open dialog and changes nothing in the
@@ -1239,7 +1276,10 @@ fn import_asks_the_app_for_a_file() {
     harness.get_by_label("Add a workspace from a file");
     click(&mut harness, Role::MenuItem, "Import Workspace…");
     let bench = harness.state();
-    assert_eq!(bench.outputs, [Output::ImportWorkspace]);
+    let [Output::ImportWorkspace { ticket }] = bench.outputs[..] else {
+        panic!("one output: {:?}", bench.outputs);
+    };
+    assert_eq!(bench.content.importing, [ticket]);
     assert_eq!(bench.content.draft().workspace().id, "wedding");
 }
 
@@ -1299,14 +1339,14 @@ fn a_built_in_workspace_exports_a_copy_that_names_itself() {
 fn an_imported_workspace_is_shown_and_names_the_tools_left_out_in_a_warning_button() {
     use egui::accesskit::Role;
     let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
-    harness.state_mut().content.importing = true;
+    let ticket = asked_import(&mut harness);
     let none = |harness: &Harness<'static, Bench>| {
         harness
             .query_by_label_contains("tools this version doesn’t have")
             .is_none()
     };
     assert!(none(&harness));
-    let handed = imported("Street", &["retouch", "lens_correction"]);
+    let handed = imported(ticket, "Street", &["retouch", "lens_correction"]);
     harness.state_mut().content.hand(handed);
     harness.run();
     assert_eq!(harness.state().content.draft().workspace().id, "street");
@@ -1322,7 +1362,11 @@ fn an_imported_workspace_is_shown_and_names_the_tools_left_out_in_a_warning_butt
     harness.event(egui::Event::PointerGone);
     harness.run();
     // Another workspace chosen keeps it until the window closes; a clean import clears it.
-    harness.state_mut().content.hand(imported("Plain", &[]));
+    let ticket = asked_import(&mut harness);
+    harness
+        .state_mut()
+        .content
+        .hand(imported(ticket, "Plain", &[]));
     harness.run();
     assert!(none(&harness));
 }
@@ -1331,11 +1375,11 @@ fn an_imported_workspace_is_shown_and_names_the_tools_left_out_in_a_warning_butt
 #[test]
 fn the_warning_names_one_tool_alone_and_three_with_an_and() {
     let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
-    harness.state_mut().content.importing = true;
+    let ticket = asked_import(&mut harness);
     harness
         .state_mut()
         .content
-        .hand(imported("One", &["retouch"]));
+        .hand(imported(ticket, "One", &["retouch"]));
     harness.run();
     let words = apertrust_ui::translator(&harness.ctx);
     let text = harness
@@ -1347,7 +1391,8 @@ fn the_warning_names_one_tool_alone_and_three_with_an_and() {
         text,
         "One names 1 tool this version doesn’t have, Retouch: it was left out"
     );
-    let handed = imported("Three", &["a_b", "c", "d-e"]);
+    let ticket = asked_import(&mut harness);
+    let handed = imported(ticket, "Three", &["a_b", "c", "d-e"]);
     harness.state_mut().content.hand(handed);
     let text = harness
         .state()
@@ -1369,8 +1414,8 @@ fn the_warning_button_is_photographed() {
         (Builtin::Light, "customise-workspace-left-out-light"),
     ] {
         let mut harness = window_of("essentials", which, Locale::EnGb);
-        harness.state_mut().content.importing = true;
-        let handed = imported("Street", &["retouch", "lens_correction"]);
+        let ticket = asked_import(&mut harness);
+        let handed = imported(ticket, "Street", &["retouch", "lens_correction"]);
         harness.state_mut().content.hand(handed);
         harness.run();
         harness.event(egui::Event::PointerGone);
@@ -1505,17 +1550,24 @@ fn an_answer_for_another_window_is_not_taken_in() {
         to: "vows".to_owned(),
         name: "Vows".to_owned(),
     };
-    let handed = Handed::Workspace(renamed.clone());
+    let ticket = Ticket::next();
+    let handed = Handed::Workspace {
+        ticket,
+        op: renamed.clone(),
+    };
     assert!(harness.state_mut().content.hand(handed), "drawn again");
     assert_eq!(harness.state().content.draft().workspace().id, "vows");
     options(&mut harness, "Rename…");
     let why = "Permission denied".to_owned();
-    let not_done = Handed::WorkspaceNotDone { op: renamed, why };
+    let not_done = Handed::WorkspaceNotDone {
+        ticket,
+        op: renamed,
+        why,
+    };
     assert!(!harness.state_mut().content.hand(not_done));
     let active = harness.state().content.naming.as_ref().expect("the field");
     assert!(active.failed.is_none() && active.pending.is_none());
-    harness.state_mut().content.importing = false;
-    let handed = imported("Street", &[]);
+    let handed = imported(Ticket::next(), "Street", &[]);
     assert!(!harness.state_mut().content.hand(handed));
     assert_eq!(harness.state().content.draft().workspace().id, "vows");
     // A name asked for another is no answer to this one.
@@ -1527,6 +1579,6 @@ fn an_answer_for_another_window_is_not_taken_in() {
         to: "other".to_owned(),
         name: "Other".to_owned(),
     };
-    harness.state_mut().content.hand(Handed::Workspace(other));
+    harness.state_mut().content.hand(deleted(other));
     assert!(harness.state().content.busy());
 }

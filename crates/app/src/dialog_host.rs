@@ -107,6 +107,7 @@ use crate::log_window;
 use crate::settings::Position;
 use crate::settings_dialog;
 use crate::task;
+use crate::workspaces::{Op, Ticket};
 
 mod alert_dialog;
 mod inside;
@@ -371,18 +372,16 @@ pub enum Handed {
     /// The workspace operation the person asked, made, copied, renamed or, confirmed,
     /// deleted, once its file is done, which Customise Workspace shows as the app has done
     /// it.
-    Workspace(crate::workspaces::Op),
+    Workspace { ticket: Ticket, op: Op },
     /// A workspace operation whose file could not be made, moved or removed, `why` in the
     /// file system's words: the app changed nothing, and Customise Workspace says why, under
     /// the name for a name asked, else beside the Workspace choice.
-    WorkspaceNotDone {
-        op: crate::workspaces::Op,
-        why: String,
-    },
+    WorkspaceNotDone { ticket: Ticket, op: Op, why: String },
     /// A workspace file imported, which Customise Workspace shows as the app has made it:
     /// the addition, and the ids of the tools it names that this build lacks.
     WorkspaceImported {
-        op: crate::workspaces::Op,
+        ticket: Ticket,
+        op: Op,
         left_out: Vec<String>,
     },
 }
@@ -432,15 +431,16 @@ pub enum Output {
     /// What Customise Workspace's Done wrote: the workspace arranged (decision 96).
     Workspace(crate::customise_workspace::Written),
     /// A workspace of the person's own Customise Workspace's ⋯ made, copied or renamed,
-    /// asked of the files at once, apart from what Done writes: the window shows it once the
-    /// file is done ([`Handed::Workspace`]), or why not ([`Handed::WorkspaceNotDone`]).
-    WorkspaceOp(crate::workspaces::Op),
+    /// asked of the files at once, apart from what Done writes, with the window's `ticket`:
+    /// the window shows it once the file is done ([`Handed::Workspace`]), or why not
+    /// ([`Handed::WorkspaceNotDone`]).
+    WorkspaceOp { ticket: Ticket, op: Op },
     /// Customise Workspace's Delete…: the person's own workspace `id`, named `name`, to be
     /// asked about, then deleted ([`Handed::Workspace`]).
     DeleteWorkspace { id: String, name: String },
     /// Customise Workspace's Import Workspace…: the system's open dialog for a workspace
-    /// file ([`Handed::WorkspaceImported`] answers).
-    ImportWorkspace,
+    /// file ([`Handed::WorkspaceImported`] answers, with `ticket`).
+    ImportWorkspace { ticket: Ticket },
     /// Customise Workspace's Export Workspace…: the system's save dialog, offering `file`,
     /// for the workspace's file `text` to be written to.
     ExportWorkspace { file: String, text: String },

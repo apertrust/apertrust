@@ -54,7 +54,8 @@
 //! While a name asked is awaiting its file the window takes no other input but Cancel: its
 //! columns and Restore Defaults and Done are drawn disabled, so Done never writes under an id
 //! the file has left and the draft is never replaced under an edit. An answer is taken in
-//! only by the window that asked: one that reaches a window opened since is left to the app.
+//! only by the window that asked, by the [`Ticket`] it asked with, so one that reaches a window
+//! opened since is left to the app, even where it equals a request that window made.
 
 use apertrust_ui::components::settings::Segmented;
 use apertrust_ui::components::settings::{Combo, IconChoice, Switch, Text};
@@ -76,7 +77,8 @@ use crate::tool_panel::tool_title;
 use crate::tree_row::{TreeRow, count};
 use crate::workspaces::share::{file_name, tool_name};
 use crate::workspaces::{
-    EXPORT, Listed, Move, Op, TAB_ICONS, Tab, Title, free_name, tab_icon_message, tab_message,
+    EXPORT, Listed, Move, Op, TAB_ICONS, Tab, Ticket, Title, free_name, tab_icon_message,
+    tab_message,
 };
 
 /// The window's width, in points, fixed.
@@ -114,8 +116,11 @@ pub struct CustomiseWorkspace {
     /// Why the last deletion asked could not be done, which the warning button beside the
     /// Workspace choice says until another item of the ⋯ is chosen.
     not_deleted: Option<String>,
-    /// Whether this window asked for an import, whose workspace only it takes in.
-    importing: bool,
+    /// The tickets of the imports this window asked and has no answer to yet: an imported
+    /// workspace is taken in only by the window whose ticket it carries. An import whose
+    /// pick was cancelled, or whose file was refused, never answers, so its ticket stays
+    /// until the window closes, matching nothing.
+    importing: Vec<Ticket>,
 }
 
 /// A name being typed for a workspace to make, copy or rename.
@@ -125,9 +130,10 @@ struct Active {
     text: String,
     /// Whether the field has been given the focus.
     focused: bool,
-    /// The operation asked of the app for this name, whose file the app has not yet said is
-    /// done: while it is, the window takes no other input, and only its answer is taken in.
-    pending: Option<Op>,
+    /// The ticket of the operation asked of the app for this name, whose file the app has not
+    /// yet said is done: while it is, the window takes no other input, and only the answer
+    /// carrying it is taken in.
+    pending: Option<Ticket>,
     /// Why the file could not be made or moved, until the name is typed again.
     failed: Option<String>,
 }
@@ -202,7 +208,7 @@ impl CustomiseWorkspace {
             asked: Vec::new(),
             left_out: None,
             not_deleted: None,
-            importing: false,
+            importing: Vec::new(),
         }
     }
 
@@ -344,7 +350,6 @@ impl CustomiseWorkspace {
                 return;
             }
             item::IMPORT => {
-                self.importing = true;
                 self.import();
                 return;
             }
@@ -398,31 +403,33 @@ impl CustomiseWorkspace {
         }
         active.failed = None;
         let op = self.draft.op(naming, &name, &new_tab);
-        active.pending = Some(op.clone());
-        self.asked.push(Output::WorkspaceOp(op));
+        let ticket = Ticket::next();
+        active.pending = Some(ticket);
+        self.asked.push(Output::WorkspaceOp { ticket, op });
     }
 
-    /// Whether `op`'s answer is for this window: the name it is awaiting made it, or it is a
-    /// deletion, which changes the list whichever window asked, and which a window opened
-    /// since lists as it was before. A window opened since never takes in an addition or a
-    /// rename another window asked.
-    fn asked_by_it(&self, op: &Op) -> bool {
+    /// Whether the answer to `op`, asked with `ticket`, is for this window: the name it is
+    /// awaiting asked it with that ticket, or it is a deletion, which changes the list
+    /// whichever window asked, and which a window opened since lists as it was before. A
+    /// window opened since never takes in an addition or a rename another window asked, nor
+    /// the failure of one, even one equal to its own.
+    fn asked_by_it(&self, ticket: Ticket, op: &Op) -> bool {
         match op {
             Op::Delete { .. } => true,
             Op::Add { .. } | Op::Rename { .. } => self
                 .naming
                 .as_ref()
-                .is_some_and(|active| active.pending.as_ref() == Some(op)),
+                .is_some_and(|active| active.pending == Some(ticket)),
         }
     }
 
     /// Takes in what the app did, as the person asked it: a workspace made, copied,
     /// renamed or, confirmed, deleted, its file done. A name asked for closes, but for one
     /// awaiting another operation's file.
-    fn done(&mut self, op: &Op) {
+    fn done(&mut self, ticket: Ticket, op: &Op) {
         self.draft.operate(op);
-        let waiting = (self.naming.as_ref()).and_then(|active| active.pending.as_ref());
-        if waiting.is_none_or(|pending| pending == op) {
+        let waiting = (self.naming.as_ref()).and_then(|active| active.pending);
+        if waiting.is_none_or(|pending| pending == ticket) {
             self.naming = None;
         }
         self.not_deleted = None;
@@ -446,8 +453,8 @@ impl CustomiseWorkspace {
 
     /// Takes in a workspace file the app imported: the workspace added, shown, and the tools
     /// it left out named by the warning button.
-    fn imported(&mut self, op: &Op, left_out: Vec<String>) {
-        self.done(op);
+    fn imported(&mut self, ticket: Ticket, op: &Op, left_out: Vec<String>) {
+        self.done(ticket, op);
         let named = match op {
             Op::Add { layout, .. } => layout.name.clone(),
             Op::Rename { .. } | Op::Delete { .. } => None,
@@ -481,7 +488,9 @@ impl CustomiseWorkspace {
 
     /// Import Workspace…: the system's open dialog asked of the app.
     fn import(&mut self) {
-        self.asked.push(Output::ImportWorkspace);
+        let ticket = Ticket::next();
+        self.importing.push(ticket);
+        self.asked.push(Output::ImportWorkspace { ticket });
     }
 
     /// Export Workspace…: the workspace as it is arranged now, edits not yet done included,
@@ -547,9 +556,9 @@ impl Dialog for CustomiseWorkspace {
 
     fn hand(&mut self, handed: Handed) -> bool {
         match handed {
-            Handed::Workspace(op) => {
-                if self.asked_by_it(&op) {
-                    self.done(&op);
+            Handed::Workspace { ticket, op } => {
+                if self.asked_by_it(ticket, &op) {
+                    self.done(ticket, &op);
                     true
                 } else if matches!(op, Op::Rename { .. }) {
                     // Another window's rename still moves this draft with its workspace,
@@ -560,18 +569,24 @@ impl Dialog for CustomiseWorkspace {
                     false
                 }
             }
-            Handed::WorkspaceNotDone { op, why } => {
-                let took = self.asked_by_it(&op);
+            Handed::WorkspaceNotDone { ticket, op, why } => {
+                let took = self.asked_by_it(ticket, &op);
                 if took {
                     self.not_done(&op, why);
                 }
                 took
             }
-            Handed::WorkspaceImported { op, left_out } => {
-                if self.importing {
-                    self.imported(&op, left_out);
+            Handed::WorkspaceImported {
+                ticket,
+                op,
+                left_out,
+            } => {
+                let asked = self.importing.iter().position(|t| *t == ticket);
+                if let Some(at) = asked {
+                    self.importing.remove(at);
+                    self.imported(ticket, &op, left_out);
                 }
-                self.importing
+                asked.is_some()
             }
             Handed::Library(_)
             | Handed::Folder(_)

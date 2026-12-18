@@ -353,10 +353,12 @@ pub(crate) fn take_dialogs(
             } => renamed.push((from, file, to, copy)),
             dialog_host::Output::Task(task, asked) => tasks.push((task, asked)),
             dialog_host::Output::Workspace(written) => workspaces.push(written),
-            dialog_host::Output::WorkspaceOp(op) => made.push(op),
+            dialog_host::Output::WorkspaceOp { ticket, op } => made.push((ticket, op)),
             dialog_host::Output::DeleteWorkspace { id, name } => deleting.push((id, name)),
             // Asked of the app as Help is, its dialog opened at the frame's end.
-            dialog_host::Output::ImportWorkspace => shell.ask(Ask::ImportWorkspace),
+            dialog_host::Output::ImportWorkspace { ticket } => {
+                shell.ask(Ask::ImportWorkspace(ticket));
+            }
             dialog_host::Output::ExportWorkspace { file, text } => {
                 shell.ask(Ask::ExportWorkspace { file, text });
             }
@@ -410,7 +412,7 @@ pub(crate) struct Taken {
     pub(crate) workspaces: Vec<crate::customise_workspace::Written>,
     /// The workspaces Customise Workspace's ⋯ made, copied or renamed, in order, already
     /// shown in the window.
-    pub(crate) made: Vec<crate::workspaces::Op>,
+    pub(crate) made: Vec<(crate::workspaces::Ticket, crate::workspaces::Op)>,
     /// The workspaces its Delete… asked to delete, each with its name, in order.
     pub(crate) deleting: Vec<(String, String)>,
     /// The actions the app's keys asked for in a dialog's own window, in order.

@@ -73,7 +73,7 @@ mod own;
 pub mod share;
 
 pub use files::Files;
-pub use own::{Op, free_name};
+pub use own::{Op, Ticket, free_name};
 
 /// The file format's version: what this build reads, and the newest it reads.
 pub const VERSION: i64 = 1;

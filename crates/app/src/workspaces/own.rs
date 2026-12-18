@@ -29,6 +29,7 @@
 //!   holds the workspace as the window arranges it now, edits not yet done included.
 
 use std::cmp::Ordering;
+use std::sync::atomic::{self, AtomicU64};
 
 use super::{
     COMPLETE, Layout, Listed, Panels, TabEntry, Title, VERSION, Workspace, Workspaces, defaults_of,
@@ -61,6 +62,20 @@ pub enum Op {
     },
     /// The workspace `id` and its file gone.
     Delete { id: String },
+}
+
+/// Names one request to the workspaces' files, made by whoever asks, which the writer echoes
+/// back with its answer ([`Files::operated`](super::Files::operated)): an answer goes only to
+/// the window and request that asked, even where two requests are equal as [`Op`]s.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Ticket(u64);
+
+impl Ticket {
+    /// A ticket no other is equal to.
+    pub fn next() -> Ticket {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        Ticket(NEXT.fetch_add(1, atomic::Ordering::Relaxed))
+    }
 }
 
 /// `base`, or where `taken` has it, `base 2`, `base 3` and on, the first not taken.

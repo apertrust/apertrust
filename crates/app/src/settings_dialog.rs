@@ -394,7 +394,7 @@ impl Dialog for Settings {
             | Handed::Library(_)
             | Handed::Folder(_)
             | Handed::PresetNotSaved(_)
-            | Handed::Workspace(_)
+            | Handed::Workspace { .. }
             | Handed::WorkspaceNotDone { .. }
             | Handed::WorkspaceImported { .. } => false,
         }

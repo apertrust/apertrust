@@ -2662,9 +2662,10 @@ mod main_controls;
 mod own;
 mod share;
 
-/// What the writer says of each operation asked comes back in the order asked: done where
-/// the file was made, with the reason where it could not be, the file as it was; with
-/// nowhere to keep files, done at once.
+/// What the writer says of each operation asked comes back in the order asked, with the
+/// ticket it was asked with, even where two operations are equal: done where the file was
+/// made, with the reason where it could not be, the file as it was; with nowhere to keep
+/// files, done at once.
 #[test]
 fn the_writer_says_how_each_operation_went() {
     let folder = Folder::new("workspace-operated");
@@ -2674,13 +2675,14 @@ fn the_writer_says_how_each_operation_went() {
         id: "street".to_owned(),
         layout,
     };
-    files.operate(&add);
-    files.operate(&add);
+    let (ticket_a, ticket_b) = (Ticket::next(), Ticket::next());
+    files.operate(ticket_a, &add);
+    files.operate(ticket_b, &add);
     files.wait();
-    let [(first, made), (second, again)] = &files.operated()[..] else {
+    let [(first, op, made), (second, _, again)] = &files.operated()[..] else {
         panic!("two answers");
     };
-    assert_eq!((first, second), (&add, &add));
+    assert_eq!((first, second, op), (&ticket_a, &ticket_b, &add));
     assert_eq!(made, &Ok(()));
     assert!(again.is_err(), "{again:?}");
     assert!(files.operated().is_empty());
@@ -2691,18 +2693,19 @@ fn the_writer_says_how_each_operation_went() {
         id: "street".to_owned(),
     };
     files::fail_next_write(&file);
-    files.operate(&delete);
+    files.operate(Ticket::next(), &delete);
     files.wait();
-    let [(_, removed)] = &files.operated()[..] else {
+    let [(_, _, removed)] = &files.operated()[..] else {
         panic!("one answer");
     };
     assert!(removed.is_err(), "{removed:?}");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
-    files.operate(&delete);
+    let ticket = Ticket::next();
+    files.operate(ticket, &delete);
     files.wait();
-    assert_eq!(files.operated(), [(delete.clone(), Ok(()))]);
+    assert_eq!(files.operated(), [(ticket, delete.clone(), Ok(()))]);
     assert!(!file.exists());
     let mut nowhere = Files::nowhere();
-    nowhere.operate(&delete);
-    assert_eq!(nowhere.operated(), [(delete, Ok(()))]);
+    nowhere.operate(ticket, &delete);
+    assert_eq!(nowhere.operated(), [(ticket, delete, Ok(()))]);
 }

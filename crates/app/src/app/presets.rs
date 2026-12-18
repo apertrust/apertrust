@@ -238,7 +238,8 @@ impl App {
     pub(crate) fn workspace_confirmed(&mut self, ctx: &egui::Context) {
         if let Some(presets::Confirming::Workspace { id }) = self.preset_asked.take() {
             let op = crate::workspaces::Op::Delete { id };
-            self.shell.workspace_operated(op, ctx);
+            self.shell
+                .workspace_operated(crate::workspaces::Ticket::next(), op, ctx);
         }
     }
 }

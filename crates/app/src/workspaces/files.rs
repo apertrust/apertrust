@@ -36,8 +36,8 @@
 //!   goes through the writer too, after the moves waiting: its file made whole, never over
 //!   one that is there; moved to its new id with the new name written first, so a crash
 //!   leaves the one file; removed. A newer build's is never moved or removed. The writer
-//!   tells how each went ([`Operated`], [`Files::operated`]) and the app changes only after
-//!   the file did.
+//!   tells how each went ([`Operated`], [`Files::operated`]), echoing the [`Ticket`] the
+//!   operation was asked with, and the app changes only after the file did.
 //! - **A built-in workspace** has no file until a person first changes it: its first write
 //!   starts from its bundled file, and so does one whose file was deleted by hand while
 //!   the app runs, the moves not yet written applied to it; its tabs' `icon` is left out
@@ -67,12 +67,13 @@ use std::time::{Duration, Instant};
 use toml::Table;
 
 use super::{
-    BUILT_IN, COMPLETE, Layout, Move, Op, VERSION, Workspace, aside, known, known_tabs, table_of,
+    BUILT_IN, COMPLETE, Layout, Move, Op, Ticket, VERSION, Workspace, aside, known, known_tabs,
+    table_of,
 };
 
-/// How a person's own workspace's file operation went: the operation, and, where it
-/// failed, why, in the file system's words ([`Files::operated`]).
-pub type Operated = (Op, Result<(), String>);
+/// How a person's own workspace's file operation went: the ticket it was asked with, the
+/// operation, and, where it failed, why, in the file system's words ([`Files::operated`]).
+pub type Operated = (Ticket, Op, Result<(), String>);
 
 /// How long the layout stands still before its moves are written.
 pub const DELAY: Duration = Duration::from_secs(1);
@@ -100,6 +101,10 @@ pub struct Files {
     /// Whether a test holds the answers back, as a slow disk would ([`Files::operated`]).
     #[cfg(test)]
     pub holding: bool,
+    /// Whether a test takes the answers one a frame, as a slow disk gives them
+    /// ([`Files::operated`]).
+    #[cfg(test)]
+    pub one_at_a_time: bool,
 }
 
 impl Files {
@@ -116,6 +121,8 @@ impl Files {
             done,
             #[cfg(test)]
             holding: false,
+            #[cfg(test)]
+            one_at_a_time: false,
         }
     }
 
@@ -157,6 +164,10 @@ impl Files {
         #[cfg(test)]
         if self.holding {
             return Vec::new();
+        }
+        #[cfg(test)]
+        if self.one_at_a_time {
+            return self.operated.try_iter().take(1).collect();
         }
         self.operated.try_iter().collect()
     }
@@ -241,24 +252,24 @@ impl Files {
         }
     }
 
-    /// Makes, renames or deletes a person's own workspace's file, `op`, after every move
-    /// made until now has been handed to the writer, which does it in turn: at once, not
-    /// once the layout has stood still. A file that cannot be made, moved or removed is
+    /// Makes, renames or deletes a person's own workspace's file, `op`, asked with `ticket`,
+    /// which the answer carries back, after every move made until now has been handed to
+    /// the writer, which does it in turn: at once, not once the layout has stood still. A file that cannot be made, moved or removed is
     /// left as it is, with a warning. How it went comes back through
     /// [`Files::operated`]; with nowhere to keep files it went well, nothing being kept,
     /// and with a writer that cannot be reached it failed.
-    pub fn operate(&mut self, op: &Op) {
+    pub fn operate(&mut self, ticket: Ticket, op: &Op) {
         self.write_now();
         let asked = self
             .writer
             .as_ref()
-            .is_some_and(|w| w.send(Ask::Own(op.clone())));
+            .is_some_and(|w| w.send(Ask::Own(ticket, op.clone())));
         if !asked {
             let result = match self.folder {
                 Some(_) => Err("the workspaces’ files are not being written".to_owned()),
                 None => Ok(()),
             };
-            let _ = self.done.send((op.clone(), result));
+            let _ = self.done.send((ticket, op.clone(), result));
         }
     }
 
@@ -279,8 +290,9 @@ enum Ask {
         builtin: bool,
         moves: Vec<Move>,
     },
-    /// Makes, renames or deletes a person's own workspace's file.
-    Own(Op),
+    /// Makes, renames or deletes a person's own workspace's file, the answer carrying the
+    /// ticket.
+    Own(Ticket, Op),
     /// Tries again what a write could not write.
     Retry,
     /// Answers once everything asked before has been written, or tried.
@@ -357,7 +369,7 @@ impl Writer {
                             entry.2.extend(moves);
                             write_all(&mut unwritten);
                         }
-                        Ask::Own(op) => {
+                        Ask::Own(ticket, op) => {
                             // Moves a write could not write, for a file taken away or
                             // moved, are no more to write; a rename that keeps the id
                             // moves no file.
@@ -372,7 +384,10 @@ impl Writer {
                             if let Err(e) = &result {
                                 tracing::warn!(target: "settings", "{}: {op:?} not done: {e}", at.display());
                             }
-                            if done.send((op, result.map_err(|e| e.to_string()))).is_ok() {
+                            if done
+                                .send((ticket, op, result.map_err(|e| e.to_string())))
+                                .is_ok()
+                            {
                                 wake();
                             }
                         }

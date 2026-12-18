@@ -178,7 +178,7 @@ fn files_are_made_renamed_and_deleted_at_once() {
     let folder = Folder::new("workspace-files");
     let (_, add) = added(&folder, "Culling");
     let mut files = Files::new(folder.0.clone());
-    files.operate(&add);
+    files.operate(Ticket::next(), &add);
     files.wait();
     let file = folder.0.join("culling.toml");
     assert!(file.exists());
@@ -196,7 +196,7 @@ fn files_are_made_renamed_and_deleted_at_once() {
         to: "selects".into(),
         name: "Selects".into(),
     };
-    files.operate(&rename);
+    files.operate(Ticket::next(), &rename);
     files.wait();
     assert!(!file.exists());
     assert_eq!(folder.files(), ["selects.toml"]);
@@ -206,9 +206,12 @@ fn files_are_made_renamed_and_deleted_at_once() {
         listed.expect("listed").layout.name.as_deref(),
         Some("Selects")
     );
-    files.operate(&Op::Delete {
-        id: "selects".into(),
-    });
+    files.operate(
+        Ticket::next(),
+        &Op::Delete {
+            id: "selects".into(),
+        },
+    );
     files.wait();
     assert_eq!(folder.files(), Vec::<String>::new());
 }
@@ -218,14 +221,17 @@ fn a_rename_that_keeps_the_id_writes_the_name_in_the_same_file() {
     let folder = Folder::new("workspace-rename-same-id");
     let (workspaces, add) = added(&folder, "Street");
     let mut files = Files::new(folder.0.clone());
-    files.operate(&add);
+    files.operate(Ticket::next(), &add);
     let (mut workspace, _) = workspaces.open("street");
     for name in ["STREET", "Street!"] {
-        files.operate(&Op::Rename {
-            from: "street".into(),
-            to: "street".into(),
-            name: name.into(),
-        });
+        files.operate(
+            Ticket::next(),
+            &Op::Rename {
+                from: "street".into(),
+                to: "street".into(),
+                name: name.into(),
+            },
+        );
         files.wait();
         assert_eq!(folder.files(), ["street.toml"]);
         assert_eq!(written(&folder, "street").name.as_deref(), Some(name));
@@ -253,7 +259,7 @@ fn moves_waiting_are_written_before_a_rename_moves_the_file() {
     let folder = Folder::new("workspace-rename-moves");
     let (workspaces, add) = added(&folder, "Culling");
     let mut files = Files::new(folder.0.clone());
-    files.operate(&add);
+    files.operate(Ticket::next(), &add);
     let (mut workspace, _) = workspaces.open("culling");
     let now = Instant::now();
     let add = Move::Add {
@@ -266,11 +272,14 @@ fn moves_waiting_are_written_before_a_rename_moves_the_file() {
         tab: "photos".to_owned(),
     };
     move_in(&mut files, &mut workspace, pin, now);
-    files.operate(&Op::Rename {
-        from: "culling".into(),
-        to: "selects".into(),
-        name: "Selects".into(),
-    });
+    files.operate(
+        Ticket::next(),
+        &Op::Rename {
+            from: "culling".into(),
+            to: "selects".into(),
+            name: "Selects".into(),
+        },
+    );
     files.wait();
     let layout = written(&folder, "selects");
     assert_eq!(layout.name.as_deref(), Some("Selects"));
@@ -285,19 +294,22 @@ fn an_operation_never_overwrites_a_file_or_touches_a_newer_one() {
     let (_, add) = added(&folder, "Culling");
     // A file there already, whatever it holds, stays as it is.
     std::fs::write(folder.0.join("culling.toml"), "mine = 1\n").expect("a file");
-    files.operate(&add);
+    files.operate(Ticket::next(), &add);
     files.wait();
     let held = std::fs::read_to_string(folder.0.join("culling.toml")).expect("read");
     assert_eq!(held, "mine = 1\n");
     // A newer build's is neither renamed nor deleted.
     let newer = "version = 99\nname = \"Later\"\n[[tabs]]\nid = \"adjust\"\n";
     std::fs::write(folder.0.join("later.toml"), newer).expect("a file");
-    files.operate(&Op::Rename {
-        from: "later".into(),
-        to: "earlier".into(),
-        name: "Earlier".into(),
-    });
-    files.operate(&Op::Delete { id: "later".into() });
+    files.operate(
+        Ticket::next(),
+        &Op::Rename {
+            from: "later".into(),
+            to: "earlier".into(),
+            name: "Earlier".into(),
+        },
+    );
+    files.operate(Ticket::next(), &Op::Delete { id: "later".into() });
     files.wait();
     assert_eq!(
         std::fs::read_to_string(folder.0.join("later.toml")).expect("read"),
