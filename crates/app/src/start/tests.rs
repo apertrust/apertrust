@@ -107,7 +107,7 @@ fn localised(
                     version: VERSION,
                     files: shown.files,
                 };
-                let asked = show(ui, &recents, &mut shown.list, window);
+                let asked = show(ui, &recents, &mut shown.list, window, None);
                 shown.asked.extend(asked);
             },
             Shown {

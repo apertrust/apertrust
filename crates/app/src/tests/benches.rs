@@ -1255,6 +1255,33 @@ pub(super) fn bench_started_in(
     harness
 }
 
+/// The bench on Linux started as `launch` starts the app on the user data folder `folder`
+/// with nothing to open, so the start window shows: `settings.toml` and `state.toml` read
+/// as they are, Welcome decided from them (decision 155), no photo open.
+pub(super) fn bench_welcoming(
+    folder: &crate::testing::settings::Folder,
+) -> Harness<'static, Bench> {
+    let os = OperatingSystem::Nix;
+    let given = Overrides::default();
+    let found = folder.settings().exists();
+    let (keeper, settings) = Keeper::open_with(folder.storage(), &given);
+    let (mut recents, _) = Recents::open(folder.0.join("state.toml"), Vec::new);
+    recents.decide_welcome(found, false, crate::welcome::Page::FIRST.id());
+    let mut harness = harness()
+        .with_size(egui::vec2(820.0, 520.0))
+        .with_os(os)
+        .with_context_setup(move |ctx| ctx.set_os(os))
+        .build_eframe(move |cc| {
+            let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
+            let mut bench = made(cc, (&settings, &given), recents, FakeHost::on(os), restart);
+            bench.keeper = keeper;
+            bench.shell.caption_buttons = false;
+            bench
+        });
+    harness.run();
+    harness
+}
+
 /// [`bench_on`], built from `builder`, with `settings`, `--conf`'s settings for the run
 /// over them, and `state.toml`'s `recents`.
 fn bench_from(

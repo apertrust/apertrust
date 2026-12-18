@@ -132,6 +132,7 @@ mod tree_row;
 mod view_sync;
 mod viewer;
 mod viewport;
+mod welcome;
 mod window;
 mod workspaces;
 mod zoom;
@@ -447,6 +448,9 @@ struct App {
     /// The main window as the start window, with nothing open (`docs/gui.md`, The start
     /// window).
     start: start::Window,
+    /// The Welcome assistant (decision 155), on the page `state.toml` names, drawn in the
+    /// start window while its record is not done.
+    welcome: welcome::Assistant,
     /// The main window's least size as last set, and whether its width is still to be
     /// checked against it; unset until set, and again once the start window has set its own.
     window_min: WindowMin,
@@ -1139,6 +1143,7 @@ impl App {
         // Collections comes into sight.
         let mut recents = recents;
         recents.check();
+        let welcome_step = recents.welcome().step.clone();
         let base = Shell::listing(&settings, system, ctx.os(), workspaces);
         let mut shell = Shell {
             workspace: shell::WorkspaceView {
@@ -1315,6 +1320,7 @@ impl App {
             remembered: Remembered::default(),
             opening_first: None,
             start: start::Window::new(false, settings.scale),
+            welcome: welcome::Assistant::resuming(welcome_step.as_deref()),
             window_min: WindowMin::default(),
             extent_before: None,
         };
@@ -1587,7 +1593,10 @@ impl App {
             version: apertrust_base::program!().version,
             files: actions::files(),
         };
-        let asked = start::show(ui, &recents, &mut self.start.list, shown);
+        // On a first start the assistant takes the recents' place (decision 155).
+        let pictures = self.pictures.as_deref();
+        let assistant = app::welcome::assistant(&mut self.welcome, &self.shell, pictures, &ctx);
+        let asked = start::show(ui, &recents, &mut self.start.list, shown, assistant);
         // A picker turning off as the photo closes, said here too (decision 104).
         cursors::turned_region(
             ui,
@@ -1598,6 +1607,7 @@ impl App {
         let mut library = Vec::new();
         for asked in asked {
             match asked {
+                start::Asked::Welcome(asked) => self.welcome_asked(vec![asked], &ctx),
                 // Asked only on Android, where the files may not be read (decision 122).
                 start::Asked::AllowFiles => actions::ask_files(),
                 start::Asked::Close => {
@@ -1724,6 +1734,10 @@ impl App {
         let chosen = chosen.and_then(|chosen| match chosen.pick {
             dialogs::Pick::ImportFolder => {
                 let folder = chosen.paths.first();
+                // The Welcome assistant's, which writes the setting itself.
+                if self.welcome_folder(folder, ctx) {
+                    return None;
+                }
                 // To the task that asked, if it is still open.
                 if let Some(folder) =
                     folder.filter(|_| asker_open(self.shell.import.asker.as_ref()))

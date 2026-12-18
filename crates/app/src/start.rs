@@ -34,6 +34,9 @@
 //!   the List. To screen readers a list box of options, each named by its name and
 //!   described by its kind, its path and why it cannot be opened, where it cannot. Under
 //!   them at the end Open, the accent button, level with the last of the ways in.
+//! - **On a first start** the Welcome assistant takes the place of the ways in and of the
+//!   recents with Open ([`crate::welcome`], decision 155); the first column's logo, version
+//!   and tagline stay, and the strip, its close button and Close Window are as they are.
 //! - The keys: ↑, ↓, Home and End choose in the list and Enter opens the recent chosen
 //!   while the list has the focus, as its chosen row does; Escape closes the window, as its
 //!   close button does. Tab follows the reading order, the first column then the second:
@@ -54,6 +57,7 @@ use eframe::egui::{
 
 use crate::collections::{self, Missing, Recent};
 use crate::format::{home_relative, last_part};
+use crate::welcome::{self, Assistant, Columns, Current};
 
 /// The start window's size, in points: the wireframe's.
 pub const SIZE: egui::Vec2 = vec2(820.0, 520.0);
@@ -84,6 +88,8 @@ pub enum Asked {
     AllowFiles,
     /// The window closed: its close button or Escape.
     Close,
+    /// What the Welcome assistant asked.
+    Welcome(crate::welcome::Asked),
     /// A drag on the strip, which moves the window.
     Move,
     /// A right-click on the strip, which opens the window's menu.
@@ -118,7 +124,9 @@ impl Asked {
             Asked::OpenFolder => Some(collections::Asked::OpenFolder),
             Asked::Locate(path) => Some(collections::Asked::Locate(path.clone())),
             Asked::Remove(path) => Some(collections::Asked::Remove(path.clone())),
-            Asked::AllowFiles | Asked::Close | Asked::Move | Asked::Menu => None,
+            Asked::AllowFiles | Asked::Close | Asked::Welcome(_) | Asked::Move | Asked::Menu => {
+                None
+            }
         }
     }
 }
@@ -216,7 +224,8 @@ fn short_version(version: &str) -> &str {
 }
 
 /// Draws the start window over the whole of `ui`'s window: `recents`, newest first, `list`
-/// the one chosen, as `shown` says. Returns what the person asked for, in order.
+/// the one chosen, as `shown` says, or the Welcome `assistant` with what the settings hold
+/// in their place. Returns what the person asked for, in order.
 #[expect(
     clippy::too_many_lines,
     reason = "the start window's drawing and its input, in the order egui needs them"
@@ -226,6 +235,7 @@ pub fn show(
     recents: &[Recent<'_>],
     list: &mut List,
     shown: Shown<'_>,
+    assistant: Option<(&mut Assistant, Current<'_>)>,
 ) -> Vec<Asked> {
     let Shown {
         home,
@@ -236,7 +246,7 @@ pub fn show(
     } = shown;
     let ctx = ui.ctx().clone();
     let t = theme(&ctx);
-    let mut asked = if own_keys {
+    let mut asked = if own_keys && assistant.is_none() {
         keys(&ctx, recents, list)
     } else {
         Vec::new()
@@ -317,6 +327,22 @@ pub fn show(
         {
             asked.push(Asked::AllowFiles);
         }
+    }
+
+    // On a first start the assistant takes the place of the ways in and the recents.
+    if let Some((assistant, current)) = assistant {
+        let columns = Columns {
+            whole,
+            first,
+            second,
+            foot,
+            top: strip.bottom(),
+            inset,
+        };
+        let welcome = welcome::show(ui, assistant, &current, columns, own_keys);
+        asked.extend(welcome.into_iter().map(Asked::Welcome));
+        end_strip(ui, strip, close, &mut asked);
+        return asked;
     }
 
     // The ways in, at the first column's foot, the last ending level with Open, their icons
@@ -414,37 +440,45 @@ pub fn show(
         asked.retain(|asked| !matches!(asked, Asked::Open(_)));
     }
 
-    // Last in the focus order, as the dialogs' close is.
-    if close {
-        let mut end = ui.new_child(
-            UiBuilder::new()
-                .max_rect(strip)
-                .layout(Layout::right_to_left(Align::Center)),
-        );
-        end.add_space(crate::window::CAPTION_STYLE.end_margin());
-        let name = tr(&ctx, "window-close");
-        let button = caption_button(
-            &mut end,
-            Icon::Close,
-            &name,
-            true,
-            crate::window::CAPTION_STYLE,
-            &t,
-        );
-        if button.clicked() {
-            asked.push(Asked::Close);
-        }
-        // The strip is the title bar, the close button with egui's margin round it apart,
-        // for Windows' hit testing; no maximise button.
-        let margin = ui.style().interaction.interact_radius;
-        HitAreas {
-            bar: strip,
-            controls: vec![button.rect.expand(margin)],
-            maximise: None,
-        }
-        .keep(&ctx);
-    }
+    end_strip(ui, strip, close, &mut asked);
     asked
+}
+
+/// The strip's end, last in the focus order, as the dialogs' close is: the close button
+/// where the app draws the window's frame, and the strip's hit areas for Windows.
+fn end_strip(ui: &mut egui::Ui, strip: Rect, close: bool, asked: &mut Vec<Asked>) {
+    if !close {
+        return;
+    }
+    let ctx = ui.ctx().clone();
+    let t = theme(&ctx);
+    let mut end = ui.new_child(
+        UiBuilder::new()
+            .max_rect(strip)
+            .layout(Layout::right_to_left(Align::Center)),
+    );
+    end.add_space(crate::window::CAPTION_STYLE.end_margin());
+    let name = tr(&ctx, "window-close");
+    let button = caption_button(
+        &mut end,
+        Icon::Close,
+        &name,
+        true,
+        crate::window::CAPTION_STYLE,
+        &t,
+    );
+    if button.clicked() {
+        asked.push(Asked::Close);
+    }
+    // The strip is the title bar, the close button with egui's margin round it apart,
+    // for Windows' hit testing; no maximise button.
+    let margin = ui.style().interaction.interact_radius;
+    HitAreas {
+        bar: strip,
+        controls: vec![button.rect.expand(margin)],
+        maximise: None,
+    }
+    .keep(&ctx);
 }
 
 /// One of the ways in, as wide as `ui`: its icon and its `words`, with no plate, on

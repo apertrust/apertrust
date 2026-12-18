@@ -1291,6 +1291,67 @@ start-failed-close = Close
 # which then can't change. $flag is the flag, --conf, never translated.
 start-failed-overridden = { $flag } sets the graphics card or API for this run, so nothing was kept. Start { app-name } without it to keep this.
 
+## The Welcome assistant, which the start window shows on a first start (decision 155)
+
+# What screen readers call it, and its list of steps; each step's word, which screen
+# readers hear marked done where it is.
+welcome-name = Welcome to { app-name }
+welcome-steps = Setup steps
+welcome-step-language = Language
+welcome-step-editing = Editing
+welcome-step-look = Look
+welcome-step-import = Import
+welcome-step-photos = Photos
+welcome-step-done = Done
+# The foot's buttons.
+welcome-skip = Skip
+welcome-back = Back
+welcome-next = Next
+# Language.
+welcome-language-title = Welcome
+welcome-language-intro = Choose your language. Everything here can be changed later in Settings.
+# Editing: each row's name, what it says of the tools, and at its end the workspace it opens.
+welcome-editing-title = How do you edit now?
+welcome-editing-intro = { app-name } sets up its tools to match.
+welcome-editor-darktable = darktable
+welcome-editor-darktable-detail = Every control
+welcome-editor-another = Another raw editor
+welcome-editor-another-detail = Main controls first
+welcome-editor-new = New to raw editing
+welcome-editor-new-detail = Main controls first, with Learn
+# Look: the interface's sizes, its segments.
+welcome-look-title = Theme
+welcome-look-intro = How { app-name } looks around your photos.
+welcome-size-smaller = Smaller
+welcome-size-normal = Normal
+welcome-size-larger = Larger
+# Import: its folder's field, the button that chooses it, and the subfolders with an
+# example of each at its end.
+welcome-import-title = Import
+welcome-import-intro = Where photos from a card go. Photos you already have stay where they are.
+welcome-import-folder = Folder
+welcome-import-choose = Choose…
+welcome-import-subfolder = Subfolder
+welcome-subfolder-none = None
+welcome-subfolder-none-example = Straight into the folder
+welcome-subfolder-day = By day
+welcome-subfolder-day-example = 2026-12-18
+welcome-subfolder-year-day = By year and day
+welcome-subfolder-year-day-example = 2026/2026-12-18
+welcome-subfolder-year-month = By year and month
+welcome-subfolder-year-month-example = 2026/2026-12
+welcome-subfolder-year-name = By year and import name
+welcome-subfolder-year-name-example = 2026/Photowalk
+# Your photos: the sample photos, and a folder of the person's own.
+welcome-photos-title = Your photos
+welcome-photos-intro = Open some photos to start with. You can open others at any time.
+welcome-photos-samples = Sample photos
+welcome-photos-samples-detail = A few raw photos to try { app-name } on
+welcome-photos-samples-button = Download and Open
+welcome-photos-own = A folder of my own
+welcome-photos-own-detail = Photos already on this computer
+welcome-photos-own-button = Choose Folder…
+
 ## Settings
 
 settings-close = Close
