@@ -1012,7 +1012,6 @@ start-recent-failed = Не вдалося відкрити
 start-recent-about = { $kind }, { $path }
 start-recent-about-missing = { $kind }, { $path }. { $why }
 start-open = Відкрити
-start-copyright = © 2026
 start-tagline =
     Вільний, недеструктивний
     редактор raw-знімків

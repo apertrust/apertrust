@@ -1016,7 +1016,6 @@ start-recent-failed = Nie udało się otworzyć
 start-recent-about = { $kind }, { $path }
 start-recent-about-missing = { $kind }, { $path }. { $why }
 start-open = Otwórz
-start-copyright = © 2026
 start-tagline =
     Wolny, nieniszczący
     edytor zdjęć raw

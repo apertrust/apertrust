@@ -23,8 +23,8 @@
 //!   close button the app draws; a drag on it moves the window, and where the app draws
 //!   the frame it keeps its areas for Windows' hit testing ([`HitAreas`]).
 //! - Two columns. The first third, on `sunken`, a `divider` rule at its end, holds
-//!   what a splash screen would: the full logo, the version cut at its `~`, the copyright
-//!   and what the app is; then room for a start-up status, which on Android without All
+//!   what a splash screen would: the full logo, the version cut at its `~` and what the
+//!   app is; then room for a start-up status, which on Android without All
 //!   files access explains it, with a button asking for it (decision 122); and at its foot
 //!   the ways in, New Library… and Open Folder…, a quiet list of icon and words, New
 //!   Library… disabled until Phase 5.
@@ -277,8 +277,8 @@ pub fn show(
         asked.push(Asked::Menu);
     }
 
-    // The first column's top, what a splash screen would show: the logo, the version, the
-    // copyright and what the app is. The room under them is a start-up status's, to come.
+    // The first column's top, what a splash screen would show: the logo, the version and
+    // what the app is. The room under them is a start-up status's, to come.
     let words = translator(&ctx);
     let mut splash = ui.new_child(
         UiBuilder::new()
@@ -303,8 +303,6 @@ pub fn show(
     use egui::TextWrapMode::{Extend, Wrap};
     splash.add_space(t.spacing.m);
     splash.add(quiet(short_version(version), t.text.section_title, Extend));
-    splash.add_space(t.spacing.xxs);
-    splash.add(quiet(&words.text("start-copyright"), t.text.small, Wrap));
     splash.add_space(t.spacing.xl);
     splash.add(quiet(&words.text("start-tagline"), t.text.heading, Wrap));
     // The start-up status: without the person's files, why, and the way to allow them.

@@ -1264,9 +1264,7 @@ start-recent-about = { $kind }, { $path }
 start-recent-about-missing = { $kind }, { $path }. { $why }
 # The accent button, which opens the recent chosen.
 start-open = Open
-# The column at its start: the copyright under the version, and what the app is, on
-# two lines.
-start-copyright = © 2026
+# The column at its start: what the app is, under the version, on two lines.
 start-tagline =
     A free, non-destructive
     raw photo editor

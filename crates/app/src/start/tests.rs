@@ -246,14 +246,14 @@ fn the_ways_in_are_in_the_first_column_ending_level_with_open() {
     }
 }
 
-/// The first column shows the version cut at its `~`, the copyright and what the app is,
-/// on two lines.
+/// The first column shows the version cut at its `~` and what the app is, on two lines,
+/// with no copyright.
 #[test]
 fn the_version_is_cut_at_its_tilde() {
     let harness = window(sample());
     harness.get_by_label("0.1.0+197");
     assert!(harness.query_by_label_contains("g9201df0").is_none());
-    harness.get_by_label("© 2026");
+    assert!(harness.query_by_label_contains("©").is_none());
     harness.get_by_label("A free, non-destructive\nraw photo editor");
     assert_eq!(short_version("0.1.0"), "0.1.0");
     assert_eq!(short_version("0.0.0+12~gabc1234-dirty"), "0.0.0+12");
