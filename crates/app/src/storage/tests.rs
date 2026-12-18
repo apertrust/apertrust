@@ -99,7 +99,8 @@ fn the_page_shows_the_folders_and_the_sizes_and_asks_for_them() {
         "1 library, 5.0 kB",
         "120 kB of 4.0 GB",
     ] {
-        harness.get_by_label(text);
+        // Photos' own Thumbnails title is in the one list too.
+        assert!(harness.query_all_by_label(text).count() >= 1, "{text}");
     }
     assert!(enabled(&harness, "Clear the thumbnails"));
     assert!(enabled(&harness, "Clear the pipelines"));
@@ -196,6 +197,24 @@ fn clear_asks_and_its_button_waits_for_its_job_to_end() {
     assert_eq!(other.view(&folders()).refused, None);
 }
 
+/// Find a setting leaves the cache's lines alone on the page while another page is the one
+/// chosen: its sizes are asked for then too, or they read 0 until the filter is cleared.
+#[test]
+fn finding_the_cache_asks_for_the_sizes_though_another_page_is_chosen() {
+    let mut harness = page(sample());
+    harness.get_by_role_and_label(Role::Tab, "General").click();
+    harness.run();
+    harness.state_mut().asked.clear();
+    let find = harness.get_by_role_and_label(Role::TextInput, "Find a setting");
+    find.focus();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::TextInput, "Find a setting")
+        .type_text("cache");
+    harness.run_steps(3);
+    assert_eq!(harness.state().asked, [Asked::Sizes]);
+}
+
 /// The page asks for the sizes each time it is shown: as it opens, and after another
 /// page.
 #[test]
@@ -204,9 +223,9 @@ fn the_page_asks_for_the_sizes_each_time_it_is_shown() {
     assert_eq!(harness.state().asked, [Asked::Sizes]);
     harness.run_steps(5);
     assert_eq!(harness.state().asked, [Asked::Sizes], "once while shown");
-    harness.get_by_label("General").click();
+    harness.get_by_role_and_label(Role::Tab, "General").click();
     harness.run();
-    harness.get_by_label("Storage").click();
+    harness.get_by_role_and_label(Role::Tab, "Storage").click();
     harness.run();
     harness.run_steps(3);
     assert_eq!(harness.state().asked, [Asked::Sizes, Asked::Sizes]);
@@ -430,10 +449,10 @@ fn a_fast_second_press_asks_nothing_more() {
 #[test]
 fn a_change_and_an_ask_in_one_frame_both_arrive_in_order() {
     let mut harness = page(sample());
-    harness.get_by_label("General").click();
+    harness.get_by_role_and_label(Role::Tab, "General").click();
     harness.run();
     harness.state_mut().outputs.clear();
-    harness.get_by_label("Storage").click();
+    harness.get_by_role_and_label(Role::Tab, "Storage").click();
     harness.run();
     let outputs = &harness.state().outputs;
     assert!(

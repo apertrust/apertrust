@@ -209,7 +209,22 @@ impl Row {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub rows: Vec<Row>,
+    /// The page whose section is in view, the tab shown chosen; where a tab or the keys
+    /// choose one, the list scrolls to its section.
     pub page: Page,
+    /// The section the list is to scroll to, from a tab or the page last shown.
+    scroll_to: Option<Page>,
+    /// Where the list was scrolled to last frame, and how many frames it has been scrolling
+    /// to `scroll_to`, so the tab chosen is not taken from the sections it passes.
+    scrolled: f32,
+    settling: u8,
+    /// What Find a setting held last frame: the list goes back to the chosen page's section
+    /// as it changes, since the sections it holds change.
+    found: String,
+    /// The page the list was last arranged for: `page` set to another is scrolled to.
+    at: Page,
+    /// Whether Processing's section was in view, and whether its tab was chosen, last frame.
+    on_processing: (bool, bool),
     /// Whether it ends in a Close button: in the modal window of Windows and Linux, not in
     /// the Mac's window, which its own close button and Cmd+W close, as Apple's Settings
     /// windows have it.
@@ -412,6 +427,12 @@ impl Settings {
         let mut dialog = Settings {
             rows,
             page: Page::General,
+            scroll_to: None,
+            scrolled: 0.0,
+            settling: 0,
+            found: String::new(),
+            at: Page::General,
+            on_processing: (false, false),
             close_button,
             storage: storage::View::default(),
             pressed: Vec::new(),
@@ -558,7 +579,7 @@ impl Settings {
     fn hardware_frame(&mut self, ctx: &egui::Context) -> Option<hardware::Frame> {
         // Never listed on Android, whose one card and API have no rows, and where the helper
         // that lists them cannot run (decision 122).
-        if self.page != Page::Processing || ctx.os() == OperatingSystem::Android {
+        if !self.holds(Page::Processing, ctx.os()) || ctx.os() == OperatingSystem::Android {
             return None;
         }
         let (stored, backend) = (self.text(ENGINE_ADAPTER.id).to_owned(), self.backend());
@@ -576,11 +597,9 @@ impl Settings {
     /// Shows `page`, chosen in the list, keeping it in `changes`.
     fn show_page(&mut self, page: Page, changes: &mut Vec<Change>) {
         self.page = page;
+        self.scroll_to = Some(page);
         self.hardware.left();
-        changes.push(Change::Set(
-            settings::registry::SETTINGS_WINDOW_PAGE.id,
-            Value::String(page.id().to_owned()),
-        ));
+        changes.push(remember(page));
     }
 
     /// Draws the dialog in `ui`: the toolbar of pages, with Find a setting at its end where
@@ -625,10 +644,28 @@ impl Settings {
         // and the footer take, on every page, and scroll under the toolbar past it.
         let room = height(&ctx) - (ui.cursor().min.y - top) - self.bottom(&ctx, &t);
         let room = room.max(t.sizes.row);
-        apertrust_ui::components::quiet_scroll(
+        let os = ctx.os();
+        let filtering = self.filtering();
+        let words = translator(&ctx);
+        let pages: Vec<Page> = Page::ALL
+            .into_iter()
+            .filter(|page| self.holds(*page, os) && (!filtering || self.finds(*page, &words, os)))
+            .collect();
+        if self.found != self.query {
+            self.found.clone_from(&self.query);
+            self.scroll_to = Some(self.page);
+        }
+        if self.page != self.at {
+            self.scroll_to = Some(self.page);
+        }
+        let scroll_to = self.scroll_to;
+        let mut tops: Vec<(Page, f32)> = Vec::new();
+        let mut matching = 0;
+        let mut spans: Vec<(Page, std::ops::RangeInclusive<f32>)> = Vec::new();
+        let (in_view, offset, view) = apertrust_ui::components::quiet_scroll(
             ui,
             ScrollArea::vertical()
-                .id_salt(("settings page", self.page.id()))
+                .id_salt("settings list")
                 .min_scrolled_height(room)
                 .max_height(room)
                 .auto_shrink([false, false]),
@@ -639,16 +676,60 @@ impl Settings {
                         t.spacing.l as i8,
                     ))
                     .show(ui, |ui| {
-                        let shown = self.page_rows(ui, &t, gpu.as_ref());
-                        asked.restart = shown.restart;
-                        asked.changes.extend(shown.changes);
-                        if let Some(storage::Asked::Clear(kind)) = &shown.storage {
-                            self.pressed.push(*kind);
+                        let content = ui.available_width();
+                        for (n, page) in pages.iter().enumerate() {
+                            if n > 0 {
+                                page_break(ui, &t, content);
+                            }
+                            let top = ui.cursor().min;
+                            tops.push((*page, top.y));
+                            if scroll_to == Some(*page) {
+                                let at = Rect::from_min_size(top, vec2(1.0, 1.0));
+                                // A jump, not a glide: a tab goes where it says at once.
+                                let jump = egui::style::ScrollAnimation::none();
+                                ui.scroll_to_rect_animation(at, Some(egui::Align::TOP), jump);
+                            }
+                            let name = tr(&ctx, &format!("settings-page-{}", page.id()));
+                            page_title(ui, &t, &name, content);
+                            ui.add_space(t.spacing.m);
+                            let shown = self.page_rows(
+                                ui,
+                                &t,
+                                gpu.as_ref().filter(|_| *page == Page::Processing),
+                                *page,
+                            );
+                            spans.push((*page, top.y..=ui.cursor().min.y));
+                            matching += shown.matching;
+                            asked.restart |= shown.restart;
+                            asked.changes.extend(shown.changes);
+                            if let Some(storage::Asked::Clear(kind)) = &shown.storage {
+                                self.pressed.push(*kind);
+                            }
+                            asked.storage.extend(shown.storage);
                         }
-                        asked.storage.extend(shown.storage);
+                        if filtering {
+                            announce_matches(ui, &words, matching);
+                        }
                     });
+                // The section at the top of the view, or the last once the end is in view.
+                let (view, end) = (ui.clip_rect(), ui.min_rect().bottom());
+                let offset = view.top() - ui.min_rect().top();
+                let page = if end <= view.bottom() + 1.0 {
+                    tops.last().map(|(page, _)| *page)
+                } else {
+                    (tops.iter().rev())
+                        .find(|(_, top)| *top <= view.top() + 4.0)
+                        .map(|(page, _)| *page)
+                };
+                (page, offset, view.y_range())
             },
         );
+        self.follow(&ctx, scroll_to, offset, in_view, &mut asked.changes);
+        let visible = |page| {
+            (spans.iter())
+                .any(|(at, span)| *at == page && *span.start() < view.max && *span.end() > view.min)
+        };
+        self.arranged(visible(Page::Processing));
         if let Some(page) = after {
             self.show_page(page, &mut asked.changes);
             ctx.request_repaint();
@@ -680,18 +761,66 @@ impl Settings {
             self.take(&reset, &ctx);
             asked.changes.push(reset);
         }
-        // Storage asks for the sizes each time it is shown, and as its window comes back
-        // to the front.
+        asked
+            .storage
+            .extend(self.sizes_asked(&ctx, visible(Page::Storage)));
+        (asked.help, asked.close) = self.help_and_close(ui, &t);
+        asked
+    }
+
+    /// The tab chosen follows the section in view (`in_view`) as the list is scrolled to
+    /// `offset`, but not while it scrolls to one a tab chose (`scroll_to`), which stays
+    /// chosen where the list cannot reach it (a short last section, or none while Find a
+    /// setting holds something).
+    fn follow(
+        &mut self,
+        ctx: &egui::Context,
+        scroll_to: Option<Page>,
+        offset: f32,
+        in_view: Option<Page>,
+        changes: &mut Vec<Change>,
+    ) {
+        // A tenth of a point is a scroll: a slow drag or a coast's tail moves less than half
+        // a point a frame, and may stop just past a section's edge.
+        let moved = (offset - std::mem::replace(&mut self.scrolled, offset)).abs() > 0.1;
+        if let Some(target) = scroll_to {
+            self.settling = self.settling.saturating_add(1);
+            if !moved && self.settling >= 2 {
+                (self.scroll_to, self.settling, self.page) = (None, 0, target);
+            } else {
+                ctx.request_repaint();
+            }
+        } else if moved && let Some(page) = in_view.filter(|page| *page != self.page) {
+            // Kept as a tab's choice is, so that the window opens on it again.
+            self.page = page;
+            changes.push(remember(page));
+        }
+    }
+
+    /// The list is arranged for the page now chosen. What an API change said goes as the
+    /// list scrolls away from Processing (`shown`: its section in view), a search takes it
+    /// from the list, or another tab is chosen, however it was.
+    fn arranged(&mut self, shown: bool) {
+        let chosen = self.page == Page::Processing;
+        let (was_shown, was_chosen) = std::mem::replace(&mut self.on_processing, (shown, chosen));
+        if (was_shown && !shown) || (was_chosen && !chosen) {
+            self.hardware.left();
+        }
+        self.at = self.page;
+    }
+
+    /// Storage's ask for the sizes, while any of its section is in view (`shown`), as the
+    /// list scrolls to it or Find a setting leaves it alone on the page: each time it comes
+    /// into view, and as its window comes back to the front.
+    fn sizes_asked(&mut self, ctx: &egui::Context, shown: bool) -> Option<storage::Asked> {
         let focused = ctx.input(|i| i.focused);
         let was = std::mem::replace(&mut self.focused, focused);
         let back = focused && !was;
-        if self.page != Page::Storage {
+        if !shown {
             self.sizes_asked = false;
-        } else if !std::mem::replace(&mut self.sizes_asked, true) || back {
-            asked.storage.push(storage::Asked::Sizes);
+            return None;
         }
-        (asked.help, asked.close) = self.help_and_close(ui, &t);
-        asked
+        (!std::mem::replace(&mut self.sizes_asked, true) || back).then_some(storage::Asked::Sizes)
     }
 
     /// Makes `page` the page shown, or, while a field is typed in (`typing`), takes the
@@ -971,7 +1100,13 @@ impl Settings {
     /// user changed, every row's change in the rows' order, as a switch's click and a
     /// field's commit as it loses the focus can come in one frame; what Storage asked; and
     /// whether Restart now was pressed.
-    fn page_rows(&self, ui: &mut Ui, t: &Theme, gpu: Option<&hardware::Frame>) -> Shown {
+    fn page_rows(
+        &self,
+        ui: &mut Ui,
+        t: &Theme,
+        gpu: Option<&hardware::Frame>,
+        page: Page,
+    ) -> Shown {
         let ctx = ui.ctx().clone();
         // The page's rows drawn on this platform.
         let os = ctx.os();
@@ -980,7 +1115,7 @@ impl Settings {
         let rows = || {
             self.rows
                 .iter()
-                .filter(move |row| row.page == self.page && row.drawn_on(os))
+                .filter(move |row| row.page == page && row.drawn_on(os))
         };
         let has = |text: &str| self.has_query(text);
         let find = storage::Find::new(&has, filtering);
@@ -1013,7 +1148,7 @@ impl Settings {
             }
             group_title(ui, t, &group_name(&ctx, group), content);
         };
-        let storage = self.page == Page::Storage;
+        let storage = page == Page::Storage;
         let mut shown = Shown::default();
         let mut matching = 0;
         if storage {
@@ -1053,9 +1188,7 @@ impl Settings {
                 shown.storage = Some(asked);
             }
         }
-        if filtering {
-            announce_matches(ui, &words, matching + find.kept());
-        }
+        shown.matching = matching + find.kept();
         shown
     }
 }
@@ -1084,6 +1217,52 @@ struct Shown {
     changes: Vec<Change>,
     storage: Option<storage::Asked>,
     restart: bool,
+    /// How many rows and lines drawn match Find a setting, while it holds something.
+    matching: usize,
+}
+
+/// The room a page's section spans, edge to edge: the list's content and the margin each side.
+fn across(ui: &Ui, t: &Theme, content: f32) -> egui::Rangef {
+    let left = ui.cursor().min.x - t.spacing.xxl;
+    egui::Rangef::new(left, left + content + 2.0 * t.spacing.xxl)
+}
+
+/// The setting that keeps `page` as the one the window opens on.
+fn remember(page: Page) -> Change {
+    Change::Set(
+        settings::registry::SETTINGS_WINDOW_PAGE.id,
+        Value::String(page.id().to_owned()),
+    )
+}
+
+/// The border between regions, as the window's panels have it (`separator_width`, in
+/// `separator`'s colour), edge to edge, in a gap above: parts one page's section from the
+/// next, where a group's hairline only parts its own.
+fn page_break(ui: &mut Ui, t: &Theme, content: f32) {
+    ui.add_space(GROUP_GAP);
+    let x = across(ui, t, content);
+    let (line, _) = ui.allocate_exact_size(vec2(1.0, t.shape.separator_width), Sense::hover());
+    let band = Rect::from_x_y_ranges(x, line.y_range());
+    ui.painter().rect_filled(band, 0.0, t.colors.separator);
+}
+
+/// A page's title, `name`, in the heading size and the text colour, on the header's colour
+/// edge to edge, so it reads apart from the group titles under it, which are small capitals.
+fn page_title(ui: &mut Ui, t: &Theme, name: &str, content: f32) {
+    let high = t.sizes.row.max(t.sizes.panel_line);
+    let (line, response) = ui.allocate_exact_size(vec2(content, high), Sense::hover());
+    let band = Rect::from_x_y_ranges(across(ui, t, content), line.y_range());
+    ui.painter().rect_filled(band, 0.0, t.colors.dialog_header);
+    let font = egui::FontId::new(
+        t.text.heading,
+        egui::FontFamily::Name(apertrust_ui::fonts::MEDIUM.into()),
+    );
+    let galley = ui
+        .painter()
+        .layout_no_wrap(name.to_owned(), font, t.colors.text);
+    let at = pos2(line.left(), line.center().y - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, t.colors.text);
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
 }
 
 /// The hairline across `width`, `separator` coloured, which a footer starts
