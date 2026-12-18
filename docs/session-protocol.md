@@ -2,7 +2,7 @@
 
 Every client reaches the engine through one session protocol: the desktop app, the command line, and later the web client, MCP agents and scripts. A client sends commands and receives events; it never calls into the engine's state. This document describes the protocol: who speaks it, the commands as they are today, how they are numbered and batched, the transports, the commands planned, and what stays out on purpose. The events, their kinds, order and delivery, are in [events.md](events.md).
 
-**Status.** The in-process protocol is built, as `apertrust_engine::session`'s `Command` and `Event` (decisions 17 and 28, and the decisions that add commands). The library's first commands, a folder opened and closed, are built, and so is the selection of the folder's photos (decision 37). The library's other commands, remote transports and several photos in one session are planned (decisions 37, 54 and 59); so are agents through `apertrust-mcp`, the remote protocol's first client, in Phase 6, but for their two foundation pieces, built (decision 108; [Agents](#agents)). The session's behaviour behind each command is in [engine.md](engine.md#session-and-threads).
+**Status.** The in-process protocol is built, as `apertrust_engine::session`'s `Command` and `Event` (decisions 17 and 28, and the decisions that add commands). The library's first commands, a folder opened and closed, are built, and so is the selection of the folder's photos (decision 37). The library's other commands, remote transports and several photos in one session are planned (decisions 37, 54 and 59); so are agents through `apertrust-mcp`, the remote protocol's first client, in Phase 6, but for their two foundation pieces and `apertrust-mcp --headless`, a session of its own, built (decision 108; [Agents](#agents)). The session's behaviour behind each command is in [engine.md](engine.md#session-and-threads).
 
 ## Every client through the session
 
@@ -296,7 +296,7 @@ Planned (decision 59), with MCP, its first client (decision 108):
 
 ## Agents
 
-Planned for Phase 6 with MCP, but for 108.1 ([Tests](#tests)) and 108.2 ([Access](#access)), built (decision 108). An agent reaches the person's session through `apertrust-mcp`, so the person sees its edits live, in the same history, and can undo them.
+Planned for Phase 6 with MCP, but for 108.1 ([Tests](#tests)), 108.2 ([Access](#access)) and the headless slice ([The headless slice](#the-headless-slice)), built (decision 108). An agent reaches the person's session through `apertrust-mcp`, so the person sees its edits live, in the same history, and can undo them.
 
 ```mermaid
 sequenceDiagram
@@ -320,6 +320,14 @@ sequenceDiagram
 - **With no app running,** each MCP tool answers "Apertrust isn't running; open it to edit live". With the folder's lock held and no channel to join, the app running with assistants not allowed or a headless run on the folder: "Apertrust has this folder open with assistants not allowed (Settings › Assistants), or another assistant has it open headless". The adapter tells the two apart by trying the user data folder's `instance.lock`, letting it go at once where it takes it.
 - **`--headless`** starts a session of its own in the adapter's process, as `apertrust-cli export` does, never as a silent fallback. It holds `instance.lock` while it runs, so the app refuses to start on that folder meanwhile, with decision 89's refusal worded for an assistant, and it is refused itself on a folder the app holds. A run with its own `--user-data-dir` works beside the app.
 - **`--access LEVEL`** names the level of access it asks for and the MCP tools it lists, `view` by default ([Access](#access)).
+
+### The headless slice
+
+Built first, with no interface (decision 108; [crates.md](crates.md#apertrust-mcp)): `apertrust-mcp --headless`, a session of its own in its process holding the folder's `instance.lock`. The app started on that folder meanwhile is refused as decision 89 refuses a start whose holder does not answer the hand-off (on macOS, as a second start), not yet in words for an assistant. `--headless` is required until the live connection lands; without it the binary says that joining the running app is not built yet.
+
+- **Two levels,** `--access view` and `--access edit`, `View` and `EditOpenPhoto`; Photos, Export and Organise come with their MCP tools.
+- **Six MCP tools:** `list_tools`, `open_photo`, `get_state` and `render` at View; `edit` and `undo` at Edit the open photo. `list_tools` gives each processing tool's controls from its definition, each with a JSON Schema; `edit` is one `Step { source: Assistant, note }` with `seen`; `undo` takes back the run's own newest step alone.
+- **Its own session, its own view:** `open_photo` sends `Open` and `render` a `Resize` of the long edge asked, which need View here, the session being the adapter's alone, and `undo` sends `Undo`, Edit the open photo here, as it reaches no other photo's batch. The adapter checks every command an MCP tool sends against the level through `Command::access()` with that narrowing, and keeps `Stale` and the run's own steps itself, until the session holds them with the remote side.
 
 ### The local channel
 

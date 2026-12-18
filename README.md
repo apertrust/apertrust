@@ -113,6 +113,27 @@ To install a package yourself, the commands below assume the download is in `~/D
     update-mime-database ~/.local/share/mime
     ```
 
+## Agents
+
+An MCP client, such as an AI assistant on your computer, can edit a photo with Apertrust through `apertrust-mcp`, which every desktop package installs beside the app. The assistant reads the tools, opens a raw, renders it and, with `--access edit`, edits it through the same tools you use, each request one line in the photo's history, saved beside the raw.
+
+It runs a session of its own with `--headless`, holding its user data folder while the client keeps it running, so Apertrust cannot start on that folder meanwhile. Give it a folder of its own with `--user-data-dir`: its edits still go in the `.apxmp` beside each raw, where Apertrust finds them. A client's configuration on Linux, where the `.deb`, the `.rpm` and the tarball put `apertrust-mcp` on the `PATH`:
+
+```json
+{
+  "mcpServers": {
+    "apertrust": {
+      "command": "apertrust-mcp",
+      "args": ["--headless", "--access", "edit", "--user-data-dir", "~/.apertrust-mcp"]
+    }
+  }
+}
+```
+
+From the snap the command is `apertrust.apertrust-mcp`, with a folder the snap may write, `~/snap/apertrust/common/mcp`. On macOS the command is `/Applications/Apertrust.app/Contents/MacOS/apertrust-mcp`, and on Windows `%LOCALAPPDATA%\Programs\Apertrust\apertrust-mcp.exe` written out in full.
+
+Without `--access edit` it only reads. Joining the Apertrust window you have open, so you see the edits live, is planned ([docs/session-protocol.md](docs/session-protocol.md#agents)).
+
 ## How it works
 
 - **Engine:** a GPU pipeline, on Vulkan, Metal or Direct3D 12, that uploads the raw once and keeps every intermediate image on the GPU. Without a hardware GPU it runs on a software one, more slowly.

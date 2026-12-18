@@ -2,7 +2,7 @@
 
 What runs models, how assistants and agents reach the editor, and how the pipeline's derivatives let Apertrust set the sliders towards a goal. Every client, agents included, goes through the [session protocol](session-protocol.md); the kernels' derivative entry points are [engine.md](engine.md#later-phases)'s and the `slang-kernels` skill's.
 
-**Status.** Built: every differentiable kernel exports its derivatives, checked against finite differences; the session protocol's types serializable and each command's access, `Command::access()`, MCP's foundation (decision 108). Planned: the matching slice, Phase 3's first engine work; AI masks in Phase 4; MCP through `apertrust-mcp`, AI denoise, AI erase and reference matching in Phase 6 (decisions 11, 58, 60 and 108).
+**Status.** Built: every differentiable kernel exports its derivatives, checked against finite differences; the session protocol's types serializable and each command's access, `Command::access()`, MCP's foundation, and `apertrust-mcp --headless`, an MCP server with a session of its own (decision 108). Planned: the matching slice, Phase 3's first engine work; AI masks in Phase 4; `apertrust-mcp` joining the app's session, AI denoise, AI erase and reference matching in Phase 6 (decisions 11, 58, 60 and 108).
 
 ## AI inference
 
@@ -67,7 +67,7 @@ Zero-copy means both devices use the same GPU memory allocation. On Vulkan, exte
 
 **MCP** through `rmcp` is a thin adapter over the session protocol (decision 58). Its MCP tools cover listing images, reading tools and their controls, setting tool values, histograms and rendering previews; MCP tools can return images, so agents can see their edits.
 
-**`apertrust-mcp`** (decision 108, planned for Phase 6) is that adapter, a program of its own the agent's MCP client launches. It speaks MCP over stdio and joins the running app's session over a local channel only the user's own account reaches, so the person sees the agent's edits live, in the same history. The app never speaks MCP. [session-protocol.md](session-protocol.md#agents) holds the details:
+**`apertrust-mcp`** (decision 108) is that adapter, a program of its own the agent's MCP client launches. Built first: `--headless`, a session of its own, with six MCP tools at View or Edit the open photo ([crates.md](crates.md#apertrust-mcp)). Planned for Phase 6: it speaks MCP over stdio and joins the running app's session over a local channel only the user's own account reaches, so the person sees the agent's edits live, in the same history. The app never speaks MCP. [session-protocol.md](session-protocol.md#agents) holds the details:
 
 - **Off until allowed:** Allow assistants to connect, off by default, in Settings › Assistants; each connection approved in Apertrust's own window at one of five levels of access, View (the default, read-only), Edit the open photo, Photos, Export and Organise, a client remembered at the two lowest connecting with no sheet; the one view, the live picker and the history's moves stay the person's alone.
 - **Shared and its own:** the agent shares the edit, the history and the selection, never moves the person's view, and gets renders and scopes of its own; the live picker stays the person's, the agent picking once.

@@ -30,6 +30,11 @@ flowchart TD
     cli --> raw[apertrust-raw]
     cli --> plugin
     cli --> base
+    mcp[apertrust-mcp] --> engine
+    mcp --> operations
+    mcp --> tools
+    mcp --> export
+    mcp --> base
     golden[apertrust-golden] --> engine
     golden --> operations
     golden --> tools
@@ -563,6 +568,34 @@ tools/android-cli.sh --no-build -d perf preview raws/x.ARW   # run again without
 ```
 
 The script runs the CLI in `/data/local/tmp/apertrust`, so a relative path is from there; with no command it only builds and pushes. By hand: `adb shell mkdir -p /data/local/tmp/apertrust`, `adb push target/aarch64-linux-android/release/apertrust-cli /data/local/tmp/apertrust/`, then `adb shell 'cd /data/local/tmp/apertrust && APERTRUST_USER_DATA_DIR=$PWD ./apertrust-cli gpu'`.
+
+## apertrust-mcp
+
+The MCP server an agent's MCP client launches (decision 108; [session-protocol.md](session-protocol.md#agents)), a library and its binary, `apertrust-mcp`. It speaks MCP over stdio through `rmcp` 3.16, its stdout JSON-RPC alone and its log and debug domains on stderr. It answers MCP revision 2026-07-28, stateless, each request carrying its revision, client and capabilities in `_meta`, and an older client's `initialize`, 2025-11-25 and before, as `rmcp` negotiates them.
+
+Built: the headless slice, a session of its own in its process, with two levels of access and six MCP tools. Planned: joining the running app's session over the local channel, the Photos, Export and Organise levels with MCP tools from `LibraryCommand`'s schema, and the rest of [session-protocol.md](session-protocol.md#agents).
+
+```sh
+apertrust-mcp --headless [--access view|edit] [--user-data-dir DIR] [--cache-dir DIR] [--conf KEY=VALUE] [-d DOMAIN]
+```
+
+- **`--headless`** is required: without it the binary says on stderr that joining the running app is not built yet, naming `--headless`, and exits with status 2. The session runs as `apertrust-cli export`'s does, on a software GPU where there is no hardware one, the engine's settings read from the folder's `settings.toml` and `--conf`, never written.
+- **The user data folder's `instance.lock`** is held while it runs (`apertrust_base::folders::instance`), so the app refuses to start on that folder meanwhile; on a folder the app or another headless run holds, it exits with status 1, naming the folder and `--user-data-dir`. A run with its own `--user-data-dir` works beside the app, its edits going beside each raw as the app's do, so an MCP client's configuration gives it one: a client keeping it running would otherwise hold the app off its folder.
+- **`--access view|edit`**, `view` by default: decision 108's `View` and `EditOpenPhoto`. Only the MCP tools of the level granted are listed, and each command an MCP tool sends is checked against it through `Command::access()` (`access.rs`), as each MCP tool's level is held to what its commands need (`McpTool::own`). In a headless run the session is the adapter's own, so nothing of the person's is at stake: `Open` and `Resize` need View there, and `Undo` Edit the open photo, its own newest step alone; `Step` keeps its commands' own classes.
+- **A rate limit** on every MCP tool call, reads and renders as well: 20 calls in a burst, refilled at 10 a second (`rate.rs`); a call over it gets an error result saying to slow down.
+
+| MCP tool | Access | What it does |
+| --- | --- | --- |
+| `list_tools` | view | The processing tools, each with its id, label and kind (always on, on by default, off by default), and its controls, each with its id, label, JSON Schema (a range, a choice's options, a flag), default and unit, from `apertrust-tools`' definitions; each label is derived from its id, in words (decision 136), not the interface's Fluent label, so `agx_white_point` reads "Agx white point" |
+| `open_photo` | view | Opens a raw by its path, absolute or relative to the folder `apertrust-mcp` started in, as `apertrust-cli` does, from its `.apxmp` where there is one; one photo at a time |
+| `get_state` | view | The open photo's path, each tool on or off with the values that differ from the defaults `list_tools` gives, the photo's own defaults among them, the last 20 history steps, newest first, with their source, note and tools, and `through` |
+| `render` | view | The open photo at a long edge of 256 to 2048 pixels, 1024 by default, as MCP image content, a PNG, with its size |
+| `edit` | edit | Writes `{ tool, control, value }` and turns tools on or off `{ tool, on }` as one `Step { source: Assistant, note }`, the `note` required, one history line and one Undo, saved to the `.apxmp`; `seen`, the `through` last read, refuses it where the edit has changed since; the result gives `through` |
+| `undo` | edit | Takes back this run's own newest step alone, refused where the newest step of the photo is not one of its edits |
+
+An error result says what went wrong and what to do next: no photo open, a file the decoders cannot read, an unknown tool or control with the nearest ids, a value out of its range with the range, a stale `seen`, a level not granted.
+
+The modules (decision 119): `access.rs` the levels and the check, `rate.rs` the limit, `headless.rs` the session it runs and waits on, `catalogue.rs` `list_tools`' tools, `values.rs` a control's value to JSON and back with its schema, `mcp_tools.rs` the MCP tools, their arguments and schemas, `adapter.rs` each call, `server.rs` `rmcp`'s server over the adapter, `main.rs` the flags and the start. `Stale` and the agent's own steps are the adapter's in this slice (`Adapter::own`), the session's with the remote side. The tests drive the adapter on the engine's synthetic session (`adapter/tests.rs`, GPU tests that skip with no adapter) and the binary over stdio (`tests/stdio.rs`).
 
 ## apertrust-golden
 
@@ -2359,4 +2392,3 @@ The sample photos (decision 129; [library.md](library.md#the-sample-photos)), wh
   - Windows' hidden attribute on a folder's `.apertrust/` (decision 101), `SetFileAttributesW`, which no safe call in the standard library or the `windows` crate gives: set only from here, never as the crate's reason to exist, so without it `.apertrust/` stays visible in Explorer, as `.git` does.
   - The safe write, with Windows' retries, is built in `apertrust-base`'s `fs`.
 - **`apertrust-protocol`, `apertrust-server`**: the session protocol and the server (the engine for the web client, and sync for the desktop app, later, if asked, decision 71), in later phases. The protocol is a module of the engine until a client must compile it without the engine (decision 59).
-- **`apertrust-mcp`**, Phase 6 (decision 108; [session-protocol.md](session-protocol.md#agents)): a library and its binary, `apertrust-mcp`, the MCP server an agent's MCP client launches. It speaks MCP over stdio through `rmcp`, its stdout JSON-RPC alone, and the session protocol to the running app over the local channel, or with `--headless` runs a session of its own in its process, holding the user data folder's `instance.lock`; `--access` names the level of access it asks for and the MCP tools it lists, `view` by default. Its MCP tools are generated from the tools' definitions and `LibraryCommand`'s schema, each with a real JSON Schema, grouped by level of access.

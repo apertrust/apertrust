@@ -7,9 +7,9 @@ Technically it is:
 - **a Rust engine on wgpu,** a GPU-resident, scene-referred fp32 pipeline whose kernels are written in Slang and compiled to WGSL, with derivatives that let it set the sliders;
 - **darktable's trusted colour science,** migrated first, module by module, and then evolved on its own (decision 2);
 - **tools over operations:** people edit tools, the first pass darktable's modules as darktable has them, with a few tools of Apertrust's own design beside them (decision 131); the engine runs operations, each bound to one owning tool;
-- **one session protocol** that every client speaks: the egui desktop app, the command line, and later the web browser, MCP agents and scripts;
+- **one session protocol** that every client speaks: the egui desktop app, the command line, MCP agents, and later the web browser and scripts;
 - **sidecars as the truth,** an `.apxmp` beside each photo, or in the user data folder for a folder set to Keep Edits on This Computer, folders the unit and Libraries optional, never a database;
-- **ONNX Runtime** with its WebGPU execution provider for AI, and MCP for assistants, both later.
+- **ONNX Runtime** with its WebGPU execution provider for AI, later, and MCP for assistants, its headless server built first.
 
 This document is the overview: what the parts are and how they fit. Each area's design is in a document of its own, linked below with its open questions ([Where things are](#where-things-are)). Every decision is a numbered file in [decisions/](decisions/README.md), with its options and reasons, and the [current state by area](decisions/README.md#the-current-state-by-area); this document cites them by number.
 
@@ -37,7 +37,7 @@ flowchart TB
         direction LR
         desktop["<b>Desktop UI</b><br/>egui, native"]
         web["<b>Web UI</b><br/>egui on wasm, later"]
-        mcp["<b>apertrust-mcp</b><br/>MCP over stdio, for agents, later"]
+        mcp["<b>apertrust-mcp</b><br/>MCP over stdio, for agents"]
         cli["<b>apertrust-cli</b><br/>export, batch, scripts"]
     end
     protocol["<b>Session protocol</b><br/>commands in, events out<br/>in-process today; IPC, WebSocket or WebTransport later"]
@@ -115,7 +115,7 @@ Three binaries, built from the same engine crates (decisions 6 and 108):
 
 - **`apertrust`:** the desktop GUI (egui), with the engine in-process. Planned for Phase 6: while the person allows assistants, it serves its session to `apertrust-mcp` over a local channel only the user's own account reaches, so agents edit the open photo live, in the same history.
 - **`apertrust-cli`:** headless, with subcommands: `export` (render edits to files, like `darktable-cli`), `batch` (apply styles or presets to many images), `info` (metadata and edit summary) and `serve` (the server: the engine for web clients, decision 58, and, later, if asked, sync of the desktop app's photos with a NAS, decision 71). It runs without a display, on a software GPU where there is no hardware one (decision 7).
-- **`apertrust-mcp`,** planned for Phase 6: the MCP server an agent's MCP client launches, speaking MCP over stdio and joining the running app's session as a remote client of the session protocol, or with `--headless` running a session of its own. The app never speaks MCP ([session-protocol.md](session-protocol.md#agents)).
+- **`apertrust-mcp`:** the MCP server an agent's MCP client launches, speaking MCP over stdio; built, `--headless`, running a session of its own; planned for Phase 6, joining the running app's session as a remote client of the session protocol. The app never speaks MCP ([session-protocol.md](session-protocol.md#agents)).
 
 The server is a library crate the CLI runs, not a program of its own; `apertrust-mcp` is a library and its binary.
 
@@ -143,7 +143,7 @@ The server is a library crate the CLI runs, not a program of its own; `apertrust
 | `apertrust-fs` | Planned only if bulk listing needs FFI that `rustix` and the `windows` crate do not cover: bulk listing, cloud placeholders' flags, macOS's materialisation turned off, later `NSFileVersion`; an FFI crate allowed `unsafe` (decisions 53 and 65) | Phase 2, if needed |
 | `apertrust-protocol` | The session's commands and events, once a client must compile them without the engine (decision 58) | When needed |
 | `apertrust-server` | The server: the engine for remote clients (decision 58) and, later, if asked, sync (decision 71) | Phase 7; sync later, if asked |
-| `apertrust-mcp` | Agent access: a library and its binary, MCP over stdio through `rmcp`, joining the app's session over a local channel or running one with `--headless` (decision 108) | Phase 6 |
+| `apertrust-mcp` | Agent access: a library and its binary, MCP over stdio through `rmcp`, running a session of its own with `--headless`, built, or joining the app's session over a local channel (decision 108) | Phase 1 (`--headless`), Phase 6 |
 
 Each crate's state, what is built and what is planned, is in [crates.md](crates.md).
 
@@ -265,7 +265,7 @@ Details: [session-protocol.md, Web, tablets and remote access](session-protocol.
 | Desktop app | Apertrust, binary `apertrust` |
 | Command-line tool | `apertrust-cli` |
 | Headless server | `apertrust-server`, a library run by `apertrust-cli serve` |
-| MCP server | `apertrust-mcp`, a library and its binary, joining the app's session (decision 108) |
+| MCP server | `apertrust-mcp`, a library and its binary, a session of its own with `--headless`, and planned, joining the app's session (decision 108) |
 | Web client | Apertrust Web |
 | Session protocol | `apertrust-protocol`, a module of the engine until a client must compile it without the engine (decision 58) |
 | Edit files | `.apxmp` and `.apdata` sidecars; the `.apxmp` format is `apertrust-library`'s `sidecar` module (decision 54) |

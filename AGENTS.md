@@ -72,7 +72,7 @@ The skills, agents and commands live in the agent kit, [apertrust/agent-kit](htt
 - an edit to a `.slang` file regenerates the WGSL and validates every kernel with naga; an edit to generated WGSL is refused with a pointer to its source;
 - at the end of a turn, pre-commit's quick checks on the files it changed (`pre-commit run --files`; without pre-commit, `cargo fmt --check` where Rust changed); where it changed Rust, the kernels, the engine or the golden harness, clippy for this platform, then the golden checks, ΔE and gradients where `APERTRUST_TEST_IMAGES` is set (put it in `.claude/settings.local.json`), otherwise `gradient --synthetic`. Failures send Claude back to fix them; changes made before the turn never trigger them.
 
-The agent kit adds DeepWiki's public MCP server for questions about darktable, wgpu, Slang, egui and rawler (its README says how). It indexes their current branches, so it is for orientation only: a port reads darktable's source at the reference release's tag. Apertrust's own MCP server, `apertrust-mcp`, is planned (decision 108).
+The agent kit adds DeepWiki's public MCP server for questions about darktable, wgpu, Slang, egui and rawler (its README says how). It indexes their current branches, so it is for orientation only: a port reads darktable's source at the reference release's tag. Apertrust's own MCP server is `apertrust-mcp`, built so far as `--headless`, a session of its own (decision 108).
 
 ## Commands
 
@@ -128,6 +128,7 @@ cargo run -p apertrust-cli -- [--cache-dir DIR] cache info                     #
 cargo run -p apertrust-cli -- [--cache-dir DIR] cache clear [KIND...]          # thumbnails, pipelines; none: every limited kind
 cargo run --release -p apertrust-cli -- --max-binding 128 export FILE -o OUT.png   # as on lavapipe
 cargo run -p apertrust-cli -- --conf engine.memory_budget=1024 -d settings gpu     # a setting for one run
+cargo run --release -p apertrust-mcp -- --headless [--access view|edit] [--user-data-dir DIR]   # the MCP server over stdio, a session of its own (docs/crates.md, apertrust-mcp)
 tools/android-cli.sh [--no-build] [--raw FILE]... gpu|export ...   # the CLI on an Android device over adb, API 24 (docs/crates.md, Android)
 tools/compare-cpu.sh [--raws 40d,7rv,xt5] [--paths dt-cpu,dt-opencl,software,gpu] [--runs N]
 tools/compare-cpu.sh --raws 7rv --add toneequal-eigf,bilat [--size PX --hq BOOL] [--wait-quiet PERCENT] --runs 5
@@ -223,7 +224,7 @@ What each crate has built and planned is in [docs/crates.md](docs/crates.md).
 | `apertrust-library` | One photo, folders and optional Libraries, with no GPU (decisions 46, 47, 52 to 55 and 101), and the sample photos' download (decision 129); never depends on the engine, tools, plugin or wgpu |
 | `apertrust-fs` | Planned, only if bulk listing needs FFI that `rustix` and the `windows` crate do not cover (decision 65) |
 | `apertrust-protocol`, `apertrust-server` | Session protocol; the server, the engine for browsers (decision 58) and, later, if asked, sync (decision 71); later phases |
-| `apertrust-mcp` | Planned for Phase 6 (decision 108): a library and its binary, the MCP server agents launch, MCP over stdio, joining the running app's session over a local channel, or `--headless` a session of its own |
+| `apertrust-mcp` | The MCP server agents launch, a library and its binary, MCP over stdio through `rmcp` (decision 108): built, `--headless`, a session of its own holding the folder's lock, at `--access view` or `edit`, with six MCP tools; planned for Phase 6, joining the running app's session over a local channel |
 
 - Each crate lives in `crates/<name>`, its package name without `apertrust-`: the app in `crates/app`, operation crates in `crates/op/<id>` (decision 65). A new crate goes into `members` in the root `Cargo.toml`, and its rule, the workspace crates it may depend on, into `[workspace.metadata.crate-deps]` there, which `tools/check-crate-deps.py` checks in CI and pre-commit.
 - Add a crate when its first real code lands, and only when a module of an existing crate cannot do: `unsafe` FFI, a dependency direction that would otherwise break, or a decided boundary such as an operation's (decision 65). Keep the number of crates small.
