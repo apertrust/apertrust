@@ -290,10 +290,7 @@ impl Bench {
         mut instances: Vec<Instance<'static>>,
         measure: impl Measure,
     ) -> Vec<Instance<'static>> {
-        instances.sort_by(|a, b| {
-            let (a, b) = (a.operation.manifest(), b.operation.manifest());
-            a.slot.pipeline_order(&b.slot)
-        });
+        instances.sort_by(|a, b| a.slot().pipeline_order(&b.slot()));
         if self.synthetic {
             for instance in &mut instances {
                 if id(instance) == "channelmixerrgb" && instance.params.get("illuminant").is_none()

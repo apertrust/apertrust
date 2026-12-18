@@ -58,6 +58,7 @@ fn plan_for(settings: Option<&Settings>, input: &GpuImage, pipe: Pipe) -> Plan {
                 .resolve(&filmicrgb::values(settings))
                 .unwrap(),
             number: 0,
+            second_slot: false,
         })
         .into_iter()
         .collect();

@@ -52,6 +52,7 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::Display,
         order: 66.0,
     },
+    second_slot: None,
     domain: Domain::Display,
     // Soften works on layers.
     layers: true,

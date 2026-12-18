@@ -57,6 +57,7 @@ fn render(
         operation,
         params: tones::values(shifts),
         number: 0,
+        second_slot: false,
     }];
     let plan = pipeline::plan(
         &instances,
@@ -468,11 +469,13 @@ fn a_tiled_export_builds_the_grid_bit_for_bit() {
                 operation: &Flip,
                 params: Flip.schema().resolve(&flip).unwrap(),
                 number: 0,
+                second_slot: false,
             },
             Instance {
                 operation: &GridProbe,
                 params: tones::values(&Shifts::default()),
                 number: 0,
+                second_slot: false,
             },
         ];
         let image = ImageContext::full(width, height);

@@ -103,6 +103,7 @@ fn an_export_with_high_quality_makes_its_whole_stage_before_finalscale_where_eac
             operation,
             params,
             number: 0,
+            second_slot: false,
         }
     };
     // As the engine tests' warp, so that what it reads of the whole stage is a column

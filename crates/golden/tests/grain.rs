@@ -552,11 +552,13 @@ fn a_tiled_export_equals_the_whole_one() {
                 operation: &Exposure,
                 params: ParamValues::new(),
                 number: 0,
+                second_slot: false,
             },
             Instance {
                 operation: &Grain,
                 params: values(&settings),
                 number: 0,
+                second_slot: false,
             },
         ];
         let run = |tiling| {
@@ -605,6 +607,7 @@ fn the_viewport_follows_darktables_process_at_its_scale() {
                 operation: &Grain,
                 params: values(&settings),
                 number: 0,
+                second_slot: false,
             }];
             let plan = pipeline::plan(
                 &instances,

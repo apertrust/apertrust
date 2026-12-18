@@ -56,6 +56,7 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::WorkingSpace,
         order: 41.2,
     },
+    second_slot: None,
     domain: Domain::Scene,
     // The colour equalizer works on layers.
     layers: true,

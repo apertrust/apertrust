@@ -62,6 +62,7 @@ fn rgblevels(set: Set) -> Instance<'static> {
         operation: &RgbLevels,
         params,
         number: 0,
+        second_slot: false,
     }
 }
 
@@ -170,6 +171,7 @@ fn at_defaults(operation: &'static dyn Operation, number: u32) -> Instance<'stat
         operation,
         params: ParamValues::new(),
         number,
+        second_slot: false,
     }
 }
 

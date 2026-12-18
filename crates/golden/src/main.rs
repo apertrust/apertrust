@@ -743,6 +743,7 @@ fn case_plan(
             operation,
             params,
             number,
+            second_slot: false,
         })
         .collect();
     let limits = pipeline::Limits::of(gpu);
@@ -1494,6 +1495,7 @@ fn instances_of(edit: &Edit, image: &ImageContext) -> Result<Vec<Instance<'stati
              operation,
              params,
              number,
+             second_slot,
          }| {
             let params = operation
                 .schema()
@@ -1502,6 +1504,7 @@ fn instances_of(edit: &Edit, image: &ImageContext) -> Result<Vec<Instance<'stati
                 operation,
                 params,
                 number,
+                second_slot,
             })
         },
     )
@@ -1616,10 +1619,7 @@ fn shown(instances: &[Instance], adds: &[&Case], image: &ImageContext) -> Result
     let mut all = instances.to_vec();
     add_cases(&mut all, adds, &grain_at)?;
     // In pipeline order, as a plan takes them: an added warp comes before orientation.
-    all.sort_by(|a, b| {
-        let (a, b) = (a.operation.manifest(), b.operation.manifest());
-        a.slot.pipeline_order(&b.slot)
-    });
+    all.sort_by(|a, b| a.slot().pipeline_order(&b.slot()));
     Ok(pipeline::extent(&all, image)?)
 }
 
@@ -1713,6 +1713,7 @@ fn add_cases<'a>(
             operation,
             params: ports::pipeline_values(case)?,
             number: 0,
+            second_slot: false,
         });
     }
     Ok(())

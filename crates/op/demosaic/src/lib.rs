@@ -50,6 +50,7 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::Raw,
         order: 8.0,
     },
+    second_slot: None,
     domain: Domain::Scene,
     layers: false,
     differentiable: false,

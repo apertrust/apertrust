@@ -847,6 +847,14 @@ pub trait ProcessingTool: Send + Sync {
         true
     }
 
+    /// Whether every instance of each operation it owns runs at the operation's second
+    /// slot, after the tone mappers, while the edit holds `values` for it, as Curves' Works
+    /// on Final tones (decision 151): all of its instances together, each where its
+    /// manifest declares one. False, as provided: at their first.
+    fn second_slot(&self, _values: &ToolValues) -> bool {
+        false
+    }
+
     /// Values saved by version `from`, brought up to this version. A tool raises its
     /// version, and migrates, whenever a control's meaning or its binding changes, so an
     /// old edit keeps its look.

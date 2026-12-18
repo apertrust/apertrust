@@ -94,6 +94,7 @@ pub static MANIFEST: Manifest = Manifest {
         stage: Stage::CameraRgb,
         order: 15.0,
     },
+    second_slot: None,
     domain: Domain::Scene,
     // darktable's `IOP_FLAGS_ONE_INSTANCE`: it changes the image's geometry.
     layers: false,

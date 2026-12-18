@@ -179,8 +179,9 @@ pub(super) fn host(
     plan: &mut Plan,
     reading: &[&dyn ProcessingTool],
     operations: &[&dyn Operation],
+    instances: &[Instance],
 ) {
-    let order = pickers::order_of(operations, true);
+    let order = pickers::order_of(operations, instances, true);
     for &tool in reading {
         for declared in tool.definition().readouts {
             let id = declared.operation;
@@ -198,6 +199,7 @@ pub(super) fn host(
                 operation,
                 params: ParamValues::new(),
                 number: 0,
+                second_slot: false,
             };
             if let Err(error) = plan.host_readouts(at, &instance) {
                 tracing::error!(target: "pipe", "{id}: its readouts left out: {error}");

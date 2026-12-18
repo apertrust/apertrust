@@ -53,6 +53,7 @@ fn plan_for(settings: Option<&Settings>, input: &GpuImage, pipe: Pipe) -> Plan {
             operation: &Bloom,
             params: Bloom.schema().resolve(&bloom::values(settings)).unwrap(),
             number: 0,
+            second_slot: false,
         })
         .into_iter()
         .collect();

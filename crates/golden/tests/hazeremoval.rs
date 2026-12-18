@@ -122,6 +122,7 @@ fn rendered(image: &Image, settings: Settings, scale: f32) -> Pipeline {
         operation: &HazeRemoval,
         params: hazeremoval::values(&settings),
         number: 0,
+        second_slot: false,
     }];
     let plan = pipeline::plan(
         &instances,
@@ -434,6 +435,7 @@ fn viewport(image: &Image, settings: Settings, bounds: [u32; 2]) -> Image {
         operation: &HazeRemoval,
         params: hazeremoval::values(&settings),
         number: 0,
+        second_slot: false,
     }];
     let pipe = Pipe::Viewport {
         width: bounds[0],

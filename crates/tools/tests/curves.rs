@@ -124,6 +124,7 @@ impl Bench {
             operation: apertrust_operations::operation(RGB_CURVE).unwrap(),
             params,
             number: 0,
+            second_slot: false,
         });
         self.keep(instances, measure)
     }

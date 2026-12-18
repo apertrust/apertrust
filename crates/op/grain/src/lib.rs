@@ -50,6 +50,7 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::Display,
         order: 65.0,
     },
+    second_slot: None,
     domain: Domain::Display,
     // Grain is background only.
     layers: false,

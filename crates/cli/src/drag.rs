@@ -162,6 +162,7 @@ pub(crate) fn instances(
                     operation,
                     params: ParamValues::new(),
                     number: 0,
+                    second_slot: false,
                 });
                 instances.len() - 1
             }

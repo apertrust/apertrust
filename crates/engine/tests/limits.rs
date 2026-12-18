@@ -141,6 +141,7 @@ fn named(ids: &[&str]) -> Vec<Instance<'static>> {
             operation,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         })
         .collect()
 }

@@ -103,6 +103,7 @@ mod tests {
             stage: Stage::WorkingSpace,
             order: 1.0,
         },
+        second_slot: None,
         domain: Domain::Scene,
         layers: false,
         differentiable: false,

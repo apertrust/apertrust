@@ -1321,3 +1321,93 @@ fn dynamic_range_runs_its_chosen_method_s_operation_alone() {
     edit.enable(&DynamicRange, false).unwrap();
     assert_eq!(planned(&edit), []);
 }
+
+/// [`Stacked`] placing its operation at its second slot (decision 151), as Curves' Works
+/// on Final tones does.
+struct Moved;
+
+impl ProcessingTool for Moved {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        Stacked.definition()
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        Stacked.owns()
+    }
+
+    fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting> {
+        Stacked.bind(values, image, base)
+    }
+
+    fn second_slot(&self, _: &ToolValues) -> bool {
+        true
+    }
+}
+
+/// An instance's operation, number and the slot it runs at.
+type Placed = (&'static str, u32, String);
+
+/// A tool placing its operation at its second slot moves every instance of it there,
+/// together, in their numbers' order, after the tone mapper, and the instances come in the
+/// order they run (decision 151); at its first, as before; off, neither.
+#[test]
+fn a_tool_s_second_slot_moves_all_of_its_instances_after_the_tone_mapper() {
+    let image = testing::image();
+    let mut edit = Edit::default();
+    edit.set_control(&Stacked, "luma", ControlValue::Number(0.9), &image)
+        .unwrap();
+    edit.set_control(&Stacked, "rgb", ControlValue::Number(0.8), &image)
+        .unwrap();
+    let planned = |tool: &dyn ProcessingTool, edit: &Edit| -> Vec<Placed> {
+        let tools = [tool];
+        let bound = instances(edit, OPERATIONS, &tools, &image).all().unwrap();
+        (bound.iter())
+            .map(|i| (i.operation.manifest().id, i.number, i.slot().to_string()))
+            .collect()
+    };
+    let around = |planned: &[Placed]| -> Vec<Placed> {
+        let ids = ["channelmixerrgb", "rgbcurve", "agx", "colorout"];
+        (planned.iter())
+            .filter(|(id, _, _)| ids.contains(id))
+            .cloned()
+            .collect()
+    };
+    let at = |id, number, slot: &str| (id, number, slot.to_owned());
+    let calibration = at("channelmixerrgb", 0, "working space 28.5");
+    let (agx, colorout) = (
+        at("agx", 0, "working space 45.5"),
+        at("colorout", 0, "display 70"),
+    );
+    assert_eq!(
+        around(&planned(&Stacked, &edit)),
+        [
+            calibration.clone(),
+            at("rgbcurve", 0, "working space 42"),
+            at("rgbcurve", 1, "working space 42"),
+            agx.clone(),
+            colorout.clone(),
+        ]
+    );
+    let moved = planned(&Moved, &edit);
+    assert_eq!(
+        around(&moved),
+        [
+            calibration,
+            agx,
+            at("rgbcurve", 0, "working space 46.2"),
+            at("rgbcurve", 1, "working space 46.2"),
+            colorout,
+        ]
+    );
+    // Every instance in the order it runs.
+    let bound = instances(&edit, OPERATIONS, &[&Moved], &image)
+        .all()
+        .unwrap();
+    assert!(
+        (bound.windows(2)).all(|pair| pair[0].slot().pipeline_order(&pair[1].slot()).is_le()),
+        "{moved:?}"
+    );
+    // Off, neither place runs it.
+    edit.enable(&Stacked, false).unwrap();
+    assert_eq!(planned(&Moved, &edit), planned(&Stacked, &Edit::default()));
+}

@@ -19,13 +19,15 @@
 //! green, blue and luminance in 256 bins on both of the curve's axes, linear and middle
 //! grey compensated, over the ramp and the sweep, one count that each of Curves' setups,
 //! with Middle grey in the centre on or off, leaves current. Each instance's readout is
-//! asked by its number (decision 140).
+//! asked by its number (decision 140), and counts its input at the slot it runs at
+//! (decision 151).
 
 use apertrust_color::WorkingProfile;
+use apertrust_operations::agx::Agx;
 use apertrust_operations::rgbcurve::{
     HISTOGRAM_BINS, HISTOGRAM_CHANNELS, HISTOGRAMS, INPUT_HISTOGRAM, RgbCurve,
 };
-use apertrust_plugin::{ImageContext, ImageDesc, Operation, ReadoutValue, Value};
+use apertrust_plugin::{ImageContext, ImageDesc, Operation, ParamValues, ReadoutValue, Value};
 
 use super::{Asked, counts, rendered};
 use crate::compute::read_buffer;
@@ -67,6 +69,7 @@ fn instance(setup: Set, compensated: bool) -> Instance<'static> {
         operation: &RgbCurve,
         params,
         number: 0,
+        second_slot: false,
     }
 }
 
@@ -293,6 +296,40 @@ fn each_instance_s_readouts_are_asked_by_its_number() {
     let words: Vec<u32> = (bytes.as_chunks::<4>().0.iter())
         .map(|word| u32::from_le_bytes(*word))
         .collect();
+    let expected = expected(&between);
+    for (h, (counts, pixels)) in words.chunks(HISTOGRAM_BINS).zip(&expected).enumerate() {
+        matches(counts, pixels).unwrap_or_else(|error| panic!("histogram {h}: {error}"));
+    }
+}
+
+/// An instance at its second slot, after the tone mappers (decision 151), counts its input
+/// there, wherever the instances list it: AgX's output, which a pipeline of AgX alone
+/// makes, never the image AgX reads.
+#[test]
+fn an_instance_at_its_second_slot_counts_its_input_there() {
+    let gpu = gpu();
+    let pixels = sweep();
+    let agx = Instance {
+        operation: &Agx,
+        params: ParamValues::new(),
+        number: 0,
+        second_slot: false,
+    };
+    let moved = Instance {
+        second_slot: true,
+        ..instance(SETUPS[0], false)
+    };
+    let alone = rendered(&gpu, std::slice::from_ref(&agx), &pixels, SWEEP);
+    let between = alone.output().download(&gpu).expect("it downloads");
+    let between: Vec<[f32; 3]> = between.into_iter().map(|[r, g, b, _]| [r, g, b]).collect();
+    assert_ne!(between, pixels, "AgX changes the sweep");
+    let mut pipeline = rendered(&gpu, &[moved, agx], &pixels, SWEEP);
+    pipeline.ask_readouts(&gpu, &[Asked::whole("rgbcurve", INPUT_HISTOGRAM)]);
+    pipeline.render(&gpu).expect("it renders");
+    let counted = counts(&gpu, &mut pipeline);
+    let [(INPUT_HISTOGRAM, words)] = &counted[..] else {
+        panic!("one readout counted");
+    };
     let expected = expected(&between);
     for (h, (counts, pixels)) in words.chunks(HISTOGRAM_BINS).zip(&expected).enumerate() {
         matches(counts, pixels).unwrap_or_else(|error| panic!("histogram {h}: {error}"));

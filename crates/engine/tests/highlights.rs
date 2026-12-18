@@ -170,6 +170,7 @@ impl Scene {
                         ParamValues::new()
                     },
                     number: 0,
+                    second_slot: false,
                 })
                 .collect();
             let input = ImageDesc::new(self.width, self.height, Format::Mosaic16);
@@ -492,6 +493,7 @@ fn strips(gpu: &GpuContext, scene: &Scene) -> Vec<(&'static str, usize)> {
             operation,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         })
         .collect();
     let input = ImageDesc::new(scene.width, scene.height, Format::Mosaic16);

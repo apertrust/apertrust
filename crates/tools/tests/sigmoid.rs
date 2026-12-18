@@ -101,6 +101,7 @@ fn s9_holds(bench: &mut Bench) {
         operation: &Sigmoid,
         params: ParamValues::default(),
         number: 0,
+        second_slot: false,
     };
     let direct = bench.keep(direct, Frame);
     assert!(

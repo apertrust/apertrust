@@ -45,6 +45,7 @@ fn agx(set: Set) -> Instance<'static> {
         operation: &Agx,
         params,
         number: 0,
+        second_slot: false,
     }
 }
 

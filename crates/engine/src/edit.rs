@@ -1638,6 +1638,14 @@ fn chosen(tool: &dyn ProcessingTool, edit: &Edit) -> Option<&'static [&'static s
     tool.runs(&values)
 }
 
+/// Whether `tool` places every instance of its operations at their second slot for its
+/// values in `edit` (`ProcessingTool::second_slot`, decision 151), on or off: an
+/// operation of a tool that is off is not planned, wherever it would run.
+fn second_slot(tool: &dyn ProcessingTool, edit: &Edit) -> bool {
+    let values = edit.tools.get(tool.definition().tool.id);
+    values.is_some_and(|values| tool.second_slot(values))
+}
+
 /// One tool's settings for `values`, each checked: what it may set, or why not. A tool
 /// off is never bound (decision 115); a switched one on is bound with its values off its
 /// defaults, possibly none (decision 32).
@@ -1678,8 +1686,8 @@ fn bind(
 /// while a binding sets one of its parameters or a switched tool owning one of them is
 /// on (decision 32), but for one that runs none at its defaults, as Levels (decision
 /// 150, `ProcessingTool::planned_while_on`), each with what the bindings set, in the
-/// order of `operations`. A tool is bound only with its controls off their defaults for
-/// the photo, and not at all when it has none, but a switched tool on, bound with none,
+/// order of `operations`, but for one moved to its second slot (below). A tool is bound
+/// only with its controls off their defaults for the photo, and not at all when it has none, but a switched tool on, bound with none,
 /// so its operations run at their own defaults; a tool off is never bound. A tool on by default that is off,
 /// turned off or left not applied by the history (decisions 78 and 115), leaves out each
 /// operation it owns a parameter of, as darktable's pipe skips a module off. So an empty
@@ -1693,6 +1701,10 @@ fn bind(
 /// mapping runs its chosen method's alone (decision 142), plans each it chooses while it
 /// is on, at its defaults where its binding sets nothing, and leaves out every other
 /// operation it owns, as for a tool turned off.
+/// A tool that places its operations at their second slot (`ProcessingTool::second_slot`),
+/// as Curves' Works on Final tones does (decision 151), moves every instance of each it
+/// owns there, together, where its manifest declares one; the instances come in the order
+/// they run, so one moved comes after the tone mappers.
 /// A tool whose binding
 /// sets a parameter it does not own or a value its schema refuses, or panics, is left
 /// out whole and reported in [`Bound::failed`]; the others still render.
@@ -1735,7 +1747,12 @@ pub fn instances<'a>(
     // A tool on by default that is off, or not applied, leaves out each operation it owns
     // a parameter of (decisions 78 and 115).
     let mut skipped: BTreeSet<&str> = BTreeSet::new();
+    // Each operation whose tool places it at its second slot (decision 151).
+    let mut moved: BTreeSet<&str> = BTreeSet::new();
     for &tool in tools {
+        if second_slot(tool, edit) {
+            moved.extend(tool.owns().iter().map(|owned| owned.operation));
+        }
         if tool.definition().on_by_default() && !edit.is_on(tool) {
             skipped.extend(tool.owns().iter().map(|owned| owned.operation));
         }
@@ -1751,6 +1768,7 @@ pub fn instances<'a>(
         if skipped.contains(manifest.id) {
             continue;
         }
+        let second_slot = manifest.second_slot.is_some() && moved.contains(manifest.id);
         let set = bound.remove(&(manifest.id, 0));
         if manifest.default_enabled || set.is_some() {
             let mut params = match edit.params.get(manifest.id) {
@@ -1764,6 +1782,7 @@ pub fn instances<'a>(
                 operation,
                 params,
                 number: 0,
+                second_slot,
             });
         }
         let later = bound.range((manifest.id, 1)..=(manifest.id, u32::MAX));
@@ -1771,8 +1790,12 @@ pub fn instances<'a>(
             operation,
             params: params.clone(),
             number,
+            second_slot,
         }));
     }
+    // In pipeline order, as `operations` are, an operation at its second slot among those
+    // after the tone mappers; a stable sort keeps one operation's instances in their order.
+    instances.sort_by(|a, b| a.slot().pipeline_order(&b.slot()));
     Bound { instances, failed }
 }
 

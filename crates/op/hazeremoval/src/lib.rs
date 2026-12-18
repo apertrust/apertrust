@@ -52,6 +52,7 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::CameraRgb,
         order: 14.0,
     },
+    second_slot: None,
     domain: Domain::Scene,
     layers: true,
     differentiable: true,

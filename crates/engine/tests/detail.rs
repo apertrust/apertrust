@@ -173,6 +173,7 @@ impl Scene for Raw {
             operation,
             params,
             number: 0,
+            second_slot: false,
         });
         instances
     }
@@ -487,6 +488,7 @@ fn crop_off_the_corner() -> Instance<'static> {
         operation: &crop::Crop,
         params,
         number: 0,
+        second_slot: false,
     }
 }
 
@@ -562,6 +564,7 @@ fn a_detail_whose_rounds_take_tiles_equals_the_exports_region() {
         operation: &bloom::Bloom,
         params: bloom::values(&bloom::Settings::default()),
         number: 0,
+        second_slot: false,
     });
     let fitted = scene.fitted(&gpu, &instances);
     let region = [10, 10, 40, 30];
@@ -805,6 +808,7 @@ fn a_fitted_view_at_scale_1_lends_its_whole_image_results() {
         operation: &hazeremoval::HazeRemoval,
         params: haze_removal(),
         number: 0,
+        second_slot: false,
     });
     let bounds = Pipe::Viewport {
         width: 200,

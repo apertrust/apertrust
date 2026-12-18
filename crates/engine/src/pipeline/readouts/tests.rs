@@ -69,6 +69,7 @@ fn equalizer(settings: &Settings) -> Instance<'static> {
         operation: &ToneEqual,
         params: toneequal::values(settings),
         number: 0,
+        second_slot: false,
     }
 }
 
@@ -92,6 +93,7 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::WorkingSpace,
         order: 30.0,
     },
+    second_slot: None,
     domain: Domain::Scene,
     layers: false,
     differentiable: false,
@@ -241,6 +243,7 @@ fn planned(gpu: &GpuContext, operation: &Placed, gain: f32) -> Result<Plan, Plan
         operation,
         params,
         number: 0,
+        second_slot: false,
     }];
     let pipe = Pipe::Viewport {
         width: SIDE,
@@ -406,11 +409,13 @@ fn a_rebuilt_pipeline_asked_at_the_same_places_owes_no_count() {
             operation: &PLACED,
             params: params.clone(),
             number: 0,
+            second_slot: false,
         },
         Instance {
             operation: &After,
             params,
             number: 0,
+            second_slot: false,
         },
     ];
     let pipe = Pipe::Viewport {

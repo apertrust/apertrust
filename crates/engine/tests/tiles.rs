@@ -216,6 +216,7 @@ fn a_tiled_export_with_the_tone_equalizers_mask_equals_the_whole_one() {
         operation: &ToneEqual,
         params: tone_equalizer(),
         number: 0,
+        second_slot: false,
     });
     tiled_through_equals_untiled(&raw, &instances, 2);
 }
@@ -258,6 +259,7 @@ fn a_tiled_export_with_tones_equals_the_whole_one() {
             operation: &Tones,
             params: tones::values(&shifts),
             number: 0,
+            second_slot: false,
         });
         let whole = raw.export_through(&gpu, Tiling::Whole, &instances);
         assert_eq!((whole.desc.width, whole.desc.height), (width, height));
@@ -372,6 +374,7 @@ fn every_part_of_a_tiled_export_sees_the_whole_exports_output_profile() {
         operation: &tone,
         params: tone_equalizer(),
         number: 0,
+        second_slot: false,
     });
 
     raw.export_through(&gpu, Tiling::Whole, &instances);
@@ -423,6 +426,7 @@ fn a_tiled_export_with_local_contrast_equals_the_whole_one() {
             operation: &Bilat,
             params: values(&settings),
             number: 0,
+            second_slot: false,
         });
         tiled_through_equals_untiled(&raw, &instances, 1);
     }
@@ -454,6 +458,7 @@ fn a_tiled_export_through_haze_removal_equals_the_whole_one() {
             operation: &HazeRemoval,
             params: values(&Settings { strength, distance }),
             number: 0,
+            second_slot: false,
         });
         tiled_through_equals_untiled(&raw, &instances, 2);
     }
@@ -487,6 +492,7 @@ fn an_exports_budget_leaves_out_the_scratch_it_holds() {
             distance: 0.8,
         }),
         number: 0,
+        second_slot: false,
     });
     let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default())).unwrap();
     let (width, height) = raw.sensor;
@@ -556,6 +562,7 @@ fn a_tiled_export_with_bloom_equals_the_whole_one() {
             operation: &Bloom,
             params: values(&settings),
             number: 0,
+            second_slot: false,
         });
         // Each blooms, not just the Lab round trip's rounding, about 1e-6: the screen blend
         // brightens some pixel's RGB by 0.93 at darktable's defaults on the M4, and by
@@ -607,6 +614,7 @@ fn a_tiled_export_with_the_colour_equalizer_equals_the_whole_one() {
             operation: &ColorEqual,
             params: values(&settings),
             number: 0,
+            second_slot: false,
         });
         let with = raw.export_through(&gpu, Tiling::Whole, &instances).pixels;
         let change = with
@@ -653,6 +661,7 @@ fn a_tiled_export_with_soften_equals_the_whole_one() {
             operation: &Soften,
             params: values(&settings),
             number: 0,
+            second_slot: false,
         });
         let with = raw.export_through(&gpu, Tiling::Whole, &instances).pixels;
         let change = with
@@ -698,6 +707,7 @@ fn a_tiled_export_with_filmic_rgb_equals_the_whole_one() {
         operation: &FilmicRgb,
         params: values(&settings),
         number: 0,
+        second_slot: false,
     });
     tiled_through_equals_untiled(&raw, &instances, 1);
 }
@@ -712,6 +722,7 @@ fn vignetting() -> Instance<'static> {
         operation: &apertrust_operations::vignette::Vignette,
         params,
         number: 0,
+        second_slot: false,
     }
 }
 
@@ -843,6 +854,7 @@ fn with_whole_image_passes() -> [Instance<'static>; 2] {
             operation: &ToneEqual,
             params: tone_equalizer(),
             number: 0,
+            second_slot: false,
         },
         Instance {
             operation: &HazeRemoval,
@@ -851,6 +863,7 @@ fn with_whole_image_passes() -> [Instance<'static>; 2] {
                 distance: 0.8,
             }),
             number: 0,
+            second_slot: false,
         },
     ]
 }
@@ -958,6 +971,7 @@ fn through(
         operation,
         params: params.clone(),
         number: 0,
+        second_slot: false,
     });
     instances
 }
@@ -1503,6 +1517,7 @@ fn a_small_binding_equals_the_whole(raw: Raw) {
             operation,
             params: ParamValues::new(),
             number: 0,
+            second_slot: false,
         })
         .collect();
     let (width, height) = raw.sensor;
@@ -1634,6 +1649,7 @@ fn whole_image_scratch_no_tile_can_bind_is_refused_naming_its_pass() {
             operation,
             params,
             number: 0,
+            second_slot: false,
         });
         let (width, height) = raw.sensor;
         let input = GpuImage::upload_mosaic(&small, width, height, &raw.values()).unwrap();

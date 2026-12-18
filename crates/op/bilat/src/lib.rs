@@ -53,6 +53,7 @@ static MANIFEST: Manifest = Manifest {
         stage: Stage::Display,
         order: 54.0,
     },
+    second_slot: None,
     domain: Domain::Display,
     // Local contrast works on layers.
     layers: true,

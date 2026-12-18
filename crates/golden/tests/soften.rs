@@ -105,6 +105,7 @@ fn plan_for(
             operation: &Soften,
             params: Soften.schema().resolve(&soften::values(settings)).unwrap(),
             number: 0,
+            second_slot: false,
         })
         .into_iter()
         .collect();

@@ -44,6 +44,7 @@ fn sigmoid(set: Set) -> Instance<'static> {
         operation: &Sigmoid,
         params,
         number: 0,
+        second_slot: false,
     }
 }
 

@@ -157,6 +157,7 @@ fn it_is_counted_over_the_declared_image_only_where_an_instance_reads_it() {
         operation: &Exposure,
         params: ParamValues::new(),
         number: 0,
+        second_slot: false,
     }];
     let counted = raw_histogram::for_instances(&gpu, &manual, &image, &input);
     assert_eq!(pollster::block_on(counted).unwrap(), None);
@@ -167,6 +168,7 @@ fn it_is_counted_over_the_declared_image_only_where_an_instance_reads_it() {
         operation: &Exposure,
         params: automatic,
         number: 0,
+        second_slot: false,
     }];
     let mut filled = image.clone();
     pollster::block_on(raw_histogram::fill(&gpu, &automatic, &mut filled, &input)).unwrap();
