@@ -34,9 +34,10 @@ use super::open::{self, Load, Stage};
 use super::outbox::{self, Drain};
 use super::{Command, Engine, Event, Jobs, Writer, batch, library, selection};
 use crate::compute::POLL_INTERVAL;
-use crate::gpu::{GpuContext, SubmitGate};
+use crate::gpu::{GpuContext, GpuError, SubmitGate};
 use crate::jobs::Waiting;
 use crate::pipeline;
+use crate::settings::Options;
 // Named by the docs alone.
 #[cfg(doc)]
 use {
@@ -200,6 +201,40 @@ impl Session {
             Arc::new(wake),
             open::files(),
         )
+    }
+
+    /// Starts a session for a client with no window: opens the GPU `options` names
+    /// ([`crate::settings::Options::gpu`]), takes the view from `options`
+    /// ([`crate::settings::Options::view`]) and starts as [`Session::start`] does, with
+    /// `cache` and a waker that sends on a channel. Returns the session, the GPU it runs on
+    /// (a clone of its context) and the channel's receiver, which a client waits on for the
+    /// session's events instead of a repaint.
+    ///
+    /// # Errors
+    ///
+    /// [`GpuError`] if the GPU cannot be opened.
+    pub fn headless(
+        options: &Options,
+        operations: &'static [&'static dyn Operation],
+        tools: &'static [&'static dyn ProcessingTool],
+        build: &str,
+        cache: Option<CacheOptions>,
+    ) -> Result<(Session, GpuContext, mpsc::Receiver<()>), GpuError> {
+        let gpu = pollster::block_on(GpuContext::new(&options.gpu))?;
+        let view = options.view(&gpu);
+        let (woken, wakes) = mpsc::channel();
+        let session = Session::start(
+            gpu.clone(),
+            operations,
+            tools,
+            build,
+            view,
+            cache,
+            move || {
+                let _ = woken.send(());
+            },
+        );
+        Ok((session, gpu, wakes))
     }
 
     #[allow(

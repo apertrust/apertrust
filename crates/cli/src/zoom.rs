@@ -30,7 +30,6 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
-use apertrust_engine::gpu::GpuContext;
 use apertrust_engine::session::{
     Command, Event, Frame, Session, SessionError, Values, View, ViewScale,
 };
@@ -564,21 +563,15 @@ pub(crate) fn run(path: &Path, options: Options, engine: engine::Options) -> Res
     reason = "one timing run of the zoomed view, step by step: open, zoom, pans, changes, report"
 )]
 fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> {
-    let gpu = pollster::block_on(GpuContext::new(&engine.gpu))?;
-    println!("GPU: {}", gpu.adapter.get_info().name);
-    let (woken, wakes) = mpsc::channel();
-    let session = Session::start(
-        gpu.clone(),
+    // The CLI writes no disk cache (decision 43).
+    let (session, gpu, wakes) = Session::headless(
+        &engine,
         OPERATIONS,
         TOOLS,
         apertrust_base::program!().version,
-        engine.view(&gpu),
-        // The CLI writes no disk cache (decision 43).
         None,
-        move || {
-            let _ = woken.send(());
-        },
-    );
+    )?;
+    println!("GPU: {}", gpu.adapter.get_info().name);
     let mut client = Client {
         session,
         wakes,
