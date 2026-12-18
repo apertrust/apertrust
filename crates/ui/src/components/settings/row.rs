@@ -38,7 +38,6 @@
 //! - **Disabled** (set by `--conf`, or a `requires` that is off): the row dimmed, the
 //!   tooltip over its label and over its control, and its label's description, saying why,
 //!   and no mark.
-//! - **A match** of Find a setting: the label underlined ([`SettingRow::matched`]).
 //! - **A note** under the control, from the column's start to its end, in the caption size:
 //!   what the row's owner says of it, in `warning` where it warns.
 //!
@@ -78,7 +77,6 @@ pub struct SettingRow<'a> {
     disabled: Option<&'a str>,
     whole_row: bool,
     read_only: bool,
-    matched: bool,
     note: Option<Note<'a>>,
     glyph: Option<RowGlyph>,
 }
@@ -128,7 +126,6 @@ impl<'a> SettingRow<'a> {
             disabled: None,
             whole_row: false,
             read_only: false,
-            matched: false,
             note: None,
             glyph: None,
         }
@@ -163,12 +160,6 @@ impl<'a> SettingRow<'a> {
     /// reported in [`RowOutput::clicked`] at once, the second of a double-click resetting.
     pub fn whole_row(mut self, whole: bool) -> Self {
         self.whole_row = whole;
-        self
-    }
-
-    /// The row matches what Find a setting holds: its label is underlined.
-    pub fn matched(mut self, matched: bool) -> Self {
-        self.matched = matched;
         self
     }
 
@@ -252,17 +243,12 @@ impl<'a> SettingRow<'a> {
         } else {
             beside
         };
-        let mut job = LayoutJob::simple(
+        let job = LayoutJob::simple(
             self.label.to_owned(),
             body,
             text,
             wrap.max(t.sizes.value_column.min(column_end - start)),
         );
-        if self.matched {
-            for section in &mut job.sections {
-                section.format.underline = egui::Stroke::new(t.shape.hairline, text);
-            }
-        }
         let label = ui.painter().layout_job(job);
         let first = label
             .rows

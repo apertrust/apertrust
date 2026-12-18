@@ -1076,10 +1076,18 @@ pub fn texts(words: &Translator, in_use: Option<&InUse>, waiting: bool) -> Vec<S
 
 /// The In use line, as Storage's lines: the adapter and the API the engine opened, CPU for
 /// a software adapter, with a warning under it where that is one, and the driver advice
-/// where Automatic fell to it; marked where `find` finds its label or its note.
-pub fn in_use(ui: &mut Ui, t: &Theme, in_use: &InUse, find: storage::Find<'_>) {
+/// where Automatic fell to it; drawn only where `find` finds its label or its note while it
+/// filters.
+pub fn in_use(ui: &mut Ui, t: &Theme, in_use: &InUse, find: &storage::Find<'_>) {
     let words = apertrust_ui::translator(ui.ctx());
     let label = words.text("settings-gpu-in-use");
+    let note = in_use_note(&words, in_use);
+    let texts: Vec<&str> = std::iter::once(label.as_str())
+        .chain(note.as_deref())
+        .collect();
+    if !find.keeps(&texts) {
+        return;
+    }
     let card = if in_use.software {
         words.text("settings-gpu-cpu-short")
     } else {
@@ -1089,7 +1097,6 @@ pub fn in_use(ui: &mut Ui, t: &Theme, in_use: &InUse, find: storage::Find<'_>) {
     args.set("card", card.as_str());
     args.set("api", in_use_api(&words, in_use.backend));
     let value = words.text_with("settings-gpu-in-use-value", Some(&args));
-    let note = in_use_note(&words, in_use);
     storage::Line {
         label: &label,
         value: &value,
@@ -1097,7 +1104,6 @@ pub fn in_use(ui: &mut Ui, t: &Theme, in_use: &InUse, find: storage::Find<'_>) {
         note: note.as_deref(),
         warning: true,
         button: None,
-        matched: find(&label) || note.as_deref().is_some_and(find),
     }
     .draw(ui, t);
 }
@@ -1109,18 +1115,21 @@ pub fn in_use(ui: &mut Ui, t: &Theme, in_use: &InUse, find: storage::Find<'_>) {
 /// together. The words are a
 /// label, announced once as they appear (a polite live region); the button is named by
 /// its words and described by the line's. Where the last press could not restart, `failed`
-/// says why under them, in the warning colour. The words are underlined where `find` finds
-/// them or the button's, as a row's label is. Returns whether it was pressed.
+/// says why under them, in the warning colour. The line is drawn only where `find` finds its
+/// words or the button's while it filters. Returns whether it was pressed.
 pub fn waiting(
     ui: &mut Ui,
     t: &Theme,
     content: f32,
     failed: Option<&str>,
-    find: storage::Find<'_>,
+    find: &storage::Find<'_>,
 ) -> bool {
     let words = apertrust_ui::translator(ui.ctx());
     let said = words.text("settings-restart-waiting");
     let restart = words.text("settings-restart-now");
+    if !find.keeps(&[&said, &restart]) {
+        return false;
+    }
     let tip = words.text("settings-restart-tip");
     let top = ui.cursor().min;
     // Where a settings row's label starts.
@@ -1137,12 +1146,7 @@ pub fn waiting(
     let body = egui::FontId::proportional(t.text.body);
     let painter = ui.painter().clone();
     // The words, wrapped within the room, centred on the line.
-    let mut job = egui::text::LayoutJob::simple(said.clone(), body.clone(), t.colors.text, room);
-    if find(&said) || find(&restart) {
-        for section in &mut job.sections {
-            section.format.underline = egui::Stroke::new(t.shape.hairline, t.colors.text);
-        }
-    }
+    let job = egui::text::LayoutJob::simple(said.clone(), body.clone(), t.colors.text, room);
     let galley = painter.layout_job(job);
     let (one_line, words) = (galley.rows.len() == 1, galley.size());
     let words_rect = egui::Rect::from_min_size(

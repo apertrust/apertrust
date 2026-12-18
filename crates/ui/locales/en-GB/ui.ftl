@@ -1300,6 +1300,13 @@ settings-close = Close
 # else in a row of its own above the toolbar: its placeholder and its name for screen readers;
 # it finds a setting by its label or its help.
 settings-find = Find a setting
+# What a screen reader hears as the page shows only what matches: how many (decision 154).
+settings-find-count =
+    { $count ->
+        [one] { $count } setting matches
+       *[other] { $count } settings match
+    }
+settings-find-none = No setting matches
 # Why a row is dimmed, its tooltip: the command line set it for this run (decision 43).
 # $flag is the flag, --conf, never translated.
 settings-overridden = Set by { $flag } for this run

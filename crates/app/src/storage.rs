@@ -30,6 +30,7 @@
 //! has ended ([`Mirror`]); its row is the jobs window's, as every job's. A refusal is
 //! worded under the lines.
 
+use std::cell::Cell;
 use std::path::PathBuf;
 
 use apertrust_base::cache::{self, CacheEvent, Kind, LIBRARIES, Limit, PIPELINES, THUMBNAILS};
@@ -283,9 +284,45 @@ impl Mirror {
     }
 }
 
-/// What Find a setting searches in the page's own lines (the rows' labels and help, here a
-/// line's label and its note): `find` says whether a text holds what was typed.
-pub type Find<'a> = &'a dyn Fn(&str) -> bool;
+/// What Find a setting asks of the page's own lines (the rows' labels and help, here a
+/// line's label and its note): whether a text holds what was typed, and so whether the
+/// line is drawn, as the rows are while something is typed.
+pub struct Find<'a> {
+    has: &'a dyn Fn(&str) -> bool,
+    only: bool,
+    kept: Cell<usize>,
+}
+
+impl<'a> Find<'a> {
+    /// Asks `has` of a text, drawing only the lines that hold it where `only`.
+    pub fn new(has: &'a dyn Fn(&str) -> bool, only: bool) -> Find<'a> {
+        Find {
+            has,
+            only,
+            kept: Cell::new(0),
+        }
+    }
+
+    /// Whether any of `texts` holds what was typed.
+    fn found(&self, texts: &[&str]) -> bool {
+        texts.iter().any(|text| (self.has)(text))
+    }
+
+    /// Whether a line holding `texts` is drawn: every one while nothing filters, else the
+    /// ones that hold what was typed, which it counts ([`Find::kept`]).
+    pub fn keeps(&self, texts: &[&str]) -> bool {
+        let keep = !self.only || self.found(texts);
+        if keep && self.only {
+            self.kept.set(self.kept.get() + 1);
+        }
+        keep
+    }
+
+    /// How many lines [`Find::keeps`] kept, while only the matching ones are drawn.
+    pub fn kept(&self) -> usize {
+        self.kept.get()
+    }
+}
 
 /// The texts of the page's own lines that Find a setting searches, as `folders` and
 /// `contents` draw them: each line's label and its note. The tabs' marks ask it, since a
@@ -309,11 +346,19 @@ pub fn texts(words: &Translator, view: &View) -> Vec<String> {
     texts
 }
 
-/// The Folders group's lines: the user data folder and the cache folder, the ones `find`
-/// finds marked. Returns what was asked.
-pub fn folders(ui: &mut Ui, t: &Theme, view: &View, find: Find<'_>) -> Option<Asked> {
+/// The Folders group's lines: the user data folder and the cache folder, only the ones
+/// `find` finds while it filters, `title` drawn before the first line
+/// that is. Returns what was asked.
+pub fn folders(
+    ui: &mut Ui,
+    t: &Theme,
+    view: &View,
+    find: &Find<'_>,
+    title: &dyn Fn(&mut Ui),
+) -> Option<Asked> {
     let words = translator(ui.ctx());
     let mut asked = None;
+    let mut titled = false;
     let lines = [
         ("settings-storage-user-data", &view.folders.user_data),
         ("settings-storage-cache", &view.folders.cache),
@@ -325,6 +370,15 @@ pub fn folders(ui: &mut Ui, t: &Theme, view: &View, find: Find<'_>) -> Option<As
             |folder| crate::format::home_relative(&folder.path, view.folders.home.as_deref()),
         );
         let note = folder.as_ref().map(|folder| chosen(&words, folder.chosen));
+        let texts: Vec<&str> = std::iter::once(label.as_str())
+            .chain(note.as_deref())
+            .collect();
+        if !find.keeps(&texts) {
+            continue;
+        }
+        if !std::mem::replace(&mut titled, true) {
+            title(ui);
+        }
         let show = words.text(show_words(view.folders.file_manager));
         let tip = words.text("settings-storage-show-tip");
         let button = folder.as_ref().map(|_| Press {
@@ -345,7 +399,6 @@ pub fn folders(ui: &mut Ui, t: &Theme, view: &View, find: Find<'_>) -> Option<As
             note: note.as_deref(),
             warning: false,
             button,
-            matched: find(&label) || note.as_deref().is_some_and(find),
         };
         if line.draw(ui, t)
             && let Some(folder) = folder
@@ -358,17 +411,30 @@ pub fn folders(ui: &mut Ui, t: &Theme, view: &View, find: Find<'_>) -> Option<As
 
 /// The In the cache group's lines: each limited kind with its Clear, disabled while the
 /// view says it is clearing or since it was `pressed`, the libraries' caches, the total
-/// against the limit, the ones `find` finds marked; with no cache, a line that says so, and
-/// no Clear. Returns what was asked.
+/// against the limit, only the ones `find` finds while it filters,
+/// `title` drawn before the first line that is; with no cache, a line that says so, which
+/// is no row and so not drawn while it filters, and no Clear. A refused Clear's words stay
+/// while a Clear is drawn. Returns what was asked.
 pub fn contents(
     ui: &mut Ui,
     t: &Theme,
     view: &View,
     pressed: &[Kind],
-    find: Find<'_>,
+    find: &Find<'_>,
+    title: &dyn Fn(&mut Ui),
 ) -> Option<Asked> {
     let words = translator(ui.ctx());
+    let mut titled = false;
+    let mut title = |ui: &mut Ui| {
+        if !std::mem::replace(&mut titled, true) {
+            title(ui);
+        }
+    };
     if view.cache == Some(CacheEvent::NoCache) {
+        if !find.keeps(&[]) {
+            return None;
+        }
+        title(ui);
         said(ui, t, &words.text("settings-storage-no-cache"));
         return None;
     }
@@ -382,6 +448,8 @@ pub fn contents(
     };
     let counting = words.text("settings-storage-counting");
     let mut asked = None;
+    // Whether a Clear is drawn, which a refusal is said for.
+    let mut cleared = false;
     let clear = words.text("settings-storage-clear");
     let tip = words.text("settings-storage-clear-tip");
     for kind in CLEARED {
@@ -392,6 +460,11 @@ pub fn contents(
         );
         let busy = view.clearing.contains(&kind) || pressed.contains(&kind);
         let enabled = sizes.is_some() && !busy;
+        if !find.keeps(&[&label]) {
+            continue;
+        }
+        title(ui);
+        cleared = true;
         let line = Line {
             label: &label,
             value: &value,
@@ -404,7 +477,6 @@ pub fn contents(
                 tip: &tip,
                 enabled,
             }),
-            matched: find(&label),
         };
         if line.draw(ui, t) {
             asked = Some(Asked::Clear(kind));
@@ -418,32 +490,40 @@ pub fn contents(
             usage(&words, LIBRARIES, usage_.entries, usage_.bytes)
         },
     );
-    Line {
-        label: &label,
-        value: &value,
-        cut: Cut::End,
-        note: None,
-        warning: false,
-        button: None,
-        matched: find(&label),
+    if find.keeps(&[&label]) {
+        title(ui);
+        Line {
+            label: &label,
+            value: &value,
+            cut: Cut::End,
+            note: None,
+            warning: false,
+            button: None,
+        }
+        .draw(ui, t);
     }
-    .draw(ui, t);
     let label = words.text("settings-storage-total");
     let value = sizes.map_or_else(
         || counting.clone(),
         |(_, limited, limit)| total(&words, limited.bytes, limit),
     );
-    Line {
-        label: &label,
-        value: &value,
-        cut: Cut::End,
-        note: None,
-        warning: false,
-        button: None,
-        matched: find(&label),
+    if find.keeps(&[&label]) {
+        title(ui);
+        Line {
+            label: &label,
+            value: &value,
+            cut: Cut::End,
+            note: None,
+            warning: false,
+            button: None,
+        }
+        .draw(ui, t);
     }
-    .draw(ui, t);
-    if let Some(refused) = view.refused {
+    // A refusal answers a Clear still drawn, so it stays while one is, as it does unfiltered.
+    if let Some(refused) = view.refused
+        && (cleared || find.keeps(&[]))
+    {
+        title(ui);
         said(ui, t, &words.text(refused));
     }
     asked
@@ -558,16 +638,12 @@ pub(crate) struct Line<'a> {
     /// Whether the note is a warning, in the warning colour and the value's description.
     pub warning: bool,
     pub button: Option<Press<'a>>,
-    /// Whether the line matches what Find a setting holds: its label is underlined.
-    pub matched: bool,
 }
 
 impl Line<'_> {
     /// Draws it; whether its button was pressed.
     pub(crate) fn draw(self, ui: &mut Ui, _t: &Theme) -> bool {
-        let mut row = SettingRow::new(("storage line", self.label), self.label)
-            .read_only(true)
-            .matched(self.matched);
+        let mut row = SettingRow::new(("storage line", self.label), self.label).read_only(true);
         if let Some(note) = self.note {
             row = row.note(Note {
                 text: note,

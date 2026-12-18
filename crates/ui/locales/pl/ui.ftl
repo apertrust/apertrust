@@ -1038,6 +1038,14 @@ start-failed-overridden = { $flag } ustawia kartę graficzną lub API graficzne 
 
 settings-close = Zamknij
 settings-find = Znajdź ustawienie
+settings-find-count =
+    { $count ->
+        [one] Pasuje { $count } ustawienie
+        [few] Pasują { $count } ustawienia
+        [many] Pasuje { $count } ustawień
+       *[other] Pasuje { $count } ustawienia
+    }
+settings-find-none = Żadne ustawienie nie pasuje
 settings-overridden = Ustawione przez { $flag } na to uruchomienie
 settings-requires = Wyłączone, dopóki „{ $setting }” jest wyłączone
 settings-changed = Zmieniono względem wartości domyślnej
