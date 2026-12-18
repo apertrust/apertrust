@@ -195,6 +195,7 @@ pub use tools_panel::{
     TabMenu, ToolsPanelPosition, quiet_scroll, quiet_scroll_rows, space_below,
 };
 pub use value_field::ValueField;
+pub(crate) use value_field::takes;
 pub use view_marks::ViewMarks;
 pub use viewer_bar::{
     Overlays, Toggle, ViewerBar, ViewerBarAction, Zoom, percent_label, zoom_label,

@@ -23,16 +23,23 @@
 //! Positions here are fractions of the track, 0 to 1, along its curve, as darktable's
 //! `pos`; the pure functions work in points relative to the popup's content, whose top
 //! left is the row's.
+//!
+//! Its keys are `State::keys`': the arrows and Page Up and Down step the value live,
+//! Home and End go to the ends of the span shown, a number typed is drawn large and
+//! set by Enter, Esc puts back the value it opened with.
 
-use egui::accesskit::Role;
+use egui::accesskit::{Live, Role};
+use egui::os::OperatingSystem;
 use egui::{
     Align2, Area, Context, Event, FontId, Frame, Id, Key, Order, PointerButton, Pos2, Rangef, Rect,
     Sense, Shape, Stroke, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::Answer;
-use crate::components::{Line as TrackLine, SliderCurve, Track, marker, paint_line, written};
-use crate::{Theme, theme, translator};
+use crate::components::{
+    Line as TrackLine, SliderCurve, Track, key_scale, marker, paint_line, takes, written,
+};
+use crate::{Theme, Translator, theme, translator};
 
 /// How far the pointer may leave the popup before it cancels, in points; with a button
 /// held (`_window_motion_notify`).
@@ -134,6 +141,41 @@ fn line_through(geometry: &Geometry, opened: f32, grid: f32, scale: f32, height:
     }
     points
 }
+
+/// What `steps` key steps, signed and scaled by the modifiers held, move `value` to: the
+/// curve's step each, never less than the last decimal shown (darktable's `min_visible`, so
+/// a tenth of a step still moves), on the log curve rounded to the decimals, held to the
+/// span shown, as the row's own keys do, but for a row with a reciprocal step.
+// shortcut: `Spec` carries no reciprocal step, so such a row (White balance's Temperature) steps
+// linearly here, unlike the row's own keys; upgrade when `Spec` gains the step.
+pub fn stepped(spec: &Spec, value: f64, steps: f64) -> f64 {
+    let resolution = 10f64.powi(-(spec.decimals as i32));
+    let mut by = spec.curve.moved(value, steps, spec.step);
+    if by != 0.0 && by.abs() < resolution {
+        by = resolution.copysign(by);
+    }
+    let mut to = value + by;
+    if matches!(spec.curve, SliderCurve::Log10) {
+        to = (to / resolution).round() * resolution;
+    }
+    to.clamp(spec.low.min(spec.high), spec.low.max(spec.high))
+}
+
+/// The number typed, as a value: rounded to the decimals shown, held to the range, never
+/// -0. None while the text has no digit, a sign or a separator alone.
+pub fn typed_value(spec: &Spec, tr: &Translator, text: &str) -> Option<f64> {
+    if !text.chars().any(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let digits = 10f64.powi(spec.decimals as i32);
+    let value = (tr.parse_number(text)? * digits).round() / digits;
+    Some(value.clamp(spec.min.min(spec.max), spec.min.max(spec.max)) + 0.0)
+}
+
+/// How long the cursor shows after the popup opens with nothing typed, in seconds.
+const CURSOR_SHOWS: f64 = 3.0;
+/// A blinking cursor's half period, in seconds.
+const BLINK: f64 = 0.5;
 
 /// The faintest line the fan draws: a line under 1/16 as opaque is no more than a rounding
 /// of the graphics card's blending, which differs from one card to the next.
@@ -271,6 +313,19 @@ pub struct State {
     entered: bool,
     /// Whether the value ever changed, so a cancel has something to put back.
     moved: bool,
+    /// The number typed so far, which Enter sets.
+    typed: String,
+    /// When it opened, in the context's seconds, and whether the pointer has moved since
+    /// with nothing typed, which hides the cursor.
+    opened_at: f64,
+    pointer_moved: bool,
+    /// A key set the value after the pointer last moved: a still pointer, even one that
+    /// has taken the lead, then leaves it until it moves again.
+    by_key: bool,
+    /// Where the pointer was last frame.
+    pointer: Option<Pos2>,
+    /// The value as the last key step wrote it, which screen readers hear announced.
+    announce: Option<String>,
 }
 
 impl State {
@@ -294,6 +349,12 @@ impl State {
             active: false,
             entered: false,
             moved: false,
+            typed: String::new(),
+            opened_at: ctx.input(|i| i.time),
+            pointer_moved: false,
+            by_key: false,
+            pointer: None,
+            announce: None,
             spec,
         }
     }
@@ -307,13 +368,90 @@ impl State {
         id.with("slider-track")
     }
 
-    /// What a key does, for now Enter, which closes keeping the value, and Escape, which
-    /// puts the value it opened with back; the rest of the keys are taken and do nothing.
-    pub(super) fn key(&self, key: Key) -> Option<Answer> {
-        match key {
-            Key::Enter => Some(self.kept()),
-            Key::Escape => Some(self.cancelled()),
-            _ => None,
+    /// What the popup's keys do, in order: how it closes, if it does, and whether the focus
+    /// goes back to the row.
+    ///
+    /// The arrows and Page Up and Down move the value one step live, Shift ten and the
+    /// finer modifier a tenth (`key_scale`); Home and End go to the span's ends; text and a
+    /// paste are typed where a number takes them; Backspace and Delete take the last
+    /// character back; Enter sets the number typed, or keeps the value; Esc puts back what
+    /// it opened with.
+    pub(super) fn keys(
+        &mut self,
+        events: Vec<Event>,
+        os: OperatingSystem,
+        tr: &Translator,
+    ) -> Option<(Answer, bool)> {
+        let separator = tr.decimal_separator();
+        for event in events {
+            match event {
+                Event::Key {
+                    key,
+                    pressed: true,
+                    repeat,
+                    modifiers,
+                    ..
+                } => match key {
+                    Key::Enter if !repeat => return Some(self.entered(tr)),
+                    Key::Escape if !repeat => return Some((self.cancelled(), true)),
+                    Key::ArrowUp | Key::ArrowRight | Key::PageUp => {
+                        self.step(key_scale(os, modifiers).unwrap_or(1.0), tr);
+                    }
+                    Key::ArrowDown | Key::ArrowLeft | Key::PageDown => {
+                        self.step(-key_scale(os, modifiers).unwrap_or(1.0), tr);
+                    }
+                    Key::Home => self.go_to(self.spec.low.min(self.spec.high), tr),
+                    Key::End => self.go_to(self.spec.low.max(self.spec.high), tr),
+                    Key::Backspace | Key::Delete => {
+                        self.typed.pop();
+                    }
+                    _ => {}
+                },
+                Event::Text(text) => {
+                    for c in text.chars() {
+                        self.type_in(c.encode_utf8(&mut [0; 4]), separator);
+                    }
+                }
+                // Whole or not at all, less the spaces round it.
+                Event::Paste(text) => self.type_in(text.trim(), separator),
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// `text` added to the number typed, where a number takes it.
+    fn type_in(&mut self, text: &str, separator: char) {
+        if takes(&self.typed, text, "", separator) {
+            self.typed.push_str(text);
+        }
+    }
+
+    /// Enter: the number typed becomes the value, if it is one; closes.
+    fn entered(&mut self, tr: &Translator) -> (Answer, bool) {
+        if let Some(value) = typed_value(&self.spec, tr, &self.typed) {
+            self.set(value);
+        }
+        (self.kept(), true)
+    }
+
+    fn step(&mut self, steps: f64, tr: &Translator) {
+        self.go_to(stepped(&self.spec, self.value, steps), tr);
+    }
+
+    /// A key took the value to `value`: what was typed is dropped, and screen readers hear
+    /// it.
+    fn go_to(&mut self, value: f64, tr: &Translator) {
+        self.typed.clear();
+        self.by_key = true;
+        self.set(value);
+        self.announce = Some(self.written(tr, self.value));
+    }
+
+    fn set(&mut self, value: f64) {
+        if value != self.value {
+            self.value = value;
+            self.moved = true;
         }
     }
 
@@ -325,7 +463,7 @@ impl State {
         }
     }
 
-    fn cancelled(&self) -> Answer {
+    pub(super) fn cancelled(&self) -> Answer {
         if self.moved {
             Answer::Cancelled
         } else {
@@ -378,6 +516,7 @@ impl State {
                 if button == PointerButton::Primary {
                     self.active = true;
                     self.entered = true;
+                    self.by_key = false;
                     self.follow(pos);
                 }
             } else if self.active && button != PointerButton::Middle {
@@ -385,6 +524,13 @@ impl State {
             }
         }
         let at = latest?;
+        if self.pointer.is_some_and(|before| before != at) {
+            self.by_key = false;
+            if self.typed.is_empty() {
+                self.pointer_moved = true;
+            }
+        }
+        self.pointer = Some(at);
         if self.frame.contains(at) {
             self.entered = true;
         }
@@ -412,7 +558,7 @@ impl State {
             self.on_the_marker = !self.spec.keyboard && off.abs() <= self.reach;
         }
         self.line = Some(off);
-        if self.active {
+        if self.active && !self.by_key {
             self.follow(at);
         }
         None
@@ -421,11 +567,7 @@ impl State {
     /// The value for a pointer at `at`.
     fn follow(&mut self, at: Pos2) {
         let rel = at - self.content.min;
-        let value = value_at(&self.spec, &self.geometry, self.position, rel);
-        if value != self.value {
-            self.value = value;
-            self.moved = true;
-        }
+        self.set(value_at(&self.spec, &self.geometry, self.position, rel));
     }
 
     fn draw(&self, ctx: &Context, id: Id) {
@@ -497,7 +639,7 @@ impl State {
         let span = (spec.low, spec.high);
         paint_line(&painter, t, &shape, span, self.value, |c| c);
         let track = ui.interact(strip, Self::track_id(id), Sense::drag());
-        track.widget_info(|| WidgetInfo::slider(true, self.value, &spec.name));
+        self.describe(ui.ctx(), &tr, &track);
         let place = spec.curve.set(fraction(self.value, spec.low, spec.high));
         let handle = pos2(travel.min + place * travel.span(), line.center().y);
         marker(ui.ctx()).paint(&painter, handle, &track, t, |c| c);
@@ -541,6 +683,98 @@ impl State {
         let points = through.iter().map(|p| content.min + p.to_vec2()).collect();
         let within = painter.with_clip_rect(content.intersect(painter.clip_rect()));
         within.add(Shape::line(points, Stroke::new(2.0, text)));
+        self.paint_typed(ui, t, content);
+        // Each key step is announced, politely, as the value it came to.
+        if let Some(heard) = &self.announce {
+            let at = Rect::from_min_size(content.min, Vec2::splat(1.0));
+            let live = ui.interact(at, id.with("announce"), Sense::hover());
+            live.widget_info(|| WidgetInfo::labeled(Role::Label, true, heard.clone()));
+            ui.ctx()
+                .accesskit_node_builder(live.id, |node| node.set_live(Live::Polite));
+        }
+    }
+
+    /// How long the cursor shows yet, in seconds, where only the time since opening shows
+    /// it: none while a number is typed, which keeps it, or after a pointer move with
+    /// nothing typed, which hides it.
+    fn cursor_ends_in(&self, now: f64) -> Option<f64> {
+        (self.typed.is_empty() && !self.pointer_moved)
+            .then_some(CURSOR_SHOWS - (now - self.opened_at))
+    }
+
+    /// Whether the cursor shows at `now`: for a moment after opening, while a number is
+    /// typed, and not after a pointer move with nothing typed.
+    fn cursor_shows(&self, now: f64) -> bool {
+        !self.typed.is_empty() || self.cursor_ends_in(now).is_some_and(|left| left > 0.0)
+    }
+
+    /// The number typed, large and right-aligned above the middle, and the cursor after it
+    /// (`docs/gui.md`, The slider popup, Typing).
+    fn paint_typed(&self, ui: &egui::Ui, t: &Theme, content: Rect) {
+        let now = ui.input(|i| i.time);
+        if !self.cursor_shows(now) {
+            return;
+        }
+        // Hidden on time alone, it needs a frame at its end, blinking or not.
+        if let Some(left) = self.cursor_ends_in(now) {
+            ui.ctx().request_repaint_after_secs(left as f32);
+        }
+        // With reduced motion, the themes' durations being zero, it does not blink.
+        let blinks = t.motion.open_ms > 0.0;
+        if blinks {
+            ui.ctx().request_repaint_after_secs(BLINK as f32);
+        }
+        let size = (3.0 * t.text.body).min(0.2 * content.height());
+        let inset = t.spacing.s;
+        let right = content.right() - inset;
+        let bottom = content.center().y;
+        let painter = ui.painter();
+        let color = t.colors.text;
+        let line = Stroke::new(1.0, color);
+        let on_phase = (((now - self.opened_at) / BLINK) as u64).is_multiple_of(2);
+        let lit = !blinks || on_phase || !self.typed.is_empty();
+        if lit {
+            painter.line_segment([pos2(right, bottom - size), pos2(right, bottom)], line);
+        }
+        painter.text(
+            pos2(right - t.spacing.xxs, bottom),
+            Align2::RIGHT_BOTTOM,
+            &self.typed,
+            FontId::proportional(size),
+            color,
+        );
+    }
+
+    /// What screen readers hear of the track: a spin button named by the control with its
+    /// unit, holding the value as written and the range, described by its keys.
+    fn describe(&self, ctx: &Context, tr: &Translator, track: &egui::Response) {
+        let spec = &self.spec;
+        let unit = (spec.unit.as_deref())
+            .and_then(|message| message.strip_suffix("-value"))
+            .filter(|word| tr.has(word))
+            .map(|word| tr.text(word));
+        let name = match unit {
+            Some(unit) => {
+                let mut args = crate::i18n::Args::new();
+                args.set("control", spec.name.as_str());
+                args.set("unit", unit);
+                tr.text_with("field-value-in", Some(&args))
+            }
+            None => spec.name.clone(),
+        };
+        track.widget_info(|| WidgetInfo::labeled(Role::SpinButton, true, name.clone()));
+        let keys = if ctx.os() == OperatingSystem::Mac {
+            "slider-popup-keys-mac"
+        } else {
+            "slider-popup-keys"
+        };
+        ctx.accesskit_node_builder(track.id, |node| {
+            node.set_numeric_value(self.value);
+            node.set_min_numeric_value(spec.min);
+            node.set_max_numeric_value(spec.max);
+            node.set_value(self.written(tr, self.value));
+            node.set_description(tr.text(keys));
+        });
     }
 
     /// `value` as the row writes it, with its unit.
@@ -558,6 +792,25 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The cursor shows for three seconds after opening, so a frame is due when they end;
+    /// typing keeps it and a pointer move with nothing typed hides it.
+    #[test]
+    fn the_cursor_has_a_deadline_only_while_the_time_alone_shows_it() {
+        let ctx = Context::default();
+        let mut state = State::new(spec(2), &ctx);
+        let opened = state.opened_at;
+        assert_eq!(state.cursor_ends_in(opened + 1.0), Some(CURSOR_SHOWS - 1.0));
+        assert!(state.cursor_shows(opened + 1.0));
+        assert!(!state.cursor_shows(opened + CURSOR_SHOWS + 0.1));
+        state.typed = "1".to_owned();
+        assert_eq!(state.cursor_ends_in(opened + 1.0), None);
+        assert!(state.cursor_shows(opened + 60.0));
+        state.typed.clear();
+        state.pointer_moved = true;
+        assert_eq!(state.cursor_ends_in(opened + 1.0), None);
+        assert!(!state.cursor_shows(opened + 1.0));
+    }
 
     fn spec(decimals: usize) -> Spec {
         let row = Rect::from_min_size(pos2(10.0, 10.0), vec2(240.0, 22.0));

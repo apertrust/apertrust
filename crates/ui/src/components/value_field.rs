@@ -523,7 +523,7 @@ fn take_carried(ctx: &egui::Context, id: Id) -> Vec<Event> {
 /// digits, a minus only at the number's start, and one decimal separator, the point or the
 /// language's `separator`; nothing before a minus. A key is one character, so this is also
 /// what typing takes.
-fn takes(before: &str, typed: &str, after: &str, separator: char) -> bool {
+pub(crate) fn takes(before: &str, typed: &str, after: &str, separator: char) -> bool {
     let is_separator = |c: char| c == '.' || c == separator;
     if typed.is_empty() || after.starts_with(is_minus) {
         return false;

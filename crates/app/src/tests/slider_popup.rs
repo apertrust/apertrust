@@ -133,6 +133,40 @@ fn a_cancelled_popup_sends_cancel_gesture_for_its_tool() {
 }
 
 #[test]
+fn typing_in_the_popup_sends_one_set_control_done() {
+    let mut harness = exposure_open();
+
+    open_popup(&mut harness);
+    harness.event(egui::Event::Text("1.5".to_owned()));
+    harness.run();
+    // A number typed is the popup's own until Enter sets it.
+    assert!(sets(&harness).is_empty());
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(sets(&harness), [(1.5, true)]);
+    assert_eq!(cancels(&harness), 0);
+}
+
+#[test]
+fn a_step_by_key_sends_set_control_live() {
+    let mut harness = exposure_open();
+
+    open_popup(&mut harness);
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    let live = sets(&harness);
+    assert!(matches!(live.as_slice(), [(_, false)]), "{live:?}");
+    // One step back down goes to where it opened, below the one up.
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    let live = sets(&harness);
+    assert!(
+        matches!(live.as_slice(), [(up, false), (down, false)] if up > down),
+        "{live:?}"
+    );
+}
+
+#[test]
 fn a_popup_that_never_moved_sends_nothing() {
     let mut harness = exposure_open();
 

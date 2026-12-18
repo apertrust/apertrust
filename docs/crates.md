@@ -1419,12 +1419,12 @@ In `crates/ui/src/components`. Each reports its role, full name and value to Acc
 - **`calculator`** (decision 42), egui-free: `solve`, darktable's `dt_calculator_solve` restated over f64 and held against darktable's compiled `calculator.c` on generated texts. Numbers are decimal only, and a character darktable's popup refuses makes no value. `without_unit` drops one trailing unit. Both are unused until the field takes darktable's expressions.
 - **`alert::Request`**, an alert as plain data: a title, a message, and buttons with their `Role` (Default, Cancel or Destructive). The default, the first unless `default_button` names another, is Return's and may be the cancel, which is Escape's.
 - **`components::AlertBody`**, its drawn body for the platforms with no alert of their own; built, not yet used.
+- **The slider popup** (decision 42), darktable's fine-control popup as the popup service's `Kind::Slider`, drawn on every platform, opened by Enter, a right-click, Shift+F10 or the Menu key, with `SliderAction::Cancel` on its cancel, its keys the service plugin's (the arrows, Page Up and Down, Home and End, a typed or pasted number, Enter and Esc; an app key closes it), and a spin button with a polite live region for screen readers.
 
 ### Planned
 
 From decision 42 ([docs/gui.md](gui.md), Slider values and choices):
 
-- darktable's fine-control popup as the popup service's `Kind::Slider`, drawn on every platform, opened by Enter, a right-click, Shift+F10 or the Menu key, with `SliderAction::Cancel` on its cancel;
 - `Choice`'s list as the service's dropdown, with darktable's type-to-filter.
 
 From decision 79 ([pickers.md](pickers.md)): the Colour picker's rows (79.16) and stored samples' marks.
