@@ -14,6 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use std::ffi::OsString;
+
 use super::*;
 
 /// `--user-data-dir` and its aliases, apart or joined to the folder, before the command
@@ -23,7 +25,7 @@ use super::*;
 fn the_user_data_folder_is_named_by_any_of_its_flags_the_last_counting() {
     let parsed = |args: &[&str]| {
         let cli = Cli::try_parse_from(args).expect("parsed");
-        let flag = flag_named(&folders::FLAGS, args.iter().map(OsString::from));
+        let flag = folders::flag_named(&folders::FLAGS, args.iter().map(OsString::from));
         (cli.user_data_dir, flag)
     };
     for flag in folders::FLAGS {
@@ -82,7 +84,7 @@ fn the_user_data_folder_is_named_by_any_of_its_flags_the_last_counting() {
 fn the_cache_folder_is_named_by_its_flag_the_last_counting() {
     let parsed = |args: &[&str]| {
         let cli = Cli::try_parse_from(args).expect("parsed");
-        let flag = flag_named(&folders::CACHE_FLAGS, args.iter().map(OsString::from));
+        let flag = folders::flag_named(&folders::CACHE_FLAGS, args.iter().map(OsString::from));
         (cli.cache_dir, flag)
     };
     let args = [

@@ -46,13 +46,12 @@
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
-use std::fs::{File, OpenOptions, TryLockError};
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-/// The lock's file in the user data folder.
-pub const LOCK: &str = "instance.lock";
+use apertrust_base::folders::instance::{LOCK, Lock, try_lock};
 
 /// On Windows, the longest gap between two hand-offs that open together.
 pub const JOIN: Duration = Duration::from_millis(500);
@@ -138,35 +137,6 @@ fn own_user() -> u32 {
 #[cfg(not(target_os = "linux"))]
 fn own_user() -> u32 {
     0
-}
-
-/// What a try at the lock found.
-enum Lock {
-    Taken(File),
-    /// Another start holds it.
-    Held,
-    Unusable(String),
-}
-
-/// Tries the lock at `path` once.
-fn try_lock(path: &Path) -> Lock {
-    let opened = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path);
-    let lock = match opened {
-        Ok(lock) => lock,
-        Err(e) => return Lock::Unusable(format!("{}: {e}", path.display())),
-    };
-    match lock.try_lock() {
-        Ok(()) => Lock::Taken(lock),
-        Err(TryLockError::WouldBlock) => Lock::Held,
-        Err(TryLockError::Error(e)) => {
-            Lock::Unusable(format!("{}: not locked: {e}", path.display()))
-        }
-    }
 }
 
 /// [`start`], handing off only to an instance running as `user` (on Linux).

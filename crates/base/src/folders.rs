@@ -79,6 +79,8 @@ use std::path::{Path, PathBuf};
 
 use directories::ProjectDirs;
 
+pub mod instance;
+
 /// The flags that name the user data folder: `--user-data-dir`, as Chromium's, VS Code's
 /// and Electron's, then its aliases, `--config-dir` and darktable's `--configdir`, so that
 /// darktable users' habit works.
@@ -93,6 +95,30 @@ pub const CACHE_FLAGS: [&str; 2] = ["--cache-dir", "--cachedir"];
 
 /// The environment variable that names the cache folder where no flag does.
 pub const CACHE_VARIABLE: &str = "APERTRUST_CACHE_DIR";
+
+/// The flag that named a folder, for the log and errors: the last of `flags`
+/// (`folders::FLAGS` or `folders::CACHE_FLAGS`) in `args`, alone or as `FLAG=DIR`, since
+/// clap keeps no alias's name; the first of them where none is there.
+pub fn flag_named(
+    flags: &[&'static str],
+    args: impl IntoIterator<Item = OsString>,
+) -> &'static str {
+    let mut named = flags[0];
+    for arg in args {
+        if arg == "--" {
+            break;
+        }
+        let bytes = arg.as_encoded_bytes();
+        let flag = flags.iter().copied().find(|flag| {
+            let rest = bytes.strip_prefix(flag.as_bytes());
+            rest.is_some_and(|rest| rest.first().is_none_or(|&b| b == b'='))
+        });
+        if let Some(flag) = flag {
+            named = flag;
+        }
+    }
+    named
+}
 
 /// A user data folder or a cache folder named on the command line.
 #[derive(Clone, Debug, PartialEq, Eq)]

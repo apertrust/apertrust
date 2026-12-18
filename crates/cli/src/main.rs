@@ -29,7 +29,6 @@
 //! applies an Export preset over them first, a built-in or one in the user data folder's
 //! `presets/export/` (decision 106).
 
-use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -222,11 +221,11 @@ fn main() -> Result<()> {
     // or probed in it, and one given that is missing or cannot be read stops the start,
     // never falling back to the platform's (decision 43). Its error once, cause and all.
     let given = cli.user_data_dir.clone().map(|folder| Given {
-        flag: flag_named(&folders::FLAGS, std::env::args_os()),
+        flag: folders::flag_named(&folders::FLAGS, std::env::args_os()),
         folder,
     });
     let cache = cli.cache_dir.clone().map(|folder| Given {
-        flag: flag_named(&folders::CACHE_FLAGS, std::env::args_os()),
+        flag: folders::flag_named(&folders::CACHE_FLAGS, std::env::args_os()),
         folder,
     });
     let folders = Folders::find_to_read(given, cache, apertrust_base::program!().dev)
@@ -361,27 +360,6 @@ fn settings(folders: Option<&Folders>) -> Store {
         }
         None => Store::nowhere(&registries()),
     }
-}
-
-/// The flag that named a folder, for the log and errors: the last of `flags`
-/// (`folders::FLAGS` or `folders::CACHE_FLAGS`) in `args`, alone or as `FLAG=DIR`, since
-/// clap keeps no alias's name; the first of them where none is there.
-fn flag_named(flags: &[&'static str], args: impl IntoIterator<Item = OsString>) -> &'static str {
-    let mut named = flags[0];
-    for arg in args {
-        if arg == "--" {
-            break;
-        }
-        let bytes = arg.as_encoded_bytes();
-        let flag = flags.iter().copied().find(|flag| {
-            let rest = bytes.strip_prefix(flag.as_bytes());
-            rest.is_some_and(|rest| rest.first().is_none_or(|&b| b == b'='))
-        });
-        if let Some(flag) = flag {
-            named = flag;
-        }
-    }
-    named
 }
 
 /// The person's folders and name on this machine, for darktable's variables, which the
