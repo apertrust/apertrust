@@ -469,6 +469,10 @@ impl Geometry for Magnify {
     fn backward(&self, _: [u32; 2], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
         Some([x / 2.0, y / 2.0])
     }
+
+    fn makes_any_region(&self, _: [u32; 2]) -> bool {
+        false
+    }
 }
 
 impl Operation for Magnify {
@@ -538,6 +542,10 @@ impl Geometry for Centre {
     fn backward(&self, input: [u32; 2], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
         let [left, top] = centre_corner(input).map(|side| side as f32);
         Some([left + x / 2.0, top + y / 2.0])
+    }
+
+    fn makes_any_region(&self, _: [u32; 2]) -> bool {
+        false
     }
 }
 

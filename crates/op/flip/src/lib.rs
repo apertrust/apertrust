@@ -202,6 +202,12 @@ impl Geometry for FlipGeometry {
         true
     }
 
+    /// No: its output is exactly the pixels it reads turned. The planner hands a turn
+    /// the whole stage after it instead (decision 153).
+    fn makes_any_region(&self, _input: [u32; 2]) -> bool {
+        false
+    }
+
     /// darktable's `distort_backtransform`: the swap, then the flips on the input's
     /// sides.
     fn backward(&self, [width, height]: [u32; 2], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
