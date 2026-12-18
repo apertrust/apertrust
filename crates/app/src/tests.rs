@@ -78,8 +78,9 @@ use benches::{
     press_close_button, press_in_frame, processing, quick_bench, revealed, revealed_with,
     right_click_at, run_frame, scopes_sent, set_in, set_in_settings, share, show_toolbar, shown_id,
     spot_on, start_export, stopped, strip_curve, tell_empty_metadata, thumbnail, title_typed,
-    titles, told, told_marks, told_on, toolbar, tools_opened, tools_panel, tools_panel_in, turned,
-    type_title, viewed_only, well, with_alerts, with_drawn_alerts, zoomed_shell, zoomed_to,
+    titles, told, told_marks, told_on, toolbar, tools_opened, tools_panel, tools_panel_in,
+    tools_panel_localised, turned, type_title, viewed_only, well, with_alerts, with_drawn_alerts,
+    zoomed_shell, zoomed_to,
 };
 use egui::accesskit::{Action, ActionData, ActionRequest, Role, Toggled};
 use egui::{Key, Modifiers};
@@ -132,6 +133,7 @@ mod levels_histogram;
 mod levels_page;
 mod levels_pickers;
 mod menu_bar;
+mod more_line;
 mod one_shot_pickers;
 mod open_folders;
 mod opening;

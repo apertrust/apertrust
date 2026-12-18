@@ -50,6 +50,12 @@ pub trait Rows {
 
     fn definition(&self) -> &ToolDefinition;
 
+    /// Whether the page draws a tab strip: the tool has more than one tab to draw, which
+    /// with main controls first (decision 152) are those that show.
+    fn strip(&self) -> bool {
+        self.definition().strip()
+    }
+
     /// Whether its collapsible group `group` is open, as the app keeps it.
     fn group_open(&self, group: &str) -> bool;
 
@@ -242,7 +248,7 @@ pub struct Note {
 pub fn page(ui: &mut egui::Ui, rows: &dyn Rows, tab: usize, changes: &mut Vec<Change>) {
     let definition = rows.definition();
     let tab = definition.tabs.get(tab).map_or(&[][..], |tab| tab.rows);
-    let before = if definition.strip() {
+    let before = if rows.strip() {
         &[][..]
     } else {
         definition.before
@@ -257,9 +263,8 @@ pub fn page(ui: &mut egui::Ui, rows: &dyn Rows, tab: usize, changes: &mut Vec<Ch
 /// Dynamic range's Method row (decision 142); [`page`] draws the rest. Returns what the user
 /// did in `changes`.
 pub fn above_tabs(ui: &mut egui::Ui, rows: &dyn Rows, changes: &mut Vec<Change>) {
-    let definition = rows.definition();
-    if definition.strip() {
-        draw_rows(ui, rows, definition.before, changes);
+    if rows.strip() {
+        draw_rows(ui, rows, rows.definition().before, changes);
     }
 }
 

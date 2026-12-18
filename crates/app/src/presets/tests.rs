@@ -126,6 +126,7 @@ fn panel(which: Builtin, folder: &Path, state: ToolState) -> Harness<'static, Pa
                     &crate::readouts::Readouts::default(),
                     apertrust_ui::components::Scale::Linear,
                     &apertrust_plugin::ImageContext::full(8, 8),
+                    None,
                 );
                 panel.changes.extend(changes);
             },

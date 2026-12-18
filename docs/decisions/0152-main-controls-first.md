@@ -12,7 +12,7 @@ What constrains it:
 
 ## Decision
 
-**Each processing tool declares its main controls, and a workspace with Main controls first on shows only those, with the rest behind More (n) at the tool's foot.** Essentials has it on, Complete off. For 0.1: the field, its refusals and the helper are built, the rest planned.
+**Each processing tool declares its main controls, and a workspace with Main controls first on shows only those, with the rest behind More (n) at the tool's foot.** Essentials has it on, Complete off. For 0.1: built.
 
 **Main controls are global.** Each tool declares them once, in its definition, the same in every workspace. They are chosen for photographers coming from commercial raw editors: what they reach for there is a main control. A workspace only says whether its tools show main controls first or every control.
 
@@ -28,11 +28,11 @@ What constrains it:
 - **In Customise Workspace,** a toggle row, Main controls first, under the Workspace choice, its tooltip "Each tool shows its main controls first; More shows the rest." It is set in the window's draft and written at Done, as the window's other rows are.
 - **New Workspace…** starts with it off; **Duplicate Workspace…** keeps it; **Export Workspace…** writes it and **Import Workspace…** reads it.
 
-**More and Less** (planned):
+**More and Less** (built):
 
 - **The line.** A tool showing main controls ends in a line, More (n), at its foot, after every row it shows. Pressing it shows the other rows in their places, and the line becomes Less, after the tool's last row, its options groups included.
 - **Changed rows.** While More is closed, a hidden row holding an edit value off its default adds a dot and "· N changed" to the line: "More (5) · 2 changed". Whatever changed it counts: a style, a preset, a paste, Auto adjust or a darktable edit.
-- **The menu route.** The tool's ⋯ has a checked Show All Controls, the same state as More and Less. It works on a closed tool too.
+- **The menu route.** The tool's ⋯ has a checked Show All Controls, the same state as More and Less. It works on a closed tool too. It is an item of the ⋯ with an id of its own that the Tools panel handles, not a registry action.
 - **The open state** is kept per tool, app-wide, as a group's open state is ([0029](0029-a-tool-is-darktables-page.md)): a tool opened once stays open in every workspace with Main controls first on. It is never in the edit or the workspace.
 - **Tabs.** A hidden tab is drawn only while More is open. Where the tab chosen is hidden, the first tab shown is drawn, and the choice is kept for when More opens.
 - **Screen readers.** The line is a button, named "More, 5 hidden, 2 changed" or "Less", with a focus stop after the tool's last row.
@@ -43,6 +43,7 @@ What constrains it:
 - Find Tool… reaching a hidden control opens its tool's More.
 - A control's action and its keys ([0098](0098-actions-and-shortcuts-after-darktable.md)) work whether the control is shown or not.
 - A reveal (a pick warning, Show Tool) opens More where it has to.
+- **Built so far:** Find Tool… matches tools by name, never a control, so it opens no More: a tool it shows keeps its More as it was, for the search alone while it is open. Show Tool shows a tool and no row of it, and no reveal names a hidden row yet; the first that does opens More.
 
 **The rules:**
 

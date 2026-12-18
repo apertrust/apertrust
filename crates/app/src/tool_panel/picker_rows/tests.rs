@@ -133,6 +133,7 @@ fn photograph_pickers(which: Builtin, name: &str) {
                 panels: &crate::tool_panel::Panels::default(),
                 view: None,
                 tab: None,
+                more: None,
                 drawn: Sample.definition().tool,
                 graph: &[],
                 beside: &[],
@@ -285,6 +286,7 @@ fn targeted_with(
                     &crate::readouts::Readouts::default(),
                     apertrust_ui::components::Scale::Linear,
                     &apertrust_plugin::ImageContext::full(8, 8),
+                    None,
                 );
                 // Kept as the app keeps them.
                 for change in changes {
@@ -564,6 +566,7 @@ fn calibrated(
                     &crate::readouts::Readouts::default(),
                     apertrust_ui::components::Scale::Linear,
                     &apertrust_plugin::ImageContext::full(8, 8),
+                    None,
                 );
                 // Kept as the app keeps them.
                 for change in changes {
@@ -1036,6 +1039,7 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
                     &crate::readouts::Readouts::default(),
                     apertrust_ui::components::Scale::Linear,
                     &apertrust_plugin::ImageContext::full(8, 8),
+                    None,
                 );
                 balanced.changes.extend(changes);
             },

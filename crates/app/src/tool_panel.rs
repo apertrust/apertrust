@@ -195,6 +195,10 @@ pub enum Change {
         tool: &'static str,
         group: &'static str,
     },
+    /// The More line or ⋯'s Show All Controls pressed (decision 152): the tool's rows behind
+    /// More shown (`open`) or hidden again, the app's own state, kept in settings by tool,
+    /// never in the edit.
+    More { tool: &'static str, open: bool },
     /// A colour picker's button pressed, with the keys held: `PhotoModeCommand::On`, or
     /// `Off` for the picker on, since `On` for it would start it again (`docs/pickers.md`,
     /// Against darktable).

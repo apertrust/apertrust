@@ -134,6 +134,15 @@ collapsible-group-tip = { $group }: zmieniono { $count }
 group-options-name = { $title }, opcje
 group-options-tip = Opcje: { $tip }
 
+## Wiersz na dole narzędzia, które najpierw pokazuje główne elementy sterujące (decyzja 152)
+
+more-line-more = Więcej ({ $count })
+more-line-less = Mniej
+more-line-changed = · zmieniono: { $changed }
+more-line-name = Więcej, ukrytych: { $count }
+more-line-name-changed = Więcej, ukrytych: { $count }, zmieniono: { $changed }
+menu-show-all-controls = Pokaż wszystkie elementy sterujące
+
 ## Wiersz ustawień wstępnych w narzędziu, jak Tryb balansu bieli
 
 preset-custom = Własne
@@ -1893,9 +1902,21 @@ equalizer-name = { $tool }, krzywa
 equalizer-tip = Kliknij dwukrotnie, aby zresetować krzywą.
 equalizer-keys = Page Up i Page Down wybierają pasmo, strzałki je przesuwają, Delete je resetuje, a Shift+Delete resetuje wszystkie.
 equalizer-keys-mac = Page Up i Page Down (Fn+↑ i Fn+↓) wybierają pasmo, strzałki je przesuwają, Delete je resetuje, a Shift+Delete resetuje wszystkie.
-equalizer-overflows-shadows = Cienie zdjęcia wychodzą poza pasmo −8 EV; „Dopasuj strefy” w grupie „Strefy” dopasowuje strefy do pasm.
-equalizer-overflows-highlights = Światła zdjęcia wychodzą poza pasmo +0 EV; „Dopasuj strefy” w grupie „Strefy” dopasowuje strefy do pasm.
-equalizer-overflows-both = Cienie zdjęcia wychodzą poza pasmo −8 EV, a światła poza pasmo +0 EV; „Dopasuj strefy” w grupie „Strefy” dopasowuje strefy do pasm.
+equalizer-overflows-shadows =
+    Cienie zdjęcia wychodzą poza pasmo −8 EV; „Dopasuj strefy” { $route ->
+        [more] w „Więcej” › „Strefy”
+       *[zones] w grupie „Strefy”
+    } dopasowuje strefy do pasm.
+equalizer-overflows-highlights =
+    Światła zdjęcia wychodzą poza pasmo +0 EV; „Dopasuj strefy” { $route ->
+        [more] w „Więcej” › „Strefy”
+       *[zones] w grupie „Strefy”
+    } dopasowuje strefy do pasm.
+equalizer-overflows-both =
+    Cienie zdjęcia wychodzą poza pasmo −8 EV, a światła poza pasmo +0 EV; „Dopasuj strefy” { $route ->
+        [more] w „Więcej” › „Strefy”
+       *[zones] w grupie „Strefy”
+    } dopasowuje strefy do pasm.
 zones-strip-name = { $tool }, histogram stref
 levels-graph-name = { $tool }, { $tab }
 levels-graph-value = { $name } { $value }%

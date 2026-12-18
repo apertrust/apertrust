@@ -41,6 +41,7 @@ use eframe::egui;
 
 use crate::actions::Registry;
 use crate::mirror::pending::{self, control};
+use crate::more::{self, More};
 use crate::readouts::Readouts;
 use crate::settings::ToolSettings;
 
@@ -70,7 +71,9 @@ use super::{Change, Panels, curve, mark, shown_as, track, widen};
 /// histograms behind a curve on `scale`, the Scopes' histogram's. Its
 /// presets button opens the pull-down of `head.presets`, the folder read as it opens, while
 /// `editable`, and is drawn disabled otherwise. Its ⋯'s items are `registry`'s actions.
-/// Its code is handed the photo as `image`. Returns what the user did.
+/// Its code is handed the photo as `image`. Where its workspace shows main controls first,
+/// `more` says what it shows (decision 152, [`More`]): the rows and tabs behind More are not
+/// drawn while it is closed, and the More line ends the page. Returns what the user did.
 #[expect(
     clippy::too_many_arguments,
     reason = "the app's own state for the section, each part apart"
@@ -94,6 +97,7 @@ pub fn section(
     readouts: &Readouts,
     scale: Scale,
     image: &ImageContext,
+    more: Option<&More>,
 ) -> Vec<Change> {
     let definition = tool.definition();
     let id = definition.tool.id;
@@ -102,18 +106,28 @@ pub fn section(
     // The tabs the tool shows for the values shown, a change pending included, as Tone
     // mapping shows its chosen method's (decision 142).
     let values = pending::values(state);
-    let (shown_tabs, selected) = panels.shown_tabs(tool, &values);
+    let (shown_tabs, chosen) = panels.shown_tabs(tool, &values);
     let drawn = ToolDefinition {
         tabs: shown_tabs,
         ..definition.tool
     };
-    let tabs: Vec<String> = (drawn.tabs.iter())
+    // The tabs drawn, by their place among those the tool shows: with main controls first,
+    // those that hold a main control, or all once More is open; the first of them where the
+    // tab chosen is hidden, the choice kept for when More opens (decision 152, rule 3).
+    let visible: Vec<usize> = (0..drawn.tabs.len())
+        .filter(|&tab| more.is_none_or(|more| more.shows_tab(tab)))
+        .collect();
+    let selected = crate::more::tab_drawn(more, drawn.tabs.len(), chosen);
+    let strip = visible.len() > 1;
+    let at = visible.iter().position(|&tab| tab == selected).unwrap_or(0);
+    let tabs_drawn = || visible.iter().map(|&tab| &drawn.tabs[tab]);
+    let tabs: Vec<String> = tabs_drawn()
         .filter_map(|tab| tab.id)
         .map(|tab| words.text(&messages::tab(id, tab)))
         .collect();
     let tabs: Vec<&str> = tabs.iter().map(String::as_str).collect();
     // Each tab's tooltip where the tool gives one, as Dynamic range's say what each holds.
-    let tab_tips: Vec<String> = (drawn.tabs.iter())
+    let tab_tips: Vec<String> = tabs_drawn()
         .filter_map(|tab| tab.id)
         .map(|tab| messages::tab_promise(id, tab))
         .map(|promise| {
@@ -125,14 +139,14 @@ pub fn section(
         })
         .collect();
     let tab_tips: Vec<&str> = tab_tips.iter().map(String::as_str).collect();
-    let later: Vec<usize> = (0..drawn.tabs.len())
-        .filter(|&i| drawn.tabs[i].rows.is_empty())
+    let later: Vec<usize> = (0..visible.len())
+        .filter(|&i| drawn.tabs[visible[i]].rows.is_empty())
         .collect();
     let later_tip = words.text("section-tab-later");
     // A dot on each tab the tool says holds something set, for the values shown, a change
     // pending included (`ProcessingTool::tab_set`); the tool's code runs on the UI thread,
     // so one that panics draws none.
-    let set: Vec<usize> = (drawn.tabs.iter().filter_map(|tab| tab.id))
+    let set: Vec<usize> = (tabs_drawn().filter_map(|tab| tab.id))
         .enumerate()
         .filter(|&(_, tab)| {
             catch_unwind(AssertUnwindSafe(|| tool.tab_set(tab, &values))).unwrap_or(false)
@@ -191,6 +205,7 @@ pub fn section(
         scale,
         view: two.then_some(shown),
         tab: drawn.tabs.get(selected).and_then(|tab| tab.id),
+        more,
         drawn,
         graph: graph.unwrap_or(&[]),
         beside,
@@ -212,9 +227,9 @@ pub fn section(
             crate::presets::entries(tool, state, (&builtins, &listed), &menu, &words)
         });
     }
-    if drawn.strip() {
+    if strip {
         section = section
-            .tabs(&tabs, selected)
+            .tabs(&tabs, at)
             .disabled_tabs(&later, &later_tip)
             .marked_tabs(&set)
             .tab_tips(&tab_tips);
@@ -226,7 +241,7 @@ pub fn section(
             .second_view(colour_wheels::second_view(definition));
     }
     // The rows before its tabs, above them (decision 142).
-    if drawn.strip() && !drawn.before.is_empty() {
+    if strip && !drawn.before.is_empty() {
         section = section.above_tabs(|ui| above_tabs(ui, &page, &mut above));
     }
     if let Some(auto_adjust) = definition.auto_adjust {
@@ -257,6 +272,10 @@ pub fn section(
         self::page(ui, &page, selected, &mut changes);
         let rows = page.controls.take();
         ui.ctx().data_mut(|data| data.insert_temp(rows_id, rows));
+        // The More line ends the page, after its last row, the options groups too.
+        if let Some(more) = more {
+            changes.extend(more_line(ui, &words, id, more));
+        }
     });
     changes.splice(0..0, above);
     applied.say(ui.ctx(), &out, &words);
@@ -275,7 +294,10 @@ pub fn section(
                 tool: id,
                 shift: crate::history::shift_clicked(ui),
             },
-            Pressed::Tab(tab) => Change::Tab { tool: id, tab },
+            Pressed::Tab(tab) => match visible.get(tab) {
+                Some(&tab) => Change::Tab { tool: id, tab },
+                None => continue,
+            },
             Pressed::Reset => Change::ResetTool { tool: id },
             Pressed::AutoAdjust => Change::AutoAdjust { tool: id },
             Pressed::Run(action) => Change::Run(action),
@@ -283,11 +305,39 @@ pub fn section(
                 Some(item) => Change::Preset { tool: id, item },
                 None => continue,
             },
-            // A processing tool's ⋯ holds its declared items alone.
+            // Show All Controls, the one item of a processing tool's ⋯ that is no action: the
+            // same state as the More line (decision 152).
+            Pressed::Own(item) if item == more::MENU_ID => match more {
+                Some(more) => Change::More {
+                    tool: id,
+                    open: !more.open(),
+                },
+                None => continue,
+            },
+            // A processing tool's ⋯ holds its declared items and Show All Controls alone.
             Pressed::Own(_) => continue,
         });
     }
     changes
+}
+
+/// The More line at the foot of tool `tool`'s page, in `words`' language: More (n) with
+/// "· N changed" while closed, Less once open (decision 152). A press comes back as
+/// [`Change::More`].
+fn more_line(
+    ui: &mut egui::Ui,
+    words: &Translator,
+    tool: &'static str,
+    more: &More,
+) -> Option<Change> {
+    let said = more.words(words);
+    let line = parts::MoreLine::new(&said.line, more.open())
+        .changed(said.changed.as_deref())
+        .name(&said.name);
+    line.show(ui).then_some(Change::More {
+        tool,
+        open: !more.open(),
+    })
 }
 
 /// The tool's wand, for its auto adjust `auto_adjust` (decision 143): its tooltip, and
@@ -345,6 +395,9 @@ pub(super) struct Page<'a> {
     pub(super) view: Option<ShownAs>,
     /// The id of the selected tab, `None` for an untitled one (`Row::WhenTab`).
     pub(super) tab: Option<&'static str>,
+    /// What the tool shows with main controls first (decision 152), none where it shows
+    /// whole: the rows and tabs behind More are not drawn while it is closed.
+    pub(super) more: Option<&'a More>,
     /// The tool's declaration as its page draws it: its tabs those it shows for the values
     /// shown (`ProcessingTool::tabs`).
     pub(super) drawn: ToolDefinition,
@@ -444,6 +497,12 @@ impl Rows for Page<'_> {
         &self.drawn
     }
 
+    /// More than one tab to draw: with main controls first, those that show.
+    fn strip(&self) -> bool {
+        let shown = |&tab: &usize| self.more.is_none_or(|more| more.shows_tab(tab));
+        (0..self.drawn.tabs.len()).filter(shown).count() > 1
+    }
+
     fn group_open(&self, group: &str) -> bool {
         (self.groups)(group)
     }
@@ -509,6 +568,10 @@ impl Rows for Page<'_> {
     /// warning line none of whose warnings is on (decision 27); or it is of the view its tab
     /// does not show (Show as).
     fn hidden(&self, row: &Row) -> bool {
+        // A row behind More while it is closed, or one More never shows (decision 152).
+        if self.more.is_some_and(|more| !more.shows(row)) {
+            return true;
+        }
         if let Row::Line {
             start: LineStart::Warning(ids),
             ..

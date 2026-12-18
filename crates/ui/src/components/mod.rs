@@ -65,6 +65,7 @@ mod learn;
 mod levels_graph;
 mod line_row;
 mod marker;
+mod more_line;
 mod photo_frame;
 mod picker;
 mod plate;
@@ -151,6 +152,7 @@ pub use learn::{Learn, LearnGroup, LearnLink};
 pub use levels_graph::{LevelsAction, LevelsGraph};
 pub use line_row::{EndAction, EndItem, LineAction, LineReadout, LineRow, LineStart};
 pub use marker::{Marker, marker, set_marker};
+pub use more_line::MoreLine;
 pub use photo_frame::{
     CAPTION_GAP, CAPTION_HEIGHT, CaptionCentre, CaptionFit, CaptionMark, CaptionName,
     CaptionOutput, CaptionTips, Margin, PhotoCaption, PhotoFrame, Placed, middle_cut,

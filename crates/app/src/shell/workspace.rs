@@ -916,7 +916,26 @@ impl Shell {
         state: &State,
         peek: bool,
     ) -> tool_panel::header::Head {
-        let head = self.declared_head(ctx, definition, state, peek);
+        self.head_with(ctx, definition, state, peek, None)
+    }
+
+    /// [`Shell::head`], with `item`, a processing tool's Show All Controls where it has
+    /// More (decision 152), after the header's own items and a line, before the layout's.
+    pub(crate) fn head_with(
+        &self,
+        ctx: &egui::Context,
+        definition: &ToolDefinition,
+        state: &State,
+        peek: bool,
+        item: Option<popup::Entry>,
+    ) -> tool_panel::header::Head {
+        let mut head = self.declared_head(ctx, definition, state, peek);
+        if let Some(item) = item {
+            if !head.options.is_empty() {
+                head.options.push(popup::Entry::Separator);
+            }
+            head.options.push(item);
+        }
         head.with_layout(self.layout_head(ctx, definition.id, state))
     }
 
@@ -1036,6 +1055,24 @@ impl Shell {
         }
         let groups = self.groups.entry(tool.to_owned()).or_default();
         groups.insert(group.to_owned(), open);
+    }
+
+    /// What `tool` shows first for the values `state` holds on the photo `image`, where this
+    /// workspace shows main controls first and the tool hides rows behind More (decision
+    /// 152); More open as the app keeps it, per tool, for every workspace.
+    pub(crate) fn more(
+        &self,
+        tool: &dyn apertrust_tools::ProcessingTool,
+        state: &apertrust_engine::session::ToolState,
+        image: &apertrust_plugin::ImageContext,
+    ) -> Option<crate::more::More> {
+        if !self.workspace.shown.main_controls_first() {
+            return None;
+        }
+        let id = tool.definition().tool.id;
+        let values = crate::mirror::pending::values(state);
+        let open = self.group_open_or(id, crate::more::OPEN, false);
+        crate::more::More::of(tool, &values, image, open)
     }
 
     /// How `tool`'s tabs with two views show now: as the user left it, at first in the

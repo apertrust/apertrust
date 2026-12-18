@@ -525,6 +525,8 @@ fn every_message_formats_without_errors() {
             let pattern = bundle.get_message(id).and_then(|m| m.value()).unwrap();
             let mut args = Args::new();
             args.set("count", 3);
+            args.set("changed", 2);
+            args.set("route", "more");
             args.set("section", "Exposure");
             args.set("tool", "Tone equalizer");
             args.set("group", "Margins");

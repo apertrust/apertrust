@@ -134,6 +134,15 @@ collapsible-group-tip = { $group }: змінено { $count }
 group-options-name = { $title }, параметри
 group-options-tip = Параметри: { $tip }
 
+## Рядок внизу інструмента, що спершу показує основні елементи керування (рішення 152)
+
+more-line-more = Більше ({ $count })
+more-line-less = Менше
+more-line-changed = · змінено: { $changed }
+more-line-name = Більше, прихованих: { $count }
+more-line-name-changed = Більше, прихованих: { $count }, змінено: { $changed }
+menu-show-all-controls = Показати всі елементи керування
+
 ## Рядок пресетів в інструменті, як Режим балансу білого
 
 preset-custom = Власні
@@ -1890,9 +1899,21 @@ equalizer-name = { $tool }, крива
 equalizer-tip = Двічі клацніть, щоб скинути криву.
 equalizer-keys = Page Up і Page Down вибирають смугу, стрілки переміщують її, Delete скидає її, а Shift+Delete — усі.
 equalizer-keys-mac = Page Up і Page Down (Fn+↑ і Fn+↓) вибирають смугу, стрілки переміщують її, Delete скидає її, а Shift+Delete — усі.
-equalizer-overflows-shadows = Тіні знімка виходять за смугу −8 EV; «Підігнати зони» у групі «Зони» підганяє зони під смуги.
-equalizer-overflows-highlights = Світлі тони знімка виходять за смугу +0 EV; «Підігнати зони» у групі «Зони» підганяє зони під смуги.
-equalizer-overflows-both = Тіні знімка виходять за смугу −8 EV, а світлі тони — за смугу +0 EV; «Підігнати зони» у групі «Зони» підганяє зони під смуги.
+equalizer-overflows-shadows =
+    Тіні знімка виходять за смугу −8 EV; «Підігнати зони» { $route ->
+        [more] у «Більше» › «Зони»
+       *[zones] у групі «Зони»
+    } підганяє зони під смуги.
+equalizer-overflows-highlights =
+    Світлі тони знімка виходять за смугу +0 EV; «Підігнати зони» { $route ->
+        [more] у «Більше» › «Зони»
+       *[zones] у групі «Зони»
+    } підганяє зони під смуги.
+equalizer-overflows-both =
+    Тіні знімка виходять за смугу −8 EV, а світлі тони — за смугу +0 EV; «Підігнати зони» { $route ->
+        [more] у «Більше» › «Зони»
+       *[zones] у групі «Зони»
+    } підганяє зони під смуги.
 zones-strip-name = { $tool }, гістограма зон
 levels-graph-name = { $tool }, { $tab }
 levels-graph-value = { $name } { $value }%

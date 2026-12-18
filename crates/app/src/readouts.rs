@@ -40,7 +40,7 @@ use apertrust_ui::components::ShownAs;
 use eframe::egui;
 
 use crate::Shell;
-use crate::mirror::pending;
+use crate::mirror::{Mirror, pending};
 use crate::tool_panel::Panels;
 
 /// The readouts' latest readings, and what the session was last asked to count.
@@ -195,13 +195,14 @@ pub fn wanted(
 
 /// The readouts the tools' pages draw in `ctx`'s window ([`wanted`]): a processing tool's
 /// while the Tools panel is drawn, the tab shown holds it and its section is open, on the
-/// tab `panels` has selected of those it shows for the values `values` mirrors, as Tone
-/// mapping shows its chosen method's (decision 142).
+/// tab `panels` has selected of those it shows for the values `mirror` holds, as Tone
+/// mapping shows its chosen method's (decision 142), or the first More draws while it
+/// hides that one ([`crate::more::tab_drawn`]).
 pub fn shown(
     shell: &Shell,
     ctx: &egui::Context,
     panels: &Panels,
-    values: &Values,
+    mirror: &Mirror,
 ) -> Vec<ReadoutId> {
     let drawn = shell.panel_drawn(ctx);
     let open = |tool: &dyn ProcessingTool| {
@@ -212,14 +213,18 @@ pub fn shown(
                 .is_some_and(|tab| tab.holds(definition.id))
             && shell.section_open(definition)
     };
-    let values = |tool: &dyn ProcessingTool| {
+    let state = |tool: &dyn ProcessingTool| {
         let id = tool.definition().tool.id;
-        let state = values.tools.iter().find(|state| state.tool == id);
-        state.map_or_else(|| tool.definition().defaults(), pending::values)
+        mirror.values.tools.iter().find(|state| state.tool == id)
+    };
+    let values = |tool: &dyn ProcessingTool| {
+        state(tool).map_or_else(|| tool.definition().defaults(), pending::values)
     };
     let tab = |tool: &dyn ProcessingTool, values: &Controls| {
-        let (tabs, selected) = panels.shown_tabs(tool, values);
-        tabs.get(selected)
+        let (tabs, chosen) = panels.shown_tabs(tool, values);
+        let id = tool.definition().tool.id;
+        let more = state(tool).and_then(|state| shell.more(tool, state, &mirror.tool_image(id)));
+        tabs.get(crate::more::tab_drawn(more.as_ref(), tabs.len(), chosen))
     };
     wanted(apertrust_tools::TOOLS, open, values, tab, |tool| {
         shell.shown_as(tool)

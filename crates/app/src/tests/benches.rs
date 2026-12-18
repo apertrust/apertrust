@@ -242,6 +242,7 @@ pub(super) fn editing(folder: &crate::testing::settings::Folder) -> Harness<'sta
                             | Change::Tab { .. }
                             | Change::Wheel { .. }
                             | Change::Group { .. }
+                            | Change::More { .. }
                     )
                 };
                 assert!(
@@ -1384,9 +1385,20 @@ pub(super) fn tools_panel_in(
     size: egui::Vec2,
     which: Builtin,
 ) -> Harness<'static, ToolsPanel> {
+    tools_panel_localised(folder, size, which, None)
+}
+
+/// [`tools_panel_in`] in the language `locale`, the Settings' own where none.
+pub(super) fn tools_panel_localised(
+    folder: &crate::testing::settings::Folder,
+    size: egui::Vec2,
+    which: Builtin,
+    locale: Option<Locale>,
+) -> Harness<'static, ToolsPanel> {
     let (_, settings) = Keeper::open(folder.storage());
     let settings = Settings {
         theme: which,
+        locale: locale.or(settings.locale),
         ..settings
     };
     let os = OperatingSystem::Mac;
