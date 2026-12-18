@@ -47,6 +47,10 @@ Each option's id is its label's words (decision 136): `embedded_matrix`, `standa
 
 The words are darktable's labels and option names from its catalogue, in British English, the names capitalised as the other tools' are; Ukrainian and Polish from darktable's `uk.po` and `pl.po` at the tag. Gamut clipping's promise is darktable's tooltip. darktable's tooltips for Input profile and Working profile name the folders it loads ICC profiles from, which Apertrust does not read, so their promises are Apertrust's own, saying what each does; their Ukrainian and Polish are Apertrust's drafts.
 
+## Main controls
+
+Input profile (decision 152; [README](README.md#the-rules), rule 16). More (1) holds Gamut clipping; Working profile, which offers nothing but linear Rec. 2020 yet, is not built and not counted.
+
 ## Invariants
 
 The rows every first-pass table has (decision 22; [README.md](README.md), Rows every table has), but the first step, since every photo runs colorin; then the binding, what an edit cannot choose, what the photo lists, darktable's match and layers. No control's unit is Apertrust's.

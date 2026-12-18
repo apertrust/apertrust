@@ -296,6 +296,10 @@ Audited against darktable's `src/iop/agx.c`, its params and `gui_init`, and agai
 | Hue shifts, hue backs (rotations, reverse rotations) | ±0.5236; none | °, × `RAD_2_DEG` | 1, `gui_init` | 0.1° | No |
 | Restore all, Hue back all (master purity boost, master rotation reversal) | 0 to 2; none | %, × 100 | 2, `gui_init` | 1 % | No |
 
+## Main controls
+
+Dynamic range's main controls (decision 152; [README](README.md#the-rules), rule 16): the Method row, always one, and, for AgX, Fit to photo with its picker and Contrast. With Main controls first on, AgX's Tones shows those alone and its tab bar goes, Colours hidden: More (8) holds the curve's strip, White point, Black point, Highlight roll-off, Shadow roll-off, Look, Curve and the Colours tab. Colour adjustments turned off shows on Colours, a mode off its default (rule 7), More then (9).
+
 ## Invariants
 
 The rows every first-pass table has (decision 22; [README.md](README.md), Rows every table has), but the first step, since every photo runs AgX; then Subject exposure's coordinates, the one control whose binding computes its parameter, what is not ported, Subject exposure's range following the input range (decision 30), Fit margin, which binds nothing, the pickers, and the strip's histogram. The page of step 2 changes no row's measure: the rows name the controls by the page's labels.

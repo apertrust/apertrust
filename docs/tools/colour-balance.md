@@ -204,6 +204,10 @@ Apertrust's side is the Controls table above, in the units shown. `its_sliders_a
 
 The tracks span the soft ranges, so Global offset chroma's drag runs over 1 %, Contrast's over ±50 % and Shadows lift chroma's over 50 %, as darktable's do. A value typed or scripted beyond widens the track to show it, until the row is reset.
 
+## Main controls
+
+On Master, Vibrance and Saturation; on Colour grading, the colour wheels with each wheel's Luminance, Hue and Chroma, in both views (decision 152; [README](README.md#the-rules), rule 16). More (5) holds Chroma, Brightness, By tone, Hue shift and contrast, and Tonal ranges.
+
 ## Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has). No control's unit is Apertrust's: the percentages are darktable's own display of its factors, and B4 holds the tool's values to darktable's parameters.

@@ -315,6 +315,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         }],
         before: &[],
         after: &[],
+        main_controls: &["light_presets", "temperature", "tint"],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

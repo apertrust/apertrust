@@ -45,6 +45,7 @@ pub mod about;
 pub mod check;
 mod definition;
 pub mod help;
+pub mod main_controls;
 pub mod mapping;
 pub mod messages;
 pub mod painted;

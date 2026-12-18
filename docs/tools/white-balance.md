@@ -258,6 +258,10 @@ Built (decision 143). White balance's auto adjust is `AutoAdjust::Pick` of its `
 - **In the handed-over state** ([The page over darktable 5.8](#the-page-over-darktable-58), item 9) ◎ is disabled but the wand is not: it hands the light back first, Colour calibration's Light set to From White balance through that tool's own control, with its follow writes, then picks, one change, a step of each tool in one batch, which one Undo takes back whole (`HandBack`, ending the picker's `handed_over`). White balance never writes Colour calibration's illuminant itself.
 - **On a monochrome raw** the wand is disabled with the picker's reason, "No white balance on a monochrome sensor."
 
+## Main controls
+
+Light with its picker, Temperature and Tint (decision 152; [README](README.md#the-rules), rule 16); the warning line under Tint shows whenever it warns. More (1) holds Raw multipliers.
+
 ## Invariants
 
 A first-pass table (decision 22): the rows every table has, and darktable's match. The tool adds no operation, so it has no first step. The coefficients, temperature, tint and the setting describe one quantity, the coefficients and their provenance, so they set it last-wins ([README.md](README.md), rule 13); W2 holds the pair that must commute.

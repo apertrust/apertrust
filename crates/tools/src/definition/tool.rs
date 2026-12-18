@@ -43,6 +43,15 @@ pub struct ToolDefinition {
     pub before: &'static [Row],
     /// And these after them.
     pub after: &'static [Row],
+    /// Its main controls (decision 152; `docs/tools/README.md`, rule 16): the ids of the
+    /// controls, groups and widgets ([`crate::Widget::id`]) a workspace with Main controls
+    /// first on shows, the rest behind More, as [`crate::main_controls::MainControls`] works
+    /// out. A control's id names a preset row or a lossless view's coordinate too, and a
+    /// group's a line's label ([`crate::LineStart::Label`]). Empty for a tool always shown
+    /// whole, and for every utility. [`ProcessingDefinition::check`] refuses an id no row
+    /// of its page shows, an options group, and a list that leaves out the tool's Method
+    /// row.
+    pub main_controls: &'static [&'static str],
     /// What its header's ↺ does, or none for a header with no ↺.
     pub reset: Reset,
     /// Whether its header has the presets button, opening its presets (decision 106):
@@ -97,7 +106,7 @@ impl ToolDefinition {
     }
 
     /// A processing tool's declaration with a processing tool's defaults: its page `tabs`
-    /// and no rows before or after them, its own reset, the presets button, no context menu
+    /// and no rows before or after them, no main controls, so shown whole, its own reset, the presets button, no context menu
     /// items, toolbar items, cursors or default shortcuts, and closed at first, as every
     /// processing tool is unless it sets `open_at_first` (decision 93). A tool that differs
     /// writes the fields it changes over it,
@@ -108,6 +117,7 @@ impl ToolDefinition {
             tabs,
             before: &[],
             after: &[],
+            main_controls: &[],
             reset: Reset::Tool,
             presets: true,
             open_at_first: false,

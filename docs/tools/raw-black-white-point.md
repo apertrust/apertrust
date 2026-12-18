@@ -70,6 +70,10 @@ Audited against darktable's `src/iop/rawprepare.c`, its params and `gui_init`, a
 
 No slider differs. The crop margins' four sliders, 0 to 65535 with a soft maximum of 256, are not shown.
 
+## Main controls
+
+Black level 0 to 3 and White point (decision 152; [README](README.md#the-rules), rule 16). Flat field correction offers nothing but off yet, a row not built, which More does not count, so the tool is shown whole.
+
 ## Invariants
 
 The rows every first-pass table has (decision 22; [README.md](README.md), Rows every table has), but the first step, since the tool adds no operation, and the layer row, since it works on the background only.

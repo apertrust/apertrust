@@ -299,71 +299,74 @@ const CAPTURE: Row = Row::Group(Group {
 });
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition::processing(
-        DEMOSAIC,
-        &[Tab {
-            id: None,
-            rows: &[
-                Row::Choice {
-                    control: METHOD,
-                    style: ChoiceStyle::List,
-                    end: &[],
-                },
-                Row::When {
-                    control: METHOD,
-                    is: &DUAL,
-                    rows: &[Row::Slider(Slider::new("dual_threshold"))],
-                },
-                Row::When {
-                    control: METHOD,
-                    is: &["ppg"],
-                    rows: &[Row::Slider(Slider::new("edge_threshold").decimals(3))],
-                },
-                Row::When {
-                    control: METHOD,
-                    is: &["lmmse"],
-                    rows: &[Row::Choice {
-                        control: "lmmse_refine",
+    tool: ToolDefinition {
+        main_controls: &[METHOD],
+        ..ToolDefinition::processing(
+            DEMOSAIC,
+            &[Tab {
+                id: None,
+                rows: &[
+                    Row::Choice {
+                        control: METHOD,
                         style: ChoiceStyle::List,
                         end: &[],
-                    }],
-                },
-                Row::When {
-                    control: METHOD,
-                    is: &SMOOTHED,
-                    rows: &[Row::Choice {
-                        control: "colour_smoothing",
-                        style: ChoiceStyle::List,
-                        end: &[],
-                    }],
-                },
-                Row::When {
-                    control: METHOD,
-                    is: &BAYER,
-                    rows: &[Row::Choice {
-                        control: "match_greens",
-                        style: ChoiceStyle::List,
-                        end: &[],
-                    }],
-                },
-                Row::When {
-                    control: METHOD,
-                    is: &SHARPENED,
-                    rows: &[
-                        Row::Toggle {
-                            control: "capture_sharpen",
+                    },
+                    Row::When {
+                        control: METHOD,
+                        is: &DUAL,
+                        rows: &[Row::Slider(Slider::new("dual_threshold"))],
+                    },
+                    Row::When {
+                        control: METHOD,
+                        is: &["ppg"],
+                        rows: &[Row::Slider(Slider::new("edge_threshold").decimals(3))],
+                    },
+                    Row::When {
+                        control: METHOD,
+                        is: &["lmmse"],
+                        rows: &[Row::Choice {
+                            control: "lmmse_refine",
+                            style: ChoiceStyle::List,
                             end: &[],
-                        },
-                        Row::When {
-                            control: "capture_sharpen",
-                            is: &["true"],
-                            rows: &[CAPTURE],
-                        },
-                    ],
-                },
-            ],
-        }],
-    ),
+                        }],
+                    },
+                    Row::When {
+                        control: METHOD,
+                        is: &SMOOTHED,
+                        rows: &[Row::Choice {
+                            control: "colour_smoothing",
+                            style: ChoiceStyle::List,
+                            end: &[],
+                        }],
+                    },
+                    Row::When {
+                        control: METHOD,
+                        is: &BAYER,
+                        rows: &[Row::Choice {
+                            control: "match_greens",
+                            style: ChoiceStyle::List,
+                            end: &[],
+                        }],
+                    },
+                    Row::When {
+                        control: METHOD,
+                        is: &SHARPENED,
+                        rows: &[
+                            Row::Toggle {
+                                control: "capture_sharpen",
+                                end: &[],
+                            },
+                            Row::When {
+                                control: "capture_sharpen",
+                                is: &["true"],
+                                rows: &[CAPTURE],
+                            },
+                        ],
+                    },
+                ],
+            }],
+        )
+    },
     version: 1,
     layers: false,
     auto_adjust: None,

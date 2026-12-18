@@ -63,6 +63,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
                 tabs: TABS,
                 before: &[],
                 after: &[],
+                main_controls: &[],
                 reset: Reset::Tool,
                 presets: true,
                 open_at_first: false,

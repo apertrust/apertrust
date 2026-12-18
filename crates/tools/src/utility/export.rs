@@ -420,6 +420,7 @@ pub const EXPORT: UtilityDefinition = UtilityDefinition {
         }],
         before: &[],
         after: &[],
+        main_controls: &[],
         reset: Reset::Own,
         presets: true,
         open_at_first: false,

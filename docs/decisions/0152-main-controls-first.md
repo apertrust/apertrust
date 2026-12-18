@@ -12,11 +12,11 @@ What constrains it:
 
 ## Decision
 
-**Each processing tool declares its main controls, and a workspace with Main controls first on shows only those, with the rest behind More (n) at the tool's foot.** Essentials has it on, Complete off. Planned, for 0.1.
+**Each processing tool declares its main controls, and a workspace with Main controls first on shows only those, with the rest behind More (n) at the tool's foot.** Essentials has it on, Complete off. For 0.1: the field, its refusals and the helper are built, the rest planned.
 
 **Main controls are global.** Each tool declares them once, in its definition, the same in every workspace. They are chosen for photographers coming from commercial raw editors: what they reach for there is a main control. A workspace only says whether its tools show main controls first or every control.
 
-- **The field** (planned): `ToolDefinition::main_controls: &'static [&'static str]`, beside `tabs`, `before` and `after`, the ids of the controls, groups and widgets shown first. An empty list means the tool is always shown whole; a utility declares none.
+- **The field** (built): `ToolDefinition::main_controls: &'static [&'static str]`, beside `tabs`, `before` and `after`, the ids of the controls, groups and widgets shown first. An empty list means the tool is always shown whole; a utility declares none.
 - **`ProcessingDefinition::check` refuses,** each with a `DefinitionError` of its own: an id the tool does not declare; an options group; a tool with a Method row that leaves the Method row out.
 - **A pure helper** in `apertrust-tools`, given the tool's definition and values, says which rows show and what More (n) counts, following the rules below. The app draws from it, so the count follows the tool's mode and method.
 - **Each tool's page,** `docs/tools/<tool>.md`, lists its main controls in a section of its own.

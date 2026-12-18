@@ -131,6 +131,10 @@ A darktable edit's `rgbcurve` instances import into Curves' tabs (decision 51), 
 - **An edit whose instances run in another order** than Luma, RGB, then Red, Green and Blue imports with them marked reordered.
 - **A blended instance** is left out as decision 51's `Blend`.
 
+## Main controls
+
+The five curves, with the readout, Point and Area under them (decision 152; [README](README.md#the-rules), rule 16). More (1) holds Options.
+
 ## Invariants
 
 Rows that measure the tool's output against its input plan the tool's operations alone on the test image, with no AgX before them, so the curve sees the ramp as it is. Rows that measure the frame run the whole pipeline, AgX included, as an edit does. T0 to T20 hold the Luma tab, and each other tab where its row says so; T21 on cover the tabs together. Rows measured so far are in [Results](#results).

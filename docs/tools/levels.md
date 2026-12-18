@@ -106,6 +106,10 @@ A darktable edit's `rgblevels` instances import into Levels' tabs (decision 51),
 - **An instance at darktable's defaults** imports as its tab at the defaults, which Levels does not run.
 - **The values a setup never reads** are not kept ([Controls](#controls)); the round trip compares the values it reads (`check::round_trip`), each golden case's instances among them.
 
+## Main controls
+
+The four tabs' graphs with the Black, Grey and White pickers under them, and Fit to photo (decision 152; [README](README.md#the-rules), rule 16): every row, so the tool is shown whole.
+
 ## Invariants
 
 Every row reads the frame, colorout's output before it is rounded to 8 bits; synthetic images enter after demosaic, already in the working space. L0 to L2 are every switched tool's rows; L3, L4, L6 and L7 Levels' own. Rows measured so far are in [Results](#results).

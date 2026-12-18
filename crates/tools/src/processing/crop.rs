@@ -273,6 +273,7 @@ const fn turn(action: &'static str) -> ActionRef {
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
+        main_controls: &[ASPECT],
         cursors: &[CURSOR],
         // The frame's way up on X, Apertrust's own default: darktable gives the quad none.
         shortcuts: &[ShortcutDef {

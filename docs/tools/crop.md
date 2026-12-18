@@ -98,6 +98,10 @@ The frame is edited on the photo through Crop's Adjust photo mode `crop` (decisi
 
 The hard ranges are `commit_params`' clamps; darktable's widgets declare 0 to 1 (`gui_init`, `crop.c:1417-1443`). `its_sliders_are_darktable_s` holds the definition to this table.
 
+## Main controls
+
+Aspect ratio with the frame's way up and the Crop mode (decision 152; [README](README.md#the-rules), rule 16). More (3) holds Size, Show guides and Margins.
+
 ## Invariants
 
 A switched tool's rows ([README.md](README.md#rows-every-table-has)), then the flip, the margins' ranges, Size, the Aspect list, a typed ratio, the flip's button, a DNG's user crop and Orientation's turns. X5, on a layer, comes with layers.

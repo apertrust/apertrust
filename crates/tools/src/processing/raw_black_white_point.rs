@@ -120,24 +120,27 @@ const fn slider(control: &'static str) -> Row {
 }
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition::processing(
-        "raw_black_white_point",
-        &[Tab {
-            id: None,
-            rows: &[
-                slider(BLACK[0]),
-                slider(BLACK[1]),
-                slider(BLACK[2]),
-                slider(BLACK[3]),
-                slider(WHITE),
-                Row::Choice {
-                    control: FLAT_FIELD,
-                    style: ChoiceStyle::List,
-                    end: &[],
-                },
-            ],
-        }],
-    ),
+    tool: ToolDefinition {
+        main_controls: &[BLACK[0], BLACK[1], BLACK[2], BLACK[3], WHITE],
+        ..ToolDefinition::processing(
+            "raw_black_white_point",
+            &[Tab {
+                id: None,
+                rows: &[
+                    slider(BLACK[0]),
+                    slider(BLACK[1]),
+                    slider(BLACK[2]),
+                    slider(BLACK[3]),
+                    slider(WHITE),
+                    Row::Choice {
+                        control: FLAT_FIELD,
+                        style: ChoiceStyle::List,
+                        end: &[],
+                    },
+                ],
+            }],
+        )
+    },
     version: 1,
     layers: false,
     auto_adjust: None,

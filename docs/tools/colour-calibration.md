@@ -189,6 +189,10 @@ Built (decision 143). Colour calibration's auto adjust is `AutoAdjust::Pick` of 
 - **It takes the light:** its pick writes a light of its own, so White balance is handed over by decision 27's rules, its Light reading From Colour calibration, with nothing more written. It hands nothing back.
 - **Toward Reference with no reference set** it is disabled, as the picker is (`picker_ready`).
 
+## Main controls
+
+On Adaptation, the Method row, always a main control, Light with the readout and its picker, and the light's own rows, Fluorescent type, LED type, Temperature, or Hue and Chroma; on Mixer, Black & white alone (decision 152; [README](README.md#the-rules), rule 16). The warning line under Light shows whenever it warns. More (8) holds Gamut compression, Clip out-of-range colours, Picker, and the Mixer's Red, Green, Blue, Colourfulness and Brightness; Calibrate with a colour checker is not built yet and not counted.
+
 ## Invariants
 
 A first-pass table (decision 22): the rows every table has, and darktable's match. The tool adds no operation, so it has no first step, and no control changes a unit, so no row bounds one.

@@ -56,6 +56,10 @@ Audited against darktable's `src/iop/soften.c`, its params and `gui_init`, and a
 
 The brightness's step: its range's top, the smaller of its width, 4, and its larger end, 2, is under 100, so darktable takes a hundredth of it, 0.02 EV, to the power of ten below it, 0.01, which it lies less than half a decade above. The others reach 100 and step by 1. No slider differs, and every default is darktable's.
 
+## Main controls
+
+None: the tool is always shown whole, Main controls first or not (decision 152; [README](README.md#the-rules), rule 16).
+
 ## Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has). S6, which held the other controls to nothing while the mix was 0, is withdrawn: on, they act at any mix. No control's unit is Apertrust's: the percentages and EV are darktable's parameters as they are, and S4 holds the tool's values to darktable's parameters.

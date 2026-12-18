@@ -815,6 +815,17 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         ],
         before: &[],
         after: &[],
+        // The Method row is always a main control (decision 152, rule 7).
+        main_controls: &[
+            "method",
+            "light",
+            "fluorescent_type",
+            "led_type",
+            "temperature",
+            "hue",
+            "chroma",
+            "black_and_white",
+        ],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

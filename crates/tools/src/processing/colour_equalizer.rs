@@ -389,6 +389,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 ..Group::NONE
             }),
         ],
+        main_controls: &["hue_curve"],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,

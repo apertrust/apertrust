@@ -40,6 +40,10 @@ A disabled box does not open, so its list is not seen until the control is avail
 
 The words are darktable's label and option names from its catalogue, in British English, the names capitalised as the other tools' are; Ukrainian and Polish from darktable's `uk.po` and `pl.po` at the tag. darktable's tooltip names the folders it loads export ICC profiles from, which Apertrust does not read. So the promise is Apertrust's own, saying what the control does: "The colour profile the image is exported in." ([Gaps](#gaps), 2). Its Ukrainian and Polish are Apertrust's drafts, not darktable's strings.
 
+## Main controls
+
+None: the tool is always shown whole, Main controls first or not (decision 152; [README](README.md#the-rules), rule 16).
+
 ## Invariants
 
 The rows every first-pass table has (decision 22; [README.md](README.md), Rows every table has), but the first step, since every photo runs colorout, and order, since the tool has one control; then the binding, what an edit cannot choose, layers and darktable's match. No control's unit is Apertrust's.
