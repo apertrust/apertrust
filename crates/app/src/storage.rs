@@ -283,9 +283,35 @@ impl Mirror {
     }
 }
 
-/// The Folders group's lines: the user data folder and the cache folder. Returns what was
-/// asked.
-pub fn folders(ui: &mut Ui, t: &Theme, view: &View) -> Option<Asked> {
+/// What Find a setting searches in the page's own lines (the rows' labels and help, here a
+/// line's label and its note): `find` says whether a text holds what was typed.
+pub type Find<'a> = &'a dyn Fn(&str) -> bool;
+
+/// The texts of the page's own lines that Find a setting searches, as `folders` and
+/// `contents` draw them: each line's label and its note. The tabs' marks ask it, since a
+/// page with a match in these lines is no page without one.
+pub fn texts(words: &Translator, view: &View) -> Vec<String> {
+    let mut texts = Vec::new();
+    for (label, folder) in [
+        ("settings-storage-user-data", &view.folders.user_data),
+        ("settings-storage-cache", &view.folders.cache),
+    ] {
+        texts.push(words.text(label));
+        texts.extend(folder.as_ref().map(|folder| chosen(words, folder.chosen)));
+    }
+    // With no cache the group says so in one line, which is no row.
+    if view.cache != Some(CacheEvent::NoCache) {
+        for kind in CLEARED.into_iter().chain([LIBRARIES]) {
+            texts.push(words.text(&format!("settings-storage-kind-{}", kind.id())));
+        }
+        texts.push(words.text("settings-storage-total"));
+    }
+    texts
+}
+
+/// The Folders group's lines: the user data folder and the cache folder, the ones `find`
+/// finds marked. Returns what was asked.
+pub fn folders(ui: &mut Ui, t: &Theme, view: &View, find: Find<'_>) -> Option<Asked> {
     let words = translator(ui.ctx());
     let mut asked = None;
     let lines = [
@@ -319,6 +345,7 @@ pub fn folders(ui: &mut Ui, t: &Theme, view: &View) -> Option<Asked> {
             note: note.as_deref(),
             warning: false,
             button,
+            matched: find(&label) || note.as_deref().is_some_and(find),
         };
         if line.draw(ui, t)
             && let Some(folder) = folder
@@ -331,9 +358,15 @@ pub fn folders(ui: &mut Ui, t: &Theme, view: &View) -> Option<Asked> {
 
 /// The In the cache group's lines: each limited kind with its Clear, disabled while the
 /// view says it is clearing or since it was `pressed`, the libraries' caches, the total
-/// against the limit; with no cache, a line that says so, and no Clear. Returns what was
-/// asked.
-pub fn contents(ui: &mut Ui, t: &Theme, view: &View, pressed: &[Kind]) -> Option<Asked> {
+/// against the limit, the ones `find` finds marked; with no cache, a line that says so, and
+/// no Clear. Returns what was asked.
+pub fn contents(
+    ui: &mut Ui,
+    t: &Theme,
+    view: &View,
+    pressed: &[Kind],
+    find: Find<'_>,
+) -> Option<Asked> {
     let words = translator(ui.ctx());
     if view.cache == Some(CacheEvent::NoCache) {
         said(ui, t, &words.text("settings-storage-no-cache"));
@@ -371,6 +404,7 @@ pub fn contents(ui: &mut Ui, t: &Theme, view: &View, pressed: &[Kind]) -> Option
                 tip: &tip,
                 enabled,
             }),
+            matched: find(&label),
         };
         if line.draw(ui, t) {
             asked = Some(Asked::Clear(kind));
@@ -391,6 +425,7 @@ pub fn contents(ui: &mut Ui, t: &Theme, view: &View, pressed: &[Kind]) -> Option
         note: None,
         warning: false,
         button: None,
+        matched: find(&label),
     }
     .draw(ui, t);
     let label = words.text("settings-storage-total");
@@ -405,6 +440,7 @@ pub fn contents(ui: &mut Ui, t: &Theme, view: &View, pressed: &[Kind]) -> Option
         note: None,
         warning: false,
         button: None,
+        matched: find(&label),
     }
     .draw(ui, t);
     if let Some(refused) = view.refused {
@@ -522,12 +558,16 @@ pub(crate) struct Line<'a> {
     /// Whether the note is a warning, in the warning colour and the value's description.
     pub warning: bool,
     pub button: Option<Press<'a>>,
+    /// Whether the line matches what Find a setting holds: its label is underlined.
+    pub matched: bool,
 }
 
 impl Line<'_> {
     /// Draws it; whether its button was pressed.
     pub(crate) fn draw(self, ui: &mut Ui, _t: &Theme) -> bool {
-        let mut row = SettingRow::new(("storage line", self.label), self.label).read_only(true);
+        let mut row = SettingRow::new(("storage line", self.label), self.label)
+            .read_only(true)
+            .matched(self.matched);
         if let Some(note) = self.note {
             row = row.note(Note {
                 text: note,
