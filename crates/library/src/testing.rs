@@ -21,8 +21,11 @@
 //! folder taken for a volume's mount point ([`mount`]), so a temporary tree stands in for
 //! a camera card without a mount.
 
+use std::io::{self, BufRead, Write};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
+use std::thread::JoinHandle;
 
 /// The raws marked as not on the disk.
 static EVICTED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
@@ -87,6 +90,46 @@ pub(crate) fn mount_of(path: &Path) -> Option<PathBuf> {
         .filter(|mount| path.starts_with(mount))
         .max_by_key(|mount| mount.components().count())
         .cloned()
+}
+
+/// A server answering each connection with the next body, 200, then stopping.
+pub struct Server {
+    pub url: String,
+    thread: JoinHandle<()>,
+}
+
+impl Server {
+    pub fn start(bodies: Vec<Vec<u8>>) -> Self {
+        Self::answering("200 OK", bodies)
+    }
+
+    /// A server answering each connection with `status` and the next body.
+    pub fn answering(status: &'static str, bodies: Vec<Vec<u8>>) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a port on 127.0.0.1");
+        let url = format!("http://{}/file", listener.local_addr().unwrap());
+        let thread = std::thread::spawn(move || {
+            for body in bodies {
+                let (mut stream, _) = listener.accept().expect("a connection");
+                let mut reader = io::BufReader::new(stream.try_clone().unwrap());
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap() > 2 {
+                    line.clear();
+                }
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                )
+                .and_then(|()| stream.write_all(&body));
+            }
+        });
+        Self { url, thread }
+    }
+
+    /// Waits until every body was asked for.
+    pub fn done(self) {
+        self.thread.join().expect("the server's thread");
+    }
 }
 
 #[cfg(test)]

@@ -17,54 +17,13 @@
 //! The sample photos against a server the test runs on 127.0.0.1, one body a connection,
 //! never the Internet, with zips made here.
 
-use std::io::{BufRead, Cursor, Write};
-use std::net::TcpListener;
-use std::thread::JoinHandle;
+use std::io::{Cursor, Write};
 
 use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 
 use super::*;
-
-/// A server answering each connection with the next body, 200, then stopping.
-struct Server {
-    url: String,
-    thread: JoinHandle<()>,
-}
-
-impl Server {
-    fn start(bodies: Vec<Vec<u8>>) -> Self {
-        Self::answering("200 OK", bodies)
-    }
-
-    /// A server answering each connection with `status` and the next body.
-    fn answering(status: &'static str, bodies: Vec<Vec<u8>>) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("a port on 127.0.0.1");
-        let url = format!("http://{}/file", listener.local_addr().unwrap());
-        let thread = std::thread::spawn(move || {
-            for body in bodies {
-                let (mut stream, _) = listener.accept().expect("a connection");
-                let mut reader = io::BufReader::new(stream.try_clone().unwrap());
-                let mut line = String::new();
-                while reader.read_line(&mut line).unwrap() > 2 {
-                    line.clear();
-                }
-                let _ = write!(
-                    stream,
-                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                    body.len()
-                )
-                .and_then(|()| stream.write_all(&body));
-            }
-        });
-        Self { url, thread }
-    }
-
-    /// Waits until every body was asked for.
-    fn done(self) {
-        self.thread.join().expect("the server's thread");
-    }
-}
+use crate::testing::Server;
 
 /// A zip of these entries, a name ending `/` a folder, deflated.
 fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
