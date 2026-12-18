@@ -32,7 +32,8 @@ platforms:
 #
 # The extension's launcher points XDG_CONFIG_HOME at the per-revision $SNAP_USER_DATA, which
 # snapd copies at every refresh; the command chain's last link puts the settings back in
-# $SNAP_USER_COMMON, as the cache is, so that the platform's folders land there.
+# $SNAP_USER_COMMON, as the cache is, so that the platform's folders land there, for the
+# MCP server too, which runs without the launcher.
 apps:
   apertrust:
     command: bin/@BINARY@
@@ -45,11 +46,14 @@ apps:
     command-chain: [snap/command-chain/xdg-env.sh]
     extensions: [gnome]
     plugs: [home, network, removable-media]
+  # The MCP server speaks JSON-RPC on stdout, which one stray line breaks, and needs no
+  # display, fonts or themes: no gnome extension, whose launcher prints to stdout with
+  # SNAP_DESKTOP_DEBUG set or when a cache it rebuilds fails. The GPU wrapper, which the
+  # extension adds to the snap for the other apps, gives it the Vulkan loader and drivers.
   apertrust-mcp:
     command: bin/@BINARY@-mcp
-    command-chain: [snap/command-chain/xdg-env.sh]
-    extensions: [gnome]
-    plugs: [home, removable-media]
+    command-chain: [snap/command-chain/gpu-2404-wrapper, snap/command-chain/xdg-env.sh]
+    plugs: [home, opengl, removable-media]
 
 parts:
   apertrust:

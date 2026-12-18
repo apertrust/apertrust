@@ -16,7 +16,8 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 # The last link of each app's command chain (decision 144; docs/packaging.md, Linux, the
-# snap): the gnome extension's launcher, run before it, sets XDG_CONFIG_HOME to the
+# snap): the gnome extension's launcher, run before it but for the MCP server's, which
+# has none, sets XDG_CONFIG_HOME to the
 # per-revision $SNAP_USER_DATA, which snapd copies at every refresh. The settings, the
 # recents and the cache stay in $SNAP_USER_COMMON, which it does not, as the platform's
 # default folders, so the app, the CLI and the MCP server share them and the window's title
