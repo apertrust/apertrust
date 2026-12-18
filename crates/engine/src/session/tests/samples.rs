@@ -17,12 +17,13 @@
 //! The sample photos through the session (decision 129): their release looked up by a job
 //! off the session's thread, then got by a job of the user's with its progress,
 //! cancellable, each answer in its command's number. Never the Internet: the release is
-//! looked up from a server on 127.0.0.1, the folder there already answers at once, and a
-//! Pictures folder that is a file fails before any download.
+//! looked up from a server on 127.0.0.1, the folder there already answers at once, a
+//! Pictures folder that is a file fails before any download, and Get Again over a sample
+//! photo the app has closed leaves the set's edit on disk.
 
 use apertrust_library::ops::SamplesFailure;
 use apertrust_library::samples::{self, Release};
-use apertrust_library::testing::Server;
+use apertrust_library::testing::{Server, sha256, zip_of};
 
 use super::*;
 
@@ -87,6 +88,7 @@ fn get_from(downloads: &str, size: u64, parent: &Path) -> (u64, Vec<JobEvent>, V
     let asked = session.send(Command::Library(LibraryCommand::GetSamples {
         release,
         parent: parent.to_owned(),
+        replace: false,
     }));
     let mut events = Vec::new();
     let (_, own) = follow(&session, &wakes, &mut events, asked, ended);
@@ -184,5 +186,59 @@ fn the_sample_photos_that_cannot_be_written_fail_their_job_and_say_why() {
         (ended.cause.as_str(), ended.file.as_ref()),
         ("write", Some(file))
     );
+    remove(&path);
+}
+
+/// Get Again over a sample photo open with a change under way, as the app sends it:
+/// `Close`, which writes the edit before it returns, then `GetSamples` replacing the
+/// folder. Once the job ends, the photo's sidecar is the set's, and the photo opened again
+/// reads it: the session never writes its own edit over it.
+#[test]
+fn get_again_after_closing_a_sample_photo_leaves_the_set_s_edit_on_disk() {
+    let path = scratch("samples-again-closed");
+    let parent = path.parent().unwrap().to_owned();
+    let folder = samples::destination(&parent);
+    std::fs::create_dir(&folder).unwrap();
+    let photo = folder.join("one.ARW");
+    std::fs::write(&photo, [0u8; 4]).unwrap();
+    let sidecar = sidecar::path_for(&photo);
+    // The set's photo and its edit, Sample's brightness at 0.5.
+    let theirs = brightened(BUILD);
+    let entry = |path: &Path| {
+        let name = path.file_name().unwrap().to_string_lossy();
+        format!("{}/{name}", samples::FOLDER)
+    };
+    let (raw, edit) = (entry(&photo), entry(&sidecar));
+    let zip = zip_of(&[(&raw, b"raw"), (&edit, theirs.as_bytes())]);
+    let server = Server::start(vec![zip.clone()]);
+    let gpu = gpu();
+    let (session, wakes) = start_with(&gpu, &[&Sample], synthetic);
+    session.send(Command::Test(TestCommand::SamplesDownloads(
+        server.url.clone(),
+    )));
+    open_live(&session, &wakes, &photo);
+    // A drag under way, which `Close` saves.
+    session.send(set("grain", ControlValue::Number(30.0), false));
+    session.send(Command::Close);
+    let release = Release {
+        number: 1,
+        size: zip.len() as u64,
+        sha256: sha256(&zip),
+    };
+    let asked = session.send(Command::Library(LibraryCommand::GetSamples {
+        release,
+        parent,
+        replace: true,
+    }));
+    let (_, own) = follow(&session, &wakes, &mut Vec::new(), asked, ended);
+    server.done();
+    assert_eq!(job(&own).1, State::Finished);
+    assert_eq!(std::fs::read_to_string(&sidecar).unwrap(), theirs);
+    // Opened again, as the app opens it once the folder lists it: the set's edit.
+    let events = open_live(&session, &wakes, &photo);
+    let values = values(&events);
+    let shown = |name| control(values, "sample", name).value.clone();
+    assert_eq!(shown("brightness"), ControlValue::Number(0.5));
+    assert_ne!(shown("grain"), ControlValue::Number(30.0));
     remove(&path);
 }

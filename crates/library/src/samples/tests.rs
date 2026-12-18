@@ -15,38 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The sample photos against a server the test runs on 127.0.0.1, one body a connection,
-//! never the Internet, with zips made here.
-
-use std::io::{Cursor, Write};
-
-use sha2::{Digest, Sha256};
-use zip::write::SimpleFileOptions;
+//! never the Internet, with zips `testing` makes.
 
 use super::*;
-use crate::testing::Server;
-
-/// A zip of these entries, a name ending `/` a folder, deflated.
-fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
-    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    for (name, bytes) in entries {
-        if let Some(folder) = name.strip_suffix('/') {
-            zip.add_directory(folder, options).unwrap();
-        } else {
-            zip.start_file(*name, options).unwrap();
-            zip.write_all(bytes).unwrap();
-        }
-    }
-    zip.finish().unwrap().into_inner()
-}
-
-/// `bytes`' SHA-256, in lowercase.
-fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
+use crate::testing::{Server, sha256, zip_of};
 
 /// Release 7 of `zip`.
 fn release_of(zip: &[u8]) -> Release {
@@ -77,8 +49,28 @@ fn get_into(downloads: &str, release: &Release, parent: &Path) -> Result<PathBuf
         downloads,
         release,
         parent,
+        false,
         &mut |_, _| {},
         &|| false,
+    )
+}
+
+/// Replaces the folder in `parent` with `release` under `downloads`, with no progress and
+/// the cancel `cancel`.
+fn replace_into(
+    downloads: &str,
+    release: &Release,
+    parent: &Path,
+    cancel: &dyn Fn() -> bool,
+) -> Result<PathBuf, Error> {
+    get(
+        &downloader(),
+        downloads,
+        release,
+        parent,
+        true,
+        &mut |_, _| {},
+        cancel,
     )
 }
 
@@ -108,6 +100,7 @@ fn gets_the_photos_into_their_folder() {
         &server.url,
         &release,
         parent.path(),
+        false,
         &mut |done, total| seen.push((done, total)),
         &|| false,
     )
@@ -138,6 +131,95 @@ fn a_folder_there_already_is_returned_with_nothing_fetched() {
     );
     assert_eq!(names(&there), ["mine.raf"]);
     assert_eq!(names(parent.path()), ["Apertrust Sample Photos"]);
+}
+
+#[test]
+fn replacing_overwrites_the_set_s_files_and_keeps_the_others() {
+    let parent = tempfile::tempdir().unwrap();
+    let there = parent.path().join("Apertrust Sample Photos");
+    fs::create_dir_all(there.join("more")).unwrap();
+    fs::write(there.join("one.raf"), b"edited").unwrap();
+    fs::write(there.join("more/two.nef"), b"edited").unwrap();
+    fs::write(there.join("mine.raf"), b"mine").unwrap();
+    fs::write(there.join("more/mine.nef"), b"mine").unwrap();
+    let zip = zip_of(&[
+        ("Apertrust Sample Photos/", b""),
+        ("Apertrust Sample Photos/one.raf", b"one"),
+        ("Apertrust Sample Photos/more/two.nef", b"two"),
+        ("Apertrust Sample Photos/new/three.dng", b"three"),
+    ]);
+    let server = Server::start(vec![zip.clone()]);
+    let folder = replace_into(&server.url, &release_of(&zip), parent.path(), &|| false).unwrap();
+    server.done();
+    assert_eq!(folder, there);
+    assert_eq!(fs::read(there.join("one.raf")).unwrap(), b"one");
+    assert_eq!(fs::read(there.join("more/two.nef")).unwrap(), b"two");
+    assert_eq!(fs::read(there.join("new/three.dng")).unwrap(), b"three");
+    assert_eq!(fs::read(there.join("mine.raf")).unwrap(), b"mine");
+    assert_eq!(fs::read(there.join("more/mine.nef")).unwrap(), b"mine");
+    assert_eq!(
+        names(parent.path()),
+        ["Apertrust Sample Photos"],
+        "no zip or unpacking folder left"
+    );
+}
+
+#[test]
+fn a_cancel_before_the_moves_leaves_the_old_files_as_they_were() {
+    let parent = tempfile::tempdir().unwrap();
+    let there = parent.path().join("Apertrust Sample Photos");
+    fs::create_dir(&there).unwrap();
+    fs::write(there.join("one.raf"), b"edited").unwrap();
+    fs::write(there.join("mine.raf"), b"mine").unwrap();
+    let zip = zip_of(&[("Apertrust Sample Photos/one.raf", b"one")]);
+    let server = Server::start(vec![zip.clone()]);
+    let release = release_of(&zip);
+    // Cancelled once the zip has arrived, as it starts unpacking.
+    let arrived = parent.path().join(format!(".{}", zip_name(release.number)));
+    let error =
+        replace_into(&server.url, &release, parent.path(), &|| arrived.exists()).unwrap_err();
+    server.done();
+    assert!(
+        matches!(error, Error::Download(download::Error::Cancelled)),
+        "{error:?}"
+    );
+    assert_eq!(fs::read(there.join("one.raf")).unwrap(), b"edited");
+    assert_eq!(names(&there), ["mine.raf", "one.raf"]);
+    assert_eq!(names(parent.path()), ["Apertrust Sample Photos"]);
+}
+
+#[test]
+fn a_cancel_during_the_last_entry_leaves_the_old_files_as_they_were() {
+    let parent = tempfile::tempdir().unwrap();
+    let there = parent.path().join("Apertrust Sample Photos");
+    fs::create_dir(&there).unwrap();
+    fs::write(there.join("one.raf"), b"edited").unwrap();
+    let zip = zip_of(&[("Apertrust Sample Photos/one.raf", b"one")]);
+    let server = Server::start(vec![zip.clone()]);
+    let release = release_of(&zip);
+    // Cancelled once the only entry is unpacked: the check before it passed.
+    let unpacked = parent
+        .path()
+        .join(".Apertrust Sample Photos.unpacking/Apertrust Sample Photos/one.raf");
+    let error =
+        replace_into(&server.url, &release, parent.path(), &|| unpacked.exists()).unwrap_err();
+    server.done();
+    assert!(
+        matches!(error, Error::Download(download::Error::Cancelled)),
+        "{error:?}"
+    );
+    assert_eq!(fs::read(there.join("one.raf")).unwrap(), b"edited");
+    assert_eq!(names(parent.path()), ["Apertrust Sample Photos"]);
+}
+
+#[test]
+fn replacing_where_the_folder_is_not_there_gets_it_as_a_first_get() {
+    let parent = tempfile::tempdir().unwrap();
+    let zip = zip_of(&[("Apertrust Sample Photos/one.raf", b"one")]);
+    let server = Server::start(vec![zip.clone()]);
+    let folder = replace_into(&server.url, &release_of(&zip), parent.path(), &|| false).unwrap();
+    server.done();
+    assert_eq!(fs::read(folder.join("one.raf")).unwrap(), b"one");
 }
 
 #[test]
@@ -206,6 +288,7 @@ fn a_cancel_while_unpacking_leaves_no_folder() {
         &server.url,
         &release,
         parent.path(),
+        false,
         &mut |_, _| {},
         &cancel,
     )

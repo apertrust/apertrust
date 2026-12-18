@@ -224,12 +224,15 @@ pub enum LibraryCommand {
     /// client's Pictures folder, the session reading no platform folder: `release`, as a
     /// [`LibraryCommand::LookUpSamples`] answered, its zip's address the session's own from
     /// its number, downloaded, checked against its size and SHA-256 and unpacked by a cancellable job of kind `samples`, its progress the zip's
-    /// bytes; the folder there already is answered at once, nothing downloaded. Answered in
-    /// this command's number by [`LibraryEvent::SamplesGot`] or
-    /// [`LibraryEvent::SamplesFailed`]; a cancel by nothing.
+    /// bytes; the folder there already is answered at once, nothing downloaded, unless
+    /// `replace`: then each file of the release is moved over the file of the same path in
+    /// that folder, every other file there staying. Answered in this command's number by
+    /// [`LibraryEvent::SamplesGot`] or [`LibraryEvent::SamplesFailed`]; a cancel by
+    /// nothing.
     GetSamples {
         release: samples::Release,
         parent: PathBuf,
+        replace: bool,
     },
 }
 
@@ -727,7 +730,7 @@ pub fn look_up_samples(
 
 /// Gets the sample photos for the [`LibraryCommand::GetSamples`] numbered `open`:
 /// `release`, as looked up, its zip under `downloads`, [`samples::DOWNLOADS`] but in a test,
-/// into `parent` through `downloader` ([`samples::get`]),
+/// into `parent` through `downloader` ([`samples::get`], `replace` as it takes it),
 /// `progress` given the zip's bytes done and its size and `cancel` asked as it downloads,
 /// then tells `observer` [`LibraryEvent::SamplesGot`], or [`LibraryEvent::SamplesFailed`]
 /// with a warning, nothing for a cancel. A blocking call, made by a job's body.
@@ -742,11 +745,15 @@ pub fn get_samples(
     downloads: &str,
     release: &samples::Release,
     parent: &Path,
+    replace: bool,
     observer: &dyn Fn(LibraryEvent),
     progress: &mut dyn FnMut(u64, u64),
     cancel: &dyn Fn() -> bool,
 ) {
-    let error = match samples::get(downloader, downloads, release, parent, progress, cancel) {
+    let got = samples::get(
+        downloader, downloads, release, parent, replace, progress, cancel,
+    );
+    let error = match got {
         Ok(folder) => return observer(LibraryEvent::SamplesGot { open, folder }),
         Err(error) => error,
     };

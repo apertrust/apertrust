@@ -49,7 +49,9 @@
 //!   the Guide at its address, and again once the address changes (decision 97; `help`).
 //! - **Get the sample photos?** ([`Purpose::Samples`]): Help › Get Sample Photos… asks
 //!   before it downloads them, naming their size and folder, and **why they were not got**
-//!   ([`Purpose::SamplesFailed`]) once their job fails (decision 129; `samples`).
+//!   ([`Purpose::SamplesFailed`]) once their job fails (decision 129; `samples`). Where
+//!   their folder is there already it asks **Get the sample photos again?**
+//!   ([`Purpose::SamplesAgain`]): Open Folder, Get Again or Cancel.
 //!
 //! One alert is up at a time ([`Alerts`]); the words are Fluent messages handed over as
 //! text.
@@ -103,6 +105,9 @@ pub enum Purpose {
     Samples,
     /// The sample photos could not be got: the alert only says why.
     SamplesFailed,
+    /// The sample photos' folder is there already: the first button opens it, the second
+    /// gets them again over it.
+    SamplesAgain,
 }
 
 /// The open photo's edit as Quit finds it.
@@ -581,6 +586,10 @@ pub enum Then {
     Help,
     /// Get the sample photos.
     Samples,
+    /// Open the sample photos' folder.
+    SamplesFolder,
+    /// Get the sample photos again, over the folder there.
+    SamplesAgain,
     /// Nothing: the alert only said something, so no question waits on its answer.
     Told,
 }
@@ -615,6 +624,11 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
         Purpose::ClearMetadata if confirmed => Then::ClearMetadata,
         Purpose::Help if confirmed => Then::Help,
         Purpose::Samples if confirmed => Then::Samples,
+        Purpose::SamplesAgain => match answer {
+            Answer::Pressed(0) => Then::SamplesFolder,
+            Answer::Pressed(1) => Then::SamplesAgain,
+            _ => Then::Nothing,
+        },
         Purpose::Discard
         | Purpose::UpdatePreset
         | Purpose::DeleteStyle

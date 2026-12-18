@@ -10,8 +10,9 @@ publish.workspace = true
 
 [features]
 # `testing`, a test's hooks for the tests of the library's clients: a raw marked as not on
-# the disk and the raws' reads counted (the engine's, through its dev-dependencies).
-testing = []
+# the disk and the raws' reads counted, and the sample photos' zips made with their SHA-256
+# (the engine's, through its dev-dependencies).
+testing = ["dep:sha2"]
 
 [dependencies]
 # The decoder's extensions, which say what a raw is, and a raw's embedded picture for its
@@ -44,6 +45,8 @@ thiserror.workspace = true
 tracing.workspace = true
 # The sample photos' zip, read with its deflate alone (decision 129).
 zip.workspace = true
+# The SHA-256 of the zips `testing` makes, for the tests of the library's clients.
+sha2 = { workspace = true, optional = true }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 # The system's machine id, which the machine id hashes with the user (decision 47);

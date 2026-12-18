@@ -15,17 +15,19 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Help › Get Sample Photos… as the app runs it ([`crate::samples`]; decision 129): the
-//! folder looked for, where it is not there the release looked up and then asked first,
-//! `GetSamples` sent on Get Photos, and its answer opening the folder or saying why not.
+//! folder looked for, then the release looked up and asked about, Open Folder, Get Again or
+//! Cancel where the folder is there, Get Photos or Cancel where it is not, `GetSamples` sent
+//! on Get Photos or Get Again, a photo of the folder open closed before Get Again's, and its
+//! answer opening the folder or saying why not.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use apertrust_engine::session::library::SamplesFailure;
 use apertrust_engine::session::{Command, LibraryCommand};
 use apertrust_library::samples::{Release, destination};
 use eframe::egui;
 
-use crate::opening::Opens;
+use crate::opening::{self, Opens};
 use crate::{App, alerts, dialog_host, samples};
 
 impl App {
@@ -45,29 +47,47 @@ impl App {
     }
 
     /// Takes the folder's look, but not under a modal dialog, waiting for it to go as the
-    /// files opened with the app do: there, it opens as a drop of it would; else the release
-    /// `samples.release` names, the build's where it is unset, is looked up, its number kept
-    /// for its answer ([`App::samples_release`]).
-    pub(crate) fn samples_looked(&mut self, modal: bool, ctx: &egui::Context) {
+    /// files opened with the app do: the folder kept where it is there, and the release
+    /// `samples.release` names, the build's where it is unset, looked up, its number kept
+    /// for its answer ([`App::samples_release`]), which asks.
+    pub(crate) fn samples_looked(&mut self, modal: bool) {
         if modal {
             return;
         }
         let Some((folder, there)) = self.samples.looked() else {
             return;
         };
-        if there {
-            self.carry_out_opening(Ok(Opens::Folder(folder)), ctx);
-            return;
-        }
+        self.samples.folder = there.then_some(folder);
+        self.samples_look_up();
+    }
+
+    /// The release `samples.release` names, the build's where it is unset, looked up, its
+    /// number kept for its answer.
+    fn samples_look_up(&mut self) {
         let release = self.shell.help.samples;
         let command = LibraryCommand::LookUpSamples { release };
         self.samples.release = None;
         self.samples.asked = Some(self.session.send(Command::Library(command)));
     }
 
+    /// Open Folder pressed: the folder there opens as a drop of it would.
+    pub(crate) fn samples_opened(&mut self, ctx: &egui::Context) {
+        if let Some(folder) = self.samples.folder.take() {
+            self.carry_out_opening(Ok(Opens::Folder(folder)), ctx);
+        }
+    }
+
+    /// Get Again pressed: `GetSamples` sent over the folder there with the release looked up
+    /// and named in the question, which asked it ([`App::samples_confirmed`]).
+    pub(crate) fn samples_again(&mut self) {
+        self.samples.folder = None;
+        self.samples_confirmed(true);
+    }
+
     /// The release the `LookUpSamples` numbered `open` looked up, where it is the one sent
-    /// last: kept, and Get Sample Photos… asks first, naming its size and the folder,
-    /// `GetSamples` sent on Get Photos ([`App::samples_confirmed`]).
+    /// last: kept, and Get Sample Photos… asks first, naming its size and the folder: where
+    /// the folder is there already, Open Folder, Get Again or Cancel, else Get Photos or
+    /// Cancel; `GetSamples` is sent on Get Photos or Get Again ([`App::samples_confirmed`]).
     pub(crate) fn samples_release(&mut self, open: u64, release: Release, ctx: &egui::Context) {
         if self.samples.asked != Some(open) {
             return;
@@ -77,26 +97,55 @@ impl App {
             return;
         };
         let home = self.places.home.as_deref();
-        let request = samples::request(ctx, &release, pictures, home);
+        let (request, purpose, not) = if self.samples.folder.is_some() {
+            let request = samples::again_request(ctx, &release, pictures, home);
+            (request, alerts::Purpose::SamplesAgain, "got again")
+        } else {
+            let request = samples::request(ctx, &release, pictures, home);
+            (request, alerts::Purpose::Samples, "got")
+        };
         self.samples.release = Some(release);
-        let purpose = alerts::Purpose::Samples;
         let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
         if asked != dialog_host::Ask::Shown {
-            tracing::warn!(target: "control", "samples not got: {asked:?}, nothing asked");
+            tracing::warn!(target: "control", "samples not {not}: {asked:?}, nothing asked");
         }
     }
 
-    /// Get Photos pressed: `GetSamples` sent, the release looked up, into the Pictures
-    /// folder, its number kept for its answer ([`App::samples_answered`]).
-    pub(crate) fn samples_confirmed(&mut self) {
+    /// Get Photos pressed, or Get Again, `replace`: `GetSamples` sent, the release looked
+    /// up, into the Pictures folder, over the folder there where `replace`, a photo of it
+    /// open closed first ([`App::close_sample_photo`]), its number kept for its answer
+    /// ([`App::samples_answered`]).
+    pub(crate) fn samples_confirmed(&mut self, replace: bool) {
         let Some(parent) = self.places.pictures.clone() else {
             return;
         };
         let Some(release) = self.samples.release.take() else {
             return;
         };
-        let command = LibraryCommand::GetSamples { release, parent };
+        if replace {
+            self.close_sample_photo(&destination(&parent));
+        }
+        let command = LibraryCommand::GetSamples {
+            release,
+            parent,
+            replace,
+        };
         self.samples.sent = Some(self.send_job(Command::Library(command)));
+    }
+
+    /// The photo open, or opening, where it lies in the sample photos' `folder`, closed
+    /// before Get Again's `GetSamples`: the session takes its commands in order, and its
+    /// `Close` writes the edit before it returns, so no write of it lands after the job's
+    /// moves, and no edit of the session's is written over the files they bring. The
+    /// photo last active in its folder, it opens again once the folder does
+    /// ([`Remembered`](crate::opening::Remembered)). A photo of any other folder stays.
+    fn close_sample_photo(&mut self, folder: &Path) {
+        let photo = self.mirror.photo.asked();
+        if !photo.is_some_and(|photo| photo.starts_with(folder)) {
+            return;
+        }
+        let session = &self.session;
+        opening::close_photo(&mut self.mirror, &mut |command| session.send(command));
     }
 
     /// The answer to the `GetSamples` numbered `open`, or the failure of the `LookUpSamples`

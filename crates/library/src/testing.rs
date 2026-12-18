@@ -20,9 +20,10 @@
 //! each raw's bytes ([`reads`]): its fingerprint, its embedded picture and its EXIF; and a
 //! folder taken for a volume's mount point ([`mount`]), so a temporary tree stands in for
 //! a camera card without a mount; and a server on 127.0.0.1 the sample photos are looked
-//! up and downloaded from ([`Server`]), so a test never reaches the Internet.
+//! up and downloaded from ([`Server`]), so a test never reaches the Internet, with the zips
+//! it serves made here ([`zip_of`], [`sha256`]).
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Cursor, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
@@ -152,6 +153,37 @@ impl Server {
     pub fn done(self) -> Vec<String> {
         self.thread.join().expect("the server's thread")
     }
+}
+
+/// A zip of these entries, a name ending `/` a folder, deflated.
+///
+/// # Panics
+///
+/// Where the zip cannot be written in memory.
+#[must_use]
+pub fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    use zip::write::SimpleFileOptions;
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for (name, bytes) in entries {
+        if let Some(folder) = name.strip_suffix('/') {
+            zip.add_directory(folder, options).unwrap();
+        } else {
+            zip.start_file(*name, options).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+    }
+    zip.finish().unwrap().into_inner()
+}
+
+/// `bytes`' SHA-256, in lowercase.
+#[must_use]
+pub fn sha256(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 #[cfg(test)]

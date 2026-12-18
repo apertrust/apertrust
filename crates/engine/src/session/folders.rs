@@ -171,8 +171,12 @@ impl Engine {
                 self.look_up_samples(release);
                 return;
             }
-            LibraryCommand::GetSamples { release, parent } => {
-                self.get_samples(release, parent);
+            LibraryCommand::GetSamples {
+                release,
+                parent,
+                replace,
+            } => {
+                self.get_samples(release, parent, replace);
                 return;
             }
             // The live photo's thumbnail is chosen again under it.

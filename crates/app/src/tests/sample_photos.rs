@@ -17,8 +17,10 @@
 //! Help › Get Sample Photos… (decision 129): the release looked up, then asked first,
 //! naming its size and the folder, or why the lookup failed; Cancel gets nothing; Get
 //! Photos sends `GetSamples` with the release looked up, whose answer opens the folder as
-//! a drop of it does or says why not; the folder there already opens with nothing asked or
-//! looked up; while they download, the item brings the jobs window forward; and where the
+//! a drop of it does or says why not; the folder there already asks, after the lookup,
+//! naming the size, Open Folder opening it with nothing downloaded, Get Again getting the
+//! release over the folder, a photo of it open closed first and opened again after, Cancel
+//! nothing; while they download, the item brings the jobs window forward; and where the
 //! platform shows no alert, or names no Pictures folder, the item rests, saying why. The
 //! session is the recorded one: nothing is downloaded.
 
@@ -27,6 +29,7 @@ use apertrust_library::samples::{self as library_samples, Release};
 use apertrust_ui::alert;
 
 use super::*;
+use crate::testing::opening::{folder_opened, listed};
 
 /// A home with a Pictures folder in it, and the sample photos' folder there, not made.
 struct Home {
@@ -217,7 +220,15 @@ fn another_release_is_looked_up_by_its_number_and_got() {
     let (_, sent) = get_samples(&harness).expect("sent");
     let parent = home.pictures.clone();
     let release = release(2);
-    assert_eq!(sent, LibraryCommand::GetSamples { release, parent });
+    let replace = false;
+    assert_eq!(
+        sent,
+        LibraryCommand::GetSamples {
+            release,
+            parent,
+            replace
+        }
+    );
 }
 
 #[test]
@@ -276,15 +287,226 @@ fn cancel_gets_nothing_and_the_item_asks_again() {
     }
 }
 
+/// Get Sample Photos… chosen with the folder there: its lookup sent, not yet answered.
+fn choose_with_folder_there(harness: &mut Harness<'_, Bench>, home: &Home) {
+    std::fs::create_dir_all(&home.samples).expect("the sample photos' folder");
+    choose(harness);
+}
+
+/// Get Sample Photos… chosen with the folder there, and its lookup answered with release 1:
+/// the question about the folder asked.
+fn asked_again(harness: &mut Harness<'_, Bench>, home: &Home) {
+    choose_with_folder_there(harness, home);
+    looked_up(harness, release(1));
+}
+
 #[test]
-fn the_folder_there_already_opens_as_a_drop_of_it_with_nothing_asked() {
+fn the_folder_there_already_asks_to_open_it_or_get_it_again() {
     let home = Home::new("samples-there");
-    std::fs::create_dir(&home.samples).expect("the sample photos' folder");
     let mut harness = sampled(&home);
-    choose(&mut harness);
-    assert!(alerts(&harness).is_empty(), "nothing asked");
+    choose_with_folder_there(&mut harness, &home);
+    assert!(
+        alerts(&harness).is_empty(),
+        "nothing asked before the lookup answers"
+    );
+    let (_, sent) = look_up(&harness).expect("looked up");
+    assert_eq!(sent, LibraryCommand::LookUpSamples { release: None });
+    looked_up(&mut harness, release(1));
+    let [request] = &alerts(&harness)[..] else {
+        panic!("one alert");
+    };
+    assert_eq!(request.title, "Get the sample photos again?");
+    let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
+    let size = crate::format::size(343_059_088, &words);
+    assert_eq!(size, "343 MB");
+    assert_eq!(
+        request.message,
+        format!(
+            "They are already in ~/Pictures/Apertrust Sample Photos. Getting them again \
+             downloads {size} and replaces the edits made to them."
+        )
+    );
+    let buttons: Vec<_> = (request.buttons.iter())
+        .map(|button| (button.label.as_str(), button.role))
+        .collect();
+    assert_eq!(
+        buttons,
+        [
+            ("Open Folder", alert::Role::Default),
+            ("Get Again", alert::Role::Destructive),
+            ("Cancel", alert::Role::Cancel)
+        ]
+    );
+    assert_eq!(get_samples(&harness), None, "nothing downloaded");
+    let sent = harness.state().commands();
+    assert_eq!(
+        sent.len(),
+        1,
+        "only the lookup, nothing opened yet: {sent:?}"
+    );
+}
+
+#[test]
+fn open_folder_opens_the_folder_there_as_a_drop_of_it_and_downloads_nothing() {
+    let home = Home::new("samples-open-folder");
+    let mut harness = sampled(&home);
+    asked_again(&mut harness, &home);
+    harness.state_mut().forget_sent();
+    answer_alert(
+        &harness.state().host.clone(),
+        dialog_host::Answer::Pressed(0),
+    );
+    harness.run();
     assert_eq!(get_samples(&harness), None, "nothing downloaded");
     assert_eq!(harness.state().commands(), dropped(&home.samples));
+}
+
+#[test]
+fn cancel_and_escape_on_the_question_about_the_folder_there_do_nothing() {
+    for answer in [
+        dialog_host::Answer::Pressed(2),
+        dialog_host::Answer::Dismissed,
+    ] {
+        let home = Home::new("samples-there-cancel");
+        let mut harness = sampled(&home);
+        asked_again(&mut harness, &home);
+        harness.state_mut().forget_sent();
+        answer_alert(&harness.state().host.clone(), answer);
+        harness.run();
+        assert!(harness.state().commands().is_empty(), "{answer:?}");
+        assert_eq!(alerts(&harness).len(), 1, "{answer:?}: nothing more asked");
+    }
+}
+
+#[test]
+fn get_again_gets_the_release_looked_up_over_the_folder_asking_nothing_more() {
+    let home = Home::new("samples-again");
+    let mut harness = sampled(&home);
+    asked_again(&mut harness, &home);
+    answer_alert(
+        &harness.state().host.clone(),
+        dialog_host::Answer::Pressed(1),
+    );
+    harness.run();
+    let (number, sent) = get_samples(&harness).expect("sent on Get Again");
+    let parent = home.pictures.clone();
+    let release = release(1);
+    let replace = true;
+    assert_eq!(
+        sent,
+        LibraryCommand::GetSamples {
+            release,
+            parent,
+            replace
+        }
+    );
+    assert_eq!(
+        alerts(&harness).len(),
+        1,
+        "only the question about the folder"
+    );
+    harness.state_mut().forget_sent();
+    let folder = home.samples.clone();
+    let open = number;
+    let got = LibraryEvent::SamplesGot { open, folder };
+    harness.state().queue(Event::Library(got));
+    harness.run();
+    assert_eq!(harness.state().commands(), dropped(&home.samples));
+}
+
+/// Get Again chosen, its release looked up, with a photo of `folder` open, its path
+/// returned: the commands sent since the question was answered are the test's to take.
+fn got_again_with_open(harness: &mut Harness<'_, Bench>, home: &Home, folder: &Path) -> PathBuf {
+    let photo = folder.join("one.ARW");
+    std::fs::create_dir_all(folder).expect("the photo's folder");
+    let bench = harness.state_mut();
+    bench.open_folder_at(folder.to_str().unwrap(), &["one.ARW"]);
+    harness.run();
+    // A click on it in the Browser, and the session's answer.
+    let app = &mut harness.state_mut().app;
+    let session = &app.session;
+    crate::opening::open_listed(photo.clone(), &mut app.mirror, &mut |command| {
+        session.send(command)
+    });
+    harness.state().open_photo_at(photo.to_str().unwrap());
+    harness.run();
+    assert_eq!(harness.state().mirror.photo.asked(), Some(photo.as_path()));
+    asked_again(harness, home);
+    harness.state_mut().forget_sent();
+    answer_alert(
+        &harness.state().host.clone(),
+        dialog_host::Answer::Pressed(1),
+    );
+    harness.run();
+    photo
+}
+
+/// Get Again over a photo of the sample photos' folder open closes it first, which saves
+/// its edit before the job's moves, so the session never writes it over the files they
+/// bring; once the folder opens again, so does the photo.
+#[test]
+fn get_again_closes_a_sample_photo_open_before_getting_them_and_opens_it_after() {
+    let home = Home::new("samples-again-open");
+    let mut harness = sampled(&home);
+    let photo = got_again_with_open(&mut harness, &home, &home.samples.clone());
+    let commands = harness.state_mut().take_commands();
+    let at = |kind: fn(&Command) -> bool| commands.iter().position(kind);
+    let closed = at(|command| matches!(command, Command::Close));
+    let got = at(|command| matches!(command, Command::Library(LibraryCommand::GetSamples { .. })));
+    assert!(
+        matches!((closed, got), (Some(closed), Some(got)) if closed < got),
+        "Close, then GetSamples: {commands:?}"
+    );
+    // Its answer opens the folder; once it lists the photo, it opens again.
+    let (number, _) = get_samples(&harness).expect("sent");
+    let folder = home.samples.clone();
+    let got = LibraryEvent::SamplesGot {
+        open: number,
+        folder,
+    };
+    harness.state().queue(Event::Library(got));
+    harness.run();
+    let opened = sent(&harness, |command| {
+        matches!(command, LibraryCommand::Open(_))
+    });
+    let (open, _) = opened.expect("the folder opened");
+    harness.state().queue(folder_opened(open, &home.samples));
+    harness.state().queue(listed(open, &["one.ARW"], true));
+    harness.run();
+    assert!(
+        harness.state().commands().contains(&Command::Open(photo)),
+        "{:?}",
+        harness.state().commands()
+    );
+}
+
+/// A photo of another folder open stays open through Get Again: nothing of it is closed.
+#[test]
+fn get_again_leaves_a_photo_of_another_folder_open() {
+    let home = Home::new("samples-again-elsewhere");
+    let mut harness = sampled(&home);
+    let elsewhere = home.pictures.join("Trip");
+    got_again_with_open(&mut harness, &home, &elsewhere);
+    let commands = harness.state().commands();
+    assert!(get_samples(&harness).is_some(), "sent");
+    assert!(!commands.contains(&Command::Close), "{commands:?}");
+}
+
+#[test]
+fn a_lookup_that_fails_with_the_folder_there_says_why_and_asks_nothing_else() {
+    let home = Home::new("samples-there-failed");
+    let mut harness = sampled(&home);
+    choose_with_folder_there(&mut harness, &home);
+    let (open, _) = look_up(&harness).expect("looked up");
+    let failure = SamplesFailure::Connection;
+    let failed = LibraryEvent::SamplesFailed { open, failure };
+    harness.state().queue(Event::Library(failed));
+    harness.run();
+    let [request] = &alerts(&harness)[..] else {
+        panic!("one alert: why");
+    };
+    assert_eq!(request.title, "Can’t get the sample photos");
+    assert_eq!(get_samples(&harness), None, "nothing downloaded");
 }
 
 #[test]
@@ -300,7 +522,15 @@ fn get_photos_gets_them_and_their_folder_opens_as_a_drop_of_it() {
     let (number, sent) = get_samples(&harness).expect("sent on Get Photos");
     let parent = home.pictures.clone();
     let release = release(1);
-    assert_eq!(sent, LibraryCommand::GetSamples { release, parent });
+    let replace = false;
+    assert_eq!(
+        sent,
+        LibraryCommand::GetSamples {
+            release,
+            parent,
+            replace
+        }
+    );
     harness.state_mut().forget_sent();
     // The folder made by the job, as the session would.
     std::fs::create_dir(&home.samples).expect("the sample photos' folder");
