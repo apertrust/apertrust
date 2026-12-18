@@ -158,6 +158,7 @@ All major technology choices are made; one waits on a spike to be confirmed, the
 | [0016](0016-geometry-for-operations-that-move-pixels.md) | Geometry for operations that move pixels |
 | [0123](0123-the-warp-interpolator-a-setting.md) | The warp interpolator, a setting |
 | [0153](0153-a-geometry-says-whether-it-makes-any-region-of-its-output.md) | A geometry says whether it makes any region of its output |
+| [0154](0154-find-a-setting-filters-the-page-shown.md) | Find a setting filters the page shown |
 | [0017](0017-threads-and-the-engines-session.md) | Threads and the engine's session |
 | [0018](0018-one-submit-gate-for-the-engine-and-the-window.md) | One submit gate for the engine and the window |
 | [0019](0019-scopes-and-readouts-counted-on-the-gpu.md) | Scopes and readouts counted on the GPU |

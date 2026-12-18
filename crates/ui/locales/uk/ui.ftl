@@ -1032,6 +1032,14 @@ start-failed-overridden = { $flag } задає відеокарту або гр�
 
 settings-close = Закрити
 settings-find = Знайти налаштування
+settings-find-count =
+    { $count ->
+        [one] Знайдено { $count } налаштування
+        [few] Знайдено { $count } налаштування
+        [many] Знайдено { $count } налаштувань
+       *[other] Знайдено { $count } налаштування
+    }
+settings-find-none = Налаштувань не знайдено
 settings-overridden = Задано через { $flag } для цього запуску
 settings-requires = Вимкнено, поки вимкнено «{ $setting }»
 settings-changed = Змінено порівняно з типовим значенням

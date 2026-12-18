@@ -57,8 +57,8 @@
 //! - A page that holds nothing yet is dimmed and cannot be chosen. The page last shown is
 //!   kept, `settings_window.page`.
 //! - Find a setting finds the rows whose label or help holds what it holds, case and
-//!   accents aside: the pages with none are dimmed, still chosen, and the shown page's
-//!   rows that match have their labels underlined. It sits at the end of the window's
+//!   accents aside: the pages with none are dimmed, still chosen, and the shown page draws
+//!   only the rows that match (decision 154). It sits at the end of the window's
 //!   frame strip, its title bar's row, where the host draws one (Windows and Linux, and
 //!   inside the main window: [`Dialog::in_frame`]); where it does not, on the Mac, whose
 //!   system title bar holds the title and the window's buttons, or where the field is
@@ -957,48 +957,79 @@ impl Settings {
         })
     }
 
+    /// Whether Find a setting holds anything, so the shown page draws only what matches it.
+    fn filtering(&self) -> bool {
+        !self.query.trim().is_empty()
+    }
+
     /// The shown page's groups, each under its title, in the order of their first rows,
     /// and their rows; on Storage, its Folders group first and its In the cache group last;
     /// on Processing, the Hardware acceleration group's parts as `gpu` has them, its In use
-    /// line, and the waiting line while a change waits for a restart. Returns what the user
-    /// changed, every row's change in the rows' order, as a switch's click and a field's
-    /// commit as it loses the focus can come in one frame; what Storage asked; and whether
-    /// Restart now was pressed.
+    /// line, and the waiting line while a change waits for a restart. While Find a setting
+    /// holds something only the rows and lines that match it are drawn, with the titles of
+    /// the groups that still hold one, and an announcement of how many do. Returns what the
+    /// user changed, every row's change in the rows' order, as a switch's click and a
+    /// field's commit as it loses the focus can come in one frame; what Storage asked; and
+    /// whether Restart now was pressed.
     fn page_rows(&self, ui: &mut Ui, t: &Theme, gpu: Option<&hardware::Frame>) -> Shown {
         let ctx = ui.ctx().clone();
         // The page's rows drawn on this platform.
         let os = ctx.os();
+        let words = translator(&ctx);
+        let filtering = self.filtering();
         let rows = || {
             self.rows
                 .iter()
                 .filter(move |row| row.page == self.page && row.drawn_on(os))
         };
+        let has = |text: &str| self.has_query(text);
+        let find = storage::Find::new(&has, filtering);
+        let in_use = gpu.and(self.hardware.running().in_use.as_ref());
+        let failed = self.hardware.running().restart_failed.as_deref();
+        let waiting = gpu.is_some() && (self.waiting() || failed.is_some());
         let mut groups: Vec<&str> = Vec::new();
         for row in rows() {
             if !groups.contains(&row.group) {
                 groups.push(row.group);
             }
         }
+        // A group is drawn while nothing filters, or while a row of it or, in the Hardware
+        // acceleration group, a line of its own matches.
+        let lines = || hardware::texts(&words, in_use, waiting);
+        let hardware_found = || lines().iter().any(|text| self.has_query(text));
+        groups.retain(|group| {
+            !filtering
+                || rows()
+                    .filter(|row| row.group == *group)
+                    .any(|row| self.matches(row, &words))
+                || (*group == HARDWARE_GROUP && hardware_found())
+        });
         let content = ui.available_width();
-        let words = translator(&ctx);
-        let find = |text: &str| self.has_query(text);
-        let storage = self.page == Page::Storage;
-        let in_use = gpu.and(self.hardware.running().in_use.as_ref());
-        let mut shown = Shown::default();
-        if storage {
-            group_title(ui, t, &group_name(&ctx, STORAGE_FOLDERS), content);
-            shown.storage = storage::folders(ui, t, &self.storage, &find);
-        }
-        for (i, group) in groups.into_iter().enumerate() {
-            if i > 0 || storage {
+        // A group's title, after a gap where it is not the page's first.
+        let started = std::cell::Cell::new(false);
+        let title = |ui: &mut Ui, group: &str| {
+            if started.replace(true) {
                 ui.add_space(GROUP_GAP);
             }
             group_title(ui, t, &group_name(&ctx, group), content);
+        };
+        let storage = self.page == Page::Storage;
+        let mut shown = Shown::default();
+        let mut matching = 0;
+        if storage {
+            let folders = |ui: &mut Ui| title(ui, STORAGE_FOLDERS);
+            shown.storage = storage::folders(ui, t, &self.storage, &find, &folders);
+        }
+        for group in groups {
+            title(ui, group);
             for row in rows().filter(|row| row.group == group) {
+                if filtering && !self.matches(row, &words) {
+                    continue;
+                }
+                matching += 1;
                 let extra = Extra::of(row, gpu, (self.palette, self.opened));
                 let disabled = self.disabled(row, &words);
-                let matched = self.matches(row, &words);
-                if let Some(changed) = draw_row(ui, row, disabled.as_deref(), matched, extra) {
+                if let Some(changed) = draw_row(ui, row, disabled.as_deref(), extra) {
                     shown.changes.push(changed);
                 }
             }
@@ -1009,22 +1040,42 @@ impl Settings {
             }
             // And while what is chosen differs from what this run started with, that it
             // waits for a restart, with Restart now.
-            let failed = self.hardware.running().restart_failed.as_deref();
-            if gpu.is_some() && group == HARDWARE_GROUP && (self.waiting() || failed.is_some()) {
+            if waiting && group == HARDWARE_GROUP {
                 ui.add_space(t.spacing.m);
                 shown.restart = hardware::waiting(ui, t, content, failed, &find);
             }
         }
         if storage {
-            ui.add_space(GROUP_GAP);
-            group_title(ui, t, &group_name(&ctx, STORAGE_CONTENTS), content);
             let pressed = &self.pressed;
-            if let Some(contents) = storage::contents(ui, t, &self.storage, pressed, &find) {
-                shown.storage = Some(contents);
+            let contents = |ui: &mut Ui| title(ui, STORAGE_CONTENTS);
+            if let Some(asked) = storage::contents(ui, t, &self.storage, pressed, &find, &contents)
+            {
+                shown.storage = Some(asked);
             }
+        }
+        if filtering {
+            announce_matches(ui, &words, matching + find.kept());
         }
         shown
     }
+}
+
+/// Says how many rows and lines match Find a setting, in a polite live region a screen
+/// reader hears as the count changes, with nothing drawn: "3 settings match", or "No
+/// setting matches" where the page is empty.
+fn announce_matches(ui: &mut Ui, words: &Translator, count: usize) {
+    let said = if count == 0 {
+        words.text("settings-find-none")
+    } else {
+        let mut args = apertrust_ui::i18n::Args::new();
+        args.set("count", count as i64);
+        words.text_with("settings-find-count", Some(&args))
+    };
+    let at = Rect::from_min_size(ui.cursor().min, vec2(1.0, 1.0));
+    let live = ui.interact(at, egui::Id::unique("settings find count"), Sense::hover());
+    live.widget_info(|| WidgetInfo::labeled(Role::Label, true, &said));
+    ui.ctx()
+        .accesskit_node_builder(live.id, |node| node.set_live(egui::accesskit::Live::Polite));
 }
 
 /// What a group's rows drew in a frame, and asked.
@@ -1211,16 +1262,9 @@ fn glyph(id: &str) -> Option<RowGlyph> {
 
 /// Draws `row` as a [`SettingRow`]: its label, its help as its tooltip, the changed mark
 /// while it is off its default, "after a restart" where it applies then, its control, and
-/// what `extra` says under it; dimmed for the reason `disabled` gives, its label underlined
-/// where it is `matched` by Find a setting. A boolean's whole row toggles it. Returns what
-/// the user changed.
-fn draw_row(
-    ui: &mut Ui,
-    row: &Row,
-    disabled: Option<&str>,
-    matched: bool,
-    extra: Extra<'_>,
-) -> Option<Change> {
+/// what `extra` says under it; dimmed for the reason `disabled` gives. A boolean's whole
+/// row toggles it. Returns what the user changed.
+fn draw_row(ui: &mut Ui, row: &Row, disabled: Option<&str>, extra: Extra<'_>) -> Option<Change> {
     let ctx = ui.ctx().clone();
     let words = translator(&ctx);
     let label = label_of(&words, row);
@@ -1230,8 +1274,7 @@ fn draw_row(
     let switch = matches!(row.kind, Kind::Boolean) && extra.card.is_none();
     let mut setting = SettingRow::new(row.id, &label)
         .after_restart(row.applies == Applies::AfterRestart)
-        .whole_row(switch)
-        .matched(matched);
+        .whole_row(switch);
     if let Some(help) = &help {
         setting = setting.help(help);
     }

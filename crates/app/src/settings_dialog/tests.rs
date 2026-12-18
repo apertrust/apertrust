@@ -1363,29 +1363,16 @@ fn the_general_page_draws_each_kind_with_its_control() {
     assert!(harness.query_by_label("Reset").is_none());
 }
 
-/// Whether the label `label` is drawn underlined, as a row Find a setting matches.
-fn underlined(harness: &Harness<'_, Bench>, label: &str) -> bool {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::Text(text) if text.galley.job.text == label => Some(
-                text.galley
-                    .job
-                    .sections
-                    .iter()
-                    .any(|section| section.format.underline.width > 0.0),
-            ),
-            _ => None,
-        })
-        .next()
-        .expect("the label drawn")
+/// Whether the label `label` is drawn at all: Find a setting leaves out what it does not
+/// find.
+fn drawn(harness: &Harness<'_, Bench>, label: &str) -> bool {
+    harness.output().shapes.iter().any(
+        |clipped| matches!(&clipped.shape, egui::Shape::Text(text) if text.galley.job.text == label),
+    )
 }
 
 /// Find a setting, which Ctrl+F (Cmd+F) focuses, finds rows by their labels and their
-/// help, case and accents aside: the shown page's matching labels are underlined, and a
-/// page with no match is dimmed but chosen still.
+/// help, case and accents aside: the shown page draws only the rows that match, and a page with no match is dimmed but chosen still, and empty.
 #[test]
 fn find_a_setting_finds_labels_and_help() {
     let mut harness = dialog();
@@ -1396,8 +1383,20 @@ fn find_a_setting_finds_labels_and_help() {
     field.type_text("KÉEP A LOG");
     harness.run();
     assert_eq!(harness.state().content.query, "KÉEP A LOG");
-    assert!(underlined(&harness, "Keep a log of this session"));
-    assert!(!underlined(&harness, "Theme"));
+    assert!(drawn(&harness, "Keep a log of this session"));
+    assert!(!drawn(&harness, "Theme"));
+    // Its group's title stays, the other groups' go with their rows, and the count is said.
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Label, "Diagnostics")
+            .is_some()
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Label, "Interface")
+            .is_none()
+    );
+    harness.get_by_role_and_label(Role::Label, "1 setting matches");
     let words = Translator::new(Locale::EnGb);
     let os = OperatingSystem::Mac;
     let content = &harness.state().content;
@@ -1406,26 +1405,35 @@ fn find_a_setting_finds_labels_and_help() {
     // The help is searched too: Log's says what it keeps besides warnings.
     harness.state_mut().content.query = "warnings".to_owned();
     harness.run();
-    assert!(underlined(&harness, "Log"));
-    assert!(!underlined(&harness, "Keep a log of this session"));
-    // A page with no match is chosen still.
+    assert!(drawn(&harness, "Log"));
+    assert!(!drawn(&harness, "Keep a log of this session"));
+    // A page with no match is chosen still, and shows nothing but that none matches.
     harness.get_by_label("Photos").click();
     harness.run();
     assert_eq!(harness.state().content.page, Page::Photos);
+    harness.get_by_role_and_label(Role::Label, "No setting matches");
+    // Cleared, everything is there as usual.
+    harness.state_mut().content.query.clear();
+    harness.run();
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Label, "No setting matches")
+            .is_none()
+    );
 }
 
 /// Find a setting finds Storage's own lines, which are no rows: Folders' two folders and the
 /// cache's kinds by their labels, case aside, and the Storage tab holds a match while one is
 /// there, as a page of rows does.
 #[test]
-fn find_a_setting_marks_storage_s_own_lines() {
+fn find_a_setting_filters_storage_s_own_lines() {
     let mut harness = dialog();
     let content = &mut harness.state_mut().content;
     assert!(content.hand(Handed::Storage(crate::testing::storage::sample())));
     content.page = Page::Storage;
     let words = Translator::new(Locale::EnGb);
     let os = OperatingSystem::Mac;
-    let marked = |harness: &mut Harness<'static, Bench>, typed: &str| {
+    let shown = |harness: &mut Harness<'static, Bench>, typed: &str| {
         harness.state_mut().content.query = typed.to_owned();
         harness.run();
         [
@@ -1434,30 +1442,47 @@ fn find_a_setting_marks_storage_s_own_lines() {
             "Thumbnails",
             "Library caches",
         ]
-        .map(|label| underlined(harness, label))
+        .map(|label| drawn(harness, label))
     };
-    assert_eq!(marked(&mut harness, "folder"), [true, true, false, false]);
-    assert_eq!(marked(&mut harness, "CACHE"), [false, true, false, true]);
-    assert_eq!(marked(&mut harness, "thumb"), [false, false, true, false]);
+    assert_eq!(shown(&mut harness, "folder"), [true, true, false, false]);
+    assert_eq!(shown(&mut harness, "CACHE"), [false, true, false, true]);
+    assert_eq!(shown(&mut harness, "thumb"), [false, false, true, false]);
+    // A group with no line left loses its title.
+    let title = |harness: &Harness<'static, Bench>, name: &str| {
+        harness.query_by_role_and_label(Role::Label, name).is_some()
+    };
+    assert!(!title(&harness, "Folders") && title(&harness, "In the cache"));
+    shown(&mut harness, "user data");
+    assert!(title(&harness, "Folders") && !title(&harness, "In the cache"));
     // A note is searched as a row's help is: how each folder was chosen.
+    assert_eq!(shown(&mut harness, "system's"), [true, false, false, false]);
     assert_eq!(
-        marked(&mut harness, "system's"),
-        [true, false, false, false]
-    );
-    assert_eq!(
-        marked(&mut harness, "--cache-dir"),
+        shown(&mut harness, "--cache-dir"),
         [false, true, false, false]
     );
     assert!(harness.state().content.finds(Page::Storage, &words, os));
-    assert_eq!(marked(&mut harness, "zzz"), [false; 4]);
+    assert_eq!(shown(&mut harness, "zzz"), [false; 4]);
     assert!(!harness.state().content.finds(Page::Storage, &words, os));
+    // A refused Clear's words answer a Clear still drawn, so they stay with it.
+    let mut view = crate::testing::storage::sample();
+    view.refused = Some("settings-storage-refused");
+    assert!(harness.state_mut().content.hand(Handed::Storage(view)));
+    let refused = |harness: &mut Harness<'static, Bench>, typed: &str| {
+        shown(harness, typed);
+        harness
+            .query_by_role_and_label(Role::Label, "They could not be cleared.")
+            .is_some()
+    };
+    assert!(refused(&mut harness, "thumb"));
+    assert!(!refused(&mut harness, "folder"));
+    assert!(refused(&mut harness, ""));
 }
 
 /// Find a setting finds Processing's own lines too, which are no rows: the In use line by
 /// its label and its note, the waiting line by its words and its button's; the Processing
 /// tab holds a match while one is there.
 #[test]
-fn find_a_setting_marks_processing_s_own_lines() {
+fn find_a_setting_filters_processing_s_own_lines() {
     let os = OperatingSystem::Windows;
     let words = Translator::new(Locale::EnGb);
     let mut running = crate::testing::hardware::running(os);
@@ -1470,13 +1495,13 @@ fn find_a_setting_marks_processing_s_own_lines() {
         harness.run();
     };
     type_in(&mut harness, "IN USE");
-    assert!(underlined(&harness, "In use"));
+    assert!(drawn(&harness, "In use"));
     // Its note, the driver advice, marks the line as a row's help marks its label.
     type_in(&mut harness, "driver may help");
-    assert!(underlined(&harness, "In use"));
+    assert!(drawn(&harness, "In use"));
     assert!(harness.state().content.finds(Page::Processing, &words, os));
     type_in(&mut harness, "zzz");
-    assert!(!underlined(&harness, "In use"));
+    assert!(!drawn(&harness, "In use"));
     assert!(!harness.state().content.finds(Page::Processing, &words, os));
 
     // The waiting line, shown while a choice waits for a restart.
@@ -1484,15 +1509,16 @@ fn find_a_setting_marks_processing_s_own_lines() {
     let mut harness = started_with(&keeper, &keeper);
     choose(&mut harness, "Graphics card", RADEON);
     harness.run();
-    assert!(!underlined(&harness, WAITING));
+    assert!(drawn(&harness, WAITING));
     for typed in ["applies when", "RESTART NOW"] {
         type_in(&mut harness, typed);
-        assert!(underlined(&harness, WAITING), "{typed}");
+        assert!(drawn(&harness, WAITING), "{typed}");
         assert!(harness.state().content.finds(Page::Processing, &words, os));
     }
     type_in(&mut harness, "zzz");
-    assert!(!underlined(&harness, WAITING));
+    assert!(!drawn(&harness, WAITING));
     // With nothing waiting, the line is not drawn and its words match nothing.
+    type_in(&mut harness, "");
     choose(&mut harness, "Graphics card", "Automatic");
     type_in(&mut harness, "applies when apertrust");
     assert!(!harness.state().content.finds(Page::Processing, &words, os));
@@ -1598,13 +1624,16 @@ enum Focus {
 #[test]
 fn escape_goes_by_what_has_the_focus() {
     const FOUND: &str = "warnings";
+    // Find a setting draws only what it finds, so a control used holds a query that finds it.
+    const SIZE: &str = "Interface size";
+    const LIMIT: &str = "Cache limit";
     let cases = [
         (Focus::Find, FOUND, ("", 0), ("", 1)),
         (Focus::Find, "", ("", 1), ("", 2)),
-        (Focus::SliderField, FOUND, (FOUND, 0), ("", 0)),
-        (Focus::NumberBox, FOUND, (FOUND, 0), ("", 0)),
+        (Focus::SliderField, SIZE, (SIZE, 0), ("", 0)),
+        (Focus::NumberBox, LIMIT, (LIMIT, 0), ("", 0)),
         (Focus::NumberBox, "", ("", 0), ("", 1)),
-        (Focus::Slider, FOUND, ("", 0), ("", 1)),
+        (Focus::Slider, SIZE, ("", 0), ("", 1)),
         (Focus::Page, FOUND, ("", 0), ("", 1)),
         (Focus::Page, "", ("", 1), ("", 2)),
     ];
@@ -1631,6 +1660,7 @@ fn escape_goes_by_what_has_the_focus() {
                 }
                 Focus::SliderField => {
                     harness.state_mut().content.query = query.to_owned();
+                    harness.run();
                     let track = harness
                         .get_by_role_and_label(Role::Slider, "Interface size")
                         .rect();
@@ -1922,9 +1952,9 @@ fn escape_in_a_field_is_the_field_s_own() {
         assert_eq!(harness.state().content.query, "", "{os:?}");
         let field = harness.get_by_role_and_label(Role::TextInput, "Find a setting");
         assert!(field.accesskit_node().is_focused(), "{os:?}");
-        field.type_text("Log");
+        field.type_text("Interface");
         harness.run();
-        assert_eq!(harness.state().content.query, "Log", "{os:?}");
+        assert_eq!(harness.state().content.query, "Interface", "{os:?}");
         // The interface's size typed in, then put back by Escape.
         let track = harness
             .get_by_role_and_label(Role::Slider, "Interface size")
@@ -1942,7 +1972,7 @@ fn escape_in_a_field_is_the_field_s_own() {
         harness.run();
         harness.key_press(Key::Escape);
         harness.run();
-        assert_eq!(harness.state().content.query, "Log", "{os:?}");
+        assert_eq!(harness.state().content.query, "Interface", "{os:?}");
         assert!(harness.state().changes.is_empty(), "{os:?}");
         assert_eq!(harness.state().closes, 0, "{os:?}");
         harness.key_press(Key::Escape);
@@ -2881,7 +2911,7 @@ fn find_a_setting_is_in_the_title_bar_where_the_app_draws_it_and_on_the_toolbar_
 }
 
 /// Typed in the frame strip, Find a setting finds as it does anywhere: the pages with no
-/// match are dimmed and the matching labels underlined, though the strip is drawn after
+/// match are dimmed and only the matching rows drawn, though the strip is drawn after
 /// the rows; Ctrl+F gives it the focus there.
 #[test]
 fn find_a_setting_in_the_strip_finds_and_takes_ctrl_f() {
@@ -2903,7 +2933,7 @@ fn find_a_setting_in_the_strip_finds_and_takes_ctrl_f() {
     assert_eq!(harness.state().content.query, "theme");
     assert_eq!(colour_of(&harness, "Photos"), t.colors.text_secondary);
     assert_eq!(colour_of(&harness, "General"), t.colors.accent_text);
-    assert!(underlined(&harness, "Theme"));
+    assert!(drawn(&harness, "Theme"));
 }
 
 /// The toolbar is one Tab stop, the page shown: Tab reaches it and the next Tab goes on to
