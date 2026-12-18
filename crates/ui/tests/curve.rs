@@ -405,6 +405,141 @@ fn a_double_click_removes_a_point_but_never_the_first_or_last() {
     assert_eq!(harness.state().actions.len(), 1);
 }
 
+/// A press and its release in one frame, as a quick tap makes, `times` times in a row.
+fn tap(harness: &mut Harness<'static, Tone>, p: Pos2, button: PointerButton, times: usize) {
+    pause(harness);
+    harness.hover_at(p);
+    harness.run();
+    for _ in 0..times {
+        for pressed in [true, false] {
+            harness.event(Event::PointerButton {
+                pos: p,
+                button,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+        }
+        harness.step();
+    }
+    harness.run();
+}
+
+/// A double-click whose presses and releases each come in one frame still removes the
+/// point: nothing has held the button down to start a drag.
+#[test]
+fn a_quick_double_click_removes_a_point() {
+    let mut harness = tone(&THREE);
+    let p = at(area(&harness), 0.5, 0.5);
+    tap(&mut harness, p, PointerButton::Primary, 2);
+    assert_eq!(harness.state().last(), Some(CurveAction::Remove(1)));
+    assert_eq!(harness.state().points, IDENTITY.to_vec());
+}
+
+/// A point beside an end, as a drag onto the end left it, goes with a double-click or a
+/// right-click as any other, whichever way the pointer finds it.
+#[test]
+fn a_point_beside_an_end_is_removed_by_a_double_click() {
+    let beside = [(0.0, 0.0), (GAP, 0.45), (1.0 - GAP, 0.7), (1.0, 1.0)];
+    for (n, gone) in [(2, 1), (3, 2)] {
+        let mut harness = tone_with(&beside, |tone| tone.corners = true);
+        assert!(double_click(&mut harness, |h| point(h, n)), "point {n}");
+        assert_eq!(harness.state().last(), Some(CurveAction::Remove(gone)));
+    }
+    let mut harness = tone_with(&beside, |tone| tone.corners = true);
+    let p = at(area(&harness), GAP, 0.45);
+    tap(&mut harness, p, PointerButton::Secondary, 1);
+    assert_eq!(harness.state().last(), Some(CurveAction::Remove(1)));
+}
+
+/// A right-click removes the point under the pointer, as a double-click does, and puts an
+/// end at a corner back there; on empty space it does nothing.
+#[test]
+fn a_right_click_removes_a_point_and_resets_an_end() {
+    let moved = [(0.1, 0.2), (0.5, 0.6), (0.9, 0.8)];
+    let mut harness = tone_with(&moved, |tone| tone.corners = true);
+    let area = area(&harness);
+    tap(
+        &mut harness,
+        at(area, 0.3, 0.9),
+        PointerButton::Secondary,
+        1,
+    );
+    assert!(harness.state().actions.is_empty());
+    tap(
+        &mut harness,
+        at(area, 0.1, 0.2),
+        PointerButton::Secondary,
+        1,
+    );
+    let back = CurveAction::Move {
+        index: 0,
+        x: 0.0,
+        y: 0.0,
+        done: true,
+    };
+    assert_eq!(harness.state().actions, [back]);
+    tap(
+        &mut harness,
+        at(area, 0.5, 0.6),
+        PointerButton::Secondary,
+        1,
+    );
+    assert_eq!(harness.state().last(), Some(CurveAction::Remove(1)));
+    assert_eq!(harness.state().points, [(0.0, 0.0), (0.9, 0.8)]);
+}
+
+/// A point let go on an end point or within a thousandth of the plot's width of it, or past
+/// it, is removed on release; while the button is down it only moves. Further off it stays.
+/// The ends themselves never go.
+#[test]
+fn a_point_let_go_on_an_end_is_removed() {
+    for (x, goes) in [
+        (0.0, true),
+        (0.0005, true),
+        (0.003, false),
+        (0.5, false),
+        (1.0, true),
+        (0.9995, true),
+    ] {
+        let mut harness = tone(&THREE);
+        let area = area(&harness);
+        let (from, to) = (at(area, 0.5, 0.5), at(area, x, 0.5));
+        harness.hover_at(from);
+        harness.run();
+        harness.drag_at(from);
+        harness.run();
+        harness.hover_at(to);
+        harness.run();
+        assert!(
+            !harness
+                .state()
+                .actions
+                .iter()
+                .any(|a| matches!(a, CurveAction::Remove(_))),
+            "{x}: removed before the release"
+        );
+        harness.drop_at(to);
+        harness.run();
+        let removed = harness.state().last() == Some(CurveAction::Remove(1));
+        assert_eq!(removed, goes, "{x}: {:?}", harness.state().actions);
+        if goes {
+            assert_eq!(harness.state().points, IDENTITY.to_vec(), "{x}");
+        }
+    }
+    // An end dragged onto the other end stays.
+    let mut harness = tone_with(&THREE, |tone| tone.corners = true);
+    let area = area(&harness);
+    drag(&mut harness, at(area, 0.0, 0.0), at(area, 1.0, 0.0));
+    assert!(
+        !harness
+            .state()
+            .actions
+            .iter()
+            .any(|a| matches!(a, CurveAction::Remove(_)))
+    );
+    assert_eq!(harness.state().points.len(), 3);
+}
+
 /// A curve whose first and last points are its ends, as Curves' are (decision 31): a
 /// double-click or Delete on one puts it back at its corner, and never removes it.
 #[test]
@@ -879,11 +1014,16 @@ fn when_the_handles_are_the_ends_points_and_handles_keep_their_order() {
     click_at(&mut harness, at(area, 0.05, 0.5));
     click_at(&mut harness, at(area, 0.95, 0.5));
     assert_eq!(harness.state().actions, []);
-    // A point stops the gap short of the black handle.
+    // A point let go on the black handle or past it goes, as one on an end does.
     drag(&mut harness, at(area, 0.3, 0.2), at(area, 0.0, 0.2));
-    assert!(just_apart(0.1, harness.state().points[0].0));
-    // With the point moved right, the black handle follows it as far as the gap.
+    assert_eq!(harness.state().last(), Some(CurveAction::Remove(0)));
+    harness.state_mut().points = vec![(0.3, 0.2), (0.7, 0.8)];
+    harness.run();
+    // A point just off the handle stays, and moved right, the black handle follows it as
+    // far as the gap.
+    drag(&mut harness, at(area, 0.3, 0.2), at(area, 0.15, 0.2));
     let first = harness.state().points[0];
+    assert!(near(first.0, 0.15), "{first:?}");
     drag(&mut harness, at(area, first.0, first.1), at(area, 0.4, 0.2));
     let first = harness.state().points[0].0;
     assert!(near(first, 0.4), "{first}");
