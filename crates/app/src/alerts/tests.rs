@@ -346,6 +346,10 @@ fn a_workspace_file_not_imported_says_which_and_why_with_one_button() {
         (NotImported::Damaged("invalid key".into()), "invalid key"),
         (NotImported::NoTab, ""),
         (NotImported::Newer, ""),
+        (
+            NotImported::NotWritten("No space left".into()),
+            "No space left",
+        ),
     ];
     for locale in Locale::ALL {
         for (why, said) in &reasons {

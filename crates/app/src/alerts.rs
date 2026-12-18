@@ -41,8 +41,8 @@
 //! - **Delete a workspace** ([`Purpose::DeleteWorkspace`]): Customise Workspace's Delete…
 //!   asks first (decision 96).
 //! - **A workspace file not imported** ([`Purpose::WorkspaceNotImported`]): Customise
-//!   Workspace's Import Workspace… says why the file chosen is no workspace, or could not be
-//!   read, and adds nothing (decision 96).
+//!   Workspace's Import Workspace… says why the file chosen is no workspace, could not be
+//!   read, or the workspace could not be saved, and adds nothing (decision 96).
 //! - **Clear Metadata Fields** ([`Purpose::ClearMetadata`]): the Metadata tool's ⋯ asks
 //!   before it clears the fields of the photos described, with their count (decision 110).
 //! - **Open the Apertrust Guide?** ([`Purpose::Help`]): Help asks before it first opens
@@ -378,6 +378,8 @@ pub enum NotImported {
     NoTab,
     /// A newer version of Apertrust made it.
     Newer,
+    /// The workspace could not be saved in the workspaces' folder, for this reason.
+    NotWritten(String),
 }
 
 /// "Can't import "…"", for the file named `file`, saying why, with one button, which Return
@@ -396,6 +398,7 @@ pub fn workspace_not_imported_request(
         NotImported::Damaged(why) => ("alert-workspace-import-damaged", Some(why)),
         NotImported::NoTab => ("alert-workspace-import-no-tab", None),
         NotImported::Newer => ("alert-workspace-import-newer", None),
+        NotImported::NotWritten(why) => ("alert-workspace-import-unwritten", Some(why)),
     };
     if let Some(reason) = reason {
         args.set("why", reason.as_str());

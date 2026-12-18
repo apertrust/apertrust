@@ -232,13 +232,13 @@ impl App {
         }
     }
 
-    /// The alert asked for a workspace's Delete… answered yes: the workspace and its file
-    /// gone, and the window, which shows the workspaces, told.
+    /// The alert asked for a workspace's Delete… answered yes: its file asked to go, the
+    /// workspace and the window, which shows the workspaces, told once it has
+    /// ([`App::workspace_operated`]).
     pub(crate) fn workspace_confirmed(&mut self, ctx: &egui::Context) {
         if let Some(presets::Confirming::Workspace { id }) = self.preset_asked.take() {
             let op = crate::workspaces::Op::Delete { id };
-            self.shell.workspace_operated(op.clone(), ctx);
-            self.dialogs.hand(dialog_host::Handed::Workspace(op));
+            self.shell.workspace_operated(op, ctx);
         }
     }
 }

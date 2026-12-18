@@ -1617,6 +1617,8 @@ customise-workspace-name-new = Новий робочий простір
 customise-workspace-name-copy = { $name } (копія)
 customise-workspace-name-empty = Назвіть робочий простір
 customise-workspace-name-taken = Інший робочий простір має таку назву
+# Чому файл робочого простору не вдалося створити, перенести чи видалити, $why словами файлової системи: під назвою або біля вибору робочого простору.
+customise-workspace-not-done = Не вдалося змінити файл робочого простору: { $why }
 # Імпортувати робочий простір… і Експортувати робочий простір… у ⋯ вікна (рішення 96): підказка кожного пункту, заголовки
 # й фільтр системних вікон вибору файлу та кнопка з попередженням про інструменти, яких немає в цій версії.
 customise-workspace-import-tip = Додати робочий простір із файлу
@@ -2252,6 +2254,7 @@ alert-workspace-import-unread = { app-name } не може прочитати ф
 alert-workspace-import-damaged = Файл не є робочим простором: { $why }
 alert-workspace-import-no-tab = Файл не є робочим простором: у ньому немає жодної вкладки.
 alert-workspace-import-newer = Файл не використано: його створила новіша версія { app-name }.
+alert-workspace-import-unwritten = { app-name } не може зберегти робочий простір: { $why }
 alert-workspace-import-button = Гаразд
 alert-clear-metadata-title =
     { $count ->

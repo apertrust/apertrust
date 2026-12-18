@@ -15,9 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! A person's own workspaces, made, copied, imported, renamed and deleted (decision 96;
-//! `docs/gui.md`, Customise Workspace): each [`Op`] is applied to the list the app keeps
-//! ([`Workspaces::apply`]) and to the files ([`super::Files::operate`]), at once and apart
-//! from the moves a workspace's arrangement writes.
+//! `docs/gui.md`, Customise Workspace): each [`Op`] is asked of the files
+//! ([`super::Files::operate`]) at once, apart from the moves a workspace's arrangement
+//! writes, and applied to the list the app keeps ([`Workspaces::apply`]) once the file is
+//! done ([`super::Files::operated`]), never before.
 //!
 //! - **A name** is offered where the person has not typed one ([`free_name`]) and refused
 //!   by the window where it is empty or another workspace's.

@@ -2520,3 +2520,48 @@ mod arranging;
 mod layout;
 mod own;
 mod share;
+
+/// What the writer says of each operation asked comes back in the order asked: done where
+/// the file was made, with the reason where it could not be, the file as it was; with
+/// nowhere to keep files, done at once.
+#[test]
+fn the_writer_says_how_each_operation_went() {
+    let folder = Folder::new("workspace-operated");
+    let mut files = Files::new(folder.0.clone());
+    let layout = Layout::started("Street", "New tab", Panels::default());
+    let add = Op::Add {
+        id: "street".to_owned(),
+        layout,
+    };
+    files.operate(&add);
+    files.operate(&add);
+    files.wait();
+    let [(first, made), (second, again)] = &files.operated()[..] else {
+        panic!("two answers");
+    };
+    assert_eq!((first, second), (&add, &add));
+    assert_eq!(made, &Ok(()));
+    assert!(again.is_err(), "{again:?}");
+    assert!(files.operated().is_empty());
+    let file = folder.0.join("street.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    // A failed removal leaves the file.
+    let delete = Op::Delete {
+        id: "street".to_owned(),
+    };
+    files::fail_next_write(&file);
+    files.operate(&delete);
+    files.wait();
+    let [(_, removed)] = &files.operated()[..] else {
+        panic!("one answer");
+    };
+    assert!(removed.is_err(), "{removed:?}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    files.operate(&delete);
+    files.wait();
+    assert_eq!(files.operated(), [(delete.clone(), Ok(()))]);
+    assert!(!file.exists());
+    let mut nowhere = Files::nowhere();
+    nowhere.operate(&delete);
+    assert_eq!(nowhere.operated(), [(delete, Ok(()))]);
+}

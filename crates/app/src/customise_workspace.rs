@@ -164,10 +164,10 @@ impl Draft {
         }
     }
 
-    /// Takes in `op`, made by [`Draft::op`] or by the app, which does the same to its own
-    /// list and the files. A workspace made is chosen, as another is, dropping the edits not
-    /// yet done; a rename of the workspace being arranged keeps them, under its new name;
-    /// a deletion of it chooses the first built-in workspace.
+    /// Takes in `op`, made by [`Draft::op`] or by the app, once the app has done the same to
+    /// its own list and the file. A workspace made is chosen, as another is, dropping the
+    /// edits not yet done; a rename of the workspace being arranged keeps them, under its
+    /// new name; a deletion of it chooses the first built-in workspace.
     pub fn operate(&mut self, op: &Op) {
         if !self.workspaces.apply(op) {
             return;

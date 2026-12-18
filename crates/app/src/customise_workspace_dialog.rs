@@ -43,7 +43,10 @@
 //! Every edit changes a [`Draft`] and nothing else: Done sends it as [`Output::Workspace`],
 //! and Cancel, Escape and closing the window drop it. The ⋯'s items are the one exception:
 //! they act on the workspaces' files at once, sent as [`Output::WorkspaceOp`] and
-//! [`Output::DeleteWorkspace`], apart from the draft; Import and Export are sent as
+//! [`Output::DeleteWorkspace`], apart from the draft, which changes only once the app hands
+//! back that the file is done ([`Handed::Workspace`]): where it could not be, the name field
+//! stays open and says why under the name, a deletion's reason beside the Workspace choice
+//! ([`Handed::WorkspaceNotDone`]). Import and Export are sent as
 //! [`Output::ImportWorkspace`] and [`Output::ExportWorkspace`], the workspace imported coming
 //! back as [`Handed::WorkspaceImported`].
 
@@ -102,6 +105,9 @@ pub struct CustomiseWorkspace {
     /// names that this build lacks, which the warning button beside the Workspace choice
     /// names until the window closes; none where the file had none.
     left_out: Option<(String, Vec<String>)>,
+    /// Why the last deletion asked could not be done, which the warning button beside the
+    /// Workspace choice says until another item of the ⋯ is chosen.
+    not_deleted: Option<String>,
 }
 
 /// A name being typed for a workspace to make, copy or rename.
@@ -111,6 +117,10 @@ struct Active {
     text: String,
     /// Whether the field has been given the focus.
     focused: bool,
+    /// Whether the name has been asked of the app, which has not yet said the file is done.
+    pending: bool,
+    /// Why the file could not be made or moved, until the name is typed again.
+    failed: Option<String>,
 }
 
 /// The ids of the ⋯'s items, which its popup answers with.
@@ -128,6 +138,13 @@ const REFUSED: (&str, &str) = (
     "customise-workspace-name-empty",
     "customise-workspace-name-taken",
 );
+
+/// "The workspace's file could not be changed: …", `why` in the file system's words.
+fn not_done_text(words: &Translator, why: &str) -> String {
+    let mut args = Args::new();
+    args.set("why", why);
+    words.text_with("customise-workspace-not-done", Some(&args))
+}
 
 /// What a frame of the window asks, applied to the draft once it is drawn.
 #[derive(Debug)]
@@ -173,6 +190,7 @@ impl CustomiseWorkspace {
             naming: None,
             asked: Vec::new(),
             left_out: None,
+            not_deleted: None,
         }
     }
 
@@ -249,7 +267,12 @@ impl CustomiseWorkspace {
             }
             Edit::Menu(id) => self.menu_chosen(&id, ctx),
             Edit::Accept => self.accept(ctx),
-            Edit::CancelName => self.naming = None,
+            // A name already asked for is answered by the app; Cancel waits for it.
+            Edit::CancelName => {
+                if !self.naming.as_ref().is_some_and(|active| active.pending) {
+                    self.naming = None;
+                }
+            }
             Edit::Restore => {
                 self.draft.restore_defaults();
                 // The tab chosen may be another, or named as it was: the Name field reads
@@ -280,6 +303,7 @@ impl CustomiseWorkspace {
     /// Takes in the ⋯'s item `id`: a name asked for, offered as free as it can be, or the
     /// deletion asked of the app, which asks first.
     fn menu_chosen(&mut self, id: &str, ctx: &egui::Context) {
+        self.not_deleted = None;
         let words = translator(ctx);
         let current = self.current_name(&words);
         let (naming, taken) = match id {
@@ -319,40 +343,62 @@ impl CustomiseWorkspace {
             naming,
             text,
             focused: false,
+            pending: false,
+            failed: None,
         });
     }
 
-    /// Return in the name field: the workspace made, copied or renamed, shown in the window
-    /// and asked of the app at once; where the name is refused the field stays, where a
-    /// rename keeps the name, nothing is done.
+    /// Return in the name field: the workspace made, copied or renamed asked of the app at
+    /// once, the field staying open until the app says the file is done; where the name is
+    /// refused the field stays too, and where a rename keeps the name, nothing is done.
     fn accept(&mut self, ctx: &egui::Context) {
-        let Some(mut active) = self.naming.take() else {
+        let words = translator(ctx);
+        let Some(naming) = self.naming.as_ref().map(|active| active.naming) else {
             return;
         };
-        let words = translator(ctx);
-        let taken = self.taken(&words, active.naming);
+        let taken = self.taken(&words, naming);
+        let current = self.current_name(&words);
+        let new_tab = tr(ctx, "customise-workspace-new-tab");
+        let Some(active) = self.naming.as_mut().filter(|active| !active.pending) else {
+            return;
+        };
         let name = active.text.trim().to_owned();
         if refusal(&name, &taken, REFUSED, &Args::new(), &words).is_some() {
             active.focused = false;
-            self.naming = Some(active);
             return;
         }
-        if active.naming == Naming::Rename && name == self.current_name(&words) {
+        if naming == Naming::Rename && name == current {
+            self.naming = None;
             return;
         }
-        let op = self.draft.op(
-            active.naming,
-            &name,
-            &tr(ctx, "customise-workspace-new-tab"),
-        );
-        self.draft.operate(&op);
+        active.pending = true;
+        active.failed = None;
+        let op = self.draft.op(naming, &name, &new_tab);
         self.asked.push(Output::WorkspaceOp(op));
     }
 
-    /// Takes in what the app did, as the person confirmed it: a workspace deleted.
+    /// Takes in what the app did, as the person asked it: a workspace made, copied,
+    /// renamed or, confirmed, deleted, its file done.
     fn done(&mut self, op: &Op) {
         self.draft.operate(op);
         self.naming = None;
+        self.not_deleted = None;
+    }
+
+    /// Takes in a workspace operation whose file could not be done, for `why`, the app
+    /// having changed nothing: the name field says it where one was asked for, and a
+    /// deletion's is said beside the Workspace choice.
+    fn not_done(&mut self, op: &Op, why: String) {
+        match op {
+            Op::Add { .. } | Op::Rename { .. } => {
+                if let Some(active) = self.naming.as_mut() {
+                    active.pending = false;
+                    active.focused = false;
+                    active.failed = Some(why);
+                }
+            }
+            Op::Delete { .. } => self.not_deleted = Some(why),
+        }
     }
 
     /// Takes in a workspace file the app imported: the workspace added, shown, and the tools
@@ -460,6 +506,10 @@ impl Dialog for CustomiseWorkspace {
         match handed {
             Handed::Workspace(op) => {
                 self.done(&op);
+                true
+            }
+            Handed::WorkspaceNotDone { op, why } => {
+                self.not_done(&op, why);
                 true
             }
             Handed::WorkspaceImported { op, left_out } => {
@@ -596,10 +646,14 @@ impl CustomiseWorkspace {
         let name = words.text("customise-workspace-options");
         let side = IconButton::new(Icon::Options, &name).side(ui);
         let left_out = self.left_out_text(words);
-        // The warning button, where there is one, takes its own side and gap from the choice.
-        let warning = left_out
-            .as_ref()
-            .map_or(0.0, |_| WarningButton::side(t) + t.spacing.s);
+        let not_deleted = (self.not_deleted.as_deref()).map(|why| not_done_text(words, why));
+        // The warning buttons, where there are any, take their own side and gap from the
+        // choice.
+        let warning = [&left_out, &not_deleted]
+            .into_iter()
+            .flatten()
+            .map(|_| WarningButton::side(t) + t.spacing.s)
+            .sum::<f32>();
         let room = ui.available_width() - side - t.spacing.s - warning;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = t.spacing.s;
@@ -612,6 +666,10 @@ impl CustomiseWorkspace {
             }
             if let Some(text) = &left_out {
                 let id = ui.scope_id().with("left out");
+                WarningButton::new(id, Problem::new(text)).show(ui);
+            }
+            if let Some(text) = &not_deleted {
+                let id = ui.scope_id().with("not deleted");
                 WarningButton::new(id, Problem::new(text)).show(ui);
             }
             if let Some(item) = self.options(ui, words) {
@@ -721,7 +779,9 @@ impl CustomiseWorkspace {
                         .color(t.colors.text),
                 );
                 Text::new("customise workspace naming", &label, &active.text)
-                    .problem(refused.is_some() && !active.text.is_empty())
+                    .problem(
+                        (refused.is_some() && !active.text.is_empty()) || active.failed.is_some(),
+                    )
                     .show_with_response(ui)
             })
             .inner;
@@ -731,8 +791,13 @@ impl CustomiseWorkspace {
         }
         if let Some(typed) = typed {
             active.text = typed;
+            active.failed = None;
         }
-        if let Some(why) = refused {
+        let failed = active
+            .failed
+            .as_deref()
+            .map(|why| not_done_text(words, why));
+        if let Some(why) = refused.or(failed) {
             let why = egui::RichText::new(why)
                 .size(t.text.small)
                 .color(t.colors.error);

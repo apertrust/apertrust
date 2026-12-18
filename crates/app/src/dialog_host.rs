@@ -368,9 +368,17 @@ pub enum Handed {
     /// Why Save as Preset…'s file could not be written, in the write's own words: the
     /// dialog stays open and says it under the name.
     PresetNotSaved(String),
-    /// The workspace deletion the person confirmed, which Customise Workspace shows as the
-    /// app has done it.
+    /// The workspace operation the person asked, made, copied, renamed or, confirmed,
+    /// deleted, once its file is done, which Customise Workspace shows as the app has done
+    /// it.
     Workspace(crate::workspaces::Op),
+    /// A workspace operation whose file could not be made, moved or removed, `why` in the
+    /// file system's words: the app changed nothing, and Customise Workspace says why, under
+    /// the name for a name asked, else beside the Workspace choice.
+    WorkspaceNotDone {
+        op: crate::workspaces::Op,
+        why: String,
+    },
     /// A workspace file imported, which Customise Workspace shows as the app has made it:
     /// the addition, and the ids of the tools it names that this build lacks.
     WorkspaceImported {
@@ -424,7 +432,8 @@ pub enum Output {
     /// What Customise Workspace's Done wrote: the workspace arranged (decision 96).
     Workspace(crate::customise_workspace::Written),
     /// A workspace of the person's own Customise Workspace's ⋯ made, copied or renamed,
-    /// done at once, apart from what Done writes: the window already shows it.
+    /// asked of the files at once, apart from what Done writes: the window shows it once the
+    /// file is done ([`Handed::Workspace`]), or why not ([`Handed::WorkspaceNotDone`]).
     WorkspaceOp(crate::workspaces::Op),
     /// Customise Workspace's Delete…: the person's own workspace `id`, named `name`, to be
     /// asked about, then deleted ([`Handed::Workspace`]).

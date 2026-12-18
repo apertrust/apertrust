@@ -42,6 +42,13 @@ fn app_with_files(name: &str) -> (Harness<'static, Dialogged>, FakeHost, Folder)
     (harness, host, folder)
 }
 
+/// Waits for the writer to do what was asked of the files, and has the app's frame take in
+/// how it went: the app changes only after the file did.
+fn operated(harness: &mut Harness<'static, Dialogged>) {
+    harness.state().shell.workspace.files.wait();
+    harness.step();
+}
+
 /// Writes what the writer holds, waiting for it.
 fn written(harness: &mut Harness<'static, Dialogged>) {
     let files = &mut harness.state_mut().shell.workspace.files;
@@ -82,6 +89,7 @@ fn made(
     window.key_press(egui::Key::Enter);
     window.run();
     harness.step();
+    operated(harness);
 }
 
 /// The window closed with Cancel, and the app's frame taking that in.
@@ -498,6 +506,7 @@ fn a_copy_holds_the_edits_not_yet_done() {
     window.key_press(egui::Key::Enter);
     window.run();
     harness.step();
+    operated(&mut harness);
     written(&mut harness);
     let id = harness.state().shell.workspace.shown.id.clone();
     assert_eq!(folder.files(), [format!("{id}-copy.toml")]);
@@ -632,6 +641,7 @@ fn delete_asks_first_and_shows_the_first_built_in_after() {
     harness.step();
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
+    operated(&mut harness);
     written(&mut harness);
     assert_eq!(folder.files(), Vec::<String>::new());
     let state = harness.state();
@@ -702,7 +712,8 @@ fn street(harness: &mut Harness<'static, Dialogged>) -> Layout {
     let op = Op::Add { id, layout };
     let shell = &mut harness.state_mut().shell;
     shell.workspace_operated(op.clone(), &ctx);
-    shell.switch_workspace("street");
+    operated(harness);
+    harness.state_mut().shell.switch_workspace("street");
     let Op::Add { layout, .. } = op else {
         unreachable!("an addition");
     };
@@ -868,4 +879,180 @@ adjust = ["exposure", "retouch", "lens_correction"]
             .query_by_label_contains("this version doesn’t have")
             .is_none()
     );
+}
+
+/// What the window says where a workspace's file could not be made, moved or removed.
+const NOT_DONE: &str = "The workspace’s file could not be changed";
+
+/// A New Workspace… whose file cannot be made changes nothing in the app: the list, the
+/// registry and the folder stay as they were, and the window keeps the name field open with
+/// the reason; the same name asked again, the file now possible, is made.
+#[test]
+fn a_new_workspace_whose_file_fails_changes_nothing_and_says_why() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-new-fails");
+    crate::workspaces::files::fail_next_write(&folder.0.join("new-workspace.toml"));
+    made(&mut harness, &host, "New Workspace…", None);
+    written(&mut harness);
+    let state = harness.state();
+    assert_eq!(state.shell.workspace.workspaces.listed().len(), 2);
+    let registry = &state.shell.registry;
+    assert!(
+        registry
+            .action(actions::workspace("new-workspace"))
+            .is_none()
+    );
+    assert_eq!(folder.files(), Vec::<String>::new());
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    assert!(window.query_by_label_contains(NOT_DONE).is_some());
+    let field = window
+        .get_all_by_role_and_label(Role::TextInput, "Name")
+        .next();
+    assert!(field.is_some(), "the name field stays");
+    // Asked again, with the disk well, it is made.
+    window.key_press(egui::Key::Enter);
+    window.run();
+    harness.step();
+    operated(&mut harness);
+    written(&mut harness);
+    assert_eq!(folder.files(), ["new-workspace.toml"]);
+    assert_eq!(harness.state().shell.workspace.workspaces.listed().len(), 3);
+    assert!(
+        (harness.state().shell.registry)
+            .action(actions::workspace("new-workspace"))
+            .is_some()
+    );
+}
+
+/// A Duplicate Workspace… whose file cannot be made changes nothing either.
+#[test]
+fn a_copy_whose_file_fails_changes_nothing_and_says_why() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-copy-fails");
+    let id = harness.state().shell.workspace.shown.id.clone();
+    crate::workspaces::files::fail_next_write(&folder.0.join(format!("{id}-copy.toml")));
+    made(&mut harness, &host, "Duplicate Workspace…", None);
+    written(&mut harness);
+    assert_eq!(harness.state().shell.workspace.workspaces.listed().len(), 2);
+    assert_eq!(folder.files(), Vec::<String>::new());
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    assert!(window.query_by_label_contains(NOT_DONE).is_some());
+}
+
+/// A Rename… whose file cannot be moved changes nothing: the workspace shown, its id, the
+/// tab last shown in it, the list and the file stay, and the window says why.
+#[test]
+fn a_rename_whose_file_fails_changes_nothing_and_says_why() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-rename-fails");
+    made(&mut harness, &host, "New Workspace…", None);
+    cancelled(&mut harness, &host);
+    harness.state_mut().shell.switch_workspace("new-workspace");
+    let recents = &mut harness.state_mut().shell.recents;
+    recents.set_tab("new-workspace", "tab-1");
+    written(&mut harness);
+    let before = std::fs::read_to_string(folder.0.join("new-workspace.toml")).expect("file");
+    crate::workspaces::files::fail_next_write(&folder.0.join("new-workspace.toml"));
+    made(&mut harness, &host, "Rename…", Some("Vows"));
+    written(&mut harness);
+    let state = harness.state();
+    assert_eq!(state.shell.workspace.shown.id, "new-workspace");
+    assert_eq!(state.shell.workspace.kept, "new-workspace");
+    assert_eq!(state.shell.recents.tab("new-workspace"), Some("tab-1"));
+    assert_eq!(state.shell.recents.tab("vows"), None);
+    assert_eq!(state.shell.workspace_name(&harness.ctx), "New workspace");
+    let ids: Vec<_> = (state.shell.workspace.workspaces.listed().iter())
+        .map(|listed| listed.id.as_str())
+        .collect();
+    assert_eq!(ids, ["complete", "essentials", "new-workspace"]);
+    assert!(
+        state
+            .shell
+            .registry
+            .action(actions::workspace("vows"))
+            .is_none()
+    );
+    assert_eq!(folder.files(), ["new-workspace.toml"]);
+    let after = std::fs::read_to_string(folder.0.join("new-workspace.toml")).expect("file");
+    assert_eq!(after, before);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    assert!(window.query_by_label_contains(NOT_DONE).is_some());
+}
+
+/// A Delete… whose file cannot be removed changes nothing: the workspace stays listed and
+/// shown, its file stays, and the window says why beside the Workspace choice.
+#[test]
+fn a_deletion_whose_file_fails_changes_nothing_and_says_why() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-delete-fails");
+    made(&mut harness, &host, "New Workspace…", None);
+    cancelled(&mut harness, &host);
+    harness.state_mut().shell.switch_workspace("new-workspace");
+    written(&mut harness);
+    let before = std::fs::read_to_string(folder.0.join("new-workspace.toml")).expect("file");
+    crate::workspaces::files::fail_next_write(&folder.0.join("new-workspace.toml"));
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window
+        .get_by_role_and_label(Role::Button, "Workspace options")
+        .click();
+    window.run();
+    window
+        .get_by_role_and_label(Role::MenuItem, "Delete…")
+        .click();
+    window.run();
+    harness.step();
+    answer_alert(&host, dialog_host::Answer::Pressed(0));
+    harness.step();
+    operated(&mut harness);
+    written(&mut harness);
+    let state = harness.state();
+    assert_eq!(state.shell.workspace.shown.id, "new-workspace");
+    assert_eq!(state.shell.workspace.workspaces.listed().len(), 3);
+    assert_eq!(folder.files(), ["new-workspace.toml"]);
+    let after = std::fs::read_to_string(folder.0.join("new-workspace.toml")).expect("file");
+    assert_eq!(after, before);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window.run();
+    assert!(
+        window
+            .query_all_by_label_contains(NOT_DONE)
+            .next()
+            .is_some()
+    );
+    let choice = window.get_by_role_and_label(Role::ComboBox, "Workspace");
+    assert_eq!(
+        choice.accesskit_node().value().as_deref(),
+        Some("New workspace")
+    );
+}
+
+/// An Import Workspace… whose file cannot be made adds nothing and says why in an alert
+/// that names the file.
+#[test]
+fn an_import_whose_file_fails_adds_nothing_and_says_why() {
+    let (mut harness, host, folder) = app_with_files("customise-workspace-import-fails");
+    let sent = crate::testing::settings::Folder::new("customise-workspace-import-fails-files");
+    let file = sent.0.join("elsewhere.toml");
+    std::fs::write(&file, "name = \"Odd\"\n\n[[tabs]]\nid = \"adjust\"\n").expect("a file");
+    crate::workspaces::files::fail_next_write(&folder.0.join("odd.toml"));
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let before = harness.state().shell.workspace.workspaces.clone();
+    from_options(&mut harness, &host, "Import Workspace…");
+    harness.state().stand.person().answer = Some(Some(vec![file]));
+    until(&mut harness, "the alert is asked", |_| {
+        !host.0.borrow().alerts.is_empty()
+    });
+    let asked = host.0.borrow().alerts.clone();
+    assert!(
+        asked[0].title.contains("elsewhere.toml"),
+        "{}",
+        asked[0].title
+    );
+    assert!(
+        asked[0].message.contains("can’t save"),
+        "{}",
+        asked[0].message
+    );
+    assert_eq!(harness.state().shell.workspace.workspaces, before);
+    assert_eq!(folder.files(), Vec::<String>::new());
 }

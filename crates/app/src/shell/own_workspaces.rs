@@ -14,9 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! A person's own workspaces made, copied, renamed and deleted from Customise Workspace's ⋯
-//! (decision 96; `docs/gui.md`, Customise Workspace), as the shell takes them in: the list
-//! the app keeps, the files, View › Workspace's action for each, and the workspace shown.
+//! A person's own workspaces made, copied, imported, renamed and deleted from Customise
+//! Workspace's ⋯ (decision 96; `docs/gui.md`, Customise Workspace), as the shell takes them
+//! in: the files first, then, once a file is done, the list the app keeps, View ›
+//! Workspace's action for each, and the workspace shown.
 
 use eframe::egui;
 
@@ -24,17 +25,27 @@ use crate::Shell;
 use crate::workspaces::{self, Op};
 
 impl Shell {
-    /// Takes in `op`, which the window has done in its draft: the list the app keeps and the
-    /// files, at once, apart from the moves written as the layout stands still.
+    /// Asks the workspaces' writer to do `op`, which the person asked, and changes nothing
+    /// else: the app takes it in once the file is done ([`Shell::workspace_done`]), or not
+    /// at all where it failed, the writer's answer coming through
+    /// [`Files::operated`](crate::workspaces::Files::operated).
+    pub(crate) fn workspace_operated(&mut self, op: Op, ctx: &egui::Context) {
+        ctx.request_repaint();
+        self.workspace.files.operate(&op);
+    }
+
+    /// Takes in `op`, whose file is done: the list the app keeps, at once, apart from the
+    /// moves written as the layout stands still.
     ///
     /// - **Made or copied:** View › Workspace lists it, its action in the registry.
-    /// - **Renamed:** its file moves to the new id; where it is the workspace shown, the
+    /// - **Renamed:** its file has moved to the new id; where it is the workspace shown, the
     ///   `workspace` setting and the tab last shown in it follow the id, which is the rename
     ///   itself, no migration, and the old id's tab is no more kept. A key given to the old
     ///   `workspace-<id>` stays with that id.
-    /// - **Deleted:** its file goes, and its tab is no more kept; where it was the workspace
-    ///   shown, the first built-in workspace is shown, as a choice of it would show it.
-    pub(crate) fn workspace_operated(&mut self, op: Op, ctx: &egui::Context) {
+    /// - **Deleted:** its file is gone, and its tab is no more kept; where it was the
+    ///   workspace shown, the first built-in workspace is shown, as a choice of it would
+    ///   show it.
+    pub(crate) fn workspace_done(&mut self, op: Op, ctx: &egui::Context) {
         ctx.request_repaint();
         match &op {
             Op::Add { id, .. } => {
@@ -70,6 +81,5 @@ impl Shell {
                 self.recents.save();
             }
         }
-        self.workspace.files.operate(&op);
     }
 }

@@ -373,6 +373,8 @@ struct App {
     saving: Option<dialogs::Saving>,
     /// The workspace file Import Workspace… chose, being read on a thread of its own.
     workspace_reading: Option<app::workspace_files::Reading>,
+    /// The workspace files imported and asked of the files, whose answer is awaited.
+    workspace_importing: Vec<app::workspace_files::Importing>,
     /// When the session started, to the minute, which names a saved log.
     started: apertrust_export::variables::DateTime,
     /// The Downloads folder, where the log's save dialog first opens; read once.
@@ -1286,6 +1288,7 @@ impl App {
             kept,
             saving: None,
             workspace_reading: None,
+            workspace_importing: Vec::new(),
             started: apertrust_engine::names::now(),
             downloads: paths::downloads(),
             cache_limit,
@@ -2521,6 +2524,7 @@ impl App {
         }
         self.log_saved(ctx);
         self.workspace_read(ctx);
+        self.workspace_operated(ctx);
         self.run_actions(std::mem::take(&mut taken.actions), ctx, &[]);
     }
 

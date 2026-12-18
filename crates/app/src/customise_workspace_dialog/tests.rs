@@ -910,8 +910,23 @@ fn the_options_menu_lists_its_items_and_disables_what_cannot_run() {
     assert!(!disabled(&harness, "Export Workspace…"));
 }
 
+/// The operation the app was asked for by the last Return, handed back as done.
+fn done(harness: &mut Harness<'static, Bench>) -> Op {
+    let op = match harness.state().outputs.last() {
+        Some(Output::WorkspaceOp(op)) => op.clone(),
+        other => panic!("a workspace operation asked: {other:?}"),
+    };
+    harness
+        .state_mut()
+        .content
+        .hand(Handed::Workspace(op.clone()));
+    harness.run();
+    op
+}
+
 /// New Workspace… asks for a name in the Workspace choice's place, offering "New
-/// workspace"; Return makes it, shown in the window at once, and tells the app.
+/// workspace"; Return asks the app, the field staying and the window unchanged until the
+/// app says the file is done, then it shows the workspace.
 #[test]
 fn new_asks_for_a_name_and_shows_the_workspace() {
     let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
@@ -921,17 +936,25 @@ fn new_asks_for_a_name_and_shows_the_workspace() {
     harness.key_press(Key::Enter);
     harness.run();
     let bench = harness.state();
-    assert!(bench.content.naming.is_none());
-    let draft = bench.content.draft();
-    assert_eq!(draft.workspace().id, "new-workspace");
-    let tabs: Vec<_> = draft.tabs().iter().map(|tab| tab.id.as_str()).collect();
-    assert_eq!(tabs, ["photos", "tab-1"]);
+    assert!(bench.content.naming.as_ref().is_some_and(|n| n.pending));
+    assert_eq!(bench.content.draft().workspace().id, "complete");
     let [Output::WorkspaceOp(Op::Add { id, layout })] = &bench.outputs[..] else {
         panic!("one output: {:?}", bench.outputs);
     };
     assert_eq!(id, "new-workspace");
     assert_eq!(layout.name.as_deref(), Some("New workspace"));
     assert_eq!(bench.closes, 0);
+    // A second Return while it is asked asks nothing more.
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().outputs.len(), 1);
+    done(&mut harness);
+    let bench = harness.state();
+    assert!(bench.content.naming.is_none());
+    let draft = bench.content.draft();
+    assert_eq!(draft.workspace().id, "new-workspace");
+    let tabs: Vec<_> = draft.tabs().iter().map(|tab| tab.id.as_str()).collect();
+    assert_eq!(tabs, ["photos", "tab-1"]);
     // Done after it writes nothing: the window shows the new workspace as it was made.
     button(&mut harness, "Done");
     assert_eq!(harness.state().outputs.len(), 1);
@@ -979,6 +1002,8 @@ fn duplicate_copies_the_draft_under_a_name_never_taken() {
     assert_eq!(naming.text, "Wedding copy 2");
     harness.key_press(Key::Enter);
     harness.run();
+    assert_eq!(harness.state().content.draft().workspace().id, "wedding");
+    done(&mut harness);
     let bench = harness.state();
     let draft = bench.content.draft();
     assert_eq!(draft.workspace().id, "wedding-copy-2");
@@ -1010,6 +1035,8 @@ fn rename_moves_the_workspace_and_keeps_the_edits() {
     active.text = "Vows".to_owned();
     harness.key_press(Key::Enter);
     harness.run();
+    assert_eq!(harness.state().content.draft().workspace().id, "wedding");
+    done(&mut harness);
     let draft = harness.state().content.draft();
     assert_eq!(draft.workspace().id, "vows");
     assert_eq!(draft.tabs().len(), 3, "the edit is kept");
@@ -1029,6 +1056,80 @@ fn rename_moves_the_workspace_and_keeps_the_edits() {
         ("wedding", "vows", "Vows")
     );
     assert_eq!(written.workspace, "vows");
+}
+
+/// A file the app could not make or move changes nothing in the window: the name field
+/// stays open under the name with the reason, a new name typed clears it, and the next Return
+/// asks again.
+#[test]
+fn a_file_not_done_keeps_the_name_field_and_says_why() {
+    let mut harness = window_among(with_own(), "wedding");
+    for (item, text) in [
+        ("New Workspace…", "Brides"),
+        ("Duplicate Workspace…", "Wedding copy 2"),
+        ("Rename…", "Vows"),
+    ] {
+        options(&mut harness, item);
+        harness.state_mut().content.naming.as_mut().unwrap().text = text.to_owned();
+        harness.key_press(Key::Enter);
+        harness.run();
+        let Some(Output::WorkspaceOp(op)) = harness.state().outputs.last().cloned() else {
+            panic!("asked");
+        };
+        let why = "Permission denied".to_owned();
+        let not_done = Handed::WorkspaceNotDone { op, why };
+        harness.state_mut().content.hand(not_done);
+        harness.run();
+        let bench = harness.state();
+        let active = bench.content.naming.as_ref().expect("the field stays");
+        assert!(!active.pending, "{item}");
+        assert_eq!(bench.content.draft().workspace().id, "wedding", "{item}");
+        let said = "The workspace’s file could not be changed: Permission denied";
+        assert!(harness.query_by_label(said).is_some(), "{item}");
+        // Asked again: Return sends it once more.
+        let asked = harness.state().outputs.len();
+        harness.key_press(Key::Enter);
+        harness.run();
+        assert_eq!(harness.state().outputs.len(), asked + 1, "{item}");
+        // Cancel waits while the name is asked for, and closes the field once answered.
+        harness.key_press(Key::Escape);
+        harness.run();
+        assert!(harness.state().content.naming.is_some(), "{item}");
+        let Some(Output::WorkspaceOp(op)) = harness.state().outputs.last().cloned() else {
+            panic!("asked again");
+        };
+        let why = "Permission denied".to_owned();
+        harness
+            .state_mut()
+            .content
+            .hand(Handed::WorkspaceNotDone { op, why });
+        harness.run();
+        harness.key_press(Key::Escape);
+        harness.run();
+        assert!(harness.state().content.naming.is_none());
+    }
+}
+
+/// A deletion whose file could not be removed changes nothing in the window, a warning
+/// button beside the Workspace choice saying why.
+#[test]
+fn a_deletion_not_done_leaves_the_workspace_and_says_why() {
+    let mut harness = window_among(with_own(), "wedding");
+    let op = Op::Delete {
+        id: "wedding".to_owned(),
+    };
+    let why = "Permission denied".to_owned();
+    harness
+        .state_mut()
+        .content
+        .hand(Handed::WorkspaceNotDone { op, why });
+    harness.run();
+    let bench = harness.state();
+    assert_eq!(bench.content.draft().workspace().id, "wedding");
+    assert_eq!(
+        bench.content.not_deleted.as_deref(),
+        Some("Permission denied")
+    );
 }
 
 /// A name that is the workspace's own is no rename.
@@ -1061,6 +1162,21 @@ fn delete_asks_the_app_and_shows_the_first_built_in_once_done() {
     let draft = harness.state().content.draft();
     assert_eq!(draft.workspace().id, "complete");
     assert!(draft.listed().iter().all(|w| w.id != "wedding"));
+}
+
+/// A deletion done while a rename's name is still being typed closes the field, so Return
+/// cannot rename the built-in workspace shown after it.
+#[test]
+fn a_deletion_done_closes_a_name_being_typed() {
+    let mut harness = window_among(with_own(), "wedding");
+    options(&mut harness, "Rename…");
+    assert!(harness.state().content.naming.is_some());
+    let done = Op::Delete {
+        id: "wedding".to_owned(),
+    };
+    harness.state_mut().content.hand(Handed::Workspace(done));
+    harness.run();
+    assert!(harness.state().content.naming.is_none());
 }
 
 /// A deletion of another workspace, handed meanwhile, leaves the one arranged.

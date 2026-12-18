@@ -2054,6 +2054,8 @@ customise-workspace-name-new = New workspace
 customise-workspace-name-copy = { $name } copy
 customise-workspace-name-empty = Name the workspace
 customise-workspace-name-taken = Another workspace has this name
+# Why a workspace's file could not be made, moved or removed, $why the file system's words: under the name, or beside the Workspace choice.
+customise-workspace-not-done = The workspace’s file could not be changed: { $why }
 # Import Workspace… and Export Workspace… in the window's ⋯ (decision 96): each item's tooltip, the system's
 # file dialogs' titles and filter, and the warning button naming the tools an imported file has that this
 # build lacks, $workspace its name, $count how many, $tools their names; the names join with
@@ -2852,6 +2854,7 @@ alert-workspace-import-unread = { app-name } can’t read the file: { $why }
 alert-workspace-import-damaged = The file is not a workspace: { $why }
 alert-workspace-import-no-tab = The file is not a workspace: it lists no tab.
 alert-workspace-import-newer = The file is not used: it was made by a newer version of { app-name }.
+alert-workspace-import-unwritten = { app-name } can’t save the workspace: { $why }
 alert-workspace-import-button = OK
 # The Metadata tool's Clear Metadata Fields… (decision 110): $count the photos.
 alert-clear-metadata-title =
