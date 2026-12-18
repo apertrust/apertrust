@@ -26,9 +26,10 @@
 //!
 //! - **Pointer:** pressing on the curve adds a point on it, and pressing on empty space
 //!   adds one there; either can be dragged at once. Dragging a point moves it, kept between
-//!   its neighbours; a double-click removes it. The first and last points stay, unless the
-//!   handles are the curve's ends; where they are the ends at the corners
-//!   ([`Curve::corners`]), a double-click or Delete puts one back at its corner.
+//!   its neighbours; a double-click or a right-click removes it, and so does letting it go on
+//!   an end point or past it. The first and last points stay, unless the handles are the
+//!   curve's ends; where they are the ends at the corners ([`Curve::corners`]), a
+//!   double-click, a right-click or Delete puts one back at its corner.
 //! - **Keys:** Tab focuses the plot. Page Up and Page Down choose the previous and the next
 //!   point, Home and End the first and the last. The arrow keys move the chosen point, by a
 //!   hundredth of the plot unless the caller sets the step (Shift ten steps, Ctrl a tenth,
@@ -102,6 +103,9 @@ const READING_OPACITY: f32 = 0.18;
 /// How far a point the caller added may sit from where it was asked for (the caller may
 /// round it), and for how many frames the curve looks for it.
 const ADDED_WITHIN: f32 = 1e-3;
+/// How close to an end, as a share of the plot's width, a point released counts as on it,
+/// which removes the point.
+const END_NEAR: f32 = 1e-3;
 const ADDED_FRAMES: u8 = 8;
 
 /// A histogram's colour behind the curve ([`Curve::histograms`]): the theme's grey, as
@@ -515,14 +519,31 @@ impl<'a> Curve<'a> {
             }
         }
 
-        // Dragging, and what the release does.
-        if let Some(drag) = state.drag.filter(|d| self.enabled && d.index < n) {
+        // A double-click or a right-click removes the point under the pointer, found from
+        // the click alone: a press and its release in one frame, as a quick tap makes, never
+        // starts a drag.
+        let removing = self.enabled && (response.double_clicked() || response.secondary_clicked());
+        if removing
+            && let Some(i) =
+                (response.interact_pointer_pos()).and_then(|p| self.point_near(&plot, p))
+        {
+            state.selected = Some(i);
+            state.drag = None;
+            actions.extend(self.removed(i));
+        }
+
+        // Dragging, and what the release does: a point let go on an end, or past it, goes.
+        if let Some(drag) = state
+            .drag
+            .filter(|d| self.enabled && d.index < n && !removing)
+        {
             let index = drag.index;
-            let to = response
-                .interact_pointer_pos()
-                .map(|p| self.clamped(index, plot.values(p + drag.offset)));
-            if response.double_clicked() {
-                actions.extend(self.removed(index));
+            let pointer = (response.interact_pointer_pos()).map(|p| plot.values(p + drag.offset));
+            let to = pointer.map(|v| self.clamped(index, v));
+            if response.drag_stopped()
+                && pointer.is_some_and(|(x, _)| self.on_an_end(&plot, index, x))
+            {
+                actions.push(CurveAction::Remove(index));
             } else if response.dragged() || response.drag_stopped() {
                 let done = response.drag_stopped();
                 let (x, y) = to.unwrap_or(self.points[index]);
@@ -913,7 +934,23 @@ impl<'a> Curve<'a> {
         index < n && (self.end_handles().is_some() || (index > 0 && index + 1 < n))
     }
 
-    /// What a double-click or Delete on point `index` does: removes it where it may go;
+    /// Whether point `index`, let go at `x` before its neighbours hold it back, is on an end
+    /// or past it, within [`END_NEAR`] of the plot's width, so that it goes: only a point
+    /// that may go, so never the first or the last. The ends are the handles when they are
+    /// the curve's, else the first and the last point.
+    fn on_an_end(&self, plot: &Plot, index: usize, x: f32) -> bool {
+        let Some(last) = self.points.last() else {
+            return false;
+        };
+        if !self.removable(index) {
+            return false;
+        }
+        let (first, last) = self.end_handles().unwrap_or((self.points[0].0, last.0));
+        let at = plot.x.place(x);
+        at <= plot.x.place(first) + END_NEAR || at >= plot.x.place(last) - END_NEAR
+    }
+
+    /// What a double-click, a right-click or Delete on point `index` does: removes it where it may go;
     /// with [`Self::corners`], puts the first or last back at its corner, where it is not
     /// there yet; else nothing.
     fn removed(&self, index: usize) -> Option<CurveAction> {
