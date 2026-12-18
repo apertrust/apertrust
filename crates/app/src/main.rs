@@ -1776,7 +1776,7 @@ impl App {
             self.carry_out_opening(dropped_opens(opened), ctx);
         }
         // Get Sample Photos…'s folder, looked for, opened or asked about likewise.
-        self.samples_looked(modal);
+        self.samples_looked(modal, ctx);
         if dropped::hovering(ctx, modal) {
             dropped::show_target(ctx, target);
         }

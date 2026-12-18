@@ -19,6 +19,7 @@
 
 use super::*;
 use crate::start::{self, List, SIZE};
+use apertrust_engine::session::library::SamplesFailure;
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::{Role, Toggled};
@@ -36,6 +37,7 @@ struct Shown {
     folder: String,
     subfolder: String,
     samples_off: Option<String>,
+    software: bool,
     asked: Vec<Asked>,
     /// A field drawn after the assistant, as a dialog's over the window is.
     field: Option<String>,
@@ -50,6 +52,7 @@ fn shown(page: Page) -> Shown {
         folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
         subfolder: String::new(),
         samples_off: None,
+        software: false,
         asked: Vec::new(),
         field: None,
     }
@@ -79,6 +82,7 @@ fn themed(theme: Theme, state: Shown) -> Harness<'static, Shown> {
                     subfolder: &state.subfolder,
                     samples_off: state.samples_off.clone(),
                     files: true,
+                    software: state.software,
                 };
                 let window = start::Shown {
                     home: None,
@@ -157,6 +161,18 @@ fn welcome_look_in_the_dark_theme() {
     harness.event(egui::Event::PointerGone);
     harness.run();
     harness.snapshot("welcome-look-dark");
+}
+
+/// Your photos with both of its lines: the download failed, and no graphics card was found.
+#[test]
+fn your_photos_with_its_failure_and_its_slow_line() {
+    let mut state = shown(Page::Photos);
+    state.assistant.failed = Some(Failed::Download);
+    state.software = true;
+    let mut harness = themed(Theme::default(), state);
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+    harness.snapshot("welcome-photos-lines-dark");
 }
 
 /// To screen readers a dialog named Welcome to Apertrust, holding the steps as a list that
@@ -402,4 +418,61 @@ fn the_last_page_asks_for_the_samples_or_a_folder() {
     let mut harness = themed(Theme::default(), off);
     click(&mut harness, "Download and Open");
     assert_eq!(asked(&mut harness), []);
+}
+
+/// A failed download says why in one line under Sample photos, as Failed words it, and its
+/// button is Try Again, which asks for the samples again; A folder of my own stays as it
+/// was.
+#[test]
+fn a_failed_download_is_one_line_under_the_samples_with_try_again() {
+    for (failed, line) in [
+        (
+            Failed::Download,
+            "Couldn’t download the sample photos. Check the internet connection.",
+        ),
+        (
+            Failed::Save,
+            "Couldn’t save the sample photos. Check the free space on this computer.",
+        ),
+    ] {
+        let mut state = shown(Page::Photos);
+        state.assistant.failed = Some(failed);
+        let mut harness = themed(Theme::default(), state);
+        harness.get_by_label(line);
+        assert!(harness.query_by_label("Download and Open").is_none());
+        click(&mut harness, "Try Again");
+        assert_eq!(asked(&mut harness), [Asked::Samples]);
+        click(&mut harness, "Choose Folder…");
+        assert_eq!(asked(&mut harness), [Asked::OwnFolder]);
+    }
+}
+
+/// Each way the download can fail is worded by what the person can do about it.
+#[test]
+fn the_failures_are_worded_as_the_connection_or_the_disk() {
+    let file = SamplesFailure::File {
+        path: "/Pictures/x".into(),
+        reason: "disk full".to_owned(),
+    };
+    assert_eq!(Failed::of(&file), Failed::Save);
+    for failure in [
+        SamplesFailure::Connection,
+        SamplesFailure::Status { status: 404 },
+        SamplesFailure::Damaged,
+        SamplesFailure::Release { number: 1 },
+    ] {
+        assert_eq!(Failed::of(&failure), Failed::Download, "{failure:?}");
+    }
+}
+
+/// Your photos says editing will be slow where the engine opened a software renderer.
+#[test]
+fn a_software_renderer_is_said_above_the_foot() {
+    let slow = "Editing will be slow: no graphics card was found.";
+    let harness = on(Page::Photos);
+    assert!(harness.query_by_label(slow).is_none());
+    let mut state = shown(Page::Photos);
+    state.software = true;
+    let harness = themed(Theme::default(), state);
+    harness.get_by_label(slow);
 }

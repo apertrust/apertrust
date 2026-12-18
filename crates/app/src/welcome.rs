@@ -30,12 +30,18 @@
 //!   has neither Skip nor Next: its two rows each carry their own button.
 //! - **The keys:** Tab and the arrows; Enter is Next, Escape is Skip and Alt+← is Back,
 //!   Enter left to a button that has the focus. In the language list typing finds a name.
+//! - **Your photos' two lines:** where the sample photos' download failed, one under Sample
+//!   photos, Download and Open becoming Try Again ([`Failed`]); where the engine opened a
+//!   software renderer, one above the foot ([`Current::software`]).
 //! - **To screen readers** a dialog named Welcome to Apertrust, the steps a list marking
 //!   the one shown, and each page's choices a list box.
 
 use std::path::Path;
 
-use apertrust_ui::components::{Button, Segmented, TextField, ToolButton, focus_ring_centred};
+use apertrust_engine::session::library::SamplesFailure;
+use apertrust_ui::components::{
+    Button, Segmented, TextField, ToolButton, WarningRow, focus_ring_centred,
+};
 use apertrust_ui::components::{keep_keys, quiet_scroll};
 use apertrust_ui::{Builtin, Icon, Locale, Theme, fonts, theme, translator};
 use eframe::egui::{
@@ -217,6 +223,37 @@ pub enum Asked {
     Step(Page),
 }
 
+/// Why the sample photos' download failed, which Your photos says in one line under them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Failed {
+    /// They could not be got: no connection, the server's answer, a release that is not
+    /// there or a download that is not the release looked up.
+    Download,
+    /// They were got but a file could not be written, a full disk say.
+    Save,
+}
+
+impl Failed {
+    /// The line for `failure`.
+    pub fn of(failure: &SamplesFailure) -> Failed {
+        match failure {
+            SamplesFailure::File { .. } => Failed::Save,
+            SamplesFailure::Connection
+            | SamplesFailure::Status { .. }
+            | SamplesFailure::Damaged
+            | SamplesFailure::Release { .. } => Failed::Download,
+        }
+    }
+
+    /// The line's message.
+    fn line(self) -> &'static str {
+        match self {
+            Failed::Download => "welcome-photos-failed",
+            Failed::Save => "welcome-photos-failed-save",
+        }
+    }
+}
+
 /// What the settings hold now, which the pages show as chosen.
 #[derive(Clone, Debug)]
 pub struct Current<'a> {
@@ -232,6 +269,8 @@ pub struct Current<'a> {
     pub samples_off: Option<String>,
     /// Whether the person's files can be read (`actions::files`).
     pub files: bool,
+    /// Whether the engine opened a software renderer, no graphics card having been found.
+    pub software: bool,
 }
 
 /// Where the start window has put its columns, in points.
@@ -273,6 +312,10 @@ pub struct Assistant {
     pub asker: std::rc::Rc<std::cell::Cell<bool>>,
     /// The buttons drawn at the last frame, whose Enter is their own.
     buttons: Vec<Id>,
+    /// Why the sample photos' download failed, until Try Again or anything opens.
+    pub failed: Option<Failed>,
+    /// Whether the engine opened a software renderer, kept by the app before each frame.
+    pub software: bool,
 }
 
 impl Assistant {
@@ -286,6 +329,8 @@ impl Assistant {
             typed: (String::new(), 0.0),
             asker: std::rc::Rc::new(std::cell::Cell::new(true)),
             buttons: Vec::new(),
+            failed: None,
+            software: false,
         }
     }
 
@@ -531,7 +576,29 @@ fn page(
         Page::Import => context.import(&mut body),
         Page::Photos => context.photos(&mut body),
     }
+    if assistant.page == Page::Photos && current.software {
+        slow(ui, columns, &words);
+    }
     foot(ui, assistant.page, columns, buttons)
+}
+
+/// Your photos' warning above the foot: editing will be slow on a software renderer.
+fn slow(ui: &mut Ui, columns: &Columns, words: &apertrust_ui::Translator) {
+    let t = theme(ui.ctx());
+    let line = words.text("welcome-photos-slow");
+    let height = t.sizes.panel_line;
+    let at = Rect::from_min_max(
+        pos2(
+            columns.second.left() + columns.inset + t.spacing.l,
+            columns.foot.top() - t.spacing.l - height,
+        ),
+        pos2(
+            columns.second.right() - columns.inset,
+            columns.foot.top() - t.spacing.l,
+        ),
+    );
+    let mut warning = ui.new_child(UiBuilder::new().max_rect(at));
+    WarningRow::new(&line).show(&mut warning);
 }
 
 /// What a page is drawn with and asks into.
@@ -860,11 +927,21 @@ impl Choose<'_> {
             words.text("welcome-photos-samples"),
             words.text("welcome-photos-samples-detail"),
         );
-        let button = words.text("welcome-photos-samples-button");
+        let failed = self.assistant.failed;
+        let again = failed.map(|_| words.text("welcome-photos-samples-again"));
+        let button = again.unwrap_or_else(|| words.text("welcome-photos-samples-button"));
         let off = self.current.samples_off.as_deref();
         let pressed = self.photo_row(ui, Icon::Photos, [&name, &detail], &button, off, true);
         if pressed {
             self.asked.push(Asked::Samples);
+        }
+        if let Some(failed) = failed {
+            let line = words.text(failed.line());
+            let indent = t.spacing.l + LEAD_COLUMN + t.spacing.m;
+            ui.horizontal(|ui| {
+                ui.add_space(indent);
+                WarningRow::new(&line).show(ui);
+            });
         }
         let (name, detail) = (
             words.text("welcome-photos-own"),

@@ -19,6 +19,12 @@
 //! Cancel where the folder is there, Get Photos or Cancel where it is not, `GetSamples` sent
 //! on Get Photos or Get Again, a photo of the folder open closed before Get Again's, and its
 //! answer opening the folder or saying why not.
+//!
+//! The Welcome assistant's Download and Open ([`App::welcome_samples`], decision 155) takes
+//! the same steps with no question: where the folder is there it opens, nothing downloaded;
+//! else the release looked up is got at once, and the folder opens when the job answers
+//! (it does not exist before: the zip is unpacked beside it and the folder renamed into
+//! place). A failure is told on the assistant's page, not in an alert.
 
 use std::path::{Path, PathBuf};
 
@@ -36,10 +42,24 @@ impl App {
     /// answer taken a later frame ([`App::samples_looked`]). The item rests where the
     /// system names no Pictures folder ([`samples::why_not`]).
     pub(crate) fn get_samples(&mut self, ctx: &egui::Context) {
+        self.look_for_samples(false, ctx);
+    }
+
+    /// The Welcome assistant's Download and Open: Get Sample Photos… with no question, its
+    /// failure told on the assistant's page, the last one's line gone.
+    pub(crate) fn welcome_samples(&mut self, ctx: &egui::Context) {
+        self.welcome.failed = None;
+        self.look_for_samples(true, ctx);
+    }
+
+    /// The folder looked for, `assisted` for the assistant's, or the jobs window brought
+    /// forward while they download, their failure still told where it was to be.
+    fn look_for_samples(&mut self, assisted: bool, ctx: &egui::Context) {
         if self.mirror.jobs.runs(samples::JOB) {
             self.show_jobs(ctx);
             return;
         }
+        self.samples.assisted = assisted;
         let Some(pictures) = self.places.pictures.as_deref() else {
             return;
         };
@@ -49,8 +69,9 @@ impl App {
     /// Takes the folder's look, but not under a modal dialog, waiting for it to go as the
     /// files opened with the app do: the folder kept where it is there, and the release
     /// `samples.release` names, the build's where it is unset, looked up, its number kept
-    /// for its answer ([`App::samples_release`]), which asks.
-    pub(crate) fn samples_looked(&mut self, modal: bool) {
+    /// for its answer ([`App::samples_release`]), which asks. The assistant's opens a folder
+    /// there at once, looking nothing up, so it works with no connection.
+    pub(crate) fn samples_looked(&mut self, modal: bool, ctx: &egui::Context) {
         if modal {
             return;
         }
@@ -58,7 +79,12 @@ impl App {
             return;
         };
         self.samples.folder = there.then_some(folder);
-        self.samples_look_up();
+        if self.samples.assisted && there {
+            self.samples.assisted = false;
+            self.samples_opened(ctx);
+        } else {
+            self.samples_look_up();
+        }
     }
 
     /// The release `samples.release` names, the build's where it is unset, looked up, its
@@ -93,6 +119,11 @@ impl App {
             return;
         }
         self.samples.asked = None;
+        if self.samples.assisted {
+            self.samples.release = Some(release);
+            self.samples_confirmed(false);
+            return;
+        }
         let Some(pictures) = self.places.pictures.as_deref() else {
             return;
         };
@@ -150,7 +181,8 @@ impl App {
 
     /// The answer to the `GetSamples` numbered `open`, or the failure of the `LookUpSamples`
     /// numbered `open`, where it is the one sent last: the folder opened as a drop of it
-    /// would, or an alert saying why they were not got.
+    /// would, or an alert saying why they were not got; on the Welcome assistant's page, its
+    /// line, the assistant staying ([`App::welcome_failed`]).
     pub(crate) fn samples_answered(
         &mut self,
         open: u64,
@@ -164,8 +196,10 @@ impl App {
         } else {
             return;
         }
+        let assisted = std::mem::take(&mut self.samples.assisted);
         match got {
             Ok(folder) => self.carry_out_opening(Ok(Opens::Folder(folder)), ctx),
+            Err(failure) if assisted && self.welcome_failed(&failure) => {}
             Err(failure) => {
                 let request = samples::failed_request(ctx, &failure);
                 let purpose = alerts::Purpose::SamplesFailed;
