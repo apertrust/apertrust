@@ -157,7 +157,7 @@ pub enum Icon {
     Lock,
     /// A pencil: a photo with an edit, on its cell in the Browser.
     Edited,
-    /// Three tall strokes folded into a shallow >, drawn for Apertrust: before the title of
+    /// Two tall strokes folded into a shallow >, drawn for Apertrust: before the title of
     /// an options group, a tool's own settings (decision 100), at 14 points, as the header's
     /// icon buttons' icons.
     OptionsGroup,
