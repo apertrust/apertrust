@@ -88,6 +88,9 @@ pub struct Samples {
     pub asked: Option<Sent>,
     /// The release looked up, which Get Photos gets.
     pub release: Option<Release>,
+    /// Whether the question about the release looked up waits to be asked, once no modal
+    /// dialog or alert is up.
+    pub question: bool,
     /// The folder there already, until its question is answered, as the last look found it.
     pub folder: Option<PathBuf>,
     /// The `GetSamples` sent, whose answer opens the folder or says why not.
