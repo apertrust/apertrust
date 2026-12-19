@@ -19,8 +19,8 @@
 //! darktable (`src/iop/sigmoid.c`) with both colour processings, the hue
 //! preservation and the primaries. See `docs/ports/sigmoid.md`.
 //!
-//! It is in `OPERATIONS` with `default_enabled` off: nothing plans it until an edit can
-//! choose it as its tone mapper (decision 2).
+//! It is in `OPERATIONS` with `default_enabled` off: it is planned while an edit's
+//! Dynamic range holds the method `sigmoid`, `agx` then left out (decision 142).
 
 mod setup;
 
@@ -54,7 +54,7 @@ static MANIFEST: Manifest = Manifest {
     layers: false,
     differentiable: true,
     radius: 0,
-    // Planned only while an edit chooses it as its tone mapper (decision 2).
+    // Planned only while an edit's Dynamic range holds the method `sigmoid` (decision 142).
     default_enabled: false,
     photo_mode_views: &[],
     views: &[],

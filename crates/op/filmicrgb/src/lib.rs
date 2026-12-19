@@ -21,8 +21,8 @@
 //! reconstruction, whole-image passes of wavelets before the per-pixel `main`. See
 //! `docs/ports/filmicrgb.md`.
 //!
-//! It is in `OPERATIONS` with `default_enabled` off: nothing plans it until an edit can
-//! choose it as its tone mapper (decision 2).
+//! It is in `OPERATIONS` with `default_enabled` off: nothing plans it until Filmic is
+//! ported as a method of Dynamic range (decision 142).
 
 mod setup;
 
