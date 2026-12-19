@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What several of the engine's tests share: the synthetic raws and their camera, the
-//! default pipeline with settings, the plans' fingerprints, and the GPU opened to bind
-//! less. Each test binary uses part of it.
+//! default pipeline with settings, the plans' fingerprints, a synthetic image's pixels
+//! with fine detail, and the GPU opened to bind less. Each test binary uses part of it.
 
 #![allow(dead_code)]
 
@@ -151,6 +151,27 @@ pub fn instances(image: &ImageContext, settings: &[(&str, &str, f32)]) -> Vec<In
     );
     instances.extend(joined);
     instances
+}
+
+/// A synthetic image's pixels, RGBA, row by row, with edges, a gradient and fine detail
+/// in every channel, alpha included.
+pub fn detailed(width: u32, height: u32) -> Vec<[f32; 4]> {
+    (0..width * height)
+        .map(|i| {
+            let (x, y) = ((i % width) as f32, (i / width) as f32);
+            let check = if (x as u32 / 3 + y as u32 / 5).is_multiple_of(2) {
+                0.8
+            } else {
+                0.1
+            };
+            [
+                check,
+                x / width as f32,
+                (0.37 * x + 0.11 * y).sin().abs(),
+                0.5 + 0.5 * (0.2 * y).cos(),
+            ]
+        })
+        .collect()
 }
 
 /// The adapter, hardware or software, opened to bind at most `binding` bytes of a buffer
