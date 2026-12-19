@@ -33,7 +33,7 @@ What constrains it:
 | Updates | Updates | Check for updates · Don't check | `updates.check` |
 | Photos | Your photos | Sample photos: Download and Open · A folder of my own: Choose Folder… | none |
 
-- **Editing** sets the workspace alone, Essentials showing main controls first ([0152](0152-main-controls-first.md)). Nothing is chosen until a row is; Next with none keeps Complete.
+- **Editing** sets the workspace alone, Essentials showing main controls first ([0152](0152-main-controls-first.md)). Nothing is chosen until a row is; Next with none keeps Complete. Where `--conf` sets the workspace for the run, its rows are disabled, their tip saying "Set by --conf for this run", as View › Workspace's items are.
 - **Look and Language:** the window takes the theme, the size and the language as each is chosen.
 - **Import's subfolders:** None is empty; By day `$(YEAR)-$(MONTH)-$(DAY)`; By year and day `$(YEAR)/$(YEAR)-$(MONTH)-$(DAY)`; By year and month `$(YEAR)/$(YEAR)-$(MONTH)`; By year and import name `$(YEAR)/$(IMPORT_NAME)`. Settings › Import keeps the full patterns.
 - **Updates** is left out until `updates.check` is built ([0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)), and always for a snap or a store install. Skip leaves the check off.

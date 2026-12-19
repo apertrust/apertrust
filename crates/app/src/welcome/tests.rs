@@ -37,6 +37,7 @@ struct Shown {
     folder: String,
     subfolder: String,
     samples_off: Option<String>,
+    workspace_off: Option<String>,
     software: bool,
     /// Touch mode, in which the assistant fills the window.
     touch: bool,
@@ -56,6 +57,7 @@ fn shown(page: Page) -> Shown {
         folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
         subfolder: String::new(),
         samples_off: None,
+        workspace_off: None,
         software: false,
         touch: false,
         files: true,
@@ -91,6 +93,7 @@ fn themed(theme: Theme, state: Shown) -> Harness<'static, Shown> {
                     folder: &state.folder,
                     subfolder: &state.subfolder,
                     samples_off: state.samples_off.clone(),
+                    workspace_off: state.workspace_off.clone(),
                     files: state.files,
                     software: state.software,
                 };
@@ -351,6 +354,34 @@ fn an_editor_chosen_sets_the_workspace() {
     click(&mut harness, "New to raw editing");
     assert_eq!(asked(&mut harness), [Asked::Workspace("essentials")]);
     assert!(options(&harness).contains(&("New to raw editing".to_owned(), true)));
+}
+
+/// Editing where `--conf` sets the workspace for this run: its rows rest, saying why, and a
+/// click or an arrow sets nothing; Next still goes on.
+#[test]
+fn a_workspace_given_for_the_run_leaves_the_editor_rows_resting() {
+    let mut state = shown(Page::Editing);
+    state.workspace_off = Some("Set by --conf for this run".to_owned());
+    let mut harness = themed(Theme::default(), state);
+    for row in ["darktable", "Another raw editor", "New to raw editing"] {
+        assert!(
+            harness.get_by_label(row).accesskit_node().is_disabled(),
+            "{row}"
+        );
+        harness.get_by_label(row).click();
+        // The reason's tooltip, shown over a resting row, keeps asking for frames.
+        harness.run_steps(10);
+    }
+    harness.key_press(Key::ArrowDown);
+    harness.run_steps(10);
+    assert_eq!(asked(&mut harness), []);
+    assert_eq!(harness.state().assistant.editing(), None);
+    harness.get_by_label("darktable").hover();
+    harness.run_steps(10);
+    harness.get_by_label("Set by --conf for this run");
+    harness.get_by_label("Next").click();
+    harness.run_steps(10);
+    assert_eq!(harness.state().assistant.page(), Page::Look);
 }
 
 /// Look: a theme and an interface size, each asked for as it is chosen.

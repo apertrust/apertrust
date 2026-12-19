@@ -53,7 +53,7 @@ use apertrust_ui::components::{
     Button, Segmented, TextField, ToolButton, WarningRow, focus_ring_centred,
 };
 use apertrust_ui::components::{keep_keys, quiet_scroll};
-use apertrust_ui::{Builtin, Icon, Locale, Theme, fonts, theme, translator};
+use apertrust_ui::{Builtin, Icon, Locale, Theme, Tip, fonts, theme, translator};
 use eframe::egui::{
     self, Align, Id, Key, Layout, Modifiers, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo,
     accesskit, pos2, vec2,
@@ -292,6 +292,9 @@ pub struct Current<'a> {
     pub subfolder: &'a str,
     /// Why Download and Open cannot run here, translated, where it cannot.
     pub samples_off: Option<String>,
+    /// Why the Editing page's rows cannot set the workspace, translated, where `--conf`
+    /// sets it for this run, as View › Workspace's choices then rest.
+    pub workspace_off: Option<String>,
     /// Whether the person's files can be read (`actions::files`).
     pub files: bool,
     /// Whether the engine opened a software renderer, no graphics card having been found.
@@ -817,6 +820,7 @@ impl Choose<'_> {
     }
 
     /// Editing: how the person edits now, which sets the workspace; none chosen at first.
+    /// Where `--conf` sets the workspace, the rows rest, saying why.
     fn editing(&mut self, ui: &mut Ui) {
         let words = translator(ui.ctx());
         let text: Vec<[String; 3]> = Editor::ALL
@@ -855,7 +859,12 @@ impl Choose<'_> {
                         height: ROW,
                         divided: None,
                     };
-                    list.show(ui, self.assistant)
+                    let off = self.current.workspace_off.as_deref();
+                    let rows = ui.add_enabled_ui(off.is_none(), |ui| list.show(ui, self.assistant));
+                    if let Some(off) = off {
+                        drop(rows.response.disabled_tip(off));
+                    }
+                    rows.inner
                 },
             )
             .inner;

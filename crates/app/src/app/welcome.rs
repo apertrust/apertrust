@@ -66,6 +66,8 @@ pub(crate) fn assistant<'a>(
         folder: &shell.import.settings.default_folder,
         subfolder: &shell.import.settings.subfolder,
         samples_off: why.map(|why| apertrust_ui::tr(ctx, why)),
+        workspace_off: (shell.workspace.given)
+            .then(|| crate::tool_panel::utility::overridden(&apertrust_ui::translator(ctx))),
         files: actions::files(),
         software: assistant.software,
     };
