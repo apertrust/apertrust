@@ -838,6 +838,9 @@ struct Detail {
     /// The output image's region it last rendered, at `scale`.
     region: [u32; 4],
     scale: f64,
+    /// The margin `region` was grown with ([`view::detail_anticipate`]): a region of
+    /// another is grown again (decision 99).
+    anticipate: f64,
     /// Whether the frame published last is its.
     shown: bool,
     /// Whether a gesture's change left it as it was, its rounds due, the frame published

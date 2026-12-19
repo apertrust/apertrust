@@ -231,6 +231,80 @@ fn a_held_zoomed_step_renders_the_detail_first_and_the_fitted_frame_after_it() {
 }
 
 #[test]
+fn a_held_zoomed_step_renders_the_visible_rectangle_alone_and_the_release_its_margin() {
+    // Held, the detail renders the visible rectangle alone, rounded to the grid, with no
+    // margin; the release renders it with the setting's margin again, as a fresh zoom on
+    // the edit does, its frame bit for bit (decisions 16 and 99). In bounds of 60 × 40 at
+    // 100%, with darktable's margin the region is the photo's whole width, past the grid's
+    // 128; with none, the visible 60 rounded up to the grid, 64.
+    let bounds = (60, 40);
+    let at_100 = View {
+        scale: ViewScale::Factor(1.0),
+        centre: [0.5, 0.5],
+    };
+    let zoomed = |driven: &mut Driven, first: Command| {
+        let resize = Command::Resize {
+            width: bounds.0,
+            height: bounds.1,
+        };
+        let mut events = driven.run([resize, first]);
+        events.extend(driven.settle());
+        events.extend(driven.idle_turn());
+        assert!(failures(&events).is_empty(), "{events:?}");
+    };
+    // The region a fresh zoom renders round the view of the last frame in `events`, with
+    // `anticipate`'s margin.
+    let fresh = |events: &[Event], anticipate: f64| {
+        let extent = placed(events).extent;
+        let placement = crate::view::zoomed(extent, bounds, &at_100).expect("a detail");
+        crate::view::rendered(&placement, anticipate, u64::MAX).expect("a region")
+    };
+    let path = scratch("hold-zoomed-margin");
+    let mut driven = Driven::new(HOLDING);
+    driven.open(&path);
+    zoomed(&mut driven, Command::View(at_100));
+    let mut events = driven.run([rotate(1.0, true)]);
+    events.extend(driven.settle());
+    events.extend(driven.idle_turn());
+    let margin = crate::view::ANTICIPATE_MOVE;
+    assert_eq!(place_region(&driven), fresh(&events, margin), "unheld");
+    for degrees in [2.0, 3.0] {
+        let mut events = driven.run([rotate(degrees, false)]);
+        events.extend(driven.settle());
+        events.extend(driven.idle_turn());
+        assert!(failures(&events).is_empty(), "{degrees}°: {events:?}");
+        assert!(detail_held(&driven).is_some(), "{degrees}°: held");
+        let alone = fresh(&events, 1.0);
+        assert_eq!(alone[2], 64, "{degrees}°: the visible width on the grid");
+        assert_eq!(place_region(&driven), alone, "{degrees}°: no margin");
+    }
+    let mut released = driven.run([rotate(3.0, true)]);
+    released.extend(driven.settle());
+    released.extend(driven.idle_turn());
+    assert!(failures(&released).is_empty(), "{released:?}");
+    assert_eq!((held(&driven), detail_held(&driven)), (None, None));
+    let region = place_region(&driven);
+    assert_eq!(region, fresh(&released, margin), "the release: the margin");
+    assert!(region[2] > 64, "the release: wider than the visible");
+    let release = pixels(&driven.gpu, last_frame(&released));
+    // The edit zoomed afresh, the drag's end value set first.
+    let again = scratch("hold-zoomed-margin-fresh");
+    let mut unheld = Driven::new(HOLDING);
+    unheld.open(&again);
+    zoomed(&mut unheld, rotate(3.0, true));
+    let events = unheld.run([Command::View(at_100)]);
+    assert_eq!(place_region(&unheld), region, "a fresh zoom's region");
+    let frame = last_frame(&events);
+    assert!(
+        release == pixels(&unheld.gpu, frame),
+        "a fresh zoom's frame"
+    );
+    for path in [&path, &again] {
+        remove(path);
+    }
+}
+
+#[test]
 fn a_geometry_drag_zoomed_near_the_budget_holds_nothing_that_tiles_or_passes_it() {
     // At a budget the drag's unheld pipelines just fit, the held fitted plan's headroom
     // would take it past the budget beside the detail, and an untiled fitted pipeline
