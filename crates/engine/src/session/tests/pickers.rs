@@ -2404,6 +2404,49 @@ fn on_exposure(id: &'static str, settings: Vec<(&'static str, ControlValue)>) ->
     })
 }
 
+/// Exposure's pickers are manual mode's: with one on, Mode set to Automatic turns it off,
+/// as darktable's `_autoexp_disable` does, writing no Exposure after it; neither `On` is
+/// accepted while Automatic holds, the refusal `NotReady`, and both are again in manual mode.
+#[test]
+fn exposure_s_pickers_are_refused_and_turned_off_in_automatic_mode() {
+    use apertrust_tools::processing::exposure::Exposure;
+    let path = scratch("picker-automatic");
+    let mut driven = Driven::new(&[&Exposure]);
+    driven.open(&path);
+    let mode = |option| Command::SetControl {
+        tool: "exposure".to_owned(),
+        control: "mode".to_owned(),
+        value: ControlValue::Choice(option),
+        done: true,
+    };
+    let mut events = driven.run([on_exposure("exposure", Vec::new())]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(driven.engine.pickers.on());
+    // Automatic: the picker goes off with the switch, and neither starts again.
+    let events = driven.run([mode(1)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(!driven.engine.pickers.on(), "the picker stays on");
+    assert!(end(&events).is_some(), "{events:?}");
+    for id in ["exposure", "reference"] {
+        let events = driven.run([on_exposure(id, Vec::new())]);
+        assert_eq!(refused(&events), "NotReady", "{id}");
+        assert!(!driven.engine.pickers.on(), "{id}");
+    }
+    // Manual again: both are offered.
+    let events = driven.run([mode(0)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    for id in ["exposure", "reference"] {
+        let mut events = driven.run([on_exposure(id, Vec::new())]);
+        events.extend(driven.picked());
+        assert!(failures(&events).is_empty(), "{id}: {events:?}");
+        assert!(driven.engine.pickers.on(), "{id}");
+        driven.run([picker(PhotoModeCommand::Off)]);
+    }
+    driven.writes();
+    remove(&path);
+}
+
 /// Exposure's picker toward a reference with none set cannot start: its `On` is refused,
 /// `NotReady`, and no picker is on (decision 88). With one set it starts; clearing the
 /// reference by `Settings` turns it off, applying nothing.
