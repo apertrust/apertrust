@@ -186,6 +186,51 @@ fn a_geometry_drag_zoomed_holds_the_fitted_scale_and_the_detail_s_until_the_rele
 }
 
 #[test]
+fn a_held_zoomed_step_renders_the_detail_first_and_the_fitted_frame_after_it() {
+    // Each held step's fitted plan writes an image of another size, in a display pair of
+    // its own: the detail's frame still goes out first, with no overview, and the fitted
+    // frame of the same step follows in the next turn with no command waiting, the detail
+    // published again beside it (decisions 16 and 99).
+    let path = scratch("hold-zoomed-detail-first");
+    let mut driven = Driven::new(HOLDING);
+    driven.open(&path);
+    driven.run([Command::View(View {
+        scale: ViewScale::Factor(1.0),
+        centre: [0.5, 0.5],
+    })]);
+    driven.run([rotate(1.0, true)]);
+    driven.idle_turn();
+    let mut sizes = Vec::new();
+    for degrees in [2.0, 3.0] {
+        let events = driven.run([rotate(degrees, false)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        let detail = last_frame(&events).clone();
+        assert_eq!(detail.place.scale, 1.0, "{degrees}°: the detail's frame");
+        assert!(
+            detail.overview.is_none(),
+            "{degrees}°: the fitted frame follows"
+        );
+        assert!(detail_held(&driven).is_some(), "{degrees}°: held");
+        let followed = driven.idle_turn();
+        let fitted = last_frame(&followed);
+        assert_eq!(
+            fitted.through, detail.through,
+            "{degrees}°: of the same step"
+        );
+        assert!(
+            fitted.buffer == detail.buffer,
+            "{degrees}°: the detail again"
+        );
+        let overview = fitted.overview.as_ref().expect("the fitted frame");
+        sizes.push((overview.width, overview.height));
+        let events = driven.idle_turn();
+        assert!(events.is_empty(), "{degrees}°: then nothing: {events:?}");
+    }
+    assert_ne!(sizes[0], sizes[1], "the held plan's output size moves");
+    remove(&path);
+}
+
+#[test]
 fn a_geometry_drag_zoomed_near_the_budget_holds_nothing_that_tiles_or_passes_it() {
     // At a budget the drag's unheld pipelines just fit, the held fitted plan's headroom
     // would take it past the budget beside the detail, and an untiled fitted pipeline
@@ -325,7 +370,8 @@ fn built(driven: &Driven) -> wgpu::Buffer {
 }
 
 /// A rotation drag at `view`, from 1° to 3°, each step's batch carrying the view the
-/// session holds where `again`, as the app sends it again as the photo's extent moves.
+/// session holds where `again`, as the app sends it again as the photo's extent moves, and
+/// each followed by the turn with no command that renders a fitted frame left behind.
 fn drag_at(view: View, again: bool) -> Vec<Stepped> {
     let path = scratch(&format!("hold-again-{again}-{:?}", view.scale));
     let mut driven = Driven::new(HOLDING);
@@ -333,6 +379,7 @@ fn drag_at(view: View, again: bool) -> Vec<Stepped> {
     driven.run([Command::View(view)]);
     let mut events = driven.run([rotate(1.0, true)]);
     events.extend(driven.settle());
+    events.extend(driven.idle_turn());
     assert!(failures(&events).is_empty(), "{events:?}");
     let mut steps = Vec::new();
     for degrees in [1.5, 2.0, 2.5, 3.0] {
@@ -343,6 +390,7 @@ fn drag_at(view: View, again: bool) -> Vec<Stepped> {
         }
         let mut events = driven.run(batch);
         events.extend(driven.settle());
+        events.extend(driven.idle_turn());
         assert!(failures(&events).is_empty(), "{degrees}°: {events:?}");
         let ran = (events.iter())
             .filter_map(|event| match event {

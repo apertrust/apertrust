@@ -605,8 +605,10 @@ fn interrupted(name: &str, command: Command, bounds: (u32, u32)) {
         .expect("the step's first chunk submitted");
     let after = session.send(command);
     permit.send(()).expect("the engine waits");
-    let last = |e: &Event| matches!(e, Event::Frame(f) if f.through >= after);
-    // Another photo's frame once it is live.
+    // Another photo's frame once it is live; zoomed, the fitted frame that follows the
+    // detail's, the detail first (decision 99).
+    let done = |f: &Frame| f.through >= after && (!zooms || f.overview.is_some());
+    let last = |e: &Event| matches!(e, Event::Frame(f) if done(f));
     let events = until(&session, &wakes, last);
     let frames: Vec<&Frame> = (events.iter())
         .filter_map(|e| match e {
