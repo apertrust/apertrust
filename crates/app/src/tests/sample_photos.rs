@@ -549,6 +549,36 @@ fn get_photos_gets_them_and_their_folder_opens_as_a_drop_of_it() {
     assert_eq!(alerts(&harness).len(), 1, "only the question");
 }
 
+/// A folder the person opens while the photos download stays open once they have come:
+/// the sample photos' folder is not opened over it.
+#[test]
+fn a_folder_opened_while_they_download_stays_once_they_have_come() {
+    let home = Home::new("samples-opened-since");
+    let mut harness = sampled(&home);
+    asked(&mut harness);
+    answer_alert(
+        &harness.state().host.clone(),
+        dialog_host::Answer::Pressed(0),
+    );
+    harness.run();
+    let (open, _) = get_samples(&harness).expect("sent on Get Photos");
+    let trip = home.pictures.join("Trip");
+    std::fs::create_dir(&trip).expect("a folder of the person's own");
+    harness
+        .state_mut()
+        .open_folder_at(trip.to_str().unwrap(), &["one.ARW"]);
+    harness.run();
+    harness.state_mut().forget_sent();
+    std::fs::create_dir(&home.samples).expect("the sample photos' folder");
+    let folder = home.samples.clone();
+    let got = LibraryEvent::SamplesGot { open, folder };
+    harness.state().queue(Event::Library(got));
+    harness.run();
+    assert_eq!(harness.state().commands(), [], "nothing opened");
+    assert_eq!(harness.state().mirror.folder.root(), Some(trip.as_path()));
+    assert_eq!(alerts(&harness).len(), 1, "only the question");
+}
+
 #[test]
 fn a_failure_says_why_in_an_alert_and_opens_nothing() {
     let home = Home::new("samples-failed");

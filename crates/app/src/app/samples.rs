@@ -18,7 +18,7 @@
 //! folder looked for, then the release looked up and asked about, Open Folder, Get Again or
 //! Cancel where the folder is there, Get Photos or Cancel where it is not, `GetSamples` sent
 //! on Get Photos or Get Again, a photo of the folder open closed before Get Again's, and its
-//! answer opening the folder or saying why not.
+//! answer opening the folder, unless something else has opened since, or saying why not.
 //!
 //! The Welcome assistant's Download and Open ([`App::welcome_samples`], decision 155) takes
 //! the same steps with no question: where the folder is there it opens, nothing downloaded;
@@ -156,6 +156,7 @@ impl App {
         if replace {
             self.close_sample_photo(&destination(&parent));
         }
+        self.samples.open_then = self.what_is_open();
         let command = LibraryCommand::GetSamples {
             release,
             parent,
@@ -179,10 +180,17 @@ impl App {
         opening::close_photo(&mut self.mirror, &mut |command| session.send(command));
     }
 
+    /// What is open: the folder, and the photo open or opening.
+    fn what_is_open(&self) -> (Option<PathBuf>, Option<PathBuf>) {
+        let folder = self.mirror.folder.root().map(Path::to_owned);
+        (folder, self.mirror.photo.asked().map(Path::to_owned))
+    }
+
     /// The answer to the `GetSamples` numbered `open`, or the failure of the `LookUpSamples`
     /// numbered `open`, where it is the one sent last: the folder opened as a drop of it
-    /// would, or an alert saying why they were not got; on the Welcome assistant's page, its
-    /// line, the assistant staying ([`App::welcome_failed`]).
+    /// would, unless the person has opened a folder or a photo since it was sent, which
+    /// stays, the photos kept; or an alert saying why they were not got; on the Welcome
+    /// assistant's page, its line, the assistant staying ([`App::welcome_failed`]).
     pub(crate) fn samples_answered(
         &mut self,
         open: u64,
@@ -198,7 +206,12 @@ impl App {
         }
         let assisted = std::mem::take(&mut self.samples.assisted);
         match got {
-            Ok(folder) => self.carry_out_opening(Ok(Opens::Folder(folder)), ctx),
+            Ok(folder) if self.what_is_open() == self.samples.open_then => {
+                self.carry_out_opening(Ok(Opens::Folder(folder)), ctx);
+            }
+            Ok(folder) => {
+                tracing::info!(target: "control", "samples got into {folder:?}, not opened over what opened since");
+            }
             Err(failure) if assisted && self.welcome_failed(&failure) => {}
             Err(failure) => {
                 let request = samples::failed_request(ctx, &failure);

@@ -92,6 +92,10 @@ pub struct Samples {
     pub folder: Option<PathBuf>,
     /// The number of the `GetSamples` sent, whose answer opens the folder or says why not.
     pub sent: Option<u64>,
+    /// What was open as the `GetSamples` was sent, the folder and the photo: its answer
+    /// opens the sample photos' folder only over the same, never over what the person has
+    /// opened since.
+    pub open_then: (Option<PathBuf>, Option<PathBuf>),
     /// Whether the Welcome assistant's Download and Open started this get: its click is the
     /// person's answer, so no question is asked, and a failure is told on its page.
     pub assisted: bool,
