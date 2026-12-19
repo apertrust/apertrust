@@ -14,7 +14,7 @@ It drives one operation, `colorbalancergb` ([../ports/colorbalancergb.md](../por
 - Its six pickers, on the four hues and the two fulcrums, are darktable's `color_picker_apply` ([The pickers](#the-pickers); decision 79's 79.10), and Fit white point is the white fulcrum's, declared one-shot ([Fit white point](#fit-white-point)).
 - Contrast and its pivot are this tool's, not Exposure's (decision 2): darktable's parameters, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22), Contrast pivot on the page. A mid-tones lift is this tool's Mid-tones luminance, `midtones_Y`; darktable's brilliance is Brightness here (decisions 134 and 138).
 - The first step is row B1, measured and reported without a bound (decision 22).
-- Its page (decision 138): [The page](#the-page), built in seven steps, the first six done ([Steps](#steps)).
+- Its page (decision 138): [The page](#the-page), built in eight steps, all built ([Steps](#steps)).
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
