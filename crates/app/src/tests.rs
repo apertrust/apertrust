@@ -171,6 +171,7 @@ mod touch_presses;
 mod undo_redo;
 mod viewer_overlays;
 mod welcome;
+mod welcome_samples;
 mod white_balance;
 mod window_frame;
 mod window_layout;

@@ -35,6 +35,10 @@
 //!   and sending nothing, so one download runs at a time ([`JOB`]).
 //! - **Where the platform shows no alert,** or the system names no Pictures folder, the item
 //!   is drawn disabled, saying why ([`why_not`]).
+//! - **The Welcome assistant's Download and Open** takes the same steps with no question
+//!   ([`Samples::assisted`], decision 155): the folder there is opened and nothing
+//!   downloaded, else the release is looked up and got at once, and a failure is told on its
+//!   page, not in an alert.
 //!
 //! The app's side is `App::get_samples` and the steps after it (`app/samples.rs`).
 
@@ -64,11 +68,15 @@ pub const JOB: &str = "samples";
 pub fn why_not(os: OperatingSystem, pictures: Option<&Path>) -> Option<&'static str> {
     if !dialog_host::platform::shows_alerts(os) {
         Some(NO_ALERT)
-    } else if pictures.is_none() {
-        Some(NO_PICTURES)
     } else {
-        None
+        why_no_folder(pictures)
     }
+}
+
+/// Why the sample photos have nowhere to go with the Pictures folder `pictures`: the
+/// Welcome assistant asks nothing, so it needs no alert, only a folder to put them in.
+pub fn why_no_folder(pictures: Option<&Path>) -> Option<&'static str> {
+    pictures.is_none().then_some(NO_PICTURES)
 }
 
 /// Get Sample Photos… between the item and its end.
@@ -84,6 +92,9 @@ pub struct Samples {
     pub folder: Option<PathBuf>,
     /// The number of the `GetSamples` sent, whose answer opens the folder or says why not.
     pub sent: Option<u64>,
+    /// Whether the Welcome assistant's Download and Open started this get: its click is the
+    /// person's answer, so no question is asked, and a failure is told on its page.
+    pub assisted: bool,
 }
 
 impl Samples {

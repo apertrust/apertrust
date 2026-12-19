@@ -14,7 +14,7 @@ What constrains it:
 
 ## Decision
 
-**The first start shows a short assistant, Welcome, inside the start window, in place of the ways in and Recents, and it ends with photos open.** Its design is the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK)'s Welcome board. Built in part: the pages Language, Editing, Look, Import and Your photos, the steps and the foot with their keys and screen-reader roles, each choice written as it is made, and the `[welcome]` record with when it shows. Download and Open runs Get Sample Photos… as it is, its question included. Planned: the download without its question and opening the folder at once, the failure line with Try Again, the no-graphics-card line, Help › Welcome…, the Android and Touch layout, and the Updates page with `updates.check`.
+**The first start shows a short assistant, Welcome, inside the start window, in place of the ways in and Recents, and it ends with photos open.** Its design is the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK)'s Welcome board. Built in part: the pages Language, Editing, Look, Import and Your photos, the steps and the foot with their keys and screen-reader roles, each choice written as it is made, the `[welcome]` record with when it shows, and Your photos in full: Download and Open without its question, the failure line with Try Again and the no-graphics-card line. The folder opens when the download ends, not as the photos arrive: the zip is unpacked beside the folder and renamed into place (0129), so the folder does not exist before. Planned: opening it as the photos arrive, which needs the download to unpack in place, Help › Welcome…, the Android and Touch layout, and the Updates page with `updates.check`.
 
 **The window** is the start window as built, 820 × 520:
 
@@ -37,7 +37,7 @@ What constrains it:
 - **Look and Language:** the window takes the theme, the size and the language as each is chosen.
 - **Import's subfolders:** None is empty; By day `$(YEAR)-$(MONTH)-$(DAY)`; By year and day `$(YEAR)/$(YEAR)-$(MONTH)-$(DAY)`; By year and month `$(YEAR)/$(YEAR)-$(MONTH)`; By year and import name `$(YEAR)/$(IMPORT_NAME)`. Settings › Import keeps the full patterns.
 - **Updates** is left out until `updates.check` is built ([0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)), and always for a snap or a store install. Skip leaves the check off.
-- **Your photos:** Download and Open runs Get Sample Photos…'s download as a job with its progress, without its question (the click is the person's), and opens the folder in the main window at once, photos appearing as they arrive. Choose Folder… shows the system's folder picker; cancelling it comes back to the page. Where the engine opened a software renderer, one line above the foot: "Editing will be slow: no graphics card was found." Where the download fails, one line under Sample photos, "Couldn't download the sample photos. Check the internet connection.": the page stays, Download and Open becomes Try Again, and A folder of my own still works.
+- **Your photos:** Download and Open runs Get Sample Photos…'s download as a job with its progress, without its question (the click is the person's, on a row that says what it fetches; no size, which only the release's lookup knows), and opens the folder in the main window, at once where it is there already, else when the download ends. Choose Folder… shows the system's folder picker; cancelling it comes back to the page. Where the engine opened a software renderer, one line above the foot: "Editing will be slow: no graphics card was found." Where the download fails, one line under Sample photos, "Couldn't download the sample photos. Check the internet connection.": the page stays, Download and Open becomes Try Again, and A folder of my own still works; the line takes the place of the alert Get Sample Photos… shows. A file that cannot be written has its own line, "Couldn’t save the sample photos. Check the free space on this computer."
 
 **Behaviour:**
 
@@ -66,5 +66,5 @@ What constrains it:
 ## Consequences
 
 - `crates/app/src/welcome.rs` draws the pages in the start window; the record is read and written with the recents (`recents.rs`). The frame tests' bench starts with `done`.
-- The sample photos' download gains a start with no question, from the assistant's click; Help gains Welcome….
+- The sample photos' download gains a start with no question, from the assistant's click (built); Help gains Welcome… (planned).
 - `docs/gui.md`'s start window and `docs/settings.md`'s `state.toml` describe it as it is built.

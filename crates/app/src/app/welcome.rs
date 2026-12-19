@@ -24,8 +24,10 @@
 //!   workspace as the View menu's choice of one ([`Shell::switch_workspace`]).
 //! - **Choose…** asks the Import tool's folder chooser, taken for the assistant while its
 //!   `asker` flag is on ([`App::welcome_folder`]).
-//! - **Download and Open** runs Get Sample Photos… as it is ([`App::get_samples`]); **Choose
-//!   Folder…** is Open Folder….
+//! - **Download and Open** runs Get Sample Photos… with no question ([`App::welcome_samples`]),
+//!   its folder opening when the download ends, and a failure told on the page with Try
+//!   Again, the assistant staying ([`App::welcome_failed`]); **Choose Folder…** is Open
+//!   Folder….
 //! - **Next and Skip** write the page reached to `state.toml`; anything opened, from here or
 //!   any other way, ends the assistant for good ([`App::follow_welcome`]).
 
@@ -34,7 +36,9 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 use toml::Value;
 
-use crate::welcome::{Asked, Assistant, Current};
+use apertrust_engine::session::library::SamplesFailure;
+
+use crate::welcome::{Asked, Assistant, Current, Failed};
 use crate::{App, Shell, actions, collections, opened, samples, settings_dialog};
 
 /// The assistant with what the settings hold, as the pages show it chosen, where the
@@ -46,7 +50,8 @@ pub(crate) fn assistant<'a>(
     pictures: Option<&Path>,
     ctx: &egui::Context,
 ) -> Option<(&'a mut Assistant, Current<'a>)> {
-    let why = samples::why_not(ctx.os(), pictures);
+    // It asks nothing, so the platform's alert is not needed.
+    let why = samples::why_no_folder(pictures);
     let current = Current {
         locale: shell.locale,
         system: shell.system_locale,
@@ -56,6 +61,7 @@ pub(crate) fn assistant<'a>(
         subfolder: &shell.import.settings.subfolder,
         samples_off: why.map(|why| apertrust_ui::tr(ctx, why)),
         files: actions::files(),
+        software: assistant.software,
     };
     welcoming(shell).then_some((assistant, current))
 }
@@ -68,8 +74,10 @@ fn welcoming(shell: &Shell) -> bool {
 impl App {
     /// Ends the assistant once anything is open or an open waits (Finder's files, a second
     /// start's), by whatever way, and keeps that: its record
-    /// done, its folder chooser no longer its own.
+    /// done, its folder chooser no longer its own. Gives it whether the window's graphics
+    /// card is a software renderer, which Your photos says.
     pub(crate) fn follow_welcome(&mut self) {
+        self.welcome.software = (self.hardware.in_use.as_ref()).is_some_and(|card| card.software);
         if welcoming(&self.shell) && (opened(&self.mirror) || self.join.pending()) {
             self.shell.recents.welcome_done();
             self.shell.recents.save();
@@ -101,7 +109,7 @@ impl App {
                     self.shell.import.chooser.start(String::new(), home, ctx);
                     self.shell.import.asker = Some(std::rc::Rc::clone(&self.welcome.asker));
                 }
-                Asked::Samples => self.get_samples(ctx),
+                Asked::Samples => self.welcome_samples(ctx),
                 Asked::OwnFolder => self.carry_out(vec![collections::Asked::OpenFolder], ctx),
                 Asked::Step(page) => {
                     self.shell.recents.set_welcome_step(page.id());
@@ -109,6 +117,17 @@ impl App {
                 }
             }
         }
+    }
+
+    /// The download's failure `failure` told on the assistant's page, where it shows: its
+    /// line, Try Again for Download and Open, nothing opened, the assistant not ended.
+    /// Returns false where it does not show, for the alert.
+    pub(crate) fn welcome_failed(&mut self, failure: &SamplesFailure) -> bool {
+        let shows = welcoming(&self.shell);
+        if shows {
+            self.welcome.failed = Some(Failed::of(failure));
+        }
+        shows
     }
 
     /// The setting `id` set to `value` through Settings' own path.
