@@ -26,9 +26,9 @@
 // of the output alone, at the output origin and with the rows its uniforms give: the
 // zoomed view's detail between Fit and 100% (decision 99), and with geometry the region
 // the first operation after the raw stage reads (decision 16). The engine's own pass, after demosaic; not a darktable port: no golden case and
-// no derivatives. Its footprints and sums are
-// box_downscale.slang's, which an operation that downscales what it computes at full
-// resolution shares (decision 15).
+// no derivatives. Its footprints are box_downscale.slang's `footprint_start`, and its
+// sums `footprint_mean`'s, added in the same order, which an operation that downscales
+// what it computes at full resolution takes (decision 15).
 
 import pass;
 import box_downscale;
@@ -91,18 +91,85 @@ struct Source : IDownscaleSource<float4>
     }
 };
 
+// A workgroup's 16 × 16 output pixels read their footprints together, a row of each
+// footprint at a time, in chunks of `CHUNK` source pixels that its invocations load side
+// by side into workgroup memory, so neighbouring invocations read neighbouring pixels
+// whatever the footprint's size. Each reading its own footprint, as `footprint_mean`
+// does, neighbours read a footprint apart, a cache line or more from half the fitted
+// scale down, which took the Radeon 780M about six times as long as at the fitted scale
+// on a 61 MP raw (#1822). Each output pixel still adds its footprint's pixels row by row
+// in `footprint_mean`'s order, from 0, so the sums are its own bit for bit.
+static const uint GROUP = 16;
+static const uint CHUNK = 32;
+
+// One row of each footprint of the workgroup's rows of output pixels: row j of it holds
+// a chunk of the source row its j-th row of output pixels reads.
+groupshared float4 chunk[GROUP][CHUNK];
+
+// The mean of the footprint of output pixel `first` + `local`, in the workgroup whose
+// first output pixel is `first`, `count` of them across and down inside the pass, as
+// `footprint_mean` gives it. Every invocation of the workgroup calls it, those past
+// `count` too, so each reaches every barrier; what they return is never written.
+float4 workgroup_mean(Source part, uint2 first, uint2 count, uint2 local, uint2 source,
+                      uint2 size)
+{
+    uint2 o = first + local;
+    bool inside = all(local < count);
+    uint2 start = footprint_start(o, source, size);
+    uint2 end = footprint_start(o + 1, source, size);
+    // The source columns the workgroup's footprints cover, and the most rows a footprint
+    // has, from the uniforms and the workgroup alone, so every invocation reaches each
+    // barrier.
+    uint left = footprint_start(first, source, size).x;
+    uint right = footprint_start(first + count, source, size).x;
+    uint rows = (source.y + size.y - 1) / size.y;
+    float4 sum = float4(0);
+    for (uint k = 0; k < rows; k++)
+    {
+        // Row k of each footprint of the workgroup's rows, if it has one.
+        bool row = local.y < count.y && start.y + k < end.y;
+        for (uint from = left; from < right; from += CHUNK)
+        {
+            if (row)
+            {
+                for (uint i = local.x; i < CHUNK && from + i < right; i += GROUP)
+                    chunk[local.y][i] = part.read(from + i, start.y + k);
+            }
+            GroupMemoryBarrierWithGroupSync();
+            if (inside && row)
+            {
+                for (uint x = max(start.x, from); x < min(end.x, from + CHUNK); x++)
+                    sum = sum + chunk[local.y][x - from];
+            }
+            GroupMemoryBarrierWithGroupSync();
+        }
+    }
+    return sum / float4(int((end.x - start.x) * (end.y - start.y)));
+}
+
+// The workgroup's first output pixel in the whole output and how many of its pixels
+// across and down lie inside the pass, from the pass header's origin and size.
+void workgroup(PassHeader pass, uint2 group, out uint2 first, out uint2 count)
+{
+    uint2 from = group * GROUP;
+    first = uint2(pass.origin_x, pass.origin_y) + from;
+    count = min(uint2(GROUP), uint2(pass.width, pass.height) - from);
+}
+
 [shader("compute")]
 [numthreads(16, 16, 1)]
-void main(uint3 id: SV_DispatchThreadID)
+void main(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
 {
-    if (id.x >= params.pass.width || id.y >= params.pass.height)
-        return;
     DownscaleParams p = params.downscale;
-    uint2 o = uint2(params.pass.origin_x, params.pass.origin_y) + id.xy;
+    uint2 first, count;
+    workgroup(params.pass, group.xy, first, count);
     uint2 source = uint2(p.source_width, p.source_height);
     uint2 size = uint2(p.output_width, p.output_height);
     Source part = { p.input_x, p.input_y, p.input_width };
-    output[o.y * p.output_width + o.x] = footprint_mean<float4>(part, o, source, size);
+    float4 mean = workgroup_mean(part, first, count, local.xy, source, size);
+    uint2 o = first + local.xy;
+    if (all(local.xy < count))
+        output[o.y * p.output_width + o.x] = mean;
 }
 
 // `main`, writing into a buffer that holds the region of the output from
@@ -110,16 +177,17 @@ void main(uint3 id: SV_DispatchThreadID)
 // the whole output, and lie inside that region.
 [shader("compute")]
 [numthreads(16, 16, 1)]
-void main_region(uint3 id: SV_DispatchThreadID)
+void main_region(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
 {
-    if (id.x >= region_params.pass.width || id.y >= region_params.pass.height)
-        return;
     DownscaleRegionParams r = region_params.downscale;
     DownscaleParams p = r.downscale;
-    uint2 o = uint2(region_params.pass.origin_x, region_params.pass.origin_y) + id.xy;
+    uint2 first, count;
+    workgroup(region_params.pass, group.xy, first, count);
     uint2 source = uint2(p.source_width, p.source_height);
     uint2 size = uint2(p.output_width, p.output_height);
     Source part = { p.input_x, p.input_y, p.input_width };
-    uint at = (o.y - r.output_y) * r.output_row + o.x - r.output_x;
-    output[at] = footprint_mean<float4>(part, o, source, size);
+    float4 mean = workgroup_mean(part, first, count, local.xy, source, size);
+    uint2 o = first + local.xy;
+    if (all(local.xy < count))
+        output[(o.y - r.output_y) * r.output_row + o.x - r.output_x] = mean;
 }

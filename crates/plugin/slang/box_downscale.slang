@@ -18,7 +18,8 @@
 // operation that downscales what it computed at full resolution to the viewport's size
 // (decision 15), so both take the same footprints and sums: output pixel o is the mean
 // of the source pixels o × source / output up to (o + 1) × source / output, in 32-bit
-// integers, added row by row in the value's own precision.
+// integers, added row by row in the value's own precision. The engine's downscale adds
+// its footprints in the same order from workgroup memory (`downscale.slang`).
 
 module box_downscale;
 
@@ -28,13 +29,20 @@ public interface IDownscaleSource<T>
     public T read(uint x, uint y);
 }
 
+// Where output pixel o's footprint starts in a source `source_size` wide and high, down
+// to `output_size`: the first source pixel it covers, o + 1's the first past it.
+public uint2 footprint_start(uint2 o, uint2 source_size, uint2 output_size)
+{
+    return o * source_size / output_size;
+}
+
 // The mean of output pixel o's footprint in a source `source_size` wide and high, down
 // to `output_size`, which is never larger, so every footprint has a pixel.
 public T footprint_mean<T : IArithmetic, S : IDownscaleSource<T>>(
     S source, uint2 o, uint2 source_size, uint2 output_size)
 {
-    uint2 start = o * source_size / output_size;
-    uint2 end = (o + 1) * source_size / output_size;
+    uint2 start = footprint_start(o, source_size, output_size);
+    uint2 end = footprint_start(o + 1, source_size, output_size);
     T sum = T(0);
     for (uint y = start.y; y < end.y; y++)
         for (uint x = start.x; x < end.x; x++)
