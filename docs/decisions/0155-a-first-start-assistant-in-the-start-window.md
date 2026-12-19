@@ -50,9 +50,9 @@ What constrains it:
 
 **When it shows,** kept in `state.toml` beside the recents, as `[welcome]`:
 
-- `step = "<page>"`, written at each Next; `done = true`, once something opens, by the last page or any other way (the command line, Finder, a drop, Open Folder…).
+- `step = "<page>"`, written at each Next; `done = true`, once something is open, a folder listed or a photo, by the last page or any other way (the command line, Finder, a drop, Open Folder…); an open that fails leaves the record as it was, so the assistant shows once nothing is open.
 - It shows where the user data folder is new (neither `settings.toml` nor `state.toml`), and again on its page where the record has a `step` and no `done`.
-- Never for a person updating: a folder with `settings.toml` or `state.toml` and no record gets `done = true`. Never when the command line or Finder opens a photo or folder. Never in the CLI, which reads no `state.toml`. Apertrust Nightly's own folder shows it once there too.
+- Never for a person updating: a folder with `settings.toml` or `state.toml` and no record gets `done = true`. Never when the command line or Finder opens a photo or folder: the start window waits for the open. Never in the CLI, which reads no `state.toml`. Apertrust Nightly's own folder shows it once there too.
 
 **Not asked:** the graphics card and its API, the mouse wheel over sliders, the tone mapper, Reopen what was open last, the accent. Each has its default and its row in Settings.
 

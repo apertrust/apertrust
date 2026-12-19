@@ -613,7 +613,7 @@ fn grid_is_kept_under_browser() {
 fn a_new_folder_starts_welcome_and_its_page_is_kept() {
     let (_dir, file) = state("welcome-new");
     let (mut recents, _) = Recents::open(file.clone(), none);
-    recents.decide_welcome(false, false, "language");
+    recents.decide_welcome(false, "language");
     assert_eq!(recents.welcome().step.as_deref(), Some("language"));
     assert!(!recents.welcome().done);
     recents.set_welcome_step("look");
@@ -624,19 +624,19 @@ fn a_new_folder_starts_welcome_and_its_page_is_kept() {
         text(&file)
     );
     let (mut again, _) = Recents::open(file.clone(), none);
-    again.decide_welcome(true, false, "language");
+    again.decide_welcome(true, "language");
     assert_eq!(again.welcome().step.as_deref(), Some("look"));
     assert!(!again.welcome().done);
 }
 
 /// A folder that has a `settings.toml` or a `state.toml` and no record is a person updating,
-/// who is never shown Welcome; so is a start that opens something, over a page kept.
+/// who is never shown Welcome.
 #[test]
-fn an_older_folder_or_a_start_that_opens_something_is_never_shown_welcome() {
+fn an_older_folder_is_never_shown_welcome() {
     // A settings.toml, no state.toml.
     let (_dir, file) = state("welcome-settings");
     let (mut recents, _) = Recents::open(file.clone(), none);
-    recents.decide_welcome(true, false, "language");
+    recents.decide_welcome(true, "language");
     assert!(recents.welcome().done);
     recents.flush();
     assert!(text(&file).contains("done = true"), "{}", text(&file));
@@ -646,23 +646,8 @@ fn an_older_folder_or_a_start_that_opens_something_is_never_shown_welcome() {
     first.opened_at(OpenKind::Folder, folder("a"), 100);
     first.flush();
     let (mut recents, _) = Recents::open(file.clone(), none);
-    recents.decide_welcome(false, false, "language");
+    recents.decide_welcome(false, "language");
     assert!(recents.welcome().done);
-    // A path from the command line, or a file Finder opens, ends a record with a page.
-    let (_dir, file) = state("welcome-opens");
-    let (mut first, _) = Recents::open(file.clone(), none);
-    first.decide_welcome(false, false, "language");
-    first.flush();
-    let (mut recents, _) = Recents::open(file.clone(), none);
-    recents.decide_welcome(false, true, "language");
-    assert!(recents.welcome().done);
-    recents.flush();
-    assert!(
-        Recents::open(file, none)
-            .0
-            .welcome_read
-            .is_some_and(|w| w.done)
-    );
 }
 
 /// Opening anything ends Welcome for good, whichever process does it and whatever the other
@@ -671,10 +656,10 @@ fn an_older_folder_or_a_start_that_opens_something_is_never_shown_welcome() {
 fn welcome_done_is_never_taken_back() {
     let (_dir, file) = state("welcome-done");
     let (mut recents, _) = Recents::open(file.clone(), none);
-    recents.decide_welcome(false, false, "language");
+    recents.decide_welcome(false, "language");
     let (mut other, _) = Recents::open(file.clone(), none);
     recents.flush();
-    other.decide_welcome(false, false, "language");
+    other.decide_welcome(false, "language");
     other.set_welcome_step("import");
     recents.welcome_done();
     recents.flush();
@@ -696,12 +681,12 @@ fn a_welcome_record_that_cannot_be_read_is_none_and_kept() {
     let (mut recents, warnings) = Recents::open(file.clone(), none);
     assert!(warnings.is_empty(), "{warnings:?}");
     // A state.toml is there: a folder in use.
-    recents.decide_welcome(false, false, "language");
+    recents.decide_welcome(false, "language");
     assert!(recents.welcome().done);
     // A damaged file is set aside and the folder counted as in use, too.
     let (_dir, file) = state("welcome-damaged");
     std::fs::write(&file, "[[[").expect("written");
     let (mut recents, _) = Recents::open(file, none);
-    recents.decide_welcome(false, false, "language");
+    recents.decide_welcome(false, "language");
     assert!(recents.welcome().done);
 }

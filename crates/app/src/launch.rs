@@ -709,13 +709,9 @@ pub(crate) fn run() -> eframe::Result {
     let reopen_last = reopen.unwrap_or_else(|| keeper.reopen_last());
     let reopens = reopen_last && recents.last().is_some();
     let starts = paths.is_empty() && !reopens;
-    // Welcome shows only on a new folder, and never when the command line opens something
-    // (Finder's files, which come later, end it as they open).
-    recents.decide_welcome(
-        settings_found,
-        !paths.is_empty(),
-        crate::welcome::Page::FIRST.id(),
-    );
+    // Welcome shows only on a new folder; what the command line or Finder opens ends it
+    // once open (`App::follow_welcome`), and the start window waits for it meanwhile.
+    recents.decide_welcome(settings_found, crate::welcome::Page::FIRST.id());
     let placement = if starts {
         start_placement(&settings.window, settings.scale)
     } else {
