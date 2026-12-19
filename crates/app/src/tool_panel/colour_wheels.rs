@@ -25,7 +25,10 @@
 use apertrust_color::colour_balance::{TRACK_STOPS, chroma_track};
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::{Group, GroupKind, ProcessingDefinition, Row, Slider, Widget, messages};
-use apertrust_ui::components::{ColourWheel, ColourWheels, ColourWheelsAction, SecondView};
+use apertrust_ui::components::{
+    ColourWheel, ColourWheels, ColourWheelsAction, SecondView, keep_span, kept_span, rest_span,
+    widened_span,
+};
 use apertrust_ui::i18n::Args;
 use eframe::egui;
 
@@ -33,7 +36,7 @@ use crate::mirror::pending::control;
 
 use super::curves::{Band, one_step};
 use super::processing::Page;
-use super::{Change, track};
+use super::{Change, track, widen};
 
 /// The wheel selected at first, as the board draws it: Shadows.
 pub(super) const FIRST: usize = 1;
@@ -77,10 +80,33 @@ struct Shown {
     chroma: Band,
     luminance_row: &'static Slider,
     chroma_row: &'static Slider,
+    /// What each row's track spans: its soft range widened to the value, as its slider
+    /// widens it, so a value past the soft range lies on the wheel and a drag keeps it.
+    luminance_span: (f32, f32),
+    chroma_span: (f32, f32),
+}
+
+/// Where a wheel keeps the span its row widened to, per control.
+fn span_id(ui: &egui::Ui, tool: &str, control: &str) -> egui::Id {
+    ui.scope_id().with(("colour-wheel-span", tool, control))
+}
+
+/// The span a row's track shows, by the slider's own rule ([`kept_span`] and
+/// [`widened_span`]): the soft range at rest, widened to each value shown since the wheel
+/// was last reset, never beyond the range. Kept while it is widened, as the row keeps its
+/// own, so a drag back inside the soft range holds the span it started on and the wheel
+/// and the slider show one value at one place.
+fn span(ui: &egui::Ui, id: egui::Id, band: &Band, slider: &Slider) -> (f32, f32) {
+    let range = (widen(band.min), widen(band.max));
+    let soft = (slider.soft).map(|(low, high)| widen(low)..=widen(high));
+    let rest = rest_span(soft.as_ref(), range);
+    let (low, high) = widened_span(kept_span(ui, id, rest, range), range, widen(band.value));
+    keep_span(ui, id, rest, (low, high), false);
+    (low as f32, high as f32)
 }
 
 impl Shown {
-    fn of(page: &Page, wheel: &[&'static str]) -> Option<Self> {
+    fn of(ui: &egui::Ui, page: &Page, wheel: &[&'static str]) -> Option<Self> {
         let definition = page.tool.definition();
         let &[luminance, hue, chroma] = wheel else {
             return None;
@@ -91,38 +117,56 @@ impl Shown {
                 _ => None,
             })
         };
+        let tool = definition.tool.id;
+        let (luminance_band, chroma_band) = (
+            Band::of(definition, page.state, luminance)?,
+            Band::of(definition, page.state, chroma)?,
+        );
+        let (luminance_row, chroma_row) = (row(luminance)?, row(chroma)?);
         Some(Shown {
-            luminance: Band::of(definition, page.state, luminance)?,
+            luminance_span: span(
+                ui,
+                span_id(ui, tool, luminance),
+                &luminance_band,
+                luminance_row,
+            ),
+            chroma_span: span(ui, span_id(ui, tool, chroma), &chroma_band, chroma_row),
+            luminance: luminance_band,
             hue: Band::of(definition, page.state, hue)?,
-            chroma: Band::of(definition, page.state, chroma)?,
-            luminance_row: row(luminance)?,
-            chroma_row: row(chroma)?,
+            chroma: chroma_band,
+            luminance_row,
+            chroma_row,
         })
     }
 
     /// Where a row's value lies over the span its track shows, 0 at its start and 1 at its
     /// end.
-    fn along(band: &Band, slider: &Slider) -> f32 {
-        let (low, high) = slider.soft.unwrap_or((band.min, band.max));
+    fn along(band: &Band, (low, high): (f32, f32)) -> f32 {
         (band.value - low) / (high - low)
     }
 
     /// A place along a row's span as its value.
-    fn value(band: &Band, slider: &Slider, along: f32) -> f32 {
-        let (low, high) = slider.soft.unwrap_or((band.min, band.max));
+    fn value(band: &Band, (low, high): (f32, f32), along: f32) -> f32 {
         band.rounded(low + along * (high - low))
     }
 
     /// The colours of a row's track along its span, as its slider paints them.
-    fn stops(page: &Page, band: &Band, slider: &Slider) -> Vec<(f32, egui::Color32)> {
+    fn stops(
+        page: &Page,
+        band: &Band,
+        slider: &Slider,
+        span: (f32, f32),
+    ) -> Vec<(f32, egui::Color32)> {
         let value_of = |id: &str| match control(page.state, id)?.value {
             ControlValue::Number(value) => Some(value),
             _ => None,
         };
-        let span = slider.soft.unwrap_or((band.min, band.max));
-        let painted = track(slider.track, (band.min, band.max), span, value_of);
-        let span = (f64::from(span.0), f64::from(span.1));
-        painted.stops(span, span)
+        let rest = slider.soft.unwrap_or((band.min, band.max));
+        let painted = track(slider.track, (band.min, band.max), rest, value_of);
+        painted.stops(
+            (f64::from(rest.0), f64::from(rest.1)),
+            (f64::from(span.0), f64::from(span.1)),
+        )
     }
 }
 
@@ -140,7 +184,7 @@ pub(super) fn row(
     let (words, definition) = (page.words, page.tool.definition());
     let tool = definition.tool.id;
     let Some(shown) = (controls.chunks(3))
-        .map(|wheel| Shown::of(page, wheel))
+        .map(|wheel| Shown::of(ui, page, wheel))
         .collect::<Option<Vec<Shown>>>()
     else {
         return;
@@ -160,8 +204,13 @@ pub(super) fn row(
     let arcs: Vec<[Vec<(f32, egui::Color32)>; 2]> = (shown.iter())
         .map(|wheel| {
             [
-                Shown::stops(page, &wheel.chroma, wheel.chroma_row),
-                Shown::stops(page, &wheel.luminance, wheel.luminance_row),
+                Shown::stops(page, &wheel.chroma, wheel.chroma_row, wheel.chroma_span),
+                Shown::stops(
+                    page,
+                    &wheel.luminance,
+                    wheel.luminance_row,
+                    wheel.luminance_span,
+                ),
             ]
         })
         .collect();
@@ -170,8 +219,8 @@ pub(super) fn row(
         ColourWheel {
             name: &names[k],
             hue: wheel.hue.value,
-            chroma: Shown::along(&wheel.chroma, wheel.chroma_row),
-            luminance: 2.0 * Shown::along(&wheel.luminance, wheel.luminance_row) - 1.0,
+            chroma: Shown::along(&wheel.chroma, wheel.chroma_span),
+            luminance: 2.0 * Shown::along(&wheel.luminance, wheel.luminance_span) - 1.0,
             chroma_arc: &arcs[k][0],
             luminance_arc: &arcs[k][1],
         }
@@ -207,7 +256,7 @@ pub(super) fn row(
                     continue;
                 };
                 let hue = shown.hue.rounded(hue);
-                let chroma = Shown::value(&shown.chroma, shown.chroma_row, chroma);
+                let chroma = Shown::value(&shown.chroma, shown.chroma_span, chroma);
                 // While dragged, what moves; on release, both, as one history step.
                 if done {
                     let both = vec![set(hue_id, hue, true), set(chroma_id, chroma, true)];
@@ -230,7 +279,7 @@ pub(super) fn row(
                 else {
                     continue;
                 };
-                let value = Shown::value(&shown.chroma, shown.chroma_row, chroma);
+                let value = Shown::value(&shown.chroma, shown.chroma_span, chroma);
                 if done || value != shown.chroma.value {
                     changes.push(set(id, value, done));
                 }
@@ -244,12 +293,16 @@ pub(super) fn row(
                     continue;
                 };
                 let along = (luminance + 1.0) / 2.0;
-                let value = Shown::value(&shown.luminance, shown.luminance_row, along);
+                let value = Shown::value(&shown.luminance, shown.luminance_span, along);
                 if done || value != shown.luminance.value {
                     changes.push(set(id, value, done));
                 }
             }
             ColourWheelsAction::Reset(wheel) => {
+                // The reset takes the spans back to their rows' own, as a row's reset does.
+                for &control in selected(controls, wheel) {
+                    keep_span(ui, span_id(ui, tool, control), (0.0, 0.0), (0.0, 0.0), true);
+                }
                 let resets = (selected(controls, wheel).iter())
                     .map(|&control| Change::Reset { tool, control });
                 changes.extend(one_step(resets.collect()));
