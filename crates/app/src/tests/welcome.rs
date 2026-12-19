@@ -117,6 +117,35 @@ fn opening_anything_ends_welcome() {
     harness.get_by_role_and_label(Role::ListBox, "Recents");
 }
 
+/// An open that fails, as the command line's may, leaves Welcome unfinished: the record
+/// keeps its page, and once nothing is open the start window shows it again.
+#[test]
+fn an_open_that_fails_leaves_welcome_to_show_again() {
+    let folder = Folder::new("welcome-open-fails");
+    let mut harness = bench_welcoming(&folder);
+    let app = &mut harness.state_mut().app;
+    let session = &app.session;
+    let photo = PathBuf::from(OPEN_PHOTO);
+    crate::opening::open_listed(photo, &mut app.mirror, &mut |command| session.send(command));
+    harness.run();
+    assert!(
+        !shows_welcome(&harness),
+        "the start window waits for the open"
+    );
+    let open = harness.state().record.count();
+    harness.state().queue(Event::Failed(SessionError::Open {
+        open,
+        error: Box::new(SessionError::NotAMosaic),
+    }));
+    harness.run();
+    let text = state(&mut harness, &folder);
+    assert!(!text.contains("done = true"), "{text}");
+    harness.state_mut().close();
+    harness.run();
+    assert!(shows_welcome(&harness));
+    assert_eq!(step(&harness), "Language");
+}
+
 /// Skip goes to Your photos, which the record keeps.
 #[test]
 fn skip_lands_on_your_photos() {

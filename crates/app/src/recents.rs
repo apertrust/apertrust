@@ -893,22 +893,22 @@ impl Recents {
     }
 
     /// Decides at the start whether Welcome shows (decision 155), once, and writes what it
-    /// decides. A record the file holds, with a page or `done`, stands, but for `opens`, which
-    /// finishes it. With none, a user data folder that had a
-    /// `settings.toml` (`settings_found`) or a `state.toml` is a person updating, who is
-    /// never shown it, and `opens`, the command line or Finder opening something, never
-    /// shows it either: both are done. Only a new folder starts it, on `first`, which the
-    /// record keeps, so a start that did not finish it comes back to its page.
-    pub fn decide_welcome(&mut self, settings_found: bool, opens: bool, first: &str) {
+    /// decides. A record the file holds, with a page or `done`, stands. With none, a user
+    /// data folder that had a `settings.toml` (`settings_found`) or a `state.toml` is a
+    /// person updating, who is never shown it: done. Only a new folder starts it, on `first`,
+    /// which the record keeps, so a start that did not finish it comes back to its page. What
+    /// the command line or Finder opens finishes it once it is open
+    /// ([`App::follow_welcome`](crate::App::follow_welcome)), so one that fails leaves it.
+    pub fn decide_welcome(&mut self, settings_found: bool, first: &str) {
         let read = self.welcome_read.take();
         let finished = Welcome {
             step: None,
             done: true,
         };
         let decided = match &read {
-            Some(record) if record.done || opens => finished,
+            Some(record) if record.done => finished,
             Some(record) if record.step.is_some() => record.clone(),
-            _ if settings_found || self.state_found || opens => finished,
+            _ if settings_found || self.state_found => finished,
             _ => Welcome {
                 step: Some(first.to_owned()),
                 done: false,

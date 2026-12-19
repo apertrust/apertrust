@@ -16,7 +16,7 @@
 
 //! The Welcome assistant as the app runs it ([`crate::welcome`]; decision 155): whether it
 //! shows, what each choice writes to the settings, the record kept in `state.toml` and its
-//! end once anything opens.
+//! end once anything opens, the record done once it is open.
 //!
 //! - **Each choice** goes through the settings' own path, as Settings' rows do, so the
 //!   window takes the language, the theme and the size at once: `locale`, `theme`, `scale`,
@@ -31,7 +31,8 @@
 //!   All Files…**, on Your photos where the assistant fills the window, is the start window's
 //!   own request ([`actions::ask_files`]).
 //! - **Next and Skip** write the page reached to `state.toml`; anything opened, from here or
-//!   any other way, ends the assistant for good ([`App::follow_welcome`]).
+//!   any other way, ends the assistant, and once open, the record for good
+//!   ([`App::follow_welcome`]).
 //! - **Help › Welcome…** shows it again, the record done and kept so ([`App::welcome_again`]):
 //!   what is open is closed as File › Close does, and the start window shows the assistant
 //!   from its first page with the settings chosen, until something opens, Close on its last
@@ -44,8 +45,9 @@ use toml::Value;
 
 use apertrust_engine::session::library::SamplesFailure;
 
+use crate::mirror::{Mirror, PhotoState};
 use crate::welcome::{Asked, Assistant, Current, Editor, Failed};
-use crate::{App, Shell, actions, collections, opened, samples, settings_dialog};
+use crate::{App, Shell, actions, collections, folder, opened, samples, settings_dialog};
 
 /// The assistant with what the settings hold, as the pages show it chosen, where the
 /// start window is to show it: the record is not done. `pictures` is the person's Pictures
@@ -75,6 +77,12 @@ pub(crate) fn assistant<'a>(
     welcoming.then_some((assistant, current))
 }
 
+/// Whether a folder is listed, or a photo open: not one still opening, nor one that failed.
+fn open_for_good(mirror: &Mirror) -> bool {
+    matches!(mirror.folder.folder, folder::Folder::Open(_))
+        || matches!(mirror.photo, PhotoState::Open(_))
+}
+
 /// Whether the start window shows the assistant: the record is not done, or Help ›
 /// Welcome… showed it again.
 fn welcoming(shell: &Shell, assistant: &Assistant) -> bool {
@@ -83,14 +91,16 @@ fn welcoming(shell: &Shell, assistant: &Assistant) -> bool {
 
 impl App {
     /// Ends the assistant once anything is open or an open waits (Finder's files, a second
-    /// start's), by whatever way, and keeps that: its record done, shown again or not, its
-    /// folder chooser no longer its own. Gives it whether the window's graphics
-    /// card is a software renderer, which Your photos says.
+    /// start's), by whatever way, its folder chooser no longer its own, and keeps that once a
+    /// folder or a photo is open for good: its record done, shown again or not. An open that
+    /// fails, the command line's among them, leaves the record as it was, so the assistant
+    /// shows once nothing is open. Gives it whether the window's graphics card is a software
+    /// renderer, which Your photos says.
     pub(crate) fn follow_welcome(&mut self) {
         self.welcome.software = (self.hardware.in_use.as_ref()).is_some_and(|card| card.software);
         if opened(&self.mirror) || self.join.pending() {
             self.welcome.end_again();
-            if !self.shell.recents.welcome().done {
+            if open_for_good(&self.mirror) && !self.shell.recents.welcome().done {
                 self.shell.recents.welcome_done();
                 self.shell.recents.save();
             }

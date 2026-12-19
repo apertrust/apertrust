@@ -1273,7 +1273,7 @@ pub(super) fn bench_welcoming_on(
     let found = folder.settings().exists();
     let (keeper, settings) = Keeper::open_with(folder.storage(), &given);
     let (mut recents, _) = Recents::open(folder.0.join("state.toml"), Vec::new);
-    recents.decide_welcome(found, false, crate::welcome::Page::FIRST.id());
+    recents.decide_welcome(found, crate::welcome::Page::FIRST.id());
     let mut harness = harness()
         .with_size(egui::vec2(820.0, 520.0))
         .with_os(os)

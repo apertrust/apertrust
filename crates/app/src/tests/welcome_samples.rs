@@ -161,9 +161,14 @@ fn download_and_open_gets_the_samples_asking_nothing_and_opens_the_folder() {
     };
     harness.state().queue(Event::Library(open));
     harness.run();
-    let opens = Command::Library(LibraryCommand::Open(Source::Folder(samples)));
+    let opens = Command::Library(LibraryCommand::Open(Source::Folder(samples.clone())));
     assert!(harness.state().commands().contains(&opens));
     assert!(!shows_welcome(&harness));
+    // Done once the folder has opened.
+    let (open, _) = sent(&harness, |c| matches!(c, LibraryCommand::Open(_))).expect("opened");
+    let opened = crate::testing::opening::folder_opened(open, &samples);
+    harness.state().queue(opened);
+    harness.run();
     assert!(state(&mut harness, &folder).contains("done = true"));
 }
 
