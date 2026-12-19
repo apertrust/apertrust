@@ -803,6 +803,11 @@ package() {
     drop=
     if [[ "$platform" = macos ]]; then
         compile_assets "$stage/assets"
+        # The CLI and the MCP server signed ad hoc first: cargo-packager signs the bundle's
+        # binaries in no fixed order, and signing the app's own refuses an unsigned one
+        # beside it, as an Intel binary is until signed (an Arm one the linker signs). It
+        # signs each again with Packager.toml's identity.
+        codesign --force --sign - "$bin_dir/$package-cli" "$bin_dir/$package-mcp"
     else
         drop='/# macOS only$/d'
     fi
