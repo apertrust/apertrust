@@ -90,8 +90,8 @@ pub const EFFECTIVE_EXPOSURE: &str = "effective_exposure";
 /// the exposure operation's `computed` gives by this id (decision 87).
 const COMPUTED_EXPOSURE: &str = "computed_exposure";
 
-/// The controls, in darktable's `gui_init` order; the page puts Exposure before the
-/// camera's rows (decision 88). Each id is its label's, and `bind` maps it to
+/// The controls, in darktable's `gui_init` order; the page puts the camera's rows before
+/// Exposure (decision 88). Each id is its label's, and `bind` maps it to
 /// darktable's parameter.
 static CONTROLS: [Control; 7] = [
     Control {
