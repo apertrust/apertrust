@@ -114,7 +114,7 @@ mod tests {
 
     fn values(on_conflict: OnConflict) -> Values {
         Values {
-            path: "$(FILE_FOLDER)/kept/$(FILE_NAME)".to_owned(),
+            path: "$(FILE.FOLDER)/kept/$(FILE.NAME)".to_owned(),
             on_conflict,
             jpeg_quality: 71,
             ..Values::default()

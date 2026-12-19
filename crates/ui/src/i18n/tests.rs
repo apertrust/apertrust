@@ -578,9 +578,9 @@ fn every_message_formats_without_errors() {
             args.set("source", "IMG_2041.ARW");
             args.set("names", "$(OPENCL.ACTIVATED)");
             args.set("problem", "Enter where to put the exported photos.");
-            args.set("suggestion", "FILE_NAME");
+            args.set("suggestion", "FILE.NAME");
             args.set("expected", ")");
-            args.set("variable", "$(FILE_NAME");
+            args.set("variable", "$(FILE.NAME");
             args.set("found", "x");
             args.set("depth", 64);
             args.set("format", "JPEG");
@@ -662,7 +662,7 @@ fn every_message_formats_without_errors() {
             }
             // The Export tool's end: the summary's line and list, its warnings and the
             // line under its button.
-            args.set("pattern", "$(FILE_FOLDER)/$(FILE_NAME)");
+            args.set("pattern", "$(FILE.FOLDER)/$(FILE.NAME)");
             args.set("pixels_width", "6000");
             args.set("pixels_height", "4000");
             args.set("preset", "Default settings");

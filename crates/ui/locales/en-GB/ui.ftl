@@ -3387,7 +3387,7 @@ import-verify = Verify the copies
 # The Import tool's header, and its Destination and Naming rows (decision 85).
 import-presets-later = Presets come in a later version
 import-row-name = Import name
-import-name-tip = Fills $(IMPORT_NAME) where the folder or file name uses it
+import-name-tip = Fills $(IMPORT.NAME) where the folder or file name uses it
 import-name-unused = No folder or file name uses the import name
 import-folder-choices = Folder’s choices
 import-subfolder-choices = Subfolder’s choices

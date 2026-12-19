@@ -411,7 +411,7 @@ fn export_takes_its_format_s_options_from_the_file_and_conf_over_it() {
     .concat();
     let (stderr, _) = run(&no_output, &elsewhere.0, None);
     for line in [
-        "export.disk.path: \"$(FILE_FOLDER)/apertrust_exported/$(FILE_NAME)\", from: default",
+        "export.disk.path: \"$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)\", from: default",
         "export.format: \"jpeg\", from: file",
         "export.jpeg.quality: 80, from: file",
     ] {

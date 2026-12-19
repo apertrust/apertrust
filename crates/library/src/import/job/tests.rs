@@ -131,8 +131,8 @@ impl Setup {
 
     fn settings(&self, subfolder: &str) -> ImportSettings {
         ImportSettings {
-            base_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-            default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+            base_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
+            default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
             subfolder: subfolder.to_owned(),
             job_code: "Wedding".to_owned(),
             places: Places {
@@ -252,7 +252,7 @@ fn the_photos_are_copied_in_path_order_with_their_sidecars_and_times() {
         setup.card_file(&format!("IMG_000{i}.CR2.xmp"), b"<darktable/>");
     }
     let card = tree(&setup.dcim());
-    let (photos, end) = setup.plain(&files, &setup.settings("$(IMPORT_NAME)"));
+    let (photos, end) = setup.plain(&files, &setup.settings("$(IMPORT.NAME)"));
     assert_eq!(
         names(&photos),
         [
@@ -419,7 +419,7 @@ fn the_source_removed_stops_the_job_and_keeps_the_copies() {
     let card = setup.dcim();
     let (photos, end) = setup.import(
         &files,
-        &setup.settings("$(IMPORT_NAME)"),
+        &setup.settings("$(IMPORT.NAME)"),
         &mut |_, _| Ok(()),
         &|photo| {
             if photo == 2 {
@@ -484,7 +484,7 @@ fn a_cancel_anywhere_leaves_whole_photos_and_no_empty_folder_made() {
     let setup = Setup::new();
     let files = setup.raws(3);
     setup.card_file("IMG_0002.CR2.apxmp", b"<edit/>");
-    let settings = setup.settings("$(IMPORT_NAME)/Day");
+    let settings = setup.settings("$(IMPORT.NAME)/Day");
     let wedding = setup.apertrust().join("Wedding");
     let mut at = 0;
     loop {
@@ -636,7 +636,7 @@ fn a_destination_on_the_source_or_a_bad_pattern_is_refused() {
         (inside, ImportCause::OnSource),
         (through, ImportCause::Folder),
         (setup.settings("$(MONT)"), ImportCause::Pattern),
-        (setup.settings("../$(IMPORT_NAME)"), ImportCause::Pattern),
+        (setup.settings("../$(IMPORT.NAME)"), ImportCause::Pattern),
         (relative, ImportCause::Folder),
     ];
     for (settings, cause) in cases {
@@ -665,7 +665,7 @@ fn a_destination_unplugged_stops_the_job() {
     fs::create_dir_all(volume.join("Photos")).unwrap();
     let settings = ImportSettings {
         base_folder: volume.join("Photos").to_string_lossy().replace('\\', "/"),
-        ..setup.settings("$(IMPORT_NAME)")
+        ..setup.settings("$(IMPORT.NAME)")
     };
     let gone = volume.clone();
     let (photos, end) = setup.import(
@@ -701,7 +701,7 @@ fn a_destination_gone_between_photos_stops_the_job_with_nothing_made() {
     fs::create_dir_all(volume.join("Photos")).unwrap();
     let settings = ImportSettings {
         base_folder: volume.join("Photos").to_string_lossy().replace('\\', "/"),
-        ..setup.settings("$(IMPORT_NAME)")
+        ..setup.settings("$(IMPORT.NAME)")
     };
     let gone = volume.join("Photos");
     let (photos, end) = setup.import(

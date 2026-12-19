@@ -1075,7 +1075,7 @@ applies = "at-once"
 [export.disk.path]
 owner = "export"
 kind = "text"
-default = "$(FILE_FOLDER)/apertrust_exported/$(FILE_NAME)"
+default = "$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)"
 applies = "at-once"
 
 # File on disk's on conflict, darktable's plugins/imageio/storage/disk/overwrite, which
@@ -1256,7 +1256,7 @@ applies = "at-once"
 [import.default_folder]
 owner = "import"
 kind = "text"
-default = "$(PICTURES_FOLDER)/Apertrust"
+default = "$(FOLDER.PICTURES)/Apertrust"
 applies = "at-once"
 page = "import"
 group = "folders"
@@ -1265,9 +1265,9 @@ control = "pattern"
 # Subfolder, darktable's session/sub_directory_pattern, its "sub directory naming pattern",
 # worked out for each photo once its capture date is read; empty, the default, puts the
 # photos straight into the folder, where darktable's default is
-# $(YEAR)$(MONTH)$(DAY)_$(JOBCODE) (decision 85). $(IMPORT_NAME) is Apertrust's name for
-# darktable's $(JOBCODE), which stays its alias. The Import tool's Subfolder and Settings ›
-# Import's are this one setting.
+# $(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME) (decision 85), $(IMPORT.NAME) being Apertrust's name
+# for darktable's job code. The Import tool's Subfolder and Settings › Import's are this
+# one setting.
 [import.subfolder]
 owner = "import"
 kind = "text"
@@ -1277,8 +1277,7 @@ page = "import"
 group = "folders"
 control = "pattern"
 
-# Import name, darktable's ui_last/import_jobcode, which fills $(IMPORT_NAME) and
-# $(JOBCODE).
+# Import name, darktable's ui_last/import_jobcode, which fills $(IMPORT.NAME).
 [import.job_code]
 owner = "import"
 kind = "text"

@@ -485,7 +485,7 @@ fn a_preview_is_asked_only_while_the_tool_is_open_and_shown_and_afresh_when_it_c
 #[test]
 fn a_photo_opened_before_the_next_frame_shows_nothing_of_the_one_before() {
     let values = Values {
-        path: "$(FILE_FOLDER)/apertrust_exported/$(FILE_NAM)".to_owned(),
+        path: "$(FILE.FOLDER)/apertrust_exported/$(FILE_NAM)".to_owned(),
         ..Values::default()
     };
     let mut harness = tool(values, Builtin::Dark, Locale::EnGb, PANEL);
@@ -493,13 +493,13 @@ fn a_photo_opened_before_the_next_frame_shows_nothing_of_the_one_before() {
     stopped.problem = Some(PathProblem::Pattern(PatternError::Unknown {
         name: "FILE_NAM".to_owned(),
         at: 36..44,
-        suggestion: Some("FILE_NAME"),
+        suggestion: Some("FILE.NAME"),
     }));
     stopped.names.clear();
     answer(&mut harness, 1, stopped);
     assert!(says(
         &harness,
-        "Unknown variable $(FILE_NAM). Did you mean $(FILE_NAME)?"
+        "Unknown variable $(FILE_NAM). Did you mean $(FILE.NAME)?"
     ));
     assert!(disabled(&harness, Role::Button, "Export 1 photo"));
     // Another photo opens: the frame that draws it comes before the preview for it is
@@ -508,7 +508,7 @@ fn a_photo_opened_before_the_next_frame_shows_nothing_of_the_one_before() {
     harness.run();
     assert!(!says(
         &harness,
-        "Unknown variable $(FILE_NAM). Did you mean $(FILE_NAME)?"
+        "Unknown variable $(FILE_NAM). Did you mean $(FILE.NAME)?"
     ));
     assert!(!disabled(&harness, Role::Button, "Export 1 photo"));
 }
@@ -677,7 +677,7 @@ fn every_row_of_the_first_card_is_there_by_its_name() {
     let defaults = Values::default();
     assert_eq!(
         defaults.path,
-        "$(FILE_FOLDER)/apertrust_exported/$(FILE_NAME)"
+        "$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)"
     );
     assert_eq!(defaults.on_conflict, OnConflict::CreateUniqueFilename);
     assert_eq!(defaults.format, FileFormat::Jpeg);
@@ -697,9 +697,14 @@ fn file_on_disk_takes_a_path_and_on_conflict_changes() {
     harness.run();
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness.run();
-    harness.event(egui::Event::Text("$(HOME)/proofs/$(FILE_NAME)".to_owned()));
+    harness.event(egui::Event::Text(
+        "$(FOLDER.HOME)/proofs/$(FILE.NAME)".to_owned(),
+    ));
     harness.run();
-    assert_eq!(held(&mut harness).path, "$(HOME)/proofs/$(FILE_NAME)");
+    assert_eq!(
+        held(&mut harness).path,
+        "$(FOLDER.HOME)/proofs/$(FILE.NAME)"
+    );
     choose(&mut harness, "On conflict", "Skip");
     assert_eq!(held(&mut harness).on_conflict, OnConflict::Skip);
     choose(&mut harness, "On conflict", "Overwrite if changed");
@@ -902,7 +907,7 @@ fn the_settings_become_the_session_s_export_settings() {
     let defaults = Values::default().settings();
     assert_eq!(
         defaults.path,
-        "$(FILE_FOLDER)/apertrust_exported/$(FILE_NAME)"
+        "$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)"
     );
     assert_eq!(defaults.on_conflict, OnConflict::CreateUniqueFilename);
     assert_eq!(
@@ -977,7 +982,7 @@ fn the_defaults_are_what_an_empty_store_holds_and_a_change_is_there_when_it_is_r
     let changed = Values {
         format: FileFormat::Png,
         png_compression: 2,
-        path: "~/out/$(FILE_NAME)".to_owned(),
+        path: "~/out/$(FILE.NAME)".to_owned(),
         ..Values::default()
     };
     keeper.frame(
@@ -994,7 +999,7 @@ fn the_defaults_are_what_an_empty_store_holds_and_a_change_is_there_when_it_is_r
         text.contains("format = \"png\"") && text.contains("compression = 2"),
         "{text}"
     );
-    assert!(text.contains("path = \"~/out/$(FILE_NAME)\""), "{text}");
+    assert!(text.contains("path = \"~/out/$(FILE.NAME)\""), "{text}");
     assert!(
         !text.contains("quality") && !text.contains("[export.size]"),
         "{text}"
@@ -1144,7 +1149,7 @@ fn given(values: Values) -> Harness<'static, Bench> {
 fn default_settings_keeps_each_value_conf_gives_and_resets_the_rest() {
     let values = Values {
         on_conflict: OnConflict::Skip,
-        path: "/Users/anna/out/$(FILE_NAME)".to_owned(),
+        path: "/Users/anna/out/$(FILE.NAME)".to_owned(),
         width: 1200,
         format: FileFormat::Png,
         height: 800,
@@ -1152,7 +1157,7 @@ fn default_settings_keeps_each_value_conf_gives_and_resets_the_rest() {
     };
     let kept = Values {
         on_conflict: OnConflict::Skip,
-        path: "/Users/anna/out/$(FILE_NAME)".to_owned(),
+        path: "/Users/anna/out/$(FILE.NAME)".to_owned(),
         width: 1200,
         ..Values::default()
     };
@@ -1175,7 +1180,7 @@ fn default_settings_keeps_each_value_conf_gives_and_resets_the_rest() {
 fn a_row_conf_gives_is_drawn_disabled_at_its_value_saying_so() {
     let values = Values {
         on_conflict: OnConflict::Skip,
-        path: "/Users/anna/out/$(FILE_NAME)".to_owned(),
+        path: "/Users/anna/out/$(FILE.NAME)".to_owned(),
         width: 1200,
         ..Values::default()
     };
@@ -1634,7 +1639,7 @@ fn variables_with_no_value_here_are_said_to_expand_to_nothing() {
 #[test]
 fn an_unknown_variable_stops_export_and_the_fix_replaces_it() {
     let values = Values {
-        path: "$(FILE_FOLDER)/apertrust_exported/$(FILE_NAM)".to_owned(),
+        path: "$(FILE.FOLDER)/apertrust_exported/$(FILE_NAM)".to_owned(),
         ..Values::default()
     };
     let mut harness = tool(values, Builtin::Dark, Locale::EnGb, PANEL);
@@ -1643,27 +1648,27 @@ fn an_unknown_variable_stops_export_and_the_fix_replaces_it() {
     p.problem = Some(PathProblem::Pattern(PatternError::Unknown {
         name: "FILE_NAM".to_owned(),
         at,
-        suggestion: Some("FILE_NAME"),
+        suggestion: Some("FILE.NAME"),
     }));
     p.names.clear();
     answer(&mut harness, 1, p);
     assert!(says(
         &harness,
-        "Unknown variable $(FILE_NAM). Did you mean $(FILE_NAME)?"
+        "Unknown variable $(FILE_NAM). Did you mean $(FILE.NAME)?"
     ));
     assert!(disabled(&harness, Role::Button, "Export 1 photo"));
-    harness.get_by_label("Use $(FILE_NAME)").click();
+    harness.get_by_label("Use $(FILE.NAME)").click();
     settle(&mut harness);
     assert_eq!(
         held(&mut harness).path,
-        "$(FILE_FOLDER)/apertrust_exported/$(FILE_NAME)"
+        "$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)"
     );
 }
 
 #[test]
 fn a_path_conf_gives_keeps_its_problem_but_offers_no_fix_and_takes_none() {
     let values = Values {
-        path: "$(FILE_FOLDER)/apertrust_exported/$(FILE_NAM)".to_owned(),
+        path: "$(FILE.FOLDER)/apertrust_exported/$(FILE_NAM)".to_owned(),
         ..Values::default()
     };
     let mut harness = given(values.clone());
@@ -1671,16 +1676,16 @@ fn a_path_conf_gives_keeps_its_problem_but_offers_no_fix_and_takes_none() {
     p.problem = Some(PathProblem::Pattern(PatternError::Unknown {
         name: "FILE_NAM".to_owned(),
         at: 36..44,
-        suggestion: Some("FILE_NAME"),
+        suggestion: Some("FILE.NAME"),
     }));
     p.names.clear();
     answer(&mut harness, 1, p);
     // What stops it is still said, with no fix to press.
     assert!(says(
         &harness,
-        "Unknown variable $(FILE_NAM). Did you mean $(FILE_NAME)?"
+        "Unknown variable $(FILE_NAM). Did you mean $(FILE.NAME)?"
     ));
-    assert!(harness.query_by_label("Use $(FILE_NAME)").is_none());
+    assert!(harness.query_by_label("Use $(FILE.NAME)").is_none());
     // Nor does the fix change the path when asked for.
     let row = path_row();
     let words = Translator::new(Locale::EnGb);
@@ -1770,14 +1775,14 @@ fn a_fix_is_not_offered_for_a_path_that_has_changed_since_the_answer() {
     p.problem = Some(PathProblem::Pattern(PatternError::Unknown {
         name: "FILE_NAM".to_owned(),
         at: 3..11,
-        suggestion: Some("FILE_NAME"),
+        suggestion: Some("FILE.NAME"),
     }));
     answer(&mut harness, 1, p);
     assert!(says(
         &harness,
-        "Unknown variable $(FILE_NAM). Did you mean $(FILE_NAME)?"
+        "Unknown variable $(FILE_NAM). Did you mean $(FILE.NAME)?"
     ));
-    assert!(harness.query_by_label("Use $(FILE_NAME)").is_none());
+    assert!(harness.query_by_label("Use $(FILE.NAME)").is_none());
 }
 
 #[test]
@@ -1791,12 +1796,12 @@ fn an_empty_path_an_unclosed_variable_and_a_disk_that_is_gone_each_stop_export_i
 
     let mut p = preview();
     p.problem = Some(PathProblem::Pattern(PatternError::Unclosed {
-        variable: "$(FILE_NAME".to_owned(),
+        variable: "$(FILE.NAME".to_owned(),
         expected: ')',
         at: 11,
     }));
     answer(&mut harness, 2, p);
-    assert!(says(&harness, "Missing “)” after “$(FILE_NAME”."));
+    assert!(says(&harness, "Missing “)” after “$(FILE.NAME”."));
 
     let mut p = preview();
     p.folders = vec![FolderCheck {
@@ -1926,7 +1931,7 @@ fn ctrl_return_exports_from_a_row_as_the_button_would() {
 #[test]
 fn ctrl_return_does_nothing_while_export_is_held_off() {
     let values = Values {
-        path: "$(FILE_FOLDER)/apertrust_exported/$(FILE_NAM)".to_owned(),
+        path: "$(FILE.FOLDER)/apertrust_exported/$(FILE_NAM)".to_owned(),
         ..Values::default()
     };
     let mut harness = tool(values, Builtin::Dark, Locale::EnGb, PANEL);
@@ -1934,7 +1939,7 @@ fn ctrl_return_does_nothing_while_export_is_held_off() {
     stopped.problem = Some(PathProblem::Pattern(PatternError::Unknown {
         name: "FILE_NAM".to_owned(),
         at: 36..44,
-        suggestion: Some("FILE_NAME"),
+        suggestion: Some("FILE.NAME"),
     }));
     stopped.names.clear();
     answer(&mut harness, 1, stopped);
@@ -2223,7 +2228,7 @@ fn metadata_and_multi_preset_export_are_closed_and_disabled_groups() {
 
 #[test]
 fn a_title_in_the_path_names_the_file_and_is_said_to_have_a_value() {
-    let path = "$(FILE_FOLDER)/apertrust_exported/$(TITLE)_$(FILE_NAME)";
+    let path = "$(FILE.FOLDER)/apertrust_exported/$(Xmp.dc.title)_$(FILE.NAME)";
     let values = Values {
         path: path.to_owned(),
         ..Values::default()
@@ -2310,23 +2315,23 @@ fn choose_folder(harness: &mut Harness<'_, Bench>) -> (crate::dialogs::Pick, Opt
 fn the_folder_button_puts_the_folder_chosen_before_the_pattern_s_file_name() {
     // darktable's example: the pattern's folder has variables, so the dialog opens at home.
     let mut harness = choosing(
-        "$(FILE_FOLDER)/darktable_exported/$(FILE_NAME)",
+        "$(FILE.FOLDER)/darktable_exported/$(FILE.NAME)",
         &["/Users/anna"],
         Some("/Volumes/Photos/Out"),
     );
     let (pick, start) = choose_folder(&mut harness);
     assert_eq!(
         pick,
-        crate::dialogs::Pick::Destination("$(FILE_NAME)".to_owned())
+        crate::dialogs::Pick::Destination("$(FILE.NAME)".to_owned())
     );
     assert_eq!(start, Some(PathBuf::from("/Users/anna")));
-    assert_eq!(held(&mut harness).path, "/Volumes/Photos/Out/$(FILE_NAME)");
+    assert_eq!(held(&mut harness).path, "/Volumes/Photos/Out/$(FILE.NAME)");
     // Through the path's value: the app keeps it and asks for its preview, and the
     // Summary's Destination follows at once.
     let kept = harness.state().asked.last().cloned().expect("kept");
     assert_eq!(
         kept.values.map(|v| v.path).as_deref(),
-        Some("/Volumes/Photos/Out/$(FILE_NAME)")
+        Some("/Volumes/Photos/Out/$(FILE.NAME)")
     );
     assert!(summary_says(&harness, "Destination /Volumes/Photos/Out"));
 }
@@ -2334,18 +2339,18 @@ fn the_folder_button_puts_the_folder_chosen_before_the_pattern_s_file_name() {
 #[test]
 fn the_folder_button_keeps_a_file_part_of_the_person_s_own_and_writes_home_as_tilde() {
     let mut harness = choosing(
-        "/Users/anna/Pictures/$(FILE_NAME)_web",
+        "/Users/anna/Pictures/$(FILE.NAME)_web",
         &["/Users/anna", "/Users/anna/Pictures"],
         Some("/Users/anna/Desktop"),
     );
     let (pick, start) = choose_folder(&mut harness);
     assert_eq!(
         pick,
-        crate::dialogs::Pick::Destination("$(FILE_NAME)_web".to_owned())
+        crate::dialogs::Pick::Destination("$(FILE.NAME)_web".to_owned())
     );
     // It opens at the path's folder.
     assert_eq!(start, Some(PathBuf::from("/Users/anna/Pictures")));
-    assert_eq!(held(&mut harness).path, "~/Desktop/$(FILE_NAME)_web");
+    assert_eq!(held(&mut harness).path, "~/Desktop/$(FILE.NAME)_web");
     assert!(summary_says(&harness, "Destination ~/Desktop"));
 }
 
@@ -2359,30 +2364,30 @@ fn a_path_that_is_a_folder_alone_takes_the_file_name_after_the_folder_chosen() {
     let (pick, start) = choose_folder(&mut harness);
     assert_eq!(
         pick,
-        crate::dialogs::Pick::Destination("$(FILE_NAME)".to_owned())
+        crate::dialogs::Pick::Destination("$(FILE.NAME)".to_owned())
     );
     // At the path itself, `~` expanded.
     assert_eq!(start, Some(PathBuf::from("/Users/anna/Pictures")));
-    assert_eq!(held(&mut harness).path, "/Volumes/Photos/Out/$(FILE_NAME)");
+    assert_eq!(held(&mut harness).path, "/Volumes/Photos/Out/$(FILE.NAME)");
 }
 
 #[test]
 fn a_cancelled_folder_dialog_changes_nothing() {
-    let path = "$(FILE_FOLDER)/apertrust_exported/$(FILE_NAME)";
+    let path = "$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)";
     let mut harness = choosing(path, &["/Users/anna"], None);
     choose_folder(&mut harness);
     assert_eq!(held(&mut harness).path, path);
     assert!(harness.state().asked.is_empty());
     assert!(summary_says(
         &harness,
-        "Destination $(FILE_FOLDER)/apertrust_exported"
+        "Destination $(FILE.FOLDER)/apertrust_exported"
     ));
 }
 
 #[test]
 fn return_or_space_on_the_focused_folder_button_opens_the_dialog() {
     for key in [egui::Key::Enter, egui::Key::Space] {
-        let mut harness = choosing("$(FILE_NAME)", &[], Some("/Volumes/Out"));
+        let mut harness = choosing("$(FILE.NAME)", &[], Some("/Volumes/Out"));
         harness
             .get_by_role_and_label(Role::Button, "Choose folder")
             .focus();
@@ -2392,7 +2397,7 @@ fn return_or_space_on_the_focused_folder_button_opens_the_dialog() {
         assert_eq!(harness.state().picker.asked.len(), 1, "{key:?}");
         assert_eq!(
             held(&mut harness).path,
-            "/Volumes/Out/$(FILE_NAME)",
+            "/Volumes/Out/$(FILE.NAME)",
             "{key:?}"
         );
     }
@@ -2401,7 +2406,7 @@ fn return_or_space_on_the_focused_folder_button_opens_the_dialog() {
 #[test]
 fn the_folder_button_is_disabled_while_conf_gives_the_path() {
     let mut harness = given(Values {
-        path: "/Users/anna/out/$(FILE_NAME)".to_owned(),
+        path: "/Users/anna/out/$(FILE.NAME)".to_owned(),
         ..Values::default()
     });
     harness.state_mut().picker.answer = Some(Some(PathBuf::from("/Volumes/Out")));
@@ -2412,7 +2417,7 @@ fn the_folder_button_is_disabled_while_conf_gives_the_path() {
         .click();
     settle(&mut harness);
     assert!(harness.state().picker.asked.is_empty());
-    assert_eq!(held(&mut harness).path, "/Users/anna/out/$(FILE_NAME)");
+    assert_eq!(held(&mut harness).path, "/Users/anna/out/$(FILE.NAME)");
     // Nor does an answer that comes all the same change it.
     assert!(
         !harness
@@ -2430,7 +2435,7 @@ fn a_name_only_a_decode_gives_is_never_shown_as_exact() {
     answer(&mut harness, 1, p);
     assert!(tip_says(
         &harness,
-        "IMG_2041.ARW → $(FILE_FOLDER)/apertrust_exported/$(FILE_NAME), filled in as it is exported"
+        "IMG_2041.ARW → $(FILE.FOLDER)/apertrust_exported/$(FILE.NAME), filled in as it is exported"
     ));
     assert!(!tip_says(&harness, "IMG_2041.jpg"));
 }
@@ -2455,12 +2460,12 @@ fn with_several_photos_a_name_only_a_decode_gives_stays_the_pattern() {
     answer(&mut harness, 1, p);
     assert!(tip_says(
         &harness,
-        "IMG_2040.ARW → $(FILE_FOLDER)/apertrust_exported/$(FILE_NAME), filled in as it is exported"
+        "IMG_2040.ARW → $(FILE.FOLDER)/apertrust_exported/$(FILE.NAME), filled in as it is exported"
     ));
     assert!(tip_says(&harness, "and 1 more, the same way"));
     assert!(!tip_says(&harness, "IMG_2040.jpg"));
     // The Summary's file name is the pattern's, as the tooltip has it.
-    assert!(summary_says(&harness, "File name $(FILE_NAME).jpg"));
+    assert!(summary_says(&harness, "File name $(FILE.NAME).jpg"));
     // The open photo first, its name exact, the next one's guess never in view.
     let mut harness = open();
     let mut p = preview();
@@ -2895,11 +2900,11 @@ fn the_summary_says_the_preset_or_custom_the_size_in_pixels_or_print_and_the_sca
 fn the_summary_has_no_value_until_the_session_answers_and_guesses_a_name_as_the_path_says() {
     let mut harness = open();
     assert!(summary_says(&harness, "Size —"));
-    assert!(summary_says(&harness, "File name $(FILE_NAME).jpg"));
+    assert!(summary_says(&harness, "File name $(FILE.NAME).jpg"));
     let mut guessed = preview();
     guessed.names[0].exact = false;
     answer(&mut harness, 1, guessed);
-    assert!(summary_says(&harness, "File name $(FILE_NAME).jpg"));
+    assert!(summary_says(&harness, "File name $(FILE.NAME).jpg"));
     answer(&mut harness, 2, preview());
     assert!(summary_says(&harness, "File name IMG_2041.jpg"));
     // A problem with the size leaves none.
@@ -3601,7 +3606,7 @@ fn path_layout(harness: &Harness<'_, Bench>) -> [egui::Rect; 4] {
 
 #[test]
 fn moving_the_caret_along_a_long_path_moves_nothing_across_the_row_or_the_panel() {
-    let long = "$(FILE_FOLDER)/apertrust_exported/a_folder_with_a_very_long_name/another_folder_that_goes_on/$(FILE_NAME)_$(EXIF.ISO)_$(EXIF.EXPOSURE)";
+    let long = "$(FILE.FOLDER)/apertrust_exported/a_folder_with_a_very_long_name/another_folder_that_goes_on/$(FILE.NAME)_$(EXIF.ISO)_$(EXIF.EXPOSURE)";
     for width in [NARROWEST, PANEL, WIDEST] {
         let values = Values {
             path: long.to_owned(),

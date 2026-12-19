@@ -97,14 +97,14 @@ pub const SUBFOLDERS: [(&str, &str, &str); 4] = [
     (
         "each-import",
         "import-subfolder-each-import",
-        "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)",
+        "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)",
     ),
     (
         "each-day",
         "import-subfolder-each-day",
-        "$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT_NAME)",
+        "$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT.NAME)",
     ),
-    ("named", "import-subfolder-named", "$(IMPORT_NAME)"),
+    ("named", "import-subfolder-named", "$(IMPORT.NAME)"),
     ("none", "import-subfolder-none", ""),
 ];
 
@@ -112,7 +112,7 @@ pub const SUBFOLDERS: [(&str, &str, &str); 4] = [
 const FOLDER_OPEN: &str = "$(FOLDER.OPEN)";
 
 /// File name's pattern, darktable's default, shown while the original names are kept.
-const FILE_NAME: &str = "$(YEAR)$(MONTH)$(DAY)_$(SEQUENCE).$(FILE_EXTENSION)";
+const FILE_NAME: &str = "$(YEAR)$(MONTH)$(DAY)_$(SEQUENCE).$(FILE.EXTENSION)";
 
 /// The Import tool's state, kept while its sheet is open.
 #[derive(Debug)]
@@ -352,8 +352,7 @@ impl Tool {
     /// Whether a pattern in use names the import name: Folder, or Subfolder where it is not
     /// empty. File name's pattern is not in use while the original names are kept.
     pub fn uses_name(&self) -> bool {
-        let uses =
-            |pattern: &str| pattern.contains("$(IMPORT_NAME)") || pattern.contains("$(JOBCODE)");
+        let uses = |pattern: &str| pattern.contains("$(IMPORT.NAME)");
         uses(&self.settings.base_folder) || uses(&self.settings.subfolder)
     }
 

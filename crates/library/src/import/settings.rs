@@ -55,7 +55,7 @@ pub struct ImportSettings {
     /// Subfolder, `import.subfolder`, worked out for each photo; empty puts them straight
     /// into the folder.
     pub subfolder: String,
-    /// Import name, `import.job_code`, which `$(IMPORT_NAME)` and `$(JOBCODE)` expand to.
+    /// Import name, `import.job_code`, which `$(IMPORT.NAME)` expands to.
     pub job_code: String,
     pub places: Places,
 }
@@ -81,10 +81,10 @@ mod tests {
 
     /// darktable's conf keys for 20a1's four, with their defaults
     /// (`data/darktableconfig.xml.in` at the reference release): Folder the folder open in
-    /// the app, `$(FOLDER.OPEN)`, where darktable's is `$(PICTURES_FOLDER)/Darktable`, the
+    /// the app, `$(FOLDER.OPEN)`, where darktable's is its Pictures folder's `Darktable`, the
     /// default folder's folder `Apertrust` where darktable's says `Darktable`, Subfolder
-    /// empty where darktable's is `$(YEAR)$(MONTH)$(DAY)_$(JOBCODE)`, and darktable's
-    /// `$(JOBCODE)` under Apertrust's name for it (decision 85).
+    /// empty where darktable's is `$(YEAR)$(MONTH)$(DAY)_$(JOBCODE)`, `$(IMPORT.NAME)`
+    /// being Apertrust's name for darktable's job code (decision 85).
     #[test]
     fn the_import_settings_are_generated_from_the_schema_with_darktable_s_defaults() {
         let ids: Vec<&str> = registry::ALL.iter().map(|setting| setting.id()).collect();
@@ -100,7 +100,7 @@ mod tests {
         assert_eq!(IMPORT_BASE_FOLDER.default(), "$(FOLDER.OPEN)");
         assert_eq!(
             IMPORT_DEFAULT_FOLDER.default(),
-            "$(PICTURES_FOLDER)/Apertrust"
+            "$(FOLDER.PICTURES)/Apertrust"
         );
         assert_eq!(IMPORT_SUBFOLDER.default(), "");
         assert_eq!(IMPORT_JOB_CODE.default(), "no_name");
@@ -127,7 +127,7 @@ mod tests {
         let store = Store::nowhere(registry::ALL);
         let settings = ImportSettings::read(&store, places.clone());
         assert_eq!(settings.base_folder, "$(FOLDER.OPEN)");
-        assert_eq!(settings.default_folder, "$(PICTURES_FOLDER)/Apertrust");
+        assert_eq!(settings.default_folder, "$(FOLDER.PICTURES)/Apertrust");
         assert_eq!(settings.subfolder, "");
         assert_eq!(settings.job_code, "no_name");
         assert_eq!(settings.places, places);

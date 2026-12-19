@@ -101,8 +101,8 @@ impl Setup {
 
     fn settings(&self, subfolder: &str) -> ImportSettings {
         ImportSettings {
-            base_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-            default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+            base_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
+            default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
             subfolder: subfolder.to_owned(),
             job_code: "Wedding".to_owned(),
             places: Places {
@@ -167,7 +167,7 @@ fn folders(setup: &Setup, preview: &ImportPreview) -> Vec<(String, usize, Option
 
 /// Each Subfolder choice for a card of two photos taken on two days, a folder of today's
 /// there already holding a raw: the paths and folders each gives, new or there, and the
-/// dates it reads; `$(JOBCODE)` the same as `$(IMPORT_NAME)`.
+/// dates it reads; `$(IMPORT.NAME)` the same as `$(IMPORT.NAME)`.
 #[test]
 fn each_subfolder_choice_gives_its_paths_and_folders() {
     let setup = Setup::new();
@@ -187,7 +187,7 @@ fn each_subfolder_choice_gives_its_paths_and_folders() {
     type Folders = &'static [(&'static str, usize, Option<usize>)];
     let cases: [(&str, [&str; 2], Folders, Uses); 5] = [
         (
-            "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)",
+            "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)",
             [
                 "20261115_Wedding/IMG_0001.CR2",
                 "20261115_Wedding/IMG_0002.CR2",
@@ -196,7 +196,7 @@ fn each_subfolder_choice_gives_its_paths_and_folders() {
             today,
         ),
         (
-            "$(YEAR)$(MONTH)$(DAY)_$(JOBCODE)",
+            "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)",
             [
                 "20261115_Wedding/IMG_0001.CR2",
                 "20261115_Wedding/IMG_0002.CR2",
@@ -205,7 +205,7 @@ fn each_subfolder_choice_gives_its_paths_and_folders() {
             today,
         ),
         (
-            "$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT_NAME)",
+            "$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT.NAME)",
             [
                 "20261114_Wedding/IMG_0001.CR2",
                 "20261115_Wedding/IMG_0002.CR2",
@@ -217,7 +217,7 @@ fn each_subfolder_choice_gives_its_paths_and_folders() {
             taken,
         ),
         (
-            "$(IMPORT_NAME)",
+            "$(IMPORT.NAME)",
             ["Wedding/IMG_0001.CR2", "Wedding/IMG_0002.CR2"],
             &[("Wedding", 2, None)],
             Uses::default(),
@@ -252,7 +252,7 @@ fn a_card_of_two_days_makes_two_new_folders_by_the_day_taken() {
         setup.raw("IMG_0002.CR2", b"second", 14),
         setup.raw("IMG_0003.CR2", b"third", 15),
     ];
-    let settings = setup.settings("$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT_NAME)");
+    let settings = setup.settings("$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT.NAME)");
     let preview = setup.preview(&files, &settings, u64::MAX);
     assert_eq!(
         folders(&setup, &preview),
@@ -267,7 +267,7 @@ fn a_card_of_two_days_makes_two_new_folders_by_the_day_taken() {
 /// the camera reads each photo's.
 #[test]
 fn only_the_capture_time_or_camera_reads_a_photo_s_exif() {
-    for (subfolder, reads) in [("$(FILE_NAME)", 0), ("$(MODEL)", 1)] {
+    for (subfolder, reads) in [("$(FILE.NAME)", 0), ("$(EXIF.MODEL)", 1)] {
         let setup = Setup::new();
         let files = [setup.raw("IMG_0001.CR2", b"first", 14)];
         setup.preview(&files, &setup.settings(subfolder), u64::MAX);
@@ -354,7 +354,7 @@ fn a_photo_there_already_is_skipped_and_not_counted_as_copied_again() {
     let renamed = setup.there("Wedding/IMG_0002_01.CR2", b"second");
     // Imported before into another folder of the tree.
     setup.there("20261101_Studio/IMG_0003.CR2", b"third");
-    let preview = setup.preview(&files, &setup.settings("$(IMPORT_NAME)"), u64::MAX);
+    let preview = setup.preview(&files, &setup.settings("$(IMPORT.NAME)"), u64::MAX);
     let fates: Vec<&ImportFate> = preview.photos.iter().map(|photo| &photo.fate).collect();
     assert_eq!(fates[0], &ImportFate::There { at });
     assert_eq!(fates[1], &ImportFate::There { at: renamed });
@@ -412,7 +412,7 @@ fn an_unknown_variable_is_a_problem_with_its_fix() {
 fn a_subfolder_leading_out_of_the_folder_is_a_problem() {
     let setup = Setup::new();
     let files = [setup.raw("IMG_0001.CR2", b"first", 14)];
-    let preview = setup.preview(&files, &setup.settings("../$(IMPORT_NAME)"), u64::MAX);
+    let preview = setup.preview(&files, &setup.settings("../$(IMPORT.NAME)"), u64::MAX);
     assert_eq!(
         preview.problems,
         [ImportProblem {
@@ -435,7 +435,7 @@ fn a_folder_under_a_read_only_folder_is_a_problem() {
     let files = [setup.raw("IMG_0001.CR2", b"first", 14)];
     let locked = setup.root.path().join("Pictures");
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
-    let preview = setup.preview(&files, &setup.settings("$(IMPORT_NAME)"), u64::MAX);
+    let preview = setup.preview(&files, &setup.settings("$(IMPORT.NAME)"), u64::MAX);
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(
         preview.problems,
@@ -591,7 +591,7 @@ fn a_preview_makes_and_writes_nothing() {
     fs::write(setup.dcim().join("100CANON/IMG_0001.CR2.apxmp"), b"edit").unwrap();
     setup.there("20261114_Wedding/IMG_0001.CR2", b"first");
     let before = snapshot(setup.root.path());
-    let settings = setup.settings("$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT_NAME)");
+    let settings = setup.settings("$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT.NAME)");
     let preview = setup.preview(&files, &settings, u64::MAX);
     assert_eq!(preview.folders.len(), 2);
     assert_eq!(snapshot(setup.root.path()), before);

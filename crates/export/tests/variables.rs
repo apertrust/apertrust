@@ -78,10 +78,10 @@ fn test_variables() {
     expands(
         &values,
         &[
-            ("$(FILE_NAME)", "abcdef12345abcdef"),
-            ("foo-$(FILE_NAME)-bar", "foo-abcdef12345abcdef-bar"),
-            ("äöü-$(FILE_NAME)-äöü", "äöü-abcdef12345abcdef-äöü"),
-            ("$(FILE_NAME).$(SEQUENCE)", "abcdef12345abcdef.0023"),
+            ("$(FILE.NAME)", "abcdef12345abcdef"),
+            ("foo-$(FILE.NAME)-bar", "foo-abcdef12345abcdef-bar"),
+            ("äöü-$(FILE.NAME)-äöü", "äöü-abcdef12345abcdef-äöü"),
+            ("$(FILE.NAME).$(SEQUENCE)", "abcdef12345abcdef.0023"),
         ],
     );
     refuses(&[
@@ -100,36 +100,36 @@ fn test_simple_substitutions() {
     expands(
         &values,
         &[
-            ("$(FILE_NAME-invälid)", "abcdef12345abcdef"),
-            ("$(FILE_NAME+exißts)", "exißts"),
-            ("$(FILE_NAME:0)", "abcdef12345abcdef"),
-            ("$(FILE_NAME:5)", "f12345abcdef"),
-            ("$(FILE_NAME:42)", ""),
-            ("$(FILE_NAME:-5)", "bcdef"),
-            ("$(FILE_NAME:-42)", "abcdef12345abcdef"),
-            ("$(FILE_NAME:0:5)", "abcde"),
-            ("$(FILE_NAME:5:3)", "f12"),
-            ("$(FILE_NAME:5:42)", "f12345abcdef"),
-            ("$(FILE_NAME:-5:3)", "bcd"),
-            ("$(FILE_NAME:-7:-2)", "5abcd"),
-            ("$(FILE_NAME:)", "abcdef12345abcdef"),
-            ("$(FILE_NAME:5:)", ""),
-            ("$(FILE_NAME#abc)", "def12345abcdef"),
-            ("$(FILE_NAME#def)", "abcdef12345abcdef"),
-            ("$(FILE_NAME%abc)", "abcdef12345abcdef"),
-            ("$(FILE_NAME%def)", "abcdef12345abc"),
-            ("$(FILE_NAME/abc/foobar)", "foobardef12345abcdef"),
-            ("$(FILE_NAME/def/foobar)", "abcfoobar12345abcdef"),
-            ("$(FILE_NAME//abc/foobar)", "foobardef12345foobardef"),
-            ("$(FILE_NAME//def/foobar)", "abcfoobar12345abcfoobar"),
-            ("$(FILE_NAME/#abc/foobar)", "foobardef12345abcdef"),
-            ("$(FILE_NAME/#def/foobar)", "abcdef12345abcdef"),
-            ("$(FILE_NAME/%abc/foobar)", "abcdef12345abcdef"),
-            ("$(FILE_NAME/%def/foobar)", "abcdef12345abcfoobar"),
-            ("$(FILE_NAME^)", "Abcdef12345abcdef"),
-            ("$(FILE_NAME^^)", "ABCDEF12345ABCDEF"),
-            ("$(JOBCODE,)", "aBCDEF12345ABCDEF"),
-            ("$(JOBCODE,,)", "abcdef12345abcdef"),
+            ("$(FILE.NAME-invälid)", "abcdef12345abcdef"),
+            ("$(FILE.NAME+exißts)", "exißts"),
+            ("$(FILE.NAME:0)", "abcdef12345abcdef"),
+            ("$(FILE.NAME:5)", "f12345abcdef"),
+            ("$(FILE.NAME:42)", ""),
+            ("$(FILE.NAME:-5)", "bcdef"),
+            ("$(FILE.NAME:-42)", "abcdef12345abcdef"),
+            ("$(FILE.NAME:0:5)", "abcde"),
+            ("$(FILE.NAME:5:3)", "f12"),
+            ("$(FILE.NAME:5:42)", "f12345abcdef"),
+            ("$(FILE.NAME:-5:3)", "bcd"),
+            ("$(FILE.NAME:-7:-2)", "5abcd"),
+            ("$(FILE.NAME:)", "abcdef12345abcdef"),
+            ("$(FILE.NAME:5:)", ""),
+            ("$(FILE.NAME#abc)", "def12345abcdef"),
+            ("$(FILE.NAME#def)", "abcdef12345abcdef"),
+            ("$(FILE.NAME%abc)", "abcdef12345abcdef"),
+            ("$(FILE.NAME%def)", "abcdef12345abc"),
+            ("$(FILE.NAME/abc/foobar)", "foobardef12345abcdef"),
+            ("$(FILE.NAME/def/foobar)", "abcfoobar12345abcdef"),
+            ("$(FILE.NAME//abc/foobar)", "foobardef12345foobardef"),
+            ("$(FILE.NAME//def/foobar)", "abcfoobar12345abcfoobar"),
+            ("$(FILE.NAME/#abc/foobar)", "foobardef12345abcdef"),
+            ("$(FILE.NAME/#def/foobar)", "abcdef12345abcdef"),
+            ("$(FILE.NAME/%abc/foobar)", "abcdef12345abcdef"),
+            ("$(FILE.NAME/%def/foobar)", "abcdef12345abcfoobar"),
+            ("$(FILE.NAME^)", "Abcdef12345abcdef"),
+            ("$(FILE.NAME^^)", "ABCDEF12345ABCDEF"),
+            ("$(IMPORT.NAME,)", "aBCDEF12345ABCDEF"),
+            ("$(IMPORT.NAME,,)", "abcdef12345abcdef"),
         ],
     );
     let none = |name| unknown(name, 2, None);
@@ -154,11 +154,14 @@ fn test_recursive_substitutions() {
     expands(
         &values,
         &[
-            ("x$(TITLE-$(FILE_NAME))y", "xabcdef12345abcdefy"),
-            ("x$(TITLE-a-$(FILE_NAME)-b)y", "xa-abcdef12345abcdef-by"),
-            ("x$(SEQUENCE-$(FILE_NAME))y", "x0023y"),
-            ("x$(FILE_NAME/12345/$(SEQUENCE))y", "xabcdef0023abcdefy"),
-            ("x$(FILE_NAME/12345/.$(SEQUENCE).)y", "xabcdef.0023.abcdefy"),
+            ("x$(Xmp.dc.title-$(FILE.NAME))y", "xabcdef12345abcdefy"),
+            (
+                "x$(Xmp.dc.title-a-$(FILE.NAME)-b)y",
+                "xa-abcdef12345abcdef-by",
+            ),
+            ("x$(SEQUENCE-$(FILE.NAME))y", "x0023y"),
+            ("x$(FILE.NAME/12345/$(SEQUENCE))y", "xabcdef0023abcdefy"),
+            ("x$(FILE.NAME/12345/.$(SEQUENCE).)y", "xabcdef.0023.abcdefy"),
         ],
     );
 }
@@ -174,19 +177,19 @@ fn test_broken_variables() {
             unknown("NONEXISTANT", 2, None),
         ),
         (
-            "$(FILE_NAME",
-            "$(FILE_NAME",
-            unclosed_at("$(FILE_NAME", 0, ')'),
+            "$(FILE.NAME",
+            "$(FILE.NAME",
+            unclosed_at("$(FILE.NAME", 0, ')'),
         ),
         (
-            "x$(FILE_NAME",
-            "x$(FILE_NAME",
-            unclosed_at("x$(FILE_NAME", 1, ')'),
+            "x$(FILE.NAME",
+            "x$(FILE.NAME",
+            unclosed_at("x$(FILE.NAME", 1, ')'),
         ),
         (
-            "x$(TITLE-$(FILE_NAME)",
-            "x$(TITLE-abcdef12345abcdef",
-            unclosed_at("x$(TITLE-$(FILE_NAME)", 1, ')'),
+            "x$(Xmp.dc.title-$(FILE.NAME)",
+            "x$(Xmp.dc.title-abcdef12345abcdef",
+            unclosed_at("x$(Xmp.dc.title-$(FILE.NAME)", 1, ')'),
         ),
     ]);
 }
@@ -206,11 +209,11 @@ fn test_escapes() {
             ("foo\\$\\(bar", "foo$(bar"),
             ("foo\\$(bar$(SEQUENCE)baz", "foo$(bar0023baz"),
             (
-                "$(FILE_FOLDER)/darktable_exported/img_$(SEQUENCE)",
+                "$(FILE.FOLDER)/darktable_exported/img_$(SEQUENCE)",
                 "/home/test/Images/darktable_exported/img_0023",
             ),
             (
-                "$(FILE_FOLDER)/darktable_exported/$(FILE_NAME)",
+                "$(FILE.FOLDER)/darktable_exported/$(FILE.NAME)",
                 "/home/test/Images/darktable_exported/IMG_0123",
             ),
         ],
@@ -228,60 +231,63 @@ fn test_real_paths() {
     expands(
         &values,
         &[
-            ("$(FILE_FOLDER#$(JOBCODE))", "/Images/0023"),
-            ("$(FILE_FOLDER#$(JOBCODE)/Images)", "/0023"),
-            ("$(FILE_FOLDER%$(SEQUENCE))", "/home/test/Images/"),
-            ("$(FILE_FOLDER%/$(SEQUENCE))", "/home/test/Images"),
-            ("$(FILE_FOLDER/test/$(SEQUENCE))", "/home/0023/Images/0023"),
+            ("$(FILE.FOLDER#$(IMPORT.NAME))", "/Images/0023"),
+            ("$(FILE.FOLDER#$(IMPORT.NAME)/Images)", "/0023"),
+            ("$(FILE.FOLDER%$(SEQUENCE))", "/home/test/Images/"),
+            ("$(FILE.FOLDER%/$(SEQUENCE))", "/home/test/Images"),
+            ("$(FILE.FOLDER/test/$(SEQUENCE))", "/home/0023/Images/0023"),
             (
-                "$(FILE_FOLDER/test/$(SEQUENCE)-$(SEQUENCE))",
+                "$(FILE.FOLDER/test/$(SEQUENCE)-$(SEQUENCE))",
                 "/home/0023-0023/Images/0023",
             ),
             (
-                "$(FILE_FOLDER/test/$(SEQUENCE//0/o))",
+                "$(FILE.FOLDER/test/$(SEQUENCE//0/o))",
                 "/home/oo23/Images/0023",
             ),
-            ("$(FILE_FOLDER/$(SEQUENCE)/XXX)", "/home/test/Images/XXX"),
-            ("$(FILE_FOLDER/$(JOBCODE)\\///media/)", "/media/Images/0023"),
+            ("$(FILE.FOLDER/$(SEQUENCE)/XXX)", "/home/test/Images/XXX"),
             (
-                "$(FILE_FOLDER/\\/home\\/test\\///media/exports/)/darktable_exported/img_$(SEQUENCE)",
+                "$(FILE.FOLDER/$(IMPORT.NAME)\\///media/)",
+                "/media/Images/0023",
+            ),
+            (
+                "$(FILE.FOLDER/\\/home\\/test\\///media/exports/)/darktable_exported/img_$(SEQUENCE)",
                 "/media/exports/Images/0023/darktable_exported/img_0023",
             ),
-            ("$(FILE_FOLDER/home/media)", "/media/test/Images/0023"),
+            ("$(FILE.FOLDER/home/media)", "/media/test/Images/0023"),
         ],
     );
     refuses(&[
         (
-            "$(FILE_FOLDER/",
-            "$(FILE_FOLDER/",
-            unclosed_at("$(FILE_FOLDER/", 0, '/'),
+            "$(FILE.FOLDER/",
+            "$(FILE.FOLDER/",
+            unclosed_at("$(FILE.FOLDER/", 0, '/'),
         ),
         (
-            "$(FILE_FOLDER/home",
-            "$(FILE_FOLDER/home",
-            unclosed_at("$(FILE_FOLDER/home", 0, '/'),
+            "$(FILE.FOLDER/home",
+            "$(FILE.FOLDER/home",
+            unclosed_at("$(FILE.FOLDER/home", 0, '/'),
         ),
         (
-            "$(FILE_FOLDER/home/media",
-            "$(FILE_FOLDER/home/media",
-            unclosed_at("$(FILE_FOLDER/home/media", 0, ')'),
+            "$(FILE.FOLDER/home/media",
+            "$(FILE.FOLDER/home/media",
+            unclosed_at("$(FILE.FOLDER/home/media", 0, ')'),
         ),
     ]);
 }
 
 #[test]
 fn an_unknown_name_is_refused_with_the_nearest() {
-    let error = Pattern::parse("$(FILE_FOLDER)/x/$(FILE_NAM)").unwrap_err();
-    assert_eq!(error, unknown("FILE_NAM", 19, Some("FILE_NAME")));
+    let error = Pattern::parse("$(FILE.FOLDER)/x/$(FILE_NAM)").unwrap_err();
+    assert_eq!(error, unknown("FILE_NAM", 19, Some("FILE.NAME")));
     assert_eq!(
         error.to_string(),
-        "unknown variable $(FILE_NAM); did you mean $(FILE_NAME)?"
+        "unknown variable $(FILE_NAM); did you mean $(FILE.NAME)?"
     );
     // Names are darktable's, in its case; a name with more after it is not the name,
     // where darktable takes the name and drops what follows.
     for (input, name, suggestion) in [
-        ("$(file_name)", "file_name", Some("FILE_NAME")),
-        ("$(FILE_NAMEX)", "FILE_NAMEX", Some("FILE_NAME")),
+        ("$(file_name)", "file_name", Some("FILE.NAME")),
+        ("$(FILE_NAMEX)", "FILE_NAMEX", Some("FILE.NAME")),
         ("$(SEQUENCE12)", "SEQUENCE12", Some("SEQUENCE")),
         ("$(EXIF.YAER)", "EXIF.YAER", Some("EXIF.YEAR")),
         ("$(DATE.FOO)", "DATE.FOO", None),
@@ -294,8 +300,8 @@ fn an_unknown_name_is_refused_with_the_nearest() {
     }
     // Inside an operation too.
     assert_eq!(
-        Pattern::parse("$(TITLE-$(FILE_NMAE))"),
-        Err(unknown("FILE_NMAE", 10, Some("FILE_NAME")))
+        Pattern::parse("$(Xmp.dc.title-$(FILE_NMAE))"),
+        Err(unknown("FILE_NMAE", 17, Some("FILE.NAME")))
     );
     // No name at all.
     let error = Pattern::parse("$()").unwrap_err();
@@ -309,14 +315,14 @@ fn an_unknown_name_is_refused_with_the_nearest() {
 
 #[test]
 fn a_variable_not_closed_is_refused() {
-    let error = Pattern::parse("$(FILE_FOLDER)/$(FILE_NAME").unwrap_err();
-    assert_eq!(error, unclosed_at("$(FILE_FOLDER)/$(FILE_NAME", 15, ')'));
-    assert_eq!(error.to_string(), "missing \")\" after $(FILE_NAME");
+    let error = Pattern::parse("$(FILE.FOLDER)/$(FILE.NAME").unwrap_err();
+    assert_eq!(error, unclosed_at("$(FILE.FOLDER)/$(FILE.NAME", 15, ')'));
+    assert_eq!(error.to_string(), "missing \")\" after $(FILE.NAME");
     // After an offset, where darktable reads past what follows.
     assert_eq!(
-        Pattern::parse("$(FILE_NAME:5x)"),
+        Pattern::parse("$(FILE.NAME:5x)"),
         Err(PatternError::Unclosed {
-            variable: "$(FILE_NAME:5".to_owned(),
+            variable: "$(FILE.NAME:5".to_owned(),
             expected: ')',
             at: 13,
         })
@@ -352,16 +358,16 @@ fn a_variable_not_closed_is_refused() {
 
 #[test]
 fn a_character_that_is_no_operation_is_refused() {
-    let error = Pattern::parse("$(FILE_NAME=x)").unwrap_err();
+    let error = Pattern::parse("$(FILE.NAME=x)").unwrap_err();
     assert_eq!(
         error,
         PatternError::NoOperation {
-            variable: "$(FILE_NAME".to_owned(),
+            variable: "$(FILE.NAME".to_owned(),
             found: '=',
             at: 11,
         }
     );
-    assert_eq!(error.to_string(), "\"=\" after $(FILE_NAME is no operation");
+    assert_eq!(error.to_string(), "\"=\" after $(FILE.NAME is no operation");
     assert!(matches!(
         Pattern::parse("$(SEQUENCE4[2])"),
         Err(PatternError::NoOperation { found: '[', .. })
@@ -387,8 +393,8 @@ fn parameters_read_as_darktable_reads_them() {
             ("$(ROLL.NAME)", "0023"),
             ("$(ROLL.NAME[])", "0023"),
             ("$(ROLL.NAME[2])", "Images/0023"),
-            ("$(ROLL_NAME[9])", "/home/test/Images/0023"),
-            ("$(ID[3])", ""),
+            ("$(ROLL.NAME[9])", "/home/test/Images/0023"),
+            ("$(IMAGE.ID[3])", ""),
             ("$(IMAGE.ID.NEXT[4])", ""),
             ("$(CATEGORY0(places))", ""),
             ("$(CATEGORY[1,places|cities])", ""),
@@ -412,34 +418,31 @@ fn parameters_read_as_darktable_reads_them() {
 }
 
 #[test]
-fn darktables_names_read_as_apertrusts() {
+fn the_program_s_name_and_version_are_apertrusts() {
     let values = Values {
         version: "0.4.0+12~gabcdef0".to_owned(),
         ..Values::default()
     };
     expands(
         &values,
-        &[
-            (
-                "$(DARKTABLE.NAME) $(DARKTABLE.VERSION)",
-                "Apertrust 0.4.0+12~gabcdef0",
-            ),
-            (
-                "$(DARKTABLE_NAME)-$(DARKTABLE_VERSION)",
-                "Apertrust-0.4.0+12~gabcdef0",
-            ),
-            (
-                "$(APERTRUST.NAME)/$(APERTRUST.VERSION)",
-                "Apertrust/0.4.0+12~gabcdef0",
-            ),
-        ],
+        &[(
+            "$(APERTRUST.NAME) $(APERTRUST.VERSION)",
+            "Apertrust 0.4.0+12~gabcdef0",
+        )],
     );
+    // darktable's names for them are not read.
+    for removed in ["DARKTABLE.NAME", "DARKTABLE.VERSION"] {
+        assert!(
+            Pattern::parse(&format!("$({removed})")).is_err(),
+            "{removed}"
+        );
+    }
 }
 
 #[test]
 fn a_variable_with_no_value_here_expands_to_nothing_and_says_why() {
     let pattern = Pattern::parse(
-        "$(FILE_NAME)_$(OPENCL.ACTIVATED)$(STARS-$(IMAGE.ID))$(WORKSPACE.LABEL)$(STARS)",
+        "$(FILE.NAME)_$(OPENCL.ACTIVATED)$(STARS-$(IMAGE.ID))$(WORKSPACE.LABEL)$(STARS)",
     )
     .unwrap();
     let values = values("/photos/IMG_0001.CR3", "export", 1);
@@ -467,7 +470,7 @@ fn a_variable_with_no_value_here_expands_to_nothing_and_says_why() {
     );
     assert_eq!(NotHere::OpenCl.to_string(), "Apertrust does not use OpenCL");
     // darktable's default pattern needs nothing Apertrust lacks.
-    let default = Pattern::parse("$(FILE_FOLDER)/apertrust_exported/$(FILE_NAME)").unwrap();
+    let default = Pattern::parse("$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)").unwrap();
     assert!(default.not_here().is_empty());
     assert_eq!(
         default.expand(&values),
@@ -503,14 +506,14 @@ fn the_list_is_darktables_with_its_descriptions() {
 #[test]
 fn variables_nested_too_deep_are_refused() {
     use apertrust_export::variables::MAX_DEPTH;
-    let nested = |depth: usize| "$(TITLE-".repeat(depth) + "x" + &")".repeat(depth);
+    let nested = |depth: usize| "$(Xmp.dc.title-".repeat(depth) + "x" + &")".repeat(depth);
     // As deep as allowed, read and expanded.
     let pattern = Pattern::parse(&nested(MAX_DEPTH)).unwrap();
     assert_eq!(pattern.expand(&Values::default()), "x");
     assert_eq!(
         Pattern::parse(&nested(MAX_DEPTH + 1)),
         Err(PatternError::TooDeep {
-            at: MAX_DEPTH * "$(TITLE-".len(),
+            at: MAX_DEPTH * "$(Xmp.dc.title-".len(),
         })
     );
     // Far deeper than any stack takes, refused before it goes deep.
@@ -528,22 +531,22 @@ fn a_long_name_is_refused_quickly_and_shown_short() {
         error.to_string(),
         format!("unknown variable $({}…)", &name[..64])
     );
-    let error = Pattern::parse(&format!("$(TITLE-{name}")).unwrap_err();
+    let error = Pattern::parse(&format!("$(Xmp.dc.title-{name}")).unwrap_err();
     assert_eq!(
         error.to_string(),
-        format!("missing \")\" after $(TITLE-{}…", &name[..56])
+        format!("missing \")\" after $(Xmp.dc.title-{}…", &name[..49])
     );
 }
 
 #[test]
 fn a_length_is_read_into_an_int_as_darktable_reads_it() {
-    // darktable-cli exports a$(FILE_NAME:0:4294967296)b as ab.jpg: 2^32 is 0.
+    // darktable-cli exports a$(FILE.NAME:0:4294967296)b as ab.jpg: 2^32 is 0.
     let values = values("/photos/IMG_0001.CR3", "export", 1);
     expands(
         &values,
         &[
-            ("a$(FILE_NAME:0:4294967296)b", "ab"),
-            ("a$(FILE_NAME:0:4294967299)b", "aIMGb"),
+            ("a$(FILE.NAME:0:4294967296)b", "ab"),
+            ("a$(FILE.NAME:0:4294967299)b", "aIMGb"),
         ],
     );
 }

@@ -43,16 +43,16 @@ pub struct Args {
     #[arg(value_name = "SOURCE")]
     pub source: PathBuf,
     /// Folder: the folder the photos go under, a pattern of darktable's variables such as
-    /// `$(PICTURES_FOLDER)/Apertrust`, a leading ~ the home folder; import.base_folder for
+    /// `$(FOLDER.PICTURES)/Apertrust`, a leading ~ the home folder; import.base_folder for
     /// this run.
     #[arg(long, value_name = "DIR")]
     pub folder: Option<String>,
-    /// Subfolder: worked out for each photo, such as `$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)`
-    /// or `$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT_NAME)` for one folder each day
+    /// Subfolder: worked out for each photo, such as `$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)`
+    /// or `$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT.NAME)` for one folder each day
     /// taken; empty puts the photos straight into the folder. import.subfolder for this run.
     #[arg(long, value_name = "PATTERN")]
     pub subfolder: Option<String>,
-    /// Import name, which `$(IMPORT_NAME)` and `$(JOBCODE)` expand to; import.job_code for
+    /// Import name, which `$(IMPORT.NAME)` expands to; import.job_code for
     /// this run.
     #[arg(long, value_name = "NAME")]
     pub name: Option<String>,

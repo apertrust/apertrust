@@ -32,7 +32,7 @@ fn places(home: &str) -> Places {
     }
 }
 
-/// `$(HOME)`, `$(PICTURES_FOLDER)` and a leading `~` come from the places; a pattern is cut
+/// `$(FOLDER.HOME)`, `$(FOLDER.PICTURES)` and a leading `~` come from the places; a pattern is cut
 /// at its first other variable, back to the last whole folder; what is no absolute folder,
 /// or the file system's root, `/`, is no tree, as on macOS and Linux, on every system.
 #[test]
@@ -41,12 +41,15 @@ fn a_tree_is_its_pattern_up_to_its_first_other_variable() {
     let root = |pattern: &str| tree_root_as(pattern, &ana, false, "C:");
     let path = |text: &str| Some(PathBuf::from(text));
     assert_eq!(
-        root("$(PICTURES_FOLDER)/Apertrust"),
+        root("$(FOLDER.PICTURES)/Apertrust"),
         path("/home/ana/Pictures/Apertrust")
     );
-    assert_eq!(root("$(HOME)/Photos/$(YEAR)"), path("/home/ana/Photos"));
     assert_eq!(
-        root("$(HOME)/Photos/Shoot_$(JOBCODE)"),
+        root("$(FOLDER.HOME)/Photos/$(YEAR)"),
+        path("/home/ana/Photos")
+    );
+    assert_eq!(
+        root("$(FOLDER.HOME)/Photos/Shoot_$(IMPORT.NAME)"),
         path("/home/ana/Photos")
     );
     assert_eq!(root("~/Archive"), path("/home/ana/Archive"));
@@ -57,7 +60,7 @@ fn a_tree_is_its_pattern_up_to_its_first_other_variable() {
     assert_eq!(root("$(EXIF.YEAR)/x"), None);
     assert_eq!(root("relative/folder"), None);
     assert_eq!(root("$(UNKNOWN_VARIABLE)/x"), None);
-    assert_eq!(root("$(PICTURES_FOLDER)/x"), path("/home/ana/Pictures/x"));
+    assert_eq!(root("$(FOLDER.PICTURES)/x"), path("/home/ana/Pictures/x"));
     // The file system's root is refused; any other volume is a tree, its root too.
     assert_eq!(root("/$(YEAR)"), None);
     assert_eq!(root("/"), None);
@@ -75,7 +78,7 @@ fn a_tree_is_its_pattern_up_to_its_first_other_variable() {
 }
 
 /// Where the system names no Pictures folder, as Linux without its user folders,
-/// `$(PICTURES_FOLDER)` is the home's Pictures, as darktable's is; with no home either, no
+/// `$(FOLDER.PICTURES)` is the home's Pictures, as darktable's is; with no home either, no
 /// tree.
 #[cfg(unix)]
 #[test]
@@ -85,12 +88,12 @@ fn with_no_pictures_folder_the_home_s_pictures_stands_in() {
         ..places("/home/ana")
     };
     assert_eq!(
-        tree_root_as("$(PICTURES_FOLDER)/Apertrust", &no_pictures, false, "C:"),
+        tree_root_as("$(FOLDER.PICTURES)/Apertrust", &no_pictures, false, "C:"),
         Some(PathBuf::from("/home/ana/Pictures/Apertrust"))
     );
     let nobody = Places::default();
     assert_eq!(
-        tree_root_as("$(PICTURES_FOLDER)/$(YEAR)", &nobody, false, "C:"),
+        tree_root_as("$(FOLDER.PICTURES)/$(YEAR)", &nobody, false, "C:"),
         None
     );
 }
@@ -107,7 +110,7 @@ fn on_windows_only_the_system_drive_s_root_is_refused() {
     assert_eq!(root("c:/"), None);
     assert_eq!(root("C:"), None);
     assert_eq!(
-        root("$(PICTURES_FOLDER)/Apertrust"),
+        root("$(FOLDER.PICTURES)/Apertrust"),
         path("C:/Users/ana/Pictures/Apertrust")
     );
     assert_eq!(root("C:/Photos/$(YEAR)"), path("C:/Photos"));
@@ -141,7 +144,7 @@ fn on_windows_only_the_system_drive_s_root_is_refused() {
 #[test]
 fn the_default_folder_s_tree_is_walked_unless_folder_s_holds_it() {
     let ana = places("/home/ana");
-    let default = "$(PICTURES_FOLDER)/Apertrust";
+    let default = "$(FOLDER.PICTURES)/Apertrust";
     let trees = |base: &str| trees(base, default, &ana);
     let path = PathBuf::from;
     assert_eq!(
@@ -152,10 +155,10 @@ fn the_default_folder_s_tree_is_walked_unless_folder_s_holds_it() {
         ]
     );
     assert_eq!(
-        trees("$(PICTURES_FOLDER)/Apertrust/2026"),
+        trees("$(FOLDER.PICTURES)/Apertrust/2026"),
         [path("/home/ana/Pictures/Apertrust")]
     );
-    assert_eq!(trees("$(PICTURES_FOLDER)"), [path("/home/ana/Pictures")]);
+    assert_eq!(trees("$(FOLDER.PICTURES)"), [path("/home/ana/Pictures")]);
     assert_eq!(trees(default), [path("/home/ana/Pictures/Apertrust")]);
     assert_eq!(trees("$(YEAR)"), [path("/home/ana/Pictures/Apertrust")]);
 }
@@ -189,7 +192,7 @@ fn a_tree_nested_through_a_symlink_is_walked_besides_the_outer() {
 #[cfg(unix)]
 #[test]
 fn the_folder_open_s_tree_is_walked_else_the_default_folder_s() {
-    let default = "$(PICTURES_FOLDER)/Apertrust";
+    let default = "$(FOLDER.PICTURES)/Apertrust";
     let path = PathBuf::from;
     let mut ana = places("/home/ana");
     ana.open_folder = Some(path("/Volumes/Albums/Lisbon"));

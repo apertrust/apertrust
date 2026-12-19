@@ -270,8 +270,8 @@ impl Default for SheetDemo {
             checks,
             column: COLUMN_WIDTH,
             rows: [
-                "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-                "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)".to_owned(),
+                "$(FOLDER.PICTURES)/Apertrust".to_owned(),
+                "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)".to_owned(),
                 "Wedding".to_owned(),
             ],
         }

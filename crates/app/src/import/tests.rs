@@ -62,8 +62,8 @@ fn the_listing_arrives_in_chunks_then_its_times_then_its_check() {
         [Command::Library(LibraryCommand::ListSource {
             source: PathBuf::from("/Volumes/EOS_DIGITAL/DCIM"),
             include_subfolders: false,
-            base_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-            default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+            base_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
+            default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
             places: settings().places,
         })]
     );
@@ -135,7 +135,7 @@ fn a_second_check_after_folder_changes_replaces_the_first() {
         Some(&Command::Library(LibraryCommand::CheckSource {
             listing: LISTING,
             base_folder: "/Volumes/Photos NAS/Apertrust".to_owned(),
-            default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+            default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
             places: settings().places,
         }))
     );
@@ -1239,8 +1239,8 @@ fn subfolder_s_choices_set_each_pattern() {
 fn reset_puts_back_the_defaults_and_folder_the_folder_open() {
     let mut settings = settings();
     settings.base_folder = "/Volumes/Photos NAS".to_owned();
-    settings.default_folder = "$(PICTURES_FOLDER)/Studio".to_owned();
-    settings.subfolder = "$(IMPORT_NAME)".to_owned();
+    settings.default_folder = "$(FOLDER.PICTURES)/Studio".to_owned();
+    settings.subfolder = "$(IMPORT.NAME)".to_owned();
     let tool = tool::Tool::new(settings).today(today());
     let mut harness = bench_of(Some(card()), tool, Builtin::Dark, Locale::EnGb);
     harness
@@ -1262,7 +1262,7 @@ fn reset_puts_back_the_defaults_and_folder_the_folder_open() {
 }
 
 /// Import name is disabled where neither Folder nor Subfolder, not empty, uses the import
-/// name, `$(IMPORT_NAME)` or darktable's `$(JOBCODE)`, saying so.
+/// name, `$(IMPORT.NAME)`, saying so.
 #[test]
 fn import_name_is_disabled_where_no_folder_uses_it() {
     let mut harness = bench(Some(card()));
@@ -1274,13 +1274,14 @@ fn import_name_is_disabled_where_no_folder_uses_it() {
         name.accesskit_node().description().as_deref(),
         Some("No folder or file name uses the import name")
     );
-    harness.state_mut().sheet.settings_mut().base_folder = "/Volumes/Photos/$(JOBCODE)".to_owned();
+    harness.state_mut().sheet.settings_mut().base_folder =
+        "/Volumes/Photos/$(IMPORT.NAME)".to_owned();
     harness.run();
     let name = field(&harness, "Import name");
     assert!(!name.accesskit_node().is_disabled());
     assert_eq!(
         name.accesskit_node().description().as_deref(),
-        Some("Fills $(IMPORT_NAME) where the folder or file name uses it")
+        Some("Fills $(IMPORT.NAME) where the folder or file name uses it")
     );
 }
 
@@ -1479,7 +1480,7 @@ fn folder_s_menu_with_no_folder_open_offers_the_default_folder_alone() {
 #[test]
 fn the_default_folder_sets_folder_and_puts_back_one_for_each_import() {
     let each_import = tool::SUBFOLDERS[0].2;
-    for (subfolder, then) in [("", each_import), ("$(IMPORT_NAME)", "$(IMPORT_NAME)")] {
+    for (subfolder, then) in [("", each_import), ("$(IMPORT.NAME)", "$(IMPORT.NAME)")] {
         let mut harness = bench_of(Some(card()), with_open(None), Builtin::Dark, Locale::EnGb);
         harness.state_mut().sheet.settings_mut().subfolder = subfolder.to_owned();
         harness.run();
@@ -1490,7 +1491,7 @@ fn the_default_folder_sets_folder_and_puts_back_one_for_each_import() {
         harness.run();
         let held = held(&mut harness);
         assert_eq!(
-            held.base_folder, "$(PICTURES_FOLDER)/Apertrust",
+            held.base_folder, "$(FOLDER.PICTURES)/Apertrust",
             "{subfolder:?}"
         );
         assert_eq!(held.subfolder, then, "{subfolder:?}");

@@ -15,17 +15,18 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Every name darktable's `_get_base_value` knows, in its order, with what each
-//! expands to ([`Key`]), Apertrust's two of D7, its own folder open and Import name
-//! (decision 85), and darktable's list of them with its
-//! descriptions (`_default_path_compl_list` in `src/gui/gtkentry.c`).
+//! The variables a pattern names, one dotted name each, with what each expands to ([`Key`]):
+//! darktable's `_get_base_value`'s, Apertrust's two of D7 and its own folder open and
+//! Import name (decision 85), in darktable's list with its descriptions
+//! (`_default_path_compl_list` in `src/gui/gtkentry.c`). darktable's older spellings, with
+//! underscores or under other names, are not read (`docs/ports/variables.md`).
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// What a variable expands to: one for each of `_get_base_value`'s branches, a name and
-/// its legacy aliases sharing one.
+/// What a variable expands to: one for each of `_get_base_value`'s branches that Apertrust
+/// reads, a name each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Key {
     // The export's time, darktable's `time`: the local time as the export starts.
@@ -40,7 +41,6 @@ pub(crate) enum Key {
     Minute,
     Second,
     Msec,
-    Date,
     // The photo's EXIF time.
     ExifDateRegional,
     ExifTimeRegional,
@@ -55,10 +55,8 @@ pub(crate) enum Key {
     ExifMinute,
     ExifSecond,
     ExifMsec,
-    ExifDate,
     // The photo's shooting data.
     ExifIso,
-    NewLine,
     ExposureBias,
     ExposureProgram,
     Exposure,
@@ -86,7 +84,7 @@ pub(crate) enum Key {
     VersionName,
     VersionIfMulti,
     Version,
-    Jobcode,
+    ImportName,
     // The file's.
     RollName,
     FileFolder,
@@ -135,7 +133,6 @@ pub(crate) enum Key {
     Publisher,
     Rights,
     Notes,
-    ImageIdMetadata,
     PreservedFileName,
 }
 
@@ -165,8 +162,8 @@ impl Key {
     /// Why Apertrust has no value for it, D7: `None` where it has one.
     pub(crate) fn not_here(self) -> Option<NotHere> {
         Some(match self {
-            Key::NewLine | Key::LabelsIcons | Key::SidecarTxt => NotHere::ImageInformation,
-            Key::ImageIdNext | Key::ImageId | Key::ImageIdMetadata => NotHere::Library,
+            Key::LabelsIcons | Key::SidecarTxt => NotHere::ImageInformation,
+            Key::ImageIdNext | Key::ImageId => NotHere::Library,
             Key::Stars | Key::RatingIcons => NotHere::Ratings,
             Key::Labels => NotHere::Labels,
             Key::Category | Key::TagsHierarchy | Key::Tags => NotHere::Tags,
@@ -182,7 +179,7 @@ impl Key {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum NotHere {
     /// darktable expands it only in its image information and overlays (job code
-    /// "infos"), and to nothing in an export: `NL`, `LABELS.ICONS`, `SIDECAR_TXT`.
+    /// "infos"), and to nothing in an export: `LABELS.ICONS`, `SIDECAR.TXT`.
     ImageInformation,
     /// A library's image ids, which Apertrust has not yet.
     Library,
@@ -212,215 +209,18 @@ impl fmt::Display for NotHere {
     }
 }
 
-/// Every name, in `_get_base_value`'s order: legacy aliases beside their names, darktable's
-/// image information's own (`NL`, `LABELS.ICONS`, `SIDECAR_TXT`), the default metadata
-/// fields after them, then darktable's legacy aliases of those (`_legacy_aliases`),
-/// Apertrust's two (D7) and its name for the job code, `IMPORT_NAME` (decision 85).
-/// darktable takes the first that the text starts with; no name here starts with one
-/// before it, so that is the longest.
-pub(crate) const NAMES: &[(&str, Key)] = &[
-    ("YEAR.SHORT", Key::YearShort),
-    ("SHORT_YEAR", Key::YearShort),
-    ("DATE.SHORT_YEAR", Key::YearShort),
-    ("YEAR", Key::Year),
-    ("DATE.LONG_YEAR", Key::Year),
-    ("MONTH.SHORT", Key::MonthShort),
-    ("DATE.SHORT_MONTH", Key::MonthShort),
-    ("MONTH.LONG", Key::MonthLong),
-    ("DATE.LONG_MONTH", Key::MonthLong),
-    ("MONTH", Key::Month),
-    ("DATE.MONTH", Key::Month),
-    ("DAY", Key::Day),
-    ("DATE.DAY", Key::Day),
-    ("HOUR.AMPM", Key::HourAmPm),
-    ("DATE.HOUR_AMPM", Key::HourAmPm),
-    ("HOUR", Key::Hour),
-    ("DATE.HOUR", Key::Hour),
-    ("MINUTE", Key::Minute),
-    ("DATE.MINUTE", Key::Minute),
-    ("SECOND", Key::Second),
-    ("DATE.SECOND", Key::Second),
-    ("MSEC", Key::Msec),
-    ("DATE", Key::Date),
-    ("EXIF.DATE.REGIONAL", Key::ExifDateRegional),
-    ("EXIF.TIME.REGIONAL", Key::ExifTimeRegional),
-    ("EXIF.YEAR.SHORT", Key::ExifYearShort),
-    ("EXIF.DATE.SHORT_YEAR", Key::ExifYearShort),
-    ("EXIF.YEAR", Key::ExifYear),
-    ("EXIF_YEAR", Key::ExifYear),
-    ("EXIF.DATE.LONG_YEAR", Key::ExifYear),
-    ("EXIF.MONTH.SHORT", Key::ExifMonthShort),
-    ("EXIF.DATE.SHORT_MONTH", Key::ExifMonthShort),
-    ("EXIF.MONTH.LONG", Key::ExifMonthLong),
-    ("EXIF.DATE.LONG_MONTH", Key::ExifMonthLong),
-    ("EXIF.MONTH", Key::ExifMonth),
-    ("EXIF_MONTH", Key::ExifMonth),
-    ("EXIF.DATE.MONTH", Key::ExifMonth),
-    ("EXIF.DAY", Key::ExifDay),
-    ("EXIF_DAY", Key::ExifDay),
-    ("EXIF.DATE.DAY", Key::ExifDay),
-    ("EXIF.HOUR.AMPM", Key::ExifHourAmPm),
-    ("EXIF.DATE.HOUR_AMPM", Key::ExifHourAmPm),
-    ("EXIF.HOUR", Key::ExifHour),
-    ("EXIF_HOUR", Key::ExifHour),
-    ("EXIF.DATE.HOUR", Key::ExifHour),
-    ("EXIF.MINUTE", Key::ExifMinute),
-    ("EXIF_MINUTE", Key::ExifMinute),
-    ("EXIF.DATE.MINUTE", Key::ExifMinute),
-    ("EXIF.SECOND", Key::ExifSecond),
-    ("EXIF_SECOND", Key::ExifSecond),
-    ("EXIF.DATE.SECOND", Key::ExifSecond),
-    ("EXIF.MSEC", Key::ExifMsec),
-    ("EXIF_MSEC", Key::ExifMsec),
-    ("EXIF.DATE", Key::ExifDate),
-    ("EXIF.ISO", Key::ExifIso),
-    ("EXIF_ISO", Key::ExifIso),
-    ("NL", Key::NewLine),
-    ("EXIF.EXPOSURE.BIAS", Key::ExposureBias),
-    ("EXIF_EXPOSURE_BIAS", Key::ExposureBias),
-    ("EXIF.EXPOSURE.PROGRAM", Key::ExposureProgram),
-    ("EXIF.EXPOSURE", Key::Exposure),
-    ("EXIF_EXPOSURE", Key::Exposure),
-    ("EXIF.APERTURE", Key::Aperture),
-    ("EXIF_APERTURE", Key::Aperture),
-    ("EXIF.CROP_FACTOR", Key::CropFactor),
-    ("EXIF.FOCAL.LENGTH.EQUIV", Key::FocalLengthEquivalent),
-    ("EXIF.FOCAL.LENGTH", Key::FocalLength),
-    ("EXIF_FOCAL_LENGTH", Key::FocalLength),
-    ("EXIF.FOCUS.DISTANCE", Key::FocusDistance),
-    ("EXIF_FOCUS_DISTANCE", Key::FocusDistance),
-    ("EXIF.FLASH.ICON", Key::FlashIcon),
-    ("EXIF.FLASH", Key::Flash),
-    ("EXIF.METERING", Key::Metering),
-    ("EXIF.WHITEBALANCE", Key::WhiteBalance),
-    ("LONGITUDE", Key::Longitude),
-    ("GPS.LONGITUDE", Key::Longitude),
-    ("LATITUDE", Key::Latitude),
-    ("GPS.LATITUDE", Key::Latitude),
-    ("ELEVATION", Key::Elevation),
-    ("GPS.ELEVATION", Key::Elevation),
-    ("GPS.LOCATION.ICON", Key::LocationIcon),
-    ("GPS.LOCATION", Key::Location),
-    ("EXIF.MAKER", Key::Maker),
-    ("MAKER", Key::Maker),
-    ("EXIF.MODEL", Key::Model),
-    ("MODEL", Key::Model),
-    ("EXIF.LENS", Key::Lens),
-    ("LENS", Key::Lens),
-    ("IMAGE.ID.NEXT", Key::ImageIdNext),
-    ("ID", Key::ImageId),
-    ("IMAGE.ID", Key::ImageId),
-    ("IMAGE.EXIF", Key::ImageExif),
-    ("VERSION.NAME", Key::VersionName),
-    ("VERSION_NAME", Key::VersionName),
-    ("VERSION.IF_MULTI", Key::VersionIfMulti),
-    ("VERSION_IF_MULTI", Key::VersionIfMulti),
-    ("VERSION", Key::Version),
-    ("JOBCODE", Key::Jobcode),
-    ("ROLL.NAME", Key::RollName),
-    ("ROLL_NAME", Key::RollName),
-    ("FILE.DIRECTORY", Key::FileFolder),
-    ("FILE_DIRECTORY", Key::FileFolder),
-    ("FILE.FOLDER", Key::FileFolder),
-    ("FILE_FOLDER", Key::FileFolder),
-    ("IMAGE.FILENAME", Key::ImageFilename),
-    ("FILE.NAME", Key::FileName),
-    ("FILE_NAME", Key::FileName),
-    ("IMAGE.BASENAME", Key::FileName),
-    ("FILE.EXTENSION", Key::FileExtension),
-    ("FILE_EXTENSION", Key::FileExtension),
-    ("SEQUENCE", Key::Sequence),
-    ("USERNAME", Key::Username),
-    ("FOLDER.HOME", Key::Home),
-    ("HOME_FOLDER", Key::Home),
-    ("HOME", Key::Home),
-    ("FOLDER.PICTURES", Key::Pictures),
-    ("PICTURES_FOLDER", Key::Pictures),
-    ("FOLDER.DESKTOP", Key::Desktop),
-    ("DESKTOP_FOLDER", Key::Desktop),
-    ("DESKTOP", Key::Desktop),
-    ("STARS", Key::Stars),
-    ("RATING.ICONS", Key::RatingIcons),
-    ("RATING_ICONS", Key::RatingIcons),
-    ("Xmp.xmp.Rating", Key::RatingIcons),
-    ("LABELS.ICONS", Key::LabelsIcons),
-    ("LABELS_ICONS", Key::LabelsIcons),
-    ("LABELS.COLORICONS", Key::LabelsIcons),
-    ("LABELS_COLORICONS", Key::LabelsIcons),
-    ("LABELS", Key::Labels),
-    ("OPENCL.ACTIVATED", Key::OpenCl),
-    ("OPENCL_ACTIVATED", Key::OpenCl),
-    ("WORKSPACE.LABEL", Key::WorkspaceLabel),
-    ("WIDTH.MAX", Key::MaxWidth),
-    ("MAX_WIDTH", Key::MaxWidth),
-    ("WIDTH.SENSOR", Key::SensorWidth),
-    ("SENSOR_WIDTH", Key::SensorWidth),
-    ("WIDTH.RAW", Key::RawWidth),
-    ("RAW_WIDTH", Key::RawWidth),
-    ("WIDTH.CROP", Key::CropWidth),
-    ("CROP_WIDTH", Key::CropWidth),
-    ("WIDTH.EXPORT", Key::ExportWidth),
-    ("EXPORT_WIDTH", Key::ExportWidth),
-    ("HEIGHT.MAX", Key::MaxHeight),
-    ("MAX_HEIGHT", Key::MaxHeight),
-    ("HEIGHT.SENSOR", Key::SensorHeight),
-    ("SENSOR_HEIGHT", Key::SensorHeight),
-    ("HEIGHT.RAW", Key::RawHeight),
-    ("RAW_HEIGHT", Key::RawHeight),
-    ("HEIGHT.CROP", Key::CropHeight),
-    ("CROP_HEIGHT", Key::CropHeight),
-    ("HEIGHT.EXPORT", Key::ExportHeight),
-    ("EXPORT_HEIGHT", Key::ExportHeight),
-    ("CATEGORY", Key::Category),
-    ("IMAGE.TAGS.HIERARCHY", Key::TagsHierarchy),
-    ("TAGS", Key::Tags),
-    ("IMAGE.TAGS", Key::Tags),
-    ("SIDECAR_TXT", Key::SidecarTxt),
-    ("DARKTABLE.VERSION", Key::ProgramVersion),
-    ("DARKTABLE_VERSION", Key::ProgramVersion),
-    ("DARKTABLE.NAME", Key::ProgramName),
-    ("DARKTABLE_NAME", Key::ProgramName),
-    // darktable's default metadata fields, in their display order (`dt_metadata_init`).
-    ("Xmp.dc.title", Key::Title),
-    ("Xmp.dc.description", Key::Description),
-    ("Xmp.dc.creator", Key::Creator),
-    ("Xmp.dc.publisher", Key::Publisher),
-    ("Xmp.dc.rights", Key::Rights),
-    ("Xmp.acdsee.notes", Key::Notes),
-    ("Xmp.darktable.version_name", Key::VersionName),
-    ("Xmp.darktable.image_id", Key::ImageIdMetadata),
-    ("Xmp.xmpMM.PreservedFileName", Key::PreservedFileName),
-    // `_legacy_aliases`: darktable replaces `$(TITLE)` and the others whole before it
-    // expands; here they are names of their own.
-    ("TITLE", Key::Title),
-    ("DESCRIPTION", Key::Description),
-    ("PUBLISHER", Key::Publisher),
-    ("CREATOR", Key::Creator),
-    ("RIGHTS", Key::Rights),
-    // D7.
-    ("APERTRUST.VERSION", Key::ProgramVersion),
-    ("APERTRUST.NAME", Key::ProgramName),
-    // Import's name for darktable's job code, which Import's patterns use; `JOBCODE` stays,
-    // so darktable's patterns work unchanged (decision 85).
-    ("IMPORT_NAME", Key::Jobcode),
-    // The folder open in the app, which Import's Folder defaults to; darktable has none
-    // (decision 85).
-    ("FOLDER.OPEN", Key::OpenFolder),
-    ("OPEN_FOLDER", Key::OpenFolder),
-];
-
-/// The name `text` starts with, the longest, with what it expands to.
+/// The name `text` starts with, the longest, with what it expands to. The names are the
+/// list's, one for each variable; darktable's older spellings of them are not read.
 pub(crate) fn name_at(text: &str) -> Option<(&'static str, Key)> {
-    NAMES
-        .iter()
+    LIST.iter()
+        .map(|listed| (listed.name(), listed.key))
         .filter(|(name, _)| text.starts_with(name))
         .max_by_key(|(name, _)| name.len())
-        .copied()
 }
 
-/// The name nearest to `typed`, an unknown name, for a "did you mean" (D8): the list's
-/// names first, then their aliases, ignoring case, within an edit distance that grows
-/// with the name's length, 1 up to 4 characters, 2 up to 8 and 3 beyond.
+/// The name nearest to `typed`, an unknown name, for a "did you mean" (D8): one of the
+/// list's, ignoring case, within an edit distance that grows with the name's length, 1 up
+/// to 4 characters, 2 up to 8 and 3 beyond.
 pub(crate) fn nearest(typed: &str) -> Option<&'static str> {
     if typed.is_empty() {
         return None;
@@ -429,10 +229,9 @@ pub(crate) fn nearest(typed: &str) -> Option<&'static str> {
     let reach = length.div_ceil(4).clamp(1, 3);
     // A name whose length differs by more than the reach is beyond it, so a long typed
     // name costs nothing.
-    let listed = LIST.iter().map(|listed| listed.name());
-    let aliases = NAMES.iter().map(|(name, _)| *name);
-    let mut candidates = listed
-        .chain(aliases)
+    let mut candidates = LIST
+        .iter()
+        .map(|listed| listed.name())
         .filter(|name| name.chars().count().abs_diff(length) <= reach)
         .peekable();
     candidates.peek()?;
@@ -499,10 +298,10 @@ impl Listed {
 
 /// darktable's list, in its order (`_default_path_compl_list`), then the default metadata
 /// fields it adds, those not internal, in their display order (`_init_completion_model`),
-/// for the Export dialog's list of variables. `APERTRUST.NAME` and `APERTRUST.VERSION`
-/// stand where darktable lists `DARKTABLE.NAME` and `DARKTABLE.VERSION`, which still read
-/// as Apertrust's (D7), and Apertrust's `FOLDER.OPEN` follows the person's folders
-/// (decision 85).
+/// for the Export dialog's list of variables, each variable once. `APERTRUST.NAME` and
+/// `APERTRUST.VERSION` stand where darktable lists `DARKTABLE.NAME` and
+/// `DARKTABLE.VERSION`, `IMPORT.NAME` where it lists `JOBCODE`, and Apertrust's
+/// `FOLDER.OPEN` follows the person's folders (decision 85).
 pub fn list() -> &'static [Listed] {
     LIST
 }
@@ -536,10 +335,15 @@ const LIST: &[Listed] = &[
         "$(FILE.EXTENSION) - extension of the input image",
         Key::FileExtension,
     ),
+    listed(
+        "IMAGE.FILENAME",
+        "$(IMAGE.FILENAME) - full path of the input image",
+        Key::ImageFilename,
+    ),
     listed("VERSION", "$(VERSION) - duplicate version", Key::Version),
     listed(
-        "VERSION.IF_MULTI",
-        "$(VERSION.IF_MULTI) - same as $(VERSION) but null string if only one version exists",
+        "VERSION.IF.MULTI",
+        "$(VERSION.IF.MULTI) - same as $(VERSION) but null string if only one version exists",
         Key::VersionIfMulti,
     ),
     listed(
@@ -547,7 +351,11 @@ const LIST: &[Listed] = &[
         "$(VERSION.NAME) - version name from metadata",
         Key::VersionName,
     ),
-    listed("JOBCODE", "$(JOBCODE) - job code for import", Key::Jobcode),
+    listed(
+        "IMPORT.NAME",
+        "$(IMPORT.NAME) - job code for import",
+        Key::ImportName,
+    ),
     listed(
         "SEQUENCE[4,1]",
         "$(SEQUENCE[n,m]) - sequence number, n: number of digits, m: start number",
@@ -697,8 +505,8 @@ const LIST: &[Listed] = &[
         Key::Aperture,
     ),
     listed(
-        "EXIF.CROP_FACTOR",
-        "$(EXIF.CROP_FACTOR) - EXIF crop factor",
+        "EXIF.CROP.FACTOR",
+        "$(EXIF.CROP.FACTOR) - EXIF crop factor",
         Key::CropFactor,
     ),
     listed(
@@ -755,9 +563,11 @@ const LIST: &[Listed] = &[
         "$(GPS.LOCATION.ICON) - icon indicating whether GPS location is known",
         Key::LocationIcon,
     ),
-    listed("LONGITUDE", "$(LONGITUDE) - longitude", Key::Longitude),
-    listed("LATITUDE", "$(LATITUDE) - latitude", Key::Latitude),
-    listed("ELEVATION", "$(ELEVATION) - elevation", Key::Elevation),
+    listed(
+        "GPS.LOCATION",
+        "$(GPS.LOCATION) - latitude, longitude and elevation, where known",
+        Key::Location,
+    ),
     listed(
         "STARS",
         "$(STARS) - star rating as number (-1 for rejected)",
@@ -790,7 +600,11 @@ const LIST: &[Listed] = &[
         "$(IMAGE.ID.NEXT) - next image ID to be assigned on import",
         Key::ImageIdNext,
     ),
-    listed("ID", "$(ID) - image ID", Key::ImageId),
+    listed(
+        "IMAGE.EXIF",
+        "$(IMAGE.EXIF) - exposure, aperture, focal length and ISO",
+        Key::ImageExif,
+    ),
     listed("USERNAME", "$(USERNAME) - login name", Key::Username),
     listed(
         "FOLDER.PICTURES",
@@ -819,11 +633,6 @@ const LIST: &[Listed] = &[
         Key::Category,
     ),
     listed(
-        "TAGS",
-        "$(TAGS) - tags as set in metadata settings",
-        Key::Tags,
-    ),
-    listed(
         "APERTRUST.NAME",
         "$(APERTRUST.NAME) - Apertrust name",
         Key::ProgramName,
@@ -834,8 +643,8 @@ const LIST: &[Listed] = &[
         Key::ProgramVersion,
     ),
     listed(
-        "SIDECAR_TXT",
-        "$(SIDECAR_TXT) - contents of .txt sidecar file, if present",
+        "SIDECAR.TXT",
+        "$(SIDECAR.TXT) - contents of .txt sidecar file, if present",
         Key::SidecarTxt,
     ),
     listed(
@@ -875,11 +684,6 @@ const LIST: &[Listed] = &[
         Key::Notes,
     ),
     listed(
-        "Xmp.darktable.version_name",
-        "$(Xmp.darktable.version_name) - from metadata",
-        Key::VersionName,
-    ),
-    listed(
         "Xmp.xmpMM.PreservedFileName",
         "$(Xmp.xmpMM.PreservedFileName) - from metadata",
         Key::PreservedFileName,
@@ -891,27 +695,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn no_name_starts_with_one_before_it() {
-        // darktable takes the first name the text starts with, the longest takes the same.
-        for (i, (later, _)) in NAMES.iter().enumerate() {
-            for (earlier, _) in &NAMES[..i] {
-                assert!(
-                    !later.starts_with(earlier),
-                    "{later} starts with {earlier}, before it"
-                );
-            }
+    fn every_name_is_unique_and_of_name_characters() {
+        for (i, listed) in LIST.iter().enumerate() {
+            let name = listed.name();
+            assert!(
+                name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.'),
+                "{name}"
+            );
+            assert!(!LIST[..i].iter().any(|l| l.name() == name), "{name} twice");
         }
     }
 
     #[test]
-    fn every_name_is_unique_and_of_name_characters() {
-        for (i, (name, _)) in NAMES.iter().enumerate() {
+    fn no_name_has_an_underscore() {
+        // Dots are the one separator; the `Xmp.*` names are the metadata's own.
+        for listed in LIST {
+            let name = listed.name();
             assert!(
-                name.bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_'),
-                "{name}"
+                name.starts_with("Xmp.") || !name.contains('_'),
+                "{name} has an underscore"
             );
-            assert!(!NAMES[..i].iter().any(|(n, _)| n == name), "{name} twice");
         }
     }
 
@@ -924,14 +727,15 @@ mod tests {
 
     #[test]
     fn lists_darktables_variables_with_d7s_two_in_place_of_its_own() {
-        // darktable's 86, its 8 metadata fields, and Apertrust's folder open (decision 85).
-        assert_eq!(LIST.len(), 86 + 8 + 1);
+        // darktable's 86 less the five it lists twice, the three it reads but does not list,
+        // its 8 metadata fields but the version name it lists as `VERSION.NAME`, and
+        // Apertrust's folder open (decision 85).
+        assert_eq!(LIST.len(), 86 - 5 + 3 + 7 + 1);
         assert!(LIST.iter().any(|l| l.name() == "FOLDER.OPEN"));
         assert_eq!(LIST[0].insert(), "ROLL.NAME[]");
         assert!(LIST.iter().all(|l| !l.name().starts_with("DARKTABLE")));
         assert!(LIST.iter().any(|l| l.name() == "APERTRUST.NAME"));
-        // The internal image id is not listed, as darktable does not list it.
-        assert!(LIST.iter().all(|l| l.key != Key::ImageIdMetadata));
+        assert!(LIST.iter().any(|l| l.name() == "IMPORT.NAME"));
         for listed in LIST {
             let shown = listed.description().split(" - ").next().unwrap();
             assert!(
@@ -943,7 +747,7 @@ mod tests {
 
     #[test]
     fn suggests_the_nearest_name() {
-        assert_eq!(nearest("FILE_NAM"), Some("FILE_NAME"));
+        assert_eq!(nearest("FILE_NAM"), Some("FILE.NAME"));
         assert_eq!(nearest("file.name"), Some("FILE.NAME"));
         assert_eq!(nearest("SEQUENSE"), Some("SEQUENCE"));
         assert_eq!(nearest("EXIF.YAER"), Some("EXIF.YEAR"));

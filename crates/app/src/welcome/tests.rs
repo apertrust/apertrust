@@ -54,7 +54,7 @@ fn shown(page: Page) -> Shown {
         locale: Locale::EnGb,
         theme: Builtin::Dark,
         scale: 1.0,
-        folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+        folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
         subfolder: String::new(),
         samples_off: None,
         workspace_off: None,

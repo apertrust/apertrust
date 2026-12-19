@@ -22,7 +22,7 @@ fn a_leading_tilde_is_the_home_folder() {
     let home = Some(Path::new("/home/ana"));
     let fixed = |text| home_for_tilde(text, home);
     assert_eq!(fixed("~"), "/home/ana");
-    assert_eq!(fixed("~/out/$(FILE_NAME)"), "/home/ana/out/$(FILE_NAME)");
+    assert_eq!(fixed("~/out/$(FILE.NAME)"), "/home/ana/out/$(FILE.NAME)");
     // Another user's is left, and so is a tilde anywhere else.
     assert_eq!(fixed("~bob/out"), "~bob/out");
     assert_eq!(fixed("out/~/x"), "out/~/x");
@@ -54,7 +54,7 @@ fn the_mtime_in_whole_seconds_is_compared_with_the_change_time() {
 fn target(folder: &Path, on_conflict: OnConflict, bytes: &[u8]) -> Target {
     use std::io::Write;
     let pattern = format!(
-        "{}/$(FILE_NAME)",
+        "{}/$(FILE.NAME)",
         folder.to_string_lossy().replace('\\', "/")
     );
     let disk = Disk::new(&pattern, on_conflict, 1, None).expect("a pattern");
@@ -186,7 +186,7 @@ fn overwrite_never_asks_for_the_rename_that_keeps_a_file() {
 /// A disk for `pattern` under `on_conflict`, one photo.
 fn disk(pattern: &Path, on_conflict: OnConflict) -> Disk {
     let pattern = format!(
-        "{}/$(FILE_NAME)",
+        "{}/$(FILE.NAME)",
         pattern.to_string_lossy().replace('\\', "/")
     );
     Disk::new(&pattern, on_conflict, 1, None).expect("a pattern")
@@ -303,7 +303,7 @@ fn the_sequence_rule_is_told() {
     };
     assert!(said("/out/IMG", 3));
     assert!(!said("/out/IMG", 1));
-    assert!(!said("/out/$(FILE_NAME)", 3));
+    assert!(!said("/out/$(FILE.NAME)", 3));
 }
 
 #[test]

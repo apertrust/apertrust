@@ -133,7 +133,7 @@ fn active(photo: &Path, unsaved: bool) -> Active {
 #[test]
 fn a_photo_is_named_by_the_path_and_the_formats_extension() {
     let out = scratch("one");
-    let path = path_in(&out, "$(FILE_NAME)");
+    let path = path_in(&out, "$(FILE.NAME)");
     let settings = settings(&path, OnConflict::CreateUniqueFilename);
     let run = run(photos(&out, &["IMG_2041.ARW"]), settings, None);
     let preview = preview(&run);
@@ -173,7 +173,7 @@ fn several_photos_and_no_variable_add_the_sequence_and_say_so() {
     assert_eq!(files(&alone, &out), ["final.png"]);
     // A variable in the path is the person's own way to tell the names apart, and
     // `$(SEQUENCE)` is one: nothing is added to it.
-    let path = path_in(&out, "$(SEQUENCE)_$(FILE_NAME)");
+    let path = path_in(&out, "$(SEQUENCE)_$(FILE.NAME)");
     let own = run(raws, settings(&path, OnConflict::Skip), None);
     let given = preview(&own);
     assert!(!given.sequence_added);
@@ -191,7 +191,7 @@ fn the_files_already_there_and_what_each_on_conflict_does_with_them() {
         fs::write(out.join(name), b"there").unwrap();
     }
     let raws = photos(&out, &["a.ARW", "b.ARW", "c.ARW"]);
-    let path = path_in(&out, "$(FILE_NAME)");
+    let path = path_in(&out, "$(FILE.NAME)");
     let on = |on_conflict| preview(&run(raws.clone(), settings(&path, on_conflict), None));
     let counts = |exist, numbered, overwritten, skipped| Counts {
         exist,
@@ -252,7 +252,7 @@ fn two_photos_with_one_name_take_it_in_turn() {
         out.join("card1").join("IMG_0001.ARW"),
         out.join("card2").join("IMG_0001.ARW"),
     ];
-    let path = path_in(&out, "all/$(FILE_NAME)");
+    let path = path_in(&out, "all/$(FILE.NAME)");
     let on = |on_conflict| preview(&run(raws.clone(), settings(&path, on_conflict), None));
     assert_eq!(
         files(&on(OnConflict::CreateUniqueFilename), &out),
@@ -269,7 +269,7 @@ fn two_photos_with_one_name_take_it_in_turn() {
 fn two_photos_differing_only_in_case_are_one_name_where_the_system_folds_case() {
     let out = scratch("case");
     let raws = photos(&out, &["img.ARW", "IMG.ARW"]);
-    let path = path_in(&out, "all/$(FILE_NAME)");
+    let path = path_in(&out, "all/$(FILE.NAME)");
     let preview = preview(&run(
         raws,
         settings(&path, OnConflict::CreateUniqueFilename),
@@ -289,7 +289,7 @@ fn a_folder_that_cannot_be_made_or_written_is_told_and_not_made() {
     let raws = photos(&out, &["a.ARW"]);
     let on = |path: &str| preview(&run(raws.clone(), settings(path, OnConflict::Skip), None));
     // Missing: made by the export, from the nearest folder there.
-    let missing = on(&path_in(&out, "not/yet/$(FILE_NAME)"));
+    let missing = on(&path_in(&out, "not/yet/$(FILE.NAME)"));
     assert_eq!(
         missing.folders,
         [FolderCheck {
@@ -299,7 +299,7 @@ fn a_folder_that_cannot_be_made_or_written_is_told_and_not_made() {
     );
     // A file in the way.
     fs::write(out.join("file"), b"x").unwrap();
-    let blocked = on(&path_in(&out, "file/$(FILE_NAME)"));
+    let blocked = on(&path_in(&out, "file/$(FILE.NAME)"));
     assert_eq!(
         blocked.folders[0].preflight,
         Preflight::Blocked {
@@ -308,7 +308,7 @@ fn a_folder_that_cannot_be_made_or_written_is_told_and_not_made() {
         }
     );
     // A disk that is not connected.
-    let gone = on("/run/media/apertrust/NO-DISK-HERE/out/$(FILE_NAME)");
+    let gone = on("/run/media/apertrust/NO-DISK-HERE/out/$(FILE.NAME)");
     assert!(matches!(
         gone.folders[0].preflight,
         Preflight::Blocked {
@@ -327,7 +327,7 @@ fn a_folder_nobody_may_write_is_told() {
     let locked = out.join("locked");
     fs::create_dir(&locked).unwrap();
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
-    let path = path_in(&locked, "new/$(FILE_NAME)");
+    let path = path_in(&locked, "new/$(FILE.NAME)");
     let raws = photos(&out, &["a.ARW"]);
     let told = preview(&run(raws, settings(&path, OnConflict::Skip), None));
     let made = locked.join("new").exists();
@@ -345,7 +345,7 @@ fn a_folder_nobody_may_write_is_told() {
 #[test]
 fn each_folder_is_checked_once_in_the_order_they_come() {
     let out = scratch("many");
-    let path = "$(FILE_FOLDER)/out/$(FILE_NAME)";
+    let path = "$(FILE.FOLDER)/out/$(FILE.NAME)";
     let raws = vec![
         out.join("x").join("a.ARW"),
         out.join("y").join("b.ARW"),
@@ -368,7 +368,7 @@ fn a_path_that_stops_the_export_is_told_with_its_place_and_the_nearest_name() {
     else {
         panic!("not an unknown variable");
     };
-    assert_eq!((name.as_str(), suggestion), ("FILE_NAM", Some("FILE_NAME")));
+    assert_eq!((name.as_str(), suggestion), ("FILE_NAM", Some("FILE.NAME")));
     assert_eq!(&text[at], "FILE_NAM");
 
     // A leading `~` is the home folder to the export, but the place is in the text
@@ -384,17 +384,17 @@ fn a_path_that_stops_the_export_is_told_with_its_place_and_the_nearest_name() {
 
     // Not closed.
     assert!(matches!(
-        pattern_of("out/$(FILE_NAME"),
+        pattern_of("out/$(FILE.NAME"),
         PatternError::Unclosed { expected: ')', .. }
     ));
     // A character that is no operation.
     assert!(matches!(
-        pattern_of("out/$(FILE_NAME=)"),
+        pattern_of("out/$(FILE.NAME=)"),
         PatternError::NoOperation { found: '=', .. }
     ));
     // Nested too deep.
     let depth = apertrust_export::variables::MAX_DEPTH + 6;
-    let deep = format!("{}x{}", "$(FILE_NAME-".repeat(depth), ")".repeat(depth));
+    let deep = format!("{}x{}", "$(FILE.NAME-".repeat(depth), ")".repeat(depth));
     assert!(matches!(pattern_of(&deep), PatternError::TooDeep { .. }));
 
     // An empty path, and no names with any of them.
@@ -412,14 +412,14 @@ fn a_path_that_names_no_file_fails_for_that_photo_alone() {
     let raws = photos(&out, &["a.ARW", "b.ARW"]);
     let bare = preview(&run(
         raws.clone(),
-        settings("$(TITLE)", OnConflict::Skip),
+        settings("$(Xmp.dc.title)", OnConflict::Skip),
         None,
     ));
     assert_eq!(files(&bare, &out), ["(no name)", "(no name)"]);
     assert_eq!(bare.counts().unnamed, 2);
     assert!(bare.folders.is_empty());
     // Ending in a folder, the file name follows it, as darktable's does.
-    let path = path_in(&out, "$(TITLE)");
+    let path = path_in(&out, "$(Xmp.dc.title)");
     let folder = preview(&run(raws, settings(&path, OnConflict::Skip), None));
     assert_eq!(files(&folder, &out), ["a.png", "b.png"]);
     assert_eq!(listed(&out), Vec::<String>::new());
@@ -428,7 +428,7 @@ fn a_path_that_names_no_file_fails_for_that_photo_alone() {
 #[test]
 fn the_variables_with_no_value_here_are_listed_once() {
     let out = scratch("nothere");
-    let path = path_in(&out, "$(STARS)_$(OPENCL.ACTIVATED)_$(STARS)_$(FILE_NAME)");
+    let path = path_in(&out, "$(STARS)_$(OPENCL.ACTIVATED)_$(STARS)_$(FILE.NAME)");
     let raws = photos(&out, &["a.ARW"]);
     let preview = preview(&run(raws, settings(&path, OnConflict::Skip), None));
     let names: Vec<_> = preview.not_here.iter().map(|u| u.name).collect();
@@ -437,12 +437,12 @@ fn the_variables_with_no_value_here_are_listed_once() {
     assert_eq!(files(&preview, &out), ["___a.png"]);
 }
 
-/// With no Pictures folder from the platform, `$(PICTURES_FOLDER)` is the home's
+/// With no Pictures folder from the platform, `$(FOLDER.PICTURES)` is the home's
 /// `Pictures`, as darktable's `_init_expansion` takes it and Import's patterns do.
 #[test]
 fn the_pictures_folder_falls_back_to_the_home_s() {
     let home = scratch("pictures");
-    let path = "$(PICTURES_FOLDER)/Exports/$(FILE_NAME)";
+    let path = "$(FOLDER.PICTURES)/Exports/$(FILE.NAME)";
     let mut run = run(
         photos(&home, &["a.ARW"]),
         settings(path, OnConflict::Skip),
@@ -474,7 +474,7 @@ fn a_title_is_read_from_the_session_the_sidecar_or_darktable_s_xmp() {
         name: String::new(),
         copies: 1,
     };
-    let path = path_in(&out, "$(TITLE)_$(FILE_NAME)");
+    let path = path_in(&out, "$(Xmp.dc.title)_$(FILE.NAME)");
     let run = run(raws, settings(&path, OnConflict::Skip), Some(open));
     let preview = preview(&run);
     assert!(preview.not_here.is_empty(), "{:?}", preview.not_here);
@@ -494,7 +494,7 @@ fn a_title_is_read_from_the_session_the_sidecar_or_darktable_s_xmp() {
 fn a_name_that_needs_the_decode_is_exact_only_for_the_open_photo() {
     let out = scratch("exact");
     let raws = photos(&out, &["a.ARW", "b.ARW"]);
-    let path = path_in(&out, "$(EXIF.MODEL)_$(FILE_NAME)");
+    let path = path_in(&out, "$(EXIF.MODEL)_$(FILE.NAME)");
     let open = active(&raws[0], false);
     let model = run(raws.clone(), settings(&path, OnConflict::Skip), Some(open));
     let preview_of_model = preview(&model);
@@ -502,7 +502,7 @@ fn a_name_that_needs_the_decode_is_exact_only_for_the_open_photo() {
     let exact: Vec<_> = preview_of_model.names.iter().map(|n| n.exact).collect();
     assert_eq!(exact, [true, false]);
     // A path that asks nothing of the decode is exact for all.
-    let path = path_in(&out, "$(FILE_NAME)");
+    let path = path_in(&out, "$(FILE.NAME)");
     let plain = run(raws, settings(&path, OnConflict::Skip), None);
     assert!(preview(&plain).names.iter().all(|n| n.exact));
 }
@@ -533,7 +533,7 @@ fn a_guessed_name_is_left_out_of_the_counts_whatever_it_clashes_with() {
     // file of that name is there too: neither makes it a clash in the counts, since
     // its real name, "ModelModela.png", is known only as it is exported.
     let raws = photos(&out, &["a.ARW", "Modela.ARW"]);
-    let path = path_in(&out, "$(EXIF.MODEL)$(FILE_NAME)");
+    let path = path_in(&out, "$(EXIF.MODEL)$(FILE.NAME)");
     std::fs::write(out.join("Modela.png"), b"").expect("a file there");
     let open = active(&raws[0], false);
     let unique = settings(&path, OnConflict::CreateUniqueFilename);
@@ -563,40 +563,43 @@ fn the_path_is_probed_for_what_it_asks_of_a_photo() {
         } = Uses::of(&disk, "png");
         (exif, decoded, fields)
     };
-    assert_eq!(uses("/o/$(FILE_NAME)"), (false, false, false));
-    assert_eq!(uses("/o/$(FILE_FOLDER)/$(SEQUENCE)"), (false, false, false));
-    assert_eq!(uses("/o/$(EXIF.YEAR)/$(FILE_NAME)"), (true, false, false));
+    assert_eq!(uses("/o/$(FILE.NAME)"), (false, false, false));
+    assert_eq!(uses("/o/$(FILE.FOLDER)/$(SEQUENCE)"), (false, false, false));
+    assert_eq!(uses("/o/$(EXIF.YEAR)/$(FILE.NAME)"), (true, false, false));
     assert_eq!(uses("/o/$(EXIF.EXPOSURE)"), (true, false, false));
     assert_eq!(uses("/o/$(EXIF.MODEL)"), (false, true, false));
     assert_eq!(uses("/o/$(EXIF.ISO)"), (false, true, false));
     assert_eq!(uses("/o/$(WIDTH.SENSOR)x$(EXIF.YEAR)"), (true, true, false));
     // A value the path does not let through does not count.
     assert_eq!(
-        uses("/o/$(EXIF.MODEL:0:0)$(FILE_NAME)"),
+        uses("/o/$(EXIF.MODEL:0:0)$(FILE.NAME)"),
         (false, false, false)
     );
     // The copy's fields, name and count are its sidecar's; the crop factor is the
     // EXIF's, and the camera's text stands in for the creator; the version is always
     // the first copy's.
-    assert_eq!(uses("/o/$(TITLE)_$(FILE_NAME)"), (false, false, true));
     assert_eq!(
-        uses("/o/$(VERSION.NAME)$(VERSION.IF_MULTI)"),
+        uses("/o/$(Xmp.dc.title)_$(FILE.NAME)"),
+        (false, false, true)
+    );
+    assert_eq!(
+        uses("/o/$(VERSION.NAME)$(VERSION.IF.MULTI)"),
         (false, false, true)
     );
     assert_eq!(
         uses("/o/$(Xmp.xmpMM.PreservedFileName)"),
         (false, false, true)
     );
-    assert_eq!(uses("/o/$(EXIF.CROP_FACTOR)"), (true, false, false));
-    assert_eq!(uses("/o/$(CREATOR)"), (true, false, true));
-    assert_eq!(uses("/o/$(VERSION)_$(FILE_NAME)"), (false, false, false));
+    assert_eq!(uses("/o/$(EXIF.CROP.FACTOR)"), (true, false, false));
+    assert_eq!(uses("/o/$(Xmp.dc.creator)"), (true, false, true));
+    assert_eq!(uses("/o/$(VERSION)_$(FILE.NAME)"), (false, false, false));
 }
 
 #[test]
 fn the_open_photos_size_is_reported_and_a_size_that_leaves_no_image_is_a_problem() {
     let out = scratch("size");
     let raws = photos(&out, &["a.ARW", "b.ARW"]);
-    let path = path_in(&out, "$(FILE_NAME)");
+    let path = path_in(&out, "$(FILE.NAME)");
     let size_of = |request: Request, active: Option<Active>| {
         let mut settings = settings(&path, OnConflict::Skip);
         settings.size = request;
@@ -657,7 +660,7 @@ fn overwrite_if_changed_follows_the_open_photos_unsaved_edit() {
     let out = scratch("changed");
     let raws = photos(&out, &["a.ARW"]);
     fs::write(out.join("a.png"), b"there").unwrap();
-    let path = path_in(&out, "$(FILE_NAME)");
+    let path = path_in(&out, "$(FILE.NAME)");
     let on = |active| {
         let settings = settings(&path, OnConflict::OverwriteIfChanged);
         preview(&run(raws.clone(), settings, active)).counts()
@@ -671,7 +674,7 @@ fn overwrite_if_changed_follows_the_open_photos_unsaved_edit() {
 #[test]
 fn a_cancel_asked_between_photos_ends_the_preview_with_no_answer() {
     let out = scratch("cancel");
-    let path = path_in(&out, "$(FILE_NAME)");
+    let path = path_in(&out, "$(FILE.NAME)");
     let raws = photos(&out, &["a.ARW", "b.ARW", "c.ARW"]);
     let run = run(raws, settings(&path, OnConflict::Skip), None);
     let asked = std::cell::Cell::new(0);
@@ -746,13 +749,13 @@ fn an_older_preview_is_cancelled_when_a_newer_one_comes() {
     // The first preview is under way, held.
     let (hold, began, permit) = Hold::new();
     session.send(Command::Test(TestCommand::HoldPreview(hold)));
-    let old = path_in(&out, "old/$(FILE_NAME)");
+    let old = path_in(&out, "old/$(FILE.NAME)");
     let first = session.send(command(&raws, &old));
     began
         .recv_timeout(TEST_WAIT)
         .expect("the first preview begins");
     // A newer one cancels it, and is the one answered.
-    let new = path_in(&out, "new/$(FILE_NAME)");
+    let new = path_in(&out, "new/$(FILE.NAME)");
     let second = session.send(command(&raws, &new));
     assert!(second > first);
     until_answered(&session, &wakes, &mut events);
@@ -777,7 +780,7 @@ fn dropping_the_session_while_a_preview_is_held_waits_for_it_and_ends() {
     let (session, _wakes) = session(&gpu);
     let (hold, began, permit) = Hold::new();
     session.send(Command::Test(TestCommand::HoldPreview(hold)));
-    let path = path_in(&out, "export/$(FILE_NAME)");
+    let path = path_in(&out, "export/$(FILE.NAME)");
     session.send(command(&raws, &path));
     began.recv_timeout(TEST_WAIT).expect("the preview begins");
     // The session ends on a thread of its own, since it waits for the preview (J9).
@@ -819,7 +822,7 @@ fn the_session_answers_for_the_open_photo_and_writes_nothing() {
         wakes.recv_timeout(TEST_WAIT).expect("the photo goes live");
         events.extend(session.events());
     }
-    let path = path_in(&out, "export/$(FILE_NAME)");
+    let path = path_in(&out, "export/$(FILE.NAME)");
     let sent = session.send(command(&[raw.clone(), out.join("b.ARW")], &path));
     let mut events = Vec::new();
     until_answered(&session, &wakes, &mut events);

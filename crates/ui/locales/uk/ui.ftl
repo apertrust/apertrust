@@ -2779,7 +2779,7 @@ import-verify = Перевіряти копії
 # The Import tool's header, and its Destination and Naming rows (decision 85).
 import-presets-later = Шаблони з’являться в одній із наступних версій
 import-row-name = Назва імпорту
-import-name-tip = Заповнює $(IMPORT_NAME), де його вжито в теці чи назві файлу
+import-name-tip = Заповнює $(IMPORT.NAME), де його вжито в теці чи назві файлу
 import-name-unused = Жодна тека чи назва файлу не вживає назви імпорту
 import-folder-choices = Варіанти теки
 import-subfolder-choices = Варіанти підтеки

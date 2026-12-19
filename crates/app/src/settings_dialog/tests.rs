@@ -328,7 +328,7 @@ fn the_import_page_shows_default_folder_and_subfolder_under_folders() {
         .filter(|(name, _)| name != "Find a setting")
         .collect();
     let defaults = [
-        ("Default folder", "$(PICTURES_FOLDER)/Apertrust"),
+        ("Default folder", "$(FOLDER.PICTURES)/Apertrust"),
         ("Subfolder", ""),
     ];
     assert_eq!(fields, defaults.map(|(n, v)| (n.to_owned(), v.to_owned())));

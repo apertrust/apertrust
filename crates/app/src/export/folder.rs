@@ -18,7 +18,7 @@
 //! directory" (`src/imageio/storage/disk.c`, `button_clicked`, at the reference release).
 //!
 //! - **Where the dialog opens** ([`look`]): at the path as written, `~` expanded, where it
-//!   is a folder, its file part then `$(FILE_NAME)`; else at the folder part before its
+//!   is a folder, its file part then `$(FILE.NAME)`; else at the folder part before its
 //!   last separator, where that is a folder; else at the home folder. The file part is
 //!   what follows the last separator, kept as written.
 //! - **What the path becomes** ([`destination`]): the folder chosen, under the home folder
@@ -41,7 +41,7 @@ use eframe::egui;
 pub const WINDOWS: bool = cfg!(windows);
 
 /// The file part of a path that is a folder alone, darktable's `$(FILE.NAME)`.
-pub const FILE_NAME: &str = "$(FILE_NAME)";
+pub const FILE_NAME: &str = "$(FILE.NAME)";
 
 /// What the folder button found of the path as it was pressed: the folder its dialog
 /// opens at, and the file part the chosen folder is given.
@@ -80,7 +80,7 @@ pub fn look(
 
 /// `path` at its last separator: the folder part before it, none where there is no
 /// separator, and the file part after it. A separator inside a variable, as in
-/// `$(FILE_NAME/a/b)`, is the variable's; elsewhere than Windows a `\` escapes the
+/// `$(FILE.NAME/a/b)`, is the variable's; elsewhere than Windows a `\` escapes the
 /// character after it. The root's own separator is kept with it, `/` for `/IMG`, and on
 /// Windows a drive's, `C:/` for `C:/IMG`, since `C:` alone is the drive's working folder.
 fn split(path: &str, windows: bool) -> (Option<&str>, &str) {
@@ -229,12 +229,12 @@ mod tests {
         }
         assert_eq!(
             destination(Path::new("/srv/$(YEAR)"), FILE_NAME, home, false),
-            "/srv/\\$(YEAR)/$(FILE_NAME)"
+            "/srv/\\$(YEAR)/$(FILE.NAME)"
         );
         // On Windows the separators are written `/` and a `$` escaped all the same.
         assert_eq!(
             destination(Path::new("D:\\$(x)"), FILE_NAME, None, true),
-            "D:/\\$(x)/$(FILE_NAME)"
+            "D:/\\$(x)/$(FILE.NAME)"
         );
         assert_eq!(literal("D:/\\$(x)", true), "D:/$(x)");
     }
@@ -266,7 +266,7 @@ mod tests {
     #[test]
     fn the_dialog_opens_at_the_path_its_folder_part_or_the_home_folder() {
         let folders = [HOME, "/home/anna/Desktop", "/srv/out"];
-        // A path that is a folder: there, its file part $(FILE_NAME).
+        // A path that is a folder: there, its file part $(FILE.NAME).
         assert_eq!(
             look_at("/home/anna/Desktop", &folders),
             at("/home/anna/Desktop", FILE_NAME)
@@ -277,8 +277,8 @@ mod tests {
         );
         // The folder part before the last separator, the file part kept as written.
         assert_eq!(
-            look_at("/srv/out/$(FILE_NAME)_web", &folders),
-            at("/srv/out", "$(FILE_NAME)_web")
+            look_at("/srv/out/$(FILE.NAME)_web", &folders),
+            at("/srv/out", "$(FILE.NAME)_web")
         );
         assert_eq!(
             look_at("~/Desktop/$(YEAR)", &folders),
@@ -286,26 +286,26 @@ mod tests {
         );
         // A folder part with variables, or one not there: the home folder.
         assert_eq!(
-            look_at("$(FILE_FOLDER)/darktable_exported/$(FILE_NAME)", &folders),
-            at(HOME, "$(FILE_NAME)")
+            look_at("$(FILE.FOLDER)/darktable_exported/$(FILE.NAME)", &folders),
+            at(HOME, "$(FILE.NAME)")
         );
         assert_eq!(look_at("/gone/away/IMG", &folders), at(HOME, "IMG"));
         // No separator: no folder part, the whole path the file part.
-        assert_eq!(look_at("$(FILE_NAME)", &folders), at(HOME, "$(FILE_NAME)"));
+        assert_eq!(look_at("$(FILE.NAME)", &folders), at(HOME, "$(FILE.NAME)"));
         // With no home, no folder to open at.
-        let none = look("$(FILE_NAME)", None, false, |_| false);
+        let none = look("$(FILE.NAME)", None, false, |_| false);
         assert_eq!(none.start, None);
     }
 
     #[test]
     fn a_separator_inside_a_variable_or_escaped_is_not_the_last() {
         assert_eq!(
-            split("/srv/out/$(FILE_NAME/a/b)", false),
-            (Some("/srv/out"), "$(FILE_NAME/a/b)")
+            split("/srv/out/$(FILE.NAME/a/b)", false),
+            (Some("/srv/out"), "$(FILE.NAME/a/b)")
         );
         assert_eq!(
-            split("/srv/$(FILE_FOLDER/x/y)/$(FILE_NAME)", false),
-            (Some("/srv/$(FILE_FOLDER/x/y)"), "$(FILE_NAME)")
+            split("/srv/$(FILE.FOLDER/x/y)/$(FILE.NAME)", false),
+            (Some("/srv/$(FILE.FOLDER/x/y)"), "$(FILE.NAME)")
         );
         // An escaped backslash ends with the next character, so a separator after it is one.
         assert_eq!(
@@ -315,12 +315,12 @@ mod tests {
         assert_eq!(split("/IMG", false), (Some("/"), "IMG"));
         // Windows takes the backslash as a separator, as glib does there.
         assert_eq!(
-            split("C:\\out\\$(FILE_NAME)", true),
-            (Some("C:\\out"), "$(FILE_NAME)")
+            split("C:\\out\\$(FILE.NAME)", true),
+            (Some("C:\\out"), "$(FILE.NAME)")
         );
         assert_eq!(
-            split("C:/$(FILE_NAME)", true),
-            (Some("C:/"), "$(FILE_NAME)")
+            split("C:/$(FILE.NAME)", true),
+            (Some("C:/"), "$(FILE.NAME)")
         );
         assert_eq!(split("a\\b", false), (None, "a\\b"));
     }
@@ -331,22 +331,22 @@ mod tests {
         let chosen = |folder: &str, file: &str| destination(Path::new(folder), file, home, false);
         assert_eq!(
             chosen("/home/anna/Desktop", FILE_NAME),
-            "~/Desktop/$(FILE_NAME)"
+            "~/Desktop/$(FILE.NAME)"
         );
-        assert_eq!(chosen(HOME, FILE_NAME), "~/$(FILE_NAME)");
+        assert_eq!(chosen(HOME, FILE_NAME), "~/$(FILE.NAME)");
         assert_eq!(
-            chosen("/srv/out", "$(FILE_NAME)_web"),
-            "/srv/out/$(FILE_NAME)_web"
+            chosen("/srv/out", "$(FILE.NAME)_web"),
+            "/srv/out/$(FILE.NAME)_web"
         );
         assert_eq!(chosen("/", "IMG"), "/IMG");
         // Another user's home is not under Anna's.
         assert_eq!(
             chosen("/home/annabel", FILE_NAME),
-            "/home/annabel/$(FILE_NAME)"
+            "/home/annabel/$(FILE.NAME)"
         );
         assert_eq!(
             destination(Path::new("/home/anna/Desktop"), FILE_NAME, None, false),
-            "/home/anna/Desktop/$(FILE_NAME)"
+            "/home/anna/Desktop/$(FILE.NAME)"
         );
     }
 
@@ -355,16 +355,16 @@ mod tests {
         let folder = Path::new("C:\\Users\\anna\\Desktop");
         assert_eq!(
             destination(folder, FILE_NAME, None, true),
-            "C:/Users/anna/Desktop/$(FILE_NAME)"
+            "C:/Users/anna/Desktop/$(FILE.NAME)"
         );
         assert_eq!(
             destination(Path::new("C:\\"), FILE_NAME, None, true),
-            "C:/$(FILE_NAME)"
+            "C:/$(FILE.NAME)"
         );
         let home = Some(Path::new(HOME));
         assert_eq!(
             destination(Path::new("/home/anna/a\\b"), FILE_NAME, home, false),
-            "~/a\\\\b/$(FILE_NAME)"
+            "~/a\\\\b/$(FILE.NAME)"
         );
     }
 

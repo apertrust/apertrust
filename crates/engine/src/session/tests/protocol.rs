@@ -109,7 +109,7 @@ fn view_only() -> ViewOnly {
 
 fn export_settings(format: Format) -> ExportSettings {
     ExportSettings {
-        path: "$(FILE_FOLDER)/darktable_exported/$(FILE_NAME)".to_owned(),
+        path: "$(FILE.FOLDER)/darktable_exported/$(FILE.NAME)".to_owned(),
         on_conflict: OnConflict::OverwriteIfChanged,
         format,
         size: Request::default(),
@@ -136,9 +136,9 @@ fn import_photos() -> ImportPhotos {
 /// Import's settings as the client keeps them.
 fn import_settings() -> ImportSettings {
     ImportSettings {
-        base_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-        default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-        subfolder: "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)".to_owned(),
+        base_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
+        default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
+        subfolder: "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)".to_owned(),
         job_code: "Wedding".to_owned(),
         places: places(),
     }
@@ -439,15 +439,15 @@ pub(super) fn every_command() -> Vec<Command> {
         Command::Library(LibraryCommand::ListSource {
             source: PathBuf::from("/Volumes/EOS_DIGITAL"),
             include_subfolders: false,
-            base_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-            default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+            base_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
+            default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
             places: places(),
         }),
         Command::Library(LibraryCommand::CancelListing { listing: 9 }),
         Command::Library(LibraryCommand::CheckSource {
             listing: 9,
             base_folder: "/Volumes/Albums/Wedding".to_owned(),
-            default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+            default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
             places: Places::default(),
         }),
         Command::Library(LibraryCommand::SourceThumbnails {
@@ -458,7 +458,7 @@ pub(super) fn every_command() -> Vec<Command> {
         Command::Library(LibraryCommand::ListVolumes),
         Command::Library(LibraryCommand::WatchCards {
             base_folder: "$(FOLDER.OPEN)".to_owned(),
-            default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+            default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
             places: places(),
         }),
         Command::Library(LibraryCommand::StopWatchingCards),
@@ -1221,7 +1221,7 @@ fn every_event() -> Vec<Event> {
                 problem: Some(PathProblem::Pattern(PatternError::Unknown {
                     name: "FILE_NAM".to_owned(),
                     at: 2..10,
-                    suggestion: Some("FILE_NAME"),
+                    suggestion: Some("FILE.NAME"),
                 })),
                 sequence_added: true,
                 not_here: vec![Unavailable {
@@ -2555,8 +2555,8 @@ fn every_command_states_its_access() {
             Command::Library(LibraryCommand::ListSource {
                 source: PathBuf::from("/Volumes/EOS_DIGITAL"),
                 include_subfolders: false,
-                base_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-                default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+                base_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
+                default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
                 places: Places::default(),
             }),
             Access::Photos,
@@ -2569,7 +2569,7 @@ fn every_command_states_its_access() {
             Command::Library(LibraryCommand::CheckSource {
                 listing: 9,
                 base_folder: "/Volumes/Albums".to_owned(),
-                default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+                default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
                 places: Places::default(),
             }),
             Access::Photos,
@@ -2589,7 +2589,7 @@ fn every_command_states_its_access() {
         (
             Command::Library(LibraryCommand::WatchCards {
                 base_folder: "$(FOLDER.OPEN)".to_owned(),
-                default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+                default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
                 places: Places::default(),
             }),
             Access::Photos,

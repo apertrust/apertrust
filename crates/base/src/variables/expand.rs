@@ -163,7 +163,6 @@ fn base_value(variable: &Variable, values: &Values) -> String {
         Key::Minute => format!("{:02}", now.minute),
         Key::Second => format!("{:02}", now.second),
         Key::Msec => msec(now),
-        Key::Date => exif_text(now),
         Key::ExifDateRegional => {
             format!("{:02}/{:02}/{}", taken.month, taken.day, year_short(&taken))
         }
@@ -181,7 +180,6 @@ fn base_value(variable: &Variable, values: &Values) -> String {
         Key::ExifMinute => format!("{:02}", taken.minute),
         Key::ExifSecond => format!("{:02}", taken.second),
         Key::ExifMsec => msec(&taken),
-        Key::ExifDate => exif_text(&taken),
         Key::ExifIso => (values.iso as i32).to_string(),
         Key::ExposureBias => values
             .exposure_bias
@@ -248,7 +246,7 @@ fn base_value(variable: &Variable, values: &Values) -> String {
             values.focal_length as i32,
             values.iso as i32
         ),
-        Key::Jobcode => values.jobcode.clone(),
+        Key::ImportName => values.jobcode.clone(),
         Key::RollName => {
             let levels = match &variable.params {
                 Params::Brackets(first, _) => match strtol(first).0 as i32 {
@@ -311,8 +309,7 @@ fn base_value(variable: &Variable, values: &Values) -> String {
         Key::Rights => or_camera(&values.metadata.rights, &values.rights),
         Key::Description => or_camera(&values.metadata.description, &values.description),
         // D7: nothing here.
-        Key::NewLine
-        | Key::ImageIdNext
+        Key::ImageIdNext
         | Key::ImageId
         | Key::Stars
         | Key::RatingIcons
@@ -323,8 +320,7 @@ fn base_value(variable: &Variable, values: &Values) -> String {
         | Key::Category
         | Key::TagsHierarchy
         | Key::Tags
-        | Key::SidecarTxt
-        | Key::ImageIdMetadata => String::new(),
+        | Key::SidecarTxt => String::new(),
     }
 }
 
@@ -482,15 +478,6 @@ fn hour_am_pm(time: &DateTime) -> String {
 /// `%f` cut to its first three digits.
 fn msec(time: &DateTime) -> String {
     format!("{:06}", time.microsecond)[..3].to_owned()
-}
-
-/// `dt_datetime_gdatetime_to_exif` without milliseconds, darktable's default
-/// (`lighttable/ui/milliseconds`): `%Y:%m:%d %H:%M:%S`.
-fn exif_text(time: &DateTime) -> String {
-    format!(
-        "{}:{:02}:{:02} {:02}:{:02}:{:02}",
-        time.year, time.month, time.day, time.hour, time.minute, time.second
-    )
 }
 
 // Exiv2 0.28's names for the EXIF values darktable shows (`_exif_value_str`): none for 0
