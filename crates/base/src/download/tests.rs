@@ -216,6 +216,32 @@ fn resumes_a_partial_file() {
     );
 }
 
+/// A partial file the destination had under another SHA-256, a file published again since,
+/// is removed as the new one is fetched; another file's, and files of other names, stay.
+#[test]
+fn removes_a_partial_file_of_an_earlier_publication() {
+    let folder = tempfile::tempdir().unwrap();
+    let destination = folder.path().join("file.bin");
+    let stale = folder.path().join("file.bin.0123456789ab.part");
+    let others = [
+        "other.bin.0123456789ab.part",
+        "file.bin.notadigit000.part",
+        "file.bin.0123456789ab.bak",
+    ];
+    fs::write(&stale, b"older").unwrap();
+    for other in others {
+        fs::write(folder.path().join(other), b"kept").unwrap();
+    }
+    let content = bytes(50_000);
+    let server = Server::start(&content, vec![Answer::File { ranges: true }]);
+    fetch(&server.url, &content, &sha256(&content), &destination).unwrap();
+    assert_eq!(fs::read(&destination).unwrap(), content);
+    assert!(!stale.exists());
+    for other in others {
+        assert!(folder.path().join(other).exists(), "{other}");
+    }
+}
+
 #[test]
 fn starts_again_where_the_server_ignores_the_range() {
     let folder = tempfile::tempdir().unwrap();
