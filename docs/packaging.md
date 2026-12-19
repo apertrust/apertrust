@@ -356,7 +356,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 `.github/workflows/nightly-builds.yml` builds Apertrust Nightly's packages each night at 00:00 UTC, each on its own platform, and publishes them as the `nightly` pre-release on GitHub, [releases/tag/nightly](https://github.com/apertrust/apertrust/releases/tag/nightly).
 
 - **When**: only when main has changed since the commit the `nightly` tag points at. A run by hand from the Actions tab builds the same way, and its `force` input builds and publishes an unchanged main too. One run at a time; a second waits.
-- **The jobs**: `check` compares main with the tag; then five desktop builds, each `tools/package.sh --nightly` with cargo-packager 0.11.8 (and cargo-generate-rpm 0.21.1 on Linux), and Android's, `tools/package.sh --android --nightly` with cargo-ndk 4.1.2, each from a full clone so the version is computed; then the two snaps, each packed from its Linux job's tarball. Each uploads its packages as an artifact, kept seven days.
+- **The jobs**: `check` compares main with the tag; then `packages.yml`, which release builds call too, with five desktop builds, each `tools/package.sh --nightly` with cargo-packager 0.11.8 (and cargo-generate-rpm 0.21.1 on Linux), and Android's, `tools/package.sh --android --nightly` with cargo-ndk 4.1.2, each from a full clone so the version is computed; then the two snaps, each packed from its Linux job's tarball. Each uploads its packages as an artifact, kept seven days.
 
 | Job | Runner | Files |
 | --- | --- | --- |
@@ -394,7 +394,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 
 1. **Check every pull request has its line:** first give the milestone to any merged pull request without one, `gh pr list --state merged --search "no:milestone" --limit 1000`, so neither the check nor Every change misses it; then list the milestone's merged pull requests with their labels, `gh pr list --state merged --search "milestone:0.1" --limit 1000 --json number,title,labels`, and look at each whose number is not in the file, a label or none: its line is added, or it is left out where a person sees nothing of it.
 2. **Fill** the opening, Highlights, Before you update, Cameras' rawler version, Known issues, Installing and Thanks; delete the other sections left empty and every comment.
-3. **Publish** the file's text as the release's description, with a screenshot for each highlight; planned, the same on apertrust.org.
+3. **Tag** the commit `release-X.Y.Z` (decision 44): the release workflow drafts the release with the file's text as its description. Add a screenshot for each highlight and publish the draft; planned, the same text on apertrust.org.
 4. **Blank it** for the next release, in the first commit of its cycle: the sections and their comments again, under the next version's heading.
 
 ## Android, planned
@@ -418,7 +418,7 @@ What the later steps of decision 122 make of the APKs above (Android, experiment
 - **macOS**: a Developer ID Application certificate (the Apple Developer Program) for `macos.signingIdentity`, and notarisation through `notarytool`, which cargo-packager runs once the certificate and an App Store Connect API key are given as `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH`; the ticket is then stapled to the disk image.
 - **Windows**: a code-signing certificate (an organisation's, or a cloud signing service's) for the installer and both executables, through `windows.certificateThumbprint` or `windows.signCommand`. An MSIX package for the Microsoft Store is planned beside the installer.
 - **Linux**: Flatpak, through Flathub, with its runtime giving the platform's libraries; the desktop file, the metadata and the icons here are already named after the app id it needs. Beside it, the Snap's publishing (decision 144): the name `apertrust` is registered in the Snap Store and the nightly builds release to `edge` (Nightly builds); releases to `stable` from CI with a store token of their own, and the store listing at the first release, are planned; the store signs each snap, so it needs no certificate of Apertrust's.
-- **CI**: a release workflow for version tags, building every package on its own platform as the nightly builds do and publishing `SHA256SUMS` beside them the same way, for `tools/install.sh`, comes next.
+- **CI**: `release.yml` builds every package on its own platform, by the same `packages.yml` as the nightly builds, when a `release-X.Y.Z` tag is pushed, and drafts the release with them and their `SHA256SUMS`, for `tools/install.sh`, the text of `RELEASE_NOTES.md` as its description; a tag ending in `a` or `b` makes a pre-release. It is written, done once a run on a tag has drafted a release. Still to come: Android's release APK (the release key), the snap's upload to the stable channel (a store token) and the signing above.
 
 ## Known gaps
 
