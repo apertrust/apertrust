@@ -724,8 +724,6 @@ impl ProcessingTool for Exposure {
         Some(Picked { writes, shown })
     }
 
-    /// Exposure's picker is not ready while Picker target holds Reference and no reference
-    /// is set (decision 88); the reference's own picker always is.
     /// darktable's effective exposure, `dt_dev_exposure_get_effective_exposure`
     /// (`src/develop/develop.c:3387`), which Exposure's `commit_params` caches
     /// (`src/iop/exposure.c:604-634`), as `effective_exposure` (decision 107): the
@@ -748,6 +746,8 @@ impl ProcessingTool for Exposure {
             && PickerTarget::of(target.map(|(_, value)| value)) != PickerTarget::MiddleGrey
     }
 
+    /// Exposure's picker is not ready while Picker target holds Reference and no reference
+    /// is set (decision 88); the reference's own picker always is.
     fn picker_ready(&self, picker: &str, settings: &[(&str, ControlValue)]) -> bool {
         let setting = |id: &str| settings.iter().find(|(s, _)| *s == id).map(|(_, v)| v);
         picker != PICKER.id
