@@ -218,11 +218,11 @@ fn settings_and_quit_sit_where_each_platform_puts_them() {
     }
 }
 
-/// Help › Apertrust Guide, Get Sample Photos…, Show Log, then Report a Bug… and Suggest an
+/// Help › Apertrust Guide, Welcome…, Get Sample Photos…, Show Log, then Report a Bug… and Suggest an
 /// Idea…, on every platform, first, About after them on Windows and Linux; Show Log enabled
 /// whether or not a log is kept: the window says why it is empty.
 #[test]
-fn the_guide_the_sample_photos_show_log_and_the_forms_open_help_on_every_platform() {
+fn the_guide_welcome_the_sample_photos_show_log_and_the_forms_open_help_on_every_platform() {
     for os in PLATFORMS {
         let help = menus(os)
             .find(|menu| menu.title == "menu-help")
@@ -231,14 +231,15 @@ fn the_guide_the_sample_photos_show_log_and_the_forms_open_help_on_every_platfor
         placed_in(help, os, &mut ids);
         let first = [
             ActionId::GUIDE,
+            ActionId::WELCOME,
             ActionId::SAMPLE_PHOTOS,
             ActionId::SHOW_LOG,
             ActionId::REPORT_BUG,
             ActionId::SUGGEST_IDEA,
         ];
-        assert_eq!(ids.get(..5), Some(&first[..]), "{os:?}");
+        assert_eq!(ids.get(..6), Some(&first[..]), "{os:?}");
         let about = (os != OperatingSystem::Mac).then_some(ActionId::ABOUT);
-        assert_eq!(ids.get(5..), Some(about.as_slice()), "{os:?}");
+        assert_eq!(ids.get(6..), Some(about.as_slice()), "{os:?}");
         let keymap = Keymap::defaults(registry(), os);
         let item = shown(
             ActionId::SHOW_LOG,

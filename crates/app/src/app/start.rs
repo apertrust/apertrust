@@ -101,6 +101,8 @@ impl App {
         if !std::mem::take(&mut self.start.close) || !self.start.shown {
             return;
         }
+        // Welcome shown again goes with the window, so it comes back as the recents.
+        self.welcome.end_again();
         match start_closes(ctx.os()) {
             StartCloses::Hide => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));

@@ -119,6 +119,7 @@ impl Action {
             | Intent::Feedback(_)
             | Intent::Learn
             | Intent::GetSamples
+            | Intent::Welcome
             | Intent::ShowLog
             | Intent::ShowJobs
             | Intent::Settings
@@ -779,6 +780,18 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: |s| chooses(s) && s.can.contains(ActionId::SAMPLE_PHOTOS),
         emits: Emit::Intent(Intent::GetSamples),
+    },
+    // Help › Welcome…: what is open closed and the assistant shown, so it rests only under a
+    // modal dialog, as Close does, and works from the start window, whose menu bar is the
+    // Mac's.
+    Action {
+        id: ActionId::WELCOME,
+        message: "action-welcome",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: no_modal_dialog,
+        emits: Emit::Intent(Intent::Welcome),
     },
     // Help for what has the focus, with no default key: a tool's header its tool's page, the
     // Viewer its own.

@@ -84,6 +84,7 @@ impl Shell {
             Intent::Feedback(form) => self.ask(Ask::Feedback(form)),
             Intent::Learn => self.flip_learn(ctx),
             Intent::GetSamples => self.ask(Ask::GetSamples),
+            Intent::Welcome => self.ask(Ask::Welcome),
             Intent::ShowLog => self.ask(Ask::ShowLog),
             Intent::ShowJobs => self.ask(Ask::ShowJobs),
             Intent::Settings => self.ask(Ask::Settings),

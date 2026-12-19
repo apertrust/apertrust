@@ -30,6 +30,10 @@
 //!   Folder….
 //! - **Next and Skip** write the page reached to `state.toml`; anything opened, from here or
 //!   any other way, ends the assistant for good ([`App::follow_welcome`]).
+//! - **Help › Welcome…** shows it again, the record done and kept so ([`App::welcome_again`]):
+//!   what is open is closed as File › Close does, and the start window shows the assistant
+//!   from its first page with the settings chosen, until something opens, Close on its last
+//!   page or the start window's close.
 
 use std::path::{Path, PathBuf};
 
@@ -38,7 +42,7 @@ use toml::Value;
 
 use apertrust_engine::session::library::SamplesFailure;
 
-use crate::welcome::{Asked, Assistant, Current, Failed};
+use crate::welcome::{Asked, Assistant, Current, Editor, Failed};
 use crate::{App, Shell, actions, collections, opened, samples, settings_dialog};
 
 /// The assistant with what the settings hold, as the pages show it chosen, where the
@@ -63,26 +67,47 @@ pub(crate) fn assistant<'a>(
         files: actions::files(),
         software: assistant.software,
     };
-    welcoming(shell).then_some((assistant, current))
+    let welcoming = welcoming(shell, assistant);
+    welcoming.then_some((assistant, current))
 }
 
-/// Whether the start window shows the assistant: the record is not done.
-fn welcoming(shell: &Shell) -> bool {
-    !shell.recents.welcome().done
+/// Whether the start window shows the assistant: the record is not done, or Help ›
+/// Welcome… showed it again.
+fn welcoming(shell: &Shell, assistant: &Assistant) -> bool {
+    !shell.recents.welcome().done || assistant.again()
 }
 
 impl App {
     /// Ends the assistant once anything is open or an open waits (Finder's files, a second
-    /// start's), by whatever way, and keeps that: its record
-    /// done, its folder chooser no longer its own. Gives it whether the window's graphics
+    /// start's), by whatever way, and keeps that: its record done, shown again or not, its
+    /// folder chooser no longer its own. Gives it whether the window's graphics
     /// card is a software renderer, which Your photos says.
     pub(crate) fn follow_welcome(&mut self) {
         self.welcome.software = (self.hardware.in_use.as_ref()).is_some_and(|card| card.software);
-        if welcoming(&self.shell) && (opened(&self.mirror) || self.join.pending()) {
-            self.shell.recents.welcome_done();
-            self.shell.recents.save();
+        if opened(&self.mirror) || self.join.pending() {
+            self.welcome.end_again();
+            if !self.shell.recents.welcome().done {
+                self.shell.recents.welcome_done();
+                self.shell.recents.save();
+            }
         }
-        self.welcome.asker.set(welcoming(&self.shell));
+        self.welcome
+            .asker
+            .set(welcoming(&self.shell, &self.welcome));
+    }
+
+    /// Help › Welcome…: what is open closed, as File › Close does, a Metadata field's draft
+    /// sent first, so the start window shows, and the assistant from its first page with
+    /// the settings as they are chosen. The record is left as it was: where it is done, the
+    /// assistant keeps no page and ends as anything opens; where it is not, it goes on as a
+    /// first start's does.
+    pub(crate) fn welcome_again(&mut self, ctx: &egui::Context) {
+        self.send_drafts(ctx);
+        self.close();
+        let editing = Editor::of(&self.shell.workspace.shown.id);
+        let done = self.shell.recents.welcome().done;
+        self.welcome.restart(editing, done);
+        self.welcome.asker.set(true);
     }
 
     /// Does what the assistant asked, in order.
@@ -111,10 +136,12 @@ impl App {
                 }
                 Asked::Samples => self.welcome_samples(ctx),
                 Asked::OwnFolder => self.carry_out(vec![collections::Asked::OpenFolder], ctx),
+                // A done record keeps no page, so shown again it keeps none.
                 Asked::Step(page) => {
                     self.shell.recents.set_welcome_step(page.id());
                     self.shell.recents.save();
                 }
+                Asked::Leave => self.welcome.end_again(),
             }
         }
     }
@@ -123,7 +150,7 @@ impl App {
     /// line, Try Again for Download and Open, nothing opened, the assistant not ended.
     /// Returns false where it does not show, for the alert.
     pub(crate) fn welcome_failed(&mut self, failure: &SamplesFailure) -> bool {
-        let shows = welcoming(&self.shell);
+        let shows = welcoming(&self.shell, &self.welcome);
         if shows {
             self.welcome.failed = Some(Failed::of(failure));
         }

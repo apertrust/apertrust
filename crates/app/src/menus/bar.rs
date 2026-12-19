@@ -572,6 +572,7 @@ pub static MENUS: [Menu; 8] = [
         groups: &[
             &[
                 item(ActionId::GUIDE),
+                item(ActionId::WELCOME),
                 item(ActionId::SAMPLE_PHOTOS),
                 item(ActionId::SHOW_LOG),
             ],

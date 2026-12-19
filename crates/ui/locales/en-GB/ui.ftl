@@ -1307,6 +1307,7 @@ welcome-step-done = Done
 welcome-skip = Skip
 welcome-back = Back
 welcome-next = Next
+welcome-close = Close
 # Language.
 welcome-language-title = Welcome
 welcome-language-intro = Choose your language. Everything here can be changed later in Settings.
@@ -1814,6 +1815,9 @@ learn-processing-order = Processing order
 learn-keyboard-shortcuts = Keyboard shortcuts
 learn-later = Coming in a later version
 learn-opens-in-browser = Opens in your browser
+
+# Help › Welcome… (decision 155): the first-start assistant shown again, what is open closed.
+action-welcome = Welcome…
 
 # Help › Get Sample Photos… (decision 129): the sample photos downloaded into the Pictures
 # folder and opened in folder mode, or opened where they are there already.

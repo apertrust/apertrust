@@ -14,7 +14,7 @@ What constrains it:
 
 ## Decision
 
-**The first start shows a short assistant, Welcome, inside the start window, in place of the ways in and Recents, and it ends with photos open.** Its design is the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK)'s Welcome board. Built in part: the pages Language, Editing, Look, Import and Your photos, the steps and the foot with their keys and screen-reader roles, each choice written as it is made, the `[welcome]` record with when it shows, and Your photos in full: Download and Open without its question, the failure line with Try Again and the no-graphics-card line. The folder opens when the download ends, not as the photos arrive: the zip is unpacked beside the folder and renamed into place (0129), so the folder does not exist before. Planned: opening it as the photos arrive, which needs the download to unpack in place, Help › Welcome…, the Android and Touch layout, and the Updates page with `updates.check`.
+**The first start shows a short assistant, Welcome, inside the start window, in place of the ways in and Recents, and it ends with photos open.** Its design is the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK)'s Welcome board. Built in part: the pages Language, Editing, Look, Import and Your photos, the steps and the foot with their keys and screen-reader roles, each choice written as it is made, the `[welcome]` record with when it shows, and Your photos in full: Download and Open without its question, the failure line with Try Again and the no-graphics-card line, and Help › Welcome…. The folder opens when the download ends, not as the photos arrive: the zip is unpacked beside the folder and renamed into place (0129), so the folder does not exist before. Planned: opening it as the photos arrive, which needs the download to unpack in place, the Android and Touch layout, and the Updates page with `updates.check`.
 
 **The window** is the start window as built, 820 × 520:
 
@@ -42,10 +42,10 @@ What constrains it:
 **Behaviour:**
 
 - Each choice is written as it is made; Back keeps it.
-- Skip jumps to Your photos, the pages between keeping their defaults: something must be opened. The last page has no Skip.
+- Skip jumps to Your photos, the pages between keeping their defaults: something must be opened. The last page has no Skip, but Close where it is shown again.
 - Closing the window quits the app, or hides it on the Mac, as the start window's close does.
 - Keys: Tab and the arrows; Enter for Next; Escape for Skip; Alt+← for Back. Screen readers hear a dialog named Welcome to Apertrust, the steps as a list marking the one shown, and each page's choices as a list box.
-- Help › Welcome… shows it again, the current settings chosen.
+- **Help › Welcome…** shows it again, the current settings chosen, on its first page: the language, the editor the workspace stands for (Complete darktable, Essentials Another raw editor, a person's own none), the theme and size, the import folder and subfolder. It is an action, `welcome`, with no default key, next to Apertrust Guide. The assistant lives in the start window, so where something is open it closes what is open as File › Close does, its edit saved, and shows the start window with the assistant; the item rests only under a modal dialog. The start window has no menu on Windows and Linux, so the item is reached there from the main window, where a photo or folder is open; on the Mac the menu bar reaches it everywhere. The record is not touched: `done` stays, no `step` is kept, and the assistant ends as anything opens, on Close at its last page (Escape too) in Skip's place, or as the start window's close ends it, the start window showing its recents again.
 - **On Android and in Touch mode** ([0094](0094-one-interface-standard-and-touch-modes.md)) it fills the screen: the logo and the steps become a header, the steps as dots, the rows at touch size. On Your photos both rows are disabled until All files access is allowed, with one line saying why and Allow Access to All Files…, the start window's own request ([0122](0122-apertrust-on-android.md)); Choose Folder… uses the system's folder picker.
 
 **When it shows,** kept in `state.toml` beside the recents, as `[welcome]`:
@@ -66,5 +66,5 @@ What constrains it:
 ## Consequences
 
 - `crates/app/src/welcome.rs` draws the pages in the start window; the record is read and written with the recents (`recents.rs`). The frame tests' bench starts with `done`.
-- The sample photos' download gains a start with no question, from the assistant's click (built); Help gains Welcome… (planned).
+- The sample photos' download gains a start with no question, from the assistant's click (built); Help gains Welcome… (built).
 - `docs/gui.md`'s start window and `docs/settings.md`'s `state.toml` describe it as it is built.

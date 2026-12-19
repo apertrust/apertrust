@@ -24,10 +24,14 @@
 //!   of introduction and its choices as rows like the recents', the chosen one on `accent`.
 //!   Each choice is asked as it is made ([`Asked`]), so the window takes the language, the
 //!   theme and the size at once; Back keeps them. Editing has nothing chosen until a row
-//!   is. The Updates page waits for its setting.
+//!   is, but shown again. The Updates page waits for its setting.
 //! - **The foot:** Skip at the start, quiet, which jumps to Your photos, the pages between
 //!   keeping their defaults; Back and Next, the accent button, at the end. The last page
 //!   has neither Skip nor Next: its two rows each carry their own button.
+//! - **Shown again** by Help › Welcome… ([`Assistant::restart`]), it starts on the first page
+//!   with the editor the workspace stands for chosen ([`Editor::of`]) and what the settings
+//!   hold on the other pages; it keeps no page in `state.toml`, and its last page has Close,
+//!   which Escape presses too, in Skip's place.
 //! - **The keys:** Tab and the arrows; Enter is Next, Escape is Skip and Alt+← is Back,
 //!   Enter left to a button that has the focus. In the language list typing finds a name.
 //! - **Your photos' two lines:** where the sample photos' download failed, one under Sample
@@ -139,6 +143,16 @@ impl Editor {
         }
     }
 
+    /// The editor a workspace shown stands for, as Welcome shown again chooses it: Complete
+    /// darktable, Essentials another raw editor, any other, a person's own, none.
+    pub fn of(workspace: &str) -> Option<Editor> {
+        match workspace {
+            crate::workspaces::COMPLETE => Some(Editor::Darktable),
+            crate::workspaces::ESSENTIALS => Some(Editor::Another),
+            _ => None,
+        }
+    }
+
     /// Its name, what it says of the tools, and the workspace's name at its end.
     fn words(self) -> [&'static str; 3] {
         match self {
@@ -221,6 +235,8 @@ pub enum Asked {
     OwnFolder,
     /// A page reached forward, by Next or Skip, for `state.toml` to keep.
     Step(Page),
+    /// Close on the last page of Welcome shown again: the start window shows its recents.
+    Leave,
 }
 
 /// Why the sample photos' download failed, which Your photos says in one line under them.
@@ -316,6 +332,9 @@ pub struct Assistant {
     pub failed: Option<Failed>,
     /// Whether the engine opened a software renderer, kept by the app before each frame.
     pub software: bool,
+    /// Whether it was shown again by Help › Welcome…, the record being done already: it
+    /// keeps no page in `state.toml` and ends as anything opens or its window closes.
+    again: bool,
 }
 
 impl Assistant {
@@ -331,12 +350,38 @@ impl Assistant {
             buttons: Vec::new(),
             failed: None,
             software: false,
+            again: false,
         }
     }
 
     /// The assistant on the page the record names, the first where it names none.
     pub fn resuming(step: Option<&str>) -> Assistant {
         Assistant::at(step.and_then(Page::from_id).unwrap_or(Page::FIRST))
+    }
+
+    /// Starts again on the first page with `editing` chosen, as Help › Welcome… shows it
+    /// with the settings as they are; `again` where the record is done, so that it keeps
+    /// no page. The app's folder chooser stays as it was.
+    pub fn restart(&mut self, editing: Option<Editor>, again: bool) {
+        let asker = std::rc::Rc::clone(&self.asker);
+        let software = self.software;
+        *self = Assistant {
+            asker,
+            software,
+            editing,
+            again,
+            ..Assistant::at(Page::FIRST)
+        };
+    }
+
+    /// Whether it shows again by Help › Welcome…, its record done.
+    pub fn again(&self) -> bool {
+        self.again
+    }
+
+    /// Ends what Help › Welcome… began: the start window shows its recents again.
+    pub fn end_again(&mut self) {
+        self.again = false;
     }
 
     #[cfg(test)]
@@ -356,7 +401,8 @@ impl Assistant {
         let page = match to {
             Move::Next => self.page.next()?,
             Move::Skip if self.page != Page::Photos => Page::Photos,
-            Move::Skip => return None,
+            // Shown again, Skip on the last page, Escape or Close, leaves it.
+            Move::Skip => return self.again.then_some(Asked::Leave),
             Move::Back => {
                 self.page = self.page.back()?;
                 self.refocus = true;
@@ -579,7 +625,7 @@ fn page(
     if assistant.page == Page::Photos && current.software {
         slow(ui, columns, &words);
     }
-    foot(ui, assistant.page, columns, buttons)
+    foot(ui, assistant.page, assistant.again, columns, buttons)
 }
 
 /// Your photos' warning above the foot: editing will be slow on a software renderer.
@@ -1238,13 +1284,20 @@ fn swatch(painter: &egui::Painter, rect: Rect, which: Builtin) {
 }
 
 /// The foot: Skip at its start, quiet, and Back and Next at its end, Next the accent
-/// button; the last page has neither Skip nor Next. Returns the moves pressed.
-fn foot(ui: &mut Ui, page: Page, columns: &Columns, buttons: &mut Vec<Id>) -> Vec<Move> {
+/// button; the last page has neither Skip nor Next, but where the assistant is shown again
+/// a Close in Skip's place. Returns the moves pressed.
+fn foot(
+    ui: &mut Ui,
+    page: Page,
+    again: bool,
+    columns: &Columns,
+    buttons: &mut Vec<Id>,
+) -> Vec<Move> {
     let ctx = ui.ctx().clone();
     let t = theme(&ctx);
     let words = translator(&ctx);
     let mut moves = Vec::new();
-    let skip = words.text("welcome-skip");
+    let (skip, close) = (words.text("welcome-skip"), words.text("welcome-close"));
     let (back, next) = (words.text("welcome-back"), words.text("welcome-next"));
     // Each as the button measures its words.
     let body = egui::FontId::proportional(t.text.body);
@@ -1264,9 +1317,11 @@ fn foot(ui: &mut Ui, page: Page, columns: &Columns, buttons: &mut Vec<Id>) -> Ve
                 .layout(Layout::left_to_right(Align::Center)),
         )
     };
-    if page != Page::Photos {
+    // Shown again, the last page has Close in Skip's place, which leaves it.
+    if page != Page::Photos || again {
         let mut at = place(ui, columns.foot.left(), columns.foot.left() + 200.0);
-        let pressed = ToolButton::new(&skip).show(&mut at);
+        let text = if page == Page::Photos { &close } else { &skip };
+        let pressed = ToolButton::new(text).show(&mut at);
         buttons.push(pressed.id);
         if pressed.clicked() {
             moves.push(Move::Skip);

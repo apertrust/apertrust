@@ -90,6 +90,7 @@ impl App {
             Ask::Help(topic) => self.help(topic.as_ref(), ctx),
             Ask::Feedback(form) => self.feedback(form, ctx),
             Ask::GetSamples => self.get_samples(ctx),
+            Ask::Welcome => self.welcome_again(ctx),
             Ask::GridOff => {
                 let session = &self.session;
                 let send = &mut |command| session.send(command);
