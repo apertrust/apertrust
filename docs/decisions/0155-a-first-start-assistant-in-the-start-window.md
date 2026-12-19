@@ -14,7 +14,7 @@ What constrains it:
 
 ## Decision
 
-**The first start shows a short assistant, Welcome, inside the start window, in place of the ways in and Recents, and it ends with photos open.** Its design is the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK)'s Welcome board. Planned.
+**The first start shows a short assistant, Welcome, inside the start window, in place of the ways in and Recents, and it ends with photos open.** Its design is the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK)'s Welcome board. Built in part: the pages Language, Editing, Look, Import and Your photos, the steps and the foot with their keys and screen-reader roles, each choice written as it is made, and the `[welcome]` record with when it shows. Download and Open runs Get Sample Photos… as it is, its question included. Planned: the download without its question and opening the folder at once, the failure line with Try Again, the no-graphics-card line, Help › Welcome…, the Android and Touch layout, and the Updates page with `updates.check`.
 
 **The window** is the start window as built, 820 × 520:
 

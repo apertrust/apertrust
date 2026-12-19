@@ -1033,6 +1033,58 @@ start-failed-retry = Spróbuj ponownie
 start-failed-close = Zamknij
 start-failed-overridden = { $flag } ustawia kartę graficzną lub API graficzne na to uruchomienie, więc nic nie zachowano. Uruchom { app-name } bez niego, aby to zachować.
 
+## Asystent powitalny, który okno startowe pokazuje przy pierwszym uruchomieniu (decyzja 155)
+
+welcome-name = Witamy w { app-name }
+welcome-steps = Kroki konfiguracji
+welcome-step-language = Język
+welcome-step-editing = Edycja
+welcome-step-look = Wygląd
+welcome-step-import = Import
+welcome-step-photos = Zdjęcia
+welcome-step-done = Gotowe
+welcome-skip = Pomiń
+welcome-back = Wstecz
+welcome-next = Dalej
+welcome-language-title = Witamy
+welcome-language-intro = Wybierz język. Wszystko tutaj można później zmienić w Ustawieniach.
+welcome-editing-title = Jak edytujesz teraz?
+welcome-editing-intro = { app-name } ustawi swoje narzędzia odpowiednio do tego.
+welcome-editor-darktable = darktable
+welcome-editor-darktable-detail = Wszystkie kontrolki
+welcome-editor-another = Inny edytor raw
+welcome-editor-another-detail = Najpierw główne kontrolki
+welcome-editor-new = Dopiero zaczynam z raw
+welcome-editor-new-detail = Najpierw główne kontrolki, z Nauką
+welcome-look-title = Motyw
+welcome-look-intro = Jak { app-name } wygląda wokół Twoich zdjęć.
+welcome-size-smaller = Mniejszy
+welcome-size-normal = Zwykły
+welcome-size-larger = Większy
+welcome-import-title = Import
+welcome-import-intro = Dokąd trafiają zdjęcia z karty. Zdjęcia, które już masz, zostają tam, gdzie są.
+welcome-import-folder = Folder
+welcome-import-choose = Wybierz…
+welcome-import-subfolder = Podfolder
+welcome-subfolder-none = Brak
+welcome-subfolder-none-example = Prosto do folderu
+welcome-subfolder-day = Według dnia
+welcome-subfolder-day-example = 2026-12-18
+welcome-subfolder-year-day = Według roku i dnia
+welcome-subfolder-year-day-example = 2026/2026-12-18
+welcome-subfolder-year-month = Według roku i miesiąca
+welcome-subfolder-year-month-example = 2026/2026-12
+welcome-subfolder-year-name = Według roku i nazwy importu
+welcome-subfolder-year-name-example = 2026/Spacer z aparatem
+welcome-photos-title = Twoje zdjęcia
+welcome-photos-intro = Otwórz jakieś zdjęcia na początek. Inne możesz otworzyć w dowolnej chwili.
+welcome-photos-samples = Zdjęcia przykładowe
+welcome-photos-samples-detail = Kilka zdjęć raw do wypróbowania { app-name }
+welcome-photos-samples-button = Pobierz i otwórz
+welcome-photos-own = Mój własny folder
+welcome-photos-own-detail = Zdjęcia, które już są na tym komputerze
+welcome-photos-own-button = Wybierz folder…
+
 ## Ustawienia
 
 settings-close = Zamknij

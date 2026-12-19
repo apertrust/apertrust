@@ -48,6 +48,10 @@
 //!   `[browser]`, set as the person turns it on or off ([`Recents::set_grid`]) and merged
 //!   as what was open last is; one that is no boolean is read as off and left in the file
 //!   until replaced.
+//! - **Whether Welcome shows** (decision 155) is kept beside them, as `[welcome]`: its `step`,
+//!   written at each Next, and `done`, once anything has opened ([`Welcome`],
+//!   [`Recents::decide_welcome`]). `done` is never taken back, so another process's stays;
+//!   one that cannot be read is read as none and left in the file until replaced.
 //! - A damaged `state.toml`, one that is not TOML or not UTF-8, is set aside as
 //!   `state.toml.bak` with a warning naming no path in it: read at the start, the list
 //!   starts empty; met by a later write, what the last write left is written, the list,
@@ -78,6 +82,9 @@ const LAST: &str = "last";
 
 /// The key of the tab last shown in each workspace.
 const TAB: &str = "tab";
+
+/// The table of Welcome's record.
+const WELCOME: &str = "welcome";
 
 /// The table of the Browser's state, and its key of whether Grid is on.
 const BROWSER: &str = "browser";
@@ -186,6 +193,42 @@ impl Last {
     }
 }
 
+/// Welcome's record (decision 155; `docs/gui.md`, The start window): the page its last Next
+/// went to, and whether something has opened since the app was first used, which ends it
+/// for good. A record with neither is one nothing was written for.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Welcome {
+    /// The page the assistant is on, by its id, while it is not done.
+    pub step: Option<String>,
+    pub done: bool,
+}
+
+impl Welcome {
+    /// The record `value` holds, or None where it is no table.
+    fn read(value: &Value) -> Option<Welcome> {
+        let table = value.as_table()?;
+        Some(Welcome {
+            step: table.get("step").and_then(Value::as_str).map(str::to_owned),
+            done: table.get("done").and_then(Value::as_bool) == Some(true),
+        })
+    }
+
+    /// The record as the file holds it: a finished one keeps no step.
+    fn value(&self) -> Value {
+        let mut table = Table::new();
+        match (&self.step, self.done) {
+            (_, true) => {
+                table.insert("done".into(), true.into());
+            }
+            (Some(step), false) => {
+                table.insert("step".into(), step.clone().into());
+            }
+            (None, false) => {}
+        }
+        Value::Table(table)
+    }
+}
+
 /// An entry as the file holds it: one this build reads, or one it cannot, kept as it is.
 #[derive(Clone, Debug, PartialEq)]
 enum Item {
@@ -255,6 +298,8 @@ enum Change {
     FirstTab(String, String),
     /// Whether Grid is on.
     Grid(bool),
+    /// Welcome's record.
+    Welcome(Welcome),
 }
 
 /// Applies `change` to `items`, newest first, keeping at most [`MOST`]. An entry opened
@@ -292,7 +337,8 @@ fn apply(items: &mut Vec<Item>, change: &Change) {
         | Change::Tab(..)
         | Change::TabGone(_)
         | Change::FirstTab(..)
-        | Change::Grid(_) => {}
+        | Change::Grid(_)
+        | Change::Welcome(_) => {}
     }
     // Newest first; the sort is stable, so an entry opened in the same second as another
     // stays where it was put.
@@ -312,6 +358,8 @@ struct Read {
     tabs: BTreeMap<String, String>,
     /// Whether Grid is on, where the file holds a boolean for it.
     grid: bool,
+    /// Welcome's record, where the file holds one this build reads.
+    welcome: Option<Welcome>,
     /// Whether there was no file: a damaged one set aside before a write that failed
     /// leaves none, so the retry starts from what the last write left.
     missing: bool,
@@ -404,6 +452,7 @@ fn read(file: &Path) -> Read {
     read.last = table.get(LAST).and_then(Last::read);
     read.tabs = tabs(&table);
     read.grid = grid(&table);
+    read.welcome = table.get(WELCOME).and_then(Welcome::read);
     read.table = table;
     read
 }
@@ -500,6 +549,18 @@ fn merge(file: &Path, changes: &[Change], last: &Written) -> io::Result<Written>
                 }
             }
             Change::Grid(on) => set_grid(&mut table, *on),
+            Change::Welcome(welcome) => {
+                // Done stays done, whichever process finished it.
+                let finished = table
+                    .get(WELCOME)
+                    .and_then(Welcome::read)
+                    .is_some_and(|w| w.done);
+                let welcome = Welcome {
+                    done: welcome.done || finished,
+                    ..welcome.clone()
+                };
+                table.insert(WELCOME.into(), welcome.value());
+            }
             _ => {}
         }
     }
@@ -623,6 +684,12 @@ pub struct Recents {
     tabs: BTreeMap<String, String>,
     /// Whether Grid is on.
     grid: bool,
+    /// Welcome's record as the file held it, which [`Recents::decide_welcome`] takes.
+    welcome_read: Option<Welcome>,
+    /// Whether the file was there at the start, damaged or not.
+    state_found: bool,
+    /// Welcome's record as it stands.
+    welcome: Welcome,
     /// The workspaces whose tab in `tabs` is the old setting's, moved but not confirmed:
     /// the file may hold another process's ([`Recents::move_tab`]).
     moved: HashSet<String>,
@@ -648,6 +715,14 @@ impl Recents {
             last: None,
             tabs: BTreeMap::new(),
             grid: false,
+            welcome_read: None,
+            state_found: false,
+            // Kept nowhere, nothing shows it: no user data folder to keep its record in, and
+            // the frame tests' bench, which is not a first start.
+            welcome: Welcome {
+                step: None,
+                done: true,
+            },
             moved: HashSet::new(),
             changes: Vec::new(),
             missing: HashSet::new(),
@@ -668,6 +743,8 @@ impl Recents {
             last,
             tabs,
             grid,
+            welcome,
+            missing,
             writable,
             retryable,
             warnings,
@@ -677,6 +754,8 @@ impl Recents {
         recents.last = last;
         recents.tabs = tabs;
         recents.grid = grid;
+        recents.welcome_read = welcome;
+        recents.state_found = !missing;
         if writable || retryable {
             let last = Written {
                 items: items.clone().unwrap_or_default(),
@@ -805,6 +884,62 @@ impl Recents {
         if self.grid != on {
             self.grid = on;
             self.changes.push(Change::Grid(on));
+        }
+    }
+
+    /// Welcome's record as it stands: `done` once it need not show, else the page it is on.
+    pub fn welcome(&self) -> &Welcome {
+        &self.welcome
+    }
+
+    /// Decides at the start whether Welcome shows (decision 155), once, and writes what it
+    /// decides. A record the file holds, with a page or `done`, stands, but for `opens`, which
+    /// finishes it. With none, a user data folder that had a
+    /// `settings.toml` (`settings_found`) or a `state.toml` is a person updating, who is
+    /// never shown it, and `opens`, the command line or Finder opening something, never
+    /// shows it either: both are done. Only a new folder starts it, on `first`, which the
+    /// record keeps, so a start that did not finish it comes back to its page.
+    pub fn decide_welcome(&mut self, settings_found: bool, opens: bool, first: &str) {
+        let read = self.welcome_read.take();
+        let finished = Welcome {
+            step: None,
+            done: true,
+        };
+        let decided = match &read {
+            Some(record) if record.done || opens => finished,
+            Some(record) if record.step.is_some() => record.clone(),
+            _ if settings_found || self.state_found || opens => finished,
+            _ => Welcome {
+                step: Some(first.to_owned()),
+                done: false,
+            },
+        };
+        self.welcome = decided.clone();
+        // Written only where it is a decision, not the file's own record read back.
+        if read.as_ref() != Some(&decided) {
+            self.changes.push(Change::Welcome(decided));
+            self.save();
+        }
+    }
+
+    /// Welcome has reached `step`: written with the next save, and not at all where it is
+    /// there already or Welcome is done.
+    pub fn set_welcome_step(&mut self, step: &str) {
+        if !self.welcome.done && self.welcome.step.as_deref() != Some(step) {
+            self.welcome.step = Some(step.to_owned());
+            self.changes.push(Change::Welcome(self.welcome.clone()));
+        }
+    }
+
+    /// Something has opened: Welcome is done, written with the next save, and never shows
+    /// again.
+    pub fn welcome_done(&mut self) {
+        if !self.welcome.done {
+            self.welcome = Welcome {
+                step: None,
+                done: true,
+            };
+            self.changes.push(Change::Welcome(self.welcome.clone()));
         }
     }
 

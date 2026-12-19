@@ -1029,6 +1029,58 @@ start-failed-retry = Спробувати знову
 start-failed-close = Закрити
 start-failed-overridden = { $flag } задає відеокарту або графічний API для цього запуску, тому нічого не збережено. Запустіть { app-name } без нього, щоб зберегти це.
 
+## Помічник «Ласкаво просимо», який вікно запуску показує під час першого запуску (рішення 155)
+
+welcome-name = Ласкаво просимо до { app-name }
+welcome-steps = Кроки налаштування
+welcome-step-language = Мова
+welcome-step-editing = Редагування
+welcome-step-look = Вигляд
+welcome-step-import = Імпорт
+welcome-step-photos = Знімки
+welcome-step-done = Готово
+welcome-skip = Пропустити
+welcome-back = Назад
+welcome-next = Далі
+welcome-language-title = Ласкаво просимо
+welcome-language-intro = Оберіть мову. Усе тут можна змінити пізніше в Налаштуваннях.
+welcome-editing-title = Як ви редагуєте зараз?
+welcome-editing-intro = { app-name } налаштує свої інструменти відповідно.
+welcome-editor-darktable = darktable
+welcome-editor-darktable-detail = Усі елементи керування
+welcome-editor-another = Інший raw-редактор
+welcome-editor-another-detail = Спершу головні елементи керування
+welcome-editor-new = Вперше редагую raw
+welcome-editor-new-detail = Спершу головні елементи керування, з Навчанням
+welcome-look-title = Тема
+welcome-look-intro = Як { app-name } виглядає навколо ваших знімків.
+welcome-size-smaller = Менший
+welcome-size-normal = Звичайний
+welcome-size-larger = Більший
+welcome-import-title = Імпорт
+welcome-import-intro = Куди потрапляють знімки з картки. Знімки, які у вас уже є, залишаються на місці.
+welcome-import-folder = Тека
+welcome-import-choose = Обрати…
+welcome-import-subfolder = Підтека
+welcome-subfolder-none = Без підтеки
+welcome-subfolder-none-example = Просто в теку
+welcome-subfolder-day = За днем
+welcome-subfolder-day-example = 2026-12-18
+welcome-subfolder-year-day = За роком і днем
+welcome-subfolder-year-day-example = 2026/2026-12-18
+welcome-subfolder-year-month = За роком і місяцем
+welcome-subfolder-year-month-example = 2026/2026-12
+welcome-subfolder-year-name = За роком і назвою імпорту
+welcome-subfolder-year-name-example = 2026/Фотопрогулянка
+welcome-photos-title = Ваші знімки
+welcome-photos-intro = Відкрийте якісь знімки, щоб почати. Інші можна відкрити будь-коли.
+welcome-photos-samples = Зразки знімків
+welcome-photos-samples-detail = Кілька raw-знімків, щоб спробувати { app-name }
+welcome-photos-samples-button = Завантажити й відкрити
+welcome-photos-own = Моя власна тека
+welcome-photos-own-detail = Знімки, які вже є на цьому комп’ютері
+welcome-photos-own-button = Обрати теку…
+
 ## Налаштування
 
 settings-close = Закрити

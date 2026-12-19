@@ -35,6 +35,7 @@ impl App {
     /// full screen nor maximised, and again as the interface's scale changes; and the main
     /// window's back, whose size it does not keep until it has it.
     pub(crate) fn follow_start(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        self.follow_welcome();
         let wanted = self.shows_start(ctx);
         let window = frame.winit_window();
         if wanted != self.start.shown {

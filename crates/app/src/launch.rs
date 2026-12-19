@@ -672,11 +672,14 @@ pub(crate) fn run() -> eframe::Result {
     // `open` starts without this process's environment (`restart`).
     let mut flags = flags;
     flags.extend(carried(folders.as_ref()));
+    // Whether the folder was used before, for Welcome (decision 155): asked before the
+    // settings are opened.
+    let settings_found = folders.as_ref().is_some_and(|f| f.settings().exists());
     // Before the window opens, since it opens where it was.
     let (keeper, settings) = Keeper::open_in(folders.as_ref(), &overrides);
     // The recents, from `state.toml` beside the settings, the old setting's moved into it
     // where it has none yet; kept nowhere without a user data folder.
-    let recents = match folders.as_ref() {
+    let mut recents = match folders.as_ref() {
         Some(folders) => {
             let file = folders.state();
             let (mut recents, warnings) =
@@ -706,6 +709,13 @@ pub(crate) fn run() -> eframe::Result {
     let reopen_last = reopen.unwrap_or_else(|| keeper.reopen_last());
     let reopens = reopen_last && recents.last().is_some();
     let starts = paths.is_empty() && !reopens;
+    // Welcome shows only on a new folder, and never when the command line opens something
+    // (Finder's files, which come later, end it as they open).
+    recents.decide_welcome(
+        settings_found,
+        !paths.is_empty(),
+        crate::welcome::Page::FIRST.id(),
+    );
     let placement = if starts {
         start_placement(&settings.window, settings.scale)
     } else {
