@@ -1,0 +1,163 @@
+name: Release
+
+# The packages of a release, built when a `release-X.Y.Z` tag is pushed (decision 44), each
+# on its own platform as the nightly builds do (packages.yml, which both call), and
+# drafted as a GitHub release with their SHA-256 checksums, the file tools/install.sh
+# chooses a package from. Nothing is published: the maintainer reads the draft, adds the
+# screenshots, and publishes it. A tag ending in `a` or `b` is an alpha or a beta and is
+# drafted as a pre-release. Without a signing key or a store token of their own, the
+# release has no Android APK and the snap is not uploaded to the Snap Store
+# (docs/packaging.md, Signing and notarisation).
+on:
+  push:
+    # Version tags only: `release-X.Y.Z`, and an alpha's or a beta's `a` or `b` after it. Any
+    # other `release-` tag would draft a release of the last version's packages. A filter
+    # has no alternation, so one pattern each.
+    tags:
+      - "release-[0-9]+.[0-9]+.[0-9]+"
+      - "release-[0-9]+.[0-9]+.[0-9]+a"
+      - "release-[0-9]+.[0-9]+.[0-9]+b"
+
+permissions:
+  contents: read
+
+# A run of a tag at a time, and a running one is never cancelled. The tags have a group
+# each: one shared by all would keep a single pending run, and drop the one before it.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  # The snapcraft the snap jobs install, a snap channel: 9.3.0 when it was last checked.
+  SNAPCRAFT: 9.x/stable
+
+jobs:
+  # The desktop packages, each on its own platform, as the nightly builds make them but
+  # Apertrust's (packages.yml).
+  packages:
+    uses: ./.github/workflows/packages.yml
+    with:
+      nightly: false
+
+  # The snaps (decision 144), each packed from its Linux job's tarball with snapcraft's
+  # destructive mode on a runner of its architecture, which is Ubuntu 24.04 as core24 is
+  # (the recipe builds on that architecture alone), and attached to the release. Their
+  # upload to the stable channel waits for a store token of its own. A failed pack fails
+  # its job alone, and the release is drafted without the snap.
+  snap:
+    needs: packages
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            tarballs: packages-linux
+            snaps: packages-snap
+          - runner: ubuntu-24.04-arm
+            tarballs: packages-linux-arm
+            snaps: packages-snap-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.tarballs }}
+          path: tarballs
+      - run: sudo snap install snapcraft --classic --channel="$SNAPCRAFT"
+      # Each snap is written beside its tarball, as root, since destructive mode installs
+      # the build snaps and packages on the runner. stdin is empty, so that nothing waits
+      # for a prompt.
+      - name: Pack the snaps
+        env:
+          SNAPCRAFT_BUILD_ENVIRONMENT: host
+        run: |
+          mapfile -t found < <(find tarballs -name '*.tar.gz')
+          if [ "${#found[@]}" -ne 1 ]; then
+            echo "error: one tarball expected, found: ${found[*]}" >&2
+            exit 1
+          fi
+          sudo --preserve-env=SNAPCRAFT_BUILD_ENVIRONMENT \
+            tools/package.sh --snap-from "${found[0]}" </dev/null
+          find tarballs -name '*.snap' -ls
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.snaps }}
+          path: tarballs/**/*.snap
+          if-no-files-found: error
+          retention-days: 7
+
+  # Only after every desktop build succeeded, with the snaps when they built. A draft, so
+  # that nobody sees a release before its notes and screenshots are in.
+  publish:
+    needs: [packages, snap]
+    if: ${{ !cancelled() && needs.packages.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*
+          path: downloads
+          merge-multiple: true
+      # The files in one folder (the Mac's come in a folder per chip). GitHub renames an
+      # asset whose name holds other characters than letters, digits, `.`, `-` and `_`:
+      # the version's `+`, and an alpha's or a beta's `~`, becomes `.` here, so that each
+      # file is published under the name it was given; the AppImages come named so, as
+      # their .zsync files name them.
+      - name: Name the files
+        run: |
+          mkdir dist
+          find downloads -type f -exec mv -t dist -- {} +
+          cd dist
+          for file in *; do
+            safe=$(printf '%s' "$file" | tr -c 'A-Za-z0-9._-' '.')
+            [ "$safe" = "$file" ] || mv -- "$file" "$safe"
+          done
+          ls -l
+      # Each file's SHA-256, in sha256sum's format, published beside them.
+      - name: List the checksums
+        working-directory: dist
+        run: |
+          sha256sum -- * >../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      # The draft is made again by a second run of the tag, but a published release is
+      # never touched. No gh command deletes a draft only, so nobody publishes the draft
+      # while a run of its tag is active: publishing it between the check and the delete
+      # would take it down. RELEASE_NOTES.md is the description
+      # (docs/packaging.md, Release notes); the tag is the one that started this run, so
+      # no --target.
+      - name: Draft the release
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != true ]; then
+              echo "error: $TAG is published already" >&2
+              exit 1
+            fi
+            gh release delete "$TAG" --yes
+          fi
+          pre=()
+          case "$TAG" in *[0-9]a | *[0-9]b) pre=(--prerelease) ;; esac
+          gh release create "$TAG" dist/* --verify-tag --draft "${pre[@]}" \
+            --title "Apertrust ${TAG#release-}" --notes-file RELEASE_NOTES.md
+          # Every file under the name it was given.
+          now=$(gh release view "$TAG" --json assets --jq '.assets[].name' | sort)
+          given=$(cd dist && printf '%s\n' * | sort)
+          if [ "$now" != "$given" ]; then
+            printf 'the release holds:\n%s\nnot:\n%s\n' "$now" "$given" >&2
+            echo "error: the draft is left as it is; a second run of the tag replaces it" >&2
+            exit 1
+          fi
