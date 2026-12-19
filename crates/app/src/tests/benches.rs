@@ -882,6 +882,17 @@ impl Bench {
         self.queue(listed(open, names, true));
     }
 
+    /// The folder at `path`, of the tree open, chosen in Collections' tree
+    /// ([`App::choose_folder`]), with `names` listed and none active, as the session answers
+    /// it to the next frame's drain.
+    pub(super) fn choose_folder_at(&mut self, path: &Path, names: &[&str]) {
+        use crate::testing::opening::{folder_opened, listed};
+        self.app.choose_folder(path.to_owned());
+        let open = self.app.mirror.folder.latest();
+        self.queue(folder_opened(open, path));
+        self.queue(listed(open, names, true));
+    }
+
     /// A change of the photo's edit sent, as Reset sends it ([`App::send_edit`]), its
     /// write not yet confirmed: returns its number.
     pub(super) fn change_edit(&mut self) -> u64 {

@@ -346,3 +346,26 @@ fn get_sample_photos_while_the_download_runs_leaves_its_failure_on_the_page() {
     assert_eq!(alerts(&harness), 0, "the line, not the alert");
     harness.get_by_label(FAILED);
 }
+
+/// Get Sample Photos… chosen after Download and Open has sent its `GetSamples`, before the
+/// job is told, starts the item's own lookup; the download's failure is still the
+/// assistant's line, not the alert: each command keeps the mode it was sent in.
+#[test]
+fn a_download_keeps_the_assistant_s_mode_when_the_item_is_chosen_meanwhile() {
+    let folder = Folder::new("welcome-samples-mode");
+    let (mut harness, _) = on_photos(&folder);
+    download(&mut harness, "Download and Open");
+    looked_up(&mut harness);
+    let (open, _) = get_samples(&harness).expect("got");
+    let ctx = harness.ctx.clone();
+    let item = [crate::actions::ActionId::SAMPLE_PHOTOS];
+    harness.state_mut().app.run_actions(item, &ctx, &[]);
+    harness.run();
+    harness.state_mut().samples.wait();
+    harness.run();
+    let (lookup, _) = look_up(&harness).expect("the item's own lookup");
+    assert!(lookup > open, "looked up after the download was sent");
+    failed(&mut harness, open, SamplesFailure::Connection);
+    assert_eq!(alerts(&harness), 0, "the line, not the alert");
+    harness.get_by_label(FAILED);
+}
