@@ -22,7 +22,10 @@
 //! turn at the gate between the chunks. In the zoomed view (decision 99), a change's
 //! detail chunks first and the fitted frame's in the next frame, and where the two join
 //! the fitted chunks first, one frame, every fitted chunk done before a round's first tile;
-//! `view.rs` checks its frames in chunks.
+//! `view.rs` checks its frames in chunks. A raw-stage change's passes past the bound cut
+//! into row strips, at Fit and zoomed, framing what one submission does.
+
+use apertrust_operations::temperature;
 
 use super::*;
 use crate::pipeline::Chunking;
@@ -132,6 +135,55 @@ fn a_tool_picker_reads_in_chunks_what_it_reads_in_one_submission() {
         (read.expect("a reading"), read_cut.expect("a reading"));
     assert_eq!(bits(&input_cut), bits(&input));
     assert_eq!(bits(&output_cut), bits(&output));
+}
+
+/// A white balance preset's change runs the raw stage again, its passes timed by the frame
+/// before: with every live render cut and the bound at nothing, the fitted pipeline cuts
+/// those that take row strips into them, and each frame, at Fit and zoomed to 100%, where
+/// the fitted chunks and the detail's make one frame, is byte for byte the one
+/// submission's, Bayer and X-Trans (decision 112).
+#[test]
+fn a_frame_in_row_strips_equals_one_submission_s_at_fit_and_zoomed() {
+    let photos = ["synthetic.ARW", "xtrans.ARW"];
+    let views = [("fit", ViewScale::Fit), ("zoomed", ViewScale::Factor(1.0))];
+    for (photo, (view, scale)) in photos.iter().flat_map(|p| views.map(|v| (p, v))) {
+        let view = format!("{photo} {view}");
+        let frames = |chunking, name: &str| {
+            let path = scratch(&format!("strips-{name}")).with_file_name(photo);
+            let mut driven = Driven::new(&[&Sample]);
+            driven.open(&path);
+            driven.engine.seams.chunking = Some(chunking);
+            driven.run([Command::View(View {
+                scale,
+                centre: [0.5, 0.5],
+            })]);
+            let mut framed = Vec::new();
+            // Camera reference, then As shot again: As shot applies the photo's own
+            // coefficients whatever the stored ones, so a coefficient alone changes nothing.
+            for preset in [temperature::D65, temperature::AS_SHOT] {
+                let events = driven.run([Command::Set {
+                    operation: "temperature".to_owned(),
+                    param: "preset".to_owned(),
+                    value: Value::Choice(preset),
+                    instance: 0,
+                }]);
+                assert!(failures(&events).is_empty(), "{view}: {events:?}");
+                framed.push((frame(&driven.gpu, &events), live(&mut driven).strips()));
+            }
+            remove(&path);
+            framed
+        };
+        let whole = frames(Chunking::Whole, "whole");
+        let cut = frames(Chunking::Bounded(0.0), "cut");
+        for (n, ((whole, none), (cut, strips))) in whole.iter().zip(&cut).enumerate() {
+            assert_eq!(*none, 0, "{view}, change {n}: one submission");
+            assert!(*strips > 0, "{view}, change {n}: the raw stage in strips");
+            assert!(
+                cut == whole,
+                "{view}, change {n}: the frame in strips differs"
+            );
+        }
+    }
 }
 
 /// Through a session's thread: a command that arrives while a frame's chunks are
@@ -341,8 +393,9 @@ fn zoomed_a_round_waits_for_the_fitted_chunks() {
 /// Zoomed to 100% with the tone equalizer, a change upstream of its mask runs the round
 /// again, and each of its tiles goes out in chunks as the detail's passes do, never as
 /// one submission: on a 61 MP photo the tile with the whole-image passes took 2.2 s,
-/// past amdgpu's limit (#833). With every pass a chunk of its own, every pass of the
-/// frame, the round's and the detail's, is a turn of its own.
+/// past amdgpu's limit (#833). With every pass a chunk of its own, every chunk of the
+/// frame, the round tiles' and the detail's, a pass or one of the row strips a pass is cut
+/// into (decision 112), is a turn of its own.
 #[test]
 fn zoomed_a_rounds_tiles_go_out_in_chunks() {
     static TOOLS: [&dyn ProcessingTool; 2] = [
@@ -378,6 +431,10 @@ fn zoomed_a_rounds_tiles_go_out_in_chunks() {
     assert!(round.count() > 1, "the round's passes among them");
     // The fitted frame follows in a frame of its own (decision 112).
     let turns = driven.gpu.gate.turns() - before;
-    assert_eq!(turns, passes, "a turn for each of the frame's passes");
+    let open = driven.engine.open.as_ref().expect("a photo open");
+    let detail = open.viewport.detail.as_ref().expect("the detail");
+    let chunks = (detail.pipeline.chunks() + detail.results.submitted()) as u64;
+    assert!(chunks >= passes, "{chunks} chunks for {passes} passes");
+    assert_eq!(turns, chunks, "a turn for each of the frame's chunks");
     remove(&path);
 }

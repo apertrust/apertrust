@@ -78,6 +78,9 @@ pub struct Results {
     /// Colour equalizer at 100% on a 61 MP photo changes none of it, and searched again
     /// each change cost 240 ms.
     searched: Searched,
+    /// For a test: the submissions the round tiles of the last [`Self::run`] took.
+    #[cfg(test)]
+    submitted: usize,
 }
 
 /// The tile search's outcomes kept, the newest; enough for a few operations' rounds.
@@ -255,6 +258,12 @@ impl Results {
         if own + self.parked_bytes() > left {
             self.parked.clear();
         }
+    }
+
+    /// For the session's tests: the submissions the round tiles of the last run took.
+    #[cfg(test)]
+    pub(crate) fn submitted(&self) -> usize {
+        self.submitted
     }
 
     /// Each result held and its key, for the session's tests.
@@ -535,6 +544,10 @@ impl Results {
         chunking: Chunking,
     ) -> Result<Timings, ComputeError> {
         let mut timings = Timings::default();
+        #[cfg(test)]
+        {
+            self.submitted = 0;
+        }
         self.make_room(&rounds);
         for Due { id, key, plans } in rounds.due {
             let at = (self.held.iter())
@@ -559,6 +572,10 @@ impl Results {
                 tiles = tiles.update_holding(gpu, plan, &held).await?;
                 let rendered = tiles.render(gpu)?;
                 log_tile(id, (tile, count), &rendered, tiles.chunks());
+                #[cfg(test)]
+                {
+                    self.submitted += tiles.chunks();
+                }
                 timings.passes.extend(rendered.passes);
                 timings.wall_ms += rendered.wall_ms;
             }

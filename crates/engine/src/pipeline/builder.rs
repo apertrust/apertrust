@@ -1219,6 +1219,7 @@ impl Builder {
             bindings: bindings(Binding::new(0, Resource::Input)),
             size: Some([width, rows]),
             strips: None,
+            bands: false,
         };
         let down = Pass {
             entry_point: "main",
@@ -1228,6 +1229,7 @@ impl Builder {
             bindings: bindings(Binding::new(1, Resource::Output)),
             size: None,
             strips: None,
+            bands: false,
         };
         let output = ImageDesc {
             width,
@@ -1644,8 +1646,12 @@ fn downscale_pass(
     region: Option<[u32; 4]>,
 ) -> Result<Pass, PlanError> {
     let mut params = downscale_params(source, output, input)?;
+    // Its rows from the header, so a live render may cut it into bands (decision 112).
     let Some([x, y, width, _]) = region else {
-        return Ok(Pass::per_pixel(params, Vec::new()));
+        return Ok(Pass {
+            bands: true,
+            ..Pass::per_pixel(params, Vec::new())
+        });
     };
     params.extend([x, y, width, 0].iter().flat_map(|word| word.to_le_bytes()));
     Ok(Pass {
@@ -1655,6 +1661,7 @@ fn downscale_pass(
             Binding::new(1, Resource::Output),
             Binding::new(3, Resource::Uniforms),
         ],
+        bands: true,
         ..Pass::per_pixel(params, Vec::new())
     })
 }
@@ -1970,8 +1977,8 @@ pub(crate) fn bound_scratch(passes: &[Pass]) -> Vec<usize> {
 }
 
 /// Hashes what whole-image passes compute: their entry points, kinds, uniforms, tables,
-/// bindings and sizes, never their row strips, which change only how they dispatch
-/// (decision 14).
+/// bindings and sizes, never their row strips or bands, which change only how they
+/// dispatch (decisions 14 and 112).
 fn hash_passes(passes: &[Pass], hasher: &mut DefaultHasher) {
     for pass in passes {
         let Pass {
@@ -1982,6 +1989,7 @@ fn hash_passes(passes: &[Pass], hasher: &mut DefaultHasher) {
             bindings,
             size,
             strips: _,
+            bands: _,
         } = pass;
         (entry_point, kind, params, tables, bindings, size).hash(hasher);
     }

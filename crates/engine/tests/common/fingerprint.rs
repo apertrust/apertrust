@@ -160,6 +160,7 @@ pub fn keys_before_geometry(plan: &Plan) -> Vec<(u64, Option<u64>)> {
                     bindings,
                     size,
                     strips: _,
+                    bands: _,
                 } = pass;
                 (entry_point, kind, params, tables, bindings, size).hash(&mut hasher);
             }

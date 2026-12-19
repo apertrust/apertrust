@@ -311,6 +311,22 @@ pub struct PlannedReadout {
 }
 
 impl PlannedOperation {
+    /// The rows of invocations its pass `index` runs and the multiple of rows a strip of it
+    /// keeps, where a live render can cut that pass into row strips (decision 112): it takes
+    /// strips or bands (`Pass::strips`, `Pass::bands`, a pass in bands keeping no multiple)
+    /// and is dispatched once, binding its images whole, as each strip binds them.
+    pub fn cuttable_rows(&self, index: usize) -> Option<[u32; 2]> {
+        let pass = &self.passes[index];
+        let granularity =
+            (pass.strips.map(|strips| strips.granularity)).or(pass.bands.then_some(1))?;
+        match self.dispatches[index].as_slice() {
+            [whole] if whole.input.is_none() && whole.output.is_none() => {
+                Some([whole.rows[1], granularity])
+            }
+            _ => None,
+        }
+    }
+
     /// Whether its pass `index` is of its full-resolution part, run over the whole image at
     /// scale 1 (decision 15).
     pub(crate) fn at_full_resolution(&self, index: usize) -> bool {

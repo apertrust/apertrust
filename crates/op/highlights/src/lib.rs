@@ -222,6 +222,7 @@ impl Operation for Highlights {
                 .collect(),
             size,
             strips,
+            bands: false,
         };
         let input_binding = (0, Resource::Input);
         let output_binding = (1, Resource::Output);

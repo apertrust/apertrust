@@ -322,6 +322,12 @@ pub struct Pass {
     /// take strips too: it runs in bands of its rows wherever its operation's output
     /// would, each as many rows as a strip binding that image's rows has.
     pub strips: Option<Strips>,
+    /// Whether the kernel takes its rows of invocations from the header, its first at
+    /// the origin's row and as many as its height, its images bound whole, so the engine
+    /// may run it in bands of its rows: a live render's row strips of a pass longer than
+    /// its bound (decision 112). A pass that takes `strips` can too, whatever this says;
+    /// this is for one that needs its images whole, as demosaic's.
+    pub bands: bool,
 }
 
 impl Pass {
@@ -342,6 +348,7 @@ impl Pass {
             bindings,
             size: None,
             strips: None,
+            bands: false,
         }
     }
 }

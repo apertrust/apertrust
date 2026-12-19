@@ -236,6 +236,7 @@ pub fn prepare(shifts: &Shifts, input: &ImageDesc, whole: [u32; 2]) -> Prepared 
             .collect(),
         size,
         strips: None,
+        bands: false,
     };
     let whole_image = |entry_point, uniforms, size, bindings: &[(u32, Resource)]| {
         pass(entry_point, PassKind::Reduction, uniforms, size, bindings)
