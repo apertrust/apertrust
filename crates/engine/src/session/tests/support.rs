@@ -781,6 +781,12 @@ pub(super) fn frame_pixels(gpu: &GpuContext, events: &[Event]) -> (Vec<[f32; 4]>
 }
 
 impl Driven {
+    /// A turn with no command, as the engine thread's loop takes one once nothing waits:
+    /// the fitted frame a detail frame went out without, if any (decision 99).
+    pub(super) fn idle_turn(&mut self) -> Vec<Event> {
+        self.engine.turn(Vec::new(), None)
+    }
+
     /// The scopes' readings still on their way, picked up as the thread picks them up,
     /// looking at the GPU between commands.
     pub(super) fn readings(&mut self) -> Vec<Reading> {
