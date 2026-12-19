@@ -431,6 +431,12 @@ fn _d_clamp_1( dpx_4 : DiffPair_float_0,  dpMin_1 : DiffPair_float_0,  dpMax_1 :
     return _S67;
 }
 
+fn footprint_start_0( o_0 : vec2<u32>,  source_size_0 : vec2<u32>,  output_size_0 : vec2<u32>) -> vec2<u32>
+{
+    var _S68 : vec2<u32> = o_0 * source_size_0 / output_size_0;
+    return _S68;
+}
+
 fn pixel_index_0( x_3 : i32,  y_1 : i32) -> u32
 {
     return u32(y_1) * params_0.haze_0.width_1 + u32(x_3);
@@ -441,19 +447,19 @@ fn PlaneA_read_0( x_4 : u32,  y_2 : u32) -> f32
     return plane_a_0[pixel_index_0(i32(x_4), i32(y_2))];
 }
 
-fn footprint_mean_0( o_0 : vec2<u32>,  source_size_0 : vec2<u32>,  output_size_0 : vec2<u32>) -> f32
+fn footprint_mean_0( o_1 : vec2<u32>,  source_size_1 : vec2<u32>,  output_size_1 : vec2<u32>) -> f32
 {
-    var _S68 : u32;
-    var start_0 : vec2<u32> = o_0 * source_size_0 / output_size_0;
-    var end_0 : vec2<u32> = (o_0 + vec2<u32>(u32(1))) * source_size_0 / output_size_0;
-    var _S69 : u32 = start_0.y;
+    var _S69 : u32;
+    var start_0 : vec2<u32> = footprint_start_0(o_1, source_size_1, output_size_1);
+    var end_0 : vec2<u32> = footprint_start_0(o_1 + vec2<u32>(u32(1)), source_size_1, output_size_1);
+    var _S70 : u32 = start_0.y;
     var sum_1 : f32 = 0.0f;
-    var y_3 : u32 = _S69;
+    var y_3 : u32 = _S70;
     loop
     {
-        var _S70 : u32 = end_0.y;
-        _S68 = _S70;
-        if((y_3 < _S70))
+        var _S71 : u32 = end_0.y;
+        _S69 = _S71;
+        if((y_3 < _S71))
         {
         }
         else
@@ -470,28 +476,28 @@ fn footprint_mean_0( o_0 : vec2<u32>,  source_size_0 : vec2<u32>,  output_size_0
             {
                 break;
             }
-            var _S71 : f32 = sum_1 + PlaneA_read_0(x_5, y_3);
-            var _S72 : u32 = x_5 + u32(1);
-            sum_1 = _S71;
-            x_5 = _S72;
+            var _S72 : f32 = sum_1 + PlaneA_read_0(x_5, y_3);
+            var _S73 : u32 = x_5 + u32(1);
+            sum_1 = _S72;
+            x_5 = _S73;
         }
         y_3 = y_3 + u32(1);
     }
-    return sum_1 / f32(i32((end_0.x - start_0.x) * (_S68 - _S69)));
+    return sum_1 / f32(i32((end_0.x - start_0.x) * (_S69 - _S70)));
 }
 
 fn digit_bits_0( digit_1 : u32) -> u32
 {
-    var _S73 : u32;
+    var _S74 : u32;
     if(digit_1 == u32(2))
     {
-        _S73 = u32(10);
+        _S74 = u32(10);
     }
     else
     {
-        _S73 = u32(11);
+        _S74 = u32(11);
     }
-    return _S73;
+    return _S74;
 }
 
 fn Selection_rank_0() -> u32
@@ -506,8 +512,8 @@ fn Selection_prefix_0() -> u32
 
 fn Selection_bin_0( k_0 : u32) -> u32
 {
-    var _S74 : u32 = atomicLoad(&(bins_0[k_0]));
-    return _S74;
+    var _S75 : u32 = atomicLoad(&(bins_0[k_0]));
+    return _S75;
 }
 
 var<workgroup> shared_sums_0 : array<u32, i32(256)>;
@@ -529,8 +535,8 @@ fn scan_digit_0( digit_2 : u32,  t_0 : u32,  prefix_1 : ptr<function, u32>,  ran
 {
     var add_0 : u32;
     var bin_0 : u32;
-    var _S75 : u32 = digit_bits_0(digit_2);
-    var per_0 : u32 = ((u32(1) << (_S75))) / u32(256);
+    var _S76 : u32 = digit_bits_0(digit_2);
+    var per_0 : u32 = ((u32(1) << (_S76))) / u32(256);
     var first_0 : u32 = t_0 * per_0;
     (*rank_2) = Selection_rank_0();
     (*prefix_1) = Selection_prefix_0();
@@ -545,8 +551,8 @@ fn scan_digit_0( digit_2 : u32,  t_0 : u32,  prefix_1 : ptr<function, u32>,  ran
         {
             break;
         }
-        var _S76 : u32 = Selection_bin_0(first_0 + k_2);
-        var sum_3 : u32 = sum_2 + _S76;
+        var _S77 : u32 = Selection_bin_0(first_0 + k_2);
+        var sum_3 : u32 = sum_2 + _S77;
         k_2 = k_2 + u32(1);
         sum_2 = sum_3;
     }
@@ -600,21 +606,21 @@ fn scan_digit_0( digit_2 : u32,  t_0 : u32,  prefix_1 : ptr<function, u32>,  ran
                 bin_0 = first_0;
                 break;
             }
-            var _S77 : u32 = first_0 + k_2;
-            var _S78 : u32 = Selection_bin_0(_S77);
-            var _S79 : u32 = add_0 + _S78;
-            if(((*rank_2) < _S79))
+            var _S78 : u32 = first_0 + k_2;
+            var _S79 : u32 = Selection_bin_0(_S78);
+            var _S80 : u32 = add_0 + _S79;
+            if(((*rank_2) < _S80))
             {
-                bin_0 = _S77;
+                bin_0 = _S78;
                 break;
             }
             k_2 = k_2 + u32(1);
-            add_0 = _S79;
+            add_0 = _S80;
         }
         (*rank_2) = (*rank_2) - add_0;
-        var _S80 : u32 = ((((*prefix_1) << (_S75))) | (bin_0));
-        (*prefix_1) = _S80;
-        Selection_set_0(_S80, (*rank_2));
+        var _S81 : u32 = ((((*prefix_1) << (_S76))) | (bin_0));
+        (*prefix_1) = _S81;
+        Selection_set_0(_S81, (*rank_2));
     }
     k_2 = u32(0);
     loop
@@ -683,28 +689,28 @@ fn order_key_0( value_1 : f32) -> u32
 
 fn digit_shift_0( digit_3 : u32) -> u32
 {
-    var _S81 : u32;
+    var _S82 : u32;
     if(digit_3 == u32(0))
     {
-        _S81 = u32(21);
+        _S82 = u32(21);
     }
     else
     {
         if(digit_3 == u32(1))
         {
-            _S81 = u32(10);
+            _S82 = u32(10);
         }
         else
         {
-            _S81 = u32(0);
+            _S82 = u32(0);
         }
     }
-    return _S81;
+    return _S82;
 }
 
 fn Selection_add_to_bin_0( k_3 : u32,  count_1 : u32)
 {
-    var _S82 : u32 = atomicAdd(&(bins_0[k_3]), count_1);
+    var _S83 : u32 = atomicAdd(&(bins_0[k_3]), count_1);
     return;
 }
 
@@ -724,8 +730,8 @@ fn count_digit_0( values_0 : Selected_0,  digit_4 : u32,  id_0 : vec2<u32>,  siz
         bin_1 = bin_1 + u32(256);
     }
     workgroupBarrier();
-    var _S83 : u32 = ((u32(1) << ((digit_bits_0(digit_4))))) - u32(1);
-    var _S84 : u32 = Selection_prefix_0();
+    var _S84 : u32 = ((u32(1) << ((digit_bits_0(digit_4))))) - u32(1);
+    var _S85 : u32 = Selection_prefix_0();
     var by_0 : u32 = u32(0);
     loop
     {
@@ -746,19 +752,19 @@ fn count_digit_0( values_0 : Selected_0,  digit_4 : u32,  id_0 : vec2<u32>,  siz
             {
                 break;
             }
-            var _S85 : u32 = u32(4) * id_0.x + bx_0;
-            var _S86 : u32 = u32(4) * id_0.y + by_0;
-            var at_1 : vec2<u32> = vec2<u32>(_S85, _S86);
-            var _S87 : bool;
-            if((_S85 >= (size_0.x)))
+            var _S86 : u32 = u32(4) * id_0.x + bx_0;
+            var _S87 : u32 = u32(4) * id_0.y + by_0;
+            var at_1 : vec2<u32> = vec2<u32>(_S86, _S87);
+            var _S88 : bool;
+            if((_S86 >= (size_0.x)))
             {
-                _S87 = true;
+                _S88 = true;
             }
             else
             {
-                _S87 = (_S86 >= (size_0.y));
+                _S88 = (_S87 >= (size_0.y));
             }
-            if(_S87)
+            if(_S88)
             {
                 bx_0 = bx_0 + u32(1);
                 continue;
@@ -766,25 +772,25 @@ fn count_digit_0( values_0 : Selected_0,  digit_4 : u32,  id_0 : vec2<u32>,  siz
             var value_2 : f32;
             var counted_0 : bool = Selected_value_0(values_0, at_1, &(value_2));
             var key_0 : u32 = order_key_0(value_2);
-            var _S88 : bool;
+            var _S89 : bool;
             if(counted_0)
             {
                 if(digit_4 == u32(0))
                 {
-                    _S88 = true;
+                    _S89 = true;
                 }
                 else
                 {
-                    _S88 = ((key_0 >> ((digit_shift_0(digit_4 - u32(1)))))) == _S84;
+                    _S89 = ((key_0 >> ((digit_shift_0(digit_4 - u32(1)))))) == _S85;
                 }
             }
             else
             {
-                _S88 = false;
+                _S89 = false;
             }
-            if(_S88)
+            if(_S89)
             {
-                var _S89 : u32 = atomicAdd(&(shared_bins_0[(((key_0 >> ((digit_shift_0(digit_4))))) & (_S83))]), u32(1));
+                var _S90 : u32 = atomicAdd(&(shared_bins_0[(((key_0 >> ((digit_shift_0(digit_4))))) & (_S84))]), u32(1));
             }
             bx_0 = bx_0 + u32(1);
         }
@@ -835,25 +841,25 @@ fn select_start_0( rank_3 : u32,  t_2 : u32)
 
 fn _d_max_1( dpx_5 : DiffPair_float_0,  dpy_1 : DiffPair_float_0) -> DiffPair_float_0
 {
-    var _S90 : f32 = max(dpx_5.primal_0, dpy_1.primal_0);
-    var _S91 : f32;
+    var _S91 : f32 = max(dpx_5.primal_0, dpy_1.primal_0);
+    var _S92 : f32;
     if(((dpx_5.primal_0) > (dpy_1.primal_0)))
     {
-        _S91 = dpx_5.differential_0;
+        _S92 = dpx_5.differential_0;
     }
     else
     {
         if(((dpx_5.primal_0) < (dpy_1.primal_0)))
         {
-            _S91 = dpy_1.differential_0;
+            _S92 = dpy_1.differential_0;
         }
         else
         {
-            _S91 = 0.5f * (dpx_5.differential_0 + dpy_1.differential_0);
+            _S92 = 0.5f * (dpx_5.differential_0 + dpy_1.differential_0);
         }
     }
-    var _S92 : DiffPair_float_0 = DiffPair_float_0( _S90, _S91 );
-    return _S92;
+    var _S93 : DiffPair_float_0 = DiffPair_float_0( _S91, _S92 );
+    return _S93;
 }
 
 fn whole_index_0( id_1 : vec3<u32>) -> u32
@@ -865,21 +871,21 @@ fn whole_index_0( id_1 : vec3<u32>) -> u32
 @workgroup_size(16, 16, 1)
 fn image_copy(@builtin(global_invocation_id) id_2 : vec3<u32>)
 {
-    var _S93 : u32 = id_2.x;
-    var _S94 : bool;
-    if((_S93 >= (params_0.pass_0.width_0)))
+    var _S94 : u32 = id_2.x;
+    var _S95 : bool;
+    if((_S94 >= (params_0.pass_0.width_0)))
     {
-        _S94 = true;
+        _S95 = true;
     }
     else
     {
-        _S94 = ((id_2.y) >= (params_0.pass_0.height_0));
+        _S95 = ((id_2.y) >= (params_0.pass_0.height_0));
     }
-    if(_S94)
+    if(_S95)
     {
         return;
     }
-    image_0[whole_index_0(id_2)] = input_0[id_2.y * params_0.pass_0.width_0 + _S93];
+    image_0[whole_index_0(id_2)] = input_0[id_2.y * params_0.pass_0.width_0 + _S94];
     return;
 }
 
@@ -900,16 +906,16 @@ fn smallest_channel_0( pixel_0 : vec4<f32>) -> f32
 
 fn extreme_0( a_0 : f32,  b_0 : f32) -> f32
 {
-    var _S95 : f32;
+    var _S96 : f32;
     if((params_0.haze_0.maximum_0) != u32(0))
     {
-        _S95 = max(a_0, b_0);
+        _S96 = max(a_0, b_0);
     }
     else
     {
-        _S95 = min(a_0, b_0);
+        _S96 = min(a_0, b_0);
     }
-    return _S95;
+    return _S96;
 }
 
 @compute
@@ -917,41 +923,41 @@ fn extreme_0( a_0 : f32,  b_0 : f32) -> f32
 fn image_rows(@builtin(global_invocation_id) id_3 : vec3<u32>)
 {
     var width_2 : i32 = i32(params_0.haze_0.width_1);
-    var _S96 : u32 = id_3.x;
-    var _S97 : bool;
-    if((_S96 >= (params_0.haze_0.width_1)))
+    var _S97 : u32 = id_3.x;
+    var _S98 : bool;
+    if((_S97 >= (params_0.haze_0.width_1)))
     {
-        _S97 = true;
+        _S98 = true;
     }
     else
     {
-        _S97 = ((id_3.y) >= (params_0.haze_0.height_1));
+        _S98 = ((id_3.y) >= (params_0.haze_0.height_1));
     }
-    if(_S97)
+    if(_S98)
     {
         return;
     }
-    var x_6 : i32 = i32(_S96);
+    var x_6 : i32 = i32(_S97);
     var y_4 : i32 = i32(id_3.y);
     var r_0 : i32 = i32(params_0.haze_0.dark_radius_0);
-    var _S98 : i32 = max(i32(0), x_6 - r_0);
-    var _S99 : i32 = min(width_2 - i32(1), x_6 + r_0);
-    var _S100 : i32 = _S98 + i32(1);
-    var m_0 : f32 = smallest_channel_0(image_0[pixel_index_0(_S98, y_4)]);
-    var xx_0 : i32 = _S100;
+    var _S99 : i32 = max(i32(0), x_6 - r_0);
+    var _S100 : i32 = min(width_2 - i32(1), x_6 + r_0);
+    var _S101 : i32 = _S99 + i32(1);
+    var m_0 : f32 = smallest_channel_0(image_0[pixel_index_0(_S99, y_4)]);
+    var xx_0 : i32 = _S101;
     loop
     {
-        if((xx_0 <= _S99))
+        if((xx_0 <= _S100))
         {
         }
         else
         {
             break;
         }
-        var _S101 : f32 = extreme_0(m_0, smallest_channel_0(image_0[pixel_index_0(xx_0, y_4)]));
-        var _S102 : i32 = xx_0 + i32(1);
-        m_0 = _S101;
-        xx_0 = _S102;
+        var _S102 : f32 = extreme_0(m_0, smallest_channel_0(image_0[pixel_index_0(xx_0, y_4)]));
+        var _S103 : i32 = xx_0 + i32(1);
+        m_0 = _S102;
+        xx_0 = _S103;
     }
     plane_a_0[pixel_index_0(x_6, y_4)] = m_0;
     return;
@@ -962,41 +968,41 @@ fn image_rows(@builtin(global_invocation_id) id_3 : vec3<u32>)
 fn plane_cols(@builtin(global_invocation_id) id_4 : vec3<u32>)
 {
     var height_2 : i32 = i32(params_0.haze_0.height_1);
-    var _S103 : u32 = id_4.x;
-    var _S104 : bool;
-    if((_S103 >= (params_0.haze_0.width_1)))
+    var _S104 : u32 = id_4.x;
+    var _S105 : bool;
+    if((_S104 >= (params_0.haze_0.width_1)))
     {
-        _S104 = true;
+        _S105 = true;
     }
     else
     {
-        _S104 = ((id_4.y) >= (params_0.haze_0.height_1));
+        _S105 = ((id_4.y) >= (params_0.haze_0.height_1));
     }
-    if(_S104)
+    if(_S105)
     {
         return;
     }
-    var x_7 : i32 = i32(_S103);
+    var x_7 : i32 = i32(_S104);
     var y_5 : i32 = i32(id_4.y);
     var r_1 : i32 = i32(params_0.haze_0.dark_radius_0);
-    var _S105 : i32 = max(i32(0), y_5 - r_1);
-    var _S106 : i32 = min(height_2 - i32(1), y_5 + r_1);
-    var _S107 : i32 = _S105 + i32(1);
-    var m_1 : f32 = plane_a_0[pixel_index_0(x_7, _S105)];
-    var yy_0 : i32 = _S107;
+    var _S106 : i32 = max(i32(0), y_5 - r_1);
+    var _S107 : i32 = min(height_2 - i32(1), y_5 + r_1);
+    var _S108 : i32 = _S106 + i32(1);
+    var m_1 : f32 = plane_a_0[pixel_index_0(x_7, _S106)];
+    var yy_0 : i32 = _S108;
     loop
     {
-        if((yy_0 <= _S106))
+        if((yy_0 <= _S107))
         {
         }
         else
         {
             break;
         }
-        var _S108 : f32 = extreme_0(m_1, plane_a_0[pixel_index_0(x_7, yy_0)]);
-        var _S109 : i32 = yy_0 + i32(1);
-        m_1 = _S108;
-        yy_0 = _S109;
+        var _S109 : f32 = extreme_0(m_1, plane_a_0[pixel_index_0(x_7, yy_0)]);
+        var _S110 : i32 = yy_0 + i32(1);
+        m_1 = _S109;
+        yy_0 = _S110;
     }
     plane_b_0[pixel_index_0(x_7, y_5)] = m_1;
     return;
@@ -1007,41 +1013,41 @@ fn plane_cols(@builtin(global_invocation_id) id_4 : vec3<u32>)
 fn plane_rows(@builtin(global_invocation_id) id_5 : vec3<u32>)
 {
     var width_3 : i32 = i32(params_0.haze_0.width_1);
-    var _S110 : u32 = id_5.x;
-    var _S111 : bool;
-    if((_S110 >= (params_0.haze_0.width_1)))
+    var _S111 : u32 = id_5.x;
+    var _S112 : bool;
+    if((_S111 >= (params_0.haze_0.width_1)))
     {
-        _S111 = true;
+        _S112 = true;
     }
     else
     {
-        _S111 = ((id_5.y) >= (params_0.haze_0.height_1));
+        _S112 = ((id_5.y) >= (params_0.haze_0.height_1));
     }
-    if(_S111)
+    if(_S112)
     {
         return;
     }
-    var x_8 : i32 = i32(_S110);
+    var x_8 : i32 = i32(_S111);
     var y_6 : i32 = i32(id_5.y);
     var r_2 : i32 = i32(params_0.haze_0.dark_radius_0);
-    var _S112 : i32 = max(i32(0), x_8 - r_2);
-    var _S113 : i32 = min(width_3 - i32(1), x_8 + r_2);
-    var _S114 : i32 = _S112 + i32(1);
-    var m_2 : f32 = plane_b_0[pixel_index_0(_S112, y_6)];
-    var xx_1 : i32 = _S114;
+    var _S113 : i32 = max(i32(0), x_8 - r_2);
+    var _S114 : i32 = min(width_3 - i32(1), x_8 + r_2);
+    var _S115 : i32 = _S113 + i32(1);
+    var m_2 : f32 = plane_b_0[pixel_index_0(_S113, y_6)];
+    var xx_1 : i32 = _S115;
     loop
     {
-        if((xx_1 <= _S113))
+        if((xx_1 <= _S114))
         {
         }
         else
         {
             break;
         }
-        var _S115 : f32 = extreme_0(m_2, plane_b_0[pixel_index_0(xx_1, y_6)]);
-        var _S116 : i32 = xx_1 + i32(1);
-        m_2 = _S115;
-        xx_1 = _S116;
+        var _S116 : f32 = extreme_0(m_2, plane_b_0[pixel_index_0(xx_1, y_6)]);
+        var _S117 : i32 = xx_1 + i32(1);
+        m_2 = _S116;
+        xx_1 = _S117;
     }
     plane_a_0[pixel_index_0(x_8, y_6)] = m_2;
     return;
@@ -1057,10 +1063,10 @@ fn select_begin(@builtin(local_invocation_index) t_3 : u32)
 
 fn Selected_x24init_0( selection_2 : u32,  critical_haze_1 : f32) -> Selected_0
 {
-    var _S117 : Selected_0;
-    _S117.selection_1 = selection_2;
-    _S117.critical_haze_0 = critical_haze_1;
-    return _S117;
+    var _S118 : Selected_0;
+    _S118.selection_1 = selection_2;
+    _S118.critical_haze_0 = critical_haze_1;
+    return _S118;
 }
 
 @compute
@@ -1073,16 +1079,16 @@ fn select_count(@builtin(global_invocation_id) id_6 : vec3<u32>, @builtin(local_
 
 fn from_order_key_0( key_1 : u32) -> f32
 {
-    var _S118 : u32;
+    var _S119 : u32;
     if(((key_1 & (u32(2147483648)))) != u32(0))
     {
-        _S118 = (key_1 & (u32(2147483647)));
+        _S119 = (key_1 & (u32(2147483647)));
     }
     else
     {
-        _S118 = ~key_1;
+        _S119 = ~key_1;
     }
-    return (bitcast<f32>((_S118)));
+    return (bitcast<f32>((_S119)));
 }
 
 @compute
@@ -1091,17 +1097,17 @@ fn select_scan(@builtin(local_invocation_index) t_5 : u32)
 {
     var prefix_2 : u32;
     var rank_4 : u32;
-    var _S119 : bool = scan_digit_0(params_0.haze_0.digit_0, t_5, &(prefix_2), &(rank_4));
-    var _S120 : bool;
-    if(_S119)
+    var _S120 : bool = scan_digit_0(params_0.haze_0.digit_0, t_5, &(prefix_2), &(rank_4));
+    var _S121 : bool;
+    if(_S120)
     {
-        _S120 = (params_0.haze_0.digit_0) == u32(2);
+        _S121 = (params_0.haze_0.digit_0) == u32(2);
     }
     else
     {
-        _S120 = false;
+        _S121 = false;
     }
-    if(_S120)
+    if(_S121)
     {
         var value_3 : f32 = from_order_key_0(prefix_2);
         if((params_0.haze_0.selection_0) == u32(0))
@@ -1135,11 +1141,11 @@ struct AmbientPartial_0
 fn ambient_sums(@builtin(global_invocation_id) id_7 : vec3<u32>, @builtin(workgroup_id) group_0 : vec3<u32>, @builtin(local_invocation_index) t_6 : u32)
 {
     var bx_1 : u32;
-    var _S121 : vec4<f32> = vec4<f32>(0.0f);
-    var _S122 : f32 = (bitcast<f32>((state_0[u32(2)])));
-    var _S123 : f32 = (bitcast<f32>((state_0[u32(4)])));
+    var _S122 : vec4<f32> = vec4<f32>(0.0f);
+    var _S123 : f32 = (bitcast<f32>((state_0[u32(2)])));
+    var _S124 : f32 = (bitcast<f32>((state_0[u32(4)])));
     var by_1 : u32 = u32(0);
-    var sum_4 : vec4<f32> = _S121;
+    var sum_4 : vec4<f32> = _S122;
     var count_3 : u32 = u32(0);
     loop
     {
@@ -1164,34 +1170,34 @@ fn ambient_sums(@builtin(global_invocation_id) id_7 : vec3<u32>, @builtin(workgr
             }
             var x_9 : u32 = u32(4) * id_7.x + bx_1;
             var y_7 : u32 = u32(4) * id_7.y + by_1;
-            var _S124 : bool;
+            var _S125 : bool;
             if((x_9 >= (params_0.haze_0.width_1)))
             {
-                _S124 = true;
+                _S125 = true;
             }
             else
             {
-                _S124 = (y_7 >= (params_0.haze_0.height_1));
+                _S125 = (y_7 >= (params_0.haze_0.height_1));
             }
-            if(_S124)
+            if(_S125)
             {
                 bx_1 = bx_1 + u32(1);
                 continue;
             }
             var i_1 : u32 = pixel_index_0(i32(x_9), i32(y_7));
             var rgb_3 : vec3<f32> = image_0[i_1].xyz;
-            var _S125 : bool;
-            if((plane_b_0[i_1] >= _S122))
+            var _S126 : bool;
+            if((plane_b_0[i_1] >= _S123))
             {
-                _S125 = ((brightness_0(rgb_3)) >= _S123);
+                _S126 = ((brightness_0(rgb_3)) >= _S124);
             }
             else
             {
-                _S125 = false;
+                _S126 = false;
             }
             var count_5 : u32;
             var sum_6 : vec4<f32>;
-            if(_S125)
+            if(_S126)
             {
                 var count_6 : u32 = count_4 + u32(1);
                 sum_6 = sum_5 + vec4<f32>(rgb_3, 0.0f);
@@ -1246,16 +1252,16 @@ fn away_from_zero_0( v_0 : f32,  floor_0 : f32) -> f32
 {
     if(((abs(v_0)) < floor_0))
     {
-        var _S126 : f32;
+        var _S127 : f32;
         if((v_0 < 0.0f))
         {
-            _S126 = - floor_0;
+            _S127 = - floor_0;
         }
         else
         {
-            _S126 = floor_0;
+            _S127 = floor_0;
         }
-        return _S126;
+        return _S127;
     }
     return v_0;
 }
@@ -1269,9 +1275,9 @@ fn away_from_zero_1( v_1 : vec3<f32>,  floor_1 : f32) -> vec3<f32>
 @workgroup_size(16, 16, 1)
 fn ambient_combine(@builtin(local_invocation_index) t_7 : u32)
 {
-    var _S127 : vec4<f32> = vec4<f32>(0.0f);
+    var _S128 : vec4<f32> = vec4<f32>(0.0f);
     var i_2 : u32 = t_7;
-    var sum_7 : vec4<f32> = _S127;
+    var sum_7 : vec4<f32> = _S128;
     var count_7 : u32 = u32(0);
     loop
     {
@@ -1355,10 +1361,10 @@ struct GuideMeans_0
 fn no_means_0() -> GuideMeans_0
 {
     var m_3 : GuideMeans_0;
-    var _S128 : vec4<f32> = vec4<f32>(0.0f);
-    m_3.first_1 = _S128;
-    m_3.second_0 = _S128;
-    m_3.third_0 = _S128;
+    var _S129 : vec4<f32> = vec4<f32>(0.0f);
+    m_3.first_1 = _S129;
+    m_3.second_0 = _S129;
+    m_3.third_0 = _S129;
     m_3.blue_blue_0 = 0.0f;
     return m_3;
 }
@@ -1380,47 +1386,47 @@ fn chunk_pixel_0( origin_0 : vec2<i32>,  chunk_0 : i32,  e_0 : u32) -> ChunkPixe
 {
     var r_3 : i32 = i32(params_0.haze_0.guide_radius_0);
     var span_0 : i32 = i32(16) + i32(2) * r_3;
-    var _S129 : i32 = i32(e_0);
-    var row_0 : i32 = _S129 / span_0;
-    var column_0 : i32 = _S129 % span_0;
+    var _S130 : i32 = i32(e_0);
+    var row_0 : i32 = _S130 / span_0;
+    var column_0 : i32 = _S130 % span_0;
     var pixel_1 : ChunkPixel_0;
     pixel_1.slot_0 = u32(row_0) * u32(34) + u32(column_0);
     pixel_1.x_10 = origin_0.x - r_3 + column_0;
     pixel_1.y_8 = origin_0.y - r_3 + chunk_0 + row_0;
-    var _S130 : bool;
+    var _S131 : bool;
     if(((chunk_0 + row_0) < span_0))
     {
-        _S130 = ((pixel_1.x_10) >= i32(0));
+        _S131 = ((pixel_1.x_10) >= i32(0));
     }
     else
     {
-        _S130 = false;
+        _S131 = false;
     }
-    if(_S130)
+    if(_S131)
     {
-        _S130 = ((pixel_1.x_10) < i32(params_0.haze_0.width_1));
+        _S131 = ((pixel_1.x_10) < i32(params_0.haze_0.width_1));
     }
     else
     {
-        _S130 = false;
+        _S131 = false;
     }
-    if(_S130)
+    if(_S131)
     {
-        _S130 = ((pixel_1.y_8) >= i32(0));
+        _S131 = ((pixel_1.y_8) >= i32(0));
     }
     else
     {
-        _S130 = false;
+        _S131 = false;
     }
-    if(_S130)
+    if(_S131)
     {
-        _S130 = ((pixel_1.y_8) < i32(params_0.haze_0.height_1));
+        _S131 = ((pixel_1.y_8) < i32(params_0.haze_0.height_1));
     }
     else
     {
-        _S130 = false;
+        _S131 = false;
     }
-    pixel_1.inside_0 = _S130;
+    pixel_1.inside_0 = _S131;
     return pixel_1;
 }
 
@@ -1439,7 +1445,7 @@ fn load_guide_chunk_0( origin_1 : vec2<i32>,  chunk_1 : i32,  t_8 : u32)
             break;
         }
         var pixel_2 : ChunkPixel_0 = chunk_pixel_0(origin_1, chunk_1, e_1);
-        var _S131 : vec4<f32> = vec4<f32>(0.0f);
+        var _S132 : vec4<f32> = vec4<f32>(0.0f);
         var value_4 : vec4<f32>;
         if(pixel_2.inside_0)
         {
@@ -1448,7 +1454,7 @@ fn load_guide_chunk_0( origin_1 : vec2<i32>,  chunk_1 : i32,  t_8 : u32)
         }
         else
         {
-            value_4 = _S131;
+            value_4 = _S132;
         }
         chunk_pixels_0[pixel_2.slot_0] = value_4;
         e_1 = e_1 + u32(256);
@@ -1468,48 +1474,48 @@ fn chunk_entry_0( origin_2 : vec2<i32>,  chunk_2 : i32,  t_9 : u32) -> ChunkEntr
 {
     var r_4 : i32 = i32(params_0.haze_0.guide_radius_0);
     var row_2 : i32 = i32(t_9 / u32(16));
-    var _S132 : i32 = origin_2.x;
-    var x_11 : i32 = _S132 + i32(t_9 % u32(16));
+    var _S133 : i32 = origin_2.x;
+    var x_11 : i32 = _S133 + i32(t_9 % u32(16));
     var y_9 : i32 = origin_2.y - r_4 + chunk_2 + row_2;
     var entry_0 : ChunkEntry_0;
     entry_0.row_1 = u32(row_2);
-    var _S133 : i32 = _S132 - r_4;
-    entry_0.first_2 = max(i32(0), x_11 - r_4) - _S133;
-    entry_0.last_0 = min(i32(params_0.haze_0.width_1) - i32(1), x_11 + r_4) - _S133;
-    var _S134 : bool;
+    var _S134 : i32 = _S133 - r_4;
+    entry_0.first_2 = max(i32(0), x_11 - r_4) - _S134;
+    entry_0.last_0 = min(i32(params_0.haze_0.width_1) - i32(1), x_11 + r_4) - _S134;
+    var _S135 : bool;
     if((t_9 < u32(128)))
     {
-        _S134 = ((chunk_2 + row_2) < (i32(16) + i32(2) * r_4));
+        _S135 = ((chunk_2 + row_2) < (i32(16) + i32(2) * r_4));
     }
     else
     {
-        _S134 = false;
+        _S135 = false;
     }
-    if(_S134)
+    if(_S135)
     {
-        _S134 = (x_11 < i32(params_0.haze_0.width_1));
+        _S135 = (x_11 < i32(params_0.haze_0.width_1));
     }
     else
     {
-        _S134 = false;
+        _S135 = false;
     }
-    if(_S134)
+    if(_S135)
     {
-        _S134 = (y_9 >= i32(0));
+        _S135 = (y_9 >= i32(0));
     }
     else
     {
-        _S134 = false;
+        _S135 = false;
     }
-    if(_S134)
+    if(_S135)
     {
-        _S134 = (y_9 < i32(params_0.haze_0.height_1));
+        _S135 = (y_9 < i32(params_0.haze_0.height_1));
     }
     else
     {
-        _S134 = false;
+        _S135 = false;
     }
-    entry_0.needed_0 = _S134;
+    entry_0.needed_0 = _S135;
     return entry_0;
 }
 
@@ -1518,13 +1524,13 @@ fn guide_products_0( pixel_3 : vec4<f32>) -> GuideMeans_0
     var guide_0 : vec3<f32> = pixel_3.xyz;
     var p_0 : f32 = pixel_3.w;
     var m_4 : GuideMeans_0;
-    var _S135 : f32 = guide_0.x;
-    var _S136 : f32 = guide_0.y;
-    var _S137 : f32 = guide_0.z;
-    m_4.first_1 = vec4<f32>(p_0, _S135, _S136, _S137);
-    m_4.second_0 = vec4<f32>(_S135 * p_0, _S136 * p_0, _S137 * p_0, _S135 * _S135);
-    m_4.third_0 = vec4<f32>(_S135 * _S136, _S135 * _S137, _S136 * _S136, _S136 * _S137);
-    m_4.blue_blue_0 = _S137 * _S137;
+    var _S136 : f32 = guide_0.x;
+    var _S137 : f32 = guide_0.y;
+    var _S138 : f32 = guide_0.z;
+    m_4.first_1 = vec4<f32>(p_0, _S136, _S137, _S138);
+    m_4.second_0 = vec4<f32>(_S136 * p_0, _S137 * p_0, _S138 * p_0, _S136 * _S136);
+    m_4.third_0 = vec4<f32>(_S136 * _S137, _S136 * _S138, _S137 * _S137, _S137 * _S138);
+    m_4.blue_blue_0 = _S138 * _S138;
     return m_4;
 }
 
@@ -1541,10 +1547,10 @@ fn add_means_0( a_1 : GuideMeans_0,  b_1 : GuideMeans_0) -> GuideMeans_0
 fn divide_means_0( a_2 : GuideMeans_0,  n_1 : f32) -> GuideMeans_0
 {
     var m_6 : GuideMeans_0;
-    var _S138 : vec4<f32> = vec4<f32>(n_1);
-    m_6.first_1 = a_2.first_1 / _S138;
-    m_6.second_0 = a_2.second_0 / _S138;
-    m_6.third_0 = a_2.third_0 / _S138;
+    var _S139 : vec4<f32> = vec4<f32>(n_1);
+    m_6.first_1 = a_2.first_1 / _S139;
+    m_6.second_0 = a_2.second_0 / _S139;
+    m_6.third_0 = a_2.third_0 / _S139;
     m_6.blue_blue_0 = a_2.blue_blue_0 / n_1;
     return m_6;
 }
@@ -1559,24 +1565,24 @@ var<workgroup> chunk_blue_0 : array<f32, i32(128)>;
 
 fn in_window_0( y_10 : i32,  y_out_0 : i32) -> bool
 {
-    var _S139 : bool;
+    var _S140 : bool;
     if(((abs(y_10 - y_out_0)) <= i32(params_0.haze_0.guide_radius_0)))
     {
-        _S139 = (y_10 >= i32(0));
+        _S140 = (y_10 >= i32(0));
     }
     else
     {
-        _S139 = false;
+        _S140 = false;
     }
-    if(_S139)
+    if(_S140)
     {
-        _S139 = (y_10 < i32(params_0.haze_0.height_1));
+        _S140 = (y_10 < i32(params_0.haze_0.height_1));
     }
     else
     {
-        _S139 = false;
+        _S140 = false;
     }
-    return _S139;
+    return _S140;
 }
 
 fn vertical_hits_0( y_out_1 : i32) -> f32
@@ -1587,16 +1593,16 @@ fn vertical_hits_0( y_out_1 : i32) -> f32
 
 fn guide_means_0( origin_3 : vec2<i32>,  local_0 : vec2<i32>,  t_10 : u32) -> GuideMeans_0
 {
-    var _S140 : i32;
-    var _S141 : i32 = i32(params_0.haze_0.guide_radius_0);
-    var _S142 : i32 = origin_3.y;
-    var y_out_2 : i32 = _S142 + local_0.y;
-    var _S143 : GuideMeans_0 = no_means_0();
-    var sum_9 : GuideMeans_0 = _S143;
+    var _S141 : i32;
+    var _S142 : i32 = i32(params_0.haze_0.guide_radius_0);
+    var _S143 : i32 = origin_3.y;
+    var y_out_2 : i32 = _S143 + local_0.y;
+    var _S144 : GuideMeans_0 = no_means_0();
+    var sum_9 : GuideMeans_0 = _S144;
     var chunk_3 : i32 = i32(0);
     loop
     {
-        if((chunk_3 < (i32(16) + i32(2) * _S141)))
+        if((chunk_3 < (i32(16) + i32(2) * _S142)))
         {
         }
         else
@@ -1611,12 +1617,12 @@ fn guide_means_0( origin_3 : vec2<i32>,  local_0 : vec2<i32>,  t_10 : u32) -> Gu
             var row_3 : GuideMeans_0;
             if(entry_1.needed_0)
             {
-                var _S144 : u32 = entry_1.row_1 * u32(34);
-                row_3 = _S143;
+                var _S145 : u32 = entry_1.row_1 * u32(34);
+                row_3 = _S144;
                 var column_1 : i32 = entry_1.first_2;
                 loop
                 {
-                    _S140 = entry_1.last_0;
+                    _S141 = entry_1.last_0;
                     if((column_1 <= (entry_1.last_0)))
                     {
                     }
@@ -1624,16 +1630,16 @@ fn guide_means_0( origin_3 : vec2<i32>,  local_0 : vec2<i32>,  t_10 : u32) -> Gu
                     {
                         break;
                     }
-                    var _S145 : GuideMeans_0 = add_means_0(row_3, guide_products_0(chunk_pixels_0[_S144 + u32(column_1)]));
-                    var _S146 : i32 = column_1 + i32(1);
-                    row_3 = _S145;
-                    column_1 = _S146;
+                    var _S146 : GuideMeans_0 = add_means_0(row_3, guide_products_0(chunk_pixels_0[_S145 + u32(column_1)]));
+                    var _S147 : i32 = column_1 + i32(1);
+                    row_3 = _S146;
+                    column_1 = _S147;
                 }
-                row_3 = divide_means_0(row_3, f32(_S140 - entry_1.first_2 + i32(1)));
+                row_3 = divide_means_0(row_3, f32(_S141 - entry_1.first_2 + i32(1)));
             }
             else
             {
-                row_3 = _S143;
+                row_3 = _S144;
             }
             chunk_first_0[t_10] = row_3.first_1;
             chunk_second_0[t_10] = row_3.second_0;
@@ -1651,7 +1657,7 @@ fn guide_means_0( origin_3 : vec2<i32>,  local_0 : vec2<i32>,  t_10 : u32) -> Gu
             {
                 break;
             }
-            if(in_window_0(_S142 - _S141 + chunk_3 + i32(k_4), y_out_2))
+            if(in_window_0(_S143 - _S142 + chunk_3 + i32(k_4), y_out_2))
             {
                 var e_2 : u32 = k_4 * u32(16) + u32(local_0.x);
                 sum_9.first_1 = sum_9.first_1 + chunk_first_0[e_2];
@@ -1679,20 +1685,20 @@ fn guided_coefficients_0( m_7 : GuideMeans_0,  eps_1 : f32) -> vec4<f32>
     var sigma_1_1_0 : f32 = m_7.third_0.z - guide_g_0 * guide_g_0 + eps_1;
     var sigma_1_2_0 : f32 = m_7.third_0.w - guide_g_0 * guide_b_0;
     var sigma_2_2_0 : f32 = m_7.blue_blue_0 - guide_b_0 * guide_b_0 + eps_1;
-    var _S147 : f32 = sigma_1_1_0 * sigma_2_2_0 - sigma_1_2_0 * sigma_1_2_0;
-    var _S148 : f32 = sigma_0_1_0 * sigma_2_2_0 - sigma_0_2_0 * sigma_1_2_0;
-    var _S149 : f32 = sigma_0_1_0 * sigma_1_2_0 - sigma_0_2_0 * sigma_1_1_0;
-    var det0_0 : f32 = sigma_0_0_0 * _S147 - sigma_0_1_0 * _S148 + sigma_0_2_0 * _S149;
+    var _S148 : f32 = sigma_1_1_0 * sigma_2_2_0 - sigma_1_2_0 * sigma_1_2_0;
+    var _S149 : f32 = sigma_0_1_0 * sigma_2_2_0 - sigma_0_2_0 * sigma_1_2_0;
+    var _S150 : f32 = sigma_0_1_0 * sigma_1_2_0 - sigma_0_2_0 * sigma_1_1_0;
+    var det0_0 : f32 = sigma_0_0_0 * _S148 - sigma_0_1_0 * _S149 + sigma_0_2_0 * _S150;
     if(((abs(det0_0)) > 4.76837158203125e-07f))
     {
         var cov_r_0 : f32 = m_7.second_0.x - guide_r_0 * inp_mean_0;
         var cov_g_0 : f32 = m_7.second_0.y - guide_g_0 * inp_mean_0;
         var cov_b_0 : f32 = m_7.second_0.z - guide_b_0 * inp_mean_0;
-        var _S150 : f32 = cov_g_0 * sigma_2_2_0 - cov_b_0 * sigma_1_2_0;
-        var _S151 : f32 = sigma_0_1_0 * cov_b_0 - sigma_0_2_0 * cov_g_0;
-        var a_r_0 : f32 = (cov_r_0 * _S147 - sigma_0_1_0 * _S150 + sigma_0_2_0 * (cov_g_0 * sigma_1_2_0 - cov_b_0 * sigma_1_1_0)) / det0_0;
-        var a_g_0 : f32 = (sigma_0_0_0 * _S150 - cov_r_0 * _S148 + sigma_0_2_0 * _S151) / det0_0;
-        var a_b_0 : f32 = (sigma_0_0_0 * (sigma_1_1_0 * cov_b_0 - sigma_1_2_0 * cov_g_0) - sigma_0_1_0 * _S151 + cov_r_0 * _S149) / det0_0;
+        var _S151 : f32 = cov_g_0 * sigma_2_2_0 - cov_b_0 * sigma_1_2_0;
+        var _S152 : f32 = sigma_0_1_0 * cov_b_0 - sigma_0_2_0 * cov_g_0;
+        var a_r_0 : f32 = (cov_r_0 * _S148 - sigma_0_1_0 * _S151 + sigma_0_2_0 * (cov_g_0 * sigma_1_2_0 - cov_b_0 * sigma_1_1_0)) / det0_0;
+        var a_g_0 : f32 = (sigma_0_0_0 * _S151 - cov_r_0 * _S149 + sigma_0_2_0 * _S152) / det0_0;
+        var a_b_0 : f32 = (sigma_0_0_0 * (sigma_1_1_0 * cov_b_0 - sigma_1_2_0 * cov_g_0) - sigma_0_1_0 * _S152 + cov_r_0 * _S150) / det0_0;
         return vec4<f32>(a_r_0, a_g_0, a_b_0, inp_mean_0 - a_r_0 * guide_r_0 - a_g_0 * guide_g_0 - a_b_0 * guide_b_0);
     }
     return vec4<f32>(0.0f, 0.0f, 0.0f, inp_mean_0);
@@ -1702,21 +1708,21 @@ fn guided_coefficients_0( m_7 : GuideMeans_0,  eps_1 : f32) -> vec4<f32>
 @workgroup_size(16, 16, 1)
 fn guide_coefficients(@builtin(workgroup_id) group_1 : vec3<u32>, @builtin(local_invocation_id) local_1 : vec3<u32>, @builtin(local_invocation_index) t_11 : u32)
 {
-    var _S152 : vec2<i32> = vec2<i32>(group_1.xy * vec2<u32>(u32(16)));
-    var _S153 : vec2<i32> = vec2<i32>(local_1.xy);
-    var means_0 : GuideMeans_0 = guide_means_0(_S152, _S153, t_11);
-    var x_12 : i32 = _S152.x + _S153.x;
-    var y_11 : i32 = _S152.y + _S153.y;
-    var _S154 : bool;
+    var _S153 : vec2<i32> = vec2<i32>(group_1.xy * vec2<u32>(u32(16)));
+    var _S154 : vec2<i32> = vec2<i32>(local_1.xy);
+    var means_0 : GuideMeans_0 = guide_means_0(_S153, _S154, t_11);
+    var x_12 : i32 = _S153.x + _S154.x;
+    var y_11 : i32 = _S153.y + _S154.y;
+    var _S155 : bool;
     if((x_12 < i32(params_0.haze_0.width_1)))
     {
-        _S154 = (y_11 < i32(params_0.haze_0.height_1));
+        _S155 = (y_11 < i32(params_0.haze_0.height_1));
     }
     else
     {
-        _S154 = false;
+        _S155 = false;
     }
-    if(_S154)
+    if(_S155)
     {
         coefficients_0[pixel_index_0(x_12, y_11)] = guided_coefficients_0(means_0, params_0.haze_0.eps_0);
     }
@@ -1736,7 +1742,7 @@ fn load_coefficient_chunk_0( origin_4 : vec2<i32>,  chunk_4 : i32,  t_12 : u32)
             break;
         }
         var pixel_4 : ChunkPixel_0 = chunk_pixel_0(origin_4, chunk_4, e_3);
-        var _S155 : vec4<f32> = vec4<f32>(0.0f);
+        var _S156 : vec4<f32> = vec4<f32>(0.0f);
         var value_5 : vec4<f32>;
         if(pixel_4.inside_0)
         {
@@ -1744,7 +1750,7 @@ fn load_coefficient_chunk_0( origin_4 : vec2<i32>,  chunk_4 : i32,  t_12 : u32)
         }
         else
         {
-            value_5 = _S155;
+            value_5 = _S156;
         }
         chunk_pixels_0[pixel_4.slot_0] = value_5;
         e_3 = e_3 + u32(256);
@@ -1754,16 +1760,16 @@ fn load_coefficient_chunk_0( origin_4 : vec2<i32>,  chunk_4 : i32,  t_12 : u32)
 
 fn coefficient_means_0( origin_5 : vec2<i32>,  local_2 : vec2<i32>,  t_13 : u32) -> vec4<f32>
 {
-    var _S156 : i32;
-    var _S157 : i32 = i32(params_0.haze_0.guide_radius_0);
-    var _S158 : i32 = origin_5.y;
-    var y_out_3 : i32 = _S158 + local_2.y;
-    var _S159 : vec4<f32> = vec4<f32>(0.0f);
+    var _S157 : i32;
+    var _S158 : i32 = i32(params_0.haze_0.guide_radius_0);
+    var _S159 : i32 = origin_5.y;
+    var y_out_3 : i32 = _S159 + local_2.y;
+    var _S160 : vec4<f32> = vec4<f32>(0.0f);
     var chunk_5 : i32 = i32(0);
-    var sum_10 : vec4<f32> = _S159;
+    var sum_10 : vec4<f32> = _S160;
     loop
     {
-        if((chunk_5 < (i32(16) + i32(2) * _S157)))
+        if((chunk_5 < (i32(16) + i32(2) * _S158)))
         {
         }
         else
@@ -1778,12 +1784,12 @@ fn coefficient_means_0( origin_5 : vec2<i32>,  local_2 : vec2<i32>,  t_13 : u32)
         {
             if(entry_2.needed_0)
             {
-                var _S160 : u32 = entry_2.row_1 * u32(34);
+                var _S161 : u32 = entry_2.row_1 * u32(34);
                 var column_2 : i32 = entry_2.first_2;
-                sum_11 = _S159;
+                sum_11 = _S160;
                 loop
                 {
-                    _S156 = entry_2.last_0;
+                    _S157 = entry_2.last_0;
                     if((column_2 <= (entry_2.last_0)))
                     {
                     }
@@ -1791,15 +1797,15 @@ fn coefficient_means_0( origin_5 : vec2<i32>,  local_2 : vec2<i32>,  t_13 : u32)
                     {
                         break;
                     }
-                    var row_4 : vec4<f32> = sum_11 + chunk_pixels_0[_S160 + u32(column_2)];
+                    var row_4 : vec4<f32> = sum_11 + chunk_pixels_0[_S161 + u32(column_2)];
                     column_2 = column_2 + i32(1);
                     sum_11 = row_4;
                 }
-                sum_11 = sum_11 / vec4<f32>(f32(_S156 - entry_2.first_2 + i32(1)));
+                sum_11 = sum_11 / vec4<f32>(f32(_S157 - entry_2.first_2 + i32(1)));
             }
             else
             {
-                sum_11 = _S159;
+                sum_11 = _S160;
             }
             chunk_first_0[t_13] = sum_11;
         }
@@ -1815,7 +1821,7 @@ fn coefficient_means_0( origin_5 : vec2<i32>,  local_2 : vec2<i32>,  t_13 : u32)
             {
                 break;
             }
-            if(in_window_0(_S158 - _S157 + chunk_5 + i32(k_5), y_out_3))
+            if(in_window_0(_S159 - _S158 + chunk_5 + i32(k_5), y_out_3))
             {
                 sum_11 = sum_11 + chunk_first_0[k_5 * u32(16) + u32(local_2.x)];
             }
@@ -1832,21 +1838,21 @@ fn coefficient_means_0( origin_5 : vec2<i32>,  local_2 : vec2<i32>,  t_13 : u32)
 @workgroup_size(16, 16, 1)
 fn guide_result(@builtin(workgroup_id) group_2 : vec3<u32>, @builtin(local_invocation_id) local_3 : vec3<u32>, @builtin(local_invocation_index) t_14 : u32)
 {
-    var _S161 : vec2<i32> = vec2<i32>(group_2.xy * vec2<u32>(u32(16)));
-    var _S162 : vec2<i32> = vec2<i32>(local_3.xy);
-    var mean_0 : vec4<f32> = coefficient_means_0(_S161, _S162, t_14);
-    var x_13 : i32 = _S161.x + _S162.x;
-    var y_12 : i32 = _S161.y + _S162.y;
-    var _S163 : bool;
+    var _S162 : vec2<i32> = vec2<i32>(group_2.xy * vec2<u32>(u32(16)));
+    var _S163 : vec2<i32> = vec2<i32>(local_3.xy);
+    var mean_0 : vec4<f32> = coefficient_means_0(_S162, _S163, t_14);
+    var x_13 : i32 = _S162.x + _S163.x;
+    var y_12 : i32 = _S162.y + _S163.y;
+    var _S164 : bool;
     if((x_13 < i32(params_0.haze_0.width_1)))
     {
-        _S163 = (y_12 < i32(params_0.haze_0.height_1));
+        _S164 = (y_12 < i32(params_0.haze_0.height_1));
     }
     else
     {
-        _S163 = false;
+        _S164 = false;
     }
-    if(_S163)
+    if(_S164)
     {
         var i_4 : u32 = pixel_index_0(x_13, y_12);
         var guide_1 : vec3<f32> = image_0[i_4].xyz;
@@ -1859,22 +1865,22 @@ fn guide_result(@builtin(workgroup_id) group_2 : vec3<u32>, @builtin(local_invoc
 @workgroup_size(16, 16, 1)
 fn plane_downscale(@builtin(global_invocation_id) id_8 : vec3<u32>)
 {
-    var _S164 : u32 = id_8.x;
-    var _S165 : bool;
-    if((_S164 >= (params_0.pass_0.width_0)))
+    var _S165 : u32 = id_8.x;
+    var _S166 : bool;
+    if((_S165 >= (params_0.pass_0.width_0)))
     {
-        _S165 = true;
+        _S166 = true;
     }
     else
     {
-        _S165 = ((id_8.y) >= (params_0.pass_0.height_0));
+        _S166 = ((id_8.y) >= (params_0.pass_0.height_0));
     }
-    if(_S165)
+    if(_S166)
     {
         return;
     }
-    var _S166 : f32 = footprint_mean_0(id_8.xy, vec2<u32>(params_0.haze_0.width_1, params_0.haze_0.height_1), vec2<u32>(params_0.pass_0.width_0, params_0.pass_0.height_0));
-    viewport_plane_0[id_8.y * params_0.pass_0.width_0 + _S164] = _S166;
+    var _S167 : f32 = footprint_mean_0(id_8.xy, vec2<u32>(params_0.haze_0.width_1, params_0.haze_0.height_1), vec2<u32>(params_0.pass_0.width_0, params_0.pass_0.height_0));
+    viewport_plane_0[id_8.y * params_0.pass_0.width_0 + _S165] = _S167;
     return;
 }
 
@@ -1896,46 +1902,46 @@ struct DiffPair_vectorx3Cfloatx2C3x3E_0
 
 fn s_fwd_dehaze_0( rgb_5 : vec3<f32>,  guided_1 : f32,  ambient_2 : vec3<f32>,  depth_2 : f32,  dpd_0 : DiffPair_Dehaze_0) -> DiffPair_vectorx3Cfloatx2C3x3E_0
 {
-    var _S167 : DiffPair_float_0 = DiffPair_float_0( - dpd_0.primal_0.distance_0 * depth_2, - dpd_0.differential_0.distance_0 * depth_2 );
-    var _S168 : DiffPair_float_0 = DiffPair_float_0( -80.0f, 0.0f );
-    var _S169 : DiffPair_float_0 = DiffPair_float_0( 80.0f, 0.0f );
-    var _S170 : DiffPair_float_0 = _d_clamp_1(_S167, _S168, _S169);
-    var _S171 : DiffPair_float_0 = DiffPair_float_0( _S170.primal_0, _S170.differential_0 );
-    var _S172 : DiffPair_float_0 = _d_exp_1(_S171);
-    var _S173 : DiffPair_float_0 = DiffPair_float_0( _S172.primal_0, _S172.differential_0 );
-    var _S174 : DiffPair_float_0 = DiffPair_float_0( 0.0009765625f, 0.0f );
-    var _S175 : DiffPair_float_0 = DiffPair_float_0( 1.0f, 0.0f );
-    var _S176 : DiffPair_float_0 = _d_clamp_1(_S173, _S174, _S175);
-    var _S177 : DiffPair_float_0 = DiffPair_float_0( 1.0f - dpd_0.primal_0.strength_0 * guided_1, 0.0f - dpd_0.differential_0.strength_0 * guided_1 );
-    var _S178 : DiffPair_float_0 = DiffPair_float_0( _S176.primal_0, _S176.differential_0 );
-    var _S179 : DiffPair_float_0 = _d_max_1(_S177, _S178);
-    var _S180 : vec3<f32> = rgb_5 - ambient_2;
-    var _S181 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S180 / vec3<f32>(_S179.primal_0) + ambient_2, (vec3<f32>(0.0f) - _S180 * vec3<f32>(_S179.differential_0)) / vec3<f32>((_S179.primal_0 * _S179.primal_0)) );
-    return _S181;
+    var _S168 : DiffPair_float_0 = DiffPair_float_0( - dpd_0.primal_0.distance_0 * depth_2, - dpd_0.differential_0.distance_0 * depth_2 );
+    var _S169 : DiffPair_float_0 = DiffPair_float_0( -80.0f, 0.0f );
+    var _S170 : DiffPair_float_0 = DiffPair_float_0( 80.0f, 0.0f );
+    var _S171 : DiffPair_float_0 = _d_clamp_1(_S168, _S169, _S170);
+    var _S172 : DiffPair_float_0 = DiffPair_float_0( _S171.primal_0, _S171.differential_0 );
+    var _S173 : DiffPair_float_0 = _d_exp_1(_S172);
+    var _S174 : DiffPair_float_0 = DiffPair_float_0( _S173.primal_0, _S173.differential_0 );
+    var _S175 : DiffPair_float_0 = DiffPair_float_0( 0.0009765625f, 0.0f );
+    var _S176 : DiffPair_float_0 = DiffPair_float_0( 1.0f, 0.0f );
+    var _S177 : DiffPair_float_0 = _d_clamp_1(_S174, _S175, _S176);
+    var _S178 : DiffPair_float_0 = DiffPair_float_0( 1.0f - dpd_0.primal_0.strength_0 * guided_1, 0.0f - dpd_0.differential_0.strength_0 * guided_1 );
+    var _S179 : DiffPair_float_0 = DiffPair_float_0( _S177.primal_0, _S177.differential_0 );
+    var _S180 : DiffPair_float_0 = _d_max_1(_S178, _S179);
+    var _S181 : vec3<f32> = rgb_5 - ambient_2;
+    var _S182 : DiffPair_vectorx3Cfloatx2C3x3E_0 = DiffPair_vectorx3Cfloatx2C3x3E_0( _S181 / vec3<f32>(_S180.primal_0) + ambient_2, (vec3<f32>(0.0f) - _S181 * vec3<f32>(_S180.differential_0)) / vec3<f32>((_S180.primal_0 * _S180.primal_0)) );
+    return _S182;
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) id_9 : vec3<u32>)
 {
-    var _S182 : u32 = id_9.x;
-    var _S183 : bool;
-    if((_S182 >= (params_0.pass_0.width_0)))
+    var _S183 : u32 = id_9.x;
+    var _S184 : bool;
+    if((_S183 >= (params_0.pass_0.width_0)))
     {
-        _S183 = true;
+        _S184 = true;
     }
     else
     {
-        _S183 = ((id_9.y) >= (params_0.pass_0.height_0));
+        _S184 = ((id_9.y) >= (params_0.pass_0.height_0));
     }
-    if(_S183)
+    if(_S184)
     {
         return;
     }
-    var i_5 : u32 = id_9.y * params_0.pass_0.width_0 + _S182;
-    var _S184 : f32 = plane_a_0[whole_index_0(id_9)];
-    var _S185 : vec3<f32> = ambient_light_0();
-    var _S186 : f32 = (bitcast<f32>((state_0[u32(11)])));
+    var i_5 : u32 = id_9.y * params_0.pass_0.width_0 + _S183;
+    var _S185 : f32 = plane_a_0[whole_index_0(id_9)];
+    var _S186 : vec3<f32> = ambient_light_0();
+    var _S187 : f32 = (bitcast<f32>((state_0[u32(11)])));
     var pixel_5 : vec4<f32> = input_0[i_5];
     var rgb_6 : vec3<f32> = pixel_5.xyz;
     var k_6 : u32 = u32(0);
@@ -1948,11 +1954,11 @@ fn main(@builtin(global_invocation_id) id_9 : vec3<u32>)
         {
             break;
         }
-        var _S187 : Dehaze_std140_0 = params_0.haze_0.dehaze_0;
-        var _S188 : vec3<f32> = dehaze_1(rgb_6, _S184, _S185, _S186, &(_S187));
-        var _S189 : u32 = k_6 + u32(1);
-        rgb_6 = _S188;
-        k_6 = _S189;
+        var _S188 : Dehaze_std140_0 = params_0.haze_0.dehaze_0;
+        var _S189 : vec3<f32> = dehaze_1(rgb_6, _S185, _S186, _S187, &(_S188));
+        var _S190 : u32 = k_6 + u32(1);
+        rgb_6 = _S189;
+        k_6 = _S190;
     }
     output_0[i_5] = vec4<f32>(rgb_6, pixel_5.w);
     return;
@@ -1962,26 +1968,26 @@ fn main(@builtin(global_invocation_id) id_9 : vec3<u32>)
 @workgroup_size(16, 16, 1)
 fn hazeremoval_backward(@builtin(global_invocation_id) id_10 : vec3<u32>)
 {
-    var _S190 : u32 = id_10.x;
-    var _S191 : bool;
-    if((_S190 >= (params_0.pass_0.width_0)))
+    var _S191 : u32 = id_10.x;
+    var _S192 : bool;
+    if((_S191 >= (params_0.pass_0.width_0)))
     {
-        _S191 = true;
+        _S192 = true;
     }
     else
     {
-        _S191 = ((id_10.y) >= (params_0.pass_0.height_0));
+        _S192 = ((id_10.y) >= (params_0.pass_0.height_0));
     }
-    if(_S191)
+    if(_S192)
     {
         return;
     }
-    var i_6 : u32 = id_10.y * params_0.pass_0.width_0 + _S190;
-    var _S192 : Dehaze_0 = Dehaze_0( params_0.haze_0.dehaze_0.strength_0, params_0.haze_0.dehaze_0.distance_0 );
-    var _S193 : Dehaze_0 = Dehaze_x24_syn_dzero_0();
+    var i_6 : u32 = id_10.y * params_0.pass_0.width_0 + _S191;
+    var _S193 : Dehaze_0 = Dehaze_0( params_0.haze_0.dehaze_0.strength_0, params_0.haze_0.dehaze_0.distance_0 );
+    var _S194 : Dehaze_0 = Dehaze_x24_syn_dzero_0();
     var d_1 : DiffPair_Dehaze_0;
-    d_1.primal_0 = _S192;
-    d_1.differential_0 = _S193;
+    d_1.primal_0 = _S193;
+    d_1.differential_0 = _S194;
     _S52(input_0[i_6].xyz, plane_a_0[whole_index_0(id_10)], ambient_light_0(), (bitcast<f32>((state_0[u32(11)]))), &(d_1), derivative_in_0[i_6].xyz);
     derivative_out_0[i_6] = vec4<f32>(d_1.differential_0.strength_0, d_1.differential_0.distance_0, 0.0f, 0.0f);
     return;
@@ -1991,27 +1997,27 @@ fn hazeremoval_backward(@builtin(global_invocation_id) id_10 : vec3<u32>)
 @workgroup_size(16, 16, 1)
 fn hazeremoval_forward_diff(@builtin(global_invocation_id) id_11 : vec3<u32>)
 {
-    var _S194 : u32 = id_11.x;
-    var _S195 : bool;
-    if((_S194 >= (params_0.pass_0.width_0)))
+    var _S195 : u32 = id_11.x;
+    var _S196 : bool;
+    if((_S195 >= (params_0.pass_0.width_0)))
     {
-        _S195 = true;
+        _S196 = true;
     }
     else
     {
-        _S195 = ((id_11.y) >= (params_0.pass_0.height_0));
+        _S196 = ((id_11.y) >= (params_0.pass_0.height_0));
     }
-    if(_S195)
+    if(_S196)
     {
         return;
     }
-    var i_7 : u32 = id_11.y * params_0.pass_0.width_0 + _S194;
+    var i_7 : u32 = id_11.y * params_0.pass_0.width_0 + _S195;
     var direction_0 : Dehaze_0;
     direction_0.strength_0 = derivative_in_0[i_7].x;
     direction_0.distance_0 = derivative_in_0[i_7].y;
-    var _S196 : Dehaze_0 = Dehaze_0( params_0.haze_0.dehaze_0.strength_0, params_0.haze_0.dehaze_0.distance_0 );
-    var _S197 : DiffPair_Dehaze_0 = DiffPair_Dehaze_0( _S196, direction_0 );
-    derivative_out_0[i_7] = vec4<f32>(s_fwd_dehaze_0(input_0[i_7].xyz, plane_a_0[whole_index_0(id_11)], ambient_light_0(), (bitcast<f32>((state_0[u32(11)]))), _S197).differential_0, 0.0f);
+    var _S197 : Dehaze_0 = Dehaze_0( params_0.haze_0.dehaze_0.strength_0, params_0.haze_0.dehaze_0.distance_0 );
+    var _S198 : DiffPair_Dehaze_0 = DiffPair_Dehaze_0( _S197, direction_0 );
+    derivative_out_0[i_7] = vec4<f32>(s_fwd_dehaze_0(input_0[i_7].xyz, plane_a_0[whole_index_0(id_11)], ambient_light_0(), (bitcast<f32>((state_0[u32(11)]))), _S198).differential_0, 0.0f);
     return;
 }
 

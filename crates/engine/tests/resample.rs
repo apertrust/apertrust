@@ -19,32 +19,14 @@
 //! on synthetic images, through an export at a size with nothing but the resample
 //! (decision 56; `docs/ports/finalscale.md`).
 
+mod common;
+
 use apertrust_engine::compute::GpuImage;
 use apertrust_engine::export::{Tiling, export_at};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{self, Limits, Pipe, RESAMPLE, Resample};
 use apertrust_engine::resample::{self, AxisPlan, input_length};
 use apertrust_plugin::ImageContext;
-
-/// An image with edges, a gradient and fine detail in every channel, alpha included.
-fn image(width: u32, height: u32) -> Vec<[f32; 4]> {
-    (0..width * height)
-        .map(|i| {
-            let (x, y) = ((i % width) as f32, (i / width) as f32);
-            let check = if (x as u32 / 3 + y as u32 / 5).is_multiple_of(2) {
-                0.8
-            } else {
-                0.1
-            };
-            [
-                check,
-                x / width as f32,
-                (0.37 * x + 0.11 * y).sin().abs(),
-                0.5 + 0.5 * (0.2 * y).cos(),
-            ]
-        })
-        .collect()
-}
 
 /// The resample of `input` at `scale`, at `finalscale`'s place's input lengths, on the
 /// GPU and on the CPU. Alone in its plan, it runs whole; `tiles.rs` checks its tiles.
@@ -115,7 +97,7 @@ fn the_resample_is_darktables_down_and_up() {
     let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
         .expect("a GPU adapter, hardware or software");
     let size = [97, 61];
-    let input = image(size[0], size[1]);
+    let input = common::detailed(size[0], size[1]);
     for scale in [0.5, 1.0 / 3.0, 0.2154882154882155, 0.77, 1.5, 2.0, 3.25] {
         for finalscale in [false, true] {
             let what = format!("scale {scale}, finalscale {finalscale}");
