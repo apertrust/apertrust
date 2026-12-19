@@ -357,8 +357,8 @@ mod tests {
         assert_ne!(uniforms(&[], 9), defaults);
     }
 
-    /// `main`'s uniforms leave the readout's words at 0: its first 192 bytes are the
-    /// kernel's parameters, as before the readout came.
+    /// `main`'s uniforms leave the readout's words at 0: its first 188 bytes are the
+    /// kernel's parameters, its last 20 the readout's.
     #[test]
     fn main_s_uniforms_leave_the_readout_s_words_at_zero() {
         let params = prepare(&Settings::default(), &RgbSpace::LINEAR_REC2020).params();

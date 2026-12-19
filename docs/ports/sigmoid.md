@@ -74,7 +74,7 @@ In the first pass it is the Sigmoid method of Dynamic range, the one tool over t
 | `default_enabled` | false |
 | `provenance` | darktable, commit 20891f6c6f; `src/iop/sigmoid.c`, `data/kernels/sigmoid.cl` (the shared helpers are AgX's port, in `apertrust-color`) |
 
-`prepare` gives one per-pixel pass of `main`, with the 208-byte `SigmoidParams` (`PARAMS_SIZE`), its last 16 bytes the strip's readout's, zero in `main`'s pass, and no tables. The kernel reads the colour processing from the uniform and takes one path or the other, as darktable's `process` does. It ignores the image context: nothing in `commit_params` reads the image.
+`prepare` gives one per-pixel pass of `main`, with the 208-byte `SigmoidParams` (`PARAMS_SIZE`), its first 188 bytes the kernel's and its last 20 the strip's readout's, zero in `main`'s pass, and no tables. The kernel reads the colour processing from the uniform and takes one path or the other, as darktable's `process` does. It ignores the image context: nothing in `commit_params` reads the image.
 
 ## Parameters
 
