@@ -507,6 +507,36 @@ fn damage_met_by_a_later_write_keeps_the_last_write_s_tabs() {
     assert_eq!(read.tab("portraits"), Some("skin"));
 }
 
+/// A file damaged or lost after the start, met by a later write, keeps Welcome's record,
+/// the one read at the start or the last write's, so an unfinished Welcome is resumed.
+#[test]
+fn damage_met_by_a_later_write_keeps_welcome_s_record() {
+    // Read at the start and never written since.
+    let (_dir, file) = state("damaged-welcome-read");
+    std::fs::write(&file, "version = 1\n[welcome]\nstep = \"look\"\n").expect("written");
+    let (mut recents, _) = Recents::open(file.clone(), none);
+    recents.decide_welcome(false, "language");
+    std::fs::remove_file(&file).expect("removed");
+    recents.opened_at(OpenKind::Folder, folder("a"), 100);
+    recents.flush();
+    let (mut read, _) = Recents::open(file, none);
+    read.decide_welcome(false, "language");
+    assert_eq!(read.welcome().step.as_deref(), Some("look"));
+    // Written this run, then damaged.
+    let (_dir, file) = state("damaged-welcome-written");
+    let (mut recents, _) = Recents::open(file.clone(), none);
+    recents.decide_welcome(false, "language");
+    recents.set_welcome_step("import");
+    recents.flush();
+    std::fs::write(&file, "not = [toml").expect("written");
+    recents.opened_at(OpenKind::Folder, folder("a"), 100);
+    recents.flush();
+    let (mut read, _) = Recents::open(file, none);
+    read.decide_welcome(false, "language");
+    assert_eq!(read.welcome().step.as_deref(), Some("import"));
+    assert!(!read.welcome().done);
+}
+
 /// The old tab's move never replaces a tab another process wrote for the workspace after
 /// this one read the file; a tab the user chooses does.
 #[test]
@@ -549,7 +579,7 @@ fn a_chosen_tab_is_written_though_the_move_gave_it() {
 
 /// A merge that finds no file, as the retry after a damaged file was set aside and its
 /// replacement could not be written, starts from what the last write left, its list, its
-/// tabs and Grid, not from nothing.
+/// tabs, Grid and Welcome's record, not from nothing.
 #[test]
 fn a_missing_file_is_written_from_the_last_write() {
     let (_dir, file) = state("missing-retry");
@@ -561,6 +591,10 @@ fn a_missing_file_is_written_from_the_last_write() {
         })],
         tabs: BTreeMap::from([("complete".to_owned(), "raw".to_owned())]),
         grid: true,
+        welcome: Some(Welcome {
+            step: None,
+            done: true,
+        }),
     };
     let entry = Entry {
         kind: OpenKind::Folder,
@@ -573,6 +607,7 @@ fn a_missing_file_is_written_from_the_last_write() {
     assert_eq!(paths(&read), [folder("b"), folder("a")]);
     assert_eq!(read.tab("complete"), Some("raw"));
     assert!(read.grid());
+    assert!(read.welcome_read.is_some_and(|w| w.done));
 }
 
 /// Whether Grid is on is kept as `grid` under `[browser]`, merged into the file as it then
