@@ -52,7 +52,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `warning` | Lucide's `triangle-exclamation-point` |
 | `lock` | Lucide's `lock`, from Feather |
 | `edited` | Lucide's `pencil` |
-| `options-group` | Drawn for Apertrust: three tall strokes, each folded forward into a shallow >, the mark before an options group's title (decision 100) |
+| `options-group` | Drawn for Apertrust: two tall strokes, each folded forward into a shallow >, the mark before an options group's title (decision 100) |
 | `eye-off` | Lucide's `eye-off`: the Tools panel's Hidden tab (decision 96) |
 | `star`, `star-filled` | Lucide's `star` |
 | `reject` | Lucide's `circle-x` |
