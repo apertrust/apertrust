@@ -632,6 +632,7 @@ Tones' `tones`, Apertrust's own (decision 131), has gradient cases alone, `tones
 **Other checks:**
 
 - the raw stage's: `raw-passthrough`, `raw-run` and `raw-defaults`;
+- `crop-default IMAGE...`: Crop turned on at its defaults for each image, as darktable's history entry with no parameters gives them and as the operation's `defaults` do (a DNG's DefaultUserCrop where it has one); checks that darktable's window has Apertrust's size and place, and fails unless its crop equals its render without crop cut there, past a 12-pixel edge, within 1e-4 ΔE2000 (`docs/ports/crop.md`, Golden results);
 - the whole-pipeline exit test, `pipeline` (decision 62);
 - `pipeline IMAGE... --width W --height H [--hq BOOL --darktable-hq BOOL --upscale BOOL]`: an export at a size against darktable-cli's at that size, measured without a bound, with the 99th percentile (decision 56). `--darktable-hq` is darktable's side's `--hq`, `--hq`'s by default;
 - `--add CASE` puts a rotate and perspective, crop, grain, vignetting, tone equalizer, haze removal, colour equalizer, colour balance rgb, local contrast, bloom or soften case's operation on Apertrust's side and darktable's module on the other, never a case with darktable settings of its own; with rotate and perspective or crop both sides crop the raw to its declared image, as at a size, and a size fits the extent its margins crop, as darktable's does; with crop at full size darktable's history leaves it out and its render is cut to crop's window, beside rotate and perspective's case alone (decision 128);

@@ -58,7 +58,7 @@ pub use channelmixerrgb::{
     applied_white_balance, channel_mixer_params_v3, channel_mixer_params_v4,
     channelmixerrgb_settings, for_the_release,
 };
-pub use crop::cut_to_window;
+pub use crop::{BORDER, cut_to_window, default_window_expected};
 
 use agx::{agx_inputs, agx_prepare};
 use ashift::{ASHIFT_GRADIENT, ashift_perturbed, ashift_values};
