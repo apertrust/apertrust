@@ -1108,9 +1108,22 @@ impl Edit {
 
     /// Takes every control of the tool back to its default, with no marks, and turns a
     /// switched tool off (decision 32) and one on by default on, as darktable's reset
-    /// does (decision 115).
+    /// does (decision 115), but for the controls the tool's reset keeps, unmarked, as
+    /// Dynamic range's method (`ProcessingTool::reset_keeps`, decision 142).
     pub fn reset_tool(&mut self, tool: &dyn ProcessingTool) {
-        self.tools.remove(tool.definition().tool.id);
+        let id = tool.definition().tool.id;
+        let Some(reset) = self.tools.remove(id) else {
+            return;
+        };
+        let mut kept = ToolValues::new();
+        for &control in tool.reset_keeps() {
+            if let Some(value) = reset.get(control) {
+                kept.set(control, value.clone());
+            }
+        }
+        if !kept.is_empty() {
+            self.tools.insert(id.to_owned(), kept);
+        }
     }
 
     /// Makes the tool's values exactly `values` on `image`, as a preset or a style sets

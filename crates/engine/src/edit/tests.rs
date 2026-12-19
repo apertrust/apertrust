@@ -1322,6 +1322,40 @@ fn dynamic_range_runs_its_chosen_method_s_operation_alone() {
     assert_eq!(planned(&edit), []);
 }
 
+/// Dynamic range's reset keeps the edit's method (decision 142), as darktable's reset of
+/// sigmoid stays on sigmoid: a Sigmoid edit stays Sigmoid and an AgX one AgX, every other
+/// control at its default, unmarked, and the tool on again.
+#[test]
+fn dynamic_range_s_reset_keeps_its_method() {
+    use apertrust_tools::processing::dynamic_range::{DynamicRange, METHOD, METHODS};
+    let image = testing::image();
+    let method = |id: &str| {
+        let index = METHODS.iter().position(|m| *m == id).unwrap();
+        ControlValue::Choice(index as u32)
+    };
+    for id in ["sigmoid", "agx"] {
+        let mut edit = Edit::default();
+        edit.set_control(&DynamicRange, METHOD, method(id), &image)
+            .unwrap();
+        let contrast = ControlValue::Number(2.0);
+        edit.set_control(&DynamicRange, "sigmoid_contrast", contrast.clone(), &image)
+            .unwrap();
+        edit.set_control(&DynamicRange, "agx_contrast", contrast, &image)
+            .unwrap();
+        edit.enable(&DynamicRange, false).unwrap();
+        edit.reset_tool(&DynamicRange);
+        let mut kept = ToolValues::new();
+        kept.set(METHOD, method(id));
+        assert_eq!(edit.tool(DYNAMIC_RANGE), Some(&kept), "{id}");
+        let bound = instances(&edit, OPERATIONS, &[&DynamicRange], &image).all();
+        let planned: Vec<_> = (bound.unwrap().into_iter())
+            .filter(|i| ["agx", "sigmoid"].contains(&i.operation.manifest().id))
+            .map(|i| (i.operation.manifest().id, i.params.iter().count()))
+            .collect();
+        assert_eq!(planned, [(id, 0)], "{id}");
+    }
+}
+
 /// [`Stacked`] placing its operation at its second slot (decision 151), as Curves' Works
 /// on Final tones does.
 struct Moved;

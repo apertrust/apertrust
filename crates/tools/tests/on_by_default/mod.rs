@@ -70,7 +70,8 @@ impl OffRows {
 
     /// The rows on one pipeline, as the session renders: no edit, the default pipeline
     /// without the tool's operations, each edit off as that; moved, then turned off and on
-    /// again, as moved; off holding values, then the tool's reset, as no edit, on.
+    /// again, as moved; off holding values, then the tool's reset, as no edit but the
+    /// controls its reset keeps (`ProcessingTool::reset_keeps`), on.
     fn holds(&self, bench: &mut Bench) {
         let none = bench.edit(&Edit::default(), Frame);
         for edit in off(self.tool) {
@@ -95,8 +96,22 @@ impl OffRows {
             bench.pipe
         );
         edit.enable(self.tool, false).unwrap();
+        let mut kept = Edit::default();
+        let id = self.tool.definition().tool.id;
+        for &control in self.tool.reset_keeps() {
+            if let Some(value) = edit.tool(id).and_then(|values| values.get(control)) {
+                (kept.set_control(self.tool, control, value.clone(), &common::photo())).unwrap();
+            }
+        }
         edit.reset_tool(self.tool);
-        assert!(edit.is_on(self.tool) && edit.is_empty());
+        let held = edit.tool(id).cloned().unwrap_or_default();
+        assert!(edit.is_on(self.tool) && held.marks().next().is_none());
+        assert!((held.values()).all(|(control, _)| self.tool.reset_keeps().contains(&control)));
+        let none = if kept.is_empty() {
+            none
+        } else {
+            bench.edit(&kept, Frame)
+        };
         assert!(
             exact(&none, &bench.edit(&edit, Frame)),
             "{} reset when off on {:?}",

@@ -141,7 +141,8 @@ pub enum Command {
     /// goes back to its value at the tool's defaults, holding the others; once all are
     /// there, the view's controls are reset exactly.
     ResetControl { tool: String, control: String },
-    /// Every control of a tool back to its default: the header's reset.
+    /// Every control of a tool back to its default, but for those its reset keeps
+    /// (`ProcessingTool::reset_keeps`, as Dynamic range's method): the header's reset.
     ResetTool { tool: String },
     /// A tool's values become exactly `values` as one change, as a preset, a style or an
     /// applied edit sets them (decision 106; [`sidecar::tool_values`] reads them from a
@@ -1520,7 +1521,8 @@ pub struct ControlState {
     #[serde(deserialize_with = "apertrust_base::wire::id")]
     pub control: Id,
     pub value: ControlValue,
-    /// Its untouched value for the photo, which a reset goes back to.
+    /// Its untouched value for the photo, which a reset goes back to, but for a control
+    /// the tool's reset keeps, as Dynamic range's `method` (`ProcessingTool::reset_keeps`).
     pub default: ControlValue,
     pub mark: Option<Mark>,
     /// Whether it can change anything on this photo while the tool's controls hold the
