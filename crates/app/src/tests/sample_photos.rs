@@ -200,6 +200,67 @@ fn get_sample_photos_looks_the_release_up_then_asks_naming_its_size_and_folder()
     assert_eq!(get_samples(&harness), None, "nothing until Get Photos");
 }
 
+/// The release looked up while another alert is up, a refused drop's, waits: the question is
+/// asked once that alert has gone, not lost.
+#[test]
+fn the_question_waits_for_another_alert_to_go() {
+    let home = Home::new("samples-question-waits");
+    let mut harness = sampled(&home);
+    choose(&mut harness);
+    let ctx = harness.ctx.clone();
+    let refused = Err((
+        home.pictures.join("notes.txt"),
+        crate::dropped::Refusal::Unknown,
+    ));
+    harness.state_mut().app.carry_out_opening(refused, &ctx);
+    harness.run();
+    looked_up(&mut harness, release(1));
+    assert_eq!(alerts(&harness).len(), 1, "only the refusal while it is up");
+    answer_alert(
+        &harness.state().host.clone(),
+        dialog_host::Answer::Pressed(0),
+    );
+    harness.run();
+    let asked = alerts(&harness);
+    assert_eq!(asked.len(), 2, "the question, once the refusal has gone");
+    assert_eq!(asked[1].title, "Get the sample photos?");
+}
+
+/// Asking while another alert is up, as an alert put up in the question's frame after that
+/// frame looked at what is modal leaves it, finds the alert busy ([`App::samples_ask`]):
+/// the question keeps waiting, rather than being lost, and is asked once that alert has gone.
+#[test]
+fn asking_while_another_alert_is_up_keeps_the_question_waiting() {
+    let home = Home::new("samples-question-same-frame");
+    let mut harness = sampled(&home);
+    choose(&mut harness);
+    let ctx = harness.ctx.clone();
+    let refused = Err((
+        home.pictures.join("notes.txt"),
+        crate::dropped::Refusal::Unknown,
+    ));
+    harness.state_mut().app.carry_out_opening(refused, &ctx);
+    harness.run();
+    looked_up(&mut harness, release(1));
+    assert!(
+        harness.state().samples.question,
+        "waiting under the refusal"
+    );
+    assert!(
+        harness.state_mut().app.samples_ask(&ctx),
+        "still waiting: the ask was busy"
+    );
+    assert_eq!(alerts(&harness).len(), 1, "only the refusal");
+    answer_alert(
+        &harness.state().host.clone(),
+        dialog_host::Answer::Pressed(0),
+    );
+    harness.run();
+    let asked = alerts(&harness);
+    assert_eq!(asked.len(), 2, "the question, once the refusal has gone");
+    assert_eq!(asked[1].title, "Get the sample photos?");
+}
+
 #[test]
 fn another_release_is_looked_up_by_its_number_and_got() {
     let home = Home::new("samples-release");

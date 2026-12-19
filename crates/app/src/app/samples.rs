@@ -70,10 +70,14 @@ impl App {
     /// files opened with the app do: the folder kept where it is there, and the release
     /// `samples.release` names, the build's where it is unset, looked up, its number kept
     /// for its answer ([`App::samples_release`]), which asks. The assistant's opens a folder
-    /// there at once, looking nothing up, so it works with no connection.
+    /// there at once, looking nothing up, so it works with no connection. A question the
+    /// answer keeps is asked here too, once nothing modal is up ([`App::samples_ask`]).
     pub(crate) fn samples_looked(&mut self, modal: bool, ctx: &egui::Context) {
         if modal {
             return;
+        }
+        if self.samples.question {
+            self.samples.question = self.samples_ask(ctx);
         }
         let Some((folder, there)) = self.samples.looked() else {
             return;
@@ -117,35 +121,50 @@ impl App {
     }
 
     /// The release the `LookUpSamples` numbered `open` looked up, where it is the one sent
-    /// last: kept, and Get Sample Photos… asks first, naming its size and the folder: where
-    /// the folder is there already, Open Folder, Get Again or Cancel, else Get Photos or
-    /// Cancel; `GetSamples` is sent on Get Photos or Get Again ([`App::samples_confirmed`]).
+    /// last: kept, and Get Sample Photos… asks about it once no modal dialog or alert is up
+    /// ([`App::samples_ask`]), `GetSamples` sent on Get Photos or Get Again
+    /// ([`App::samples_confirmed`]); the assistant's sends it at once.
     pub(crate) fn samples_release(&mut self, open: u64, release: Release, ctx: &egui::Context) {
         let Some(asked) = self.samples.asked.filter(|asked| asked.number == open) else {
             return;
         };
         self.samples.asked = None;
+        self.samples.release = Some(release);
         if asked.assisted {
-            self.samples.release = Some(release);
             self.get_samples_looked_up(false, true);
-            return;
+        } else {
+            // Asked by the next frame's look, which waits for a modal dialog or alert to go,
+            // as this answer may come while one is up.
+            self.samples.question = true;
+            ctx.request_repaint();
         }
-        let Some(pictures) = self.places.pictures.as_deref() else {
-            return;
+    }
+
+    /// The question about the release looked up: where the folder is there already, Open
+    /// Folder, Get Again or Cancel, else Get Photos or Cancel, naming its size and the folder.
+    /// Returns whether it still waits: another alert went up this frame, after the frame's
+    /// look at what is modal, a refused drop's say, so the next frame asks again.
+    pub(crate) fn samples_ask(&mut self, ctx: &egui::Context) -> bool {
+        let (Some(pictures), Some(release)) = (
+            self.places.pictures.as_deref(),
+            self.samples.release.as_ref(),
+        ) else {
+            return false;
         };
         let home = self.places.home.as_deref();
         let (request, purpose, not) = if self.samples.folder.is_some() {
-            let request = samples::again_request(ctx, &release, pictures, home);
+            let request = samples::again_request(ctx, release, pictures, home);
             (request, alerts::Purpose::SamplesAgain, "got again")
         } else {
-            let request = samples::request(ctx, &release, pictures, home);
+            let request = samples::request(ctx, release, pictures, home);
             (request, alerts::Purpose::Samples, "got")
         };
-        self.samples.release = Some(release);
         let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
-        if asked != dialog_host::Ask::Shown {
+        let waits = asked == dialog_host::Ask::Busy;
+        if asked != dialog_host::Ask::Shown && !waits {
             tracing::warn!(target: "control", "samples not {not}: {asked:?}, nothing asked");
         }
+        waits
     }
 
     /// `GetSamples` sent, the release looked up, into the Pictures folder, over the folder
