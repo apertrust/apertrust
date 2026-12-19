@@ -70,7 +70,7 @@ impl ShownAs {
 
     fn icon(self, second: SecondView) -> Icon {
         match (self, second) {
-            (ShownAs::Sliders, _) => Icon::Sliders,
+            (ShownAs::Sliders, _) => Icon::Adjust,
             (ShownAs::Graph, SecondView::Graph) => Icon::Graph,
             (ShownAs::Graph, SecondView::Wheels) => Icon::Wheels,
         }
@@ -131,7 +131,7 @@ impl ShowAs {
 
     /// The room the switch takes, in points.
     pub fn width(ui: &Ui) -> f32 {
-        let button = IconButton::new(Icon::Sliders, "").icon_size(ICON);
+        let button = IconButton::new(Icon::Adjust, "").icon_size(ICON);
         2.0 * button.side(ui)
     }
 
