@@ -36,9 +36,9 @@
 //! - **Where the platform shows no alert,** or the system names no Pictures folder, the item
 //!   is drawn disabled, saying why ([`why_not`]).
 //! - **The Welcome assistant's Download and Open** takes the same steps with no question
-//!   ([`Samples::assisted`], decision 155): the folder there is opened and nothing
-//!   downloaded, else the release is looked up and got at once, and a failure is told on its
-//!   page, not in an alert.
+//!   ([`Samples::assisted`], kept with each command, [`Sent`]; decision 155): the folder
+//!   there is opened and nothing downloaded, else the release is looked up and got at once,
+//!   and a failure is told on its page, not in an alert.
 //!
 //! The app's side is `App::get_samples` and the steps after it (`app/samples.rs`).
 
@@ -84,20 +84,29 @@ pub fn why_no_folder(pictures: Option<&Path>) -> Option<&'static str> {
 pub struct Samples {
     /// The folder's look under way: the folder, and whether it is there, once asked.
     looking: Option<Receiver<(PathBuf, bool)>>,
-    /// The number of the `LookUpSamples` sent, whose answer asks or says why not.
-    pub asked: Option<u64>,
+    /// The `LookUpSamples` sent, whose answer asks or says why not.
+    pub asked: Option<Sent>,
     /// The release looked up, which Get Photos gets.
     pub release: Option<Release>,
     /// The folder there already, until its question is answered, as the last look found it.
     pub folder: Option<PathBuf>,
-    /// The number of the `GetSamples` sent, whose answer opens the folder or says why not.
-    pub sent: Option<u64>,
-    /// What was open as the `GetSamples` was sent, the folder and the photo: its answer
-    /// opens the sample photos' folder only over the same, never over what the person has
-    /// opened since.
-    pub open_then: (Option<PathBuf>, Option<PathBuf>),
-    /// Whether the Welcome assistant's Download and Open started this get: its click is the
-    /// person's answer, so no question is asked, and a failure is told on its page.
+    /// The `GetSamples` sent, whose answer opens the folder or says why not.
+    pub sent: Option<Sent>,
+    /// What was open as the `GetSamples` was sent, Collections' root, the active folder and
+    /// the photo: its answer opens the sample photos' folder only over the same, never over
+    /// what the person has opened since.
+    pub open_then: [Option<PathBuf>; 3],
+    /// Whether the folder's look under way is the Welcome assistant's Download and Open's,
+    /// kept by the commands it leads to.
+    pub assisted: bool,
+}
+
+/// A command of Get Sample Photos… sent: its number, which its answer names, and whether
+/// the Welcome assistant's Download and Open sent it, whose click is the person's answer, so
+/// no question is asked, and whose failure is told on its page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sent {
+    pub number: u64,
     pub assisted: bool,
 }
 

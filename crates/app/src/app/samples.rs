@@ -80,7 +80,6 @@ impl App {
         };
         self.samples.folder = there.then_some(folder);
         if self.samples.assisted && there {
-            self.samples.assisted = false;
             self.samples_opened(ctx);
         } else {
             self.samples_look_up();
@@ -88,12 +87,14 @@ impl App {
     }
 
     /// The release `samples.release` names, the build's where it is unset, looked up, its
-    /// number kept for its answer.
+    /// number and the look's mode kept for its answer.
     fn samples_look_up(&mut self) {
         let release = self.shell.help.samples;
         let command = LibraryCommand::LookUpSamples { release };
         self.samples.release = None;
-        self.samples.asked = Some(self.session.send(Command::Library(command)));
+        let number = self.session.send(Command::Library(command));
+        let assisted = self.samples.assisted;
+        self.samples.asked = Some(samples::Sent { number, assisted });
     }
 
     /// Open Folder pressed: the folder there opens as a drop of it would.
@@ -110,18 +111,23 @@ impl App {
         self.samples_confirmed(true);
     }
 
+    /// Get Photos pressed, or Get Again, `replace`: [`App::get_samples_looked_up`], asked.
+    pub(crate) fn samples_confirmed(&mut self, replace: bool) {
+        self.get_samples_looked_up(replace, false);
+    }
+
     /// The release the `LookUpSamples` numbered `open` looked up, where it is the one sent
     /// last: kept, and Get Sample Photos… asks first, naming its size and the folder: where
     /// the folder is there already, Open Folder, Get Again or Cancel, else Get Photos or
     /// Cancel; `GetSamples` is sent on Get Photos or Get Again ([`App::samples_confirmed`]).
     pub(crate) fn samples_release(&mut self, open: u64, release: Release, ctx: &egui::Context) {
-        if self.samples.asked != Some(open) {
+        let Some(asked) = self.samples.asked.filter(|asked| asked.number == open) else {
             return;
-        }
+        };
         self.samples.asked = None;
-        if self.samples.assisted {
+        if asked.assisted {
             self.samples.release = Some(release);
-            self.samples_confirmed(false);
+            self.get_samples_looked_up(false, true);
             return;
         }
         let Some(pictures) = self.places.pictures.as_deref() else {
@@ -142,11 +148,11 @@ impl App {
         }
     }
 
-    /// Get Photos pressed, or Get Again, `replace`: `GetSamples` sent, the release looked
-    /// up, into the Pictures folder, over the folder there where `replace`, a photo of it
-    /// open closed first ([`App::close_sample_photo`]), its number kept for its answer
-    /// ([`App::samples_answered`]).
-    pub(crate) fn samples_confirmed(&mut self, replace: bool) {
+    /// `GetSamples` sent, the release looked up, into the Pictures folder, over the folder
+    /// there where `replace`, a photo of it open closed first ([`App::close_sample_photo`]),
+    /// its number kept for its answer with whether the assistant's Download and Open
+    /// sent it, `assisted` ([`App::samples_answered`]).
+    fn get_samples_looked_up(&mut self, replace: bool, assisted: bool) {
         let Some(parent) = self.places.pictures.clone() else {
             return;
         };
@@ -162,7 +168,8 @@ impl App {
             parent,
             replace,
         };
-        self.samples.sent = Some(self.send_job(Command::Library(command)));
+        let number = self.send_job(Command::Library(command));
+        self.samples.sent = Some(samples::Sent { number, assisted });
     }
 
     /// The photo open, or opening, where it lies in the sample photos' `folder`, closed
@@ -180,10 +187,12 @@ impl App {
         opening::close_photo(&mut self.mirror, &mut |command| session.send(command));
     }
 
-    /// What is open: the folder, and the photo open or opening.
-    fn what_is_open(&self) -> (Option<PathBuf>, Option<PathBuf>) {
-        let folder = self.mirror.folder.root().map(Path::to_owned);
-        (folder, self.mirror.photo.asked().map(Path::to_owned))
+    /// What is open: Collections' root, the active folder, open or opening, a folder chosen in
+    /// the tree among them, and the photo open or opening.
+    fn what_is_open(&self) -> [Option<PathBuf>; 3] {
+        let folder = &self.mirror.folder;
+        [folder.root(), folder.shown(), self.mirror.photo.asked()]
+            .map(|path| path.map(Path::to_owned))
     }
 
     /// The answer to the `GetSamples` numbered `open`, or the failure of the `LookUpSamples`
@@ -197,14 +206,17 @@ impl App {
         got: Result<PathBuf, SamplesFailure>,
         ctx: &egui::Context,
     ) {
-        if self.samples.asked == Some(open) {
-            self.samples.asked = None;
-        } else if self.samples.sent == Some(open) {
-            self.samples.sent = None;
+        let ours = |sent: &Option<samples::Sent>| sent.is_some_and(|sent| sent.number == open);
+        let answered = if ours(&self.samples.asked) {
+            self.samples.asked.take()
+        } else if ours(&self.samples.sent) {
+            self.samples.sent.take()
         } else {
+            None
+        };
+        let Some(samples::Sent { assisted, .. }) = answered else {
             return;
-        }
-        let assisted = std::mem::take(&mut self.samples.assisted);
+        };
         match got {
             Ok(folder) if self.what_is_open() == self.samples.open_then => {
                 self.carry_out_opening(Ok(Opens::Folder(folder)), ctx);

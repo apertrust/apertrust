@@ -579,6 +579,75 @@ fn a_folder_opened_while_they_download_stays_once_they_have_come() {
     assert_eq!(alerts(&harness).len(), 1, "only the question");
 }
 
+/// A folder the person chooses in Collections' tree while the photos download, the tree's
+/// root staying, stays shown once they have come.
+#[test]
+fn a_folder_chosen_in_the_tree_while_they_download_stays_once_they_have_come() {
+    let home = Home::new("samples-chosen-since");
+    let mut harness = sampled(&home);
+    let trip = home.pictures.join("Trip");
+    let day = trip.join("Day 1");
+    std::fs::create_dir_all(&day).expect("a folder of the person's own");
+    harness
+        .state_mut()
+        .open_folder_at(trip.to_str().unwrap(), &["one.ARW"]);
+    harness.run();
+    asked(&mut harness);
+    answer_alert(
+        &harness.state().host.clone(),
+        dialog_host::Answer::Pressed(0),
+    );
+    harness.run();
+    let (open, _) = get_samples(&harness).expect("sent on Get Photos");
+    harness.state_mut().choose_folder_at(&day, &["two.ARW"]);
+    harness.run();
+    harness.state_mut().forget_sent();
+    std::fs::create_dir(&home.samples).expect("the sample photos' folder");
+    let folder = home.samples.clone();
+    let got = LibraryEvent::SamplesGot { open, folder };
+    harness.state().queue(Event::Library(got));
+    harness.run();
+    assert_eq!(harness.state().commands(), [], "nothing opened");
+    assert_eq!(harness.state().mirror.folder.root(), Some(trip.as_path()));
+    assert_eq!(harness.state().mirror.folder.shown(), Some(day.as_path()));
+}
+
+/// The folder shown opened as a way in while the photos download, from Collections' recents
+/// say, becomes the root and stays once they have come, though the folder shown is the same.
+#[test]
+fn the_folder_shown_opened_as_the_root_while_they_download_stays_once_they_have_come() {
+    let home = Home::new("samples-rooted-since");
+    let mut harness = sampled(&home);
+    let trip = home.pictures.join("Trip");
+    let day = trip.join("Day 1");
+    std::fs::create_dir_all(&day).expect("a folder of the person's own");
+    harness
+        .state_mut()
+        .open_folder_at(trip.to_str().unwrap(), &["one.ARW"]);
+    harness.run();
+    harness.state_mut().choose_folder_at(&day, &["two.ARW"]);
+    harness.run();
+    asked(&mut harness);
+    answer_alert(
+        &harness.state().host.clone(),
+        dialog_host::Answer::Pressed(0),
+    );
+    harness.run();
+    let (open, _) = get_samples(&harness).expect("sent on Get Photos");
+    harness
+        .state_mut()
+        .open_folder_at(day.to_str().unwrap(), &["two.ARW"]);
+    harness.run();
+    harness.state_mut().forget_sent();
+    std::fs::create_dir(&home.samples).expect("the sample photos' folder");
+    let folder = home.samples.clone();
+    let got = LibraryEvent::SamplesGot { open, folder };
+    harness.state().queue(Event::Library(got));
+    harness.run();
+    assert_eq!(harness.state().commands(), [], "nothing opened");
+    assert_eq!(harness.state().mirror.folder.root(), Some(day.as_path()));
+}
+
 #[test]
 fn a_failure_says_why_in_an_alert_and_opens_nothing() {
     let home = Home::new("samples-failed");

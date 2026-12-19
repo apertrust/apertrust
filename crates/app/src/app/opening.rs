@@ -100,7 +100,7 @@ impl App {
 
     /// Shows the folder at `path`, chosen in Collections' tree, in the Browser. The photo
     /// shown follows it ([`change_folder`]).
-    fn choose_folder(&mut self, path: PathBuf) {
+    pub(crate) fn choose_folder(&mut self, path: PathBuf) {
         self.change_folder(path, FolderChange::Choose);
     }
 
