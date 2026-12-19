@@ -2802,6 +2802,7 @@ import-folder-recent-name = { $parent ->
 }
 import-choose-folder = Вибрати теку
 import-choose-folder-title = Виберіть теку, до якої імпортувати
+import-add-place-title = Додати місце
 import-subfolder-hint = Без підтеки: просто в теку
 import-subfolder-each-import = Одна на кожен імпорт
 import-subfolder-each-day = Одна на кожен день зйомки
@@ -2839,8 +2840,9 @@ import-group-show-imported = Показувати імпортовані
 # The Import tool's Source group (decision 85).
 import-places = Місця
 import-places-add = Додати місце
-import-places-remove = Прибрати місце
-import-places-reset = Скинути місця
+import-places-remove = Прибрати вибране місце
+import-places-remove-card = Картку видно завжди
+import-places-reset = Знову показати типові місця
 import-place-pictures = Зображення
 import-place-home = Домівка
 import-folders = Теки

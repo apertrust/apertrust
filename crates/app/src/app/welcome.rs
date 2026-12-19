@@ -134,6 +134,8 @@ impl App {
                 }
                 // From where the chooser starts: the disk looks, as the Import tool's does.
                 Asked::ChooseFolder => {
+                    // Never Places' ＋'s, whose look a closed Import window left unasked.
+                    self.shell.import.place = false;
                     let home = self.places.home.clone();
                     self.shell.import.chooser.start(String::new(), home, ctx);
                     self.shell.import.asker = Some(std::rc::Rc::clone(&self.welcome.asker));

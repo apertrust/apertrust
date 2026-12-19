@@ -645,6 +645,8 @@ pub struct ImportSheet {
     previewed: Option<u64>,
     /// The `Import` it sent, by its number: a second press is ignored as it closes.
     started: Option<u64>,
+    /// Whether the folder chooser it asked last is Places' ＋'s, not Folder's.
+    adding_place: bool,
 }
 
 impl ImportSheet {
@@ -676,6 +678,7 @@ impl ImportSheet {
             previewed: None,
             preview: None,
             started: None,
+            adding_place: false,
         }
     }
 
@@ -1308,6 +1311,10 @@ impl task::Content for ImportSheet {
             send(command);
         }
         let choose_folder = asked.contains(&tool::Asked::ChooseFolder);
+        let add_place = asked.contains(&tool::Asked::AddPlace);
+        if choose_folder || add_place {
+            self.adding_place = add_place && !choose_folder;
+        }
         for asked in asked {
             if let tool::Asked::Source(source) = asked {
                 self.set_source(source);
@@ -1350,7 +1357,12 @@ impl task::Content for ImportSheet {
             settings: self.tool.take_written(),
             groups: self.tool.take_toggled(),
             choose_folder,
-            folder_start: choose_folder.then(|| self.tool.folder_start()).flatten(),
+            folder_start: if choose_folder {
+                self.tool.folder_start()
+            } else {
+                add_place.then(|| self.tool.place_start()).flatten()
+            },
+            add_place,
             help: out.help.then(|| help::Place::Import.topic()),
         }
     }
@@ -1379,9 +1391,14 @@ impl task::Content for ImportSheet {
         self.listing.cancel().into_iter().collect()
     }
 
-    /// Folder's, from its folder button or a problem's fix.
+    /// Folder's, from its folder button or a problem's fix; or a place of the person's
+    /// own, from Places' ＋, the chooser the sheet asked last.
     fn folder_chosen(&mut self, folder: &Path) {
-        self.tool.folder_chosen(folder);
+        if !std::mem::take(&mut self.adding_place) {
+            self.tool.folder_chosen(folder);
+        } else if let Some(source) = self.tool.place_added(folder) {
+            self.set_source(source);
+        }
     }
 }
 

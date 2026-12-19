@@ -207,6 +207,13 @@ fn everything() -> Settings {
             job_code: "Wedding".to_owned(),
             place: "/Volumes/EOS_DIGITAL".to_owned(),
             folder: "/Volumes/EOS_DIGITAL/DCIM".to_owned(),
+            places: vec![
+                "/Volumes/Photos NAS/Scans".to_owned(),
+                "D:\\Shoots".to_owned(),
+            ],
+            show_pictures: false,
+            show_home: false,
+            show_mounted: false,
         },
         help: Help {
             url: "http://localhost:4321".to_owned(),
@@ -575,6 +582,10 @@ default_folder = \"$(PICTURES_FOLDER)/Studio\"
 folder = \"/Volumes/EOS_DIGITAL/DCIM\"
 job_code = \"Wedding\"
 place = \"/Volumes/EOS_DIGITAL\"
+places = [\"/Volumes/Photos NAS/Scans\", 'D:\\Shoots']
+show_home = false
+show_mounted = false
+show_pictures = false
 subfolder = \"$(IMPORT_NAME)\"
 window = \"inside\"
 window_size = [1100, 700]

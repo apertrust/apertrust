@@ -793,6 +793,35 @@ kind = "text"
 default = ""
 applies = "at-once"
 
+# The places Source lists besides the cards (docs/gui.md, The Import tool): the person's
+# own, each a folder's path, added with Places' ＋, darktable's import_custom_places; and
+# whether Pictures, Home and the volumes other than cards are listed, which − hides and ↺
+# shows again, darktable's import_dialog_show_pictures, _show_home and _show_mounted.
+[import.places]
+owner = "app"
+kind = "list"
+of = { kind = "text" }
+default = []
+applies = "at-once"
+
+[import.show_pictures]
+owner = "app"
+kind = "boolean"
+default = true
+applies = "at-once"
+
+[import.show_home]
+owner = "app"
+kind = "boolean"
+default = true
+applies = "at-once"
+
+[import.show_mounted]
+owner = "app"
+kind = "boolean"
+default = true
+applies = "at-once"
+
 # The Scopes section's graph.
 [scopes.graph]
 owner = "app"

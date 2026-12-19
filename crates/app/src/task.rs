@@ -70,6 +70,9 @@ pub enum Asked {
     /// The system's folder chooser on the task's window, at this folder where given, its
     /// answer handed back as [`Handed::Folder`].
     ChooseFolder(Option<PathBuf>),
+    /// The system's folder chooser for a place of the person's own, Import's Places' ＋,
+    /// as [`Asked::ChooseFolder`] is otherwise.
+    AddPlace(Option<PathBuf>),
     /// The size its window was left at, in points without the host's frame, to open at
     /// next (`<task>.window_size`).
     Sized(egui::Vec2),
@@ -103,6 +106,9 @@ pub struct Shown {
     /// starting at `folder_start` where it is given and there, else its nearest folder.
     pub choose_folder: bool,
     pub folder_start: Option<PathBuf>,
+    /// The same chooser, for a place of the person's own, Import's Places' ＋, starting at
+    /// `folder_start` too.
+    pub add_place: bool,
     /// The job it started this frame, by its command's number, as Import's primary button
     /// sends `Import`: quitting waits for it, and its destination opens as it ends.
     pub started: Option<u64>,
@@ -324,6 +330,8 @@ pub fn asked(shown: Shown, place: &mut Place) -> Vec<Asked> {
     }
     if shown.choose_folder {
         asked.push(Asked::ChooseFolder(shown.folder_start));
+    } else if shown.add_place {
+        asked.push(Asked::AddPlace(shown.folder_start));
     }
     if let Some(topic) = shown.help {
         asked.push(Asked::Help(topic));

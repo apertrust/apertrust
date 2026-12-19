@@ -330,6 +330,8 @@ struct Bench {
     /// What the sheet wrote and asked for, in order.
     written: Vec<(&'static str, String)>,
     choose_folder: bool,
+    /// Whether it asked for the folder chooser for a place of the person's own.
+    add_place: bool,
     folder_start: Option<PathBuf>,
     /// The column's width.
     column: f32,
@@ -364,6 +366,7 @@ fn bench_of(
         settings: crate::settings::Settings::default(),
         written: Vec::new(),
         choose_folder: false,
+        add_place: false,
         folder_start: None,
         column: apertrust_ui::components::COLUMN_WIDTH,
     };
@@ -390,6 +393,7 @@ fn bench_of(
                 bench.closed |= shown.closed;
                 bench.written.extend(shown.settings);
                 bench.choose_folder |= shown.choose_folder;
+                bench.add_place |= shown.add_place;
                 bench.folder_start = shown.folder_start.or(bench.folder_start.take());
                 let groups = bench
                     .settings
@@ -2021,6 +2025,222 @@ fn the_place_and_folder_last_used_are_the_source_with_no_card_in() {
         listed_sources(&harness),
         [PathBuf::from("/Users/anna/Trips")]
     );
+}
+
+/// The place rows Places lists, in order, by their names.
+fn place_names(harness: &Harness<'static, Bench>) -> Vec<String> {
+    let mut rows: Vec<(f32, String)> = (harness.get_all_by_role(Role::ListItem))
+        .filter_map(|row| Some((row.rect().top(), row.accesskit_node().label()?)))
+        .collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rows.into_iter().map(|(_, name)| name).collect()
+}
+
+/// What the sheet last wrote for `key`.
+fn last_written(harness: &Harness<'static, Bench>, key: &str) -> Option<String> {
+    let mut written = harness.state().written.iter().rev();
+    written
+        .find(|(written, _)| *written == key)
+        .map(|(_, value)| value.clone())
+}
+
+/// Places' ＋ asks for the folder chooser, from the place chosen, and the folder chosen
+/// is added last as a place of the person's own, by its name, chosen and listed, and
+/// kept; the same folder again is chosen, never added twice; and Folder's chooser after
+/// it sets Folder, not a place.
+#[test]
+fn plus_adds_the_folder_chosen_as_a_place_chooses_it_and_lists_it() {
+    let mut harness = bench_of(None, on_the_card(), Builtin::Dark, Locale::EnGb);
+    tell(&mut harness, volumes());
+    harness
+        .get_by_role_and_label(Role::Button, "Add a place")
+        .click();
+    harness.run();
+    assert!(harness.state().add_place);
+    assert!(!harness.state().choose_folder);
+    let start = harness.state().folder_start.clone();
+    assert_eq!(start, Some(PathBuf::from("/Volumes/EOS_DIGITAL/DCIM")));
+    let scans = Path::new("/Users/anna/Scans");
+    for _ in 0..2 {
+        harness
+            .get_by_role_and_label(Role::Button, "Add a place")
+            .click();
+        harness.run();
+        harness.state_mut().sheet.folder_chosen(scans);
+        harness.run();
+    }
+    assert_eq!(
+        place_names(&harness),
+        ["EOS_DIGITAL", "Backup", "Pictures", "Home", "Scans"]
+    );
+    assert_eq!(
+        listed_sources(&harness).last().map(PathBuf::as_path),
+        Some(scans)
+    );
+    assert_eq!(heading(&harness), "Import · Scans");
+    let places = last_written(&harness, "import.places");
+    assert_eq!(places.as_deref(), Some(r#"["/Users/anna/Scans"]"#));
+    assert_eq!(
+        last_written(&harness, "import.place").as_deref(),
+        Some("/Users/anna/Scans")
+    );
+    // Folder's chooser, asked after ＋'s, sets Folder.
+    harness
+        .get_by_role_and_label(Role::Button, "Choose a folder")
+        .click();
+    harness.run();
+    harness
+        .state_mut()
+        .sheet
+        .folder_chosen(Path::new("/Volumes/Photos"));
+    harness.run();
+    assert_eq!(place_names(&harness).len(), 5);
+    let folder = last_written(&harness, "import.base_folder");
+    assert_eq!(folder.as_deref(), Some("/Volumes/Photos"));
+}
+
+/// ＋'s chooser cancelled, Folder's after it sets Folder, never a place; and ＋ on Home
+/// hidden lists Home again, never a second row of it.
+#[test]
+fn folder_after_a_cancelled_plus_sets_folder_and_plus_on_home_hidden_shows_it() {
+    let mut harness = bench_of(None, on_the_card(), Builtin::Dark, Locale::EnGb);
+    tell(&mut harness, volumes());
+    harness
+        .get_by_role_and_label(Role::Button, "Add a place")
+        .click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Choose a folder")
+        .click();
+    harness.run();
+    harness
+        .state_mut()
+        .sheet
+        .folder_chosen(Path::new("/Volumes/Photos"));
+    harness.run();
+    let folder = last_written(&harness, "import.base_folder");
+    assert_eq!(folder.as_deref(), Some("/Volumes/Photos"));
+    assert_eq!(last_written(&harness, "import.places"), None);
+    harness
+        .get_by_role_and_label(Role::ListItem, "Home")
+        .click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Remove the place chosen")
+        .click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Add a place")
+        .click();
+    harness.run();
+    harness
+        .state_mut()
+        .sheet
+        .folder_chosen(Path::new("/Users/anna"));
+    harness.run();
+    let shown = ["EOS_DIGITAL", "Backup", "Pictures", "Home"];
+    assert_eq!(place_names(&harness), shown);
+    assert_eq!(
+        last_written(&harness, "import.show_home").as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        last_written(&harness, "import.places").as_deref(),
+        Some("[]")
+    );
+}
+
+/// Places' − removes a place of the person's own, hides Home, and for a volume hides
+/// the volumes but the cards, forgetting the place and folder last used each time; it is
+/// disabled with nothing chosen, and on a card, saying why. ↺ lists Pictures, Home and
+/// the volumes again and keeps the person's own places.
+#[test]
+fn minus_removes_or_hides_the_place_chosen_and_reset_shows_the_defaults_again() {
+    let own = super::source::Listed {
+        own: vec![PathBuf::from("/Users/anna/Scans")],
+        ..super::source::Listed::default()
+    };
+    let tool = anna_s_tool().listed(own);
+    let mut harness = bench_of(None, tool, Builtin::Dark, Locale::EnGb);
+    let mut no_card = volumes();
+    if let LibraryEvent::Volumes { volumes } = &mut no_card {
+        volumes.retain(|volume| !volume.card);
+    }
+    tell(&mut harness, no_card);
+    let remove = |harness: &Harness<'static, Bench>| {
+        let button = harness.get_by_role_and_label(Role::Button, "Remove the place chosen");
+        (
+            !button.accesskit_node().is_disabled(),
+            button.accesskit_node().description(),
+        )
+    };
+    let plain = || Some("Remove the place chosen".to_owned());
+    assert_eq!(remove(&harness), (false, plain()));
+    assert_eq!(
+        place_names(&harness),
+        ["Backup", "Pictures", "Home", "Scans"]
+    );
+    for (row, key, value, left) in [
+        (
+            "Home",
+            "import.show_home",
+            "false",
+            vec!["Backup", "Pictures", "Scans"],
+        ),
+        (
+            "Backup",
+            "import.show_mounted",
+            "false",
+            vec!["Pictures", "Scans"],
+        ),
+        ("Scans", "import.places", "[]", vec!["Pictures"]),
+    ] {
+        harness.get_by_role_and_label(Role::ListItem, row).click();
+        harness.run();
+        assert_eq!(remove(&harness), (true, plain()), "{row}");
+        let button = harness.get_by_role_and_label(Role::Button, "Remove the place chosen");
+        button.click();
+        harness.run();
+        assert_eq!(place_names(&harness), left);
+        assert_eq!(last_written(&harness, key).as_deref(), Some(value));
+        assert_eq!(last_written(&harness, "import.place").as_deref(), Some(""));
+        assert_eq!(last_written(&harness, "import.folder").as_deref(), Some(""));
+        assert_eq!(remove(&harness), (false, plain()));
+    }
+    harness
+        .get_by_role_and_label(Role::Button, "Show the default places again")
+        .click();
+    harness.run();
+    assert_eq!(place_names(&harness), ["Backup", "Pictures", "Home"]);
+    for key in [
+        "import.show_home",
+        "import.show_mounted",
+        "import.show_pictures",
+    ] {
+        assert_eq!(
+            last_written(&harness, key).as_deref(),
+            Some("true"),
+            "{key}"
+        );
+    }
+    // The volumes hidden, a card is listed still, and − on it is disabled, saying why.
+    let mut harness = bench_of(None, on_the_card(), Builtin::Dark, Locale::EnGb);
+    tell(&mut harness, volumes());
+    harness
+        .get_by_role_and_label(Role::ListItem, "Backup")
+        .click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Remove the place chosen")
+        .click();
+    harness.run();
+    assert_eq!(place_names(&harness), ["EOS_DIGITAL", "Pictures", "Home"]);
+    harness
+        .get_by_role_and_label(Role::ListItem, "EOS_DIGITAL")
+        .click();
+    harness.run();
+    let why = Some("A card is always listed".to_owned());
+    assert_eq!(remove(&harness), (false, why));
 }
 
 /// A folder last used deep in its place opens the tree down to it: each folder from the

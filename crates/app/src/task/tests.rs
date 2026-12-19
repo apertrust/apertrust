@@ -132,6 +132,7 @@ fn a_task_window_asks_what_its_content_asks_and_closes_as_it_closes() {
         groups: vec![("naming", false)],
         choose_folder: true,
         folder_start: Some(PathBuf::from("/Users/anna/Pictures")),
+        add_place: false,
         started: Some(3),
         help: Some(Topic::new("import")),
     };
@@ -343,6 +344,7 @@ fn a_task_inside_draws_on_its_inset_panel_and_asks_what_it_asks_in_a_window() {
         groups: vec![("naming", false)],
         choose_folder: true,
         folder_start: None,
+        add_place: false,
         started: Some(3),
         help: Some(Topic::new("import")),
     };

@@ -73,6 +73,8 @@ use crate::tool_panel::utility::{self, Context, UtilityTool};
 pub enum Asked {
     /// The system's folder chooser, for Folder: its folder button, or a problem's fix.
     ChooseFolder,
+    /// The system's folder chooser, for a place of the person's own: Places' ＋.
+    AddPlace,
     /// Return in Import name: the sheet presses Import where it can.
     Returned,
     /// Source chose where to import from: the sheet lists it.
@@ -184,6 +186,13 @@ impl Tool {
         self
     }
 
+    /// Places listing what `listed` keeps besides the cards. After [`Tool::source`], which
+    /// starts Source anew.
+    pub fn listed(mut self, listed: super::source::Listed) -> Self {
+        self.places.listed(listed);
+        self
+    }
+
     /// Source choosing the card at `root` as it opens, where it is in: the card Import… is
     /// marked for (decision 85). After [`Tool::source`], which starts Source anew.
     pub fn card(mut self, root: Option<&Path>) -> Self {
@@ -211,10 +220,37 @@ impl Tool {
 
     /// Writes the place and the folder chosen, as `import.place` and `import.folder`.
     fn keep_source(&mut self) {
-        for (key, value) in self.places.kept() {
+        let kept = self.places.kept();
+        self.keep(kept);
+    }
+
+    /// Writes Source's `settings`, each key in full with its value as text.
+    fn keep(&mut self, settings: impl IntoIterator<Item = (&'static str, String)>) {
+        for (key, value) in settings {
             self.written.retain(|(written, _)| *written != key);
             self.written.push((key, value));
         }
+    }
+
+    /// Writes the places listed besides the cards, as `import.places` and the three
+    /// `import.show_*`.
+    fn keep_listed(&mut self) {
+        let kept = self.places.kept_listed();
+        self.keep(kept);
+    }
+
+    /// Where the folder chooser for a place of the person's own starts.
+    pub fn place_start(&self) -> Option<PathBuf> {
+        self.places.add_start()
+    }
+
+    /// A folder chosen with the system's folder chooser added as a place of the person's
+    /// own and chosen, kept with the place and folder. Returns the source it makes.
+    pub fn place_added(&mut self, folder: &Path) -> Option<Source> {
+        let source = self.places.add(folder);
+        self.keep_listed();
+        self.keep_source();
+        source
     }
 
     /// Its groups opened or closed as `groups` keeps them, by id.
@@ -815,7 +851,17 @@ impl UtilityTool for Drawn<'_> {
         let words = cx.words;
         let mut asked = Vec::new();
         let chose = match widget {
-            Widget::ImportPlaces => self.tool.places.show_places(ui, words),
+            Widget::ImportPlaces => {
+                let places = self.tool.places.show_places(ui, words);
+                if places.changed {
+                    self.tool.keep_listed();
+                    self.tool.keep_source();
+                }
+                if places.add {
+                    asked.push(Asked::AddPlace);
+                }
+                places.source
+            }
             Widget::ImportFolders => self.tool.places.show_folders(ui, words),
             _ => None,
         };

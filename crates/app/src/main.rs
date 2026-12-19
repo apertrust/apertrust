@@ -1694,7 +1694,8 @@ impl App {
         let import_folder = (free && asked.is_none())
             .then(|| self.shell.import.chooser.looked())
             .flatten();
-        let asked = asked.or_else(|| import_folder.as_ref().map(|_| dialogs::Pick::ImportFolder));
+        // Whether ＋ asked it is read only once the look has come, never before.
+        let asked = asked.or_else(|| import_folder.as_ref().map(|_| self.shell.import.pick()));
         // Customise Workspace's Import Workspace… and Export Workspace…, over its window.
         let workspace_file = (free && asked.is_none())
             .then(|| (self.shell).take_ask(|ask| ask.is_workspace_file()))
@@ -1708,7 +1709,7 @@ impl App {
         let window = parent.as_deref().unwrap_or(&*frame);
         let mut start = match &asked {
             Some(dialogs::Pick::Destination(_)) => destination.map(|look| look.start),
-            Some(dialogs::Pick::ImportFolder) => import_folder.map(|look| look.start),
+            Some(dialogs::Pick::ImportFolder { .. }) => import_folder.map(|look| look.start),
             // Where a file somebody sent lands, and a person looks first for one to send.
             Some(dialogs::Pick::ImportWorkspace(_) | dialogs::Pick::ExportWorkspace { .. }) => {
                 Some(self.downloads.clone())
@@ -1730,12 +1731,13 @@ impl App {
         }
         let chosen = chosen.and_then(|chosen| self.export_destination(chosen));
         let chosen = chosen.and_then(|chosen| self.workspace_file_chosen(chosen, ctx));
-        // The Import tool's Folder, handed to the task open, which opens nothing.
+        // The Import tool's Folder, or a place of its own, handed to the task open, which
+        // opens nothing.
         let chosen = chosen.and_then(|chosen| match chosen.pick {
-            dialogs::Pick::ImportFolder => {
+            dialogs::Pick::ImportFolder { place } => {
                 let folder = chosen.paths.first();
                 // The Welcome assistant's, which writes the setting itself.
-                if self.welcome_folder(folder, ctx) {
+                if !place && self.welcome_folder(folder, ctx) {
                     return None;
                 }
                 // To the task that asked, if it is still open.
