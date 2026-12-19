@@ -632,8 +632,11 @@ impl Choose<'_> {
 
     /// The language the typing so far names, by place in `listed`: the first whose name
     /// begins with it, spaces and case left out. What was typed more than a second ago is
-    /// forgotten.
+    /// forgotten. Typing in a field, a dialog's over the window, finds nothing.
     fn typed(&mut self, ctx: &egui::Context, listed: &[Locale]) -> Option<usize> {
+        if ctx.text_edit_focused() {
+            return None;
+        }
         let (now, texts) = ctx.input(|i| {
             let texts: String = (i.events.iter())
                 .filter_map(|event| match event {
@@ -756,10 +759,11 @@ impl Choose<'_> {
         let label = words.text("setting-scale-label");
         let options: Vec<String> = SIZES.iter().map(|(_, id)| words.text(id)).collect();
         let options: Vec<&str> = options.iter().map(String::as_str).collect();
+        // A size of the person's own, set in Settings, is none of the three.
         let selected = SIZES
             .iter()
             .position(|(scale, _)| (scale - self.current.scale).abs() < 0.01)
-            .unwrap_or(1);
+            .unwrap_or(usize::MAX);
         let size = labelled(ui, &label, |ui| {
             Segmented::new(&label, &options, selected).show(ui)
         });
@@ -1024,6 +1028,8 @@ impl List<'_> {
             }
             if response.clicked() && !chosen {
                 picked = Some(at);
+                // The row clicked keeps the arrows, as one an arrow chose does.
+                assistant.focus = Some(id(at));
             }
             paint_row(ui, &t, &response, rect, row, chosen);
         }

@@ -21,7 +21,7 @@ use super::*;
 use crate::start::{self, List, SIZE};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
-use egui::accesskit::Role;
+use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -37,6 +37,8 @@ struct Shown {
     subfolder: String,
     samples_off: Option<String>,
     asked: Vec<Asked>,
+    /// A field drawn after the assistant, as a dialog's over the window is.
+    field: Option<String>,
 }
 
 fn shown(page: Page) -> Shown {
@@ -49,6 +51,7 @@ fn shown(page: Page) -> Shown {
         subfolder: String::new(),
         samples_off: None,
         asked: Vec::new(),
+        field: None,
     }
 }
 
@@ -86,6 +89,10 @@ fn themed(theme: Theme, state: Shown) -> Harness<'static, Shown> {
                 };
                 let assistant = Some((&mut state.assistant, current));
                 let asked = start::show(ui, &[], &mut List::shown(), window, assistant);
+                if let Some(text) = &mut state.field {
+                    let name = ui.label("Find a setting").id;
+                    ui.text_edit_singleline(text).labelled_by(name);
+                }
                 state
                     .asked
                     .extend(asked.into_iter().filter_map(|a| match a {
@@ -258,6 +265,38 @@ fn language_lists_the_system_s_first_and_asks_for_a_choice() {
     assert_eq!(asked(&mut harness), [Asked::Locale(Locale::Uk)]);
 }
 
+/// Typing in a field over the window, a dialog's, chooses no language.
+#[test]
+fn typing_in_a_field_over_the_window_chooses_no_language() {
+    let mut state = shown(Page::Language);
+    state.field = Some(String::new());
+    let mut harness = themed(Theme::default(), state);
+    harness.get_by_role(Role::TextInput).focus();
+    harness.run();
+    harness.get_by_role(Role::TextInput).type_text("p");
+    harness.run();
+    assert_eq!(harness.state().field.as_deref(), Some("p"));
+    assert_eq!(asked(&mut harness), []);
+}
+
+/// A language clicked keeps the arrow keys, as one an arrow chose does.
+#[test]
+fn the_arrow_keys_go_on_from_a_language_clicked() {
+    let mut harness = on(Page::Language);
+    // The app takes the language in the frame it is asked for.
+    harness.get_by_label("Polski").click();
+    harness.step();
+    assert_eq!(asked(&mut harness), [Asked::Locale(Locale::Pl)]);
+    harness.state_mut().locale = Locale::Pl;
+    harness.run();
+    press(&mut harness, Key::ArrowUp);
+    let asked = asked(&mut harness);
+    assert!(
+        matches!(asked.as_slice(), [Asked::Locale(l)] if *l != Locale::Pl),
+        "{asked:?}"
+    );
+}
+
 #[test]
 fn the_arrow_keys_choose_a_language() {
     let mut harness = on(Page::Language);
@@ -296,6 +335,21 @@ fn a_theme_and_a_size_are_asked_for() {
     assert_eq!(asked(&mut harness), [Asked::Scale(1.25)]);
     click(&mut harness, "Smaller");
     assert_eq!(asked(&mut harness), [Asked::Scale(0.9)]);
+}
+
+/// A size of the person's own, set in Settings, is none of the three, so Normal asks too.
+#[test]
+fn a_size_of_its_own_chooses_none_of_the_three() {
+    let mut state = shown(Page::Look);
+    state.scale = 1.1;
+    let mut harness = themed(Theme::default(), state);
+    for size in ["Smaller", "Normal", "Larger"] {
+        let node = harness.get_by_role_and_label(Role::RadioButton, size);
+        let on = node.accesskit_node().toggled() == Some(Toggled::True);
+        assert!(!on, "{size}");
+    }
+    click(&mut harness, "Normal");
+    assert_eq!(asked(&mut harness), [Asked::Scale(1.0)]);
 }
 
 /// Import: the folder typed, Choose…, and each subfolder's pattern.
