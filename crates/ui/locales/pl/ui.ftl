@@ -2806,6 +2806,7 @@ import-folder-recent-name = { $parent ->
 }
 import-choose-folder = Wybierz folder
 import-choose-folder-title = Wybierz folder, do którego importować
+import-add-place-title = Dodaj miejsce
 import-subfolder-hint = Brak: wprost do folderu
 import-subfolder-each-import = Jeden na każdy import
 import-subfolder-each-day = Jeden na każdy dzień zdjęć
@@ -2843,8 +2844,9 @@ import-group-show-imported = Pokazuj zaimportowane
 # The Import tool's Source group (decision 85).
 import-places = Miejsca
 import-places-add = Dodaj miejsce
-import-places-remove = Usuń miejsce
-import-places-reset = Przywróć miejsca
+import-places-remove = Usuń wybrane miejsce
+import-places-remove-card = Karta jest zawsze na liście
+import-places-reset = Pokaż znowu domyślne miejsca
 import-place-pictures = Obrazy
 import-place-home = Katalog domowy
 import-folders = Foldery

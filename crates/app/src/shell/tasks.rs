@@ -68,6 +68,9 @@ pub(crate) struct ImportState {
     pub(crate) chooser: export::folder::Looking,
     /// The open flag of the Import window whose folder chooser is being looked for or asks.
     pub(crate) asker: Option<Rc<Cell<bool>>>,
+    /// Whether that chooser is for a place of the person's own, Places' ＋: titled Add a
+    /// Place, and taken as it opens.
+    pub(crate) place: bool,
 }
 
 impl ImportState {
@@ -86,6 +89,15 @@ impl ImportState {
             landed: HashMap::new(),
             chooser: export::folder::Looking::default(),
             asker: None,
+            place: false,
+        }
+    }
+
+    /// The folder chooser the person asked, once its look has come: Places' ＋'s, or
+    /// Folder's. Reads and clears whether ＋ asked it.
+    pub(crate) fn pick(&mut self) -> crate::dialogs::Pick {
+        crate::dialogs::Pick::ImportFolder {
+            place: std::mem::take(&mut self.place),
         }
     }
 }
@@ -124,10 +136,18 @@ impl Shell {
             .as_ref()
             .map(|card| card.mount_point.as_path());
         let card = self.import.card_come.as_deref().or(marked);
+        let kept = &self.import.settings;
+        let listed = import::source::Listed {
+            own: kept.places.iter().map(PathBuf::from).collect(),
+            pictures: kept.show_pictures,
+            home: kept.show_home,
+            volumes: kept.show_mounted,
+        };
         let tool = import::tool::Tool::new(settings)
             .groups(groups)
             .given(self.import.given.iter().cloned())
-            .source(&self.import.settings.place, &self.import.settings.folder)
+            .source(&kept.place, &kept.folder)
+            .listed(listed)
             .card(card)
             .recents(recents);
         let sheet = import::ImportSheet::with(None, tool);
@@ -252,15 +272,21 @@ impl Shell {
             }
             task::Asked::Column(width) => self.import.column = width,
             task::Asked::Started(number) => self.note_started(number, jobs),
-            task::Asked::ChooseFolder(start) => {
-                let start = start.as_deref().map(Path::display);
-                let start = start.map(|s| s.to_string()).unwrap_or_default();
-                self.ask(Ask::ImportFolder(start));
-            }
+            task::Asked::ChooseFolder(start) => self.ask_import_folder(start, false),
+            task::Asked::AddPlace(start) => self.ask_import_folder(start, true),
             task::Asked::Sized(size) => {
                 self.import.window.size = Some([size.x.round(), size.y.round()]);
             }
             task::Asked::Help(topic) => self.ask(Ask::Help(Some(topic))),
         }
+    }
+
+    /// The Import tool's folder chooser, starting at `start` where given: for Folder, or
+    /// for a place of the person's own where `place`.
+    fn ask_import_folder(&mut self, start: Option<PathBuf>, place: bool) {
+        self.import.place = place;
+        let start = start.as_deref().map(Path::display);
+        let start = start.map(|s| s.to_string()).unwrap_or_default();
+        self.ask(Ask::ImportFolder(start));
     }
 }

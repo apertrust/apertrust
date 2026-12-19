@@ -1086,3 +1086,42 @@ fn import_inside_notes_its_job_as_asked_and_closes_the_mac_s_settings_first() {
         assert_eq!(ctx.memory(|m| m.focused()), focused, "{give_back}");
     }
 }
+
+/// Frames of `harness` until the person has been asked `count` dialogs, the disk's look
+/// at where the Import tool's chooser starts taken on a thread of its own.
+fn until_asked(harness: &mut Harness<'static, Bench>, count: usize) -> Vec<dialogs::Pick> {
+    for _ in 0..200 {
+        harness.run();
+        let picks = harness.state().stand.person().picks.clone();
+        if picks.len() >= count {
+            return picks;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("{count} dialogs not asked");
+}
+
+/// Places' ＋ opens the system's folder chooser for a place, the folder chosen coming
+/// back to the sheet as a place of the person's own, listed and chosen; Folder's button
+/// after it opens Folder's chooser, not a place's.
+#[test]
+fn plus_in_places_opens_the_chooser_for_a_place_and_folder_s_button_for_folder() {
+    let size = egui::vec2(1440.0, 900.0);
+    let sheet = Box::new(eos_digital());
+    let mut harness = inside_bench(OperatingSystem::Nix, size, Builtin::Dark, sheet);
+    harness
+        .get_by_role_and_label(Role::Button, "Add a place")
+        .click();
+    let picks = until_asked(&mut harness, 1);
+    assert_eq!(picks, [dialogs::Pick::ImportFolder { place: true }]);
+    let scans = PathBuf::from("/Users/anna/Scans");
+    harness.state().stand.person().answer = Some(Some(vec![scans]));
+    harness.run();
+    harness.run();
+    harness.get_by_role_and_label(Role::ListItem, "Scans");
+    harness
+        .get_by_role_and_label(Role::Button, "Choose a folder")
+        .click();
+    let picks = until_asked(&mut harness, 2);
+    assert_eq!(picks[1], dialogs::Pick::ImportFolder { place: false });
+}

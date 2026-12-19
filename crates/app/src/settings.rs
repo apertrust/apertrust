@@ -362,8 +362,9 @@ impl Default for Help {
 /// The Import tool's settings as the store keeps them, those the library declares
 /// (`apertrust_library::import::settings::registry`): Folder, the default folder, Subfolder and
 /// Import name; and the app's own, Source's place and folder last used, each a path, empty
-/// for none (`import.place`, `import.folder`); written at once as they change, with no
-/// history step (decision 85).
+/// for none (`import.place`, `import.folder`), the person's own places (`import.places`) and
+/// whether Pictures, Home and the volumes are listed (`import.show_*`); written at once as
+/// they change, with no history step (decision 85).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Import {
     pub base_folder: String,
@@ -372,6 +373,10 @@ pub struct Import {
     pub job_code: String,
     pub place: String,
     pub folder: String,
+    pub places: Vec<String>,
+    pub show_pictures: bool,
+    pub show_home: bool,
+    pub show_mounted: bool,
 }
 
 impl Default for Import {
@@ -385,6 +390,10 @@ impl Default for Import {
             job_code: IMPORT_JOB_CODE.default().to_owned(),
             place: registry::IMPORT_PLACE.default().to_owned(),
             folder: registry::IMPORT_FOLDER.default().to_owned(),
+            places: Vec::new(),
+            show_pictures: registry::IMPORT_SHOW_PICTURES.default(),
+            show_home: registry::IMPORT_SHOW_HOME.default(),
+            show_mounted: registry::IMPORT_SHOW_MOUNTED.default(),
         }
     }
 }
@@ -400,6 +409,10 @@ impl Import {
             job_code: store.get(&IMPORT_JOB_CODE),
             place: store.get(&registry::IMPORT_PLACE),
             folder: store.get(&registry::IMPORT_FOLDER),
+            places: store.get(&registry::IMPORT_PLACES),
+            show_pictures: store.get(&registry::IMPORT_SHOW_PICTURES),
+            show_home: store.get(&registry::IMPORT_SHOW_HOME),
+            show_mounted: store.get(&registry::IMPORT_SHOW_MOUNTED),
         }
     }
 
@@ -424,10 +437,51 @@ impl Import {
         if self.folder != was.folder {
             store.set(&registry::IMPORT_FOLDER, self.folder.clone());
         }
+        if self.places != was.places {
+            store.set(&registry::IMPORT_PLACES, self.places.clone());
+        }
+        let flags = [
+            (
+                &registry::IMPORT_SHOW_PICTURES,
+                self.show_pictures,
+                was.show_pictures,
+            ),
+            (&registry::IMPORT_SHOW_HOME, self.show_home, was.show_home),
+            (
+                &registry::IMPORT_SHOW_MOUNTED,
+                self.show_mounted,
+                was.show_mounted,
+            ),
+        ];
+        for (setting, now, was) in flags {
+            if now != was {
+                store.set(setting, now);
+            }
+        }
     }
 
-    /// The setting `key`, named in full, set to `value`; another key is none of these.
+    /// The setting `key`, named in full, set to `value`, as `--conf` writes it: a list as
+    /// its TOML list ([`list_text`]), a flag `true` or `false`. Another key, or a value its
+    /// kind cannot read, changes nothing.
     pub fn set(&mut self, key: &str, value: &str) {
+        let flag = match key {
+            "import.show_pictures" => Some(&mut self.show_pictures),
+            "import.show_home" => Some(&mut self.show_home),
+            "import.show_mounted" => Some(&mut self.show_mounted),
+            _ => None,
+        };
+        if let Some(flag) = flag {
+            if let Ok(on) = value.parse() {
+                *flag = on;
+            }
+            return;
+        }
+        if key == "import.places" {
+            if let Some(places) = read_list(value) {
+                self.places = places;
+            }
+            return;
+        }
         let kept = match key {
             "import.base_folder" => &mut self.base_folder,
             "import.default_folder" => &mut self.default_folder,
@@ -450,6 +504,22 @@ impl Import {
             places,
         }
     }
+}
+
+/// `items` as a list setting travels as text, `--conf`'s: its TOML list, which
+/// [`Import::set`] reads back.
+pub fn list_text(items: &[String]) -> String {
+    let items = items.iter().cloned().map(toml::Value::String).collect();
+    toml::Value::Array(items).to_string()
+}
+
+/// The list of texts `text` writes as [`list_text`] does, where it is one.
+fn read_list(text: &str) -> Option<Vec<String>> {
+    let table: toml::Table = format!("list = {text}").parse().ok()?;
+    let list = table.get("list")?.as_array()?;
+    list.iter()
+        .map(|item| item.as_str().map(str::to_owned))
+        .collect()
 }
 
 impl Default for Settings {

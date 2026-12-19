@@ -246,3 +246,27 @@ fn an_import_subfolder_and_folder_are_written() {
     assert!(text.contains(pattern), "{text}");
     assert!(text.contains("/Volumes/Photos"), "{text}");
 }
+
+/// Import's Choose… opens Folder's chooser even where Places' ＋ asked one whose look
+/// never came, its Import window closed first: never Add a Place's.
+#[test]
+fn import_s_choose_opens_folder_s_chooser_after_a_plus_left_unasked() {
+    let folder = Folder::new("welcome-import-plus");
+    std::fs::write(
+        folder.0.join("state.toml"),
+        "[welcome]\nstep = \"import\"\n",
+    )
+    .expect("written");
+    let mut harness = bench_welcoming(&folder);
+    harness.state_mut().shell.import.place = true;
+    click(&mut harness, "Choose…");
+    for _ in 0..200 {
+        if !harness.state().stand.person().picks.is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        harness.run();
+    }
+    let picks = harness.state().stand.person().picks.clone();
+    assert_eq!(picks, [crate::dialogs::Pick::ImportFolder { place: false }]);
+}

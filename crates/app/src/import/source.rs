@@ -19,11 +19,16 @@
 //! or a volume's tree.
 //!
 //! - **Places** ([`Places`]): the volumes `ListVolumes` listed as the sheet opened, cards
-//!   first, each by its name, then Pictures and Home. On Android, the volumes Android
-//!   reports in their place, read on a thread of their own as the sheet opens and taken in
-//!   on the frame they come, never waited for (`android::volumes`; decision 122).
-//!   darktable's ＋, − and ↺ by the list's label are drawn disabled until the person's own
-//!   places come (20a2).
+//!   first, each by its name, then Pictures, Home and the person's own places ([`Listed`]).
+//!   On Android, the volumes Android reports in their place, read on a thread of their own
+//!   as the sheet opens and taken in on the frame they come, never waited for
+//!   (`android::volumes`; decision 122).
+//! - **＋, − and ↺** by the list's label, darktable's: ＋ asks the system's folder chooser
+//!   for a place of the person's own ([`Places::add`]); − removes the place chosen, or hides
+//!   Pictures, Home or the volumes, and forgets the place and folder last used
+//!   ([`Places::remove`]); ↺ lists Pictures, Home and the volumes again, the person's own
+//!   places kept ([`Places::reset`]). A card is listed whatever is hidden, and − is
+//!   disabled on it: the sheet opens on a card (decision 85).
 //! - **Folders:** Collections' tree of the place chosen, at most 8 rows tall, each level
 //!   asked for with `SourceSubfolders` as it opens, a level that cannot be read saying why
 //!   in its row; a card's shows its `DCIM` chosen.
@@ -64,14 +69,65 @@ pub enum Kind {
     },
     Pictures,
     Home,
+    /// A folder the person added with ＋; `removable` where it lies on a card or a volume
+    /// the system takes for removable.
+    Own {
+        removable: bool,
+    },
+}
+
+/// The places listed besides the cards, as the settings keep them: the person's own,
+/// `import.places`, and whether Pictures, Home and the other volumes are listed,
+/// `import.show_pictures`, `import.show_home` and `import.show_mounted`, darktable's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Listed {
+    pub own: Vec<PathBuf>,
+    pub pictures: bool,
+    pub home: bool,
+    pub volumes: bool,
+}
+
+impl Default for Listed {
+    /// Every place listed, none of the person's own.
+    fn default() -> Self {
+        Listed {
+            own: Vec::new(),
+            pictures: true,
+            home: true,
+            volumes: true,
+        }
+    }
+}
+
+impl Listed {
+    /// As the settings keep it, each key in full with its value as text.
+    pub fn kept(&self) -> [(&'static str, String); 4] {
+        let own: Vec<String> = (self.own.iter()).map(|p| p.display().to_string()).collect();
+        [
+            ("import.places", crate::settings::list_text(&own)),
+            ("import.show_pictures", self.pictures.to_string()),
+            ("import.show_home", self.home.to_string()),
+            ("import.show_mounted", self.volumes.to_string()),
+        ]
+    }
+}
+
+/// What Places asked this frame: the source a place chosen makes, the folder chooser for
+/// a place of the person's own, and whether what is listed changed, to keep.
+#[derive(Debug, Default)]
+pub struct PlacesAsked {
+    pub source: Option<Source>,
+    pub add: bool,
+    pub changed: bool,
 }
 
 /// One of Places' rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
-    /// Its folder: a volume's mount point, or Pictures or Home.
+    /// Its folder: a volume's mount point, Pictures, Home or a folder of the person's own.
     pub root: PathBuf,
-    /// A volume's name; Pictures and Home take their words.
+    /// A volume's name, or the name of a folder of the person's own; Pictures and Home take
+    /// their words.
     pub name: String,
     pub kind: Kind,
 }
@@ -82,7 +138,7 @@ impl Place {
         match self.kind {
             Kind::Pictures => words.text("import-place-pictures"),
             Kind::Home => words.text("import-place-home"),
-            Kind::Card | Kind::Drive { .. } => self.name.clone(),
+            Kind::Card | Kind::Drive { .. } | Kind::Own { .. } => self.name.clone(),
         }
     }
 
@@ -90,7 +146,7 @@ impl Place {
         match self.kind {
             Kind::Card => Icon::Camera,
             Kind::Drive { .. } => Icon::HardDrive,
-            Kind::Pictures | Kind::Home => Icon::Folder,
+            Kind::Pictures | Kind::Home | Kind::Own { .. } => Icon::Folder,
         }
     }
 
@@ -98,7 +154,10 @@ impl Place {
     pub fn local(&self) -> bool {
         matches!(
             self.kind,
-            Kind::Pictures | Kind::Home | Kind::Drive { removable: false }
+            Kind::Pictures
+                | Kind::Home
+                | Kind::Drive { removable: false }
+                | Kind::Own { removable: false }
         )
     }
 }
@@ -110,6 +169,8 @@ pub struct Places {
     volumes: Option<Vec<Volume>>,
     /// The person's folders, Pictures and Home among them.
     folders: Folders,
+    /// The places listed besides the cards.
+    shows: Listed,
     /// The place chosen, by its root, and the folder in its tree.
     place: Option<PathBuf>,
     folder: Option<PathBuf>,
@@ -167,6 +228,16 @@ impl Places {
         places
     }
 
+    /// Lists the places `listed` keeps besides the cards.
+    pub fn listed(&mut self, listed: Listed) {
+        self.shows = listed;
+    }
+
+    /// The places listed besides the cards, as the settings keep them.
+    pub fn kept_listed(&self) -> [(&'static str, String); 4] {
+        self.shows.kept()
+    }
+
     /// Chooses the card at `root` as the first volumes come, where it is among them, in
     /// place of the first card: the card Import… is marked for (decision 85).
     pub fn prefer(&mut self, root: Option<&Path>) {
@@ -178,10 +249,12 @@ impl Places {
         std::mem::take(&mut self.commands)
     }
 
-    /// Every place, cards first, then the other volumes, then Pictures and Home.
+    /// Every place listed: cards first, then the other volumes, Pictures, Home and the
+    /// person's own places, as [`Listed`] lists them.
     pub fn places(&self) -> Vec<Place> {
         let volumes = self.volumes.iter().flatten();
         let (cards, drives): (Vec<&Volume>, Vec<&Volume>) = volumes.partition(|v| v.card);
+        let drives = drives.into_iter().filter(|_| self.shows.volumes);
         let mut places: Vec<Place> = (cards.into_iter().chain(drives))
             .map(|volume| Place {
                 root: volume.mount_point.clone(),
@@ -196,11 +269,11 @@ impl Places {
             })
             .collect();
         let folders = [
-            (&self.folders.pictures, Kind::Pictures),
-            (&self.folders.home, Kind::Home),
+            (&self.folders.pictures, Kind::Pictures, self.shows.pictures),
+            (&self.folders.home, Kind::Home, self.shows.home),
         ];
-        for (root, kind) in folders {
-            if let Some(root) = root {
+        for (root, kind, listed) in folders {
+            if let Some(root) = root.as_ref().filter(|_| listed) {
                 places.push(Place {
                     root: root.clone(),
                     name: String::new(),
@@ -208,7 +281,75 @@ impl Places {
                 });
             }
         }
+        for root in &self.shows.own {
+            let removable = (self.volumes.iter().flatten())
+                .any(|v| (v.removable || v.card) && root.starts_with(&v.mount_point));
+            places.push(Place {
+                root: root.clone(),
+                name: last_part(root),
+                kind: Kind::Own { removable },
+            });
+        }
         places
+    }
+
+    /// Adds `folder` as a place of the person's own, at the end, unless it is a place
+    /// already, and chooses it, as darktable's ＋ does; Pictures, Home or a volume hidden
+    /// is listed again instead. Returns the source it makes.
+    pub fn add(&mut self, folder: &Path) -> Option<Source> {
+        let is = |root: &Option<PathBuf>| root.as_deref() == Some(folder);
+        let volume = (self.volumes.iter().flatten()).any(|v| !v.card && v.mount_point == folder);
+        if is(&self.folders.pictures) {
+            self.shows.pictures = true;
+        } else if is(&self.folders.home) {
+            self.shows.home = true;
+        } else if volume {
+            self.shows.volumes = true;
+        } else if !self.places().iter().any(|place| place.root == folder) {
+            self.shows.own.push(folder.to_owned());
+        }
+        self.choose(folder)
+    }
+
+    /// Removes the place chosen, as darktable's − does: a place of the person's own is
+    /// removed, Pictures or Home hidden, and a volume hides the volumes but the cards; the
+    /// place and folder last used are forgotten, the source listed staying until another
+    /// is chosen. Returns whether it removed one: none is chosen, or a card is.
+    pub fn remove(&mut self) -> bool {
+        let Some(place) = self.chosen() else {
+            return false;
+        };
+        match place.kind {
+            Kind::Card => return false,
+            Kind::Drive { .. } => self.shows.volumes = false,
+            Kind::Pictures => self.shows.pictures = false,
+            Kind::Home => self.shows.home = false,
+            Kind::Own { .. } => self.shows.own.retain(|root| *root != place.root),
+        }
+        self.place = None;
+        self.folder = None;
+        self.expanded.clear();
+        true
+    }
+
+    /// Lists Pictures, Home and the volumes again, the person's own places kept, as
+    /// darktable's ↺ does. Returns whether that changed what is listed.
+    pub fn reset(&mut self) -> bool {
+        let listed = Listed {
+            own: self.shows.own.clone(),
+            ..Listed::default()
+        };
+        let changed = listed.pictures != self.shows.pictures
+            || listed.home != self.shows.home
+            || listed.volumes != self.shows.volumes;
+        self.shows = listed;
+        changed
+    }
+
+    /// Where the folder chooser for a place of the person's own starts: the folder chosen,
+    /// else the place, as darktable's starts at the place last used.
+    pub fn add_start(&self) -> Option<PathBuf> {
+        self.folder.clone().or_else(|| self.place.clone())
     }
 
     /// The place chosen, where it is one of the places.
@@ -354,28 +495,37 @@ impl Places {
         Some(words.text_with("import-source-card", Some(&args)))
     }
 
-    /// Places: its label with ＋, − and ↺, drawn disabled, then a row for each place.
-    /// Returns the source a place chosen makes.
-    pub fn show_places(&mut self, ui: &mut egui::Ui, words: &Translator) -> Option<Source> {
+    /// Places: its label with ＋, − and ↺, then a row for each place. Returns what was
+    /// asked: the source a place chosen makes, the folder chooser for a place of the
+    /// person's own, or a change to what is listed, made here.
+    pub fn show_places(&mut self, ui: &mut egui::Ui, words: &Translator) -> PlacesAsked {
         let t = theme(ui.ctx());
-        let later = words.text("section-tab-later");
         let label = words.text("import-places");
+        let chosen_kind = self.chosen().map(|place| place.kind);
+        let removable = chosen_kind.is_some_and(|kind| kind != Kind::Card);
+        let mut asked = PlacesAsked::default();
         ui.horizontal(|ui| {
             ui.set_height(t.sizes.panel_line);
             ui.label(egui::RichText::new(&label).color(t.colors.text_secondary));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                for (icon, name) in [
-                    (Icon::Reset, "import-places-reset"),
-                    (Icon::Minus, "import-places-remove"),
-                    (Icon::Plus, "import-places-add"),
-                ] {
+                let button = |ui: &mut egui::Ui, icon, name: &str, tip: Option<&str>, on| {
                     let name = words.text(name);
-                    IconButton::new(icon, &name)
-                        .size(t.sizes.field)
-                        .tip(&later)
-                        .enabled(false)
-                        .show(ui);
+                    let mut button = IconButton::new(icon, &name).size(t.sizes.field);
+                    let tip = tip.map(|tip| words.text(tip));
+                    if let Some(tip) = &tip {
+                        button = button.tip(tip);
+                    }
+                    button.enabled(on).show(ui).clicked()
+                };
+                if button(ui, Icon::Reset, "import-places-reset", None, true) {
+                    asked.changed = self.reset();
                 }
+                let card = chosen_kind == Some(Kind::Card);
+                let tip = card.then_some("import-places-remove-card");
+                if button(ui, Icon::Minus, "import-places-remove", tip, removable) {
+                    asked.changed = self.remove();
+                }
+                asked.add = button(ui, Icon::Plus, "import-places-add", None, true);
             });
         });
         let places = self.places();
@@ -411,7 +561,8 @@ impl Places {
                 }
             }
         });
-        chosen.and_then(|root| self.choose(&root))
+        asked.source = chosen.and_then(|root| self.choose(&root));
+        asked
     }
 
     /// Folders: the tree of the place chosen, at most 8 rows tall, each folder's subfolders

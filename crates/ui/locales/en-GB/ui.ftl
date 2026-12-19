@@ -3410,6 +3410,7 @@ import-folder-recent-name = { $parent ->
 }
 import-choose-folder = Choose a folder
 import-choose-folder-title = Choose the Folder to Import Into
+import-add-place-title = Add a Place
 import-subfolder-hint = None: straight into the folder
 import-subfolder-each-import = One for each import
 import-subfolder-each-day = One for each day taken
@@ -3445,8 +3446,9 @@ import-group-show-imported = Show imported
 # The Import tool's Source group (decision 85).
 import-places = Places
 import-places-add = Add a place
-import-places-remove = Remove the place
-import-places-reset = Reset the places
+import-places-remove = Remove the place chosen
+import-places-remove-card = A card is always listed
+import-places-reset = Show the default places again
 import-place-pictures = Pictures
 import-place-home = Home
 import-folders = Folders

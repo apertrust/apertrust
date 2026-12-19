@@ -64,8 +64,9 @@ pub enum Pick {
     /// The folder the Export tool's files go to, for its folder button, with the file part
     /// the path keeps after it (`export::folder`).
     Destination(String),
-    /// The Import tool's Folder, for its folder button and the fix Choose a folder….
-    ImportFolder,
+    /// The Import tool's Folder, for its folder button and the fix Choose a folder…, or, with
+    /// `place`, a place of its own, for Places' ＋.
+    ImportFolder { place: bool },
     /// One workspace file, for Customise Workspace's Import Workspace….
     ImportWorkspace(Ticket),
     /// Where to save the workspace file `text`, offered as `file`, for Customise
@@ -227,7 +228,7 @@ fn asked(
                 }
             }
         }
-        Pick::Folder | Pick::Locate(_) | Pick::Destination(_) | Pick::ImportFolder => {
+        Pick::Folder | Pick::Locate(_) | Pick::Destination(_) | Pick::ImportFolder { .. } => {
             let title = match pick {
                 Pick::Locate(_) => "collections-locate-title",
                 // rfd names no accept button, so `export-choose-folder-accept`, darktable's
@@ -236,7 +237,8 @@ fn asked(
                     dialog = dialog.set_can_create_directories(true);
                     "export-choose-folder-title"
                 }
-                Pick::ImportFolder => {
+                Pick::ImportFolder { place: true } => "import-add-place-title",
+                Pick::ImportFolder { place: false } => {
                     dialog = dialog.set_can_create_directories(true);
                     "import-choose-folder-title"
                 }
