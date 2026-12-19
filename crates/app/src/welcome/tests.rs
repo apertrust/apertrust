@@ -38,6 +38,10 @@ struct Shown {
     subfolder: String,
     samples_off: Option<String>,
     software: bool,
+    /// Touch mode, in which the assistant fills the window.
+    touch: bool,
+    /// Whether the person's files can be read: not on Android before All files access.
+    files: bool,
     asked: Vec<Asked>,
     /// A field drawn after the assistant, as a dialog's over the window is.
     field: Option<String>,
@@ -53,6 +57,8 @@ fn shown(page: Page) -> Shown {
         subfolder: String::new(),
         samples_off: None,
         software: false,
+        touch: false,
+        files: true,
         asked: Vec::new(),
         field: None,
     }
@@ -63,12 +69,16 @@ fn on(page: Page) -> Harness<'static, Shown> {
 }
 
 fn themed(theme: Theme, state: Shown) -> Harness<'static, Shown> {
+    let touch = state.touch;
     let mut harness = harness()
         .with_size(SIZE)
         .with_step_dt(1.0 / 60.0)
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, theme.clone());
             apertrust_ui::set_locale(ctx, Locale::EnGb);
+            if touch {
+                apertrust_ui::set_mode(ctx, apertrust_ui::Mode::Touch);
+            }
             ctx.global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
         })
         .build_ui_state(
@@ -81,7 +91,7 @@ fn themed(theme: Theme, state: Shown) -> Harness<'static, Shown> {
                     folder: &state.folder,
                     subfolder: &state.subfolder,
                     samples_off: state.samples_off.clone(),
-                    files: true,
+                    files: state.files,
                     software: state.software,
                 };
                 let window = start::Shown {
@@ -89,7 +99,7 @@ fn themed(theme: Theme, state: Shown) -> Harness<'static, Shown> {
                     close: false,
                     keys: true,
                     version: "0.1.0+197~g9201df0",
-                    files: true,
+                    files: state.files,
                 };
                 let assistant = Some((&mut state.assistant, current));
                 let asked = start::show(ui, &[], &mut List::shown(), window, assistant);
@@ -101,6 +111,8 @@ fn themed(theme: Theme, state: Shown) -> Harness<'static, Shown> {
                     .asked
                     .extend(asked.into_iter().filter_map(|a| match a {
                         start::Asked::Welcome(asked) => Some(asked),
+                        // Standard's first column asks for it too, on Android.
+                        start::Asked::AllowFiles => Some(Asked::AllowFiles),
                         _ => None,
                     }));
             },
@@ -475,4 +487,216 @@ fn a_software_renderer_is_said_above_the_foot() {
     state.software = true;
     let harness = themed(Theme::default(), state);
     harness.get_by_label(slow);
+}
+
+/// Touch mode as a test shows it: the assistant on `page`, the window 820 by 520.
+fn touching(page: Page) -> Shown {
+    Shown {
+        touch: true,
+        ..shown(page)
+    }
+}
+
+/// The steps' items, in order, as screen readers hear them, with where each is drawn.
+fn steps(harness: &Harness<'_, Shown>) -> Vec<(String, egui::Rect)> {
+    let list = harness.get_by_role_and_label(Role::List, "Setup steps");
+    list.get_all_by_role(Role::ListItem)
+        .map(|item| {
+            (
+                item.accesskit_node().label().unwrap_or_default(),
+                item.rect(),
+            )
+        })
+        .collect()
+}
+
+/// The page's options, with where each is drawn.
+fn rows(harness: &Harness<'_, Shown>) -> Vec<egui::Rect> {
+    harness
+        .get_all_by_role(Role::ListBoxOption)
+        .map(|row| row.rect())
+        .collect()
+}
+
+/// In Touch mode the steps are a header: dots in a row at the window's top, under the strip,
+/// the one shown marked, the page's rows under them reaching the window's edges. In Standard
+/// they stay a column at the first column's foot, the rows in the second column.
+#[test]
+fn touch_mode_makes_the_steps_a_header_of_dots_over_a_page_that_fills_the_window() {
+    let harness = themed(Theme::default(), touching(Page::Look));
+    let items = steps(&harness);
+    let names: Vec<&str> = items.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["Language", "Editing", "Look", "Import", "Photos"]);
+    let header = start::STRIP + filling::HEADER;
+    for (name, rect) in &items {
+        assert!(
+            rect.center().y > start::STRIP && rect.center().y < header,
+            "{name}"
+        );
+        assert_eq!(rect.center().y, items[0].1.center().y, "{name}: one row");
+    }
+    let xs: Vec<f32> = items.iter().map(|(_, rect)| rect.center().x).collect();
+    assert!(xs.windows(2).all(|pair| pair[0] < pair[1]), "{xs:?}");
+    assert!(xs[0] > SIZE.x / 2.0, "at the header's end: {xs:?}");
+    // The one shown is the current step, in the accent.
+    let look = harness.get_by_role_and_label(Role::ListItem, "Look");
+    assert_eq!(
+        look.accesskit_node().data().aria_current(),
+        Some(egui::accesskit::AriaCurrent::Step)
+    );
+    // The page has the window's width: no first column beside it.
+    for row in rows(&harness) {
+        assert!(row.top() > header, "{row:?}");
+        assert!(
+            row.left() < SIZE.x / 8.0 && row.right() > SIZE.x * 7.0 / 8.0,
+            "{row:?}"
+        );
+    }
+    let next = harness.get_by_role_and_label(Role::Button, "Next").rect();
+    assert!(
+        next.right() > SIZE.x - 40.0 && next.bottom() < SIZE.y,
+        "{next:?}"
+    );
+
+    let harness = on(Page::Look);
+    let items = steps(&harness);
+    let first = items[0].1;
+    assert!(
+        items
+            .iter()
+            .all(|(_, rect)| rect.center().x == first.center().x)
+    );
+    assert!(items.iter().all(|(_, rect)| rect.right() < SIZE.x / 3.0));
+    assert!(
+        items
+            .windows(2)
+            .all(|pair| pair[0].1.top() < pair[1].1.top())
+    );
+    for row in rows(&harness) {
+        assert!(row.left() > SIZE.x / 3.0, "{row:?}");
+    }
+}
+
+/// The rows keep a finger's size in Touch mode, each at least 44 points high and the foot's
+/// buttons too; Standard's are the recents' own, a language 40 high.
+#[test]
+fn touch_mode_keeps_its_rows_and_buttons_at_touch_size() {
+    let touching = themed(Theme::default(), touching(Page::Language));
+    let standard = on(Page::Language);
+    let heights = |harness: &Harness<'_, Shown>| -> Vec<f32> {
+        rows(harness).iter().map(|row| row.height()).collect()
+    };
+    assert!(
+        heights(&touching).iter().all(|h| *h >= 44.0),
+        "{:?}",
+        heights(&touching)
+    );
+    assert!(heights(&standard).iter().all(|h| (*h - 40.0).abs() < 0.5));
+    for name in ["Next", "Skip"] {
+        let button = touching.get_by_role_and_label(Role::Button, name).rect();
+        assert!(button.height() >= 44.0, "{name}: {button:?}");
+    }
+    // Import's Choose… and its field, and the rows under them.
+    let import = themed(Theme::default(), self::touching(Page::Import));
+    assert!(
+        import
+            .get_by_role_and_label(Role::Button, "Choose…")
+            .rect()
+            .height()
+            >= 44.0
+    );
+    assert!(rows(&import).iter().all(|row| row.height() >= 44.0));
+    // The page scrolls where it is taller than its room: its last row is reached, and drawn
+    // above the foot, never over it.
+    let mut import = import;
+    import
+        .get_by_role_and_label(Role::ListBoxOption, "By year and import name")
+        .scroll_to_me();
+    import.run();
+    let last = import.get_by_role_and_label(Role::ListBoxOption, "By year and import name");
+    let next = import.get_by_role_and_label(Role::Button, "Next").rect();
+    assert!(
+        last.rect().bottom() <= next.top(),
+        "{:?} over {next:?}",
+        last.rect()
+    );
+}
+
+/// Your photos without All files access, on Android: both rows are disabled, saying why in
+/// their tooltips, and Allow Access to All Files… asks for it, the start window's own
+/// request; with access there is no line, no button, and both rows ask as ever. In Touch
+/// mode the page makes the request, having no first column; in Standard the first column
+/// does, once.
+#[test]
+fn your_photos_without_all_files_access_disables_both_rows_and_offers_to_allow_it() {
+    let why = "Apertrust opens your photos where they are";
+    let allow = "Allow Access to All Files…";
+    for touch in [true, false] {
+        let mut state = shown(Page::Photos);
+        state.touch = touch;
+        state.files = false;
+        let mut harness = themed(Theme::default(), state);
+        for name in ["Download and Open", "Choose Folder…"] {
+            let button = harness.get_by_role_and_label(Role::Button, name);
+            assert!(
+                button.accesskit_node().is_disabled(),
+                "{name}, touch {touch}"
+            );
+            harness.get_by_role_and_label(Role::Button, name).click();
+            harness.run();
+        }
+        assert_eq!(asked(&mut harness), [], "touch {touch}");
+        let lines: Vec<_> = harness.query_all_by_label_contains(why).collect();
+        assert_eq!(lines.len(), 1, "one line saying why, touch {touch}");
+        assert_eq!(harness.get_all_by_label(allow).count(), 1, "touch {touch}");
+        click(&mut harness, allow);
+        assert_eq!(asked(&mut harness), [Asked::AllowFiles], "touch {touch}");
+    }
+    for touch in [true, false] {
+        let mut state = shown(Page::Photos);
+        state.touch = touch;
+        let mut harness = themed(Theme::default(), state);
+        assert!(harness.query_by_label(allow).is_none(), "touch {touch}");
+        assert!(
+            harness.query_by_label_contains(why).is_none(),
+            "touch {touch}"
+        );
+        click(&mut harness, "Download and Open");
+        click(&mut harness, "Choose Folder…");
+        assert_eq!(asked(&mut harness), [Asked::Samples, Asked::OwnFolder]);
+    }
+}
+
+/// The header is never drawn in Standard, nor the first column in Touch: the logo is the
+/// image named for the app once.
+#[test]
+fn the_logo_is_drawn_once_in_either_layout() {
+    for touch in [true, false] {
+        let mut state = shown(Page::Look);
+        state.touch = touch;
+        let harness = themed(Theme::default(), state);
+        assert_eq!(
+            harness.get_all_by_role(Role::Image).count(),
+            1,
+            "touch {touch}"
+        );
+    }
+}
+
+#[test]
+fn welcome_in_touch_mode() {
+    let mut harness = themed(Theme::default(), touching(Page::Editing));
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+    harness.snapshot("welcome-touch-dark");
+}
+
+#[test]
+fn your_photos_in_touch_mode_without_all_files_access() {
+    let mut state = touching(Page::Photos);
+    state.files = false;
+    let mut harness = themed(Theme::default(), state);
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+    harness.snapshot("welcome-photos-touch-files-dark");
 }

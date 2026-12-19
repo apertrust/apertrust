@@ -39,8 +39,14 @@
 //!   software renderer, one above the foot ([`Current::software`]).
 //! - **To screen readers** a dialog named Welcome to Apertrust, the steps a list marking
 //!   the one shown, and each page's choices a list box.
+//! - **In Touch mode** it fills the window ([`fills`], [`Columns::filling`]): the logo and
+//!   the steps as dots are a header, the page under it keeps its rows at touch size, and
+//!   Your photos asks for All files access itself where it is not allowed.
 
 use std::path::Path;
+
+mod filling;
+pub use filling::fills;
 
 use apertrust_engine::session::library::SamplesFailure;
 use apertrust_ui::components::{
@@ -233,6 +239,9 @@ pub enum Asked {
     Samples,
     /// Choose Folder…, the system's folder picker for a folder to open.
     OwnFolder,
+    /// Allow Access to All Files…, Android's screen for it (decision 122), where Your photos
+    /// asks for it in the window's place.
+    AllowFiles,
     /// A page reached forward, by Next or Skip, for `state.toml` to keep.
     Step(Page),
     /// Close on the last page of Welcome shown again: the start window shows its recents.
@@ -301,6 +310,9 @@ pub struct Columns {
     pub top: f32,
     /// The second column's rows' inset from its edge.
     pub inset: f32,
+    /// Whether the assistant fills the window, as in Touch mode ([`Columns::filling`]): the
+    /// first column is its header, the second the page under it.
+    pub filling: bool,
 }
 
 /// What a press or a key moves the assistant to.
@@ -465,7 +477,11 @@ pub fn show(
                 .accessibility_role(Role::Dialog)
                 .accessibility_label(&name),
             |ui| {
-                steps(ui, assistant.page, &columns);
+                if columns.filling {
+                    filling::header(ui, assistant.page, &columns);
+                } else {
+                    steps(ui, assistant.page, &columns);
+                }
                 page(ui, assistant, current, &columns, &mut asked, &mut buttons)
             },
         )
@@ -545,7 +561,14 @@ fn step(ui: &mut Ui, page: Page, shown: Page, t: &Theme) {
     let galley = painter.layout_no_wrap(label.clone(), font, ink);
     let y = rect.center().y - galley.size().y / 2.0;
     painter.galley(pos2(mark.right() + t.spacing.m, y), galley, ink);
-    response.widget_info(|| WidgetInfo::labeled(Role::ListItem, true, &label));
+    describe_step(ui, &response, &label, now, done);
+}
+
+/// What screen readers hear of a step: a list item named by its word, marked as the current
+/// one while shown and described as done once it is.
+fn describe_step(ui: &Ui, response: &egui::Response, label: &str, now: bool, done: bool) {
+    let words = translator(ui.ctx());
+    response.widget_info(|| WidgetInfo::labeled(Role::ListItem, true, label));
     let finished = done.then(|| words.text("welcome-step-done"));
     ui.ctx().accesskit_node_builder(response.id, |node| {
         if now {
@@ -614,13 +637,17 @@ fn page(
         title: &title,
         asked,
         buttons,
+        filling: columns.filling,
     };
-    match context.assistant.page {
-        Page::Language => context.language(&mut body),
-        Page::Editing => context.editing(&mut body),
-        Page::Look => context.look(&mut body),
-        Page::Import => context.import(&mut body),
-        Page::Photos => context.photos(&mut body),
+    // Filling a window of a few hundred points, the page under the header may be taller than
+    // its room: it scrolls, but the language list, which scrolls itself.
+    if columns.filling && context.assistant.page != Page::Language {
+        let area = egui::ScrollArea::vertical()
+            .id_salt("welcome page")
+            .auto_shrink([false, false]);
+        quiet_scroll(&mut body, area, |ui| context.draw(ui));
+    } else {
+        context.draw(&mut body);
     }
     if assistant.page == Page::Photos && current.software {
         slow(ui, columns, &words);
@@ -654,6 +681,9 @@ struct Choose<'a> {
     title: &'a str,
     asked: &'a mut Vec<Asked>,
     buttons: &'a mut Vec<Id>,
+    /// Whether the assistant fills the window ([`Columns::filling`]), which has no first
+    /// column to ask for All files access in.
+    filling: bool,
 }
 
 /// One choice's row.
@@ -681,6 +711,17 @@ const LEAD_COLUMN: f32 = 44.0;
 const ICON: f32 = 28.0;
 
 impl Choose<'_> {
+    /// The page's choices.
+    fn draw(&mut self, ui: &mut Ui) {
+        match self.assistant.page {
+            Page::Language => self.language(ui),
+            Page::Editing => self.editing(ui),
+            Page::Look => self.look(ui),
+            Page::Import => self.import(ui),
+            Page::Photos => self.photos(ui),
+        }
+    }
+
     /// Language: the system's first and chosen, then every language by its own name, in a
     /// list that scrolls; typing finds a name.
     fn language(&mut self, ui: &mut Ui) {
@@ -894,11 +935,14 @@ impl Choose<'_> {
         let choose = words.text("welcome-import-choose");
         let folder = self.current.folder;
         let field = labelled(ui, &label, |ui| {
-            let pressed = Button::new(&choose).show(ui);
+            let pressed = Button::new(&choose).height(plate(&t)).show(ui);
             self.buttons.push(pressed.id);
             ui.add_space(t.spacing.s);
             let id = Id::unique("welcome folder");
-            let (_, typed) = TextField::new(id, &label, folder).width(250.0).show(ui);
+            let field = TextField::new(id, &label, folder)
+                .width(250.0)
+                .height(t.sizes.target_of(t.sizes.field));
+            let (_, typed) = field.show(ui);
             (pressed.clicked(), typed)
         });
         if let (true, _) = field {
@@ -976,7 +1020,10 @@ impl Choose<'_> {
         let failed = self.assistant.failed;
         let again = failed.map(|_| words.text("welcome-photos-samples-again"));
         let button = again.unwrap_or_else(|| words.text("welcome-photos-samples-button"));
-        let off = self.current.samples_off.as_deref();
+        // Both rows need the person's files, which Android asks for first.
+        let no_files = words.text(crate::actions::NO_FILES);
+        let files_off = (!self.current.files).then_some(no_files.as_str());
+        let off = self.current.samples_off.as_deref().or(files_off);
         let pressed = self.photo_row(ui, Icon::Photos, [&name, &detail], &button, off, true);
         if pressed {
             self.asked.push(Asked::Samples);
@@ -994,11 +1041,43 @@ impl Choose<'_> {
             words.text("welcome-photos-own-detail"),
         );
         let button = words.text("welcome-photos-own-button");
-        let no_files = words.text(crate::actions::NO_FILES);
-        let off = (!self.current.files).then_some(no_files.as_str());
-        if self.photo_row(ui, Icon::Folder, [&name, &detail], &button, off, false) {
+        if self.photo_row(
+            ui,
+            Icon::Folder,
+            [&name, &detail],
+            &button,
+            files_off,
+            false,
+        ) {
             self.asked.push(Asked::OwnFolder);
         }
+        if self.filling && !self.current.files {
+            self.allow_files(ui);
+        }
+    }
+
+    /// Why nothing opens yet and the way to allow it, the start window's own request
+    /// (decision 122), which the first column makes where there is one.
+    fn allow_files(&mut self, ui: &mut Ui) {
+        let t = theme(ui.ctx());
+        let words = translator(ui.ctx());
+        ui.add_space(t.spacing.m);
+        // In line with the page's title, whose left edge is the rows' own inset further out.
+        let inset = t.spacing.xxl - (t.spacing.m + t.spacing.xxs);
+        let margin = egui::Margin::symmetric(inset as i8, 0);
+        egui::Frame::NONE.inner_margin(margin).show(ui, |ui| {
+            let why = egui::RichText::new(words.text("start-files-needed"))
+                .size(t.text.body)
+                .color(t.colors.text_secondary);
+            ui.add(egui::Label::new(why).wrap_mode(egui::TextWrapMode::Wrap));
+            ui.add_space(t.spacing.m);
+            let allow = words.text("start-files-allow");
+            let pressed = Button::new(&allow).primary(true).height(plate(&t)).show(ui);
+            self.buttons.push(pressed.id);
+            if pressed.clicked() {
+                self.asked.push(Asked::AllowFiles);
+            }
+        });
     }
 
     /// One of Your photos' rows: its icon, `words` as its name and what it says, and its
@@ -1014,7 +1093,7 @@ impl Choose<'_> {
         primary: bool,
     ) -> bool {
         let t = theme(ui.ctx());
-        let size = vec2(ui.available_width(), ROW);
+        let size = vec2(ui.available_width(), t.sizes.target_of(ROW));
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         let painter = ui.painter().clone();
         let lead = Rect::from_center_size(
@@ -1041,14 +1120,21 @@ impl Choose<'_> {
                 ))
                 .layout(Layout::right_to_left(Align::Center)),
         );
-        let mut plate = Button::new(button).primary(primary).enabled(off.is_none());
+        let mut pressed = (Button::new(button).primary(primary))
+            .height(plate(&t))
+            .enabled(off.is_none());
         if let Some(why) = off {
-            plate = plate.tip(why);
+            pressed = pressed.tip(why);
         }
-        let response = plate.show(&mut end);
+        let response = pressed.show(&mut end);
         self.buttons.push(response.id);
         response.clicked()
     }
+}
+
+/// A button's height: a control's, a target high in Touch mode.
+fn plate(t: &Theme) -> f32 {
+    t.sizes.target_of(t.sizes.control)
 }
 
 /// A line with `label` at its start and the control `add` draws at its end.
@@ -1143,7 +1229,8 @@ impl List<'_> {
                 ui.painter().rect_filled(rule, 0.0, t.colors.divider);
             }
             let chosen = Some(at) == self.chosen;
-            let (rect, response) = row_response(ui, id(at), at == stop, self.height);
+            let height = t.sizes.target_of(self.height);
+            let (rect, response) = row_response(ui, id(at), at == stop, height);
             if assistant.focus == Some(id(at)) {
                 assistant.focus = None;
                 response.request_focus();
@@ -1337,7 +1424,7 @@ fn foot(
     let back_at = right - next_width - gap - back_width;
     if page != Page::Language {
         let mut at = place(ui, back_at, back_at + back_width);
-        let pressed = Button::new(&back).show(&mut at);
+        let pressed = Button::new(&back).height(plate(&t)).show(&mut at);
         buttons.push(pressed.id);
         if pressed.clicked() {
             moves.push(Move::Back);
@@ -1345,7 +1432,9 @@ fn foot(
     }
     if !last {
         let mut at = place(ui, right - next_width, right);
-        let pressed = Button::new(&next).primary(true).show(&mut at);
+        let pressed = (Button::new(&next).primary(true))
+            .height(plate(&t))
+            .show(&mut at);
         buttons.push(pressed.id);
         if pressed.clicked() {
             moves.push(Move::Next);
