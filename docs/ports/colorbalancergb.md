@@ -134,7 +134,7 @@ On the case's input, darktable's render of mire1.cr2 before the module, the JzAz
 
 Both clip a colour on the gamut's boundary to 0.926 of its saturation; their boundaries differ (the largest JzAzBz saturation over the RGB cube, against the primaries' triangle in darktable UCS at the pixel's lightness), and darktable UCS keeps brightness where JzAzBz moves lightness and chroma together.
 
-So a tool's first step, which adds the operation, moves colours the control does not name, as darktable's first step does (`docs/tools/colour-balance.md`, B1: with darktable UCS, after colour calibration, means of 0.0000 to 0.021 ΔE2000 on the corpus and single pixels up to 3.2). An unedited photo, like darktable's unedited render, gets no gamut mapping (decision 32). The Colour balance tool's spec reports the first step's shift as its row B1; a tool has no tooltip of its own to mention it in yet.
+So a tool's first step, which adds the operation, moves colours the control does not name, as darktable's first step does (`docs/tools/colour-balance.md`, B1: with darktable UCS, after colour calibration, means of 0.0000 to 0.0274 ΔE2000 on the corpus and single pixels up to 3.33). An unedited photo, like darktable's unedited render, gets no gamut mapping (decision 32). The Colour balance tool's spec reports the first step's shift as its row B1; a tool has no tooltip of its own to mention it in yet.
 
 ## Neighbourhood and scale
 
@@ -197,8 +197,8 @@ What the binding needs:
   - greys and the sweep's colours within 80% of the gamut's saturation: 0.000;
   - inside the gamut: a mean of 0.061, 2.2% over 1.0, max 3.9;
   - the whole sweep: 0.148, 5.9%, max 4.0;
-  - the chart: 0.0069, 0.021%, max 2.3;
-  - the 31 corpus raws: means of 0.0000 to 0.021, at most 0.24% over 1.0, single pixels up to 3.2.
+  - the chart: 0.0051, 0.013%, max 2.40;
+  - the 31 corpus raws: means of 0.0000 to 0.0274, at most 0.41% over 1.0, single pixels up to 3.33.
 - **The pivot's untouched value is its default** (decision 28, for a control whose unit has no natural zero): `grey_fulcrum` at 0.1845 with contrast 0 sets nothing.
 - **One tool, one operation:** the Colour balance tool owns every parameter, so none can be set at operation level (`Set`, `--param`; decision 28); the operation is planned while the tool is on, as one instance (decision 32).
 - **Derivatives:** `contrast` is the second of the kernel's four gradient slots; `grey_fulcrum` is not differentiated.
