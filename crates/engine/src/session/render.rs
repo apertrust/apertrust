@@ -1064,12 +1064,14 @@ impl Engine {
             // nothing the fitted passes write, its source and any result it borrows
             // current, the fitted frame follows in a frame of its own, once no command
             // waits, or with this frame's passes once it has waited `OVERVIEW_LAG`. A
-            // tool's picker, measuring in the fitted passes, and a new size, whose
-            // display holds no fitted frame yet, keep them together.
+            // tool's picker, measuring in the fitted passes, keeps them together. So does
+            // a new size beside a plan already rendered, which leaves the frame that
+            // follows nothing due to fill its display with; one whose plan is due, as a
+            // held geometry step's (decision 16), follows as any other.
             let overdue = behind.is_some_and(|since| since.elapsed() >= OVERVIEW_LAG);
             let deferred = fitted_due
                 && detail_due
-                && !fresh
+                && !(fresh && pipeline.rendered())
                 && !overdue
                 && probing.is_none()
                 && pipeline.lends_current();

@@ -915,12 +915,6 @@ fn ran(frame: &Frame) -> Vec<&'static str> {
     frame.timings.passes.iter().map(|(name, _)| *name).collect()
 }
 
-/// A turn with no command, as the engine thread's loop takes one once nothing waits: the
-/// fitted frame a detail frame went out without, if any (decision 99).
-fn follow(driven: &mut Driven) -> Vec<Event> {
-    driven.engine.turn(Vec::new(), None)
-}
-
 /// The frame among `events`, and where it went out without its overview the frame of the
 /// turn that follows it, which carries it.
 fn with_overview(driven: &mut Driven, events: &[Event]) -> (Frame, Frame) {
@@ -928,7 +922,7 @@ fn with_overview(driven: &mut Driven, events: &[Event]) -> (Frame, Frame) {
     if frame.overview.is_some() {
         return (frame.clone(), frame);
     }
-    let followed = follow(driven);
+    let followed = driven.idle_turn();
     let fitted = the_frame(&followed).clone();
     assert_eq!(fitted.through, frame.through);
     assert!(fitted.buffer == frame.buffer, "the detail published again");
@@ -988,7 +982,7 @@ fn a_view_at_100_renders_the_detail_first_and_the_fitted_frame_after_it() {
     // viewport's.
     let (through, buffer) = (frame.through, frame.buffer.clone());
     let turns = driven.gpu.gate.turns();
-    let events = follow(&mut driven);
+    let events = driven.idle_turn();
     let (fitted, _) = chunks(&driven);
     assert!(fitted > 1, "{fitted} chunks");
     assert_eq!(driven.gpu.gate.turns() - turns, fitted, "{events:?}");
@@ -1008,7 +1002,7 @@ fn a_view_at_100_renders_the_detail_first_and_the_fitted_frame_after_it() {
     assert_eq!((fitted.width, fitted.height), (40, 30));
     assert!(overview(&driven.gpu, frame) == direct(&driven.gpu, &[], &exposure));
     // Then nothing more.
-    let events = follow(&mut driven);
+    let events = driven.idle_turn();
     assert!(!kinds(&events).contains(&"frame"), "{events:?}");
     // Back at Fit, the fitted frame alone.
     let events = driven.run([zoom(ViewScale::Fit, [0.5, 0.5])]);
@@ -1240,7 +1234,7 @@ fn a_change_at_100_renders_the_detail_first_where_the_fitted_passes_write_nothin
         assert_eq!(the_frame(&events).overview.is_none(), first, "{what}");
         let (frame, fitted) = with_overview(&mut driven, &events);
         if !first {
-            assert!(!kinds(&follow(&mut driven)).contains(&"frame"), "{what}");
+            assert!(!kinds(&driven.idle_turn()).contains(&"frame"), "{what}");
         }
         let expected = zoomed_after(&TOOLS, &applied, centre);
         let rendered = (
@@ -1265,7 +1259,7 @@ fn a_drag_at_100_renders_both_once_the_fitted_frame_has_waited() {
     let events = driven.run([brightness(0.3)]);
     assert!(the_frame(&events).overview.is_none());
     // The fitted frame follows once nothing waits.
-    assert!(kinds(&follow(&mut driven)).contains(&"frame"));
+    assert!(kinds(&driven.idle_turn()).contains(&"frame"));
     // A detail frame answering a command sent the lag ago, then the drag's next command:
     // both in one frame, each in its chunks.
     let long_ago = Instant::now() - OVERVIEW_LAG;
@@ -1288,7 +1282,7 @@ fn a_drag_at_100_renders_both_once_the_fitted_frame_has_waited() {
     );
     let exposure = [("exposure", "exposure", Value::Float(0.7 + 0.6))];
     assert!(overview(&driven.gpu, frame) == direct(&driven.gpu, &[], &exposure));
-    assert!(!kinds(&follow(&mut driven)).contains(&"frame"));
+    assert!(!kinds(&driven.idle_turn()).contains(&"frame"));
     remove(&path);
 }
 
@@ -1307,7 +1301,7 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
     driven.engine.seams.poison = Some(Poison::Always);
     let failed = |events: &[Event]| matches!(failures(events)[..], [SessionError::Gpu(_)]);
     for _ in 0..2 {
-        let events = follow(&mut driven);
+        let events = driven.idle_turn();
         assert!(failed(&events), "{events:?}");
         let wait = driven.engine.overview_wait().expect("due again");
         assert!(
@@ -1315,12 +1309,12 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
             "{wait:?}"
         );
         // Not before then.
-        assert!(failures(&follow(&mut driven)).is_empty());
+        assert!(failures(&driven.idle_turn()).is_empty());
         std::thread::sleep(wait);
     }
     // Healthy: the pipelines the error dropped are built again, the detail first.
     driven.engine.seams.poison = None;
-    let events = follow(&mut driven);
+    let events = driven.idle_turn();
     let (_, fitted) = with_overview(&mut driven, &events);
     let exposure = [("exposure", "exposure", Value::Float(0.7 + 0.5))];
     assert!(overview(&driven.gpu, &fitted) == direct(&driven.gpu, &[], &exposure));
@@ -1339,7 +1333,7 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
     for _ in 1..STALE_FRAME_TRIES {
         let wait = driven.engine.overview_wait().expect("due again");
         std::thread::sleep(wait);
-        assert!(failed(&follow(&mut driven)));
+        assert!(failed(&driven.idle_turn()));
     }
     assert_eq!(driven.engine.overview_wait(), None);
     remove(&path);
@@ -1449,7 +1443,7 @@ fn a_tool_turned_off_while_zoomed_leaves_the_fitted_pipeline_as_it_was() {
     open_large(&mut untiled, &path);
     untiled.run([tone_equalizer()]);
     untiled.run([view.clone()]);
-    follow(&mut untiled);
+    untiled.idle_turn();
     let (fitted, Some(detail), reserved) = taken(&untiled) else {
         panic!("a detail");
     };
@@ -1461,7 +1455,7 @@ fn a_tool_turned_off_while_zoomed_leaves_the_fitted_pipeline_as_it_was() {
     open_large(&mut small, &path);
     small.run([tone_equalizer()]);
     small.run([view]);
-    follow(&mut small);
+    small.idle_turn();
     let tiled = |driven: &Driven| {
         let open = driven.engine.open.as_ref().unwrap();
         (open.viewport.pipeline.as_ref().unwrap().plan().tiled).is_some()
@@ -1476,7 +1470,7 @@ fn a_tool_turned_off_while_zoomed_leaves_the_fitted_pipeline_as_it_was() {
             on,
         }]);
         assert!(failures(&events).is_empty(), "{events:?}");
-        events.extend(follow(&mut small));
+        events.extend(small.idle_turn());
         assert!(
             tiled(&small),
             "tiled with the tool {}",
@@ -1615,7 +1609,7 @@ fn a_view_at_100_with_the_tone_equalizer_renders_its_round() {
     assert_ne!(changed, first);
     // The fitted frame the detail went out without, rendered now, as the engine thread does
     // once nothing waits: else a pan `OVERVIEW_LAG` after the change renders it too.
-    follow(&mut driven);
+    driven.idle_turn();
     // A pan past the margin: the region's passes alone, in their chunks.
     let turns = driven.gpu.gate.turns();
     let events = driven.run([zoom(ViewScale::Factor(1.0), [0.8, 0.5])]);
@@ -2237,7 +2231,7 @@ fn an_upstream_drag_renders_the_fitted_frame_until_the_gesture_ends() {
                 assert_eq!(frame.place, fitted, "{case}");
                 assert!(frame.overview.is_none(), "{case}");
                 assert!(frame_bytes(&driven.gpu, frame) == expected[n], "{case}");
-                assert!(!kinds(&follow(driven)).contains(&"frame"), "{case}");
+                assert!(!kinds(&driven.idle_turn()).contains(&"frame"), "{case}");
             }
             // The gesture's end, the value it left: the round once, then the detail; with
             // no round to run, the detail shown already, nothing.
@@ -2261,7 +2255,7 @@ fn an_upstream_drag_renders_the_fitted_frame_until_the_gesture_ends() {
                 let same = frame_bytes(&driven.gpu, &frame) == exported;
                 assert!(same, "{case}: the export");
             }
-            assert!(!kinds(&follow(driven)).contains(&"frame"), "{case}");
+            assert!(!kinds(&driven.idle_turn()).contains(&"frame"), "{case}");
         };
         let path = scratch("drag-upstream").with_file_name(photo);
         let mut untiled = cut(Driven::new(&WITH_WHOLE_IMAGE_TOOLS));
@@ -2349,7 +2343,7 @@ fn a_downstream_drag_renders_the_detail_on_every_change() {
                 assert!(!frame.detail_pending, "{case}");
                 assert_eq!(frame.place, place, "{case}");
                 assert_eq!(held(&driven), results, "{case}: no round");
-                follow(&mut driven);
+                driven.idle_turn();
             }
             remove(&path);
         }

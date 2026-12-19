@@ -1828,8 +1828,10 @@ impl Engine {
                 Err(error) => events.push(Event::Failed(error)),
             }
         }
+        // Where the fitted frame follows the detail, its own frame counts it.
         if turn.recount
             && !turn.published
+            && self.view.overview_behind.is_none()
             && let Some(display) = &self.display
         {
             // The frame shown, where no new frame was, counted again for what it was not
