@@ -55,7 +55,7 @@
 //! - A damaged `state.toml`, one that is not TOML or not UTF-8, is set aside as
 //!   `state.toml.bak` with a warning naming no path in it: read at the start, the list
 //!   starts empty; met by a later write, what the last write left is written, the list,
-//!   the tabs and Grid. One a newer
+//!   the tabs, Grid and Welcome's record. One a newer
 //!   Apertrust wrote is read as empty and never written.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -482,18 +482,19 @@ fn beside(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// What a write left in the file: the list, the tab last shown in each workspace and
-/// whether Grid is on.
+/// What a write left in the file: the list, the tab last shown in each workspace, whether
+/// Grid is on and Welcome's record.
 #[derive(Clone, Debug, Default)]
 struct Written {
     items: Vec<Item>,
     tabs: BTreeMap<String, String>,
     grid: bool,
+    welcome: Option<Welcome>,
 }
 
 /// Merges `changes` into `file` as it is now and writes it through the safe write, its
 /// other keys kept. A damaged file, set aside, gives way to `last`, what the last write
-/// left, its list, its tabs and Grid, and so does a missing one, as a damaged one set aside
+/// left, its list, its tabs, Grid and Welcome's record, and so does a missing one, as a damaged one set aside
 /// before a write that failed leaves; one that may not be written is an error. Returns
 /// what it wrote.
 fn merge(file: &Path, changes: &[Change], last: &Written) -> io::Result<Written> {
@@ -515,6 +516,9 @@ fn merge(file: &Path, changes: &[Change], last: &Written) -> io::Result<Written>
         }
         if last.grid {
             set_grid(&mut table, true);
+        }
+        if let Some(welcome) = &last.welcome {
+            table.insert(WELCOME.into(), welcome.value());
         }
         (table, last.items.clone())
     } else {
@@ -576,6 +580,7 @@ fn merge(file: &Path, changes: &[Change], last: &Written) -> io::Result<Written>
         items,
         tabs: tabs(&table),
         grid: grid(&table),
+        welcome: table.get(WELCOME).and_then(Welcome::read),
     })
 }
 
@@ -761,6 +766,7 @@ impl Recents {
                 items: items.clone().unwrap_or_default(),
                 tabs: recents.tabs.clone(),
                 grid,
+                welcome: recents.welcome_read.clone(),
             };
             recents.writer = Writer::start(file, last);
         }
