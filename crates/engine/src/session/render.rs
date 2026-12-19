@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 #[cfg(test)]
 use super::Poison;
-use super::view::{bound_detail, detail_region, viewport_limits};
+use super::view::{bound_detail, detail_anticipate, detail_region, viewport_limits};
 use super::{
     Detail, Display, Engine, Event, Frame, Overview, SessionError, photo_mode, pickers, readouts,
     tool_view,
@@ -127,6 +127,14 @@ pub(super) struct Viewport {
     /// The edit's own frame while a view is on, which the scopes and the Colour picker
     /// read in place of the view's (decision 107).
     pub(super) edit_frame: Option<tool_view::EditFrame>,
+}
+
+impl Viewport {
+    /// Whether a geometry drag's hold is in force, the fitted viewport's or its detail's
+    /// (decision 16).
+    pub(super) fn held(&self) -> bool {
+        self.holding.scale().is_some() || self.detail_holding.scale().is_some()
+    }
 }
 
 /// The open photo's raw histogram's failure, and the stale frame it leaves (decision 87):
@@ -488,9 +496,7 @@ impl Engine {
     pub(super) fn holds(&self) -> bool {
         (self.open.as_ref()).is_some_and(|open| {
             let viewport = &open.viewport;
-            viewport.holding.scale().is_some()
-                || viewport.detail_holding.scale().is_some()
-                || viewport.lowering.scale().is_some()
+            viewport.held() || viewport.lowering.scale().is_some()
         })
     }
 
@@ -650,11 +656,10 @@ impl Engine {
         let kept = open.viewport.detail.as_ref();
         // Told what White balance applied, as the fitted plan is (decision 27).
         let after_white_balance = pipeline::detail_image(&live, &plan);
-        let (image, anticipate, device) = (
-            &after_white_balance,
-            self.view.anticipate_move,
-            &self.limits,
-        );
+        // The detail's margin, none while a geometry drag's hold is in force, the fitted
+        // plan's just decided (decisions 16 and 99).
+        let anticipate = detail_anticipate(self.view.anticipate_move, open.viewport.held());
+        let (image, device) = (&after_white_balance, &self.limits);
         let instances = &bound.instances;
         let plan_detail = |fitted: &Plan| -> Result<Option<([u32; 4], f64, Plan)>, String> {
             let Some(placed) = &placed else {
@@ -885,8 +890,8 @@ impl Engine {
             let (source, key) = (pipeline.detail_source()).expect("a viewport's first cache point");
             // What the frame shown last is, kept should this render not publish one.
             let was_shown = (open.viewport.detail.as_ref())
-                .map_or((region, scale, false, false), |d| {
-                    (d.region, d.scale, d.shown, d.pending)
+                .map_or((region, scale, anticipate, false, false), |d| {
+                    (d.region, d.scale, d.anticipate, d.shown, d.pending)
                 });
             let (old, old_display, mut results) = match open.viewport.detail.take() {
                 Some(old) => (Some(old.pipeline), Some(old.display), old.results),
@@ -945,13 +950,14 @@ impl Engine {
             // gesture's end. A detail not built yet renders.
             let (old, old_display) = match (old, old_display) {
                 (Some(kept), Some(display)) if dragging && !rounds.is_empty() => {
-                    let (region, scale, ..) = was_shown;
+                    let (region, scale, anticipate, ..) = was_shown;
                     open.viewport.detail = Some(Detail {
                         pipeline: kept,
                         results,
                         display,
                         region,
                         scale,
+                        anticipate,
                         shown: false,
                         pending: true,
                     });
@@ -1048,6 +1054,7 @@ impl Engine {
                     display: detail_display,
                     region,
                     scale,
+                    anticipate,
                     shown: true,
                     pending: false,
                 });
@@ -1187,13 +1194,14 @@ impl Engine {
                     if rendered_detail {
                         detail.forget_render();
                     }
-                    let (region, scale, shown, pending) = was_shown;
+                    let (region, scale, anticipate, shown, pending) = was_shown;
                     open.viewport.detail = Some(Detail {
                         pipeline: detail,
                         results,
                         display: detail_display,
                         region,
                         scale,
+                        anticipate,
                         shown,
                         pending,
                     });
@@ -1227,6 +1235,7 @@ impl Engine {
                 display: detail_display,
                 region,
                 scale,
+                anticipate,
                 shown: true,
                 pending: false,
             });
