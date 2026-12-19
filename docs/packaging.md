@@ -638,7 +638,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 - **When**: only when main has changed since the commit the `nightly` tag points at. A run by hand from the Actions tab builds the same way, and its `force` input builds and publishes an unchanged main too. One run at a time; a second waits.
 - **The jobs**, in order:
   - `check` compares main with the tag;
-  - five desktop builds, each `tools/package.sh --nightly` with cargo-packager 0.11.8 (and cargo-generate-rpm 0.21.1 on Linux), and Android's, `tools/package.sh --android --nightly` with cargo-ndk 4.1.2, each from a full clone so the version is computed;
+  - five desktop builds, in `packages.yml`, which release builds call too, each `tools/package.sh --nightly` with cargo-packager 0.11.8 (and cargo-generate-rpm 0.21.1 on Linux), and Android's, `tools/package.sh --android --nightly` with cargo-ndk 4.1.2, each from a full clone so the version is computed;
   - the two snaps, each packed from its Linux job's tarball.
 
   Each uploads its packages as an artifact, kept seven days.
@@ -650,8 +650,8 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 | `windows-arm` | `windows-11-arm` | The arm64 installer and zip, with `--target aarch64-pc-windows-msvc`; rustup, pinned and checked by its SHA-256, is installed first should the image lack it |
 | `linux` | `ubuntu-24.04`, in an `ubuntu:22.04` container | The x86_64 AppImage, its `.zsync`, the `.deb`, the `.rpm` and the tarball |
 | `linux-arm` | `ubuntu-24.04-arm`, in an `ubuntu:22.04` container | The aarch64 AppImage, its `.zsync`, the `.deb`, the `.rpm` and the tarball |
-| `snap` | `ubuntu-24.04`, after `linux` | The x86_64 snap, `apertrust-nightly-<version>-linux-amd64.snap`, released to the store's `edge` channel |
-| `snap-arm` | `ubuntu-24.04-arm`, after `linux-arm` | The arm64 snap, `apertrust-nightly-<version>-linux-arm64.snap`, released to `edge` |
+| `snap` | `ubuntu-24.04`, after `packages` | The x86_64 snap, `apertrust-nightly-<version>-linux-amd64.snap`, released to the store's `edge` channel |
+| `snap-arm` | `ubuntu-24.04-arm`, after `packages` | The arm64 snap, `apertrust-nightly-<version>-linux-arm64.snap`, released to `edge` |
 | `android` | `ubuntu-24.04`, with the NDK, the SDK and the JDK its image ships | Apertrust Nightly's APK, `apertrust-nightly-<version>-android-arm64.apk`, signed with its key |
 
 - **The Linux container** is Ubuntu 22.04's image, pinned by its digest, for its glibc (above, Linux). Its first step installs what the runner's image has and the container lacks, before the checkout, which needs git for a full clone:
@@ -664,11 +664,12 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
   - Each Linux job embeds the AppImage's update information, `gh-releases-zsync|apertrust|apertrust|latest-pre|apertrust-nightly-*-linux-<arch>.AppImage.zsync` (`x86_64` or `aarch64`), and publishes `<AppImage>.zsync` beside it, so AppImageUpdate fetches only the blocks that changed.
   - It names the latest pre-release, `latest-pre` in the AppImage update-information specification, rather than the tag `nightly`: Gear Lever ignores a fixed tag and asks GitHub for the latest release, which is never a pre-release.
   - AppImageUpdate takes `latest-pre` from `2.0.0-alpha-1-20251018` and its `continuous` build. An earlier one treats any tag holding "latest" as the latest release and finds no update, so update `appimageupdatetool` first.
-  - A release of Apertrust must therefore not be a pre-release, or nightly AppImages would look there for a file of their name and find none (#151).
+  - A release's own AppImage names `latest` instead (next bullet). An alpha's or a beta's release is a pre-release, so until the next nightly replaces the `nightly` one it is the latest pre-release, which a nightly AppImage looks into and finds no file of its name in: it finds no update until then (#151).
   - After packaging, the job gives the AppImage its published name, with its `+`, and an alpha's or a beta's `~`, made a `.`, so the `.zsync`'s URL names the published file. It extracts it with `--appimage-extract`, which leaves every folder 0700, and gives the folders 0755 and every file read access for all, so a user other than its builder can run it. It packs it again with appimagetool, `-u` and the update information, which writes the `.zsync` with zsyncmake (apt's `zsync`).
   - appimagetool and its runtime are pinned to a release, appimagetool 1.9.1 and the type2 runtime 20251108, each checked against the SHA-256 the workflow holds.
   - An AppImage downloaded while the files were named `apertrust-nightly_<version>_<arch>.AppImage` looks for a `.zsync` of that name, which the release no longer holds, so it finds no update. Download the new AppImage once, and it updates from then on. In Gear Lever, one downloaded before its update information named `latest-pre` finds none either. Download it once, or set its update source by hand (GitHub, `apertrust/apertrust`, the file name `apertrust-nightly-*-linux-<arch>.AppImage`, pre-releases allowed).
-- **The snaps** (decision 144): `snap` and `snap-arm` run on the runner itself, not in a container, which is Ubuntu 24.04 as `core24` is, after the Linux job of their architecture. Each:
+- **A release's AppImage** (`release.yml`, [Releases](#releases)) embeds `gh-releases-zsync|apertrust|apertrust|latest|apertrust-*-linux-<arch>.AppImage.zsync`, which names the latest release that is not a pre-release: an alpha's or a beta's AppImage, a pre-release, finds no update until a release follows it.
+- **The snaps** (decision 144): `snap` and `snap-arm` run on the runner itself, not in a container, which is Ubuntu 24.04 as `core24` is, after the whole `packages` call, as no job of a called workflow can be waited for alone: one Windows or macOS build failing also stops that night's snaps reaching `edge`. Each:
   - downloads that job's artifact;
   - installs snapcraft from the `9.x/stable` channel (`SNAPCRAFT` in the workflow; 9.3.0 when it was last checked);
   - runs `tools/package.sh --snap-from <tarball> --nightly` as root with `SNAPCRAFT_BUILD_ENVIRONMENT=host`, snapcraft's destructive mode, which builds on the runner instead of in LXD and installs the build snaps and packages there, so needs root.
@@ -717,6 +718,15 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 - **On failure**: when a desktop build fails, nothing is published and the last nightly stays. When Android's fails, the rest is published without the APK (decision 122: an Android bug holds back no release). The `android` job, `continue-on-error`, shows as failed in the run, with its error in the run's summary, while the run itself passes. The snap jobs are the same, since an expired store token or the store's being down holds back no release: a snap that was packed is published even when its upload failed. A run from another branch builds but never publishes.
 - **What is not there**: tests, which CI runs on every push to main, signing of the desktop packages (above), and an APT or RPM repository: the `.deb` and the `.rpm` update when a newer one is installed by hand.
 
+### Releases
+
+`.github/workflows/release.yml` builds a release's packages and drafts the release on GitHub (decision 44), each package on its own platform by the same `packages.yml` as the nightly builds, with `nightly` off: the names are `apertrust-<version>-...`, with no `nightly`, and the AppImages' update information is a release's (above).
+
+- **The tags**: `release-X.Y.Z`, and `release-X.Y.Za` or `release-X.Y.Zb` for an alpha or a beta, which is drafted as a pre-release; any other `release-` tag starts nothing. Each tag has its run, and a running one is never cancelled.
+- **The jobs**: `packages`, then `snap` (the x86_64 and the arm64 snap, each packed from its Linux job's tarball on a runner of its architecture, `continue-on-error`), then `publish` once every desktop build has succeeded, with the snaps that packed.
+- **The draft**: `publish` writes `SHA256SUMS` as the nightly's does and drafts the release with the files, titled `Apertrust <version>`, its description `RELEASE_NOTES.md` (below). It publishes nothing: the maintainer reads the draft, adds the screenshots and publishes it. A second run of the tag replaces the draft, and refuses to touch a release that is published. Before it, the job fails when another tag matching `release-[0-9]*` is on the commit, whose packages would take its version, and a draft whose files' names differ from what was built fails the job and stays for a look. The draft is published only once the run of its tag has passed.
+- **Not there yet**: an Android release APK, which needs a release key, and the snap's upload to the store's `stable` channel, which needs a token of its own; the release has the snap's file but never uploads it. The tag is not checked against main.
+
 ### Release notes
 
 `RELEASE_NOTES.md`, at the repository's root, holds the notes of the release in development, filled as its pull requests merge, as darktable's are. At the release it becomes the release's description on GitHub and, planned, its page on apertrust.org.
@@ -760,7 +770,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
    - then list the milestone's merged pull requests with their labels, `gh pr list --state merged --search "milestone:0.1" --limit 1000 --json number,title,labels`, and look at each whose number is not in the file, a label or none;
    - its line is added, or it is left out where a person sees nothing of it.
 2. **Fill** the opening, Highlights, Before you update, Cameras' rawler version, Known issues, Installing and Thanks; delete the other sections left empty and every comment.
-3. **Publish** the file's text as the release's description, with a screenshot for each highlight; planned, the same on apertrust.org.
+3. **Commit** the notes, then **tag** that commit `release-X.Y.Z` and push the tag, `git push origin release-X.Y.Z`, which starts the workflow (decision 44): the release workflow reads the tagged commit's copy of the file, so notes not committed are not in the draft, and drafts the release with its text as the description. Add a screenshot for each highlight and publish the draft; planned, the same text on apertrust.org.
 4. **Blank it** for the next release, in the first commit of its cycle: the sections and their comments again, under the next version's heading.
 
 ### The Android package
@@ -875,7 +885,7 @@ Decision 149. On the Windows installer, the package kind `nsis`, a newer version
 - **macOS**: a Developer ID Application certificate (the Apple Developer Program) for `macos.signingIdentity`, and notarisation through `notarytool`. cargo-packager runs it once the certificate and an App Store Connect API key are given as `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH`. The ticket is then stapled to the disk image.
 - **Windows**: a code-signing certificate (an organisation's, or a cloud signing service's) for the installer and both executables, through `windows.certificateThumbprint` or `windows.signCommand`. An MSIX package for the Microsoft Store is planned beside the installer.
 - **Linux**: Flatpak, through Flathub, with its runtime giving the platform's libraries; the desktop file, the metadata and the icons here are already named after the app id it needs. Beside it, the Snap's publishing (decision 144): the name `apertrust` is registered in the Snap Store and the nightly builds release to `edge` (Nightly builds). Releases to `stable` from CI with a store token of their own, and the store listing at the first release, are planned. The store signs each snap, so it needs no certificate of Apertrust's.
-- **CI**: a release workflow for version tags, building every package on its own platform as the nightly builds do and publishing `SHA256SUMS` beside them the same way, for `tools/install.sh`, comes next.
+- **CI**: `release.yml` builds every package on its own platform, by the same `packages.yml` as the nightly builds, when a `release-X.Y.Z` tag is pushed, and drafts the release with them and their `SHA256SUMS`, for `tools/install.sh`, the text of `RELEASE_NOTES.md` as its description; a tag ending in `a` or `b` makes a pre-release. It is written, done once a run on a tag has drafted a release. Still to come: Android's release APK (the release key), the snap's upload to the stable channel (a store token) and the signing above.
 
 ### Known gaps
 
