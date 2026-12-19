@@ -147,12 +147,21 @@ pub(super) fn viewport_limits(limits: &Limits, viewport: [u32; 2], sensor: &Imag
     }
 }
 
+/// The margin the detail's region is grown with (decision 99): `anticipate_move`, the
+/// setting's, but none while a geometry drag's hold is in force, `held`, so a held step
+/// renders the visible rectangle alone; the release grows it with the margin again
+/// (decision 16).
+pub(super) fn detail_anticipate(anticipate_move: f64, held: bool) -> f64 {
+    if held { 1.0 } else { anticipate_move }
+}
+
 /// The region the detail renders at its scale for the view placed as `placed` (decision 99):
-/// `kept`'s, the one it rendered last, where that is at the same scale, inside the image
-/// and holds the visible rectangle, so a pan inside it, or an edit, keeps it; else the one
-/// [`crate::view::rendered`] grows round the visible rectangle within what `limits` bind,
-/// of the same size as before at the same scale and bounds, so the detail's plan updates in
-/// place. An error where even the visible rectangle passes one binding.
+/// `kept`'s, the one it rendered last, where that is at the same scale and margin, inside
+/// the image and holds the visible rectangle, so a pan inside it, or an edit, keeps it;
+/// else the one [`crate::view::rendered`] grows round the visible rectangle by
+/// `anticipate_move` within what `limits` bind, of the same size as before at the same
+/// scale and bounds, so the detail's plan updates in place. An error where even the visible
+/// rectangle passes one binding.
 pub(super) fn detail_region(
     kept: Option<&Detail>,
     placed: &Placement,
@@ -162,8 +171,8 @@ pub(super) fn detail_region(
     if let Some(kept) = kept {
         let [x, y, width, height] = kept.region;
         let inside = x + width <= placed.size[0] && y + height <= placed.size[1];
-        if kept.scale == placed.render && inside && crate::view::covers(kept.region, placed.visible)
-        {
+        let same = kept.scale == placed.render && kept.anticipate == anticipate_move;
+        if same && inside && crate::view::covers(kept.region, placed.visible) {
             return Ok(kept.region);
         }
     }
@@ -226,7 +235,8 @@ impl Engine {
         let (open, bounds) = self.open.as_ref().zip(self.size)?;
         let placed = crate::view::zoomed(open.placed.extent, bounds, &self.view.zoom)?;
         let kept = open.viewport.detail.as_ref();
-        let region = detail_region(kept, &placed, self.view.anticipate_move, &self.limits);
+        let anticipate = detail_anticipate(self.view.anticipate_move, open.viewport.held());
+        let region = detail_region(kept, &placed, anticipate, &self.limits);
         Some(region.map(|region| (region, placed.render)))
     }
 
