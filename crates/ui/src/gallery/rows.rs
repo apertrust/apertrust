@@ -68,7 +68,7 @@ const PATH_VARIABLES: [Variable; 5] = [
         description: "day of the month",
     },
     Variable {
-        insert: "IMPORT_NAME",
+        insert: "IMPORT.NAME",
         description: "the import's name",
     },
     Variable {
@@ -76,7 +76,7 @@ const PATH_VARIABLES: [Variable; 5] = [
         description: "month",
     },
     Variable {
-        insert: "PICTURES_FOLDER",
+        insert: "FOLDER.PICTURES",
         description: "the pictures folder",
     },
     Variable {
@@ -90,7 +90,7 @@ const SUBFOLDER_CHOICES: [PathChoice; 3] = [
     PathChoice {
         id: "by-day",
         name: "By day, with the import's name",
-        pattern: Some("$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)"),
+        pattern: Some("$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)"),
         chosen: true,
         disabled: None,
     },
@@ -104,7 +104,7 @@ const SUBFOLDER_CHOICES: [PathChoice; 3] = [
     PathChoice {
         id: "by-camera",
         name: "By camera",
-        pattern: Some("$(MAKER)/$(MODEL)"),
+        pattern: Some("$(EXIF.MAKER)/$(EXIF.MODEL)"),
         chosen: false,
         disabled: Some("Comes in a later version"),
     },
@@ -133,7 +133,7 @@ pub(super) fn setting_rows(ui: &mut Ui, width: f32) {
             PathRow::new(
                 id("folder"),
                 "Folder",
-                "$(PICTURES_FOLDER)/Apertrust",
+                "$(FOLDER.PICTURES)/Apertrust",
                 &PATH_VARIABLES,
             )
             .folder("Choose a folder")
@@ -142,7 +142,7 @@ pub(super) fn setting_rows(ui: &mut Ui, width: f32) {
             PathRow::new(
                 id("subfolder"),
                 "Subfolder",
-                "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)",
+                "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)",
                 &PATH_VARIABLES,
             )
             .choices("Subfolders", &SUBFOLDER_CHOICES)
@@ -161,7 +161,7 @@ pub(super) fn setting_rows(ui: &mut Ui, width: f32) {
             PathRow::new(
                 id("long"),
                 "Folder",
-                "/Volumes/Photos NAS/Clients/2026/Weddings/$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)",
+                "/Volumes/Photos NAS/Clients/2026/Weddings/$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)",
                 &PATH_VARIABLES,
             )
             .problem(Some(
@@ -172,7 +172,7 @@ pub(super) fn setting_rows(ui: &mut Ui, width: f32) {
             PathRow::new(
                 id("file name"),
                 "File name",
-                "$(FILE_NAME).$(FILE_EXTENSION)",
+                "$(FILE.NAME).$(FILE.EXTENSION)",
                 &PATH_VARIABLES,
             )
             .choices("File names", &SUBFOLDER_CHOICES)
@@ -180,7 +180,7 @@ pub(super) fn setting_rows(ui: &mut Ui, width: f32) {
             .disabled(later)
             .show(ui);
             TextFieldRow::new(id("name"), "Import name", "Wedding")
-                .tip("Fills $(IMPORT_NAME)")
+                .tip("Fills $(IMPORT.NAME)")
                 .show(ui);
             TextFieldRow::new(id("empty name"), "Import name", "")
                 .hint("Optional")

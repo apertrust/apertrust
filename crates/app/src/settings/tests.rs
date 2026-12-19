@@ -139,7 +139,7 @@ fn everything() -> Settings {
             ("quit".to_owned(), Vec::new()),
         ]),
         export: Values {
-            path: "$(HOME)/proofs/$(FILE_NAME)".to_owned(),
+            path: "$(FOLDER.HOME)/proofs/$(FILE.NAME)".to_owned(),
             on_conflict: apertrust_export::settings::OnConflict::Skip,
             format: apertrust_export::settings::FileFormat::Png,
             jpeg_quality: 80,
@@ -202,8 +202,8 @@ fn everything() -> Settings {
         card_connected: CardConnected::Open,
         import: Import {
             base_folder: "/Volumes/Photos NAS".to_owned(),
-            default_folder: "$(PICTURES_FOLDER)/Studio".to_owned(),
-            subfolder: "$(IMPORT_NAME)".to_owned(),
+            default_folder: "$(FOLDER.PICTURES)/Studio".to_owned(),
+            subfolder: "$(IMPORT.NAME)".to_owned(),
             job_code: "Wedding".to_owned(),
             place: "/Volumes/EOS_DIGITAL".to_owned(),
             folder: "/Volumes/EOS_DIGITAL/DCIM".to_owned(),
@@ -541,7 +541,7 @@ profile = \"srgb\"
 
 [export.disk]
 on_conflict = \"skip\"
-path = \"$(HOME)/proofs/$(FILE_NAME)\"
+path = \"$(FOLDER.HOME)/proofs/$(FILE.NAME)\"
 
 [export.jpeg]
 quality = 80
@@ -578,7 +578,7 @@ ask_before_discard = false
 base_folder = \"/Volumes/Photos NAS\"
 card_connected = \"open\"
 column_width = 512
-default_folder = \"$(PICTURES_FOLDER)/Studio\"
+default_folder = \"$(FOLDER.PICTURES)/Studio\"
 folder = \"/Volumes/EOS_DIGITAL/DCIM\"
 job_code = \"Wedding\"
 place = \"/Volumes/EOS_DIGITAL\"
@@ -586,7 +586,7 @@ places = [\"/Volumes/Photos NAS/Scans\", 'D:\\Shoots']
 show_home = false
 show_mounted = false
 show_pictures = false
-subfolder = \"$(IMPORT_NAME)\"
+subfolder = \"$(IMPORT.NAME)\"
 window = \"inside\"
 window_size = [1100, 700]
 

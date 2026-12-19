@@ -235,7 +235,7 @@ pub(crate) fn tool_setting(
 
 /// A note under a row, which a utility gives (decision 93): a problem that stops its
 /// work, in `error`, the one line a row keeps, and the button of the fix it offers, by its
-/// words, where it offers one, as Export's "Use $(FILE_NAME)" under its path.
+/// words, where it offers one, as Export's "Use $(FILE.NAME)" under its path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
     pub text: String,

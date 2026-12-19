@@ -16,23 +16,25 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! darktable's variables (`src/common/variables.c`; `docs/ports/variables.md`),
-//! which an export's path pattern holds: `$(FILE_FOLDER)/apertrust_exported/$(FILE_NAME)`.
+//! which an export's path pattern holds: `$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)`.
 //!
 //! A [`Pattern`] is read whole before an export starts, so what darktable would read
 //! past is refused at the field (D8): an unknown name, with the nearest one darktable
-//! knows, and a variable it cannot close. Every name darktable knows is known here, its
-//! legacy aliases among them, with darktable's operations (`$(VAR-default)`,
+//! knows, and a variable it cannot close. Each variable has one dotted name, the one
+//! [`list`] offers; darktable's older spellings of them, with underscores or under other
+//! names, are unknown here. darktable's operations (`$(VAR-default)`,
 //! `$(VAR+alternative)`, `$(VAR:offset:length)`, `$(VAR#prefix)`, `$(VAR%suffix)`,
 //! `$(VAR/pattern/replacement)` and its `//`, `/#` and `/%`, `$(VAR^)`, `$(VAR^^)`,
 //! `$(VAR,)` and `$(VAR,,)`), their parameters (`$(SEQUENCE[n,m])`, `$(ROLL.NAME[n])`)
 //! and backslash escapes. [`Pattern::expand`] then expands it for one photo from
 //! [`Values`], as darktable's export does (job code "export").
 //!
-//! D7: `$(DARKTABLE.NAME)` and `$(DARKTABLE.VERSION)` read as Apertrust's, beside
-//! `$(APERTRUST.NAME)` and `$(APERTRUST.VERSION)`; a variable Apertrust has no value for
+//! D7: `$(APERTRUST.NAME)` and `$(APERTRUST.VERSION)` stand for darktable's name and
+//! version of itself; a variable Apertrust has no value for
 //! expands to nothing, and [`Pattern::not_here`] says which and why, for the dialog's
-//! line. `$(FOLDER.OPEN)`, alias `$(OPEN_FOLDER)`, is Apertrust's own, which darktable has
-//! not: the folder open in the app, Import's Folder by default (decision 85). [`list`] is
+//! line. `$(FOLDER.OPEN)` is Apertrust's own, which darktable has not: the folder open in
+//! the app, Import's Folder by default (decision 85), and `$(IMPORT.NAME)` is Import's
+//! name for darktable's job code. [`list`] is
 //! darktable's list of variables with its descriptions, for the dialog's `$(` list.
 
 use std::ops::Range;
@@ -241,16 +243,16 @@ impl Pattern {
 /// What a pattern's variables read ([`Pattern::reads`]).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Reads {
-    /// [`Values::now`]: `$(YEAR)` and its kin, `$(DATE)`.
+    /// [`Values::now`]: `$(YEAR)` and its kin.
     pub now: bool,
-    /// [`Values::taken`]: `$(EXIF.YEAR)` and its kin, `$(EXIF.DATE)`.
+    /// [`Values::taken`]: `$(EXIF.YEAR)` and its kin.
     pub taken: bool,
-    /// [`Values::path`]: `$(FILE_NAME)` and its kin, `$(FILE_FOLDER)`, `$(ROLL.NAME)`.
+    /// [`Values::path`]: `$(FILE.NAME)` and its kin, `$(FILE.FOLDER)`, `$(ROLL.NAME)`.
     pub file: bool,
     /// [`Values::maker`] or [`Values::model`], what a photo's EXIF gives of its camera:
-    /// `$(MAKER)`, `$(MODEL)`.
+    /// `$(EXIF.MAKER)`, `$(EXIF.MODEL)`.
     pub camera: bool,
-    /// [`Values::open_folder`]: `$(FOLDER.OPEN)`, `$(OPEN_FOLDER)`.
+    /// [`Values::open_folder`]: `$(FOLDER.OPEN)`.
     pub open_folder: bool,
 }
 
@@ -270,8 +272,7 @@ fn reads_of(parts: &[Part], reads: &mut Reads) {
             | Key::Hour
             | Key::Minute
             | Key::Second
-            | Key::Msec
-            | Key::Date => reads.now = true,
+            | Key::Msec => reads.now = true,
             Key::ExifDateRegional
             | Key::ExifTimeRegional
             | Key::ExifYearShort
@@ -284,8 +285,7 @@ fn reads_of(parts: &[Part], reads: &mut Reads) {
             | Key::ExifHour
             | Key::ExifMinute
             | Key::ExifSecond
-            | Key::ExifMsec
-            | Key::ExifDate => reads.taken = true,
+            | Key::ExifMsec => reads.taken = true,
             Key::Maker | Key::Model => reads.camera = true,
             Key::OpenFolder => reads.open_folder = true,
             Key::RollName
@@ -392,18 +392,18 @@ pub struct Size {
 /// `None` where darktable keeps it apart (`DT_EXIF_TAG_UNINITIALIZED`, -1, NaN).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Values {
-    /// darktable's job code, "export" for an export (`$(JOBCODE)`), which also decides
+    /// darktable's job code, "export" for an export (`$(IMPORT.NAME)`), which also decides
     /// how `$(EXIF.EXPOSURE)` writes a fraction.
     pub jobcode: String,
     /// The photo's number in the export, from 1 (`$(SEQUENCE)`).
     pub sequence: u32,
-    /// When the export started, local time (`$(YEAR)` to `$(MSEC)`, `$(DATE)`).
+    /// When the export started, local time (`$(YEAR)` to `$(MSEC)`).
     pub now: DateTime,
     /// The export's largest size, darktable's `max_width` and `max_height` as its storage
     /// is given them, 0 for none (`$(WIDTH.MAX)`), and whether it may upscale.
     pub max: Size,
     pub upscale: bool,
-    /// Apertrust's version (`$(APERTRUST.VERSION)`, `$(DARKTABLE.VERSION)`).
+    /// Apertrust's version (`$(APERTRUST.VERSION)`).
     pub version: String,
     /// The person's login name and folders (`$(USERNAME)`, `$(FOLDER.HOME)`,
     /// `$(FOLDER.PICTURES)`, `$(FOLDER.DESKTOP)`); `None` for a desktop folder the
@@ -412,17 +412,17 @@ pub struct Values {
     pub home: String,
     pub pictures: String,
     pub desktop: Option<String>,
-    /// The folder open in the app, Apertrust's own (`$(FOLDER.OPEN)`, `$(OPEN_FOLDER)`);
+    /// The folder open in the app, Apertrust's own (`$(FOLDER.OPEN)`);
     /// `None` with none open.
     pub open_folder: Option<String>,
     /// The raw's path, darktable's `filename` (`$(FILE.FOLDER)`, `$(FILE.NAME)`,
     /// `$(FILE.EXTENSION)`, `$(ROLL.NAME)`).
     pub path: String,
     /// The camera's maker and its name as the file gives it, darktable's `camera_maker`
-    /// and `camera_alias` (`$(MAKER)`, `$(MODEL)`).
+    /// and `camera_alias` (`$(EXIF.MAKER)`, `$(EXIF.MODEL)`).
     pub maker: String,
     pub model: String,
-    /// The lens, darktable's `exif_lens` (`$(LENS)`).
+    /// The lens, darktable's `exif_lens` (`$(EXIF.LENS)`).
     pub lens: String,
     /// When the photo was taken, the camera's clock; `None` where the file records none.
     pub taken: Option<DateTime>,
@@ -454,12 +454,12 @@ pub struct Values {
     pub metadata: Metadata,
     /// The exported copy's name, empty for none (`$(VERSION.NAME)`); its number,
     /// darktable's version, 0 for a photo's first (`$(VERSION)`); and how many copies the
-    /// photo has (`$(VERSION.IF_MULTI)`).
+    /// photo has (`$(VERSION.IF.MULTI)`).
     pub version_name: String,
     pub copy_version: u32,
     pub copies: u32,
     /// The crop factor, 0 where it is unknown, as darktable's image holds it
-    /// (`$(EXIF.CROP_FACTOR)`, `$(EXIF.FOCAL.LENGTH.EQUIV)`).
+    /// (`$(EXIF.CROP.FACTOR)`, `$(EXIF.FOCAL.LENGTH.EQUIV)`).
     pub crop_factor: f32,
     /// The raw's whole readout (`$(WIDTH.SENSOR)`), the image raw preparation keeps
     /// (`$(WIDTH.RAW)`) and the image after every geometry, before the export's size
@@ -521,15 +521,15 @@ impl Default for Values {
 /// copy holds none.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Metadata {
-    /// `$(TITLE)`, `$(Xmp.dc.title)`.
+    /// `$(Xmp.dc.title)`.
     pub title: Option<Field>,
-    /// `$(DESCRIPTION)`, `$(Xmp.dc.description)`, the camera's description where none.
+    /// `$(Xmp.dc.description)`, the camera's description where none.
     pub description: Option<Field>,
-    /// `$(CREATOR)`, `$(Xmp.dc.creator)`, the camera's Artist where none.
+    /// `$(Xmp.dc.creator)`, the camera's Artist where none.
     pub creator: Option<Field>,
-    /// `$(PUBLISHER)`, `$(Xmp.dc.publisher)`.
+    /// `$(Xmp.dc.publisher)`.
     pub publisher: Option<Field>,
-    /// `$(RIGHTS)`, `$(Xmp.dc.rights)`, the camera's Copyright where none.
+    /// `$(Xmp.dc.rights)`, the camera's Copyright where none.
     pub rights: Option<Field>,
     /// `$(Xmp.acdsee.notes)`, the notes: private, but a pattern the person writes names
     /// what they chose to put in the file name.
@@ -566,8 +566,8 @@ impl Field {
     }
 }
 
-/// The person's folders and name that darktable's variables give (`$(HOME)`,
-/// `$(PICTURES.FOLDER)`, `$(DESKTOP.FOLDER)`, `$(USERNAME)`), and the folder open in the
+/// The person's folders and name that darktable's variables give (`$(FOLDER.HOME)`,
+/// `$(FOLDER.PICTURES)`, `$(FOLDER.DESKTOP)`, `$(USERNAME)`), and the folder open in the
 /// app (`$(FOLDER.OPEN)`), sent beside an export's or an import's settings by the client,
 /// which finds them on its own machine: the engine reads no platform folder (decision 43).
 /// `None` for a folder the platform has not.

@@ -14,9 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Every name darktable knows, and Apertrust's two, expanded for one photo.
+//! Every name the list offers, and no other, expanded for one photo.
 
-use super::names::NAMES;
 use super::*;
 
 /// A Nikon photo of an export's seventh, with every value set.
@@ -97,200 +96,112 @@ fn photo() -> Values {
     }
 }
 
-/// Each name with what it expands to for [`photo`], in [`NAMES`]' order.
+/// Each name with what it expands to for [`photo`], in [`list`]'s order.
 const EXPECTED: &[(&str, &str)] = &[
-    ("YEAR.SHORT", "26"),
-    ("SHORT_YEAR", "26"),
-    ("DATE.SHORT_YEAR", "26"),
-    ("YEAR", "2026"),
-    ("DATE.LONG_YEAR", "2026"),
-    ("MONTH.SHORT", "Nov"),
-    ("DATE.SHORT_MONTH", "Nov"),
-    ("MONTH.LONG", "November"),
-    ("DATE.LONG_MONTH", "November"),
-    ("MONTH", "11"),
-    ("DATE.MONTH", "11"),
-    ("DAY", "05"),
-    ("DATE.DAY", "05"),
-    ("HOUR.AMPM", "02 PM"),
-    ("DATE.HOUR_AMPM", "02 PM"),
-    ("HOUR", "14"),
-    ("DATE.HOUR", "14"),
-    ("MINUTE", "03"),
-    ("DATE.MINUTE", "03"),
-    ("SECOND", "09"),
-    ("DATE.SECOND", "09"),
-    ("MSEC", "250"),
-    ("DATE", "2026:11:05 14:03:09"),
-    ("EXIF.DATE.REGIONAL", "07/20/17"),
-    ("EXIF.TIME.REGIONAL", "10:52:48"),
-    ("EXIF.YEAR.SHORT", "17"),
-    ("EXIF.DATE.SHORT_YEAR", "17"),
-    ("EXIF.YEAR", "2017"),
-    ("EXIF_YEAR", "2017"),
-    ("EXIF.DATE.LONG_YEAR", "2017"),
-    ("EXIF.MONTH.SHORT", "Jul"),
-    ("EXIF.DATE.SHORT_MONTH", "Jul"),
-    ("EXIF.MONTH.LONG", "July"),
-    ("EXIF.DATE.LONG_MONTH", "July"),
-    ("EXIF.MONTH", "07"),
-    ("EXIF_MONTH", "07"),
-    ("EXIF.DATE.MONTH", "07"),
-    ("EXIF.DAY", "20"),
-    ("EXIF_DAY", "20"),
-    ("EXIF.DATE.DAY", "20"),
-    ("EXIF.HOUR.AMPM", "10 AM"),
-    ("EXIF.DATE.HOUR_AMPM", "10 AM"),
-    ("EXIF.HOUR", "10"),
-    ("EXIF_HOUR", "10"),
-    ("EXIF.DATE.HOUR", "10"),
-    ("EXIF.MINUTE", "52"),
-    ("EXIF_MINUTE", "52"),
-    ("EXIF.DATE.MINUTE", "52"),
-    ("EXIF.SECOND", "48"),
-    ("EXIF_SECOND", "48"),
-    ("EXIF.DATE.SECOND", "48"),
-    // darktable rebuilds the photo's time from whole seconds.
-    ("EXIF.MSEC", "000"),
-    ("EXIF_MSEC", "000"),
-    ("EXIF.DATE", "2017:07:20 10:52:48"),
-    ("EXIF.ISO", "500"),
-    ("EXIF_ISO", "500"),
-    ("NL", ""),
-    ("EXIF.EXPOSURE.BIAS", "-0.33"),
-    ("EXIF_EXPOSURE_BIAS", "-0.33"),
-    ("EXIF.EXPOSURE.PROGRAM", "Manual"),
-    ("EXIF.EXPOSURE", "1_50"),
-    ("EXIF_EXPOSURE", "1_50"),
-    ("EXIF.APERTURE", "8.0"),
-    ("EXIF_APERTURE", "8.0"),
-    ("EXIF.CROP_FACTOR", "1.5"),
-    ("EXIF.FOCAL.LENGTH.EQUIV", "27.0"),
-    ("EXIF.FOCAL.LENGTH", "18.0"),
-    ("EXIF_FOCAL_LENGTH", "18.0"),
-    ("EXIF.FOCUS.DISTANCE", "0.40"),
-    ("EXIF_FOCUS_DISTANCE", "0.40"),
-    ("EXIF.FLASH.ICON", ""),
-    ("EXIF.FLASH", "no"),
-    ("EXIF.METERING", "Multi-segment"),
-    ("EXIF.WHITEBALANCE", "Auto"),
-    ("LONGITUDE", "W011.846224"),
-    ("GPS.LONGITUDE", "W011.846224"),
-    ("LATITUDE", "N47.958509"),
-    ("GPS.LATITUDE", "N47.958509"),
-    ("ELEVATION", "602.35"),
-    ("GPS.ELEVATION", "602.35"),
-    ("GPS.LOCATION.ICON", "📌"),
-    ("GPS.LOCATION", "N47.958509, W011.846224, 602.35"),
-    ("EXIF.MAKER", "Nikon"),
-    ("MAKER", "Nikon"),
-    ("EXIF.MODEL", "D5100"),
-    ("MODEL", "D5100"),
-    ("EXIF.LENS", "AF-S DX Zoom-Nikkor 18-70mm f/3.5-4.5G IF-ED"),
-    ("LENS", "AF-S DX Zoom-Nikkor 18-70mm f/3.5-4.5G IF-ED"),
-    ("IMAGE.ID.NEXT", ""),
-    ("ID", ""),
-    ("IMAGE.ID", ""),
-    ("IMAGE.EXIF", "1/50 f/8.0 18mm ISO 500"),
-    ("VERSION.NAME", "Square"),
-    ("VERSION_NAME", "Square"),
-    ("VERSION.IF_MULTI", "1"),
-    ("VERSION_IF_MULTI", "1"),
-    ("VERSION", "1"),
-    ("JOBCODE", "export"),
     ("ROLL.NAME", "Garden"),
-    ("ROLL_NAME", "Garden"),
-    ("FILE.DIRECTORY", "/home/ana/Photos/2017/Garden"),
-    ("FILE_DIRECTORY", "/home/ana/Photos/2017/Garden"),
     ("FILE.FOLDER", "/home/ana/Photos/2017/Garden"),
-    ("FILE_FOLDER", "/home/ana/Photos/2017/Garden"),
+    ("FILE.NAME", "DSC_0042"),
+    ("FILE.EXTENSION", "NEF"),
     (
         "IMAGE.FILENAME",
         "/home/ana/Photos/2017/Garden/DSC_0042.NEF",
     ),
-    ("FILE.NAME", "DSC_0042"),
-    ("FILE_NAME", "DSC_0042"),
-    ("IMAGE.BASENAME", "DSC_0042"),
-    ("FILE.EXTENSION", "NEF"),
-    ("FILE_EXTENSION", "NEF"),
+    ("VERSION", "1"),
+    ("VERSION.IF.MULTI", "1"),
+    ("VERSION.NAME", "Square"),
+    ("IMPORT.NAME", "export"),
     ("SEQUENCE", "0007"),
-    ("USERNAME", "ana"),
-    ("FOLDER.HOME", "/home/ana"),
-    ("HOME_FOLDER", "/home/ana"),
-    ("HOME", "/home/ana"),
-    ("FOLDER.PICTURES", "/home/ana/Pictures"),
-    ("PICTURES_FOLDER", "/home/ana/Pictures"),
-    ("FOLDER.DESKTOP", "/home/ana/Desktop"),
-    ("DESKTOP_FOLDER", "/home/ana/Desktop"),
-    ("DESKTOP", "/home/ana/Desktop"),
-    ("STARS", ""),
-    ("RATING.ICONS", ""),
-    ("RATING_ICONS", ""),
-    ("Xmp.xmp.Rating", ""),
-    ("LABELS.ICONS", ""),
-    ("LABELS_ICONS", ""),
-    ("LABELS.COLORICONS", ""),
-    ("LABELS_COLORICONS", ""),
-    ("LABELS", ""),
-    ("OPENCL.ACTIVATED", ""),
-    ("OPENCL_ACTIVATED", ""),
-    ("WORKSPACE.LABEL", ""),
     ("WIDTH.MAX", "2048"),
-    ("MAX_WIDTH", "2048"),
     ("WIDTH.SENSOR", "4992"),
-    ("SENSOR_WIDTH", "4992"),
     ("WIDTH.RAW", "4928"),
-    ("RAW_WIDTH", "4928"),
     ("WIDTH.CROP", "4928"),
-    ("CROP_WIDTH", "4928"),
     ("WIDTH.EXPORT", "2048"),
-    ("EXPORT_WIDTH", "2048"),
     ("HEIGHT.MAX", "2048"),
-    ("MAX_HEIGHT", "2048"),
     ("HEIGHT.SENSOR", "3280"),
-    ("SENSOR_HEIGHT", "3280"),
     ("HEIGHT.RAW", "3264"),
-    ("RAW_HEIGHT", "3264"),
     ("HEIGHT.CROP", "3264"),
-    ("CROP_HEIGHT", "3264"),
     // 3264 × (2048 / 4928) is 1356.47.
     ("HEIGHT.EXPORT", "1356"),
-    ("EXPORT_HEIGHT", "1356"),
-    ("CATEGORY", ""),
+    ("YEAR", "2026"),
+    ("YEAR.SHORT", "26"),
+    ("MONTH", "11"),
+    ("MONTH.SHORT", "Nov"),
+    ("MONTH.LONG", "November"),
+    ("DAY", "05"),
+    ("HOUR", "14"),
+    ("HOUR.AMPM", "02 PM"),
+    ("MINUTE", "03"),
+    ("SECOND", "09"),
+    ("MSEC", "250"),
+    ("EXIF.DATE.REGIONAL", "07/20/17"),
+    ("EXIF.TIME.REGIONAL", "10:52:48"),
+    ("EXIF.YEAR", "2017"),
+    ("EXIF.YEAR.SHORT", "17"),
+    ("EXIF.MONTH", "07"),
+    ("EXIF.MONTH.SHORT", "Jul"),
+    ("EXIF.MONTH.LONG", "July"),
+    ("EXIF.DAY", "20"),
+    ("EXIF.HOUR", "10"),
+    ("EXIF.HOUR.AMPM", "10 AM"),
+    ("EXIF.MINUTE", "52"),
+    ("EXIF.SECOND", "48"),
+    // darktable rebuilds the photo's time from whole seconds.
+    ("EXIF.MSEC", "000"),
+    ("EXIF.ISO", "500"),
+    ("EXIF.EXPOSURE.BIAS", "-0.33"),
+    ("EXIF.EXPOSURE.PROGRAM", "Manual"),
+    ("EXIF.EXPOSURE", "1_50"),
+    ("EXIF.APERTURE", "8.0"),
+    ("EXIF.CROP.FACTOR", "1.5"),
+    ("EXIF.FOCAL.LENGTH", "18.0"),
+    ("EXIF.FOCAL.LENGTH.EQUIV", "27.0"),
+    ("EXIF.FOCUS.DISTANCE", "0.40"),
+    ("EXIF.MAKER", "Nikon"),
+    ("EXIF.MODEL", "D5100"),
+    ("EXIF.WHITEBALANCE", "Auto"),
+    ("EXIF.METERING", "Multi-segment"),
+    ("EXIF.LENS", "AF-S DX Zoom-Nikkor 18-70mm f/3.5-4.5G IF-ED"),
+    ("EXIF.FLASH.ICON", ""),
+    ("EXIF.FLASH", "no"),
+    ("GPS.LONGITUDE", "W011.846224"),
+    ("GPS.LATITUDE", "N47.958509"),
+    ("GPS.ELEVATION", "602.35"),
+    ("GPS.LOCATION.ICON", "📌"),
+    ("GPS.LOCATION", "N47.958509, W011.846224, 602.35"),
+    ("STARS", ""),
+    ("RATING.ICONS", ""),
+    ("LABELS", ""),
+    ("LABELS.ICONS", ""),
     ("IMAGE.TAGS.HIERARCHY", ""),
-    ("TAGS", ""),
     ("IMAGE.TAGS", ""),
-    ("SIDECAR_TXT", ""),
-    ("DARKTABLE.VERSION", "0.4.0+12~gabcdef0"),
-    ("DARKTABLE_VERSION", "0.4.0+12~gabcdef0"),
-    ("DARKTABLE.NAME", "Apertrust"),
-    ("DARKTABLE_NAME", "Apertrust"),
+    ("IMAGE.ID", ""),
+    ("IMAGE.ID.NEXT", ""),
+    ("IMAGE.EXIF", "1/50 f/8.0 18mm ISO 500"),
+    ("USERNAME", "ana"),
+    ("FOLDER.PICTURES", "/home/ana/Pictures"),
+    ("FOLDER.HOME", "/home/ana"),
+    ("FOLDER.DESKTOP", "/home/ana/Desktop"),
+    ("FOLDER.OPEN", "/home/ana/Photos/2017"),
+    ("OPENCL.ACTIVATED", ""),
+    ("CATEGORY", ""),
+    ("APERTRUST.NAME", "Apertrust"),
+    ("APERTRUST.VERSION", "0.4.0+12~gabcdef0"),
+    ("SIDECAR.TXT", ""),
+    ("WORKSPACE.LABEL", ""),
     ("Xmp.dc.title", "Garden at dawn"),
     ("Xmp.dc.description", ""),
     ("Xmp.dc.creator", "Ansel, Ada"),
     ("Xmp.dc.publisher", "Garden Press"),
     ("Xmp.dc.rights", "CC BY"),
     ("Xmp.acdsee.notes", "Print for Ana"),
-    ("Xmp.darktable.version_name", "Square"),
-    ("Xmp.darktable.image_id", ""),
     ("Xmp.xmpMM.PreservedFileName", "DSC_0042.NEF"),
-    ("TITLE", "Garden at dawn"),
-    ("DESCRIPTION", ""),
-    ("PUBLISHER", "Garden Press"),
-    ("CREATOR", "Ansel, Ada"),
-    ("RIGHTS", "CC BY"),
-    ("APERTRUST.VERSION", "0.4.0+12~gabcdef0"),
-    ("APERTRUST.NAME", "Apertrust"),
-    ("IMPORT_NAME", "export"),
-    ("FOLDER.OPEN", "/home/ana/Photos/2017"),
-    ("OPEN_FOLDER", "/home/ana/Photos/2017"),
 ];
 
 #[test]
 fn every_name_expands_as_darktable_writes_it() {
-    let names: Vec<&str> = NAMES.iter().map(|(name, _)| *name).collect();
+    let names: Vec<&str> = list().iter().map(Listed::name).collect();
     let expected: Vec<&str> = EXPECTED.iter().map(|(name, _)| *name).collect();
-    assert_eq!(names, expected, "every name, in darktable's order");
+    assert_eq!(names, expected, "every name, in the list's order");
     let photo = photo();
     for (name, expected) in EXPECTED {
         let pattern = Pattern::parse(&format!("$({name})")).unwrap();
@@ -301,10 +212,11 @@ fn every_name_expands_as_darktable_writes_it() {
 #[test]
 fn every_name_with_no_value_here_expands_to_nothing_and_says_so() {
     let photo = photo();
-    for (name, key) in NAMES {
+    for listed in list() {
+        let name = listed.name();
         let pattern = Pattern::parse(&format!("$({name})")).unwrap();
         let unavailable = pattern.not_here();
-        match key.not_here() {
+        match listed.not_here() {
             Some(why) => {
                 assert_eq!(pattern.expand(&photo), "", "$({name})");
                 assert_eq!(unavailable, [Unavailable { name, why }], "$({name})");
@@ -324,7 +236,6 @@ fn a_photo_without_its_data_expands_as_darktables_image_without_them() {
     };
     for (pattern, expected) in [
         ("$(EXIF.YEAR)-$(EXIF.MONTH)-$(EXIF.DAY)", "1-01-01"),
-        ("$(EXIF.DATE)", "1:01:01 00:00:00"),
         ("$(EXIF.DATE.REGIONAL)", "01/01/01"),
         ("$(EXIF.HOUR.AMPM)", "12 AM"),
         ("$(EXIF.EXPOSURE)", "1_inf"),
@@ -361,12 +272,15 @@ fn the_copy_s_fields_expand_as_darktable_holds_them() {
     // A photo with none: darktable's empty metadata, its first version, and no crop factor.
     let none = Values::default();
     for (pattern, expected) in [
-        ("$(TITLE)$(DESCRIPTION)$(CREATOR)$(PUBLISHER)$(RIGHTS)", ""),
+        (
+            "$(Xmp.dc.title)$(Xmp.dc.description)$(Xmp.dc.creator)$(Xmp.dc.publisher)$(Xmp.dc.rights)",
+            "",
+        ),
         ("$(Xmp.acdsee.notes)$(Xmp.xmpMM.PreservedFileName)", ""),
         ("$(VERSION.NAME)", ""),
         ("$(VERSION)", "0"),
-        ("$(VERSION.IF_MULTI)", ""),
-        ("$(EXIF.CROP_FACTOR) $(EXIF.FOCAL.LENGTH.EQUIV)", "0.0 0.0"),
+        ("$(VERSION.IF.MULTI)", ""),
+        ("$(EXIF.CROP.FACTOR) $(EXIF.FOCAL.LENGTH.EQUIV)", "0.0 0.0"),
     ] {
         assert_eq!(expand(pattern, &none), expected, "{pattern}");
     }
@@ -387,16 +301,16 @@ fn the_copy_s_fields_expand_as_darktable_holds_them() {
         ..Values::default()
     };
     for (pattern, expected) in [
-        ("$(TITLE)", "Morning market"),
-        ("$(DESCRIPTION)", "Stalls at seven"),
-        ("$(CREATOR)", "Ana"),
-        ("$(PUBLISHER)", "Lisbon Press"),
-        ("$(RIGHTS)", "CC BY-SA"),
+        ("$(Xmp.dc.title)", "Morning market"),
+        ("$(Xmp.dc.description)", "Stalls at seven"),
+        ("$(Xmp.dc.creator)", "Ana"),
+        ("$(Xmp.dc.publisher)", "Lisbon Press"),
+        ("$(Xmp.dc.rights)", "CC BY-SA"),
         ("$(Xmp.acdsee.notes)", "Ask before printing"),
         ("$(Xmp.xmpMM.PreservedFileName)", "IMG_0001.CR3"),
         ("$(VERSION.NAME)", "Black and white"),
         // `%.1f` of the crop factor, and of the focal length times it in float.
-        ("$(EXIF.CROP_FACTOR)", "1.5"),
+        ("$(EXIF.CROP.FACTOR)", "1.5"),
         ("$(EXIF.FOCAL.LENGTH.EQUIV)", "76.5"),
     ] {
         assert_eq!(expand(pattern, &values), expected, "{pattern}");
@@ -405,7 +319,7 @@ fn the_copy_s_fields_expand_as_darktable_holds_them() {
     values.creator = Some("Artist".to_owned());
     values.rights = Some("Copyright".to_owned());
     values.description = Some("UserComment".to_owned());
-    let fields = "$(CREATOR)|$(RIGHTS)|$(DESCRIPTION)";
+    let fields = "$(Xmp.dc.creator)|$(Xmp.dc.rights)|$(Xmp.dc.description)";
     assert_eq!(expand(fields, &values), "Ana|CC BY-SA|Stalls at seven");
     values.metadata.creator = None;
     values.metadata.rights = None;
@@ -413,7 +327,7 @@ fn the_copy_s_fields_expand_as_darktable_holds_them() {
     assert_eq!(expand(fields, &values), "Artist|Copyright|UserComment");
     // The title and the publisher have no camera's text.
     values.metadata = Metadata::default();
-    assert_eq!(expand("$(TITLE)$(PUBLISHER)", &values), "");
+    assert_eq!(expand("$(Xmp.dc.title)$(Xmp.dc.publisher)", &values), "");
 }
 
 #[test]
@@ -424,7 +338,7 @@ fn the_version_is_written_where_the_photo_has_several_copies() {
             copy_version,
             ..Values::default()
         };
-        Pattern::parse("$(VERSION.IF_MULTI)|$(VERSION)")
+        Pattern::parse("$(VERSION.IF.MULTI)|$(VERSION)")
             .unwrap()
             .expand(&values)
     };
@@ -452,7 +366,7 @@ fn a_list_is_joined_and_an_alternative_gives_its_default_item() {
         },
         ..Values::default()
     };
-    let creator = Pattern::parse("$(CREATOR)").unwrap().expand(&values);
+    let creator = Pattern::parse("$(Xmp.dc.creator)").unwrap().expand(&values);
     assert_eq!(creator, "Ana Silva, Jo\u{e3}o Costa");
     // The x-default item, wherever it is; with none, the first.
     let title = items(&[("pl", "Targ"), ("x-default", "Market")]);
@@ -467,14 +381,13 @@ fn a_list_is_joined_and_an_alternative_gives_its_default_item() {
         ..Values::default()
     };
     assert_eq!(
-        Pattern::parse("$(TITLE)").unwrap().expand(&values),
+        Pattern::parse("$(Xmp.dc.title)").unwrap().expand(&values),
         "Mercado"
     );
     assert_eq!(items(&[]).text(), "");
 }
 
-/// A pattern's fixed part: the person's folders and name expanded, under any of their
-/// names, up to the first other variable, which ends it.
+/// A pattern's fixed part: the person's folders and name expanded, up to the first other variable, which ends it.
 #[test]
 fn a_pattern_s_fixed_part_ends_at_its_first_other_variable() {
     let values = Values {
@@ -489,43 +402,45 @@ fn a_pattern_s_fixed_part_ends_at_its_first_other_variable() {
     let whole = |text: &str| (text.to_owned(), true);
     let cut = |text: &str| (text.to_owned(), false);
     assert_eq!(
-        fixed("$(PICTURES_FOLDER)/Apertrust"),
+        fixed("$(FOLDER.PICTURES)/Apertrust"),
         whole("/home/ana/Pictures/Apertrust")
     );
     assert_eq!(fixed("$(FOLDER.PICTURES)/x"), whole("/home/ana/Pictures/x"));
     assert_eq!(
-        fixed("$(HOME)/$(USERNAME)/Photos"),
+        fixed("$(FOLDER.HOME)/$(USERNAME)/Photos"),
         whole("/home/ana/ana/Photos")
     );
-    assert_eq!(fixed("$(DESKTOP)/in"), whole("/home/ana/Desktop/in"));
+    assert_eq!(fixed("$(FOLDER.DESKTOP)/in"), whole("/home/ana/Desktop/in"));
     assert_eq!(fixed("$(FOLDER.OPEN)"), whole("/home/ana/Photos/Trips"));
     assert_eq!(
-        fixed("$(OPEN_FOLDER)/$(YEAR)"),
+        fixed("$(FOLDER.OPEN)/$(YEAR)"),
         cut("/home/ana/Photos/Trips/")
     );
     assert_eq!(fixed("/Volumes/NAS/Photos"), whole("/Volumes/NAS/Photos"));
     assert_eq!(
-        fixed("$(HOME)/Photos/$(YEAR)/$(MONTH)"),
+        fixed("$(FOLDER.HOME)/Photos/$(YEAR)/$(MONTH)"),
         cut("/home/ana/Photos/")
     );
-    assert_eq!(fixed("$(HOME)/Shoot_$(JOBCODE)"), cut("/home/ana/Shoot_"));
+    assert_eq!(
+        fixed("$(FOLDER.HOME)/Shoot_$(IMPORT.NAME)"),
+        cut("/home/ana/Shoot_")
+    );
     assert_eq!(fixed("$(EXIF.YEAR)"), cut(""));
 }
 
-/// Import's name for the job code expands as `$(JOBCODE)` does, its operations too, so
-/// darktable's patterns and Import's give the same (decision 85).
+/// Import's name, darktable's job code, expands with its operations as any variable does
+/// (decision 85).
 #[test]
-fn the_import_name_is_the_job_code() {
+fn the_import_name_takes_operations() {
     let values = Values {
         jobcode: "Wedding".to_owned(),
         ..Values::default()
     };
     let expand = |text: &str| Pattern::parse(text).unwrap().expand(&values);
-    assert_eq!(expand("$(IMPORT_NAME)"), "Wedding");
-    assert_eq!(expand("$(JOBCODE)"), "Wedding");
-    assert_eq!(expand("$(IMPORT_NAME^^)"), "WEDDING");
+    assert_eq!(expand("$(IMPORT.NAME)"), "Wedding");
+    assert_eq!(expand("$(IMPORT.NAME^^)"), "WEDDING");
     assert!(
-        Pattern::parse("$(IMPORT_NAME)")
+        Pattern::parse("$(IMPORT.NAME)")
             .unwrap()
             .not_here()
             .is_empty()
@@ -538,16 +453,16 @@ fn the_import_name_is_the_job_code() {
 fn a_pattern_reads_the_file_name_apart_from_the_camera() {
     let none = Reads::default();
     let cases = [
-        ("$(FILE_NAME)", Reads { file: true, ..none }),
+        ("$(FILE.NAME)", Reads { file: true, ..none }),
         (
-            "$(MODEL)",
+            "$(EXIF.MODEL)",
             Reads {
                 camera: true,
                 ..none
             },
         ),
         (
-            "$(MAKER)_$(FILE_EXTENSION)",
+            "$(EXIF.MAKER)_$(FILE.EXTENSION)",
             Reads {
                 file: true,
                 camera: true,
@@ -561,28 +476,82 @@ fn a_pattern_reads_the_file_name_apart_from_the_camera() {
                 ..none
             },
         ),
-        ("$(JOBCODE)", none),
+        ("$(IMPORT.NAME)", none),
     ];
     for (text, expected) in cases {
         assert_eq!(Pattern::parse(text).unwrap().reads(), expected, "{text}");
     }
 }
 
-/// The folder open in the app is read under either name, nested ones included, which is how
-/// Import tells that Folder needs one (decision 85).
+/// The folder open in the app is read, nested ones included, which is how Import tells
+/// that Folder needs one (decision 85).
 #[test]
-fn a_pattern_reads_the_folder_open_under_either_name() {
+fn a_pattern_reads_the_folder_open() {
     let open = Reads {
         open_folder: true,
         ..Reads::default()
     };
     for text in [
         "$(FOLDER.OPEN)",
-        "$(OPEN_FOLDER)/Selects",
-        "$(HOME-$(OPEN_FOLDER))",
+        "$(FOLDER.OPEN)/Selects",
+        "$(FOLDER.HOME-$(FOLDER.OPEN))",
     ] {
         assert_eq!(Pattern::parse(text).unwrap().reads(), open, "{text}");
     }
-    let home = Pattern::parse("$(HOME)/Photos").unwrap().reads();
+    let home = Pattern::parse("$(FOLDER.HOME)/Photos").unwrap().reads();
     assert!(!home.open_folder);
+}
+
+/// darktable's older spellings are not read: each is an unknown variable, with the listed
+/// name nearest to it where one is near.
+#[test]
+fn a_removed_name_is_unknown_and_suggests_its_kept_name() {
+    for (removed, kept) in [
+        ("FILE_NAME", Some("FILE.NAME")),
+        ("FILE_FOLDER", Some("FILE.FOLDER")),
+        ("EXIF_YEAR", Some("EXIF.YEAR")),
+        ("EXIF_ISO", Some("EXIF.ISO")),
+        ("PICTURES_FOLDER", None),
+        ("MAX_WIDTH", None),
+        ("JOBCODE", None),
+        ("IMPORT_NAME", Some("IMPORT.NAME")),
+        ("EXIF.CROP_FACTOR", Some("EXIF.CROP.FACTOR")),
+        ("VERSION.IF_MULTI", Some("VERSION.IF.MULTI")),
+        ("SIDECAR_TXT", Some("SIDECAR.TXT")),
+        ("OPEN_FOLDER", None),
+        ("LONGITUDE", None),
+        ("DATE.LONG_YEAR", None),
+        ("SHORT_YEAR", None),
+        ("IMAGE.BASENAME", None),
+        ("HOME", None),
+        ("MAKER", None),
+        ("NL", None),
+        ("DATE", None),
+        ("EXIF.DATE", None),
+        ("DARKTABLE.NAME", None),
+        ("ID", None),
+        ("TAGS", None),
+        ("TITLE", None),
+        ("Xmp.darktable.version_name", None),
+        ("Xmp.darktable.image_id", None),
+    ] {
+        let error = Pattern::parse(&format!("$({removed})")).unwrap_err();
+        let PatternError::Unknown {
+            name, suggestion, ..
+        } = error
+        else {
+            panic!("$({removed}): {error:?}");
+        };
+        assert_eq!(name, removed);
+        if let Some(kept) = kept {
+            assert_eq!(suggestion, Some(kept), "$({removed})");
+        }
+    }
+}
+
+/// A name past the list's, a listed name with more after it, is unknown too.
+#[test]
+fn a_listed_name_with_more_name_after_it_is_unknown() {
+    assert!(Pattern::parse("$(FILE.NAMES)").is_err());
+    assert!(Pattern::parse("$(IMPORT.NAME_2)").is_err());
 }

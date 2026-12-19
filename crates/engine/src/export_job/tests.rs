@@ -111,7 +111,7 @@ fn export(photos: &[&Path], folder: &Path) -> Command {
     Command::Export {
         photos: photos.iter().map(|p| p.to_path_buf()).collect(),
         settings: ExportSettings {
-            path: path_in(folder, "$(FILE_NAME)"),
+            path: path_in(folder, "$(FILE.NAME)"),
             on_conflict: OnConflict::CreateUniqueFilename,
             format: Format::Png(png::Options::default()),
             size: Request::default(),
@@ -1040,7 +1040,7 @@ fn a_retry_numbers_a_pattern_with_no_variable_as_the_first_export_did() {
 
 /// Each photo's file is named by its copy's fields: the live photo's title as the
 /// session holds it, set just before; another's from its `.apxmp`, of two copies, so
-/// `$(VERSION.IF_MULTI)` writes its first's 0; one with no `.apxmp` from darktable's
+/// `$(VERSION.IF.MULTI)` writes its first's 0; one with no `.apxmp` from darktable's
 /// `.xmp`; and one with no title by the rest of the pattern alone.
 #[test]
 fn a_photo_s_title_names_its_file_wherever_its_fields_are_kept() {
@@ -1057,7 +1057,7 @@ fn a_photo_s_title_names_its_file_wherever_its_fields_are_kept() {
         fields: vec![("dc:title".to_owned(), Some("Market".to_owned()))],
         values: Vec::new(),
     });
-    let rest = "$(TITLE)_$(FILE_NAME)$(VERSION.IF_MULTI)";
+    let rest = "$(Xmp.dc.title)_$(FILE.NAME)$(VERSION.IF.MULTI)";
     let photos = [&live, &saved, &darktable, &none].map(PathBuf::as_path);
     let command = client.send(export_as(&photos, &out, rest, OnConflict::Skip));
     let job = client.job(command);
@@ -1338,18 +1338,18 @@ fn a_job_s_destination_is_the_folder_its_path_names_without_a_variable() {
     let home = Some(Path::new("/home/ana"));
     let named = |path| typed_folder(path).and_then(|folder| destination(folder, home));
     let folder = |path: &str| Some(Destination::Folder(PathBuf::from(path)));
-    assert_eq!(named("/out/$(FILE_NAME)"), folder("/out"));
+    assert_eq!(named("/out/$(FILE.NAME)"), folder("/out"));
     assert_eq!(named("/out/"), folder("/out"));
-    assert_eq!(named("/$(FILE_NAME)"), folder("/"));
-    assert_eq!(typed_folder("D:/$(FILE_NAME)"), Some("D:/"));
-    assert_eq!(named("D:/$(FILE_NAME)"), folder("D:/"));
-    assert_eq!(named("D:/out/$(FILE_NAME)"), folder("D:/out"));
-    assert_eq!(named("~/out/$(FILE_NAME)"), folder("/home/ana/out"));
-    assert_eq!(named("~/$(FILE_NAME)"), folder("/home/ana"));
-    assert_eq!(named("~bob/out/$(FILE_NAME)"), folder("~bob/out"));
-    assert_eq!(named("/out/$(YEAR)/$(FILE_NAME)"), None);
-    assert_eq!(named("/out\\_1/$(FILE_NAME)"), None);
-    assert_eq!(named("$(FILE_NAME)"), None);
+    assert_eq!(named("/$(FILE.NAME)"), folder("/"));
+    assert_eq!(typed_folder("D:/$(FILE.NAME)"), Some("D:/"));
+    assert_eq!(named("D:/$(FILE.NAME)"), folder("D:/"));
+    assert_eq!(named("D:/out/$(FILE.NAME)"), folder("D:/out"));
+    assert_eq!(named("~/out/$(FILE.NAME)"), folder("/home/ana/out"));
+    assert_eq!(named("~/$(FILE.NAME)"), folder("/home/ana"));
+    assert_eq!(named("~bob/out/$(FILE.NAME)"), folder("~bob/out"));
+    assert_eq!(named("/out/$(YEAR)/$(FILE.NAME)"), None);
+    assert_eq!(named("/out\\_1/$(FILE.NAME)"), None);
+    assert_eq!(named("$(FILE.NAME)"), None);
     let nowhere = typed_folder("~/out/x").and_then(|folder| destination(folder, None));
     assert_eq!(nowhere, folder("~/out"));
 }

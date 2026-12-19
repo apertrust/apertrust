@@ -143,7 +143,7 @@ fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     found
 }
 
-/// The defaults: a card's new photos copied straight into `$(PICTURES_FOLDER)/Apertrust`,
+/// The defaults: a card's new photos copied straight into `$(FOLDER.PICTURES)/Apertrust`,
 /// no folder being open, one already there from an earlier import left out and said so,
 /// the source unchanged.
 #[cfg(unix)]
@@ -185,12 +185,12 @@ fn the_flags_and_conf_choose_the_destination() {
                 "--folder".to_owned(),
                 Folder::pattern(&album),
                 "--subfolder".to_owned(),
-                "$(IMPORT_NAME)".to_owned(),
+                "$(IMPORT.NAME)".to_owned(),
             ],
             "Album/no_name",
         ),
         (
-            [conf.clone(), subfolder("$(IMPORT_NAME)")].concat(),
+            [conf.clone(), subfolder("$(IMPORT.NAME)")].concat(),
             vec!["--name".to_owned(), "Lisbon".to_owned()],
             "Pictures/Apertrust/Lisbon",
         ),
@@ -229,7 +229,7 @@ fn a_dry_run_prints_the_paths_and_writes_nothing() {
         &conf,
         &[
             "--subfolder",
-            "$(IMPORT_NAME)",
+            "$(IMPORT.NAME)",
             "--name",
             "Wedding",
             "--dry-run",

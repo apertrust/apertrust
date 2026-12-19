@@ -20,14 +20,14 @@
 //! `session/base_directory_pattern` and `session/sub_directory_pattern`.
 //!
 //! The patterns expand with darktable's variables ([`apertrust_base::variables`]) as its
-//! import expands them for each photo: the job code is Import name (`$(IMPORT_NAME)`, and
+//! import expands them for each photo: the job code is Import name (`$(IMPORT.NAME)`,
 //! darktable's `$(JOBCODE)`); `$(YEAR)`, `$(MONTH)`, `$(DAY)` and their kin the import's
 //! time, local, taken once as the import starts; `$(EXIF.YEAR)` and its kin the photo's
 //! capture time, the camera's clock, or where its EXIF holds none, its file's modified time
 //! on the local clock, as darktable's `_control_import_image_copy` takes it, and the
 //! import's time where the file has none either, as darktable's variables fall back to it;
-//! `$(MAKER)` and `$(MODEL)` the camera's as its EXIF writes them; `$(FILE_NAME)` and its
-//! kin the photo's file name; `$(HOME)`, `$(PICTURES_FOLDER)` and the person's other folders
+//! `$(EXIF.MAKER)` and `$(EXIF.MODEL)` the camera's as its EXIF writes them; `$(FILE.NAME)` and its
+//! kin the photo's file name; `$(FOLDER.HOME)`, `$(FOLDER.PICTURES)` and the person's other folders
 //! the client's [`Places`], and `$(FOLDER.OPEN)` the folder open in the app, Apertrust's own,
 //! Folder's default: where none is open, Folder is the default folder instead
 //! ([`folder_pattern`]). A leading `~` in Folder is the home folder, as the export's path
@@ -54,11 +54,11 @@ pub enum Row {
 /// What the patterns read of one photo.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Shot {
-    /// Its file name, its camera name, which `$(FILE_NAME)` and its kin read.
+    /// Its file name, its camera name, which `$(FILE.NAME)` and its kin read.
     pub name: String,
     /// When it was taken ([`taken`]), which `$(EXIF.YEAR)` and its kin read.
     pub taken: Option<DateTime>,
-    /// The camera's make and model as its EXIF writes them (`$(MAKER)`, `$(MODEL)`).
+    /// The camera's make and model as its EXIF writes them (`$(EXIF.MAKER)`, `$(EXIF.MODEL)`).
     pub maker: String,
     pub model: String,
 }
@@ -71,7 +71,7 @@ pub struct Uses {
     pub today: bool,
     /// The photo's capture time, `$(EXIF.YEAR)` and its kin.
     pub taken: bool,
-    /// The photo's camera or file name, `$(MODEL)` or `$(FILE_NAME)`.
+    /// The photo's camera or file name, `$(EXIF.MODEL)` or `$(FILE.NAME)`.
     pub photo: bool,
 }
 

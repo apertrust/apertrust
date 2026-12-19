@@ -64,8 +64,8 @@ pub struct Args {
     #[arg(required = true, value_name = "FILE")]
     pub files: Vec<PathBuf>,
     /// Where to write: a pattern of darktable's variables such as
-    /// `$(FILE_FOLDER)/exported/$(FILE_NAME)`, export.disk.path where left out; a
-    /// folder that exists is `FOLDER/$(FILE_NAME)`. An extension chooses the format, as
+    /// `$(FILE.FOLDER)/exported/$(FILE.NAME)`, export.disk.path where left out; a
+    /// folder that exists is `FOLDER/$(FILE.NAME)`. An extension chooses the format, as
     /// darktable-cli's does, whatever export.format says (jpg or jpeg for JPEG, png
     /// for PNG), and is not part of the name; without one the format is export.format's.
     /// With several files and no variable, `_$(SEQUENCE)` is added.
@@ -731,7 +731,7 @@ pub(crate) fn format_with_options(store: &Store, chosen: FileFormat) -> Format {
 /// of darktable's variables without the format's extension, and the format:
 ///
 /// - left out: export.disk.path, and the format export.format gives;
-/// - a folder that exists: `FOLDER/$(FILE_NAME)`, and the format export.format gives, where
+/// - a folder that exists: `FOLDER/$(FILE.NAME)`, and the format export.format gives, where
 ///   darktable-cli's is JPEG;
 /// - a name with an extension: the name without it, and the format the extension chooses
 ///   ([`format_of`]), whatever export.format says.
@@ -755,7 +755,7 @@ fn destination(output: Option<&Path>, store: &Store) -> Result<(String, Format)>
     };
     if output.is_dir() {
         let folder = text(output);
-        let pattern = format!("{}/$(FILE_NAME)", folder.trim_end_matches('/'));
+        let pattern = format!("{}/$(FILE.NAME)", folder.trim_end_matches('/'));
         tracing::debug!(target: "pipe", "output is a folder: the pattern is {pattern}");
         return Ok((pattern, from_settings()));
     }

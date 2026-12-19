@@ -276,7 +276,7 @@ fn the_text_field_row_s_field_keeps_its_width_and_the_label_gives_way() {
 
 #[test]
 fn a_long_pattern_scrolls_inside_the_field_and_the_row_keeps_its_two_lines() {
-    let long = "/Volumes/Photos NAS/Clients/2026/Weddings/$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)";
+    let long = "/Volumes/Photos NAS/Clients/2026/Weddings/$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)";
     let mut harness = rows(long);
     let field = harness.get_by_role_and_label(Role::TextInput, "Subfolder");
     let rect = field.rect();

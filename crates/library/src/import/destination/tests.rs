@@ -57,7 +57,7 @@ fn places() -> Places {
 fn settings(base: &str, subfolder: &str) -> ImportSettings {
     ImportSettings {
         base_folder: base.to_owned(),
-        default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
+        default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
         subfolder: subfolder.to_owned(),
         job_code: "Wedding".to_owned(),
         places: places(),
@@ -73,33 +73,33 @@ fn shot(name: &str, taken: DateTime) -> Shot {
     }
 }
 
-/// Each Subfolder choice of the Import tool, and `$(JOBCODE)` beside `$(IMPORT_NAME)`, for
+/// Each Subfolder choice of the Import tool, and `$(IMPORT.NAME)` beside `$(IMPORT.NAME)`, for
 /// two photos taken on two days: their folders, one for the import or one for each day.
 #[test]
 fn each_subfolder_choice_gives_its_folders() {
     let pictures = "/home/ana/Pictures/Apertrust";
     let cases: &[(&str, [&str; 2])] = &[
         (
-            "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)",
+            "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)",
             ["20261115_Wedding", "20261115_Wedding"],
         ),
         (
-            "$(YEAR)$(MONTH)$(DAY)_$(JOBCODE)",
+            "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)",
             ["20261115_Wedding", "20261115_Wedding"],
         ),
         (
-            "$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT_NAME)",
+            "$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT.NAME)",
             ["20261114_Wedding", "20261115_Wedding"],
         ),
-        ("$(IMPORT_NAME)", ["Wedding", "Wedding"]),
+        ("$(IMPORT.NAME)", ["Wedding", "Wedding"]),
         ("", ["", ""]),
         ("$(EXIF.YEAR)/$(EXIF.MONTH)", ["2026/11", "2026/11"]),
-        ("/$(MODEL)", ["EOS R5", "EOS R5"]),
+        ("/$(EXIF.MODEL)", ["EOS R5", "EOS R5"]),
     ];
     let first = shot("IMG_0001.CR3", day(2026, 11, 14));
     let second = shot("IMG_0002.CR3", day(2026, 11, 15));
     for (subfolder, expected) in cases {
-        let patterns = Patterns::parse(&settings("$(PICTURES_FOLDER)/Apertrust", subfolder))
+        let patterns = Patterns::parse(&settings("$(FOLDER.PICTURES)/Apertrust", subfolder))
             .unwrap_or_else(|errors| panic!("{subfolder}: {errors:?}"));
         let folders = [&first, &second].map(|shot| patterns.destination(NOW, shot).unwrap());
         let expected = expected.map(|sub| Path::new(pictures).join(sub));
@@ -114,10 +114,10 @@ fn folder_expands_from_the_places_and_the_home_folder() {
     let shot = shot("IMG_0001.CR3", day(2026, 11, 14));
     let cases = [
         (
-            "$(PICTURES_FOLDER)/Apertrust",
+            "$(FOLDER.PICTURES)/Apertrust",
             "/home/ana/Pictures/Apertrust",
         ),
-        ("$(HOME)/Photos/$(YEAR)", "/home/ana/Photos/2026"),
+        ("$(FOLDER.HOME)/Photos/$(YEAR)", "/home/ana/Photos/2026"),
         ("~/Photos", "/home/ana/Photos"),
         ("~", "/home/ana"),
         ("/Volumes/NAS/Photos", "/Volumes/NAS/Photos"),
@@ -133,11 +133,11 @@ fn folder_expands_from_the_places_and_the_home_folder() {
     }
 }
 
-/// Where the platform has no Pictures folder, `$(PICTURES_FOLDER)` is the home's
+/// Where the platform has no Pictures folder, `$(FOLDER.PICTURES)` is the home's
 /// `Pictures`, as darktable takes it, never the volume's root.
 #[test]
 fn the_pictures_folder_falls_back_to_the_home_s() {
-    let mut settings = settings("$(PICTURES_FOLDER)/Apertrust", "");
+    let mut settings = settings("$(FOLDER.PICTURES)/Apertrust", "");
     settings.places.pictures = None;
     let patterns = Patterns::parse(&settings).unwrap();
     let shot = shot("IMG_0001.CR3", day(2026, 11, 14));
@@ -153,8 +153,8 @@ fn the_pictures_folder_falls_back_to_the_home_s() {
 #[test]
 fn folder_is_the_folder_open_else_the_default_folder() {
     let shot = shot("IMG_0001.CR3", day(2026, 11, 14));
-    for folder in ["$(FOLDER.OPEN)", "$(OPEN_FOLDER)"] {
-        let mut settings = settings(folder, "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)");
+    for folder in ["$(FOLDER.OPEN)", "$(FOLDER.OPEN)"] {
+        let mut settings = settings(folder, "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)");
         settings.places.open_folder = Some(PathBuf::from("/home/ana/Photos/Lisbon"));
         let patterns = Patterns::parse(&settings).unwrap();
         let open = Path::new("/home/ana/Photos/Lisbon");
@@ -171,11 +171,11 @@ fn folder_is_the_folder_open_else_the_default_folder() {
     // Only a Folder that reads the folder open falls back; one that cannot be read keeps
     // its problem.
     let none = places();
-    let default = "$(PICTURES_FOLDER)/Apertrust";
+    let default = "$(FOLDER.PICTURES)/Apertrust";
     assert_eq!(folder_pattern("$(FOLDER.OPEN)/x", default, &none), default);
     assert_eq!(
-        folder_pattern("$(HOME)/Photos", default, &none),
-        "$(HOME)/Photos"
+        folder_pattern("$(FOLDER.HOME)/Photos", default, &none),
+        "$(FOLDER.HOME)/Photos"
     );
     assert_eq!(
         folder_pattern("$(FOLDER.OPN)", default, &none),
@@ -194,7 +194,7 @@ fn a_subfolder_leading_out_of_the_folder_is_refused() {
         ("../Other", Err("../Other")),
         ("Wedding/../../Other", Err("Wedding/../../Other")),
         ("./Wedding", Err("./Wedding")),
-        ("$(MODEL)", Err("..")),
+        ("$(EXIF.MODEL)", Err("..")),
         ("Wedding/Day 1", Ok("Wedding/Day 1")),
         ("//Wedding", Ok("Wedding")),
     ];
@@ -219,7 +219,7 @@ fn a_subfolder_leading_out_of_the_folder_is_refused() {
 /// Folder's first.
 #[test]
 fn a_pattern_that_cannot_be_read_names_its_row() {
-    let errors = Patterns::parse(&settings("$(HOME)/x", "$(YEAR)$(MONT)")).unwrap_err();
+    let errors = Patterns::parse(&settings("$(FOLDER.HOME)/x", "$(YEAR)$(MONT)")).unwrap_err();
     let [
         (
             Row::Subfolder,
@@ -253,35 +253,35 @@ fn each_pattern_says_which_dates_it_reads() {
     let none = Uses::default();
     assert_eq!(
         uses(
-            "$(PICTURES_FOLDER)/Apertrust",
-            "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)"
+            "$(FOLDER.PICTURES)/Apertrust",
+            "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)"
         ),
         (none, today)
     );
     assert_eq!(
         uses(
-            "$(HOME)/$(YEAR)",
-            "$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT_NAME)"
+            "$(FOLDER.HOME)/$(YEAR)",
+            "$(EXIF.YEAR)$(EXIF.MONTH)$(EXIF.DAY)_$(IMPORT.NAME)"
         ),
         (today, taken)
     );
     assert_eq!(uses("/Photos", ""), (none, none));
-    let (_, photo) = uses("/Photos", "$(MODEL)");
+    let (_, photo) = uses("/Photos", "$(EXIF.MODEL)");
     assert!(photo.photo && !photo.taken && !photo.today);
     // Told from the variables, never from what they expand to: a year's last two digits,
     // a part of the model, a variable nested in another's operation.
     let cases = [
         ("$(EXIF.YEAR.SHORT)", taken),
         (
-            "$(MODEL:1)",
+            "$(EXIF.MODEL:1)",
             Uses {
                 photo: true,
                 ..none
             },
         ),
-        ("$(IMPORT_NAME-$(EXIF.MONTH))", taken),
-        ("$(IMPORT_NAME/x/$(YEAR))", today),
-        ("$(IMPORT_NAME)", none),
+        ("$(IMPORT.NAME-$(EXIF.MONTH))", taken),
+        ("$(IMPORT.NAME/x/$(YEAR))", today),
+        ("$(IMPORT.NAME)", none),
     ];
     for (subfolder, expected) in cases {
         assert_eq!(uses("/Photos", subfolder), (none, expected), "{subfolder}");

@@ -212,7 +212,7 @@ const SUBFOLDERS: [(&str, &str, &str); 5] = [
         "welcome-subfolder-year-month-example",
     ),
     (
-        "$(YEAR)/$(IMPORT_NAME)",
+        "$(YEAR)/$(IMPORT.NAME)",
         "welcome-subfolder-year-name",
         "welcome-subfolder-year-name-example",
     ),

@@ -57,7 +57,7 @@ const DARKTABLE: [(&str, &str, &str); 16] = [
     (
         "export.disk.path",
         "plugins/imageio/storage/disk/file_directory",
-        "$(FILE_FOLDER)/darktable_exported/$(FILE_NAME)",
+        "$(FILE.FOLDER)/darktable_exported/$(FILE.NAME)",
     ),
     (
         "export.disk.on_conflict",

@@ -60,13 +60,13 @@ fn output_extension_chooses_the_format_as_darktable_cli_does() {
 }
 
 /// `-o` is a pattern over export.disk.path, as darktable-cli reads it: its extension
-/// is the format and no part of the name, a folder that exists is `FOLDER/$(FILE_NAME)`
+/// is the format and no part of the name, a folder that exists is `FOLDER/$(FILE.NAME)`
 /// and an `-o` left out is the setting's.
 #[test]
 fn output_is_the_pattern_over_export_disk_path() {
     let folder = std::env::temp_dir().join(format!("apertrust-cli-dest-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("a folder");
-    let conf = ["export.disk.path=~/shots/$(FILE_NAME)", "export.format=png"];
+    let conf = ["export.disk.path=~/shots/$(FILE.NAME)", "export.format=png"];
     let overrides = Overrides::read(conf, &registries()).expect("read");
     let store = Store::nowhere(&registries()).with_overrides(&overrides);
     let jpeg = Format::Jpeg(jpeg::Options::default());
@@ -74,18 +74,18 @@ fn output_is_the_pattern_over_export_disk_path() {
     let destination = |output: Option<&Path>| destination(output, &store).expect("a pattern");
 
     assert_eq!(
-        destination(Some(Path::new("$(FILE_NAME)_x.jpg"))),
-        ("$(FILE_NAME)_x".to_owned(), jpeg)
+        destination(Some(Path::new("$(FILE.NAME)_x.jpg"))),
+        ("$(FILE.NAME)_x".to_owned(), jpeg)
     );
     assert_eq!(
         destination(Some(Path::new("out/a.b.png"))),
         ("out/a.b".to_owned(), png)
     );
     // Left out: the setting's pattern and format.
-    assert_eq!(destination(None), ("~/shots/$(FILE_NAME)".to_owned(), png));
+    assert_eq!(destination(None), ("~/shots/$(FILE.NAME)".to_owned(), png));
     // A folder that exists: its files by their names, in export.format's format.
     let text = folder.to_string_lossy().replace('\\', "/");
-    let expected = (format!("{text}/$(FILE_NAME)"), png);
+    let expected = (format!("{text}/$(FILE.NAME)"), png);
     assert_eq!(destination(Some(&folder)), expected);
     assert_eq!(destination(Some(&folder.join(""))), expected);
     std::fs::remove_dir_all(&folder).expect("removed");
@@ -110,8 +110,8 @@ fn export_takes_several_files_and_an_optional_output() {
         }
     };
     assert_eq!(
-        parsed(&["a.ARW", "b.ARW", "-o", "out/$(FILE_NAME).jpg"]),
-        Ok((2, Some(PathBuf::from("out/$(FILE_NAME).jpg"))))
+        parsed(&["a.ARW", "b.ARW", "-o", "out/$(FILE.NAME).jpg"]),
+        Ok((2, Some(PathBuf::from("out/$(FILE.NAME).jpg"))))
     );
     assert_eq!(parsed(&["a.ARW"]), Ok((1, None)));
     assert!(parsed(&["-o", "out.jpg"]).is_err());

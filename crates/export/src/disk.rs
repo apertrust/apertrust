@@ -56,7 +56,7 @@ pub struct Disk {
     /// The pattern, with `_$(SEQUENCE)` added where several photos would otherwise share
     /// a name, and a leading `~` the home folder.
     pattern: Pattern,
-    /// The pattern as the person wrote it with `/$(FILE_NAME)` after it, for a pattern
+    /// The pattern as the person wrote it with `/$(FILE.NAME)` after it, for a pattern
     /// that expands to a folder.
     folder: Pattern,
     on_conflict: OnConflict,
@@ -72,7 +72,7 @@ pub enum Error {
     Empty,
     #[error(transparent)]
     Pattern(#[from] PatternError),
-    /// A pattern that expands to nothing, or still to a folder after `$(FILE_NAME)`
+    /// A pattern that expands to nothing, or still to a folder after `$(FILE.NAME)`
     /// follows it: a photo's name is empty.
     #[error("the path expands to no file name: \"{0}\"")]
     NoName(String),
@@ -167,7 +167,7 @@ impl Disk {
             pattern: Pattern::parse(&home_for_tilde(&numbered, home))?,
             // After the original pattern, darktable's `d->filename`, whatever was added.
             // Always `/`, which Windows takes too and which `\` would escape.
-            folder: Pattern::parse(&home_for_tilde(&format!("{pattern}/$(FILE_NAME)"), home))?,
+            folder: Pattern::parse(&home_for_tilde(&format!("{pattern}/$(FILE.NAME)"), home))?,
             on_conflict,
             sequence_added,
         })
@@ -186,7 +186,7 @@ impl Disk {
     }
 
     /// The file `values`' photo is written to before On conflict looks, with
-    /// `extension` after a dot: the pattern expanded, `$(FILE_NAME)` after it where it
+    /// `extension` after a dot: the pattern expanded, `$(FILE.NAME)` after it where it
     /// expands to a folder. Nothing is created or looked at on disk.
     pub fn name(&self, values: &Values, extension: &str) -> Result<PathBuf, Error> {
         Ok(PathBuf::from(format!(

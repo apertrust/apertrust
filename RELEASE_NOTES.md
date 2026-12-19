@@ -154,7 +154,7 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 
 - Export is the last tool of the Photos tab, with File on disk, JPEG or PNG, the size in pixels, centimetres, inches or by scale, and the output profile. Ctrl+E reveals it, and its Summary shows the file name, size, format and destination before you export. (#156, #225, #233, #248, #391, #628)
 - Export exports every selected photo, else the photo open, photos opened alone included. File › Export Again (Ctrl+Shift+E) exports at once with the settings as they are. (#354, #385, #386)
-- File names and folders use variables, such as `$(FILE_NAME)` and `$(PICTURES_FOLDER)`, the photo's title, creator and rights from the Metadata tool among them. On conflict creates a unique name, overwrites, overwrites if changed, or skips. (#741, #837)
+- File names and folders use variables, such as `$(FILE.NAME)` and `$(FOLDER.PICTURES)`, the photo's title, creator and rights from the Metadata tool among them. On conflict creates a unique name, overwrites, overwrites if changed, or skips. (#741, #837)
 - Export's presets button holds For sharing (JPEG, 2048 × 2048 px, sRGB) and Full size JPEG, and saves your own. (#605)
 - An export runs in the background with its progress in the jobs window. When some photos fail, Try again exports only those not written. (#31)
 

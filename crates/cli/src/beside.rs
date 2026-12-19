@@ -224,7 +224,7 @@ fn measure(photo: &Path, folder: &Path, options: &Options, engine: engine::Optio
         base + if sent % 2 == 1 { step } else { 0.0 }
     };
     let settings = ExportSettings {
-        path: format!("{}/$(FILE_NAME)", folder.display()),
+        path: format!("{}/$(FILE.NAME)", folder.display()),
         on_conflict: OnConflict::Overwrite,
         format: options.format,
         size: Request {

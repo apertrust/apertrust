@@ -35,9 +35,9 @@ pub(crate) const LISTING: u64 = 1;
 /// Anna's settings: Folder and the default folder in her Pictures.
 pub(crate) fn settings() -> ImportSettings {
     ImportSettings {
-        base_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-        default_folder: "$(PICTURES_FOLDER)/Apertrust".to_owned(),
-        subfolder: "$(YEAR)$(MONTH)$(DAY)_$(IMPORT_NAME)".to_owned(),
+        base_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
+        default_folder: "$(FOLDER.PICTURES)/Apertrust".to_owned(),
+        subfolder: "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)".to_owned(),
         job_code: "Wedding".to_owned(),
         places: Places {
             home: Some(PathBuf::from("/Users/anna")),

@@ -84,7 +84,7 @@ fn disk(pattern: &str, on_conflict: OnConflict, photos: usize) -> Disk {
 fn the_name_is_the_pattern_s_with_the_format_s_extension() {
     let folder = tempfile::tempdir().unwrap();
     let disk = disk(
-        &pattern(&folder, "$(FILE_NAME)_edit"),
+        &pattern(&folder, "$(FILE.NAME)_edit"),
         OnConflict::Overwrite,
         1,
     );
@@ -111,7 +111,7 @@ fn several_photos_with_no_variable_take_a_sequence_number() {
         one.name(&photo("/p/a.ARW", 1), "jpg").unwrap(),
         folder.path().join("out.jpg")
     );
-    let named = disk(&pattern(&folder, "$(FILE_NAME)"), OnConflict::Overwrite, 3);
+    let named = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Overwrite, 3);
     assert_eq!(
         named.name(&photo("/p/a.ARW", 2), "jpg").unwrap(),
         folder.path().join("a.jpg")
@@ -122,7 +122,7 @@ fn several_photos_with_no_variable_take_a_sequence_number() {
 fn a_leading_tilde_is_the_home_folder() {
     let home = tempfile::tempdir().unwrap();
     let disk = Disk::new(
-        "~/out/$(FILE_NAME)",
+        "~/out/$(FILE.NAME)",
         OnConflict::Overwrite,
         1,
         Some(home.path()),
@@ -136,9 +136,9 @@ fn a_leading_tilde_is_the_home_folder() {
 fn a_pattern_that_expands_to_a_folder_takes_the_file_name() {
     let folder = tempfile::tempdir().unwrap();
     // The lens is empty, so the pattern expands to `shots/`: a folder, which takes the
-    // original pattern, then `/$(FILE_NAME)`.
+    // original pattern, then `/$(FILE.NAME)`.
     let disk = disk(
-        &pattern(&folder, "shots/$(LENS-)"),
+        &pattern(&folder, "shots/$(EXIF.LENS-)"),
         OnConflict::Overwrite,
         1,
     );
@@ -157,11 +157,11 @@ fn a_path_that_is_empty_or_unreadable_is_refused_before_any_photo() {
         Err(Error::Pattern(PatternError::Unknown { .. }))
     ));
     assert!(matches!(
-        Disk::new("out/$(FILE_NAME", OnConflict::Overwrite, 1, None),
+        Disk::new("out/$(FILE.NAME", OnConflict::Overwrite, 1, None),
         Err(Error::Pattern(PatternError::Unclosed { .. }))
     ));
     // A pattern that expands to nothing for a photo is that photo's.
-    let nothing = disk("$(LENS-)", OnConflict::Overwrite, 1);
+    let nothing = disk("$(EXIF.LENS-)", OnConflict::Overwrite, 1);
     assert!(matches!(
         nothing.name(&photo("/p/a.ARW", 1), "jpg"),
         Err(Error::NoName(_))
@@ -172,7 +172,7 @@ fn a_path_that_is_empty_or_unreadable_is_refused_before_any_photo() {
 fn the_folder_is_made_with_its_parents() {
     let folder = tempfile::tempdir().unwrap();
     let disk = disk(
-        &pattern(&folder, "a/b/c/$(FILE_NAME)"),
+        &pattern(&folder, "a/b/c/$(FILE.NAME)"),
         OnConflict::Overwrite,
         1,
     );
@@ -185,7 +185,7 @@ fn the_folder_is_made_with_its_parents() {
 fn create_unique_filename_numbers_as_darktable_does() {
     let folder = tempfile::tempdir().unwrap();
     let disk = disk(
-        &pattern(&folder, "$(FILE_NAME)"),
+        &pattern(&folder, "$(FILE.NAME)"),
         OnConflict::CreateUniqueFilename,
         1,
     );
@@ -216,7 +216,7 @@ fn create_unique_filename_numbers_as_darktable_does() {
 fn a_unique_name_taken_meanwhile_takes_the_next_free_one() {
     let folder = tempfile::tempdir().unwrap();
     let disk = disk(
-        &pattern(&folder, "$(FILE_NAME)"),
+        &pattern(&folder, "$(FILE.NAME)"),
         OnConflict::CreateUniqueFilename,
         1,
     );
@@ -247,7 +247,7 @@ fn a_unique_name_taken_meanwhile_takes_the_next_free_one() {
 #[test]
 fn overwrite_replaces_the_file() {
     let folder = tempfile::tempdir().unwrap();
-    let disk = disk(&pattern(&folder, "$(FILE_NAME)"), OnConflict::Overwrite, 1);
+    let disk = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Overwrite, 1);
     let values = photo("/p/IMG.ARW", 1);
     written(store(&disk, &values, b"first"));
     let path = written(store(&disk, &values, b"second"));
@@ -260,7 +260,7 @@ fn overwrite_replaces_the_file() {
 fn overwrite_if_changed_keeps_a_file_newer_than_the_edit() {
     let folder = tempfile::tempdir().unwrap();
     let disk = disk(
-        &pattern(&folder, "$(FILE_NAME)"),
+        &pattern(&folder, "$(FILE.NAME)"),
         OnConflict::OverwriteIfChanged,
         1,
     );
@@ -310,7 +310,7 @@ fn overwrite_if_changed_keeps_a_file_newer_than_the_edit() {
 #[test]
 fn skip_keeps_a_file_that_is_there() {
     let folder = tempfile::tempdir().unwrap();
-    let disk = disk(&pattern(&folder, "$(FILE_NAME)"), OnConflict::Skip, 1);
+    let disk = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Skip, 1);
     let values = photo("/p/IMG.ARW", 1);
     let path = written(store(&disk, &values, b"first"));
     let Stored::Skipped(skipped) = store(&disk, &values, b"second").unwrap() else {
@@ -327,7 +327,7 @@ fn skip_keeps_a_file_that_is_there() {
 #[test]
 fn skip_and_a_name_taken_meanwhile_skips_without_replacing() {
     let folder = tempfile::tempdir().unwrap();
-    let disk = disk(&pattern(&folder, "$(FILE_NAME)"), OnConflict::Skip, 1);
+    let disk = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Skip, 1);
     let Prepared::Write(mut target) = disk.prepare(&photo("/p/IMG.ARW", 1), "jpg", None).unwrap()
     else {
         panic!("a free name is written");
@@ -345,7 +345,7 @@ fn skip_and_a_name_taken_meanwhile_skips_without_replacing() {
 #[test]
 fn a_temporary_file_is_beside_its_name_and_never_under_it_until_done() {
     let folder = tempfile::tempdir().unwrap();
-    let disk = disk(&pattern(&folder, "$(FILE_NAME)"), OnConflict::Overwrite, 1);
+    let disk = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Overwrite, 1);
     let Prepared::Write(mut target) = disk.prepare(&photo("/p/IMG.ARW", 1), "jpg", None).unwrap()
     else {
         panic!("written");
@@ -365,7 +365,7 @@ fn a_temporary_file_is_beside_its_name_and_never_under_it_until_done() {
 #[test]
 fn a_target_dropped_leaves_no_temporary_file() {
     let folder = tempfile::tempdir().unwrap();
-    let disk = disk(&pattern(&folder, "$(FILE_NAME)"), OnConflict::Overwrite, 1);
+    let disk = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Overwrite, 1);
     let Prepared::Write(mut target) = disk.prepare(&photo("/p/IMG.ARW", 1), "jpg", None).unwrap()
     else {
         panic!("written");
@@ -383,7 +383,7 @@ fn a_rename_that_fails_leaves_no_temporary_file_and_the_name_as_it_was() {
     let blocking = folder.path().join("IMG.jpg");
     fs::create_dir(&blocking).unwrap();
     fs::write(blocking.join("inside"), b"x").unwrap();
-    let disk = disk(&pattern(&folder, "$(FILE_NAME)"), OnConflict::Overwrite, 1);
+    let disk = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Overwrite, 1);
     let error = store(&disk, &photo("/p/IMG.ARW", 1), b"x").unwrap_err();
     assert!(matches!(error, Error::Write { .. }), "{error}");
     assert!(error.to_string().contains("IMG.jpg"), "{error}");
@@ -397,7 +397,7 @@ fn a_folder_that_cannot_be_created_is_the_destination_s_fault() {
     // A file where a folder should be.
     fs::write(folder.path().join("file"), b"x").unwrap();
     let disk = disk(
-        &pattern(&folder, "file/inside/$(FILE_NAME)"),
+        &pattern(&folder, "file/inside/$(FILE.NAME)"),
         OnConflict::Overwrite,
         1,
     );
@@ -425,7 +425,7 @@ fn a_folder_that_cannot_be_written_is_the_destination_s_fault() {
         return;
     }
     let disk = disk(
-        &pattern(&folder, "locked/$(FILE_NAME)"),
+        &pattern(&folder, "locked/$(FILE.NAME)"),
         OnConflict::Overwrite,
         1,
     );
@@ -446,7 +446,7 @@ fn the_file_has_the_permissions_a_file_made_in_the_usual_way_has() {
     let folder = tempfile::tempdir().unwrap();
     let plain = folder.path().join("plain");
     fs::File::create(&plain).unwrap();
-    let disk = disk(&pattern(&folder, "$(FILE_NAME)"), OnConflict::Overwrite, 1);
+    let disk = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Overwrite, 1);
     let path = written(store(&disk, &photo("/p/IMG.ARW", 1), b"x"));
     let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode(&path), mode(&plain));
@@ -473,7 +473,7 @@ fn several_photos_with_one_pattern_each_get_a_file() {
     }
     // And a pattern of the file's own name, two photos of one name: the second is unique.
     let by_name = self::disk(
-        &pattern(&folder, "names/$(FILE_NAME)"),
+        &pattern(&folder, "names/$(FILE.NAME)"),
         OnConflict::CreateUniqueFilename,
         2,
     );
@@ -486,7 +486,7 @@ fn several_photos_with_one_pattern_each_get_a_file() {
 #[test]
 fn a_name_of_the_longest_length_has_a_temporary_file() {
     let folder = tempfile::tempdir().unwrap();
-    let disk = disk(&pattern(&folder, "$(FILE_NAME)"), OnConflict::Overwrite, 1);
+    let disk = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Overwrite, 1);
     // 255 bytes with the extension: the temporary file's name is 13 bytes more than a
     // plain copy of it, so its name part is cut.
     for length in [243, 255] {
@@ -500,7 +500,7 @@ fn a_name_of_the_longest_length_has_a_temporary_file() {
 #[test]
 fn a_name_too_long_for_the_file_system_is_the_photo_s_error() {
     let folder = tempfile::tempdir().unwrap();
-    let disk = disk(&pattern(&folder, "$(FILE_NAME)"), OnConflict::Overwrite, 1);
+    let disk = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Overwrite, 1);
     let stem = "x".repeat(300);
     let error = store(&disk, &photo(&format!("/p/{stem}.ARW"), 1), b"x").unwrap_err();
     // It is the rename that finds the name too long, not the folder, which is fine.

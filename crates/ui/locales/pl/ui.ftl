@@ -2783,7 +2783,7 @@ import-verify = Sprawdzaj kopie
 # The Import tool's header, and its Destination and Naming rows (decision 85).
 import-presets-later = Presety pojawią się w jednej z kolejnych wersji
 import-row-name = Nazwa importu
-import-name-tip = Wypełnia $(IMPORT_NAME) tam, gdzie folder lub nazwa pliku go używa
+import-name-tip = Wypełnia $(IMPORT.NAME) tam, gdzie folder lub nazwa pliku go używa
 import-name-unused = Żaden folder ani nazwa pliku nie używa nazwy importu
 import-folder-choices = Wybory folderu
 import-subfolder-choices = Wybory podfolderu
