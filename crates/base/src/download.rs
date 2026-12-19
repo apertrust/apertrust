@@ -27,7 +27,8 @@
 //!   is checked as the bytes arrive, more than pinned refused at once, the SHA-256 at the
 //!   end; a wrong one deletes the partial file. The file is then synced and renamed into
 //!   place ([`crate::fs`]). It reports its progress and asks its `cancel` between reads; a
-//!   cancel keeps the partial file for the next fetch.
+//!   cancel keeps the partial file for the next fetch. A partial file of the destination
+//!   under another SHA-256, a file published again since, is removed first.
 //! - [`Downloader::read`] reads a short answer whole, such as a release's `SHA256SUMS`, up
 //!   to a limit; [`Downloader::size`] asks a file's size with a `HEAD`, its
 //!   `Content-Length` after any redirect.
@@ -170,6 +171,7 @@ impl Downloader {
         cancel: &dyn Fn() -> bool,
     ) -> Result<(), Error> {
         let partial = partial(file, destination)?;
+        remove_stale_partials(&partial);
         retrying(file.url, cancel, || {
             self.fetch_once(file, &partial, progress, cancel)
         })?;
@@ -362,6 +364,46 @@ fn partial(file: &Pinned, destination: &Path) -> Result<PathBuf, Error> {
     let mut name = name.to_owned();
     name.push(format!(".{}.part", sha256[..12].to_ascii_lowercase()));
     Ok(destination.with_file_name(name))
+}
+
+/// Removes the partial files beside `partial` of its destination under another SHA-256,
+/// `NAME.HHHHHHHHHHHH.part` as [`partial`] names them: a file published again since takes
+/// another name, so an older one would never be resumed and never go. A file that cannot be
+/// removed is warned of and left.
+fn remove_stale_partials(partial: &Path) {
+    let (Some(folder), Some(ours)) = (partial.parent(), partial.file_name()) else {
+        return;
+    };
+    let Some(ours) = ours.to_str() else {
+        return;
+    };
+    // `NAME.`, the name before the 12 digits and `.part`.
+    let Some(prefix) =
+        (ours.strip_suffix(".part")).and_then(|named| named.get(..named.len().saturating_sub(12)))
+    else {
+        return;
+    };
+    let Ok(entries) = fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        let digits = name
+            .strip_prefix(prefix)
+            .and_then(|rest| rest.strip_suffix(".part"));
+        let stale = digits.is_some_and(|digits| {
+            digits.len() == 12 && digits.bytes().all(|byte| byte.is_ascii_hexdigit())
+        });
+        if stale
+            && name != ours
+            && let Err(error) = fs::remove_file(entry.path())
+        {
+            tracing::warn!("download: an older partial file not removed: {error}");
+        }
+    }
 }
 
 /// Runs `once` until it succeeds, fails for good or has had its tries again, pausing
