@@ -141,6 +141,14 @@ enum Command {
     /// crop, black levels and white point, and temperature's white balance. Images as
     /// for raw-passthrough.
     RawDefaults { images: Vec<PathBuf> },
+    /// Crop turned on at its defaults for each image, on both sides: darktable's history
+    /// entry for crop holds no parameters, which darktable fills with the module's
+    /// defaults for the image (`reload_defaults`: a DNG's DefaultUserCrop where it has one),
+    /// and Apertrust's operation gives its own. Checks that darktable's window has the size
+    /// and the place of Apertrust's, as a crop case does (decision 128), and passes only if
+    /// darktable's crop equals its render without crop cut there, past an edge, within
+    /// `CROP_DEFAULT`'s tolerance; it exits with failure otherwise. Images are paths.
+    CropDefault { images: Vec<PathBuf> },
     /// Phase 1's exit test (decisions 22, 23 and 62): each raw through Apertrust's
     /// whole pipeline with its defaults, as `apertrust-cli --conf engine.tone_mapper=agx export` renders it before
     /// rounding to 8 bits, and through darktable-cli with Apertrust's crop, levels and
@@ -326,6 +334,7 @@ fn main() -> Result<ExitCode> {
             reference,
         } => raw_run(&images, white_balance, reference),
         Command::RawDefaults { images } => raw_defaults(&images),
+        Command::CropDefault { images } => crop_default(&images),
         Command::Pipeline {
             images,
             width,
@@ -2354,6 +2363,102 @@ const DEMOSAIC_OVER: f64 = 5e-4;
 /// Apertrust's that still counts as the same: both are the camera's multipliers in
 /// `f32`.
 const COEFFICIENT_TOLERANCE: f64 = 1e-4;
+
+/// The pixels at the edge of darktable's window that [`crop_default`] leaves out of its
+/// statistics: where darktable's demosaic, asked for the window alone, interpolates
+/// without the neighbours outside it. Twelve, not the four of a crop case's placement
+/// (`ports::BORDER`): the Pixel 4a's two renders differ up to eleven pixels in.
+const CROP_DEFAULT_EDGE: usize = 12;
+
+/// What [`crop_default`] lets the interior differ by, in CIEDE2000: darktable's crop and
+/// its render cut at the window differ in a handful of pixels by one f32 step (1.2e-7 in
+/// a channel near 1), which is 0 as the crop cases' strict tolerance counts it, and
+/// 1e-4 here.
+const CROP_DEFAULT: delta_e::Tolerance = delta_e::Tolerance {
+    mean: 1e-4,
+    max: 1e-4,
+    over_max: 0,
+};
+
+/// darktable's sidecar with a crop entry holding no parameters, `enabled` or not.
+fn crop_default_xmp(enabled: bool) -> String {
+    include_str!("../cases/crop-default.xmp").replace("ENABLED", if enabled { "1" } else { "0" })
+}
+
+/// `apertrust-golden crop-default`: see [`Command::CropDefault`].
+fn crop_default(images: &[PathBuf]) -> Result<ExitCode> {
+    ensure!(!images.is_empty(), "name the images to render");
+    let darktable = DarktableCli::locate()?;
+    darktable.ensure_version()?;
+    let mut all_passed = true;
+    for image in images {
+        let raw = raw_stage::decode(image)?;
+        let context = apertrust_engine::raw::image_context(&raw);
+        let off = Image::read(&raw_stage::render(
+            &darktable,
+            image,
+            &crop_default_xmp(false),
+            &[],
+        )?)?;
+        let on = Image::read(&raw_stage::render(
+            &darktable,
+            image,
+            &crop_default_xmp(true),
+            &[],
+        )?)?;
+        let name = image.display();
+        let (window, cut) = match ports::default_window_expected(&context, &off, &on) {
+            Ok(checked) => checked,
+            Err(error) => {
+                println!("{name}: FAIL, {error}");
+                all_passed = false;
+                continue;
+            }
+        };
+        // The interior, past the edge where darktable's demosaic, asked for the window
+        // alone, interpolates without the neighbours outside it.
+        let edge = CROP_DEFAULT_EDGE;
+        if cut.width <= 2 * edge || cut.height <= 2 * edge {
+            println!(
+                "{name}: FAIL, a {}×{} window has no interior past a {edge}-pixel edge",
+                cut.width, cut.height
+            );
+            all_passed = false;
+            continue;
+        }
+        let inside = |image: &Image| {
+            let (width, height) = (image.width - 2 * edge, image.height - 2 * edge);
+            raw_stage::crop(image, edge, edge, width, height)
+        };
+        let (_, stats) = delta_e::compare(&inside(&cut)?, &inside(&on)?, CROP_DEFAULT)?;
+        all_passed &= stats.passes(CROP_DEFAULT);
+        println!(
+            "{name}: user crop {:?}, window {}×{} at ({}, {}) of {}×{}, darktable's the same; \
+             its crop against its render cut there, past a {}-pixel edge: mean {:.2e}, max {:.2e}, over max {}, {}",
+            context.camera.as_ref().and_then(|camera| camera.user_crop),
+            window[2],
+            window[3],
+            window[0],
+            window[1],
+            off.width,
+            off.height,
+            CROP_DEFAULT_EDGE,
+            stats.mean,
+            stats.max,
+            stats.over_max,
+            if stats.passes(CROP_DEFAULT) {
+                "PASS"
+            } else {
+                "FAIL"
+            }
+        );
+    }
+    Ok(if all_passed {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
 
 fn raw_defaults(names: &[PathBuf]) -> Result<ExitCode> {
     let darktable = DarktableCli::locate()?;
