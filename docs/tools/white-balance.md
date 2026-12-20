@@ -132,8 +132,7 @@ Nothing else is written, and no follow write runs after it ([pickers.md](../pick
 
 - darktable writes the fourth coefficient too. Emerald (`emerald`) is not ported and stays as it is: nothing reads it on a three-colour sensor, and temperature ports no four-colour one.
 - Choosing from image area in darktable stores `picked_area` with the old coefficients and adds a history item before the picker is pressed (`_preset_tune_callback`: `_update_preset`, `:1807`, the picker pressed, `:1816-1822`, then `dt_dev_add_history_item`, `:1945`). Apertrust writes nothing until the pick; the end state is the same.
-- Only `picked_area` is redrawn ([After a pick](#controls)), where darktable's `gui_update` rewrites any stored setting the coefficients no longer match (`:1214-1340`).
-- Right after user modified is chosen on a photo whose memory still holds the defaults, Light reads as shot, the option the coefficients match, where darktable's combobox shows user modified until its next redraw: the label is worked out from the values, never kept as the choice made.
+- Only `picked_area` is redrawn ([After a pick](#controls)), where master's `gui_update` (`:1361-1447` at the commit decision 27 names) also writes back what it labels `unknown`, which the tool never holds, and user modified into a stored camera preset the coefficients no longer match. Such a preset reads Custom here too, its stored `light` left as it is; the render is the same.
 
 ### The camera's presets
 
