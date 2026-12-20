@@ -2186,13 +2186,13 @@ Four layers (decision 54):
 ```mermaid
 flowchart TD
     ops["ops: LibraryCommand, LibraryEvent"] --> index["index: one Index"]
-    ops --> model["model: the open folder tree or Library"]
-    index --> files["sidecar (over xmp) and files"]
+    ops --> model["model, planned: the open folder tree or Library"]
+    index --> files["sidecar (over xmp), and files, planned"]
     model --> files
 ```
 
-1. The `.apxmp` format's text layer (`sidecar`, over the XMP layer, `xmp`), and the library's TOML files (`files`: a folder's `.apertrust/` albums and smart albums, the folder records, the Libraries and `keywords.toml`).
-2. The model of the open folder tree or Library (`model`).
+1. The `.apxmp` format's text layer (`sidecar`, over the XMP layer, `xmp`), and, planned, the library's TOML files (`files`: a folder's `.apertrust/` albums and smart albums, the folder records, the Libraries and `keywords.toml`).
+2. The model of the open folder tree or Library (`model`), planned.
 3. One `Index` for rules, sorts, pages and full text: in memory over the open tree, then saved per folder tree in this computer's cache, a Library's search reading its folders' together, its engine chosen by spike L2 (`index`, decision 55).
 4. The operations, `LibraryCommand` and `LibraryEvent` (`ops`).
 
