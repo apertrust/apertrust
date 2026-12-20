@@ -14,13 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Metadata tool (decision 110; `docs/gui.md`, The Metadata tool), read-only for one
-//! photo: darktable's image information in the Photos tab, its groups after EXIF and IPTC
+//! The Metadata tool (decision 110; `docs/gui.md`, The Metadata tool): darktable's image
+//! information and metadata editor in the Photos tab, its groups after EXIF and IPTC
 //! Core declared in `apertrust_tools::utility::metadata`.
 //!
 //! - **Its facts** are the active photo's, from the session's `Photo`, its EXIF and its
-//!   history, worded by [`mod@format`], each group's drawn as one [`FactList`]; Rating, Colour
-//!   labels and Show on Map are drawn disabled until what they call is built.
+//!   history, worded by [`mod@format`], each group's drawn as one [`FactList`]; Rating and
+//!   Colour labels run the rating actions, and Show on Map is drawn disabled until what it
+//!   calls is built.
+//! - **Its fields** (`fields.rs`) are edited and cleared on the active photo or the
+//!   photos selected, each write one batch of `SetMetadata`, or `RenameCopy` for Basic's
+//!   Copy.
 //! - **Its view** ([`View`]), which rows show and which groups are open, is three settings,
 //!   `metadata.shown`, `metadata.hidden` and `metadata.open`, kept against the
 //!   declaration; ＋ shows or hides one row, and its presets, the built-in three and the
