@@ -732,8 +732,6 @@ impl Fields {
         self.unconfirmed.insert(property);
     }
 
-    /// Sends `typed`, or `None` to clear it, as the value of `property` on several
-    /// `photos`, one batch, and shows it on them until their summary tells it.
     /// Sends `value`, as it is, as the value of `property` on several `photos`, one batch,
     /// and shows it on them until their summary tells it.
     fn write_value(
@@ -758,6 +756,8 @@ impl Fields {
         self.written.insert(property, written);
     }
 
+    /// Sends `typed`, or `None` to clear it, as the value of `property` on several
+    /// `photos`, one batch, and shows it on them until their summary tells it.
     fn write(
         &mut self,
         property: &'static str,
