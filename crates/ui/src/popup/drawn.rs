@@ -33,6 +33,10 @@
 //! - A menu opens under its anchor on `raised`, with the menus' border and shadow, and a
 //!   submenu to the side of its line, towards the end where it fits, else towards the
 //!   start.
+//! - An item's icon ([`Item::icon()`]) is drawn before its words, `sizes.icon_large` square
+//!   in their colour, lit and dimmed with them, after the check marks' room; the words of
+//!   every line of its level start after the icons' room, and a level with no icon takes
+//!   none.
 //! - ↓ and ↑ move through the lines but the separators and headings, disabled ones
 //!   included, so screen readers learn they exist; → or Enter opens a submenu and ←
 //!   closes it; Enter or Space chooses an item; Escape closes a level, the last giving
@@ -60,8 +64,8 @@ use egui::accesskit::{HasPopup, Orientation, Role};
 use egui::os::OperatingSystem;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{
-    Area, Color32, Context, Event, FontFamily, FontId, Frame, Id, Key, Order, Pos2, RawInput, Rect,
-    Response, Sense, Stroke, Ui, Vec2, WidgetInfo, pos2, vec2,
+    Area, Color32, Context, Event, FontFamily, FontId, Frame, Id, Key, Order, Painter, Pos2,
+    RawInput, Rect, Response, Sense, Stroke, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::{Answer, Entry, Item, Kind, Request, Service, Submenu, filter, grid, slider, words};
@@ -759,7 +763,7 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
                     .size()
                     .x
             });
-            layout.width = layout.width.max(typed + 2.0 * t.spacing.m + layout.check);
+            layout.width = layout.width.max(typed + 2.0 * t.spacing.m + layout.words());
         }
         let position = match parent {
             None if dropdown => {
@@ -1139,9 +1143,11 @@ fn indent_width(t: &Theme, levels: u8) -> f32 {
 }
 
 /// A level's measures, from its widest words: the room a check mark takes when a line can
-/// be checked, and its width, for the words and the keys or a submenu's chevron.
+/// be checked, the room an icon takes when an item has one ([`Item::icon()`]), and its width,
+/// for the words and the keys or a submenu's chevron.
 struct Layout {
     check: f32,
+    icon: f32,
     width: f32,
 }
 
@@ -1162,6 +1168,7 @@ impl Layout {
             })
         };
         let mut check = 0.0;
+        let mut icon = 0.0;
         let mut words_width: f32 = 0.0;
         let mut end: f32 = 0.0;
         let mut heading: f32 = 0.0;
@@ -1172,6 +1179,9 @@ impl Layout {
                     for item in std::iter::once(item).chain(item.alternate.as_deref()) {
                         if item.checked.is_some() {
                             check = Icon::Check.size() + t.spacing.s;
+                        }
+                        if item.icon.is_some() {
+                            icon = t.sizes.icon_large + t.spacing.s;
                         }
                         let words = measure(&item.text, font.clone());
                         words_width = words_width.max(words + indent_width(t, item.indent));
@@ -1199,10 +1209,16 @@ impl Layout {
             }
         }
         let gap = if end > 0.0 { t.spacing.xl } else { 0.0 };
-        let lines = check + words_width.ceil() + gap + end.ceil();
+        let lines = check + icon + words_width.ceil() + gap + end.ceil();
         // A heading's words start where the check mark does.
         let width = t.spacing.m + lines.max(heading.ceil()) + t.spacing.m;
-        Layout { check, width }
+        Layout { check, icon, width }
+    }
+
+    /// How far after the line's padding its words start, but for their indentation: after
+    /// the check marks' room and the icons'.
+    fn words(&self) -> f32 {
+        self.check + self.icon
     }
 }
 
@@ -1219,7 +1235,7 @@ fn typed_text(ui: &mut Ui, t: &Theme, layout: &Layout, typed: &str) {
     );
     painter.galley(
         pos2(
-            rect.left() + t.spacing.m + layout.check,
+            rect.left() + t.spacing.m + layout.words(),
             rect.center().y - galley.size().y / 2.0,
         ),
         galley,
@@ -1343,9 +1359,9 @@ impl Line<'_> {
             Entry::Item(item) => (item.shortcut.as_deref(), item.checked, item.enabled),
             _ => (None, None, true),
         };
-        let (radio, detail) = match self.entry {
-            Entry::Item(item) => (item.radio, item.detail.as_deref()),
-            _ => (false, None),
+        let (radio, detail, icon) = match self.entry {
+            Entry::Item(item) => (item.radio, item.detail.as_deref(), item.icon),
+            _ => (false, None, None),
         };
         // The words' row, at the line's top; a second line under them in the rest.
         let words_row = Rect::from_min_size(rect.min, vec2(rect.width(), t.sizes.menu_line));
@@ -1363,25 +1379,24 @@ impl Line<'_> {
                 (t.colors.text, t.colors.text_secondary)
             };
             let mut x = rect.left() + t.spacing.m;
+            let middle = words_row.center().y;
             if checked == Some(true) {
-                let size = Icon::Check.size();
                 // The leading mark is a step quieter than its words until the line is lit.
-                Icon::Check.paint(
-                    painter,
-                    Rect::from_min_size(
-                        pos2(x, words_row.center().y - size / 2.0),
-                        vec2(size, size),
-                    ),
-                    if self.chosen { colour } else { secondary },
-                );
+                let mark = if self.chosen { colour } else { secondary };
+                paint_at(painter, Icon::Check, Icon::Check.size(), x, middle, mark);
             }
-            // The check mark stays at the line's edge; the words are indented.
+            // The check mark stays at the line's edge; the icon and the words are indented.
             x += layout.check;
             if let Entry::Item(Item { indent, .. }) | Entry::Submenu(Submenu { indent, .. }) =
                 self.entry
             {
                 x += indent_width(t, *indent);
             }
+            if let Some(icon) = icon {
+                // In the words' colour, dimmed and lit with them.
+                paint_at(painter, icon, t.sizes.icon_large, x, middle, colour);
+            }
+            x += layout.icon;
             let key = access_key.filter(|_| self.underline);
             let job = if self.filter.is_empty() {
                 underlined(&shown, key, t, colour)
@@ -1469,6 +1484,13 @@ impl Line<'_> {
         });
         Some(response)
     }
+}
+
+/// Paints `icon` `side` points square in `colour`, its start at `x` and its middle at the
+/// height `middle`: a line's check mark and its icon.
+fn paint_at(painter: &Painter, icon: Icon, side: f32, x: f32, middle: f32, colour: Color32) {
+    let rect = Rect::from_min_size(pos2(x, middle - side / 2.0), vec2(side, side));
+    icon.paint(painter, rect, colour);
 }
 
 /// A dropdown's `text` while `typed` filters it, as darktable draws it: the characters that

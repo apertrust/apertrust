@@ -1595,6 +1595,7 @@ Native popup menus on the Mac for plain lists and context menus; drawn everywher
 
   Each is opened by its button, or ↓ on it, and closed by a second press or Esc, with the focus back on the button, which stays lit while its menu is open (`components::pull_down`, `popup::button_menu`).
 - A group title among a menu's lines (`popup::Entry::Group`): a title over the items indented under it, drawn as a tool's group titles are (`group_label_text`: small capitals in `text_secondary`), never chosen and skipped by the keys and the pointer, a heading to screen readers, each item under it read with it ("Compress shadows and highlights, Soft"), on the Mac a disabled line with the items indented; a tool's presets are listed so ([A tool's presets](#a-tools-presets)).
+- An item's icon (`popup::Item::icon`), before its words: drawn 16 points square (`sizes.icon_large`) in the words' colour, lit and dimmed with them, after the check marks' room, the words of every line of its level starting after the icons' room; a level where no item has one takes no room for it.
 - A heading among a menu's lines (`popup::Entry::Heading`): words over the items under it, in the caption's size and `text_secondary`, never chosen and skipped by the keys and the pointer, a label to screen readers, on the Mac a disabled line; the cursors' well's lists put one over each choice ([cursors.md](cursors.md#group-settings)), and a choice row's list over its listed options (`Choice::heading_before`), White balance's Light over the camera's presets.
 - On the Mac, the native service, which shows every one of them, ⋯, », ⋮ and `Choice`'s list, as AppKit's menu, in the main window and in a dialog's (below). Windows and Linux keep the drawn ones.
 
@@ -1655,7 +1656,7 @@ sequenceDiagram
 - **A `Request`** holds:
   - the kind (`Kind::PullDown` and `Kind::Dropdown` so far);
   - the anchor and a name for screen readers;
-  - the entries: `Item` (an id, its words, its keys, a check mark, whether it is enabled, a tip for the pointer, whether it is a radio item, one of a set whose one chosen is checked, a second line under its words in the small text, and what screen readers call it in place of its words, `Item::radio`, `Item::detail` and `Item::accessible_name`), `Separator`, and `Submenu`, a top-level one's `&` its access key, which `Request::access_key` finds;
+  - the entries: `Item` (an id, its words, an icon before them, its keys, a check mark, whether it is enabled, a tip for the pointer, whether it is a radio item, one of a set whose one chosen is checked, a second line under its words in the small text, and what screen readers call it in place of its words, `Item::radio`, `Item::detail` and `Item::accessible_name`), `Separator`, and `Submenu`, a top-level one's `&` its access key, which `Request::access_key` finds;
   - `expanded`, a top-level submenu open as it opens;
   - `opener`, the control the focus goes back to as it closes (`Request::opened_by`), which `Choice` and `components::pull_down` set to their row and button. A press leaves egui's focus on nothing, so what had it as the popup opened is no target.
 - **`popup::Service`,** a trait the app installs in an egui context with `popup::install`: `takes(&Request)`, whether it shows a request itself, `open(id, Request)` and `close(id)`.
