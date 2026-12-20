@@ -106,4 +106,4 @@ What darktable's page has or does that the panel does not yet:
 - **Rows:** O0 to O5. No first step, since every photo runs colorout, and no order row, since there is one control. O1 binds the held-back profiles directly, so their binding is tested before they are choosable.
 - **The panel's test:** in `crates/app/src/tool_panel/processing/tests.rs`, beside every other tool's.
 - **Row ids:** O, for Output colour profile.
-- **In `TOOLS`:** after Demosaic, before White balance.
+- **In `TOOLS`:** after Dynamic range, before White balance.
