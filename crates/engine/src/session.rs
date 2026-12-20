@@ -2459,9 +2459,35 @@ impl Engine {
         Ok(changed)
     }
 
+    /// [`Command::CancelJob`]: the job cancelled where it can
+    /// be; the folder's reading, queued or running, cancelled then, not one that had ended,
+    /// leaves the folder with no photo, as one that failed, and the selection takes it so.
+    /// One that had sent its last chunk or its failure already, which the client has or
+    /// will have, changes nothing: that word reaches the selection after the cancel.
+    fn cancel_job(&mut self, job: JobId) -> Result<(), SessionError> {
+        let accepted = self.jobs.cancel(job)?;
+        // A batch on several photos it runs reaches no more photos (decision 109).
+        if accepted {
+            self.batch_cancelled(job);
+        }
+        if accepted
+            && let Some((reading, ended)) = &self.folders.reading
+            && *reading == job
+            && let Some((open, _)) = &self.folders.shown
+            && !ended.swap(true, std::sync::atomic::Ordering::AcqRel)
+        {
+            self.selection.cancelled(*open);
+        }
+        Ok(())
+    }
+
     /// [`Command::RetryJob`], the command numbered [`Self::applied`]: the command `job`
     /// left, taken, so it runs once, and run as if it were sent now; refused where none is
     /// kept.
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each command decided here by name (decision 119)"
+    )]
     fn retry(&mut self, job: JobId) -> Result<(), SessionError> {
         match self.jobs.retries.take(job) {
             Some((
@@ -2484,7 +2510,59 @@ impl Engine {
                 Ok(())
             }
             // Only an export and an import leave a retry.
-            _ => Err(SessionError::NotRetryable { job }),
+            None
+            | Some((
+                Command::Open(_)
+                | Command::Close
+                | Command::Resize { .. }
+                | Command::View(_)
+                | Command::FreeMemory
+                | Command::Scopes(_)
+                | Command::Readouts(_)
+                | Command::WarpInterpolator(_)
+                | Command::LowerSlowDrags(_)
+                | Command::ToneMapper(_)
+                | Command::Hide { .. }
+                | Command::ShowView(_)
+                | Command::PhotoMode(_)
+                | Command::AutoAdjust { .. }
+                | Command::CancelJob { .. }
+                | Command::RetryJob { .. }
+                | Command::PreviewExport { .. }
+                | Command::Summarise { .. }
+                | Command::Library(_)
+                | Command::Selection(_)
+                | Command::Rate { .. }
+                | Command::SetMetadata { .. }
+                | Command::RenameCopy { .. }
+                | Command::Cache(_)
+                | Command::Test(_)
+                | Command::SetControl { .. }
+                | Command::SetControls { .. }
+                | Command::Compute { .. }
+                | Command::ResetControl { .. }
+                | Command::ResetTool { .. }
+                | Command::SetTool { .. }
+                | Command::Enable { .. }
+                | Command::CancelGesture { .. }
+                | Command::Keep { .. }
+                | Command::ApplyPreset { .. }
+                | Command::Set { .. }
+                | Command::Reset
+                | Command::Undo
+                | Command::Redo
+                | Command::GoTo { .. }
+                | Command::Compress { .. }
+                | Command::Truncate { .. }
+                | Command::DiscardHistory
+                | Command::Step { .. }
+                | Command::ApplyStyle { .. }
+                | Command::ApplyEdit { .. }
+                | Command::ClearStyle { .. }
+                | Command::UndoBatch { .. }
+                | Command::RetrySave,
+                _,
+            )) => Err(SessionError::NotRetryable { job }),
         }
     }
 }
