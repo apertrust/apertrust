@@ -85,7 +85,7 @@ pub(super) struct Pickers {
     /// The settings each tool's pickers read, as the client last sent them.
     settings: BTreeMap<&'static str, Vec<(&'static str, ControlValue)>>,
     /// Each tool's last reading applied, for the photo, as RGB levels' `last_picked_color`:
-    /// what its pick takes as `last`.
+    /// what its pick takes as `last` while the tab it was read on is shown.
     last: BTreeMap<&'static str, Last>,
     /// Each tool's latest reading measured while its picker was on, applied or not, for
     /// the photo: darktable's `picked_color`, which every run of the pipe overwrites and
@@ -163,12 +163,14 @@ pub(super) struct Due {
     keys: PickKeys,
 }
 
-/// A tool's last reading applied, with its picker and the keys held.
+/// A tool's last reading applied, with its picker, the keys held and the channel tab it
+/// read on.
 #[derive(Debug, Clone, Copy)]
 struct Last {
     picker: &'static Picker,
     reading: Reading,
     keys: PickKeys,
+    channel: Option<&'static str>,
 }
 
 /// A picker's last point and area, in the original image's coordinates.
@@ -1628,6 +1630,7 @@ impl Engine {
                 picker: on.picker,
                 reading,
                 keys,
+                channel: on.channel,
             };
             self.pickers.latest.insert(on.tool, latest);
         }
@@ -1690,7 +1693,11 @@ impl Engine {
             .and_then(|active| active.tool)
             .filter(|on| on.tool == id)
             .and_then(|on| on.channel);
-        let last = self.pickers.last.get(id).map(|last| last.reading);
+        // The last reading of the tab shown: each tab reads its own channel, so another
+        // tab's equal reading is no repeat (Levels' Grey on Green after Red at one patch).
+        let last = (self.pickers.last.get(id))
+            .filter(|last| last.channel == channel)
+            .map(|last| last.reading);
         // With what White balance applies, as Colour calibration's measure reads its light
         // (decision 27).
         let instances = edit::instances(&open.edit, self.operations, &self.tools, &open.image);
@@ -1774,6 +1781,7 @@ impl Engine {
             picker: on.picker,
             reading,
             keys: due.keys,
+            channel: on.channel,
         };
         self.pickers.last.insert(on.tool, last);
         if changed {

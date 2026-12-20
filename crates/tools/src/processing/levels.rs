@@ -596,9 +596,10 @@ impl ProcessingTool for Levels {
     /// each stored within 0 to 1, the parameter's:
     ///
     /// - **Black, Grey and White** take the tone's mean, only where it differs from the
-    ///   last pick's (`last_picked_color`): black unless it is above grey, then just under
-    ///   grey; grey only where it lies between black and white, else left; white unless it
-    ///   is below grey, then just over it.
+    ///   last pick's (`last_picked_color`), which the session passes from this tab alone:
+    ///   black unless it is above grey, then just under grey; grey only where it lies
+    ///   between black and white, else left; white unless it is below grey, then just over
+    ///   it.
     /// - **Fit to an area and Whole photo** set black and white to the darkest and the
     ///   brightest tone and grey halfway (`_auto_levels`). A range with no width writes
     ///   nothing: its levels would be no levels.

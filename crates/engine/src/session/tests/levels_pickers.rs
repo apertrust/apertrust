@@ -309,3 +309,33 @@ fn levels_pickers_read_where_works_on_places_the_instances() {
     );
     remove(&path);
 }
+
+/// Grey on Red at a patch, then on Green at the same patch, the picker turned on again
+/// there: each tab reads its own channel of one reading, so Green's pick is no repeat of
+/// Red's and sets Green's grey.
+#[test]
+fn grey_on_another_tab_at_the_same_patch_sets_that_tabs_grey() {
+    let path = scratch("levels-grey-each-tab");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&path);
+    let click = Command::PhotoMode(PhotoModeCommand::Point {
+        at: [0.1, 0.1],
+        done: true,
+        keys: PickKeys::default(),
+    });
+    let events = driven.run([on("grey", "red"), click]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let red = read(&driven.picked());
+    let want = levels::picked(DEFAULTS, 1, red.mean[0]);
+    assert_ne!(want, DEFAULTS, "the patch's red moves grey: {red:?}");
+    assert_eq!(levels_of(&driven, "red"), want, "{red:?}");
+    // The picker's point is kept, so Green's reads the same patch.
+    let events = driven.run([on("grey", "green")]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let green = read(&driven.picked());
+    assert_eq!(green.mean, red.mean, "the same patch");
+    let want = levels::picked(DEFAULTS, 1, green.mean[1]);
+    assert_ne!(want, DEFAULTS, "the patch's green moves grey: {green:?}");
+    assert_eq!(levels_of(&driven, "green"), want, "{green:?}");
+    remove(&path);
+}
