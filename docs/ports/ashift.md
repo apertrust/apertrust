@@ -54,7 +54,7 @@ darktable params version 5 (`DT_MODULE_INTROSPECTION(5, dt_iop_ashift_params_t)`
 | `mode` | `mode` | choice | generic (0), specific (1) | generic | "lens model" | Rotate and perspective |
 | `cl`, `cr`, `ct`, `cb` | `cl`, `cr`, `ct`, `cb` | f32 | 0 to 1 | 0, 1, 0, 1 | the crop margins, fractions of the output's width and height | Rotate and perspective: controls with no row, written by follow writes and the crop drag |
 
-Not in the operation's schema, since `commit_params` never reads them; they are the tool's controls, stored in the edit and bound to nothing (decision 126; [Tool binding notes](#tool-binding-notes)):
+Not in the operation's schema, since `commit_params` never reads them. The crop mode is the tool's control `automatic_cropping`, stored in the edit and bound to nothing (decision 126; [Tool binding notes](#tool-binding-notes)); the drawn lines and the quad have no control in 0.1 and are stored nowhere, the 0.2 follow-up's (#526; [Open questions](#open-questions), 2):
 
 | darktable field | Type | Default | Meaning |
 | --- | --- | --- | --- |

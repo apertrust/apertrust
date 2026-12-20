@@ -37,7 +37,7 @@ One page, in this order (#135's Scope; the wireframe's [Rotate and perspective b
 **Controls with no row:**
 
 - **The margins** `left_edge`, `right_edge`, `top_edge` and `bottom_edge`, fractions of the output's width and height, written only by the follow writes and the crop drag, which `check` accepts for a control the tool's `follow` writes, declared in `ProcessingDefinition::followed` (decision 126).
-- **The lines** `last_drawn_lines`, `last_drawn_lines_count` and `last_quad_lines`, the structure cursors' lines in the original image's coordinates, stored in the edit and bound to nothing (decision 126); the 0.2 follow-up's ([port](../ports/ashift.md#open-questions), 2).
+- **The lines:** darktable's `last_drawn_lines`, `last_drawn_lines_count` and `last_quad_lines`, the structure cursors' lines in the original image's coordinates, have no control in 0.1 and are stored nowhere; the 0.2 follow-up adds them as controls of this kind, how they are stored still open ([port](../ports/ashift.md#open-questions), 2).
 - **Lens dependence** (`orthocorr`), fixed at 100, darktable's default: `--param` and `Command::Set` refuse it, as every parameter of an operation an unedited photo does not run (`EditError::Optional`).
 
 **Not on the page:** darktable's "perspective" section label, its fit row, its count of lines and its show guides row; the Toolbar's Guides action shows the composition guides. **Loupe** (Off, 1.5×, 2× or 4×, 2× by default), a setting of the app, never in the edit, comes with the structure cursors in the 0.2 follow-up, its home a row here or the Geometry group's settings still open ([Open questions](#open-questions)).
