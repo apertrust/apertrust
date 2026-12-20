@@ -155,7 +155,7 @@ Shared colour maths is in `apertrust-color`, with the numerical helpers ports sh
 
 - A plugin declares its slot; it cannot reorder the pipeline. A slot another operation has, or a number out of step with its stage, will be refused at load (decision 22).
 - Kernels keep data on the GPU. Only a readout's counts, a few kilobytes, are read back, by the session, never between operations (decision 19). The one exception is the raw's histogram, 256 KiB, which the engine counts and reads back once per photo before `prepare`, for an operation that asks (`Operation::reads_raw_histogram`, decision 87); every other intermediate result stays on the GPU.
-- Kernels never write a local at a run-time index, which FXC fails or may fail to compile; the engine checks a plugin's kernels at load (decision 10).
+- Kernels never write a local at a run-time index, which FXC fails or may fail to compile; the engine's naga test checks every built-in kernel, and a plugin's are to be checked at load, with the plugin loader (decision 10).
 - Schema versions and migrations are mandatory, so old edits keep their look. A schema version rises for a removal or a change, never for an addition, which an older build finds in an edit and opens for viewing only (decision 43; [Edits in another user data folder](settings.md#edits-in-another-user-data-folder)).
 - Only differentiable plugins take part in reference matching and other optimisation features.
 - One owning tool per parameter holds across plugins: a tool that owns a parameter another tool owns, or one that does not exist, is reported as failed and left out (decision 28).
