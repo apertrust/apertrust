@@ -239,7 +239,7 @@ static CONTROLS: [Control; 18] = [
 ];
 
 /// Zone, the zone Adjust on the photo reads at the place shown, its mean in EV,
-/// darktable's cursor label "%+.1f EV" (decision 139); while the pointer is over the Tones
+/// darktable's cursor label "%+.1f EV" (decision 139); while the pointer is over the bands'
 /// graph, the exposure under it there, the mode on or off.
 pub const ZONE: &str = "zone";
 /// Change, the curve's correction at that zone, EV.
@@ -480,7 +480,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         tab: ShowAsTab::UNTITLED,
         opens_in: OpensIn::Sliders,
     }],
-    // The mask's histogram behind the Tones graph and in the Zones strip, and what Fit
+    // The mask's histogram behind the bands' graph and in the Zones strip, and what Fit
     // zones reads (decision 19).
     readouts: &[OperationReadout {
         id: MASK_HISTOGRAM,
