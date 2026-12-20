@@ -3369,3 +3369,30 @@ fn the_title_is_the_page_s_name_on_the_mac_and_settings_elsewhere() {
         assert_eq!(title(&harness), photos, "{os:?}");
     }
 }
+
+/// The tabs' plates have as much room above them as below, with Find a setting in the
+/// toolbar's row (the Mac) and in the window's frame strip (Windows and Linux).
+#[test]
+fn the_tabs_plates_have_as_much_room_above_as_below() {
+    let t = Theme::builtin(Builtin::Dark);
+    for os in [OperatingSystem::Mac, OperatingSystem::Nix] {
+        let harness = dialog_on(&Keeper::nowhere().0, Builtin::Dark, Locale::EnGb, os);
+        let plate = harness.get_by_role_and_label(Role::Tab, "General").rect();
+        // The toolbar starts where the dialog's content does, under the frame strip where
+        // the host draws one, and ends where the list's margin above its first heading
+        // starts.
+        let card = harness.get_by_role(Role::Dialog).rect();
+        let strip = if os == OperatingSystem::Mac {
+            0.0
+        } else {
+            dialog_host::FRAME
+        };
+        let list = harness
+            .get_by_role_and_label(Role::Heading, "General")
+            .rect();
+        let above = plate.top() - card.top() - strip;
+        let below = list.top() - t.spacing.l - plate.bottom();
+        assert_eq!(above, below, "{os:?}");
+        assert_eq!(above, t.spacing.m, "{os:?}");
+    }
+}
