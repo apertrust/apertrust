@@ -173,7 +173,7 @@ tool-demosaic-control-sharp_centre-promise = Dostosuj do ostrego centrum obrazu.
 
 tool-dynamic_range-title = Zakres dynamiczny
     .search = AgX|sigmoid|filmic|mapowanie tonów|tone mapping|tone mapper|transformacja widoku|transformacja ekranu|profil|wygląd|film|odzyskiwanie świateł
-tool-dynamic_range-description = Podstawowe odwzorowanie zdjęcia: mieści światło sceny w tym, co pokaże ekran lub wydruk, z naturalnymi światłami i kolorami. Jego metody to mapowania tonów, domyślnie AgX, inspirowany AgX z Blendera.
+tool-dynamic_range-description = Podstawowe odwzorowanie zdjęcia: mieści światło sceny w tym, co pokaże ekran lub wydruk, z naturalnymi światłami i kolorami. Jego metody to mapowania tonów: Sigmoid, najprostsza, i AgX, inspirowany AgX z Blendera.
 tool-dynamic_range-auto_adjust = Dopasuj punkt bieli i punkt czerni do zdjęcia
 tool-dynamic_range-auto_adjust-method = Tylko AgX potrafi dopasować się do zdjęcia
 tool-dynamic_range-enable = Włącz lub wyłącz: { tool-dynamic_range-title }

@@ -173,7 +173,7 @@ tool-demosaic-control-sharp_centre-promise = Коригування того, щ
 
 tool-dynamic_range-title = Динамічний діапазон
     .search = AgX|sigmoid|filmic|тональне відображення|tone mapping|tone mapper|view transform|display transform|профіль|вигляд|плівка|відновлення світлих ділянок|profile|look|film|highlight recovery
-tool-dynamic_range-description = Базове відтворення фото: вміщує світло сцени в те, що може показати екран чи відбиток, з природними світлами й кольорами. Його методи — засоби тонального відображення, типовий — AgX, натхненний AgX із Blender.
+tool-dynamic_range-description = Базове відтворення фото: вміщує світло сцени в те, що може показати екран чи відбиток, з природними світлами й кольорами. Його методи — засоби тонального відображення: Sigmoid, найпростіший, і AgX, натхненний AgX із Blender.
 tool-dynamic_range-auto_adjust = Підібрати точку білого й точку чорного до знімка
 tool-dynamic_range-auto_adjust-method = Лише AgX уміє підбиратися до знімка
 tool-dynamic_range-enable = Увімкнути або вимкнути: { tool-dynamic_range-title }

@@ -17,8 +17,9 @@
 
 //! Dynamic range (decision 142): the tone mappers as one tool, the tone mapper of the Adjust
 //! tab, its methods darktable's tone mappers, chosen on the Method row above its tabs
-//! ([`METHOD`], a control of the tool alone): AgX, the default, and Sigmoid ([`sigmoid`],
-//! decision 146). Each method's controls are the tool's, under its prefix; the page shows
+//! ([`METHOD`], a control of the tool alone): AgX, the method of an edit holding none,
+//! and Sigmoid ([`sigmoid`], decision 146), a new photo starting on the Default tone
+//! mapper's, `engine.tone_mapper`, Sigmoid unless set. Each method's controls are the tool's, under its prefix; the page shows
 //! the chosen method's tabs alone ([`DynamicRange`]'s `tabs`), and the binding binds the
 //! chosen method's controls alone, the other's kept in the edit untouched, so a switch back
 //! restores them; the plan runs the chosen method's operation alone ([`DynamicRange`]'s

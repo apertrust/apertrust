@@ -833,8 +833,8 @@ pub trait ProcessingTool: Send + Sync {
     }
 
     /// The tabs its page shows while its controls hold `values`, of its definition's: a
-    /// tool whose tabs each belong to one choice shows those of the option chosen, as Tone
-    /// mapping shows its chosen method's (decision 142). Every tab, as provided.
+    /// tool whose tabs each belong to one choice shows those of the option chosen, as Dynamic
+    /// range shows its chosen method's (decision 142). Every tab, as provided.
     fn tabs(&self, _values: &Controls) -> &'static [Tab] {
         self.definition().tool.tabs
     }
