@@ -1653,3 +1653,71 @@ fn exposure_s_reference_menu_in_the_dark_theme() {
     harness.run();
     harness.snapshot("exposure-reference-menu-dark");
 }
+
+/// A picker's button shows the icon of its cursor in the well where the picker has a cursor,
+/// its own where it declares one (`Picker::icon`), else the pipette: the button and the
+/// cursor are two doors to one picker (decision 104).
+#[test]
+fn a_picker_s_button_shows_its_cursor_s_icon_else_the_pipette() {
+    use apertrust_tools::processing::levels::{FIT_AREA, Levels};
+    use apertrust_tools::processing::white_balance::WhiteBalance;
+    use apertrust_ui::Icon;
+
+    let cases: [(&dyn ProcessingTool, &'static str, Icon); 8] = [
+        (&WhiteBalance, "spot", Icon::PickWhiteBalance),
+        (&Exposure, "exposure", Icon::PickExposure),
+        (&Exposure, "reference", Icon::PickExposureReference),
+        (&ColourCalibration, "light", Icon::PickColourCalibration),
+        (&ColourBalance, "global_hue", Icon::PickColourBalanceRgb),
+        // No cursor: the pipette.
+        (&ColourBalance, "white_point", Icon::Pick),
+        (&Sample, "brightness", Icon::Pick),
+        // Its own icon, and no cursor.
+        (&Levels, FIT_AREA, Icon::PickArea),
+    ];
+    let mut harness = harness().build_ui_state(
+        move |ui, shown: &mut Vec<Icon>| {
+            let ctx = ui.ctx().clone();
+            let words = translator(&ctx);
+            let groups = |_: &str| GROUP_OPEN;
+            shown.clear();
+            for (tool, id, _) in cases {
+                let state = untouched(tool);
+                let pickers = Pickers {
+                    drawn: &["sample", "exposure", "white_balance", "colour_calibration"]
+                        .into_iter()
+                        .chain(["colour_balance", "levels"])
+                        .collect::<Vec<_>>(),
+                    ..Pickers::NONE
+                };
+                let page = Page {
+                    words: &words,
+                    tool,
+                    state: &state,
+                    editable: true,
+                    groups: &groups,
+                    pickers: &pickers,
+                    panels: &crate::tool_panel::Panels::default(),
+                    view: None,
+                    tab: None,
+                    more: None,
+                    drawn: tool.definition().tool,
+                    graph: &[],
+                    beside: &[],
+                    controls: Default::default(),
+                    curve_at: Default::default(),
+                    readouts: &crate::readouts::Readouts::default(),
+                    scale: apertrust_ui::components::Scale::Linear,
+                    image: &apertrust_plugin::ImageContext::full(8, 8),
+                    zone_at: Default::default(),
+                };
+                let (_, button) = page.button(&ctx, id).expect("the picker is drawn");
+                shown.push(button.icon);
+            }
+        },
+        Vec::new(),
+    );
+    harness.run();
+    let expected: Vec<Icon> = cases.iter().map(|case| case.2).collect();
+    assert_eq!(harness.state(), &expected);
+}

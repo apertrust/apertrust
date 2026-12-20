@@ -288,8 +288,9 @@ pub(crate) struct PickerWords {
     promise: String,
     on: bool,
     both: bool,
-    /// Its own icon in place of the pipette (`Picker::icon`).
-    icon: Option<apertrust_ui::Icon>,
+    /// Its icon: the picker's own (`Picker::icon`), else its cursor's in the Toolbar's well,
+    /// else the pipette ([`crate::pickers::badge`]).
+    icon: apertrust_ui::Icon,
     focus: bool,
     /// What stops it starting now, and why where something says ([`Page::picker_blocked`]).
     blocked: Option<Option<String>>,
@@ -297,13 +298,11 @@ pub(crate) struct PickerWords {
 
 impl PickerWords {
     pub(super) fn button(&self) -> PickerButton<'_> {
-        let mut button = PickerButton::new(&self.full, self.on)
+        let button = PickerButton::new(&self.full, self.on)
+            .icon(self.icon)
             .tip(&self.promise)
             .point_or_area(self.both)
             .focus(self.focus);
-        if let Some(icon) = self.icon {
-            button = button.icon(icon);
-        }
         match &self.blocked {
             None => button,
             Some(Some(why)) => button.disabled(why),
@@ -355,7 +354,8 @@ impl<'a> Page<'a> {
                 promise,
                 on: self.pickers.on == Some(this),
                 both: picker.kind == PickerKind::PointArea,
-                icon: picker.icon.map(super::line_rows::icon),
+                icon: (picker.icon.map(super::line_rows::icon))
+                    .unwrap_or_else(|| crate::pickers::badge(definition, id)),
                 focus: crate::pickers::takes_back(ctx, this),
                 blocked: self.picker_blocked(id),
             },
