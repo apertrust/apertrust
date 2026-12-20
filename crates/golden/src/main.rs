@@ -201,8 +201,9 @@ enum Command {
         )]
         automatic: Option<Vec<f32>>,
         /// A tool on by default turned off on Apertrust's side, its module disabled in
-        /// darktable-cli's history (decision 115): `white_balance`, `highlights`, `flip`,
-        /// `exposure`, `colour_calibration` or `dynamic_range`. With no image, the sample its
+        /// darktable-cli's history (decision 115): `white_balance`,
+        /// `highlight_reconstruction`, `orientation`, `exposure`, `colour_calibration` or
+        /// `dynamic_range`. With no image, the sample its
         /// case names. Not with a size, --add or --automatic.
         #[arg(long, value_name = "TOOL")]
         off: Option<String>,
