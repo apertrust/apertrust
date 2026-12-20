@@ -8,7 +8,7 @@ It is darktable's soften in the first pass (decision 2). darktable's page has no
 
 It drives one operation, `soften` ([../ports/soften.md](../ports/soften.md)), which an unedited photo does not run: it is planned while the tool is on. The tool owns all four of the operation's parameters; none is fixed ([README.md](README.md), Effect).
 
-**Status:** built, in `crates/tools/src/processing/soften.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Effects, after Grain and before Bloom (decision 38).
+**Status:** built, in `crates/tools/src/processing/soften.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Effects, last, after Grain (decision 38).
 
 - Its rows are tests in `crates/tools/tests/soften.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -62,7 +62,7 @@ None: the tool is always shown whole, Main controls first or not (decision 152; 
 
 ## Invariants
 
-A switched tool's rows (decision 32; [README.md](README.md), Rows every table has). S6, which held the other controls to nothing while the mix was 0, is withdrawn: on, they act at any mix. No control's unit is Apertrust's: the percentages and EV are darktable's parameters as they are, and S4 holds the tool's values to darktable's parameters.
+A switched tool's rows (decision 32; [README.md](README.md), Rows every table has). On, the other controls act at any mix. No control's unit is Apertrust's: the percentages and EV are darktable's parameters as they are, and S4 holds the tool's values to darktable's parameters.
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |

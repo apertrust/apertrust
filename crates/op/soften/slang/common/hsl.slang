@@ -16,7 +16,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 // darktable's HSL (src/common/colorspaces.h, rgb2hsl, hue2rgb and hsl2rgb), in f32. In
-// darktable soften, colorize, splittoning and four other modules call it; soften is
+// darktable soften, colorize, splittoning and five other modules call it; soften is
 // its only port so far, so it stays here (decision 65: a helper joins a shared crate
 // once a second port that calls it is scheduled). darktable computes a few steps in
 // double, which these compute in f32, each a last bit (docs/ports/soften.md,
