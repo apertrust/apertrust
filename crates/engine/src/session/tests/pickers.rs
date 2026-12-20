@@ -1124,7 +1124,7 @@ fn on_curves(tab: &'static str) -> Command {
 
 /// Curves' pickers read on each tab at that tab's instance (decision 140), whether or not
 /// it runs: Luma at instance 0's input, RGB after Luma's curve, Red, Green and Blue after
-/// RGB's; Luma's tone luminance and RGB's the mean of the three, the others their channel,
+/// RGB's; Luma's and RGB's tone the luminance, the others their channel,
 /// each marked on its tab's curve.
 #[test]
 fn curves_pickers_read_each_tab_at_its_instance_in_its_tone() {
@@ -1155,7 +1155,7 @@ fn curves_pickers_read_each_tab_at_its_instance_in_its_tone() {
     // Straight, RGB's instance does not run, and its tab reads where it would: Luma's
     // output, which is its input while Luma's curve is straight.
     let rgb = read(&mut driven, "rgb").input.unwrap();
-    assert!(close(rgb.mean[3], dot([1.0 / 3.0; 3], rgb.mean)), "{rgb:?}");
+    assert!(close(rgb.mean[3], dot(luminance, rgb.mean)), "{rgb:?}");
     assert!((0..3).all(|c| close(rgb.mean[c], input.mean[c])), "{rgb:?}");
     // Luma's curve bent, RGB's tab reads after it. The photo's values reach past 1, where
     // the curve is extrapolated, so the reading moves, either way.
@@ -1262,23 +1262,23 @@ fn a_reading_on_its_way_as_the_tab_changes_is_read_again_on_the_new_tab() {
             .curve,
         "rgb"
     );
-    // The area's tones: RGB's, the mean of the three, and Luma's, which the photo tells
-    // apart. Luma's curve stays straight, so both tabs read the same channels.
+    // The area's tone on RGB, the luminance as on Luma, not the mean of the three. Luma's
+    // curve stays straight, so both tabs read the same channels.
     let input = part.input.unwrap();
     let dot = |w: [f32; 3], m: [f32; 4]| w[0] * m[0] + w[1] * m[1] + w[2] * m[2];
     let close = |a: f32, b: f32| (a - b).abs() <= 1e-4 * b.abs().max(1.0);
     let luminance = WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1];
-    let (rgb_tone, luma_tone) = (dot([1.0 / 3.0; 3], input.mean), dot(luminance, input.mean));
-    assert!(!close(rgb_tone, luma_tone), "{input:?}");
-    // RGB's curve has one point, at RGB's tone, none at Luma's; Luma's is as it was before
-    // the step.
+    let (rgb_tone, mean) = (dot(luminance, input.mean), dot([1.0 / 3.0; 3], input.mean));
+    assert!(!close(rgb_tone, mean), "{input:?}");
+    // RGB's curve has one point, at the luminance, none at the mean; Luma's is as it was
+    // before the step.
     let Some(ControlValue::Points(rgb)) = curve(&driven, "rgb") else {
         panic!("RGB's curve");
     };
     let inner: Vec<_> = rgb.iter().filter(|p| p[0] > 0.0 && p[0] < 1.0).collect();
     assert!(
         matches!(inner[..], [p] if close(p[0], rgb_tone)),
-        "{rgb:?}: RGB's tone {rgb_tone}, Luma's {luma_tone}"
+        "{rgb:?}: luminance {rgb_tone}, mean {mean}"
     );
     assert_eq!(curve(&driven, "luma"), luma);
     remove(&path);

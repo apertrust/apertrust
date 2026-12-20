@@ -566,11 +566,13 @@ fn a_pick_on_each_tab_reads_its_channel_at_its_instance() {
             assert_eq!(mark.mean, read.input.mean[channel], "{tab}, {picker}");
         }
     }
-    // Luma's tone is luminance, RGB's the mean of the three; Red, Green and Blue read their
+    // Luma's and RGB's tone is the working space's luminance, as darktable's pickers read it
+    // in every linked setup, not the mean of the three; Red, Green and Blue read their
     // channel, with no tone.
     let luminance = WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1];
     assert_eq!(Curves.tone(POINT, Some(LUMA)), Some(luminance));
-    assert_eq!(Curves.tone(AREA, Some(RGB)), Some([1.0 / 3.0; 3]));
+    assert_eq!(Curves.tone(AREA, Some(RGB)), Some(luminance));
+    assert_ne!(luminance, [1.0 / 3.0; 3]);
     assert!(
         [RED, GREEN, BLUE]
             .iter()
