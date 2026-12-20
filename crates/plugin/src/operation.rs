@@ -279,9 +279,11 @@ fn clipped(region: [u32; 4], bounds: [u32; 4]) -> [u32; 4] {
 pub struct Prepared {
     /// The image the operation writes to its output.
     pub output: ImageDesc,
-    /// The passes, in order. Each dispatches one invocation per output pixel.
+    /// The passes, in order. Each dispatches one invocation per pixel of its
+    /// [`Pass::size`], the output's unless it says otherwise.
     pub passes: Vec<Pass>,
-    /// Buffers the passes share, each sized to the output image.
+    /// Buffers the passes share, each of the size in bytes the operation chooses
+    /// ([`Scratch::bytes`]).
     pub scratch: Vec<Scratch>,
     /// Its readouts' passes, one for each of [`Manifest::readouts`] it measures with these
     /// parameters (decision 19), which the engine plans in the viewport alone, after its
