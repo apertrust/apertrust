@@ -18,7 +18,7 @@
 //! `docs/cursors.md`, Photo modes): the pointer over the photo sent as it moves, a click
 //! fixing a point and a drag nothing, the scroll and ↑ ↓ going to the mode, Ctrl+scroll
 //! still zooming, Esc ending it, and the system pointer hidden where its cursor is drawn; and the pointer
-//! over the Tones graph reading its zone onto the line, the mode on or off.
+//! over the bands' graph reading its zone onto the line, the mode on or off.
 
 use apertrust_engine::session::photo_modes::{
     Mark, MarkLabel, PhotoGesture, Shape, StepSize, Style, Tones,
