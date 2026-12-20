@@ -18,7 +18,7 @@
 //! Bloom, ported from darktable (`src/iop/bloom.c`): the Lab lightness scaled and
 //! thresholded into lights, blurred over the whole image by darktable's box mean
 //! (`src/common/box_filters.cc`, shared in the colour library) in whole-image passes,
-//! and screen-blended onto the lightness by a per-pixel `main`. The Bloom tool
+//! and screen-blended onto the lightness by a per-pixel `main`. Its tool, Bloom, is planned
 //! (`docs/tools/README.md`). See `docs/ports/bloom.md`.
 //!
 //! It is in `OPERATIONS` with `default_enabled` off: an unedited photo does not run

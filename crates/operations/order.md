@@ -29,8 +29,8 @@ Every built operation's slot, in pipeline order: the stage it reads and its numb
 | filmicrgb | working space 46 | no | 46.0, after agx | Dynamic range, while Filmic is its method, once ported (decision 142) |
 | rgbcurve (second slot) | working space 46.2 | no | none: after the tone mappers, where darktable's legacy order placed rgb curve (50.5) | Curves, while it works on Final tones (decision 151) |
 | rgblevels (second slot) | working space 46.3 | no | none: after the tone mappers and rgb curve's second slot, where darktable's legacy order placed rgb levels (50.2) | Levels, while it works on Final tones (decision 151) |
-| bilat (local contrast) | display 54 | no | 54 | Local contrast |
-| bloom | display 61 | no | 61 | Bloom |
+| bilat (local contrast) | display 54 | no | 54 | Local contrast, planned (Phase 3) |
+| bloom | display 61 | no | 61 | Bloom, planned (Phase 3) |
 | grain | display 65 | no | 65 | Grain |
 | soften | display 66 | no | 66 | Soften |
 | vignette | display 68 | no | 68 | Vignetting |
