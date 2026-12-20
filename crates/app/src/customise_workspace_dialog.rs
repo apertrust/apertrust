@@ -639,19 +639,33 @@ impl Dialog for CustomiseWorkspace {
         for edit in edits {
             self.take(edit, &ctx);
         }
-        let written = (ended == Some(Ended::Done))
-            .then(|| self.draft.written())
-            .flatten()
-            .map(Output::Workspace);
+        let done = (ended == Some(Ended::Done))
+            .then(|| self.press_default(&ctx))
+            .flatten();
         // What the ⋯ asked first, so a rename reaches the app before the arrangement of the
         // workspace under its new id.
         let mut outputs = std::mem::take(&mut self.asked);
-        outputs.extend(written);
+        outputs.extend(done.into_iter().flat_map(|done| done.outputs));
         Asks {
             outputs,
             close: ended.is_some(),
             ..Asks::default()
         }
+    }
+
+    /// Done, as its button's: the draft written, the window closed, unless a name is asked
+    /// of the app still, which disables it.
+    fn press_default(&mut self, _ctx: &egui::Context) -> Option<Asks> {
+        (!self.busy()).then(|| Asks {
+            outputs: self
+                .draft
+                .written()
+                .map(Output::Workspace)
+                .into_iter()
+                .collect(),
+            close: true,
+            ..Asks::default()
+        })
     }
 }
 

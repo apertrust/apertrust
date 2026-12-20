@@ -180,6 +180,30 @@ fn done_takes_the_new_tab_into_the_window_and_writes_the_file_once() {
     assert_eq!(state.shell.workspace.files.pending_workspaces(), 1);
 }
 
+/// Return, with no control focused, presses Done as its click does: the new tab is taken
+/// into the window and the arrangement handed to the writer once.
+#[test]
+fn return_presses_done_where_no_control_takes_it() {
+    let (mut harness, host) = app();
+    let folder = crate::testing::settings::Folder::new("customise-workspace-return");
+    harness.state_mut().shell.workspace.files = crate::workspaces::Files::new(folder.0.clone());
+    let before = tab_ids(&harness).len();
+    press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let mut window = host.draw(OperatingSystem::Nix);
+    window
+        .get_by_role_and_label(Role::Button, "+ Add Tab")
+        .click();
+    window.run();
+    assert!(window.ctx.memory(|m| m.focused()).is_none());
+    window.key_press(egui::Key::Enter);
+    window.run();
+    harness.step();
+    assert_eq!(tab_ids(&harness).len(), before + 1);
+    let id = harness.state().shell.workspace.shown.id.clone();
+    let waiting = harness.state().shell.workspace.files.pending(&id);
+    assert!(matches!(waiting, [Move::Arrange(_)]), "{waiting:?}");
+}
+
 /// The Icon picker opened in the window, an icon chosen and Done: the Tools panel's tab shows
 /// it, the list the app keeps has it, and the workspace's file is handed the one move, the
 /// arrangement, naming it. Escape on the open picker closes it and changes nothing.

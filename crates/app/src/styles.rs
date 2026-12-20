@@ -398,11 +398,11 @@ impl SheetContent for StyleDialog {
         tr(ctx, "styles-create-title")
     }
 
-    fn rows(&mut self, ui: &mut egui::Ui, words: &Translator) -> bool {
+    fn rows(&mut self, ui: &mut egui::Ui, words: &Translator) {
         let t = theme(ui.ctx());
         let taken = &self.taken;
         let refused = |name: &str| refused_name(name, taken, words);
-        let enter = name_rows(ui, &mut self.name, &mut self.focused, refused);
+        name_rows(ui, &mut self.name, &mut self.focused, refused);
         description_rows(ui, &mut self.description);
         ui.add(Label::new(words.text("styles-tools")).selectable(false));
         let one_photo = words.text("styles-tool-one-photo");
@@ -427,7 +427,6 @@ impl SheetContent for StyleDialog {
                 .color(t.colors.error);
             ui.add(Label::new(why).selectable(false));
         }
-        enter
     }
 
     fn button(&self, words: &Translator) -> (String, bool) {
@@ -509,7 +508,7 @@ impl SheetContent for RenameDialog {
         tr(ctx, self.words()[1])
     }
 
-    fn rows(&mut self, ui: &mut egui::Ui, words: &Translator) -> bool {
+    fn rows(&mut self, ui: &mut egui::Ui, words: &Translator) {
         let taken = &self.taken;
         let refused = |name: &str| refused_name(name, taken, words);
         name_rows(ui, &mut self.name, &mut self.focused, refused)

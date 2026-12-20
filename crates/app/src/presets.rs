@@ -713,13 +713,13 @@ pub fn refusal(
 /// A name dialog's Name: its label, the field, a target high at least (44 in Touch mode),
 /// given the focus as the dialog first draws (`focused`), its edge the error's while
 /// `refused` refuses a name typed, and under it why, the text that disables the dialog's
-/// button. Returns whether Return was pressed in it.
+/// button. Return in it is the dialog's default button's ([`Sheet`]).
 pub fn name_rows(
     ui: &mut egui::Ui,
     name: &mut String,
     focused: &mut bool,
     refused: impl Fn(&str) -> Option<String>,
-) -> bool {
+) {
     let ctx = ui.ctx().clone();
     let (t, words) = (theme(&ctx), translator(&ctx));
     let label = words.text("presets-name");
@@ -736,13 +736,11 @@ pub fn name_rows(
     if let Some(typed) = typed {
         *name = typed;
     }
-    let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
     // The reason under the field, the text that disables the button.
     if let Some(why) = refused(name) {
         let why = RichText::new(why).size(t.text.small).color(t.colors.error);
         ui.add(Label::new(why).selectable(false));
     }
-    enter
 }
 
 /// A name dialog's Description, optional: its label and the field, a target high at least.
@@ -771,9 +769,8 @@ pub trait SheetContent: std::fmt::Debug {
     fn id(&self) -> &'static str;
     /// Its title, in `ctx`'s language ([`Dialog::title`]).
     fn title(&self, ctx: &egui::Context) -> String;
-    /// Draws its rows above the buttons in `ui`, in `words`. Returns whether Return was
-    /// pressed in its name.
-    fn rows(&mut self, ui: &mut egui::Ui, words: &Translator) -> bool;
+    /// Draws its rows above the buttons in `ui`, in `words`.
+    fn rows(&mut self, ui: &mut egui::Ui, words: &Translator);
     /// Its button's words, and whether it can be pressed now.
     fn button(&self, words: &Translator) -> (String, bool);
     /// What its button asks of the app.
@@ -793,8 +790,9 @@ pub trait SheetContent: std::fmt::Debug {
 
 /// A name dialog (decision 41): a sheet on the Mac, a modal window elsewhere, [`WIDTH`]
 /// wide, its title first where no frame holds it, then its content's rows and its button,
-/// the default, with Cancel. Its button, or Return in the name while the button can be
-/// pressed, asks its content's output and closes it; Cancel closes it; Escape, Close
+/// the default, with Cancel. Its button, or Return where no other control takes it, the
+/// name's included, while the button can be pressed ([`Dialog::press_default`]), asks its
+/// content's output and closes it; Cancel closes it; Escape, Close
 /// Window and Cancel's keys cancel it, Escape from the field too.
 #[derive(Debug)]
 pub struct Sheet<C>(pub C);
@@ -843,7 +841,7 @@ impl<C: SheetContent + 'static> Dialog for Sheet<C> {
         let (t, words) = (theme(&ctx), translator(&ctx));
         let title = self.0.title(&ctx);
         let content = &mut self.0;
-        let (pressed, enter) = ui
+        let pressed = ui
             .scope(|ui| {
                 ui.set_width(WIDTH);
                 ui.spacing_mut().item_spacing = egui::vec2(t.spacing.s, t.spacing.s);
@@ -851,25 +849,36 @@ impl<C: SheetContent + 'static> Dialog for Sheet<C> {
                 if !platform::draws_frame(ctx.os()) {
                     ui.add(Label::new(RichText::new(title).heading()).selectable(false));
                 }
-                let enter = content.rows(ui, &words);
+                content.rows(ui, &words);
                 ui.add_space(t.spacing.s);
                 let (button, able) = content.button(&words);
                 let cancel = words.text("alert-cancel");
-                (buttons(ui, &[(&button, able), (&cancel, true)]), enter)
+                buttons(ui, &[(&button, able), (&cancel, true)])
             })
             .inner;
-        let confirmed = pressed == Some(0) || enter && content.button(&words).1;
+        // The first button's outcome is the default's, written once ([`Self::press_default`]).
+        let confirmed = (pressed == Some(0))
+            .then(|| self.press_default(&ctx))
+            .flatten()
+            .unwrap_or_default();
         Asks {
-            outputs: if confirmed {
-                vec![content.output()]
-            } else {
-                Vec::new()
-            },
-            close: confirmed && content.closes() || pressed == Some(1),
-            // Escape cancels from the field too, which takes nothing of it.
+            close: confirmed.close || pressed == Some(1),
+            // Escape and Return are the dialog's from the field too, which takes nothing
+            // of them.
             gives_escape: true,
-            ..Asks::default()
+            gives_return: true,
+            ..confirmed
         }
+    }
+
+    /// Its first button, Save or Create, where it can be pressed.
+    fn press_default(&mut self, ctx: &egui::Context) -> Option<Asks> {
+        let words = translator(ctx);
+        self.0.button(&words).1.then(|| Asks {
+            outputs: vec![self.0.output()],
+            close: self.0.closes(),
+            ..Asks::default()
+        })
     }
 }
 
@@ -882,13 +891,13 @@ impl SheetContent for NameDialog {
         tr(ctx, "presets-save-title")
     }
 
-    fn rows(&mut self, ui: &mut egui::Ui, words: &Translator) -> bool {
+    fn rows(&mut self, ui: &mut egui::Ui, words: &Translator) {
         let mut args = Args::new();
         args.set("tool", self.title.as_str());
         let messages = ("presets-name-empty", "presets-name-taken");
         let taken = &self.taken;
         let refused = |name: &str| refusal(name, taken, messages, &args, words);
-        let enter = name_rows(ui, &mut self.name, &mut self.focused, refused);
+        name_rows(ui, &mut self.name, &mut self.focused, refused);
         if let Some(error) = &self.failed {
             let t = theme(ui.ctx());
             let mut args = Args::new();
@@ -899,7 +908,6 @@ impl SheetContent for NameDialog {
             ui.add(Label::new(why).selectable(false));
         }
         description_rows(ui, &mut self.description);
-        enter
     }
 
     fn button(&self, words: &Translator) -> (String, bool) {

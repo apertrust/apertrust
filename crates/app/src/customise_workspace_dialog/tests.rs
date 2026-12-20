@@ -270,6 +270,95 @@ fn done_with_nothing_changed_sends_nothing() {
     assert!(harness.state().outputs.is_empty());
 }
 
+/// Return that no control takes presses Done, the default button, as its click does.
+#[test]
+fn return_presses_done_where_no_control_takes_it() {
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    button(&mut harness, "+ Add Tab");
+    assert_eq!(harness.state().closes, 0);
+    harness.key_press(Key::Enter);
+    harness.run();
+    let bench = harness.state();
+    assert_eq!(bench.closes, 1);
+    let [Output::Workspace(written)] = &bench.outputs[..] else {
+        panic!("one output: {:?}", bench.outputs);
+    };
+    let [Move::Arrange(arranged)] = &written.moves[..] else {
+        panic!("an arrangement");
+    };
+    assert_eq!(arranged.tabs.len(), 8);
+}
+
+/// Return is a focused control's own: a button presses itself, a list's row and a choice
+/// act on it, and a name field asks its name, none of them pressing Done too.
+#[test]
+fn return_does_nothing_more_while_a_control_has_the_focus() {
+    use egui::accesskit::Role;
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    // A button: Add Tab adds a tab, and Done is not pressed.
+    harness
+        .get_by_role_and_label(Role::Button, "+ Add Tab")
+        .focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().closes, 0);
+    assert_eq!(harness.state().content.draft().tabs().len(), 8);
+    // A list's row.
+    harness
+        .get_by_role_and_label(Role::ListItem, "Geometry")
+        .focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().closes, 0);
+    // A choice opens its list.
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Icon")
+        .focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(
+        harness.query_by_role(Role::Menu).is_some(),
+        "the list opens"
+    );
+    assert_eq!(harness.state().closes, 0);
+    // With the grid open, Return is the grid's: it chooses, and Done is not pressed.
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(
+        harness.query_by_role(Role::Menu).is_none(),
+        "the grid chose"
+    );
+    assert_eq!(harness.state().closes, 0);
+    assert!(harness.state().outputs.is_empty());
+    // The name field's Return asks the name, and the window stays.
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    options(&mut harness, "New Workspace…");
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().closes, 0);
+    assert!(matches!(
+        &harness.state().outputs[..],
+        [Output::WorkspaceOp { .. }]
+    ));
+}
+
+/// Done is disabled while a name is asked of the app, and Return then does nothing.
+#[test]
+fn a_disabled_done_ignores_return() {
+    let mut harness = window_of("complete", Builtin::Dark, Locale::EnGb);
+    options(&mut harness, "New Workspace…");
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().outputs.len(), 1);
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().closes, 0);
+    assert_eq!(harness.state().outputs.len(), 1);
+}
+
 /// Choosing a tab shows its tools; a tool's pin pins it, its remove takes it out, and the
 /// tool added from Add Tool joins it.
 #[test]

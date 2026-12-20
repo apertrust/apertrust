@@ -110,6 +110,7 @@ use crate::task;
 use crate::workspaces::{Op, Ticket};
 
 mod alert_dialog;
+mod default_button;
 mod inside;
 pub use inside::jobs_layer;
 pub mod platform;
@@ -265,6 +266,10 @@ pub struct Asks {
     /// which is the dialog's then, by its binding, as from no field: Settings' Find a
     /// setting while it is empty.
     pub gives_escape: bool,
+    /// The field that had the keyboard as the last frame ended keeps no Return this frame,
+    /// which is the default button's then ([`Dialog::press_default`]), as from no control:
+    /// a name dialog's Name, where Return in it confirms.
+    pub gives_return: bool,
 }
 
 /// A dialog the host shows (decision 41; `docs/gui.md`, Dialogs and alerts): every fact
@@ -299,6 +304,14 @@ pub trait Dialog: Any + std::fmt::Debug {
     fn keys(&self, os: OperatingSystem) -> Keys;
     /// Draws one frame of its content in `ui` and says what it asked for.
     fn show(&mut self, ui: &mut egui::Ui) -> Asks;
+    /// Its default button, named once: what pressing it asks of the host, or none where it
+    /// has no default button or the button is disabled now. The host calls it on a Return
+    /// no control took ([`draw`]): none had the focus, or a field that [`Asks::gives_return`],
+    /// and nothing of the dialog's own, an open list's or a button's, read the key first.
+    /// The button's click is the content's own.
+    fn press_default(&mut self, _ctx: &egui::Context) -> Option<Asks> {
+        None
+    }
     /// Draws what it keeps at the end of its window's frame strip, where the host draws one
     /// ([`framed`]): in `room`, the strip left of the close button, a [`FRAME`] high, after
     /// the content in the focus order. Returns how much of the room's end it took, so the
@@ -664,7 +677,7 @@ fn draw_in(ui: &mut egui::Ui, dialog: &mut dyn Dialog, framed: bool) -> Drawn {
     let t = theme(&ctx);
     let look = dialog.look(&t);
     let header = dialog.title_bar(&t);
-    let typing = typing(&ctx);
+    let (typing, held) = (typing(&ctx), ctx.memory(|m| m.focused()).is_some());
     let focus = Focus::of(&ctx);
     let mut asks = Asks::default();
     let shadowed = shadow(&ctx);
@@ -711,6 +724,7 @@ fn draw_in(ui: &mut egui::Ui, dialog: &mut dyn Dialog, framed: bool) -> Drawn {
         .response
         .widget_info(|| WidgetInfo::labeled(role, true, &title));
     // After the content, so a field or a list of its own has seen the key first.
+    default_button::press(&ctx, dialog, (held, typing), &mut asks);
     let keys = dialog.keys(ctx.os());
     let pressed = |modifiers, key| ctx.input_mut(|i| i.consume_key(modifiers, key));
     let escape = keys.escape && pressed(Modifiers::NONE, Key::Escape);
