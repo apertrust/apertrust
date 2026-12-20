@@ -4,7 +4,7 @@ Tool `colour_equalizer`, version 1. It works on layers, has no Auto and is switc
 
 Its header's tooltip says what it is for (`tool-colour_equalizer-description`, [gui.md](../gui.md#the-headers-tooltip)): "Changes the hue, saturation and lightness of each range of hues on its own. Reach for it to turn greens towards yellow, deepen blues or brighten skin."
 
-It is darktable's color equalizer in the first pass (decision 2): darktable's page in its default layout, each curve's nodes on its graph, its controls in `gui_init`'s order under darktable's labels in British spelling (decision 29).
+It is darktable's color equalizer in the first pass (decision 2): darktable's page in its default layout, each curve's nodes on its graph, its controls in `gui_init`'s order, under labels in photographers' words.
 
 **Its words** (decision 134, rule 5; built): its labels speak photographers' words, darktable's word kept in each tooltip after the effect, as "Slides all eight colour ranges round the hue circle together (darktable: node placement)". The ids follow the labels (decision 136); the operation and its parameters keep darktable's names.
 

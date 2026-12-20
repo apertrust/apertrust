@@ -195,7 +195,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] The test that held each tab's list to `OPERATIONS` reversed replaced by one holding the Complete workspace's lists to decision 38's, each tool in exactly one tab.
 - [ ] Phase 2's tools are darktable's: raw black/white point, white balance, highlight reconstruction, demosaic, denoise (profiled), rotate and perspective, orientation, input colour profile, exposure, tone equalizer, colour calibration, Primaries, colour equalizer, colour balance RGB, AgX and output colour profile. Of these, left:
   - [x] Input colour profile as a tool.
-  - [ ] Colour equalizer as a tool (its processing is ported).
+  - [x] Colour equalizer as a tool; its pickers' quads and mask displays to come.
   - [ ] Rotate and perspective, ported.
   - [ ] Denoise (profiled), ported, with darktable's noise profiles.
 - [x] Exposure's page as redesigned, a darktable tool with a page of Apertrust's own in the first pass (decision 131), its edits and renders unchanged (decision 88; [tools/exposure.md](tools/exposure.md#the-page-as-redesigned)), one pull request each:
@@ -795,7 +795,7 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | rgb primaries | [x] | [x] | 3 |
 | soften | [x] | [x] | 3 |
 | local contrast | [x] | [ ] | 3 |
-| colour equalizer | [x] | [ ] | 2 |
+| colour equalizer | [x] | [x] | 2 |
 | bloom | [x] | [ ] | 3 |
 | sigmoid | [x] | [ ] | 3 |
 | filmic rgb | [x] | [ ] | 3 |
