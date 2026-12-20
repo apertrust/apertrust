@@ -62,7 +62,7 @@ None: the tool is always shown whole, Main controls first or not (decision 152; 
 
 ## Invariants
 
-A switched tool's rows (decision 32; [README.md](README.md), Rows every table has). S6, which held the other controls to nothing while the mix was 0, is withdrawn: on, they act at any mix. No control's unit is Apertrust's: the percentages and EV are darktable's parameters as they are, and S4 holds the tool's values to darktable's parameters.
+A switched tool's rows (decision 32; [README.md](README.md), Rows every table has). On, the other controls act at any mix. No control's unit is Apertrust's: the percentages and EV are darktable's parameters as they are, and S4 holds the tool's values to darktable's parameters.
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
