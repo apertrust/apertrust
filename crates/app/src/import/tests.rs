@@ -672,6 +672,41 @@ fn a_source_still_there_whose_listing_fails_says_why() {
     );
 }
 
+/// The listing's failure says whether the source was removed; the folder is never asked
+/// about on the UI thread, so one that is there still is "removed" when the library says
+/// it went away.
+#[test]
+fn a_listing_failure_says_whether_the_source_was_removed() {
+    use library::SourceFailure::{Gone, Missing, NotAFolder, Relative, Stopped, Unreadable};
+    let kinds = [
+        (Relative, false),
+        (Missing, true),
+        (NotAFolder, false),
+        (Unreadable(std::io::ErrorKind::PermissionDenied), false),
+        (Gone, true),
+        (Stopped, false),
+    ];
+    for (failure, removed) in kinds {
+        let mut harness = bench(Some(Source {
+            folder: std::env::temp_dir(),
+            name: "EOS_DIGITAL".to_owned(),
+            card: true,
+        }));
+        tell(
+            &mut harness,
+            LibraryEvent::SourceFailed {
+                open: LISTING,
+                failure,
+            },
+        );
+        assert_eq!(
+            harness.state().sheet.listing().gone(),
+            removed,
+            "{failure:?}"
+        );
+    }
+}
+
 #[test]
 fn each_way_a_listing_fails_is_worded_in_the_language() {
     use library::SourceFailure::{Gone, Missing, NotAFolder, Relative, Stopped, Unreadable};
