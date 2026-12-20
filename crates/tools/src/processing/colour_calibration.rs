@@ -465,7 +465,7 @@ impl Choice for PickerTarget {
 }
 
 /// darktable's picker on the Adaptation tab (`dt_color_picker_new(self, DT_COLOR_PICKER_AREA,
-/// NULL)`, `channelmixerrgb.c:4486`): an area of the operation's input, working RGB, whose
+/// NULL)`, `channelmixerrgb.c:4898`): an area of the operation's input, working RGB, whose
 /// pick sets the custom illuminant that maps it to the Picker group's target, writing the
 /// light and its temperature (darktable's correction mode; its measure mode is the
 /// reference picker's). Its tooltip and its hint over the photo follow Target.
@@ -531,7 +531,7 @@ const CURSOR: ToolCursor = ToolCursor {
 };
 
 /// darktable's readout row, `hbox(approx_cct, expand(illum_color), color_picker)`
-/// (`channelmixerrgb.c:4472-4491`), as the wireframe draws it: the light's colour,
+/// (`channelmixerrgb.c:4884-4903`), as the wireframe draws it: the light's colour,
 /// `_illuminant_color_draw`, a square before its correlated colour temperature and what
 /// models it, `_update_approx_cct`, and the picker.
 const READOUT: Row = Row::Line {
@@ -946,7 +946,7 @@ impl ProcessingTool for ColourCalibration {
 
     /// The adaptation can change nothing while the illuminant is as shot in camera or from
     /// White balance, which force CAT16, so darktable makes it insensitive then
-    /// (`gui_update`'s `gtk_widget_set_sensitive(g->adaptation, …)`, decision 30); it
+    /// (`gui_changed`'s `gtk_widget_set_sensitive(g->adaptation, …)`, decision 30); it
     /// still takes a value, which those lights ignore. The readout row's picker, whose id
     /// is `light`, as Light's, is offered only where its row is, with an adaptation: with
     /// none, darktable's `_update_illuminants` hides it with the light, which that
@@ -1154,7 +1154,7 @@ impl ProcessingTool for ColourCalibration {
         picker != PICKER.id || target.kind != PickerTarget::Reference || target.lch.is_some()
     }
 
-    /// darktable's `_auto_set_illuminant` (`channelmixerrgb.c:4161-4412`), on the area's
+    /// darktable's `_auto_set_illuminant` (`channelmixerrgb.c:4556-4808`), on the area's
     /// mean at the operation's input, working RGB, through the working profile to XYZ D50:
     ///
     /// - **the readout row's picker,** darktable's correction mode: the custom illuminant
@@ -1330,7 +1330,7 @@ fn light(values: &Controls, image: &ImageContext) -> [f32; 2] {
     .unwrap_or(stored)
 }
 
-/// The mixer as darktable's picker builds it (`channelmixerrgb.c:4197-4217`): rows R, G
+/// The mixer as darktable's picker builds it (`channelmixerrgb.c:4591-4611`): rows R, G
 /// and B of Input R, G and B, each divided by `max(NORM_MIN, sum)` where its Normalise
 /// channels is on.
 fn mixer(values: &Controls) -> Mat3 {

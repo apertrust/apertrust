@@ -708,7 +708,7 @@ fn mixer_d(values: &Controls) -> Mat3d {
     ]
 }
 
-/// darktable's correction (`_auto_set_illuminant`, `channelmixerrgb.c:4270-4410`)
+/// darktable's correction (`_auto_set_illuminant`, `channelmixerrgb.c:4682-4807`)
 /// restated in f64, the mixer's pseudo-inverse its inverse, since it is invertible:
 /// the illuminant's x and y for the area `rgb`, the values and the target's L, C, h.
 fn darktable_correction(
