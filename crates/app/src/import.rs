@@ -940,11 +940,6 @@ pub struct Footer {
     pub warning: bool,
 }
 
-/// The footer's summary of `checked` of the `count` photos of `source` with `preview`, the
-/// latest answer, home as `~`: the first line the count, the size and the free space, the
-/// destination and whether its folder is new, several or there already, its tooltip the
-/// destination whole and the disk, empty with nothing checked; the second the photos imported
-/// before that will be copied again, in `warning`, else that nothing on the source changes.
 /// Why a source could not be listed, in words that end the sentence naming it.
 fn failure_words(words: &Translator, failure: SourceFailure) -> String {
     let id = match failure {
@@ -958,7 +953,11 @@ fn failure_words(words: &Translator, failure: SourceFailure) -> String {
     words.text(id)
 }
 
-/// The primary button's reason, where it cannot press, takes the second line's place.
+/// The footer's summary of `checked` of the `count` photos of `source` with `preview`, the
+/// latest answer, home as `~`: the first line the count, the size and the free space, the
+/// destination and whether its folder is new, several or there already, its tooltip the
+/// destination whole and the disk, empty with nothing checked; the second the photos imported
+/// before that will be copied again, in `warning`, else that nothing on the source changes.
 pub fn footer(
     words: &Translator,
     source: &str,
