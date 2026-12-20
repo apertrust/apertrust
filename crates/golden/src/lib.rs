@@ -33,4 +33,5 @@ pub mod raw_stage;
 pub mod render;
 pub mod scale;
 pub mod synthetic;
+pub mod white_balance_measure;
 pub mod xmp;
