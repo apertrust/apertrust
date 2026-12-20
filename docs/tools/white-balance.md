@@ -261,6 +261,7 @@ Decision 143, its estimate decision 156's. Built as `AutoAdjust::Compute("light_
 - **Exclusive with Colour calibration's** (`ProcessingDefinition::auto_adjust_excludes`): both set the photo's light, so the Toolbar's list checks one of them at most, White balance by default.
 - **In the handed-over state** ([The page over darktable 5.8](#the-page-over-darktable-58), item 9) ◎ is disabled but the wand is not: it hands the light back first, Colour calibration's Light set to From White balance through that tool's own control, with its follow writes, then writes its own, one change, a step of each tool in one batch, which one Undo takes back whole (`HandBack`, ending the compute's `handed_over`). The photo is measured first, and nothing is handed back where the estimate gives nothing. White balance never writes Colour calibration's illuminant itself.
 - **On a monochrome raw** the wand is disabled with the rows' reason, "No white balance on a monochrome sensor."
+- **Measured** on 459 Cube++ raws against the light their SpyderCube measured (decision 156): a median angular error of 1.58° and a worst quarter of 7.19°, where grey-world as built gives 1.89° and 7.78° and the camera's as-shot light 4.27° and 16.48° ([Results](#auto-adjust-on-cube)).
 
 ## Main controls
 
@@ -364,6 +365,39 @@ A coefficient, temperature or tint reset control by control leaves its follow wr
 
 As-shot readings, for instance: the 5D Mark III 3584 K at tint 0.970, the X-T5 5828 K at 1.015, the Phase One IQ3 4569 K at 1.300.
 
+### Auto adjust on Cube++
+
+The numbers are derived from [Cube++](https://github.com/Visillect/CubePlusPlus) (Ershov et al., "The Cube++ Illumination Estimation Dataset", IEEE Access 8, 2020), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Decision 156's measurement, on the M4, with the least share at 0.05 %: `apertrust-golden white-balance-measure` over the 459 raws of `tools/fetch-cube-plus-plus.py` (Canon EOS 550D and 600D, all of them photos Cube++ gives one light), the angular error in camera RGB between each light and the one the photo's SpyderCube measured, its corner masked ([testing.md](../testing.md#estimators-of-apertrusts-own)). The estimator's error on a photo where it finds no grey is the as-shot light's, which it leaves; 2 of the 459.
+
+| Photos | Light | Median | Mean | Best 25 % | Worst 25 % |
+| --- | --- | --- | --- | --- | --- |
+| All 459 | As shot | 4.27° | 6.93° | 1.45° | 16.48° |
+| | Grey-world as built | 1.89° | 3.15° | 0.39° | 7.78° |
+| | **The estimator** | **1.58°** | **2.78°** | 0.40° | **7.19°** |
+| | The neutral area found and picked | 2.15° | 4.57° | 0.42° | 13.00° |
+| EOS 550D, 242 | As shot | 3.45° | 6.58° | 1.17° | 16.71° |
+| | Grey-world as built | 2.37° | 3.63° | 0.48° | 8.96° |
+| | The estimator | 1.75° | 3.10° | 0.39° | 8.11° |
+| EOS 600D, 217 | As shot | 4.96° | 7.33° | 2.00° | 16.19° |
+| | Grey-world as built | 1.59° | 2.61° | 0.33° | 6.37° |
+| | The estimator | 1.43° | 2.42° | 0.41° | 6.12° |
+| Indoor, 160 | Grey-world as built | 1.52° | 2.41° | 0.44° | 5.64° |
+| | The estimator | 1.09° | 1.92° | 0.37° | 4.77° |
+| Outdoor, 240 | Grey-world as built | 2.17° | 3.24° | 0.33° | 7.74° |
+| | The estimator | 1.54° | 2.80° | 0.42° | 7.02° |
+| Place unknown, 54 | Grey-world as built | 2.30° | 4.70° | 0.57° | 12.71° |
+| | The estimator | 3.51° | 5.00° | 0.46° | 13.01° |
+| Night, 5 | Grey-world as built | 3.22° | 5.28° | 1.86° | 15.74° |
+| | The estimator | 3.13° | 5.26° | 1.61° | 15.18° |
+
+- **The bar is met:** the estimator's median and worst quarter are below grey-world's, overall and on each camera, and below the as-shot light's in every group. Where the place is unknown, 54 photos, a third of them under lamps warmer than 2000 K, grey-world does better.
+- **At the starting values** the estimator gave a median of 1.60° but a worst quarter of 9.88°, above grey-world's 7.78°: at a least share of 1 % it found no grey on 16 photos, 14 of them under a light warmer than its search's 2000 K end, which kept the as-shot light, 20° to 32° off. Lowered to 0.05 % it gives 2000 K there, 2° to 6° off. Two still give none: `20_2771`, with no grey, and `21_4416`, under a light of 1901 K beyond the search's end, as shot 31.6° off.
+- **Tuning,** each value alone, tried on the subset's even ids and judged on its odd ones (`--half`), the photos that set the least share apart found first on a run over all 459: the least share 0, 0.05 %, 0.1 %, 0.25 %, 0.5 %, 2 % and 4 %; σ 0.02, 0.03, 0.05, 0.06, 0.08 and 0.12; Tint's band ±0.03, ±0.05, ±0.075 and ±0.15; the weight flat and linear in green; the fewest cells 1,000 and 100,000. The least share and σ moved the worst quarter, through the same photos: a wider σ gives the 2000 K light a larger share. On the even ids 0.05 % did better than any σ, 7.10° against 7.30° at σ 0.12 (whose median rose to 1.71°), none at all only better still; on the odd ids, 222 photos, it moved the worst quarter from 8.31° to 7.25°, the median staying at 1.67°, against grey-world's 1.91° and 8.52° there; on the even ids the worst quarter is level with grey-world's, 7.10° against 7.07°. So the least share is 0.05 % and σ stays 0.04. Tint's band at ±0.05 and the flat weight moved a worst quarter by a quarter of a degree or less, not clearly; the fewest cells moved nothing.
+- **The neutral area found and picked** (decision 156's option): the photo in 24 × 16 regions, a region grey where 30 % of its weight lies within 3σ of the estimator's grey, the largest rectangle of grey regions, and the picker's mean over it. It finds no such region on 98 photos, which keep the as-shot light, and loses to the estimator on the median and the worst quarter at every setting tried, so the estimator stays.
+- **The GPU's count** is the CPU reference's on three of the photos, but for 2 to 6 bins of 16,384 that edge cells move, by at most 36 of 2.3 million in weight; the same estimate.
+
 ## Design choices
 
 - **Emerald (`emerald`):** a control not ported, in no row, which Light writes with the other three, as `_temp_params_from_array` writes all four. darktable shows it on a four-colour sensor alone, temperature ports none, and a row drawn disabled on every photo would show what darktable never does. Light writes the fourth as-shot coefficient, or 1, and camera reference 1, darktable's D65 fourth being no number on a three-colour sensor. The picker leaves it as it is where darktable's pick writes it too, a deliberate difference ([The picker](#the-picker)).
@@ -399,7 +433,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 3. **The move, from darktable's master,** ahead of 5.8.0's tag (decisions 3 and 27; [The move](#the-move-from-darktables-master)), its tasks 9 to 14 in [Build](#build).
 4. **The page over darktable 5.8** ([below](#the-page-over-darktable-58)).
 
-Its auto adjust, with W17 and W18, is built with decision 143 and its compute over decision 156's estimator with that decision's third step ([Auto adjust](#auto-adjust)); its readout hosted while White balance is off is planned.
+Its auto adjust, with W17 and W18, is built with decision 143 and its compute over decision 156's estimator with that decision's third step ([Auto adjust](#auto-adjust)), measured on Cube++ with its fifth ([Results](#auto-adjust-on-cube)); its readout hosted while White balance is off is planned.
 
 ## Build
 

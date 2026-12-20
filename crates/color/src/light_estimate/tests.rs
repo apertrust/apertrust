@@ -273,13 +273,13 @@ fn no_grey_and_too_few_cells_give_no_estimate() {
     );
 }
 
-/// The winner's share below 1 % of the weight gives no estimate: a grey holding a little
-/// under it beside colours holding the rest.
+/// The winner's share below [`LEAST_SHARE`] of the weight gives no estimate: a grey holding
+/// a little under it beside colours holding the rest.
 #[test]
-fn a_grey_under_one_percent_of_the_weight_gives_no_estimate() {
+fn a_grey_under_the_least_share_of_the_weight_gives_no_estimate() {
     let matrices = camera(CAMERAS[1]);
     let grey_at = grey(&matrices, 4300.0, 0.0);
-    for (grey_share, found) in [(0.008, false), (0.02, true)] {
+    for (grey_share, found) in [(0.8 * LEAST_SHARE, false), (2.0 * LEAST_SHARE, true)] {
         let total = 600_000.0 * 8.0;
         let mut patches = saturated(&matrices, total * (1.0 - grey_share) / 3.0);
         patches.push(Patch {

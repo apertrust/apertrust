@@ -28,8 +28,8 @@
 //! `ln(tint)`, then a fine one every mired and every 0.005 within 5 mired and 0.02 of the
 //! best, about 1,000 candidates; the highest score wins, ties going to the lower mired,
 //! then the lower tint. A light whose coefficients leave the operation's 0 to 8 is not
-//! searched. Where the winner holds under 1 % of the weight, or fewer than 10,000 cells
-//! were counted, there is no grey to trust. The search's own `exp` and `log` are
+//! searched. Where the winner holds under 0.05 % of the weight, or fewer than 10,000
+//! cells were counted, there is no grey to trust. The search's own `exp` and `log` are
 //! `libm`'s, the same on every computer; a candidate's coefficients are
 //! [`Matrices::coefficients`]', whose black body, below 4000 K, takes the standard
 //! library's `exp` and `powi`, which may differ in the last bit from one platform to
@@ -52,8 +52,12 @@ const FINE: (i32, i32) = (5, 4);
 pub const SIGMA: f64 = 0.04;
 /// The bins a score reads, those whose centres lie within this many [`SIGMA`]s.
 const REACH: f64 = 3.0;
-/// The least share of the weight counted the winner's score must hold.
-pub const LEAST_SHARE: f64 = 0.01;
+/// The least share of the weight counted the winner's score must hold, set by the
+/// measurement on Cube++ (`apertrust-golden white-balance-measure`, decision 156): under a
+/// light warmer than the search's 2000 K the winner, at 2000 K, mostly holds 0.07 % to
+/// 0.9 % of the weight yet lies within 2° to 6° of the light, where the camera's as-shot
+/// light there was 20° to 32° off; a photo with no grey holds next to none.
+pub const LEAST_SHARE: f64 = 0.0005;
 /// The fewest cells counted an estimate is made from.
 pub const LEAST_CELLS: u64 = 10_000;
 /// The coefficients the operation takes, `temperature`'s 0 to 8.

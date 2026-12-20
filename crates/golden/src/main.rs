@@ -39,7 +39,10 @@ use golden::darktable::{DarktableCli, Reference, Size};
 use golden::delta_e::{self, Stats, Tolerance};
 use golden::ports::KernelInputs;
 use golden::raw_stage::{Automatic, RawStage, Skip, SkipKind, skip};
-use golden::{finite_differences, heatmap, pfm::Image, ports, raw_stage, render, synthetic};
+use golden::{
+    finite_differences, heatmap, pfm::Image, ports, raw_stage, render, synthetic,
+    white_balance_measure,
+};
 
 /// Largest relative difference between a gradient kernel and finite differences that
 /// still passes.
@@ -250,6 +253,28 @@ enum Command {
         #[arg(long)]
         heatmap: Option<PathBuf>,
     },
+    /// White balance's light estimate measured on Cube++ (decision 156): for each photo
+    /// of the subset tools/fetch-cube-plus-plus.py fetches, the angular error in camera RGB
+    /// against the light its SpyderCube measured, of the as-shot light, grey-world as
+    /// built, the estimator and the neutral area found and picked, counted on the CPU with
+    /// the SpyderCube masked; then the median, mean, best and worst quarter of each,
+    /// overall, per camera and per scene. Photos are ids, every one of the subset by
+    /// default.
+    WhiteBalanceMeasure {
+        images: Vec<String>,
+        /// The subset's folder: APERTRUST_CUBE_PLUS_PLUS, or test-images/cube-plus-plus by
+        /// default.
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        /// One half of the subset alone: `tuning`, ids ending in an even digit, or
+        /// `held-out`, the odd.
+        #[arg(long, value_enum)]
+        half: Option<white_balance_measure::Half>,
+        /// Check the CPU's count against the GPU's, the session's `chroma_grid`, on the
+        /// first this many photos.
+        #[arg(long, default_value_t = 3)]
+        check_gpu: usize,
+    },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -395,6 +420,16 @@ fn main() -> Result<ExitCode> {
                 .map(|name| find(name))
                 .collect::<Result<Vec<_>>>()?;
             export(&image, &output, darktable_xmp.as_deref(), size, &adds)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::WhiteBalanceMeasure {
+            images,
+            dir,
+            half,
+            check_gpu,
+        } => {
+            let dir = dir.unwrap_or_else(white_balance_measure::default_dir);
+            white_balance_measure::run(&dir, &images, half, check_gpu)?;
             Ok(ExitCode::SUCCESS)
         }
         Command::Compare {
