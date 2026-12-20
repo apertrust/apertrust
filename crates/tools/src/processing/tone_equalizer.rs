@@ -266,19 +266,19 @@ const CHANGE_READOUT: ReadoutDef = ReadoutDef {
 /// Adjust on the photo's button, at the end of its line in each view of the bands.
 const ADJUST_BUTTON: End = End::Mode(ModeEnd {
     id: ADJUST_ON_THE_PHOTO,
-    icon: ButtonIcon::PickPoint,
+    icon: ButtonIcon::PickToneEqualizer,
     unported: false,
 });
 
 /// Adjust on the photo's cursor (decisions 104 and 139): its photo mode's second door, in
 /// the well's Pick group beside the pickers since it reads the photo under the pointer,
 /// after Colour balance's, with no key, as darktable's on-photo editing has none. Its icon
-/// is the picker's point crosshair, as its button's.
+/// is the pipette with an up-down arrow, as its button's.
 const ADJUST_ON_THE_PHOTO_CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {
         id: ADJUST_ON_THE_PHOTO,
         group: CursorGroup::Pick,
-        icon: "pick-point",
+        icon: "pick-tone-equalizer",
         key: None,
         order: 800,
         gestures: &[],

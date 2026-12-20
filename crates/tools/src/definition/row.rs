@@ -695,10 +695,11 @@ pub enum ButtonIcon {
     Wand,
     /// An eye: the Tone equalizer's Show zones, a view of the tool's own on the photo.
     Eye,
-    /// A crosshair: a picker reading one spot, Curves' Point ([`crate::Picker::icon`]),
-    /// and the Tone equalizer's Adjust on the photo, which reads the spot under the pointer.
-    PickPoint,
-    /// A dashed square: a picker reading an area, Curves' Area.
+    /// The pipette with an up-down arrow: the Tone equalizer's Adjust on the photo, which
+    /// reads the spot under the pointer.
+    PickToneEqualizer,
+    /// The pipette with a frame's four corners: a picker reading an area, Curves' Area and
+    /// Levels' Fit to an area ([`crate::Picker::icon`]).
     PickArea,
 }
 

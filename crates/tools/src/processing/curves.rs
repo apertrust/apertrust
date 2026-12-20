@@ -223,7 +223,7 @@ const PICKERS: Row = Row::Line {
 pub const POINT: &str = "point";
 pub const AREA: &str = "area";
 
-const fn picker(id: &'static str, kind: PickerKind, icon: ButtonIcon) -> Picker {
+const fn picker(id: &'static str, kind: PickerKind, icon: Option<ButtonIcon>) -> Picker {
     Picker {
         id,
         operation: RGB_CURVE,
@@ -237,7 +237,7 @@ const fn picker(id: &'static str, kind: PickerKind, icon: ButtonIcon) -> Picker 
         settings: &[],
         words_by: None,
         once: None,
-        icon: Some(icon),
+        icon,
     }
 }
 
@@ -344,8 +344,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     preset_rows: &[],
     views: &[],
     pickers: &[
-        picker(POINT, PickerKind::Point, ButtonIcon::PickPoint),
-        picker(AREA, PickerKind::Area, ButtonIcon::PickArea),
+        picker(POINT, PickerKind::Point, None),
+        picker(AREA, PickerKind::Area, Some(ButtonIcon::PickArea)),
     ],
     // darktable's `description()` in src/iop/rgbcurve.c at the reference release.
     facts: Some(Facts {

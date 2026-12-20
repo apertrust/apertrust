@@ -213,7 +213,7 @@ pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
         ButtonIcon::Crop => apertrust_ui::Icon::Crop,
         ButtonIcon::Wand => apertrust_ui::Icon::WandSparkles,
         ButtonIcon::Eye => apertrust_ui::Icon::Eye,
-        ButtonIcon::PickPoint => apertrust_ui::Icon::PickPoint,
+        ButtonIcon::PickToneEqualizer => apertrust_ui::Icon::PickToneEqualizer,
         ButtonIcon::PickArea => apertrust_ui::Icon::PickArea,
     }
 }

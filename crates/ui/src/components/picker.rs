@@ -92,8 +92,8 @@ impl<'a> PickerButton<'a> {
         }
     }
 
-    /// Its icon, in place of the pipette, for a picker that has its own, as Curves' Point
-    /// and Area tell their two kinds apart: while on, its filled form where it has one, else
+    /// Its icon, in place of the pipette, for a picker that has its own, as an area picker's,
+    /// the pipette with a frame's corners: while on, its filled form where it has one, else
     /// the icon itself, in `accent_text` all the same.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = icon;
