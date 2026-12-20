@@ -102,7 +102,7 @@ What darktable's page has or does that the panel does not yet:
 ## Deliberate differences
 
 - **The standard colour matrix on a colour raw with no matrix:** listed, though darktable lists it only where its camera table has a matrix, since it is the photo's default there, colorin's, and a choice lists the photo's default (decision 30). colorin cannot render such a raw.
-- **A DNG's standard colour matrix:** an edit from another photo holding the standard colour matrix renders a DNG with its own matrix through the image context's one matrix, the DNG's, where darktable renders its camera table's, or linear Rec709 RGB where its table lacks the camera. Pasted the other way, the embedded matrix on a raw without one renders the standard matrix, as darktable's `commit_params` falls back to it.
+- **Another photo's camera matrix:** an edit from another photo holding the standard colour matrix, applied to a DNG with its own matrix by Apply Edit or a style, is refused as not listed, as `--set` is (decision 30), where darktable renders its camera table's matrix, or linear Rec709 RGB where its table lacks the camera. So is the embedded matrix applied to a raw without one, which darktable's `commit_params` renders with the standard matrix. What colorin does with such a choice is in its port spec (`docs/ports/colorin.md`, Deliberate differences).
 
 ## Design choices
 
