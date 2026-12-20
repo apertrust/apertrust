@@ -202,7 +202,7 @@ Built (decision 143). Dynamic range's auto adjust is `AutoAdjust::Pick` of its `
 
 - **From** the wand in the header, left of ↺, and the Toolbar's Auto adjust ([gui.md](../gui.md#auto-adjust)), with no default key: `tool-dynamic_range-auto_adjust`, its tooltip "Fit the White point and Black point to the photo"; the Photo menu's Auto Adjust ▸ is planned.
 - **In the Toolbar's list** it is checked by default and last, the pipeline running it after Exposure and the light: a run of Exposure and Dynamic range is one change, Dynamic range reading the photo with Exposure's write applied.
-- **Not ready** while the method is not AgX (`ProcessingTool::auto_adjust_ready`, `tool-dynamic_range-auto_adjust-method`, "Only AgX can fit itself to the photo"): the wand is drawn disabled with that reason and the Toolbar's run skips the tool. The Method row offers AgX alone, so the reason shows once a second method is ported; Sigmoid's and Filmic's own fits come with those methods, each in its own issue.
+- **Not ready** while the method is not AgX (`ProcessingTool::auto_adjust_ready`, `tool-dynamic_range-auto_adjust-method`, "Only AgX can fit itself to the photo"): the wand is drawn disabled with that reason and the Toolbar's run skips the tool. The reason shows while Sigmoid is the method; Sigmoid's and Filmic's own fits come with those methods, each in its own issue.
 - **Out of scope:** Match Exposure, which stays in ⋯, and every other control.
 
 ### The actions
