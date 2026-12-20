@@ -1719,8 +1719,6 @@ pub(super) fn press(harness: &Harness<'_, Bench>, modifiers: Modifiers, key: Key
     );
 }
 
-/// Shows a person's own workspace, `listed`, whose Toolbar is `list` (decision 92), read
-/// from its file in `folder` as the app reads it at its start.
 /// The Toolbar's control named `label`, where it draws one, Collections' Import… aside.
 pub(super) fn on_toolbar<'h>(
     harness: &'h Harness<'static, Bench>,
@@ -1730,6 +1728,8 @@ pub(super) fn on_toolbar<'h>(
     (harness.query_all_by_label(label)).find(|node| bar.contains(node.rect().center()))
 }
 
+/// Shows a person's own workspace, `listed`, whose Toolbar is `list` (decision 92), read
+/// from its file in `folder` as the app reads it at its start.
 pub(super) fn show_toolbar(
     harness: &mut Harness<'_, Bench>,
     folder: &crate::testing::settings::Folder,
