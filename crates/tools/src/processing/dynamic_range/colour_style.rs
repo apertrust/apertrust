@@ -28,6 +28,7 @@ use super::{
     ADJUSTMENTS, BASE_PRIMARIES, Controls, DEFINITION, INSETS, OUTSETS, PARAMETERS, PRIMARIES,
     REVERSE_ALL, ROTATIONS, control_of,
 };
+use crate::mapping;
 use crate::values::ControlValue;
 
 #[cfg(test)]
@@ -123,28 +124,10 @@ fn smooth_primaries() -> Primaries {
     }
 }
 
-/// What a control shows for darktable's parameter `param`, the control showing its
-/// parameter times `factor`: the f32 nearest `param × factor` whose `/ factor` is `param`
-/// to the bit, where one within eight f32 steps is, else `param × factor`, one f32 step
-/// from it at most (A4's bound, `docs/tools/agx.md`).
-fn shown_for(param: f32, factor: f32) -> f32 {
-    let near = param * factor;
-    let (mut up, mut down) = (near, near);
-    for _ in 0..=8 {
-        for shown in [up, down] {
-            if shown / factor == param {
-                return shown;
-            }
-        }
-        (up, down) = (up.next_up(), down.next_down());
-    }
-    near
-}
-
 /// The values option `option` writes, in the units the controls show: each of darktable's
 /// parameters binding to it to the bit where a value of its control reaches it, else one
-/// f32 step from it ([`shown_for`]). `blender_like` writes the controls' own defaults, which
-/// are the scene-referred default's, Blender-like's primaries.
+/// f32 step from it ([`mapping::shown`]). `blender_like` writes the controls' own
+/// defaults, which are the scene-referred default's, Blender-like's primaries.
 pub(super) fn writes(option: &str) -> Option<Controls> {
     let primaries = match option {
         "blender_like" => blenderlike_primaries(),
@@ -158,7 +141,7 @@ pub(super) fn writes(option: &str) -> Option<Controls> {
         let factor = PARAMETERS.iter().find(|p| p.control == id)?.factor;
         let shown = match option {
             "blender_like" => defaults.number(id),
-            _ => shown_for(param, factor),
+            _ => mapping::shown(param, factor),
         };
         writes.set(id, ControlValue::Number(shown));
         Some(())

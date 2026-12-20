@@ -195,14 +195,16 @@ pub struct Parameter {
 }
 
 impl Parameter {
-    /// The parameter for a value the control shows: darktable's `value / factor`, in f32.
+    /// The parameter for a value the control shows: darktable's `value / factor`, in f32
+    /// ([`mapping::stored`]).
     pub fn param(&self, shown: f32) -> f32 {
-        shown / self.factor
+        mapping::stored(shown, self.factor)
     }
 
-    /// What the control shows for a parameter: darktable's `parameter × factor`.
+    /// What the control shows for a parameter: the f32 nearest `parameter × factor` that
+    /// [`Parameter::param`] takes back to it, where one does ([`mapping::shown`]).
     pub fn shown(&self, param: f32) -> f32 {
-        param * self.factor
+        mapping::shown(param, self.factor)
     }
 }
 

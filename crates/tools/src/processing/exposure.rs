@@ -47,10 +47,9 @@
 //!   default area, toward Target (decision 143); not ready in automatic mode
 //!   ([`ProcessingTool::auto_adjust_ready`]), nor where the picker is not.
 //!
-//! It drives `exposure`, which every photo runs, and owns every parameter of it. Contrast
-//! and its pivot, which it once bound through colour balance rgb, are the Colour balance
-//! RGB tool's `contrast` and `grey_fulcrum` (decision 2), and Brightness that tool's
-//! `midtones_y`.
+//! It drives `exposure`, which every photo runs, and owns every parameter of it. Contrast,
+//! its pivot and the mid-tones' brightness are the Colour balance tool's `contrast`,
+//! `contrast_pivot` and `mid_tones_luminance` (decision 2).
 
 use apertrust_base::settings::Choice;
 use apertrust_color::{apply, lab_to_xyz_d50, xyz_to_lab_d50};
