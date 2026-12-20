@@ -17,12 +17,12 @@
 
 //! Vignetting, ported from darktable (`src/iop/vignette.c`): darkening or
 //! lightening, and desaturating or saturating, towards the image's edges, in a
-//! superellipse around a centre. The Vignette tool (`docs/tools/README.md`). See
+//! superellipse around a centre. The Vignetting tool (`docs/tools/vignetting.md`). See
 //! `docs/ports/vignette.md`.
 //!
 //! It is in `OPERATIONS` with `default_enabled` off: an unedited photo does not run
 //! it, and the session plans it only while a tool's binding sets one of its
-//! parameters, the Vignette tool's (decision 28).
+//! parameters, the Vignetting tool's (decision 28).
 
 mod setup;
 
