@@ -941,8 +941,9 @@ impl Bench {
     }
 
     /// The commands the app sent since the test last looked ([`Bench::forget_sent`]),
-    /// but the frame's own: the photo area's size, what the scopes count, the Browser's
-    /// thumbnails and the cards watched as the folder open changes.
+    /// but the frame's own: the photo area's size, what the scopes count, the readouts the
+    /// Tools panel draws, the Browser's thumbnails and the cards watched as the folder open
+    /// changes.
     pub(super) fn commands(&self) -> Vec<Command> {
         let sent = self.record.sent();
         let own = |command: &Command| {
