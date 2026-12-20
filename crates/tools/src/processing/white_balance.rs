@@ -45,7 +45,8 @@
 //!   operation's input, its pick setting the coefficients that make the area neutral and
 //!   `light` from image area ([`ProcessingTool::pick`]). Where darktable redraws the tool, as the
 //!   photo opens and after Undo, Redo or a move through history, from image area becomes
-//!   what the coefficients match, user modified for a picked balance ([`ProcessingTool::redrawn`]).
+//!   user modified, whatever the coefficients, as master's `gui_update` labels it
+//!   ([`ProcessingTool::redrawn`]).
 //!   Its cursor, `spot` on K, picks with it from a click or a drag on the photo
 //!   (decision 104).
 //! - **Its auto adjust,** from the wand in its header: the picker read once over its
