@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The app on an Android tablet (decision 122, step 1; experimental): how it starts there.
+//! The app on an Android tablet (decision 122; experimental): how it starts and runs there.
 //!
 //! **The entry** is `android_main` (`start`), which android-activity's GameActivity glue
 //! calls on a thread of its own once the activity is created, in place of `main`. It reads
@@ -22,15 +22,18 @@
 //! flags that name a folder ([`folder_flag`]), checks the device is a tablet with the
 //! memory the app needs ([`check`]), showing an alert and ending where it is not, then
 //! runs the desktop's `main` on the event loop android-activity gives
-//! (`with_android_app`), the command line its (`command_line_given`). Its log lines go to stderr as on the desktop, which
-//! android-activity hands to logcat through liblog, tagged `RustStdoutStderr`.
+//! (`with_android_app`), the command line it read its own (`command_line_given`). Its log
+//! lines go to stderr as on the desktop, which android-activity hands to logcat through
+//! liblog, tagged `RustStdoutStderr`.
 //!
 //! **The window** is drawn edge to edge, as Android 15 and later have it, its interface laid
 //! out within the system bars and the display cutout ([`insets`], `within_bars`).
 //!
 //! **The type** follows Android's Font size, the design system's type tokens alone, read as
 //! the app starts and again as Android's configuration changes ([`font_size`]; decision 122,
-//! step 5).
+//! step 5). **Touch mode,** step 5's other part, is the interface mode there: the
+//! `interface.mode` setting's computed default on Android is Touch, and the desktop's Touch
+//! mode is the app's own (`docs/gui.md`, Touch mode).
 //!
 //! **Typing** reaches egui through GameActivity's text input, which winit 0.30 drops
 //! ([`text`]), installed on the main window's context as it is made (`install`).
@@ -56,8 +59,6 @@
 //! **Another app's open,** `ACTION_VIEW` as the app starts or while it runs, opens as a drop
 //! of the file would where its URI maps to a path, and is refused otherwise ([`opened`];
 //! decision 122, step 6).
-//!
-//! What a step after this one builds is left out: Touch mode (step 5).
 
 pub(crate) mod documents;
 #[cfg(target_os = "android")]
