@@ -17,7 +17,7 @@
 
 //! RGB primaries, ported from darktable (`src/iop/primaries.c`): the working
 //! space's primaries turned about the white and moved towards or away from it, and the
-//! white tinted, as one matrix. The RGB primaries tool drives it. See
+//! white tinted, as one matrix. The Primaries tool drives it. See
 //! `docs/ports/primaries.md`.
 //!
 //! It is in `OPERATIONS` with `default_enabled` off: an unedited photo does not run it,
