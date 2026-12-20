@@ -203,7 +203,7 @@ Planned with joining the app (Phase 6; decision 108): in Flatpak and the Snap th
 
 ## Android, experimental
 
-The app runs on an Android tablet, experimental (decision 122, steps 1 to 4, and step 6's signed packages with their licences and opening from another app): an APK for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later, its description saying it is experimental.
+The app runs on an Android tablet, experimental (decision 122, steps 1 to 4, step 5's Touch mode in part and Font size, and step 6's signed packages with their licences and opening from another app): an APK for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later, its description saying it is experimental.
 
 | APK | App id and name | Signed with |
 | --- | --- | --- |

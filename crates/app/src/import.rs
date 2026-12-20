@@ -147,11 +147,9 @@ pub struct Listing {
     /// The listing's last chunk has come, and its capture times.
     listed: bool,
     taken: bool,
-    /// The folder listed, as Source chose it.
-    source: PathBuf,
     /// Why the source could not be listed.
     failed: Option<SourceFailure>,
-    /// The source folder was gone as its listing failed: removed, as a card pulled out.
+    /// The listing failed as the source folder was gone: removed, as a card pulled out.
     gone: bool,
     /// The check whose `SourceChecked` are kept: the listing's own, 1, then one more for
     /// each `CheckSource`, as the session numbers them.
@@ -227,7 +225,6 @@ impl Listing {
         }));
         *self = Listing {
             number: Some(number),
-            source: source.to_owned(),
             check: 1,
             generation: self.generation + 1,
             changed: self.changed + 1,
@@ -301,11 +298,11 @@ impl Listing {
                 self.taken = true;
                 self.reorder();
             }
-            // Whether the source is still there, asked once: a card pulled out is removed,
-            // one left in failed for another reason.
+            // The listing says whether the source is still there: a card pulled out is
+            // missing or gone, one left in failed for another reason.
             LibraryEvent::SourceFailed { failure, .. } => {
                 self.failed = Some(*failure);
-                self.gone = !self.source.exists();
+                self.gone = matches!(failure, SourceFailure::Missing | SourceFailure::Gone);
             }
             LibraryEvent::SourceChecked {
                 check,
@@ -940,11 +937,6 @@ pub struct Footer {
     pub warning: bool,
 }
 
-/// The footer's summary of `checked` of the `count` photos of `source` with `preview`, the
-/// latest answer, home as `~`: the first line the count, the size and the free space, the
-/// destination and whether its folder is new, several or there already, its tooltip the
-/// destination whole and the disk, empty with nothing checked; the second the photos imported
-/// before that will be copied again, in `warning`, else that nothing on the source changes.
 /// Why a source could not be listed, in words that end the sentence naming it.
 fn failure_words(words: &Translator, failure: SourceFailure) -> String {
     let id = match failure {
@@ -958,7 +950,11 @@ fn failure_words(words: &Translator, failure: SourceFailure) -> String {
     words.text(id)
 }
 
-/// The primary button's reason, where it cannot press, takes the second line's place.
+/// The footer's summary of `checked` of the `count` photos of `source` with `preview`, the
+/// latest answer, home as `~`: the first line the count, the size and the free space, the
+/// destination and whether its folder is new, several or there already, its tooltip the
+/// destination whole and the disk, empty with nothing checked; the second the photos imported
+/// before that will be copied again, in `warning`, else that nothing on the source changes.
 pub fn footer(
     words: &Translator,
     source: &str,
