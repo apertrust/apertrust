@@ -206,10 +206,7 @@ fn a_close_sends_the_metadata_drafts_before_it_is_held() {
     assert!(close_held(&harness));
 }
 
-// `App::ui`'s rules. The view flushed before the panels is held on its part alone
-// (`zooming::the_zoom_s_centre_turns_with_what_the_session_reports`): egui runs a frame's
-// pass again where one is discarded, as a zoom's or a pan's is, and that pass sends the
-// view before the next frame's panels whichever comes first.
+// `App::ui`'s rules.
 
 /// The keys read before any widget: Alt with File's access key opens the File menu from
 /// the menu button on the Toolbar, which says it is open in the frame the key is pressed.
@@ -393,4 +390,65 @@ fn the_dialogs_inside_are_drawn_below_this_frame_s_toolbar() {
         (shown.center() - below.center()).length() < 1.0,
         "{shown:?} in {below:?}"
     );
+}
+
+/// The bench with `a.ARW` to `c.ARW` listed, `a.ARW` open and live, 6000 × 4000, at 100%
+/// in the middle, what the app sent so far looked at.
+fn zoomed_burst() -> Harness<'static, Bench> {
+    let mut harness = bench(OperatingSystem::Nix);
+    let names = ["a.ARW", "b.ARW", "c.ARW"];
+    harness.state_mut().open_folder_at("/photos", &names);
+    harness.run();
+    harness.state().open_sized([6000, 4000]);
+    harness.run();
+    press_in_frame(&mut harness, Modifiers::NONE, Key::Z);
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// The zoom's view flushed before the panels: a pan the last frame's actions made, which
+/// no frame has sent yet, goes before the command a panel sends in the next frame, here
+/// the Browser's click on another photo, so the session carries the pan to that photo.
+#[test]
+fn a_pan_the_last_frame_made_is_sent_before_a_panel_s_command() {
+    let mut harness = zoomed_burst();
+    let c = harness.get_by_role_and_label(Role::ListItem, "c.ARW");
+    let at = c.rect().center();
+    // The pointer over it already, so the frame that presses and lets go is one.
+    harness.hover_at(at);
+    harness.run();
+    harness.state_mut().forget_sent();
+    press_in_frame(&mut harness, Modifiers::ALT, Key::ArrowRight);
+    let panned = harness.state().shell.zoom.zoomed;
+    assert_ne!(panned.centre, [0.5, 0.5], "the pan moved the view");
+    assert_eq!(harness.state_mut().take_commands(), [], "and sent nothing");
+    frame(&mut harness, [pointer(at, true), pointer(at, false)]);
+    let open = Command::Open(PathBuf::from("/photos/c.ARW"));
+    let sent = harness.state_mut().take_commands();
+    assert_eq!(sent, [Command::View(panned.view()), open]);
+}
+
+/// The view flushed before each action of a frame: in one frame Alt+→ pans and → asks for
+/// the next photo, and the pan goes first, so the session carries it to that photo.
+#[test]
+fn a_pan_is_sent_before_the_next_action_of_its_frame() {
+    let mut harness = zoomed_burst();
+    let key = |key, modifiers| egui::Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers,
+    };
+    let keys = [
+        key(Key::ArrowRight, Modifiers::ALT),
+        key(Key::ArrowRight, Modifiers::NONE),
+    ];
+    frame(&mut harness, keys);
+    let panned = harness.state().shell.zoom.zoomed;
+    assert_ne!(panned.centre, [0.5, 0.5], "the pan moved the view");
+    let open = Command::Open(PathBuf::from("/photos/b.ARW"));
+    let sent = harness.state_mut().take_commands();
+    assert_eq!(sent, [Command::View(panned.view()), open]);
 }
