@@ -585,11 +585,14 @@ impl Settings {
             .any(|row| SettingRow::menu_open(ctx, row.id))
     }
 
-    /// Shows `page`, chosen in the list, keeping it in `changes`.
+    /// Shows `page`, chosen in the list, keeping it in `changes`; Processing is left only
+    /// where `page` is another, so its tab pressed again keeps an API change's card reset.
     fn show_page(&mut self, page: Page, changes: &mut Vec<Change>) {
+        if self.page != page {
+            self.hardware.left();
+        }
         self.page = page;
         self.list.choose(page);
-        self.hardware.left();
         changes.push(remember(page));
     }
 

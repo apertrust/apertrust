@@ -2460,6 +2460,22 @@ fn a_search_that_hides_processing_cancels_the_card_reset() {
     assert!(!harness.state().changes.contains(&reset));
 }
 
+/// Processing's tab pressed again after an API change, its page still the one chosen,
+/// leaves the card's reset to come: the listing coming in still resets the card.
+#[test]
+fn choosing_processing_again_keeps_the_card_reset() {
+    let mut harness = windows(&keeper_with("engine.adapter", "cpu"));
+    choose(&mut harness, "Graphics API", "Vulkan");
+    harness
+        .get_by_role_and_label(Role::Tab, "Processing")
+        .click();
+    harness.run();
+    listed(&mut harness);
+    let reset = Change::Reset("engine.adapter");
+    assert_eq!(harness.state().changes.last(), Some(&reset));
+    harness.get_by_label("CPU isn’t available with Vulkan: set to Automatic");
+}
+
 /// Lets `api`'s listing answer, and the dialog take it, others still under way.
 fn listed_for(harness: &mut Harness<'_, Bench>, api: Backend) {
     if let Some(permits) = &harness.state().permits {
