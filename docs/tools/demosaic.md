@@ -69,7 +69,7 @@ The method is live, its unported methods drawn disabled, as Exposure's Mode list
 
 So a Bayer raw shows Method, Colour smoothing, Match greens and Capture sharpen, and an X-Trans raw Method, Colour smoothing and Capture sharpen, as darktable's panel does ([D5](#invariants)). Capture sharpen takes only off, so its group never shows. On an image that is not a raw, where darktable's page says demosaic does not apply, every control is unavailable.
 
-The promises, the tooltips, are darktable's in British English: "How many colour smoothing median steps after demosaicing", "Green channels matching method. Only applies for some old sensors", "Capture sharpen recovers details lost due to in-camera blurring…", and the like. The method's are its two, for Bayer and X-Trans sensors, in one ([Gaps](#gaps), 3). A script sends `SetControl { tool: "demosaic", control: "demosaicing_method", value: …, done: true }`, which takes the sensor's ported method and refuses every unported one and every other sensor's.
+The promises, the tooltips, are darktable's in British English: "How many colour smoothing median steps after demosaicing", "Green channels matching method. Only applies for some old sensors", "Capture sharpen recovers details lost due to in-camera blurring…", and the like. The method's are its two, for Bayer and X-Trans sensors, in one ([Gaps](#gaps), 3). A script sends `SetControl { tool: "demosaic", control: "method", value: …, done: true }`, which takes the sensor's ported method and refuses every unported one and every other sensor's.
 
 **Presets:** darktable's demosaic has none.
 
