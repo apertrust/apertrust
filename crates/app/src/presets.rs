@@ -38,10 +38,10 @@
 //! - **A file that cannot be written** is said where the person acted: Save's dialog stays
 //!   open with the write's reason under its name ([`Handed::PresetNotSaved`]), and Update's
 //!   alert says why ([`Purpose::PresetFailed`](crate::alerts::Purpose::PresetFailed)).
-//! - **A utility's presets,** Export's, are the same pull-down ([`pull_down`]), dialogs
-//!   and alerts over the settings its page stores ([`Settings`]): its built-in presets
-//!   ([`builtins`]), then the person's ([`read_settings`]), each applied through the
-//!   settings store with no history step (`export.rs`).
+//! - **A utility's presets,** Export's and the Metadata tool's, are the same pull-down
+//!   ([`pull_down`]), dialogs and alerts over the settings its page stores ([`Settings`]):
+//!   its built-in presets ([`builtins`]), then the person's ([`read_settings`]), each
+//!   applied by the utility with no history step (`export.rs`, `Metadata::apply_item`).
 
 mod groups;
 
