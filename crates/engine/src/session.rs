@@ -211,6 +211,7 @@ use cache::Upkeep;
 pub use cache::{CACHE_READ, CACHE_REMOVE, CacheOptions, size_in_unit};
 pub(crate) use handle::{Inbox, Wake};
 pub use handle::{Sender, Session, ViewOptions};
+use history::{history_move, undo_or_redo};
 pub(crate) use open::Load;
 use open::{Decodes, Stage};
 pub(crate) use outbox::Outbox;
@@ -283,84 +284,6 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::Selection(_)
         | Command::Cache(_)
         | Command::Test(_) => None,
-    }
-}
-
-/// A move through the open photo's history, or a rewrite of it (decision 78).
-enum HistoryMove {
-    Undo,
-    Redo,
-    /// `GoTo`, Compress, Truncate or Discard History.
-    Rewrite,
-}
-
-/// How `command` moves through the history or rewrites it, `None` for every other command.
-#[deny(
-    clippy::wildcard_enum_match_arm,
-    reason = "each command decided here by name (decision 119)"
-)]
-fn history_move(command: &Command) -> Option<HistoryMove> {
-    match command {
-        Command::Undo => Some(HistoryMove::Undo),
-        Command::Redo => Some(HistoryMove::Redo),
-        Command::GoTo { .. }
-        | Command::Compress { .. }
-        | Command::Truncate { .. }
-        | Command::DiscardHistory => Some(HistoryMove::Rewrite),
-        Command::Open(_)
-        | Command::Close
-        | Command::Resize { .. }
-        | Command::View(_)
-        | Command::FreeMemory
-        | Command::SetControl { .. }
-        | Command::SetControls { .. }
-        | Command::Compute { .. }
-        | Command::ResetControl { .. }
-        | Command::ResetTool { .. }
-        | Command::SetTool { .. }
-        | Command::Enable { .. }
-        | Command::CancelGesture { .. }
-        | Command::Keep { .. }
-        | Command::ApplyPreset { .. }
-        | Command::Set { .. }
-        | Command::Reset
-        | Command::Rate { .. }
-        | Command::SetMetadata { .. }
-        | Command::RenameCopy { .. }
-        | Command::Step { .. }
-        | Command::ApplyStyle { .. }
-        | Command::ApplyEdit { .. }
-        | Command::ClearStyle { .. }
-        | Command::UndoBatch { .. }
-        | Command::Hide { .. }
-        | Command::ShowView(_)
-        | Command::RetrySave
-        | Command::Scopes(_)
-        | Command::Readouts(_)
-        | Command::WarpInterpolator(_)
-        | Command::LowerSlowDrags(_)
-        | Command::ToneMapper(_)
-        | Command::PhotoMode(_)
-        | Command::AutoAdjust { .. }
-        | Command::CancelJob { .. }
-        | Command::RetryJob { .. }
-        | Command::Export { .. }
-        | Command::PreviewExport { .. }
-        | Command::Summarise { .. }
-        | Command::Library(_)
-        | Command::Selection(_)
-        | Command::Cache(_)
-        | Command::Test(_) => None,
-    }
-}
-
-/// Whether `command` is Undo, `Some(false)`, or Redo, `Some(true)`: the moves of the open
-/// photo's history that can cross a batch on several photos (decision 109).
-fn undo_or_redo(command: &Command) -> Option<bool> {
-    match history_move(command)? {
-        HistoryMove::Undo => Some(false),
-        HistoryMove::Redo => Some(true),
-        HistoryMove::Rewrite => None,
     }
 }
 
