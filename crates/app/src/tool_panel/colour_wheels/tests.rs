@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use crate::testing::tool_panel::{Panel, panel, untouched};
+use crate::testing::tool_panel::{Panel, panel, set as write, untouched};
 use crate::tool_panel::*;
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::ProcessingTool;
@@ -36,8 +36,17 @@ const ARC_HEIGHT: f32 = 2.0 * ARC * 0.819_152;
 
 /// Colour balance's section open on Colour grading, shown as the app opens it: its wheels.
 fn grading() -> Harness<'static, Panel> {
+    grading_with(&[])
+}
+
+/// [`grading`] with the controls `values` names already set, as an edit that holds them.
+fn grading_with(values: &[(&str, f32)]) -> Harness<'static, Panel> {
     let tool: &'static dyn ProcessingTool = &ColourBalance;
-    let mut harness = panel(tool, untouched(tool));
+    let mut state = untouched(tool);
+    for &(control, value) in values {
+        write(&mut state, control, ControlValue::Number(value), None);
+    }
+    let mut harness = panel(tool, state);
     harness.set_size(egui::vec2(400.0, 1000.0));
     harness.state_mut().shown = ShownAs::Graph;
     harness.run();
@@ -275,4 +284,91 @@ fn a_double_click_on_a_wheel_resets_its_three_controls_as_one_step() {
             ]),
         ]
     );
+}
+
+/// The values one drag released, as the released step's controls and values, or the one
+/// control's released value.
+fn released(harness: &Harness<'_, Panel>) -> Vec<(&'static str, f32)> {
+    let changes = &harness.state().changes;
+    let ends: Vec<_> = match changes.last() {
+        Some(Change::Step(both)) => both.iter().map(set).collect(),
+        Some(one) => vec![set(one)],
+        None => Vec::new(),
+    };
+    ends.into_iter()
+        .map(|(control, value, done)| {
+            assert!(done, "{control}");
+            (control, value)
+        })
+        .collect()
+}
+
+#[test]
+fn a_point_dragged_from_a_chroma_past_the_soft_range_keeps_it() {
+    // Global chroma 5 where its slider's soft range ends at 1, at hue 75°, the point's
+    // 90° on the board, as picking Global's hue on a coloured area leaves it.
+    let mut harness = grading_with(&[("global_hue", 75.0), ("global_chroma", 5.0)]);
+    let s = scale(&harness);
+    // The point sits at the wheel's edge, its chroma the span's end: drag it sideways.
+    let at = on(&harness, 0, 30.0, 90.0);
+    drag(
+        &mut harness,
+        &[at, at + vec2(5.0 * s, 0.0), at + vec2(10.0 * s, 0.0)],
+    );
+    let released = released(&harness);
+    let [("global_hue", hue), ("global_chroma", chroma)] = released[..] else {
+        panic!("{released:?}");
+    };
+    assert!(hue < 75.0 - 5.0, "turned: {hue}");
+    assert_eq!(chroma, 5.0, "{released:?}");
+}
+
+#[test]
+fn a_chroma_arc_dragged_from_past_the_soft_range_moves_over_its_widened_span() {
+    let mut harness = grading_with(&[("global_chroma", 5.0)]);
+    // From the arc's end, down a quarter of its height in three steps: three quarters of
+    // the span the value widened it to, 0 to 5, whatever the steps in between show.
+    let at = on(&harness, 0, ARC, 130.0);
+    let down = vec2(0.0, ARC_HEIGHT / 4.0 * scale(&harness));
+    drag(
+        &mut harness,
+        &[at, at + down / 3.0, at + down * 2.0 / 3.0, at + down],
+    );
+    let released = released(&harness);
+    let [("global_chroma", chroma)] = released[..] else {
+        panic!("{released:?}");
+    };
+    assert!((chroma - 3.75).abs() < 0.1, "{chroma}");
+}
+
+#[test]
+fn a_wheel_keeps_the_span_it_widened_to_after_the_release_as_its_slider_does() {
+    let mut harness = grading_with(&[("global_chroma", 5.0)]);
+    let at = on(&harness, 0, ARC, 130.0);
+    let down = vec2(0.0, ARC_HEIGHT / 4.0 * scale(&harness));
+    drag(&mut harness, &[at, at + down / 2.0, at + down]);
+    // The value is 3.75 now, the span still 0 to 5: a drag up the same quarter reaches 5
+    // again, where over a span narrowed to the value it would stop at 3.75.
+    harness.state_mut().changes.clear();
+    drag(&mut harness, &[at, at - down / 2.0, at - down]);
+    let released = released(&harness);
+    let [("global_chroma", chroma)] = released[..] else {
+        panic!("{released:?}");
+    };
+    assert!((chroma - 5.0).abs() < 0.1, "{chroma}");
+}
+
+#[test]
+fn a_luminance_arc_dragged_from_past_the_soft_range_moves_over_its_widened_span() {
+    // Global luminance 20 where its slider's soft range ends at 5: the span reaches from
+    // −5 to 20, and a quarter of the arc down from the top is 13.75.
+    let mut harness = grading_with(&[("global_luminance", 20.0)]);
+    let at = on(&harness, 0, ARC, 50.0);
+    let down = vec2(0.0, ARC_HEIGHT / 4.0 * scale(&harness));
+    drag(&mut harness, &[at, at + down / 2.0, at + down]);
+    let released = released(&harness);
+    let [("global_luminance", luminance)] = released[..] else {
+        panic!("{released:?}");
+    };
+    assert!((luminance - 13.75).abs() < 0.5, "{luminance}");
 }

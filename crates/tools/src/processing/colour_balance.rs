@@ -369,7 +369,8 @@ const fn hue_cursor(picker: &'static str, order: u16) -> ToolCursor {
     }
 }
 
-/// The four hue pickers' cursors, in the page's order, after Colour calibration's.
+/// The four hue pickers' cursors, in darktable's 4-ways order (Global, Shadows, Highlights,
+/// Mid-tones), not the page's, after Colour calibration's.
 static CURSORS: [ToolCursor; 4] = [
     hue_cursor("global_hue", 400),
     hue_cursor("shadows_hue", 500),

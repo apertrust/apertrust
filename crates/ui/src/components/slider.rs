@@ -89,9 +89,9 @@ use egui::epaint::Mesh;
 use egui::os::OperatingSystem;
 use egui::style::ScrollAnimation;
 use egui::{
-    Align2, Color32, CornerRadius, Event, EventFilter, FontId, Key, Modifiers, PointerButton, Pos2,
-    Rangef, Rect, Response, Role, Sense, Stroke, TouchPhase, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
-    vec2,
+    Align2, Color32, CornerRadius, Event, EventFilter, FontId, Id, Key, Modifiers, PointerButton,
+    Pos2, Rangef, Rect, Response, Role, Sense, Stroke, TouchPhase, Ui, UiBuilder, Vec2, WidgetInfo,
+    pos2, vec2,
 };
 
 use super::steps::take_presses;
@@ -556,23 +556,14 @@ impl<'a> SliderRow<'a> {
         let travel = handle.travel(strip.x_range(), &t.sizes);
         // What the track spans, darktable's visible range: the soft range at rest, widened
         // to reach each value shown since the row was last reset, never beyond the range,
-        // as darktable's `dt_bauhaus_slider_set` widens it. Kept in memory while widened,
-        // with the rest it widened from: a moved rest starts the span again (decision 30).
+        // as darktable's `dt_bauhaus_slider_set` widens it ([`kept_span`]).
         let span_id = id.with("span");
-        let rest = self.soft.as_ref().map_or((min, max), |soft| {
-            (soft.start().clamp(min, max), soft.end().clamp(min, max))
-        });
-        let widened = |(low, high): (f64, f64), v: f64| {
-            let v = v.clamp(min, max);
-            (low.min(v), high.max(v))
-        };
-        let kept = ui
-            .data(|d| d.get_temp::<((f64, f64), (f64, f64))>(span_id))
-            .filter(|(from, _)| *from == rest)
-            .map_or(rest, |(_, (low, high))| {
-                (low.max(min).min(rest.0), high.min(max).max(rest.1))
-            });
-        let (low, high) = widened(kept, self.value);
+        let rest = rest_span(self.soft.as_ref(), (min, max));
+        let (low, high) = widened_span(
+            kept_span(ui, span_id, rest, (min, max)),
+            (min, max),
+            self.value,
+        );
         let span = (high - low).max(f64::EPSILON);
         // A dragged or typed value as the row shows it, rounded to its decimals, as
         // darktable rounds one to its digits.
@@ -1022,17 +1013,11 @@ impl<'a> SliderRow<'a> {
 
         // The track shows this frame's value, and keeps its span until a reset, which
         // takes it back to the soft range.
-        let (low, high) = widened((low, high), shown);
+        let (low, high) = widened_span((low, high), (min, max), shown);
         let reset = actions.contains(&SliderAction::Reset);
         // A painted track's stops follow the span it shows, widened or not.
         let painted = self.track.over(rest, (low, high));
-        ui.data_mut(|d| {
-            if reset || (low, high) == rest {
-                d.remove::<((f64, f64), (f64, f64))>(span_id);
-            } else {
-                d.insert_temp(span_id, (rest, (low, high)));
-            }
-        });
+        keep_span(ui, span_id, rest, (low, high), reset);
         // Where a value sits along the track, on its curve.
         let x_of = |v: f64| x_at(travel, self.curve.set(fraction_of(v, low, high)));
 
@@ -1653,6 +1638,42 @@ fn reciprocal_delta(value: f64, by: f64, max: f64) -> f64 {
         max
     };
     target - value
+}
+
+/// A row's span at rest: its soft range inside its range, or the range.
+pub fn rest_span(soft: Option<&RangeInclusive<f64>>, (min, max): (f64, f64)) -> (f64, f64) {
+    soft.map_or((min, max), |soft| {
+        (soft.start().clamp(min, max), soft.end().clamp(min, max))
+    })
+}
+
+/// The span a row kept in memory under `id` while it was widened, if it widened from this
+/// `rest`; a moved rest starts the span again (decision 30). `range` holds it.
+pub fn kept_span(ui: &Ui, id: Id, rest: (f64, f64), (min, max): (f64, f64)) -> (f64, f64) {
+    ui.data(|d| d.get_temp::<((f64, f64), (f64, f64))>(id))
+        .filter(|(from, _)| *from == rest)
+        .map_or(rest, |(_, (low, high))| {
+            (low.max(min).min(rest.0), high.min(max).max(rest.1))
+        })
+}
+
+/// A span widened to reach `value`, never beyond `range`, as darktable's
+/// `dt_bauhaus_slider_set` widens a slider's visible range.
+pub fn widened_span((low, high): (f64, f64), (min, max): (f64, f64), value: f64) -> (f64, f64) {
+    let value = value.clamp(min, max);
+    (low.min(value), high.max(value))
+}
+
+/// Keeps a widened `span` in memory under `id` until the row is reset or the span is back
+/// at its `rest`.
+pub fn keep_span(ui: &Ui, id: Id, rest: (f64, f64), span: (f64, f64), reset: bool) {
+    ui.data_mut(|d| {
+        if reset || span == rest {
+            d.remove::<((f64, f64), (f64, f64))>(id);
+        } else {
+            d.insert_temp(id, (rest, span));
+        }
+    });
 }
 
 /// darktable's `dt_bauhaus_slider_get_step` for a slider given none, over the span from
