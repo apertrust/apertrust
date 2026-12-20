@@ -16,8 +16,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The color calibration kernel on the GPU against darktable's per-pixel code restated,
-//! and its invariants, needing no darktable (`docs/ports/channelmixerrgb.md`, Test
-//! plan). CI runs them on software GPUs.
+//! but for colourfulness's norm, floored as the kernel floors it, and its invariants,
+//! needing no darktable (`docs/ports/channelmixerrgb.md`, Test plan). CI runs them on
+//! software GPUs.
 
 #![allow(
     clippy::excessive_precision,
@@ -205,7 +206,8 @@ fn away_from_zero(v: f32, floor: f32) -> f32 {
 /// Without guards, as darktable writes it: no guard on the illuminant's cone responses
 /// or the u'v' denominators, `powf` giving NaN for a negative base, and `f32::max` and
 /// `min` ignoring a NaN, as C's `fmaxf` and `fminf` do. With guards, as the kernel
-/// computes it.
+/// computes it. Either way colourfulness keeps a norm below 2^-16, as the kernel does
+/// where darktable raises it (`docs/ports/channelmixerrgb.md`, Deliberate differences).
 #[expect(
     clippy::too_many_lines,
     reason = "darktable's _loop_switch per-pixel code restated in its order, as the reference it is"
@@ -368,7 +370,9 @@ fn restated(p: &Prepared, rgb: [f32; 3], guards: bool) -> Restated {
     let xyz = xyz.map(|v| t.guard(v, v.clamp(-XYZ_LIMIT, XYZ_LIMIT)));
 
     let c = t.check(clipneg(apply(&p.to_space, xyz)));
-    // _luma_chroma, version 3.
+    // _luma_chroma, version 3, its norm floored only as the ratios' divisor, as the kernel
+    // floors it: darktable's euclidean_norm floors the norm itself, raising a pixel below
+    // 2^-16 to about it (Deliberate differences).
     let mut norm = t.value(norm_of(c, guards));
     let divisor = norm.max(NORM_MIN) * INVERSE_SQRT_3;
     let average = ((c[0] + c[1] + c[2]) / 3.0).max(NORM_MIN);
@@ -503,9 +507,10 @@ fn the_kernel_is_darktables_per_pixel_code() {
 #[test]
 fn the_no_op_starting_point_is_the_identity_where_darktables_conditions_hold() {
     // darktable's presets start from the pipeline's illuminant in XYZ, without gamut
-    // compression or clipping: an identity only for a norm of at least 2^-16, X + Y + Z
-    // above 0, y at least 2^-16 and x + y below 1. Outside, it raises the norm, gives
-    // D50's chromaticity, floors y or rescales x and y.
+    // compression or clipping: an identity only for X + Y + Z above 0, y at least 2^-16
+    // and x + y below 1, and in darktable a norm of at least 2^-16, which it raises to
+    // about that (the kernel keeps it). Outside, it gives D50's chromaticity, floors y or
+    // rescales x and y.
     let p = prepare(&NO_OP);
     let profile = WorkingProfile::linear_rec2020();
     let pixels = sweep();

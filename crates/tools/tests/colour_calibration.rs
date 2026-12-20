@@ -1004,7 +1004,9 @@ fn shown(values: &Controls) -> Vec<&'static str> {
 /// colour checker its last row and the tool's alone, under no other tab.
 /// The adaptation is unavailable while the illuminant is as shot in camera, which forces
 /// CAT16, as `gui_changed` makes it insensitive, and every other control is available with
-/// every illuminant (decision 30).
+/// every illuminant (decision 30), but Light with no adaptation, whose id the readout
+/// row's picker shares: that picker is offered only where its row is shown, the reference
+/// row's everywhere.
 #[test]
 fn c7_the_adaptation_tab_shows_its_rows_as_darktable_does() {
     let definition = ColourCalibration.definition();
@@ -1018,6 +1020,8 @@ fn c7_the_adaptation_tab_shows_its_rows_as_darktable_does() {
         }))
     ));
     assert!(definition.tool.after.is_empty());
+    let pickers = definition.pickers.iter().map(|picker| picker.id);
+    assert_eq!(pickers.collect::<Vec<_>>(), ["light", "reference"]);
     let image = raw_context(8, 8, 0.0);
     for adaptation in ["classic", "best", "original", "simple", "none"] {
         for option in ILLUMINANTS {
@@ -1037,15 +1041,14 @@ fn c7_the_adaptation_tab_shows_its_rows_as_darktable_does() {
             }
             expected.extend(["method", "gamut_compression", "clip_out_of_range_colours"]);
             assert_eq!(shown(&values), expected, "{adaptation}, {option}");
-            for control in definition.controls {
-                let available = ColourCalibration.available(control.id, &values, &image);
-                let insensitive =
-                    control.id == "method" && matches!(option, "as_shot" | "from_white_balance");
-                assert_eq!(
-                    available, !insensitive,
-                    "{}: {adaptation}, {option}",
-                    control.id
-                );
+            let controls = definition.controls.iter().map(|control| control.id);
+            let pickers = definition.pickers.iter().map(|picker| picker.id);
+            for id in controls.chain(pickers) {
+                let available = ColourCalibration.available(id, &values, &image);
+                let insensitive = (id == "method"
+                    && matches!(option, "as_shot" | "from_white_balance"))
+                    || (id == "light" && adaptation == "none");
+                assert_eq!(available, !insensitive, "{id}: {adaptation}, {option}");
             }
         }
     }

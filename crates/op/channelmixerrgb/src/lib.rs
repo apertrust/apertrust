@@ -19,7 +19,7 @@
 //! pipeline's D50 in every adaptation darktable offers, from every illuminant it offers,
 //! White balance's light among them, then the mixer, gamut compression, colourfulness,
 //! brightness and grey output, with params version 3's colourfulness. Colour calibration
-//! and Black and white drive it (decision 2). See `docs/ports/channelmixerrgb.md`.
+//! drives it, owning every parameter (decision 27). See `docs/ports/channelmixerrgb.md`.
 //!
 //! It is in `OPERATIONS` with `default_enabled` on: every colour raw runs it, adapting the
 //! light White balance's coefficients neutralise to D50, from what White balance applied

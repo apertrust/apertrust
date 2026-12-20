@@ -272,7 +272,7 @@ pub enum FactEnd {
 /// A readout at a line's start ([`Row::Line::readouts`]): a text the tool computes, one of
 /// several by what they describe, with a number, and a swatch of a colour they give, as
 /// darktable's "CCT: 5003 K (daylight)" beside the illuminant's colour
-/// (`channelmixerrgb.c:4472-4491`). Its id is unique among the tool's readouts. Each text's
+/// (`channelmixerrgb.c:4884-4903`). Its id is unique among the tool's readouts. Each text's
 /// words are `tool-<tool>-readout-<id>-<text>`, its number the variable `$value`, and its
 /// tooltip `-promise` after them; the swatch's tooltip is `tool-<tool>-readout-<id>-swatch`
 /// ([`crate::messages::readout`]).
