@@ -15,7 +15,7 @@ Takes the finished image from the working space, linear Rec2020, to the output's
 
 ## Pipeline
 
-- **darktable position:** last but gamma (order 70.0), after the tone mapper and the display-referred modules.
+- **darktable position:** display 70.0 in the v5.0 order (`src/common/iop_order.c`), after finalscale (69.4) and the display-referred modules, before clahe (71.0), overexposed, rawoverexposed, dither, borders, watermark and gamma (78.0).
 - **Domain:** display-referred; working RGB in, output RGB out, encoded with the output's tone curve.
 - **Layer support:** background only.
 
