@@ -148,7 +148,7 @@ darktable's actions for the module (decision 98), with their Apertrust ids:
 | darktable | Its default | Apertrust |
 | --- | --- | --- |
 | the module, shown and focused | C (`crop.c:1450`) | the Crop cursor, `tool-crop-cursor-crop`, on C |
-| `aspect` | none | `tool-crop-preset_row-aspect` |
+| `aspect` | none | `tool-crop-preset_row-aspect_ratio` |
 | the aspect's quad, `flip` | none | `tool-crop-flip`, on X, Apertrust's own default |
 | `margins`, the collapsible section | none | its group's action, with decision 98's widget actions |
 | `left`, `right`, `top`, `bottom` | none | `tool-crop-control-left`, `-right`, `-top`, `-bottom` |
