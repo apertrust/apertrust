@@ -127,7 +127,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - calloop-wayland-source 0.3.0: MIT
 - calloop-wayland-source 0.4.1: MIT
 - cfg-if 1.0.5: MIT OR Apache-2.0
-- chrono 0.4.45: MIT OR Apache-2.0
+- chrono 0.4.46: MIT OR Apache-2.0
 - clap 4.6.10: MIT OR Apache-2.0
 - clap_builder 4.6.10: MIT OR Apache-2.0
 - clap_derive 4.6.9: MIT OR Apache-2.0
@@ -136,7 +136,6 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - codespan-reporting 0.13.1: Apache-2.0
 - color 0.3.3: Apache-2.0 OR MIT
 - colorchoice 1.0.5: MIT OR Apache-2.0
-- combine 4.6.9: MIT
 - concurrent-queue 2.5.0: Apache-2.0 OR MIT
 - const-oid 0.10.3: Apache-2.0 OR MIT
 - constant_time_eq 0.6.2: CC0-1.0 OR MIT-0 OR Apache-2.0
@@ -167,23 +166,23 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - downcast-rs 1.2.1: MIT/Apache-2.0
 - dpi 0.1.2: Apache-2.0 AND MIT
 - dyn-clone 1.0.20: MIT OR Apache-2.0
-- ecolor 0.38.0: MIT OR Apache-2.0
-- eframe 0.38.0: MIT OR Apache-2.0
-- egui 0.38.0: MIT OR Apache-2.0
-- egui-wgpu 0.38.0: MIT OR Apache-2.0
-- egui-winit 0.38.0: MIT OR Apache-2.0
+- ecolor 0.38.1: MIT OR Apache-2.0
+- eframe 0.38.1: MIT OR Apache-2.0
+- egui 0.38.1: MIT OR Apache-2.0
+- egui-wgpu 0.38.1: MIT OR Apache-2.0
+- egui-winit 0.38.1: MIT OR Apache-2.0
 - egui_commonmark 0.27.0: MIT OR Apache-2.0
 - egui_commonmark_backend 0.27.0: MIT OR Apache-2.0
-- egui_extras 0.38.0: MIT OR Apache-2.0
+- egui_extras 0.38.1: MIT OR Apache-2.0
 - either 1.19.0: MIT OR Apache-2.0
-- emath 0.38.0: MIT OR Apache-2.0
+- emath 0.38.1: MIT OR Apache-2.0
 - endi 1.1.1: MIT
 - enum-map 3.1.0: MIT OR Apache-2.0
 - enum-map-derive 1.0.1: MIT OR Apache-2.0
 - enumflags2 0.7.12: MIT OR Apache-2.0
 - enumflags2_derive 0.7.12: MIT OR Apache-2.0
 - enumn 0.1.14: MIT OR Apache-2.0
-- epaint 0.38.0: MIT OR Apache-2.0
+- epaint 0.38.1: MIT OR Apache-2.0
 - equivalent 1.0.3: Apache-2.0 OR MIT
 - errno 0.3.14: MIT OR Apache-2.0
 - error-code 3.4.0: BSL-1.0
@@ -278,8 +277,8 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - itoa 1.0.19: MIT OR Apache-2.0
 - jiff 1.1.1: Unlicense OR MIT
 - jiff-core 1.1.1: Unlicense OR MIT
-- jni 0.22.4: MIT OR Apache-2.0
-- jni-macros 0.22.4: MIT OR Apache-2.0
+- jni 0.22.5: MIT OR Apache-2.0
+- jni-macros 0.22.5: MIT OR Apache-2.0
 - jni-sys 0.3.1: MIT OR Apache-2.0
 - jni-sys 0.4.1: MIT OR Apache-2.0
 - jni-sys-macros 0.4.1: MIT OR Apache-2.0
@@ -436,7 +435,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - rustc-hash 2.1.3: Apache-2.0 OR MIT
 - rustix 0.38.44: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - rustix 1.1.6: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
-- rustls 0.23.48: Apache-2.0 OR ISC OR MIT
+- rustls 0.23.49: Apache-2.0 OR ISC OR MIT
 - rustls-pki-types 1.16.0: MIT OR Apache-2.0
 - rustls-webpki 0.103.17: ISC
 - rustversion 1.0.23: MIT OR Apache-2.0
@@ -497,7 +496,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - tiny-skia-path 0.12.0: BSD-3-Clause
 - tinystr 0.8.5: Unicode-3.0
 - tinyvec 1.13.3: Zlib OR Apache-2.0 OR MIT
-- tokio 1.54.1: MIT
+- tokio 1.54.2: MIT
 - tokio-macros 2.7.2: MIT
 - tokio-util 0.7.20: MIT
 - toml 0.8.23: MIT OR Apache-2.0
@@ -509,11 +508,11 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - toml_parser 1.1.7+spec-1.1.0: MIT OR Apache-2.0
 - toml_write 0.1.2: MIT OR Apache-2.0
 - toml_writer 1.2.0+spec-1.1.0: MIT OR Apache-2.0
-- tracing 0.1.44: MIT
-- tracing-attributes 0.1.31: MIT
+- tracing 0.1.45: MIT
+- tracing-attributes 0.1.32: MIT
 - tracing-core 0.1.36: MIT
 - tracing-log 0.2.0: MIT
-- tracing-subscriber 0.3.23: MIT
+- tracing-subscriber 0.3.24: MIT
 - tree_magic_mini 3.2.2: MIT
 - type-map 0.5.1: MIT/Apache-2.0
 - typed-path 0.13.0: MIT OR Apache-2.0
@@ -581,6 +580,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - windows-future 0.3.2: MIT OR Apache-2.0
 - windows-implement 0.60.2: MIT OR Apache-2.0
 - windows-interface 0.59.3: MIT OR Apache-2.0
+- windows-link 0.100.0: MIT OR Apache-2.0
 - windows-link 0.101.0: MIT OR Apache-2.0
 - windows-link 0.2.1: MIT OR Apache-2.0
 - windows-numerics 0.3.1: MIT OR Apache-2.0
