@@ -23,7 +23,7 @@ Each control is darktable's parameter as its slider shows it ([Sliders against d
 - There is no soft range, as darktable sets none.
 - The digits are darktable's, and the step is what `dt_bauhaus_slider_get_step` gives over the range.
 
-Control and option ids are the labels' words in snake_case (decision 136); the Parameter column gives the `highlights` parameter each binds, and the method's options are bound to the operation's choices by a table in the tool.
+Control and option ids are the labels' words in snake_case (decision 136); the Parameter column gives the `highlights` parameter each binds. The method takes only inpaint opposed, the operation's default, and sets nothing; the table binding its options to the operation's choices comes with `ProcessingTool::options` ([Gaps](#gaps)).
 
 | Control | Parameter | Range or options | Step | Default | Shows |
 | --- | --- | --- | --- | --- | --- |
@@ -178,7 +178,7 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Tool id and control ids:** the labels' words in snake_case (decision 136); the operation is `highlights`, bound by a table in the tool. The method's options take their labels' words, bound to the operation's choices; Rebuild's and the diameter's take darktable's descriptions as ids (`flat_generic`, `px_128`).
+- **Tool id and control ids:** the labels' words in snake_case (decision 136); the operation is `highlights`, its `clip` set by the binding off its default, the method setting nothing until its table comes with `options` ([Gaps](#gaps)). The method's options take their labels' words; Rebuild's and the diameter's take darktable's descriptions as ids (`flat_generic`, `px_128`).
 - **The method's options:** darktable's list for a Bayer raw, in its order, on every photo for now, until each photo lists darktable's own through `ProcessingTool::options` (decision 30; [Controls](#controls)). Reconstruct colour is left out, as darktable lists it for no sensor.
 - **The other methods' controls:** controls not ported, at darktable's defaults, in rows following their method as `gui_changed` shows them, owning no parameter until their methods come, as the `tool-bindings` skill's rule 6 allows.
 - **Noise level:** one control in two rows, one under each method that shows it, never shown at once, with the control's own words, as the `tool-bindings` skill's rule 3 and `docs/engine.md`'s tool layer allow. One row under a condition of both methods is something `Row::When` cannot say.
