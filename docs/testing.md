@@ -38,6 +38,10 @@ Decision 131. An operation with no darktable module behind it, Tones' `tones` th
 - **A retune after it ships is a new tool version,** and an edit made with an earlier version keeps that version's maths, so its baselines stay as they were.
 - **No departure rule:** decision 63's rule is for ports; every change to an operation of Apertrust's own is a baseline change once it ships.
 
+### Estimators of Apertrust's own
+
+Decision 156, planned. An estimate of Apertrust's own inside a ported tool, White balance's and Colour calibration's auto adjust the first, writes ordinary values, so no render of it needs a baseline. It is held instead by its readout against the readout's CPU reference, by the estimator's tests on synthetic grids, by its tools' invariant rows, and by a measurement against a public set with measured lights: the angular error between the estimated light and the measured one in camera RGB, its median, mean and worst quarter, beside the camera's as-shot coefficients and grey-world, recorded in the tool pages. The set is Cube++ (Canon 550D and 600D raws with a SpyderCube's two lights each in `gt.csv`, CC BY 4.0, its licence checked before use), a subset fetched file by file and never committed, the SpyderCube masked out as the set directs; NUS 8-camera once its terms are confirmed. A retune changes no edit, auto adjust's values being the edit's own.
+
 ## The golden-image harness, during the migration
 
 Decision 61. For each ported operation, the same input buffer and parameters go to `darktable-cli` and to the engine, and the outputs are compared with a ΔE2000 threshold. darktable's integration-test images provide starting cases, and any darktable edit can become one, since the harness decodes darktable's parameters itself. Porting an operation becomes a well-defined task an agent loops on until the test passes.
