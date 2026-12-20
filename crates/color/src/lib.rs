@@ -42,7 +42,9 @@
 //! and the colours of its chroma track (`colour_balance`), which its operation, its tool
 //! and the app share.
 //!
-//! It also holds the display's transform (`display`, decision 26), which the app applies
+//! It also holds the light estimate (`light_estimate`, decision 156), Apertrust's own,
+//! which White balance's and Colour calibration's auto adjust are to share, and the
+//! display's transform (`display`, decision 26), which the app applies
 //! on the way to the screen, through moxcms.
 
 #![allow(
@@ -66,6 +68,7 @@ pub mod eigf;
 pub mod gaussian;
 pub mod illuminants;
 pub mod interpolation;
+pub mod light_estimate;
 pub mod perspective;
 pub mod sigmoid_curve;
 pub mod tone_equalizer;
