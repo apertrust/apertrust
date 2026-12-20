@@ -251,7 +251,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 2. The estimator: `temperature`'s readout `chroma_grid` with its CPU reference, `ReadoutValue::Grid`, `apertrust_color::light_estimate`, and their tests.
   - [x] 3. White balance's auto adjust from it, `light_from_photo`: `apply` with the image context, `auto_adjust_ready` with the readings, a compute's place and hand-back, W17 and W18, its reason in the languages. The readout hosted with White balance off stays planned: the run turns the tool on before it reads.
   - [ ] 4. Colour calibration's auto adjust from it: the readout of `temperature` declared, its light through `_check_if_close_to_daylight`, C9 and C10, its reason in the four languages.
-  - [ ] 5. The measurement on Cube++: as-shot, grey-world and the estimator's angular errors in both tool pages, the starting values tuned.
+  - [x] 5. The measurement on Cube++: as-shot, grey-world and the estimator's angular errors in both tool pages, the starting values tuned: the estimator meets the bar once its least share is lowered to 0.05 %.
 - [x] Switched tools (decision 32): tools darktable leaves off on a new photo start off, turn on with darktable's defaults when a control changes, and turn off again on reset; the Tone equalizer, Colour balance, Primaries, Haze removal, Vignetting, Soften and Grain, each version 2 with its migration.
 - [x] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
   - [x] 1. The engine: a switched tool off with its values kept in the edit and the sidecar (`apertrust:enabled="false"`), `Command::Enable`, `ToolState::switched` and `edited`, the step and its merge.
