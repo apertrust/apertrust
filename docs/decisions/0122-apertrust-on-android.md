@@ -25,7 +25,7 @@ What constrains the design:
 
 ## Decision
 
-**Android tablets are a planned, experimental platform for the app and the CLI, the engine running on the tablet's own GPU.** Everything below is planned.
+**Android tablets are an experimental platform for the app and the CLI, the engine running on the tablet's own GPU.** Built: steps 1 to 4 and 6 of the build steps below, opening from another app only by a URI that maps to a path; step 5, Touch mode, in part.
 
 ### The platform
 
@@ -188,7 +188,7 @@ Each step is a pull request of its own. Steps 1 and 2 start as soon as the app c
 
 - **Records changed:**
   - **Decision 5:** the maintainer's exception for GameActivity's glue, AndroidX's `games-activity` and `ApertrustActivity`, beside ONNX Runtime's, which decision 60 now calls one of two.
-  - **Decision 6:** Android tablets are a planned, experimental platform.
+  - **Decision 6:** Android tablets are an experimental platform.
   - **Decision 7:** its acceptance reaches a hardware GPU that binds 128 MiB, once the planned remedies are built.
   - **Decision 58:** a tablet runs the engine itself; the browser stays a remote client.
   - **Decision 94:** where the engine runs on a tablet is settled here.
@@ -196,7 +196,7 @@ Each step is a pull request of its own. Steps 1 and 2 start as soon as the app c
   - **Decision 43:** Android's folders are the app's own.
   - **Decision 47:** `ANDROID_ID` is Android's system id.
   - **Decision 89:** Android has no lock and no hand-off.
-- **Code, planned:**
+- **Code, built:**
   - in `crates/app`: `android_main` and eframe's `android-game-activity` for Android, the text input bridge, settings saved as the app leaves the screen (winit's `Suspended`) and the surface's return;
   - in `apertrust-display`: an `android` module;
   - in `apertrust-base`: Android's folders;

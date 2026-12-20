@@ -401,7 +401,7 @@ An interface for photo editing must not be too contrasty, so:
   - **Binary only:** every part of an icon is solid or an outline at full opacity, never a half-tone.
   - **One colour:** every icon is drawn in one colour, the tab icons among them, darktable's module-group shapes too ([The tabs](#the-tabs-by-editing-stage)).
 - **`Picture`** draws an SVG in its own colours, as About's full logo.
-- **Pointer art** sits beside the icons (planned, decision 130): SVG files in `crates/ui/assets/pointers/` on the same 24-unit grid, in two layers painted in the platform's palette rather than a theme colour, rendered by resvg at the exact pixel size of the pointer's box `B` ([Pointers](#pointer-art)).
+- **Pointer art** sits beside the icons (decision 130; built, the panning hands on Windows, the rest with their features): SVG files in `crates/ui/assets/pointers/` on the same 24-unit grid, in two layers painted in the platform's palette rather than a theme colour, rendered by resvg at the exact pixel size of the pointer's box `B` ([Pointers](#pointer-art)).
 
 ### Components
 
@@ -860,7 +860,7 @@ On Android, Font size scales the type tokens alone ([On Android](#on-android)), 
 
 ### On Android
 
-Planned, experimental (decision 122): the app on Android tablets, phones refused at start, arm64 at API level 30 with Vulkan 1.1, the engine in its process on the tablet's GPU.
+Experimental (decision 122): the app on Android tablets, phones refused at start, arm64 at API level 30 with Vulkan 1.1, the engine in its process on the tablet's GPU.
 
 - **The start:** eframe on winit over android-activity's GameActivity, the app's `android_main` handing it the `AndroidApp`; GameActivity for AccessKit's Android adapter and the soft keyboard's text, which the app reads from android-activity's text input state and gives egui, since winit 0.30 drops it; GameActivity's glue is the maintainer's exception to decision 5.
 - **Touch mode by default,** over the whole window: the Toolbar below the status bar, the content within the system bars' insets, Standard a choice for a keyboard cover and a trackpad.

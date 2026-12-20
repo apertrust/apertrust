@@ -137,7 +137,7 @@ The server is a library crate the CLI runs, not a program of its own; `apertrust
 | `apertrust-gpu-memory` | The GPU's memory as its driver reports it, which wgpu does not: each Vulkan heap's size and this process's budget and usage, and on Metal the device's working set and allocations with the memory available, from which the engine measures its memory budget (decision 117); an FFI crate allowed `unsafe` | Phase 1 |
 | `apertrust-tools` | Tool definitions, bindings, transfer functions, their values and the built-in tools, depending on `apertrust-plugin`, `apertrust-color` and `apertrust-base`'s settings part, for the statics of its tools' settings (decisions 28 and 43), and on no egui, wgpu, engine or operation crate | Phase 2 |
 | `apertrust-library` | One photo, folders and optional Libraries in four layers (decisions 54 and 101): the `.apxmp` text layer and the XMP layer, the library's TOML files, the model, one `Index`, and the operations; no GPU and no engine dependency; reached through the session protocol, never read by a client directly | Phase 2 |
-| `apertrust-ui` | The design system: tokens and themes, fonts, icons, pointers (planned, decision 130), components and their gallery, translation in an egui-free `i18n` module; no engine or tool types ([gui.md](gui.md), decision 36) | Phase 2 |
+| `apertrust-ui` | The design system: tokens and themes, fonts, icons, pointers (decision 130; built, the API, the panning hands on Windows and the picker's precise pointer, the rest with their features), components and their gallery, translation in an egui-free `i18n` module; no engine or tool types ([gui.md](gui.md), decision 36) | Phase 2 |
 | `apertrust`, `apertrust-cli` | The desktop app and the headless binary | Phase 0 |
 | `apertrust-golden` | The golden-image harness: per-operation cases and the whole-pipeline test | Phase 0 |
 | `apertrust-fs` | Planned only if bulk listing needs FFI that `rustix` and the `windows` crate do not cover: bulk listing, cloud placeholders' flags, macOS's materialisation turned off, later `NSFileVersion`; an FFI crate allowed `unsafe` (decisions 53 and 65) | Phase 2, if needed |
@@ -252,7 +252,7 @@ Details: [testing.md](testing.md), the `golden-tests` skill.
 
 ### Web, tablets and remote access
 
-The engine always runs natively; browsers are to be remote clients over the network, on a home server or the user's machine (decision 58). An Android tablet runs the engine itself on its own GPU, and the one interface in Touch mode (decisions 94 and 122, planned). The same server, `apertrust-cli serve`, may later, if asked, sync the desktop app's photos with a NAS (decision 71).
+The engine always runs natively; browsers are to be remote clients over the network, on a home server or the user's machine (decision 58). An Android tablet runs the engine itself on its own GPU, and the one interface in Touch mode, experimental (decisions 94 and 122). The same server, `apertrust-cli serve`, may later, if asked, sync the desktop app's photos with a NAS (decision 71).
 
 Details: [session-protocol.md, Web, tablets and remote access](session-protocol.md#web-tablets-and-remote-access).
 
@@ -282,7 +282,7 @@ Details: [session-protocol.md, Web, tablets and remote access](session-protocol.
 
 ## Platforms and language
 
-Windows, macOS and Linux are equal first-class desktop platforms; the web browser is an additional target (decision 6). Android tablets are planned as an experimental platform, the app and the engine on the tablet's own GPU (decision 122). The engine and the UI are written in Rust (decision 5).
+Windows, macOS and Linux are equal first-class desktop platforms; the web browser is an additional target (decision 6). Android tablets are an experimental platform, the app and the engine on the tablet's own GPU (decision 122). The engine and the UI are written in Rust (decision 5).
 
 **Why Rust:**
 
@@ -302,7 +302,7 @@ Windows, macOS and Linux are equal first-class desktop platforms; the web browse
 | --- | --- | --- |
 | Windows | An NSIS installer for the person installing, and a portable zip; code signing planned, MSIX later | Windows on ARM nearly free: wgpu's DX12 works, and the QNN execution provider covers the NPU |
 | macOS | An app bundle and a disk image for each architecture, Apple silicon and Intel, signed ad hoc; a Developer ID and notarisation planned | Core ML bundled at no cost |
-| Android, planned, experimental | An APK on GitHub's releases and the nightly pre-release, signed with the maintainer's key, from a Gradle project in `packaging/android/` with cargo-ndk, outside cargo-packager (decision 122) | arm64 at API level 30 with Vulkan 1.1, tablets alone; GameActivity's glue compiled in, an exception to decision 5 |
+| Android, experimental | An APK on GitHub's releases and the nightly pre-release, signed with the maintainer's key, from a Gradle project in `packaging/android/` with cargo-ndk, outside cargo-packager (decision 122) | arm64 at API level 30 with Vulkan 1.1, tablets alone; GameActivity's glue compiled in, an exception to decision 5 |
 | Linux | An AppImage, a `.deb`, an `.rpm`, a tarball and a Snap (strict, base `core24`, decision 144), built on Ubuntu 22.04's glibc; Flatpak planned | Execution providers load at run time instead of being bundled; the platform's libraries (the Vulkan loader, libwayland, libxkbcommon, the X11 libraries, libdbus) never bundled, the Flatpak taking them from its runtime, the Snap from its content snaps, the AppImage from the system, and the `.deb` and the `.rpm` depending on the system's (decision 5) |
 
 The main libraries, rawler for raws, lensfun's data and models, moxcms for colour and Apertrust's own XMP layer, and why each, are in [dependencies.md](dependencies.md#the-main-libraries).

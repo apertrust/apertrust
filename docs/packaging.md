@@ -397,9 +397,9 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 3. **Publish** the file's text as the release's description, with a screenshot for each highlight; planned, the same on apertrust.org.
 4. **Blank it** for the next release, in the first commit of its cycle: the sections and their comments again, under the next version's heading.
 
-## Android, planned
+## The Android package
 
-What the later steps of decision 122 make of the APKs above (Android, experimental). Android is experimental, and its packages say so. cargo-packager has no Android target, so Android is the one platform it does not package.
+What decision 122's Gradle project makes of the APKs above (Android, experimental). Android is experimental, and its packages say so. cargo-packager has no Android target, so Android is the one platform it does not package.
 
 - **The project:** a Gradle project in `packaging/android/`, packaged by the Android Gradle Plugin. cargo-ndk builds the app as `libapertrust.so` for `arm64-v8a` into its `jniLibs`, linked for 16 KB pages. `tools/package.sh --android` runs both, from any desktop platform with the Android SDK and NDK. Gradle runs on the machine that packages and ships nothing of its own.
 - **What it holds:**
