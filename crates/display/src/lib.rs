@@ -83,12 +83,14 @@
 //! [`reduce_motion`] reads the system's preference for less motion: on macOS and Windows,
 //! not on Linux.
 //!
-//! On Android, `android` reads through JNI what the app needs of the activity: the
-//! intent's `args` extra, its command line, the device's memory for the check at start, the
-//! no-backup folder the cache is kept in and `ANDROID_ID`, which the machine id is worked out
-//! from (decision 122); and the URI another app asks the app to open, whose path the app gives
-//! back as an opened file (`give_opened_files`). The desktop's calls do nothing there, or are
-//! left out.
+//! On Android, `android` reads what the app needs of the activity (decision 122), through
+//! JNI but the device's memory for the check at start, which it reads from `/proc/meminfo`:
+//! the intent's `args` extra, its command line, the system bars' insets, Font size's type
+//! sizes, the no-backup folder the cache is kept in, `ANDROID_ID`, which the machine id is
+//! worked out from, All files access, the system's pickers and the storage volumes; and the
+//! URI another app asks the app to open, whose path the app gives back as an opened file
+//! (`give_opened_files`). Its module doc lists each. The desktop's calls do nothing there, or
+//! are left out.
 //!
 //! On Windows the app is a windowed program, with no console of its own:
 //! [`attach_to_terminal`] attaches it to the terminal it was started from, so what it
