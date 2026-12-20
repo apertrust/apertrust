@@ -455,7 +455,7 @@ The first pass's Lens correction tool mirrors darktable's page (`docs/tools/READ
 
 **The tool's untouched state** is off. The tool is switched (decision 32), as every tool darktable leaves off on a new photo:
 
-- off until a control changes;
+- off until a control is written;
 - then on with `reload_defaults`' values for the photo: every correction (distortion and vignetting on a monochrome image), darktable's method, the fine-tunes at 1, the image scale at 1 and the manual vignette at darktable's defaults;
 - its reset turns it off.
 

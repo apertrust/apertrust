@@ -235,7 +235,7 @@ In the first pass (decision 2) the Soften tool is darktable's and owns every par
 - darktable's tooltips: "the size of blur", "the saturation of blur", "the brightness of blur", "the mix of effect";
 - darktable has no presets for soften.
 
-The tool is switched (decision 32): off until a control changes, then on with darktable's defaults, a mix of 50 % among them, until its reset. Its first step, darktable's new instance, is measured as row S1, and its values for test 0051 bind the golden case's parameters bit for bit (row S4).
+The tool is switched (decision 32): off until a control is written, then on with darktable's defaults, a mix of 50 % among them, until its reset. Its first step, darktable's new instance, is measured as row S1, and its values for test 0051 bind the golden case's parameters bit for bit (row S4).
 
 - **What is an identity:** Mix 0, whatever the other settings. The mix is then `0 · blur + 1 · in`, every pixel its input exactly (a negative zero becomes a positive one), an infinite pixel included, since the guard keeps the blur finite (`a_mix_of_zero_changes_nothing`).
   - No other setting is one. Size 0 still mixes in the softened image unblurred (its radius is 0 below a diagonal of 10,000 pixels). Saturation 100 % and Brightness 0 EV are factors of 1 that still clip the lightness and saturation and blur them.
