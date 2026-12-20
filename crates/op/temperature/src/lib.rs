@@ -28,15 +28,21 @@
 //! camera's D65 reference. darktable's temperature and tint controls, its colour picker
 //! and its camera presets belong to tools, not to this operation, which keeps only
 //! that one was applied, `camera`.
+//!
+//! Its readout [`chroma_grid`], Apertrust's own, counts its input's raw chromaticities
+//! for White balance's and Colour calibration's auto adjust (decision 156).
 
 use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
     AppliedWhiteBalance, Camera, Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest,
-    NotPorted, Operation, Param, ParamValues, Prepared, Provenance, Schema, Slot, Stage, Strips,
-    Value,
+    NotPorted, Operation, Param, ParamValues, Prepared, Provenance, ReadoutDecl, ReadoutValue,
+    Schema, Slot, Stage, Strips, Value,
 };
 
+pub mod chroma_grid;
 mod darktable;
+
+pub use chroma_grid::CHROMA_GRID;
 
 /// Generated from `slang/temperature.slang`.
 pub const KERNEL: Kernel = Kernel {
@@ -62,7 +68,12 @@ static MANIFEST: Manifest = Manifest {
     default_enabled: true,
     photo_mode_views: &[],
     views: &[],
-    readouts: &[],
+    // The raw chromaticities White balance's and Colour calibration's auto adjust read
+    // (decision 156), of the whole input.
+    readouts: &[ReadoutDecl {
+        id: CHROMA_GRID,
+        places: 0,
+    }],
     // darktable's master ahead of 5.8.0's tag (decision 27), as its nightly build names it.
     provenance: Some(Provenance {
         darktable_module: "temperature",
@@ -261,11 +272,22 @@ impl Operation for Temperature {
         }
         let mut prepared = Prepared::per_pixel(input, bytes, Vec::new());
         prepared.passes[0].strips = Some(Strips::PER_PIXEL);
+        prepared.readouts = (chroma_grid::Cells::of(input, Some(cfa)).iter())
+            .map(chroma_grid::Cells::pass)
+            .collect();
         // darktable `_update_pipe_dsc`: what later operations learn about the image.
         let output = &mut prepared.output;
         output.maximum = [0, 1, 2].map(|c| input.maximum[c] * coefficients[c]);
         output.white_balance = coefficients;
         Ok(prepared)
+    }
+
+    /// `chroma_grid`'s counts decoded into its grid ([`chroma_grid::grid`]).
+    fn readout(&self, id: &str, words: &[u32]) -> Option<ReadoutValue> {
+        match id {
+            CHROMA_GRID => chroma_grid::grid(words).map(ReadoutValue::Grid),
+            _ => None,
+        }
     }
 
     /// darktable's parameters at versions 2 to 4, the reference release's, and master's 5,

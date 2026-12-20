@@ -272,7 +272,7 @@ Decision 99, [engine.md](engine.md#the-zoomed-view), in seven steps, all built:
 
 ### Readouts
 
-`readouts` (decision 19; `pipeline/readouts.rs`, `session/readouts.rs`): what an operation measures of the photo for its tool's panel, the tone equalizer's `mask_histogram` first, AgX's `input_histogram`, Sigmoid's `sigmoid_input_histogram`, `rgbcurve`'s `input_histogram`, Curves', and `rgblevels`' `input_histogram`, Levels':
+`readouts` (decision 19; `pipeline/readouts.rs`, `session/readouts.rs`): what an operation measures of the photo for its tool's panel, the tone equalizer's `mask_histogram` first, AgX's `input_histogram`, Sigmoid's `sigmoid_input_histogram`, `rgbcurve`'s `input_histogram`, Curves', `rgblevels`' `input_histogram`, Levels', and `temperature`'s `chroma_grid`, the raw chromaticities White balance's and Colour calibration's auto adjust are to read (decision 156):
 
 - asked by tool with `Command::Readouts`, counted at the input of its operation's first instance planned, a tool's over several instances at the tool's input (`session::readouts::counted_at`, decision 140), or, for a switched tool on that runs none of its operation, Levels at its defaults, where the operation would run, hosted on the first operation planned past its place, the pickers' `place`, with its own kernel, name and key (`Plan::host_readouts`, `session::readouts::host`; decision 150), its pass planned in the viewport alone, recorded after its operation's last pass and dispatched only while asked and its key, a whole-image result's, has changed, so a band drag counts nothing; an ask with no current count renders the pass alone, with no frame;
 - a readout of places (decision 139) asked of the pipeline at its places (`Pipeline::ask_readouts` with `pipeline::Asked`), their block written and joined to its key, so a moved place counts again, and counted at a moved place by `Pipeline::sample` without `output`, none of its operation's own passes run, from the edit cache bound as its input, the whole-image passes only where their result is lost, the edit cache then copied back into the input they read; the session asks a client's readouts with none and a reading Adjust photo mode's at its places, the pointer's and the fixed one, mapped into the operation's input as each plan holds it, a moved place counted by that sample, one a turn, and counts another sample made read back in the same turn;
@@ -1533,7 +1533,7 @@ The GPU's memory as its driver reports it, which wgpu does not (decision 117): a
 | Operation | What is ported |
 | --- | --- |
 | rawprepare | |
-| temperature | as shot, with the late correction where the camera has a matrix; its decoder of darktable's parameters, versions 2 to 4 and master's 5 (decision 51) |
+| temperature | as shot, with the late correction where the camera has a matrix; its decoder of darktable's parameters, versions 2 to 4 and master's 5 (decision 51); its readout `chroma_grid`, Apertrust's own, with its CPU reference `chroma_grid::reference` (decision 156) |
 | highlights | inpaint opposed |
 | demosaic | RCD, Markesteijn 1-pass |
 | flip | orientation: every orientation, auto the photo's own from its EXIF; at no rotation it runs no pass and leaves the plan |
