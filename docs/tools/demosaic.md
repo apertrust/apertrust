@@ -169,4 +169,4 @@ Where the tool's defaults are not darktable's, following the operation's (`docs/
 - **Rows:** D0 to D5. No first step, since every raw runs demosaic, and no order row, since only the method can move.
 - **The panel's test:** in `crates/app/src/tool_panel/processing/tests.rs`, beside every other tool's.
 - **Row ids:** D, for Demosaic.
-- **In `TOOLS`:** after Raw black/white point and Highlight reconstruction, and before AgX.
+- **In `TOOLS`:** after Raw black/white point and Highlight reconstruction, and before Input colour profile.
