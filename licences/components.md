@@ -6900,7 +6900,9 @@ DEALINGS IN THE SOFTWARE.
 ````
 
 - x11rb-protocol 0.13.2
+- x11rb-protocol 0.14.0
 - x11rb 0.13.2
+- x11rb 0.14.0
 
 ````text
 Copyright 2019 x11rb Contributers
