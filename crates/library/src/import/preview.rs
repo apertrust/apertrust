@@ -30,6 +30,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
+use apertrust_base::fs::writable;
 use apertrust_base::variables::{DateTime, PatternError};
 use apertrust_base::wire::Id;
 use serde::{Deserialize, Serialize};
@@ -759,21 +760,6 @@ fn unwritable(folder: &Path) -> Option<(PathBuf, Unwritable)> {
         return Some((at.to_owned(), Unwritable::NotAFolder));
     }
     (!writable(&metadata)).then(|| (at.to_owned(), Unwritable::ReadOnly))
-}
-
-/// Whether anyone may write the folder `metadata` describes: its write bits on Unix. On
-/// Windows a folder's read-only attribute means something else, so it is not asked.
-fn writable(metadata: &fs::Metadata) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        metadata.permissions().mode() & 0o222 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = metadata;
-        true
-    }
 }
 
 /// The first of `folders` that is the source `source`, lies inside it, or is on a card the
