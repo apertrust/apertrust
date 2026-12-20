@@ -23,7 +23,8 @@
 //! service's request; this crate knows nothing of the design system. Its items answer with
 //! their ids and run nothing: an item's keys are shown as its key equivalent, but the app's
 //! keymap runs them. An item's icon comes as its pixels, [`MenuImage`], which the app
-//! renders, shown as a template image so AppKit tints it as it tints the words.
+//! renders, shown as a template image so AppKit tints it as it tints the words, and marked
+//! visible, since from macOS 27 AppKit hides an item's image otherwise.
 //!
 //! AppKit tracks a menu in a loop of its own inside `popUpMenuPositioningItem:atLocation:
 //! inView:`, which returns once the menu closes. Called inside winit's event handling, the
@@ -200,7 +201,7 @@ mod macos {
     use std::rc::Rc;
 
     use objc2::rc::Retained;
-    use objc2::runtime::AnyObject;
+    use objc2::runtime::{AnyObject, NSObjectProtocol as _};
     use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
     use objc2_app_kit::{
         NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
@@ -381,6 +382,7 @@ mod macos {
         line.setTitle(&NSString::from_str(&item.title));
         if let Some(image) = item.image.as_ref().and_then(template) {
             line.setImage(Some(&image));
+            show_image(&line);
         }
         line.setTag(isize::try_from(ids.len()).unwrap_or(isize::MAX));
         ids.push(item.id.clone());
@@ -400,6 +402,22 @@ mod macos {
         }
         line
     }
+
+    /// Asks AppKit to show `line`'s image: from macOS 27 it hides an item's image at the
+    /// item's default visibility, Automatic, unless told otherwise. Before 27 an item has no
+    /// such property and shows its image. objc2-app-kit has no binding for it yet.
+    fn show_image(line: &NSMenuItem) {
+        if line.respondsToSelector(sel!(setPreferredImageVisibility:)) {
+            // SAFETY: `preferredImageVisibility` is an `NSMenuItemImageVisibility`, an
+            // NSInteger, its Visible case 1.
+            unsafe {
+                let _: () = msg_send![line, setPreferredImageVisibility: IMAGE_VISIBLE];
+            }
+        }
+    }
+
+    /// `NSMenuItemImageVisibilityVisible`.
+    const IMAGE_VISIBLE: isize = 1;
 
     /// `icon` as an `NSImage` of its points, marked a template image so AppKit draws it in
     /// its item's words' colour; none where its pixels are not its size's.
@@ -426,6 +444,53 @@ mod macos {
             }
         }
         flags
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn item(image: Option<MenuImage>) -> MenuItem {
+            MenuItem {
+                id: "a".to_owned(),
+                title: "A".to_owned(),
+                image,
+                enabled: true,
+                on: false,
+                tip: None,
+                keys: None,
+                alternate: None,
+                indent: 0,
+            }
+        }
+
+        /// An item with an image asks AppKit to show it, which from macOS 27 hides it
+        /// otherwise; one with none leaves AppKit's choice. Before 27 there is none to make.
+        #[test]
+        fn an_item_s_image_is_shown() {
+            // SAFETY: the tests run off the main thread; these items are made, set and read
+            // on this one alone, in no menu, and never shown.
+            let mtm = unsafe { MainThreadMarker::new_unchecked() };
+            let target = Target::new(mtm);
+            let mut ids = Vec::new();
+            let image = MenuImage {
+                rgba: vec![255; 4 * 4 * 4],
+                pixels: [4, 4],
+                points: [2.0, 2.0],
+            };
+            let with = item_line(mtm, &item(Some(image)), &target, &mut ids);
+            let without = item_line(mtm, &item(None), &target, &mut ids);
+            assert!(with.image().is_some());
+            if !with.respondsToSelector(sel!(preferredImageVisibility)) {
+                return;
+            }
+            // SAFETY: an `NSMenuItemImageVisibility`, an NSInteger.
+            let visibility = |line: &NSMenuItem| -> isize {
+                unsafe { msg_send![line, preferredImageVisibility] }
+            };
+            assert_eq!(visibility(&with), IMAGE_VISIBLE);
+            assert_eq!(visibility(&without), 0, "Automatic");
+        }
     }
 }
 
