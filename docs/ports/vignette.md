@@ -175,6 +175,21 @@ darktable's one preset (`init_presets`, `vignette.c`) is built in as Vignetting'
 
 - **`unbound`,** which no control holds, is on, as the tool fixes it (Tool binding notes): the preset's value.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `fall-off start`, `fall-off radius`, `brightness`, `saturation`, the sliders | none | `tool-vignetting-control-fall_off_start`, `-fall_off_radius`, `-brightness`, `-saturation` |
+| `horizontal center`, `vertical center`, `shape`, `width/height ratio`, the sliders | none | `tool-vignetting-control-horizontal_centre`, `-vertical_centre`, `-shape`, `-width_height_ratio` |
+| `automatic ratio`, a toggle | none | `tool-vignetting-control-automatic_ratio` |
+| `dithering`, a dropdown | none | `tool-vignetting-control-dithering` |
+| `mouse_actions`: left drag on a node, with Ctrl keeping the ratio, and on the centre | | not ported: the vignette is not drawn on the photo yet (`docs/tools/vignetting.md`, Gaps) |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-vignetting`'s, and `enable` is `tool-vignetting-enable` (decision 98); `focus` is not ported.
+
 ## Gradients
 
 The derivative entry points differentiate against four of the eight continuous parameters at a time, in darktable's units, chosen by the uniform's four gradient slots, each naming one of these:

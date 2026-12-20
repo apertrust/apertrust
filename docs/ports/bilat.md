@@ -185,6 +185,10 @@ In the first pass (decision 2) the Local contrast tool is darktable's and owns e
 - **Changing the mode in darktable's interface** copies the other mode's sliders into `sigma_r` and `sigma_s` (`gui_changed`): the values the hidden sliders hold, 20 and 50 for the bilateral grid and 50 % for the local laplacian's highlights and shadows while the instance has been in the other mode (`gui_update`). The tool's binding reproduces that, since the two parameters mean different things in each mode.
 - **Derivatives:** `detail` is the first gradient slot; then `sigma_s`, `sigma_r` and `midtone` (Gradients).
 
+## Actions
+
+None yet: the operation has no tool, so no darktable action of its module is ported (decision 98).
+
 ## Gradients
 
 The derivative entry points are those of `main`, the pass that writes the output, over the scratch the forward render left (decision 15), against `detail`, `sigma_s`, `sigma_r` and `midtone`, in that order:

@@ -113,9 +113,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/grain.rs`. The synthetic
 
 ## Gaps
 
-What darktable's page has or does that the panel does not yet:
-
-1. **The tool's tooltip,** darktable's "simulate silver grains from film": a definition implies no message for the tool's own tooltip.
+None.
 
 ## Design choices
 

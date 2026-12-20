@@ -270,6 +270,10 @@ In the first pass the Filmic method's page of Dynamic range is darktable's (`doc
 - **What is an identity:** none; a tone mapper needs none, since exactly one runs per edit (decision 2).
 - **Derivatives:** four directions in parameter space, contrast, hardness, latitude and saturation (Gradients), the tool's controls of the same names; a binding that wants others, the black or white exposure, needs them as directions, and the reconstruction's threshold held.
 
+## Actions
+
+None yet: the operation has no tool, so no darktable action of its module is ported (decision 98).
+
 ## Gradients
 
 `main`'s derivative entry points differentiate the per-pixel tone mapping with respect to four directions in the schema's parameters, in this order: `contrast`, `output_power` (the hardness), `latitude` and `saturation`, the last two as fractions, the schema's percentages over 100 (`Direction::scale`), the kernel's own units. The kernel's coefficients (the spline's pieces, the log encoding, the saturation coefficient, the desaturation's sigmas and the bounds: 25 values) are `c₀ + Σₖ tₖ Dₖ`, with `Dₖ = ∂c/∂pₖ` from the CPU, central differences of the same setup in f64, and the entry points differentiate against t at 0, as the tone equalizer's band directions do (`docs/ports/toneequal.md`, Gradients). A unit test holds the directions to central differences of darktable's f32 setup. None of the four reaches the reconstruction's passes, whose threshold depends on the white exposure and grey source alone, so `main`'s derivatives are the operation's (decision 15).

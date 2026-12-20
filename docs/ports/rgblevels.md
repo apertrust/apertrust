@@ -164,6 +164,23 @@ In the first pass (decision 2) the tool is Levels, darktable's rgb levels with a
 
   So each instance is left out of the plan while its values are the defaults, as `edit::instances` does (decision 28), and as Curves' RGB and Red, Green and Blue instances are while their values are darktable's defaults (decision 140): Levels is switched (decision 32), and on at every default it plans none, Luma's included (decision 150, `ProcessingTool::planned_while_on`), so it renders as no edit where darktable's module turned on at its defaults changes those pixels. Its no-op rows are the tool's ([tools/levels.md](../tools/levels.md#invariants), L0).
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `channel`, the tabs `R`, `G` and `B` (`dt_action_def_tabs_rgb`) | none | `tool-levels-tabs`, its four tabs, Luma, Red, Green and Blue (`docs/tools/levels.md`) |
+| `mode` (`autoscale`), a dropdown | none | not a control: each of the tool's two instances holds its own, the Luma tab's linked and the Red, Green and Blue tabs' independent, whichever tab is shown |
+| `preserve colors`, a dropdown | none | not ported as a row: Preserve colours is kept with no row |
+| `levels`, the graph, its elements `black`, `gray` and `white`, each of the `value` effect | none | the handles are the controls `tool-levels-control-<channel>_black`, `-<channel>_grey` and `-<channel>_white`, for `luma`, `red`, `green` and `blue`; the graph row's own action is not ported |
+| `pickers`: `black`, `gray`, `white`, toggles | none | `tool-levels-picker-black`, `-grey`, `-white` |
+| `auto levels`, a button | none | `tool-levels-picker-whole_photo`, a picker read once |
+| `auto region`, a toggle | none | `tool-levels-picker-fit_area` |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-levels`'s, and `enable` is `tool-levels-enable` (decision 98); `focus` is not ported.
+
 ## Gradients
 
 The derivative entry points differentiate against four levels named by the uniform's gradient slots, each a channel and a point (black, grey or white), in darktable's units. The kernel computes the power and scale from them, so no chaining on the CPU is needed. Linked, a slot naming green or blue stands for nothing and gets 0.

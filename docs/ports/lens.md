@@ -461,6 +461,10 @@ The first pass's Lens correction tool mirrors darktable's page (`docs/tools/READ
 
 darktable has no presets for lens correction (no `init_presets`), and the tool has none.
 
+## Actions
+
+None yet: the operation has no tool, so no darktable action of its module is ported (decision 98).
+
 ## Gradients
 
 Under decision 11 (a slot only where the output pass's derivative entry points equal finite differences of whole renders): the four fine-tunes, `cor_dist_ft`, `cor_vig_ft`, `cor_ca_r_ft`, `cor_ca_b_ft`, in that order. With the one-pass structure each is exact through it.

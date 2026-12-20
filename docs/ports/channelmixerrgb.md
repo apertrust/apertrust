@@ -314,6 +314,24 @@ darktable's ten presets but its scene-referred default (`init_presets`, `channel
 - **Every parameter but the fixed ones has its control,** so a preset leaves nothing to the operation's defaults: `version` is `V_3`, darktable's, and the colour checker's frame unset, as the presets' (Tool binding notes, Fixed).
 - **The names** are darktable's with its submenu's `|` kept, `Group | Name`, in `init_presets`' order: the pull-down groups them under Monochrome and Channel swap, the basic channel mixer in none (`docs/gui.md`, A tool's presets).
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `page`, the notebook: `CAT`, `R`, `G`, `B`, `colorfulness`, `brightness`, `gray` | none | `tool-colour_calibration-tabs`, Adaptation and Mixer (decision 27) |
+| `adaptation`, `illuminant`, `illum_fluo`, `illum_led`, dropdowns | none | `tool-colour_calibration-control-method`, `-light`, `-fluorescent_type`, `-led_type` |
+| `temperature`, `hue`, `chroma`, `gamut`, sliders, and `clip`, a toggle | none | `tool-colour_calibration-control-temperature`, `-hue`, `-chroma`, `-gamut_compression` and `-clip_out_of_range_colours` |
+| `picker`, an area picker | none | `tool-colour_calibration-picker-light`, and its cursor `tool-colour_calibration-cursor-light`, with no key |
+| `mapping`: `area mode`, `take channel mixing into account`, `lightness`, `hue`, `chroma` | none | the Picker group's setting rows, `tool-colour_calibration-setting-picker_target`, `-include_the_mixer`, `-target_lightness`, `-target_hue` and `-target_chroma`; darktable's area mode goes |
+| the sliders of `R`, `G`, `B`, `colorfulness`, `brightness` and `gray`, and each page's `normalize` toggle | none | `tool-colour_calibration-control-<control>`, each control of the Mixer's tables in `docs/tools/colour-calibration.md` (`red_from_red`, `red_balanced`, `colourfulness_red`, ...) |
+| the `version` dropdown of `colorfulness` | none | not ported: the version is fixed |
+| `calibrate`: `chart`, `optimize for`, `patch scale`, `accept`, `recompute`, `validate` | none | not ported: the Calibrate with a colour checker group is drawn disabled until the colour checker is built |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-colour_calibration`'s, and `enable` is `tool-colour_calibration-enable` (decision 98); `focus` is not ported. `data/shortcutsrc` gives the module `c`: the scroll on `temperature`, a horizontal move on `hue` and a vertical move on `chroma`.
+
 ## Gradients
 
 - **Reachable through the kernel:** the illuminant `x`, `y` (through `XYZ_i`, the gains and non-linear Bradford's `p`); the nine mixer coefficients, after normalisation; colourfulness and brightness (three each); the grey weights, after normalisation; compression (`1 / gamut`).

@@ -148,6 +148,19 @@ The tool's table is to hold this in an invariant row.
 
 A change re-runs the raw stage and demosaic (decision 12).
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `method`, `rebuild`, `diameter of reconstruction`, the dropdowns | none | `tool-highlight_reconstruction-control-method`; `-rebuild` and `-diameter_of_reconstruction` are unported, their methods not ported (`Control::unported`) |
+| `clipping threshold`, `combine`, `candidating`, `strength`, `noise level`, `iterations`, `inpaint a flat color`, the sliders | none | `tool-highlight_reconstruction-control-clipping_threshold`; `-combine`, `-candidating`, `-strength`, `-noise_level`, `-iterations` and `-inpaint_flat_colour` are unported, their methods not ported (`Control::unported`) |
+| the quads of `clipping threshold`, `combine`, `candidating` and `strength`, mask views | none | not ported (`docs/tools/highlight-reconstruction.md`, Gaps) |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-highlight_reconstruction`'s, and `enable` is `tool-highlight_reconstruction-enable` (decision 98); `focus` is not ported.
+
 ## Gradients
 
 None: the raw stage exports no derivatives (decision 21).

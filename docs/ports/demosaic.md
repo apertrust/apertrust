@@ -82,6 +82,21 @@ darktable's OpenCL RCD computes the discrimination planes over a wider area than
 
 The Demosaic tool is darktable's (decision 2; `docs/tools/demosaic.md`), in the Complete workspace's Raw tab, after Highlight reconstruction (decision 38): the method, the per-method thresholds and LMMSE refine, colour smoothing, match greens and the Capture sharpen toggle, each shown where darktable's `gui_changed` shows it, and capture sharpening's five controls, darktable's collapsible section, a collapsible group shown while the toggle is on (decision 29), in the raw stage where darktable has it (`docs/tools/README.md`). It owns every parameter, its defaults the operation's for the photo, so an untouched tool sets nothing; what is not ported is drawn disabled and refused. A change re-runs demosaic (decision 12).
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `method`, a dropdown, one for each kind of sensor | none | `tool-demosaic-control-method`, one dropdown whose list follows the photo's sensor |
+| `dual threshold`, `edge threshold`, `iterations`, `radius`, `contrast sensitivity`, `corner boost`, `sharp center`, the sliders | none | `tool-demosaic-control-dual_threshold`, `-edge_threshold`, `-iterations`, `-radius`, `-contrast_sensitivity`, `-corner_boost`, `-sharp_centre` |
+| `LMMSE refine`, `color smoothing`, `match greens`, the dropdowns | none | `tool-demosaic-control-lmmse_refine`, `-colour_smoothing`, `-match_greens` |
+| `capture sharpen`, a toggle | none | `tool-demosaic-control-capture_sharpen` |
+| `capture sharpen controls`, the collapsible section | none | its group's action |
+| the quads of `dual threshold`, `contrast sensitivity` and `corner boost`, mask views, and of `radius`, which calculates it | none | not ported (`docs/tools/demosaic.md`, Gaps) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-demosaic`'s, and `enable` has no counterpart: the tool is always on, as darktable gives the module no button for it (decision 98); `focus` is not ported.
+
 ## Gradients
 
 None: the raw stage exports no derivatives (decision 21).

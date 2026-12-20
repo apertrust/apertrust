@@ -147,7 +147,6 @@ What darktable's page has or does that the panel does not yet:
 5. **The quads:** dual threshold's, contrast sensitivity's and corner boost's mask views (showmask), each a `View` end item named Show demosaic split, Show sharpened areas and Show radius (decision 134), and radius's quad, which calculates the capture sharpen radius from the raw sensor data and writes it to `cs_radius` (`demosaic.c:1670-1689`), a `Compute` end item (decision 107), come with what they run; their rows never show while their methods and capture sharpening are not ported.
 6. **Contrast sensitivity's default** ([Deliberate differences](#deliberate-differences)).
 7. **The page for an image that is not a raw:** darktable shows "not applicable" in place of the controls; the panel draws them disabled.
-8. **The tool's tooltip,** darktable's "reconstruct full RGB pixels from a sensor color filter array reading": a definition implies no message for the tool's own tooltip.
 
 ## Deliberate differences
 

@@ -129,7 +129,6 @@ What darktable's page has or does that the panel does not yet:
 
 1. **The vignette on the image.** darktable draws the vignette's outline over the image, with handles for its inner and outer radii and its centre that a drag moves, and Ctrl keeps the ratio (`gui_post_expose`, `mouse_moved`, `mouse_actions`). Apertrust's on-photo controls come later, their points mapped by the engine (decision 16).
 2. **Dithering's noises,** not ported, and with them the raised-cosine fall-off darktable's CPU path uses only with dithering (`docs/ports/vignette.md`, Dithering and Deliberate differences).
-3. **The tool's tooltip,** darktable's "simulate a lens fall-off close to edges": a definition implies no message for the tool's own tooltip.
 
 ## Design choices
 

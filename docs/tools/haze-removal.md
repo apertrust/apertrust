@@ -109,8 +109,7 @@ The golden cases, with the tool: `hazeremoval` a mean ΔE2000 of 0.0213, p95 0.0
 What darktable's page has or does that the panel does not yet:
 
 1. **The viewport at high strengths** (above; decision 15): built, but in a tiled viewport, as on lavapipe above 8.4 MP, which still estimates at its own scale.
-2. **The tool's tooltip,** darktable's "remove fog and atmospheric hazing from images": a definition implies no message for the tool's own tooltip.
-3. **darktable's warning** where the ambient light cannot be estimated, "haze removal could not calculate ambient light due to image content": the operation guards a black A0 (the port's Deliberate differences, 4), and no message reaches the panel.
+2. **darktable's warning** where the ambient light cannot be estimated, "haze removal could not calculate ambient light due to image content": the operation guards a black A0 (the port's Deliberate differences, 4), and no message reaches the panel.
 
 ## Design choices
 

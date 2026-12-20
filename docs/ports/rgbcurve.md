@@ -187,6 +187,24 @@ darktable's ten presets (`init_presets`, `rgbcurve.c`) are built in as Curves' (
 - **The blend colour space,** darktable's display RGB for these presets, has no counterpart until blending comes; a preset holds the tool's controls alone.
 - **T29** (`docs/tools/curves.md`) holds each preset applied over an edit: every control the preset's.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `channel`, the tabs `R`, `G` and `B` (`dt_action_def_tabs_rgb`) | none | `tool-curves-tabs`, its five tabs, Luma, RGB, Red, Green and Blue (`docs/tools/curves.md`) |
+| `mode` (`curve autoscale`), a dropdown | none | not a control: each of the tool's instances holds its own, the Luma and RGB tabs' linked and the Red, Green and Blue tabs' independent, whichever tab is shown |
+| `interpolation method`, a dropdown | none | `tool-curves-control-luma_curve_shape`, `-rgb_curve_shape`, `-red_curve_shape`, `-green_curve_shape`, `-blue_curve_shape`, one for each tab |
+| `preserve colors`, a dropdown | none | `tool-curves-control-preserve_colours` |
+| `compensate middle gray`, a toggle | none | `tool-curves-control-luma_middle_grey_in_centre`, `-rgb_middle_grey_in_centre`, `-channels_middle_grey_in_centre` |
+| `curve`, the graph, with no elements | none | the curve has no action of its own |
+| `pickers`: `show color`, a toggle, with a point and an area mode | none | `tool-curves-picker-point` and `-area` |
+| `pickers`: `create curve`, a toggle | none | not ported (`docs/tools/curves.md`) |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-curves`'s, and `enable` is `tool-curves-enable` (decision 98); `focus` is not ported.
+
 ## Gradients
 
 The derivative entry points differentiate against four of the kernel's own values, named by the uniform's gradient slots: a knot's x, y or tangent (linear values, the tangent dy/dx), or a curve's end value or end power. The harness moves each slot's value directly, as AgX's check moves its power.

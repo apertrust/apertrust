@@ -564,6 +564,25 @@ Eight of darktable's thirteen presets (`init_presets`, `toneequal.c`) are built 
 - **Simple tone curve's `blending`** is 0 from its `memset`, below the parameter's and Smoothing size's 0.01; with no filter nothing reads it, so the preset holds Smoothing size at its default, 5 %, as a value the setup never reads is not kept (decision 51).
 - **Left out:** the two mask blending presets, which wait for layers; and the three with the guided filter, which wait for that filter (Planned).
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `page`, the notebook: `simple`, `advanced`, `masking` | none | not ported: the tool has one page, the bands as sliders or as the graph, with the Zones group (decision 137) |
+| `-8 EV` to `+0 EV`, the nine sliders of `simple` | none | `tool-tone_equalizer-control-ev_minus_8` to `-ev_minus_1`, `-ev_0` |
+| `graph`, the bands' curve, with no elements | none | the graph draws the same nine controls; it has no action of its own |
+| `curve smoothing`, a slider | none | `tool-tone_equalizer-control-curve_smoothing` |
+| `mask exposure compensation`, `mask contrast compensation`, sliders, each with a wand in its quad | `t`, from `data/shortcutsrc` (below) | `tool-tone_equalizer-control-zone_shift` and `-zone_spread`, with the wands `tool-tone_equalizer-fit_zone_shift` and `-fit_zone_spread`; `-fit_zones`, both as one change, is Apertrust's own |
+| `luminance estimator`, `preserve details`, dropdowns | Shift+F11, from `data/shortcutsrc` (below) | `tool-tone_equalizer-control-brightness_from`, `-preserve_details` |
+| `filter diffusion`, `smoothing diameter`, `edges refinement/feathering`, `mask quantization`, sliders | Shift+F12 for the first three, from `data/shortcutsrc` (below); none for `mask quantization` | `tool-tone_equalizer-control-smoothing_passes`, `-smoothing_size`, `-follow_edges`, `-zone_steps` |
+| `display exposure mask`, a toggle | `t` pressed three times, from `data/shortcutsrc` (below) | `tool-tone_equalizer-view-zones`, a `View` end item of the Zones group |
+| `mouse_actions`: the scroll over the photo changes the tone's exposure, Shift in large steps, Ctrl in small | | the Adjust on the photo cursor, `tool-tone_equalizer-cursor-adjust_on_the_photo`, with no key (`docs/tools/tone-equalizer.md`) |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-tone_equalizer`'s, and `enable` is `tool-tone_equalizer-enable` (decision 98); `focus` is not ported. `data/shortcutsrc` gives the module `t`: the scroll on `mask exposure compensation` and a horizontal move on `mask contrast compensation`, a double press turning the module on, a triple press `display exposure mask`; and with Shift, F11 a horizontal move on `luminance estimator` and the scroll on `preserve details`, F12 a horizontal move on `smoothing diameter`, the scroll on `edges refinement` and a vertical move on `filter diffusion`.
+
 ## Gradients
 
 Measured (Results): forward mode within 8.2e-6 of reverse mode per pixel on every case and the synthetic sweep, filtered or not.

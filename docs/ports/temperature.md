@@ -131,6 +131,21 @@ White balance, darktable's white balance module, owns every parameter (decision 
 
 The picker (from image area) is White balance's, designed in [pickers.md](../pickers.md) (decision 79): the means of the mosaic's CFA colours over the area, at temperature's input.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `settings`: `as shot`, `user modified`, `camera reference`, toggles, and the `settings` dropdown | none | the options of the Light preset row, `tool-white_balance-preset_row-light_presets`: As shot, Custom, Calibration reference and the camera's presets |
+| `settings`: `from image area`, an area picker | none | `tool-white_balance-picker-spot`, and its cursor `tool-white_balance-cursor-spot`, on K, Apertrust's own default |
+| `finetune`, a slider | none | not ported: Light's list holds the camera's presets with no Finetune (`docs/tools/white-balance.md`) |
+| `temperature`, `tint`, sliders | none | `tool-white_balance-control-temperature`, `-tint` |
+| `red`, `green`, `blue`, `various`, the coefficients' sliders | none | `tool-white_balance-control-red`, `-green`, `-blue`; `various` (Emerald) is not ported |
+| `prepare data for color calibration`, a toggle | none | `tool-white_balance-control-prepare_for_colour_calibration` |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-white_balance`'s, and `enable` is `tool-white_balance-enable` (decision 98); `focus` is not ported.
+
 ## Gradients
 
 None: the raw stage exports no derivatives (decision 21).

@@ -116,9 +116,7 @@ The viewport on the corpus meets decision 15's target: all 31 corpus raws at eve
 
 ## Gaps
 
-What darktable's page has or does that the panel does not yet:
-
-1. **The tool's tooltip,** darktable's "create a softened image using the Orton effect": a definition implies no message for the tool's own tooltip.
+None.
 
 ## Design choices
 

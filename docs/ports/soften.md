@@ -242,6 +242,17 @@ The tool is switched (decision 32): off until a control is written, then on with
   - The Soften tool is switched (decision 32) rather than untouched at a mix of 0: off, the operation is not planned; on, a mix of 0 is this identity.
 - **Derivatives:** slot 0, the amount, in percent, darktable's units (Gradients).
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `size`, `saturation`, `brightness`, `mix`, the sliders | none | `tool-soften-control-size`, `-saturation`, `-brightness`, `-mix` |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-soften`'s, and `enable` is `tool-soften-enable` (decision 98); `focus` is not ported.
+
 ## Gradients
 
 The derivative entry points are those of `main`, the pass that writes the output, over the scratch the forward render left (decision 15). Under decision 11 an operation's gradient slots are exact, equal to finite differences of whole renders, or not declared.

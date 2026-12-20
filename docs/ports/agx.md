@@ -246,6 +246,25 @@ darktable's six presets but its scene-referred default, which Apertrust's defaul
 - **Every parameter has its control,** Fit margin among them, which stores dynamic range scaling unread by the render; the pivot is shown as Subject exposure, in EV over the range (Tool binding notes).
 - **Colour style** writes the primaries alone (decision 141): once a preset is applied, it shows the option of the preset's primaries, Unmodified for unmodified base primaries, Blender-like for blender-like base and punchy and sigmoid-like default, Smooth for sigmoid-like smooth and smooth, which a test holds.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `page`, the notebook: `settings`, `primaries` and an optional `curve` | none | `tool-dynamic_range-tabs`, Tones and Colours (decision 141); the optional curve tab is a preference, not ported |
+| `curve` `graph`, with no elements | none | the Tones tab's read-only strip, with no action of its own |
+| `pivot relative exposure`, `pivot target output`, `white relative exposure`, `black relative exposure`, sliders, each with an area picker in its quad | none | `tool-dynamic_range-control-agx_subject_exposure`, `-agx_subject_brightness`, `-agx_white_point`, `-agx_black_point`, with `tool-dynamic_range-picker-agx_subject_exposure`, `-agx_subject_brightness`, `-agx_white_point` and `-agx_black_point` |
+| `exposure range` `auto tune levels`, a toggle, an area picker | none | `tool-dynamic_range-picker-agx_fit_to_photo` |
+| `exposure range` `read exposure`, a button | none | `tool-dynamic_range-agx_match_exposure`, in the tool's ⋯ |
+| `reset primaries`, a button with a menu of three | none | `tool-dynamic_range-preset_row-agx_colour_style`, its options Blender-like, Smooth and Unmodified |
+| `reverse pre-mapping primaries`, a button | none | `tool-dynamic_range-agx_copy_from_before` |
+| every other slider, dropdown and toggle: the curve, the look, `dynamic range scaling`, `base primaries`, the primaries' adjustments | none | `tool-dynamic_range-control-agx_<control>`, each control of the Controls tables in `docs/tools/agx.md` under darktable's label |
+| the collapsible sections of the look and the curve | none | their groups' actions |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-dynamic_range`'s, and `enable` is `tool-dynamic_range-enable` (decision 98); `focus` is not ported. `data/shortcutsrc` gives the module `x`: the scroll on `curve/contrast`, a horizontal move on `white relative exposure`, a vertical move on `black relative exposure` and a double press on the button of `auto tune levels`. Dynamic range's Method row, `tool-dynamic_range-control-method`, is Apertrust's own.
+
 ## Gradients
 
 Parameters, in the derivative entry points' order: `look_slope`, `look_power` (the kernel's power, which the finite differences move directly, not darktable's brightness), `look_saturation` and `look_original_hue_mix_ratio`. With the curve's coefficients set up on the CPU, these enter only the per-pixel function, so the kernel's derivatives are their total derivatives. `look_lift` is differentiated but not returned: it shares the slope's affine path, and the interface takes four. The check covers the look, the linearisation, the HSV round trip with the hue mix, and the output matrix; the curve and the gamut compression come before every differentiated parameter.

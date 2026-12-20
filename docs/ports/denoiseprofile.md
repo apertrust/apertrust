@@ -230,6 +230,10 @@ The first pass's Denoise (profiled) tool mirrors darktable's page (`docs/tools/R
 - **Strength 0:** darktable's minimum is 0.001, and `k = strength × cs × s` divides the transform, so the operation is undefined at 0. As strength → 0 the thresholds → 0, the weights of every non-zero offset → 0 (exactly 0 once `diss · norm − 2` exceeds 126, by `dt_fast_mexp2f`), and the bias term vanishes against `x²`, so the output tends to the input without reaching it.
 - **Presets:** darktable's "wavelets: chroma only": wavelets, Y0U0V0, strength 1.2, shadows 0, bias 0, the profile automatic, every curve 0.5 but Y0's at 0, central pixel weight 0.1, adjust autoset 1, compensate highlight preservation off. `reload_defaults`'s values are the tool's defaults, which it starts from once on (decision 32), so no preset holds them.
 
+## Actions
+
+None yet: the operation has no tool, so no darktable action of its module is ported (decision 98).
+
 ## Gradients
 
 Decision 11: a slot only where the output pass's derivative entry points equal finite differences of whole renders.
