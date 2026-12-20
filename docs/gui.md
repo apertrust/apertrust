@@ -1254,8 +1254,8 @@ The selection's items, a menu of their own named after darktable's select tool, 
 | Auto Adjust → each tool with auto adjust, by its title | `tool-<tool>-auto_adjust` | — | New, planned (decision 143); each item disabled while its tool's wand is |
 | Take Snapshot | `snapshot` | — | New, with snapshots (principle 3; no phase yet) |
 | — | | | |
-| Rotate Left, Rotate Right | `rotate-left`, `rotate-right` | — | New, Phase 3, through Crop's orientation |
-| Flip Horizontal, Flip Vertical | `flip-horizontal`, `flip-vertical` | — | New, Phase 3, through Crop's flip |
+| Rotate Left, Rotate Right | `tool-orientation-rotate_90_anticlockwise`, `tool-orientation-rotate_90_clockwise` | — | New, Phase 3: Orientation's actions |
+| Flip Horizontal, Flip Vertical | `tool-orientation-flip_horizontally`, `tool-orientation-flip_vertically` | — | New, Phase 3: Orientation's actions |
 | — | | | |
 | Rating → No Stars, 1 to 5 Stars, the rating checked; —; Reject, checked while set | `rating-0` to `rating-5`, `reject` | 0 to 5; R ([the caption](#the-caption-under-the-photo)) | Built, on every selected photo |
 | Colour Label → Red, Yellow, Green, Blue, Purple Label, each checked while on; —; Clear Labels | `label-red` to `label-purple`, `label-clear` | F1 to F5 | Built, on every selected photo |
