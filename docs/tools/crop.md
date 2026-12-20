@@ -11,7 +11,7 @@ It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/cr
 **Status:** built, in `crates/tools/src/processing/crop.rs`, its frame's maths in `crop/frame.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions); the last aspect is the app's (`crates/app/src/crop.rs`). Its frame on the photo, the Crop photo mode, is `crop/on_photo.rs` ([On the photo](#on-the-photo)).
 
 - Its rows are tests in `crates/tools/tests/crop.rs`, the tool's source and the app's `crates/app/src/tests/crop.rs` and `crop_turns.rs`; [Results](#results) gives what they measured.
-- Every row is exact but X4 and X8, whose bounds are darktable's own.
+- Every row is exact but X4 and X8, whose bounds are darktable's own, and X15, within the window's truncation to whole pixels and darktable's stored margins.
 - Measures and test images are in [README.md](README.md).
 
 ## Controls

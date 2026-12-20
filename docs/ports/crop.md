@@ -17,7 +17,7 @@ Keeps a rectangle of the photo, the frame, and drops the rest: the Geometry tab'
 - **Assumes earlier modules:** demosaic. darktable's `IOP_TAG_DISTORT | IOP_TAG_CROPPING` (`crop.c:152`): every later operation sees the cropped image, its size and its positions, and every earlier one is asked for the window alone (Neighbourhood and scale).
 - **Layer support:** background only: it changes the image's geometry, which a layer cannot.
 
-darktable's flags (`crop.c:145`): `IOP_FLAGS_ALLOW_TILING`, `IOP_FLAGS_TILING_FULL_ROI`, `IOP_FLAGS_ONE_INSTANCE`, `IOP_FLAGS_ALLOW_FAST_PIPE`, `IOP_FLAGS_GUIDES_SPECIAL_DRAW`, `IOP_FLAGS_GUIDES_WIDGET` and `IOP_FLAGS_CROP_EXPOSER`. One instance, as the schema's one operation per edit has it; the guides are the Toolbar's Guides action (#811).
+darktable's flags (`crop.c:145`): `IOP_FLAGS_ALLOW_TILING`, `IOP_FLAGS_TILING_FULL_ROI`, `IOP_FLAGS_ONE_INSTANCE`, `IOP_FLAGS_ALLOW_FAST_PIPE`, `IOP_FLAGS_GUIDES_SPECIAL_DRAW`, `IOP_FLAGS_GUIDES_WIDGET` and `IOP_FLAGS_CROP_EXPOSER`. One instance, as the schema's one operation per edit has it; the guides switch is the tool's Show guides row, which shows the Toolbar's guides inside the frame while Crop's photo mode is on (`AdjustDef::guides`).
 
 ## Operation
 
@@ -148,7 +148,7 @@ darktable's actions for the module (decision 98), with their Apertrust ids:
 | darktable | Its default | Apertrust |
 | --- | --- | --- |
 | the module, shown and focused | C (`crop.c:1450`) | the Crop cursor, `tool-crop-cursor-crop`, on C |
-| `aspect` | none | `tool-crop-preset_row-aspect` |
+| `aspect` | none | `tool-crop-preset_row-aspect_ratio` |
 | the aspect's quad, `flip` | none | `tool-crop-flip`, on X, Apertrust's own default |
 | `margins`, the collapsible section | none | its group's action, with decision 98's widget actions |
 | `left`, `right`, `top`, `bottom` | none | `tool-crop-control-left`, `-right`, `-top`, `-bottom` |
