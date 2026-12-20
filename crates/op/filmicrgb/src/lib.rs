@@ -286,8 +286,10 @@ impl Operation for FilmicRgb {
         // does not read it yet: v6 and v7 gamut-map against the working space, as
         // darktable does for a linear Rec2020 export (docs/ports/filmicrgb.md,
         // Deliberate differences).
+        // darktable's `get_scales` counts from its own input, `buf_in`, which Crop and
+        // Rotate and perspective have already cut: the input's stage at full resolution.
         let geometry = Geometry {
-            size: image.width.max(image.height),
+            size: input.extent[0].max(input.extent[1]),
             scale: image.scale,
         };
         let prepared = prepare(&settings(params), &whole, geometry, &profile, &profile)?;
@@ -437,30 +439,36 @@ mod tests {
         }
     }
 
+    /// The reconstruction counts its wavelet scales from its input's stage at full
+    /// resolution, as darktable's `get_scales` does from `buf_in`: the developed image,
+    /// or what Crop and Rotate and perspective left of it.
     #[test]
-    fn prepare_uses_the_images_longer_side_and_the_pipes_scale() {
+    fn prepare_uses_its_inputs_longer_side_and_the_pipes_scale() {
         let mut values = SCHEMA.defaults();
         values.set("enable_highlight_reconstruction", Value::Bool(true));
-        let input = ImageDesc::rgba(977, 650);
         let image = ImageContext {
             scale: 0.25,
             ..ImageContext::full(3908, 2602)
         };
-        let ours = FilmicRgb.prepare(&values, &image, &input).unwrap();
         let profile = WorkingProfile::linear_rec2020();
-        let direct = prepare(
-            &settings(&values),
-            &input,
-            Geometry {
-                size: 3908,
-                scale: 0.25,
-            },
-            &profile,
-            &profile,
-        )
-        .unwrap();
-        assert_eq!(ours, direct);
-        // 6 scales at a quarter: 3 + (1 + 24) + (2 + 1 + 24) + 1.
+        // Uncropped, 6 scales at a quarter: 3 + (1 + 24) + (2 + 1 + 24) + 1 passes;
+        // cropped to half the long side, one scale fewer.
+        for (extent, size, scales) in [([3908, 2602], 3908, 6), ([1954, 1301], 1954, 5)] {
+            let input = ImageDesc {
+                extent,
+                ..ImageDesc::rgba(extent[0] / 4, extent[1] / 4)
+            };
+            let ours = FilmicRgb.prepare(&values, &image, &input).unwrap();
+            let geometry = Geometry { size, scale: 0.25 };
+            let direct = prepare(&settings(&values), &input, geometry, &profile, &profile).unwrap();
+            assert_eq!(ours, direct);
+            assert_eq!(setup::scales(size, 0.25), scales);
+        }
+        let input = ImageDesc {
+            extent: [3908, 2602],
+            ..ImageDesc::rgba(977, 650)
+        };
+        let ours = FilmicRgb.prepare(&values, &image, &input).unwrap();
         assert_eq!(ours.passes.len(), 3 + 25 + 27 + 1);
     }
 
