@@ -69,9 +69,9 @@
 //! the decimals shown, as darktable rounds it to its digits; the step is what a key moves,
 //! growing with the track's span as darktable's does, and never less than the last decimal
 //! shown. Arrow keys step (Shift ten steps, Ctrl a tenth, Option on the Mac), Home and End
-//! go to the track's ends, Delete or a double-click on the label or the track resets, and
-//! Enter, a right-click on the row (a Control-click on the Mac), Shift+F10, the Menu key and
-//! a screen reader's ShowContextMenu open darktable's fine control, the slider popup
+//! go to the track's ends, Delete, Backspace or a double-click on the label or the track
+//! resets, and Enter, a right-click on the row (a Control-click on the Mac), Shift+F10, the
+//! Menu key and a screen reader's ShowContextMenu open darktable's fine control, the slider popup
 //! ([`crate::popup::slider`]; decision 42; `docs/gui.md`, The slider popup), which reports
 //! `Set { done: false }` as the value follows the pointer, `Set { done: true }` as it closes
 //! keeping it and `Cancel` as it closes putting back the value it opened with. A row given a [`Wheel`] takes the scroll wheel as

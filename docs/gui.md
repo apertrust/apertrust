@@ -5110,7 +5110,7 @@ Built (decision 137), its users the Tone equalizer's page, Colour balance's Colo
 - **Editing it** sends `SetControl` with the coordinate's id. The session holds the view's other coordinates through the gesture and reports every view's coordinates, and the renderer follows a drag from `ProcessingTool::view` and `ProcessingTool::unview` on its pending values. It shows its view's controls' mark, and resets as engine.md describes.
 - **Its value, default and mark** are the session's `CoordinateState`; its range, step and unit the coordinate's; its words a control's. It is laid out as any slider row, its row's soft range (`Slider::soft`, held to the coordinate's range) the track's span and the coordinate's step what a key moves.
 - **Disabled** only while none of the controls it moves can change the photo (`ProcessingTool::available`), since moving it moves them all: so on a photo open for viewing only, whose controls the session reports unavailable, as every row is.
-- **Commands:** moving it sends `SetControl`, merged by `done`; Delete or a double-click `ResetControl`; the marker `Keep`; each naming the coordinate.
+- **Commands:** moving it sends `SetControl`, merged by `done`; Delete, Backspace or a double-click `ResetControl`; the marker `Keep`; each naming the coordinate.
 - **While a change is pending,** `mirror::pending::Pending::show` moves the view's controls and coordinates as the session's edit will, so the coordinate's row, the view's other coordinates and the rows of the controls it covers follow at once, and a change through one of those controls' own rows moves the coordinates. Every other view of the same controls follows too, as White balance's hue and chroma follow its temperature and tint.
 - **The held coordinates** have no state of their own on the app's side: the coordinates shown stand in for them.
   - A report carries the coordinates the session holds through a gesture, else its view of the stored values.
@@ -5913,7 +5913,7 @@ Decision 19; engine.md's [Scopes](engine.md#scopes). Built for the histogram, th
 | Arrow keys | One step; Shift ten steps, Ctrl a tenth of one, Option on the Mac, as darktable's; each press with the modifiers it came with and held in the range before the next, so two in one frame step as two |
 | Page Up, Page Down | Ten steps; with Ctrl, the app's |
 | Home, End | The two ends of the track's span |
-| Delete or double-click on the label or the track | Reset to the default |
+| Delete, Backspace or double-click on the label or the track | Reset to the default |
 | Enter | Open darktable's popup, as darktable's own key does (decision 42) |
 | Shift+F10, the Menu key | Open the popup, as a context menu opens; also AccessKit's ShowContextMenu (with the popup) |
 | A digit, a minus sign or the decimal separator | Open the value field starting with it, the caret after it, so the rating's digits never reach the photo from a focused slider |
