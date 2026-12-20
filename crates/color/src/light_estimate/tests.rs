@@ -314,7 +314,7 @@ fn the_same_grid_gives_the_same_estimate_bit_for_bit() {
     assert_eq!(bits(estimated(&counts, 600_000, &matrices)), first);
 }
 
-/// A light whose coefficients leave the operation's 0 to 8 is not searched: through a
+/// A light whose coefficients leave the sliders' 0 to 8 is not searched: through a
 /// camera whose blue a fifth as sensitive puts 2000 K's blue past 8, a grey there gives
 /// the nearest light within 0 to 8, or none.
 #[test]

@@ -34,6 +34,21 @@ pub const TEMPERATURE_RANGE: (f64, f64) = (1901.0, 25000.0);
 /// darktable's tints, `DT_IOP_LOWEST_TINT` to `DT_IOP_HIGHEST_TINT`.
 pub const TINT_RANGE: (f64, f64) = (0.135, 2.326);
 
+/// darktable's range for a coefficient's slider, `temperature`'s parameters' `$MIN` and
+/// `$MAX`: what White balance's Red, Green and Blue take, the bound darktable's pick
+/// (`color_picker_apply`) holds a coefficient to, the as-shot coefficients' (a deliberate
+/// difference) and, for now, the camera's presets'.
+pub const COEFFICIENT_SLIDER: (f32, f32) = (0.0, 8.0);
+
+/// The most a coefficient holds, `temperature`'s parameters and White balance's controls.
+/// darktable's `$MAX` of 8 is its sliders' range, not a check: `_temp_tint_callback`
+/// stores what temperature and tint give, unclamped, which passes 8 towards their ends and
+/// grows without bound where a channel's response nears 0. Over a grid of the two ranges
+/// on rawler's 717 colour matrices, 65 of the 31.6 million points whose coefficients are
+/// all finite and not negative pass a million, and a million times a pixel stays far
+/// inside `f32`.
+pub const COEFFICIENT_MAX: f32 = 1.0e6;
+
 /// Below it a temperature's light is a black body, from it CIE daylight
 /// (`INITIALBLACKBODYTEMPERATURE`).
 const BLACK_BODY_BELOW: f64 = 4000.0;
@@ -538,7 +553,7 @@ mod tests {
                 for tint in [0.135, 0.8, 1.0, 1.25, 2.326] {
                     let coefficients = matrices.coefficients(t, tint);
                     assert_eq!(coefficients[1], 1.0);
-                    // Only a light the coefficients' range holds, 0 to 8: towards the
+                    // Only a light the coefficients' sliders hold, 0 to 8: towards the
                     // corners one tends to 0 or to infinity, where the model turns
                     // ill-conditioned.
                     if coefficients.iter().any(|&c| c <= 0.0 || c > 8.0) {

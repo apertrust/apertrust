@@ -71,6 +71,7 @@ const SLIDER: Slider = Slider {
     control: "brightness",
     decimals: 2,
     soft: None,
+    hard: None,
     track: Track::Plain,
     fill: false,
     end: None,

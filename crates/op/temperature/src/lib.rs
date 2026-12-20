@@ -32,6 +32,7 @@
 //! Its readout [`chroma_grid`], Apertrust's own, counts its input's raw chromaticities
 //! for White balance's and Colour calibration's auto adjust (decision 156).
 
+use apertrust_color::white_balance::COEFFICIENT_MAX;
 use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
     AppliedWhiteBalance, Camera, Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest,
@@ -83,8 +84,9 @@ static MANIFEST: Manifest = Manifest {
     }),
 };
 
+/// A coefficient, up to [`COEFFICIENT_MAX`]: darktable's `$MAX` of 8 is its sliders'.
 const fn coefficient(name: &'static str) -> Param {
-    Param::float(name, 1.0, 0.0, 8.0)
+    Param::float(name, 1.0, 0.0, COEFFICIENT_MAX)
 }
 
 /// darktable's modes, `DT_IOP_TEMP_AS_SHOT` to `DT_IOP_TEMP_D65` in its order, then

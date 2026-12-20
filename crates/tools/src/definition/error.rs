@@ -85,7 +85,7 @@ pub enum DefinitionError {
     DuplicateControl(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("{0}: its range, step and default do not hold together")]
     Range(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("{0}: its slider's soft range is not in order inside its range")]
+    #[error("{0}: its slider's soft or hard range is not in order inside its range")]
     SoftRange(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("{0}: its chroma track follows no hue of the tool's in degrees")]
     TrackHue(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),

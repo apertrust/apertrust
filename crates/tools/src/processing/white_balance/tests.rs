@@ -600,8 +600,8 @@ fn the_tint_is_shown_as_minus_100_ln_of_darktable_s_ratio() {
 }
 
 /// The view is lossless: every tint of darktable's range, at temperatures across theirs,
-/// comes back from the coefficients it gives where those are values an edit can store, 0 to
-/// 8, and the coefficients are the same after the view and its inverse within a few `f32`
+/// comes back from the coefficients it gives where those lie in the sliders' 0 to 8, and
+/// the coefficients are the same after the view and its inverse within a few `f32`
 /// units, on every camera with a matrix: what an edit stores never moves.
 /// A ratio outside darktable's range, a negative one from coefficients the model cannot
 /// reach among them, shows at the range's end, never as NaN.

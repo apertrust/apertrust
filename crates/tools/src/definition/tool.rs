@@ -727,14 +727,15 @@ impl ProcessingDefinition {
     }
 
     /// A number control's range as the definition gives it (decision 30): its range and
-    /// step, and the soft range of the first slider row showing it, else its range, so its
-    /// track. `None` for a control that is no number, or that the tool lacks.
+    /// step, and the soft range of the first slider row showing it, else that row's hard
+    /// range, else its range, so its track. `None` for a control that is no number, or
+    /// that the tool lacks.
     pub fn range(&self, control: &str) -> Option<Range> {
         let ControlKind::Number { min, max, step, .. } = self.control(control)?.kind else {
             return None;
         };
         let soft = self.rows().find_map(|row| match row {
-            Row::Slider(slider) if slider.control == control => Some(slider.soft),
+            Row::Slider(slider) if slider.control == control => Some(slider.soft.or(slider.hard)),
             _ => None,
         });
         Some(Range {

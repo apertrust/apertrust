@@ -485,6 +485,41 @@ fn a_slider_s_soft_range_lies_in_order_inside_its_range() {
     );
 }
 
+#[test]
+fn a_slider_s_hard_range_lies_in_order_inside_its_range_and_its_soft_range_inside_it() {
+    // `contrast` holds 0 to 1.
+    let check = |hard: (f32, f32), soft: Option<(f32, f32)>| {
+        let slider = Slider::new("contrast").hard(hard.0, hard.1);
+        let slider = match soft {
+            Some((min, max)) => slider.soft(min, max),
+            None => slider,
+        };
+        let rows: &'static [Row] = Box::leak(Box::new([Row::Slider(slider)]));
+        page(with_mode(rows)).check()
+    };
+    assert_eq!(check((0.0, 0.5), None), Ok(()));
+    assert_eq!(check((0.0, 1.0), None), Ok(()), "the whole range");
+    assert_eq!(check((0.0, 0.5), Some((0.1, 0.4))), Ok(()));
+    for hard in [
+        (0.5, 0.5),
+        (0.5, 0.2),
+        (-0.1, 0.5),
+        (0.5, 1.5),
+        (0.0, f32::NAN),
+    ] {
+        assert_eq!(
+            check(hard, None),
+            Err(DefinitionError::SoftRange("contrast")),
+            "{hard:?}"
+        );
+    }
+    // Its soft range inside the hard range, not only inside the control's.
+    assert_eq!(
+        check((0.0, 0.5), Some((0.2, 0.8))),
+        Err(DefinitionError::SoftRange("contrast"))
+    );
+}
+
 /// A chroma track is coloured by a hue of the tool's: a number in degrees, as Colour
 /// balance's wheels' Hue.
 #[test]
