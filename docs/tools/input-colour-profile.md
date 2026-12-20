@@ -41,7 +41,7 @@ Each option's id is its label's words (decision 136): `embedded_matrix`, `standa
 
 - A script sends `SetControl { tool: "input_colour_profile", control: "input_profile", value: … }`, and `apertrust-cli edit --set input_colour_profile.input_profile=linear_rec709_rgb` does the same; `--set input_colour_profile.input_profile=srgb` is refused as not ported, and `--set input_colour_profile.input_profile=embedded_matrix` on a raw that is not such a DNG as not listed (decision 30).
 - `--param colorin.type=…`, `colorin.type_work` and `colorin.normalize` are refused, since the tool owns them, and `colorin.intent` and `colorin.blue_mapping` as fixed by the tool.
-- An edit that holds one of colorin's parameters as an operation parameter, as an edit from before the tool could, through `--param` or `Command::Set`, loses it with a warning when it is read ("the tool colorin owns it now; left out"), and stays editable.
+- An edit that holds one of colorin's parameters as an operation parameter, as an edit from before the tool could, through `--param` or `Command::Set`, loses it with a warning when it is read ("the tool input_colour_profile owns it now; left out"), and stays editable.
 
 **Not shown** (rule 12): the intent (`intent`) and blue mapping (`blue_mapping`), which darktable's page has no widget for. The tool owns them at the operation's, perceptual, which a matrix profile ignores, and off. **Presets:** darktable's input color profile has none.
 
