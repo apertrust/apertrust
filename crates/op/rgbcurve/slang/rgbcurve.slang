@@ -22,6 +22,7 @@
 // interpolation gives them.
 
 import color;
+import input_histogram;
 import pass;
 
 static const uint MAX_NODES = 20;
@@ -289,16 +290,11 @@ void main(uint3 id: SV_DispatchThreadID)
 // memory, then each workgroup's non-zero bins into the counts buffer. Each invocation
 // counts COUNT_BLOCK x COUNT_BLOCK pixels, COUNT_STEP apart, so a workgroup counts
 // 64 x 64; the pass header's size is the invocations. Its 2048 bins are eight an
-// invocation of the workgroup's 256, which clears and adds its own. AgX's input_histogram
-// counts the same way.
-static const uint HISTOGRAM_BINS = 256;
+// invocation of the workgroup's 256, which clears and adds its own, with
+// input_histogram.slang's bins, block and counts buffer.
 static const uint HISTOGRAM_CHANNELS = 4;
 static const uint HISTOGRAMS = 2 * HISTOGRAM_CHANNELS;
 static const uint GROUP_INVOCATIONS = 256;
-static const uint COUNT_BLOCK = 4;
-static const uint COUNT_STEP = 16;
-
-[[vk::binding(10, 0)]] RWStructuredBuffer<Atomic<uint>> counts;
 
 groupshared Atomic<uint> shared_counts[HISTOGRAMS * HISTOGRAM_BINS];
 
@@ -307,15 +303,6 @@ groupshared Atomic<uint> shared_counts[HISTOGRAMS * HISTOGRAM_BINS];
 float compensated(float v, RgbCurveParams p)
 {
     return xyz_to_lab_d50(float3(0.0, v / p.white, 0.0)).x / 100.0;
-}
-
-// The bin of a value on an axis, from 0 to 1: limited as a float before it is converted,
-// since a float beyond a uint's range converts differently on different GPUs, and as an
-// integer after, since a NaN converts to whatever the GPU chooses.
-uint histogram_bin(float v)
-{
-    float at = v * float(HISTOGRAM_BINS);
-    return min(uint(clamp(at, 0.0, float(HISTOGRAM_BINS - 1))), HISTOGRAM_BINS - 1);
 }
 
 // Counts `v`, a pixel's value of `channel`, once on each axis.

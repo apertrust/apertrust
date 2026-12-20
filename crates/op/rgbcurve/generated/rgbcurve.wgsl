@@ -1614,9 +1614,9 @@ fn main(@builtin(global_invocation_id) id_0 : vec3<u32>)
 
 var<workgroup> shared_counts_0 : array<atomic<u32>, i32(2048)>;
 
-fn histogram_bin_0( v_1 : f32) -> u32
+fn histogram_bin_0( encoded_0 : f32) -> u32
 {
-    return min(u32(clamp(v_1 * 256.0f, 0.0f, 255.0f)), u32(255));
+    return min(u32(clamp(encoded_0 * 256.0f, 0.0f, 255.0f)), u32(255));
 }
 
 fn pow0_0( x_4 : f32,  y_1 : f32) -> f32
@@ -2314,12 +2314,12 @@ fn rgbcurve_forward_diff(@builtin(global_invocation_id) id_2 : vec3<u32>)
     }
     var i_2 : u32 = id_2.y * params_0.pass_0.width_0 + _S464;
     var rgb_4 : vec3<f32> = input_0[i_2].xyz;
-    var v_2 : vec4<f32> = derivative_in_0[i_2];
+    var v_1 : vec4<f32> = derivative_in_0[i_2];
     var direction_0 : Gradient_0;
-    direction_0.s0_0 = v_2.x;
-    direction_0.s1_0 = v_2.y;
-    direction_0.s2_0 = v_2.z;
-    direction_0.s3_0 = v_2.w;
+    direction_0.s0_0 = v_1.x;
+    direction_0.s1_0 = v_1.y;
+    direction_0.s2_0 = v_1.z;
+    direction_0.s3_0 = v_1.w;
     var _S466 : DiffPair_Gradient_0 = DiffPair_Gradient_0( gradient_0(), direction_0 );
     derivative_out_0[i_2] = vec4<f32>(s_fwd_rgb_curve_0(rgb_4, locate_pixel_0(rgb_4), true, _S466).differential_0, 0.0f);
     return;

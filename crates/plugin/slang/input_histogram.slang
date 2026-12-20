@@ -29,10 +29,10 @@
 module input_histogram;
 
 public static const uint HISTOGRAM_BINS = 256;
-static const uint COUNT_BLOCK = 4;
-static const uint COUNT_STEP = 16;
+public static const uint COUNT_BLOCK = 4;
+public static const uint COUNT_STEP = 16;
 
-[[vk::binding(10, 0)]] RWStructuredBuffer<Atomic<uint>> counts;
+[[vk::binding(10, 0)]] public RWStructuredBuffer<Atomic<uint>> counts;
 
 groupshared Atomic<uint> shared_counts[HISTOGRAM_BINS];
 
@@ -47,7 +47,7 @@ public interface IHistogramRead
 // The bin of an encoded value, from 0 to 1: limited as a float before it is converted,
 // since a float beyond a uint's range converts differently on different GPUs, and as an
 // integer after, since a NaN converts to whatever the GPU chooses.
-uint histogram_bin(float encoded)
+public uint histogram_bin(float encoded)
 {
     float at = encoded * float(HISTOGRAM_BINS);
     return min(uint(clamp(at, 0.0, float(HISTOGRAM_BINS - 1))), HISTOGRAM_BINS - 1);
