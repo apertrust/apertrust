@@ -246,6 +246,12 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 4. The Toolbar's Auto adjust after Redo in the Complete and Essentials workspaces, its chevron's list, and `auto_adjust.skipped`.
   - [x] 5. White balance's and Colour calibration's auto adjust, each its light picker's, the two exclusive in the Toolbar's list, White balance's handing the light back first in the handed-over state.
   - [x] 6. Dynamic range's auto adjust: AgX's Fit to photo picker read once over its default area, writing White point and Black point scaled by Fit margin, not ready for a method other than AgX.
+- [ ] Auto adjust's light: grey pixels along the daylight locus (decision 156; [tools/white-balance.md](tools/white-balance.md#auto-adjust)), White balance's and Colour calibration's auto adjust one compute over one estimator of Apertrust's own in place of the picks over the default area. One pull request each, each reviewed before the next:
+  - [x] 1. The decision and the docs.
+  - [ ] 2. The estimator: `temperature`'s readout `chroma_grid` with its CPU reference, `ReadoutValue::Grid`, `apertrust_color::light_estimate`, and their tests.
+  - [ ] 3. White balance's auto adjust from it, `light_from_photo`: `apply` with the image context, `auto_adjust_ready` with the readings, a compute's place and hand-back, the readout hosted with White balance off, W17 and W18, its reason in the four languages.
+  - [ ] 4. Colour calibration's auto adjust from it: the readout of `temperature` declared, its light through `_check_if_close_to_daylight`, C9 and C10, its reason in the four languages.
+  - [ ] 5. The measurement on Cube++: as-shot, grey-world and the estimator's angular errors in both tool pages, the starting values tuned.
 - [x] Switched tools (decision 32): tools darktable leaves off on a new photo start off, turn on with darktable's defaults when a control changes, and turn off again on reset; the Tone equalizer, Colour balance, Primaries, Haze removal, Vignetting, Soften and Grain, each version 2 with its migration.
 - [x] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
   - [x] 1. The engine: a switched tool off with its values kept in the edit and the sidecar (`apertrust:enabled="false"`), `Command::Enable`, `ToolState::switched` and `edited`, the step and its merge.

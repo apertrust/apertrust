@@ -112,6 +112,7 @@ None in the result: `whitebalance_1f` and `whitebalance_1f_xtrans` multiply by `
 ## Deliberate differences
 
 - **The fourth coefficient** defaults to 1 when the camera records three, and when the defaults come from a preset entry. darktable keeps whatever the decoder reports; from a preset entry it keeps 0 in the defaults and 1 over green in the as-shot coefficients, unused on red, green and blue sensors.
+- **Light's Auto runs Apertrust's estimator,** planned with the page over darktable 5.8: the light along the daylight locus under which the most of the photo comes out grey (decision 156), the same coefficients White balance's auto adjust writes, where darktable's Auto is its "from image area" over the default box, grey-world, which greys out a photo one colour dominates.
 - **Four-colour and monochrome sensors are not ported.**
 - **darktable's NaN fourth coefficient,** which its migration from versions 2 and 3 writes, decodes as 1 (Parameter versions): no value of the schema is NaN, and the fourth colour is unused on the sensors ported.
 - **The late correction as Light writes it:** darktable's `_update_preset` turns it on only coming from Camera reference to As shot or a camera preset, and only while color calibration adapts (`dt_dev_cat_is_active`), and keeps it otherwise; it has a checkbox, White balance's Prepare for Colour calibration. As shot and User modified write it on wherever the camera has a colour matrix, as the defaults hold it, color calibration adapting by default (decision 27). A camera preset keeps the stored value, coming from Camera reference too, where `_update_preset` sets it to `dt_dev_cat_is_active` (`temperature.c:1274-1277` at the commit decision 27 names).
@@ -130,6 +131,8 @@ White balance, darktable's white balance module, owns every parameter (decision 
 - **The camera's presets** (decision 27; `docs/tools/white-balance.md`, The camera's presets) are in Light's list, with no Finetune, from darktable's `wb_presets.json`, which `apertrust-raw` reads into the image context and this operation's `defaults` read for `_find_coeffs`' fallback. The tool stores a camera preset by darktable's name where darktable stores its position in the list, and binds `preset` as `camera`, which applies the stored coefficients, the late correction as stored.
 
 The picker (from image area) is White balance's, designed in [pickers.md](../pickers.md) (decision 79): the means of the mosaic's CFA colours over the area, at temperature's input.
+
+The readout `chroma_grid` (decision 156, planned) is Apertrust's own, no darktable counterpart: the mosaic's cells at temperature's input, before its coefficients, counted by ln(G/R) and ln(G/B) into 128 × 128 bins for White balance's and Colour calibration's auto adjust, with a CPU reference in this crate; no derivative entry point, as the raw stage has none ([decision 156](../decisions/0156-auto-adjusts-light-grey-pixels-along-the-daylight-locus.md#the-readout-chroma_grid-on-temperatures-input)).
 
 ## Actions
 
