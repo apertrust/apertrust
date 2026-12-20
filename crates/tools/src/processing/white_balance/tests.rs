@@ -268,9 +268,10 @@ fn the_label_is_the_mode() {
 }
 
 /// darktable's picker, `dt_color_picker_new_with_cst(self, DT_COLOR_PICKER_AREA, NULL,
-/// IOP_CS_NONE)` (`temperature.c:2088`): an area, not denoised, the operation's input
-/// alone in no space of its own, so the mosaic, writing the coefficients and `preset`
-/// (`:1948-1969`) and reading no setting; Light's ◎ its place, Pick an area… a second door.
+/// IOP_CS_NONE)` (`temperature.c:2219-2220` at the commit decision 27 names): an area,
+/// not denoised, the operation's input alone in no space of its own, so the mosaic,
+/// writing the coefficients and `preset` (`:2043-2064`) and reading no setting; Light's ◎
+/// its place, Pick an area… a second door.
 #[test]
 fn its_picker_is_darktable_s() {
     let darktable = [DarktablePicker {
@@ -303,8 +304,8 @@ fn its_picker_is_darktable_s() {
     ));
 }
 
-// The pick: darktable's `color_picker_apply` (`temperature.c:1948-1969`) restated on
-// readings made for the test.
+// The pick: darktable's `color_picker_apply` (`temperature.c:2043-2064` at the commit
+// decision 27 names) restated on readings made for the test.
 
 /// A reading whose mean at the operation's input is `m`, one channel per CFA colour,
 /// the fourth empty as on a three-colour mosaic.

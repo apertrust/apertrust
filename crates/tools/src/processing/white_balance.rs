@@ -392,7 +392,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 };
 
 /// darktable's picker, "from image area": `dt_color_picker_new_with_cst(self,
-/// DT_COLOR_PICKER_AREA, NULL, IOP_CS_NONE)` (`temperature.c:2088`), an area with no
+/// DT_COLOR_PICKER_AREA, NULL, IOP_CS_NONE)` (`temperature.c:2219-2220` at the commit
+/// decision 27 names), an area with no
 /// denoise read in no space of its own, so the mosaic at the operation's input per CFA
 /// colour; its pick writes the coefficients and `light` ([`ProcessingTool::pick`]).
 const PICKER: Picker = Picker {
@@ -682,7 +683,8 @@ impl ProcessingTool for WhiteBalance {
         }
     }
 
-    /// User modified, darktable's `_preset_tune_callback` (`temperature.c:1824-1827`): the
+    /// User modified, darktable's `_preset_tune_callback` (`temperature.c:1925-1929` at the
+    /// commit decision 27 names): the
     /// four coefficients the session remembers ([`ProcessingTool::remember`]), `light`
     /// user modified and the late correction as as shot writes it (`prepare_for_colour_calibration`).
     /// `None` for a memory that holds no coefficients, or on a monochrome raw
@@ -709,7 +711,8 @@ impl ProcessingTool for WhiteBalance {
         Some(values)
     }
 
-    /// darktable's `color_picker_apply` (`temperature.c:1948-1969`) on the area's mean at
+    /// darktable's `color_picker_apply` (`temperature.c:2043-2064` at the commit decision 27
+    /// names) on the area's mean at
     /// the operation's input, one channel per CFA colour, `m`: green normalises by `1 /
     /// m[1]`, or 1 where `m[1]` is 0.001 or below; each coefficient is `1 / m[c]`, or 1
     /// where `m[c]` is 0.001 or below, over that, held to darktable's own 0 to 8, then
