@@ -17,6 +17,9 @@
 //! Customise Workspace as the app runs it (decision 96): opened by its action over the
 //! workspace shown, and what Done writes taken into the window.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use apertrust_ui::Icon;
 use eframe::egui::accesskit::Role;
 
@@ -725,6 +728,33 @@ fn until(harness: &mut Harness<'static, Dialogged>, what: &str, done: impl Fn(&A
     panic!("{what}");
 }
 
+/// Counts the repaints other threads than the test's ask for, which the workspace files'
+/// reads each ask for as they end ([`App::workspace_read`]'s thread, after it has sent
+/// the file): a count of `reads` says that many files are read, whatever the machine's
+/// speed. Set before the first file is chosen.
+fn count_reads(ctx: &egui::Context) -> Arc<AtomicUsize> {
+    let (reads, test) = (Arc::new(AtomicUsize::new(0)), std::thread::current().id());
+    let counted = Arc::clone(&reads);
+    ctx.set_repaint_observer(move |_| {
+        if std::thread::current().id() != test {
+            counted.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+    reads
+}
+
+/// Steps the app's frames until `reads` counts `done` files read, then two frames more,
+/// in which the app takes in each file read, or, if it holds one back, does not.
+fn after_reads(harness: &mut Harness<'static, Dialogged>, reads: &AtomicUsize, done: usize) {
+    until(harness, "the files are read", |_| {
+        reads.load(Ordering::SeqCst) >= done
+    });
+    harness.step();
+    harness.step();
+    // No other thread asked for a repaint, which would make the count say too much.
+    assert_eq!(reads.load(Ordering::SeqCst), done);
+}
+
 /// The window open over the workspace shown, its ⋯'s item `item` chosen, and the app's
 /// frame taking in what that asked.
 fn from_options(harness: &mut Harness<'static, Dialogged>, host: &FakeHost, item: &str) {
@@ -1251,6 +1281,7 @@ fn a_second_import_of_the_same_name_waits_for_the_first() {
     let file = sent.0.join("odd.toml");
     std::fs::write(&file, "name = \"Odd\"\n\n[[tabs]]\nid = \"adjust\"\n").expect("a file");
     press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let reads = count_reads(&harness.ctx);
     harness.state_mut().shell.workspace.files.holding = true;
     from_options(&mut harness, &host, "Import Workspace…");
     harness.state().stand.person().answer = Some(Some(vec![file.clone()]));
@@ -1259,11 +1290,8 @@ fn a_second_import_of_the_same_name_waits_for_the_first() {
     });
     from_options(&mut harness, &host, "Import Workspace…");
     harness.state().stand.person().answer = Some(Some(vec![file]));
-    // Time enough for the second file to be read and, were it not held, asked.
-    for _ in 0..30 {
-        harness.step();
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    // The second file read and, were it not held, asked.
+    after_reads(&mut harness, &reads, 2);
     assert_eq!(harness.state().workspace_importing.len(), 1);
     harness.state_mut().shell.workspace.files.holding = false;
     until(&mut harness, "both are imported", |app| {
@@ -1306,18 +1334,16 @@ fn three_imports_while_the_first_is_written_all_arrive() {
     let sent = Folder::new("customise-workspace-import-thrice-files");
     let files = ["First", "Second", "Third"].map(|name| workspace_file(&sent, name));
     press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let reads = count_reads(&harness.ctx);
     harness.state_mut().shell.workspace.files.holding = true;
     import_chosen(&mut harness, &host, &files[0]);
     until(&mut harness, "the first import is asked", |app| {
         !app.workspace_importing.is_empty()
     });
-    for file in [&files[1], &files[2]] {
+    for (read, file) in [(2, &files[1]), (3, &files[2])] {
         import_chosen(&mut harness, &host, file);
-        // Time enough for the file to be chosen and read while the first is awaited.
-        for _ in 0..30 {
-            harness.step();
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        // The file chosen and read while the first is awaited.
+        after_reads(&mut harness, &reads, read);
     }
     harness.state_mut().shell.workspace.files.holding = false;
     until(&mut harness, "all three are imported", |app| {
@@ -1342,18 +1368,16 @@ fn two_refused_files_queued_behind_an_import_are_each_told() {
         file
     });
     press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let reads = count_reads(&harness.ctx);
     harness.state_mut().shell.workspace.files.holding = true;
     import_chosen(&mut harness, &host, &good);
     until(&mut harness, "the first import is asked", |app| {
         !app.workspace_importing.is_empty()
     });
-    for file in &refused {
+    for (read, file) in [(2, &refused[0]), (3, &refused[1])] {
         import_chosen(&mut harness, &host, file);
-        // Time enough for the file to be chosen and read while the first is awaited.
-        for _ in 0..30 {
-            harness.step();
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        // The file chosen and read while the first is awaited.
+        after_reads(&mut harness, &reads, read);
     }
     harness.state_mut().shell.workspace.files.holding = false;
     for name in ["one.toml", "two.toml"] {
@@ -1414,6 +1438,7 @@ fn an_import_of_a_closed_window_is_not_taken_into_one_that_imports_too() {
     let sent = Folder::new("customise-workspace-import-closed-files");
     let (old, new) = (workspace_file(&sent, "Old"), workspace_file(&sent, "New"));
     press_action(&mut harness, ActionId::CUSTOMISE_WORKSPACE);
+    let reads = count_reads(&harness.ctx);
     harness.state_mut().shell.workspace.files.holding = true;
     import_chosen(&mut harness, &host, &old);
     until(&mut harness, "the first import is asked", |app| {
@@ -1427,10 +1452,7 @@ fn an_import_of_a_closed_window_is_not_taken_into_one_that_imports_too() {
         .click();
     window.run();
     import_chosen(&mut harness, &host, &new);
-    for _ in 0..30 {
-        harness.step();
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    after_reads(&mut harness, &reads, 2);
     // The first file is done: the new window is still on the workspace it opened on, with
     // the tab it added.
     harness.state_mut().shell.workspace.files.holding = false;
