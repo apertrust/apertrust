@@ -59,7 +59,8 @@ static MANIFEST: Manifest = Manifest {
     // The reconstruction's passes see the whole image and `main` reads only its own
     // pixel and their scratch, so a tile needs no border.
     radius: 0,
-    // Planned only while an edit chooses it as its tone mapper (decision 2).
+    // Planned only while Filmic is Dynamic range's method, once ported (decisions 33
+    // and 142).
     default_enabled: false,
     photo_mode_views: &[],
     views: &[],
