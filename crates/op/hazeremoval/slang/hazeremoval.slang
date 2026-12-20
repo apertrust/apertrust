@@ -60,7 +60,7 @@ import box_downscale;
 import common.guided_filter;
 import select;
 
-// darktable's characteristic depth, distance and strength, the two parameters the
+// darktable's strength and characteristic depth, distance, the two parameters the
 // derivative entry points differentiate against, in this order.
 struct Dehaze : IDifferentiable
 {
@@ -84,7 +84,7 @@ struct HazeParams
     uint partials;
     // This box filter pass's operation: 0 the minimum, 1 the maximum.
     uint maximum;
-    // Whether input_rows filters the smallest channel over A0 (1, the transmission) or
+    // Whether image_rows filters the smallest channel over A0 (1, the transmission) or
     // the smallest channel (0, the dark channel).
     uint normalise;
     // The selection (0 the dark channel, 1 the brightness) and its digit (0 to 2) this
