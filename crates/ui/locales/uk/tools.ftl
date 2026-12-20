@@ -601,7 +601,6 @@ tool-white_balance-control-light-option-as_shot = Як знято
 tool-white_balance-control-light-option-picked_area = Вибрати область…
 tool-white_balance-control-light-option-custom = Власний
 tool-white_balance-control-light-option-calibration_reference = Референс калібрування
-tool-white_balance-control-light-option-camera = Налаштування камери
 tool-white_balance-control-light-option-daylight = Денне світло
 tool-white_balance-control-light-option-cloudy = Хмарно
 tool-white_balance-control-light-option-tungsten = Вольфрамова лампа

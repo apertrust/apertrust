@@ -599,7 +599,6 @@ tool-white_balance-control-light-option-as_shot = Jak z aparatu
 tool-white_balance-control-light-option-picked_area = Wskaż obszar…
 tool-white_balance-control-light-option-custom = Własny
 tool-white_balance-control-light-option-calibration_reference = Referencja kalibracji
-tool-white_balance-control-light-option-camera = Ustawienie aparatu
 tool-white_balance-control-light-option-daylight = Światło dzienne
 tool-white_balance-control-light-option-cloudy = Pochmurno
 tool-white_balance-control-light-option-tungsten = Światło żarówki
