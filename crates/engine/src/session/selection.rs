@@ -1025,28 +1025,6 @@ impl Engine {
         self.folders.alone = Some(job);
     }
 
-    /// [`Command::CancelJob`](super::Command::CancelJob): the job cancelled where it can
-    /// be; the folder's reading, queued or running, cancelled then, not one that had ended,
-    /// leaves the folder with no photo, as one that failed, and the selection takes it so.
-    /// One that had sent its last chunk or its failure already, which the client has or
-    /// will have, changes nothing: that word reaches the selection after the cancel.
-    pub(super) fn cancel_job(&mut self, job: super::JobId) -> Result<(), SessionError> {
-        let accepted = self.jobs.cancel(job)?;
-        // A batch on several photos it runs reaches no more photos (decision 109).
-        if accepted {
-            self.batch_cancelled(job);
-        }
-        if accepted
-            && let Some((reading, ended)) = &self.folders.reading
-            && *reading == job
-            && let Some((open, _)) = &self.folders.shown
-            && !ended.swap(true, std::sync::atomic::Ordering::AcqRel)
-        {
-            self.selection.cancelled(*open);
-        }
-        Ok(())
-    }
-
     /// The open photo closing, by any path, a close, a failed write or a panic: its sidecar
     /// classified as a listing classifies it by the edit writer, after its last write, off
     /// the engine thread ([`Self::take_classified`]), its listed state from then on; what its
