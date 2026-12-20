@@ -10,7 +10,7 @@ Golden result (case `bloom`, darktable test 0050-bloom, mire1.cr2, 3908×2602, A
 
 The Orton effect for the photographer ("apply Orton effect for a dreamy ethereal look", darktable's description): the bright parts of the image glow into their surroundings, a soft, luminous haze around highlights.
 
-Algorithmically, the Lab lightness is scaled by the strength and every pixel below the threshold dropped, the remaining lights are blurred by eight passes of a box mean as wide as the size, and the blur is screen-blended onto the lightness. It is the Effects tab's Bloom tool (`docs/tools/README.md`), on layers too once layers are built (planned, Phase 4).
+Algorithmically, the Lab lightness is scaled by the strength and every pixel below the threshold dropped, the remaining lights are blurred by eight passes of a box mean as wide as the size, and the blur is screen-blended onto the lightness. Its tool, planned (Phase 3), is the Effects tab's Bloom (`docs/tools/README.md`), on layers too once layers are built (planned, Phase 4).
 
 ## Pipeline
 
@@ -138,9 +138,9 @@ Every pass is `[numthreads(16, 16, 1)]`. Scratch: two buffers of the whole image
 
 ## Tool binding notes
 
-In the first pass (decision 2) the Bloom tool is darktable's and owns every parameter (`docs/tools/README.md`): Size, Threshold and Strength, under darktable's labels and in its order, each shown as a percentage. darktable has no presets for bloom.
+In the first pass (decision 2) the Bloom tool, planned (Phase 3), is darktable's and owns every parameter (`docs/tools/README.md`): Size, Threshold and Strength, under darktable's labels and in its order, each shown as a percentage. darktable has no presets for bloom.
 
-- **What is an identity:** no setting is. The lights are the lightness scaled by at least `2^0.01`, so even at strength 0 and threshold 100 a pixel above L 99.3 blooms, and every pixel above 100. The operation leaves a pixel unchanged only where no pixel within `8 · radius` of it reaches the threshold. So the Bloom tool is switched (decision 32): untouched while off, its controls at darktable's 20 %, 90 % and 25 %, any change turning it on with them and its reset turning it off. An off tool looks as any other, with no dimming and no power button.
+- **What is an identity:** no setting is. The lights are the lightness scaled by at least `2^0.01`, so even at strength 0 and threshold 100 a pixel above L 99.3 blooms, and every pixel above 100. The operation leaves a pixel unchanged only where no pixel within `8 · radius` of it reaches the threshold. So the Bloom tool is switched (decision 32): untouched while off, its controls at darktable's 20 %, 90 % and 25 %, any change turning it on with them and its reset turning it off.
 - **Derivatives:** bloom declares no gradient slot (decision 11). Component 0 of its derivative entry points carries `main`'s derivative with respect to the strength with the pixels past the threshold held, which is not the whole render's (Gradients).
 
 ## Actions
@@ -155,7 +155,7 @@ The derivative entry points are those of `main`, the pass that writes the output
 - **The threshold** moves only which pixels cross it, so its derivative is all crossings: 0 in `main`. A derivative pass that box-means a smoothed indicator of the pixels near the threshold, through the same sixteen passes, would give both the threshold's derivative and the crossings' share of the strength's, 74% of it on test 0050. It is built only if reference matching needs bloom.
 - **The size** sets an integer radius: piecewise constant, its derivative 0.
 
-So the case names no slot (`ports/bloom.rs`), as decision 11 asks of a derivative that is not exact (a slot is exact or not declared), and as local contrast's local laplacian filter names none. Planned: a small change to bloom's manifest, so that it too declares no derivative slots. On test 0050 the crossings make the strength's derivative of whole renders 3.8 times `main`'s, the same at every step from 1e-3 to 0.1, so the gap is real, not rounding; the harness's own step and its sweep-blind list cannot close it. The synthetic sweep passes at a step of 1e-3 only because none of its pixels happens to cross (Results).
+So the case names no slot (`ports/bloom.rs`), as decision 11 asks of a derivative that is not exact (a slot is exact or not declared), and as local contrast's local laplacian filter names none. On test 0050 the crossings make the strength's derivative of whole renders 3.8 times `main`'s, the same at every step from 1e-3 to 0.1, so the gap is real, not rounding; the harness's own step and its sweep-blind list cannot close it. The synthetic sweep passes at a step of 1e-3 only because none of its pixels happens to cross (Results).
 
 The derivative entry points are checked where no pixel crosses, in `crates/golden/tests/bloom.rs`, run in CI: against central differences of whole renders on an image with no lightness near the threshold, and against those with the threshold moved in proportion on one with lightness everywhere; and forward against reverse mode.
 

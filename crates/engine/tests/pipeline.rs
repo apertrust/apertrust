@@ -908,14 +908,10 @@ fn whole_image_passes_after_an_exports_resample_cover_its_output() {
                 .any(|pass| pass.kind == PassKind::Reduction),
             "{id}: no whole-image pass"
         );
-        let alone = pipeline::plan(
-            instances,
-            &at_scale,
-            ImageDesc::rgba(output[0], output[1]),
-            Pipe::Export,
-            &Limits::NONE,
-        )
-        .unwrap();
+        // Its stage as an export at that scale holds it: the output's size, the full
+        // image's extent.
+        let alone =
+            pipeline::plan(instances, &at_scale, resampled, Pipe::Export, &Limits::NONE).unwrap();
         let reference = &alone.operations[0];
         assert_eq!(
             format!("{:?}", op.passes),
