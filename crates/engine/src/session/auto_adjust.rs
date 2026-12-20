@@ -25,19 +25,23 @@
 //! end makes one step per tool it wrote, sharing a batch, which Undo takes back whole.
 //!
 //! A tool's auto adjust that computes, [`AutoAdjust::Compute`], is its compute run over
-//! its readouts (decision 147), measured on the render with the earlier tools' writes: the
-//! tool is turned on as a pick turns it on, its readouts are asked for the run, whether
-//! or not the client asked for them, and once each reading is current the tool's
-//! [`ProcessingTool::apply`] writes what it works out, held for the run's step. A tool
-//! that works out nothing is left as it was, turned off again where the run turned it on.
-//! The run waits for the readings across turns, as they arrive from the GPU.
+//! its readouts (decision 147), measured on the render with the earlier tools' writes, in
+//! the pipeline's order by the tool's own operation (decision 156): the tool is turned on
+//! as a pick turns it on, its readouts are asked for the run, whether or not the client
+//! asked for them, and once each reading is current the tool's [`ProcessingTool::apply`]
+//! writes what it works out, held for the run's step. A tool that works out nothing is
+//! left as it was, turned off again where the run turned it on. The run waits for the
+//! readings across turns, as they arrive from the GPU. A tool is asked whether it is
+//! ready with the readings current as its turn comes, none where none is.
 //!
-//! A tool whose picker is unavailable for the reason a hand-back of its ends
+//! A tool whose picker, or compute, is unavailable for the reason a hand-back of its ends
 //! ([`ProcessingDefinition::hand_back`]) first has the other tool's control set as
 //! [`Command::SetControl`] sets it, with that tool's follow writes, held for the run's
 //! step: White balance's in the handed-over state sets Colour calibration's Light to From
-//! White balance, then picks, one change. A command naming two tools whose auto adjusts
-//! exclude each other runs both, in the pipeline's order, as any other.
+//! White balance, then writes its own, one change. A pick's is set before the pick, a
+//! compute's once the compute has worked something out, and not where it works out
+//! nothing (decision 156). A command naming two tools whose auto adjusts exclude each
+//! other runs both, in the pipeline's order, as any other.
 //!
 //! [`Command::AutoAdjust`]: super::Command::AutoAdjust
 //! [`Command::SetControl`]: super::Command::SetControl
@@ -47,7 +51,7 @@
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_tools::{AutoAdjust, ControlValue, Picker, ProcessingTool};
+use apertrust_tools::{AutoAdjust, ControlValue, ProcessingTool};
 
 use crate::edit::{self, ToolState, panic_message};
 use crate::history::StepSource;
@@ -108,7 +112,7 @@ impl Engine {
         // with no auto adjust skipped.
         let at = |tool: &dyn ProcessingTool| {
             let definition = tool.definition();
-            let operation = definition.auto_adjust?.operation(definition.readouts)?;
+            let operation = definition.auto_adjust?.operation(tool.owns())?;
             (self.operations.iter()).position(|op| op.manifest().id == operation)
         };
         queue.retain(|(tool, _)| at(*tool).is_some());
@@ -159,7 +163,7 @@ impl Engine {
                 }
                 None => continue,
             };
-            let handed = match self.auto_adjust_hand_back(tool, picker) {
+            let handed = match self.auto_adjust_hand_back(tool, picker.id) {
                 Ok(handed) => handed,
                 Err(error) => {
                     let id = tool.definition().tool.id;
@@ -217,8 +221,9 @@ impl Engine {
         Ok((computing, effect))
     }
 
-    /// Whether `tool`'s auto adjust can start over the edit as it stands
-    /// ([`ProcessingTool::auto_adjust_ready`]); a tool that panics there is not ready.
+    /// Whether `tool`'s auto adjust can start over the edit as it stands, with the readings
+    /// of its readouts current now ([`ProcessingTool::auto_adjust_ready`]); a tool that
+    /// panics there is not ready.
     fn auto_adjust_ready(
         &self,
         tool: &dyn ProcessingTool,
@@ -227,11 +232,22 @@ impl Engine {
         let Some(open) = &self.open else {
             return false;
         };
+        let definition = tool.definition();
+        let readings: Vec<_> = (open.viewport.pipeline.as_ref().into_iter())
+            .flat_map(|pipeline| {
+                (definition.readouts.iter()).filter_map(|declared| {
+                    let value = self
+                        .readouts
+                        .current(definition.tool.id, declared, pipeline)?;
+                    Some((declared.id, value))
+                })
+            })
+            .collect();
         let asked = catch_unwind(AssertUnwindSafe(|| {
             let image =
                 values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
             let values = open.edit.every(tool, &image);
-            tool.auto_adjust_ready(&values, &image, settings)
+            tool.auto_adjust_ready(&values, &image, settings, &readings)
         }));
         let id = tool.definition().tool.id;
         match asked {
@@ -248,8 +264,8 @@ impl Engine {
         }
     }
 
-    /// What `tool`'s auto adjust hands back before its `picker` reads, where the picker is
-    /// unavailable on the edit as it stands for the reason the hand-back ends
+    /// What `tool`'s auto adjust hands back before it writes, where its picker or compute
+    /// `id` is unavailable on the edit as it stands for the reason the hand-back ends
     /// ([`apertrust_tools::ProcessingDefinition::hand_back`]): the other tool's control
     /// set as [`Command::SetControl`] sets it, through that tool's own rules and follow
     /// writes, its step held for the run's end. Whether the edit changed; a tool that
@@ -257,7 +273,7 @@ impl Engine {
     fn auto_adjust_hand_back(
         &mut self,
         tool: &dyn ProcessingTool,
-        picker: &Picker,
+        id: &str,
     ) -> Result<bool, SessionError> {
         let Some(open) = &self.open else {
             return Ok(false);
@@ -266,7 +282,7 @@ impl Engine {
             let image =
                 values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
             let values = open.edit.every(tool, &image);
-            tool.unavailable(picker.id, &values, &image)
+            tool.unavailable(id, &values, &image)
         }))
         .unwrap_or(None);
         let Some((other, back)) = tool.definition().hand_back(why) else {
@@ -365,7 +381,9 @@ impl Engine {
                 return;
             };
             self.readouts.drop_run();
+            // Handed back only where it works something out (decision 156).
             let wrote = worked.map(|values| {
+                dirty |= self.auto_adjust_hand_back(tool, compute)?;
                 let command = Command::SetControls {
                     tool: id.to_owned(),
                     values,

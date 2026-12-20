@@ -76,8 +76,8 @@ impl ProcessingDefinition {
     /// one-shot one ([`Picker::once`]) on a line's end or a group's header, an icon or a
     /// text. An auto adjust that picks reads one of the tool's pickers
     /// ([`AutoAdjust::Pick`]); one that excludes
-    /// others names each other tool once, and hands back only where it picks, its
-    /// control, option and reason snake_case ([`Self::auto_adjust_excludes`]). A
+    /// others names each other tool once, and a hand-back's control, option and reason
+    /// are snake_case ([`Self::auto_adjust_excludes`]). A
     /// line holds at least one end item, each action at a row's end has a snake_case id
     /// unique among the tool's actions, no control's and not a reserved one, `tabs` or
     /// [`AUTO_ADJUST`], a slider's end item is a picker,
@@ -870,8 +870,8 @@ impl ProcessingDefinition {
                 return Err(DefinitionError::AutoAdjustCompute(id));
             }
         }
-        // The tools its auto adjust excludes: others, each once, and a hand-back only where
-        // it picks.
+        // The tools its auto adjust excludes: others, each once, a hand-back's ids
+        // snake_case, whether it picks or computes (decision 156).
         for (i, excluded) in self.auto_adjust_excludes.iter().enumerate() {
             let tool = excluded.tool;
             let twice = self.auto_adjust_excludes[..i]
@@ -882,8 +882,7 @@ impl ProcessingDefinition {
             }
             if let Some(hand_back) = excluded.hand_back {
                 let ids = [hand_back.control, hand_back.option, hand_back.ends];
-                let picks = matches!(self.auto_adjust, Some(AutoAdjust::Pick(_)));
-                if !picks || !ids.into_iter().all(is_id) {
+                if !ids.into_iter().all(is_id) {
                     return Err(DefinitionError::AutoAdjustHandBack(tool));
                 }
             }

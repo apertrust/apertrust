@@ -558,7 +558,9 @@ fn fit_zones_sets_zone_shift_then_zone_spread_as_darktable_s_wands() {
             (ZONE_SHIFT, ControlValue::Number(0.5)),
             (ZONE_SPREAD, ControlValue::Number(-0.25)),
         ]);
-        let writes = ToneEqualizer.apply(FIT_ZONES, &readings, &values).unwrap();
+        let writes = ToneEqualizer
+            .apply(FIT_ZONES, &readings, &values, &crate::testing::image())
+            .unwrap();
         let number = |id| match writes.get(id) {
             Some(ControlValue::Number(value)) => Some(*value),
             _ => None,
@@ -583,10 +585,22 @@ fn fit_zones_sets_zone_shift_then_zone_spread_as_darktable_s_wands() {
         (PRESERVE_DETAILS, ControlValue::Choice(option)),
         (ZONE_SPREAD, ControlValue::Number(-1.0)),
     ]);
-    assert!(ToneEqualizer.apply(FIT_ZONES, &readings, &off).is_some());
+    assert!(
+        ToneEqualizer
+            .apply(FIT_ZONES, &readings, &off, &crate::testing::image())
+            .is_some()
+    );
     let values = DEFINITION.defaults();
-    assert!(ToneEqualizer.apply(FIT_ZONES, &[], &values).is_none());
-    assert!(ToneEqualizer.apply(ZONES, &readings, &values).is_none());
+    assert!(
+        ToneEqualizer
+            .apply(FIT_ZONES, &[], &values, &crate::testing::image())
+            .is_none()
+    );
+    assert!(
+        ToneEqualizer
+            .apply(ZONES, &readings, &values, &crate::testing::image())
+            .is_none()
+    );
 }
 
 /// The wand of each of the two sliders, Zone shift's and Zone spread's: a built compute,
@@ -629,7 +643,12 @@ fn fit_zone_shift_writes_zone_shift_alone_as_darktable_s_exposure_wand() {
     let (first, last) = ((-9.0f32).exp2(), (-2.0f32).exp2());
     let expected = (F * (s1 + s2) / (first * s2 + last * s1)).log2();
     let at_rest = ToneEqualizer
-        .apply(FIT_ZONE_SHIFT, &readings, &shown(&[]))
+        .apply(
+            FIT_ZONE_SHIFT,
+            &readings,
+            &shown(&[]),
+            &crate::testing::image(),
+        )
         .unwrap();
     assert_eq!(at_rest.iter().count(), 1);
     let Some(ControlValue::Number(shift)) = at_rest.get(ZONE_SHIFT) else {
@@ -645,7 +664,7 @@ fn fit_zone_shift_writes_zone_shift_alone_as_darktable_s_exposure_wand() {
             (ZONE_SPREAD, ControlValue::Number(-0.25)),
         ]);
         let writes = ToneEqualizer
-            .apply(FIT_ZONE_SHIFT, &readings, &values)
+            .apply(FIT_ZONE_SHIFT, &readings, &values, &crate::testing::image())
             .unwrap();
         assert_eq!(writes.iter().count(), 1, "{filter}");
         let spread = if CONTRASTED.contains(&filter) {
@@ -655,7 +674,9 @@ fn fit_zone_shift_writes_zone_shift_alone_as_darktable_s_exposure_wand() {
         };
         let want = fit::shift([-9.0, -2.0], [0.5, spread]).unwrap();
         assert_eq!(writes.get(ZONE_SHIFT), Some(&ControlValue::Number(want)));
-        let fit_zones = ToneEqualizer.apply(FIT_ZONES, &readings, &values).unwrap();
+        let fit_zones = ToneEqualizer
+            .apply(FIT_ZONES, &readings, &values, &crate::testing::image())
+            .unwrap();
         assert_eq!(
             writes.get(ZONE_SHIFT),
             fit_zones.get(ZONE_SHIFT),
@@ -664,7 +685,7 @@ fn fit_zone_shift_writes_zone_shift_alone_as_darktable_s_exposure_wand() {
     }
     assert!(
         ToneEqualizer
-            .apply(FIT_ZONE_SHIFT, &[], &shown(&[]))
+            .apply(FIT_ZONE_SHIFT, &[], &shown(&[]), &crate::testing::image())
             .is_none()
     );
 }
@@ -686,7 +707,12 @@ fn fit_zone_spread_writes_zone_spread_alone_as_darktable_s_contrast_wand() {
             (ZONE_SHIFT, ControlValue::Number(shift)),
             (ZONE_SPREAD, ControlValue::Number(spread)),
         ]);
-        let writes = ToneEqualizer.apply(FIT_ZONE_SPREAD, &readings, &values)?;
+        let writes = ToneEqualizer.apply(
+            FIT_ZONE_SPREAD,
+            &readings,
+            &values,
+            &crate::testing::image(),
+        )?;
         assert_eq!(writes.iter().count(), 1, "{filter}: Zone spread alone");
         match writes.get(ZONE_SPREAD) {
             Some(ControlValue::Number(value)) => Some(*value),
@@ -735,7 +761,7 @@ fn fit_zone_spread_writes_zone_spread_alone_as_darktable_s_contrast_wand() {
     }
     assert!(
         ToneEqualizer
-            .apply(FIT_ZONE_SPREAD, &[], &shown(&[]))
+            .apply(FIT_ZONE_SPREAD, &[], &shown(&[]), &crate::testing::image())
             .is_none()
     );
 }
@@ -750,7 +776,11 @@ fn the_slider_wands_write_what_fit_zones_writes_between_them() {
         (ZONE_SHIFT, ControlValue::Number(0.75)),
         (ZONE_SPREAD, ControlValue::Number(0.3)),
     ]);
-    let run = |compute| ToneEqualizer.apply(compute, &readings, &values).unwrap();
+    let run = |compute| {
+        ToneEqualizer
+            .apply(compute, &readings, &values, &crate::testing::image())
+            .unwrap()
+    };
     let both = run(FIT_ZONES);
     assert_eq!(both.iter().count(), 2);
     assert_eq!(run(FIT_ZONE_SHIFT).get(ZONE_SHIFT), both.get(ZONE_SHIFT));
@@ -766,7 +796,12 @@ fn fit_zones_keeps_each_control_within_its_range() {
     let solved = fit::fit([-6.0, -2.0], [16.0, 0.0], true, fit::Filter::Eigf, 1.0).unwrap();
     assert!(solved.shift > 16.0, "{solved:?}");
     let writes = ToneEqualizer
-        .apply(FIT_ZONES, &[(MASK_HISTOGRAM, &reading)], &values)
+        .apply(
+            FIT_ZONES,
+            &[(MASK_HISTOGRAM, &reading)],
+            &values,
+            &crate::testing::image(),
+        )
         .unwrap();
     assert_eq!(writes.get(ZONE_SHIFT), Some(&ControlValue::Number(16.0)));
     for (control, value) in writes.iter() {

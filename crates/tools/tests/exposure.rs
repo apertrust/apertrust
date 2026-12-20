@@ -783,11 +783,11 @@ fn e56_auto_adjust_is_not_ready_in_automatic_mode_nor_toward_no_reference() {
     let lightness = picker_target(exposure::PickerTarget::Lightness, 70.0);
     for settings in [&middle_grey[..], &lightness[..], &reference(Some(62.0))] {
         assert_eq!(
-            Exposure.auto_adjust_ready(&manual, &image, settings),
+            Exposure.auto_adjust_ready(&manual, &image, settings, &[]),
             Ok(())
         );
         assert!(Exposure.picker_ready(picker.id, settings), "{settings:?}");
-        let why = Exposure.auto_adjust_ready(&automatic, &image, settings);
+        let why = Exposure.auto_adjust_ready(&automatic, &image, settings, &[]);
         assert_eq!(why, Err(Reason(exposure::AUTO_ADJUST_AUTOMATIC)));
     }
     assert!(!Exposure.picker_ready(picker.id, &reference(None)));

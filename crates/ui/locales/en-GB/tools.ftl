@@ -514,6 +514,7 @@ tool-white_balance-title = White balance
     .search = white balance
 tool-white_balance-description = The colour of the light the photo was taken in, so white comes out white. Colour calibration follows it unless you set the light there.
 tool-white_balance-auto_adjust = Set the white balance from the photo
+tool-white_balance-auto_adjust-no_neutral = No neutral area found in the photo; pick one with the picker
 tool-white_balance-enable = Turn { tool-white_balance-title } on or off
 tool-white_balance-preset-light_presets-label = Light
 tool-white_balance-preset-light_presets-full = Light

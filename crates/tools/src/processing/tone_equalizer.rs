@@ -671,6 +671,7 @@ impl ProcessingTool for ToneEqualizer {
         compute: &str,
         readings: &[(&str, &ReadoutValue)],
         values: &Controls,
+        _: &ImageContext,
     ) -> Option<Controls> {
         if ![FIT_ZONES, FIT_ZONE_SHIFT, FIT_ZONE_SPREAD].contains(&compute) {
             return None;

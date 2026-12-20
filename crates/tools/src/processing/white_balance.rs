@@ -49,11 +49,15 @@
 //!   ([`ProcessingTool::redrawn`]).
 //!   Its cursor, `spot` on K, picks with it from a click or a drag on the photo
 //!   (decision 104).
-//! - **Its auto adjust,** from the wand in its header: the picker read once over its
-//!   default area (decision 143). It excludes Colour calibration's, which sets the light
-//!   too, and in the handed-over state, where the picker is unavailable, it hands the light
-//!   back first: Colour calibration's Light set to From White balance through that tool's
-//!   own control, then the pick.
+//! - **Its auto adjust,** from the wand in its header (decisions 143 and 156): the compute
+//!   `light_from_photo` over `temperature`'s readout `chroma_grid`, the light the
+//!   estimator finds along the daylight locus ([`light_estimate`]) written as its
+//!   Temperature and Tint sliders write it, Light following as Custom; not ready where the
+//!   reading holds no grey, without a colour matrix and on a monochrome raw
+//!   ([`ProcessingTool::auto_adjust_ready`]). It excludes Colour calibration's, which sets
+//!   the light too, and in the handed-over state, where the compute is unavailable, it
+//!   hands the light back with its own writes: Colour calibration's Light set to From
+//!   White balance through that tool's own control. The picker is not read.
 //! - **Temperature and Tint,** under Light, with no label of their own: darktable's model of
 //!   the coefficients through the camera's colour matrix
 //!   (`apertrust_color::white_balance`), a lossless view of the three with two
@@ -82,20 +86,21 @@
 
 mod camera_presets;
 
+use apertrust_color::light_estimate::{self, Counts, LightEstimate};
 use apertrust_color::white_balance::{Matrices, TEMPERATURE_RANGE};
-use apertrust_plugin::{Camera, CatSource, ImageContext, Value};
+use apertrust_plugin::{Camera, CatSource, ImageContext, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup,
-    End, Excluded, Face, Group, GroupKind, HandBack, LineStart, Picker, PickerKind, PresetLayout,
-    PresetRow, ProcessingDefinition, Reset, Row, Slider, Space, Surface, Tab, ToolCursor,
-    ToolDefinition, Track, Unit, View,
+    End, Excluded, Face, Group, GroupKind, HandBack, LineStart, OperationReadout, Picker,
+    PickerKind, PresetLayout, PresetRow, ProcessingDefinition, Reset, Row, Slider, Space, Surface,
+    Tab, ToolCursor, ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
-    Base, ControlValue, Controls, Listed, Moment, Owned, ProcessingTool, PublishedValues, Setting,
-    ToolValues,
+    Base, ControlValue, Controls, Listed, Moment, Owned, ProcessingTool, PublishedValues, Reason,
+    Setting, ToolValues,
 };
 use camera_presets::OPTIONS;
 
@@ -152,6 +157,19 @@ const MONOCHROME: &str = "monochrome";
 const HANDED_OVER: &str = "handed_over";
 const NO_MATRIX: &str = "no_matrix";
 const CALIBRATION_REFERENCE: &str = "calibration_reference";
+
+/// Its auto adjust's compute (decision 156), with no end item: the wand is its one door.
+pub const LIGHT_FROM_PHOTO: &str = "light_from_photo";
+
+/// The readout it reads, `temperature`'s raw chromaticities (decision 156).
+pub const CHROMA_GRID: &str = "chroma_grid";
+
+/// Why its auto adjust is not ready ([`ProcessingTool::auto_adjust_ready`]): the reading
+/// holds no grey to trust; and, in the words of the rows they disable, no colour matrix
+/// and a monochrome sensor.
+pub const AUTO_ADJUST_NO_NEUTRAL: &str = "tool-white_balance-auto_adjust-no_neutral";
+const AUTO_ADJUST_NO_MATRIX: &str = "tool-white_balance-unavailable-no_matrix";
+const AUTO_ADJUST_MONOCHROME: &str = "tool-white_balance-unavailable-monochrome";
 
 /// The doubled state's warnings (decision 27): White balance applied twice, while Colour
 /// calibration adapts from a light of its own; not prepared for Colour calibration, while
@@ -326,9 +344,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     version: 2,
     // Background only, as the raw stage.
     layers: false,
-    auto_adjust: Some(AutoAdjust::Pick(&PICKER)),
-    // Colour calibration sets the light too; in the handed-over state, which locks the
-    // picker, its Light hands the light back first (decision 143).
+    auto_adjust: Some(AutoAdjust::Compute(LIGHT_FROM_PHOTO)),
+    // Colour calibration sets the light too; in the handed-over state its Light hands the
+    // light back with the compute's writes (decisions 143 and 156).
     auto_adjust_excludes: &[Excluded {
         tool: "colour_calibration",
         hand_back: Some(HandBack {
@@ -388,8 +406,14 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     mapping: &[],
     follows_actions: &[],
     show_as: &[],
-    readouts: &[],
+    readouts: &[OperationReadout {
+        id: CHROMA_GRID,
+        operation: OPERATION,
+    }],
 };
+
+/// Its picker's id.
+const PICKER_ID: &str = "spot";
 
 /// darktable's picker, "from image area": `dt_color_picker_new_with_cst(self,
 /// DT_COLOR_PICKER_AREA, NULL, IOP_CS_NONE)` (`temperature.c:2219-2220` at the commit
@@ -397,7 +421,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 /// denoise read in no space of its own, so the mosaic at the operation's input per CFA
 /// colour; its pick writes the coefficients and `light` ([`ProcessingTool::pick`]).
 const PICKER: Picker = Picker {
-    id: "spot",
+    id: PICKER_ID,
     operation: OPERATION,
     kind: PickerKind::Area,
     denoise: false,
@@ -563,8 +587,9 @@ impl ProcessingTool for WhiteBalance {
     /// balance (`reload_defaults`, `hide_enable_button`). darktable 5.8's lock,
     /// `_update_controls_lock` (`temperature.c:1239-1261` at the commit decision 27
     /// names): while Colour calibration sets the light (`handed_over`), Temperature,
-    /// Tint, the coefficients and the picker; the coefficients keep their numbers, which
-    /// only prepare the raw for demosaic. Temperature and Tint without the camera's colour
+    /// Tint, the coefficients, the picker and its auto adjust's compute, which hands the
+    /// light back (decision 156); the coefficients keep their numbers, which only prepare
+    /// the raw for demosaic. Temperature and Tint without the camera's colour
     /// matrix, which they read the coefficients through (decision 30); the coefficients
     /// still can change. And Prepare for Colour calibration while Light is Calibration
     /// reference, whose coefficients are the camera's own at D65.
@@ -579,7 +604,7 @@ impl ProcessingTool for WhiteBalance {
             "temperature" | "tint" | "red" | "green" | "blue" if handed_over(image) => {
                 Some(HANDED_OVER)
             }
-            _ if id == PICKER.id && handed_over(image) => Some(HANDED_OVER),
+            PICKER_ID | LIGHT_FROM_PHOTO if handed_over(image) => Some(HANDED_OVER),
             "temperature" | "tint" if matrix(image).is_none() => Some(NO_MATRIX),
             "prepare_for_colour_calibration" if values.choice("light") == D65 => {
                 Some(CALIBRATION_REFERENCE)
@@ -755,6 +780,54 @@ impl ProcessingTool for WhiteBalance {
         })
     }
 
+    /// Its auto adjust, `light_from_photo` (decision 156): the light `chroma_grid`'s reading
+    /// says the photo was taken under ([`light_estimate::estimate`], through the camera's
+    /// matrix), its Temperature and Tint written as those sliders write them
+    /// ([`Self::unview`]), the coefficients normalised to green 1; `light` follows as user
+    /// modified, as it does when a coefficient moves ([`Self::follow`]). None where the
+    /// reading holds no grey, or the auto adjust is not ready
+    /// ([`Self::auto_adjust_ready`]).
+    fn apply(
+        &self,
+        compute: &str,
+        readings: &[(&str, &ReadoutValue)],
+        _: &Controls,
+        image: &ImageContext,
+    ) -> Option<Controls> {
+        if compute != LIGHT_FROM_PHOTO {
+            return None;
+        }
+        let LightEstimate::Estimate(light) = estimated(readings, image)? else {
+            return None;
+        };
+        let coordinates = [light.temperature as f32, shown_tint(light.tint) as f32];
+        self.unview(TEMPERATURE_TINT, &coordinates, image)
+    }
+
+    /// Not on a monochrome raw, which takes no white balance, nor without the camera's
+    /// colour matrix, whose locus the estimator searches, each in the words of the rows
+    /// they disable; nor where `chroma_grid`'s reading holds no grey to trust
+    /// ([`AUTO_ADJUST_NO_NEUTRAL`], decision 156). Ready before the reading has come: the
+    /// run reads it, and writes nothing where it holds no grey.
+    fn auto_adjust_ready(
+        &self,
+        _: &Controls,
+        image: &ImageContext,
+        _: &[(&str, ControlValue)],
+        readings: &[(&str, &ReadoutValue)],
+    ) -> Result<(), Reason> {
+        if monochrome(image) {
+            return Err(Reason(AUTO_ADJUST_MONOCHROME));
+        }
+        if matrix(image).is_none() {
+            return Err(Reason(AUTO_ADJUST_NO_MATRIX));
+        }
+        match estimated(readings, image) {
+            Some(LightEstimate::NoEstimate) => Err(Reason(AUTO_ADJUST_NO_NEUTRAL)),
+            Some(LightEstimate::Estimate(_)) | None => Ok(()),
+        }
+    }
+
     /// Temperature and tint of the coefficients through the camera's matrix, darktable's
     /// `_mul2temp` bisected to convergence, the tint shown as `−100·ln(tint)`
     /// (`shown_tint`); sRGB's matrix, darktable's for an image that is not a raw, where
@@ -826,6 +899,27 @@ fn coefficients_for(setting: u32, image: &ImageContext) -> Option<Controls> {
         );
     }
     Some(values)
+}
+
+/// The light `readings`' `chroma_grid` says `image` was taken under (decision 156), through
+/// the camera's colour matrix; `None` with no such reading, or on a photo that is no colour
+/// raw with a colour matrix.
+fn estimated(readings: &[(&str, &ReadoutValue)], image: &ImageContext) -> Option<LightEstimate> {
+    colour_raw(image)?;
+    let matrix = matrix(image)?;
+    let (_, ReadoutValue::Grid(grid)) = readings.iter().find(|(id, _)| *id == CHROMA_GRID)? else {
+        return None;
+    };
+    let counts = Counts {
+        counts: &grid.counts,
+        range: grid.range,
+        size: grid.size,
+        cells: grid.cells,
+    };
+    Some(light_estimate::estimate(
+        &counts,
+        &Matrices::camera(&matrix),
+    ))
 }
 
 /// Whether Colour calibration adapts from a light of its own, so White balance no longer

@@ -20,13 +20,18 @@
 //! reads, and Curves' curve and Levels' graph their input's.
 //!
 //! - **What it keeps:** each readout's latest reading, by tool and readout, dropped with
-//!   the photo it measured.
+//!   the photo it measured. The graphs draw the kept one, while [`Readouts::of`], which
+//!   the wand's readiness reads, hands out only those asked for now and not stale: a
+//!   readout asked for again, its section opened once more, is stale until the session
+//!   sends its reading again, counted anew where it went stale.
 //! - **What it asks:** the session counts only what [`Command::Readouts`] names, so the app
 //!   asks for the readouts the Tools panel draws now ([`wanted`]): a tool's, while its
 //!   section is open in the tab shown and its selected tab holds a row drawing one, the
 //!   band graph while the tab shows as the graph, the Zones strip, or AgX's or Sigmoid's
 //!   strip, the one its values choose (`ProcessingTool::drawn_readout`), or Curves' curve
-//!   or Levels' graph, whose one reading every tab draws from (decision 140); asked again
+//!   or Levels' graph, whose one reading every tab draws from (decision 140); and every
+//!   readout of a tool whose auto adjust computes, while its section is open, which its
+//!   wand's readiness reads, as White balance's `chroma_grid` (decision 156); asked again
 //!   as that changes ([`Readouts::ask`]).
 //! - **What a compute waits for:** a tool's `Compute` changes the values its reading was
 //!   counted from, so the reading is stale until a newer one comes; the tool's computes
@@ -35,7 +40,7 @@
 
 use apertrust_engine::session::{Command, ReadoutId, ReadoutReading, ToolState, Values};
 use apertrust_plugin::{Histogram, ReadoutValue};
-use apertrust_tools::{Controls, ProcessingTool, Row, Tab, Widget};
+use apertrust_tools::{AutoAdjust, Controls, ProcessingTool, Row, Tab, Widget};
 use apertrust_ui::components::ShownAs;
 use eframe::egui;
 
@@ -48,6 +53,8 @@ use crate::tool_panel::Panels;
 pub struct Readouts {
     readings: Vec<ReadoutReading>,
     asked: Vec<ReadoutId>,
+    /// Readouts asked for again whose kept reading predates it, until a new one comes.
+    stale: Vec<ReadoutId>,
     computing: Vec<Computing>,
 }
 
@@ -71,12 +78,14 @@ impl Readouts {
             (&kept.tool, &kept.readout) == (&reading.tool, &reading.readout)
         };
         self.readings.retain(|kept| !same(kept));
+        (self.stale).retain(|id| (&id.tool, &id.readout) != (&reading.tool, &reading.readout));
         self.readings.push(reading);
     }
 
     /// Drops every reading kept: its photo has closed.
     pub fn forget(&mut self) {
         self.readings.clear();
+        self.stale.clear();
         self.computing.clear();
     }
 
@@ -120,14 +129,41 @@ impl Readouts {
         }
     }
 
+    /// Every reading of `tool`'s readouts that has come with a value, by readout, as its
+    /// auto adjust's readiness reads them (`ProcessingTool::auto_adjust_ready`): only of
+    /// the readouts asked for now and not stale, since one not asked for (its section
+    /// closed) is not kept current, and a stale reading would veto a wand a current one
+    /// allows. The graphs' accessors, [`Readouts::histogram`] among them, still hand out a
+    /// stale one, until the session sends the reading again.
+    pub fn of(&self, tool: &str) -> Vec<(&str, &ReadoutValue)> {
+        (self.readings.iter())
+            .filter(|reading| reading.tool == tool)
+            .filter(|reading| {
+                let is = |id: &&ReadoutId| id.tool == reading.tool && id.readout == reading.readout;
+                self.asked.iter().any(|id| is(&id)) && !self.stale.iter().any(|id| is(&id))
+            })
+            .filter_map(|reading| Some((reading.readout.as_str(), reading.value.as_ref()?)))
+            .collect()
+    }
+
     /// Whether a reading of `tool`'s readout `readout` has come, with a value.
     pub fn reading(&self, tool: &str, readout: &str) -> bool {
         self.histogram(tool, readout).is_some()
     }
 
     /// The command that asks the session to count `wanted`, unless it was asked already.
+    /// A readout asked for again keeps its reading for the graphs but is marked stale, as it
+    /// was not kept current while unasked: the session sends the reading again, counted
+    /// anew where its key moved, and that one clears the mark.
     pub fn ask(&mut self, wanted: Vec<ReadoutId>) -> Option<Command> {
         (wanted != self.asked).then(|| {
+            for id in wanted.iter().filter(|id| !self.asked.contains(id)) {
+                let kept = (self.readings.iter())
+                    .any(|reading| reading.tool == id.tool && reading.readout == id.readout);
+                if kept && !self.stale.contains(id) {
+                    self.stale.push(id.clone());
+                }
+            }
             self.asked = wanted.clone();
             Command::Readouts(wanted)
         })
@@ -164,7 +200,9 @@ pub fn draws_readout(row: &Row, shown: ShownAs) -> bool {
 /// The readouts the Tools panel draws now, of `tools`: each tool's readout its page draws
 /// for the values `values` gives it (`ProcessingTool::drawn_readout`), where `drawn` says
 /// its section is drawn open, and the tab `tab` says it shows selected for those values,
-/// of those it shows, holds a row drawing it, as `shown` says its tabs of two views show.
+/// of those it shows, holds a row drawing it, as `shown` says its tabs of two views show;
+/// and every readout of a tool whose auto adjust computes where its section is drawn open,
+/// which its wand's readiness reads (decision 156).
 pub fn wanted(
     tools: &[&dyn ProcessingTool],
     drawn: impl Fn(&dyn ProcessingTool) -> bool,
@@ -175,6 +213,16 @@ pub fn wanted(
     let mut wanted = Vec::new();
     for &tool in tools {
         let id = tool.definition().tool.id;
+        let computes = matches!(tool.definition().auto_adjust, Some(AutoAdjust::Compute(_)));
+        if computes && drawn(tool) {
+            wanted.extend(
+                (tool.definition().readouts.iter()).map(|readout| ReadoutId {
+                    tool: id.to_owned(),
+                    readout: readout.id.to_owned(),
+                }),
+            );
+            continue;
+        }
         let values = values(tool);
         let Some(readout) = tool.drawn_readout(&values) else {
             continue;
@@ -341,6 +389,100 @@ mod tests {
             assert_eq!(asked(true, tab), std::slice::from_ref(&histogram), "{tab}");
             assert_eq!(asked(false, tab), [], "{tab}");
         }
+    }
+
+    /// A reading of a readout no longer asked for, as White balance's `chroma_grid` once its
+    /// section has closed, is not handed to its wand's readiness: it would stay stale while
+    /// an edit upstream changes what the photo holds.
+    #[test]
+    fn a_reading_no_longer_asked_for_is_not_handed_out() {
+        let id = |tool: &str, readout: &str| ReadoutId {
+            tool: tool.to_owned(),
+            readout: readout.to_owned(),
+        };
+        let mut readouts = Readouts::default();
+        readouts.ask(vec![id("white_balance", "chroma_grid")]);
+        readouts.receive(ReadoutReading {
+            tool: "white_balance".to_owned(),
+            readout: "chroma_grid".to_owned(),
+            through: 1,
+            value: Some(ReadoutValue::Places(Vec::new())),
+        });
+        assert_eq!(readouts.of("white_balance").len(), 1);
+        readouts.ask(vec![
+            id("white_balance", "other"),
+            id("exposure", "chroma_grid"),
+        ]);
+        assert!(readouts.of("white_balance").is_empty());
+        readouts.ask(Vec::new());
+        assert!(readouts.of("white_balance").is_empty());
+    }
+
+    /// A section closed and opened again, with a render between that moved what the readout
+    /// counts, hands out no reading kept from before to the wand's readiness: the session
+    /// sends one, counted anew, and it is that one it reads. A graph keeps drawing the kept
+    /// one meanwhile.
+    #[test]
+    fn a_reading_kept_before_its_section_closed_is_not_handed_out_when_it_opens_again() {
+        let reading = |through| ReadoutReading {
+            tool: "tone_equalizer".to_owned(),
+            readout: "mask_histogram".to_owned(),
+            through,
+            value: Some(ReadoutValue::Histogram(Histogram {
+                range: [-8.0, 0.0],
+                channels: vec![vec![0; 256]],
+                pixels: through,
+                percentiles: Vec::new(),
+            })),
+        };
+        let drawn = |readouts: &Readouts| {
+            (readouts.histogram("tone_equalizer", "mask_histogram")).map(|h| h.pixels)
+        };
+        let mut readouts = Readouts::default();
+        readouts.ask(vec![mask()]);
+        readouts.receive(reading(1));
+        assert_eq!(readouts.of("tone_equalizer").len(), 1);
+        readouts.ask(Vec::new());
+        readouts.ask(vec![mask()]);
+        assert!(readouts.of("tone_equalizer").is_empty());
+        assert_eq!(drawn(&readouts), Some(1));
+        readouts.receive(reading(2));
+        assert_eq!(readouts.of("tone_equalizer").len(), 1);
+        assert_eq!(drawn(&readouts), Some(2));
+    }
+
+    /// White balance's `chroma_grid`, which no row draws, is asked for while its section is
+    /// open, on its every tab, so its wand can say whether the photo holds grey (decision
+    /// 156); never for a closed section. Its reading is handed to the wand's readiness.
+    #[test]
+    fn white_balance_s_chroma_grid_is_asked_while_its_section_is_open() {
+        use apertrust_plugin::Grid;
+        use apertrust_tools::processing::white_balance::{CHROMA_GRID, WhiteBalance};
+        let tools: [&dyn ProcessingTool; 1] = [&WhiteBalance];
+        let asked = |open: bool| wanted(&tools, |_| open, defaults, at(0), |_| ShownAs::Sliders);
+        let grid = ReadoutId {
+            tool: "white_balance".to_owned(),
+            readout: CHROMA_GRID.to_owned(),
+        };
+        assert_eq!(asked(true), [grid]);
+        assert_eq!(asked(false), []);
+        let mut readouts = Readouts::default();
+        assert!(readouts.of("white_balance").is_empty());
+        readouts.ask(asked(true));
+        let value = ReadoutValue::Grid(Grid {
+            range: [-1.0, 3.0],
+            size: [1, 1],
+            counts: vec![0],
+            cells: 0,
+        });
+        readouts.receive(ReadoutReading {
+            tool: "white_balance".to_owned(),
+            readout: CHROMA_GRID.to_owned(),
+            through: 1,
+            value: Some(value.clone()),
+        });
+        assert_eq!(readouts.of("white_balance"), [(CHROMA_GRID, &value)]);
+        assert!(readouts.of("exposure").is_empty());
     }
 
     /// The session is asked once per change of what the panel draws, and a reading keeps

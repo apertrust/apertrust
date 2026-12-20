@@ -882,12 +882,18 @@ fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
     assert!(definition.auto_adjust_excludes.is_empty());
     let (_, image) = ramp();
     let mut values = DynamicRange.defaults(&image);
-    assert_eq!(DynamicRange.auto_adjust_ready(&values, &image, &[]), Ok(()));
+    assert_eq!(
+        DynamicRange.auto_adjust_ready(&values, &image, &[], &[]),
+        Ok(())
+    );
     assert!(DynamicRange.picker_ready(picker.id, &[]));
     // Fit margin and White point moved off their defaults leave it ready.
     values.set(SCALING, ControlValue::Number(40.0));
     values.set(WHITE, ControlValue::Number(8.0));
-    assert_eq!(DynamicRange.auto_adjust_ready(&values, &image, &[]), Ok(()));
+    assert_eq!(
+        DynamicRange.auto_adjust_ready(&values, &image, &[], &[]),
+        Ok(())
+    );
     // Sigmoid, the Method row's first option, chosen.
     let methods = definition.control(METHOD).unwrap();
     let ControlKind::Choice { options, .. } = &methods.kind else {
@@ -896,7 +902,7 @@ fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
     assert_eq!(options[0], "sigmoid");
     values.set(METHOD, ControlValue::Choice(0));
     assert_eq!(
-        DynamicRange.auto_adjust_ready(&values, &image, &[]),
+        DynamicRange.auto_adjust_ready(&values, &image, &[], &[]),
         Err(Reason(AUTO_ADJUST_METHOD))
     );
     assert_eq!(AUTO_ADJUST_METHOD, "tool-dynamic_range-auto_adjust-method");

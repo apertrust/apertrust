@@ -449,6 +449,7 @@ pub(crate) fn panel(
                             &values(&panel.state),
                             &panel.image,
                             &[],
+                            &panel.readouts.of(panel.tool.definition().tool.id),
                         ),
                         ..Head::default()
                     },

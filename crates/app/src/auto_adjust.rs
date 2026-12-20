@@ -22,7 +22,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_engine::session::{AutoAdjustTool, Command, ControlValue, ToolState};
-use apertrust_plugin::{ImageContext, Operation};
+use apertrust_plugin::{ImageContext, Operation, ReadoutValue};
 use apertrust_tools::{AutoAdjust, Controls, ProcessingTool};
 
 use crate::App;
@@ -41,19 +41,20 @@ pub fn command(tools: &[&'static str], settings: &ToolSettings) -> Command {
     Command::AutoAdjust { tools }
 }
 
-/// Why `tool`'s auto adjust cannot run with `values` on `image` and its pickers'
-/// `settings`, where the tool says (`ProcessingTool::auto_adjust_ready`): the message id
-/// of its reason, or `Some(None)` where its code panics, which words nothing, as a picker
-/// button says nothing of a tool that panics; `None` where it can. The tool's code runs
-/// on the UI thread.
+/// Why `tool`'s auto adjust cannot run with `values` on `image`, its pickers' `settings`
+/// and the `readings` of its readouts the app holds, where the tool says
+/// (`ProcessingTool::auto_adjust_ready`): the message id of its reason, or `Some(None)`
+/// where its code panics, which words nothing, as a picker button says nothing of a tool
+/// that panics; `None` where it can. The tool's code runs on the UI thread.
 pub fn unready(
     tool: &dyn ProcessingTool,
     values: &Controls,
     image: &ImageContext,
     settings: &[(&'static str, ControlValue)],
+    readings: &[(&str, &ReadoutValue)],
 ) -> Option<Option<&'static str>> {
     let asked = catch_unwind(AssertUnwindSafe(|| {
-        tool.auto_adjust_ready(values, image, settings)
+        tool.auto_adjust_ready(values, image, settings, readings)
     }));
     match asked {
         Ok(Ok(())) => None,
@@ -63,8 +64,9 @@ pub fn unready(
 }
 
 /// The tools with an auto adjust among `tools`, which the Toolbar's list holds, in the
-/// pipeline's order as the session runs them: by the place of the operation their auto
-/// adjust reads in `operations`, the tools' own order between two that read the same one.
+/// pipeline's order as the session runs them: by the place in `operations` of the
+/// operation that places their auto adjust (`AutoAdjust::operation`), the tools' own order
+/// between two placed at the same one.
 /// A tool whose operation the pipeline lacks is left out, as the session skips it.
 pub fn offered(
     tools: &[&'static dyn ProcessingTool],
@@ -72,7 +74,7 @@ pub fn offered(
 ) -> Vec<&'static dyn ProcessingTool> {
     let at = |tool: &dyn ProcessingTool| {
         let definition = tool.definition();
-        let operation = definition.auto_adjust?.operation(definition.readouts)?;
+        let operation = definition.auto_adjust?.operation(tool.owns())?;
         operations
             .iter()
             .position(|op| op.manifest().id == operation)
@@ -164,21 +166,23 @@ pub fn hands_back(tool: &dyn ProcessingTool, state: &ToolState, picker: &str) ->
 }
 
 /// Whether `tool`'s auto adjust can run on the photo with `state` its tool's values as the
-/// app shows them, on `image`, as its wand draws it enabled (`ProcessingTool::
-/// auto_adjust_ready`, and for one that picks its picker's: ready for the tool's settings
-/// and allowed by the tool's rule for these values, or stopped only by what it hands back,
-/// [`hands_back`]). Not the photo's own state, which the session refuses a command on.
+/// app shows them, on `image`, with the `readings` of its readouts the app holds, as its
+/// wand draws it enabled (`ProcessingTool::auto_adjust_ready`, and for one that picks its
+/// picker's: ready for the tool's settings and allowed by the tool's rule for these
+/// values, or stopped only by what it hands back, [`hands_back`]). Not the photo's own
+/// state, which the session refuses a command on.
 pub fn runs(
     tool: &dyn ProcessingTool,
     state: &ToolState,
     image: &ImageContext,
     settings: &ToolSettings,
+    readings: &[(&str, &ReadoutValue)],
 ) -> bool {
     let Some(auto_adjust) = tool.definition().auto_adjust else {
         return false;
     };
     let kept = settings.of(tool.definition().tool.id);
-    if unready(tool, &pending::values(state), image, &kept).is_some() {
+    if unready(tool, &pending::values(state), image, &kept, readings).is_some() {
         return false;
     }
     match auto_adjust {
@@ -226,7 +230,9 @@ impl App {
             let id = tool.definition().tool.id;
             let state = shown.iter().find(|state| state.tool == id);
             let image = self.mirror.tool_image(id);
-            checked(skipped, id) && state.is_some_and(|state| runs(*tool, state, &image, settings))
+            let readings = self.mirror.readouts.of(id);
+            checked(skipped, id)
+                && state.is_some_and(|state| runs(*tool, state, &image, settings, &readings))
         });
         runnable.map(|tool| tool.definition().tool.id).collect()
     }
@@ -269,12 +275,12 @@ mod tests {
     fn a_tool_s_reason_is_its_message() {
         let image = testing::image();
         let mut values = Lifting.defaults(&image);
-        assert_eq!(unready(&Lifting, &values, &image, &[]), None);
+        assert_eq!(unready(&Lifting, &values, &image, &[], &[]), None);
         values.set("brightness", ControlValue::Number(2.5));
-        let why = unready(&Lifting, &values, &image, &[]);
+        let why = unready(&Lifting, &values, &image, &[], &[]);
         assert_eq!(why, Some(Some(LIFTING_BRIGHT)));
         let sample = Sample.defaults(&image);
-        assert_eq!(unready(&Sample, &sample, &image, &[]), None);
+        assert_eq!(unready(&Sample, &sample, &image, &[], &[]), None);
     }
 
     /// The list holds the tools with an auto adjust in the pipeline's order, whatever the
@@ -342,12 +348,12 @@ mod tests {
         let image = testing::image();
         let settings = ToolSettings::new();
         let state = crate::testing::tool_panel::untouched(&Lifting);
-        assert!(runs(&Lifting, &state, &image, &settings));
+        assert!(runs(&Lifting, &state, &image, &settings, &[]));
         let mut bright = crate::testing::tool_panel::untouched(&Lifting);
         crate::testing::tool_panel::set(&mut bright, "brightness", ControlValue::Number(2.5), None);
-        assert!(!runs(&Lifting, &bright, &image, &settings));
+        assert!(!runs(&Lifting, &bright, &image, &settings, &[]));
         let none = crate::testing::tool_panel::untouched(&Sample);
-        assert!(!runs(&Sample, &none, &image, &settings));
+        assert!(!runs(&Sample, &none, &image, &settings, &[]));
     }
 
     /// The reason it cannot run: the photo's state first, then that no checked tool can.

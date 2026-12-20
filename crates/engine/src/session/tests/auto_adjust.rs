@@ -655,34 +655,23 @@ fn light_picked(
     values(&picked).clone()
 }
 
-/// W17 and C9: White balance's and Colour calibration's auto adjust (decision 143) each
-/// write exactly what its light picker turned on at its default area writes, Colour
-/// calibration's toward Neutral and toward a Colour; after Colour calibration's, which
-/// takes the light, White balance is handed over, with nothing more written.
+/// C9: Colour calibration's auto adjust (decision 143) writes exactly what its light
+/// picker turned on at its default area writes, toward Neutral and toward a Colour; it
+/// takes the light, so White balance is handed over, with nothing more written.
 #[test]
-fn w17_c9_the_light_s_auto_adjust_writes_what_its_picker_at_its_default_area_writes() {
+fn c9_colour_calibration_s_auto_adjust_writes_what_its_picker_at_its_default_area_writes() {
     use apertrust_tools::processing::colour_calibration::ColourCalibration;
-    use apertrust_tools::processing::white_balance::WhiteBalance;
-    let [neutral, colour] = light_targets();
-    let cases = [
-        ("white_balance", "spot", Vec::new()),
-        ("colour_calibration", "light", neutral),
-        ("colour_calibration", "light", colour),
-    ];
-    for (at, (tool, picker, settings)) in cases.into_iter().enumerate() {
-        let writes = if tool == "white_balance" {
-            WhiteBalance.definition().picker(picker).unwrap().writes
-        } else {
-            ColourCalibration
-                .definition()
-                .picker(picker)
-                .unwrap()
-                .writes
-        };
+    let tool = "colour_calibration";
+    let writes = ColourCalibration
+        .definition()
+        .picker("light")
+        .unwrap()
+        .writes;
+    for (at, settings) in light_targets().into_iter().enumerate() {
         let adjusting = scratch(&format!("auto-adjust-light-{at}"));
-        let adjusted = light_picked(&adjusting, tool, picker, settings.clone(), true);
+        let adjusted = light_picked(&adjusting, tool, "light", settings.clone(), true);
         let picking = scratch(&format!("auto-adjust-light-picker-{at}"));
-        let picked = light_picked(&picking, tool, picker, settings, false);
+        let picked = light_picked(&picking, tool, "light", settings, false);
         for id in writes {
             assert_eq!(
                 control(&adjusted, tool, id).value,
@@ -690,48 +679,294 @@ fn w17_c9_the_light_s_auto_adjust_writes_what_its_picker_at_its_default_area_wri
                 "{tool}.{id}"
             );
         }
-        // Colour calibration's pick takes the light; White balance's leaves it there.
-        assert_eq!(
-            handed_over(&adjusted),
-            tool == "colour_calibration",
-            "{tool}"
-        );
+        assert!(handed_over(&adjusted));
         remove(&adjusting);
         remove(&picking);
     }
 }
 
-/// W17: White balance's auto adjust while Colour calibration holds a light of its own, the
-/// handed-over state its ◎ is locked in, hands the light back first: Colour calibration's
-/// Light ends From White balance, White balance holds the pick, one step of each tool of
-/// source Auto in one batch, and one Undo takes back both.
-#[test]
-fn w17_white_balance_s_auto_adjust_hands_the_light_back_first_as_one_change() {
-    let path = scratch("auto-adjust-hand-back");
+/// The light every cell of `grey.ARW` ([`lit`]) is grey under, in K.
+const GREY_LIGHT: f64 = 4500.0;
+
+/// A photo of 256 × 192 photosites with `testing::image`'s camera, 11,844 Bayer cells
+/// counted, past the estimator's least: `grey.ARW` every cell grey under [`GREY_LIGHT`]
+/// through the camera's matrix, its red and blue its green over that light's coefficients;
+/// any other every cell a strong green, which no light searched makes grey.
+fn lit(path: &Path) -> Result<(Metadata, Mosaic), SessionError> {
+    use apertrust_color::white_balance::Matrices;
+    let [width, height] = [256, 192];
+    let mut camera = testing::image().camera.expect("a raw's");
+    camera.width = width;
+    camera.height = height;
+    camera.crop = [2, 2, width - 4, height - 4];
+    camera.declared = [6, 4, width - 12, height - 10];
+    let matrices = Matrices::camera(&camera.xyz_to_camera.expect("a matrix"));
+    let rgb = if path.ends_with("grey.ARW") {
+        let [r, _, b] = matrices.coefficients(GREY_LIGHT, 1.0);
+        [0.4 / r, 0.4, 0.4 / b]
+    } else {
+        [0.1, 0.5, 0.1]
+    };
+    let white = f64::from(camera.white);
+    let mosaic = (0..width * height)
+        .map(|i| {
+            let (x, y) = (i % width, i / width);
+            let c = [0, 1, 1, 2][((y % 2) * 2 + x % 2) as usize];
+            (rgb[c] * white).round() as u16
+        })
+        .collect();
+    let image = ImageContext {
+        camera: Some(camera),
+        ..ImageContext::full(width - 12, height - 10)
+    };
+    Ok(open::testing::photo(image, [width, height], mosaic))
+}
+
+/// White balance, Exposure and Colour calibration on `name` of [`lit`]'s, in a folder of
+/// `test`'s own, opened.
+fn open_lit(test: &str, name: &str) -> (Driven, PathBuf) {
+    let path = scratch(test).with_file_name(name);
     let mut driven = Driven::new(DEFAULTS);
-    driven.open(&path);
+    driven.engine.load = loading(lit);
+    let events = driven.run([
+        Command::Open(path.clone()),
+        Command::Resize {
+            width: 40,
+            height: 40,
+        },
+    ]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.settle();
+    (driven, path)
+}
+
+/// White balance's auto adjust run to its end: the edit's values after it, which no event
+/// tells where it changed nothing.
+fn white_balanced(driven: &mut Driven) -> Values {
+    let mut events = driven.run([auto_adjust(&["white_balance"])]);
+    events.extend(driven.computed());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let open = driven.engine.open.as_mut().unwrap();
+    open.values(driven.engine.operations, &driven.engine.tools, 0)
+}
+
+/// What White balance's `light_from_photo` works out of `chroma_grid` as a client reads it
+/// now, over the edit as it stands.
+fn light_from_photo(driven: &mut Driven) -> Option<Controls> {
+    use apertrust_tools::processing::white_balance::{CHROMA_GRID, LIGHT_FROM_PHOTO, WhiteBalance};
+    let mut events = driven.run([Command::Readouts(vec![ReadoutId {
+        tool: "white_balance".to_owned(),
+        readout: CHROMA_GRID.to_owned(),
+    }])]);
+    let start = Instant::now();
+    let value = loop {
+        let read = events.drain(..).find_map(|event| match event {
+            Event::Readout(read) => read.value,
+            _ => None,
+        });
+        if let Some(value) = read {
+            break value;
+        }
+        events = driven.engine.readout_readings();
+        assert!(start.elapsed() < TEST_WAIT, "no reading");
+        std::thread::sleep(POLL_INTERVAL);
+    };
+    driven.run([Command::Readouts(Vec::new())]);
+    let open = driven.engine.open.as_ref().unwrap();
+    let values = open.edit.every(&WhiteBalance, &open.image);
+    WhiteBalance.apply(
+        LIGHT_FROM_PHOTO,
+        &[(CHROMA_GRID, &value)],
+        &values,
+        &open.image,
+    )
+}
+
+/// W17: White balance's auto adjust (decision 156) writes the coefficients its compute
+/// works out of `chroma_grid`'s reading, Light following as Custom, one step of source
+/// Auto; a second run writes the same and makes no step; and at another White balance,
+/// Colour calibration and Exposure it writes the same again, the reading not moving with
+/// them.
+#[test]
+fn w17_white_balance_s_auto_adjust_writes_what_its_compute_gives_from_the_reading() {
+    let (mut driven, path) = open_lit("auto-adjust-light-from-photo", "grey.ARW");
+    let expected = light_from_photo(&mut driven).expect("a light found");
+    let before = steps(&driven);
+    let after = white_balanced(&mut driven);
+    for id in ["red", "green", "blue"] {
+        assert_eq!(
+            Some(&control(&after, "white_balance", id).value),
+            expected.get(id),
+            "{id}"
+        );
+    }
+    let custom = 2;
+    assert_eq!(choice(&after, "white_balance", "light"), custom);
+    // The light it was lit by, within a mired.
+    let shown = (after.tools.iter())
+        .find(|state| state.tool == "white_balance")
+        .and_then(|state| state.views.iter().find(|c| c.coordinate == "temperature"))
+        .expect("its temperature")
+        .value;
+    let mired = |kelvin: f64| 1e6 / kelvin;
+    assert!(
+        (mired(f64::from(shown)) - mired(GREY_LIGHT)).abs() <= 1.0,
+        "{shown} K"
+    );
+    assert_eq!(
+        steps_after(&driven, before)
+            .iter()
+            .map(|(source, tool, _)| (*source, tool.as_str()))
+            .collect::<Vec<_>>(),
+        [(StepSource::Auto, "white_balance")]
+    );
+    assert!(driven.engine.pickers.owed.is_empty());
+    assert!(driven.engine.readouts.counting().is_empty());
+    // Again: the same, no step.
+    let again = white_balanced(&mut driven);
+    let coefficients =
+        |values: &Values| ["red", "green", "blue"].map(|id| number(values, "white_balance", id));
+    assert_eq!(coefficients(&again), coefficients(&after));
+    assert_eq!(steps(&driven), before + 1);
+    // At another White balance, Colour calibration and Exposure, the same.
+    let elsewhere = [
+        Command::SetControl {
+            tool: "white_balance".to_owned(),
+            control: "temperature".to_owned(),
+            value: ControlValue::Number(3000.0),
+            done: true,
+        },
+        Command::SetControl {
+            tool: "exposure".to_owned(),
+            control: "exposure".to_owned(),
+            value: ControlValue::Number(1.5),
+            done: true,
+        },
+        Command::SetControl {
+            tool: "colour_calibration".to_owned(),
+            control: "colourfulness_red".to_owned(),
+            value: ControlValue::Number(0.5),
+            done: true,
+        },
+    ];
+    let events = driven.run(elsewhere);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_ne!(coefficients(values(&events)), coefficients(&after));
+    let moved = white_balanced(&mut driven);
+    assert_eq!(coefficients(&moved), coefficients(&after));
+    driven.writes();
+    remove(&path);
+}
+
+/// W17: on a photo with no grey, White balance's auto adjust writes nothing and makes no
+/// step, and from the handed-over state hands nothing back. No reading is in before the
+/// run, so the wand is ready and the run measures, its compute working out nothing.
+#[test]
+fn w17_white_balance_s_auto_adjust_writes_nothing_where_the_photo_holds_no_grey() {
+    let (mut driven, path) = open_lit("auto-adjust-no-grey", "green.ARW");
     let events = driven.run([light("daylight")]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let before = values(&events).clone();
     assert!(handed_over(&before));
     let steps_before = steps(&driven);
-    let events = driven.run([auto_adjust(&["white_balance"])]);
+    let after = white_balanced(&mut driven);
+    assert!(handed_over(&after));
+    for (tool, id) in [
+        ("colour_calibration", "light"),
+        ("white_balance", "light"),
+        ("white_balance", "red"),
+        ("white_balance", "blue"),
+    ] {
+        assert_eq!(
+            control(&after, tool, id).value,
+            control(&before, tool, id).value,
+            "{tool}.{id}"
+        );
+    }
+    assert_eq!(steps(&driven), steps_before);
+    assert!(driven.engine.pickers.owed.is_empty());
+    // What the run measured holds no grey.
+    assert_eq!(light_from_photo(&mut driven), None);
+    driven.writes();
+    remove(&path);
+}
+
+/// W17: White balance's auto adjust with the tool off turns it on and measures: on a photo
+/// with grey it ends on with the coefficients its compute works out, one step of source
+/// Auto; on one with none it ends off again, with no step.
+#[test]
+fn w17_white_balance_s_auto_adjust_with_the_tool_off_turns_it_on_only_where_it_writes() {
+    let off = || Command::Enable {
+        tool: "white_balance".to_owned(),
+        on: false,
+    };
+    let (mut driven, path) = open_lit("auto-adjust-off-grey", "grey.ARW");
+    let expected = light_from_photo(&mut driven).expect("a light found");
+    let events = driven.run([off()]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    let picked = driven.picked();
-    assert!(failures(&picked).is_empty(), "{picked:?}");
-    let after = values(&picked).clone();
+    assert!(!enabled(values(&events), "white_balance"));
+    let before = steps(&driven);
+    let after = white_balanced(&mut driven);
+    assert!(enabled(&after, "white_balance"));
+    for id in ["red", "green", "blue"] {
+        assert_eq!(
+            Some(&control(&after, "white_balance", id).value),
+            expected.get(id),
+            "{id}"
+        );
+    }
+    assert_eq!(
+        steps_after(&driven, before)
+            .iter()
+            .map(|(source, tool, _)| (*source, tool.as_str()))
+            .collect::<Vec<_>>(),
+        [(StepSource::Auto, "white_balance")]
+    );
+    driven.writes();
+    remove(&path);
+
+    let (mut driven, path) = open_lit("auto-adjust-off-no-grey", "green.ARW");
+    let events = driven.run([off()]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let before = steps(&driven);
+    let after = white_balanced(&mut driven);
+    assert!(!enabled(&after, "white_balance"));
+    assert_eq!(steps(&driven), before);
+    assert!(driven.engine.pickers.owed.is_empty());
+    driven.writes();
+    remove(&path);
+}
+
+/// W17: White balance's auto adjust while Colour calibration holds a light of its own, the
+/// handed-over state its ◎ is locked in, measures the photo, then hands the light back with
+/// its own writes: Colour calibration's Light ends From White balance, White balance holds
+/// what its compute works out, one step of each tool of source Auto in one batch, and one
+/// Undo takes back both.
+#[test]
+fn w17_white_balance_s_auto_adjust_hands_the_light_back_with_its_writes_as_one_change() {
+    let (mut driven, path) = open_lit("auto-adjust-hand-back", "grey.ARW");
+    let expected = light_from_photo(&mut driven).expect("a light found");
+    let events = driven.run([light("daylight")]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let before = values(&events).clone();
+    assert!(handed_over(&before));
+    let steps_before = steps(&driven);
+    let after = white_balanced(&mut driven);
     assert!(!handed_over(&after));
     let from_white_balance = 9;
     assert_eq!(
         choice(&after, "colour_calibration", "light"),
         from_white_balance
     );
-    // From image area, the pick's own.
-    assert_eq!(choice(&after, "white_balance", "light"), 1);
-    assert_ne!(
-        number(&after, "white_balance", "red"),
-        number(&before, "white_balance", "red")
-    );
+    let custom = 2;
+    assert_eq!(choice(&after, "white_balance", "light"), custom);
+    for id in ["red", "green", "blue"] {
+        assert_eq!(
+            Some(&control(&after, "white_balance", id).value),
+            expected.get(id),
+            "{id}"
+        );
+    }
     let made = steps_after(&driven, steps_before);
     let tools: BTreeSet<&str> = made.iter().map(|(_, tool, _)| tool.as_str()).collect();
     assert_eq!(
@@ -768,15 +1003,12 @@ fn w17_white_balance_s_auto_adjust_hands_the_light_back_first_as_one_change() {
 /// then Colour calibration, whose pick ends holding the light.
 #[test]
 fn naming_both_lights_runs_both_and_colour_calibration_ends_holding_the_light() {
-    let path = scratch("auto-adjust-both-lights");
-    let mut driven = Driven::new(DEFAULTS);
-    driven.open(&path);
+    let (mut driven, path) = open_lit("auto-adjust-both-lights", "grey.ARW");
     let before = steps(&driven);
-    let events = driven.run([auto_adjust(&["colour_calibration", "white_balance"])]);
+    let mut events = driven.run([auto_adjust(&["colour_calibration", "white_balance"])]);
+    events.extend(driven.computed());
     assert!(failures(&events).is_empty(), "{events:?}");
-    let picked = driven.picked();
-    assert!(failures(&picked).is_empty(), "{picked:?}");
-    assert!(handed_over(values(&picked)));
+    assert!(handed_over(values(&events)));
     let made = steps_after(&driven, before);
     let tools: BTreeSet<&str> = made.iter().map(|(_, tool, _)| tool.as_str()).collect();
     assert_eq!(
@@ -1025,7 +1257,7 @@ fn metered_level(driven: &mut Driven) -> f32 {
     let readings = [(METERED, &value)];
     let mut values = Controls::new();
     values.set("level", ControlValue::Number(0.0));
-    let writes = Metering.apply("meter", &readings, &values);
+    let writes = Metering.apply("meter", &readings, &values, &testing::image());
     writes.expect("it works out a level").number("level")
 }
 

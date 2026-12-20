@@ -1643,28 +1643,119 @@ fn off_plans_no_temperature_and_no_late_correction() {
     }
 }
 
-/// W18: White balance's auto adjust (decision 143) is its `spot` picker, which writes the
-/// coefficients and Light, read once over its default area. It excludes Colour
-/// calibration's, and where its picker is unavailable because Colour calibration holds a
-/// light of its own, it hands the light back first, Colour calibration's Light set to
-/// From White balance, an option that control offers; on a monochrome raw the picker's
-/// reason stops it, nothing handed back.
+/// A `chroma_grid` reading of `cells` cells, all of their weight in the bin holding
+/// `(u, v)`, `ln(G/R)` and `ln(G/B)`.
+fn grid_at(u: f64, v: f64, cells: u64) -> apertrust_plugin::ReadoutValue {
+    let (bins, low, step) = (128, -1.0, 1.0 / 32.0);
+    let bin = |x: f64| ((x - low) / step).floor() as usize;
+    let mut counts = vec![0; bins * bins];
+    counts[bin(v) * bins + bin(u)] = 16 * cells as u32;
+    apertrust_plugin::ReadoutValue::Grid(apertrust_plugin::Grid {
+        range: [-1.0, 3.0],
+        size: [bins as u32; 2],
+        counts,
+        cells,
+    })
+}
+
+/// W18: White balance's auto adjust (decisions 143 and 156) is the compute
+/// `light_from_photo` over `temperature`'s `chroma_grid`, its picker not read: on a reading
+/// grey under a light it writes the coefficients its Temperature and Tint sliders write
+/// for the light the estimator finds, and nothing on a reading with no grey, where it is
+/// not ready with `no_neutral`; without a colour matrix it is not ready with `no_matrix`,
+/// and before a reading it is ready. It excludes Colour calibration's both ways, and in
+/// the handed-over state its compute is unavailable for the reason that hands the light
+/// back, Colour calibration's Light set to From White balance, an option that control
+/// offers; on a monochrome raw the picker's reason stops it, nothing handed back.
 #[test]
-fn w18_auto_adjust_picks_and_hands_the_light_back_where_it_is_handed_over() {
-    use apertrust_plugin::CatSource;
+fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
+    use apertrust_color::light_estimate::{self, Counts, LightEstimate};
+    use apertrust_plugin::{CatSource, ReadoutValue};
     use apertrust_tools::processing::colour_calibration::{ColourCalibration, ILLUMINANTS};
-    use apertrust_tools::{AutoAdjust, HandBack};
-    let definition = WhiteBalance.definition();
-    let Some(AutoAdjust::Pick(picker)) = definition.auto_adjust else {
-        panic!("W18: White balance's auto adjust picks");
+    use apertrust_tools::processing::white_balance::{
+        AUTO_ADJUST_NO_NEUTRAL, CHROMA_GRID, LIGHT_FROM_PHOTO,
     };
-    assert_eq!(picker.id, "spot");
+    use apertrust_tools::{AutoAdjust, HandBack, OperationReadout, Reason};
+    let definition = WhiteBalance.definition();
+    assert_eq!(
+        definition.auto_adjust,
+        Some(AutoAdjust::Compute(LIGHT_FROM_PHOTO))
+    );
+    assert_eq!(
+        definition.readouts,
+        [OperationReadout {
+            id: CHROMA_GRID,
+            operation: OPERATION,
+        }]
+    );
+    assert!(definition.computes().any(|id| id == LIGHT_FROM_PHOTO));
     assert!(definition.excludes("colour_calibration"));
     assert!(ColourCalibration.definition().excludes(TOOL));
     let image = raw_context(1, 1, 0.0);
     let values = WhiteBalance.defaults(&image);
-    let why = |image: &ImageContext| WhiteBalance.unavailable(picker.id, &values, image);
+    let matrices = Matrices::camera(&image.camera.as_ref().unwrap().xyz_to_camera.unwrap());
+    let ready = |image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
+        WhiteBalance.auto_adjust_ready(&values, image, &[], readings)
+    };
+    let apply = |image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
+        WhiteBalance.apply(LIGHT_FROM_PHOTO, readings, &values, image)
+    };
+    // A grey under each light, found and written as the sliders write it.
+    for (t, tint) in [(3200.0, 1.0), (5500.0, 0.97), (8000.0, 1.03)] {
+        let [r, _, b] = matrices.coefficients(t, tint);
+        let reading = grid_at(r.ln(), b.ln(), 20_000);
+        let readings = [(CHROMA_GRID, &reading)];
+        assert_eq!(ready(&image, &readings), Ok(()), "{t} K");
+        let ReadoutValue::Grid(grid) = &reading else {
+            unreachable!()
+        };
+        let counts = Counts {
+            counts: &grid.counts,
+            range: grid.range,
+            size: grid.size,
+            cells: grid.cells,
+        };
+        let LightEstimate::Estimate(light) = light_estimate::estimate(&counts, &matrices) else {
+            panic!("{t} K: no light found");
+        };
+        let shown = -100.0 * light.tint.ln();
+        let expected = WhiteBalance
+            .unview(
+                TEMPERATURE_TINT,
+                &[light.temperature as f32, shown as f32],
+                &image,
+            )
+            .unwrap();
+        let writes = apply(&image, &readings).expect("its writes");
+        assert_eq!(writes, expected, "{t} K");
+        let written: std::collections::BTreeSet<_> = writes.iter().map(|(id, _)| id).collect();
+        assert_eq!(written, COEFFICIENTS.into(), "{t} K");
+        // Another compute writes nothing.
+        assert_eq!(
+            WhiteBalance.apply("other", &readings, &values, &image),
+            None
+        );
+    }
+    // A reading with no grey, strongly saturated, and none at all.
+    let saturated = grid_at(2.5, -0.8, 20_000);
+    let none = [(CHROMA_GRID, &saturated)];
+    assert_eq!(ready(&image, &none), Err(Reason(AUTO_ADJUST_NO_NEUTRAL)));
+    assert_eq!(apply(&image, &none), None);
+    assert_eq!(ready(&image, &[]), Ok(()));
+    assert_eq!(apply(&image, &[]), None);
+    // Without a colour matrix there is no locus to search.
+    let mut no_matrix = image.clone();
+    no_matrix.camera.as_mut().unwrap().xyz_to_camera = None;
+    let [r, _, b] = matrices.coefficients(5000.0, 1.0);
+    let grey = grid_at(r.ln(), b.ln(), 20_000);
+    let grey = [(CHROMA_GRID, &grey)];
+    let no_matrix_reason = "tool-white_balance-unavailable-no_matrix";
+    assert_eq!(ready(&no_matrix, &grey), Err(Reason(no_matrix_reason)));
+    assert_eq!(apply(&no_matrix, &grey), None);
+    // The hand-back, in the handed-over state alone.
+    let why = |image: &ImageContext| WhiteBalance.unavailable(LIGHT_FROM_PHOTO, &values, image);
     assert_eq!(why(&image), None);
+    assert_eq!(definition.hand_back(why(&image)), None);
     let handed = ImageContext {
         cat_source: CatSource::OwnLight,
         ..image.clone()
@@ -1679,8 +1770,17 @@ fn w18_auto_adjust_picks_and_hands_the_light_back_where_it_is_handed_over() {
         Some(("colour_calibration", &back))
     );
     assert!(ILLUMINANTS.contains(&back.option));
+    assert_eq!(ready(&handed, &grey), Ok(()));
+    // On a monochrome raw, the picker's reason, nothing handed back.
     let mut monochrome = image;
     monochrome.camera.as_mut().unwrap().cfa = None;
+    let monochrome_reason = "tool-white_balance-unavailable-monochrome";
+    assert_eq!(ready(&monochrome, &grey), Err(Reason(monochrome_reason)));
     assert_eq!(why(&monochrome), Some("monochrome"));
     assert_eq!(definition.hand_back(why(&monochrome)), None);
+    assert_eq!(apply(&monochrome, &grey), None);
+    let known = apertrust_ui::i18n::message_ids();
+    for reason in [AUTO_ADJUST_NO_NEUTRAL, no_matrix_reason, monochrome_reason] {
+        assert!(known.iter().any(|id| id == reason), "{reason}");
+    }
 }
