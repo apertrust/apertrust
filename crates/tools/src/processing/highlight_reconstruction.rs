@@ -24,7 +24,7 @@
 //!   inpaint opposed, ported and the default, then reconstruct in LCh, clip highlights,
 //!   segmentation based and guided laplacians, which are not ported, so they are drawn
 //!   disabled and refused. It lists them on every photo for now, an interim until
-//!   `ProcessingTool::options` lands (decision 30): then each photo lists darktable's own,
+//!   this tool implements `ProcessingTool::options` (decision 30): then each photo lists darktable's own,
 //!   clip highlights alone and the default on an image that is not a raw or a four-colour
 //!   sensor's raw, and a stored method the photo lacks binds as darktable's `gui_changed`
 //!   rewrites it (`docs/tools/highlight-reconstruction.md`, Controls).
