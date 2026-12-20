@@ -651,14 +651,18 @@ impl ProcessingTool for WhiteBalance {
     }
 
     /// darktable's `mod_coeff`, the four coefficients user modified writes back, and
-    /// whether they are set yet (`mod_temp` other than `-FLT_MAX`):
+    /// whether they are set yet (`mod_temp` other than `-FLT_MAX`), as master at the
+    /// commit decision 27 names keeps them in `temperature.c`:
     ///
-    /// - as the photo opens, the defaults' four, not set (`reload_defaults`,
-    ///   `temperature.c:1655`);
+    /// - as the photo opens and as the tool is reset, forgotten, not set
+    ///   (`_forget_user_modified_wb`, `:2188-2193`, from `change_image`, `:2374`, and
+    ///   `gui_reset`, `:2385`), the defaults' four held until the redraw that follows
+    ///   fills them, where master holds 1s, which nothing reads before it;
     /// - redrawn, the four the controls hold, set, where the label works out as user
-    ///   modified or they are set already (`gui_update`, `:1344-1350`);
+    ///   modified or they are not set yet (`gui_update`, `:1449-1454`), so Undo and Redo
+    ///   keep a memory set as long as they land on a mode the label finds;
     /// - a coefficient, Emerald, temperature or tint moved, the four the move leaves, set
-    ///   (`gui_changed`, `:1740`, and `_temp_tint_callback`, `:1720-1729`, whose
+    ///   (`gui_changed`, `:1845`, and `_temp_tint_callback`, `:1821-1830`, whose
     ///   normalising to green 1 [`ProcessingTool::unview`] has done).
     fn remember(
         &self,
@@ -669,8 +673,8 @@ impl ProcessingTool for WhiteBalance {
     ) -> Controls {
         let set = memory.get(SET).is_some();
         match moment {
-            Moment::Opened => four(&self.defaults(image), false),
-            Moment::Redrawn if set || !found(values, image) => four(values, true),
+            Moment::Opened | Moment::Reset => four(&self.defaults(image), false),
+            Moment::Redrawn if !set || !found(values, image) => four(values, true),
             Moment::Moved(control)
                 if FOUR.contains(&control) || matches!(control, "temperature" | "tint") =>
             {

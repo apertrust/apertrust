@@ -472,20 +472,21 @@ fn redrawn_from_image_area_becomes_user_modified() {
     }
 }
 
-/// darktable's `mod_coeff` (`temperature.c:1344-1350`, `:1655`, `:1720-1742`): the
-/// defaults' four as the photo opens, not set; redrawn, the four held where the label
-/// reads user modified or they are set; a coefficient, Emerald, temperature or tint
-/// moved, the four held, set; anything else leaves it. User modified writes it back
-/// (`:1824-1827`), and no other option recalls.
+/// darktable's `mod_coeff` as master at the commit decision 27 names keeps it
+/// (`temperature.c:1449-1454`, `:1821-1830`, `:1845`, `:2188-2193`): forgotten as the
+/// photo opens and as the tool is reset, the defaults' four, not set; redrawn, the four
+/// held where the label reads user modified or they are not set yet; a coefficient,
+/// Emerald, temperature or tint moved, the four held, set; anything else leaves it. User
+/// modified writes it back (`:1925-1929`), and no other option recalls.
 #[test]
 fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
     let image = crate::testing::image();
     let defaults = WhiteBalance.defaults(&image);
     let opened = WhiteBalance.remember(Moment::Opened, &Controls::new(), &defaults, &image);
     assert_eq!(opened, four(&defaults, false));
-    // Redrawn at the defaults, as shot: not set, so left.
+    // Redrawn at the defaults, as shot: not set, so filled.
     let redrawn = WhiteBalance.remember(Moment::Redrawn, &opened, &defaults, &image);
-    assert_eq!(redrawn, opened);
+    assert_eq!(redrawn, four(&defaults, true));
     // Red moved: the four, set.
     let mut moved = defaults.clone();
     moved.set("red", ControlValue::Number(2.5));
@@ -498,15 +499,23 @@ fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
         let after = WhiteBalance.remember(Moment::Moved(control), &opened, &moved, &image);
         assert_eq!(after, opened, "{control}");
     }
-    // Redrawn reading user modified, or set already: the four the controls hold.
-    assert_eq!(
-        WhiteBalance.remember(Moment::Redrawn, &opened, &moved, &image),
-        four(&moved, true)
-    );
+    // Redrawn reading user modified: the four the controls hold, set or not.
     let set = four(&moved, true);
+    for memory in [&opened, &redrawn] {
+        assert_eq!(
+            WhiteBalance.remember(Moment::Redrawn, memory, &moved, &image),
+            set
+        );
+    }
+    // Redrawn reading as shot once set, as after Undo or Redo onto it: kept.
     assert_eq!(
         WhiteBalance.remember(Moment::Redrawn, &set, &defaults, &image),
-        four(&defaults, true)
+        set
+    );
+    // Reset: forgotten, whatever it held.
+    assert_eq!(
+        WhiteBalance.remember(Moment::Reset, &set, &moved, &image),
+        opened
     );
     // User modified writes the four back with its setting.
     let recalled = WhiteBalance

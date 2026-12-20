@@ -898,11 +898,15 @@ pub struct Reason(pub &'static str);
 /// decision 27).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Moment<'a> {
-    /// The photo opened, before it is first redrawn: darktable's `reload_defaults`.
+    /// The photo opened, before it is first redrawn: darktable's `change_image`.
     Opened,
+    /// The tool reset by its header's reset, before it is redrawn: darktable's
+    /// `gui_reset`.
+    Reset,
     /// The tool redrawn, darktable's `gui_update`: wherever [`ProcessingTool::redrawn`]
-    /// runs, and after a reset of the tool or of the edit that changed it, as darktable's
-    /// reset runs `reload_defaults`, then `gui_update`.
+    /// runs, after a reset of the tool, [`Moment::Reset`] first, and after a preset or a
+    /// reset of the edit that changed it, as darktable runs `gui_update` once their
+    /// parameters are written.
     Redrawn,
     /// A control, or a lossless view's coordinate, moved by a command that set or reset
     /// it: darktable's `gui_changed` and its sliders' callbacks.

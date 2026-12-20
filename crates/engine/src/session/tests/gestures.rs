@@ -210,11 +210,50 @@ fn white_balance_s_user_modified_writes_back_the_coefficients_the_session_rememb
     remove(&path);
 }
 
-/// darktable's reset runs `reload_defaults`, then `gui_update` (`imageop.c:2329-2336`):
-/// once the memory is set, a reset of White balance, or of the edit, leaves the as-shot
-/// coefficients there, which user modified then writes back.
+/// Undo and Redo keep White balance's memory once set, as master's `gui_update` refills it
+/// only where the label reads user modified or it is not set yet (decision 27): Temperature
+/// to 3000 K, As shot, Undo, Redo, then user modified gives back the 3000 K coefficients.
 #[test]
-fn a_reset_sets_white_balance_s_memory_to_what_it_leaves() {
+fn undo_and_redo_keep_white_balance_s_user_modified_coefficients() {
+    use apertrust_tools::processing::white_balance::WhiteBalance;
+    let path = scratch("white-balance-user-undo-redo");
+    let mut driven = Driven::new(&[&WhiteBalance]);
+    driven.open(&path);
+    let coefficients = |events: &[Event]| {
+        ["red", "green", "blue"]
+            .map(|id| control(values(events), "white_balance", id).value.clone())
+    };
+    let apply = |option: &str| Command::ApplyPreset {
+        tool: "white_balance".to_owned(),
+        preset: "light_presets".to_owned(),
+        option: option.to_owned(),
+    };
+    let warm = driven.run([Command::SetControl {
+        tool: "white_balance".to_owned(),
+        control: "temperature".to_owned(),
+        value: ControlValue::Number(3000.0),
+        done: true,
+    }]);
+    assert!(failures(&warm).is_empty(), "{warm:?}");
+    let as_shot = driven.run([apply("as_shot")]);
+    assert_ne!(coefficients(&as_shot), coefficients(&warm));
+    driven.run([Command::Undo]);
+    let redone = driven.run([Command::Redo]);
+    assert_eq!(coefficients(&redone), coefficients(&as_shot));
+    let events = driven.run([apply("custom")]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(coefficients(&events), coefficients(&warm));
+    driven.writes();
+    remove(&path);
+}
+
+/// darktable's reset of White balance runs its `gui_reset`, which forgets the memory, then
+/// `gui_update`, which fills it from the defaults the reset leaves; a reset of the edit is
+/// read as history is, darktable's `gui_update` alone, which keeps a memory set: user
+/// modified then writes back the as-shot coefficients after the first and the move's
+/// after the second.
+#[test]
+fn a_reset_of_white_balance_forgets_its_memory_and_one_of_the_edit_keeps_it() {
     use apertrust_tools::processing::white_balance::WhiteBalance;
     let path = scratch("white-balance-user-reset");
     let mut driven = Driven::new(&[&WhiteBalance]);
@@ -230,24 +269,28 @@ fn a_reset_sets_white_balance_s_memory_to_what_it_leaves() {
         preset: "light_presets".to_owned(),
         option: "custom".to_owned(),
     };
+    let moved = ControlValue::Number(2.5);
     let resets = [
-        Command::ResetTool {
-            tool: "white_balance".to_owned(),
-        },
-        Command::Reset,
+        (
+            Command::ResetTool {
+                tool: "white_balance".to_owned(),
+            },
+            &as_shot,
+        ),
+        (Command::Reset, &moved),
     ];
-    for reset in resets {
+    for (reset, recalled) in resets {
         driven.run([Command::SetControl {
             tool: "white_balance".to_owned(),
             control: "red".to_owned(),
-            value: ControlValue::Number(2.5),
+            value: moved.clone(),
             done: true,
         }]);
         let events = driven.run([reset.clone()]);
         assert_eq!(red(&events), as_shot, "{reset:?}");
         let events = driven.run([user()]);
         assert!(failures(&events).is_empty(), "{events:?}");
-        assert_eq!(red(&events), as_shot, "{reset:?}");
+        assert_eq!(&red(&events), recalled, "{reset:?}");
     }
     driven.writes();
     remove(&path);
