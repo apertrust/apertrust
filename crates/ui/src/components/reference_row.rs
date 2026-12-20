@@ -132,8 +132,7 @@ impl<'a> ReferenceRow<'a> {
                 ui.spacing_mut().item_spacing.x = gap;
                 let (clear, set) = (self.more.1, self.more.2);
                 let can_clear = matches!(self.reference, Reference::Set { .. });
-                let more = IconButton::new(Icon::Options, self.more.0)
-                    .size(field)
+                let more = IconButton::in_row(Icon::Options, self.more.0, &t)
                     .enabled(self.enabled)
                     .show(ui);
                 // A disabled row's menu closes and is never answered, even one left open

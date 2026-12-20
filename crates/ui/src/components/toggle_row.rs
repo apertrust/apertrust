@@ -231,7 +231,7 @@ impl<'a> ToggleRow<'a> {
                     .max_rect(ends)
                     .layout(Layout::left_to_right(Align::Center)),
             );
-            show_end(&mut inside, items)
+            show_end(&mut inside, items, false)
         });
         (toggled, pressed)
     }

@@ -944,7 +944,7 @@ impl<'a> SliderRow<'a> {
             if let Some(message) = warning {
                 let sign = ui.interact(places.quad, id.with("warning"), Sense::hover());
                 if ui.is_rect_visible(places.quad) {
-                    let side = Icon::Warning.size();
+                    let side = t.sizes.icon;
                     let at = Rect::from_center_size(places.quad.center(), vec2(side, side));
                     Icon::Warning.paint(ui.painter(), at, t.colors.warning);
                 }
@@ -960,8 +960,7 @@ impl<'a> SliderRow<'a> {
                 actions.push(SliderAction::Picker(pressed));
             }
         } else if let Some(quad) = self.quad {
-            let mut button = IconButton::new(quad.icon, quad.name)
-                .size(t.sizes.target_of(t.sizes.field))
+            let mut button = IconButton::in_row(quad.icon, quad.name, &t)
                 .toggled(quad.active)
                 .enabled(quad.usable(self.enabled));
             if let Some(tip) = quad.tip {

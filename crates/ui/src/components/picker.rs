@@ -72,6 +72,7 @@ pub struct PickerButton<'a> {
     shortcut: Option<&'a str>,
     state: Option<ButtonState>,
     focus: bool,
+    own_icon_size: bool,
 }
 
 impl<'a> PickerButton<'a> {
@@ -90,7 +91,15 @@ impl<'a> PickerButton<'a> {
             shortcut: None,
             state: None,
             focus: false,
+            own_icon_size: false,
         }
+    }
+
+    /// Draws its icon at its own size, not a row's: an end item of a group's header
+    /// (`IconButton::own_icon_size`).
+    pub(crate) fn own_icon_size(mut self, own: bool) -> Self {
+        self.own_icon_size = own;
+        self
     }
 
     /// Its icon, in place of the pipette, for a picker that has its own, as an area picker's,
@@ -165,13 +174,15 @@ impl<'a> PickerButton<'a> {
             Some(why) => why.to_owned(),
             None => self.words(&ctx),
         };
-        let mut button = IconButton::new(self.icon, self.name)
+        let mut button = IconButton::in_row(self.icon, self.name, &t)
             .tip(&tip)
             .toggled(self.on)
-            .enabled(enabled)
-            .size(t.sizes.target_of(t.sizes.field));
+            .enabled(enabled);
         if let Some(state) = self.state {
             button = button.state(state);
+        }
+        if self.own_icon_size {
+            button = button.own_icon_size();
         }
         if let Some(keys) = self.shortcut {
             button = button.shortcut(keys);

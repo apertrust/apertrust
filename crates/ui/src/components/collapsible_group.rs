@@ -393,7 +393,7 @@ impl Places {
         let at = self.ends?;
         let layout = Layout::left_to_right(Align::Center);
         let mut inside = ui.new_child(UiBuilder::new().max_rect(at).layout(layout));
-        show_end(&mut inside, items)
+        show_end(&mut inside, items, true)
     }
 
     /// Whether the press that clicked `row` landed on the end items' place: a press on a
