@@ -19,11 +19,11 @@
 //! Color balance rgb's hues, its zones and the colours darktable paints its sliders in
 //! (`src/iop/colorbalancergb.c`): the angle between the hues its sliders show and
 //! Filmlight Yrg's, the weights of its three zones over brightness (`opacity_masks`), and
-//! a wheel's chroma track (`paint_chroma_slider`), on sRGB, darktable's fallback without a
-//! display profile.
+//! a wheel's chroma track (`paint_chroma_slider`) and the Hue rows' track
+//! (`paint_hue_sliders`), on sRGB, darktable's fallback without a display profile.
 //!
 //! Shared by the operation's setup (`apertrust-op-colorbalancergb`), the Colour balance
-//! tool's pickers, and the app, which paints the chroma track and draws the zones' graph
+//! tool's pickers, and the app, which paints the two tracks and draws the zones' graph
 //! (decision 65).
 
 use crate::{
@@ -126,6 +126,24 @@ pub fn chroma_track(degrees: f32) -> [[f32; 3]; TRACK_STOPS] {
     })
 }
 
+/// The chroma darktable's Hue rows paint their hues at, at most (`paint_hue_sliders`,
+/// `colorbalancergb.c:1403`), lower where a channel would go negative first.
+const HUE_TRACK_CHROMA: f32 = 0.2;
+
+/// darktable `paint_hue_sliders` (`colorbalancergb.c:1392-1408`): the track of a Hue row,
+/// as encoded sRGB, at its [`TRACK_STOPS`] stops evenly over the hue's whole range, 0° to
+/// 360°, each the hue the slider shows there at a chroma of 0.2, held where sRGB's
+/// channels would go negative. The same for all four wheels' Hue rows.
+pub fn hue_track() -> [[f32; 3]; TRACK_STOPS] {
+    let lms_to_rgb = lms_to_srgb();
+    std::array::from_fn(|i| {
+        let degrees = 360.0 * i as f32 / (TRACK_STOPS - 1) as f32;
+        let hue = yrg_hue(degrees);
+        let most = max_chroma_without_negatives(&lms_to_rgb, hue.cos(), hue.sin());
+        ych_to_srgb(HUE_TRACK_CHROMA.min(most), hue)
+    })
+}
+
 /// darktable `prepare_RGB_Yrg_matrices`'s output matrix for sRGB: CIE 2006 LMS to XYZ
 /// D65, CAT16 to D50, then linear sRGB.
 fn lms_to_srgb() -> Mat3 {
@@ -198,6 +216,86 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// The Hue rows' track against darktable's `paint_hue_sliders` worked in f64 from its
+    /// source's constants: both ends the same red, at a chroma of 0.2 (stop 0), and the
+    /// stops where the gamut holds the chroma below 0.2, a yellow green (stop 5, 94.7°), a
+    /// cyan (stop 10, 189.5°) and an azure (stop 13, 246.3°) with a channel at 0.
+    #[test]
+    fn a_hue_track_is_darktable_s_hues_at_a_chroma_of_at_most_a_fifth() {
+        let track = hue_track();
+        for (stop, want) in [
+            (0, [1.0, 0.45505, 0.46701]),
+            (5, [0.95125, 1.0, 0.0]),
+            (10, [0.0, 0.95738, 1.0]),
+            (13, [0.0, 0.65849, 1.0]),
+            (TRACK_STOPS - 1, [1.0, 0.45505, 0.46701]),
+        ] {
+            for c in 0..3 {
+                assert!(
+                    (track[stop][c] - want[c]).abs() < 2e-4,
+                    "stop {stop}: {:?}, darktable's {want:?}",
+                    track[stop]
+                );
+            }
+        }
+    }
+
+    /// The Yrg chroma and hue, in degrees as the sliders show them, of an encoded sRGB colour
+    /// the tracks paint: the paint's steps undone, the transfer function, the matrix to XYZ
+    /// D50 inverted, and CAT16 back to D65.
+    fn chroma_and_hue(srgb: [f32; 3]) -> (f32, f32) {
+        let [a, b, c] = XYZ_D50_TO_REC709;
+        let det = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+            + a[2] * (b[0] * c[1] - b[1] * c[0]);
+        let inverse = [
+            [
+                (b[1] * c[2] - b[2] * c[1]) / det,
+                (a[2] * c[1] - a[1] * c[2]) / det,
+                (a[1] * b[2] - a[2] * b[1]) / det,
+            ],
+            [
+                (b[2] * c[0] - b[0] * c[2]) / det,
+                (a[0] * c[2] - a[2] * c[0]) / det,
+                (a[2] * b[0] - a[0] * b[2]) / det,
+            ],
+            [
+                (b[0] * c[1] - b[1] * c[0]) / det,
+                (a[1] * c[0] - a[0] * c[1]) / det,
+                (a[0] * b[1] - a[1] * b[0]) / det,
+            ],
+        ];
+        let xyz_d50 = apply(&inverse, srgb.map(crate::srgb_to_linear));
+        let ych = crate::xyz_to_ych(apply(&crate::XYZ_D50_TO_D65_CAT16, xyz_d50));
+        (
+            ych[1],
+            conventional_hue(crate::ych_hue(ych)).rem_euclid(360.0),
+        )
+    }
+
+    /// A hue on the Hue rows' track and the same hue at the end of a wheel's Chroma track,
+    /// which the wheel's ring paints, are one hue in Yrg, the angle the slider's degrees
+    /// give, the ring's at more chroma: the ring puts each hue where the Hue row shows it.
+    /// At every stop, 0° to 360°, the two colours' Yrg hue is the stop's, and the ring's
+    /// chroma at least the track's.
+    #[test]
+    fn the_ring_and_the_hue_track_paint_each_hue_at_the_same_place() {
+        let track = hue_track();
+        for (i, &slider) in track.iter().enumerate() {
+            let degrees = 360.0 * i as f32 / (TRACK_STOPS - 1) as f32;
+            let ring = chroma_track(degrees)[TRACK_STOPS - 1];
+            let (slider_chroma, slider_hue) = chroma_and_hue(slider);
+            let (ring_chroma, ring_hue) = chroma_and_hue(ring);
+            for (what, hue) in [("slider", slider_hue), ("ring", ring_hue)] {
+                let off = (hue - degrees.rem_euclid(360.0) + 180.0).rem_euclid(360.0) - 180.0;
+                assert!(off.abs() < 0.5, "{degrees}°: the {what}'s hue is {hue}°");
+            }
+            assert!(
+                ring_chroma >= slider_chroma - 1e-3,
+                "{degrees}°: the ring's chroma {ring_chroma}, the slider's {slider_chroma}"
+            );
         }
     }
 
