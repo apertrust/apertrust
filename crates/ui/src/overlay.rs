@@ -309,11 +309,13 @@ fn label_place(near: Near, size: Vec2, shown: Rect, gaps: Gaps) -> Rect {
     Rect::from_min_size(min, size)
 }
 
-/// Where the pointer's badge, `size` points square, goes by `pointer`: `offset` below and
-/// right of it, or on its other side across or down where that would leave `shown`
+/// Where the pointer's badge, `size` points square, its drawing reaching `past` points past
+/// its square's end edge (a picker cursor's mark), goes by `pointer`: `offset` below and
+/// right of it, or on its other side across or down where its drawing would leave `shown`
 /// ([`Overlay::badge`]; the quadrant is [`pointer::side`]'s).
-fn badge_place(pointer: Pos2, size: f32, offset: f32, shown: Rect) -> Rect {
-    let side = pointer::side(pointer, offset + size, shown);
+fn badge_place(pointer: Pos2, size: f32, past: f32, offset: f32, shown: Rect) -> Rect {
+    let across = pointer::side(pointer, offset + size + past, shown);
+    let down = pointer::side(pointer, offset + size, shown);
     let one = |at: f32, after: bool| {
         if after {
             at + offset
@@ -321,7 +323,10 @@ fn badge_place(pointer: Pos2, size: f32, offset: f32, shown: Rect) -> Rect {
             at - offset - size
         }
     };
-    let min = pos2(one(pointer.x, side.to_end()), one(pointer.y, side.below()));
+    let min = pos2(
+        one(pointer.x, across.to_end()),
+        one(pointer.y, down.below()),
+    );
     Rect::from_min_size(min, Vec2::splat(size))
 }
 
@@ -608,7 +613,8 @@ impl<'a> Overlay<'a> {
     /// leave `shown`, the part of the photo on screen, at the right or the bottom
     /// (`badge_place`). Returns where it was drawn.
     pub fn badge(&self, icon: Icon, pointer: Pos2, shown: Rect, size: f32, offset: f32) -> Rect {
-        let rect = badge_place(pointer, size, offset, shown);
+        let past = size * icon.overhang() / 24.0;
+        let rect = badge_place(pointer, size, past, offset, shown);
         let rect = Rect::from_min_size(
             rect.min.round_to_pixels(self.painter.pixels_per_point()),
             rect.size(),

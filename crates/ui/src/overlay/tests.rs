@@ -226,11 +226,24 @@ fn a_point_s_label_sits_past_its_reach_then_flips_left_near_the_edge() {
 
 #[test]
 fn the_badge_sits_below_right_of_the_pointer_and_flips_near_the_edges() {
-    let badge = |x, y| badge_place(pos2(x, y), 12.0, 12.0, SHOWN);
+    let badge = |x, y| badge_place(pos2(x, y), 12.0, 0.0, 12.0, SHOWN);
     assert_eq!(badge(100.0, 100.0).min, pos2(112.0, 112.0));
     assert_eq!(badge(390.0, 100.0).min, pos2(366.0, 112.0));
     assert_eq!(badge(100.0, 290.0).min, pos2(112.0, 266.0));
     assert_eq!(badge(390.0, 290.0).min, pos2(366.0, 266.0));
+}
+
+/// A marked badge flips across once its mark, past its square's end edge, would leave the
+/// part shown, and down by its square alone, the mark reaching nothing below it.
+#[test]
+fn a_marked_badge_flips_across_by_its_mark() {
+    let right = SHOWN.right();
+    let bottom = SHOWN.bottom();
+    let badge = |x, y| badge_place(pos2(x, y), 12.0, 2.0, 12.0, SHOWN);
+    // Its square fits to the end, its mark not: across; down by its square, as a plain one.
+    assert_eq!(badge(right - 25.0, 100.0).min.x, right - 25.0 - 24.0);
+    assert_eq!(badge(right - 26.0, 100.0).min.x, right - 26.0 + 12.0);
+    assert_eq!(badge(100.0, bottom - 24.0).min.y, bottom - 24.0 + 12.0);
 }
 
 /// A label is drawn by its mark only while the mark shows in the part of the photo shown.
