@@ -125,7 +125,7 @@ pub const NAMES: [&str; 90] = [
 /// The ids of darktable's 90 preset names, permanent, in the order of [`NAMES`]: the name
 /// with each run of characters other than a to z and 0 to 9 replaced by one underscore and
 /// none at the ends, a kelvin preset `kelvin_` and its number. They are the `light`
-/// control's options after the tool's own six, where darktable stores a position in the
+/// control's options after the tool's own five, where darktable stores a position in the
 /// camera's list, which means another preset on another camera.
 pub const CAMERA_PRESETS: [&str; 90] = [
     "daylight",
@@ -220,7 +220,7 @@ pub const CAMERA_PRESETS: [&str; 90] = [
     "kelvin_8500",
 ];
 
-/// The `light` control's options: its own six, then the camera presets.
+/// The `light` control's options: its own five, then the camera presets.
 pub(super) const OPTIONS: [&str; PRESETS.len() + CAMERA_PRESETS.len()] = {
     let mut options = [""; PRESETS.len() + CAMERA_PRESETS.len()];
     let mut at = 0;

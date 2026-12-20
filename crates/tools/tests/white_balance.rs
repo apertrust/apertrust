@@ -789,14 +789,12 @@ fn darktable_v4_to_v5(v4: &[u8]) -> Vec<u8> {
 
 /// W7: the temperature parameters of every golden sidecar that has them, version 4 with
 /// a `preset` darktable knows, migrated to version 5 as darktable's master migrates them,
-/// set as the tool's controls, bind exactly darktable's; and read as version 1's tool
-/// values, the tool's own migration gives the same. Test 0174's, darktable's
+/// set as the tool's controls, bind exactly darktable's. Test 0174's, darktable's
 /// scene-referred default, "as shot to reference", becomes as shot with the late
 /// correction.
 #[test]
 fn w7_each_golden_sidecar_s_values_bind_darktable_s_parameters() {
     let image = raw_context(8, 8, 0.0);
-    let control = WhiteBalance.definition().control("light").unwrap();
     let mut sidecars = 0;
     for case in CASES {
         // darktable migrates an older sidecar's with `preset` unknown, which no control
@@ -836,23 +834,8 @@ fn w7_each_golden_sidecar_s_values_bind_darktable_s_parameters() {
                 ControlValue::Bool(late),
             ),
         ];
-        // Version 1's tool values, as version 1 wrote `preset`, by its id.
-        let v1_id = [
-            "as_shot",
-            "picked_area",
-            "custom",
-            "calibration_reference",
-            "d65_late",
-        ][v4 as usize];
-        let mut v1 = apertrust_tools::ToolValues::new();
-        for (name, _, value) in &theirs[..3] {
-            v1.set(name, value.clone());
-        }
-        v1.set("light", control.parse(v1_id).unwrap());
-        let migrated = WhiteBalance.migrate(1, v1);
         let mut edit = Edit::default();
         for (name, _, value) in &theirs {
-            assert_eq!(migrated.get(name), Some(value), "{}: {name}", case.name);
             edit.set_control(&WhiteBalance, name, value.clone(), &image)
                 .unwrap();
         }
@@ -1199,14 +1182,13 @@ fn w_rows_on_the_corpus() {
 // W10 to W12: the camera's presets.
 
 /// The `preset` control's own options, before the camera's presets: Settings' four, then
-/// the two not ported, the operation's `unknown` and version 1's `d65_late`.
-const OWN: [&str; 6] = [
+/// the one not ported, the operation's `unknown`.
+const OWN: [&str; 5] = [
     "as_shot",
     "picked_area",
     "custom",
     "calibration_reference",
     "unknown",
-    "d65_late",
 ];
 
 /// darktable's file, as `dt_wb_presets_init` reads it: each camera's make, model and
@@ -1357,7 +1339,7 @@ fn w12_the_list_is_darktable_s_on_every_model() {
             WhiteBalance.listed_heading(SETTINGS_ROW, &image),
             Some(format!("{make} {model}"))
         );
-        // `preset` lists the tool's own six and these, by their place in its options.
+        // `preset` lists the tool's own five and these, by their place in its options.
         let options = WhiteBalance.options("light", &image);
         assert_eq!(options[..OWN.len()], OWN, "{make} {model}");
         let mut listed_options: Vec<&str> = options[OWN.len()..].to_vec();

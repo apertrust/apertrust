@@ -118,19 +118,14 @@ const USER: u32 = 2;
 const D65: u32 = 3;
 
 /// `preset`'s values: the operation's, the settings then `unknown`, darktable's
-/// `DT_IOP_TEMP_UNKNOWN`, stored coefficients with no mode; then `d65_late`, "as shot to
-/// reference", which version 1 wrote and [`ProcessingTool::migrate`] turns into as shot
-/// with the late correction. The tool holds neither.
-const PRESETS: [&str; 6] = [
+/// `DT_IOP_TEMP_UNKNOWN`, stored coefficients with no mode, which the tool never holds.
+const PRESETS: [&str; 5] = [
     "as_shot",
     "picked_area",
     "custom",
     "calibration_reference",
     "unknown",
-    "d65_late",
 ];
-/// "As shot to reference" as a version 1 edit's `preset` reads.
-const LEGACY_D65_LATE: u32 = 5;
 
 /// The operation's `preset` for every camera preset: `camera`, after `unknown`, standing
 /// for darktable's positions 5 on at version 5, which applies its stored coefficients.
@@ -207,7 +202,7 @@ static CONTROLS: [Control; 6] = [
         kind: ControlKind::Choice {
             options: &camera_presets::OPTIONS,
             default: AS_SHOT,
-            unported: &["unknown", "d65_late"],
+            unported: &["unknown"],
         },
         unit: None,
         unported: false,
@@ -326,8 +321,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },
-    // 2: darktable's version 5 (decision 27), "as shot to reference" as shot with the late
-    // correction ([`ProcessingTool::migrate`]).
+    // 2: darktable's version 5 (decision 27), with no migration: an edit's entry under the
+    // tool id `temperature` is not read as White balance.
     version: 2,
     // Background only, as the raw stage.
     layers: false,
@@ -494,7 +489,7 @@ impl ProcessingTool for WhiteBalance {
             .collect()
     }
 
-    /// `light` lists its own six, Light's four and the two not ported, on every photo
+    /// `light` lists its own five, Light's four and the one not ported, on every photo
     /// and the camera's presets it lists, the camera's by their place in the definition,
     /// not the camera's own order ([`ProcessingTool::listed`]); any other choice lists
     /// every option.
@@ -804,37 +799,6 @@ impl ProcessingTool for WhiteBalance {
             }
             _ => Controls::new(),
         }
-    }
-
-    /// Version 1 held darktable's version 4 `preset`, "as shot to reference" its fifth
-    /// value, written `d65_late`: an edit that wrote a setting migrates as darktable's
-    /// `legacy_params` does ([`from_version_4`]). One that wrote none keeps the photo's
-    /// defaults, which version 4's, as shot to reference with a colour matrix and as shot
-    /// without, become.
-    fn migrate(&self, from: u32, mut values: ToolValues) -> ToolValues {
-        if from < 2
-            && let Some(preset) = values.choice("light")
-        {
-            // By its id after `unknown`, or by version 4's value.
-            let v4 = if preset == LEGACY_D65_LATE { 4 } else { preset };
-            let (preset, late) = from_version_4(v4);
-            values.set("light", ControlValue::Choice(preset));
-            values.set("prepare_for_colour_calibration", ControlValue::Bool(late));
-        }
-        values
-    }
-}
-
-/// darktable's `legacy_params` from version 4 to 5 (`temperature.c:190-211` at the commit
-/// decision 27 names), on `preset` as version 1 held it: "as shot to reference" becomes
-/// as shot with the late correction; every other setting keeps its value without it.
-/// The operation's `from_version_4` restates it in darktable's values, which this crate
-/// cannot reach; the tool's tests hold the two to one another.
-pub fn from_version_4(preset: u32) -> (u32, bool) {
-    const LEGACY_D65_LATE: u32 = 4;
-    match preset {
-        LEGACY_D65_LATE => (AS_SHOT, true),
-        other => (other, false),
     }
 }
 

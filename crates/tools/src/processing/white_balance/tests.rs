@@ -120,19 +120,17 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
                     choices,
                 },
             ) if control.id == "light" => {
-                // The operation's but `camera`, then version 1's "as shot to reference",
-                // which the migration turns into as shot with the late correction; every
-                // camera preset is the operation's `camera`, its last option, after them.
+                // The operation's but `camera`; every camera preset is the operation's
+                // `camera`, its last option, after them.
                 let own = PRESETS.len();
                 // By position: the tool's ids are Light's labels', darktable's the
                 // operation's.
                 assert_eq!(
-                    (&choices[..own - 1], its),
+                    (&choices[..own], its),
                     (&["as_shot", "spot", "user", "d65", "unknown"][..], default)
                 );
-                assert_eq!(options[..own - 1], PRESETS[..own - 1]);
-                assert_eq!(options[own - 1], "d65_late");
-                assert_eq!(&choices[own - 1..], ["camera"]);
+                assert_eq!(options[..own], PRESETS);
+                assert_eq!(&choices[own..], ["camera"]);
                 assert_eq!(options[own..], CAMERA_PRESETS);
             }
             (
@@ -727,7 +725,7 @@ fn temperature_and_tint_note_the_as_shot_value() {
 
 /// Each camera preset's id is its name with each run of characters other than a to z and
 /// 0 to 9 made one underscore, none at the ends, a kelvin preset `kelvin_` and its number
-/// (`CAMERA_PRESETS`), and each is one option of `preset` after the tool's own six, in
+/// (`CAMERA_PRESETS`), and each is one option of `preset` after the tool's own five, in
 /// the names' order.
 #[test]
 fn a_camera_preset_s_id_is_its_name_and_its_option_follows_settings() {
@@ -747,60 +745,6 @@ fn a_camera_preset_s_id_is_its_name_and_its_option_follows_settings() {
     };
     assert_eq!(options[..PRESETS.len()], PRESETS);
     assert_eq!(options[PRESETS.len()..], CAMERA_PRESETS);
-}
-
-/// Version 1's settings migrate as darktable's `legacy_params` from version 4 does, as
-/// the operation's `from_version_4` restates it: "as shot to reference", read by its id,
-/// as shot with the late correction; every other setting kept, without it; an edit that
-/// wrote none left to the photo's defaults.
-#[test]
-fn version_1_migrates_as_darktable_s_legacy_params() {
-    let control = DEFINITION.control("light").unwrap();
-    for (v1, id) in [
-        "as_shot",
-        "picked_area",
-        "custom",
-        "calibration_reference",
-        "d65_late",
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let mut values = ToolValues::new();
-        values.set("light", control.parse(id).unwrap());
-        values.set("red", ControlValue::Number(2.5));
-        let migrated = WhiteBalance.migrate(1, values);
-        let (v5, late) = apertrust_operations::temperature::from_version_4(v1 as i32);
-        let index = (apertrust_operations::temperature::DARKTABLE_PRESETS.iter())
-            .position(|value| *value == v5)
-            .unwrap();
-        assert_eq!(migrated.choice("light"), Some(index as u32), "{id}");
-        assert_eq!(
-            migrated.flag("prepare_for_colour_calibration"),
-            Some(late),
-            "{id}"
-        );
-        assert_eq!(migrated.number("red"), Some(2.5), "{id}");
-        // Version 4's value, as an older edit might write it, the same.
-        assert_eq!(from_version_4(v1 as u32), (index as u32, late), "{id}");
-    }
-    // A camera preset, by its id after the tool's own options: darktable's camera presets
-    // one lower at version 5, kept without the late correction.
-    let (id, v4) = (CAMERA_PRESETS[3], 6 + 3);
-    let mut values = ToolValues::new();
-    values.set("light", control.parse(id).unwrap());
-    let migrated = WhiteBalance.migrate(1, values);
-    assert_eq!(migrated.choice("light"), Some(camera_presets::value(3)));
-    assert_eq!(migrated.flag("prepare_for_colour_calibration"), Some(false));
-    let (v5, late) = apertrust_operations::temperature::from_version_4(v4);
-    assert_eq!((v5, late), (5 + 3, false));
-    let mut untouched = ToolValues::new();
-    untouched.set("red", ControlValue::Number(2.5));
-    assert_eq!(WhiteBalance.migrate(1, untouched.clone()), untouched);
-    // Version 2's are as they are.
-    let mut user = ToolValues::new();
-    user.set("light", ControlValue::Choice(USER));
-    assert_eq!(WhiteBalance.migrate(2, user.clone()), user);
 }
 
 /// Prepare for Colour calibration acts on nothing while Light is Calibration reference,
