@@ -403,7 +403,6 @@ What darktable's page has or does that the panel does not yet:
 6. **The curve's warnings,** built: a `Warning` end item on the two roll-offs, with no preference to hide them ([The curve's warnings](#the-curves-warnings)).
 7. **darktable's presets,** built: whole parameter sets, the curve and look among them, in the header's presets, Method at AgX; once one is applied, Colour style shows the option of its primaries ([What is not ported](#what-is-not-ported), Presets; `docs/ports/agx.md`, Presets).
 8. **A slider's own reset.** darktable's attenuation, rotation, purity boost and reverse rotation sliders reset to 0 on a double-click, and its two master sliders to 100 %, while its tool reset gives the scene-referred defaults; a control has one default here, the operation's (rule 4), which both a double-click and the tool's reset give.
-9. **The tool's tooltip,** darktable's "applies a tone mapping curve. inspired by Blender's AgX tone mapper": a definition implies no message for the tool's own tooltip.
 
 darktable's optional curve tab and its preference to show Look always open are preferences off by default (rule 12): the curve's rows stay on Tones and Look is a collapsible group.
 

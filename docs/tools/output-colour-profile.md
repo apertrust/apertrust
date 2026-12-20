@@ -88,7 +88,6 @@ What darktable's page has or does that the panel does not yet:
 2. **ICC files.** darktable lists the ICC profiles in its `color/out` folders after the built-in ones, chosen by `type` file and their `filename`, and its tooltip names those folders. The operation reads no ICC file and has no `filename` parameter (`docs/ports/colorout.md`, Parameters), and a definition's options are static. So the list holds the built-in profiles alone, and the promise says what the control does in place of darktable's tooltip. The files come with an ICC port, their options with a choice whose list follows what is installed.
 3. **The profiles colorout does not port:** Adobe RGB (compatible), Rec709 RGB, the PQ and HLG profiles, Display P3 RGB, linear ProPhoto RGB and BRG (for testing), refused, and drawn disabled in the list once it opens.
 4. **Softproofing and the gamut check,** darktable's darkroom toggles, which colorout reads from the pipe, not from its parameters: out of this tool, with the display colour work.
-5. **The tool's tooltip,** darktable's "convert pipeline reference RGB to any display RGB using color profiles to remap RGB values": a definition implies no message for the tool's own tooltip.
 
 ## Deliberate differences
 

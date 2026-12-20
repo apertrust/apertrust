@@ -145,9 +145,8 @@ What darktable's page has or does that the panel does not yet:
 
 1. **Monochrome and sRAW rows.** darktable hides Black level 1 to 3 for a monochrome sensor and Black level 3 for an sRAW, and its `gui_changed` writes the hidden ones from the others. The engine takes neither kind of raw yet (`docs/ports/rawprepare.md`, Deliberate differences), so every row shows for every photo it opens; they come with the raws.
 2. **A white point at or below a black level.** Each control's range is darktable's, so one drag of the white point, or of a black, can put the white at a black or below it. At a black, darktable divides by zero, writing infinities and NaN into highlight reconstruction, demosaic and the scopes; below it, its divisor is negative and the photosites of that position invert. Neither the tool nor darktable keeps the white above the blacks. The operation does instead: it keeps each divisor, white less black, at least one level, so such a photosite scales to its raw value less the black, finite, and everything else is darktable's bit for bit (`docs/ports/rawprepare.md`, Deliberate differences; row R4).
-3. **The tool's tooltip,** darktable's "sets technical specificities of the raw sensor": a definition implies no message for the tool's own tooltip, as for Grain.
-4. **The passthrough preset** is left out, by the mapping.
-5. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs demosaic at full resolution, as a White balance drag does. `docs/engine.md` estimates it from the per-operation medians: about 40 ms at the 40D's 10 MP and 240 ms at the 7R V's 61 MP on the M4, before the viewport-size rest. A spike is planned to time it.
+3. **The passthrough preset** is left out, by the mapping.
+4. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs demosaic at full resolution, as a White balance drag does. `docs/engine.md` estimates it from the per-operation medians: about 40 ms at the 40D's 10 MP and 240 ms at the 7R V's 61 MP on the M4, before the viewport-size rest. A spike is planned to time it.
 
 ## Design choices
 

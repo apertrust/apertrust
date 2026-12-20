@@ -131,7 +131,6 @@ P4 in detail: six of the eight parameters bind darktable's exactly. The tint's h
 What darktable's page has or does that the panel does not yet:
 
 1. **Hues past ±180°,** across the renderer. darktable wraps a hue outside ±180° back onto the turn: a typed value, and the tint's hue's key and scroll steps, since its slider spans the whole turn. Apertrust's slider rows clamp a value to the range's end.
-2. **The tool's tooltip,** darktable's "adjustment of the RGB color primaries for color grading": a definition implies no message for the tool's own tooltip.
 
 ## Design choices
 

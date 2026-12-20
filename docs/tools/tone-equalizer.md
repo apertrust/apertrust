@@ -262,7 +262,7 @@ Every change while the pointer moves sets the bands whose value, rounded to the 
 
 What darktable's page has or does that the panel does not yet:
 
-1. **The tool's tooltip,** darktable's "relight the scene as if the lighting was done directly on the scene": a definition implies no message for the tool's own tooltip. Nor does darktable's message when the curve's fit fails, "the interpolation is unstable, decrease the curve smoothing", which the f64 fit never meets over the smoothing range; were it to fail, the graph would draw the bands joined by straight lines in the warning colour, and the operation would refuse to prepare.
+1. **The fit's failure message,** darktable's "the interpolation is unstable, decrease the curve smoothing": a definition implies no message for it, and the f64 fit never meets it over the smoothing range; were it to fail, the graph would draw the bands joined by straight lines in the warning colour, and the operation would refuse to prepare.
 
 ## Design choices
 
