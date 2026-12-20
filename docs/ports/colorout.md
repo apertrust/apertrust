@@ -6,7 +6,7 @@ Status: ported.
 
 - **Code:** the kernel is `slang/colorout.slang` in `crates/op/colorout`, its setup `src/lib.rs`.
 - **Coverage:** sRGB, linear Rec2020 and linear Rec709 as output; other profiles and ICC files return `NotPorted`. It reports the pipe's output profile through `Operation::output_profile` (decision 26), sRGB's for a type without a matrix.
-- **Checks:** unit tests, the engine's tests and the CLI's exports; a golden check against darktable's sRGB export is planned.
+- **Checks:** unit tests, the engine's tests and the CLI's exports; darktable's sRGB export is its comparison through Phase 1's exit test, `apertrust-golden pipeline`, which holds colorout at its defaults to darktable-cli's 16-bit sRGB export, 27 of the corpus's 29 raws passing (Sony's two lossy ARWs wait for rawler's dither-seed fix).
 - **Tool:** the Output colour profile tool owns both parameters (`docs/tools/output-colour-profile.md`), so `--param` sets neither. Its Export profile writes `type`, an edit choosing only sRGB until the display path converts from the edit's profile (decision 26), and it fixes `intent` at perceptual.
 
 ## Purpose
@@ -49,4 +49,4 @@ The matrix is XYZ D50 → output RGB after working RGB → XYZ D50, both from lc
 
 - **Unit tests:** sRGB keeps white and has the curve; Rec2020's red lies outside sRGB; linear Rec2020 out is the identity; only the live frame's parameters mark the gamut, an export's keeping their bytes; each ported type's `output_profile` matrices invert each other, both ways, within 4 f32 epsilons (the largest error 1.2e-7); a type without a matrix, Lab, reports sRGB's.
 - **In the engine:** every `prepare` sees colorout's profile, in the export and viewport pipes, and a plan without colorout sees `None`; changing `type` changes it; through sRGB, the live frame marks Rec2020's primaries and a red too bright as outside, its colour the export's to the bit, while the export clips them to 0 and passes alpha through (`crates/engine/tests/pipeline.rs`); the session's live frame marks a photo's colours once its red is mixed out of gamut, and the photo's own context marks nothing (`session/tests/frames.rs`); every part of a tiled export, before its tiles and in a first round, sees the whole export's (`crates/engine/tests/tiles.rs`).
-- **Planned:** a golden check against darktable's export with an sRGB profile.
+- **Against darktable:** `apertrust-golden pipeline`, the exit test, compares each corpus raw's sRGB export, colorout at sRGB and perceptual, with darktable-cli's; no golden case moves colorout's profile.
