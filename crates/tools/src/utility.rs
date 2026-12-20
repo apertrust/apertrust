@@ -23,9 +23,14 @@
 //! and the items it adds to context menus and its ⋯ (decision 91). The app draws each
 //! one's page through its `UtilityTool`, its widgets the page's custom rows (decision 93).
 
+pub mod collections;
 pub mod export;
+pub mod history;
 pub mod import;
+pub mod info;
 pub mod metadata;
+pub mod scopes;
+pub mod styles;
 
 use std::collections::BTreeSet;
 
@@ -33,7 +38,7 @@ use crate::about::WorksOn;
 use crate::definition::{Placed, hidden_setting, is_id, shows_setting};
 use crate::{
     ControlKind, DefinitionError, GroupKind, LineStart, MenuEntry, MenuItem, Place, Reset, Row,
-    Section, Tab, ToolDefinition, ToolbarItem, Widget, check_menus, check_toolbar,
+    Section, Tab, ToolDefinition, ToolbarItem, check_menus, check_toolbar,
 };
 
 /// A utility tool, which edits nothing (decision 93): the [`ToolDefinition`] every tool
@@ -326,189 +331,12 @@ const fn option(section: Section, order: u32, action: &'static str) -> MenuItem 
 /// Collections, Info and Import are open at first, Metadata, Styles and Export closed, as
 /// every processing tool is ([`ToolDefinition::open_at_first`]).
 pub const UTILITIES: &[UtilityDefinition] = &[
-    UtilityDefinition {
-        tool: ToolDefinition {
-            id: "scopes",
-            tabs: &[Tab {
-                id: None,
-                rows: &[Row::Custom {
-                    widget: Widget::Scopes,
-                    controls: &[],
-                }],
-            }],
-            before: &[],
-            after: &[],
-            main_controls: &[],
-            reset: Reset::None,
-            presets: false,
-            open_at_first: true,
-            menus: &[],
-            toolbar: &[],
-            cursors: &[],
-            shortcuts: &[],
-            lives: crate::Lives::ToolsPanel,
-        },
-        icon: "histogram",
-        measures: Some(WorksOn::Display),
-        titles: &[],
-        open: &[],
-        rows_shown: false,
-        tips: &[],
-    },
-    UtilityDefinition {
-        tool: ToolDefinition {
-            id: "history",
-            tabs: &[Tab {
-                id: None,
-                rows: &[Row::Custom {
-                    widget: Widget::History,
-                    controls: &[],
-                }],
-            }],
-            before: &[],
-            after: &[],
-            main_controls: &[],
-            reset: Reset::Action("reset"),
-            presets: false,
-            open_at_first: true,
-            menus: &[
-                // Reset in the photo's and a thumbnail's menus (decision 91).
-                MenuItem {
-                    place: Place::Photo,
-                    section: Section::EDIT,
-                    order: 100,
-                    entry: MenuEntry::Action("reset"),
-                },
-                MenuItem {
-                    place: Place::Thumbnail,
-                    section: Section::EDIT,
-                    order: 100,
-                    entry: MenuEntry::Action("reset"),
-                },
-                // Its ⋯, four, the most it holds (decision 93).
-                option(Section::HISTORY, 100, "compress-history"),
-                option(Section::HISTORY, 200, "truncate-history"),
-                option(Section::HISTORY, 300, "create-style"),
-                option(Section(5000), 100, "discard-history"),
-            ],
-            // The edit's actions for the Toolbar, the default's among them (decision 92).
-            toolbar: &[
-                item("reset", "reset"),
-                item("undo", "undo"),
-                item("redo", "redo"),
-                item("copy-edit", "copy"),
-                item("apply-edit", "apply"),
-                item("copy-apply-parts", "copy"),
-            ],
-            cursors: &[],
-            shortcuts: &[],
-            lives: crate::Lives::ToolsPanel,
-        },
-        icon: "history",
-        measures: None,
-        titles: &[],
-        open: &[],
-        rows_shown: false,
-        tips: &[],
-    },
-    UtilityDefinition {
-        tool: ToolDefinition {
-            id: "collections",
-            tabs: &[Tab {
-                id: None,
-                rows: &[
-                    Row::Custom {
-                        widget: Widget::CollectionsTopLine,
-                        controls: &[],
-                    },
-                    Row::Custom {
-                        widget: Widget::CollectionsGroups,
-                        controls: &[],
-                    },
-                ],
-            }],
-            before: &[],
-            after: &[],
-            main_controls: &[],
-            reset: Reset::None,
-            presets: false,
-            open_at_first: true,
-            menus: &[],
-            // View › Collections, its tab chosen (decision 92).
-            toolbar: &[item("show-collections", "library")],
-            cursors: &[],
-            shortcuts: &[],
-            lives: crate::Lives::ToolsPanel,
-        },
-        icon: "library",
-        measures: None,
-        titles: &[],
-        open: &[],
-        rows_shown: false,
-        tips: &[],
-    },
+    scopes::SCOPES,
+    history::HISTORY,
+    collections::COLLECTIONS,
     metadata::METADATA,
-    UtilityDefinition {
-        tool: ToolDefinition {
-            id: "info",
-            tabs: &[Tab {
-                id: None,
-                rows: &[Row::Custom {
-                    widget: Widget::Info,
-                    controls: &[],
-                }],
-            }],
-            before: &[],
-            after: &[],
-            // It edits nothing and keeps no settings: no ↺, no presets.
-            main_controls: &[],
-            reset: Reset::None,
-            presets: false,
-            open_at_first: true,
-            menus: &[],
-            toolbar: &[],
-            cursors: &[],
-            shortcuts: &[],
-            lives: crate::Lives::ToolsPanel,
-        },
-        icon: "info",
-        measures: None,
-        titles: &[],
-        open: &[],
-        rows_shown: false,
-        tips: &[],
-    },
-    UtilityDefinition {
-        tool: ToolDefinition {
-            id: "styles",
-            tabs: &[Tab {
-                id: None,
-                rows: &[Row::Custom {
-                    widget: Widget::Styles,
-                    controls: &[],
-                }],
-            }],
-            before: &[],
-            after: &[],
-            main_controls: &[],
-            reset: Reset::None,
-            presets: false,
-            open_at_first: false,
-            // Its ⋯ begins with Create a Style…; Mode ▸, Import Style… and Export Style…
-            // are the app's own items after it (decision 106).
-            menus: &[option(Section::HISTORY, 100, "create-style")],
-            toolbar: &[],
-            cursors: &[],
-            shortcuts: &[],
-            lives: crate::Lives::ToolsPanel,
-        },
-        icon: "swatch-book",
-        measures: None,
-        titles: &[],
-        open: &[],
-        rows_shown: false,
-        tips: &[],
-    },
+    info::INFO,
+    styles::STYLES,
     export::EXPORT,
     import::IMPORT,
 ];
