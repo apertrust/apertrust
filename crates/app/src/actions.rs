@@ -186,7 +186,7 @@ impl ActionId {
     pub const INVERT_SELECTION: ActionId = ActionId("invert-selection");
     pub const SELECT_UNEDITED: ActionId = ActionId("select-unedited");
     /// Select › Previous Selection: the selection as it was before its last change, one
-    /// level back (decision 90); drawn disabled until Phase 3.
+    /// level back (decision 90), sent as `SelectionCommand::Previous`.
     pub const PREVIOUS_SELECTION: ActionId = ActionId("previous-selection");
     pub const EDIT_VIEW: ActionId = ActionId("view-edit");
     /// View › Collections: the first tab holding Collections.
