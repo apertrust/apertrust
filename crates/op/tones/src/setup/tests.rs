@@ -155,7 +155,7 @@ fn the_whole_image_passes_do_not_depend_on_the_region() {
 /// a pixel, two where the grid is finer than the image or each cell is two pixels
 /// exactly, and more as the cells widen.
 #[test]
-fn the_overlap_is_the_widest_cell_less_a_pixel() {
+fn the_overlap_is_the_widest_cell() {
     for (whole, overlap) in [
         ([1024, 683], 1),
         ([300, 200], 2),
