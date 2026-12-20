@@ -437,11 +437,8 @@ fn a_frame_replaces_the_last_and_clears_the_failure() {
     let mut m = mirror();
     m.apply(Event::Opened(photo(1)));
     // A failure stays until the next frame, which is the photo drawn again; a notice of
-    // the history, until another photo is asked for.
-    let moved = SessionError::MoveNotKept {
-        path: sidecar::path_for(&photo(1).path),
-    };
-    m.apply(Event::Failed(moved));
+    // the history, as the app's drain sets it, until another photo is asked for.
+    m.notice = Some("Another program changed the history of a.ARW".to_owned());
     m.apply(Event::Failed(SessionError::Gpu("out of memory".to_owned())));
     assert_eq!(m.failure.as_deref(), Some("the GPU: out of memory"));
     assert!(m.frame.is_none());
@@ -450,7 +447,7 @@ fn a_frame_replaces_the_last_and_clears_the_failure() {
     assert_eq!(m.failure, None);
     m.apply(Event::Frame(frame(5)));
     assert_eq!(m.frame.as_ref().map(|f| f.through), Some(5));
-    assert!(m.notice.as_deref().is_some_and(|n| n.contains("Undo")));
+    assert!(m.notice.is_some());
     m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
     assert_eq!(m.notice, None);
 }
@@ -527,21 +524,10 @@ fn an_edit_not_saved_over_another_program_s_file_is_a_failed_write() {
     m.apply(Event::Values(report(0.0, 1)));
     send(&mut m, 2, 1.0);
     assert!(m.saving.writing());
-    let unreadable = SessionError::NotSaved {
-        path: edit.clone(),
-        through: 2,
-        error: Box::new(SessionError::NotLive),
-    };
-    assert_eq!(m.apply(Event::Failed(unreadable)), []);
-    assert!(!m.saving.writing());
-    assert!(m.saving.failed().is_some());
-    assert!(matches!(
-        m.saving.state(Instant::now()),
-        SaveState::Failed(_)
-    ));
-    assert_eq!(m.failure, None);
-    // In the app's words where it hands it over.
+    // In the app's words, as its drain hands it over.
     m.not_saved(&edit, 2, "can't read it");
+    assert!(!m.saving.writing());
+    assert_eq!(m.failure, None);
     assert_eq!(
         m.saving.state(Instant::now()),
         SaveState::Failed("can't read it")
