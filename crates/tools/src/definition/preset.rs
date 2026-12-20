@@ -51,7 +51,7 @@ pub enum Space {
     /// The stage's three channels and, as the fourth, the tone the tool's channel tab reads
     /// ([`crate::ProcessingTool::tone`]), a weighted sum of the three, for an RGB stage: so
     /// its minimum and maximum over an area are the tone's own, which no channel's give, as
-    /// Curves' Area shades them, luminance on Luma, the mean of the three on RGB.
+    /// Curves' Area shades them, luminance on Luma and RGB.
     Tone,
 }
 

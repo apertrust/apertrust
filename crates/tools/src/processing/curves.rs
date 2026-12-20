@@ -35,8 +35,8 @@
 //!   photo does not change.
 //! - **Preserve colours** is Luma's instance's norm, kept with no row (decision 126).
 //! - **Point and Area,** its pickers, read the shown tab's tone at the input of its
-//!   instance, at its place whether or not it runs (decision 140): luminance on Luma, the
-//!   mean of the three on RGB, the channel on Red, Green and Blue. Each selects the curve
+//!   instance, at its place whether or not it runs (decision 140): the working space's
+//!   luminance on Luma and RGB, the channel on Red, Green and Blue. Each selects the curve
 //!   point at that tone, or adds one there on the curve as it renders.
 //! - **The histograms behind the curve,** `rgbcurve`'s [`HISTOGRAM`] readout, one reading
 //!   at the tool's input, the input of its first instance planned, whatever the tab shown
@@ -558,12 +558,12 @@ impl ProcessingTool for Curves {
         setup_of_curve(tab(channel)).instance
     }
 
-    /// Luminance on Luma, the working space's, as Luma's instance preserves it; the mean of
-    /// the three on RGB; none on Red, Green and Blue, which read their channel.
+    /// The working space's luminance on Luma and on RGB, as darktable's pickers read it in
+    /// every linked setup (`rgbcurve.c`, `picker_scale` and `_add_node_from_picker`); none
+    /// on Red, Green and Blue, which read their channel.
     fn tone(&self, _: &str, channel: Option<&str>) -> Option<[f32; 3]> {
         match tab(channel) {
-            LUMA => Some(WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1]),
-            RGB => Some([1.0 / 3.0; 3]),
+            LUMA | RGB => Some(WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1]),
             _ => None,
         }
     }

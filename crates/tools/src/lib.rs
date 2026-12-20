@@ -730,7 +730,7 @@ pub trait ProcessingTool: Send + Sync {
 
     /// The tone a [`Space::Tone`] picker `picker` reads as its fourth channel while the tool
     /// shows the channel tab `channel`, as the weights of red, green and blue whose sum it
-    /// is: Curves' luminance on Luma, the mean of the three on RGB. Pure, from its
+    /// is: Curves' luminance on Luma and RGB. Pure, from its
     /// arguments alone. `None`, as provided, where it reads none, its fourth channel then the
     /// stage's own.
     fn tone(&self, _picker: &str, _channel: Option<&str>) -> Option<[f32; 3]> {

@@ -55,7 +55,7 @@ It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve
     - **Stays on** while the curve is worked, as darktable's show color is keep-active (`rgbcurve.c:1502`), so a point picked can be dragged with the picker on.
     - **The tab shown** goes with `On` as its channel, and a tab chosen while one is on sends `Channel`, so the next pick reads at the new tab's instance; the mark stays on the curve it was read for until then.
     - **The point chosen** is chosen on the curve, ready for ↑ and ↓ and for Page Up and Page Down once the plot has focus, by a click or Tab. A pick takes no focus: it stays on the photo, where the arrows move the picker's point or area ([pickers.md](../pickers.md), decision 79's keys).
-  - **What they read:** on Red, Green and Blue that channel alone; on Luma luminance; on RGB the mean of the three. They read at the input of the shown tab's instance, at its place whether or not it runs (decision 140), on the curve's axes.
+  - **What they read:** on Red, Green and Blue that channel alone; on Luma and RGB the working space's luminance, as darktable's pickers read it in every linked setup. They read at the input of the shown tab's instance, at its place whether or not it runs (decision 140), on the curve's axes.
   - **On:** only the icon turns the accent colour, with no plate behind it.
 
 ### Options
