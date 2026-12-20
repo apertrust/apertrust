@@ -169,12 +169,16 @@ pub(super) fn draw(
 
 /// The badge's icon `pixels` square for a box of `side`, stroked as the overlay strokes it
 /// (`Overlay::icon`): first in the palette's outline at the halo's width, then in its fill at
-/// the line's, the line `max(1, B / 24)` pixels and the halo three times that.
+/// the line's, the line `max(1, B / 24)` pixels and the halo three times that, the halo
+/// whole in the square.
 fn icon(badge: Badge, pixels: u32, side: u32, palette: Palette) -> Option<Pixmap> {
     let line = (side as f32 / 24.0).max(1.0);
-    let mut drawn =
-        crate::icons::stroked_pixmap(badge.icon, pixels, 3.0 * line, &hex(palette.outline))?;
-    let over = crate::icons::stroked_pixmap(badge.icon, pixels, line, &hex(palette.fill))?;
+    let halo = 3.0 * line;
+    let stroked = |stroke, colour| {
+        crate::icons::stroked_pixmap(badge.icon, pixels, stroke, halo, &hex(colour))
+    };
+    let mut drawn = stroked(halo, palette.outline)?;
+    let over = stroked(line, palette.fill)?;
     drawn.draw_pixmap(
         0,
         0,

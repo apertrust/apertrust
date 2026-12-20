@@ -894,10 +894,10 @@ impl Icon {
     /// The icon in white as straight RGBA, `pixels` square, row by row from the top, for
     /// one drawn `points` wide, its lines [`STROKE`] points wide: for a toolkit that tints
     /// it itself by its alpha, as AppKit tints a native menu item's template image with
-    /// its words. Drawn as a pointer's badge is, an overhang in the square. None
+    /// its words, an overhang in the square (`menu_pixmap`). None
     /// where its file cannot be read.
     pub fn rgba(self, pixels: u32, points: f32) -> Option<Vec<u8>> {
-        let pixmap = stroked_pixmap(self, pixels, STROKE * pixels as f32 / points, "#FFFFFF")?;
+        let pixmap = menu_pixmap(self, pixels, STROKE * pixels as f32 / points, "#FFFFFF")?;
         let image =
             ColorImage::from_rgba_premultiplied([pixels as usize, pixels as usize], pixmap.data());
         Some(
@@ -1022,21 +1022,62 @@ fn render_stroked(icon: Icon, pixels: u32, points: f32, stroke: f32) -> Option<C
 }
 
 /// Renders the icon in `colour`, an SVG colour, into a new premultiplied pixmap `pixels`
-/// square, its lines `stroke` pixels wide: a pointer's badge ([`crate::pointer`]) or a
-/// native menu's image ([`Icon::rgba`]). Neither has room past its square, so an icon that
-/// reaches past its box is drawn smaller, its box and its overhang together in the square.
+/// square, its lines `stroke` pixels wide: a pointer's badge ([`crate::pointer`]), drawn
+/// as [`badge_tree`] places it.
 pub(crate) fn stroked_pixmap(
     icon: Icon,
     pixels: u32,
     stroke: f32,
+    outline: f32,
     colour: &str,
 ) -> Option<tiny_skia::Pixmap> {
+    let (tree, transform) = badge_tree(icon, pixels, stroke, outline, colour)?;
+    let mut pixmap = tiny_skia::Pixmap::new(pixels, pixels)?;
+    resvg::render(&tree, transform, &mut pixmap.as_mut());
+    Some(pixmap)
+}
+
+/// Renders the icon in `colour`, an SVG colour, into a new premultiplied pixmap `pixels`
+/// square, its lines `stroke` pixels wide: a native menu's image ([`Icon::rgba`]). It has no
+/// room past its square, so an icon that reaches past its box is drawn smaller, its box and
+/// its overhang together in the square.
+fn menu_pixmap(icon: Icon, pixels: u32, stroke: f32, colour: &str) -> Option<tiny_skia::Pixmap> {
     let units = 24.0 + icon.overhang();
     let tree = stroked_tree(icon, colour, stroke * units / pixels as f32)?;
     if icon.overhang() == 0.0 {
         return render_pixmap(&tree, pixels, pixels);
     }
     render_pixmap_at(&tree, pixels, pixels, pixels as f32 / units)
+}
+
+/// The badge's tree, its lines `stroke` pixels wide, and where it is drawn in its `pixels`
+/// square. A badge has no room past its square, so the icon is drawn as large as its lines
+/// fit, centred, with half of `outline`, the badge's widest stroke, to spare all round:
+/// every pass, drawn with the same `outline`, lands on the others, and the outline's ink,
+/// its round caps included, stays in the square, a mark past the icon's box too.
+fn badge_tree(
+    icon: Icon,
+    pixels: u32,
+    stroke: f32,
+    outline: f32,
+    colour: &str,
+) -> Option<(usvg::Tree, tiny_skia::Transform)> {
+    // The lines' extent, their centres, whatever their width.
+    let lines = stroked_tree(icon, colour, 2.0)?.root().abs_bounding_box()?;
+    let side = pixels as f32;
+    let scale = Some((side - outline) / lines.width().max(lines.height()))
+        .filter(|scale| scale.is_finite() && *scale > 0.0)?;
+    let at = |min: f32, len: f32| (side - len * scale) / 2.0 - min * scale;
+    let tree = stroked_tree(icon, colour, stroke / scale)?;
+    let transform = tiny_skia::Transform::from_row(
+        scale,
+        0.0,
+        0.0,
+        scale,
+        at(lines.x(), lines.width()),
+        at(lines.y(), lines.height()),
+    );
+    Some((tree, transform))
 }
 
 /// The icon's file in `colour`, its lines `units` of its 24-unit grid wide, but for one that
