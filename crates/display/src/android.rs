@@ -647,17 +647,9 @@ pub fn pick(
 /// `RegisterNatives` on the activity's class, so the library exports no symbol for them.
 /// Once, as the app starts, before any picker opens.
 pub fn receive_from_activity(app: &AndroidApp) -> Result<(), jni::errors::Error> {
-    #[expect(
-        deprecated,
-        reason = "the jni crate's ABI check, which `native_method!` writes, calls `fetch_update`"
-    )]
     const PICKED_METHOD: jni::NativeMethod = native_method! {
         fn picked(request: jint, result: jint, data: android.content.Intent),
     };
-    #[expect(
-        deprecated,
-        reason = "the jni crate's ABI check, which `native_method!` writes, calls `fetch_update`"
-    )]
     const NEW_INTENT_METHOD: jni::NativeMethod = native_method! {
         fn new_intent(intent: android.content.Intent),
     };
