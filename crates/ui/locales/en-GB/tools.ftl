@@ -195,7 +195,7 @@ tool-demosaic-control-sharp_centre-promise = Adjust to the sharp image centre.
 
 tool-dynamic_range-title = Dynamic range
     .search = AgX|sigmoid|filmic|tone mapping|tone mapper|view transform|display transform|profile|look|film|highlight recovery
-tool-dynamic_range-description = The photo’s base rendering: fits the scene’s light into what a screen or a print can show, with natural highlights and colours. Its methods are tone mappers, AgX, inspired by Blender’s, the default.
+tool-dynamic_range-description = The photo’s base rendering: fits the scene’s light into what a screen or a print can show, with natural highlights and colours. Its methods are tone mappers: Sigmoid, the simplest, and AgX, inspired by Blender’s.
 tool-dynamic_range-auto_adjust = Fit the White point and Black point to the photo
 tool-dynamic_range-auto_adjust-method = Only AgX can fit itself to the photo
 tool-dynamic_range-enable = Turn { tool-dynamic_range-title } on or off
