@@ -1,7 +1,8 @@
 // Apertrust, a free, non-destructive, cross-platform raw photo editor
 // Copyright (C) 2026  Apertrust developers
 // Copyright (C) 2010-2026  darktable developers (ported from src/iop/demosaic.c,
-// src/iop/demosaicing/ppg.c and rcd.c, and data/kernels/demosaic_rcd.cl)
+// src/iop/demosaicing/ppg.c, rcd.c, xtrans.c and vng.c, and data/kernels/demosaic_rcd.cl
+// and demosaic_markesteijn.cl)
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by

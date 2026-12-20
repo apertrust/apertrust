@@ -69,7 +69,7 @@ The method is live, its unported methods drawn disabled, as Exposure's Mode list
 
 So a Bayer raw shows Method, Colour smoothing, Match greens and Capture sharpen, and an X-Trans raw Method, Colour smoothing and Capture sharpen, as darktable's panel does ([D5](#invariants)). Capture sharpen takes only off, so its group never shows. On an image that is not a raw, where darktable's page says demosaic does not apply, every control is unavailable.
 
-The promises, the tooltips, are darktable's in British English: "How many colour smoothing median steps after demosaicing", "Green channels matching method. Only applies for some old sensors", "Capture sharpen recovers details lost due to in-camera blurring…", and the like. The method's are its two, for Bayer and X-Trans sensors, in one ([Gaps](#gaps), 3). A script sends `SetControl { tool: "demosaic", control: "demosaicing_method", value: …, done: true }`, which takes the sensor's ported method and refuses every unported one and every other sensor's.
+The promises, the tooltips, are darktable's in British English: "How many colour smoothing median steps after demosaicing", "Green channels matching method. Only applies for some old sensors", "Capture sharpen recovers details lost due to in-camera blurring…", and the like. The method's are its two, for Bayer and X-Trans sensors, in one ([Gaps](#gaps), 3). A script sends `SetControl { tool: "demosaic", control: "method", value: …, done: true }`, which takes the sensor's ported method and refuses every unported one and every other sensor's.
 
 **Presets:** darktable's demosaic has none.
 
@@ -120,7 +120,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/demosaic.rs` and the too
 | D4 | Holds, exactly: each command refused as not ported, the edit unchanged |
 | D5 | Holds for all seventeen methods with capture sharpen off and on, and for each sensor's list (`d5_each_sensor_lists_darktable_s_methods`); the panel too (below) |
 
-D3 in detail: `apertrust-golden raw-run`, on darktable's test raws and on the 29 corpus raws darktable loads, gives the Bayer raws that pass within 8.2e-9 to 9.0e-8 of darktable on average, and the X-Trans ones within 2.7e-8 to 1.4e-7. The two lossy Sony ARWs, `hlrecovery.arw` and `mire1.cr2` fail, as they do without the tool.
+D3 in detail: `apertrust-golden raw-run`, on darktable's test raws and on the 29 corpus raws darktable loads, gives the Bayer raws that pass within 8.2e-9 to 9.0e-8 of darktable on average, and the X-Trans ones within 2.7e-8 to 1.4e-7. The three lossy Sony ARWs, `hlrecovery.arw` and the A1's and the A6400's, fail, as they do without the tool, until rawler's dither seed is fixed (`docs/ports/demosaic.md`, Results).
 
 D5 in the panel (`demosaic_draws_darktable_s_rows_for_the_photo_s_method`):
 
@@ -169,4 +169,4 @@ Where the tool's defaults are not darktable's, following the operation's (`docs/
 - **Rows:** D0 to D5. No first step, since every raw runs demosaic, and no order row, since only the method can move.
 - **The panel's test:** in `crates/app/src/tool_panel/processing/tests.rs`, beside every other tool's.
 - **Row ids:** D, for Demosaic.
-- **In `TOOLS`:** after Raw black/white point and Highlight reconstruction, and before AgX.
+- **In `TOOLS`:** after Raw black/white point and Highlight reconstruction, and before Input colour profile.

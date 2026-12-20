@@ -69,6 +69,7 @@ static MANIFEST: Manifest = Manifest {
             "src/iop/demosaicing/ppg.c",
             "src/iop/demosaicing/rcd.c",
             "src/iop/demosaicing/xtrans.c",
+            "src/iop/demosaicing/vng.c",
             "data/kernels/demosaic_rcd.cl",
             "data/kernels/demosaic_markesteijn.cl",
         ],
