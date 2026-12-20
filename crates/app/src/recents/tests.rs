@@ -692,8 +692,11 @@ fn welcome_done_is_never_taken_back() {
     let (_dir, file) = state("welcome-done");
     let (mut recents, _) = Recents::open(file.clone(), none);
     recents.decide_welcome(false, "language");
-    let (mut other, _) = Recents::open(file.clone(), none);
+    // Each instance has its own writer thread, and a merge is a read then a write with no
+    // lock, so the file holds the first's page before the other starts, and the other
+    // writes only at its flush: nothing runs beside the first's writes.
     recents.flush();
+    let (mut other, _) = Recents::open(file.clone(), none);
     other.decide_welcome(false, "language");
     other.set_welcome_step("import");
     recents.welcome_done();
