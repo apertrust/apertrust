@@ -34,7 +34,8 @@ use std::time::Instant;
 
 use apertrust_color::illuminants::D50_XY;
 use apertrust_color::{
-    Mat3, SRGB_PRIMARIES, apply, profile_rgb_to_xyz_d50, srgb_to_linear, to_f32,
+    Mat3, PROFILE_D65, SRGB_PRIMARIES, apply, profile_rgb_to_xyz_d50, srgb_to_linear, to_f32,
+    xyz_to_rec709_d50,
 };
 use apertrust_plugin::{Kernel, PassHeader};
 use serde::{Deserialize, Serialize};
@@ -481,18 +482,9 @@ fn params(graphs: Graphs) -> Vec<u8> {
     bytes
 }
 
-/// darktable's D65 for its built-in RGB profiles, `D65xyY`, as colorout's sRGB has it.
-const PROFILE_D65: [f64; 2] = [0.31271, 0.32902];
 /// D50 in CIE 1976 u'v', as `dt_xyY_to_Luv` has it.
 #[allow(clippy::excessive_precision)]
 const D50_UV: [f32; 2] = [0.20915914598542354, 0.488075320769787];
-/// darktable's XYZ D50 to linear sRGB (`dt_XYZ_to_Rec709_D50`), by rows.
-#[allow(clippy::excessive_precision)]
-const XYZ_TO_SRGB: Mat3 = [
-    [3.1338561, -1.6168667, -0.4906146],
-    [-0.9787684, 1.9161415, 0.0334540],
-    [0.0719453, -0.2289914, 1.4052427],
-];
 /// The hue ring's corners, the RGB cube's that are neither black nor white: red, yellow,
 /// green, cyan, blue, magenta.
 const CORNERS: [[f32; 3]; 6] = [
@@ -550,7 +542,7 @@ impl Plane {
                 let h = u.hypot(v);
                 radius = radius.max(h);
                 // darktable's crude gamut clipping: the colour over its largest channel.
-                let display = apply(&XYZ_TO_SRGB, xyz);
+                let display = xyz_to_rec709_d50(xyz);
                 let most = display[0].max(display[1]).max(display[2]);
                 let colour = display.map(|c| c / most);
                 let corner = if ring.is_empty() || h < f32::MIN_POSITIVE {

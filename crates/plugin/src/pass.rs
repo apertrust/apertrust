@@ -25,8 +25,9 @@ pub struct Kernel {
     pub name: &'static str,
     pub wgsl: &'static str,
     /// Whether it exports `<name>_backward` and `<name>_forward_diff`, as every
-    /// differentiable operation's kernel does. The raw stage's kernels and the engine's
-    /// own do not (decision 21).
+    /// differentiable operation's kernel does. The raw stage's kernels, those of the
+    /// operations with no continuous parameter a gradient flows through (crop, flip,
+    /// colorin and colorout) and the engine's own do not (decisions 11 and 21).
     pub derivatives: bool,
 }
 
