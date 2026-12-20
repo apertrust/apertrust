@@ -280,9 +280,9 @@ pub const HISTOGRAM_BINS: usize = 256;
 /// The pixels across and down one invocation of its count, as `COUNT_BLOCK` in the kernel.
 const COUNT_BLOCK: u32 = 4;
 
-/// The readout's counts decoded: the four histograms in their order, each bin `k` at
-/// `k / 255`, where darktable's graph draws it, so the bins run over 0 to 1; the pixels,
-/// one count each a histogram; no percentiles. `None` for counts of another size.
+/// The readout's counts decoded: the four histograms in their order over 0 to 1, each bin
+/// `k` drawn from `k / 256` to `(k + 1) / 256`, so the last, what reaches 1, ends at 1; the
+/// pixels, one count each a histogram; no percentiles. `None` for counts of another size.
 pub fn histograms(counts: &[u32]) -> Option<Histogram> {
     if counts.len() != HISTOGRAMS * HISTOGRAM_BINS {
         return None;
