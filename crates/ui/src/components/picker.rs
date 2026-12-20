@@ -44,8 +44,9 @@ pub enum PickerAction {
     Off,
 }
 
-/// A picker's button: Lucide's pipette, an [`IconButton`] toggle with no plate (decision
-/// 81): while on, picking, the filled pipette (`pick-filled`) in `accent_text`; its other
+/// A picker's button: its cursor's icon, else Lucide's pipette, an [`IconButton`] toggle
+/// with no plate (decision 81): while on, picking, the filled pipette (`pick-filled`) in
+/// `accent_text`, or a cursor's icon, which has no filled form, in `accent_text`; its other
 /// states an icon button's.
 ///
 /// - **The press** (`color_picker_proxy.c:177-193`, `:237-252`): a click while off turns
@@ -93,8 +94,9 @@ impl<'a> PickerButton<'a> {
     }
 
     /// Its icon, in place of the pipette, for a picker that has its own, as an area picker's,
-    /// the pipette with a frame's corners: while on, its filled form where it has one, else
-    /// the icon itself, in `accent_text` all the same.
+    /// the pipette with a frame's corners, or the one its cursor has in the Toolbar's well:
+    /// while on, its filled form where it has one, else the icon itself, in `accent_text`
+    /// all the same.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = icon;
         self

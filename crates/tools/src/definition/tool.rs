@@ -432,9 +432,9 @@ pub struct Picker {
     /// white point. On a line's end or a collapsible or options group's header alone, with no
     /// cursor. `None` for a picker its button turns on and off.
     pub once: Option<Face>,
-    /// Its button's icon where it is not darktable's pipette, as an area picker's, the
-    /// pipette with a frame's corners (Curves' Area, Levels' Fit to an area); `None` for the
-    /// pipette.
+    /// Its button's icon where it has one of its own, as an area picker's, the pipette with
+    /// a frame's corners (Curves' Area, Levels' Fit to an area); `None` for its cursor's icon
+    /// where it has a cursor, else the pipette.
     /// A one-shot picker's button shows its [`Picker::once`] face instead.
     pub icon: Option<ButtonIcon>,
 }
