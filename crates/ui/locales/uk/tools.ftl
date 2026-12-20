@@ -734,7 +734,6 @@ tool-white_balance-control-emerald-promise = На що множаться сма
 tool-white_balance-picker-spot-label = Вибрати область
 tool-white_balance-picker-spot-full = Баланс білого з області
 tool-white_balance-picker-spot-promise = Зробіть область нейтральною: проведіть по чомусь білому або сірому
-tool-white_balance-cursor-spot = Піпетка балансу білого
 tool-white_balance-cursor-spot-how = Клацніть нейтральну область або обведіть її перетягуванням
 
 ## Обертання та перспектива (docs/tools/rotate-and-perspective.md)
@@ -900,12 +899,10 @@ tool-exposure-picker-exposure-promise-reference-this-photo = Зіставити 
 tool-exposure-picker-exposure-hint-reference-this-photo = Зіставити ділянку з цим знімком (L { $reference_lightness } %)
 tool-exposure-picker-exposure-unavailable = Спершу задайте еталон піпеткою в рядку «Еталон»
 tool-exposure-picker-exposure-short-black = Рівень чорного зсунуто, щоб чорний лишився нижче білого
-tool-exposure-cursor-exposure = Піпетка експозиції
 tool-exposure-picker-reference-label = Еталон
 tool-exposure-picker-reference-full = Задати еталон за ділянкою
 tool-exposure-picker-reference-promise = Задати еталон за ділянкою
 tool-exposure-picker-reference-hint = Виділіть ділянку, яку зберегти як еталон
-tool-exposure-cursor-reference = Піпетка еталона експозиції
 tool-exposure-cursor-reference-how = Клацніть ділянку, яку зберегти як еталон, або обведіть її перетягуванням
 
 ## Калібрування кольору (docs/tools/colour-calibration.md)
@@ -998,7 +995,6 @@ tool-colour_calibration-readout-cct-undefined-promise = Наближену ко�
 tool-colour_calibration-readout-cct-swatch = Це колір світла сцени до хроматичної адаптації. Цей колір адаптацією перетвориться на чисто білий.
 tool-colour_calibration-picker-light-label = Світло з області
 # Назва курсора піпетки на панелі інструментів (рішення 104); як ним користуватися, кажуть слова піпетки.
-tool-colour_calibration-cursor-light = Піпетка калібрування кольору
 # Що піпетка робить з ділянкою залежно від цілі (рішення 27).
 tool-colour_calibration-picker-light-promise-neutral = Зробити ділянку нейтральною
 tool-colour_calibration-picker-light-hint-neutral = Зробити ділянку нейтральною
@@ -1400,13 +1396,9 @@ tool-colour_balance-picker-contrast_pivot-promise = Узяти колір зі �
 tool-colour_balance-picker-fit_white_point-label = Підігнати точку білого
 tool-colour_balance-picker-fit_white_point-full = Підігнати точку білого
 tool-colour_balance-picker-fit_white_point-promise = Задає «Точку білого» за найсвітлішою ділянкою знімка (darktable: піпетка опорної точки білого на всьому зображенні).
-tool-colour_balance-cursor-global_hue = Піпетка: Відтінок глобально
 tool-colour_balance-cursor-global_hue-how = Клацніть область або обведіть її перетягуванням
-tool-colour_balance-cursor-shadows_hue = Піпетка: Відтінок тіней
 tool-colour_balance-cursor-shadows_hue-how = Клацніть область або обведіть її перетягуванням
-tool-colour_balance-cursor-mid_tones_hue = Піпетка: Відтінок середніх тонів
 tool-colour_balance-cursor-mid_tones_hue-how = Клацніть область або обведіть її перетягуванням
-tool-colour_balance-cursor-highlights_hue = Піпетка: Відтінок світлих тонів
 tool-colour_balance-cursor-highlights_hue-how = Клацніть область або обведіть її перетягуванням
 
 ## Криві (docs/tools/curves.md)

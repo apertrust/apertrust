@@ -473,8 +473,8 @@ fn the_built_in_tools_declare_their_picker_cursors() {
             ),
             ("colour_balance", "global_hue", "global_hue", None),
             ("colour_balance", "shadows_hue", "shadows_hue", None),
-            ("colour_balance", "highlights_hue", "highlights_hue", None),
             ("colour_balance", "mid_tones_hue", "mid_tones_hue", None),
+            ("colour_balance", "highlights_hue", "highlights_hue", None),
             ("crop", "crop", "crop", Some("C")),
         ]
     );

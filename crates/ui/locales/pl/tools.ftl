@@ -732,7 +732,6 @@ tool-white_balance-control-emerald-promise = Przez co mnożone są szmaragdowe f
 tool-white_balance-picker-spot-label = Wskaż obszar
 tool-white_balance-picker-spot-full = Balans bieli z obszaru
 tool-white_balance-picker-spot-promise = Uczyń obszar neutralnym: przeciągnij po czymś białym lub szarym
-tool-white_balance-cursor-spot = Próbnik balansu bieli
 tool-white_balance-cursor-spot-how = Kliknij neutralny obszar lub zaznacz go przeciągnięciem
 
 ## Obrót i perspektywa (docs/tools/rotate-and-perspective.md)
@@ -898,12 +897,10 @@ tool-exposure-picker-exposure-promise-reference-this-photo = Dopasuj obszar do t
 tool-exposure-picker-exposure-hint-reference-this-photo = Dopasuj obszar do tego zdjęcia (L { $reference_lightness } %)
 tool-exposure-picker-exposure-unavailable = Najpierw ustaw wzorzec próbnikiem w wierszu „Wzorzec”
 tool-exposure-picker-exposure-short-black = Poziom czerni przesunięto, aby czerń pozostała poniżej bieli
-tool-exposure-cursor-exposure = Próbnik ekspozycji
 tool-exposure-picker-reference-label = Wzorzec
 tool-exposure-picker-reference-full = Ustaw wzorzec z obszaru
 tool-exposure-picker-reference-promise = Ustaw wzorzec z obszaru
 tool-exposure-picker-reference-hint = Przeciągnij po obszarze, który ma zostać wzorcem
-tool-exposure-cursor-reference = Próbnik wzorca ekspozycji
 tool-exposure-cursor-reference-how = Kliknij obszar, który ma zostać wzorcem, lub zaznacz go przeciągnięciem
 
 ## Kalibracja koloru (docs/tools/colour-calibration.md)
@@ -996,7 +993,6 @@ tool-colour_calibration-readout-cct-undefined-promise = Przybliżona skorelowana
 tool-colour_calibration-readout-cct-swatch = To jest kolor światła sceny przed adaptacją chromatyczną. Stanie się on czystą bielą po wykonaniu adaptacji.
 tool-colour_calibration-picker-light-label = Światło z obszaru
 # Nazwa kursora próbnika na pasku narzędzi (decyzja 104); jak go użyć, mówią słowa próbnika.
-tool-colour_calibration-cursor-light = Próbnik kalibracji kolorów
 # Co próbnik robi z obszarem, zależnie od celu (decyzja 27).
 tool-colour_calibration-picker-light-promise-neutral = Ustaw obszar na neutralny
 tool-colour_calibration-picker-light-hint-neutral = Ustaw obszar na neutralny
@@ -1398,13 +1394,9 @@ tool-colour_balance-picker-contrast_pivot-promise = Pobierz kolor ze zdjęcia
 tool-colour_balance-picker-fit_white_point-label = Dopasuj punkt bieli
 tool-colour_balance-picker-fit_white_point-full = Dopasuj punkt bieli
 tool-colour_balance-picker-fit_white_point-promise = Ustawia „Punkt bieli” na podstawie najjaśniejszego obszaru zdjęcia (darktable: próbnik punktu podparcia bieli na całym obrazie).
-tool-colour_balance-cursor-global_hue = Próbnik: Odcień globalny
 tool-colour_balance-cursor-global_hue-how = Kliknij obszar lub zaznacz go przeciągnięciem
-tool-colour_balance-cursor-shadows_hue = Próbnik: Odcień cieni
 tool-colour_balance-cursor-shadows_hue-how = Kliknij obszar lub zaznacz go przeciągnięciem
-tool-colour_balance-cursor-mid_tones_hue = Próbnik: Odcień tonów średnich
 tool-colour_balance-cursor-mid_tones_hue-how = Kliknij obszar lub zaznacz go przeciągnięciem
-tool-colour_balance-cursor-highlights_hue = Próbnik: Odcień świateł
 tool-colour_balance-cursor-highlights_hue-how = Kliknij obszar lub zaznacz go przeciągnięciem
 
 ## Krzywe (docs/tools/curves.md)

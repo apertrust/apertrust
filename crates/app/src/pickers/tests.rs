@@ -352,7 +352,7 @@ fn the_panel_s_buttons_show_the_picker_on_and_turn_it_on_and_off() {
     assert!(photo.is_focused());
     assert_eq!(
         photo.accesskit_node().label().as_deref(),
-        Some("Picker area, tool-sample-control-brightness-label")
+        Some("Picker area, tool-sample-control-brightness-full")
     );
     assert_eq!(
         photo.value().as_deref(),
@@ -1408,7 +1408,7 @@ fn the_viewer_bar_names_the_picker_and_says_how_to_use_it() {
     assert_eq!(
         bar(BRIGHTNESS, true, false),
         (
-            "tool-sample-title · tool-sample-control-brightness-label".to_owned(),
+            "tool-sample-title · tool-sample-control-brightness-full".to_owned(),
             area.to_owned()
         )
     );
@@ -1967,7 +1967,7 @@ fn the_label_names_the_tool_and_the_badge_shows_the_picker_s_icon() {
 #[test]
 fn the_label_and_the_badge_show_while_the_picker_is_on() {
     let mut harness = scene();
-    let text = "tool-sample-title · tool-sample-control-brightness-label";
+    let text = "tool-sample-title · tool-sample-control-brightness-full";
     harness.hover_at(at(0.5, 0.5));
     harness.run();
     assert_eq!(label_at(&harness, text), None);

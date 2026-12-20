@@ -511,9 +511,11 @@ pub fn enable(tool: &str) -> String {
     format!("tool-{tool}-enable")
 }
 
-/// A tool's cursor's name, its face's and its item's in the well's list (decision 104;
-/// `docs/cursors.md`, Actions and words): `tool-<tool>-cursor-<cursor>`, as White
-/// balance's "White balance picker".
+/// A tool's cursor's own name (decision 104; `docs/cursors.md`, Actions and words):
+/// `tool-<tool>-cursor-<cursor>`, as the Tone equalizer's "Adjust on the photo", which its
+/// page's button shows. A picker's cursor has none. The well names a picker-group cursor
+/// by `cursors::tool_name` instead: as its picker is on the photo, or a cursor that is not
+/// a picker, the Tone equalizer's, by its tool's title.
 pub fn cursor(tool: &str, cursor: &str) -> String {
     format!("tool-{tool}-cursor-{cursor}")
 }
@@ -728,10 +730,12 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         mode: picker,
     } in definition.tool.cursors
     {
-        ids.push(self::cursor(tool, cursor.id));
-        let follows = definition
-            .picker(picker)
-            .is_some_and(|found| found.words_by.is_some());
+        // A picker's cursor is named by its picker's label, which `picker_words` holds.
+        let found = definition.picker(picker);
+        if found.is_none() {
+            ids.push(self::cursor(tool, cursor.id));
+        }
+        let follows = found.is_some_and(|found| found.words_by.is_some());
         if !follows {
             ids.push(cursor_how(tool, cursor.id));
         }

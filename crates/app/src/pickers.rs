@@ -660,8 +660,8 @@ fn declared<'m>(
     Some((definition, definition.picker(picker)?))
 }
 
-/// A picker's name (`docs/pickers.md`, On the photo): its control's label where it sits in
-/// a slider's end, else its own words.
+/// A picker's name (`docs/pickers.md`, On the photo): its control's full name where it sits
+/// in a slider's end, "Global hue", else its own words.
 pub fn name(words: &Translator, definition: &ProcessingDefinition, picker: &str) -> String {
     let tool = definition.tool.id;
     let quad = definition.rows().find_map(|row| match row {
@@ -670,8 +670,8 @@ pub fn name(words: &Translator, definition: &ProcessingDefinition, picker: &str)
     });
     let id = match quad {
         Some(slider) => match slider.label {
-            Some(own) => messages::row_words(tool, slider.control, own)[0].clone(),
-            None => messages::label(tool, slider.control),
+            Some(own) => messages::row_words(tool, slider.control, own)[1].clone(),
+            None => messages::full(tool, slider.control),
         },
         None => messages::picker(tool, picker)[0].clone(),
     };

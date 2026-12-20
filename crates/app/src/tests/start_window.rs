@@ -215,7 +215,7 @@ fn a_picker_ending_as_the_photo_closes_is_said_in_the_start_window() {
     assert!(harness.state().start.shown);
     harness.get_by(|node| {
         node.role() == Role::Status
-            && node.label().as_deref() == Some("White balance picker off: photo closed")
+            && node.label().as_deref() == Some("White balance off: photo closed")
     });
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
 }
@@ -246,7 +246,7 @@ fn a_picker_refused_before_the_next_frame_is_followed_on_and_off() {
     }));
     shell.follow_photo_mode(&mirror, &words);
     assert_eq!(shell.cursors.mode.chosen(), cursors::Cursor::SELECT);
-    assert_eq!(shell.cursors.mode.turned(), "White balance picker off");
+    assert_eq!(shell.cursors.mode.turned(), "White balance off");
 }
 
 /// The start window's keys after the app's: the keymap takes Cmd+O and leaves ↓, Enter
