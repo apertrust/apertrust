@@ -28,7 +28,8 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use apertrust_display::{Appearance, KeyEquivalent, MenuEntry, MenuItem, PopUpMenu};
+use apertrust_display::{Appearance, KeyEquivalent, MenuEntry, MenuImage, MenuItem, PopUpMenu};
+use apertrust_ui::Icon;
 use apertrust_ui::popup::{self, Answer, Entry, Kind, Request, Service};
 use eframe::egui::{self, Id};
 use egui_winit::winit::raw_window_handle::HasWindowHandle;
@@ -50,7 +51,8 @@ impl Service for Native {
     /// Both kinds today are plain lists; a kind that holds controls, as the slider popup
     /// will, stays drawn, and so does a list that takes typed text, which AppKit's has no
     /// field for, and one whose items have a second line or an accessible name of their
-    /// own, which AppKit's menus have no place for.
+    /// own, which AppKit's menus have no place for. An item's icon is AppKit's item image,
+    /// so a list with icons is native.
     fn takes(&self, request: &Request) -> bool {
         matches!(request.kind, Kind::PullDown | Kind::Dropdown)
             && !request.typed
@@ -117,23 +119,30 @@ pub fn show(ctx: &egui::Context, window: &impl HasWindowHandle) {
 struct Look {
     /// egui's points to the window's: the interface's scale.
     scale: f32,
+    /// egui's points to the screen's pixels: the interface's scale times the screen's.
+    pixels_per_point: f32,
     appearance: Appearance,
     /// Space as the keymap spells it, translated.
     space: String,
+    /// An item's icon's side in egui's points, as the drawn popup draws it.
+    icon: f32,
 }
 
 impl Look {
     /// Light for the light theme, dark for the dark, grey and high-contrast ones
     /// (`docs/gui.md`, Popups: Appearance).
     fn of(ctx: &egui::Context) -> Look {
+        let theme = apertrust_ui::theme(ctx);
         Look {
             scale: ctx.zoom_factor(),
-            appearance: if apertrust_ui::theme(ctx).dark {
+            pixels_per_point: ctx.pixels_per_point(),
+            appearance: if theme.dark {
                 Appearance::Dark
             } else {
                 Appearance::Light
             },
             space: apertrust_ui::translator(ctx).text("key-space"),
+            icon: theme.sizes.icon_large,
         }
     }
 }
@@ -145,7 +154,7 @@ fn menu(request: &Request, look: &Look) -> PopUpMenu {
     let scale = f64::from(look.scale);
     let points = |v: f32| f64::from(v) * scale;
     PopUpMenu {
-        entries: entries(&request.entries, true, &look.space),
+        entries: entries(&request.entries, true, look),
         anchor: [
             points(anchor.left()),
             points(anchor.top()),
@@ -163,16 +172,17 @@ fn menu(request: &Request, look: &Look) -> PopUpMenu {
 
 /// The lines of a level, at the `top` or not: a submenu's `&` marks an access key only at
 /// the top, where AppKit has none, so it is taken out there.
-fn entries(lines: &[Entry], top: bool, space: &str) -> Vec<MenuEntry> {
+fn entries(lines: &[Entry], top: bool, look: &Look) -> Vec<MenuEntry> {
     lines
         .iter()
         .map(|entry| match entry {
-            Entry::Item(item) => MenuEntry::Item(menu_item(item, space)),
+            Entry::Item(item) => MenuEntry::Item(menu_item(item, look)),
             Entry::Separator => MenuEntry::Separator,
             // AppKit's way before its section headers: a line that cannot be chosen.
             Entry::Heading(text) | Entry::Group(text) => MenuEntry::Item(MenuItem {
                 id: String::new(),
                 title: text.clone(),
+                image: None,
                 enabled: false,
                 on: false,
                 tip: None,
@@ -187,28 +197,43 @@ fn entries(lines: &[Entry], top: bool, space: &str) -> Vec<MenuEntry> {
                     submenu.text.clone()
                 },
                 indent: submenu.indent,
-                entries: entries(&submenu.entries, false, space),
+                entries: entries(&submenu.entries, false, look),
             },
         })
         .collect()
 }
 
-/// An item as AppKit's, with its alternate, which AppKit shows in its place while Option
-/// is held.
-fn menu_item(item: &popup::Item, space: &str) -> MenuItem {
+/// An item as AppKit's, with its icon's image and its alternate, which AppKit shows in its
+/// place while Option is held.
+fn menu_item(item: &popup::Item, look: &Look) -> MenuItem {
     MenuItem {
         id: item.id.clone(),
         title: item.text.clone(),
+        image: item.icon.and_then(|icon| image(icon, look)),
         enabled: item.enabled,
         on: item.checked == Some(true),
         tip: item.tip.clone(),
         keys: item
             .shortcut
             .as_deref()
-            .and_then(|keys| key_equivalent(keys, space)),
-        alternate: (item.alternate.as_deref()).map(|other| Box::new(menu_item(other, space))),
+            .and_then(|keys| key_equivalent(keys, &look.space)),
+        alternate: (item.alternate.as_deref()).map(|other| Box::new(menu_item(other, look))),
         indent: item.indent,
     }
+}
+
+/// `icon` as AppKit's template image: white, the side the drawn popup gives it, in the
+/// screen's pixels, so it is as sharp; AppKit tints it with the item's words. None where
+/// it cannot be rendered, the item then shown with its words alone.
+fn image(icon: Icon, look: &Look) -> Option<MenuImage> {
+    let pixels = (look.icon * look.pixels_per_point).round().max(1.0) as u32;
+    let rgba = icon.rgba(pixels, look.icon)?;
+    let points = f64::from(look.icon * look.scale);
+    Some(MenuImage {
+        rgba,
+        pixels: [pixels; 2],
+        points: [points; 2],
+    })
 }
 
 /// Keys as the Mac's keymap spells them (`Shift+Cmd+Z`, `actions::Shortcut::spell`) as

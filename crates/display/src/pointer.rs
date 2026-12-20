@@ -48,6 +48,8 @@ mod macos;
 mod windows;
 
 #[cfg(target_os = "macos")]
+pub(crate) use macos::image;
+#[cfg(target_os = "macos")]
 pub use macos::{release, set_cursor};
 
 /// One representation of a pointer's image for [`set_cursor`]: straight RGBA, `size` pixels

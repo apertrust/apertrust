@@ -18,11 +18,14 @@ use super::*;
 use apertrust_ui::popup::{Item, Submenu};
 use eframe::egui::{Rect, pos2, vec2};
 
+/// On a screen of 2 pixels a point.
 fn look(scale: f32) -> Look {
     Look {
         scale,
+        pixels_per_point: 2.0 * scale,
         appearance: Appearance::Dark,
         space: "Space".to_owned(),
+        icon: 16.0,
     }
 }
 
@@ -65,6 +68,49 @@ fn a_list_that_takes_typed_text_stays_drawn() {
     assert!(!native.takes(&plain.typed()));
 }
 
+/// An item's icon is its native item's image, so its list stays native: white for AppKit
+/// to tint, the drawn popup's side in the window's points, at the screen's pixels.
+#[test]
+fn an_item_s_icon_is_its_image_and_its_list_stays_native() {
+    let anchor = Rect::from_min_size(pos2(100.0, 40.0), vec2(11.0, 26.0));
+    let request = Request::pull_down(
+        anchor,
+        "Grid",
+        vec![
+            Item::new("grid", "Grid").icon(Icon::Grid).into(),
+            Item::new("names", "Show names").checked(true).into(),
+            Item::new("white_balance", "White balance picker")
+                .icon(Icon::PickWhiteBalance)
+                .into(),
+        ],
+    );
+    assert!(Native::default().takes(&request));
+    let menu = menu(&request, &look(1.5));
+    let [
+        MenuEntry::Item(with),
+        MenuEntry::Item(without),
+        MenuEntry::Item(marked),
+    ] = &menu.entries[..]
+    else {
+        panic!("three items: {:?}", menu.entries);
+    };
+    let image = with.image.as_ref().expect("the icon's image");
+    // 16 of egui's points at 1.5 are 24 of the window's, 48 pixels at 2 a point.
+    assert_eq!(image.points, [24.0, 24.0]);
+    assert_eq!(image.pixels, [48, 48]);
+    assert_eq!(image.rgba.len(), 48 * 48 * 4);
+    let drawn: Vec<&[u8]> = image.rgba.chunks(4).filter(|p| p[3] > 0).collect();
+    assert!(drawn.iter().any(|p| p[3] == 255));
+    assert!(drawn.iter().all(|p| p[..3] == [255, 255, 255]));
+    assert_eq!(without.image, None);
+    // A picker's mark, past its icon's box, is drawn inside the square it declares.
+    let image = marked.image.as_ref().expect("the marked icon's image");
+    assert_eq!(image.pixels, [48, 48]);
+    assert_eq!(image.rgba.len(), 48 * 48 * 4);
+    let column = |x: usize| (0..48).any(|y| image.rgba[(y * 48 + x) * 4 + 3] > 0);
+    assert!((40..48).any(column), "the mark at the end of the square");
+}
+
 #[test]
 fn a_dropdown_puts_its_checked_option_over_the_control() {
     let anchor = Rect::from_min_size(pos2(100.0, 40.0), vec2(80.0, 18.0));
@@ -91,6 +137,7 @@ fn a_dropdown_puts_its_checked_option_over_the_control() {
             MenuEntry::Item(MenuItem {
                 id: "0".to_owned(),
                 title: "Daylight".to_owned(),
+                image: None,
                 enabled: true,
                 on: false,
                 tip: None,
@@ -101,6 +148,7 @@ fn a_dropdown_puts_its_checked_option_over_the_control() {
             MenuEntry::Item(MenuItem {
                 id: "1".to_owned(),
                 title: "Black body".to_owned(),
+                image: None,
                 enabled: true,
                 on: true,
                 tip: None,
@@ -111,6 +159,7 @@ fn a_dropdown_puts_its_checked_option_over_the_control() {
             MenuEntry::Item(MenuItem {
                 id: "2".to_owned(),
                 title: "Fluorescent".to_owned(),
+                image: None,
                 enabled: false,
                 on: false,
                 tip: Some("Coming in a later version".to_owned()),
@@ -161,6 +210,7 @@ fn a_pull_down_keeps_its_lines_separators_and_submenus_and_opens_under_its_butto
                     MenuEntry::Item(MenuItem {
                         id: "open".to_owned(),
                         title: "Open…".to_owned(),
+                        image: None,
                         enabled: true,
                         on: false,
                         tip: None,
@@ -179,6 +229,7 @@ fn a_pull_down_keeps_its_lines_separators_and_submenus_and_opens_under_its_butto
             MenuEntry::Item(MenuItem {
                 id: "names".to_owned(),
                 title: "Show tab names".to_owned(),
+                image: None,
                 enabled: true,
                 on: true,
                 tip: None,
@@ -190,6 +241,7 @@ fn a_pull_down_keeps_its_lines_separators_and_submenus_and_opens_under_its_butto
             MenuEntry::Item(MenuItem {
                 id: "compress".to_owned(),
                 title: "Compress History".to_owned(),
+                image: None,
                 enabled: true,
                 on: false,
                 tip: None,
@@ -197,6 +249,7 @@ fn a_pull_down_keeps_its_lines_separators_and_submenus_and_opens_under_its_butto
                 alternate: Some(Box::new(MenuItem {
                     id: "truncate".to_owned(),
                     title: "Truncate History".to_owned(),
+                    image: None,
                     enabled: true,
                     on: false,
                     tip: Some("Drops".to_owned()),
@@ -222,6 +275,7 @@ fn a_heading_is_a_line_that_cannot_be_chosen() {
         vec![MenuEntry::Item(MenuItem {
             id: String::new(),
             title: "A click applies".to_owned(),
+            image: None,
             enabled: false,
             on: false,
             tip: None,
