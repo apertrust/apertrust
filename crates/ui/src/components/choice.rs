@@ -651,12 +651,11 @@ impl<'a> Choice<'a> {
             marker.tip(tr.text(tip));
         }
         if let Some(quad) = self.quad {
-            let mut button = IconButton::new(quad.icon, quad.name);
+            let mut button = IconButton::in_row(quad.icon, quad.name, &t);
             if let Some(tip) = quad.tip {
                 button = button.tip_line(tip);
             }
             let pressed = button
-                .size(t.sizes.target_of(t.sizes.field))
                 .toggled(quad.active)
                 .enabled(quad.usable(self.enabled))
                 .show(&mut ui.new_child(UiBuilder::new().max_rect(places.buttons)))
@@ -671,7 +670,7 @@ impl<'a> Choice<'a> {
                     .max_rect(places.buttons)
                     .layout(Layout::left_to_right(Align::Center)),
             );
-            if let Some((index, pressed)) = show_end(&mut inside, end) {
+            if let Some((index, pressed)) = show_end(&mut inside, end, false) {
                 action = Some(ChoiceAction::End(index, pressed));
             }
         }

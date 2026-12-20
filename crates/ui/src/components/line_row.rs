@@ -243,7 +243,7 @@ impl<'a> LineRow<'a> {
                 .max_rect(ends)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        if let Some((index, pressed)) = show_end(&mut items, self.end) {
+        if let Some((index, pressed)) = show_end(&mut items, self.end, false) {
             action = Some(LineAction::End(index, pressed));
         }
         action
@@ -278,7 +278,7 @@ fn show_spread(
         );
         inside.spacing_mut().item_spacing.x = t.spacing.xs;
         inside.add(Label::new(label).selectable(false));
-        if let Some((_, pressed)) = show_end(&mut inside, vec![item]) {
+        if let Some((_, pressed)) = show_end(&mut inside, vec![item], false) {
             action = Some(LineAction::End(index, pressed));
         }
         left += width + gap;
@@ -352,14 +352,31 @@ pub(super) fn end_width(ui: &Ui, items: &[EndItem]) -> f32 {
 }
 
 /// Draws `items` left to right from where `ui` is, `spacing.xs` apart, and says which was
-/// pressed, and how.
-pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAction)> {
+/// pressed, and how: in a row, each icon a row's ([`IconButton::in_row`]); in a group's
+/// `header`, at its own size, as a tool's header draws its own.
+pub(super) fn show_end(
+    ui: &mut Ui,
+    items: Vec<EndItem>,
+    header: bool,
+) -> Option<(usize, EndAction)> {
     let t = theme(ui.ctx());
+    let icon_button = |icon, name| {
+        let button = IconButton::in_row(icon, name, &t);
+        if header {
+            button.own_icon_size()
+        } else {
+            button
+        }
+    };
     ui.spacing_mut().item_spacing.x = t.spacing.xs;
     let mut action = None;
     for (index, item) in items.into_iter().enumerate() {
         let pressed = match item {
-            EndItem::Picker(button) => button.show(ui).1.map(EndAction::Picker),
+            EndItem::Picker(button) => button
+                .own_icon_size(header)
+                .show(ui)
+                .1
+                .map(EndAction::Picker),
             EndItem::Icon {
                 icon,
                 name,
@@ -367,11 +384,7 @@ pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAc
                 enabled,
             } => {
                 let tip = joined(name, promise);
-                let response = IconButton::new(icon, name)
-                    .tip(&tip)
-                    .size(t.sizes.target_of(t.sizes.field))
-                    .enabled(enabled)
-                    .show(ui);
+                let response = icon_button(icon, name).tip(&tip).enabled(enabled).show(ui);
                 describe(ui, response.id, promise);
                 (enabled && response.clicked()).then_some(EndAction::Pressed)
             }
@@ -402,11 +415,7 @@ pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAc
                 entries,
             } => {
                 let tip = joined(name, promise);
-                let response = IconButton::new(icon, name)
-                    .tip(&tip)
-                    .size(t.sizes.target_of(t.sizes.field))
-                    .enabled(enabled)
-                    .show(ui);
+                let response = icon_button(icon, name).tip(&tip).enabled(enabled).show(ui);
                 describe(ui, response.id, promise);
                 // A disabled button's menu closes and is never answered, even one left
                 // open as the button turned disabled.
@@ -430,9 +439,8 @@ pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAc
                 let state = usize::from(on == Some(true));
                 let said = joined(name, promise);
                 let tip = joined(states[state], Some(&said));
-                let response = IconButton::new(icons[state], states[state])
+                let response = icon_button(icons[state], states[state])
                     .tip(&tip)
-                    .size(t.sizes.target_of(t.sizes.field))
                     .enabled(enabled)
                     .show(ui);
                 describe(ui, response.id, Some(&said));
@@ -445,9 +453,8 @@ pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAc
                 on,
                 enabled,
             } => {
-                let response = IconButton::new(icon, name)
+                let response = icon_button(icon, name)
                     .tip_line(tip)
-                    .size(t.sizes.target_of(t.sizes.field))
                     .toggled(on)
                     .enabled(enabled)
                     .show(ui);

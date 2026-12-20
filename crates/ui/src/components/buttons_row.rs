@@ -105,7 +105,7 @@ impl<'a> ButtonsRow<'a> {
             let width = count * side + (count - 1.0).max(0.0) * ui.spacing().item_spacing.x;
             ui.add_space((ui.available_width() - width).max(0.0));
             for (index, &(icon, name)) in self.buttons.iter().enumerate() {
-                let pressed = IconButton::new(icon, name)
+                let pressed = IconButton::in_row(icon, name, &t)
                     .enabled(self.enabled)
                     .size(side)
                     .show(ui)

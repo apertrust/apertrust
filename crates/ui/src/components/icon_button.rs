@@ -125,6 +125,25 @@ impl<'a> IconButton<'a> {
         }
     }
 
+    /// A tool row's button: a field high, at least a target ([`Sizes::target_of`]), its
+    /// icon `icon`, 14 points, as a tool's header's, so every icon in the rows matches the
+    /// headers: the end items, the quads, the pickers and the row buttons. A picker's mark
+    /// is drawn past that box, its pipette as large as the plain one's.
+    ///
+    /// [`Sizes::target_of`]: crate::theme::Sizes::target_of
+    pub fn in_row(icon: Icon, name: &'a str, t: &Theme) -> Self {
+        IconButton::new(icon, name)
+            .size(t.sizes.target_of(t.sizes.field))
+            .icon_size(t.sizes.icon)
+    }
+
+    /// Its icon at its own size, as [`in_row`](Self::in_row) would not draw it: a group's
+    /// header's end items, which keep their icons' sizes as a tool's header does.
+    pub(crate) fn own_icon_size(mut self) -> Self {
+        self.icon_size = None;
+        self
+    }
+
     /// Whether Tab stops on it, as on any button, which it does unless `on` is false: a
     /// click still presses it and screen readers still find it, but the keys reach what it
     /// stands for by another way, as Enter on a fact reaches the fact's end item.
