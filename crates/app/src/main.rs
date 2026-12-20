@@ -1851,10 +1851,9 @@ fn customise_dialog<R>(
 impl eframe::App for App {
     /// The frame: each panel in the order egui lays them out (`docs/gui.md`, The frame's
     /// steps; decision 120). Its order rules, each held by a test in `tests/frame_steps.rs`
-    /// that fails when the two steps it orders swap, with two gaps: the second is held on
-    /// its part alone, as egui runs a discarded pass of the frame again; and the sixth's
-    /// test holds it after the frame's actions only, not after the dialog asked at the
-    /// frame's end, where a menu open rests Escape whichever comes first:
+    /// that fails when the two steps it orders swap, with one gap: the sixth's test holds
+    /// it after the frame's actions only, not after the dialog asked at the frame's end,
+    /// where a menu open rests Escape whichever comes first:
     ///
     /// 1. The keys are read before any widget.
     /// 2. The zoom's view is flushed before the panels, before a panel's command can turn

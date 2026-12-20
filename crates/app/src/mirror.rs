@@ -216,7 +216,7 @@ pub struct Mirror {
     pub failure: Option<String>,
     /// What the session said of the photo's history that lasts until another photo is asked
     /// for, which no frame clears: another program's change to its file that kept no move
-    /// of the session's (`SessionError::MoveNotKept`).
+    /// of the session's (`SessionError::MoveNotKept`), set by the app's drain in its own words.
     pub notice: Option<String>,
     /// The latest frame, which the viewport draws.
     pub frame: Option<Frame>,
@@ -991,17 +991,9 @@ impl Mirror {
                 self.saving
                     .write_failed(&path, through, &source.to_string());
             }
-            // The app hands it over in its own words ([`Mirror::not_saved`]); else the
-            // session's.
-            Event::Failed(SessionError::NotSaved {
-                path,
-                through,
-                error,
-            }) => self.not_saved(&path, through, &error.to_string()),
-            // The app hands it over in its own words too; else the session's.
-            Event::Failed(error @ SessionError::MoveNotKept { .. }) => {
-                self.notice = Some(error.to_string());
-            }
+            // `NotSaved` and `MoveNotKept` do not come here: the app's drain
+            // ([`App::drain`]) takes them first, to say them in its own words, through
+            // [`Mirror::not_saved`] and `notice`.
             Event::Failed(error) => self.failed(error, &mut reactions),
         }
         if moves {

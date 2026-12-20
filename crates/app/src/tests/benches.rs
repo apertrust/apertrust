@@ -941,8 +941,9 @@ impl Bench {
     }
 
     /// The commands the app sent since the test last looked ([`Bench::forget_sent`]),
-    /// but the frame's own: the photo area's size, what the scopes count, the Browser's
-    /// thumbnails and the cards watched as the folder open changes.
+    /// but the frame's own: the photo area's size, what the scopes count, the readouts the
+    /// Tools panel draws, the Browser's thumbnails and the cards watched as the folder open
+    /// changes.
     pub(super) fn commands(&self) -> Vec<Command> {
         let sent = self.record.sent();
         let own = |command: &Command| {
@@ -1572,14 +1573,22 @@ pub(super) fn empty_point(harness: &Harness<'_, Bench>) -> egui::Pos2 {
 /// Presses `key` with `modifiers` and lets it go, in one frame, as egui-winit hands over
 /// a quick press, so that frame's output says what it asked of the window.
 pub(super) fn press_in_frame<S>(harness: &mut Harness<'_, S>, modifiers: Modifiers, key: Key) {
-    for pressed in [true, false] {
-        harness.input_mut().events.push(egui::Event::Key {
-            key,
-            physical_key: Some(key),
-            pressed,
-            repeat: false,
-            modifiers,
-        });
+    press_keys_in_frame(harness, &[(modifiers, key)]);
+}
+
+/// Presses each of `keys`, a modifiers and a key, and lets it go, in one frame, in order:
+/// the actions they ask for run in that order.
+pub(super) fn press_keys_in_frame<S>(harness: &mut Harness<'_, S>, keys: &[(Modifiers, Key)]) {
+    for &(modifiers, key) in keys {
+        for pressed in [true, false] {
+            harness.input_mut().events.push(egui::Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed,
+                repeat: false,
+                modifiers,
+            });
+        }
     }
     harness.step();
 }
@@ -1609,11 +1618,10 @@ pub(super) fn dialogged(host: FakeHost) -> Harness<'static, Dialogged> {
     harness
 }
 
-/// Runs `id` as its keys would, giving it a key of the test's where it has none, then a
-/// frame.
-pub(super) fn press_action(harness: &mut Harness<'_, Dialogged>, id: ActionId) {
+/// The keys of `id`, giving it a key of the test's where it has none.
+pub(super) fn keyed(harness: &mut Harness<'_, Dialogged>, id: ActionId) -> actions::Shortcut {
     let shell = &mut harness.state_mut().shell;
-    let shortcut = match shell.keymap.keys(id).first() {
+    match shell.keymap.keys(id).first() {
         Some(shortcut) => *shortcut,
         None => {
             let shortcut = actions::Shortcut {
@@ -1623,7 +1631,13 @@ pub(super) fn press_action(harness: &mut Harness<'_, Dialogged>, id: ActionId) {
             shell.keymap.set(&shell.registry, id, vec![shortcut]);
             shortcut
         }
-    };
+    }
+}
+
+/// Runs `id` as its keys would, giving it a key of the test's where it has none, then a
+/// frame.
+pub(super) fn press_action(harness: &mut Harness<'_, Dialogged>, id: ActionId) {
+    let shortcut = keyed(harness, id);
     press_in_frame(harness, shortcut.modifiers, shortcut.key);
 }
 
@@ -1719,8 +1733,6 @@ pub(super) fn press(harness: &Harness<'_, Bench>, modifiers: Modifiers, key: Key
     );
 }
 
-/// Shows a person's own workspace, `listed`, whose Toolbar is `list` (decision 92), read
-/// from its file in `folder` as the app reads it at its start.
 /// The Toolbar's control named `label`, where it draws one, Collections' Import… aside.
 pub(super) fn on_toolbar<'h>(
     harness: &'h Harness<'static, Bench>,
@@ -1730,6 +1742,8 @@ pub(super) fn on_toolbar<'h>(
     (harness.query_all_by_label(label)).find(|node| bar.contains(node.rect().center()))
 }
 
+/// Shows a person's own workspace, `listed`, whose Toolbar is `list` (decision 92), read
+/// from its file in `folder` as the app reads it at its start.
 pub(super) fn show_toolbar(
     harness: &mut Harness<'_, Bench>,
     folder: &crate::testing::settings::Folder,

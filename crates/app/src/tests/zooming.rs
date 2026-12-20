@@ -20,6 +20,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::*;
+use crate::testing::actions::registry;
 use crate::testing::session::Recorded;
 use crate::window::RESIZE_SETTLED;
 
@@ -362,10 +363,13 @@ impl SessionView {
     }
 }
 
-/// The Viewer's zoom through a run of frames, as `App::viewer` drives it
-/// ([`ViewSync`], [`Shell::follow_photo`]), over the folder [`burst`] with `b.ARW` live,
-/// the commands it sends to a recorded session answered by a [`SessionView`] in order,
-/// whose facts the mirror takes at each frame's start, as `App::drain` does.
+/// The Viewer's zoom through a run of frames where the clock matters: a window's resize,
+/// held for [`RESIZE_SETTLED`] before its size is sent. The app's frame reads the clock
+/// itself, so this drives the parts that own it, [`ViewSync`] and [`Shell::follow_photo`],
+/// with a clock of its own (decision 120: a rule that depends on time passing is tested on
+/// its part), over the folder [`burst`] with `b.ARW` live, the commands it sends to a
+/// recorded session answered by a [`SessionView`] in order, whose facts the mirror takes at
+/// each frame's start. Every other run goes through the app's own frames ([`ZoomFrames`]).
 struct ZoomRun {
     shell: Shell,
     mirror: Mirror,
@@ -532,15 +536,6 @@ impl ZoomRun {
         open_listed(path, &mut self.mirror, send);
     }
 
-    /// The zoom sent where it moved since the view was last, as `App::run_actions` does
-    /// before each action and `App::ui` before the panels.
-    fn flush(&mut self) {
-        let view = self.shell.zoom.zoomed.view();
-        let session = &self.session;
-        let send = &mut |command| session.send(command);
-        self.sync.flush(view, self.now, send);
-    }
-
     /// The retained centre's and the session's, across.
     fn across(&self) -> (f32, f32) {
         (
@@ -550,18 +545,417 @@ impl ZoomRun {
     }
 }
 
+/// The photo area of [`ZoomFrames`]' window, in physical pixels: a 6000-pixel landscape at
+/// 100% shows 0.2 to 0.8 of its width in it.
+const ROOM: (u32, u32) = (2400, 1600);
+
+/// The photos [`ZoomFrames`] lists, in the folder `/photos/Burst`.
+const BURST: [&str; 3] = ["a.ARW", "b.ARW", "c.ARW"];
+
+/// The bench with a live photo whose photo area is [`ROOM`]: the window as large as that
+/// room and what the panels take of it, which a first window's room says, found once.
+fn zoom_bench() -> Harness<'static, Bench> {
+    static WINDOW: std::sync::OnceLock<egui::Vec2> = std::sync::OnceLock::new();
+    let room = |size| {
+        let harness = bench_in(OperatingSystem::Nix, &Settings::default(), size, 1.0);
+        let bounds = (harness.state().shell.zoom.room)
+            .expect("the photo live")
+            .bounds;
+        (harness, bounds)
+    };
+    let size = *WINDOW.get_or_init(|| {
+        let mut size = egui::vec2(1200.0, 600.0);
+        for _ in 0..4 {
+            let (_, bounds) = room(size);
+            if bounds == ROOM {
+                return size;
+            }
+            size += egui::vec2(
+                ROOM.0 as f32 - bounds.0 as f32,
+                ROOM.1 as f32 - bounds.1 as f32,
+            );
+        }
+        panic!("no window shows the photo in {ROOM:?}");
+    });
+    let (harness, bounds) = room(size);
+    assert_eq!(bounds, ROOM, "the window of the first bench");
+    harness
+}
+
+/// The Viewer's zoom through the app's own frames (decision 120), over the folder
+/// `/photos/Burst`, [`BURST`], with `b.ARW` open as a click in the Browser opens it, in a
+/// bench whose photo area is [`ROOM`]. Each command the app sends is answered by a
+/// [`SessionView`] in order; its facts, and the values and failures of the photo
+/// opening, are queued for the next frame to drain. The person's pan is set on the zoom
+/// between frames, as the Viewer's drag leaves it, and every other move is the app's:
+/// Next Photo and Previous Photo by their keys, a click on a photo in the Browser.
+struct ZoomFrames {
+    harness: Harness<'static, Bench>,
+    model: Rc<RefCell<SessionView>>,
+    /// The number of the open whose `Opened` was queued last.
+    told: Option<u64>,
+    /// The photo opening's image, as `Opened` told it.
+    image: apertrust_plugin::ImageContext,
+}
+
+impl ZoomFrames {
+    /// `b.ARW`, 6000 × 4000, live at `zoom`.
+    fn new(zoom: zoom::Zoomed) -> ZoomFrames {
+        let mut harness = zoom_bench();
+        let model = Rc::new(RefCell::new(SessionView {
+            view: zoom.view(),
+            bounds: ROOM,
+            extent: None,
+            live: false,
+            oriented: zoom::Orientation::default(),
+            told: None,
+            told_opening: false,
+            facts: Vec::new(),
+        }));
+        harness
+            .state()
+            .record
+            .answer(SessionView::answering(&model));
+        // The folder opened fits the zoom, which the person then sets.
+        harness.state_mut().open_folder_at("/photos/Burst", &BURST);
+        harness.run();
+        harness.state_mut().shell.zoom.zoomed = zoom;
+        let image = apertrust_plugin::ImageContext::full(0, 0);
+        let mut run = ZoomFrames {
+            harness,
+            model,
+            told: None,
+            image,
+        };
+        run.click(1);
+        let paths: Vec<PathBuf> = BURST
+            .map(|name| Path::new("/photos/Burst").join(name))
+            .to_vec();
+        let through = run.harness.state().record.count();
+        run.harness
+            .state()
+            .queue(Event::Selection(apertrust_engine::session::Selection {
+                photos: paths.clone(),
+                active: Some(paths[1].clone()),
+                previous: false,
+                through,
+            }));
+        run.values([6000, 4000], true);
+        run
+    }
+
+    /// One frame.
+    fn frame(&mut self) {
+        self.harness.step();
+    }
+
+    /// The zoom the app keeps.
+    fn zoomed(&self) -> zoom::Zoomed {
+        self.harness.state().shell.zoom.zoomed
+    }
+
+    /// The room the photo opening or open is placed in, from its values.
+    fn room(&self) -> zoom::Room {
+        let extent = self.harness.state().mirror.values.extent;
+        zoom::Room {
+            extent,
+            bounds: ROOM,
+        }
+    }
+
+    /// The photo opening reports its values, `extent` pixels, `live` or not.
+    fn values(&mut self, extent: [u32; 2], live: bool) {
+        self.report_values(extent, live);
+        self.frame();
+    }
+
+    /// The session reports the opening photo's values, `extent` pixels, `live` or not,
+    /// with no frame drawn.
+    fn report_values(&mut self, extent: [u32; 2], live: bool) {
+        let bench = self.harness.state();
+        let open = bench.mirror.photo.open().expect("a photo opening");
+        if self.told != Some(open) {
+            let path = bench.mirror.photo.asked().expect("a photo asked for");
+            let photo = Photo {
+                path: path.to_owned(),
+                ..crate::testing::mirror::photo(open)
+            };
+            self.image = (*photo.image).clone();
+            bench.queue(Event::Opened(photo));
+            self.told = Some(open);
+        }
+        let through = bench.record.count();
+        let mut values = Values {
+            extent,
+            live,
+            ..photo_values(0.0, through)
+        };
+        // The tools' buttons run on a live photo, as the session reports them.
+        for action in values.tools.iter_mut().flat_map(|tool| &mut tool.actions) {
+            action.available = live;
+        }
+        // The photo's own orientation, no turn.
+        self.model.borrow_mut().oriented = zoom::shown(&values, &self.image);
+        bench.queue(Event::Values(values));
+        self.model.borrow_mut().placing(Some(extent), live, through);
+        self.queue_facts();
+    }
+
+    /// The facts the model told outside a command, queued as the session's.
+    fn queue_facts(&self) {
+        for fact in self.model.borrow_mut().facts.drain(..) {
+            self.harness.state().queue(Event::View(fact));
+        }
+    }
+
+    /// The photo opening fails to.
+    fn fail(&mut self) {
+        self.report_failure();
+        self.frame();
+    }
+
+    /// The session reports the opening photo's failure, with no frame drawn.
+    fn report_failure(&mut self) {
+        let bench = self.harness.state();
+        let open = bench.mirror.photo.open().expect("a photo opening");
+        bench.queue(Event::Failed(SessionError::Open {
+            open,
+            error: Box::new(SessionError::NotAMosaic),
+        }));
+        let through = bench.record.count();
+        self.model.borrow_mut().placing(None, false, through);
+        self.queue_facts();
+    }
+
+    /// The person moves the photo `dx` physical pixels across, with no frame drawn.
+    fn shift(&mut self, dx: f32) {
+        let shell = &mut self.harness.state_mut().shell;
+        let room = shell.zoom.room.expect("the photo live");
+        shell.zoom.zoomed = shell.zoom.zoomed.panned(egui::vec2(dx, 0.0), &room);
+    }
+
+    /// [`Self::shift`], then a frame.
+    fn pan(&mut self, dx: f32) {
+        self.shift(dx);
+        self.frame();
+    }
+
+    /// Next Photo or Previous Photo by its key, then the photo it opens up to its values.
+    fn step(&mut self, next: bool, extent: [u32; 2]) {
+        let key = if next {
+            Key::ArrowRight
+        } else {
+            Key::ArrowLeft
+        };
+        press_in_frame(&mut self.harness, Modifiers::NONE, key);
+        self.frame();
+        self.values(extent, false);
+    }
+
+    /// Where the Browser draws photo `index` of [`BURST`].
+    fn cell(&self, index: usize) -> egui::Pos2 {
+        let cell = self
+            .harness
+            .get_by_role_and_label(Role::ListItem, BURST[index]);
+        cell.rect().center()
+    }
+
+    /// The pointer over photo `index`, so a click on it can be one frame.
+    fn hover(&mut self, index: usize) {
+        let at = self.cell(index);
+        self.harness.hover_at(at);
+        self.harness.run();
+    }
+
+    /// A click on photo `index` in the Browser, in one frame, the pointer over it already
+    /// ([`Self::hover`]): what the session reported, and the zoom as it is, are the frame's.
+    fn click_in_frame(&mut self, index: usize) {
+        let at = self.cell(index);
+        frame(&mut self.harness, [pointer(at, true), pointer(at, false)]);
+    }
+
+    /// A click on photo `index` in the Browser, in frames of its own.
+    fn click(&mut self, index: usize) {
+        self.hover(index);
+        self.click_in_frame(index);
+    }
+
+    /// The session reports Orientation at the option `choice` for the live photo, which
+    /// its turn gives a new extent where it swaps the axes, with no frame drawn.
+    fn report_turn(&mut self, choice: u32) {
+        let through = self.harness.state().record.count();
+        let values = oriented(choice, false, through, &self.image);
+        let extent = values.extent;
+        let orientation = zoom::shown(&values, &self.image);
+        self.harness.state().queue(Event::Values(values));
+        self.model
+            .borrow_mut()
+            .turning(orientation, extent, through);
+        self.queue_facts();
+    }
+
+    /// [`Self::report_turn`], then a frame.
+    fn report(&mut self, choice: u32) {
+        self.report_turn(choice);
+        self.frame();
+    }
+
+    /// The retained centre's and the session's, across.
+    fn across(&self) -> (f32, f32) {
+        (self.zoomed().centre[0], self.model.borrow().view.centre[0])
+    }
+}
+
 /// The zoom's retained centre changes with the person's pans, and takes the session's
-/// as it carries it to the next photo, so both sides carry the same: a size held while
-/// the window resizes and a size sent only change what is drawn, the session clamping
-/// the view it renders; an opening photo's values and a failed open move it to the
-/// session's. Each run starts at 100% on a 6000-pixel landscape in a 2400-pixel room,
+/// as it carries it to the next photo, so both sides carry the same: an opening photo's
+/// values and a failed open move it to the session's. Each run goes through the app's own
+/// frames ([`ZoomFrames`]), starts at 100% on a 6000-pixel landscape in a 2400-pixel room,
 /// which shows 0.2 to 0.8 across as its centre, and most move the photo 600 pixels, a
 /// tenth of it, on the way; each ends with the retained centre and the session's.
 #[test]
-#[expect(clippy::too_many_lines, reason = "one scenario, step by step")]
 fn the_zoom_s_centre_carries_the_session_s() {
+    type Steps = fn(&mut ZoomFrames);
+    let cases: [(&str, f32, Steps, (f32, f32)); 8] = [
+        // A photo 4000 wide shows 0.3 to 0.7: its values place the view at 0.7, live
+        // it is the session's.
+        (
+            "a pan, then Next Photo, live",
+            0.7,
+            |run| {
+                run.pan(-600.0);
+                run.step(true, [4000, 4000]);
+                let drawn = run.room().place(&run.zoomed());
+                assert!((drawn.centre[0] - 0.7).abs() < 1e-6, "{drawn:?}");
+                run.values([4000, 4000], true);
+            },
+            (0.7, 0.7),
+        ),
+        (
+            "Previous Photo, live",
+            0.8,
+            |run| {
+                run.step(false, [4000, 4000]);
+                run.values([4000, 4000], true);
+            },
+            (0.7, 0.7),
+        ),
+        // Its values come, then it fails: 0.8 stays, on both sides.
+        (
+            "a pan, then Next Photo, failed",
+            0.7,
+            |run| {
+                run.pan(-600.0);
+                run.step(true, [4000, 4000]);
+                run.fail();
+            },
+            (0.8, 0.8),
+        ),
+        (
+            "a failed open, then a landscape",
+            0.8,
+            |run| {
+                run.step(true, [4000, 4000]);
+                run.fail();
+                run.step(false, [6000, 4000]);
+                run.values([6000, 4000], true);
+            },
+            (0.8, 0.8),
+        ),
+        // A photo 4000 wide shows 0.3 to 0.7, so 0.5 stays 0.5 on it; its placement is
+        // told as it opens, and withdrawn as it fails, the centre unchanged.
+        (
+            "a failed open, the centre unchanged",
+            0.5,
+            |run| {
+                run.step(true, [4000, 4000]);
+                let told = run.harness.state().mirror.view.expect("a view fact");
+                assert!(told.placement.is_some_and(|p| p.size == [4000, 4000]));
+                run.fail();
+                let told = run.harness.state().mirror.view.expect("a view fact");
+                assert_eq!((told.view.centre[0], told.placement), (0.5, None));
+            },
+            (0.5, 0.5),
+        ),
+        // After a failed open, a click opens a photo 4000 wide whose values and failure
+        // come before the app draws again: the next landscape renders at 0.8, never the
+        // 4000-wide photo's 0.7.
+        (
+            "a failed open, then values and a failure in one frame",
+            0.8,
+            |run| {
+                run.step(true, [4000, 4000]);
+                run.fail();
+                run.click(0);
+                run.frame();
+                run.report_values([4000, 4000], false);
+                run.report_failure();
+                run.frame();
+                run.click(1);
+                run.frame();
+                run.values([6000, 4000], false);
+                assert_eq!(run.across(), (0.8, 0.8));
+                run.values([6000, 4000], true);
+            },
+            (0.8, 0.8),
+        ),
+        // A pan to 0.4 the session has told, then another, Alt+→'s, and a click in the
+        // Browser in one frame, before the Viewer draws: the session's 0.4 is not taken
+        // over the person's 0.3, which goes to the session though no photo is live, so
+        // the next photo's picture and its first live frame are at 0.3 on both sides.
+        (
+            "a pan and a click in one frame",
+            0.5,
+            |run| {
+                run.pan(600.0);
+                run.hover(2);
+                run.shift(600.0);
+                run.click_in_frame(2);
+                run.frame();
+                run.values([6000, 4000], false);
+                let (kept, session) = run.across();
+                assert!((kept - 0.3).abs() < 1e-6 && (session - 0.3).abs() < 1e-6);
+                run.values([6000, 4000], true);
+            },
+            (0.3, 0.3),
+        ),
+        // File › Open…: Fit.
+        (
+            "a pan, then File › Open…",
+            0.3,
+            |run| {
+                run.pan(600.0);
+                press_action(&mut run.harness, ActionId::OPEN);
+                let raw = vec![PathBuf::from("/trips/x.ARW")];
+                run.harness.state().stand.person().answer = Some(Some(raw));
+                run.frame();
+                run.values([4000, 6000], true);
+            },
+            (0.5, 0.5),
+        ),
+    ];
+    for (case, from, steps, (to_kept, to_session)) in cases {
+        let mut run = ZoomFrames::new(zoomed_to(zoom::Scale::Factor(1.0), [from, 0.5]));
+        steps(&mut run);
+        let (kept, session) = run.across();
+        assert!((kept - to_kept).abs() < 1e-6, "{case}: kept {kept}");
+        assert!(
+            (session - to_session).abs() < 1e-6,
+            "{case}: the session's {session}"
+        );
+    }
+}
+
+/// A size held while the window resizes and a size sent only change what is drawn, the
+/// session clamping the view it renders, while the zoom's retained centre stays the
+/// person's and takes the session's as it carries it to the next photo, so both sides
+/// carry the same. The size is sent once the window has settled, which the clock decides,
+/// so these runs drive the parts that own it ([`ZoomRun`]). Each starts at 100% on a
+/// 6000-pixel landscape in a 2400-pixel room, as the table before
+/// ([`the_zoom_s_centre_carries_the_session_s`]).
+#[test]
+fn a_size_held_or_sent_leaves_the_zoom_s_centre_with_the_session_s() {
     type Steps = fn(&mut ZoomRun);
-    let cases: [(&str, f32, Steps, (f32, f32)); 15] = [
+    let cases: [(&str, f32, Steps, (f32, f32)); 8] = [
         // A size held and back before it was sent: x 0.2 stays 0.2, though 3000 shows
         // it at 0.25 meanwhile.
         (
@@ -611,54 +1005,6 @@ fn the_zoom_s_centre_carries_the_session_s() {
             },
             (0.2, 0.3),
         ),
-        // A photo 4000 wide shows 0.3 to 0.7: its values place the view at 0.7, live
-        // it is the session's.
-        (
-            "a pan, then Next Photo, live",
-            0.7,
-            |run| {
-                run.pan(-600.0);
-                run.step(true, [4000, 4000]);
-                let drawn = run
-                    .room()
-                    .expect("its values")
-                    .place(&run.shell.zoom.zoomed);
-                assert!((drawn.centre[0] - 0.7).abs() < 1e-6, "{drawn:?}");
-                run.values([4000, 4000], true);
-            },
-            (0.7, 0.7),
-        ),
-        (
-            "Previous Photo, live",
-            0.8,
-            |run| {
-                run.step(false, [4000, 4000]);
-                run.values([4000, 4000], true);
-            },
-            (0.7, 0.7),
-        ),
-        // Its values come, then it fails: 0.8 stays, on both sides.
-        (
-            "a pan, then Next Photo, failed",
-            0.7,
-            |run| {
-                run.pan(-600.0);
-                run.step(true, [4000, 4000]);
-                run.fail();
-            },
-            (0.8, 0.8),
-        ),
-        (
-            "a failed open, then a landscape",
-            0.8,
-            |run| {
-                run.step(true, [4000, 4000]);
-                run.fail();
-                run.step(false, [6000, 4000]);
-                run.values([6000, 4000], true);
-            },
-            (0.8, 0.8),
-        ),
         // A photo 4000 wide opens, its values placing 0.8 at 0.7, then a size of 2000 is
         // sent while it opens, which shows it 0.25 to 0.75, and it fails: the view asked
         // stays 0.8 on both sides, never the opening photo's clamp, and the landscape,
@@ -680,43 +1026,6 @@ fn the_zoom_s_centre_carries_the_session_s() {
                 run.fail();
                 assert_eq!(run.across(), (0.8, 0.8));
                 run.step(false, [6000, 4000]);
-                assert_eq!(run.across(), (0.8, 0.8));
-                run.values([6000, 4000], true);
-            },
-            (0.8, 0.8),
-        ),
-        // A photo 4000 wide shows 0.3 to 0.7, so 0.5 stays 0.5 on it; its placement is
-        // told as it opens, and withdrawn as it fails, the centre unchanged.
-        (
-            "a failed open, the centre unchanged",
-            0.5,
-            |run| {
-                run.step(true, [4000, 4000]);
-                let told = run.mirror.view.expect("a view fact");
-                assert!(told.placement.is_some_and(|p| p.size == [4000, 4000]));
-                run.fail();
-                let told = run.mirror.view.expect("a view fact");
-                assert_eq!((told.view.centre[0], told.placement), (0.5, None));
-            },
-            (0.5, 0.5),
-        ),
-        // After a failed open, a click opens a photo 4000 wide whose values and failure
-        // come before the app draws again: the next landscape renders at 0.8, never the
-        // 4000-wide photo's 0.7.
-        (
-            "a failed open, then values and a failure in one frame",
-            0.8,
-            |run| {
-                run.step(true, [4000, 4000]);
-                run.fail();
-                run.click(0);
-                run.frame(run.size, false);
-                run.report_values([4000, 4000], false);
-                run.report_failure();
-                run.frame(run.size, false);
-                run.click(1);
-                run.frame(run.size, false);
-                run.values([6000, 4000], false);
                 assert_eq!(run.across(), (0.8, 0.8));
                 run.values([6000, 4000], true);
             },
@@ -763,12 +1072,13 @@ fn the_zoom_s_centre_carries_the_session_s() {
             },
             (0.25, 0.25),
         ),
-        // A pan to 0.4 the session has told, then another, Alt+→'s, and a click in the
-        // Browser in one frame, before the Viewer draws: the session's 0.4 is not taken
-        // over the person's 0.3, which goes to the session though no photo is live, so
-        // the next photo's picture and its first live frame are at 0.3 on both sides.
+        // A pan to 0.4 the session has told, then another, and a click in the Browser in one
+        // frame, before the Viewer draws, with no action between that sends the view
+        // ([`ViewSync::flush`]): the session's 0.4 is not taken over the person's 0.3,
+        // which goes to the session at the frame's end though no photo is live, so the next
+        // photo's picture and its first live frame are at 0.3 on both sides.
         (
-            "a pan and a click in one frame",
+            "a pan in the frame a click leaves the photo",
             0.5,
             |run| {
                 run.pan(600.0);
@@ -800,23 +1110,6 @@ fn the_zoom_s_centre_carries_the_session_s() {
                 run.values([12000, 8000], true);
             },
             (0.2, 0.2),
-        ),
-        // File › Open…: Fit.
-        (
-            "a pan, then File › Open…",
-            0.3,
-            |run| {
-                run.pan(600.0);
-                let raw = vec![PathBuf::from("/trips/x.ARW")];
-                {
-                    let session = &run.session;
-                    let send = &mut |command| session.send(command);
-                    open_alone(raw, &mut run.shell.zoom.zoomed, &mut run.mirror, send);
-                }
-                run.frame(run.size, false);
-                run.values([4000, 6000], true);
-            },
-            (0.5, 0.5),
         ),
     ];
     for (case, from, steps, (to_kept, to_session)) in cases {
@@ -930,46 +1223,19 @@ fn a_quarter_turn_at_200_keeps_the_centre_s_scene_point() {
     }
 }
 
-/// Two quarter turns in flight at 100%, the first reported while the second is pending:
-/// each report maps the centre through its own turn, the pending one moving nothing, and
-/// a pan in the portrait between them is the person's, in the frame shown. The
-/// landscape's 0.8 across, which its own room allows, ends half round at 0.2, never
-/// kept inside the portrait between; panned 600 pixels in the portrait, at (0.2, 0.35),
-/// the scene's point (0.8, 0.65) the pan reached.
-impl ZoomRun {
-    /// The session reports Orientation at the option `choice` for the live photo, which
-    /// its turn gives a new extent where it swaps the axes.
-    fn report(&mut self, choice: u32) {
-        self.report_turn(choice);
-        self.frame(self.size, false);
-    }
-
-    /// [`Self::report`] with no frame drawn.
-    fn report_turn(&mut self, choice: u32) {
-        let through = self.session.count();
-        let values = oriented(choice, false, through, &self.mirror.photo.image());
-        let extent = values.extent;
-        self.mirror.apply(Event::Values(values));
-        let orientation = self.mirror.orientation;
-        self.model
-            .borrow_mut()
-            .turning(orientation, extent, through);
-        self.queue_facts();
-    }
-}
-
 /// The retained centre turns with what the session reports, on both sides: one turn,
 /// two turns in flight with a pan between their reports, and a turn the turned room
 /// clamps, then Next Photo, which carries the session's clamp, as each step of the table
-/// before ([`the_zoom_s_centre_carries_the_session_s`]); a flip, then Next Photo; and a
-/// flip reported in the frame a click opens another photo, which carries the centre the
-/// session mapped through it.
+/// before ([`the_zoom_s_centre_carries_the_session_s`]); a flip, then Next Photo; a flip
+/// reported in the frame a click opens another photo, which carries the centre the
+/// session mapped through it; and a pan and a flip in one frame, which the session maps in
+/// the order they were sent. Each run goes through the app's own frames ([`ZoomFrames`]).
 #[test]
 fn the_zoom_s_centre_turns_with_what_the_session_reports() {
     use apertrust_tools::processing::orientation::turn;
     let cw = turn("rotate_cw", 0).expect("a button");
     let half = turn("rotate_cw", cw).expect("a button");
-    type Steps = fn(&mut ZoomRun, u8, u8);
+    type Steps = fn(&mut ZoomFrames, u8, u8);
     let cases: [(&str, [f32; 2], Steps, [f32; 2]); 6] = [
         // Panned to (0.2, 0.5), turned clockwise: (1 − 0.5, 0.2).
         (
@@ -1026,47 +1292,54 @@ fn the_zoom_s_centre_turns_with_what_the_session_reports() {
             [0.25, 0.5],
             |run, _, _| {
                 let flip = turn("flip_horizontally", 0).expect("a button");
+                run.hover(2);
                 run.report_turn(u32::from(flip) + 1);
-                run.click(2);
-                run.frame(run.size, false);
+                run.click_in_frame(2);
+                run.frame();
                 run.values([6000, 4000], false);
                 run.values([6000, 4000], true);
             },
             [0.75, 0.5],
         ),
-        // A key's pan from 0.25 to 0.35, then a flip and a click in the Browser, all
-        // actions of one frame: the pan goes before the flip, so the session maps it,
-        // and the next photo carries 0.65 on both sides.
+        // Alt+→ pans from 0.25 a fifth of the 0.4 shown, to 0.33, and the flip's key follows
+        // in the same frame: the pan goes before the flip, so the session maps it, and the
+        // next photo, asked for as the session's report comes, carries 0.67 on both sides.
         (
-            "a pan, a flip and a click in one frame",
+            "a pan and a flip in one frame, then Next Photo",
             [0.25, 0.5],
             |run, _, _| {
-                let room = run.shell.zoom.room.expect("live");
-                run.shell.zoom.zoomed =
-                    run.shell.zoom.zoomed.panned(egui::vec2(-600.0, 0.0), &room);
-                // Before each next action, as `App::run_actions` sends a move.
                 let flip = turn("flip_horizontally", 0).expect("a button");
-                run.flush();
+                let action = registry().named("tool-orientation-flip_horizontally");
+                let flipping = keyed(&mut run.harness, action.expect("a tool action").id);
+                let keys = [
+                    (Modifiers::ALT, Key::ArrowRight),
+                    (flipping.modifiers, flipping.key),
+                ];
+                press_keys_in_frame(&mut run.harness, &keys);
                 run.report_turn(u32::from(flip) + 1);
-                run.flush();
-                run.click(2);
-                run.frame(run.size, false);
+                press_in_frame(&mut run.harness, Modifiers::NONE, Key::ArrowRight);
                 run.values([6000, 4000], false);
                 run.values([6000, 4000], true);
             },
-            [0.65, 0.5],
+            [0.67, 0.5],
         ),
     ];
     let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs().max((a[1] - b[1]).abs()) < 1e-5;
     for (case, from, steps, to) in cases {
-        let mut run = ZoomRun::new(zoomed_to(zoom::Scale::Factor(1.0), from));
+        let mut run = ZoomFrames::new(zoomed_to(zoom::Scale::Factor(1.0), from));
         steps(&mut run, cw, half);
-        let (kept, session) = (run.shell.zoom.zoomed.centre, run.model.borrow().view.centre);
+        let (kept, session) = (run.zoomed().centre, run.model.borrow().view.centre);
         assert!(near(kept, to), "{case}: kept {kept:?}");
         assert!(near(session, to), "{case}: the session's {session:?}");
     }
 }
 
+/// Two quarter turns in flight at 100%, the first reported while the second is pending:
+/// each report maps the centre through its own turn, the pending one moving nothing, and
+/// a pan in the portrait between them is the person's, in the frame shown. The
+/// landscape's 0.8 across, which its own room allows, ends half round at 0.2, never
+/// kept inside the portrait between; panned 600 pixels in the portrait, at (0.2, 0.35),
+/// the scene's point (0.8, 0.65) the pan reached.
 #[test]
 fn two_turns_in_flight_keep_the_centre_s_scene_point() {
     use apertrust_tools::processing::orientation::{ORIENTATION, TRANSFORM, turn};

@@ -126,6 +126,83 @@ fn an_edit_whose_history_cannot_be_read_says_so() {
     );
 }
 
+/// An edit the session could not write over another program's file, as the session tells
+/// it to the app's frame, is the save state's failure in the app's own words, never the
+/// session's, and Quit asks with them.
+#[test]
+fn an_edit_not_saved_over_another_program_s_file_is_told_in_the_app_s_words() {
+    use apertrust_engine::sidecar::Problem;
+    let unkept = ViewOnly {
+        build: None,
+        reason: Reason::Unreadable(Problem::UnknownField {
+            place: "the file".to_owned(),
+            field: "apertrust:groups".to_owned(),
+        }),
+    };
+    for (error, why) in [
+        (
+            SessionError::ViewOnly(unkept),
+            "another program changed its file, which opens for viewing only now",
+        ),
+        (
+            SessionError::NotLive,
+            "another program changed its file, and this Apertrust can’t read it",
+        ),
+        (
+            SessionError::StillChanging,
+            "another program kept changing its file as the photo closed",
+        ),
+    ] {
+        let host = with_alerts();
+        let mut harness = dialogged(host.clone());
+        harness.run();
+        let through = harness.state_mut().change_edit();
+        assert!(harness.state().mirror.saving.writing());
+        let photo = harness.state().mirror.photo.path().expect("a photo open");
+        let path = apertrust_engine::sidecar::path_for(photo);
+        let error = Box::new(error);
+        let told = SessionError::NotSaved {
+            path,
+            through,
+            error,
+        };
+        harness.state().queue(Event::Failed(told));
+        harness.step();
+        let saving = &harness.state().mirror.saving;
+        assert_eq!(saving.failed(), Some(why));
+        assert!(!saving.writing(), "{why}");
+        // The failure is the save state's: the Viewer's own says nothing.
+        assert_eq!(harness.state().mirror.failure, None, "{why}");
+        press_action(&mut harness, ActionId::QUIT);
+        assert_eq!(asked_alerts(&host), 1, "{why}");
+        let asked = host.0.borrow().alerts[0].message.clone();
+        assert_eq!(asked, format!("Your last changes couldn’t be saved: {why}"));
+    }
+}
+
+/// Another program's change to the edit's history that kept none of the session's last
+/// move, as the session tells it to the app's frame, is said over the photo in the app's
+/// words, naming the photo, and stays through the frames after; it is no failure of the
+/// Viewer's, which the next frame clears.
+#[test]
+fn a_move_the_session_did_not_keep_is_said_over_the_photo_in_the_app_s_words() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.run();
+    let photo = harness.state().mirror.photo.path().expect("a photo open");
+    let path = apertrust_engine::sidecar::path_for(photo);
+    harness
+        .state()
+        .queue(Event::Failed(SessionError::MoveNotKept { path }));
+    harness.run();
+    let words = "Another program changed the history of a.ARW: your last Undo, Redo, Go to, \
+                 Compress, Truncate or Discard History wasn’t kept";
+    assert_eq!(harness.state().mirror.notice.as_deref(), Some(words));
+    assert_eq!(harness.state().mirror.failure, None);
+    harness.get_by_role_and_label(Role::Status, words);
+    harness.run();
+    harness.get_by_role_and_label(Role::Status, words);
+}
+
 /// Leaving folder mode for photos alone, what was open last keeps the folder of the
 /// root's tree and the photo active then, as `App::open_alone` keeps them before the
 /// folder closes, and the end leaves them so.
