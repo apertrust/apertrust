@@ -126,12 +126,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         }],
         before: &[],
         after: &[],
-        // Its four buttons as Orientation ▸ in the photo's menu, after Background ▸
-        // (decision 91).
-        main_controls: &["transform"],
+        main_controls: &[TRANSFORM],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
+        // Its four buttons as Orientation ▸ in the photo's menu, after Background ▸
+        // (decision 91).
         menus: &[MenuItem {
             place: Place::Photo,
             section: Section::VIEW,
