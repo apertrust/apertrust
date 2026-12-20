@@ -215,9 +215,9 @@ const fn rating_item(
 /// photo's Export… and Background ▸, View › Background's items as a submenu, a
 /// thumbnail's Export…, and in a tool's ⋯ Reset, Copy Settings and Paste Settings, first,
 /// as far as they apply to its tool ([`applies`]), each in Edit's section below order 200,
-/// where a tool's own start. Copy Edit and Apply Edit join the photo's Edit section once
-/// built, Show in Finder and Show in Folder once built; the photo's and a thumbnail's
-/// Reset is History's. The app's are held to no other section's rule.
+/// where a tool's own start. Copy Edit and Apply Edit are not among them, and Show in
+/// Finder and Show in Folder join them once built; the photo's and a thumbnail's Reset is
+/// History's. The app's are held to no other section's rule.
 pub static APP_ITEMS: [MenuItem; 10] = [
     rating_item(
         apertrust_tools::Place::Photo,
