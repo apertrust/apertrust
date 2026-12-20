@@ -763,3 +763,78 @@ fn the_edit_command_s_first_write_copies_darktable_s_rating_and_labels_in() {
     assert_eq!(fields(), first);
     std::fs::remove_dir_all(&directory).unwrap();
 }
+
+/// `--clear` goes back to a new photo's edit on the Default tone mapper's method, AgX's or
+/// Sigmoid's, whatever method the saved edit held, as the session's Reset does.
+#[test]
+fn clear_starts_on_the_default_tone_mapper_s_method() {
+    use apertrust_tools::processing::dynamic_range::{DYNAMIC_RANGE, DynamicRange, METHOD, chosen};
+    let tools: &[&dyn ProcessingTool] = &[&Sample, &DynamicRange];
+    let directory =
+        std::env::temp_dir().join(format!("apertrust-cli-edit-clear-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let settings = [
+        (Method::Agx, Method::Sigmoid, "agx"),
+        (Method::Sigmoid, Method::Agx, "sigmoid"),
+    ];
+    for (setting, held, id) in settings {
+        let photo = directory.join(format!("IMG-{id}.ARW"));
+        std::fs::write(&photo, b"not read").unwrap();
+        let run = |sets: &[&str], clear, tone_mapper| {
+            edit(
+                &photo,
+                EditArgs {
+                    flags: &flags(sets, &[]),
+                    note: None,
+                    resets: &[],
+                    param_resets: &[],
+                    enables: &[],
+                    disables: &[],
+                    clear,
+                    order: FlagOrder::default(),
+                    tone_mapper,
+                },
+                OPERATIONS,
+                tools,
+            )
+            .unwrap();
+        };
+        let method = || {
+            let (saved, _) = saved_edit(&photo, OPERATIONS, tools, setting).unwrap();
+            chosen(saved.tool(DYNAMIC_RANGE).and_then(|v| v.choice(METHOD)))
+        };
+        // Edited on the other method, then cleared under the setting.
+        run(&["sample.grain=40"], false, held);
+        assert_ne!(method(), id);
+        run(&[], true, setting);
+        assert_eq!(method(), id);
+        // Cleared twice, the second time under the other method, which moves Dynamic range
+        // alone: still one Reset step first, as the session's Reset makes.
+        let photo = directory.join(format!("IMG-{id}-twice.ARW"));
+        std::fs::write(&photo, b"not read").unwrap();
+        let clear = |sets: &[&str], clear, tone_mapper| {
+            let args = EditArgs {
+                flags: &flags(sets, &[]),
+                note: None,
+                resets: &[],
+                param_resets: &[],
+                enables: &[],
+                disables: &[],
+                clear,
+                order: FlagOrder::default(),
+                tone_mapper,
+            };
+            edit(&photo, args, OPERATIONS, TOOLS).unwrap();
+        };
+        let path = sidecar::path_for(&photo);
+        let read = || sidecar::read(&path, OPERATIONS, TOOLS, &[]).unwrap().log;
+        clear(&["exposure.exposure=1"], false, held);
+        clear(&[], true, held);
+        let before = read().steps().len();
+        clear(&[], true, setting);
+        let log = read();
+        assert!(log.steps().len() > before);
+        assert_eq!(log.steps()[before].note, Some(Note::reset()));
+    }
+    std::fs::remove_dir_all(&directory).unwrap();
+}

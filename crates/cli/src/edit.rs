@@ -59,7 +59,8 @@ pub struct Args {
     /// more. A tool always on, as demosaic, is refused.
     #[arg(long = "disable", value_name = "TOOL")]
     pub disables: Vec<String>,
-    /// Start from no settings at all. The saved edit is still read first, and one
+    /// Start from a new photo's edit, nothing set but Dynamic range's method, the
+    /// Default tone mapper's. The saved edit is still read first, and one
     /// this build cannot read, or a newer Apertrust's, is refused and left as it is;
     /// delete `FILE.apxmp` to start over.
     #[arg(long)]
@@ -313,6 +314,7 @@ pub(crate) fn edit_once(
         }
     };
     let machine = MachineId::current();
+    let defaults = Defaults::new(tools, operations, args.tone_mapper);
     // A photo with no history is given its default steps first, as the app's first change
     // gives them (decision 78), on the Default tone mapper's method (decision 142), so
     // Original leaves out the tools its workflow applies and the change starts from the
@@ -321,13 +323,14 @@ pub(crate) fn edit_once(
     let mut last = latest(read, machine);
     if log.steps().is_empty() {
         let made = Clock::now(last.as_ref(), machine);
-        log.add_new(&Defaults::new(tools, operations, args.tone_mapper), made);
+        log.add_new(&defaults, made);
         advance(&mut clocks, made);
         last = Some(made);
     }
     let before = log.fold();
+    // --clear goes back to the edit a new photo's default steps fold to, as Reset does.
     let mut edit = if args.clear {
-        Edit::default()
+        defaults.edit()
     } else {
         before.clone()
     };
@@ -410,6 +413,11 @@ pub(crate) fn edit_once(
                 }
             }
         }
+    }
+    // --clear records its Reset step, as the session's Reset does, though only Dynamic
+    // range's method moves or only the styles applied are emptied.
+    if args.clear && (!changes.is_empty() || !log.styles().is_empty()) {
+        Change::with_reset(&mut changes);
     }
     if changes.is_empty() {
         if args.note.is_some() {

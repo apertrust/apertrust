@@ -445,6 +445,18 @@ impl Change {
         placed.into_iter().map(|(_, change)| change).collect()
     }
 
+    /// `changes` of a change that resets the whole edit, its Reset step first, empty where
+    /// it reset no tool, so the log says the edit was reset and empties the styles applied
+    /// (decision 106).
+    pub fn with_reset(changes: &mut Vec<Change>) {
+        if !changes
+            .iter()
+            .any(|change| matches!(change, Change::Reset(_)))
+        {
+            changes.insert(0, Change::Reset(Vec::new()));
+        }
+    }
+
     /// Its entries: one, Reset's, or none.
     pub fn entries(&self) -> &[Entry] {
         match self {
@@ -1391,6 +1403,18 @@ impl Defaults {
         Defaults {
             tools: default_tools(tools, operations),
             method,
+        }
+    }
+
+    /// The edit a new photo's default steps fold to, every tool applied: Dynamic range on
+    /// the method where it is among the tools, nothing else; the edit a reset of the whole
+    /// edit goes back to, as darktable's reset of the history applies the workflow's
+    /// defaults again (decision 142).
+    pub fn edit(&self) -> Edit {
+        if self.tools.contains(&DYNAMIC_RANGE) {
+            Edit::unedited(self.method)
+        } else {
+            Edit::default()
         }
     }
 

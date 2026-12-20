@@ -17,7 +17,8 @@
 //! The Default tone mapper in the session (decision 142): a photo with no edit starts on
 //! the method the session was given, as it starts and by each `Command::ToneMapper`, its
 //! default steps recording it, so an edit made keeps its method whatever the setting says
-//! later; an edit holding no method stays AgX's. A photo view-only only for its camera card
+//! later; an edit holding no method stays AgX's, and a reset of the whole edit goes back to
+//! the method the session was given. A photo view-only only for its camera card
 //! starts on the method too, given no default steps; one whose file is view-only keeps what
 //! it read.
 
@@ -200,5 +201,85 @@ fn a_view_only_file_with_no_step_keeps_the_edit_it_read() {
             );
         }
         remove(&path);
+    }
+}
+
+/// A style applied in Replace mode setting Exposure, named `name`.
+fn replace(name: &str) -> Command {
+    Command::ApplyStyle {
+        name: name.to_owned(),
+        file: format!("{name}.apstyle"),
+        mode: StyleMode::Replace,
+        tools: vec![("exposure".to_owned(), on("exposure", 0.5))],
+        photos: Vec::new(),
+    }
+}
+
+/// A reset of the whole edit, History's Reset or a style applied in Replace mode, on the
+/// open photo or not, goes back to a new photo's edit on the setting's method, AgX's or
+/// Sigmoid's, whatever method the edit held, as darktable's reset of the history applies
+/// the workflow's defaults again; its step holds it, so the log folds to it.
+#[test]
+fn a_reset_of_the_whole_edit_starts_on_the_setting_s_method() {
+    use crate::history::{Defaults, Log, MachineId};
+    use crate::session::styles::{Applied, Batch, Style, style_log};
+    use apertrust_library::clock::{Clock, wall_clock};
+    let settings = [
+        (Method::Agx, Method::Sigmoid, "agx"),
+        (Method::Sigmoid, Method::Agx, "sigmoid"),
+    ];
+    for (setting, held, id) in settings {
+        for (case, reset) in [("reset", Command::Reset), ("replace", replace("plain"))] {
+            let path = scratch(&format!("tone-mapper-{case}-{id}"));
+            let view = ViewOptions {
+                tone_mapper: held,
+                ..ViewOptions::default()
+            };
+            let mut driven = Driven::with(BOTH, view);
+            driven.open(&path);
+            driven.run([brighter(), Command::ToneMapper(setting)]);
+            assert_ne!(
+                method(&driven),
+                id,
+                "{case}: the edit holds the other method"
+            );
+            let events = driven.run([reset]);
+            assert!(failures(&events).is_empty(), "{case}: {events:?}");
+            assert_eq!(method(&driven), id, "{case}");
+            assert!(
+                planned(&driven).contains(&id),
+                "{case}: {:?}",
+                planned(&driven)
+            );
+            let log = driven.engine.open.as_ref().unwrap().history.log().fold();
+            assert_eq!(method_of(&log), id, "{case}: the log");
+            remove(&path);
+        }
+
+        // A photo not open, its log begun on the other method.
+        let mut log = Log::default();
+        let clock = Clock::now(None, MachineId::current());
+        log.add_new(&Defaults::new(BOTH, OPERATIONS, held), clock);
+        assert_ne!(method_of(&log.fold()), id);
+        let applied = Applied::Style {
+            name: "plain".to_owned(),
+            file: "plain.apstyle".to_owned(),
+            mode: StyleMode::Replace,
+        };
+        let tools = [("exposure".to_owned(), on("exposure", 0.5))];
+        let style = Style {
+            applied: &applied,
+            tools: &tools,
+        };
+        let batch = Batch {
+            id: history::BatchId(0x1922),
+            wall: wall_clock(),
+        };
+        let defaults = Defaults::new(BOTH, OPERATIONS, setting);
+        let image = ImageContext::full(0, 0);
+        let (styled, _) = style_log((log, Vec::new()), &defaults, style, (BOTH, &image), batch)
+            .unwrap()
+            .expect("a change");
+        assert_eq!(method_of(&styled.fold()), id, "not open");
     }
 }
