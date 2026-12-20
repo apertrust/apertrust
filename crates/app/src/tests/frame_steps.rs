@@ -97,8 +97,9 @@ fn an_alert_is_answered_before_the_close_is_held() {
     assert!(closing(&harness));
 }
 
-/// Rule 6: When a card is connected turned to Open Import in Settings in the frame a card
-/// with new photos comes in opens Import for it.
+/// Rule 6: Settings' change of When a card is connected to Open Import, made in the frame
+/// a card with new photos comes in, is applied before the card's Import opens, so Import
+/// opens for the card.
 #[test]
 fn settings_changes_are_applied_before_a_card_s_import_opens() {
     use settings_dialog::Change;
@@ -336,7 +337,7 @@ fn the_keys_owner_for_the_next_escape_is_noted_last() {
     assert_eq!(offs(&mut harness), 0, "the picker stays on");
 }
 
-/// Rule 7: the pointer is settled after the window's edges have asked for theirs, which the
+/// The pointer is settled after the window's edges have asked for theirs, which the
 /// frame's end does: with the pointer in the band inside the window's left edge, where the
 /// app draws the frame, the edge's resize pointer is the frame's and is taken within it, so
 /// the next `finish` finds nothing left over.
