@@ -8,7 +8,7 @@ It is darktable's orientation in the first pass (decision 2), its page as darkta
 
 It drives one operation, `flip` (camera RGB 16, [../ports/flip.md](../ports/flip.md)), which every photo runs, so it adds no operation. It owns its one parameter, darktable's stored orientation. Its default is darktable's, auto: the photo's own orientation from its EXIF data, so an untouched photo shows the right way up and the tool sets nothing. A photo the right way up has no orientation in its plan at all (the port's Setup on the CPU).
 
-**Status:** built, in `crates/tools/src/processing/orientation.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions) in the Complete workspace's Geometry tab (decision 38).
+**Status:** built, in `crates/tools/src/processing/orientation.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions) in the Geometry tab of both built-in workspaces (decision 38).
 
 - Its rows are tests in `crates/tools/tests/orientation.rs` and the tool's source; [Results](#results) gives what they measured.
 - Every row is exact, so none has a proposed tolerance.
@@ -114,9 +114,9 @@ None: the page is darktable's.
 
 ## Design choices
 
-- **Control id:** `orientation`, darktable's params field and the operation's parameter; option ids the operation's choices, so the binding needs no table.
+- **Control id:** `transform`, its label's id (decision 136), over the operation's parameter `orientation`, darktable's params field. The option ids follow the labels too: the operation's `auto`, `none`, `rotate_cw_90` and `rotate_ccw_90` are `autodetect`, `no_rotation`, `rotate_minus_90` and `rotate_90` here, the options bound to the choices by index.
 - **The default:** auto, darktable's, rather than the photo's orientation itself: the edit holds nothing until the user turns the photo, and the photo's own orientation stays the camera's.
 - **The buttons:** a line row starting with the control, its four buttons icon `Action` end items (decision 107), and `ProcessingTool::action`, the generic piece another tool's buttons reuse: a pure function of the values shown and the photo, its writes sent as `SetControls`, so no new command and no stored state.
 - **Rows:** F0 to F6; no first step, since every photo runs `flip`, and no order row, since there is one control.
 - **Row ids:** F, for flip.
-- **In `TOOLS`:** after White balance, before Exposure.
+- **In `TOOLS`:** after Rotate and perspective, which follows White balance, before Exposure.
