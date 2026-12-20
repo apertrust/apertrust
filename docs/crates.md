@@ -1898,7 +1898,7 @@ Tools (decision 28): what the user edits with, bound to operation parameters. No
 | Levels | `levels` | rgb levels | rgblevels | L0–L4, L6–L8 (L5 in the golden cases) |
 | Haze removal | `haze_removal` | haze removal | hazeremoval | Z0–Z4, Z6 |
 | Primaries | `primaries` | rgb primaries | primaries | P0–P4, P6 |
-| Grain | `grain` | grain | grain | G0–G5 |
+| Grain | `grain` | grain | grain | G0–G4, G6, G7 |
 | Soften | `soften` | soften | soften | S0–S4, S6 |
 | Vignetting | `vignetting` | vignetting | vignette | V0–V4, V6 |
 
