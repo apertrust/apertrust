@@ -395,7 +395,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             ..picker(FIT_AREA, PickerKind::Area)
         },
         Picker {
-            once: Some(Face::Text),
+            once: Some(Face::Icon(ButtonIcon::Wand)),
             ..picker(WHOLE_PHOTO, PickerKind::Area)
         },
     ],
