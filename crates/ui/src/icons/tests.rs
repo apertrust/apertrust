@@ -561,3 +561,46 @@ fn the_icons_for_tabs_are_the_last_of_all_palette_to_globe() {
     assert_eq!(Icon::FOR_TABS.first(), Some(&Icon::Palette));
     assert_eq!(Icon::FOR_TABS.last(), Some(&Icon::Globe));
 }
+
+/// A pointer's badge keeps its outline, three times its line, whole in its square at every
+/// pointer size, a picker's mark past its box included, drawn as large as that allows, and
+/// its line lands on its outline: both passes at one place and scale.
+#[test]
+fn a_badge_s_outline_stays_in_its_square() {
+    for side in [24_u32, 32, 48, 64] {
+        let pixels = side.div_ceil(2);
+        let line = (side as f32 / 24.0).max(1.0);
+        let halo = 3.0 * line;
+        for icon in std::iter::once(Icon::Pick).chain(PICKER_CURSORS) {
+            let (tree, at) = badge_tree(icon, pixels, halo, halo, "#000000").unwrap();
+            let (_, over) = badge_tree(icon, pixels, line, halo, "#FFFFFF").unwrap();
+            assert_eq!(at, over, "{icon:?} at {side}: the passes apart");
+            // Drawn into a canvas `pixels` wider all round: the ink outside the square is
+            // what the square would cut.
+            let mut canvas = tiny_skia::Pixmap::new(3 * pixels, 3 * pixels).unwrap();
+            let shift = pixels as f32;
+            resvg::render(&tree, at.post_translate(shift, shift), &mut canvas.as_mut());
+            let width = canvas.width();
+            let inside = pixels..2 * pixels;
+            let (mut cut, mut edge) = (0_u32, 0_u32);
+            for (n, pixel) in canvas.pixels().iter().enumerate() {
+                let (x, y) = (n as u32 % width, n as u32 / width);
+                let alpha = u32::from(pixel.alpha());
+                if inside.contains(&x) && inside.contains(&y) {
+                    if [x, y].iter().any(|v| *v == pixels || *v == 2 * pixels - 1) {
+                        edge = edge.max(alpha);
+                    }
+                } else {
+                    cut = cut.max(alpha);
+                }
+            }
+            // tiny-skia's antialiasing steps by a quarter pixel, so an outline that just fits
+            // may cover a quarter of the pixel past it; before the fit the cut was whole.
+            assert!(
+                cut < 64,
+                "{icon:?} at {side}: outline cut, alpha {cut} outside"
+            );
+            assert!(edge >= 128, "{icon:?} at {side}: drawn smaller than fits");
+        }
+    }
+}
