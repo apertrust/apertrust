@@ -715,7 +715,7 @@ impl Engine {
             for (counted, value) in arrived {
                 let at = |place: usize| match &value {
                     Some(ReadoutValue::Places(read)) => read.get(place).copied().flatten(),
-                    Some(ReadoutValue::Histogram(_)) | None => None,
+                    Some(ReadoutValue::Histogram(_) | ReadoutValue::Grid(_)) | None => None,
                 };
                 mode.read = Some(ModeRead {
                     through: counted.through,

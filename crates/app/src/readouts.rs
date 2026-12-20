@@ -116,7 +116,7 @@ impl Readouts {
             .find(|reading| (reading.tool.as_str(), reading.readout.as_str()) == (tool, readout))?;
         match reading.value.as_ref()? {
             ReadoutValue::Histogram(histogram) => Some(histogram),
-            ReadoutValue::Places(_) => None,
+            ReadoutValue::Places(_) | ReadoutValue::Grid(_) => None,
         }
     }
 

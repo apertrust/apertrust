@@ -144,6 +144,25 @@ pub enum ReadoutValue {
     /// A readout of places' measure at each place it was asked at, in order (decision
     /// 139): `None` where the place misses the image.
     Places(Vec<Option<PlaceStats>>),
+    /// Counts over a grid of two values: temperature's `chroma_grid` (decision 156).
+    Grid(Grid),
+}
+
+/// Counts over a square grid of two values, both on the same axis: temperature's
+/// `chroma_grid`, the mosaic's cells by `ln(G/R)` across and `ln(G/B)` down (decision 156).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Grid {
+    /// Where the bins start and end on each axis, in the unit of what was counted: the
+    /// first bin's lower edge and the last's upper one, the bins evenly spaced between.
+    /// What lies beyond is not counted.
+    pub range: [f32; 2],
+    /// The bins across and down.
+    pub size: [u32; 2],
+    /// Each bin's count, row by row, the first value's lowest bin first: `size[0]` ×
+    /// `size[1]` of them.
+    pub counts: Vec<u32>,
+    /// The cells counted, each adding its weight to one bin.
+    pub cells: u64,
 }
 
 /// What a readout measured at one place, in the unit of what it measures: the tone
