@@ -270,7 +270,7 @@ pub fn ucs_gamut_lut(rgb_to_xyz_d65: &Mat3) -> Vec<f32> {
     const SIZE: usize = color::GAMUT_LUT_SIZE;
     const SAMPLES: usize = 50 * SIZE;
     const TWO_PI: f32 = 2.0 * PI;
-    let white = ucs::D65_XY;
+    let white = color::PROFILE_D65_F32;
     let primary = |rgb: [f32; 3]| {
         let [x, y, _] = ucs::d65_xyz_to_xyy(color::apply(rgb_to_xyz_d65, rgb));
         [x, y]

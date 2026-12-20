@@ -27,7 +27,7 @@
 //! darktable bisects the temperature to 1 K; [`Matrices::temperature_tint`] bisects to
 //! convergence, so that it inverts [`Matrices::coefficients`] but for a rounding.
 
-use crate::{Mat3, Mat3d};
+use crate::{Mat3, Mat3d, PROFILE_D65};
 
 /// darktable's temperatures, `DT_IOP_LOWEST_TEMPERATURE` to `DT_IOP_HIGHEST_TEMPERATURE`.
 pub const TEMPERATURE_RANGE: (f64, f64) = (1901.0, 25000.0);
@@ -37,9 +37,6 @@ pub const TINT_RANGE: (f64, f64) = (0.135, 2.326);
 /// Below it a temperature's light is a black body, from it CIE daylight
 /// (`INITIALBLACKBODYTEMPERATURE`).
 const BLACK_BODY_BELOW: f64 = 4000.0;
-
-/// darktable's D65, `D65xyY`, which `_spd_daylight` starts from.
-const D65: [f64; 2] = [0.31271, 0.32902];
 
 /// lcms2's `cmsWhitePointFromTemp` (lcms2 2.x, `cmswtpnt.c`, MIT): the CIE daylight
 /// locus's chromaticity at `t` K, from 4000 K to 25000 K, `None` outside.
@@ -67,7 +64,7 @@ fn black_body(wavelength: u32, t: f64) -> f64 {
 /// CIE daylight at `t` K, darktable's `_spd_daylight`: S0 + M1 S1 + M2 S2 at `wavelength`
 /// nm, the M from the daylight locus's chromaticity, D65's where lcms2 gives none.
 fn daylight(wavelength: u32, t: f64) -> f64 {
-    let [x, y] = daylight_locus(t).unwrap_or(D65);
+    let [x, y] = daylight_locus(t).unwrap_or(PROFILE_D65);
     let m = 0.0241 + 0.2562 * x - 0.7341 * y;
     let m1 = (-1.3515 - 1.7703 * x + 5.9114 * y) / m;
     let m2 = (0.0300 - 31.4424 * x + 30.0717 * y) / m;
@@ -468,7 +465,7 @@ mod tests {
         );
         let [x, y] = xy(temperature_to_xyz(6504.0));
         assert!(
-            (x - D65[0]).abs() < 1e-3 && (y - D65[1]).abs() < 1e-3,
+            (x - PROFILE_D65[0]).abs() < 1e-3 && (y - PROFILE_D65[1]).abs() < 1e-3,
             "{x} {y}"
         );
         // Scaled to a largest component of 1, and held to the range.

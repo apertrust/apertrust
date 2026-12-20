@@ -26,8 +26,8 @@
 //! spec.
 
 use apertrust_color::{
-    ADOBE_RGB_PRIMARIES, Mat3d, REC2020_PRIMARIES, SRGB_PRIMARIES, camera_to_xyz_d50, inverse_d,
-    mul_d, profile_rgb_to_xyz_d50, to_f32,
+    ADOBE_RGB_PRIMARIES, Mat3d, PROFILE_D65, REC2020_PRIMARIES, SRGB_PRIMARIES, camera_to_xyz_d50,
+    inverse_d, mul_d, profile_rgb_to_xyz_d50, to_f32,
 };
 use apertrust_plugin::{
     Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
@@ -118,9 +118,6 @@ static SCHEMA: Schema = Schema {
         },
     ],
 };
-
-/// darktable's D65 for its built-in RGB profiles, `D65xyY`.
-const PROFILE_D65: [f64; 2] = [0.31271, 0.32902];
 
 /// darktable's gamut clipping, `dt_iop_color_normalize_t`: the schema's `normalize`.
 pub const GAMUT_CLIPPING: [&str; 5] = ["off", "srgb", "adobe_rgb", "lin_rec709", "lin_rec2020"];

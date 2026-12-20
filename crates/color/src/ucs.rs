@@ -26,8 +26,7 @@
     reason = "constants are copied digit for digit from darktable"
 )]
 
-/// darktable's D65 white, `D65xyY`, as its chromaticity.
-pub const D65_XY: [f32; 2] = [0.31271, 0.32902];
+use crate::PROFILE_D65_F32;
 
 /// darktable `DT_UCS_L_STAR_RANGE`: the lightness L* tends to as Y grows.
 pub const L_STAR_RANGE: f32 = 2.098883786377;
@@ -44,7 +43,7 @@ pub fn d65_xyz_to_xyy(xyz: [f32; 3]) -> [f32; 3] {
     if sum > 0.0 {
         [x / sum, y / sum, y]
     } else {
-        [D65_XY[0], D65_XY[1], y]
+        [PROFILE_D65_F32[0], PROFILE_D65_F32[1], y]
     }
 }
 
@@ -167,7 +166,7 @@ pub fn gamut_lut(rgb_to_xyz_d65: &crate::Mat3) -> Vec<f32> {
     const SIZE: usize = crate::GAMUT_LUT_SIZE;
     const SAMPLES: usize = 50 * SIZE;
     const TWO_PI: f32 = 2.0 * PI;
-    let white = D65_XY;
+    let white = PROFILE_D65_F32;
     let primary = |rgb: [f32; 3]| {
         let [x, y, _] = d65_xyz_to_xyy(crate::apply(rgb_to_xyz_d65, rgb));
         [x, y]
@@ -253,10 +252,13 @@ mod tests {
     #[test]
     fn d65_is_achromatic() {
         // The white the space is built on lands on U*′ = V*′ = 0.
-        let [u, v] = xy_to_uv_star_prime(D65_XY);
+        let [u, v] = xy_to_uv_star_prime(PROFILE_D65_F32);
         assert!(u.abs() < 1e-4 && v.abs() < 1e-4, "{u} {v}");
         // Black has D65's chromaticity, as darktable gives it.
-        assert_eq!(d65_xyz_to_xyy([0.0; 3]), [D65_XY[0], D65_XY[1], 0.0]);
+        assert_eq!(
+            d65_xyz_to_xyy([0.0; 3]),
+            [PROFILE_D65_F32[0], PROFILE_D65_F32[1], 0.0]
+        );
     }
 
     #[test]
