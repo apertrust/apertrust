@@ -368,6 +368,28 @@ fn compensate_camera_exposure_is_off_by_default_only_for_an_image_that_is_not_a_
     assert!(available("black_level_correction", &raw(0.0)));
 }
 
+/// Both pickers' rows are manual mode's alone, so neither picker is offered in automatic
+/// mode; the other controls stay available there, as the automatic page shows them.
+#[test]
+fn its_pickers_are_offered_in_manual_mode_alone() {
+    let image = raw(-0.67);
+    let manual = Exposure.defaults(&image);
+    let mut automatic = manual.clone();
+    automatic.set("mode", ControlValue::Choice(AUTOMATIC));
+    let ids = DEFINITION.pickers.iter().map(|picker| picker.id);
+    assert_eq!(ids.clone().collect::<Vec<_>>(), ["exposure", "reference"]);
+    for id in ids {
+        assert!(Exposure.available(id, &manual, &image), "{id} in manual");
+        assert!(
+            !Exposure.available(id, &automatic, &image),
+            "{id} in automatic"
+        );
+    }
+    for id in ["mode", "meter_at", "place_at", "black_level_correction"] {
+        assert!(Exposure.available(id, &automatic, &image), "{id}");
+    }
+}
+
 /// Its effective exposure is darktable's `commit_params` restated in f64: the exposure,
 /// less the camera's bias, within ±5 EV, where Undo exposure compensation is on, plus
 /// the held-back exposure, above 0 and within −1 to +4 EV, where Undo highlight

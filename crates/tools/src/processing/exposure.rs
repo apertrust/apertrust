@@ -90,8 +90,8 @@ pub const EFFECTIVE_EXPOSURE: &str = "effective_exposure";
 /// the exposure operation's `computed` gives by this id (decision 87).
 const COMPUTED_EXPOSURE: &str = "computed_exposure";
 
-/// The controls, in darktable's `gui_init` order; the page puts Exposure before the
-/// camera's rows (decision 88). Each id is its label's, and `bind` maps it to
+/// The controls, in darktable's `gui_init` order; the page puts the camera's rows before
+/// Exposure (decision 88). Each id is its label's, and `bind` maps it to
 /// darktable's parameter.
 static CONTROLS: [Control; 7] = [
     Control {
@@ -469,11 +469,17 @@ impl ProcessingTool for Exposure {
     /// where darktable hides it (`gui_update`). Neither depends on the tool's values. Mode
     /// stays available everywhere, its options listed per photo ([`Self::options`]), so
     /// an edit pasted onto an image that is not a raw holding automatic can be set back
-    /// to manual (decision 88).
-    fn available(&self, control: &str, _: &Controls, image: &ImageContext) -> bool {
+    /// to manual (decision 88). The two pickers, whose ids are `exposure` and `reference`,
+    /// are offered where their rows are, in manual mode alone: automatic mode sets the
+    /// exposure itself, and darktable turns the picker off as it is chosen
+    /// (`_autoexp_disable`).
+    fn available(&self, control: &str, values: &Controls, image: &ImageContext) -> bool {
         match control {
             "undo_exposure_compensation" => camera_bias(image) != 0.0,
             "undo_highlight_protection" => highlight_bias(image) != 0.0,
+            id if id == PICKER.id || id == REFERENCE_PICKER.id => {
+                values.choice("mode") != AUTOMATIC
+            }
             _ => true,
         }
     }
@@ -718,8 +724,6 @@ impl ProcessingTool for Exposure {
         Some(Picked { writes, shown })
     }
 
-    /// Exposure's picker is not ready while Picker target holds Reference and no reference
-    /// is set (decision 88); the reference's own picker always is.
     /// darktable's effective exposure, `dt_dev_exposure_get_effective_exposure`
     /// (`src/develop/develop.c:3387`), which Exposure's `commit_params` caches
     /// (`src/iop/exposure.c:604-634`), as `effective_exposure` (decision 107): the
@@ -742,6 +746,8 @@ impl ProcessingTool for Exposure {
             && PickerTarget::of(target.map(|(_, value)| value)) != PickerTarget::MiddleGrey
     }
 
+    /// Exposure's picker is not ready while Picker target holds Reference and no reference
+    /// is set (decision 88); the reference's own picker always is.
     fn picker_ready(&self, picker: &str, settings: &[(&str, ControlValue)]) -> bool {
         let setting = |id: &str| settings.iter().find(|(s, _)| *s == id).map(|(_, v)| v);
         picker != PICKER.id
