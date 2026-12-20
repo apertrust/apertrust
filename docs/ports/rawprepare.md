@@ -62,7 +62,7 @@ Apertrust's schema is version 1 and holds version 2's fields. Golden sidecars ca
 
 For a mosaic (`piece->pipe->dsc.filters` set): `sub[i] = black[i]` and `div[i] = white - black[i]`, as floats, for the four parity positions. Non-mosaic raws divide both by 65535 first (by 1 for floating-point HDR images); that path is not ported.
 
-darktable also caches the mean black and the white point for later modules (`dt_iop_buffer_dsc_t::rawprepare`, used by highlight reconstruction and others). Apertrust passes them when a port needs them.
+darktable also caches the mean black and the white point for later modules (`dt_iop_buffer_dsc_t::rawprepare`, used by highlight reconstruction and others). Apertrust passes them on every run, in its output's description, `ImageDesc::raw_black` (the four levels averaged and rounded) and `raw_white`, which exposure reads (decision 87).
 
 `flat_field` embedded applies the gain maps only if `_check_gain_maps` accepts them: four maps, one per Bayer position, each covering the whole image with at least 2×2 points and the same grid. `prepare` returns `NotPorted` for `embedded`.
 
