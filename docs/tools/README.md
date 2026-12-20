@@ -289,6 +289,7 @@ Each operation parameter has at most one owning tool, and gets one as its tool i
 | temperature | raw 3 | White balance | — (`various` not ported, which Light writes) |
 | highlights | raw 4 | Highlight reconstruction | — |
 | demosaic | raw 8 | Demosaic | — |
+| hazeremoval | camera RGB 14 | Haze removal | — |
 | ashift | camera RGB 15 | Rotate and perspective | `orthocorr`, at 100, its widget never shown (rule 12) |
 | flip | camera RGB 16 | Orientation | — |
 | exposure | camera RGB 21 | Exposure | — |
@@ -296,12 +297,19 @@ Each operation parameter has at most one owning tool, and gets one as its tool i
 | crop | camera RGB 24.5 | Crop | — |
 | colorin | camera RGB 28 | Input colour profile | `intent`, `blue_mapping` (no widget) |
 | channelmixerrgb | working 28.5 | Colour calibration, every parameter (decision 27) | `version`, at 3 (rule 12) |
+| primaries | working 28.9 | Primaries | — |
+| colorequal | working 41.2 | Colour equalizer | — |
 | colorbalancergb | working 41.5 | Colour balance | — |
 | rgbcurve | working 42, or 46.2 (decision 151) | Curves, each parameter of its three instances (decision 140) | each instance's setup: `curve_autoscale`, and `preserve_colors` on RGB's |
 | rgblevels | working 43, or 46.3 (decision 151) | Levels, each parameter of its two instances (decision 150) | each instance's setup: `autoscale` |
 | tones | working 44.5 | Tones (decision 131) | — |
+| sigmoid | working 45.3 | Dynamic range, its Sigmoid method (decisions 142 and 146) | — |
 | agx | working 45.5 | Dynamic range, its AgX method (decision 142) | — |
+| filmicrgb | working 46.0 | — | every parameter: Filmic, a method of Dynamic range, planned (decision 142) |
+| bilat | display 54 | — | every parameter: Local contrast, planned |
+| bloom | display 61 | — | every parameter: Bloom, planned |
 | grain | display 65 | Grain | `channel` (no widget) |
+| soften | display 66 | Soften | — |
 | vignette | display 68 | Vignetting | `unbound` (no widget) |
 | colorout | display 70 | Output colour profile | `intent`, not shown (rule 12) |
 
