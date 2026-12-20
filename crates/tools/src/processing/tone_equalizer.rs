@@ -54,7 +54,7 @@
 //! is darktable's `scrolled` ([`ProcessingTool::gesture`]); its line under the bands has its
 //! button, and under the graph, before the button, the zone read at the place shown and the
 //! curve's correction there ([`ProcessingTool::readout`]); its marks on the photo are
-//! darktable's cursor at the pointer and the fixed place's pin or range (`on_photo`); the app
+//! darktable's cursor at the pointer and the fixed place's pin (`on_photo`); the app
 //! draws them and sends the places and the scroll (`docs/tools/tone-equalizer.md`, Adjust on
 //! the photo).
 
