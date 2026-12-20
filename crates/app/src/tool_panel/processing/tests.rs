@@ -1308,10 +1308,10 @@ fn custom_is_offered_and_applied() {
 }
 
 /// Light's Pick an area… turns White balance's picker on as an area, as darktable's
-/// `_preset_tune_callback` presses its button (`temperature.c:1816-1822`), never
-/// applying the option; again while the picker is on, nothing, as darktable presses it
-/// only when it is not active; and it is disabled where the pickers cannot be pressed,
-/// as on a photo open for viewing only.
+/// `_preset_tune_callback` presses its button (`temperature.c:1921-1924` at the commit
+/// decision 27 names), never applying the option; again while the picker is on, nothing,
+/// as darktable presses it only when it is not active; and it is disabled where the
+/// pickers cannot be pressed, as on a photo open for viewing only.
 #[test]
 fn pick_an_area_turns_white_balance_s_picker_on() {
     let changes = pick_an_area(None, None);

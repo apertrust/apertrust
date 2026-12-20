@@ -206,7 +206,6 @@ Tool: `temperature` → `white_balance`.
 | ↳ Pick an area…¹ | `spot` | `picked_area` |
 | ↳ Custom¹ | `user` | `custom` |
 | ↳ Calibration reference¹ | `d65` | `calibration_reference` |
-| ↳ As shot to reference | `d65_late` | `as_shot_to_reference`, with the move to darktable's master |
 | Emerald | `various` | `emerald` |
 
 Groups: `channel_coefficients` → `raw_multipliers`¹.

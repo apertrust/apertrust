@@ -45,7 +45,8 @@
 //!   operation's input, its pick setting the coefficients that make the area neutral and
 //!   `light` from image area ([`ProcessingTool::pick`]). Where darktable redraws the tool, as the
 //!   photo opens and after Undo, Redo or a move through history, from image area becomes
-//!   what the coefficients match, user modified for a picked balance ([`ProcessingTool::redrawn`]).
+//!   user modified, whatever the coefficients, as master's `gui_update` labels it
+//!   ([`ProcessingTool::redrawn`]).
 //!   Its cursor, `spot` on K, picks with it from a click or a drag on the photo
 //!   (decision 104).
 //! - **Its auto adjust,** from the wand in its header: the picker read once over its
@@ -117,19 +118,14 @@ const USER: u32 = 2;
 const D65: u32 = 3;
 
 /// `preset`'s values: the operation's, the settings then `unknown`, darktable's
-/// `DT_IOP_TEMP_UNKNOWN`, stored coefficients with no mode; then `d65_late`, "as shot to
-/// reference", which version 1 wrote and [`ProcessingTool::migrate`] turns into as shot
-/// with the late correction. The tool holds neither.
-const PRESETS: [&str; 6] = [
+/// `DT_IOP_TEMP_UNKNOWN`, stored coefficients with no mode, which the tool never holds.
+const PRESETS: [&str; 5] = [
     "as_shot",
     "picked_area",
     "custom",
     "calibration_reference",
     "unknown",
-    "d65_late",
 ];
-/// "As shot to reference" as a version 1 edit's `preset` reads.
-const LEGACY_D65_LATE: u32 = 5;
 
 /// The operation's `preset` for every camera preset: `camera`, after `unknown`, standing
 /// for darktable's positions 5 on at version 5, which applies its stored coefficients.
@@ -206,7 +202,7 @@ static CONTROLS: [Control; 6] = [
         kind: ControlKind::Choice {
             options: &camera_presets::OPTIONS,
             default: AS_SHOT,
-            unported: &["unknown", "d65_late"],
+            unported: &["unknown"],
         },
         unit: None,
         unported: false,
@@ -325,8 +321,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },
-    // 2: darktable's version 5 (decision 27), "as shot to reference" as shot with the late
-    // correction ([`ProcessingTool::migrate`]).
+    // 2: darktable's version 5 (decision 27), with no migration: an edit's entry under the
+    // tool id `temperature` is not read as White balance.
     version: 2,
     // Background only, as the raw stage.
     layers: false,
@@ -380,7 +376,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         process: Line::LinearRaw,
         output: Line::LinearRawSceneReferred,
     }),
-    // src/iop/temperature.c's flags: `IOP_FLAGS_UNSAFE_COPY`, not `_INCLUDE_IN_STYLES`.
+    // Master's `IOP_FLAGS_INPUT_SPECIFIC_COPY` (`temperature.c:292` at the commit decision 27
+    // names) pastes it only between raws of one camera model, which Copy Edit cannot check
+    // yet, so it leaves the tool out; not `_INCLUDE_IN_STYLES`.
     copy_safe: false,
     in_styles: false,
     publishes: &[],
@@ -394,7 +392,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 };
 
 /// darktable's picker, "from image area": `dt_color_picker_new_with_cst(self,
-/// DT_COLOR_PICKER_AREA, NULL, IOP_CS_NONE)` (`temperature.c:2088`), an area with no
+/// DT_COLOR_PICKER_AREA, NULL, IOP_CS_NONE)` (`temperature.c:2219-2220` at the commit
+/// decision 27 names), an area with no
 /// denoise read in no space of its own, so the mosaic at the operation's input per CFA
 /// colour; its pick writes the coefficients and `light` ([`ProcessingTool::pick`]).
 const PICKER: Picker = Picker {
@@ -491,7 +490,7 @@ impl ProcessingTool for WhiteBalance {
             .collect()
     }
 
-    /// `light` lists its own six, Light's four and the two not ported, on every photo
+    /// `light` lists its own five, Light's four and the one not ported, on every photo
     /// and the camera's presets it lists, the camera's by their place in the definition,
     /// not the camera's own order ([`ProcessingTool::listed`]); any other choice lists
     /// every option.
@@ -651,14 +650,18 @@ impl ProcessingTool for WhiteBalance {
     }
 
     /// darktable's `mod_coeff`, the four coefficients user modified writes back, and
-    /// whether they are set yet (`mod_temp` other than `-FLT_MAX`):
+    /// whether they are set yet (`mod_temp` other than `-FLT_MAX`), as master at the
+    /// commit decision 27 names keeps them in `temperature.c`:
     ///
-    /// - as the photo opens, the defaults' four, not set (`reload_defaults`,
-    ///   `temperature.c:1655`);
+    /// - as the photo opens and as the tool is reset, forgotten, not set
+    ///   (`_forget_user_modified_wb`, `:2188-2193`, from `change_image`, `:2374`, and
+    ///   `gui_reset`, `:2385`), the defaults' four held until the redraw that follows
+    ///   fills them, where master holds 1s, which nothing reads before it;
     /// - redrawn, the four the controls hold, set, where the label works out as user
-    ///   modified or they are set already (`gui_update`, `:1344-1350`);
+    ///   modified or they are not set yet (`gui_update`, `:1449-1454`), so Undo and Redo
+    ///   keep a memory set as long as they land on a mode the label finds;
     /// - a coefficient, Emerald, temperature or tint moved, the four the move leaves, set
-    ///   (`gui_changed`, `:1740`, and `_temp_tint_callback`, `:1720-1729`, whose
+    ///   (`gui_changed`, `:1845`, and `_temp_tint_callback`, `:1821-1830`, whose
     ///   normalising to green 1 [`ProcessingTool::unview`] has done).
     fn remember(
         &self,
@@ -669,8 +672,8 @@ impl ProcessingTool for WhiteBalance {
     ) -> Controls {
         let set = memory.get(SET).is_some();
         match moment {
-            Moment::Opened => four(&self.defaults(image), false),
-            Moment::Redrawn if set || !found(values, image) => four(values, true),
+            Moment::Opened | Moment::Reset => four(&self.defaults(image), false),
+            Moment::Redrawn if !set || !found(values, image) => four(values, true),
             Moment::Moved(control)
                 if FOUR.contains(&control) || matches!(control, "temperature" | "tint") =>
             {
@@ -680,7 +683,8 @@ impl ProcessingTool for WhiteBalance {
         }
     }
 
-    /// User modified, darktable's `_preset_tune_callback` (`temperature.c:1824-1827`): the
+    /// User modified, darktable's `_preset_tune_callback` (`temperature.c:1925-1929` at the
+    /// commit decision 27 names): the
     /// four coefficients the session remembers ([`ProcessingTool::remember`]), `light`
     /// user modified and the late correction as as shot writes it (`prepare_for_colour_calibration`).
     /// `None` for a memory that holds no coefficients, or on a monochrome raw
@@ -707,7 +711,8 @@ impl ProcessingTool for WhiteBalance {
         Some(values)
     }
 
-    /// darktable's `color_picker_apply` (`temperature.c:1948-1969`) on the area's mean at
+    /// darktable's `color_picker_apply` (`temperature.c:2043-2064` at the commit decision 27
+    /// names) on the area's mean at
     /// the operation's input, one channel per CFA colour, `m`: green normalises by `1 /
     /// m[1]`, or 1 where `m[1]` is 0.001 or below; each coefficient is `1 / m[c]`, or 1
     /// where `m[c]` is 0.001 or below, over that, held to darktable's own 0 to 8, then
@@ -797,37 +802,6 @@ impl ProcessingTool for WhiteBalance {
             }
             _ => Controls::new(),
         }
-    }
-
-    /// Version 1 held darktable's version 4 `preset`, "as shot to reference" its fifth
-    /// value, written `d65_late`: an edit that wrote a setting migrates as darktable's
-    /// `legacy_params` does ([`from_version_4`]). One that wrote none keeps the photo's
-    /// defaults, which version 4's, as shot to reference with a colour matrix and as shot
-    /// without, become.
-    fn migrate(&self, from: u32, mut values: ToolValues) -> ToolValues {
-        if from < 2
-            && let Some(preset) = values.choice("light")
-        {
-            // By its id after `unknown`, or by version 4's value.
-            let v4 = if preset == LEGACY_D65_LATE { 4 } else { preset };
-            let (preset, late) = from_version_4(v4);
-            values.set("light", ControlValue::Choice(preset));
-            values.set("prepare_for_colour_calibration", ControlValue::Bool(late));
-        }
-        values
-    }
-}
-
-/// darktable's `legacy_params` from version 4 to 5 (`temperature.c:190-211` at the commit
-/// decision 27 names), on `preset` as version 1 held it: "as shot to reference" becomes
-/// as shot with the late correction; every other setting keeps its value without it.
-/// The operation's `from_version_4` restates it in darktable's values, which this crate
-/// cannot reach; the tool's tests hold the two to one another.
-pub fn from_version_4(preset: u32) -> (u32, bool) {
-    const LEGACY_D65_LATE: u32 = 4;
-    match preset {
-        LEGACY_D65_LATE => (AS_SHOT, true),
-        other => (other, false),
     }
 }
 

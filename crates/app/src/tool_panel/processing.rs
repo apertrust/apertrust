@@ -933,8 +933,8 @@ fn disabled_options(
 /// An option that turns a picker on (`PresetRow::pickers`), White balance's From image
 /// area, asks for its picker as an area, as a press on its button would, and nothing while
 /// that picker is on, as darktable presses the button only when it is not active
-/// (`temperature.c:1816-1822`); it is disabled where its picker cannot be pressed, saying
-/// why as its button does.
+/// (`temperature.c:1921-1924` at the commit decision 27 names); it is disabled where its
+/// picker cannot be pressed, saying why as its button does.
 fn preset_row(
     ui: &mut egui::Ui,
     page: &Page,

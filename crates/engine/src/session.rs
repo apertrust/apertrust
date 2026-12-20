@@ -2190,8 +2190,7 @@ impl Engine {
                     edit.reset_tool(edit::tool(tools, &tool)?);
                     Ok(())
                 })?;
-                // darktable's reset runs `reload_defaults`, then `gui_update`.
-                self.remember_redrawn(Some(&tool), changed);
+                self.remember_reset(&tool);
                 (changed, true)
             }
             Command::SetTool { tool, values } => {
@@ -2384,15 +2383,25 @@ impl Engine {
             }));
     }
 
-    /// The tools reset by a command that `changed` the edit, `only`'s or every tool's:
-    /// their memories as darktable's reset leaves them, its `reload_defaults` then
-    /// `gui_update` (`imageop.c:2329-2336`), which a redraw gives, the coefficients
-    /// `reload_defaults` writes being those the reset leaves.
+    /// The tools a command that `changed` the edit redrew, `only` or every tool: their
+    /// memories as darktable's `gui_update` leaves them, which it runs once a preset or a
+    /// reset of the edit has written the parameters, as it does after Undo.
     fn remember_redrawn(&mut self, only: Option<&str>, changed: bool) {
         if let Some(open) = &mut self.open
             && changed
         {
             open.remember(&self.tools, Moment::Redrawn, only);
+        }
+    }
+
+    /// `tool` reset by its header's reset: its memory forgotten, then redrawn, as
+    /// darktable's reset runs the module's `gui_reset`, which forgets White balance's
+    /// (`temperature.c`'s `_forget_user_modified_wb` at the commit decision 27 names),
+    /// then `gui_update`, whatever the reset changes.
+    fn remember_reset(&mut self, tool: &str) {
+        if let Some(open) = &mut self.open {
+            open.remember(&self.tools, Moment::Reset, Some(tool));
+            open.remember(&self.tools, Moment::Redrawn, Some(tool));
         }
     }
 

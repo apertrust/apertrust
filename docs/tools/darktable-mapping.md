@@ -237,7 +237,6 @@ Operations: `temperature`.
 | ↳ Custom (`custom`) | | `user` |
 | ↳ Calibration reference (`calibration_reference`) | | `d65` |
 | ↳ Unknown (`unknown`) | | not ported |
-| ↳ As shot to reference (`d65_late`) | | not ported |
 | ↳ the camera's presets (darktable's `wb_presets.json`, by the photo's camera) | | `camera`, with the preset's coefficients in `red`, `green`, `blue` |
 | Prepare for Colour calibration (`prepare_for_colour_calibration`) | `temperature.late_correction` | same value |
 
