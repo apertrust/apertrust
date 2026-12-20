@@ -434,18 +434,11 @@ fn a_pan_the_last_frame_made_is_sent_before_a_panel_s_command() {
 #[test]
 fn a_pan_is_sent_before_the_next_action_of_its_frame() {
     let mut harness = zoomed_burst();
-    let key = |key, modifiers| egui::Event::Key {
-        key,
-        physical_key: Some(key),
-        pressed: true,
-        repeat: false,
-        modifiers,
-    };
     let keys = [
-        key(Key::ArrowRight, Modifiers::ALT),
-        key(Key::ArrowRight, Modifiers::NONE),
+        (Modifiers::ALT, Key::ArrowRight),
+        (Modifiers::NONE, Key::ArrowRight),
     ];
-    frame(&mut harness, keys);
+    press_keys_in_frame(&mut harness, &keys);
     let panned = harness.state().shell.zoom.zoomed;
     assert_ne!(panned.centre, [0.5, 0.5], "the pan moved the view");
     let open = Command::Open(PathBuf::from("/photos/b.ARW"));
