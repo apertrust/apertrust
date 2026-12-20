@@ -608,7 +608,9 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - writeable 0.6.4: Unicode-3.0
 - x11-dl 2.21.0: MIT
 - x11rb 0.13.2: MIT OR Apache-2.0
+- x11rb 0.14.0: MIT OR Apache-2.0
 - x11rb-protocol 0.13.2: MIT OR Apache-2.0
+- x11rb-protocol 0.14.0: MIT OR Apache-2.0
 - xcursor 0.3.12: MIT
 - xkbcommon-dl 0.4.2: MIT
 - xkeysym 0.2.1: MIT OR Apache-2.0 OR Zlib
