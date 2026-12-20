@@ -132,10 +132,10 @@ None: darktable has no OpenCL grain, and runs it on the CPU even with OpenCL on.
 
 ## Tool binding notes
 
-In the first pass (decision 2) the Grain tool is darktable's: coarseness, strength and mid-tones bias. The tool is switched (decision 32): off until a control changes, then on with darktable's 25 %, 1600 ISO and 100 %, until its reset.
+In the first pass (decision 2) the Grain tool is darktable's: coarseness, strength and mid-tones bias. The tool is switched (decision 32): off until a control is written, then on with darktable's 25 %, 1600 ISO and 100 %, until its reset.
 
 - **The offset** has no control: provisionally 0 for every image, until the planned seed (Deliberate differences).
-- **Strength 0 is not a no-op** in the operation: darktable's lookup at `u = 0` moves lightness by 1.3e-4 L at mid-tones bias 0, 1.15e-3 L at 50 and 1.2e-3 L at 100, and the kernel keeps it. The tool is switched (decision 32): off until a control changes, and then it renders whatever it holds, a strength of 0 included, as darktable's does.
+- **Strength 0 is not a no-op** in the operation: darktable's lookup at `u = 0` moves lightness by 1.3e-4 L at mid-tones bias 0, 1.15e-3 L at 50 and 1.2e-3 L at 100, and the kernel keeps it. The tool is switched (decision 32): off until a control is written, and then it renders whatever it holds, a strength of 0 included, as darktable's does.
 
 ## Gradients
 

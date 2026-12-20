@@ -200,7 +200,7 @@ In the first pass (decision 2) the Primaries tool is darktable's and owns all ei
 | tint hue | `achromatic_tint_hue` | degrees | none: −180° to 180° | tint hue |
 | tint purity | `achromatic_tint_purity` | %, 100 × purity | 0% to 20% | tint purity |
 
-- **Off until a control changes** (decision 32): the tool's defaults are darktable's, hues 0, purities 1, the tint's purity 0, and while it is off the operation is not planned and the photo is unchanged. Its first step, on at those defaults, adds the operation, with the red leak above (Per pixel), as darktable's first step does.
+- **Off until a control is written** (decision 32): the tool's defaults are darktable's, hues 0, purities 1, the tint's purity 0, and while it is off the operation is not planned and the photo is unchanged. Its first step, on at those defaults, adds the operation, with the red leak above (Per pixel), as darktable's first step does.
 - **The tint's hue changes nothing while its purity is 0** (the tool's row P6). darktable draws it as any other slider, and so does the tool.
 - **A primary's hue typed past a neighbour's direction at purity 100%**, the others untouched, blacks the image out (Precision; darktable shows noise there). The soft range of ±20° keeps a drag far from it; only a typed value or a wide drag reaches it.
 - **Units:** the schema is in darktable's units, radians and plain ratios. The tool shows degrees and percentages as darktable does.

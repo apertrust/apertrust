@@ -343,7 +343,7 @@ One export can take haze removal's first round of tiles at full resolution and t
 
 **At its defaults** (strength 0.2, distance 0.2) the operation is not an identity on any pixel where the transmission falls below 1, which is nearly every pixel.
 
-**At strength 0** the transmission is 1 everywhere and each value becomes (I − A0) + A0: the input within one rounding at A0's magnitude, at most `f32::EPSILON` for an A0 below 1 (a GPU test holds it). The tool's first step is the operation planned at a strength of 0 (`docs/tools/haze-removal.md`, row Z1).
+**At strength 0** the transmission is 1 everywhere and each value becomes (I − A0) + A0: the input within one rounding at A0's magnitude, at most `f32::EPSILON` for an A0 below 1 (a GPU test holds it). The tool's first step is the tool on at darktable's defaults, a strength and a distance of 0.2 (`docs/tools/haze-removal.md`, row Z1).
 
 ## Tool binding notes
 
@@ -354,7 +354,7 @@ The first pass's Haze removal tool (`crates/tools/src/processing/haze_removal.rs
 - darktable defines no presets for the module.
 - Both parameters are the kernel's own units; no transfer function.
 
-The tool is switched (decision 32): off until a control changes, then on with darktable's 0.2 and 0.2, the tool's defaults and this schema's, until its reset. Its first step, darktable's new instance, is measured as row Z1.
+The tool is switched (decision 32): off until a control is written, whatever its value, then on with darktable's 0.2 and 0.2, the tool's defaults and this schema's, until its reset. Its first step, darktable's new instance, is measured as row Z1.
 
 ## Gradients
 

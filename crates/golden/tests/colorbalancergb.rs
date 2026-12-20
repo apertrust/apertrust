@@ -181,7 +181,7 @@ fn defaults_keep_colours_inside_the_gamut() {
 fn defaults_still_map_colours_at_the_gamut_edge() {
     // darktable's gamut mapping runs whatever the settings: a pure Rec2020 primary is
     // pulled inside, and a negative channel is clipped. So the operation at its defaults
-    // is not a no-op, and a binding leaves it out of the pipeline until a control moves.
+    // is not a no-op, and a binding leaves it out of the pipeline until a control is written.
     let pixels = [[0.5, 0.0, 0.0], [0.0, 0.0, 0.5], [0.4, -0.05, 0.2]];
     for formula in FORMULAS {
         let out = render(formula, &[], &pixels);
