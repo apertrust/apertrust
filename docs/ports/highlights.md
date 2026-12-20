@@ -139,14 +139,12 @@ The tool is built (`crates/tools/src/processing/highlight_reconstruction.rs`, [.
 
 The other methods' controls are in its definition, not ported, at darktable's defaults, with no parameter here until their methods come.
 
-The method lists darktable's methods for the photo, as `reload_defaults` rebuilds its list (`ProcessingTool::options`, decision 30). Reconstruct colour, which darktable lists on no photo, is left out.
-
-An edit from another photo that holds a method this photo does not list renders as darktable's darkroom renders it:
+Planned, with this tool's `ProcessingTool::options` (decision 30; the tool doc's Gaps): the method listing darktable's methods for the photo, as `reload_defaults` rebuilds its list, reconstruct colour, which darktable lists on no photo, left out; and an edit from another photo that holds a method this photo does not list rendering as darktable's darkroom renders it:
 
 - guided laplacians on a raw that is not Bayer, and LCh, reconstruct colour or segmentation on a linear raw, as inpaint opposed. Only darktable's `gui_changed` writes this, so the binding does here. darktable-cli, which has no panel, runs its Bayer laplacian on an X-Trans mosaic;
 - every method on an image that is not a raw, or on a four-colour sensor, as clip, as darktable's `commit_params` does.
 
-The tool's table holds this in an invariant row.
+The tool's table is to hold this in an invariant row.
 
 A change re-runs the raw stage and demosaic (decision 12).
 
