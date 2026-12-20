@@ -18,7 +18,7 @@
 //! hands the app: the intent's `args` extra, the app's command line ([`intent_args`]); the
 //! system bars' and the display cutout's insets the window is drawn within ([`insets`]); what
 //! Font size makes of the type sizes ([`font_sizes`]); the device's memory for the check at
-//! start ([`total_memory`]); the app's no-backup folder, which holds the cache folder
+//! start, read from `/proc/meminfo` with no JNI ([`total_memory`]); the app's no-backup folder, which holds the cache folder
 //! ([`no_backup_folder`]); `ANDROID_ID`, which the machine id is worked out from
 //! ([`android_id`]); and All files access, whether the app has it ([`files_access`]) and
 //! the system's screen that allows it ([`ask_files_access`]); and the system's file and
