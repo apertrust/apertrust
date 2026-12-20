@@ -96,11 +96,11 @@ fn turn(harness: &Harness<'static, Bench>, action: &str) -> Controls {
 #[test]
 fn rotating_with_a_crop_on_turns_the_frame_in_the_same_change() {
     let mut harness = turning_bench(&OFF_CENTRE, true);
-    let orientation = turn(&harness, "rotate_cw");
+    let orientation = turn(&harness, "rotate_90_clockwise");
     let crop_before = shown(&harness, CROP);
     let image = harness.state().mirror.photo.image();
     let margins = Crop
-        .after_action(ORIENTATION, "rotate_cw", &crop_before, &image)
+        .after_action(ORIENTATION, "rotate_90_clockwise", &crop_before, &image)
         .unwrap();
     harness.get_by_label("Rotate 90° clockwise").click();
     harness.run();
@@ -148,7 +148,7 @@ fn a_turn_with_crop_at_unset_terms_keeps_orientation_first() {
 #[test]
 fn with_crop_off_a_turn_writes_orientation_alone() {
     let mut harness = turning_bench(&OFF_CENTRE, false);
-    let orientation = turn(&harness, "rotate_cw");
+    let orientation = turn(&harness, "rotate_90_clockwise");
     harness.get_by_label("Rotate 90° clockwise").click();
     harness.run();
     assert_eq!(

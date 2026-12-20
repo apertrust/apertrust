@@ -320,7 +320,8 @@ fn another_tool_s_change_leaves_the_frame_and_crop_s_own_keep_it() {
     told_frame(&mut harness, &AT_3_2);
     harness.state_mut().forget_sent();
     let values = harness.state().mirror.values.clone();
-    let rotate = crate::app::edit::tool_action_change(&values, "orientation", "rotate_cw");
+    let rotate =
+        crate::app::edit::tool_action_change(&values, "orientation", "rotate_90_clockwise");
     harness.state_mut().change(rotate, &ctx);
     harness.run();
     assert_eq!(

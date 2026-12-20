@@ -810,9 +810,9 @@ fn turned_back([x, y, w, h]: [u32; 4], action: &str, [width, height]: [u32; 2]) 
         "flip_horizontally" => [width - x - w, y, w, h],
         "flip_vertically" => [x, height - y - h, w, h],
         // A point (u, v) turns to (height − v, u).
-        "rotate_cw" => [y, height - x - w, h, w],
+        "rotate_90_clockwise" => [y, height - x - w, h, w],
         // A point (u, v) turns to (v, width − u).
-        "rotate_ccw" => [width - y - h, x, h, w],
+        "rotate_90_anticlockwise" => [width - y - h, x, h, w],
         _ => unreachable!("{action}"),
     }
 }
@@ -889,7 +889,12 @@ fn x15_a_turn_moves_a_dng_s_user_crop_with_the_photo() {
     set_together(&mut edit, &freehand, &image);
     close(frame(&edit, &image), USER_CROP, "before");
     let values = every(&edit, &image);
-    let writes = TOOL.after_action(orientation::ORIENTATION, "rotate_cw", &values, &image);
+    let writes = TOOL.after_action(
+        orientation::ORIENTATION,
+        "rotate_90_clockwise",
+        &values,
+        &image,
+    );
     let mut turned_image = photo(4000, 6000);
     turned_image.camera = image.camera.clone();
     set_together(&mut edit, &writes.unwrap(), &turned_image);
@@ -907,7 +912,7 @@ fn x15_two_turns_bind_what_darktable_s_buttons_stored() {
     let mut edit = Edit::default();
     edit.set_controls(TOOL, &shown_controls(&darktable_s("crop-freehand")), &image)
         .unwrap();
-    for action in ["rotate_cw", "flip_horizontally"] {
+    for action in ["rotate_90_clockwise", "flip_horizontally"] {
         let values = every(&edit, &image);
         let writes = TOOL.after_action(orientation::ORIENTATION, action, &values, &image);
         image = photo(2602, 3908);

@@ -46,7 +46,7 @@ There is one ordered list of item ids for each workspace. The menu button, the c
 **Tools' items.** An action that belongs to a tool is offered for the toolbar by that tool, in its definition, so a tool's buttons travel with it, a third-party tool's included; only actions that belong to no tool are the app's.
 
 - A tool offers actions with `ToolDefinition::toolbar: &'static [ToolbarItem]`, in the parent every tool's definition embeds, a processing tool's and a utility's alike ([0093](0093-one-tool-model-processing-tools-and-utility-tools.md)), where `ToolbarItem { action, icon }`:
-  - `action`, for a processing tool, names one of its own actions as its menu items do, `rotate_ccw`, which the registry holds as `tool-<tool>-<action>`; for a utility, the registry action it names, as History's `reset` in its menus;
+  - `action`, for a processing tool, names one of its own actions as its menu items do, `rotate_90_anticlockwise`, which the registry holds as `tool-<tool>-<action>`; for a utility, the registry action it names, as History's `reset` in its menus;
   - `icon` names one of `apertrust-ui`'s icons, `export`, or is none for an icon `Action` end item's action, which takes its button's icon ([0107](0107-packed-lines-one-line-row-with-end-items.md)).
 - The definition's check refuses an empty action, an action a processing tool does not have, the same action twice, no icon on an action that is no icon end item's, a utility's always, and more than two items on a processing tool; a utility has no limit. App tests fail on a declared action the registry does not hold and on an icon name `apertrust-ui` does not have.
 - Offering an action only makes it a candidate: it is on the toolbar only where a person places it.
@@ -65,8 +65,8 @@ The items declared:
 | Apply edit | `apply-edit` | History | `apply` |
 | Copy or Apply Parts… | `copy-apply-parts` | History | `copy` |
 | Collections | `show-collections` | Collections | `library` |
-| Rotate 90° anticlockwise | `tool-orientation-rotate_ccw` | Orientation | its button's, `rotate-left` |
-| Rotate 90° clockwise | `tool-orientation-rotate_cw` | Orientation | its button's, `rotate-right` |
+| Rotate 90° anticlockwise | `tool-orientation-rotate_90_anticlockwise` | Orientation | its button's, `rotate-left` |
+| Rotate 90° clockwise | `tool-orientation-rotate_90_clockwise` | Orientation | its button's, `rotate-right` |
 
 The app's own, with the icons the registry gives them: `browser` (`browser-left`, `browser-right` or `browser-bottom` as Browser Position puts the Browser, three thumbnails in its strip, filled while it shows; [0037](0037-one-view-the-photos-tab.md)), `browser-grid` (`browser-grid` or `browser-grid-left` as Tools Panel Position puts the Tools panel, a grid of six thumbnails in the room beside its column, filled while Grid is on; View › Grid, Shift+G; [0037](0037-one-view-the-photos-tab.md), [gui.md](../gui.md#grid)), `tools-panel` (`tools-panel-right` or `tools-panel-left` as Tools Panel Position puts the Tools panel, two sliders in its column, filled while it shows; View › Panels › Tools, no default key; [gui.md](../gui.md#hiding-the-tools-panel)), `import` (`import`, until the Import tool), `guides` (`guides`), `clipping` (`clip-warnings`), `open` (`photo`), `open-folder` (`folder-open`), `settings` (`settings`), `full-screen` (`maximise`), `zoom-100` (`zoom-in`), `zoom-fit` (`zoom-out`), `show-jobs` (`process`), `next-photo` (`chevron`), `previous-photo` (`back`) and `learn` (`learn`, Lucide's book-open), which opens its panel of the Apertrust Guide's main places under its button ([0097](0097-help-topics-and-the-apertrust-guide.md), [gui.md](../gui.md#learn)).
 

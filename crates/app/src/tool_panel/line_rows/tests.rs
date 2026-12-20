@@ -76,7 +76,7 @@ fn a_button_s_writes_are_one_change() {
     let writes = |tools, tool, action, view_only| {
         action_writes(tools, &[], tool, action, &values, &image, view_only)
     };
-    let rotated = writes(orientation, "orientation", "rotate_cw", false);
+    let rotated = writes(orientation, "orientation", "rotate_90_clockwise", false);
     let [(tool, rotated)] = &rotated[..] else {
         panic!("{rotated:?}");
     };
@@ -85,10 +85,10 @@ fn a_button_s_writes_are_one_change() {
         rotated.iter().collect::<Vec<_>>(),
         [("transform", &ControlValue::Choice(6))]
     );
-    assert!(writes(orientation, "orientation", "rotate_cw", true).is_empty());
+    assert!(writes(orientation, "orientation", "rotate_90_clockwise", true).is_empty());
     assert!(writes(orientation, "orientation", "spin", false).is_empty());
-    assert!(writes(orientation, "exposure", "rotate_cw", false).is_empty());
-    let twice = writes(&[&Twice], "orientation", "rotate_cw", false);
+    assert!(writes(orientation, "exposure", "rotate_90_clockwise", false).is_empty());
+    let twice = writes(&[&Twice], "orientation", "rotate_90_clockwise", false);
     let written: Vec<&str> = twice[0].1.iter().map(|(control, _)| control).collect();
     assert_eq!(written, ["first", "second"]);
 }
@@ -136,7 +136,7 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
     let [
         Change::Action {
             tool: "orientation",
-            action: "rotate_cw",
+            action: "rotate_90_clockwise",
             values,
         },
     ] = &changes[..]
@@ -147,7 +147,7 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
     let image = testing::image();
     let read = PublishedValues::new();
     let writes = Orientation
-        .action("rotate_cw", values, &read, &image)
+        .action("rotate_90_clockwise", values, &read, &image)
         .unwrap();
     assert_eq!(
         writes.get("transform"),

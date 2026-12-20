@@ -98,10 +98,10 @@ tool-rotate_and_perspective-action-auto-promise = Automatically analyze line str
 
 ## Orientation
 
-tool-orientation-action-rotate_ccw-label = Rotate 90° counterclockwise
-tool-orientation-action-rotate_ccw-full = Rotate 90° counterclockwise
+tool-orientation-action-rotate_90_anticlockwise-label = Rotate 90° counterclockwise
+tool-orientation-action-rotate_90_anticlockwise-full = Rotate 90° counterclockwise
     .toolbar = Rotate left
-tool-orientation-action-rotate_ccw-promise = Rotate the image 90° counterclockwise.
+tool-orientation-action-rotate_90_anticlockwise-promise = Rotate the image 90° counterclockwise.
 
 ## Exposure
 

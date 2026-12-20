@@ -1450,17 +1450,17 @@ fn a_tool_follows_no_action_of_its_own() {
     };
     const OTHER: ActionRef = ActionRef {
         tool: "orientation",
-        action: "rotate_cw",
+        action: "rotate_90_clockwise",
     };
     const OWN: ActionRef = ActionRef {
         tool: "look",
-        action: "rotate_cw",
+        action: "rotate_90_clockwise",
     };
     assert_eq!(DEFINITION.tool.id, OWN.tool);
     assert_eq!(following(&[OTHER]), Ok(()));
     assert_eq!(
         following(&[OTHER, OWN]),
-        Err(DefinitionError::FollowsItself("rotate_cw"))
+        Err(DefinitionError::FollowsItself("rotate_90_clockwise"))
     );
 }
 

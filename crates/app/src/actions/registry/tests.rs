@@ -693,8 +693,8 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
             "tool-dynamic_range-agx_copy_from_before",
             "tool-white_balance-fix",
             "tool-rotate_and_perspective-auto",
-            "tool-orientation-rotate_ccw",
-            "tool-orientation-rotate_cw",
+            "tool-orientation-rotate_90_anticlockwise",
+            "tool-orientation-rotate_90_clockwise",
             "tool-orientation-flip_horizontally",
             "tool-orientation-flip_vertically",
             // A compute, run through the session: listed, never run here.
@@ -709,17 +709,20 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
     assert_eq!(unique.len(), every.len());
     assert!(every.len() >= ACTIONS.len() + tool_actions().len());
     let rotate = registry()
-        .named("tool-orientation-rotate_cw")
+        .named("tool-orientation-rotate_90_clockwise")
         .expect("Rotate 90° clockwise");
     assert_eq!(registry().action(rotate.id).map(|a| a.id), Some(rotate.id));
-    assert_eq!(rotate.message, "tool-orientation-action-rotate_cw-full");
+    assert_eq!(
+        rotate.message,
+        "tool-orientation-action-rotate_90_clockwise-full"
+    );
     assert!(rotate.keys.is_empty());
     assert_eq!(rotate.scope, Scope::View(View::Edit));
     assert_eq!(
         rotate.emits,
         Emit::Intent(Intent::ToolAction {
             tool: "orientation",
-            action: "rotate_cw"
+            action: "rotate_90_clockwise"
         })
     );
     // Only while the photo takes edits, with no modal dialog.

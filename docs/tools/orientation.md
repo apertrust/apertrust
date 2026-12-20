@@ -8,7 +8,7 @@ It is darktable's orientation in the first pass (decision 2), its page as darkta
 
 It drives one operation, `flip` (camera RGB 16, [../ports/flip.md](../ports/flip.md)), which every photo runs, so it adds no operation. It owns its one parameter, darktable's stored orientation. Its default is darktable's, auto: the photo's own orientation from its EXIF data, so an untouched photo shows the right way up and the tool sets nothing. A photo the right way up has no orientation in its plan at all (the port's Setup on the CPU).
 
-**Status:** built, in `crates/tools/src/processing/orientation.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions) in the Complete workspace's Geometry tab (decision 38).
+**Status:** built, in `crates/tools/src/processing/orientation.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions) in the Geometry tab of both built-in workspaces (decision 38).
 
 - Its rows are tests in `crates/tools/tests/orientation.rs` and the tool's source; [Results](#results) gives what they measured.
 - Every row is exact, so none has a proposed tolerance.
@@ -26,8 +26,8 @@ It drives one operation, `flip` (camera RGB 16, [../ports/flip.md](../ports/flip
 
 | Button | Icon | darktable | Writes |
 | --- | --- | --- | --- |
-| Rotate 90° anticlockwise (`rotate_ccw`) | darktable's circular arrow, anticlockwise | `do_rotate(self, 0)`, `[` | the columns shown flipped (FLIP_Y where the axes swap, else FLIP_X), then the axes swapped |
-| Rotate 90° clockwise (`rotate_cw`) | its mirror image | `do_rotate(self, 1)`, `]` | the rows shown flipped, then the axes swapped |
+| Rotate 90° anticlockwise (`rotate_90_anticlockwise`) | darktable's circular arrow, anticlockwise | `do_rotate(self, 0)`, `[` | the columns shown flipped (FLIP_Y where the axes swap, else FLIP_X), then the axes swapped |
+| Rotate 90° clockwise (`rotate_90_clockwise`) | its mirror image | `do_rotate(self, 1)`, `]` | the rows shown flipped, then the axes swapped |
 | Flip horizontally (`flip_horizontally`) | two triangles across a vertical line | `_flip_h` | the columns shown flipped |
 | Flip vertically (`flip_vertically`) | two triangles across a horizontal line | `_flip_v` | the rows shown flipped |
 
@@ -101,7 +101,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/orientation.rs` and the 
 
 - **No tabs:** the Transform row, its label and darktable's four buttons inline, then Show guides with the guide settings button at its end, drawn disabled.
 - **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then the layout's items.
-- **In the photo's right-click menu** (decision 91; [gui.md](../gui.md#context-menus)): Orientation ▸, after Background ▸ (`VIEW`, 200), holding its four buttons in their order, each the registry's `tool-orientation-<button>` with its full name, as Rotate 90° clockwise is `tool-orientation-rotate_cw`. It is hidden while the photo takes no edits, and shown disabled while the photo waits to go live.
+- **In the photo's right-click menu** (decision 91; [gui.md](../gui.md#context-menus)): Orientation ▸, after Background ▸ (`VIEW`, 200), holding its four buttons in their order, each the registry's `tool-orientation-<button>` with its full name, as Rotate 90° clockwise is `tool-orientation-rotate_90_clockwise`. It is hidden while the photo takes no edits, and shown disabled while the photo waits to go live.
 
 ## Gaps
 
@@ -114,9 +114,9 @@ None: the page is darktable's.
 
 ## Design choices
 
-- **Control id:** `orientation`, darktable's params field and the operation's parameter; option ids the operation's choices, so the binding needs no table.
+- **Control id:** `transform`, its label's id (decision 136), over the operation's parameter `orientation`, darktable's params field. The option ids follow the labels too: the operation's `auto`, `none`, `rotate_cw_90` and `rotate_ccw_90` are `autodetect`, `no_rotation`, `rotate_minus_90` and `rotate_90` here, the options bound to the choices by index.
 - **The default:** auto, darktable's, rather than the photo's orientation itself: the edit holds nothing until the user turns the photo, and the photo's own orientation stays the camera's.
 - **The buttons:** a line row starting with the control, its four buttons icon `Action` end items (decision 107), and `ProcessingTool::action`, the generic piece another tool's buttons reuse: a pure function of the values shown and the photo, its writes sent as `SetControls`, so no new command and no stored state.
 - **Rows:** F0 to F6; no first step, since every photo runs `flip`, and no order row, since there is one control.
 - **Row ids:** F, for flip.
-- **In `TOOLS`:** after White balance, before Exposure.
+- **In `TOOLS`:** after Rotate and perspective, which follows White balance, before Exposure.

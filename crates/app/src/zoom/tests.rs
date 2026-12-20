@@ -537,7 +537,7 @@ fn a_reported_turn_maps_the_retained_centre() {
 
 /// darktable's clockwise quarter turn from the orientation of `bits`.
 fn turn_bits(bits: u8) -> u8 {
-    apertrust_tools::processing::orientation::turn("rotate_cw", bits).expect("a button")
+    apertrust_tools::processing::orientation::turn("rotate_90_clockwise", bits).expect("a button")
 }
 
 /// Orientation turned off leaves its operation out (decision 115): the photo shows

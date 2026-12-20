@@ -466,11 +466,11 @@ fn a_quarter_turn_maps_the_centre_onto_the_same_scene_point() {
     for c in POINTS {
         let [x, y] = c;
         assert!(close_at(
-            reoriented(c, none, bits("rotate_cw")),
+            reoriented(c, none, bits("rotate_90_clockwise")),
             [1.0 - y, x]
         ));
         assert!(close_at(
-            reoriented(c, none, bits("rotate_ccw")),
+            reoriented(c, none, bits("rotate_90_anticlockwise")),
             [y, 1.0 - x]
         ));
         let flipped = reoriented(c, none, bits("flip_horizontally"));

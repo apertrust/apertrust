@@ -350,16 +350,21 @@ fn add_lists_what_is_not_placed() {
         "undo",
         "jobs",
         "import",
-        "tool-orientation-rotate_cw",
+        "tool-orientation-rotate_90_clockwise",
         "space",
     ];
     let some = added(&entries(&placed));
-    for id in ["undo", "jobs", "import", "tool-orientation-rotate_cw"] {
+    for id in [
+        "undo",
+        "jobs",
+        "import",
+        "tool-orientation-rotate_90_clockwise",
+    ] {
         assert!(!some.contains(&id), "{id} is placed");
     }
     assert!(some.contains(&"space") && some.contains(&"flexible-space"));
     assert!(
-        some.contains(&"tool-orientation-rotate_ccw"),
+        some.contains(&"tool-orientation-rotate_90_anticlockwise"),
         "Orientation keeps its submenu"
     );
     let everything: Vec<&str> = set.clone();
@@ -429,7 +434,7 @@ fn the_toolbar_menu_holds_its_items_as_their_states_say() {
     }
     // On the Mac, on a tool's item and on the save state, the same two.
     let state = everything();
-    for item in ["tool-orientation-rotate_cw", "save-state"] {
+    for item in ["tool-orientation-rotate_90_clockwise", "save-state"] {
         let mac = toolbar_menu(Some(item), &state, OperatingSystem::Mac);
         let labels = state.checked.contains(ActionId::TOOLBAR_LABELS);
         assert_eq!(toolbar_lines(&mac), rest(labels), "{item}");

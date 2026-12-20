@@ -209,8 +209,8 @@ fn every_followed_action_exists() {
     assert_eq!(
         followed,
         [
-            ("crop", "orientation", "rotate_ccw"),
-            ("crop", "orientation", "rotate_cw"),
+            ("crop", "orientation", "rotate_90_anticlockwise"),
+            ("crop", "orientation", "rotate_90_clockwise"),
             ("crop", "orientation", "flip_horizontally"),
             ("crop", "orientation", "flip_vertically"),
         ]
@@ -512,8 +512,8 @@ fn the_built_in_tools_declare_their_picker_cursors() {
 #[test]
 fn the_built_in_tools_offer_their_toolbar_items() {
     let expected: [(&str, &str, Option<&str>); 11] = [
-        ("orientation", "rotate_ccw", None),
-        ("orientation", "rotate_cw", None),
+        ("orientation", "rotate_90_anticlockwise", None),
+        ("orientation", "rotate_90_clockwise", None),
         ("history", "reset", Some("reset")),
         ("history", "undo", Some("undo")),
         ("history", "redo", Some("redo")),

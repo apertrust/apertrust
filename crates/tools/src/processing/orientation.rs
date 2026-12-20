@@ -75,8 +75,8 @@ pub const ORIENTATIONS: [&str; 9] = [
 
 /// darktable's buttons, in `gui_init`'s order.
 pub const ACTIONS: [&str; 4] = [
-    "rotate_ccw",
-    "rotate_cw",
+    "rotate_90_anticlockwise",
+    "rotate_90_clockwise",
     "flip_horizontally",
     "flip_vertically",
 ];
@@ -126,12 +126,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         }],
         before: &[],
         after: &[],
-        // Its four buttons as Orientation ▸ in the photo's menu, after Background ▸
-        // (decision 91).
-        main_controls: &["transform"],
+        main_controls: &[TRANSFORM],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
+        // Its four buttons as Orientation ▸ in the photo's menu, after Background ▸
+        // (decision 91).
         menus: &[MenuItem {
             place: Place::Photo,
             section: Section::VIEW,
@@ -269,8 +269,8 @@ pub fn turn(action: &str, orientation: u8) -> Option<u8> {
         (FLIP_X, FLIP_Y)
     };
     Some(match action {
-        "rotate_ccw" => (orientation ^ columns) ^ SWAP_XY,
-        "rotate_cw" => (orientation ^ rows) ^ SWAP_XY,
+        "rotate_90_anticlockwise" => (orientation ^ columns) ^ SWAP_XY,
+        "rotate_90_clockwise" => (orientation ^ rows) ^ SWAP_XY,
         "flip_horizontally" => orientation ^ columns,
         "flip_vertically" => orientation ^ rows,
         _ => return None,
@@ -387,8 +387,8 @@ mod tests {
             orientation ^ ORIENTATION_SWAP_XY
         };
         match action {
-            "rotate_ccw" => do_rotate(orientation, 0),
-            "rotate_cw" => do_rotate(orientation, 1),
+            "rotate_90_anticlockwise" => do_rotate(orientation, 0),
+            "rotate_90_clockwise" => do_rotate(orientation, 1),
             "flip_horizontally" => {
                 if orientation & ORIENTATION_SWAP_XY != 0 {
                     orientation ^= ORIENTATION_FLIP_VERTICALLY;
@@ -444,9 +444,13 @@ mod tests {
         assert_eq!(turn("auto_tune", 0), None);
         // A quarter turn four times, or a mirror twice, comes back.
         for bits in 0..8u8 {
-            let four = (0..4).fold(bits, |o, _| turn("rotate_cw", o).unwrap());
+            let four = (0..4).fold(bits, |o, _| turn("rotate_90_clockwise", o).unwrap());
             assert_eq!(four, bits);
-            let back = turn("rotate_ccw", turn("rotate_cw", bits).unwrap()).unwrap();
+            let back = turn(
+                "rotate_90_anticlockwise",
+                turn("rotate_90_clockwise", bits).unwrap(),
+            )
+            .unwrap();
             assert_eq!(back, bits);
         }
     }

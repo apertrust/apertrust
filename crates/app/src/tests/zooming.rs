@@ -1233,8 +1233,8 @@ fn a_quarter_turn_at_200_keeps_the_centre_s_scene_point() {
 #[test]
 fn the_zoom_s_centre_turns_with_what_the_session_reports() {
     use apertrust_tools::processing::orientation::turn;
-    let cw = turn("rotate_cw", 0).expect("a button");
-    let half = turn("rotate_cw", cw).expect("a button");
+    let cw = turn("rotate_90_clockwise", 0).expect("a button");
+    let half = turn("rotate_90_clockwise", cw).expect("a button");
     type Steps = fn(&mut ZoomFrames, u8, u8);
     let cases: [(&str, [f32; 2], Steps, [f32; 2]); 6] = [
         // Panned to (0.2, 0.5), turned clockwise: (1 − 0.5, 0.2).
@@ -1348,8 +1348,8 @@ fn two_turns_in_flight_keep_the_centre_s_scene_point() {
         let at = zoomed_to(zoom::Scale::Factor(1.0), [0.8, 0.5]);
         shell.zoom.zoomed = at;
         turned(&mut shell, &mut mirror, 1, false, 3);
-        let first = turn("rotate_cw", 0).expect("a button");
-        let second = turn("rotate_cw", first).expect("a button");
+        let first = turn("rotate_90_clockwise", 0).expect("a button");
+        let second = turn("rotate_90_clockwise", first).expect("a button");
         for (number, bits) in [(4, first), (5, second)] {
             let value = ControlValue::Choice(u32::from(bits) + 1);
             let (tool, control) = (ORIENTATION, TRANSFORM);
