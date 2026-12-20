@@ -127,9 +127,7 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
 /// (`src/common/image.h`): none where the raw records none or a value outside EXIF's.
 fn flip_bits(orientation: apertrust_raw::Orientation) -> u8 {
     use apertrust_raw::Orientation;
-    const FLIP_Y: u8 = 1;
-    const FLIP_X: u8 = 2;
-    const SWAP_XY: u8 = 4;
+    use apertrust_tools::processing::orientation::{FLIP_X, FLIP_Y, SWAP_XY};
     match orientation {
         Orientation::Normal | Orientation::Unknown => 0,
         Orientation::MirrorHorizontal => FLIP_X,
