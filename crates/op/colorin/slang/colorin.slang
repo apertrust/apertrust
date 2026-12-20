@@ -34,8 +34,8 @@ struct ColorinParams
     float4 rows[3];
     // With gamut clipping, the clipping profile's linear RGB to working RGB, by rows.
     float4 clipped[3];
-    // darktable's late correction: the camera's D65 multipliers over its as-shot ones,
-    // or 1.
+    // darktable's late correction: the camera's D65 multipliers over the coefficients
+    // temperature applied, where it completes the correction, or 1.
     float4 correction;
     // x: gamut clipping, y: blue mapping; 1 on, 0 off.
     uint4 mode;
