@@ -23,19 +23,18 @@
 //! The app draws the open popups once a frame with [`show`], before it reads their
 //! answers; their keys are theirs before the frame begins, whatever has the focus.
 //!
-//! Every popup in the app goes through it, as a plain list with no control inside: the
-//! Toolbar's menu button and » and the Tools panel's » and ⋮ are pull-downs, `Choice`'s
-//! list a dropdown.
+//! Every popup in the app goes through it: the Toolbar's menu button and » and the Tools
+//! panel's » and ⋮ are pull-downs, as are the context menus
+//! (`components::context_menu`), and `Choice`'s list is a dropdown. Two drawn kinds hold
+//! content of their own: the slider popup ([`slider`]), a control inside it, and the grid
+//! ([`grid`]), a choice of icons in rows.
 //!
-//! The grid, a choice of icons in rows, is a kind of its own ([`grid`]).
-//!
-//! Built so far: the pull-down, drawn from the theme's tokens, which the Toolbar's menu
-//! button opens on Windows and Linux (decision 39), and the dropdown, `Choice`'s list,
-//! drawn with darktable's type-to-filter (decision 42). A [`Service`] the app installs
+//! The pull-down is drawn from the theme's tokens, which the Toolbar's menu button opens
+//! on Windows and Linux (decision 39), and the dropdown, `Choice`'s list, with darktable's
+//! type-to-filter (decision 42). A [`Service`] the app installs
 //! shows the requests it takes itself, on the Mac AppKit's menus, and answers them through
 //! [`answered`]; the drawn popups show the rest, and every request where none is installed:
-//! on Windows and Linux, in the gallery and in the tests. A context menu comes later, as
-//! the docs give it.
+//! on Windows and Linux, in the gallery and in the tests.
 
 mod drawn;
 mod filter;

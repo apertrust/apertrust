@@ -626,7 +626,6 @@ tool-white_balance-control-light-option-as_shot = As shot
 tool-white_balance-control-light-option-picked_area = Pick an area…
 tool-white_balance-control-light-option-custom = Custom
 tool-white_balance-control-light-option-calibration_reference = Calibration reference
-tool-white_balance-control-light-option-camera = Camera preset
 tool-white_balance-control-light-option-daylight = Daylight
 tool-white_balance-control-light-option-cloudy = Cloudy
 tool-white_balance-control-light-option-tungsten = Tungsten
