@@ -641,10 +641,11 @@ pub trait ProcessingTool: Send + Sync {
     /// reading. `values` is every control, the edit's over the defaults; `settings` the
     /// settings its picker reads, as the client sent them; `channel` the channel tab the
     /// tool shows, as RGB levels' and RGB curve's; `last` the tool's last reading applied,
-    /// one per tool and shared by its pickers, as darktable's `picked_color`; `keys` the
-    /// keys held as the reading was asked for. Pure, as [`Self::bind`] is, so the tool's
-    /// tests drive it with readings and no GPU: the session calls it as a reading arrives
-    /// and applies what it gives as one change, with no follow writes ([`Self::follow`]).
+    /// one per tool and shared by its pickers, as darktable's `last_picked_color`, while the tab
+    /// it was read on is shown; `keys` the keys held as the reading was asked for. Pure, as
+    /// [`Self::bind`] is, so the tool's tests drive it with readings and no GPU: the session
+    /// calls it as a reading arrives and applies what it gives as one change, with no
+    /// follow writes ([`Self::follow`]).
     /// `None`, as provided, for a picker the tool does not run, and where a reading writes
     /// and shows nothing, as RGB levels' when it equals the last.
     #[allow(

@@ -329,9 +329,8 @@ mod tests {
         assert_eq!([word(&params, 72), word(&params, 76)], [[0; 4]; 2]);
     }
 
-    /// The counts decode into four channels, red, green, blue and luminance, bin `k` at
-    /// `k / 255` as darktable draws it, each pixel once in each; counts of another size
-    /// decode to none.
+    /// The counts decode into four channels, red, green, blue and luminance, over 0 to 1,
+    /// each pixel once in each; counts of another size decode to none.
     #[test]
     fn the_histograms_decode_into_four_channels() {
         let mut counts = vec![0; HISTOGRAMS * HISTOGRAM_BINS];

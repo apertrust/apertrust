@@ -7,7 +7,7 @@ Source: darktable (the reference release, commit 20891f6c6f), `src/iop/rgblevels
 Ported. Every mode is in Slang (`crates/op/rgblevels`), with its manifest and schema: linked and independent channels, and all seven ways of preserving colours.
 
 - The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28): Levels', as up to two instances, Luma's and Red, Green and Blue's (decision 150; [tools/levels.md](../tools/levels.md)), at working 43 or, where Levels' Works on chooses Final tones, both at the second slot, working 46.3, right after the tone mapper (decision 151).
-- `prepare` takes the levels darktable's own invariant allows, 0 ≤ black ≤ grey ≤ white with white above black, and returns `NotPorted` for any other.
+- `prepare` takes the levels darktable's own invariant allows, 0 ≤ black ≤ grey ≤ white with white above black, far enough apart for a finite scale, and returns `NotPorted` for any other.
 - The kernel copies darktable's table within its first 4 entries above black, to match darktable, and evaluates the curve beyond (Deliberate differences).
 
 Golden result: ten cases on tests 0054 and 0055's mire1.cr2, 3908×2602, Apple M4, 48-byte pass header, one of them Levels' two instances at once and one rgb levels right after AgX, as Levels' Works on Final tones runs it. Every case passes, ΔE2000 mean 0.0004 to 0.0047, max 1.52 at most (Results).
@@ -63,7 +63,7 @@ darktable:
 Apertrust's `prepare` (`crates/op/rgblevels/src/setup.rs`):
 
 - does step 1, and gives the kernel the levels themselves and the working space's luminance row;
-- refuses levels outside darktable's own order or not finite (`NotPorted`, Deliberate differences), which bounds the power to [0.1, 10].
+- refuses levels outside darktable's own order, not finite, or with black and white too close for a finite scale (`NotPorted`, Deliberate differences), which bounds the power to [0.1, 10].
 
 Steps 2 and 4 are the kernel's setup, `shape()`, in the same f32 expressions with the power as `exp(tmp · ln 10)`, so its derivatives reach the levels; it adds the overflow limit (Precision). There is no table.
 
@@ -135,12 +135,13 @@ flowchart TD
   - a level that is not a finite number;
   - a black below 0;
   - a white at or below black;
+  - a black and white so close that the scale's reciprocal of their spacing is not finite in f32, or half their spacing underflows to 0, which a white above black alone does not rule out;
   - a grey outside black and white.
 
   Unused channels are not checked: darktable reads only the first channel's levels when linked.
 - **Levels outside 0 to 1:** darktable's pickers can store a level below 0 or above 1, a picked mean of negative channels or of highlights; the schema keeps darktable's handles' 0 to 1, so Levels' `unbind` refuses such a value as one no control holds (decision 51).
 - **The graph's handles keep the levels in 0 to 1:** Levels' move of a handle is darktable's `_rgblevels_move_handle`, with grey's share of the black-to-white range kept within 0.05 to 0.95 and black's lower bound never below 0. darktable divides by the share as it is, and lets black go negative where white is near 0.
-- **Pickers and Fit to photo read the shown tab's channel**, luminance on Luma, where darktable's pickers read the first channel (`*self->picked_color`, `:786`) on every tab; Levels' Luma reads luminance whatever Preserve colours holds, as it has no row for it.
+- **Pickers and Fit to photo read the shown tab's channel**, luminance on Luma, where darktable's pickers read the first channel (`*self->picked_color`, `:786`) on every tab; Levels' Luma reads luminance whatever Preserve colours holds, as it has no row for it. So the last reading (`last_picked_color`, `:788-796`) is compared within the tab it was picked on, and a pick on another tab of the same patch applies.
 - **Fit to photo and negative samples:** darktable's `_auto_levels` skips samples below 0, so black is the smallest non-negative sample, and a region of only negative samples gives black 1 and white 0. The picker's reduction gives the minimum and maximum of every sample, so any negative sample makes black 0 (the minimum clamped to 0), and a region of only negative samples, whose clamped minimum and maximum are both 0, writes nothing.
 - **A Fit with a maximum not above its minimum writes nothing**, where darktable writes the equal levels.
 - **A handle move does not clear the last reading:** darktable sets `last_picked_color = -1` when a handle moves, so the next pick of the same value applies; here it writes nothing, the reading being the same as the last.
@@ -310,7 +311,7 @@ The first nine run the operation where tests 0054 and 0055 do, `levels-tabs` as 
 - **On the CPU** (`setup.rs`, `lib.rs`, `apertrust-color`):
   - the default levels have power and scale 1; the power is darktable's, 0.1 to 10 at grey's ends;
   - linked levels are the first channel's, the others unchecked;
-  - a level that is not finite, a black below 0, a white at or below black and a grey outside black and white (black 0, grey 1, white 0.05 among them) are `NotPorted`, each with its own message, and grey at black or at white is accepted;
+  - a level that is not finite, a black below 0, a white at or below black, a grey outside black and white (black 0, grey 1, white 0.05 among them) and a black and white too close for a finite scale are `NotPorted`, each with its own message, and grey at black or at white is accepted;
   - the uniform's layout; a slot moves its level; the readout's pass beside `main`, its uniforms moved only by the input's size and the luminance row, and its counts decoded into four channels; the schema's defaults are darktable's, and every parameter reaches the settings; the norms are darktable's.
 - **The readout on the GPU** (`crates/engine/src/pipeline/readouts/tests/rgblevels_histograms.rs`): greys at every bin's centre, colours and values at and past 0 and 1 counted into darktable's bin of each channel, luminance with the working space's row, on the linked and the independent setup; its key left alone by the levels; with no instance planned, counted on the next operation run with the instance's counts and key.
 - **In `ports/rgblevels.rs`:** test 0054's stored params read as darktable stores them, and test 0055's second entry is the active one; every case of one instance has kernel inputs and its gradient slots, each moving the kernel's inputs, and every norm has a case; `levels-tabs` reads each instance as its schema values, and no other case has several; each case's instances come back from Levels' `unbind` then `bind` (`each_rgblevels_case_is_what_levels_binds`).
@@ -321,7 +322,3 @@ The first nine run the operation where tests 0054 and 0055 do, `levels-tabs` as 
 
 - **No effect on output:** 257e632e67 (int to size_t in the pixel loops), and GUI work: 70721dd83b, 4b07774dcb, cef1230a39, e3458e7070, 1cf3e707ec.
 - **No effect on rgb levels:** 4b0878d14a and 6f95aa9f30 change HDR transfer code in `iop_profile.h` and `color_conversion.h`, which `dt_ioppr_get_rgb_matrix_luminance` and `lookup` do not use; a57cda46b0 only declares a new OpenCL image conversion in `iop_profile.h`. `rgb_norms.h` (both) and `rgblevels.cl` have no changes.
-
-## Input validation
-
-Operation setup also refuses black–white spacing whose reciprocal is non-finite in fp32 or whose half-distance underflows to zero. A positive spacing alone does not guarantee a usable normalisation scale.
