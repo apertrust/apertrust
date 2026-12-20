@@ -114,7 +114,7 @@ fn open_uncached(path: &Path) -> io::Result<File> {
         // The file's pages, clean once [`sync`] has put them on the disk, dropped for every
         // handle on it, so the reads below come from the disk; advice, so best effort.
         #[cfg(any(target_os = "linux", target_os = "android"))]
-        rustix::fs::fadvise(&file, 0, None, rustix::fs::Advice::DontNeed)?;
+        let _ = rustix::fs::fadvise(&file, 0, None, rustix::fs::Advice::DontNeed);
         Ok(file)
     }
 }
