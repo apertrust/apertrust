@@ -1035,8 +1035,8 @@ fn every_part(ctx: &egui::Context) -> Vec<ToolbarEntry> {
         "next-photo",
         "previous-photo",
         "export-again",
-        "tool-orientation-rotate_ccw",
-        "tool-orientation-rotate_cw",
+        "tool-orientation-rotate_90_anticlockwise",
+        "tool-orientation-rotate_90_clockwise",
     ]
     .map(|id| {
         let button = ToolbarButton::new(id, Icon::Settings, id);

@@ -138,7 +138,10 @@ fn the_photo_s_orientation_submenu_chooses_a_button_s_action() {
     );
     harness.get_by_label("Rotate 90° clockwise").click();
     harness.run();
-    let rotate = registry().named("tool-orientation-rotate_cw").unwrap().id;
+    let rotate = registry()
+        .named("tool-orientation-rotate_90_clockwise")
+        .unwrap()
+        .id;
     assert_eq!(harness.state().chosen, [rotate]);
 }
 
@@ -165,7 +168,10 @@ fn a_picker_on_takes_the_photo_s_right_click() {
 fn a_tool_s_registry_action_runs_as_its_button_does() {
     let ctx = egui::Context::default();
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
-    let rotate = registry().named("tool-orientation-rotate_cw").unwrap().id;
+    let rotate = registry()
+        .named("tool-orientation-rotate_90_clockwise")
+        .unwrap()
+        .id;
     // Not while the photo takes no edits.
     let state = shell.state(&ctx, true, true);
     shell.run(rotate, &state, &ctx, &[]);
@@ -181,14 +187,14 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
             shell.asked[..],
             [Ask::ToolAction {
                 tool: "orientation",
-                action: "rotate_cw"
+                action: "rotate_90_clockwise"
             }]
         ),
         "{:?}",
         shell.asked
     );
     let mirror = Mirror::new(apertrust_tools::TOOLS, jobs::Mirror::new(None));
-    let change = tool_action_change(&mirror.values, "orientation", "rotate_cw");
+    let change = tool_action_change(&mirror.values, "orientation", "rotate_90_clockwise");
     let Change::Action {
         tool,
         action,
@@ -197,7 +203,7 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
     else {
         panic!("not a button's press: {change:?}");
     };
-    assert_eq!((tool, action), ("orientation", "rotate_cw"));
+    assert_eq!((tool, action), ("orientation", "rotate_90_clockwise"));
     let image = mirror.photo.image();
     let writes = tool_panel::line_rows::action_writes(
         mirror.tools(),

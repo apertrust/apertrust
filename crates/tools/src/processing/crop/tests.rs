@@ -372,8 +372,8 @@ fn crop_handle_flip(p: [f32; 4], action: &str) -> [f32; 4] {
     match action {
         "flip_horizontally" => [1.0 - cw, cy, 1.0 - cx, ch],
         "flip_vertically" => [cx, 1.0 - ch, cw, 1.0 - cy],
-        "rotate_cw" => [1.0 - ch, cx, 1.0 - cy, cw],
-        "rotate_ccw" => [cy, 1.0 - cw, ch, 1.0 - cx],
+        "rotate_90_clockwise" => [1.0 - ch, cx, 1.0 - cy, cw],
+        "rotate_90_anticlockwise" => [cy, 1.0 - cw, ch, 1.0 - cx],
         _ => unreachable!("{action}"),
     }
 }
@@ -423,8 +423,14 @@ fn turned_is_crop_handle_flip() {
 fn turned_and_back_is_the_identity() {
     for margins in grid() {
         let twice = |first, second| turned(turned(margins, first).unwrap(), second).unwrap();
-        assert_eq!(twice("rotate_cw", "rotate_ccw"), margins);
-        assert_eq!(twice("rotate_ccw", "rotate_cw"), margins);
+        assert_eq!(
+            twice("rotate_90_clockwise", "rotate_90_anticlockwise"),
+            margins
+        );
+        assert_eq!(
+            twice("rotate_90_anticlockwise", "rotate_90_clockwise"),
+            margins
+        );
         assert_eq!(twice("flip_horizontally", "flip_horizontally"), margins);
         assert_eq!(twice("flip_vertically", "flip_vertically"), margins);
     }
@@ -445,7 +451,7 @@ fn a_whole_frame_is_left_alone() {
     let values = every(&[("left", 20.0)]);
     let image = &image;
     assert_eq!(
-        Crop.after_action("exposure", "rotate_cw", &values, image),
+        Crop.after_action("exposure", "rotate_90_clockwise", &values, image),
         None
     );
     assert_eq!(
@@ -454,7 +460,7 @@ fn a_whole_frame_is_left_alone() {
     );
 }
 
-/// 3:2 off centre on a landscape photo, after `rotate_cw`, writes every margin at
+/// 3:2 off centre on a landscape photo, after `rotate_90_clockwise`, writes every margin at
 /// `_crop_handle_flip`'s, the terms kept: darktable's `_commit_box` returns at once inside
 /// the `gui_update` that follows, so its crop is stored unaligned on the portrait stage
 /// and lies there at 2:3, the frame's way up turned with the photo.
@@ -471,7 +477,12 @@ fn after_action_writes_darktable_s_margins_unaligned() {
     ];
     let values = every(&set);
     let writes = Crop
-        .after_action(orientation::ORIENTATION, "rotate_cw", &values, &image)
+        .after_action(
+            orientation::ORIENTATION,
+            "rotate_90_clockwise",
+            &values,
+            &image,
+        )
         .unwrap();
     let written: Vec<(&str, f32)> = (writes.iter())
         .map(|(control, value)| match value {

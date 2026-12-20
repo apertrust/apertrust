@@ -178,7 +178,7 @@ pub fn check_section(item: &MenuItem) -> Result<(), DefinitionError> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ToolbarItem {
     /// A processing tool's own action as its menu items name it, an [`End::Action`]'s id,
-    /// as Orientation's `rotate_ccw`, which the app's registry
+    /// as Orientation's `rotate_90_anticlockwise`, which the app's registry
     /// holds as `tool-<tool>-<action>`; a utility's, the registry action it names, as
     /// History's `undo`.
     pub action: &'static str,

@@ -26,8 +26,8 @@ It drives one operation, `flip` (camera RGB 16, [../ports/flip.md](../ports/flip
 
 | Button | Icon | darktable | Writes |
 | --- | --- | --- | --- |
-| Rotate 90° anticlockwise (`rotate_ccw`) | darktable's circular arrow, anticlockwise | `do_rotate(self, 0)`, `[` | the columns shown flipped (FLIP_Y where the axes swap, else FLIP_X), then the axes swapped |
-| Rotate 90° clockwise (`rotate_cw`) | its mirror image | `do_rotate(self, 1)`, `]` | the rows shown flipped, then the axes swapped |
+| Rotate 90° anticlockwise (`rotate_90_anticlockwise`) | darktable's circular arrow, anticlockwise | `do_rotate(self, 0)`, `[` | the columns shown flipped (FLIP_Y where the axes swap, else FLIP_X), then the axes swapped |
+| Rotate 90° clockwise (`rotate_90_clockwise`) | its mirror image | `do_rotate(self, 1)`, `]` | the rows shown flipped, then the axes swapped |
 | Flip horizontally (`flip_horizontally`) | two triangles across a vertical line | `_flip_h` | the columns shown flipped |
 | Flip vertically (`flip_vertically`) | two triangles across a horizontal line | `_flip_v` | the rows shown flipped |
 
@@ -101,7 +101,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/orientation.rs` and the 
 
 - **No tabs:** the Transform row, its label and darktable's four buttons inline, then Show guides with the guide settings button at its end, drawn disabled.
 - **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then the layout's items.
-- **In the photo's right-click menu** (decision 91; [gui.md](../gui.md#context-menus)): Orientation ▸, after Background ▸ (`VIEW`, 200), holding its four buttons in their order, each the registry's `tool-orientation-<button>` with its full name, as Rotate 90° clockwise is `tool-orientation-rotate_cw`. It is hidden while the photo takes no edits, and shown disabled while the photo waits to go live.
+- **In the photo's right-click menu** (decision 91; [gui.md](../gui.md#context-menus)): Orientation ▸, after Background ▸ (`VIEW`, 200), holding its four buttons in their order, each the registry's `tool-orientation-<button>` with its full name, as Rotate 90° clockwise is `tool-orientation-rotate_90_clockwise`. It is hidden while the photo takes no edits, and shown disabled while the photo waits to go live.
 
 ## Gaps
 

@@ -452,9 +452,9 @@ pub fn turned([left, right, top, bottom]: [f32; 4], action: &str) -> Option<[f32
         // `cy = 1 - ch`, `ch = 1 - cy`.
         "flip_vertically" => [left, right, bottom, top],
         // `cx = 1 - ch`, `ch = cw`, `cw = 1 - cy`, `cy = cx`.
-        "rotate_cw" => [bottom, top, left, right],
+        "rotate_90_clockwise" => [bottom, top, left, right],
         // `cx = cy`, `cy = 1 - cw`, `cw = ch`, `ch = 1 - cx`.
-        "rotate_ccw" => [top, bottom, right, left],
+        "rotate_90_anticlockwise" => [top, bottom, right, left],
         _ => return None,
     })
 }

@@ -575,7 +575,7 @@ fn an_undo_a_redo_and_the_eye_turn_the_view() {
     use crate::view::{Orientation, reoriented};
     use apertrust_tools::processing::orientation::{ORIENTATION, Orientation as Tool, turn};
     type Steps = fn(&mut Driven, Command, u8, u8);
-    let cw = turn("rotate_cw", 0).expect("a button");
+    let cw = turn("rotate_90_clockwise", 0).expect("a button");
     let flip = turn("flip_horizontally", 0).expect("a button");
     let at = [0.4, 0.6];
     let none = Orientation::default();

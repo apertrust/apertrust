@@ -236,7 +236,7 @@ mod tests {
             Ask::AutoAdjust("lifting"),
             Ask::ToolAction {
                 tool: "orientation",
-                action: "rotate_cw",
+                action: "rotate_90_clockwise",
             },
             Ask::ApplyEdit,
             Ask::CopyEdit,
@@ -273,7 +273,7 @@ mod tests {
                 "CreateStyle",
                 "CopyEdit",
                 "ApplyEdit",
-                r#"ToolAction { tool: "orientation", action: "rotate_cw" }"#,
+                r#"ToolAction { tool: "orientation", action: "rotate_90_clockwise" }"#,
                 r#"Enable("vignetting")"#,
                 r#"AutoAdjust("lifting")"#,
                 "AutoAdjustChecked",

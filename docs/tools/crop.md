@@ -54,8 +54,8 @@ Orientation's four buttons move the frame with the photo, so it keeps the same p
 | --- | --- | --- | --- | --- |
 | Flip horizontally (`flip_horizontally`) | Right's | Left's | kept | kept |
 | Flip vertically (`flip_vertically`) | kept | kept | Bottom's | Top's |
-| Rotate 90° clockwise (`rotate_cw`) | Bottom's | Top's | Left's | Right's |
-| Rotate 90° anticlockwise (`rotate_ccw`) | Top's | Bottom's | Right's | Left's |
+| Rotate 90° clockwise (`rotate_90_clockwise`) | Bottom's | Top's | Left's | Right's |
+| Rotate 90° anticlockwise (`rotate_90_anticlockwise`) | Top's | Bottom's | Right's | Left's |
 
 - **darktable's table** maps the operation's fractions (`cx = 1 − cw` and the rest); on the margins as shown it is each margin taking the one of the edge that turns to its own, so a turn and its inverse, and each mirror twice, give them back exactly.
 - **Every margin is written,** in one `SetControls`, so the follow writes leave them as written: darktable's `_commit_box` returns at once inside the `gui_update` that follows (`DT_IN_GUI_UPDATE`), so its crop is stored as mapped, unaligned. The terms are kept: the frame and its input turn together, so a 3:2 frame on a landscape photo lies at 2:3 on the turned one, its way up turned.

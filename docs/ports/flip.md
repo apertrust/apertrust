@@ -145,8 +145,8 @@ darktable's actions for the module (decision 98), with their Apertrust ids. Buil
 
 | darktable | Its default | Apertrust |
 | --- | --- | --- |
-| `rotate 90 degrees CCW`, a button | `[` (`flip.c:605`) | `tool-orientation-rotate_ccw`; its key is not set yet (the keymap's audit, decision 98) |
-| `rotate 90 degrees CW`, a button | `]` (`flip.c:609`) | `tool-orientation-rotate_cw`; its key is not set yet |
+| `rotate 90 degrees CCW`, a button | `[` (`flip.c:605`) | `tool-orientation-rotate_90_anticlockwise`; its key is not set yet (the keymap's audit, decision 98) |
+| `rotate 90 degrees CW`, a button | `]` (`flip.c:609`) | `tool-orientation-rotate_90_clockwise`; its key is not set yet |
 | `flip horizontally`, `flip vertically`, buttons | none | `tool-orientation-flip_horizontally`, `-flip_vertically` |
 
 The module's own `show`, `reset` and `presets` elements are the node `tool-orientation`'s, and `enable` is `tool-orientation-enable` (decision 98); `focus` is not ported.

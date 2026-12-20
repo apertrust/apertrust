@@ -242,6 +242,8 @@ Tool: `flip` → `orientation`.
 | ↳ No rotation | `none` | `no_rotation` |
 | ↳ Rotate −90°² | `rotate_cw_90` | `rotate_minus_90` |
 | ↳ Rotate 90° | `rotate_ccw_90` | `rotate_90` |
+| Rotate 90° anticlockwise (button) | `rotate_ccw` | `rotate_90_anticlockwise` |
+| Rotate 90° clockwise (button) | `rotate_cw` | `rotate_90_clockwise` |
 
 #### Exposure
 
