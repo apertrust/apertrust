@@ -105,7 +105,8 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         full_resolution: None,
         raw_histogram: None,
         output_region: None,
-        // The setting reaches the session and the CLI later (decision 123).
+        // The session's and the CLI's, from `processing.warp_interpolator` (decision 123);
+        // the default until they set it.
         warp_interpolator: WarpInterpolator::default(),
         window: None,
         // The session's, in the viewport's plans alone (decision 124).
