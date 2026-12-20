@@ -381,7 +381,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         process: Line::LinearRaw,
         output: Line::LinearRawSceneReferred,
     }),
-    // src/iop/temperature.c's flags: `IOP_FLAGS_UNSAFE_COPY`, not `_INCLUDE_IN_STYLES`.
+    // Master's `IOP_FLAGS_INPUT_SPECIFIC_COPY` (`temperature.c:292` at the commit decision 27
+    // names) pastes it only between raws of one camera model, which Copy Edit cannot check
+    // yet, so it leaves the tool out; not `_INCLUDE_IN_STYLES`.
     copy_safe: false,
     in_styles: false,
     publishes: &[],

@@ -247,7 +247,7 @@ Ported from darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), 
 - Colour calibration's follow writes, readout and measure pick read it too, the session putting it in the image context it hands the tools, as darktable's GUI reads `dt_dev_get_gui_wb` (built).
 - White balance off is a plain skip, coefficients 1 and no late correction ([Off](#off-decision-115)), the reference release's hand-off of the late correction while off gone.
 - Temperature steps by 1 mired, here and in Colour calibration (built).
-- **Copy and paste:** As shot and Calibration reference carry the mode, so each photo uses its own coefficients; presets, Custom, Auto and picks carry the numbers. A plain paste carries White balance only between raws of one camera model, or between non-raws. Colour calibration at From White balance follows each photo's White balance; with its own light, it carries the light.
+- **Copy and paste:** As shot and Calibration reference carry the mode, so each photo uses its own coefficients; presets, Custom, Auto and picks carry the numbers. A plain paste carries White balance only between raws of one camera model, or between non-raws. Colour calibration at From White balance follows each photo's White balance; with its own light, it carries the light. Planned: Copy Edit leaves White balance out (`ProcessingDefinition::copy_safe`) until Copy Edit and Apply Edit check the camera.
 
 ## Auto adjust
 
@@ -481,4 +481,4 @@ flowchart LR
     - Files: the two tools' definitions, and the slider's step where it takes no mired step yet.
     - Out of scope: the page.
 
-**The page** follows, decision 27's step 4 ([The page over darktable 5.8](#the-page-over-darktable-58)), with the lock, its tasks written before it starts. Copy and paste's White balance rule comes with copy and paste.
+**The page** follows, decision 27's step 4 ([The page over darktable 5.8](#the-page-over-darktable-58)), with the lock, its tasks written before it starts. Copy and paste's White balance rule comes with a camera check in Copy Edit and Apply Edit; until then Copy Edit leaves White balance out.
