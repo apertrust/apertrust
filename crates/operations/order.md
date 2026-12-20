@@ -24,9 +24,9 @@ Every built operation's slot, in pipeline order: the stage it reads and its numb
 | rgbcurve | working space 42 | no | 42.0, before rgb levels and the tone mappers | Curves, while it works on Captured light, its default |
 | rgblevels | working space 43 | no | 43.0, after rgb curve, before the tone mappers | Levels, while it works on Captured light, its default |
 | tones | working space 44.5 | no | none: Apertrust's own (decision 131), after rgb levels (43) and before sigmoid (45.3) | Tones (decision 131) |
-| sigmoid | working space 45.3 | no | 45.3, before agx | Sigmoid, once an edit can choose it as its tone mapper (decision 33) |
-| agx | working space 45.5 | yes | 45.5 | AgX, while it is the edit's tone mapper (decision 33) |
-| filmicrgb | working space 46 | no | 46.0, after agx | Filmic RGB, once an edit can choose it as its tone mapper (decision 33) |
+| sigmoid | working space 45.3 | no | 45.3, before agx | Dynamic range, while Sigmoid is its method (decision 142) |
+| agx | working space 45.5 | yes | 45.5 | Dynamic range, while AgX is its method (decision 142) |
+| filmicrgb | working space 46 | no | 46.0, after agx | Dynamic range, while Filmic is its method, once ported (decision 142) |
 | rgbcurve (second slot) | working space 46.2 | no | none: after the tone mappers, where darktable's legacy order placed rgb curve (50.5) | Curves, while it works on Final tones (decision 151) |
 | rgblevels (second slot) | working space 46.3 | no | none: after the tone mappers and rgb curve's second slot, where darktable's legacy order placed rgb levels (50.2) | Levels, while it works on Final tones (decision 151) |
 | bilat (local contrast) | display 54 | no | 54 | Local contrast |

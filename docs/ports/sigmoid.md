@@ -74,7 +74,7 @@ In the first pass it is the Sigmoid method of Dynamic range, the one tool over t
 | `default_enabled` | false |
 | `provenance` | darktable, commit 20891f6c6f; `src/iop/sigmoid.c`, `data/kernels/sigmoid.cl` (the shared helpers are AgX's port, in `apertrust-color`) |
 
-`prepare` gives one per-pixel pass of `main`, with the 208-byte `SigmoidParams` (`PARAMS_SIZE`), its last 16 bytes the strip's readout's, zero in `main`'s pass, and no tables. The kernel reads the colour processing from the uniform and takes one path or the other, as darktable's `process` does. It ignores the image context: nothing in `commit_params` reads the image.
+`prepare` gives one per-pixel pass of `main`, with the 208-byte `SigmoidParams` (`PARAMS_SIZE`), its first 188 bytes the kernel's and its last 20 the strip's readout's, zero in `main`'s pass, and no tables. The kernel reads the colour processing from the uniform and takes one path or the other, as darktable's `process` does. It ignores the image context: nothing in `commit_params` reads the image.
 
 ## Parameters
 
@@ -373,4 +373,4 @@ Other non-smooth spots, where finite differences straddle a kink and per-pixel g
   - on either singular surface (green and blue turned opposite each other over Display P3 and sRGB, and three outbound primaries on one line over sRGB) the outbound matrix is 0 and the uniform finite, where the plain inverse has entries over 1e7 or is NaN, and a slider's value nearby is inverted normally.
 - **In `ports/sigmoid.rs`:** each case reads as darktable stores it (versions 1 and 3, the active entry of test 0151, test 0182's defaults); version 4 is refused; every case's inputs come through the operation's `prepare` from schema values as from the setup, every slot moves them, both processings have a case.
 - **On the GPU** (`crates/golden/tests/sigmoid.rs`, run in CI): greys follow darktable's curve within 1e-4 relative from 2^−20 to 2^10, and middle grey stays, in both processings at every case's settings; at the three breakdowns above, greys from 0 and 2^−40 to 2^60 and 1e30 render darktable's white or black in both processings; output and both derivative modes are finite at extreme inputs and settings; the derivatives match finite differences with each pixel's own channel weights (Gradients).
-- **The whole pipeline:** not in it, since nothing plans sigmoid yet; once an edit can choose it, the tool's first-step invariants are its own.
+- **The whole pipeline:** planned while Method holds `sigmoid`; the Sigmoid method's rendered invariants, S9 to S11, are in `crates/tools/tests/sigmoid.rs`.

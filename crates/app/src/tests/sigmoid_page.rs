@@ -18,7 +18,8 @@
 //! `docs/tools/sigmoid.md`): its segment on the Method row chooses it, one change of
 //! `method`, and the page shows its Tones and Colours alone, the tab selected kept across
 //! a switch; AgX's values wait for a switch back; Keep colour leaves Bright colours alone
-//! on Colours; and its built-in presets apply from the header's pull-down.
+//! on Colours; its built-in presets apply from the header's pull-down; and a reset keeps
+//! its page.
 
 use super::*;
 
@@ -153,6 +154,31 @@ fn a_switch_back_to_agx_shows_its_values_as_they_were() {
     let white = harness.get_by_role_and_label(Role::Slider, "White point");
     let value = white.accesskit_node().value().unwrap_or_default();
     assert!(value.starts_with("8.0"), "{value}");
+}
+
+/// The header's reset of a Sigmoid photo sends the reset alone, and the page shows
+/// Sigmoid's while it is pending: the reset keeps the method (decision 142), its other
+/// controls back at their defaults.
+#[test]
+fn a_reset_keeps_showing_sigmoid_s_page() {
+    let mut harness = on_method(SIGMOID, |values| {
+        let contrast = ControlValue::Number(2.0);
+        set_in(values, DYNAMIC_RANGE, "sigmoid_contrast", contrast);
+    });
+    harness.state_mut().forget_sent();
+    harness
+        .get_by_role_and_label(Role::Button, "Reset Dynamic range")
+        .click();
+    harness.run();
+    harness.run();
+    let reset = Command::ResetTool {
+        tool: DYNAMIC_RANGE.to_owned(),
+    };
+    assert_eq!(harness.state_mut().take_commands(), [reset]);
+    for label in ["Contrast", "Contrast balance"] {
+        assert!(drawn(&harness, Role::Slider, label), "{label}");
+    }
+    assert!(!drawn(&harness, Role::Slider, "White point"));
 }
 
 /// On Colours, Fade to white shows Bright colours, then Keep hues, each colour's fade and

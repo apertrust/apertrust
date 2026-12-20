@@ -63,7 +63,8 @@ pub enum Pending {
         tool: &'static str,
         before: Box<ToolState>,
     },
-    /// Every control of a tool back to its default (`Command::ResetTool`).
+    /// Every control of a tool back to its default, but for those its reset keeps
+    /// (`Command::ResetTool`, `ProcessingTool::reset_keeps`).
     ResetTool { tool: &'static str },
     /// A tool that is not always on turned on or off, its values kept (`Command::Enable`,
     /// decision 115).
@@ -149,8 +150,11 @@ impl Pending {
             }
             Pending::Cancelled { ref before, .. } => state.clone_from(before),
             Pending::ResetTool { .. } => {
+                // A control the reset keeps keeps its value, as Dynamic range's method.
                 for shown in &mut state.controls {
-                    shown.value = shown.default.clone();
+                    if !tool.reset_keeps().contains(&shown.control) {
+                        shown.value = shown.default.clone();
+                    }
                     shown.mark = None;
                 }
                 for shown in &mut state.views {

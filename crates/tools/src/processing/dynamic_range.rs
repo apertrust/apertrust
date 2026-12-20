@@ -944,6 +944,12 @@ impl ProcessingTool for DynamicRange {
         index.map(|(at, _)| std::slice::from_ref(&METHODS[at]))
     }
 
+    /// The method: a reset stays on the method chosen, as darktable's reset of sigmoid
+    /// stays on sigmoid.
+    fn reset_keeps(&self) -> &'static [&'static str] {
+        &[METHOD]
+    }
+
     /// The chosen method's tabs: AgX's Tones and Colours, or Sigmoid's.
     fn tabs(&self, values: &Controls) -> &'static [Tab] {
         match chosen(Some(values.choice(METHOD))) {

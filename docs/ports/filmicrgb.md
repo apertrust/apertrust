@@ -65,7 +65,7 @@ In the first pass it is the Filmic method of Dynamic range, the one tool over th
 | `layers` | false |
 | `differentiable` | true: `filmicrgb_backward` and `filmicrgb_forward_diff`, the derivatives of `main`, the pass that writes the output (Gradients) |
 | `radius` | 0: the reconstruction's passes see the whole image (`PassKind::Reduction`, decision 15's whole-image kind under its code name), and `main` reads only its own pixel and their scratch |
-| `default_enabled` | false: planned only once an edit can choose it as its tone mapper (decision 2) |
+| `default_enabled` | false: planned only while Filmic is Dynamic range's method, once ported (decision 142) |
 | `provenance` | darktable, commit 20891f6c6f; `src/iop/filmicrgb.c`, `src/common/bspline.h`, `src/develop/noise_generator.h`, `src/iop/gaussian_elimination.h`, `src/common/gamut_mapping.h`, `src/common/colorspaces_inline_conversions.h`, `src/common/iop_profile.h`, `src/common/math.h` |
 
 `prepare` gives `main` alone while highlight reconstruction is off, and otherwise the reconstruction's whole-image passes before it (GPU plan). `main` binds the same resources either way, so one pair of derivative entry points serves every setting.

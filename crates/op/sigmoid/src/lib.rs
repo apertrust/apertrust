@@ -19,8 +19,8 @@
 //! darktable (`src/iop/sigmoid.c`) with both colour processings, the hue
 //! preservation and the primaries. See `docs/ports/sigmoid.md`.
 //!
-//! It is in `OPERATIONS` with `default_enabled` off: nothing plans it until an edit can
-//! choose it as its tone mapper (decision 2).
+//! It is in `OPERATIONS` with `default_enabled` off: it is planned while an edit's
+//! Dynamic range holds the method `sigmoid`, `agx` then left out (decision 142).
 
 mod setup;
 
@@ -54,7 +54,7 @@ static MANIFEST: Manifest = Manifest {
     layers: false,
     differentiable: true,
     radius: 0,
-    // Planned only while an edit chooses it as its tone mapper (decision 2).
+    // Planned only while an edit's Dynamic range holds the method `sigmoid` (decision 142).
     default_enabled: false,
     photo_mode_views: &[],
     views: &[],
@@ -357,8 +357,8 @@ mod tests {
         assert_ne!(uniforms(&[], 9), defaults);
     }
 
-    /// `main`'s uniforms leave the readout's words at 0: its first 192 bytes are the
-    /// kernel's parameters, as before the readout came.
+    /// `main`'s uniforms leave the readout's words at 0: its first 188 bytes are the
+    /// kernel's parameters, its last 20 the readout's.
     #[test]
     fn main_s_uniforms_leave_the_readout_s_words_at_zero() {
         let params = prepare(&Settings::default(), &RgbSpace::LINEAR_REC2020).params();

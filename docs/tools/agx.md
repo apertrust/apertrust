@@ -339,7 +339,7 @@ A tool on by default, so its table has the off rows ([README.md](README.md#rows-
 | --- | --- | --- | --- | --- | --- | --- |
 | Off | The tool turned off | At its defaults; holding every value it can move | The plan's instances and cache keys; the frame | As the default pipeline without its operations | Exact | The small raw through the export and the viewport; every corpus raw (instances and keys) |
 | Off and on again | The tool turned off, then on | Holding every value it can move | Frame | As before it was turned off | Exact | The small raw through the export and the viewport |
-| Reset when off | The tool's reset while it is off | Holding values | Frame | As no edit, the tool on | Exact | The small raw through the export and the viewport |
+| Reset when off | The tool's reset while it is off | Holding values | Frame | As no edit but its method, the tool on | Exact | The small raw through the export and the viewport |
 | darktable's match off | The tool turned off | At its defaults | Frame, ΔE2000 against darktable-cli with `agx` disabled in its history | The whole pipeline's bound (decision 62) | Mean ≤ 0.01; ≤ 0.01% over 2.3 | Canon EOS 90D (`apertrust-golden pipeline --off dynamic_range`) |
 
 Results: Off, Off and on again and Reset when off hold exactly on the small raw through the export and the viewport (`off_renders_as_the_default_pipeline_without_its_operations`); their corpus run, `off_on_the_corpus`, waits for the corpus helper to skip the samples rawler cannot decode. darktable's match off holds: mean 0.001, max 0.91, 0% over 2.3; turning the tool off moves Apertrust's own render by mean 3.23, 64% over 2.3 ([testing.md](../testing.md#tools-on-by-default-turned-off)).

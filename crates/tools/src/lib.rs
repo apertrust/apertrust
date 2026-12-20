@@ -847,6 +847,13 @@ pub trait ProcessingTool: Send + Sync {
         None
     }
 
+    /// The controls its reset keeps, each at the value the edit holds, unmarked, as Dynamic
+    /// range keeps its method (decision 142); every other goes back to its default. None,
+    /// as provided.
+    fn reset_keeps(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// Whether a switched tool's being on plans the first instance of each operation it
     /// owns, at the operation's defaults where its binding sets nothing (decision 32):
     /// true, as provided. False for a tool each of whose instances runs only while its
