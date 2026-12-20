@@ -113,6 +113,7 @@ pub static MANIFEST: Manifest = Manifest {
         commit: "20891f6c6f",
         sources: &[
             "src/iop/ashift.c",
+            "src/iop/ashift_nmsimplex.c",
             "src/common/interpolation.c",
             "src/common/matrices.c",
             "src/common/math.h",
