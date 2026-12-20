@@ -484,7 +484,7 @@ flowchart LR
 ```
 
 - **The engine** depends on the library for `sidecar` and `ops`. Its own `sidecar` module is the typed reading and writing of an edit on top of the library's text layer, with the tool definitions ([engine.md](engine.md#edits)). Its session re-exports `ops` as `session::library`, with `LibraryCommand` and `LibraryEvent`, and serves them ([The API](#the-api)).
-- **The app** reaches the library through the session, `Command::Library` out, `Event::Library` in, but for `presets`, which it calls directly (decision 106).
+- **The app** reaches the library through the session, `Command::Library` out, `Event::Library` in, but for `presets`, which it calls directly (decision 106), and pure helpers it calls as the session does: `import`'s settings registry, destinations, `imported` and `card_at`, `samples`' release and destination, `fields`' kinds and the copy's name, `sidecar::same_style`, `listing::browser_order` and `clock::MachineId`.
 - **The CLI** runs the library in its own process, with no lock between it and a running app ([The CLI](#the-cli)).
 - The library never depends on the engine, so a client could one day compile its types without it (decision 58).
 

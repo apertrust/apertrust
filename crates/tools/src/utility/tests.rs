@@ -17,7 +17,7 @@
 use super::*;
 use crate::{
     ActionEnd, ButtonIcon, ChoiceStyle, ComputeEnd, Computed, Curve, End, Face, Group, SettingRow,
-    Slider, Track, Word,
+    Slider, Track, Widget, Word,
 };
 
 /// A row that edits nothing, Scopes' graph.

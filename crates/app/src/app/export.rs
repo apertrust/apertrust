@@ -23,7 +23,7 @@
 use std::path::Path;
 
 use apertrust_engine::session::{Command, Places};
-use apertrust_engine::sidecar::Reason;
+use apertrust_engine::sidecar::{self, Reason};
 use eframe::egui;
 
 use crate::format::file_name;
@@ -263,7 +263,7 @@ impl App {
                         why: export::Why::Newer,
                     },
                     Some(Reason::Unreadable(_)) => {
-                        let file = format!("{name}.apxmp");
+                        let file = file_name(&sidecar::path_for(&photo.path));
                         let why = export::Why::Unreadable { file };
                         export::Photo::ViewOnly { name, why }
                     }

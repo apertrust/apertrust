@@ -14,8 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! [`file_name`], a file's name or the whole path where it has none, and [`home_dir`], the
-//! person's home folder, need no feature; the
+//! [`file_name`], a file's name or the whole path where it has none, [`home_dir`], the
+//! person's home folder, and [`writable`], whether anyone may write a folder, need no
+//! feature; the
 //! safe write (decision 53), with no `unsafe`, comes with the `fs` feature.
 #![cfg_attr(
     any(feature = "fs", test),
@@ -67,6 +68,21 @@ pub fn file_name(path: &Path) -> Cow<'_, str> {
     path.file_name()
         .unwrap_or(path.as_os_str())
         .to_string_lossy()
+}
+
+/// Whether anyone may write the folder `metadata` describes: its write bits on Unix. On
+/// Windows a folder's read-only attribute means something else, so it is not asked.
+pub fn writable(metadata: &std::fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.permissions().mode() & 0o222 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = metadata;
+        true
+    }
 }
 
 /// `path` as `tempfile` must be given it to reach any length: on Windows absolute, with

@@ -230,7 +230,7 @@ todo = "warn"
 [workspace.metadata.crate-deps.apertrust]
 may = "any"
 never = ["apertrust-raw"]
-why = "the app reaches the raw and the four layers of the library through the session, and its presets module directly (decisions 54, 58 and 106)"
+why = "the app reaches the raw and the four layers of the library through the session, and directly only its presets module and pure helpers of import, samples, fields, sidecar, listing and clock (decisions 54, 58 and 106)"
 
 [workspace.metadata.crate-deps.apertrust-cli]
 may = "any"

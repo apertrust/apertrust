@@ -649,15 +649,68 @@ pub(crate) fn sent(change: Change) -> Option<(Command, Vec<Pending>)> {
     })
 }
 
-/// Whether `command` completes a change, which saves the edit, as the engine's history
-/// says: a gesture's change is saved with the one that ends it and `Set` with the next, and
-/// a `Step` completes one when it holds any command but a gesture's change.
+/// Whether `command` completes a change, which saves the edit at once: a gesture's change
+/// is saved with the one that ends it and `Set` with the next, and a `Step` completes one
+/// when it holds any command but a gesture's change. Not the engine's history's
+/// `completes`, which says whether a command makes a step: a move through the history, a
+/// style, a copied edit or Try again saves the edit with none.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command classified by name (decision 119)"
+)]
 pub(crate) fn completes(command: &Command) -> bool {
     let goes_on = |command: &Command| matches!(command, Command::SetControl { done: false, .. });
     match command {
-        Command::SetControl { done: false, .. } | Command::Set { .. } => false,
+        Command::SetControl { done, .. } => *done,
+        Command::Set { .. } => false,
         Command::Step { commands, .. } => !commands.iter().all(goes_on),
-        _ => true,
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::SetControls { .. }
+        | Command::Compute { .. }
+        | Command::ResetControl { .. }
+        | Command::ResetTool { .. }
+        | Command::SetTool { .. }
+        | Command::Enable { .. }
+        | Command::CancelGesture { .. }
+        | Command::Keep { .. }
+        | Command::ApplyPreset { .. }
+        | Command::Reset
+        | Command::Undo
+        | Command::Redo
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::ShowView(_)
+        | Command::RetrySave
+        | Command::FreeMemory
+        | Command::Scopes(_)
+        | Command::Readouts(_)
+        | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
+        | Command::PhotoMode(_)
+        | Command::AutoAdjust { .. }
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => true,
     }
 }
 

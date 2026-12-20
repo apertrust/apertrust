@@ -42,7 +42,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use apertrust_base::fs::{Retry, persist_retrying};
+use apertrust_base::fs::{Retry, persist_retrying, writable};
 use serde::{Deserialize, Serialize};
 use tempfile::{NamedTempFile, PersistError};
 use thiserror::Error;
@@ -679,21 +679,6 @@ fn preflight_from(folder: &Path, here: &Path) -> Preflight {
         Preflight::Creates {
             from: at.to_owned(),
         }
-    }
-}
-
-/// Whether anyone may write the folder `metadata` describes: its write bits on Unix. On
-/// Windows a folder's read-only attribute means something else, so it is not asked.
-fn writable(metadata: &fs::Metadata) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        metadata.permissions().mode() & 0o222 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = metadata;
-        true
     }
 }
 
