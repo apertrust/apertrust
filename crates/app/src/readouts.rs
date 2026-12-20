@@ -20,7 +20,10 @@
 //! reads, and Curves' curve and Levels' graph their input's.
 //!
 //! - **What it keeps:** each readout's latest reading, by tool and readout, dropped with
-//!   the photo it measured.
+//!   the photo it measured. The graphs draw the kept one, while [`Readouts::of`], which
+//!   the wand's readiness reads, hands out only those asked for now and not stale: a
+//!   readout asked for again, its section opened once more, is stale until the session
+//!   sends its reading again, counted anew where it went stale.
 //! - **What it asks:** the session counts only what [`Command::Readouts`] names, so the app
 //!   asks for the readouts the Tools panel draws now ([`wanted`]): a tool's, while its
 //!   section is open in the tab shown and its selected tab holds a row drawing one, the
@@ -48,6 +51,8 @@ use crate::tool_panel::Panels;
 pub struct Readouts {
     readings: Vec<ReadoutReading>,
     asked: Vec<ReadoutId>,
+    /// Readouts asked for again whose kept reading predates it, until a new one comes.
+    stale: Vec<ReadoutId>,
     computing: Vec<Computing>,
 }
 
@@ -71,12 +76,14 @@ impl Readouts {
             (&kept.tool, &kept.readout) == (&reading.tool, &reading.readout)
         };
         self.readings.retain(|kept| !same(kept));
+        (self.stale).retain(|id| (&id.tool, &id.readout) != (&reading.tool, &reading.readout));
         self.readings.push(reading);
     }
 
     /// Drops every reading kept: its photo has closed.
     pub fn forget(&mut self) {
         self.readings.clear();
+        self.stale.clear();
         self.computing.clear();
     }
 
@@ -120,14 +127,41 @@ impl Readouts {
         }
     }
 
+    /// Every reading of `tool`'s readouts that has come with a value, by readout, as its
+    /// auto adjust's readiness reads them (`ProcessingTool::auto_adjust_ready`): only of
+    /// the readouts asked for now and not stale, since one not asked for (its section
+    /// closed) is not kept current, and a stale reading would veto a wand a current one
+    /// allows. The graphs' accessors, [`Readouts::histogram`] among them, still hand out a
+    /// stale one, until the session sends the reading again.
+    pub fn of(&self, tool: &str) -> Vec<(&str, &ReadoutValue)> {
+        (self.readings.iter())
+            .filter(|reading| reading.tool == tool)
+            .filter(|reading| {
+                let is = |id: &&ReadoutId| id.tool == reading.tool && id.readout == reading.readout;
+                self.asked.iter().any(|id| is(&id)) && !self.stale.iter().any(|id| is(&id))
+            })
+            .filter_map(|reading| Some((reading.readout.as_str(), reading.value.as_ref()?)))
+            .collect()
+    }
+
     /// Whether a reading of `tool`'s readout `readout` has come, with a value.
     pub fn reading(&self, tool: &str, readout: &str) -> bool {
         self.histogram(tool, readout).is_some()
     }
 
     /// The command that asks the session to count `wanted`, unless it was asked already.
+    /// A readout asked for again keeps its reading for the graphs but is marked stale, as it
+    /// was not kept current while unasked: the session sends the reading again, counted
+    /// anew where its key moved, and that one clears the mark.
     pub fn ask(&mut self, wanted: Vec<ReadoutId>) -> Option<Command> {
         (wanted != self.asked).then(|| {
+            for id in wanted.iter().filter(|id| !self.asked.contains(id)) {
+                let kept = (self.readings.iter())
+                    .any(|reading| reading.tool == id.tool && reading.readout == id.readout);
+                if kept && !self.stale.contains(id) {
+                    self.stale.push(id.clone());
+                }
+            }
             self.asked = wanted.clone();
             Command::Readouts(wanted)
         })
@@ -341,6 +375,66 @@ mod tests {
             assert_eq!(asked(true, tab), std::slice::from_ref(&histogram), "{tab}");
             assert_eq!(asked(false, tab), [], "{tab}");
         }
+    }
+
+    /// A reading of a readout no longer asked for, as White balance's `chroma_grid` once its
+    /// section has closed, is not handed to its wand's readiness: it would stay stale while
+    /// an edit upstream changes what the photo holds.
+    #[test]
+    fn a_reading_no_longer_asked_for_is_not_handed_out() {
+        let id = |tool: &str, readout: &str| ReadoutId {
+            tool: tool.to_owned(),
+            readout: readout.to_owned(),
+        };
+        let mut readouts = Readouts::default();
+        readouts.ask(vec![id("white_balance", "chroma_grid")]);
+        readouts.receive(ReadoutReading {
+            tool: "white_balance".to_owned(),
+            readout: "chroma_grid".to_owned(),
+            through: 1,
+            value: Some(ReadoutValue::Places(Vec::new())),
+        });
+        assert_eq!(readouts.of("white_balance").len(), 1);
+        readouts.ask(vec![
+            id("white_balance", "other"),
+            id("exposure", "chroma_grid"),
+        ]);
+        assert!(readouts.of("white_balance").is_empty());
+        readouts.ask(Vec::new());
+        assert!(readouts.of("white_balance").is_empty());
+    }
+
+    /// A section closed and opened again, with a render between that moved what the readout
+    /// counts, hands out no reading kept from before to the wand's readiness: the session
+    /// sends one, counted anew, and it is that one it reads. A graph keeps drawing the kept
+    /// one meanwhile.
+    #[test]
+    fn a_reading_kept_before_its_section_closed_is_not_handed_out_when_it_opens_again() {
+        let reading = |through| ReadoutReading {
+            tool: "tone_equalizer".to_owned(),
+            readout: "mask_histogram".to_owned(),
+            through,
+            value: Some(ReadoutValue::Histogram(Histogram {
+                range: [-8.0, 0.0],
+                channels: vec![vec![0; 256]],
+                pixels: through,
+                percentiles: Vec::new(),
+            })),
+        };
+        let drawn = |readouts: &Readouts| {
+            (readouts.histogram("tone_equalizer", "mask_histogram")).map(|h| h.pixels)
+        };
+        let mut readouts = Readouts::default();
+        readouts.ask(vec![mask()]);
+        readouts.receive(reading(1));
+        assert_eq!(readouts.of("tone_equalizer").len(), 1);
+        readouts.ask(Vec::new());
+        readouts.ask(vec![mask()]);
+        assert!(readouts.of("tone_equalizer").is_empty());
+        assert_eq!(drawn(&readouts), Some(1));
+        readouts.receive(reading(2));
+        assert_eq!(readouts.of("tone_equalizer").len(), 1);
+        assert_eq!(drawn(&readouts), Some(2));
     }
 
     /// The session is asked once per change of what the panel draws, and a reading keeps

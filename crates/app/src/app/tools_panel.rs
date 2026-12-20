@@ -625,7 +625,10 @@ fn panel_body(
                         .then(|| {
                             let values = crate::mirror::pending::values(tool_state);
                             let settings = shell.tool_settings.of(id);
-                            crate::auto_adjust::unready(*tool, &values, &image, &settings)
+                            let readings = mirror.readouts.of(id);
+                            crate::auto_adjust::unready(
+                                *tool, &values, &image, &settings, &readings,
+                            )
                         })
                         .flatten();
                     // What it shows first where the workspace shows main controls first

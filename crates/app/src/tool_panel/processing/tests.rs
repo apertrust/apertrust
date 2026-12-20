@@ -3354,6 +3354,7 @@ fn photograph_automatic(which: Builtin, name: &str) {
                                 &values(state),
                                 &ImageContext::full(1, 1),
                                 &[],
+                                &[],
                             ),
                             ..Head::default()
                         },

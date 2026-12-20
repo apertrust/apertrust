@@ -405,7 +405,12 @@ fn fit_zones_writes_what_the_tool_works_out_from_the_current_reading() {
     let mut shown = ToneEqualizer.definition().defaults();
     shown.set(BAND, ControlValue::Number(1.0));
     let expected = ToneEqualizer
-        .apply("fit_zones", &[("mask_histogram", value)], &shown)
+        .apply(
+            "fit_zones",
+            &[("mask_histogram", value)],
+            &shown,
+            &testing::image(),
+        )
         .unwrap();
     let events = driven.run([fit_zones()]);
     assert!(
@@ -465,7 +470,12 @@ fn a_slider_s_wand_writes_its_own_control_alone() {
         let mut shown = ToneEqualizer.definition().defaults();
         shown.set(BAND, ControlValue::Number(1.0));
         let expected = ToneEqualizer
-            .apply(wand, &[("mask_histogram", value)], &shown)
+            .apply(
+                wand,
+                &[("mask_histogram", value)],
+                &shown,
+                &testing::image(),
+            )
             .unwrap();
         let events = driven.run([compute(wand)]);
         assert!(

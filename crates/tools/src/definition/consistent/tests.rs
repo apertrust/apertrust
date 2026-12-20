@@ -798,9 +798,11 @@ fn an_auto_adjust_computes_from_a_readout_under_an_id_of_its_own() {
     let holds = computing(&READOUTS, "meter");
     assert_eq!(holds.check(), Ok(()));
     assert_eq!(holds.computes().collect::<Vec<_>>(), ["meter"]);
+    // Placed by the tool's own operation, not its readout's (decision 156).
+    let owns = [crate::Owned::new("channelmixerrgb", "illuminant")];
     assert_eq!(
-        holds.auto_adjust.unwrap().operation(holds.readouts),
-        Some("sigmoid")
+        holds.auto_adjust.unwrap().operation(&owns),
+        Some("channelmixerrgb")
     );
     assert_eq!(
         computing(&[], "meter").check(),
@@ -812,16 +814,13 @@ fn an_auto_adjust_computes_from_a_readout_under_an_id_of_its_own() {
             crate::definition::AUTO_ADJUST
         ))
     );
-    // With no readout it places the tool nowhere.
-    assert_eq!(
-        computing(&[], "meter").auto_adjust.unwrap().operation(&[]),
-        None
-    );
+    // Owning no parameter, it places the tool nowhere.
+    assert_eq!(holds.auto_adjust.unwrap().operation(&[]), None);
 }
 
-/// An auto adjust excludes other tools, each named once by its id, and hands back only
-/// where it picks, its control, option and reason ids (decision 143); a tool with no auto
-/// adjust excludes none.
+/// An auto adjust excludes other tools, each named once by its id, and hands back with a
+/// control, option and reason that are ids, whether it picks or computes (decisions 143
+/// and 156); a tool with no auto adjust excludes none.
 #[test]
 fn an_auto_adjust_excludes_other_tools_and_hands_back_only_where_it_picks() {
     static PICKERS: [Picker; 1] = [LEVEL];
@@ -853,6 +852,19 @@ fn an_auto_adjust_excludes_other_tools_and_hands_back_only_where_it_picks() {
     );
     assert_eq!(holds.check(), Ok(()));
     assert!(holds.excludes("other") && !holds.excludes("page"));
+    // A compute hands back too (decision 156).
+    static READOUTS: [OperationReadout; 1] = [OperationReadout {
+        id: "histogram",
+        operation: "sigmoid",
+    }];
+    let computes = ProcessingDefinition {
+        readouts: &READOUTS,
+        ..excluding(
+            Some(AutoAdjust::Compute("meter")),
+            vec![other(back("light", "from_page", "handed_over"))],
+        )
+    };
+    assert_eq!(computes.check(), Ok(()));
     let named = |tool| Excluded {
         tool,
         hand_back: None,

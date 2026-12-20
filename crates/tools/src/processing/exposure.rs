@@ -53,7 +53,7 @@
 
 use apertrust_base::settings::Choice;
 use apertrust_color::{apply, lab_to_xyz_d50, xyz_to_lab_d50};
-use apertrust_plugin::{ImageContext, Value};
+use apertrust_plugin::{ImageContext, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
@@ -762,6 +762,7 @@ impl ProcessingTool for Exposure {
         values: &Controls,
         _: &ImageContext,
         _: &[(&str, ControlValue)],
+        _: &[(&str, &ReadoutValue)],
     ) -> Result<(), Reason> {
         if values.choice("mode") == AUTOMATIC {
             return Err(Reason(AUTO_ADJUST_AUTOMATIC));

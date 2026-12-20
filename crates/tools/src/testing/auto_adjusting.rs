@@ -134,6 +134,7 @@ impl ProcessingTool for Lifting {
         values: &Controls,
         _: &ImageContext,
         _: &[(&str, ControlValue)],
+        _: &[(&str, &ReadoutValue)],
     ) -> Result<(), Reason> {
         match values.number("brightness") > 2.0 {
             true => Err(Reason(LIFTING_BRIGHT)),
@@ -306,6 +307,7 @@ impl ProcessingTool for Metering {
         compute: &str,
         readings: &[(&str, &ReadoutValue)],
         values: &Controls,
+        _: &ImageContext,
     ) -> Option<Controls> {
         if values.number("level") > METERED_ENOUGH {
             return None;

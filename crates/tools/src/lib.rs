@@ -526,19 +526,22 @@ pub trait ProcessingTool: Send + Sync {
         None
     }
 
-    /// What its `Compute` end item `compute` writes (decision 107; [`End::Compute`]): each
-    /// control it sets with its new value, worked out from `readings`, the current reading
-    /// of each of [`ProcessingDefinition::readouts`] by id (decision 19), and `values`,
-    /// every control, the edit's over the defaults. The session runs it on
-    /// `Command::Compute` and applies what it gives as one `SetControls`. Pure, as
-    /// [`Self::bind`] is, so the tool's tests drive it with readings and no GPU. `None`, as
-    /// provided, for a compute the tool does not run, and where the readings give nothing
-    /// to write.
+    /// What its `Compute` end item `compute` writes (decision 107; [`End::Compute`]), or
+    /// the compute its auto adjust names ([`AutoAdjust::Compute`]): each control it sets
+    /// with its new value, worked out from `readings`, the current reading of each of
+    /// [`ProcessingDefinition::readouts`] by id (decision 19), `values`, every control, the
+    /// edit's over the defaults, and `image`, the photo's context with the tool's stage, as
+    /// [`Self::pick`] has it, White balance's camera matrix among it (decision 156). The
+    /// session runs it on `Command::Compute` and in `Command::AutoAdjust`, and applies what
+    /// it gives as one `SetControls`. Pure, as [`Self::bind`] is, so the tool's tests drive
+    /// it with readings and no GPU. `None`, as provided, for a compute the tool does not
+    /// run, and where the readings give nothing to write.
     fn apply(
         &self,
         _compute: &str,
         _readings: &[(&str, &ReadoutValue)],
         _values: &Controls,
+        _image: &ImageContext,
     ) -> Option<Controls> {
         None
     }
@@ -751,8 +754,10 @@ pub trait ProcessingTool: Send + Sync {
 
     /// Whether the tool can run its auto adjust now ([`ProcessingDefinition::auto_adjust`],
     /// decision 143), with its controls holding `values`, every control, the edit's over
-    /// the defaults, on the photo `image`, and its pickers' settings as the client keeps
-    /// them, `settings`; where it cannot, why, as Exposure's in Automatic mode. Pure, as
+    /// the defaults, on the photo `image`, its pickers' settings as the client keeps them,
+    /// `settings`, and `readings`, the reading of each of its readouts it has, by id, none
+    /// for one not yet read (decision 156); where it cannot, why, as Exposure's in
+    /// Automatic mode and White balance's where its reading holds no grey. Pure, as
     /// [`Self::bind`] is: a client draws the wand disabled with the reason's words as its
     /// tooltip, and the session skips the tool in `Command::AutoAdjust`. An auto adjust
     /// that picks is also not ready where its picker is not ([`Self::picker_ready`]).
@@ -762,6 +767,7 @@ pub trait ProcessingTool: Send + Sync {
         _values: &Controls,
         _image: &ImageContext,
         _settings: &[(&str, ControlValue)],
+        _readings: &[(&str, &ReadoutValue)],
     ) -> Result<(), Reason> {
         Ok(())
     }

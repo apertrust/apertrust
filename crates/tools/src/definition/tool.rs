@@ -26,6 +26,7 @@ use super::{
 };
 #[cfg(doc)]
 use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section};
+use crate::Owned;
 use crate::values::{ControlValue, Controls};
 
 /// What every tool declares, a processing tool's and a utility tool's alike (decision 93):
@@ -455,8 +456,9 @@ pub enum AutoAdjust {
     Pick(&'static Picker),
     /// One of the tool's computes (decision 147), named by its id: what the tool's pure
     /// [`crate::ProcessingTool::apply`] works out from the current reading of each of its
-    /// readouts, the first of which places the tool in the pipeline's order. The compute
-    /// may have no end item on any row, where the wand is its only door.
+    /// readouts, the tool placed in the pipeline's order by its own operation, not its
+    /// readouts' (decision 156; [`Self::operation`]). The compute may have no end item on
+    /// any row, where the wand is its only door.
     Compute(&'static str),
 }
 
@@ -467,18 +469,21 @@ pub struct Excluded {
     /// The other tool, by id.
     pub tool: &'static str,
     /// What the tool's auto adjust first sets of the other tool, where it must take
-    /// something back from it before it can pick: White balance's, Colour calibration's
+    /// something back from it before it writes: White balance's, Colour calibration's
     /// Light set to From White balance in the handed-over state. None for one that takes
-    /// nothing back, as Colour calibration's, whose pick takes the light itself.
+    /// nothing back, as Colour calibration's, which takes the light itself.
     pub hand_back: Option<HandBack>,
 }
 
 /// What a tool's auto adjust first sets of a tool it excludes ([`Excluded::hand_back`]):
 /// that tool's choice `control` at `option`, as a command on that tool's own control, its
 /// follow writes with it, a step of that tool in the auto adjust's change. Written only
-/// where the tool's picker is unavailable for the reason `ends`
-/// ([`crate::ProcessingTool::unavailable`]), which the write ends; there that reason
-/// does not stop the auto adjust ([`ProcessingDefinition::hand_back`]).
+/// where the tool's picker, or for an auto adjust that computes its compute, is
+/// unavailable for the reason `ends` ([`crate::ProcessingTool::unavailable`]), which the
+/// write ends; there that reason does not stop the auto adjust
+/// ([`ProcessingDefinition::hand_back`]). A compute's is written with what the compute
+/// works out, after its readings, and not at all where it works out nothing (decision
+/// 156).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HandBack {
     pub control: &'static str,
@@ -487,13 +492,13 @@ pub struct HandBack {
 }
 
 impl AutoAdjust {
-    /// The operation it reads, which places the tool in the pipeline's order: the
-    /// picker's, or for a compute the first of the tool's `readouts`, `None` where it has
-    /// none ([`ProcessingDefinition::check`] refuses that).
-    pub fn operation(&self, readouts: &[OperationReadout]) -> Option<&'static str> {
+    /// The operation that places the tool in the pipeline's order: the picker's, or for a
+    /// compute the tool's own, that of the first parameter it `owns`, whichever
+    /// operation its readouts are of (decision 156), `None` where it owns none.
+    pub fn operation(&self, owns: &[Owned]) -> Option<&'static str> {
         match self {
             AutoAdjust::Pick(picker) => Some(picker.operation),
-            AutoAdjust::Compute(_) => readouts.first().map(|readout| readout.operation),
+            AutoAdjust::Compute(_) => owns.first().map(|owned| owned.operation),
         }
     }
 }
@@ -607,11 +612,11 @@ impl ProcessingDefinition {
         (self.auto_adjust_excludes.iter()).any(|excluded| excluded.tool == tool)
     }
 
-    /// What its auto adjust first sets of another tool while its picker is unavailable
-    /// for the reason `why` ([`crate::ProcessingTool::unavailable`]): that tool's id and
-    /// the hand-back whose reason `why` is ([`HandBack::ends`]). The one rule the session
-    /// writes it by and a client draws the wand by: there the picker's reason does not
-    /// stop the auto adjust. None where nothing is handed back for `why`.
+    /// What its auto adjust first sets of another tool while its picker, or its compute,
+    /// is unavailable for the reason `why` ([`crate::ProcessingTool::unavailable`]): that
+    /// tool's id and the hand-back whose reason `why` is ([`HandBack::ends`]). The one rule
+    /// the session writes it by and a client draws the wand by: there the picker's reason
+    /// does not stop the auto adjust. None where nothing is handed back for `why`.
     pub fn hand_back(&self, why: Option<&str>) -> Option<(&'static str, &HandBack)> {
         let why = why?;
         (self.auto_adjust_excludes.iter()).find_map(|excluded| {

@@ -24,7 +24,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use apertrust_plugin::ReadoutValue;
 use apertrust_tools::{ControlValue, ProcessingTool};
 
-use super::{Command, Engine, SessionError};
+use super::{Command, Engine, SessionError, values};
 use crate::edit;
 
 impl Engine {
@@ -68,8 +68,9 @@ impl Engine {
         Ok(Command::SetControls { tool, values })
     }
 
-    /// What `processing`'s `compute` writes from `readings` over the open photo's edit, as
-    /// the controls to set: none where the tool works out nothing, or its code panics.
+    /// What `processing`'s `compute` writes from `readings` over the open photo's edit, on
+    /// the photo's context as the tool's pure functions take it, as the controls to set:
+    /// none where the tool works out nothing, or its code panics.
     pub(super) fn apply_compute(
         &self,
         processing: &dyn ProcessingTool,
@@ -79,7 +80,14 @@ impl Engine {
         let open = self.open.as_ref()?;
         let values = open.edit.every(processing, &open.image);
         let applied = catch_unwind(AssertUnwindSafe(|| {
-            processing.apply(compute, readings, &values)
+            let image = values::for_tool(
+                processing,
+                &open.edit,
+                &self.tools,
+                self.operations,
+                &open.image,
+            );
+            processing.apply(compute, readings, &values, &image)
         }));
         let writes = applied
             .inspect_err(|_| {

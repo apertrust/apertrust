@@ -428,9 +428,9 @@ fn the_auto_adjusting_tools_hold_and_pick() {
     }
     let image = image();
     let mut values = Lifting.defaults(&image);
-    assert_eq!(Lifting.auto_adjust_ready(&values, &image, &[]), Ok(()));
+    assert_eq!(Lifting.auto_adjust_ready(&values, &image, &[], &[]), Ok(()));
     values.set("brightness", ControlValue::Number(2.5));
-    let unready = Lifting.auto_adjust_ready(&values, &image, &[]);
+    let unready = Lifting.auto_adjust_ready(&values, &image, &[], &[]);
     assert_eq!(unready.map_err(|reason| reason.0), Err(LIFTING_BRIGHT));
     let keys = PickKeys::default();
     let grey = reading([0.1; 3], Some([0.09; 3]));

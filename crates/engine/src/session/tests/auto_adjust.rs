@@ -1025,7 +1025,7 @@ fn metered_level(driven: &mut Driven) -> f32 {
     let readings = [(METERED, &value)];
     let mut values = Controls::new();
     values.set("level", ControlValue::Number(0.0));
-    let writes = Metering.apply("meter", &readings, &values);
+    let writes = Metering.apply("meter", &readings, &values, &testing::image());
     writes.expect("it works out a level").number("level")
 }
 

@@ -88,7 +88,7 @@
 use apertrust_base::settings::Choice;
 use apertrust_color::WorkingProfile;
 use apertrust_color::agx_curve::{Curve, CurveSettings, EPSILON};
-use apertrust_plugin::{ImageContext, Value};
+use apertrust_plugin::{ImageContext, ReadoutValue, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::about::{Facts, Line, Purpose};
@@ -932,6 +932,7 @@ impl ProcessingTool for DynamicRange {
         values: &Controls,
         _: &ImageContext,
         _: &[(&str, ControlValue)],
+        _: &[(&str, &ReadoutValue)],
     ) -> Result<(), Reason> {
         match chosen(Some(values.choice(METHOD))) {
             AGX => Ok(()),
