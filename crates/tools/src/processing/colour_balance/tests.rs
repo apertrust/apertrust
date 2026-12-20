@@ -344,7 +344,7 @@ fn its_tracks_are_darktable_s_each_chroma_following_its_wheel_s_hue() {
             let id = |row: &str| -> &'static str { format!("{wheel}_{row}").leak() };
             [
                 (id("luminance"), Track::Luminance),
-                (id("hue"), Track::Hue),
+                (id("hue"), Track::YrgHue),
                 (id("chroma"), Track::Chroma { hue: id("hue") }),
             ]
         })

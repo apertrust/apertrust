@@ -419,7 +419,13 @@ mod tests {
     /// Only these tracks are painted here.
     #[test]
     fn the_others_are_not_painted_here() {
-        for track in [Track::Plain, Track::Hue, Track::Lightness, Track::Tint] {
+        for track in [
+            Track::Plain,
+            Track::Hue,
+            Track::YrgHue,
+            Track::Lightness,
+            Track::Tint,
+        ] {
             assert_eq!(stops(track, HUE, 0.0), None);
         }
     }

@@ -41,6 +41,11 @@ pub enum Track {
     Chroma {
         hue: &'static str,
     },
+    /// darktable's ramp of the hues of color balance rgb's Hue rows, over the control's whole
+    /// range, 0° to 360°: each hue as the slider shows it, in Filmlight Yrg's colour model,
+    /// at a chroma of 0.2 at most (`paint_hue_sliders`, `colorbalancergb.c:1392-1408`),
+    /// the places the wheels' hue ring puts them.
+    YrgHue,
     /// darktable's ramp of the greys of each CIE L along the track, as it paints a target
     /// lightness's slider (`_paint_hue`, `exposure.c:1123-1151`), for a number in L.
     Lightness,
@@ -109,6 +114,7 @@ impl Track {
             | Track::Temperature
             | Track::Tint
             | Track::Hue
+            | Track::YrgHue
             | Track::Saturation
             | Track::Luminance
             | Track::Lightness

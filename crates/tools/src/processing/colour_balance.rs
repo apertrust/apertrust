@@ -257,12 +257,12 @@ const fn luminance_row(control: &'static str, (min, max): (f32, f32)) -> Row {
     Row::Slider(Slider::new(control).track(Track::Luminance).soft(min, max))
 }
 
-/// A wheel's hue, on darktable's track of the hues, unfilled, with darktable's picker
-/// `picker`.
+/// A wheel's hue, on darktable's track of the hues (`Track::YrgHue`), unfilled, with
+/// darktable's picker `picker`.
 const fn hue_row(control: &'static str) -> Row {
     Row::Slider(
         Slider::new(control)
-            .track(Track::Hue)
+            .track(Track::YrgHue)
             .no_fill()
             .end(End::Picker(control)),
     )

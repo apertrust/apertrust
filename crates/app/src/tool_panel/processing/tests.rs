@@ -3462,6 +3462,48 @@ fn colour_balance_paints_its_wheels_tracks_each_chroma_in_its_wheel_s_hue() {
     assert_eq!(track_colours(&harness, "Highlights chroma"), highlights);
 }
 
+/// Colour balance's four Hue rows paint darktable's hue track (`paint_hue_sliders`), its 20
+/// stops evenly over 0° to 360°, not the design system's generic hues: each stop is
+/// `hue_track`'s, its ends the one red, and all four rows paint the same.
+#[test]
+fn colour_balance_paints_its_hue_rows_on_darktable_s_hue_track() {
+    use apertrust_color::colour_balance::{TRACK_STOPS, hue_track};
+    use apertrust_tools::Track;
+    let want = hue_track();
+    let stops = crate::tool_panel::track(Track::YrgHue, (0.0, 360.0), (0.0, 360.0), |_| None)
+        .stops((0.0, 360.0), (0.0, 360.0));
+    assert_eq!(stops.len(), TRACK_STOPS);
+    for (i, ((at, colour), want)) in stops.into_iter().zip(want).enumerate() {
+        assert!(
+            (at - i as f32 / (TRACK_STOPS - 1) as f32).abs() < 1e-6,
+            "{i}: {at}"
+        );
+        assert_eq!(colour, painted(want), "stop {i}");
+    }
+    let tool: &'static dyn ProcessingTool = &ColourBalance;
+    let mut harness = panel(tool, untouched(tool));
+    harness.state_mut().panels.apply(&Change::Tab {
+        tool: "colour_balance",
+        tab: 1,
+    });
+    harness.set_size(egui::vec2(400.0, 1000.0));
+    harness.run();
+    for name in [
+        "Global hue",
+        "Shadows hue",
+        "Mid-tones hue",
+        "Highlights hue",
+    ] {
+        let colours = track_colours(&harness, name);
+        assert_eq!(colours[0], painted(want[0]), "{name}");
+        assert_eq!(
+            *colours.last().unwrap(),
+            painted(want[TRACK_STOPS - 1]),
+            "{name}"
+        );
+    }
+}
+
 /// A value past a soft range widens the track and the colours follow: Colour balance's
 /// Global Luminance, typed to 50 %, runs on from darktable's grey at +5 % to the grey of
 /// 50 % at its end, and Global Chroma, typed to 100 %, shows the wheel's full hue there, its

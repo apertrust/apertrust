@@ -508,6 +508,8 @@ fn track(
         // Neutral where 0 sits, its green below and its magenta above.
         Track::Tint => parts::Track::tint(-min / (max - min)),
         Track::Hue => parts::Track::hue(),
+        // darktable's hues across the range, as the wheels' ring places them.
+        Track::YrgHue => over_range(&colour_balance::hue_track(), range),
         Track::Lightness => lightness_ramp(range.0, range.1),
         // darktable's greys, each its stop's fraction (`colorbalancergb.c:2070-2079`).
         Track::Luminance => {
