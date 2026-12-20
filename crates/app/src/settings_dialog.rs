@@ -17,8 +17,10 @@
 //! The Settings dialog's content (`docs/gui.md`, The Settings dialog), drawn from the
 //! settings registry (decision 43), as darktable's preferences are, in a Mac settings
 //! window's form: the pages a toolbar of tabs across the top, the chosen one marked, and
-//! the chosen page's groups, each under its title, in the schema's order, a row per
-//! setting the schema puts there. A row is the design system's [`SettingRow`]: its label
+//! every page's groups in one scrolling list under it, each page under its title, each
+//! group under its title, in the schema's order, a row per setting the schema puts there.
+//! A tab scrolls the list to its page's section, and scrolling it chooses the tab of the
+//! section in view ([`list`]). A row is the design system's [`SettingRow`]: its label
 //! at the start and its control at the end, in the column, by its kind and the schema's
 //! `control`:
 //!
@@ -54,11 +56,11 @@
 //! - A setting the main window changes while the dialog is open, as View › Touch Mode
 //!   does beside the Mac's modeless window, shows in its row at once, the app handing it
 //!   over ([`Handed::Settings`]); the other rows stay as they are.
-//! - A page that holds nothing yet is dimmed and cannot be chosen. The page last shown is
-//!   kept, `settings_window.page`.
+//! - A page that holds nothing yet is dimmed and cannot be chosen. The page chosen, or
+//!   scrolled to, last is kept, `settings_window.page`.
 //! - Find a setting finds the rows whose label or help holds what it holds, case and
-//!   accents aside: the pages with none are dimmed, still chosen, and the shown page draws
-//!   only the rows that match (decision 154). It sits at the end of the window's
+//!   accents aside: the list draws only the rows that match, of every page, and the pages
+//!   with none leave it, their tabs dimmed and not chosen (decision 154). It sits at the end of the window's
 //!   frame strip, its title bar's row, where the host draws one (Windows and Linux, and
 //!   inside the main window: [`Dialog::in_frame`]); where it does not, on the Mac, whose
 //!   system title bar holds the title and the window's buttons, or where the field is
@@ -67,10 +69,10 @@
 //!   it, which keeps the focus, or from a control that is not a field, a field being typed
 //!   in keeping its own.
 //! - The toolbar is one Tab stop, the chosen tab; ← and →, Home and End move between its
-//!   tabs; Ctrl+Tab and Ctrl+Shift+Tab show the next and the previous page from anywhere in
-//!   the window, skipping a page that holds nothing yet and wrapping at the ends. Tab then
-//!   walks the rows, Help and Close, and at the strip's end, after the strip's close,
-//!   Find a setting.
+//!   tabs; Ctrl+Tab and Ctrl+Shift+Tab choose the next and the previous page from anywhere
+//!   in the window, skipping a page that cannot be chosen and wrapping at the ends. Tab
+//!   then walks the rows of every page, Help and Close, and at the strip's end, after the
+//!   strip's close, Find a setting.
 //! - The window is [`tallest`] high whatever the page, so it never resizes as the page
 //!   changes, which would redraw it whole: a short page leaves room under its rows, a long
 //!   one's rows scroll under the toolbar, which stays put. Its width is fixed.
@@ -114,6 +116,7 @@ use crate::settings::registry::{
 };
 use crate::settings::{self, Keeper, Position};
 use crate::{help, storage, task};
+use list::{List, Sections, Seen, page_break, page_title, remember};
 
 /// The dialog's width, in points, as its design has it, fixed.
 pub const WIDTH: f32 = 900.0;
@@ -204,12 +207,19 @@ impl Row {
     }
 }
 
-/// What the dialog shows: every row of every page, the page shown, and whether it ends in a
-/// Close button.
+/// What the dialog shows: every row of every page in one list, the page chosen, and whether
+/// it ends in a Close button.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub rows: Vec<Row>,
+    /// The page whose section is in view, the tab shown chosen; where a tab or the keys
+    /// choose one, the list scrolls to its section.
     pub page: Page,
+    /// Where the list scrolls to and what it saw last frame.
+    list: List,
+    /// Whether a tab was pressed since Find a setting was last filled in: until then no tab
+    /// shows as chosen, the others dimmed where nothing matches and the rest available.
+    picked: bool,
     /// Whether it ends in a Close button: in the modal window of Windows and Linux, not in
     /// the Mac's window, which its own close button and Cmd+W close, as Apple's Settings
     /// windows have it.
@@ -219,7 +229,7 @@ pub struct Settings {
     /// The kinds whose Clear was pressed since the app last handed the view, disabled
     /// meanwhile, so a second press never asks again.
     pressed: Vec<apertrust_base::cache::Kind>,
-    /// Whether Storage asked for the sizes since it was last shown.
+    /// Whether Storage asked for the sizes since the dialog opened.
     sizes_asked: bool,
     /// Whether its window had the focus at the last frame, so Storage asks for the sizes
     /// again as it comes back.
@@ -271,7 +281,7 @@ pub struct Asked {
     pub restart: bool,
     /// Its Close button was pressed.
     pub close: bool,
-    /// Its Help was pressed: the Apertrust Guide's page of the page shown.
+    /// Its Help was pressed: the Apertrust Guide's page of the page chosen.
     pub help: bool,
 }
 
@@ -412,6 +422,8 @@ impl Settings {
         let mut dialog = Settings {
             rows,
             page: Page::General,
+            list: List::new(),
+            picked: false,
             close_button,
             storage: storage::View::default(),
             pressed: Vec::new(),
@@ -558,7 +570,7 @@ impl Settings {
     fn hardware_frame(&mut self, ctx: &egui::Context) -> Option<hardware::Frame> {
         // Never listed on Android, whose one card and API have no rows, and where the helper
         // that lists them cannot run (decision 122).
-        if self.page != Page::Processing || ctx.os() == OperatingSystem::Android {
+        if !self.holds(Page::Processing, ctx.os()) || ctx.os() == OperatingSystem::Android {
             return None;
         }
         let (stored, backend) = (self.text(ENGINE_ADAPTER.id).to_owned(), self.backend());
@@ -573,14 +585,15 @@ impl Settings {
             .any(|row| SettingRow::menu_open(ctx, row.id))
     }
 
-    /// Shows `page`, chosen in the list, keeping it in `changes`.
+    /// Shows `page`, chosen in the list, keeping it in `changes`; Processing is left only
+    /// where `page` is another, so its tab pressed again keeps an API change's card reset.
     fn show_page(&mut self, page: Page, changes: &mut Vec<Change>) {
+        if self.page != page {
+            self.hardware.left();
+        }
         self.page = page;
-        self.hardware.left();
-        changes.push(Change::Set(
-            settings::registry::SETTINGS_WINDOW_PAGE.id,
-            Value::String(page.id().to_owned()),
-        ));
+        self.list.choose(page);
+        changes.push(remember(page));
     }
 
     /// Draws the dialog in `ui`: the toolbar of pages, with Find a setting at its end where
@@ -616,8 +629,17 @@ impl Settings {
         // drawn once more then, so the field the choice took the focus from commits what it
         // holds, and the new page shows from the next frame. Every route takes the focus
         // from the field here, a screen reader's click too, which moves none.
-        let keyed = self.cycled(&ctx);
-        let chosen = self.toolbar(ui, &t).or(keyed);
+        let os = ctx.os();
+        let words = translator(&ctx);
+        let keyed = self.cycled(&ctx, &words);
+        // A page with no match under Find a setting is dimmed and not chosen, as one that
+        // holds nothing yet is.
+        if !self.filtering() {
+            self.picked = false;
+        }
+        let chosen =
+            (self.toolbar(ui, &t).or(keyed)).filter(|page| self.pickable(*page, &words, os));
+        self.picked |= chosen.is_some();
         let after = self.navigate(&ctx, chosen, typing, &mut asked.changes);
         // The page's own parts, once the page shown this frame is known.
         let gpu = self.hardware_frame(&ctx);
@@ -625,10 +647,18 @@ impl Settings {
         // and the footer take, on every page, and scroll under the toolbar past it.
         let room = height(&ctx) - (ui.cursor().min.y - top) - self.bottom(&ctx, &t);
         let room = room.max(t.sizes.row);
-        apertrust_ui::components::quiet_scroll(
+        let filtering = self.filtering();
+        let pages: Vec<Page> = Page::ALL
+            .into_iter()
+            .filter(|page| self.pickable(*page, &words, os))
+            .collect();
+        let scroll_to = self.list.aim(self.page, &self.query);
+        let mut matching = 0;
+        let mut sections = Sections::default();
+        let (offset, view, end) = apertrust_ui::components::quiet_scroll(
             ui,
             ScrollArea::vertical()
-                .id_salt(("settings page", self.page.id()))
+                .id_salt("settings list")
                 .min_scrolled_height(room)
                 .max_height(room)
                 .auto_shrink([false, false]),
@@ -639,16 +669,59 @@ impl Settings {
                         t.spacing.l as i8,
                     ))
                     .show(ui, |ui| {
-                        let shown = self.page_rows(ui, &t, gpu.as_ref());
-                        asked.restart = shown.restart;
-                        asked.changes.extend(shown.changes);
-                        if let Some(storage::Asked::Clear(kind)) = &shown.storage {
-                            self.pressed.push(*kind);
+                        let content = ui.available_width();
+                        for (n, page) in pages.iter().enumerate() {
+                            if n > 0 {
+                                page_break(ui, &t, content);
+                            }
+                            let top = ui.cursor().min;
+                            if scroll_to == Some(*page) {
+                                let at = Rect::from_min_size(top, vec2(1.0, 1.0));
+                                // A jump, not a glide: a tab goes where it says at once.
+                                let jump = egui::style::ScrollAnimation::none();
+                                ui.scroll_to_rect_animation(at, Some(egui::Align::TOP), jump);
+                            }
+                            let name = tr(&ctx, &format!("settings-page-{}", page.id()));
+                            page_title(ui, &t, &name, content);
+                            ui.add_space(t.spacing.m);
+                            let shown = self.page_rows(
+                                ui,
+                                &t,
+                                gpu.as_ref().filter(|_| *page == Page::Processing),
+                                *page,
+                            );
+                            sections.push(*page, top.y, ui.cursor().min.y);
+                            matching += shown.matching;
+                            asked.restart |= shown.restart;
+                            asked.changes.extend(shown.changes);
+                            if let Some(storage::Asked::Clear(kind)) = &shown.storage {
+                                self.pressed.push(*kind);
+                            }
+                            asked.storage.extend(shown.storage);
                         }
-                        asked.storage.extend(shown.storage);
+                        if filtering {
+                            announce_matches(ui, &words, matching);
+                        }
                     });
+                let view = ui.clip_rect();
+                let offset = view.top() - ui.min_rect().top();
+                (offset, view.y_range(), ui.min_rect().bottom())
             },
         );
+        let seen = Seen {
+            sections: &sections,
+            view,
+            offset,
+            end,
+        };
+        self.list
+            .follow(&ctx, &mut self.page, seen, &mut asked.changes);
+        if self
+            .list
+            .arranged(self.page, sections.shown(Page::Processing, view))
+        {
+            self.hardware.left();
+        }
         if let Some(page) = after {
             self.show_page(page, &mut asked.changes);
             ctx.request_repaint();
@@ -680,23 +753,30 @@ impl Settings {
             self.take(&reset, &ctx);
             asked.changes.push(reset);
         }
-        // Storage asks for the sizes each time it is shown, and as its window comes back
-        // to the front.
-        let focused = ctx.input(|i| i.focused);
-        let was = std::mem::replace(&mut self.focused, focused);
-        let back = focused && !was;
-        if self.page != Page::Storage {
-            self.sizes_asked = false;
-        } else if !std::mem::replace(&mut self.sizes_asked, true) || back {
-            asked.storage.push(storage::Asked::Sizes);
-        }
+        asked
+            .storage
+            .extend(self.sizes_asked(&ctx, sections.shown(Page::Storage, view)));
         (asked.help, asked.close) = self.help_and_close(ui, &t);
         asked
     }
 
-    /// Makes `page` the page shown, or, while a field is typed in (`typing`), takes the
-    /// focus from the field and hands `page` back, for the frame's end. Returns the choice
-    /// deferred, if any.
+    /// Storage's ask for the sizes, once its section is first in view (`shown`), as the list
+    /// scrolls to it or Find a setting leaves it alone on the page, not again as it leaves
+    /// and comes back, which would walk the cache folder each time; and as its window comes
+    /// back to the front while it is in view.
+    fn sizes_asked(&mut self, ctx: &egui::Context, shown: bool) -> Option<storage::Asked> {
+        let focused = ctx.input(|i| i.focused);
+        let was = std::mem::replace(&mut self.focused, focused);
+        let back = focused && !was;
+        if !shown {
+            return None;
+        }
+        (!std::mem::replace(&mut self.sizes_asked, true) || back).then_some(storage::Asked::Sizes)
+    }
+
+    /// Chooses `page` and scrolls the list to its section, or, while a field is typed in
+    /// (`typing`), takes the focus from the field and hands `page` back, for the frame's
+    /// end. Returns the choice deferred, if any.
     fn navigate(
         &mut self,
         ctx: &egui::Context,
@@ -719,9 +799,9 @@ impl Settings {
     }
 
     /// The page Ctrl+Tab or Ctrl+Shift+Tab asks for, if either was pressed: the next one
-    /// after the page shown, or before it, that holds something, wrapping at the ends.
+    /// after the page chosen, or before it, that can be chosen, wrapping at the ends.
     /// The key is taken from wherever the focus is.
-    fn cycled(&self, ctx: &egui::Context) -> Option<Page> {
+    fn cycled(&self, ctx: &egui::Context, words: &Translator) -> Option<Page> {
         let press = |modifiers| ctx.input_mut(|i| i.consume_key(modifiers, Key::Tab));
         // Shift's first: a pattern without it takes a press with it too.
         let by = if press(Modifiers::CTRL | Modifiers::SHIFT) {
@@ -731,17 +811,25 @@ impl Settings {
         } else {
             return None;
         };
-        self.cycle(by, ctx.os())
+        self.cycle(by, ctx.os(), words)
     }
 
-    /// The page `by` 1 after the page shown, or −1 before it, that can be chosen on `os`,
-    /// wrapping at the ends; none where no other can.
-    fn cycle(&self, by: isize, os: OperatingSystem) -> Option<Page> {
+    /// The page `by` 1 after the page chosen, or −1 before it, that can be chosen on `os`,
+    /// wrapping at the ends, the page itself last; none where none can.
+    fn cycle(&self, by: isize, os: OperatingSystem, words: &Translator) -> Option<Page> {
         let at = Page::ALL.iter().position(|page| *page == self.page)? as isize;
         let count = Page::ALL.len() as isize;
-        (1..count)
+        // The page itself comes last, so the only one that can be chosen, with no tab lit
+        // under Find a setting, is still chosen by the key.
+        (1..=count)
             .map(|step| Page::ALL[(at + by * step).rem_euclid(count) as usize])
-            .find(|page| self.holds(*page, os))
+            .find(|page| self.pickable(*page, words, os))
+    }
+
+    /// Whether `page` can be chosen on `os`: it holds something, and, while Find a setting
+    /// holds anything, a match for it, the others being dimmed.
+    fn pickable(&self, page: Page, words: &Translator, os: OperatingSystem) -> bool {
+        self.holds(page, os) && (!self.filtering() || self.finds(page, words, os))
     }
 
     /// The room under the toolbar and the tabs the footer, or the Mac's Help, takes: what
@@ -823,10 +911,10 @@ impl Settings {
 
     /// The toolbar, on the header's colour with no line under it: each page a tab, its icon
     /// above its name, Find a setting at its end where the window's frame strip has none for
-    /// it ([`find_in_frame`]). The shown one's is in the accent on a plate; those that hold
+    /// it ([`find_in_frame`]). The chosen one's is in the accent on a plate; those that hold
     /// nothing yet are dimmed, saying they come later, and never chosen. While Find a
-    /// setting holds something, the pages with no row that matches it are dimmed too, but
-    /// chosen still. A click, or ← and →, Home and End while a tab has the focus, chooses
+    /// setting holds something, the pages with no row that matches it are dimmed too, and
+    /// not chosen either. A click, or ← and →, Home and End while a tab has the focus, chooses
     /// one. Returns the page chosen.
     fn toolbar(&mut self, ui: &mut Ui, t: &Theme) -> Option<Page> {
         let ctx = ui.ctx().clone();
@@ -849,6 +937,9 @@ impl Settings {
             })
             .collect();
         let at = Page::ALL.iter().position(|page| *page == self.page);
+        // While Find a setting holds something, a tab shows as chosen once one was pressed
+        // and only while its page still has a match.
+        let lit = !searching || (self.picked && self.finds(self.page, &words, os));
         let pages = tr(&ctx, "settings-pages");
         let later = tr(&ctx, "settings-page-later");
         // The tabs' plates clear of the page by the header's own room under them.
@@ -868,6 +959,7 @@ impl Settings {
         let fill = ui.painter().add(egui::Shape::Noop);
         let bar = egui::Frame::NONE.inner_margin(side).show(ui, |ui| {
             PageTabs::new(&pages, &tabs, at.unwrap_or_default(), &later)
+                .lit(lit)
                 .keep_end(end)
                 .show(ui)
         });
@@ -957,21 +1049,27 @@ impl Settings {
         })
     }
 
-    /// Whether Find a setting holds anything, so the shown page draws only what matches it.
+    /// Whether Find a setting holds anything, so the list draws only what matches it.
     fn filtering(&self) -> bool {
         !self.query.trim().is_empty()
     }
 
-    /// The shown page's groups, each under its title, in the order of their first rows,
+    /// `page`'s groups, each under its title, in the order of their first rows,
     /// and their rows; on Storage, its Folders group first and its In the cache group last;
     /// on Processing, the Hardware acceleration group's parts as `gpu` has them, its In use
     /// line, and the waiting line while a change waits for a restart. While Find a setting
     /// holds something only the rows and lines that match it are drawn, with the titles of
-    /// the groups that still hold one, and an announcement of how many do. Returns what the
+    /// the groups that still hold one, and how many do are counted. Returns what the
     /// user changed, every row's change in the rows' order, as a switch's click and a
     /// field's commit as it loses the focus can come in one frame; what Storage asked; and
     /// whether Restart now was pressed.
-    fn page_rows(&self, ui: &mut Ui, t: &Theme, gpu: Option<&hardware::Frame>) -> Shown {
+    fn page_rows(
+        &self,
+        ui: &mut Ui,
+        t: &Theme,
+        gpu: Option<&hardware::Frame>,
+        page: Page,
+    ) -> Shown {
         let ctx = ui.ctx().clone();
         // The page's rows drawn on this platform.
         let os = ctx.os();
@@ -980,7 +1078,7 @@ impl Settings {
         let rows = || {
             self.rows
                 .iter()
-                .filter(move |row| row.page == self.page && row.drawn_on(os))
+                .filter(move |row| row.page == page && row.drawn_on(os))
         };
         let has = |text: &str| self.has_query(text);
         let find = storage::Find::new(&has, filtering);
@@ -1013,7 +1111,7 @@ impl Settings {
             }
             group_title(ui, t, &group_name(&ctx, group), content);
         };
-        let storage = self.page == Page::Storage;
+        let storage = page == Page::Storage;
         let mut shown = Shown::default();
         let mut matching = 0;
         if storage {
@@ -1053,9 +1151,7 @@ impl Settings {
                 shown.storage = Some(asked);
             }
         }
-        if filtering {
-            announce_matches(ui, &words, matching + find.kept());
-        }
+        shown.matching = matching + find.kept();
         shown
     }
 }
@@ -1084,6 +1180,8 @@ struct Shown {
     changes: Vec<Change>,
     storage: Option<storage::Asked>,
     restart: bool,
+    /// How many rows and lines drawn match Find a setting, while it holds something.
+    matching: usize,
 }
 
 /// The hairline across `width`, `separator` coloured, which a footer starts
@@ -1626,6 +1724,7 @@ fn options(ctx: &egui::Context, row: &Row) -> (Vec<&'static str>, Vec<String>) {
 }
 
 mod accent;
+mod list;
 
 #[cfg(test)]
 mod tests;

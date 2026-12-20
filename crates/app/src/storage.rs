@@ -24,9 +24,9 @@
 //!   the libraries' caches as one read-only line until their Remove comes with the
 //!   library's step 27, and the limited kinds' total against the limit, or unlimited.
 //!
-//! The page asks for the sizes each time it is shown ([`Asked::Sizes`]); the app sends
-//! `CacheCommand::Sizes`, and again after it sends a limit the page's rows changed, so the
-//! total and the limit agree. A Clear's button is disabled from its press until its job
+//! The page asks for the sizes when its section is first in view, and again as its window
+//! comes back to the front ([`Asked::Sizes`]); the app sends `CacheCommand::Sizes`, and
+//! again after it sends a limit the page's rows changed, so the total and the limit agree. A Clear's button is disabled from its press until its job
 //! has ended ([`Mirror`]); its row is the jobs window's, as every job's. A refusal is
 //! worded under the lines.
 

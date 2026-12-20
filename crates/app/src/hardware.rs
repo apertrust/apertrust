@@ -753,7 +753,8 @@ impl Hardware {
         self.dropping = None;
     }
 
-    /// Another page is shown: what an API change said goes, and one still to say nothing.
+    /// Processing is left, its section out of view or another page chosen: what an API
+    /// change said goes, and one still to say nothing.
     pub fn left(&mut self) {
         self.dropped = None;
         self.dropping = None;
