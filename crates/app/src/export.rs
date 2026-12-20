@@ -57,8 +57,9 @@
 //! [`Export::receive`], which shows one only where it answers the latest request or a later
 //! one ([`Export::sent`]), so a slow answer to an earlier request never replaces it. The
 //! request names the photo open alone, the first of the answer's names and the one its size
-//! is for, so it needs no `focus` photo until it covers the whole selection. The tool exports the
-//! active photo, since nothing selects photos yet; exporting closes nothing.
+//! is for, so it needs no `focus` photo until it covers the whole selection. The export
+//! itself takes the photos selected, else the one open (`selection::exported`); exporting
+//! closes nothing.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
