@@ -2632,7 +2632,9 @@ fn show_as_actions() -> Vec<Action> {
 
 /// The tools' picker cursors' actions (decision 104; `docs/cursors.md`, Actions and words),
 /// made once as the app starts from their declarations: `tool-<tool>-cursor-<cursor>`, its
-/// words the cursor's name, its key the cursor's own where it declares one, as White
+/// words the cursor's name, which for a Pick cursor is no message but `cursors::tool_name`'s,
+/// so no menu, toolbar or list reads this action's `message` for one yet; a list that names
+/// actions must name these through it. Its key the cursor's own where it declares one, as White
 /// balance's K, parsed from its text and owned by the action, in the view's scope. Each
 /// chooses its cursor while a photo is shown, as its face in the well does.
 fn cursor_actions() -> Vec<Action> {

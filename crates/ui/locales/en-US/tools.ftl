@@ -123,7 +123,6 @@ tool-colour_calibration-readout-cct-daylight-promise = Approximated correlated c
 tool-colour_calibration-readout-cct-black_body-promise = Approximated correlated color temperature. This light can be accurately modeled by a black body spectrum, so its temperature is relevant and meaningful with Black body.
 tool-colour_calibration-readout-cct-invalid-promise = Approximated correlated color temperature. This light cannot be accurately modeled by a daylight or black body spectrum, so its temperature is not relevant and meaningful and you need to use a custom light.
 tool-colour_calibration-readout-cct-undefined-promise = The approximated correlated color temperature cannot be computed at all, so you need to use a custom light.
-tool-colour_calibration-cursor-light = Color calibration picker
 tool-colour_calibration-readout-cct-swatch = This is the color of the scene light before chromatic adaptation. This color will be turned into pure white by the adaptation.
 tool-colour_calibration-collapsible-colourfulness = Colorfulness
 tool-colour_calibration-setting-picker_target-option-colour = Color

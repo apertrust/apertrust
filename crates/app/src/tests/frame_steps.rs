@@ -45,7 +45,7 @@ fn the_picker_on_is_followed_before_the_drain_and_again_after_it() {
     harness.step();
     let mode = &harness.state().shell.cursors.mode;
     assert_eq!(mode.chosen(), cursors::Cursor::SELECT);
-    assert_eq!(mode.turned(), "White balance picker off");
+    assert_eq!(mode.turned(), "White balance off");
 }
 
 /// Rule 2: a job a task window started, its `Added` reported in the same frame, is noted

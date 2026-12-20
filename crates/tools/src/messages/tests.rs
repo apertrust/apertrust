@@ -391,28 +391,34 @@ fn an_action_implies_its_words() {
     );
 }
 
-/// A cursor implies its name, and how to use it unless its picker's words, following a
-/// setting, say so.
+/// A cursor implies how to use it unless its picker's words, following a setting, say so,
+/// and its name unless it is a picker's, which its picker's label names.
 #[test]
 fn a_cursor_implies_its_words() {
     let balance = of(crate::processing::white_balance::WhiteBalance.definition());
-    for id in [
-        "tool-white_balance-cursor-spot",
-        "tool-white_balance-cursor-spot-how",
-    ] {
-        assert!(balance.iter().any(|found| found == id), "{id}");
-    }
-    let exposure = of(crate::processing::exposure::Exposure.definition());
     assert!(
-        exposure
+        balance
             .iter()
-            .any(|id| id == "tool-exposure-cursor-exposure")
+            .any(|id| id == "tool-white_balance-cursor-spot-how")
     );
+    assert!(
+        !balance
+            .iter()
+            .any(|id| id == "tool-white_balance-cursor-spot")
+    );
+    let exposure = of(crate::processing::exposure::Exposure.definition());
     assert!(
         !exposure
             .iter()
-            .any(|id| id.starts_with("tool-exposure-cursor-exposure-"))
+            .any(|id| id.starts_with("tool-exposure-cursor-exposure"))
     );
+    let equalizer = of(crate::processing::tone_equalizer::ToneEqualizer.definition());
+    for id in [
+        "tool-tone_equalizer-cursor-adjust_on_the_photo",
+        "tool-tone_equalizer-cursor-adjust_on_the_photo-how",
+    ] {
+        assert!(equalizer.iter().any(|found| found == id), "{id}");
+    }
 }
 
 /// A preset row that takes typed text implies the words of each of its refusals, and one

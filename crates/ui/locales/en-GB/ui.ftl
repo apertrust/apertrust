@@ -2641,7 +2641,7 @@ picker-said-rgb = mean RGB { $red }, { $green }, { $blue }
 
 # Said politely as a photo mode turns on, from its button or its cursor, and as it turns
 # off where the person did not ask, with why where the app knows (docs/cursors.md, Keyboard
-# and screen readers). $picker is its name, "White balance picker" or "Straighten".
+# and screen readers). $picker is its name, "White balance" or "Straighten".
 picker-turned-on = { $picker } on
 picker-turned-off = { $picker } off
 picker-turned-off-why = { $picker } off: { $why }

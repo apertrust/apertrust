@@ -18,7 +18,7 @@ use super::*;
 
 /// The built-in registry: Select, then Pick with White balance's cursor before
 /// Exposure's two, Colour calibration's and Colour balance's four hue pickers', in
-/// its page's order, and the Tone equalizer's Adjust on the photo, which reads, then
+/// tone order, and the Tone equalizer's Adjust on the photo, which reads, then
 /// Geometry with Crop's and Straighten's.
 #[test]
 fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
@@ -42,8 +42,8 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
                     tool("colour_calibration", "light"),
                     tool("colour_balance", "global_hue"),
                     tool("colour_balance", "shadows_hue"),
-                    tool("colour_balance", "highlights_hue"),
                     tool("colour_balance", "mid_tones_hue"),
+                    tool("colour_balance", "highlights_hue"),
                     tool("tone_equalizer", "adjust_on_the_photo"),
                 ]
             ),
@@ -243,6 +243,119 @@ fn a_photo_mode_on_takes_the_photo_else_a_drag_pans() {
     }
 }
 
+/// A picker cursor is named, in the well, as its picker is on the photo's area or point
+/// (`pickers::label`), in every language; Colour balance's four hue pickers each by their
+/// own, in tone order, and the Tone equalizer's cursor, no picker's, by its tool.
+#[test]
+fn a_picker_cursor_is_named_as_its_picker_is_on_the_photo() {
+    use apertrust_ui::Locale;
+    let settings = ToolSettings::new();
+    for locale in Locale::ALL {
+        let words = Translator::new(locale);
+        let cx = Context {
+            why: None,
+            hidden: None,
+            refused: &[],
+            settings: &settings,
+            photo: None,
+            words: &words,
+        };
+        let mut pickers_named = 0;
+        for entry in registry().entries() {
+            let (Owner::Tool(tool), Some(mode)) = (entry.cursor.owner, entry.mode) else {
+                continue;
+            };
+            let found = apertrust_tools::TOOLS
+                .iter()
+                .find(|t| t.definition().tool.id == tool);
+            let definition = found.expect("a tool").definition();
+            if definition.picker(mode).is_none() {
+                // A Pick cursor that is no picker's, the Tone equalizer's Adjust on the
+                // photo, is its tool's title in the well; its page's button keeps its own.
+                if entry.def.group == CursorGroup::Pick {
+                    let (name, _) = words_of(entry, &cx, egui::os::OperatingSystem::Nix);
+                    assert_eq!(name, words.text(&apertrust_tools::messages::title(tool)));
+                    let button = apertrust_tools::messages::cursor(tool, entry.cursor.id);
+                    assert_ne!(words.text(&button), name, "{locale:?} {tool}");
+                }
+                continue;
+            }
+            let (name, _) = words_of(entry, &cx, egui::os::OperatingSystem::Nix);
+            assert_eq!(
+                name,
+                crate::pickers::label(&words, definition, mode),
+                "{locale:?} {tool} {mode}"
+            );
+            pickers_named += 1;
+        }
+        assert_eq!(pickers_named, 8, "{locale:?}");
+    }
+    let words = Translator::new(Locale::EnGb);
+    let cx = Context {
+        why: None,
+        hidden: None,
+        refused: &[],
+        settings: &settings,
+        photo: None,
+        words: &words,
+    };
+    let names: Vec<String> = (registry().groups().iter())
+        .flat_map(|group| group.cursors.iter())
+        .map(|entry| words_of(entry, &cx, egui::os::OperatingSystem::Nix).0)
+        .collect();
+    let [
+        _select,
+        white_balance,
+        exposure,
+        reference,
+        colour_calibration,
+        global,
+        shadows,
+        mid_tones,
+        highlights,
+        tone_equalizer,
+        ..,
+    ] = &names[..]
+    else {
+        panic!("{names:?}");
+    };
+    // The button on the Tone equalizer's page, named by the cursor's message, keeps it.
+    assert_eq!(
+        words.text(&apertrust_tools::messages::cursor(
+            "tone_equalizer",
+            "adjust_on_the_photo"
+        )),
+        "Adjust on the photo"
+    );
+    // Rotate and perspective's and Crop's cursors keep their own messages.
+    assert!(names.iter().any(|name| name == "Straighten"));
+    assert!(names.iter().any(|name| name == "Crop"));
+    assert_eq!(
+        [
+            white_balance,
+            exposure,
+            reference,
+            colour_calibration,
+            global,
+            shadows,
+            mid_tones,
+            highlights,
+            tone_equalizer,
+        ],
+        [
+            "White balance",
+            "Exposure",
+            "Exposure · Reference",
+            "Colour calibration · Light from an area",
+            "Colour balance · Global hue",
+            "Colour balance · Shadows hue",
+            "Colour balance · Mid-tones hue",
+            "Colour balance · Highlights hue",
+            "Tone equalizer",
+        ]
+    );
+}
+
 /// A picker cursor cannot act, saying why, while the photo takes no pick, while its
 /// tool is hidden from the view, for Exposure's, toward a reference with
 /// none set, for its reference's, while `--conf` gives the reference, and for one its tool
@@ -432,7 +545,7 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
     };
     assert_eq!(
         turned_words(&words, tools, &on, Some(1), &values),
-        "White balance picker on"
+        "White balance on"
     );
     let reference = Turned {
         on: Some(REFERENCE_PICKER),
@@ -440,7 +553,7 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
     };
     assert_eq!(
         turned_words(&words, tools, &reference, Some(1), &values),
-        "Exposure reference picker on"
+        "Exposure · Reference on"
     );
     // A picker with no cursor: its tool's title and its own name.
     let agx = Turned {
@@ -470,38 +583,34 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
     };
     let cases = [
         (Some(Ended::Asked), Some(1), ""),
-        (None, Some(1), "White balance picker off"),
-        (None, Some(2), "White balance picker off: another photo"),
+        (None, Some(1), "White balance off"),
+        (None, Some(2), "White balance off: another photo"),
         (
             Some(control.clone()),
             None,
-            "White balance picker off: photo closed",
+            "White balance off: photo closed",
         ),
         (
             Some(control),
             Some(1),
-            "White balance picker off: Temperature changed",
+            "White balance off: Temperature changed",
         ),
         (
             Some(Ended::Tool("exposure".to_owned())),
             Some(1),
-            "White balance picker off: Exposure changed",
+            "White balance off: Exposure changed",
         ),
         (
             Some(Ended::Closed("white_balance".to_owned())),
             Some(1),
-            "White balance picker off: White balance closed",
+            "White balance off: White balance closed",
         ),
         (
             Some(Ended::History),
             Some(1),
-            "White balance picker off: history changed",
+            "White balance off: history changed",
         ),
-        (
-            Some(Ended::Reset),
-            Some(1),
-            "White balance picker off: edit reset",
-        ),
+        (Some(Ended::Reset), Some(1), "White balance off: edit reset"),
     ];
     for (why, open, text) in cases {
         assert_eq!(said(why.clone(), open, &values), text, "{why:?}, {open:?}");
@@ -511,7 +620,7 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
     }
     assert_eq!(
         said(Some(Ended::History), Some(1), &values),
-        "White balance picker off: White balance turned off"
+        "White balance off: White balance turned off"
     );
     // Another picker replacing it: both said in one announcement; where the person
     // ended it, the new one alone.
@@ -521,11 +630,11 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
     };
     assert_eq!(
         turned_words(&words, tools, &both(None), Some(1), &values),
-        "White balance picker off: another picker turned on. Exposure picker on"
+        "White balance off: another picker turned on. Exposure on"
     );
     assert_eq!(
         turned_words(&words, tools, &both(Some(Ended::Asked)), Some(1), &values),
-        "Exposure picker on"
+        "Exposure on"
     );
 }
 
@@ -554,7 +663,7 @@ fn straighten_turning_on_and_off_is_said_without_a_picker_s_reasons() {
     };
     assert_eq!(
         turned_words(&words, tools, &replacing, Some(1), &values),
-        "White balance picker off. Straighten on"
+        "White balance off. Straighten on"
     );
     let off = Turned {
         on: None,
@@ -694,7 +803,7 @@ fn clearing_the_reference_ends_a_picker_toward_it() {
     };
     assert_eq!(
         turned_words(&words, tools, &off, Some(1), &values),
-        "Exposure picker off: reference cleared"
+        "Exposure off: reference cleared"
     );
 }
 

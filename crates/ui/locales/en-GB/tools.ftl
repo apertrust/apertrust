@@ -764,7 +764,6 @@ tool-white_balance-picker-spot-label = Pick an area
 tool-white_balance-picker-spot-full = White balance from an area
 tool-white_balance-picker-spot-promise = Make an area neutral: drag over something white or grey
 # Its picker cursor on the Toolbar (decision 104): its name, and how to use it.
-tool-white_balance-cursor-spot = White balance picker
 tool-white_balance-cursor-spot-how = Click a neutral area, or drag one
 
 ## Rotate and perspective (docs/tools/rotate-and-perspective.md): darktable's rotate and
@@ -955,14 +954,12 @@ tool-exposure-picker-exposure-unavailable = Set a reference first, with the pick
 tool-exposure-picker-exposure-short-black = Black level was moved to keep black below white
 # Its picker cursor on the Toolbar (decision 104): its name; how to use it is the
 # picker's promise for Picker target.
-tool-exposure-cursor-exposure = Exposure picker
 # The reference row's picker (decision 88): its label the row's, its name its action.
 tool-exposure-picker-reference-label = Reference
 tool-exposure-picker-reference-full = Set the reference from an area
 tool-exposure-picker-reference-promise = Set the reference from an area
 tool-exposure-picker-reference-hint = Drag over the area to keep as the reference
 # Its picker cursor on the Toolbar (decision 104): its name and how to use it.
-tool-exposure-cursor-reference = Exposure reference picker
 tool-exposure-cursor-reference-how = Click an area to keep as the reference, or drag one
 
 ## Colour calibration (docs/tools/colour-calibration.md): darktable's color calibration,
@@ -1059,7 +1056,6 @@ tool-colour_calibration-readout-cct-undefined-promise = The approximated correla
 tool-colour_calibration-readout-cct-swatch = This is the colour of the scene light before chromatic adaptation. This colour will be turned into pure white by the adaptation.
 tool-colour_calibration-picker-light-label = Light from an area
 # Its picker cursor on the Toolbar (decision 104): its name; how to use it follows the picker's words.
-tool-colour_calibration-cursor-light = Colour calibration picker
 # What the picker does with the area, by Target (decision 27): its tooltip and its hint over the
 # photo, the settings $target_lightness, $target_hue and $target_chroma, the reference's
 # $reference_lightness, $reference_hue, $reference_chroma and its photo's name $reference_photo.
@@ -1470,13 +1466,9 @@ tool-colour_balance-picker-contrast_pivot-promise = Pick colour from the photo
 tool-colour_balance-picker-fit_white_point-label = Fit white point
 tool-colour_balance-picker-fit_white_point-full = Fit white point
 tool-colour_balance-picker-fit_white_point-promise = Sets White point from the photo's brightest area (darktable: the white fulcrum's picker over the whole image).
-tool-colour_balance-cursor-global_hue = Global hue picker
 tool-colour_balance-cursor-global_hue-how = Click an area, or drag one
-tool-colour_balance-cursor-shadows_hue = Shadows hue picker
 tool-colour_balance-cursor-shadows_hue-how = Click an area, or drag one
-tool-colour_balance-cursor-mid_tones_hue = Mid-tones hue picker
 tool-colour_balance-cursor-mid_tones_hue-how = Click an area, or drag one
-tool-colour_balance-cursor-highlights_hue = Highlights hue picker
 tool-colour_balance-cursor-highlights_hue-how = Click an area, or drag one
 
 ## Curves (docs/tools/curves.md): darktable's rgb curve on five tabs applied at once,

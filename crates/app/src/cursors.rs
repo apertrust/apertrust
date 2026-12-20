@@ -41,7 +41,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use apertrust_engine::session::{Command, ControlValue, PhotoModeKind, PhotoModeRef, Values};
 use apertrust_tools::{
-    CursorDef, CursorGroup, CursorGroupDef, Gesture, ProcessingTool, Row, Surface,
+    CursorDef, CursorGroup, CursorGroupDef, Gesture, ProcessingDefinition, ProcessingTool, Row,
+    Surface,
 };
 use apertrust_ui::components::{CursorWell, CursorWellAction, WellCursor, WellGroup};
 use apertrust_ui::i18n::Args;
@@ -563,12 +564,15 @@ fn changed_by(change: &crate::tool_panel::Change) -> Option<&'static str> {
 
 /// The cursor of `picker`, a tool's photo mode with one in the registry.
 pub fn cursor_of(picker: PhotoModeRef) -> Option<Cursor> {
+    entry_of(picker).map(|e| e.cursor)
+}
+
+/// The registry's entry for `picker`'s cursor.
+fn entry_of(picker: PhotoModeRef) -> Option<&'static Entry> {
     let PhotoModeRef::Tool { tool, mode: picker } = picker else {
         return None;
     };
-    (registry().entries())
-        .find(|e| e.cursor.owner == Owner::Tool(tool) && e.mode == Some(picker))
-        .map(|e| e.cursor)
+    (registry().entries()).find(|e| e.cursor.owner == Owner::Tool(tool) && e.mode == Some(picker))
 }
 
 impl Mode {
@@ -816,11 +820,11 @@ pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
 }
 
 /// What screen readers hear of `turned` (`docs/cursors.md`, Keyboard and screen readers):
-/// "White balance picker on" as a photo mode turns on, from either door; as a tool's turns
+/// "White balance on" as a photo mode turns on, from either door; as a tool's turns
 /// off with none on after it, where the person did not ask, why: for a picker, another
 /// photo, or the photo closed, against `open`, the photo open now, or its tool turned off,
 /// as `values` show, none of which ends an Adjust photo mode; else what the app sent,
-/// "White balance picker off: Temperature changed", or no reason where it knows none.
+/// "White balance off: Temperature changed", or no reason where it knows none.
 /// Nothing where the person asked, so the next turn is said again.
 pub fn turned_words(
     words: &Translator,
@@ -900,7 +904,7 @@ pub fn turned_words(
 }
 
 /// A tool's photo mode's name as screen readers hear it turn on and off: its cursor's,
-/// "White balance picker" or "Straighten", else a picker's tool's title and its own, as the
+/// "White balance" or "Straighten", else a picker's tool's title and its own, as the
 /// viewer bar gives them; none for the Colour picker's, whose words come with its section.
 fn picker_name(
     words: &Translator,
@@ -910,10 +914,11 @@ fn picker_name(
     let PhotoModeRef::Tool { tool, mode: id } = picker else {
         return None;
     };
-    if let Some(cursor) = cursor_of(picker) {
-        return Some(words.text(&apertrust_tools::messages::cursor(tool, cursor.id)));
+    let found = tools.iter().find(|t| t.definition().tool.id == tool);
+    if let Some(entry) = entry_of(picker) {
+        return Some(tool_name(words, found.map(|t| t.definition()), entry));
     }
-    let found = tools.iter().find(|t| t.definition().tool.id == tool)?;
+    let found = found?;
     let mut args = Args::new();
     args.set("tool", words.text(&apertrust_tools::messages::title(tool)));
     args.set("picker", pickers::name(words, found.definition(), id));
@@ -1077,9 +1082,9 @@ fn words_of(
         let id = format!("cursor-{}", entry.cursor.id);
         return (words.text(&id), Some(words.text(&format!("{id}-how"))));
     };
-    let name = words.text(&apertrust_tools::messages::cursor(tool, entry.cursor.id));
     let found = (apertrust_tools::TOOLS.iter()).find(|t| t.definition().tool.id == tool);
     let definition = found.map(|t| t.definition());
+    let name = tool_name(words, definition, entry);
     let declared = definition.and_then(|d| Some((d, d.picker(picker)?)));
     let follows = declared.and_then(|(definition, declared)| {
         pickers::by_setting(
@@ -1093,6 +1098,28 @@ fn words_of(
     });
     let how = follows.unwrap_or_else(|| tool_how(words, tool, entry.cursor.id, os));
     (name, Some(how))
+}
+
+/// The name of a tool's cursor (`docs/cursors.md`, Actions and words), the one place it
+/// becomes its name: in the Pick group, where its mode is a picker of `definition`, the
+/// label that picker shows on its area or point ([`pickers::label`]), "Colour balance ·
+/// Global hue", and where it is not, a photo mode of the tool's own, the tool's title;
+/// any other group's cursor its own `tool-<tool>-cursor-<cursor>`, as Straighten's.
+pub(crate) fn tool_name(
+    words: &Translator,
+    definition: Option<&ProcessingDefinition>,
+    entry: &Entry,
+) -> String {
+    let Owner::Tool(tool) = entry.cursor.owner else {
+        return words.text(&format!("cursor-{}", entry.cursor.id));
+    };
+    let picker =
+        (definition.zip(entry.mode)).and_then(|(d, mode)| Some((d, d.picker(mode)?, mode)));
+    match (entry.def.group, picker) {
+        (CursorGroup::Pick, Some((definition, _, mode))) => pickers::label(words, definition, mode),
+        (CursorGroup::Pick, None) => words.text(&apertrust_tools::messages::title(tool)),
+        _ => words.text(&apertrust_tools::messages::cursor(tool, entry.cursor.id)),
+    }
 }
 
 /// What a press with the tool's cursor `cursor` does, its `-how`, given `$command`: Cmd on
