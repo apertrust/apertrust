@@ -231,11 +231,11 @@ Decision 120. eframe calls `App::logic` before each frame, and alone while the w
 1. the start marker;
 2. a touchpad's pinch on Wayland read from the window's first frame (`follow_pinch`), each frame's raw input taking what it zoomed by before `logic`;
 3. the system's opens and the second starts' hand-offs (`take_opened`);
-4. the picker on followed;
+4. the photo mode on followed (`follow_photo_mode`: a picker or an Adjust photo mode, decision 124);
 5. the jobs the task windows started noted (`note_started_jobs`);
 6. the drain of the session's events into the mirror (`drain`);
 7. the photo left let go (`let_go_left`);
-8. the picker on followed again;
+8. the photo mode on followed again;
 9. the recents and the references looked at again, and the Dock's reopen (`look_again`);
 10. an alert answered (`answer_alert`);
 11. the close held while a job runs or the edit is not on disk, the Metadata tool's drafts sent first where a close is asked (`hold_close_asked`);
@@ -243,17 +243,20 @@ Decision 120. eframe calls `App::logic` before each frame, and alone while the w
 13. the menus' choices run (`run_menu_choices`);
 14. a card's Import opened (`import_from_card`);
 15. the dialogs' other outputs: Settings › Storage shown, jobs, the log, presets and styles, and the app's keys pressed in a dialog's window (`other_outputs`);
-16. the start window closed, or Close run for the main window's red button (`close_windows`);
-17. the window's placement settled, and Quit run again (`settle_and_quit`);
-18. the Undo and Redo words for the menus (`name_undo_redo`).
+16. the View's checkerboard followed to the theme and the scale (`follow_checkerboard`);
+17. the screen's colour the system tells followed while the display's profile is `system` (`follow_screen`);
+18. the display's profile followed, Settings' change included (`display_colour::follow`);
+19. the start window closed, or Close run for the main window's red button (`close_windows`);
+20. the window's placement settled, and Quit run again (`settle_and_quit`);
+21. the Undo and Redo words for the menus (`name_undo_redo`).
 
 Its order rules, each held by a test through the real frame that fails when the two steps it orders swap (`crates/app/src/tests/frame_steps.rs`), but the fourth's and the sixth's halves before the menus' choices, untested as the tests have no native menus, and the fourth's before the dialogs' outputs; steps no rule orders may move:
 
 | Rule | Why |
 | --- | --- |
-| The picker followed before the drain and again after it | A picker the engine refuses before its first reading is seen to turn on and off, and its turn-off said (decision 104) |
+| The photo mode on followed before the drain and again after it | A picker the engine refuses before its first reading is seen to turn on and off, and its turn-off said (decision 104) |
 | A task window's jobs noted before the drain | A job's `Added` never comes before its note, so the jobs window and Quit's wait follow it |
-| The drain before every step that reads the mirror, but the picker's first follow above, and before `ui` | The actions and the frame see what the engine reported |
+| The drain before every step that reads the mirror, but the photo mode's first follow above, and before `ui` | The actions and the frame see what the engine reported |
 | An alert answered before the close is held, the dialogs' outputs and the menus' choices | Its answer may release what it held |
 | A close asked sends the Metadata tool's drafts before the close is held | Their write and their batch hold the close, as Quit's do (decision 110) |
 | Settings' changes applied before the menus' choices and a card's Import | File › Import opens Import as Open Import now says, and never after Do nothing |

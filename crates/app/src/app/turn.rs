@@ -79,7 +79,7 @@ impl App {
     /// Takes in what the engine has reported since the last frame through the mirror
     /// (`mirror.rs`), the one place events enter, and does what it asks in reply. One of
     /// `logic`'s steps, which eframe calls before each frame and alone while the window is
-    /// minimised, after the picker's first follow and the task windows' jobs noted.
+    /// minimised, after the photo mode's first follow and the task windows' jobs noted.
     #[expect(
         clippy::too_many_lines,
         reason = "one arm per reaction the mirror hands back, each a line or a few"
