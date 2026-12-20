@@ -677,7 +677,7 @@ pub fn source_subfolders(
 /// Walks the whole tree under `root`, the folder the open numbered `open` made the tree's
 /// root, telling `observer` what it finds as [`LibraryEvent::Walked`] batches
 /// ([`walk::walk`](crate::walk::walk)): directory entries alone, breadth first, hidden
-/// folders and links left out, a folder that cannot be read recorded as such. A relative
+/// folders left out and links named but not walked into, a folder that cannot be read recorded as such. A relative
 /// `root`, or one with a `..` in it, is refused with a warning and nothing sent. A
 /// blocking call, made by a job's body; once `cancel` answers true nothing more is sent.
 pub fn walk(
