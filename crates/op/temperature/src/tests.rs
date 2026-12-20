@@ -203,6 +203,39 @@ fn each_position_of_the_pattern_gets_its_colours_coefficient() {
     }
 }
 
+/// `prepare` gives `chroma_grid`'s pass beside `main`, one invocation a cell counted over
+/// the whole input, its uniforms the same whatever the coefficients and the mode, so White
+/// balance's values leave its key.
+#[test]
+fn prepare_gives_chroma_grid_s_pass_its_uniforms_unmoved_by_white_balance() {
+    let image = camera(Some(vec![2.0, 1.0, 1.5]), Some(MATRIX));
+    let input = ImageDesc {
+        sensor_origin: [1, 1],
+        ..ImageDesc::new(10, 8, Format::Mosaic)
+    };
+    let mut params = resolved(&image);
+    let mut uniforms = Vec::new();
+    for (preset, red) in [(AS_SHOT, 2.0), (preset("user"), 2.5), (D65, 1.0)] {
+        params.set("preset", Value::Choice(preset));
+        params.set("red", Value::Float(red));
+        let prepared = Temperature.prepare(&params, &image, &input).unwrap();
+        let [readout] = &prepared.readouts[..] else {
+            panic!("{:?}", prepared.readouts);
+        };
+        assert_eq!(
+            (readout.id, readout.pass.entry_point),
+            (CHROMA_GRID, CHROMA_GRID)
+        );
+        assert_eq!(readout.words as usize, chroma_grid::WORDS);
+        // 9 × 7 photosites from the sensor's (2, 2), 4 × 3 cells.
+        assert_eq!(readout.pass.size, Some([4, 3]));
+        assert_eq!(readout.pass.params.len(), 48 + 4 * 36);
+        uniforms.push(readout.pass.params.clone());
+    }
+    assert!(uniforms.windows(2).all(|pair| pair[0] == pair[1]));
+    assert_eq!(MANIFEST.readout(CHROMA_GRID).map(|r| r.places), Some(0));
+}
+
 /// darktable's `_wb_from_params`: As shot and Camera reference apply the photo's own
 /// coefficients whatever is stored, the other modes the stored ones; the late
 /// correction as `late_correction` asks, never in Camera reference; coefficients with

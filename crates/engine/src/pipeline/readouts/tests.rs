@@ -19,8 +19,10 @@
 //! ([`mask_at`]); the tone equalizer's whole-image `mask_histogram` ([`mask_histogram`]),
 //! AgX's `input_histogram` ([`input_histogram`]), Sigmoid's `sigmoid_input_histogram`
 //! ([`sigmoid_input_histogram`]), `rgbcurve`'s two ([`rgbcurve_histograms`]) and
-//! `rgblevels`' ([`rgblevels_histograms`]).
+//! `rgblevels`' ([`rgblevels_histograms`]); and temperature's `chroma_grid`, of the raw
+//! stage ([`chroma_grid`]).
 
+mod chroma_grid;
 mod input_histogram;
 mod mask_at;
 mod mask_histogram;

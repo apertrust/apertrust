@@ -611,6 +611,7 @@ impl Builder {
         }
         let scratch: Vec<u64> = prepared.scratch.iter().map(|s| s.bytes).collect();
         let input_key = self.key;
+        let input_desc = self.current_desc;
         self.push(
             (id, instance.number),
             manifest.version,
@@ -645,7 +646,11 @@ impl Builder {
                 instance: instance.number,
                 own: true,
             };
+            // A readout's pass binds its input whole, so over one binding, as a 61 MP
+            // mosaic on lavapipe, it reads nothing (decision 14).
+            let binds = input_desc.buffer_size() <= self.limits.binding;
             planned.readouts = (readouts.into_iter())
+                .filter(|_| binds)
                 .map(|readout| planned_readout(input_key, &of, planned, readout))
                 .collect::<Result<_, _>>()?;
         }

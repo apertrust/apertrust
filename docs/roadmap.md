@@ -248,7 +248,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 6. Dynamic range's auto adjust: AgX's Fit to photo picker read once over its default area, writing White point and Black point scaled by Fit margin, not ready for a method other than AgX.
 - [ ] Auto adjust's light: grey pixels along the daylight locus (decision 156; [tools/white-balance.md](tools/white-balance.md#auto-adjust)), White balance's and Colour calibration's auto adjust one compute over one estimator of Apertrust's own in place of the picks over the default area. One pull request each, each reviewed before the next, the tools' steps merged once the measurement meets its bar:
   - [x] 1. The decision and the docs.
-  - [ ] 2. The estimator: `temperature`'s readout `chroma_grid` with its CPU reference, `ReadoutValue::Grid`, `apertrust_color::light_estimate`, and their tests.
+  - [x] 2. The estimator: `temperature`'s readout `chroma_grid` with its CPU reference, `ReadoutValue::Grid`, `apertrust_color::light_estimate`, and their tests.
   - [ ] 3. White balance's auto adjust from it, `light_from_photo`: `apply` with the image context, `auto_adjust_ready` with the readings, a compute's place and hand-back, the readout hosted with White balance off, W17 and W18, its reason in the four languages.
   - [ ] 4. Colour calibration's auto adjust from it: the readout of `temperature` declared, its light through `_check_if_close_to_daylight`, C9 and C10, its reason in the four languages.
   - [ ] 5. The measurement on Cube++: as-shot, grey-world and the estimator's angular errors in both tool pages, the starting values tuned.

@@ -86,5 +86,5 @@ pub use params::{Kind, Param, ParamError, ParamValues, Schema, Value};
 pub use pass::{Kernel, PassHeader};
 pub use raw_histogram::{RAW_HISTOGRAM_BINS, RawHistogram};
 pub use readout::{
-    Histogram, Percentile, PlaceStats, ReadoutDecl, ReadoutPass, ReadoutPlace, ReadoutValue,
+    Grid, Histogram, Percentile, PlaceStats, ReadoutDecl, ReadoutPass, ReadoutPlace, ReadoutValue,
 };
