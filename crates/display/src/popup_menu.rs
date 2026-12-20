@@ -22,7 +22,8 @@
 //! The menu is described in plain data, [`PopUpMenu`], which the app makes from the popup
 //! service's request; this crate knows nothing of the design system. Its items answer with
 //! their ids and run nothing: an item's keys are shown as its key equivalent, but the app's
-//! keymap runs them.
+//! keymap runs them. An item's icon comes as its pixels, [`MenuImage`], which the app
+//! renders, shown as a template image so AppKit tints it as it tints the words.
 //!
 //! AppKit tracks a menu in a loop of its own inside `popUpMenuPositioningItem:atLocation:
 //! inView:`, which returns once the menu closes. Called inside winit's event handling, the
@@ -37,7 +38,7 @@ use raw_window_handle::HasWindowHandle;
 use crate::Error;
 
 /// One line of a menu.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum MenuEntry {
     Item(MenuItem),
     /// A line between groups.
@@ -52,11 +53,14 @@ pub enum MenuEntry {
 }
 
 /// An item, which answers with its id when chosen.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MenuItem {
     pub id: String,
     /// Its words, translated, shown as given.
     pub title: String,
+    /// The image before its words (`NSMenuItem.image`), a template image AppKit tints as it
+    /// tints them: under the pointer, disabled, light and dark. None for an item with none.
+    pub image: Option<MenuImage>,
     /// A disabled item is shown so and cannot be chosen; AppKit's own enabling is off.
     pub enabled: bool,
     /// Shown with a check mark: on, or the chosen option.
@@ -72,6 +76,18 @@ pub struct MenuItem {
     pub alternate: Option<Box<MenuItem>>,
     /// How many levels its title is indented (`NSMenuItem.indentationLevel`).
     pub indent: u8,
+}
+
+/// An item's image, as AppKit takes a template image: its alpha alone counts, AppKit
+/// drawing it in the colour of the item's words.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuImage {
+    /// Straight RGBA, `pixels` wide and high, row by row from the top: white where it is
+    /// drawn.
+    pub rgba: Vec<u8>,
+    pub pixels: [u32; 2],
+    /// Its size on the screen, in the window's points: `pixels` over the screen's scale.
+    pub points: [f64; 2],
 }
 
 /// A key equivalent as AppKit takes one.
@@ -188,15 +204,18 @@ mod macos {
     use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
     use objc2_app_kit::{
         NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-        NSControlStateValueOff, NSControlStateValueOn, NSEventModifierFlags, NSFont, NSMenu,
-        NSMenuItem, NSView,
+        NSControlStateValueOff, NSControlStateValueOn, NSEventModifierFlags, NSFont, NSImage,
+        NSMenu, NSMenuItem, NSView,
     };
     use objc2_foundation::{NSObject, NSPoint, NSString};
     use raw_window_handle::AppKitWindowHandle;
 
-    use super::{Appearance, KeyEquivalent, MenuEntry, MenuItem, PopUpMenu, item_index, location};
+    use super::{
+        Appearance, KeyEquivalent, MenuEntry, MenuImage, MenuItem, PopUpMenu, item_index, location,
+    };
     use crate::Error;
     use crate::dialog::macos::{later, window};
+    use crate::pointer::{Rep, image};
 
     define_class!(
         /// The target of every item of a menu shown: notes the tag of the one chosen, its
@@ -351,7 +370,7 @@ mod macos {
     }
 
     /// An item's line, its tag its id's index in `ids` and its action `action`'s, with its
-    /// words, state and tip; its keys are the caller's to set.
+    /// words, image, state and tip; its keys are the caller's to set.
     fn item_line(
         mtm: MainThreadMarker,
         item: &MenuItem,
@@ -360,6 +379,9 @@ mod macos {
     ) -> Retained<NSMenuItem> {
         let line = NSMenuItem::new(mtm);
         line.setTitle(&NSString::from_str(&item.title));
+        if let Some(image) = item.image.as_ref().and_then(template) {
+            line.setImage(Some(&image));
+        }
         line.setTag(isize::try_from(ids.len()).unwrap_or(isize::MAX));
         ids.push(item.id.clone());
         // SAFETY: the target outlives the menu's tracking, which the caller holds it
@@ -377,6 +399,18 @@ mod macos {
             line.setToolTip(Some(&NSString::from_str(tip)));
         }
         line
+    }
+
+    /// `icon` as an `NSImage` of its points, marked a template image so AppKit draws it in
+    /// its item's words' colour; none where its pixels are not its size's.
+    fn template(icon: &MenuImage) -> Option<Retained<NSImage>> {
+        let rep = Rep {
+            rgba: &icon.rgba,
+            size: icon.pixels,
+        };
+        let made = image(icon.points, &[rep])?;
+        made.setTemplate(true);
+        Some(made)
     }
 
     fn modifiers(keys: &KeyEquivalent) -> NSEventModifierFlags {
@@ -421,6 +455,7 @@ mod tests {
             MenuEntry::Item(MenuItem {
                 id: id.to_owned(),
                 title: id.to_owned(),
+                image: None,
                 enabled: true,
                 on: false,
                 tip: None,

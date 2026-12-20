@@ -33,8 +33,8 @@
 //!   end corner. High contrast edges the track and outlines a target under the pointer in
 //!   `button_edge`, as an icon button.
 //! - **The list** is a pull-down of the popup service (decision 40), hung under the
-//!   chevron: the group's cursors with their keys, a check on the active one, one not ready
-//!   disabled with its reason; then, under a separator, the group's settings, a toggle an
+//!   chevron: the group's cursors, each its icon, name and key, a check on the active one,
+//!   one not ready disabled with its reason; then, under a separator, the group's settings, a toggle an
 //!   item with a check, a choice a heading over its options, the one in use checked.
 //! - **Keys** (`docs/cursors.md`, Keyboard and screen readers): the well is one Tab stop,
 //!   landing on the chosen cursor's face, or the first face; ← and → move between the faces
@@ -79,7 +79,8 @@ pub struct WellCursor<'a> {
 }
 
 impl<'a> WellCursor<'a> {
-    /// `name` is translated: "White balance picker".
+    /// `icon` shows on its face and before its name in its group's list; `name` is
+    /// translated: "White balance picker".
     pub fn new(icon: Icon, name: &'a str) -> Self {
         WellCursor {
             icon,
@@ -170,13 +171,14 @@ impl<'a> WellGroup<'a> {
         }
     }
 
-    /// Its list's lines: the cursors, but for a group of one, then its settings under a
-    /// separator.
+    /// Its list's lines: the cursors, each with its icon, but for a group of one, then its
+    /// settings under a separator.
     fn entries(&self) -> Vec<Entry> {
         let mut entries = Vec::new();
         if self.cursors.len() > 1 {
             for (i, cursor) in self.cursors.iter().enumerate() {
                 let mut item = Item::new(format!("cursor:{i}"), cursor.name)
+                    .icon(cursor.icon)
                     .checked(i == self.active)
                     .enabled(cursor.disabled.is_none());
                 if let Some(key) = cursor.key {
@@ -782,7 +784,7 @@ mod tests {
     }
 
     #[test]
-    fn a_list_holds_the_cursors_then_the_settings_and_answers_by_its_lines() {
+    fn a_list_holds_the_cursors_with_their_icons_then_the_settings_and_answers_by_its_lines() {
         let picks = [
             WellCursor::new(Icon::PickWhiteBalance, "White balance picker").key("K"),
             WellCursor::new(Icon::PickExposure, "Exposure picker").disabled("Not yet"),
@@ -805,10 +807,12 @@ mod tests {
             entries,
             vec![
                 Item::new("cursor:0", "White balance picker")
+                    .icon(Icon::PickWhiteBalance)
                     .checked(true)
                     .shortcut("K")
                     .into(),
                 Item::new("cursor:1", "Exposure picker")
+                    .icon(Icon::PickExposure)
                     .checked(false)
                     .enabled(false)
                     .tip("Not yet")

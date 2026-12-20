@@ -18,7 +18,7 @@
 //! plain list of entries hung from an anchor, under an id of its choosing, and reads the
 //! [`Answer`] on the frame it arrives, a later one, as it would a click. A caller never
 //! draws a list itself, and the service knows nothing of actions or the app: an entry is
-//! words and a string id.
+//! words, an icon where it has one, and a string id.
 //!
 //! The app draws the open popups once a frame with [`show`], before it reads their
 //! answers; their keys are theirs before the frame begins, whatever has the focus.
@@ -73,6 +73,12 @@ pub struct Item {
     pub id: String,
     /// Its translated words, shown as given: an `&` is an ampersand.
     pub text: String,
+    /// An icon before its words, in their colour, as the cursors' well's lists show each
+    /// cursor's: drawn `sizes.icon_large` square, the words of every item of its level
+    /// starting after it, and on the Mac the native item's image, tinted by AppKit as its
+    /// words are. None for an item with none; a level where no item has one is drawn with
+    /// no room for it.
+    pub icon: Option<Icon>,
     /// The keys that run it, in the platform's spelling (`Ctrl+O`), shown at its end; the
     /// app's keymap handles them, never the menu.
     pub shortcut: Option<String>,
@@ -113,6 +119,7 @@ impl Item {
         Item {
             id: id.into(),
             text: text.into(),
+            icon: None,
             shortcut: None,
             checked: None,
             radio: false,
@@ -123,6 +130,12 @@ impl Item {
             accessible_name: None,
             indent: 0,
         }
+    }
+
+    /// Shows `icon` before its words.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
     }
 
     pub fn shortcut(mut self, keys: impl Into<String>) -> Self {

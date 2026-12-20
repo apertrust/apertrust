@@ -149,7 +149,9 @@ pub use opened::{
     take_reopened,
 };
 pub use pinch::Pinch;
-pub use popup_menu::{Appearance, KeyEquivalent, MenuEntry, MenuItem, PopUpMenu, pop_up_menu};
+pub use popup_menu::{
+    Appearance, KeyEquivalent, MenuEntry, MenuImage, MenuItem, PopUpMenu, pop_up_menu,
+};
 pub use screen_colour::{ScreenColour, ScreenWatch};
 pub use shadow::{Shadow, end_window_shadow, window_shadow};
 pub use title_bar::{

@@ -90,17 +90,25 @@ pub(super) fn cursor(
     hotspot: [f64; 2],
     reps: &[Rep<'_>],
 ) -> Option<Retained<NSCursor>> {
-    let image = NSImage::initWithSize(NSImage::alloc(), NSSize::new(points[0], points[1]));
-    for rep in reps {
-        let bitmap = bitmap(rep)?;
-        image.addRepresentation(&bitmap);
-    }
+    let image = image(points, reps)?;
     let hotspot = NSPoint::new(hotspot[0], hotspot[1]);
     Some(NSCursor::initWithImage_hotSpot(
         NSCursor::alloc(),
         &image,
         hotspot,
     ))
+}
+
+/// An image `points` wide and high of `reps`, each straight RGBA at its own pixel size: a
+/// pointer's, and a native menu item's (`popup_menu`); none where one has pixels that are
+/// not its size's.
+pub(crate) fn image(points: [f64; 2], reps: &[Rep<'_>]) -> Option<Retained<NSImage>> {
+    let image = NSImage::initWithSize(NSImage::alloc(), NSSize::new(points[0], points[1]));
+    for rep in reps {
+        let bitmap = bitmap(rep)?;
+        image.addRepresentation(&bitmap);
+    }
+    Some(image)
 }
 
 /// `rep`'s pixels as a bitmap of their own, straight RGBA in the device's RGB; none where

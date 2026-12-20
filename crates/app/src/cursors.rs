@@ -945,7 +945,7 @@ struct GroupShown {
 }
 
 /// The well as this frame draws it (`docs/cursors.md`, The well): each group's cursors with
-/// their words and keys, the active one and the one chosen. A group's settings are drawn
+/// their icons, words and keys, the active one and the one chosen. A group's settings are drawn
 /// with the first group that has some, Copy and apply's.
 pub struct Well {
     groups: Vec<GroupShown>,

@@ -28,7 +28,8 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use apertrust_display::{Appearance, KeyEquivalent, MenuEntry, MenuItem, PopUpMenu};
+use apertrust_display::{Appearance, KeyEquivalent, MenuEntry, MenuImage, MenuItem, PopUpMenu};
+use apertrust_ui::Icon;
 use apertrust_ui::popup::{self, Answer, Entry, Kind, Request, Service};
 use eframe::egui::{self, Id};
 use egui_winit::winit::raw_window_handle::HasWindowHandle;
@@ -50,7 +51,8 @@ impl Service for Native {
     /// Both kinds today are plain lists; a kind that holds controls, as the slider popup
     /// will, stays drawn, and so does a list that takes typed text, which AppKit's has no
     /// field for, and one whose items have a second line or an accessible name of their
-    /// own, which AppKit's menus have no place for.
+    /// own, which AppKit's menus have no place for. An item's icon is AppKit's item image,
+    /// so a list with icons is native.
     fn takes(&self, request: &Request) -> bool {
         matches!(request.kind, Kind::PullDown | Kind::Dropdown)
             && !request.typed
@@ -117,23 +119,30 @@ pub fn show(ctx: &egui::Context, window: &impl HasWindowHandle) {
 struct Look {
     /// egui's points to the window's: the interface's scale.
     scale: f32,
+    /// egui's points to the screen's pixels: the interface's scale times the screen's.
+    pixels_per_point: f32,
     appearance: Appearance,
     /// Space as the keymap spells it, translated.
     space: String,
+    /// An item's icon's side in egui's points, as the drawn popup draws it.
+    icon: f32,
 }
 
 impl Look {
     /// Light for the light theme, dark for the dark, grey and high-contrast ones
     /// (`docs/gui.md`, Popups: Appearance).
     fn of(ctx: &egui::Context) -> Look {
+        let theme = apertrust_ui::theme(ctx);
         Look {
             scale: ctx.zoom_factor(),
-            appearance: if apertrust_ui::theme(ctx).dark {
+            pixels_per_point: ctx.pixels_per_point(),
+            appearance: if theme.dark {
                 Appearance::Dark
             } else {
                 Appearance::Light
             },
             space: apertrust_ui::translator(ctx).text("key-space"),
+            icon: theme.sizes.icon_large,
         }
     }
 }
@@ -145,7 +154,7 @@ fn menu(request: &Request, look: &Look) -> PopUpMenu {
     let scale = f64::from(look.scale);
     let points = |v: f32| f64::from(v) * scale;
     PopUpMenu {
-        entries: entries(&request.entries, true, &look.space),
+        entries: entries(&request.entries, true, look),
         anchor: [
             points(anchor.left()),
             points(anchor.top()),
@@ -163,16 +172,17 @@ fn menu(request: &Request, look: &Look) -> PopUpMenu {
 
 /// The lines of a level, at the `top` or not: a submenu's `&` marks an access key only at
 /// the top, where AppKit has none, so it is taken out there.
-fn entries(lines: &[Entry], top: bool, space: &str) -> Vec<MenuEntry> {
+fn entries(lines: &[Entry], top: bool, look: &Look) -> Vec<MenuEntry> {
     lines
         .iter()
         .map(|entry| match entry {
-            Entry::Item(item) => MenuEntry::Item(menu_item(item, space)),
+            Entry::Item(item) => MenuEntry::Item(menu_item(item, look)),
             Entry::Separator => MenuEntry::Separator,
             // AppKit's way before its section headers: a line that cannot be chosen.
             Entry::Heading(text) | Entry::Group(text) => MenuEntry::Item(MenuItem {
                 id: String::new(),
                 title: text.clone(),
+                image: None,
                 enabled: false,
                 on: false,
                 tip: None,
@@ -187,28 +197,43 @@ fn entries(lines: &[Entry], top: bool, space: &str) -> Vec<MenuEntry> {
                     submenu.text.clone()
                 },
                 indent: submenu.indent,
-                entries: entries(&submenu.entries, false, space),
+                entries: entries(&submenu.entries, false, look),
             },
         })
         .collect()
 }
 
-/// An item as AppKit's, with its alternate, which AppKit shows in its place while Option
-/// is held.
-fn menu_item(item: &popup::Item, space: &str) -> MenuItem {
+/// An item as AppKit's, with its icon's image and its alternate, which AppKit shows in its
+/// place while Option is held.
+fn menu_item(item: &popup::Item, look: &Look) -> MenuItem {
     MenuItem {
         id: item.id.clone(),
         title: item.text.clone(),
+        image: item.icon.and_then(|icon| image(icon, look)),
         enabled: item.enabled,
         on: item.checked == Some(true),
         tip: item.tip.clone(),
         keys: item
             .shortcut
             .as_deref()
-            .and_then(|keys| key_equivalent(keys, space)),
-        alternate: (item.alternate.as_deref()).map(|other| Box::new(menu_item(other, space))),
+            .and_then(|keys| key_equivalent(keys, &look.space)),
+        alternate: (item.alternate.as_deref()).map(|other| Box::new(menu_item(other, look))),
         indent: item.indent,
     }
+}
+
+/// `icon` as AppKit's template image: white, the side the drawn popup gives it, in the
+/// screen's pixels, so it is as sharp; AppKit tints it with the item's words. None where
+/// it cannot be rendered, the item then shown with its words alone.
+fn image(icon: Icon, look: &Look) -> Option<MenuImage> {
+    let pixels = (look.icon * look.pixels_per_point).round().max(1.0) as u32;
+    let rgba = icon.rgba(pixels, look.icon)?;
+    let points = f64::from(look.icon * look.scale);
+    Some(MenuImage {
+        rgba,
+        pixels: [pixels; 2],
+        points: [points; 2],
+    })
 }
 
 /// Keys as the Mac's keymap spells them (`Shift+Cmd+Z`, `actions::Shortcut::spell`) as
@@ -272,297 +297,4 @@ fn key_equivalent(spelt: &str, space: &str) -> Option<KeyEquivalent> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use apertrust_ui::popup::{Item, Submenu};
-    use eframe::egui::{Rect, pos2, vec2};
-
-    fn look(scale: f32) -> Look {
-        Look {
-            scale,
-            appearance: Appearance::Dark,
-            space: "Space".to_owned(),
-        }
-    }
-
-    fn keys(key: &str, command: bool, shift: bool, option: bool, control: bool) -> KeyEquivalent {
-        KeyEquivalent {
-            key: key.to_owned(),
-            command,
-            shift,
-            option,
-            control,
-        }
-    }
-
-    /// A list whose items have a second line, a path row's ⌄ (decision 86), is drawn: AppKit's
-    /// menus have no place for the line.
-    #[test]
-    fn a_list_with_second_lines_stays_drawn() {
-        let anchor = Rect::from_min_size(pos2(100.0, 40.0), vec2(18.0, 18.0));
-        let plain = vec![Item::new("by-day", "By day").radio(true).into()];
-        let native = Native::default();
-        assert!(native.takes(&Request::pull_down(anchor, "Subfolders", plain)));
-        let detailed = vec![
-            Item::new("by-day", "By day")
-                .radio(true)
-                .detail("$(YEAR)$(MONTH)$(DAY)")
-                .into(),
-        ];
-        assert!(!native.takes(&Request::pull_down(anchor, "Subfolders", detailed)));
-    }
-
-    /// A list that takes typed text (`Request::typed`) is drawn: AppKit's has no field to
-    /// type in.
-    #[test]
-    fn a_list_that_takes_typed_text_stays_drawn() {
-        let anchor = Rect::from_min_size(pos2(100.0, 40.0), vec2(80.0, 18.0));
-        let items = vec![Item::new("0", "Freehand"), Item::new("1", "Square")];
-        let native = Native::default();
-        let plain = Request::dropdown(anchor, "Aspect", items);
-        assert!(native.takes(&plain));
-        assert!(!native.takes(&plain.typed()));
-    }
-
-    #[test]
-    fn a_dropdown_puts_its_checked_option_over_the_control() {
-        let anchor = Rect::from_min_size(pos2(100.0, 40.0), vec2(80.0, 18.0));
-        let request = Request::dropdown(
-            anchor,
-            "Illuminant",
-            vec![
-                Item::new("0", "Daylight").checked(false),
-                Item::new("1", "Black body").checked(true),
-                Item::new("2", "Fluorescent")
-                    .checked(false)
-                    .enabled(false)
-                    .tip("Coming in a later version"),
-            ],
-        );
-        let menu = menu(&request, &look(1.5));
-        assert_eq!(menu.over, Some(1));
-        // In the window's points: egui's times the interface's scale.
-        assert_eq!(menu.anchor, [150.0, 60.0, 120.0, 27.0]);
-        assert_eq!(menu.scale, 1.5);
-        assert_eq!(
-            menu.entries,
-            vec![
-                MenuEntry::Item(MenuItem {
-                    id: "0".to_owned(),
-                    title: "Daylight".to_owned(),
-                    enabled: true,
-                    on: false,
-                    tip: None,
-                    keys: None,
-                    alternate: None,
-                    indent: 0,
-                }),
-                MenuEntry::Item(MenuItem {
-                    id: "1".to_owned(),
-                    title: "Black body".to_owned(),
-                    enabled: true,
-                    on: true,
-                    tip: None,
-                    keys: None,
-                    alternate: None,
-                    indent: 0,
-                }),
-                MenuEntry::Item(MenuItem {
-                    id: "2".to_owned(),
-                    title: "Fluorescent".to_owned(),
-                    enabled: false,
-                    on: false,
-                    tip: Some("Coming in a later version".to_owned()),
-                    keys: None,
-                    alternate: None,
-                    indent: 0,
-                }),
-            ]
-        );
-        // Custom, a preset row's text that is no option: nothing over the control, the
-        // list under it.
-        let custom = Request::dropdown(anchor, "Settings", vec![Item::new("0", "As shot")]);
-        assert_eq!(super::menu(&custom, &look(1.0)).over, None);
-    }
-
-    #[test]
-    fn a_pull_down_keeps_its_lines_separators_and_submenus_and_opens_under_its_button() {
-        let request = Request::pull_down(
-            Rect::from_min_size(pos2(10.0, 0.0), vec2(24.0, 24.0)),
-            "Menu",
-            vec![
-                Submenu::new(
-                    "file",
-                    "&File",
-                    vec![
-                        Item::new("open", "Open…").shortcut("Cmd+O").into(),
-                        Entry::Separator,
-                        Submenu::new("recent", "Open &Recent", vec![]).into(),
-                    ],
-                )
-                .into(),
-                Item::new("names", "Show tab names").checked(true).into(),
-                Item::new("compress", "Compress History")
-                    .alternate(Item::new("truncate", "Truncate History").tip("Drops"))
-                    .into(),
-            ],
-        );
-        let menu = menu(&request, &look(1.0));
-        assert_eq!(menu.over, None);
-        assert_eq!(
-            menu.entries,
-            vec![
-                MenuEntry::Submenu {
-                    // The access key's & taken out at the top, kept below it.
-                    title: "File".to_owned(),
-                    indent: 0,
-                    entries: vec![
-                        MenuEntry::Item(MenuItem {
-                            id: "open".to_owned(),
-                            title: "Open…".to_owned(),
-                            enabled: true,
-                            on: false,
-                            tip: None,
-                            keys: Some(keys("o", true, false, false, false)),
-                            alternate: None,
-                            indent: 0,
-                        }),
-                        MenuEntry::Separator,
-                        MenuEntry::Submenu {
-                            title: "Open &Recent".to_owned(),
-                            indent: 0,
-                            entries: vec![],
-                        },
-                    ],
-                },
-                MenuEntry::Item(MenuItem {
-                    id: "names".to_owned(),
-                    title: "Show tab names".to_owned(),
-                    enabled: true,
-                    on: true,
-                    tip: None,
-                    keys: None,
-                    alternate: None,
-                    indent: 0,
-                }),
-                // Its alternate goes with it, for AppKit to show while Option is held.
-                MenuEntry::Item(MenuItem {
-                    id: "compress".to_owned(),
-                    title: "Compress History".to_owned(),
-                    enabled: true,
-                    on: false,
-                    tip: None,
-                    keys: None,
-                    alternate: Some(Box::new(MenuItem {
-                        id: "truncate".to_owned(),
-                        title: "Truncate History".to_owned(),
-                        enabled: true,
-                        on: false,
-                        tip: Some("Drops".to_owned()),
-                        keys: None,
-                        alternate: None,
-                        indent: 0,
-                    })),
-                    indent: 0,
-                }),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_heading_is_a_line_that_cannot_be_chosen() {
-        let request = Request::pull_down(
-            Rect::from_min_size(pos2(0.0, 0.0), vec2(24.0, 24.0)),
-            "Menu",
-            vec![Entry::Heading("A click applies".to_owned())],
-        );
-        assert_eq!(
-            menu(&request, &look(1.0)).entries,
-            vec![MenuEntry::Item(MenuItem {
-                id: String::new(),
-                title: "A click applies".to_owned(),
-                enabled: false,
-                on: false,
-                tip: None,
-                keys: None,
-                alternate: None,
-                indent: 0,
-            })]
-        );
-    }
-
-    #[test]
-    fn the_mac_s_spelling_of_keys_is_appkit_s_key_equivalent() {
-        let space = "Пробіл";
-        assert_eq!(
-            key_equivalent("Shift+Cmd+Z", space),
-            Some(keys("z", true, true, false, false))
-        );
-        assert_eq!(
-            key_equivalent("Ctrl+Option+E", space),
-            Some(keys("e", false, false, true, true))
-        );
-        assert_eq!(
-            key_equivalent("Cmd+,", space),
-            Some(keys(",", true, false, false, false))
-        );
-        assert_eq!(
-            key_equivalent("Cmd++", space),
-            Some(keys("+", true, false, false, false))
-        );
-        assert_eq!(
-            key_equivalent("+", space),
-            Some(keys("+", false, false, false, false))
-        );
-        assert_eq!(
-            key_equivalent("Cmd+\u{2212}", space),
-            Some(keys("-", true, false, false, false))
-        );
-        assert_eq!(
-            key_equivalent("G", space),
-            Some(keys("g", false, false, false, false))
-        );
-        assert_eq!(
-            key_equivalent("Cmd+2", space),
-            Some(keys("2", true, false, false, false))
-        );
-        assert_eq!(
-            key_equivalent("Пробіл", space),
-            Some(keys(" ", false, false, false, false))
-        );
-        assert_eq!(
-            key_equivalent("Delete", space),
-            Some(keys("\u{8}", false, false, false, false))
-        );
-        assert_eq!(
-            key_equivalent("Cmd+Return", space),
-            Some(keys("\r", true, false, false, false))
-        );
-        assert_eq!(
-            key_equivalent("Shift+→", space),
-            Some(keys("\u{f703}", false, true, false, false))
-        );
-        assert_eq!(
-            key_equivalent("F6", space),
-            Some(keys("\u{f709}", false, false, false, false))
-        );
-        // What AppKit could not be given shows no keys.
-        assert_eq!(key_equivalent("Insert", space), None);
-        assert_eq!(key_equivalent("Hyper+K", space), None);
-    }
-
-    #[test]
-    fn the_service_takes_plain_lists_and_holds_them_until_the_frame_ends() {
-        let native = Native::default();
-        let request = Request::pull_down(Rect::NOTHING, "More", vec![]);
-        assert!(native.takes(&request));
-        assert!(native.takes(&Request::dropdown(Rect::NOTHING, "Mode", vec![])));
-        let (a, b) = (Id::unique("a"), Id::unique("b"));
-        native.open(a, request.clone());
-        native.open(b, request.clone());
-        // Opened again in place of itself; closed before the frame ended, never shown.
-        native.open(a, request.clone());
-        native.close(b);
-        assert_eq!(*native.asked(), vec![(a, request)]);
-    }
-}
+mod tests;

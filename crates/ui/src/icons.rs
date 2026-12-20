@@ -890,6 +890,22 @@ impl Icon {
             color,
         );
     }
+
+    /// The icon in white as straight RGBA, `pixels` square, row by row from the top, for
+    /// one drawn `points` wide, its lines [`STROKE`] points wide: for a toolkit that tints
+    /// it itself by its alpha, as AppKit tints a native menu item's template image with
+    /// its words. Drawn as a pointer's badge is, an overhang in the square. None
+    /// where its file cannot be read.
+    pub fn rgba(self, pixels: u32, points: f32) -> Option<Vec<u8>> {
+        let pixmap = stroked_pixmap(self, pixels, STROKE * pixels as f32 / points, "#FFFFFF")?;
+        let image =
+            ColorImage::from_rgba_premultiplied([pixels as usize, pixels as usize], pixmap.data());
+        Some(
+            (image.pixels().iter())
+                .flat_map(|pixel| pixel.to_srgba_unmultiplied())
+                .collect(),
+        )
+    }
 }
 
 /// The width of every icon's lines, in points, whatever size it is drawn at: Lucide's
@@ -1006,9 +1022,9 @@ fn render_stroked(icon: Icon, pixels: u32, points: f32, stroke: f32) -> Option<C
 }
 
 /// Renders the icon in `colour`, an SVG colour, into a new premultiplied pixmap `pixels`
-/// square, its lines `stroke` pixels wide: a pointer's badge ([`crate::pointer`]). A badge
-/// has no room past its square, so an icon that reaches past its box is drawn smaller, its
-/// box and its overhang together in the square.
+/// square, its lines `stroke` pixels wide: a pointer's badge ([`crate::pointer`]) or a
+/// native menu's image ([`Icon::rgba`]). Neither has room past its square, so an icon that
+/// reaches past its box is drawn smaller, its box and its overhang together in the square.
 pub(crate) fn stroked_pixmap(
     icon: Icon,
     pixels: u32,
