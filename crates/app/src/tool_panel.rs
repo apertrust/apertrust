@@ -19,7 +19,9 @@
 //! no code of the tool's own.
 //!
 //! - The section is `Section::edits()`: its rocker at its header's start (decision 115),
-//!   its title, its tabs when it has more than one, Auto drawn disabled until Auto runs,
+//!   its title, its tabs when it has more than one, the auto-adjust wand where its
+//!   definition has one (`ProcessingDefinition::auto_adjust`, decision 143), disabled with
+//!   why while it cannot run, sending `Change::AutoAdjust`,
 //!   presets opening the tool's presets' pull-down (`presets.rs`, decision 106), and
 //!   options holding the app's items, the tool's and the layout's. Closed, it shows its
 //!   header alone. A click on the rocker, or Space on it, turns the tool on or off
