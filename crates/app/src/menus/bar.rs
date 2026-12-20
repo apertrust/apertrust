@@ -230,6 +230,11 @@ static PANEL_TAB: Menu = Menu {
         item(ActionId::PANEL_TABS[4]),
         item(ActionId::PANEL_TABS[5]),
         item(ActionId::PANEL_TABS[6]),
+        item(ActionId::PANEL_TABS[7]),
+        item(ActionId::PANEL_TABS[8]),
+        item(ActionId::PANEL_TABS[9]),
+        item(ActionId::PANEL_TABS[10]),
+        item(ActionId::PANEL_TABS[11]),
         // After the twelve a workspace may show, chosen while it shows (decision 96).
         item(ActionId::PANEL_TAB_HIDDEN),
     ]],

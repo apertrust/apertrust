@@ -35,15 +35,13 @@ use crate::testing::menus::{PLATFORMS, everything, guide_lines, items, placed, p
 /// menu bar, Rules): the Edit view's, since the layouts' items join only once there are
 /// two layouts; F6's, which move the focus as Tab does; and H's peek, held, while a
 /// menu item is a press; the menu button's menu's own, which opens the menu it would be
-/// in; and Restart, Settings' Restart now's for now (decision 82); and the eighth to
-/// the twelfth tab's, which only a workspace of more tabs than the Complete's has, until
-/// Tools Panel Tab lists the tabs a workspace shows (decision 96); and the zoom's
+/// in; and Restart, Settings' Restart now's for now (decision 82); and the zoom's
 /// scales but Fit and 100%, the viewer bar's zoom menu's alone, and its Shift forms and
 /// the pan actions, keys alone (`docs/gui.md`, View); and a job's row's menu's, which act
 /// on its job alone (decision 91); and the cursors', the well's and their keys' alone
 /// (decision 104); and the toolbar menu's Hide, which acts on its item alone (decision
 /// 92).
-const LEFT_OUT: [ActionId; 76] = [
+const LEFT_OUT: [ActionId; 71] = [
     ActionId::EDIT_VIEW,
     ActionId::NEXT_REGION,
     ActionId::PREVIOUS_REGION,
@@ -64,11 +62,6 @@ const LEFT_OUT: [ActionId; 76] = [
     ActionId::JOB_CANCEL,
     ActionId::JOB_SHOW_IN_FOLDER,
     ActionId::JOB_COPY_ERROR,
-    ActionId::PANEL_TABS[7],
-    ActionId::PANEL_TABS[8],
-    ActionId::PANEL_TABS[9],
-    ActionId::PANEL_TABS[10],
-    ActionId::PANEL_TABS[11],
     // The Tools panel's ⋮ holds them, and the tab bar's menu will (decision 96).
     ActionId::FIND_TOOL,
     ActionId::SHOW_HIDDEN_TOOLS,
@@ -193,6 +186,26 @@ fn every_action_is_placed_or_left_out_on_purpose() {
     for id in LEFT_OUT {
         assert!(registry().action(id).is_some(), "{} undeclared", id.0);
     }
+}
+
+/// A workspace may show twelve tabs (decision 96): View › Tools Panel Tab holds every one,
+/// in order, then Hidden.
+#[test]
+fn tools_panel_tab_lists_all_twelve_tabs_then_hidden() {
+    let ids: Vec<ActionId> = PANEL_TAB
+        .groups
+        .iter()
+        .flat_map(|group| group.iter())
+        .map(|entry| {
+            let Entry::Action(id, _) = entry else {
+                panic!("the tab menu holds actions alone");
+            };
+            *id
+        })
+        .collect();
+    let mut expected = ActionId::PANEL_TABS.to_vec();
+    expected.push(ActionId::PANEL_TAB_HIDDEN);
+    assert_eq!(ids, expected);
 }
 
 #[test]
