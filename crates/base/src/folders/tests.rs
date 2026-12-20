@@ -648,3 +648,14 @@ fn android_s_folders_are_the_files_folder_and_cache_in_the_no_backup_folder() {
     assert_eq!(folders.cache(), files.join("cache"));
     assert_eq!(folders.cache_chosen(), CacheChosen::UserData);
 }
+
+#[test]
+fn a_write_probe_preserves_existing_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let probe = folder
+        .path()
+        .join(format!(".apertrust-write-check-{}.tmp", std::process::id()));
+    std::fs::write(&probe, b"keep").unwrap();
+    writable(folder.path()).unwrap();
+    assert_eq!(std::fs::read(probe).unwrap(), b"keep");
+}

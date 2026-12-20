@@ -633,18 +633,6 @@ fn writable(folder: &Path) -> io::Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
-#[test]
-fn a_write_probe_preserves_existing_files() {
-    let folder = tempfile::tempdir().unwrap();
-    let probe = folder
-        .path()
-        .join(format!(".apertrust-write-check-{}.tmp", std::process::id()));
-    std::fs::write(&probe, b"keep").unwrap();
-    writable(folder.path()).unwrap();
-    assert_eq!(std::fs::read(probe).unwrap(), b"keep");
-}
-
 /// The user data folder chosen, under `-d settings`, with `note` (`, created` or
 /// `, missing`): its whole path, as the store's first line has the file's.
 fn log(folder: &Path, chosen: Chosen, note: &str) {
