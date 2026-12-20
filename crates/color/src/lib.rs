@@ -149,10 +149,10 @@ pub struct WorkingProfile {
 
 impl WorkingProfile {
     /// darktable's default working space, linear Rec2020, with the matrices lcms derives
-    /// for it (`colorspaces.c`): Rec2020 primaries and white (0.31271, 0.32902),
+    /// for it (`colorspaces.c`): Rec2020 primaries and white [`PROFILE_D65`],
     /// Bradford-adapted to the ICC D50 white.
     pub fn linear_rec2020() -> Self {
-        let rgb_to_xyz = to_f32(lcms_rgb_to_xyz_d50([0.31271, 0.32902], REC2020_PRIMARIES));
+        let rgb_to_xyz = to_f32(lcms_rgb_to_xyz_d50(PROFILE_D65, REC2020_PRIMARIES));
         Self {
             rgb_to_xyz_d50: rgb_to_xyz,
             xyz_d50_to_rgb: to_f32(invert(to_f64(rgb_to_xyz))),
@@ -339,9 +339,12 @@ pub fn inverse(m: &Mat3) -> Mat3 {
 }
 
 pub const ADOBE_RGB_PRIMARIES: [[f64; 2]; 3] = [[0.64, 0.33], [0.21, 0.71], [0.15, 0.06]];
-/// The D65 white darktable gives lcms for its built-in RGB profiles (`D65xyY` in
-/// `colorspaces.h`).
+/// darktable's D65 white, `D65xyY` in `colorspaces.h`: the one it gives lcms for its
+/// built-in RGB profiles, and the one its daylight and darktable UCS start from.
 pub const PROFILE_D65: [f64; 2] = [0.31271, 0.32902];
+/// [`PROFILE_D65`] rounded to `f32`, for maths darktable does in `float`, as darktable
+/// UCS's.
+pub const PROFILE_D65_F32: [f32; 2] = [PROFILE_D65[0] as f32, PROFILE_D65[1] as f32];
 /// The ICC D50 white, lcms `cmsD50_XYZ`.
 pub const D50_XYZ: [f64; 3] = [0.9642, 1.0, 0.8249];
 
