@@ -3179,6 +3179,7 @@ That's all there is to it!
 - windows-future 0.3.2
 - windows-implement 0.60.2
 - windows-interface 0.59.3
+- windows-link 0.100.0
 - windows-link 0.101.0
 - windows-link 0.2.1
 - windows-numerics 0.3.1
@@ -4428,7 +4429,7 @@ DEALINGS IN THE SOFTWARE.
 
 ````
 
-- rustls 0.23.48
+- rustls 0.23.49
 
 ````text
 Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
@@ -5648,11 +5649,11 @@ DEALINGS IN THE SOFTWARE.
 
 ````
 
-- tracing-attributes 0.1.31
+- tracing-attributes 0.1.32
 - tracing-core 0.1.36
 - tracing-log 0.2.0
-- tracing-subscriber 0.3.23
-- tracing 0.1.44
+- tracing-subscriber 0.3.24
+- tracing 0.1.45
 
 ````text
 Copyright (c) 2019 Tokio Contributors
@@ -7867,15 +7868,15 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
-- ecolor 0.38.0
-- eframe 0.38.0
-- egui-wgpu 0.38.0
-- egui-winit 0.38.0
-- egui 0.38.0
-- egui_extras 0.38.0
-- egui_kittest 0.38.0
-- emath 0.38.0
-- epaint 0.38.0
+- ecolor 0.38.1
+- eframe 0.38.1
+- egui-wgpu 0.38.1
+- egui-winit 0.38.1
+- egui 0.38.1
+- egui_extras 0.38.1
+- egui_kittest 0.38.1
+- emath 0.38.1
+- epaint 0.38.1
 
 ````text
 Copyright (c) 2018-2021 Emil Ernerfeldt <emil.ernerfeldt@gmail.com>
@@ -7981,8 +7982,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-- jni-macros 0.22.4
-- jni 0.22.4
+- jni-macros 0.22.5
+- jni 0.22.5
 
 ````text
 The MIT License (MIT)
@@ -8181,7 +8182,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ````
 
 - tokio-util 0.7.20
-- tokio 1.54.1
+- tokio 1.54.2
 
 ````text
 MIT License
@@ -8690,7 +8691,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ````
 
-- chrono 0.4.45
+- chrono 0.4.46
 
 ````text
 Rust-chrono is dual-licensed under The MIT License [1] and
@@ -9284,34 +9285,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-
-````
-
-- combine 4.6.9
-
-````text
-The MIT License (MIT)
-
-Copyright (c) 2015 Markus Westerlind
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 
 
 ````
