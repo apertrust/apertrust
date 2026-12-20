@@ -14,8 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use super::{RING_HUES, ring};
 use crate::testing::tool_panel::{Panel, panel, set as write, untouched};
 use crate::tool_panel::*;
+use apertrust_color::colour_balance::{TRACK_STOPS, chroma_track};
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::ProcessingTool;
 use apertrust_tools::processing::colour_balance::ColourBalance;
@@ -371,4 +373,19 @@ fn a_luminance_arc_dragged_from_past_the_soft_range_moves_over_its_widened_span(
         panic!("{released:?}");
     };
     assert!((luminance - 13.75).abs() < 0.5, "{luminance}");
+}
+
+/// The ring paints each hue at its most chroma, as a wheel's Chroma track ends, at the
+/// degrees its Hue row shows it: its colour at 10° steps from 0°, the end of
+/// `chroma_track` at that hue, the same Yrg hue as the Hue row's colour there
+/// (`the_ring_and_the_hue_track_paint_each_hue_at_the_same_place`, in `apertrust-color`).
+#[test]
+fn the_ring_is_each_hue_s_chroma_track_end_from_zero_degrees() {
+    let ring = ring();
+    assert_eq!(ring.len(), RING_HUES);
+    for (k, colour) in ring.into_iter().enumerate() {
+        let degrees = 360.0 * k as f32 / RING_HUES as f32;
+        let [r, g, b] = chroma_track(degrees)[TRACK_STOPS - 1].map(|c| (c * 255.0).round() as u8);
+        assert_eq!(colour, egui::Color32::from_rgb(r, g, b), "{degrees}°");
+    }
 }
