@@ -62,7 +62,7 @@ Apertrust's schema is version 1 and holds version 2's fields. Golden sidecars ca
 
 For a mosaic (`piece->pipe->dsc.filters` set): `sub[i] = black[i]` and `div[i] = white - black[i]`, as floats, for the four parity positions. Non-mosaic raws divide both by 65535 first (by 1 for floating-point HDR images); that path is not ported.
 
-darktable also caches the mean black and the white point for later modules (`dt_iop_buffer_dsc_t::rawprepare`, used by highlight reconstruction and others). Apertrust passes them when a port needs them.
+darktable also caches the mean black and the white point for later modules (`dt_iop_buffer_dsc_t::rawprepare`, used by highlight reconstruction and others). Apertrust passes them on every run, in its output's description, `ImageDesc::raw_black` (the four levels averaged and rounded) and `raw_white`, which exposure reads (decision 87).
 
 `flat_field` embedded applies the gain maps only if `_check_gain_maps` accepts them: four maps, one per Bayer position, each covering the whole image with at least 2×2 points and the same grid. `prepare` returns `NotPorted` for `embedded`.
 
@@ -130,6 +130,7 @@ The darktable-compatible measurement reproduces darktable's exactly on rawspeed'
 
 - **No gain maps:** rawler does not read DNG opcode lists, so `flat_field` is never on by default and `embedded` is not ported. A DNG with gain maps (some phones') differs from darktable by the map's gain.
 - **Stored black levels, never darktable's measurement:** on the cameras darktable measures (older Canons and a few compacts, whose raws store no levels darktable's decoder reads), the defaults differ from darktable's by a few units, visible only in the deepest shadows. An example is the 40D's 1023, which rawler reads from the maker notes, against darktable's 1030 and 1026. No raw of the corpus is one of them (decision 23).
+- **A DNG's black levels as the file stores them:** darktable's decoder adds to each black the mean of `BlackLevelDeltaV` and `BlackLevelDeltaH` for its row's and column's parity, tags rawler does not read, and truncates a fractional `BlackLevel`, which Apertrust rounds to the nearest level (`whole`). A DNG with deltas, or with a black such as 63.75, opens with a default black unlike darktable's: 64 against 63 for that one.
 - **Floating-point and non-mosaic raws are not ported:** the engine uploads only 16-bit mosaics.
 - **Raw stage at full resolution only:** the margins never scale (decision 12).
 - **A crop that leaves nothing is refused** at planning, where darktable warns and continues.
