@@ -178,8 +178,8 @@ pub use show_as::{SecondView, ShowAs, ShownAs, TwoViewsOpenIn};
 pub use sigmoid_curve::SigmoidCurve;
 pub(crate) use slider::{Line, paint_line, written};
 pub use slider::{
-    Mark, Quad, SliderAction, SliderCurve, SliderRow, Track, keep_span, kept_span, rest_span,
-    takes_digits, widened_span,
+    Mark, Quad, SliderAction, SliderCurve, SliderRow, Track, control_span_id, keep_span, kept_span,
+    rest_span, takes_digits, widened_span,
 };
 pub use swatches::{Swatch, SwatchFill, Swatches};
 pub use switch::Switch;
