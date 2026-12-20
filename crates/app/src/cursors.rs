@@ -340,6 +340,10 @@ pub enum Ended {
 
 /// Why `command`, sent while a picker of `tool` is on, turns it off in the session, where
 /// it does: a change of `tool`, a move through the history or the edit's reset.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command classified by name (decision 119)"
+)]
 pub fn ending_of(command: &Command, tool: &str) -> Option<Ended> {
     match command {
         Command::SetControl {
@@ -369,7 +373,49 @@ pub fn ending_of(command: &Command, tool: &str) -> Option<Ended> {
         | Command::DiscardHistory => Some(Ended::History),
         Command::Reset => Some(Ended::Reset),
         Command::Step { commands, .. } => commands.iter().find_map(|c| ending_of(c, tool)),
-        _ => None,
+        // Another tool's change.
+        Command::SetControl { .. }
+        | Command::ResetControl { .. }
+        | Command::Keep { .. }
+        | Command::ResetTool { .. }
+        | Command::SetControls { .. }
+        | Command::Compute { .. }
+        | Command::ApplyPreset { .. }
+        | Command::SetTool { .. } => None,
+        Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::Enable { .. }
+        | Command::CancelGesture { .. }
+        | Command::Set { .. }
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::ApplyStyle { .. }
+        | Command::ApplyEdit { .. }
+        | Command::ClearStyle { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::ShowView(_)
+        | Command::RetrySave
+        | Command::FreeMemory
+        | Command::Scopes(_)
+        | Command::Readouts(_)
+        | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
+        | Command::ToneMapper(_)
+        | Command::PhotoMode(_)
+        | Command::AutoAdjust { .. }
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => None,
     }
 }
 

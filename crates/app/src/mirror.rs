@@ -736,6 +736,10 @@ impl Mirror {
         clippy::too_many_lines,
         reason = "one arm per event, each fact handed to its part where it has one"
     )]
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each event classified by name (decision 119)"
+    )]
     pub fn apply(&mut self, event: Event) -> Vec<Reaction> {
         let mut reactions = Vec::new();
         // An open that failed selected nothing, stale or not: its own ask stops showing.
@@ -898,7 +902,19 @@ impl Mirror {
                     | LibraryEvent::Volumes { .. }
                     | LibraryEvent::SubfoldersOf { .. }
                     | LibraryEvent::Imported { .. } => true,
-                    _ => false,
+                    // The folder's, and the sample photos', taken in above.
+                    LibraryEvent::Opened { .. }
+                    | LibraryEvent::Subfolders { .. }
+                    | LibraryEvent::Listed { .. }
+                    | LibraryEvent::Failed { .. }
+                    | LibraryEvent::Taken { .. }
+                    | LibraryEvent::Closed { .. }
+                    | LibraryEvent::PhotoThumbnail { .. }
+                    | LibraryEvent::PhotoRating { .. }
+                    | LibraryEvent::Walked { .. }
+                    | LibraryEvent::SamplesRelease { .. }
+                    | LibraryEvent::SamplesGot { .. }
+                    | LibraryEvent::SamplesFailed { .. } => false,
                 };
                 if import {
                     reactions.push(Reaction::Import(Box::new(event)));

@@ -320,6 +320,10 @@ impl Picked {
     /// `Some(Some(tool))` one tool's, for its reset and for its whole values set, as a
     /// preset sets them; a `Step`'s, what its commands take, every tool's where they take
     /// more than one tool's; `None` for any other command.
+    #[deny(
+        clippy::wildcard_enum_match_arm,
+        reason = "each command classified by name (decision 119)"
+    )]
     pub fn clears(command: &Command) -> Option<Option<String>> {
         match command {
             Command::Undo
@@ -338,7 +342,46 @@ impl Picked {
                     false => Some(None),
                 }
             }
-            _ => None,
+            Command::Open(_)
+            | Command::Close
+            | Command::Resize { .. }
+            | Command::View(_)
+            | Command::SetControl { .. }
+            | Command::SetControls { .. }
+            | Command::Compute { .. }
+            | Command::ResetControl { .. }
+            | Command::Enable { .. }
+            | Command::CancelGesture { .. }
+            | Command::Keep { .. }
+            | Command::ApplyPreset { .. }
+            | Command::Set { .. }
+            | Command::Rate { .. }
+            | Command::SetMetadata { .. }
+            | Command::RenameCopy { .. }
+            | Command::ApplyStyle { .. }
+            | Command::ApplyEdit { .. }
+            | Command::ClearStyle { .. }
+            | Command::UndoBatch { .. }
+            | Command::Hide { .. }
+            | Command::ShowView(_)
+            | Command::RetrySave
+            | Command::FreeMemory
+            | Command::Scopes(_)
+            | Command::Readouts(_)
+            | Command::WarpInterpolator(_)
+            | Command::LowerSlowDrags(_)
+            | Command::ToneMapper(_)
+            | Command::PhotoMode(_)
+            | Command::AutoAdjust { .. }
+            | Command::CancelJob { .. }
+            | Command::RetryJob { .. }
+            | Command::Export { .. }
+            | Command::PreviewExport { .. }
+            | Command::Summarise { .. }
+            | Command::Library(_)
+            | Command::Selection(_)
+            | Command::Cache(_)
+            | Command::Test(_) => None,
         }
     }
 
