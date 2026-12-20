@@ -374,7 +374,7 @@ A4 in detail:
 - **`agx-default` and `agx-highlights`:** every parameter at its default, nothing bound. Every parameter, the kernel's uniforms and the sweep's frame are darktable's to the bit.
 - **`agx-edges`:** 10 of 35 parameters off their defaults, every one darktable's to the bit, the uniforms and the frame too.
 - **`agx`:** 30 of 35 off their defaults, 27 to the bit. Three are one f32 step off: Red fade 66.13 % binds 0.66129994 for darktable's 0.6613, Red restore 33.08 % 0.33079997 for 0.3308, and Blue hue back −4.40° −0.07679447 for −0.076794475. For each, the binding's `value / factor` reaches it from no f32 within 64 steps of the value shown, which brackets it, while darktable's slider path, rounding to its digits, reaches it from the value shown. The kernel's uniforms are at most 5.3e-7 from the case's, relative. On the sweep, against darktable's parameters set directly, ΔE2000 mean 5.0e-6, max 1.4e-4.
-- **`apertrust-golden run`** on the four cases: ΔE2000 mean 0.0000 and max 0.0003 on `agx`, `agx-default` and `agx-highlights`, 0.0005 on `agx-edges`. Median passes of 3.5 to 4.2 ms at 10 MP and 7.1 to 7.9 ms at 20 MP over four runs, the operation's own.
+- **`apertrust-golden run`** on the five cases: ΔE2000 mean 0.0000 and max 0.0003 on `agx`, `agx-default`, `agx-highlights` and `agx-auto-gamma`, 0.0005 on `agx-edges`. Median passes of 3.5 to 4.2 ms at 10 MP and 7.1 to 7.9 ms at 20 MP over four runs, the operation's own.
 
 The sliders: none differs from darktable's, Subject exposure's at the defaults and at four other input ranges ([Sliders against darktable](#sliders-against-darktable)).
 

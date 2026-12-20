@@ -6,7 +6,7 @@ Status: ported.
 
 - **Code:** the kernel is `slang/agx.slang` in `crates/op/agx`, its setup `src/setup.rs`, with shared helpers in `apertrust-color` (`src/lib.rs` and `slang/color.slang`) and the curve's coefficients and evaluation there too (`src/agx_curve.rs`), which the AgX method's Subject brightness picker evaluates too.
 - **Coverage:** every setting of params version 7 except base primaries "export profile", which returns `NotPorted`.
-- **Checks:** all four golden cases pass, and the gradient check passes on every case and on the synthetic sweep (Gradients). Checked on the Apple M4 and the AMD Radeon 780M (below).
+- **Checks:** all five golden cases pass, and the gradient check passes on every case and on the synthetic sweep (Gradients). Checked on the Apple M4, the first four on the AMD Radeon 780M too (below).
 - **Tool:** AgX, a page of Apertrust's own, built, Tones and Colours (decision 141; [../tools/agx.md](../tools/agx.md#the-page)), in the Complete workspace's Adjust tab (decision 38), owning every parameter ([../tools/agx.md](../tools/agx.md)). A tool set to each golden case's values binds its parameters bit for bit but three of `agx`'s, one f32 step off.
 
 Golden result, Apple M4:
@@ -17,10 +17,11 @@ Golden result, Apple M4:
 | `agx-default` | 0174 | mire1.cr2, 3908×2602 | 0.0000 | 0.0001 | 0.0003 | 3.19 |
 | `agx-highlights` | 0186 | hlrecovery.arw, 5492×3672 | 0.0000 | 0.0001 | 0.0003 | 4.86 |
 | `agx-edges` | 0174, edited | mire1.cr2, 3908×2602 | 0.0000 | 0.0001 | 0.0005 | 6.40 |
+| `agx-auto-gamma` | 0174, edited | mire1.cr2, 3908×2602 | 0.0000 | 0.0001 | 0.0003 | 11.56 |
 
 One pass takes 3.6 to 3.7 ms on a 10 MP image and 7.4 ms on 20 MP (median), the memory-bound cost of any full-image pass on the M4.
 
-Golden results on the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103): `apertrust-golden run` with one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median, and `gradient`. Every case passes its tolerance with no pixel over its max.
+Golden results on the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103): `apertrust-golden run` with one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median, and `gradient`. Every case listed passes its tolerance with no pixel over its max.
 
 | Case | ΔE2000 mean | p95 | max | Pixels over max | GPU time, one render | Gradient check |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -257,6 +258,7 @@ Results, Apple M4, step 1e-3, relative error of reverse mode against central fin
 | `agx-default` | 1.7e-5 | 1.7e-5 | 1.8e-5 | 6.5e-6 | 2.6e-7 |
 | `agx-highlights` | 1.7e-5 | 1.7e-5 | 1.7e-5 | 1.4e-5 | 2.4e-7 |
 | `agx-edges` | 1.9e-5 | 1.3e-5 | 1.3e-5 | 3.9e-6 | 5.0e-7 |
+| `agx-auto-gamma` | 1.7e-5 | 1.7e-5 | 1.7e-5 | 1.5e-5 | 2.4e-7 |
 | synthetic, `agx` params | 5.1e-5 | 4.5e-5 | 5.0e-5 | 2.0e-5 | 1.3e-7 |
 | synthetic, defaults (`agx-default`, `agx-highlights`) | 1.7e-5 | 2.1e-5 | 7.4e-6 | 1.8e-5 | 2.1e-7 |
 | synthetic, `agx-edges` params | 1.4e-5 | 8.1e-5 | 1.2e-5 | 4.0e-4 | 3.3e-7 |
@@ -279,7 +281,8 @@ Other non-smooth spots, where finite differences straddle a kink: the log encodi
   - `agx-default`, test 0174, mire1.cr2: params version 4, which the reference release migrates to its scene-referred defaults, so it covers that migration.
   - `agx-highlights`, test 0186 (agx-sdr-legacy), hlrecovery.arw: the version 7 defaults on a raw with clipped highlights: the shoulder, the log encoding's top clip, and bright saturated colours.
   - `agx-edges`, test 0174's sidecar edited (its `Case` comment says how): version 7 defaults with look lift 0.05, slope 0.95, brightness 1.2 (power 1/b), saturation 0.85, hue mix 0, range −2 to +2.5 EV with the pivot at mid-grey (both fallback curves), sRGB base primaries and reverse all. Auto gamma stays off.
-  - Display P3 base primaries are not in a case yet: one AgX instance has one base. An ad hoc check, `agx-edges` with Display P3 rendered by darktable-cli and by the kernel outside the harness, gave ΔE2000 mean 0.0000, max 0.0007 (module effect mean 6.48). Planned: a fifth case, `agx-edges` with Display P3 base primaries.
+  - `agx-auto-gamma`, test 0174's sidecar edited (its `Case` comment says how): version 7 defaults with Keep S-shape (`auto_gamma`) on and the pivot off mid-grey, x 0.55 and output 0.2, so γ = `log2(0.2) / log2(0.55)` = 2.69, which the reference release computes in `_adjust_pivot` and `Curve::new` follows. The one case of the curve's auto-gamma branch, away from the clamp [0.01, 100], which the reference release lacks.
+  - Display P3 base primaries are not in a case yet: one AgX instance has one base. An ad hoc check, `agx-edges` with Display P3 rendered by darktable-cli and by the kernel outside the harness, gave ΔE2000 mean 0.0000, max 0.0007 (module effect mean 6.48). Planned: a sixth case, `agx-edges` with Display P3 base primaries.
   - Not cases: 0188 (agx-hlg-legacy) differs from 0186 only in output colour's profile (HLG Rec2020), which the harness replaces with linear Rec2020 (`--icc-type LIN_REC2020`), and AgX in the reference release does not depend on the output. 0187 and 0189 (sdr-follow, hlg-follow) carry params version 8, which the reference release replaces with its defaults. All three render identically to 0186 (ΔE2000 0, measured); they become cases when the reference release has version 8 and the harness renders HDR output.
 - **Tolerance:** `Tolerance::DARKTABLE` (mean ΔE2000 ≤ 0.767, max ≤ 2.3) for every case.
 - **Invariants:**
