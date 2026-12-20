@@ -195,8 +195,8 @@ pub fn wanted(
 
 /// The readouts the tools' pages draw in `ctx`'s window ([`wanted`]): a processing tool's
 /// while the Tools panel is drawn, the tab shown holds it and its section is open, on the
-/// tab `panels` has selected of those it shows for the values `mirror` holds, as Tone
-/// mapping shows its chosen method's (decision 142), or the first More draws while it
+/// tab `panels` has selected of those it shows for the values `mirror` holds, as Dynamic
+/// range shows its chosen method's (decision 142), or the first More draws while it
 /// hides that one ([`crate::more::tab_drawn`]).
 pub fn shown(
     shell: &Shell,

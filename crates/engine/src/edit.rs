@@ -1702,8 +1702,8 @@ fn bind(
 /// of its parameters, never for a switched tool's being on, which a tool's binding does
 /// only while that instance's values are off their defaults; it runs after the
 /// operation's earlier instances, in their numbers' order.
-/// A tool that chooses which of its operations run (`ProcessingTool::runs`), as Tone
-/// mapping runs its chosen method's alone (decision 142), plans each it chooses while it
+/// A tool that chooses which of its operations run (`ProcessingTool::runs`), as Dynamic
+/// range runs its chosen method's alone (decision 142), plans each it chooses while it
 /// is on, at its defaults where its binding sets nothing, and leaves out every other
 /// operation it owns, as for a tool turned off.
 /// A tool that places its operations at their second slot (`ProcessingTool::second_slot`),
