@@ -4151,6 +4151,58 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
     remove(&path);
 }
 
+/// Colour calibration's light picker sits in the readout row, which no adaptation hides
+/// with the light, as darktable's `_update_illuminants` hides its picker: with it on,
+/// Method set to None turns it off, writing no light after it; its `On` is refused while
+/// None holds, the refusal `NotReady`, and accepted again with an adaptation. The
+/// reference row's picker, in the Picker group, stays offered with none.
+#[test]
+fn colour_calibration_s_light_picker_is_refused_and_turned_off_with_no_adaptation() {
+    use apertrust_tools::processing::colour_calibration::{ADAPTATIONS, ColourCalibration};
+    let path = scratch("picker-no-adaptation");
+    let mut driven = Driven::new(&[&ColourCalibration]);
+    driven.open(&path);
+    let method = |option: &str| Command::SetControl {
+        tool: "colour_calibration".to_owned(),
+        control: "method".to_owned(),
+        value: ControlValue::Choice(
+            (ADAPTATIONS.iter())
+                .position(|listed| *listed == option)
+                .unwrap() as u32,
+        ),
+        done: true,
+    };
+    let mut events = driven.run([on_illuminant(neutral_target())]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(driven.engine.pickers.on());
+    // None: the picker goes off with the change, and cannot start again.
+    let events = driven.run([method("none")]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(!driven.engine.pickers.on(), "the picker stays on");
+    assert!(end(&events).is_some(), "{events:?}");
+    let events = driven.run([on_illuminant(neutral_target())]);
+    assert_eq!(refused(&events), "NotReady");
+    assert!(!driven.engine.pickers.on());
+    let mut events = driven.run([on_calibration("reference", Vec::new())]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(
+        driven.engine.pickers.on(),
+        "the reference picker is refused"
+    );
+    driven.run([picker(PhotoModeCommand::Off)]);
+    // An adaptation again: the light picker is offered.
+    let events = driven.run([method("best")]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let mut events = driven.run([on_illuminant(neutral_target())]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(driven.engine.pickers.on());
+    driven.writes();
+    remove(&path);
+}
+
 /// Colour calibration's readout is reported with its state, the tool's own for the values
 /// and the photo as the session hands it the photo, with what White balance applies, and
 /// follows the illuminant as a `SetControl` changes it.

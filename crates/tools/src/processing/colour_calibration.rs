@@ -947,9 +947,16 @@ impl ProcessingTool for ColourCalibration {
     /// The adaptation can change nothing while the illuminant is as shot in camera or from
     /// White balance, which force CAT16, so darktable makes it insensitive then
     /// (`gui_update`'s `gtk_widget_set_sensitive(g->adaptation, …)`, decision 30); it
-    /// still takes a value, which those lights ignore.
+    /// still takes a value, which those lights ignore. The readout row's picker, whose id
+    /// is `light`, as Light's, is offered only where its row is, with an adaptation: with
+    /// none, darktable's `_update_illuminants` hides it with the light, which that
+    /// adaptation ignores.
     fn available(&self, control: &str, values: &Controls, _: &ImageContext) -> bool {
-        control != "method" || !forces_cat16(values)
+        match control {
+            "method" => !forces_cat16(values),
+            id if id == PICKER.id => adapts(values),
+            _ => true,
+        }
     }
 
     /// White balance applied twice, as White balance's own warning says it
@@ -1282,6 +1289,14 @@ impl Target {
             lch,
         }
     }
+}
+
+/// Whether the values hold an adaptation, any but none, with which darktable shows the
+/// illuminant and everything that describes it (`_update_illuminants`).
+fn adapts(values: &Controls) -> bool {
+    ADAPTATIONS
+        .get(values.choice("method") as usize)
+        .is_some_and(|option| ADAPTING.contains(option))
 }
 
 /// Whether the values' illuminant is one darktable derives from multipliers, as shot in
