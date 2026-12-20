@@ -15,13 +15,15 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The pipeline (`docs/engine.md`): a plan of operation passes for a pipe, and the GPU
-//! resources that run it. Four pipes so far: export, the whole image at full
-//! resolution; an export at a size, resampled as darktable resamples it (decision 56);
-//! the viewport, whose raw stage and demosaic run at full resolution and whose later
-//! operations run at the viewport's size (decision 12); and a tile of an export
-//! (decision 13). One dispatch per pass, or one per row strip when an image it
-//! binds is larger than the GPU binds at once (decision 14). A render restarts from the
-//! newest cache point a change leaves valid (decision 12), in the viewport skipping the
+//! resources that run it. Five pipes: export, the whole image at full resolution; an
+//! export at a size, resampled as darktable resamples it (decision 56); the viewport,
+//! whose raw stage and demosaic run at full resolution and whose later operations run at
+//! the viewport's size (decision 12); a tile of an export (decision 13); and the zoomed
+//! view's detail, a region of the image at a scale (decision 99). One dispatch per pass,
+//! or one per row strip when an image it binds is larger than the GPU binds at once
+//! (decision 14), or, in a live render, when the pass is longer than a submission's bound
+//! and can be cut (decision 112, `pipeline/chunks.rs`). A render restarts from the newest
+//! cache point a change leaves valid (decision 12), in the viewport skipping the
 //! whole-image passes whose result their scratch still holds (decision 15), and a
 //! pipeline rebuilt over the same input keeps its compiled kernels and the cache points
 //! and whole-image results that still hold (decision 28).
