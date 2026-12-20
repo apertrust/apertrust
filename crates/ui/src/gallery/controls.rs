@@ -596,9 +596,8 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
                 tip: None,
                 shows: false,
             }),
-            4 => row.track(Track::hue()).no_fill(),
+            4 | 8 => row.no_fill(),
             7 => row.no_fill().enabled(false),
-            8 => row.no_fill(),
             _ => row,
         };
         if let Some(action) = row.show(ui) {

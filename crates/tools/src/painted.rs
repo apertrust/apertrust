@@ -1,6 +1,7 @@
 // Apertrust, a free, non-destructive, cross-platform raw photo editor
 // Copyright (C) 2026  Apertrust developers
 // Copyright (C) 2022-2026  darktable developers (ported from src/iop/agx.c, src/iop/colorequal.c and src/iop/primaries.c)
+// Copyright (C) 2010-2026  darktable developers (ported from src/iop/channelmixerrgb.c)
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -28,6 +29,9 @@
 //! and its siblings in `src/iop/colorequal.c`), painted in its own colours
 //! ([`apertrust_color::colour_equalizer::Gradients`]).
 //!
+//! Colour calibration's Hue row's track is here too (`_update_xy_color`,
+//! `src/iop/channelmixerrgb.c`): the custom light at each hue, as its swatch paints it.
+//!
 //! AgX's per-colour tracks are here too, [`agx_stops`]: darktable's HSV ramps of each
 //! primary's purity and hue (`_paint_slider_gradient`, `src/iop/agx.c`), whose colours are
 //! display values as they are, and whose stops it places by its soft range over the hard one.
@@ -40,10 +44,12 @@ use std::f32::consts::PI;
 use std::sync::OnceLock;
 
 use apertrust_color::colour_equalizer::{Gradients, SLIDER_BRIGHTNESS, hue_node};
+use apertrust_color::illuminants::illuminant_xy_to_rgb;
 use apertrust_color::{self as color, RgbSpace};
 
 use crate::Track;
 use crate::definition::NodeChannel;
+use crate::processing::colour_calibration::from_hue_chroma;
 
 /// darktable's number of stops of a painted slider, `DT_BAUHAUS_SLIDER_MAX_STOPS`.
 pub const STOPS: usize = 20;
@@ -104,8 +110,23 @@ pub fn stops(track: Track, hard: (f32, f32), hue: f32) -> Option<[[f32; 3]; STOP
             painted(|stop| from_white(end, (low + stop * TINT_REACH * range).min(1.0)))
         }
         Track::Node { channel, node, .. } => node_stops(channel, node, hue),
+        Track::IlluminantHue => painted(|stop| illuminant_at(stop * ILLUM_X_MAX)),
         _ => return None,
     })
+}
+
+/// darktable `ILLUM_X_MAX`: the custom light's hue runs from 0° to 360°
+/// (`channelmixerrgb.c:76`).
+const ILLUM_X_MAX: f32 = 360.0;
+
+/// The custom light at the hue `degrees` as Colour calibration's Hue row paints it
+/// (`_update_xy_color`, `channelmixerrgb.c:3330-3368`): CIE LCh(uv) at L 100 and chroma 50
+/// to x and y (`dt_Lch_to_xyY`, [`from_hue_chroma`]), then its swatch's colour
+/// (`illuminant_xy_to_RGB`): linear Rec709 divided by its largest channel, a negative one
+/// taken to 0, which darktable hands its slider as they are, so encoded sRGB here.
+fn illuminant_at(degrees: f32) -> [f32; 3] {
+    let [x, y] = from_hue_chroma([f64::from(degrees), 50.0]);
+    illuminant_xy_to_rgb([x as f32, y as f32])
 }
 
 /// darktable's width of AgX's hue tracks on each side of the primary's hue, in degrees
@@ -416,16 +437,50 @@ mod tests {
         assert!((r - g).abs() < 2e-3 && (g - b).abs() < 2e-3);
     }
 
+    /// darktable's formula in f64, written out: L*u*v* at L 100 and chroma 50 to u′v′
+    /// around its D50, to xy, to XYZ at Y = 1, to linear Rec709 through
+    /// `xyz_to_srgb_transposed`, divided by its largest channel, a negative one taken to 0.
+    fn illuminant_reference(degrees: f64) -> [f64; 3] {
+        let h = degrees.to_radians();
+        let u = 50.0 * h.cos() / 1300.0 + 0.20915914598542354;
+        let v = 50.0 * h.sin() / 1300.0 + 0.488075320769787;
+        let d = 6.0 * u - 16.0 * v + 12.0;
+        let (x, y) = (9.0 * u / d, 4.0 * v / d);
+        let xyz = [x / y, 1.0, (1.0 - x - y) / y];
+        let m = [
+            [3.1338561, -1.6168667, -0.4906146],
+            [-0.9787684, 1.9161415, 0.0334540],
+            [0.0719453, -0.2289914, 1.4052427],
+        ];
+        let rgb = m.map(|row| row[0] * xyz[0] + row[1] * xyz[1] + row[2] * xyz[2]);
+        let largest = rgb[0].max(rgb[1]).max(rgb[2]);
+        rgb.map(|c| (c / largest).max(0.0))
+    }
+
+    /// Colour calibration's Hue row: each of the 20 stops is darktable's light at its hue,
+    /// evenly over 0° to 360° whatever the range given, the ends included and the same.
+    #[test]
+    fn the_illuminant_hue_track_is_darktable_s_stops() {
+        let track = stops(Track::IlluminantHue, (0.0, 360.0), 0.0).unwrap();
+        for (i, got) in track.iter().enumerate() {
+            let degrees = 360.0 * i as f64 / (STOPS - 1) as f64;
+            let want = illuminant_reference(degrees);
+            for (got_c, want_c) in got.iter().zip(want) {
+                assert!(
+                    (f64::from(*got_c) - want_c).abs() < 1e-5,
+                    "stop {i} at {degrees}°: {got:?}, want {want:?}"
+                );
+            }
+        }
+        for (first, last) in track[0].iter().zip(track[STOPS - 1]) {
+            assert!((first - last).abs() < 1e-5);
+        }
+    }
+
     /// Only these tracks are painted here.
     #[test]
     fn the_others_are_not_painted_here() {
-        for track in [
-            Track::Plain,
-            Track::Hue,
-            Track::YrgHue,
-            Track::Lightness,
-            Track::Tint,
-        ] {
+        for track in [Track::Plain, Track::YrgHue, Track::Lightness, Track::Tint] {
             assert_eq!(stops(track, HUE, 0.0), None);
         }
     }

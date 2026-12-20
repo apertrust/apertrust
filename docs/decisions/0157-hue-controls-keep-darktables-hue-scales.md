@@ -21,10 +21,10 @@ darktable 5.6.2's color balance rgb has no wheels; Colour balance's are its page
 - **The value:** every Hue slider, wheel ring and hue axis holds its tool's darktable hue, its degrees the processing's own, so the readout matches darktable's numbers, its manual and imported edits.
 - **The painting:** each is painted with the colours darktable puts at each value:
   - Colour balance's Hue rows and its wheels' rings by `paint_hue_sliders` (`colorbalancergb.c:1392-1408`), the ring at its stronger chroma (`chroma_track`'s end) at the same Yrg hue, so a hue sits at the same place on the row and on the ring;
-  - Colour calibration's Hue row by `_update_xy_color`, the illuminant's colour at each hue (planned, #1985);
+  - Colour calibration's Hue row by `_update_xy_color`, the illuminant's colour at each hue;
   - the Colour equalizer's, Primaries' and AgX's as their pages say ([colour-equalizer.md](../tools/colour-equalizer.md), [primaries.md](../tools/primaries.md), [agx.md](../tools/agx.md));
   - Sigmoid's hue shifts, the one departure, on AgX's tracks for the same sliders, since they move the primaries as AgX's do ([0146](0146-sigmoids-page-tones-and-colours.md); [sigmoid.md](../tools/sigmoid.md)).
-- **No generic hue track for a tool's hue:** no tool's hue control is painted on an evenly spaced sRGB hue track. The generic `Track::Hue` goes once Colour calibration's row has its own (#1985).
+- **No generic hue track for a tool's hue:** no tool's hue control is painted on an evenly spaced sRGB hue track, and the design system has none.
 - **The narrow arcs** are reached through the exact Hue row under each wheel and the slider's fine drag.
 
 ## Options considered
@@ -35,5 +35,5 @@ darktable 5.6.2's color balance rgb has no wheels; Colour balance's are its page
 ## Consequences
 
 - Colour balance's Hue rows are painted on its own hue track (`Track::YrgHue`), its rings at the same hues (#1983).
-- Colour calibration's Hue row gets its own painted track, after which `Track::Hue` is removed (planned, #1985).
+- Colour calibration's Hue row is painted on its own track (`Track::IlluminantHue`, #1985), and the design system has no generic hue track.
 - Each tool page with a hue control says its hue track follows this decision; a new tool's hue control is painted from its darktable module's own painting.

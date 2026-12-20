@@ -29,7 +29,6 @@ pub enum Track {
     Plain,
     Temperature,
     Tint,
-    Hue,
     Saturation,
     /// darktable's ramp from black to white over the control's whole range, as color
     /// balance rgb paints a wheel's luminance (`colorbalancergb.c:2070-2079`).
@@ -46,6 +45,11 @@ pub enum Track {
     /// at a chroma of 0.2 at most (`paint_hue_sliders`, `colorbalancergb.c:1392-1408`),
     /// the places the wheels' hue ring puts them.
     YrgHue,
+    /// darktable's ramp of the hues of color calibration's custom illuminant, over the
+    /// control's whole range, 0° to 360°: the light at each hue in CIE LCh(uv), at L 100
+    /// and chroma 50, as its swatch paints it (`_update_xy_color`,
+    /// `channelmixerrgb.c:3330-3368`). Painted by [`crate::painted`].
+    IlluminantHue,
     /// darktable's ramp of the greys of each CIE L along the track, as it paints a target
     /// lightness's slider (`_paint_hue`, `exposure.c:1123-1151`), for a number in L.
     Lightness,
@@ -113,8 +117,8 @@ impl Track {
             Track::Plain
             | Track::Temperature
             | Track::Tint
-            | Track::Hue
             | Track::YrgHue
+            | Track::IlluminantHue
             | Track::Saturation
             | Track::Luminance
             | Track::Lightness

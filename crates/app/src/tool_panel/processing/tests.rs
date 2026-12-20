@@ -3464,8 +3464,8 @@ fn colour_balance_paints_its_wheels_tracks_each_chroma_in_its_wheel_s_hue() {
 }
 
 /// Colour balance's four Hue rows paint darktable's hue track (`paint_hue_sliders`), its 20
-/// stops evenly over 0° to 360°, not the design system's generic hues: each stop is
-/// `hue_track`'s, its ends the one red, and all four rows paint the same.
+/// stops evenly over 0° to 360°, not an even sRGB hue circle: each stop is `hue_track`'s,
+/// its ends the one red, and all four rows paint the same.
 #[test]
 fn colour_balance_paints_its_hue_rows_on_darktable_s_hue_track() {
     use apertrust_color::colour_balance::{TRACK_STOPS, hue_track};
@@ -3503,6 +3503,40 @@ fn colour_balance_paints_its_hue_rows_on_darktable_s_hue_track() {
             "{name}"
         );
     }
+}
+
+/// Colour calibration's Hue row, shown while Light is Custom, paints darktable's track of
+/// the illuminant's hue (`_update_xy_color`), its 20 stops evenly over 0° to 360°, not an
+/// even sRGB hue circle: each stop is `painted::stops`', and the row shows its first,
+/// middle and last.
+#[test]
+fn colour_calibration_paints_its_hue_row_on_darktable_s_illuminant_track() {
+    use apertrust_tools::Track;
+    use apertrust_tools::painted::{STOPS as TRACK_STOPS, stops as painted_stops};
+    let want = painted_stops(Track::IlluminantHue, (0.0, 360.0), 0.0).unwrap();
+    let stops =
+        crate::tool_panel::track(Track::IlluminantHue, (0.0, 360.0), (0.0, 360.0), |_| None)
+            .stops((0.0, 360.0), (0.0, 360.0));
+    assert_eq!(stops.len(), TRACK_STOPS);
+    for (i, ((at, colour), want)) in stops.into_iter().zip(want).enumerate() {
+        assert!(
+            (at - i as f32 / (TRACK_STOPS - 1) as f32).abs() < 1e-6,
+            "{i}: {at}"
+        );
+        assert_eq!(colour, painted(want), "stop {i}");
+    }
+    let mut state = untouched(&ColourCalibration);
+    let custom = (ColourCalibration.definition().control("light").unwrap())
+        .parse("custom")
+        .unwrap();
+    set(&mut state, "light", custom, None);
+    let mut harness = panel(&ColourCalibration, state);
+    harness.set_size(egui::vec2(400.0, 1000.0));
+    harness.run();
+    let colours = track_colours(&harness, "Light hue");
+    assert_eq!(colours[0], painted(want[0]));
+    assert_eq!(*colours.last().unwrap(), painted(want[TRACK_STOPS - 1]));
+    assert!(colours.contains(&painted(want[TRACK_STOPS / 2])));
 }
 
 /// A value past a soft range widens the track and the colours follow: Colour balance's
