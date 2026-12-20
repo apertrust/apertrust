@@ -1570,7 +1570,7 @@ Sigmoid is Dynamic range's method beside AgX, an edit choosing it on its Method 
 
 ## apertrust-operations
 
-The list of built-in operations, `OPERATIONS`: all twenty-six in darktable's v5.0 order (decision 22), and their kernels. Decision 22's eight, colour calibration (decision 27) and orientation, which darktable enables on every image at auto, are `default_enabled`. Tests hold the enabled set to those ten, and every slot to [crates/operations/order.md](../crates/operations/order.md)'s table.
+The list of built-in operations, `OPERATIONS`: all twenty-seven, darktable's in its v5.0 order (decision 22) and Tones, Apertrust's own, between rgb levels and sigmoid, and their kernels. Decision 22's eight, colour calibration (decision 27) and orientation, which darktable enables on every image at auto, are `default_enabled`. Tests hold the enabled set to those ten, and every slot to [crates/operations/order.md](../crates/operations/order.md)'s table.
 
 ## apertrust-base
 
