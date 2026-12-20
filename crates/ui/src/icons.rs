@@ -81,20 +81,25 @@ pub enum Icon {
     Select,
     /// A hand, for panning; no cursor of the app's uses it.
     Pan,
-    /// White balance's picker cursor: the pipette with a neutral square (decision 104).
+    /// White balance's picker cursor: the pipette with a thermometer at its right,
+    /// its bottom level with the pipette's tip, no mark lower (decision 104). This icon's mark and those of
+    /// the next five reach past its square's end edge ([`Icon::overhang`]).
     PickWhiteBalance,
-    /// Exposure's picker cursor: the pipette with a dot (decision 104).
+    /// Exposure's picker cursor: the pipette with a star of three lines (decision 104).
     PickExposure,
     /// Exposure's reference picker cursor: the pipette with a triangle (decision 104).
     PickExposureReference,
-    /// Colour calibration's picker cursor: the pipette with a diamond (decision 104).
-    PickColourCalibration,
-    /// Colour balance's four hue picker cursors: the pipette with a triangle (decision
+    /// Colour calibration's picker cursor: the pipette with two horizontal bars (decision
     /// 104).
+    PickColourCalibration,
+    /// Colour balance's four hue picker cursors: the pipette with a wave (decision 104).
     PickColourBalanceRgb,
-    /// A crosshair: a picker that reads one spot, Curves' Point.
-    PickPoint,
-    /// A dashed square: a picker that reads an area, Curves' Area.
+    /// The Tone equalizer's Adjust on the photo, its cursor and its button: the pipette with
+    /// an up-down arrow (decisions 104 and 139).
+    PickToneEqualizer,
+    /// A picker that reads an area, Curves' Area and Levels' Fit to an area: the pipette with
+    /// a frame's four corners at its right, as the cursors' marks, past the square's end edge
+    /// ([`Icon::overhang`]).
     PickArea,
     /// A quad's line: draw on the photo.
     Line,
@@ -378,7 +383,7 @@ impl Icon {
         Icon::PickExposureReference,
         Icon::PickColourCalibration,
         Icon::PickColourBalanceRgb,
-        Icon::PickPoint,
+        Icon::PickToneEqualizer,
         Icon::PickArea,
         Icon::Line,
         Icon::Undo,
@@ -574,6 +579,13 @@ impl Icon {
         self.file().name
     }
 
+    /// How far its drawing may reach past the end and bottom edges of its square, in units of
+    /// its 24-unit box: a picker cursor's mark, past the end. It is painted there, outside the rect the
+    /// icon is laid out in ([`paint_stroked`](Self::paint_stroked)).
+    pub fn overhang(self) -> f32 {
+        self.file().overhang
+    }
+
     /// The side of the square it is drawn in by default, in points. Its file's design box
     /// is Lucide's 24 units, but for the app icon's, the caret's and Windows' caption
     /// buttons', which are their size.
@@ -620,6 +632,19 @@ impl Icon {
                     size: $size,
                     source: include_str!(concat!("../assets/icons/", $name, ".svg")),
                     lucide: Some($lucide),
+                    overhang: 0.0,
+                }
+            };
+        }
+        // A picker cursor's or area picker's: the pipette of Lucide's box with a mark that reaches past it.
+        macro_rules! marked {
+            ($name:literal, $size:literal) => {
+                File {
+                    name: $name,
+                    size: $size,
+                    source: include_str!(concat!("../assets/icons/", $name, ".svg")),
+                    lucide: Some("pipette"),
+                    overhang: MARK_OVERHANG,
                 }
             };
         }
@@ -630,6 +655,7 @@ impl Icon {
                     size: $size,
                     source: include_str!(concat!("../assets/icons/", $name, ".svg")),
                     lucide: None,
+                    overhang: 0.0,
                 }
             };
         }
@@ -653,17 +679,13 @@ impl Icon {
             Icon::Pick => derived!("pick", "pipette", 12.0),
             Icon::Select => derived!("select", "mouse-pointer-2", 16.0),
             Icon::Pan => derived!("pan", "hand", 16.0),
-            Icon::PickWhiteBalance => derived!("pick-white-balance", "pipette", 16.0),
-            Icon::PickExposure => derived!("pick-exposure", "pipette", 16.0),
-            Icon::PickExposureReference => {
-                derived!("pick-exposure-reference", "pipette", 16.0)
-            }
-            Icon::PickColourCalibration => {
-                derived!("pick-colour-calibration", "pipette", 16.0)
-            }
-            Icon::PickColourBalanceRgb => derived!("pick-colour-balance-rgb", "pipette", 16.0),
-            Icon::PickPoint => derived!("pick-point", "crosshair", 14.0),
-            Icon::PickArea => derived!("pick-area", "square-dashed", 14.0),
+            Icon::PickWhiteBalance => marked!("pick-white-balance", 16.0),
+            Icon::PickExposure => marked!("pick-exposure", 16.0),
+            Icon::PickExposureReference => marked!("pick-exposure-reference", 16.0),
+            Icon::PickColourCalibration => marked!("pick-colour-calibration", 16.0),
+            Icon::PickColourBalanceRgb => marked!("pick-colour-balance-rgb", 16.0),
+            Icon::PickToneEqualizer => marked!("pick-tone-equalizer", 16.0),
+            Icon::PickArea => marked!("pick-area", 12.0),
             Icon::Line => own!("line", 14.0),
             Icon::Undo => derived!("undo", "undo-2", 16.0),
             Icon::Redo => derived!("redo", "redo-2", 16.0),
@@ -857,10 +879,13 @@ impl Icon {
             return;
         };
         let min = (rect.center() - vec2(side, side) / 2.0).round_to_pixels(ppp);
+        // The texture holds the overhang too, at the icon's own scale: drawn 1:1, its square
+        // lands where it would without one, the rest past its end and bottom edges.
+        let [w, h] = texture.resolution();
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         painter.image(
             texture.id(),
-            Rect::from_min_size(min, vec2(side, side)),
+            Rect::from_min_size(min, vec2(w as f32, h as f32) / ppp),
             uv,
             color,
         );
@@ -876,12 +901,20 @@ pub const STROKE: f32 = 1.25;
 /// decision 104's 2 points to an outline's 1.6 (`docs/cursors.md`, The well).
 pub const STROKE_HEAVY: f32 = STROKE * 1.25;
 
+/// How far a picker cursor's mark reaches past its icon's box, in its 24 units: the mark's
+/// lines end at about 26.5 at the end edge, and their round caps, half the line (a unit and
+/// a bit at the heavy stroke) beyond, fit in the 4. The mark stays above the box's bottom,
+/// where the square texture's extra rows stay clear.
+const MARK_OVERHANG: f32 = 4.0;
+
 /// An icon's file and how it is drawn (`Icon::file`).
 struct File {
     name: &'static str,
     size: f32,
     source: &'static str,
     lucide: Option<&'static str>,
+    /// How far its drawing may reach past its box's end and bottom edges, in units of the box.
+    overhang: f32,
 }
 
 /// Textures kept for the session by `K`, made at the display transform's generation, so
@@ -958,22 +991,36 @@ fn render(icon: Icon, pixels: u32, points: f32) -> Option<ColorImage> {
     render_stroked(icon, pixels, points, STROKE)
 }
 
-/// Renders it as `render` does, its lines `stroke` points wide.
+/// Renders it as `render` does, its lines `stroke` points wide. An icon that reaches past its
+/// box is rendered into a larger square, at the scale of one that doesn't, so its box
+/// is where it would be without the overhang: `pixels` plus the overhang's, rounded up.
 fn render_stroked(icon: Icon, pixels: u32, points: f32, stroke: f32) -> Option<ColorImage> {
     let tree = stroked_tree(icon, "#FFFFFF", stroke * 24.0 / points)?;
-    rasterise(&tree, pixels, pixels)
+    let overhang = (pixels as f32 * icon.overhang() / 24.0).ceil() as u32;
+    let side = pixels + overhang;
+    let pixmap = render_pixmap_at(&tree, side, side, pixels as f32 / tree.size().width())?;
+    Some(ColorImage::from_rgba_premultiplied(
+        [side as usize, side as usize],
+        pixmap.data(),
+    ))
 }
 
 /// Renders the icon in `colour`, an SVG colour, into a new premultiplied pixmap `pixels`
-/// square, its lines `stroke` pixels wide: a pointer's badge ([`crate::pointer`]).
+/// square, its lines `stroke` pixels wide: a pointer's badge ([`crate::pointer`]). A badge
+/// has no room past its square, so an icon that reaches past its box is drawn smaller, its
+/// box and its overhang together in the square.
 pub(crate) fn stroked_pixmap(
     icon: Icon,
     pixels: u32,
     stroke: f32,
     colour: &str,
 ) -> Option<tiny_skia::Pixmap> {
-    let tree = stroked_tree(icon, colour, stroke * 24.0 / pixels as f32)?;
-    render_pixmap(&tree, pixels, pixels)
+    let units = 24.0 + icon.overhang();
+    let tree = stroked_tree(icon, colour, stroke * units / pixels as f32)?;
+    if icon.overhang() == 0.0 {
+        return render_pixmap(&tree, pixels, pixels);
+    }
+    render_pixmap_at(&tree, pixels, pixels, pixels as f32 / units)
 }
 
 /// The icon's file in `colour`, its lines `units` of its 24-unit grid wide, but for one that
@@ -983,6 +1030,12 @@ fn stroked_tree(icon: Icon, colour: &str, units: f32) -> Option<usvg::Tree> {
     if !icon.keeps_its_box() {
         // Every file of Lucide's grid sets its 2-unit stroke once, on the <svg> element.
         source = source.replace(r#"stroke-width="2""#, &format!(r#"stroke-width="{units}""#));
+        // A picker cursor's mask cuts its gap with a stroke 3 times the line's, a gap as wide
+        // as the line each side of the mark, whatever the line.
+        source = source.replace(
+            r#"stroke-width="6""#,
+            &format!(r#"stroke-width="{}""#, units * 3.0),
+        );
     }
     usvg::Tree::from_str(
         &source,
@@ -1008,9 +1061,20 @@ pub(crate) fn render_pixmap(
     width: u32,
     height: u32,
 ) -> Option<tiny_skia::Pixmap> {
-    let mut pixmap = tiny_skia::Pixmap::new(width, height)?;
     let size = tree.size();
     let scale = (width as f32 / size.width()).min(height as f32 / size.height());
+    render_pixmap_at(tree, width, height, scale)
+}
+
+/// Renders `tree` into a new premultiplied pixmap of `width` × `height` pixels, `scale` pixels
+/// to a unit; what falls outside the tree's box is drawn where the pixmap holds it.
+fn render_pixmap_at(
+    tree: &usvg::Tree,
+    width: u32,
+    height: u32,
+    scale: f32,
+) -> Option<tiny_skia::Pixmap> {
+    let mut pixmap = tiny_skia::Pixmap::new(width, height)?;
     resvg::render(
         tree,
         tiny_skia::Transform::from_scale(scale, scale),

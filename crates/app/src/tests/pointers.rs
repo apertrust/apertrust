@@ -363,7 +363,8 @@ fn shown(harness: &Harness<'_, Bench>) -> (egui::CursorIcon, Option<egui::Custom
 }
 
 /// Where the overlay drew White balance's picker badge in the last frame, within the photo
-/// area round `pointer`: none where the pointer's image carries it.
+/// area round `pointer`: none where the pointer's image carries it. Its box, not the
+/// texture, which holds the mark's overhang past the box too.
 fn overlay_badge(harness: &Harness<'_, Bench>, pointer: egui::Pos2) -> Option<egui::Rect> {
     let textures = harness.ctx.tex_manager();
     let textures = textures.read();
@@ -372,8 +373,11 @@ fn overlay_badge(harness: &Harness<'_, Bench>, pointer: egui::Pos2) -> Option<eg
         egui::Shape::Mesh(mesh) => {
             let name = &textures.meta(mesh.texture_id)?.name;
             let bounds = mesh.calc_bounds();
+            let overhang = apertrust_ui::Icon::PickWhiteBalance.overhang();
+            let boxed =
+                egui::Rect::from_min_size(bounds.min, bounds.size() * 24.0 / (24.0 + overhang));
             (name.starts_with("icon pick-white-balance ") && near.contains_rect(bounds))
-                .then_some(bounds)
+                .then_some(boxed)
         }
         _ => None,
     })

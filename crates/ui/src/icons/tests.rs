@@ -54,23 +54,38 @@ fn every_file_follows_the_icon_rules() {
             ] {
                 assert!(root.contains(attribute), "{name}.svg lacks {attribute}");
             }
+            // A picker cursor's mask sets a second, 6 units, its line and a gap as wide each side.
+            let own = if icon.overhang() > 0.0 { 2 } else { 1 };
             assert_eq!(
                 source.matches("stroke-width").count(),
-                1,
+                own,
                 "{name}.svg sets a stroke width other than its <svg>'s"
             );
+            if icon.overhang() > 0.0 {
+                assert!(source.contains(r#"stroke-width="6""#), "{name}.svg");
+            }
         }
         // One colour: no colour but currentColor is named. Only a filled form, and the
         // app icon's cut, may cut shapes out, with the one mask their rules allow.
         let filled = Icon::ALL.iter().any(|&i| i != icon && i.filled() == icon);
-        let masked = filled || icon == Icon::AppIcon;
+        let reaches = icon.overhang() > 0.0;
+        let masked = filled || icon == Icon::AppIcon || reaches;
         let source = if masked {
             source.replace("url(#cut)", "")
         } else {
             source.to_owned()
         };
+        // A picker cursor's mask names its black and white as hex, the colours of a mask.
+        let source = if reaches {
+            source.replace("#fff", "").replace("#000", "")
+        } else {
+            source
+        };
         if source.contains("<mask") {
-            assert!(masked, "{name}.svg uses a mask but is not a filled form");
+            assert!(
+                masked,
+                "{name}.svg uses a mask but is neither a filled form nor reaches past its box"
+            );
             assert_eq!(source.matches("<mask").count(), 1, "{name}.svg");
             assert!(source.contains(r#"<mask id="cut""#), "{name}.svg");
         }
@@ -86,7 +101,8 @@ fn every_icon_renders_at_any_size() {
         for pixels in [10, 14, 28, 44] {
             let image =
                 render(icon, pixels, pixels as f32).unwrap_or_else(|| panic!("{}", icon.name()));
-            assert_eq!(image.resolution(), [pixels as usize; 2]);
+            let side = pixels as usize + (pixels as f32 * icon.overhang() / 24.0).ceil() as usize;
+            assert_eq!(image.resolution(), [side; 2]);
             let inked = image.pixels().iter().filter(|p| p.a() > 0).count();
             assert!(inked > 0, "{} draws nothing at {pixels}px", icon.name());
             // White, so a tint gives the theme's colour exactly.
@@ -204,6 +220,155 @@ fn the_heavy_stroke_is_a_quarter_heavier() {
     let image = render_stroked(Icon::Menu, 32, 16.0, STROKE_HEAVY).unwrap();
     let width = ink_down(&image, 16) / 3.0 / 2.0;
     assert!((width - STROKE_HEAVY).abs() < 0.1, "{width} points wide");
+}
+
+const PICKER_CURSORS: [Icon; 7] = [
+    Icon::PickArea,
+    Icon::PickWhiteBalance,
+    Icon::PickExposure,
+    Icon::PickExposureReference,
+    Icon::PickColourCalibration,
+    Icon::PickColourBalanceRgb,
+    Icon::PickToneEqualizer,
+];
+
+/// A picker cursor's pipette is the plain pipette's, where it is and at what size, whatever
+/// the size and the line, and its mark is drawn past the box, not clipped at it.
+#[test]
+fn a_picker_cursor_keeps_the_pipette_where_it_is_and_draws_its_overhang() {
+    for (pixels, points, stroke) in [
+        (12, 12.0, STROKE),
+        (16, 16.0, STROKE),
+        (32, 16.0, STROKE),
+        (28, 14.0, STROKE_HEAVY),
+        (44, 22.0, STROKE),
+    ] {
+        let plain = render_stroked(Icon::Pick, pixels, points, stroke).unwrap();
+        let [side, _] = plain.resolution();
+        let mut reaches_the_end = false;
+        for icon in PICKER_CURSORS {
+            let image = render_stroked(icon, pixels, points, stroke).unwrap();
+            let [w, h] = image.resolution();
+            assert_eq!(w, h);
+            assert!(w > side, "{} has no room for its overhang", icon.name());
+            // The mark and its gap start 10 units in or more: the pipette left of 9 units, its
+            // tip and body, is the plain one.
+            let clear = (9.0 / 24.0 * side as f32) as usize;
+            for y in 0..side {
+                for x in 0..clear {
+                    assert_eq!(
+                        image.pixels()[y * w + x],
+                        plain.pixels()[y * side + x],
+                        "{} at {x}, {y}, {pixels} pixels",
+                        icon.name()
+                    );
+                }
+            }
+            // Ink past the box's end edge is the overhang, drawn by every mark but the
+            // thermometer, which stays inside; none below the box: no mark is lower than the
+            // pipette's tip.
+            let past = |x: usize, y: usize| image.pixels()[y * w + x].a() > 0;
+            reaches_the_end |= (side..w).any(|x| (0..side).any(|y| past(x, y)));
+            assert!(
+                (side..w).all(|y| (0..w).all(|x| !past(x, y))),
+                "{} below the box",
+                icon.name()
+            );
+            // No cap is cut off at the texture's edge: drawn into a canvas larger still, at
+            // the same scale, nothing falls outside the texture.
+            let tree = stroked_tree(icon, "#FFFFFF", stroke * 24.0 / points).unwrap();
+            let big = w as u32 + 8;
+            let pixmap = render_pixmap_at(&tree, big, big, pixels as f32 / 24.0).unwrap();
+            let outside = (0..big)
+                .flat_map(|y| (0..big).map(move |x| (x, y)))
+                .filter(|&(x, y)| x as usize >= w || y as usize >= w)
+                .filter(|&(x, y)| pixmap.pixel(x, y).unwrap().alpha() > 0)
+                .count();
+            assert_eq!(
+                outside,
+                0,
+                "{} is cut at the texture's edge at {pixels} pixels, {stroke}",
+                icon.name()
+            );
+            // Nothing but white and clear: the mask cut, never a grey colour of its own.
+            assert!(
+                image
+                    .pixels()
+                    .iter()
+                    .all(|p| p.r() == p.a() && p.g() == p.a()),
+                "{}",
+                icon.name()
+            );
+        }
+        assert!(
+            reaches_the_end,
+            "no mark is drawn past the end edge at {pixels} pixels"
+        );
+    }
+}
+
+/// The mask's gap is cut out of the pipette of each picker icon at any line: where its mark
+/// comes near it, the pipette has less ink than the plain one has, at the heavy line as at
+/// the light.
+#[test]
+fn a_picker_icons_gap_is_cut_out_of_the_pipette() {
+    for stroke in [STROKE, STROKE_HEAVY] {
+        let pixels = 192;
+        let plain = render_stroked(Icon::Pick, pixels, 16.0, stroke).unwrap();
+        let box_side = pixels as usize;
+        for icon in PICKER_CURSORS {
+            let marked = render_stroked(icon, pixels, 16.0, stroke).unwrap();
+            let [w, _] = marked.resolution();
+            let cut = (0..box_side * box_side)
+                .filter(|i| {
+                    let (x, y) = (i % box_side, i / box_side);
+                    plain.pixels()[y * box_side + x].a()
+                        > marked.pixels()[y * w + x].a().saturating_add(64)
+                })
+                .count();
+            assert!(cut > 0, "{} cuts no gap at {stroke}", icon.name());
+        }
+    }
+}
+
+/// The gap is as wide as the line at any line: each picker icon's mask strokes its mark 3
+/// times the line's width, the line and a gap of one line each side.
+#[test]
+fn a_picker_icons_gap_follows_the_line() {
+    fn mask_strokes(group: &usvg::Group, widths: &mut Vec<f32>) {
+        for node in group.children() {
+            match node {
+                usvg::Node::Group(inner) => {
+                    if let Some(mask) = inner.mask() {
+                        collect_strokes(mask.root(), widths);
+                    }
+                    mask_strokes(inner, widths);
+                }
+                usvg::Node::Path(_) | usvg::Node::Image(_) | usvg::Node::Text(_) => {}
+            }
+        }
+    }
+    fn collect_strokes(group: &usvg::Group, widths: &mut Vec<f32>) {
+        for node in group.children() {
+            match node {
+                usvg::Node::Group(inner) => collect_strokes(inner, widths),
+                usvg::Node::Path(path) => widths.extend(path.stroke().map(|s| s.width().get())),
+                usvg::Node::Image(_) | usvg::Node::Text(_) => {}
+            }
+        }
+    }
+    for icon in PICKER_CURSORS {
+        for units in [1.5_f32, 2.0, 2.75] {
+            let tree = stroked_tree(icon, "#000", units).unwrap();
+            let mut widths = Vec::new();
+            mask_strokes(tree.root(), &mut widths);
+            assert!(
+                !widths.is_empty() && widths.iter().all(|w| (w - units * 3.0).abs() < 1e-3),
+                "{}'s mask strokes {widths:?} at a {units}-unit line",
+                icon.name()
+            );
+        }
+    }
 }
 
 #[test]

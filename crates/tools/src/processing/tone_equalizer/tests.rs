@@ -55,7 +55,7 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 /// Adjust on the photo, its one photo mode (decision 139): it reads its operation's
 /// `mask_at` at places, a click fixing one, takes the scroll, shows no view of
 /// its own, and its cursor is in Pick with no key; its button and its cursor show the
-/// picker's point crosshair.
+/// pipette with an up-down arrow.
 #[test]
 fn adjust_on_the_photo_reads_the_zones_and_takes_the_scroll() {
     assert_eq!(
@@ -81,7 +81,7 @@ fn adjust_on_the_photo_reads_the_zones_and_takes_the_scroll() {
         (ADJUST_ON_THE_PHOTO, ADJUST_ON_THE_PHOTO, CursorGroup::Pick)
     );
     assert_eq!((cursor.cursor.key, cursor.cursor.order), (None, 800));
-    assert_eq!(cursor.cursor.icon, "pick-point");
+    assert_eq!(cursor.cursor.icon, "pick-tone-equalizer");
     let button = DEFINITION.rows().find_map(|row| match row {
         Row::Line { end, .. } => end.iter().find_map(|end| match end {
             End::Mode(mode) if mode.id == ADJUST_ON_THE_PHOTO => Some(mode.icon),
@@ -89,7 +89,7 @@ fn adjust_on_the_photo_reads_the_zones_and_takes_the_scroll() {
         }),
         _ => None,
     });
-    assert_eq!(button, Some(ButtonIcon::PickPoint));
+    assert_eq!(button, Some(ButtonIcon::PickToneEqualizer));
 }
 
 /// Adjust on the photo's line is one per view (decision 139): the graph's has Zone and Change
