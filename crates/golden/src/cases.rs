@@ -217,6 +217,21 @@ pub const CASES: &[Case] = &[
         tolerance: Tolerance::DARKTABLE,
         reference: Reference::Release,
     },
+    Case {
+        // Test 0174-agx-default, edited: its AgX entry is replaced by version 7 params,
+        // the scene-referred defaults of test 0186 with auto gamma on and the pivot off
+        // mid-grey (x 0.55, output 0.2, so gamma 2.69 from `log2(0.2) / log2(0.55)`).
+        // It covers the one curve path no other case reaches.
+        name: "agx-auto-gamma",
+        operation: "agx",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/agx-auto-gamma.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
+    },
     // Sigmoid (docs/ports/sigmoid.md, Test plan). No later tone mapper is on in these
     // sidecars, so none is disabled.
     Case {

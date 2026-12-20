@@ -50,7 +50,7 @@ Both set the photo's light, and only one of them does at a time (decision [0027]
 
 Dynamic range's auto adjust is `AutoAdjust::Pick` of its AgX method's `agx_fit_to_photo` picker, Fit to photo, darktable's auto tune levels: the picker read once over its default area, so it writes exactly what that picker turned on there writes, White point and Black point (and the subject, only where the new range clamps it), scaled by Fit margin. It ends the starting point an edit gets from the Toolbar: Exposure sets the middle, White balance or Colour calibration the light's colour, Dynamic range the ends. Run in pipeline order, it reads the photo after Exposure's and the light's writes, so the ends fit the photo as it is then rendered.
 
-- **Not ready** while the method is not AgX (`ProcessingTool::auto_adjust_ready`, `tool-dynamic_range-auto_adjust-method`, "Only AgX can fit itself to the photo"): Fit to photo is AgX's, and Sigmoid's and Filmic's own fits come with those methods, each in its own issue. AgX is the one method built, so the reason shows once a second method does.
+- **Not ready** while the method is not AgX (`ProcessingTool::auto_adjust_ready`, `tool-dynamic_range-auto_adjust-method`, "Only AgX can fit itself to the photo"): Fit to photo is AgX's, and Sigmoid's and Filmic's own fits come with those methods, each in its own issue. The reason shows while Sigmoid is the method.
 - **Checked** in the Toolbar's list by default, last in the pipeline's order, excluding no tool.
 
 Tones' auto adjust, all four sliders from its guide's histogram, is decision [0147](0147-tones-auto-adjust-all-four-sliders-from-the-photos-range.md)'s. Other tools get auto adjust later, each in its own issue.

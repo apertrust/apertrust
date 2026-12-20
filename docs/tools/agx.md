@@ -202,7 +202,7 @@ Built (decision 143). Dynamic range's auto adjust is `AutoAdjust::Pick` of its `
 
 - **From** the wand in the header, left of ↺, and the Toolbar's Auto adjust ([gui.md](../gui.md#auto-adjust)), with no default key: `tool-dynamic_range-auto_adjust`, its tooltip "Fit the White point and Black point to the photo"; the Photo menu's Auto Adjust ▸ is planned.
 - **In the Toolbar's list** it is checked by default and last, the pipeline running it after Exposure and the light: a run of Exposure and Dynamic range is one change, Dynamic range reading the photo with Exposure's write applied.
-- **Not ready** while the method is not AgX (`ProcessingTool::auto_adjust_ready`, `tool-dynamic_range-auto_adjust-method`, "Only AgX can fit itself to the photo"): the wand is drawn disabled with that reason and the Toolbar's run skips the tool. The Method row offers AgX alone, so the reason shows once a second method is ported; Sigmoid's and Filmic's own fits come with those methods, each in its own issue.
+- **Not ready** while the method is not AgX (`ProcessingTool::auto_adjust_ready`, `tool-dynamic_range-auto_adjust-method`, "Only AgX can fit itself to the photo"): the wand is drawn disabled with that reason and the Toolbar's run skips the tool. The reason shows while Sigmoid is the method; Sigmoid's and Filmic's own fits come with those methods, each in its own issue.
 - **Out of scope:** Match Exposure, which stays in ⋯, and every other control.
 
 ### The actions
@@ -374,7 +374,7 @@ A4 in detail:
 - **`agx-default` and `agx-highlights`:** every parameter at its default, nothing bound. Every parameter, the kernel's uniforms and the sweep's frame are darktable's to the bit.
 - **`agx-edges`:** 10 of 35 parameters off their defaults, every one darktable's to the bit, the uniforms and the frame too.
 - **`agx`:** 30 of 35 off their defaults, 27 to the bit. Three are one f32 step off: Red fade 66.13 % binds 0.66129994 for darktable's 0.6613, Red restore 33.08 % 0.33079997 for 0.3308, and Blue hue back −4.40° −0.07679447 for −0.076794475. For each, the binding's `value / factor` reaches it from no f32 within 64 steps of the value shown, which brackets it, while darktable's slider path, rounding to its digits, reaches it from the value shown. The kernel's uniforms are at most 5.3e-7 from the case's, relative. On the sweep, against darktable's parameters set directly, ΔE2000 mean 5.0e-6, max 1.4e-4.
-- **`apertrust-golden run`** on the four cases: ΔE2000 mean 0.0000 and max 0.0003 on `agx`, `agx-default` and `agx-highlights`, 0.0005 on `agx-edges`. Median passes of 3.5 to 4.2 ms at 10 MP and 7.1 to 7.9 ms at 20 MP over four runs, the operation's own.
+- **`apertrust-golden run`** on the five cases: ΔE2000 mean 0.0000 and max 0.0003 on `agx`, `agx-default`, `agx-highlights` and `agx-auto-gamma`, 0.0005 on `agx-edges`. Median passes of 3.5 to 4.2 ms at 10 MP and 7.1 to 7.9 ms at 20 MP over four runs, the operation's own.
 
 The sliders: none differs from darktable's, Subject exposure's at the defaults and at four other input ranges ([Sliders against darktable](#sliders-against-darktable)).
 
