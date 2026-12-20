@@ -143,6 +143,10 @@ In the first pass (decision 2) the Bloom tool is darktable's and owns every para
 - **What is an identity:** no setting is. The lights are the lightness scaled by at least `2^0.01`, so even at strength 0 and threshold 100 a pixel above L 99.3 blooms, and every pixel above 100. The operation leaves a pixel unchanged only where no pixel within `8 · radius` of it reaches the threshold. So the Bloom tool is switched (decision 32): untouched while off, its controls at darktable's 20 %, 90 % and 25 %, any change turning it on with them and its reset turning it off. An off tool looks as any other, with no dimming and no power button.
 - **Derivatives:** bloom declares no gradient slot (decision 11). Component 0 of its derivative entry points carries `main`'s derivative with respect to the strength with the pixels past the threshold held, which is not the whole render's (Gradients).
 
+## Actions
+
+None yet: the operation has no tool, so no darktable action of its module is ported (decision 98).
+
 ## Gradients
 
 The derivative entry points are those of `main`, the pass that writes the output, over the scratch the forward render left (decision 15). Under decision 11 an operation's gradient slots are exact, equal to finite differences of whole renders, or not declared; bloom declares none, since no parameter's derivative from `main` is the whole render's. Component 0 carries the strength's, as follows; the other components are 0.

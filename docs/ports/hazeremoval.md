@@ -356,6 +356,17 @@ The first pass's Haze removal tool (`crates/tools/src/processing/haze_removal.rs
 
 The tool is switched (decision 32): off until a control changes, then on with darktable's 0.2 and 0.2, the tool's defaults and this schema's, until its reset. Its first step, darktable's new instance, is measured as row Z1.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `strength`, `distance`, the sliders | none | `tool-haze_removal-control-strength`, `-distance` |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-haze_removal`'s, and `enable` is `tool-haze_removal-enable` (decision 98); `focus` is not ported.
+
 ## Gradients
 
 `main`'s derivative entry points differentiate the haze-free pixel with respect to (strength, distance), with the guided filter's output, A0 and the depth from the scratch the forward render left (decision 15). The strength enters only through t = 1 − strength × G, the distance only through t_min, so both derivatives are exact.

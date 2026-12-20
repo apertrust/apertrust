@@ -231,6 +231,23 @@ darktable's one preset but its scene-referred default, which Apertrust's default
 - **Black level correction** is an offset over the photo's own black (decision 22), so the preset holds +2⁻¹², chosen so the black is darktable's 0 on a colour raw, whose own black is −2⁻¹², darktable's scene-referred default; a test binds it there and gets 0 exactly. Automatic mode meters only raws.
 - **Automatic** is an option only on a raw (Tool binding notes), so on another image the preset is refused, as `SetTool` refuses an option the photo does not list.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `mode`, a dropdown | none | `tool-exposure-control-mode` |
+| `compensate exposure bias`, `compensate highlight preservation`, toggles | none | `tool-exposure-control-undo_exposure_compensation`, `-undo_highlight_protection` |
+| `exposure`, a slider | E (`exposure.c:1218`) | `tool-exposure-control-exposure`; its key is not set yet (the keymap's audit, decision 98) |
+| the quad of `exposure`, an area picker | none | `tool-exposure-picker-exposure`, and its cursor `tool-exposure-cursor-exposure`, with no key |
+| `percentile`, `target level`, the sliders of the automatic mode | none | `tool-exposure-control-meter_at`, `-place_at` |
+| `black level correction`, a slider | none | `tool-exposure-control-black_level_correction` |
+| `area exposure mapping`, the collapsible section, with its `area mode` dropdown and `lightness` slider | none | the Picker group's action, Picker target and Lightness its setting rows, `tool-exposure-setting-picker_target` and `-lightness` (decision 88) |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-exposure`'s, and `enable` is `tool-exposure-enable` (decision 98); `focus` is not ported. `data/shortcutsrc` gives the `exposure` slider `e` with the scroll.
+
 ## Gradients
 
 Parameters (black, exposure), the kernel's order. The compensations, and automatic mode's exposure, are computed on the CPU, so the kernel and its derivatives are unchanged; Target level's derivative is the kernel's exposure's (Gradients in automatic mode).

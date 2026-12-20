@@ -75,6 +75,16 @@ None; per pixel.
 - **No derivatives:** colorin has no continuous parameters to optimise.
 - **darktable's OpenCL path** differs from its CPU path, the reference: its kernels, `colorin_unbound` and `colorin_clipping` (`data/kernels/basic.cl`), apply the late correction with blue mapping too, and its blue mapping saturates at a sum of 0.8, not 0.5. Apertrust follows the CPU path.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `input profile`, `working profile`, `gamut clipping` (the parameter `normalize`), the dropdowns | none | `tool-input_colour_profile-control-input_profile`, `-working_profile`, `-gamut_clipping` |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-input_colour_profile`'s, and `enable` has no counterpart: the tool is always on, as darktable gives the module no button for it (decision 98); `focus` is not ported.
+
 ## Test plan
 
 - **`apertrust-golden raw-run`:** the raw stage and colorin with their defaults, against darktable with the same raw-stage parameters and its own default input profile (the embedded matrix for DNGs, the standard matrix otherwise), with temperature as Apertrust has it on both sides: its default, as shot with the late correction wherever the camera has a colour matrix (decision 27), "as shot to reference" to the reference release, so the late correction runs too, or with `--white-balance as-shot` without it; `--white-balance camera-reference` and `user`, and `--reference master` against darktable's master (`docs/ports/temperature.md`, Test plan).

@@ -108,6 +108,10 @@ The kernel runs it in two passes: `across` writes each needed input row's sums f
 
 No processing tool owns the size: it is the Export tool's Set size rows, in its Global options group (the tool is built for the active photo, its groups and Summary included; `docs/gui.md`, The Export tool) and darktable-cli's flags, `apertrust-cli export --width W --height H --hq true|false --upscale true|false`, darktable-cli's defaults 0, 0, true and false. **What is an identity:** a scale of 1, which plans no resample. The CLI has no scale mode, as darktable-cli has none.
 
+## Actions
+
+None: darktable's `finalscale` is a hidden module (`IOP_FLAGS_HIDDEN`, `finalscale.c:42`) with no page and no action, and Apertrust has no tool for it.
+
 ## Gradients
 
 None: the resample is an engine kernel, as the viewport's downscale and the region copy are, with no derivative entry points (`slang-kernels`, The engine's own kernels; `derivatives: false`). Nothing optimises through an export's size.

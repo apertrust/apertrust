@@ -384,6 +384,23 @@ None of the cursors has a default key; a person may assign one in Settings › S
 | None | Straighten's drag outside the crop area, a rotation about the photo's centre (decision 124) |
 | Not listed: a drawn line's ends and middle dragged, a new line drawn, a right-click removing one | the structure cursors' ends and middles dragged; their right-click resets their lines (decision 107's exception to decision 91) |
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `rotation`, a slider | Alt+[ up, Alt+] down, Alt+R, the slider's default effect (`ashift.c:5967-5969`) | `tool-rotate_and_perspective-control-rotation`; its keys are not set yet, and are Option on the Mac and Ctrl on Windows and Linux ([Tool binding notes](#tool-binding-notes)) |
+| `automatic cropping`, `lens model`, dropdowns | none | `tool-rotate_and_perspective-control-automatic_cropping`, `-lens_model` |
+| `lens shift (vertical)`, `lens shift (horizontal)`, `shear`, `focal length`, `crop factor`, `aspect adjust`, sliders | none | `tool-rotate_and_perspective-control-lens_shift_vertical`, `-lens_shift_horizontal`, `-shear`, `-focal_length`, `-crop_factor`, `-aspect_adjust` |
+| `lens dependence`, a slider | none | not ported: fixed at darktable's value, owned with no control |
+| `fit`: `vertical`, `horizontal`, `both`, buttons | none | planned with the Structure line (#526): `tool-rotate_and_perspective-apply`, with Ctrl `-apply_rotation`, Shift `-apply_lensshift` and Ctrl+Shift `-apply_rotation_lensshift`, fitting the chosen structure cursor's direction |
+| `structure`: `lines`, `rectangle`, toggles | none | planned with the Structure line (#526): the cursors `tool-rotate_and_perspective-cursor-vertical`, `-horizontal` and `-rectangle` |
+| `structure`: `auto`, a toggle | none | planned with the Structure line (#526): `tool-rotate_and_perspective-auto`, with `-auto_vertical`, `-auto_horizontal` and `-auto_rectangle`, each with `_edges`, `_detail` and `_edges_detail` |
+| `mouse_actions` | | the cursors' gestures, [Tool binding notes](#tool-binding-notes) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-rotate_and_perspective`'s, and `enable` is `tool-rotate_and_perspective-enable` (decision 98); `focus` is not ported. `data/shortcutsrc` gives the module `r` with the scroll on `rotation`.
+
 ## Gradients
 
 The derivative entry points take four parameters, called slots below, in this order: `rotation`, `lensshift_v`, `lensshift_h` and `shear`. None is declared a gradient slot of a case: decision 11 declares one only where the output pass's derivative entry points equal finite differences of whole renders, which the photo's moving edge prevents in every case (below).

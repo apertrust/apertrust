@@ -137,6 +137,17 @@ In the first pass (decision 2) the Grain tool is darktable's: coarseness, streng
 - **The offset** has no control: provisionally 0 for every image, until the planned seed (Deliberate differences).
 - **Strength 0 is not a no-op** in the operation: darktable's lookup at `u = 0` moves lightness by 1.3e-4 L at mid-tones bias 0, 1.15e-3 L at 50 and 1.2e-3 L at 100, and the kernel keeps it. The tool is switched (decision 32): off until a control changes, and then it renders whatever it holds, a strength of 0 included, as darktable's does.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `coarseness`, `strength`, `mid-tones bias`, the sliders | none | `tool-grain-control-coarseness`, `-strength`, `-mid_tones_bias` |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-grain`'s, and `enable` is `tool-grain-enable` (decision 98); `focus` is not ported.
+
 ## Gradients
 
 The derivative entry points differentiate against the three continuous parameters, in darktable's units, named by the uniform's gradient slots: 0 `strength`, 1 `scale`, 2 `midtones_bias`; the fourth slot is empty. `main` reads the parameters without slots.

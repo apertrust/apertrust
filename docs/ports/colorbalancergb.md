@@ -218,6 +218,23 @@ darktable's four (`init_presets`, `colorbalancergb.c`) are built in as Colour ba
 - **Every parameter has its control,** so a preset leaves nothing to the operation's defaults; the tool is on.
 - **The order** is the menu's, gentle to strong, darktable's older legacy one last; darktable lists them by name.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `page`, the notebook: `master`, `4 ways`, `masks` | none | `tool-colour_balance-tabs`: Master and Colour grading, the Tonal ranges group in place of `masks` (decision 138) |
+| the sliders of `master` and `4 ways`: `hue shift`, `vibrance`, `contrast`, the global, shadows, mid-tones and highlights chroma, saturation and brilliance, each wheel's luminance, hue and chroma | none | `tool-colour_balance-control-<control>`, each control of the Controls table in `docs/tools/colour-balance.md` (`hue_shift`, `vibrance`, `contrast`, `chroma`, `chroma_shadows`, ..., `global_hue`, ...) |
+| `saturation formula`, a dropdown | none | `tool-colour_balance-control-saturation_formula` |
+| `shadows fall-off`, `mask middle-gray fulcrum`, `highlights fall-off`, sliders, each with a mask view in its quad | none | `tool-colour_balance-control-shadows_fall_off`, `-mid_tones_centre`, `-highlights_fall_off`, with the views `tool-colour_balance-view-shadows`, `-mid_tones` and `-highlights` |
+| `white fulcrum`, `contrast gray fulcrum`, sliders, and the hue sliders of the four wheels, each an area picker in its quad | none | `tool-colour_balance-control-white_point`, `-contrast_pivot`, the hue controls, and their pickers `tool-colour_balance-picker-<control>`; the four hue pickers each with a cursor `tool-colour_balance-cursor-<picker>`, with no key |
+| `graph`, the luminance ranges' curves, with no elements | none | the Tonal ranges group's graph, with no action of its own |
+| `checkerboard size`, the two checkerboard colours, the `mask preview` settings | none | not ported: the checkerboard is fixed, from the theme (decision 138) |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-colour_balance`'s, and `enable` is `tool-colour_balance-enable` (decision 98); `focus` is not ported. `data/shortcutsrc` gives the module `v`, the scroll on `global vibrance` and a horizontal move on `global chroma`, and `y`, the scroll on `global brilliance` and a horizontal move on `global saturation`.
+
 ## Gradients
 
 The Slang kernel differentiates against `chroma_global`, `contrast` (as `1 + contrast`, with the same derivative), `saturation_global` and `brilliance_global`, in that order, with either formula: darktable UCS's saturation `a` and brilliance `b` take the same two slots as JzAzBz's. Apple M4, step 1e-3, the sum of output RGB as the loss, through the operation's `prepare`. The synthetic sweep runs each case's settings, so each formula, on the hue, saturation and level sweep.

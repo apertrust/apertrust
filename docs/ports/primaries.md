@@ -207,6 +207,17 @@ In the first pass (decision 2) the Primaries tool is darktable's and owns all ei
 - **Hue's ends:** −π and π give the same matrix, so the hue sliders wrap without a jump.
 - **Derivatives:** any four of the eight per dispatch, through the uniform's gradient slots (Gradients).
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `red hue`, `red purity`, `green hue`, `green purity`, `blue hue`, `blue purity`, `tint hue`, `tint purity`, the sliders | none | `tool-primaries-control-red_hue`, `-red_purity`, `-green_hue`, `-green_purity`, `-blue_hue`, `-blue_purity`, `-tint_hue`, `-tint_purity` |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-primaries`'s, and `enable` is `tool-primaries-enable` (decision 98); `focus` is not ported. `data/shortcutsrc`, which Import extras reads, gives each primary a key, F9 red, F10 green, F11 blue and F12 the tint, its purity on the scroll and its hue on a horizontal move.
+
 ## Gradients
 
 The derivative entry points differentiate against four of the eight parameters, named by the uniform's gradient slots, each darktable's field index (0 `achromatic_tint_hue` to 7 `blue_purity`), in darktable's units.

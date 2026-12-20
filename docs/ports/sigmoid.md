@@ -316,6 +316,20 @@ Green and blue rotations turned opposite each other (green −21.97° and blue +
 
 The operation at its defaults is no identity; as a tone mapper it needs none. At most one tone mapper runs on the background, the one the edit chooses, on every raw and on another image once its tool is touched (decisions 33 and 111), and the tool at its defaults is darktable's scene-referred default. An edit chooses it on Dynamic range's Method row (decisions 142 and 146).
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `contrast`, `skew`, `preserve hue`, sliders | none | `tool-dynamic_range-control-sigmoid_contrast`, `-sigmoid_contrast_balance`, `-sigmoid_keep_hues` |
+| `color processing`, a dropdown | none | `tool-dynamic_range-control-sigmoid_bright_colours` |
+| `primaries`, the collapsible section, with `base primaries`, the attenuation and rotation of red, green and blue, and `recover purity` | none | no group: the Colours tab shows the controls with none, `tool-dynamic_range-control-sigmoid_base_primaries`, `-sigmoid_red_fade`, `-sigmoid_red_hue_shift`, the same for green and blue, and `-sigmoid_restore` |
+| `display luminance`, the collapsible section, with `target white` and `target black` | none | its group's action, with `tool-dynamic_range-control-sigmoid_output_white` and `-sigmoid_output_black` |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-dynamic_range`'s, and `enable` is `tool-dynamic_range-enable` (decision 98); `focus` is not ported. `data/shortcutsrc` gives the module `s`: the scroll on `contrast`, a horizontal move on `preserve hue` and a vertical move on `skew`. The page's tabs are `tool-dynamic_range-tabs`, Tones and Colours (decision 146), and Dynamic range's Method row, `tool-dynamic_range-control-method`, is Apertrust's own.
+
 ## Gradients
 
 The kernel differentiates against `SigmoidCurve`: the target white and black, `log2 P`, the fog, the film and paper powers and the hue preservation. Its entry points return, in this order:

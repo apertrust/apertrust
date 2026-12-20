@@ -45,6 +45,17 @@ The matrix is XYZ D50 → output RGB after working RGB → XYZ D50, both from lc
 - **The viewport's output profile is the edit's, never the display's** (decision 26, principle 2): darktable's darkroom publishes the display's profile as the pipe's, so filmic rgb and AgX's "export profile" map against the display there. Apertrust's viewport and stills keep the edit's profile, so the screen computes what the export does, and the display colour path converts from it.
 - **The output profile's XYZ D50 to RGB matrix is inverted in f64:** `xyz_d50_to_rgb` is the f64 inverse of the profile's RGB to XYZ D50, rounded to f32, where darktable inverts the f32 matrix with `mat3SSEinv` (`_colorspaces_get_matrix_from_profile`), so the two can differ in their last bits.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `output intent`, a dropdown, shown only with the preference `plugins/lighttable/export/force_lcms2` | none | not ported: the intent is fixed, owned with no control |
+| `export profile`, a dropdown | none | `tool-output_colour_profile-control-export_profile` |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-output_colour_profile`'s, and `enable` has no counterpart: the tool is always on, as darktable gives the module no button for it (decision 98); `focus` is not ported.
+
 ## Test plan
 
 - **Unit tests:** sRGB keeps white and has the curve; Rec2020's red lies outside sRGB; linear Rec2020 out is the identity; only the live frame's parameters mark the gamut, an export's keeping their bytes; each ported type's `output_profile` matrices invert each other, both ways, within 4 f32 epsilons (the largest error 1.2e-7); a type without a matrix, Lab, reports sRGB's.

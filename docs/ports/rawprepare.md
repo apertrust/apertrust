@@ -150,6 +150,18 @@ The tool is built (`crates/tools/src/processing/raw_black_white_point.rs`, [../t
 
 The tool shows the black levels and white point, as darktable's does, in raw units. The crop is the sensor's geometry and gets no control. A change re-runs demosaic (decision 12).
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `black level 0` to `black level 3`, `white point`, the sliders | none | `tool-raw_black_white_point-control-black_level_0` to `-black_level_3`, `-white_point` |
+| `flat field correction`, a dropdown | none | `tool-raw_black_white_point-control-flat_field_correction`, drawn disabled at its default |
+| `crop left`, `crop top`, `crop right`, `crop bottom`, the sliders of the `crop` section | none | not ported: the margins are owned with no control (`docs/tools/raw-black-white-point.md`) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-raw_black_white_point`'s, and `enable` has no counterpart: the tool is always on, as darktable gives the module no button for it (decision 98); `focus` is not ported.
+
 ## Gradients
 
 None: the raw stage exports no derivatives (decision 21). The formula is linear in the photosite and smooth in black and white away from `white = black`, so a later optimisation could differentiate it easily.

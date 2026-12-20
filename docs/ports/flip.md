@@ -139,6 +139,18 @@ darktable's OpenCL `flip` (`basic.cl`) scatters each input pixel to its turned p
 
 The Orientation tool owns `orientation`, darktable's page: the transform label with darktable's four buttons inline, its values the schema's, written as the same index once off auto ([../tools/orientation.md](../tools/orientation.md)). **What is an identity:** no rotation, and auto on a photo that records none; then the operation leaves the plan. **darktable's defaults for a new instance:** auto, on every photo (`reload_defaults`), and its "auto" preset auto-applies it (`init_presets`, `flip.c:442`). The tool is not switched: darktable enables it on every image. darktable's presets, auto, no rotation, flip horizontally, flip vertically, rotate by -90 degrees, rotate by 90 degrees and rotate by 180 degrees, are not built in (decision 106): each is one stored orientation, auto the tool's Reset and every other at most two presses of the buttons away from any orientation shown, the buttons moving Crop's frame with the photo where a preset's `SetTool` would leave it, so they add nothing. darktable's buttons, rotate 90° anticlockwise and clockwise (`do_rotate`, `flip.c:525`) and flip horizontally and vertically (`_flip_h`, `_flip_v`, 563 and 579), write the orientation from the one rendered, auto read as the photo's, through `ProcessingTool::action`, sent as `SetControls`; they also tell crop to follow (`_crop_callback`), which Crop does through its `after_action` on them, in the same change ([../tools/crop.md](../tools/crop.md#orientations-turns)).
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `rotate 90 degrees CCW`, a button | `[` (`flip.c:605`) | `tool-orientation-rotate_ccw`; its key is not set yet (the keymap's audit, decision 98) |
+| `rotate 90 degrees CW`, a button | `]` (`flip.c:609`) | `tool-orientation-rotate_cw`; its key is not set yet |
+| `flip horizontally`, `flip vertically`, buttons | none | `tool-orientation-flip_horizontally`, `-flip_vertically` |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-orientation`'s, and `enable` is `tool-orientation-enable` (decision 98); `focus` is not ported.
+
 ## Gradients
 
 None: the one parameter is a choice of eight permutations, with nothing continuous to differentiate, so the kernel exports neither `flip_backward` nor `flip_forward_diff` (`Kernel::derivatives` false, the manifest's `differentiable` false), and `apertrust-golden gradient` reports the cases as having no gradient port. The derivative of its output with respect to its input image is the inverse permutation, a gather like `main`, with no atomics; it comes with the derivatives with respect to the image, which no operation exports yet.

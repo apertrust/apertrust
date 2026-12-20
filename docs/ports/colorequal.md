@@ -192,6 +192,23 @@ darktable's four presets (`init_presets`, `colorequal.c`) are built in as the Co
 - **The nodes** are darktable's, every one of the 24 written; the fixture in `crates/app/src/testing/darktable.rs` lists them as `init_presets` does.
 - **Every parameter has its control,** so a preset leaves nothing to the operation's defaults.
 
+## Actions
+
+darktable's actions for the module (decision 98), with their Apertrust ids. Built: the tool's own actions, its cursors and `tool-<tool>-enable`; the control, row, group, tab, picker, view and setting actions, and the tool node's elements, come with decision 98's generated actions (planned):
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| `page`, the notebook: `hue`, `saturation`, `brightness`, `options` | none | `tool-colour_equalizer-tabs`, Hue, Saturation and Lightness, with the options as a group (`docs/tools/colour-equalizer.md`) |
+| `graph`, the curve, its elements `red` to `lavender` and `magenta`, each of the `value` effect, moving that hue's node on the page shown | none | not ported: the curve (`Widget::HueCurve`) has no action of its own; each node is its slider's control |
+| `sliders`, the stack of the three pages' sliders, with no elements | none | not ported: the page's sliders are each an action of their own |
+| the sliders of `hue`, `saturation` and `brightness`, one for each of the eight colours | none | `tool-colour_equalizer-control-<colour>_hue`, `-<colour>_saturation` and `-<colour>_lightness` for `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple` and `magenta` (`lavender` is `purple`) |
+| `hue shift`, a slider whose quad picks a point or an area | none | `tool-colour_equalizer-control-range_shift`; its picker is not ported (`docs/tools/colour-equalizer.md`) |
+| `white level`, a slider with an area picker in its quad | none | `tool-colour_equalizer-control-white_point` and its picker `tool-colour_equalizer-picker-white_point` |
+| `smoothing hue`, `chroma size`, `threshold`, `contrast`, `param size`, the sliders, and `use filter`, a toggle, of `options` | none | `tool-colour_equalizer-control-curve_smoothing`, `-hue_radius`, `-saturation_threshold`, `-threshold_sharpness`, `-effect_radius` and `-follow_colour_areas` |
+| the `blend` section's widgets | none | not ported: blending is a layer's (`docs/layers.md`, planned) |
+
+The module's own `show`, `reset` and `presets` elements are the node `tool-colour_equalizer`'s, and `enable` is `tool-colour_equalizer-enable` (decision 98); `focus` is not ported. `data/shortcutsrc` gives the eight colours F1 to F8, the scroll on its saturation, a horizontal move on its hue and a vertical move on its brightness.
+
 ## Gradients
 
 The derivative entry points are those of `main`, the pass that writes the output, over the scratch the forward render left (decision 15), against four slots, in this order: `hue_red` (degrees), `sat_red`, `bright_red`, `white_level` (EV). The curves are linear in their nodes, so a curve's derivative with respect to its red node is the curve through a 1 at red and 0 elsewhere, per degree for the hue's, and 0 where the saturation or brightness curve is clipped; `prepare` tabulates it beside the curves, and `main`'s per-pixel function adds `table · (slot − value)`, which is 0 in value and carries the derivative, as RGB curve substitutes its slots. The white level goes through `Y_to_dt_UCS_L_star(2^white_level)` in the kernel.
