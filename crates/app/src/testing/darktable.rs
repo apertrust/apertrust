@@ -1068,7 +1068,7 @@ pub fn tool(id: &str) -> &'static dyn ProcessingTool {
 }
 
 /// darktable's parameter `param` of the tool `tool` as the tool's control shows it, by the
-/// tool's own tables: Colour calibration's by `CAT` and `PARAMS`; Colour balance RGB's and
+/// tool's own tables: Colour calibration's by `CAT` and `PARAMS`; Colour balance's and
 /// AgX's numbers by their `PARAMETERS`' scale, Colour balance's formula by its option,
 /// AgX's toggles by its `FLAGS`, its base primaries by their option and Fit margin as a
 /// percentage; the Colour equalizer's by its `PARAMETERS`' factor and offset, its guided

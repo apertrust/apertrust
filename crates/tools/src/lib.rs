@@ -83,10 +83,10 @@ use pick::{PickKeys, Picked, Reading, Readout};
 pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 
 /// The built-in tools, in the order the session reports them and an edit saves them:
-/// Raw black/white point, Highlight reconstruction, Demosaic, AgX and Output colour
+/// Raw black/white point, Highlight reconstruction, Demosaic, Dynamic range and Output colour
 /// profile, in the Profile tab's order, Input colour profile among them after Demosaic;
 /// then White balance, Rotate and perspective, Orientation, Exposure, Colour calibration, Tone equalizer, Colour
-/// balance RGB, the Colour equalizer, Curves, Levels, Haze removal, then Primaries,
+/// balance, the Colour equalizer, Curves, Levels, Haze removal, then Primaries,
 /// Grain, Soften and Vignetting, as the Tools panel's Profile and Adjust tabs listed them
 /// in earlier builds, then Crop, then Tones, Apertrust's own (decision 131); the order
 /// the Tools panel shows them in is the app's (decision 38). The first pass's other tools
@@ -832,8 +832,8 @@ pub trait ProcessingTool: Send + Sync {
     }
 
     /// The tabs its page shows while its controls hold `values`, of its definition's: a
-    /// tool whose tabs each belong to one choice shows those of the option chosen, as Tone
-    /// mapping shows its chosen method's (decision 142). Every tab, as provided.
+    /// tool whose tabs each belong to one choice shows those of the option chosen, as Dynamic
+    /// range shows its chosen method's (decision 142). Every tab, as provided.
     fn tabs(&self, _values: &Controls) -> &'static [Tab] {
         self.definition().tool.tabs
     }
