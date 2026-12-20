@@ -21,7 +21,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use apertrust_engine::session::{ControlValue, Photo, Values};
-use apertrust_plugin::ImageContext;
 
 use crate::jobs;
 use crate::mirror::{Mirror, Shown};
@@ -41,7 +40,9 @@ pub(crate) fn photo(open: u64) -> Photo {
         format: "ARW".to_owned(),
         file_size: 0,
         sensor: [0, 0],
-        image: Box::new(ImageContext::full(84, 62)),
+        // A colour raw with a colour matrix, as the session opens one, so White balance's
+        // auto adjust can search its light (decision 156).
+        image: Box::new(apertrust_tools::testing::image()),
     }
 }
 

@@ -489,6 +489,7 @@ tool-white_balance-title = Баланс білого
     .search = Баланс білого
 tool-white_balance-description = Колір світла, за якого знято фото, щоб біле виходило білим. Калібрування кольору слідує за ним, якщо ви не задали світло там.
 tool-white_balance-auto_adjust = Встановити баланс білого за знімком
+tool-white_balance-auto_adjust-no_neutral = На знімку не знайдено нейтральної ділянки; виберіть її піпеткою
 tool-white_balance-enable = Увімкнути або вимкнути: { tool-white_balance-title }
 tool-white_balance-preset-light_presets-label = Світло
 tool-white_balance-preset-light_presets-full = Світло

@@ -38,14 +38,24 @@ const PICKER_BUTTON: &str = "White balance from an area";
 /// folder and live with White balance holding `set` on a camera that lists two presets,
 /// what the app sent so far looked at.
 fn light_bench(set: &[(&str, ControlValue)]) -> Harness<'static, Bench> {
+    light_bench_on(&crate::testing::tool_panel::preset_photo(), set)
+}
+
+/// [`light_bench`] with the photo `image` opened, as the session opens a raw, its values on
+/// it: White balance's wand reads its camera's matrix (decision 156).
+fn light_bench_on(image: &ImageContext, set: &[(&str, ControlValue)]) -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Nix);
     let bench = harness.state_mut();
     bench.shell.choose_tab(ADJUST);
     bench.shell.set_section_open("white_balance", true);
     bench.open_folder_at("/photos", &["a.ARW"]);
     harness.run();
-    harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
-    report(&mut harness, set);
+    let photo = Photo {
+        image: Box::new(image.clone()),
+        ..photo_at(OPEN_PHOTO)
+    };
+    harness.state().queue(Event::Opened(photo));
+    report_on(&mut harness, image, set);
     harness.state_mut().forget_sent();
     harness
 }
@@ -690,9 +700,8 @@ fn monochrome() -> ImageContext {
 
 /// [`light_bench`] on `image`, Raw multipliers open in a window tall enough for it.
 fn bench_on(image: &ImageContext) -> Harness<'static, Bench> {
-    let mut harness = light_bench(&[]);
+    let mut harness = light_bench_on(image, &[]);
     harness.set_size(egui::vec2(1280.0, 1000.0));
-    report_on(&mut harness, image, &[]);
     harness
         .state_mut()
         .shell
@@ -824,4 +833,71 @@ fn the_wand_hands_the_light_back_where_handed_over_and_not_on_a_monochrome_raw()
     monochrome.get_by_role_and_label(Role::Button, WAND).click();
     monochrome.run();
     assert!(auto_adjusts(&mut monochrome).is_empty());
+}
+
+/// A reading of White balance's `chroma_grid` of 20,000 cells, all of their weight in the
+/// bin holding `(u, v)`, `ln(G/R)` and `ln(G/B)`.
+fn chroma_grid_at(u: f32, v: f32) -> Event {
+    use apertrust_engine::session::ReadoutReading;
+    use apertrust_plugin::{Grid, ReadoutValue};
+    use apertrust_tools::processing::white_balance::CHROMA_GRID;
+    let bin = |x: f32| ((x + 1.0) * 32.0) as usize;
+    let mut counts = vec![0; 128 * 128];
+    counts[bin(v) * 128 + bin(u)] = 16 * 20_000;
+    Event::Readout(ReadoutReading {
+        tool: "white_balance".to_owned(),
+        readout: CHROMA_GRID.to_owned(),
+        through: 1,
+        value: Some(ReadoutValue::Grid(Grid {
+            range: [-1.0, 3.0],
+            size: [128, 128],
+            counts,
+            cells: 20_000,
+        })),
+    })
+}
+
+/// White balance's wand follows its `chroma_grid` reading, which the app asks for while
+/// its section is open (decision 156): enabled before one comes and on a grey, disabled
+/// with why on a reading with no grey, where a click sends nothing and the Toolbar's Auto
+/// adjust leaves White balance out.
+#[test]
+fn the_wand_is_disabled_where_the_reading_holds_no_grey() {
+    use apertrust_color::white_balance::Matrices;
+    const SETS: &str = "Set the white balance from the photo";
+    const NO_NEUTRAL: &str = "No neutral area found in the photo; pick one with the picker";
+    let mut harness = light_bench(&[]);
+    assert_eq!(wand(&harness), (SETS.into(), true));
+    // A grey under 5000 K through the camera's matrix.
+    let camera = apertrust_tools::testing::image().camera.expect("a raw's");
+    let matrices = Matrices::camera(&camera.xyz_to_camera.expect("a matrix"));
+    let [r, _, b] = matrices.coefficients(5000.0, 1.0);
+    harness
+        .state()
+        .queue(chroma_grid_at(r.ln() as f32, b.ln() as f32));
+    harness.run();
+    harness.run();
+    assert_eq!(wand(&harness), (SETS.into(), true));
+    assert!(
+        harness
+            .state()
+            .app
+            .auto_adjust_tools()
+            .contains(&"white_balance")
+    );
+    // A strong green, which no light makes grey.
+    harness.state().queue(chroma_grid_at(1.6, 1.6));
+    harness.run();
+    harness.run();
+    assert_eq!(wand(&harness), (NO_NEUTRAL.into(), false));
+    harness.get_by_role_and_label(Role::Button, WAND).click();
+    harness.run();
+    assert!(auto_adjusts(&mut harness).is_empty());
+    assert!(
+        !harness
+            .state()
+            .app
+            .auto_adjust_tools()
+            .contains(&"white_balance")
+    );
 }
