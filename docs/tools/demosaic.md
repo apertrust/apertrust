@@ -120,7 +120,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/demosaic.rs` and the too
 | D4 | Holds, exactly: each command refused as not ported, the edit unchanged |
 | D5 | Holds for all seventeen methods with capture sharpen off and on, and for each sensor's list (`d5_each_sensor_lists_darktable_s_methods`); the panel too (below) |
 
-D3 in detail: `apertrust-golden raw-run`, on darktable's test raws and on the 29 corpus raws darktable loads, gives the Bayer raws that pass within 8.2e-9 to 9.0e-8 of darktable on average, and the X-Trans ones within 2.7e-8 to 1.4e-7. The two lossy Sony ARWs, `hlrecovery.arw` and `mire1.cr2` fail, as they do without the tool.
+D3 in detail: `apertrust-golden raw-run`, on darktable's test raws and on the 29 corpus raws darktable loads, gives the Bayer raws that pass within 8.2e-9 to 9.0e-8 of darktable on average, and the X-Trans ones within 2.7e-8 to 1.4e-7. The three lossy Sony ARWs, `hlrecovery.arw` and the A1's and the A6400's, fail, as they do without the tool, until rawler's dither seed is fixed (`docs/ports/demosaic.md`, Results).
 
 D5 in the panel (`demosaic_draws_darktable_s_rows_for_the_photo_s_method`):
 
