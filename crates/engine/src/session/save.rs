@@ -253,6 +253,7 @@ impl Engine {
     /// [`Self::newer_file`] but for its rating's events.
     fn take_newer_file(&mut self, closing: bool) -> Vec<Event> {
         let mut events = Vec::new();
+        let defaults = self.defaults();
         let Some(open) = &mut self.open else {
             return events;
         };
@@ -385,7 +386,7 @@ impl Engine {
             // nor a pick's value the redraw would change, is laid over the newer file's tool.
             let from = open.history.baseline(&open.edit);
             let gesture_from = (open.gesture.as_ref()).map(|g| open.history.baseline(&g.edit));
-            let (_, kept) = open.history.take_in(loaded.log, clocks, &base);
+            let (_, kept) = open.history.take_in(loaded.log, clocks, &base, &defaults);
             if !kept {
                 tracing::warn!(target: "pipe", "{name}: another program moved the end of its history, so the session's move since its last save is not kept");
                 events.push(Event::Failed(SessionError::MoveNotKept {

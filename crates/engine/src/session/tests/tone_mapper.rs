@@ -283,3 +283,55 @@ fn a_reset_of_the_whole_edit_starts_on_the_setting_s_method() {
         assert_eq!(method_of(&styled.fold()), id, "not open");
     }
 }
+
+/// A style applied in Replace mode setting Dynamic range on the other method, laid on a newer
+/// file the session takes in: Dynamic range's state before it stays the edit of a new
+/// photo's default steps, on the setting's method, AgX's or Sigmoid's, as the style's own
+/// application recorded it, so its Clear puts the setting's method back.
+#[test]
+fn a_replace_laid_on_a_newer_file_keeps_the_setting_s_method_before() {
+    let settings = [
+        (Method::Sigmoid, "sigmoid", 1, "agx"),
+        (Method::Agx, "agx", 0, "sigmoid"),
+    ];
+    for (setting, id, other, other_id) in settings {
+        let path = scratch(&format!("tone-mapper-replace-newer-{id}"));
+        let view = ViewOptions {
+            tone_mapper: setting,
+            ..ViewOptions::default()
+        };
+        let mut driven = Driven::with(BOTH, view);
+        driven.open(&path);
+        driven.run([brighter()]);
+        driven.writes();
+        // Another program's change of Exposure, a minute after the file's last step.
+        write_elsewhere(&path, BOTH, (&Exposure, on("exposure", 2.0)), false);
+        let mut method_row = ToolValues::new();
+        method_row.set(METHOD, ControlValue::Choice(other));
+        driven.run([Command::ApplyStyle {
+            name: "plain".to_owned(),
+            file: "plain.apstyle".to_owned(),
+            mode: StyleMode::Replace,
+            tools: vec![(DYNAMIC_RANGE.to_owned(), method_row)],
+            photos: Vec::new(),
+        }]);
+        assert_eq!(method(&driven), other_id, "{id}");
+        let before = |driven: &Driven| {
+            let open = driven.engine.open.as_ref().unwrap();
+            let style = &open.history.log().styles()[0];
+            let kept = style.tools.iter().find(|kept| kept.tool == DYNAMIC_RANGE);
+            kept.expect("Dynamic range").before.clone()
+        };
+        assert_eq!(before(&driven), setting.values(), "{id}: applied");
+        // The session's save finds the newer file first.
+        assert!(driven.writes().is_empty(), "{id}");
+        driven.engine.newer_file(false);
+        assert_eq!(before(&driven), setting.values(), "{id}: taken in");
+        driven.run([Command::ClearStyle {
+            name: "plain".to_owned(),
+            file: "plain.apstyle".to_owned(),
+        }]);
+        assert_eq!(method(&driven), id, "{id}: cleared");
+        remove(&path);
+    }
+}
