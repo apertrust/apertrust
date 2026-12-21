@@ -2,7 +2,7 @@
 
 ## Context
 
-On a first start the start window shows Recents, empty, which means nothing to someone who has never opened anything, and every choice that shapes the app (its language, how much of each tool shows, its look, where imported photos go) waits in Settings, where a newcomer does not look. Someone new also has no photos at hand to try it on.
+On a first start the start window shows Recents, empty, which means nothing to someone who has never opened anything. Every choice that shapes the app waits in Settings, where a newcomer does not look. These are its language, how much of each tool shows, its look, and where imported photos go. Someone new also has no photos at hand to try it on.
 
 What constrains it:
 
@@ -14,7 +14,17 @@ What constrains it:
 
 ## Decision
 
-**The first start shows a short assistant, Welcome, inside the start window, in place of the ways in and Recents, and it ends with photos open.** Its design is the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK)'s Welcome board. Built: the pages Language, Editing, Look, Import, Updates and Your photos, the steps and the foot with their keys and screen-reader roles, each choice written as it is made, the `[welcome]` record with when it shows, and Your photos in full: Download and Open without its question, the failure line with Try Again and the no-graphics-card line, Help › Welcome…, and the layout that fills the window in Touch mode, which is Android's. The folder opens when the download ends, not as the photos arrive: the zip is unpacked beside the folder and renamed into place (0129), so the folder does not exist before. Planned: opening it as the photos arrive, which needs the download to unpack in place.
+**The first start shows a short assistant, Welcome, inside the start window, in place of the ways in and Recents, and it ends with photos open.** Its design is the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK)'s Welcome board. Built:
+
+- the pages Language, Editing, Look, Import, Updates and Your photos
+- the steps and the foot with their keys and screen-reader roles
+- each choice written as it is made
+- the `[welcome]` record with when it shows
+- Your photos in full: Download and Open without its question, the failure line with Try Again and the no-graphics-card line
+- Help › Welcome…
+- the layout that fills the window in Touch mode, which is Android's
+
+The folder opens when the download ends, not as the photos arrive: the zip is unpacked beside the folder and renamed into place (0129), so the folder does not exist before. Planned: opening it as the photos arrive, which needs the download to unpack in place.
 
 **The window** is the start window as built, 820 × 520:
 
@@ -36,8 +46,8 @@ What constrains it:
 - **Editing** sets the workspace alone, Essentials showing main controls first ([0152](0152-main-controls-first.md)). Nothing is chosen until a row is; Next with none keeps Complete. Where `--conf` sets the workspace for the run, its rows are disabled, their tip saying "Set by --conf for this run", as View › Workspace's items are.
 - **Look and Language:** the window takes the theme, the size and the language as each is chosen.
 - **Import's subfolders:** None is empty; By day `$(YEAR)-$(MONTH)-$(DAY)`; By year and day `$(YEAR)/$(YEAR)-$(MONTH)-$(DAY)`; By year and month `$(YEAR)/$(YEAR)-$(MONTH)`; By year and import name `$(YEAR)/$(IMPORT.NAME)`. Settings › Import keeps the full patterns.
-- **Updates** has neither choice chosen until a row is, as Editing has, and is left out for a snap or a store install, which have no check ([0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)); the steps then number one fewer. Skip leaves the check off.
-- **Your photos:** Download and Open runs Get Sample Photos…'s download as a job with its progress, without its question (the click is the person's, on a row that says what it fetches; no size, which only the release's lookup knows), and opens the folder in the main window, at once where it is there already, else when the download ends. Choose Folder… shows the system's folder picker; cancelling it comes back to the page. Where the engine opened a software renderer, one line above the foot: "Editing will be slow: no graphics card was found." Where the download fails, one line under Sample photos, "Couldn't download the sample photos. Check the internet connection.": the page stays, Download and Open becomes Try Again, and A folder of my own still works; the line takes the place of the alert Get Sample Photos… shows. A file that cannot be written has its own line, "Couldn’t save the sample photos. Check the free space on this computer."
+- **Updates** has neither choice chosen until a row is, as Editing has. It is left out for a snap or a store install, which have no check ([0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)); the steps then number one fewer. Skip leaves the check off.
+- **Your photos:** Download and Open runs Get Sample Photos…'s download as a job with its progress, without its question. The click is the person's, on a row that says what it fetches. It shows no size, which only the release's lookup knows. It then opens the folder in the main window, at once where it is there already, else when the download ends. Choose Folder… shows the system's folder picker; cancelling it comes back to the page. Where the engine opened a software renderer, one line above the foot: "Editing will be slow: no graphics card was found." Where the download fails, one line under Sample photos, "Couldn't download the sample photos. Check the internet connection.": the page stays, Download and Open becomes Try Again, and A folder of my own still works; the line takes the place of the alert Get Sample Photos… shows. A file that cannot be written has its own line, "Couldn’t save the sample photos. Check the free space on this computer."
 
 **Behaviour:**
 
@@ -45,12 +55,18 @@ What constrains it:
 - Skip jumps to Your photos, the pages between keeping their defaults: something must be opened. The last page has no Skip, but Close where it is shown again.
 - Closing the window quits the app, or hides it on the Mac, as the start window's close does.
 - Keys: Tab and the arrows; Enter for Next; Escape for Skip; Alt+← for Back. Screen readers hear a dialog named Welcome to Apertrust, the steps as a list marking the one shown, and each page's choices as a list box.
-- **Help › Welcome…** shows it again, the current settings chosen, on its first page: the language, the editor the workspace stands for (Complete darktable, Essentials Another raw editor, a person's own none), the theme and size, the import folder and subfolder. It is an action, `welcome`, with no default key, next to Apertrust Guide. The assistant lives in the start window, so where something is open it closes what is open as File › Close does, its edit saved, and shows the start window with the assistant; the item rests only under a modal dialog. The start window has no menu on Windows and Linux, so the item is reached there from the main window, where a photo or folder is open; on the Mac the menu bar reaches it everywhere. The record is not touched: `done` stays, no `step` is kept, and the assistant ends as anything opens, on Close at its last page (Escape too) in Skip's place, or as the start window's close ends it, the start window showing its recents again.
-- **On Android and in Touch mode** ([0094](0094-one-interface-standard-and-touch-modes.md); Android is in Touch mode by default, and the layout follows the mode alone) it fills the window: the first column goes, the logo and the steps become a header under the strip, the steps as dots with the one shown in `accent`, a quiet dot for each done and a ring for each to come; the pages take the rest, their rows and buttons at touch size and a page taller than its room scrolling; the foot is as it is, across the window. On Your photos both rows are disabled until All files access is allowed, with one line saying why and Allow Access to All Files…, the start window's own request ([0122](0122-apertrust-on-android.md)), which the page makes in place of the first column; Choose Folder… uses the system's folder picker.
+- **Help › Welcome…** shows it again, with the current settings chosen, on its first page. They are the language, the editor the workspace stands for (Complete darktable, Essentials Another raw editor, a person's own none), the theme and size, and the import folder and subfolder. It is an action, `welcome`, with no default key, next to Apertrust Guide. The assistant lives in the start window. So where something is open, it closes what is open as File › Close does, its edit saved, and shows the start window with the assistant. The item rests only under a modal dialog. The start window has no menu on Windows and Linux, so the item is reached there from the main window, where a photo or folder is open; on the Mac the menu bar reaches it everywhere. The record is not touched: `done` stays, no `step` is kept, and the assistant ends as anything opens, on Close at its last page (Escape too) in Skip's place, or as the start window's close ends it, the start window showing its recents again.
+- **On Android and in Touch mode** ([0094](0094-one-interface-standard-and-touch-modes.md); Android is in Touch mode by default, and the layout follows the mode alone) it fills the window:
+  - The first column goes.
+  - The logo and the steps become a header under the strip. The steps are dots, the one shown in `accent`, a quiet dot for each done and a ring for each to come.
+  - The pages take the rest, their rows and buttons at touch size and a page taller than its room scrolling.
+  - The foot is as it is, across the window.
+
+  On Your photos both rows are disabled until All files access is allowed, with one line saying why and Allow Access to All Files…, the start window's own request ([0122](0122-apertrust-on-android.md)), which the page makes in place of the first column; Choose Folder… uses the system's folder picker.
 
 **When it shows,** kept in `state.toml` beside the recents, as `[welcome]`:
 
-- `step = "<page>"`, written at each Next; `done = true`, once something is open, a folder listed or a photo, by the last page or any other way (the command line, Finder, a drop, Open Folder…); an open that fails leaves the record as it was, so the assistant shows once nothing is open.
+- `step = "<page>"`, written at each Next; `done = true`, once something is open, a folder listed or a photo, by the last page or any other way (the command line, Finder, a drop, Open Folder…). An open that fails leaves the record as it was, so the assistant shows once nothing is open.
 - It shows where the user data folder is new (neither `settings.toml` nor `state.toml`), and again on its page where the record has a `step` and no `done`.
 - Never for a person updating: a folder with `settings.toml` or `state.toml` and no record gets `done = true`. Never when the command line or Finder opens a photo or folder: the start window waits for the open. Never in the CLI, which reads no `state.toml`. Apertrust Nightly's own folder shows it once there too.
 

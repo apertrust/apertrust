@@ -8,7 +8,14 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 
 ## Decision
 
-**The tone equalizer's page is the board's: one page with no tabs, the bands and then Zones, an options group ([0100](0100-groups-plain-and-collapsible-one-parent.md)), in place of darktable's Simple, Advanced and Masking.** The tone equalizer is a darktable tool with a page of Apertrust's own in the first pass ([0131](0131-tones-a-tool-of-apertrusts-own.md)). Its operation `toneequal`, its parameters, their ranges, defaults and bindings, and its processing stay darktable's: no operation, edit's values or golden case changes. Only the page is Apertrust's: names, tabs, row order, what shows where, tooltips and the zones' histogram strip.
+**The tone equalizer's page is the board's: one page with no tabs.** It holds the bands and then Zones, an options group ([0100](0100-groups-plain-and-collapsible-one-parent.md)), in place of darktable's Simple, Advanced and Masking. The tone equalizer is a darktable tool with a page of Apertrust's own in the first pass ([0131](0131-tones-a-tool-of-apertrusts-own.md)). Its operation `toneequal` stays darktable's. So do its parameters (their ranges, defaults and bindings) and its processing. No operation, edit's values or golden case changes. Only the page is Apertrust's:
+
+- names
+- tabs
+- row order
+- what shows where
+- tooltips
+- the zones' histogram strip
 
 **The mental model:** the bands move the tones; Zones decides which band each part of the photo answers to. The bands are what a person edits. Zones is an occasional set-up, best done before the bands move, and the tool works without it. It is how the tool computes, not what it does to the photo, so it is an options group, last, closed at first.
 
@@ -30,7 +37,7 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 
 **Fit zones** is darktable's two wands, auto-adjust the average exposure and auto-adjust the contrast, as one change and one history step: Zone shift first, then Zone spread from the shifted zones. Where Zone spread is hidden (Off and Half), it sets Zone shift alone, since darktable's contrast wand can be pressed only where its row shows. It is a `Compute` end item, a wand, on the group's header ([0107](0107-packed-lines-one-line-row-with-end-items.md)), worked out from the zones' histogram.
 
-**Fit zone shift and Fit zone spread** are darktable's two wands each on its own slider, `Compute` end items on Zone shift's row and Zone spread's: auto-adjust the average exposure writes Zone shift alone, auto-adjust the contrast writes Zone spread alone, each from the zones as they are now and each one history step. Zone spread's wand goes with its row, so only where Preserve details is a Full option. They sit beside Fit zones, not in its place.
+**Fit zone shift and Fit zone spread** are darktable's two wands, each on its own slider: `Compute` end items on Zone shift's row and Zone spread's. Auto-adjust the average exposure writes Zone shift alone. Auto-adjust the contrast writes Zone spread alone. Each works from the zones as they are now, and each is one history step. Zone spread's wand goes with its row, so it shows only where Preserve details is a Full option. They sit beside Fit zones, not in its place.
 
 **Show zones** is a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)) on the group's header, an eye: it shows the zones on the photo in place of the render, darktable's display exposure mask. It is view state: never stored, no history step, one view across the edit. It needs the tool on, as Fit zones does, where darktable's toggle turns the module on. Built.
 
@@ -44,12 +51,12 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 
 - **One component,** at the right end of the tab strip's row: two small icon buttons, Sliders and the second view, which the tool names (Graph for the tone equalizer). The strip's line stops before it. A tool with one untitled tab draws no tabs, and its strip's row holds the switch alone: the general rule, the tone equalizer's page its first case. The header stays unchanged.
 - **The definition** says which tab has two views and which it opens in. The sliders view is the controls' rows, the second view one custom row naming the same controls, and `ProcessingDefinition::check` proves each control shown in each view. Rows of one view only, as the graph's Zone and Change, are a `Row::WhenView` of that view, which the check allows on a tab that offers Show as alone.
-- **On every tab.** On a tab with one view, as Colour balance's Master, it stays in place, disabled, still showing the other tab's view, its tooltip "This tab has one view", so the strip does not jump when the tab changes. On the tone equalizer's one tab it is never disabled.
+- **On every tab.** On a tab with one view, as Colour balance's Master, it stays in place, disabled. It still shows the other tab's view, and its tooltip is "This tab has one view", so the strip does not jump when the tab changes. On the tone equalizer's one tab it is never disabled.
 - **In the tool's ⋯** as a checked item, Show as Sliders, the action `tool-<tool>-show_as_sliders` ([0098](0098-actions-and-shortcuts-after-darktable.md)).
 - **A view preference,** kept per tool in the settings ([0043](0043-settings-and-apertrusts-folders.md)), never in the edit: no history step, and presets and Copy and Paste Settings ignore it. One default for every tool sits in Settings › Editing's Tools panel group, Tools with two views open in, Tool's default, Sliders or Graphs (`tools_panel.two_views_open_in`): Tool's default leaves each tool in the view its definition names, and choosing Sliders or Graphs sets every tool, clearing the per-tool choices, so the switch on a tool then changes that tool alone.
 - **Screen readers** hear a radio group named Show as, with Sliders and Graph, and disabled with its reason on a one-view tab.
 
-**Scrolling on the photo** raises or lowers the tone under the pointer in both views, darktable's on-photo editing with the module focused, and the pointer reads out its zone: an Adjust photo mode of the tool's ([0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)), Adjust on the photo, which reads the zones at the pointer and at a point a click fixes ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)).
+**Scrolling on the photo** raises or lowers the tone under the pointer in both views. This is darktable's on-photo editing with the module focused, and the pointer reads out its zone. It is an Adjust photo mode of the tool's ([0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)), Adjust on the photo. That mode reads the zones at the pointer and at a point a click fixes ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)).
 
 **The ids** follow the new labels ([0136](0136-ids-follow-the-interfaces-english-words.md)), renamed with the page:
 
@@ -84,7 +91,16 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 **Built:** steps 1 to 5. The steps, one pull request each, each reviewed before the next:
 
 1. This record and the docs.
-2. Built: the page: the bands and the Zones group, the rows moved, renamed, ordered and shown as above, the ids renamed, the words in British English, American English, Ukrainian and Polish, the band graph's warnings without "mask", and the Show as switch with the page its first user. The switch may come first as a pull request of its own.
+2. Built: the page. It has these parts:
+
+   - the bands and the Zones group
+   - the rows moved, renamed, ordered and shown as above
+   - the ids renamed
+   - the words in British English, American English, Ukrainian and Polish
+   - the band graph's warnings without "mask"
+   - the Show as switch, with the page its first user
+
+   The switch may come first as a pull request of its own.
 3. Built: the zones' histogram: the `mask_histogram` readout, drawn on the bands' graph and the Zones strip with the warnings.
 4. Built: Fit zones, Fit zone shift and Fit zone spread, the `Compute` end items over that readout, and the warnings' tooltip naming Fit zones.
 5. Built: Show zones, the `View` end item and the Viewer's view of the zones.
@@ -94,12 +110,12 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 
 - **darktable's page as it is:** the bands split over two tabs by how they are drawn, the compensations apart from the map they compensate, and labels naming filters and estimators a photographer does not know.
 - **Three tabs kept, renamed:** Simple and Advanced differ only in the view of the bands, which a switch says without a tab; Curve smoothing alone would hold Advanced apart.
-- **Two tabs, Tones and Zones:** Zones is an occasional set-up that changes how the tool computes, not what it does to the photo, which is an options group's place ([0100](0100-groups-plain-and-collapsible-one-parent.md)); a tab for it hides the histogram and its warnings from the bands, and leaves the Show as switch disabled there.
+- **Two tabs, Tones and Zones:** Zones is an occasional set-up. It changes how the tool computes, not what it does to the photo, which is an options group's place ([0100](0100-groups-plain-and-collapsible-one-parent.md)). A tab for it hides the histogram and its warnings from the bands, and leaves the Show as switch disabled there.
 - **A lone tab "Tones"** for the switch's strip: a tab that switches to nothing and repeats the tool's name. The switch only in ⋯ hides the graph; a title row over the bands cannot carry buttons as a group's header does.
 - **The compensations on Tones,** where darktable puts them: they move the zones, not the tones, and belong beside the strip that shows them moving.
 - **Two buttons in place of Fit zones,** darktable's two wands: the spread depends on the shift, and a person wants both in one step. The slider wands sit beside Fit zones, not in its place.
 - **The histogram on the bands only:** fitting the zones then means opening the group and looking away from it to see the result.
-- **Show zones as a row on the page,** as darktable's toggle: the zones are set up in Zones, and a toggle on the page is one more row above the bands; on Zones' header it works with the group closed.
+- **Show zones as a row on the page,** as darktable's toggle. The zones are set up in Zones, and a toggle on the page is one more row above the bands. On Zones' header it works with the group closed.
 - **The view choice per tab or in the edit:** a view stores nothing, and a choice per tab makes the same bands open differently on two tabs.
 - **Explanations inline:** the panel is 320 points wide; tooltips hold them, as on Exposure's page.
 

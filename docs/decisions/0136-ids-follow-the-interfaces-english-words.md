@@ -6,7 +6,13 @@ A tool's, control's and option's id is what a person types and reads outside the
 
 ## Decision
 
-**Every tool, control and option id is its English label in snake_case, in British spelling, the source language.** Tabs, groups, pickers, cursors, preset rows, view coordinates, end items and actions take their labels' words the same way, and so does everything built from an id: `--set` and `--reset`, `.apxmp`'s names, action and shortcut ids, Fluent message ids, and test and invariant names that carry an id.
+**Every tool, control and option id is its English label in snake_case, in British spelling, the source language.** Tabs, groups, pickers, cursors, preset rows, view coordinates, end items and actions take their labels' words the same way. So does everything built from an id:
+
+- `--set` and `--reset`
+- `.apxmp`'s names
+- action and shortcut ids
+- Fluent message ids
+- test and invariant names that carry an id
 
 **Operations keep darktable's names:** an operation's id, its parameters and their choices, so `--param OP.PARAM`, `--skip OP`, `crates/op/<id>`, manifests, schemas, port specs, `Setting` and the golden cases are unchanged. A binding maps the tool's ids to them.
 
@@ -15,7 +21,7 @@ A tool's, control's and option's id is what a person types and reads outside the
 **From a label to an id:**
 
 1. Lower case; each run of characters other than a to z and 0 to 9 becomes one underscore, none at the ends: `Raw black/white point` → `raw_black_white_point`, `Fall-off start` → `fall_off_start`.
-2. A possessive `'s` is dropped (`Aspect's first term` → `aspect_first_term`); `&` and `+` read "and"; "a", "an" and "the" are dropped, but for a label that is one letter (`A (incandescent)` → `a`); a tab labelled by one letter takes the word it stands for (Colour calibration's R, G and B stay `red`, `green` and `blue`).
+2. A possessive `'s` is dropped (`Aspect's first term` → `aspect_first_term`). `&` and `+` read "and". "a", "an" and "the" are dropped, except for a label that is one letter (`A (incandescent)` → `a`). A tab labelled by one letter takes the word it stands for (Colour calibration's R, G and B stay `red`, `green` and `blue`).
 3. A note in parentheses or after a dash is dropped (`Adobe RGB (compatible)` → `adobe_rgb`, `F1 (Daylight 6430 K) – medium CRI` → `f1`), unless it is what tells two apart (`RCD (dual)` → `rcd_dual`, `Lens shift (vertical)` → `lens_shift_vertical`).
 4. An id starts with a letter (`is_id`), so a label that starts with a number or a sign puts its first word before it, the sign spelled: `−8 EV` → `ev_minus_8`, `+0 EV` → `ev_0`, `2 px` → `px_2`, `8-bit output` → `output_8_bit`, `Rotate −90°` → `rotate_minus_90`.
 5. **A label repeated within one tool** takes the control's full name, the name its action and tooltip show: `Hue: red` → `hue_red`, `Red, input R` → `red_input_r`, `Shadows chroma` → `shadows_chroma`. Two options of one label, Demosaic's Bayer and X-Trans passthroughs, take `_x_trans` on the X-Trans one.
@@ -29,11 +35,21 @@ A tool's, control's and option's id is what a person types and reads outside the
 - **darktable's words stay findable:** Find Tool… and the Tools panel's search match darktable's module names and aliases, and each tool's page maps its ids to darktable's parameters.
 - **White balance's camera presets** (`CAMERA_PRESETS`) already follow darktable's preset names.
 
-**Built:** every tool's ids follow its labels, as the tables below list them, the tables' Now column giving the ids they replaced: the tool, control, option, tab and group ids, the `--set TOOL.CONTROL` names, `.apxmp`'s, the `tool-<tool>-…` action ids, the Fluent message ids of the four locales, the `tools.<tool>.*` settings keys, the workspaces', presets' and styles' files, AgX's under the tool `dynamic_range` and the prefix `agx_` of its method ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)).
+**Built:** every tool's ids follow its labels, as the tables below list them. The tables' Now column gives the ids they replaced. The change covers:
+
+- the tool, control, option, tab and group ids
+- the `--set TOOL.CONTROL` names
+- `.apxmp`'s names
+- the `tool-<tool>-…` action ids
+- the Fluent message ids of the four locales
+- the `tools.<tool>.*` settings keys
+- the files of the workspaces, presets and styles
+
+AgX's ids sit under the tool `dynamic_range` and the prefix `agx_` of its method ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)).
 
 ### The rename
 
-The 22 built processing tools hold 463 ids: 22 tools, 253 controls and view coordinates, and 188 options. 299 change: 13 tools, 201 controls and 85 options, and 14 tabs and groups. Each tool below lists the ids that change; every id not listed keeps its name. ¹ marks a label decided and not yet built (decisions 27, 134 and 135); ² a label repeated in the tool, so its full name or its note decides (rule 5 or 3).
+The 22 built processing tools hold 463 ids: 22 tools, 253 controls and view coordinates, and 188 options. 299 change: 13 tools, 201 controls and 85 options, and 14 tabs and groups. Each tool below lists the ids that change. Every id not listed keeps its name. ¹ marks a label decided and not yet built (decisions 27, 134 and 135). ² marks a label repeated in the tool, so its full name or its note decides (rule 5 or 3).
 
 #### Raw black/white point
 
@@ -144,7 +160,16 @@ Tool: `agx` → `dynamic_range`, AgX its method `agx` ([0142](0142-dynamic-range
 | Blue restore² | `blue_outset` | `agx_blue_restore` |
 | Blue hue back² | `blue_unrotation` | `agx_blue_hue_back` |
 
-`curve_gamma` (Curve gamma) becomes `agx_curve_gamma`, and `base_primaries` `agx_base_primaries`, its options keeping theirs. Colour adjustments' id names what the row shows; its stored value is the inverse, darktable's. Tabs and groups: the tabs `settings` → `agx_tones` and `primaries` → `agx_colours`; the groups `advanced_curve_parameters` → `agx_curve`, `look` → `agx_look`, `before_tone_mapping` → `agx_before_curve` and `after_tone_mapping` → `agx_after_curve`, and the line `auto_tune_levels` → `agx_fit_to_photo`; `input_exposure_range`, `basic_curve_parameters` and `show_curve` go. The preset row `agx_colour_style`, with the options `default`, `blender_like`, `blender_like_punchy`, `sigmoid_like`, `sigmoid_like_smooth`, `smooth` and `unmodified`, replaces Reset primaries' menu `reset_primaries` and its actions `primaries_blender_like`, `primaries_smooth` and `primaries_unmodified`. The pickers take their controls' ids (`white` → `agx_white_point`, `black` → `agx_black_point`, `pivot` → `agx_subject_exposure`, `pivot_output` → `agx_subject_brightness`), and `range` becomes `agx_fit_to_photo`; the warnings take their rows' (`shoulder` → `agx_highlight_roll_off`, `toe` → `agx_shadow_roll_off`); the actions `read_exposure` → `agx_match_exposure` and `set_from_above` → `agx_copy_from_before`.
+`curve_gamma` (Curve gamma) becomes `agx_curve_gamma`, and `base_primaries` becomes `agx_base_primaries`, its options keeping theirs. Colour adjustments' id names what the row shows. Its stored value is the inverse, darktable's.
+
+- **Tabs:** `settings` → `agx_tones` and `primaries` → `agx_colours`.
+- **Groups:** `advanced_curve_parameters` → `agx_curve`, `look` → `agx_look`, `before_tone_mapping` → `agx_before_curve` and `after_tone_mapping` → `agx_after_curve`.
+- **Line:** `auto_tune_levels` → `agx_fit_to_photo`.
+- **Gone:** `input_exposure_range`, `basic_curve_parameters` and `show_curve`.
+- **Preset row:** `agx_colour_style`, with the options `default`, `blender_like`, `blender_like_punchy`, `sigmoid_like`, `sigmoid_like_smooth`, `smooth` and `unmodified`. It replaces Reset primaries' menu `reset_primaries` and its actions `primaries_blender_like`, `primaries_smooth` and `primaries_unmodified`.
+- **Pickers:** they take their controls' ids (`white` → `agx_white_point`, `black` → `agx_black_point`, `pivot` → `agx_subject_exposure`, `pivot_output` → `agx_subject_brightness`), and `range` becomes `agx_fit_to_photo`.
+- **Warnings:** they take their rows' ids (`shoulder` → `agx_highlight_roll_off`, `toe` → `agx_shadow_roll_off`).
+- **Actions:** `read_exposure` → `agx_match_exposure` and `set_from_above` → `agx_copy_from_before`.
 
 #### Input colour profile
 
@@ -492,7 +517,21 @@ Tool: `crop`, unchanged.
 | Aspect's first term | `ratio_d` | `aspect_first_term` |
 | Aspect's second term | `ratio_n` | `aspect_second_term` |
 
-The Aspect ratio preset row, `aspect`, becomes `aspect_ratio`; its options, never stored, become `ratio_` and the ratio their label shows where it has one (`print_10_8` → `ratio_6_5`, `ratio_45_35` → `ratio_9_7`, `letter` → `ratio_22_17`, `iso_216` → `ratio_sqrt2_1`, `golden_cut` → `ratio_phi_1`, `widescreen` → `ratio_1_85_1`, `cinemascope` → `ratio_2_35_1`, `ratio_21_9` → `ratio_2_37_1`, `anamorphic` → `ratio_2_39_1`, `xpan` → `ratio_65_24`, `panorama` → `ratio_3_1`), `freehand`, `original_image` and `square` unchanged.
+The Aspect ratio preset row, `aspect`, becomes `aspect_ratio`. Its options are never stored. They become `ratio_` and the ratio their label shows where it has one:
+
+- `print_10_8` → `ratio_6_5`
+- `ratio_45_35` → `ratio_9_7`
+- `letter` → `ratio_22_17`
+- `iso_216` → `ratio_sqrt2_1`
+- `golden_cut` → `ratio_phi_1`
+- `widescreen` → `ratio_1_85_1`
+- `cinemascope` → `ratio_2_35_1`
+- `ratio_21_9` → `ratio_2_37_1`
+- `anamorphic` → `ratio_2_39_1`
+- `xpan` → `ratio_65_24`
+- `panorama` → `ratio_3_1`
+
+`freehand`, `original_image` and `square` are unchanged.
 
 #### Tones
 
@@ -502,7 +541,7 @@ No control or option changes.
 
 ## Options considered
 
-- **Keep darktable's ids.** Traceable to darktable's history, but a person types `colorbalancergb.chroma_global` for Global chroma and `toneequal.shadows` for a band labelled −4 EV, every page needs a table from its labels to its ids, and the gap grows with each redesign. Traceability is the operations', which keep darktable's names.
+- **Keep darktable's ids.** This is traceable to darktable's history. But a person types `colorbalancergb.chroma_global` for Global chroma and `toneequal.shadows` for a band labelled −4 EV. Every page needs a table from its labels to its ids, and the gap grows with each redesign. Traceability belongs to the operations, which keep darktable's names.
 - **Rename the labels only, ids frozen.** The same gap, made permanent by the first release.
 - **Rename operations and their parameters too.** They never appear in the interface; their names tie each port to darktable's source, its port spec, its golden cases and the import of darktable's edits. Renaming them costs that link and gives no reader anything.
 - **Rename after the first release.** The same result, with a tool version and a migration for every tool.
@@ -513,7 +552,20 @@ No control or option changes.
 - **A redesign that relabels a tool or a control renames its ids in the same pull request,** until the first release: White balance and Colour calibration's page, the Tone equalizer's, Colour balance's, Primaries, the Colour equalizer's, Curves, AgX's and Dynamic range.
 - **The rename is one mechanical pull request,** a commit per piece:
   1. `apertrust-tools`: every definition's ids by the table, the `pub const` names and the bindings' maps from them to the operations' parameters; the tests and invariant tests that name ids; `apertrust_tools::messages` unchanged.
-  2. `crates/ui/locales/*/tools.ftl` and `ui.ftl` in the four locales, every message id built from an id; `data/settings.schema.toml`'s `tools.<tool>.*` keys and their statics; `data/workspaces/*.toml`'s tool lists; the built-in styles in `data/styles/*.apstyle`; the app's registry defaults (`[keys]`) and any code naming a tool or control id; the CLI's examples and tests; the golden harness where it names a tool (`pipeline --off TOOL`); the corpus sidecars and test fixtures holding `.apxmp`.
-  3. The docs: `docs/tools/*.md` (each page's controls table and design choices; a page's file already follows the tool's English name), `docs/crates.md`, `docs/gui.md`, `docs/engine.md`, `docs/history.md`, `docs/cursors.md`, `docs/pickers.md`, `docs/contributing/new-processing-tool.md`, the README's and the standards' examples, and the table above, which then says the rename is built.
-- **Checked by** `cargo test --workspace` (the message-id test, the definitions' `check`, every invariant), `tools/check-ui-strings.sh`, the golden checks and `pipeline` (the render unchanged, byte for byte), and a grep that no old id remains outside operations: each old tool id as a word in `crates/tools`, `crates/app`, `crates/cli`, `crates/ui/locales`, `data/` and `docs/tools/`, then each old control id in its tool's file and messages, the hits that remain operations' names.
+  2. `crates/ui/locales/*/tools.ftl` and `ui.ftl` in the four locales, with every message id built from an id. The same step covers:
+
+     - `data/settings.schema.toml`'s `tools.<tool>.*` keys and their statics
+     - `data/workspaces/*.toml`'s tool lists
+     - the built-in styles in `data/styles/*.apstyle`
+     - the app's registry defaults (`[keys]`) and any code naming a tool or control id
+     - the CLI's examples and tests
+     - the golden harness where it names a tool (`pipeline --off TOOL`)
+     - the corpus sidecars and test fixtures holding `.apxmp`
+  3. The docs: These are `docs/tools/*.md` (each page's controls table and design choices; a page's file already follows the tool's English name), `docs/crates.md`, `docs/gui.md`, `docs/engine.md`, `docs/history.md`, `docs/cursors.md`, `docs/pickers.md` and `docs/contributing/new-processing-tool.md`. The README's and the standards' examples change too. So does the table above, which then says the rename is built.
+- **Checked by** Four checks:
+
+  - `cargo test --workspace` (the message-id test, the definitions' `check`, every invariant)
+  - `tools/check-ui-strings.sh`
+  - the golden checks and `pipeline` (the render unchanged, byte for byte)
+  - a grep that no old id remains outside operations. It looks for each old tool id as a word in `crates/tools`, `crates/app`, `crates/cli`, `crates/ui/locales`, `data/` and `docs/tools/`, then for each old control id in its tool's file and messages. The hits that remain are operations' names.
 - **The agent kit** changes after: `tool-bindings` (ids snake_case and permanent from the first release, from the label; the White balance id), `port-module` (a port's spec lists its actions with ids from the labels), `new-plugin` and `ui-conventions` where they name a tool's id.

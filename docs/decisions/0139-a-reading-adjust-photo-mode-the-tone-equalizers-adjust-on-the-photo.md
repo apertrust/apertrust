@@ -17,7 +17,16 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 
 ## Decision
 
-**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its point: the pointer's place, and one fixed point. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. Its declaration, the reading on the GPU, the session's places and readings, the scroll in the tool and the session, the line's readouts, the tool's marks, the overlay's drawing of them and the app's part, the pointer, the click, the scroll, ↑ ↓ and the graph's reading, are built (#1474).
+**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its point: the pointer's place, and one fixed point. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. These parts are built (#1474):
+
+- its declaration
+- the reading on the GPU
+- the session's places and readings
+- the scroll in the tool and the session
+- the line's readouts
+- the tool's marks
+- the overlay's drawing of them
+- the app's part: the pointer, the click, the scroll, ↑ ↓ and the graph's reading
 
 ### The declaration
 
@@ -29,7 +38,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - `ProcessingDefinition::check`: a reading mode declares no secondary gestures, and `Click` and nothing else (`DefinitionError::ReadingGestures`);
   - `ProcessingDefinition::check`: a mode that takes the scroll reads (`DefinitionError::ScrollReads`);
   - `ProcessingDefinition::check`: a reading mode's cursor is in the Pick group, beside the pickers, since it reads the photo under the pointer; every other Adjust photo mode's stays in Geometry.
-- **The Tone equalizer's mode:** `AdjustDef { id: "adjust_on_the_photo", operation: "toneequal", view: None, gestures: &[Click], secondary: &[], guides: None, reads: Some("mask_at"), scroll: true }`. Its button, an `End::Mode`, ends the line under the bands or the graph, before Curve smoothing, in both views, declared once in each (`Row::WhenView`); the graph's line has the readouts Zone and Change before it, the sliders' none, since they report what the graph marks. Its cursor is in the well's Pick group, with no key.
+- **The Tone equalizer's mode:** `AdjustDef { id: "adjust_on_the_photo", operation: "toneequal", view: None, gestures: &[Click], secondary: &[], guides: None, reads: Some("mask_at"), scroll: true }`. Its button, an `End::Mode`, ends the line under the bands or the graph, before Curve smoothing. It shows in both views, declared once in each (`Row::WhenView`). The graph's line has the readouts Zone and Change before it. The sliders' line has none, since they report what the graph marks. Its cursor is in the well's Pick group, with no key.
 
 ### The reading on the GPU
 
@@ -46,10 +55,10 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - **Where:** the fitted viewport pipe alone, at every zoom, never in an export, a tile or a still.
   - **`On`** makes the operation the edited instance, its input captured into the edit cache, as a picker's `On` does.
   - **A render that runs the operation** with a changed key counts the readout in its encoder, after the operation's last pass.
-  - **A place moved with no edit** runs a sample-only render after the turn's commands: one a turn whatever the number of moves, so a turn's moves coalesce to the last. The readout's pass binds the edit cache as the operation's input; the operation's whole-image passes run only where the scratch has lost their result, the edit cache then given back to the input they read, and its other passes are skipped, since the pass reads only the input and those results.
+  - **A place moved with no edit** runs a sample-only render after the turn's commands. It is one render a turn whatever the number of moves, so a turn's moves coalesce to the last. The readout's pass binds the edit cache as the operation's input. The operation's whole-image passes run only where the scratch has lost their result, and the edit cache is then given back to the input they read. Its other passes are skipped, since the pass reads only the input and those results.
   - **Readback:** the readouts' staging pair, never waited for.
   - **A lowered render** (decision 132) counts nothing, as for every readout.
-- **The fixed place is kept in the original image's coordinates,** the pickers' `Place` (decision 79): mapped back from the photo through every geometry's `backward`, and forward through those before the operation into its input. So it stays on the same part of the scene as the photo is rotated or cropped. **The pointer's is kept in the photo's coordinates,** as the client sends it, and mapped back through every geometry each turn it is measured, so an edit or a history move that changes the geometry reads what is now under a pointer held still, with no new `Pointer`; darktable's `_get_point` maps only the geometries after crop.
+- **The fixed place is kept in the original image's coordinates,** the pickers' `Place` (decision 79): mapped back from the photo through every geometry's `backward`, and forward through those before the operation into its input. So it stays on the same part of the scene as the photo is rotated or cropped. **The pointer's is kept in the photo's coordinates,** as the client sends it. It is mapped back through every geometry each turn it is measured. So an edit or a history move that changes the geometry reads what is now under a pointer held still, with no new `Pointer`. darktable's `_get_point` maps only the geometries after crop.
 - **The budget:** a reading within 16 ms of its command after the downscale, the moved picker area's budget. The pickers' moved area at Exposure's input, reading the edit cache, took 1.4 to 1.7 ms median on the M4 with the 7R V at 2400×1600 ([pickers.md](../pickers.md#cost)). `mask_at`'s moved place, the pipeline's sample-only render from the edit cache with darktable's defaults (EIGF), took 0.41 to 0.42 ms median to the GPU done and 0.81 to 0.82 ms to its counts read back, on the M4 at 2400×1600. Through the session, a pointer's move with the 7R V at 2400×1600 on the M4 took 2.1 to 2.8 ms median from its `Pointer` command to the fact with its reading, in three runs of 50 moves after 10. On lavapipe it is still to be measured.
 - **While the tool is off** its operation is not planned, so there is no reading: the readings are `None`, darktable's "? EV". Planning the operation for the reading alone would break [0032](0032-tools-off-until-first-touched.md)'s rule that an off tool leaves the photo untouched.
 
@@ -100,7 +109,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - For the Tone equalizer it is darktable's `set_new_params_interactive`: from the bands as they are, a bump of `steps × step` EV at the reading's mean, where the step is 0.25, 1 or 0.1. The bump's spread is the Gaussian of σ²/2, σ the curve's smoothing. Then the fit and its bounds.
   - That one rule lives in `apertrust_color::tone_equalizer`, and the band graph's drag uses it too ([One place per rule](#consequences)).
   - A fit darktable refuses writes nothing, with darktable's message as the echo ([0118](0118-notices-over-the-photo-states-where-they-live.md)).
-- **A scroll whose place has no current reading waits for it.** Its steps are kept, with any later steps at the same place added, and applied as one change as the reading arrives, as a pick is applied as its reading arrives. A move of the place before then drops them, as darktable drops a scroll it cannot read.
+- **A scroll whose place has no current reading waits for it.** Its steps are kept, with any later steps at the same place added. They are applied as one change as the reading arrives, as a pick is applied as its reading arrives. A move of the place before then drops them, as darktable drops a scroll it cannot read.
 - **A scroll while the tool is off** turns it on, one step, as `Enable { on: true }` makes, and writes no band. This is darktable's first scroll, which turns the module on and reads nothing until its preview has run. The reading then follows.
 - **Refused** as a drag is: `NoGesture` with no mode on that takes the scroll, or `at: None` with no fixed place; `NotLive`, `ViewOnly` and `Hidden`.
 - **One history step for a run:** a scroll's change has its photo mode as its target ([0078](0078-undo-redo-and-the-edits-history.md)).
@@ -123,7 +132,14 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 - **New in the closed lists:**
   - `Shape::Pointer`, drawn at the live pointer while it is over the photo, the system pointer hidden, so it never lags a round trip. A held pan's hand replaces it.
   - `Shape::Point([f32; 2])`.
-  - `Style::Tone`: darktable's exposure cursor, its sizes in points at every zoom. An outer disc of 16 points in the grey of the tone as it is, hatched above 0 EV; an inner disc of 8 in the grey after the change; a crosshair and a level line; an arc at the left, 45° a EV, rising for a raise; the label on a plate shaded from the tone after, its text darktable's `match_color_to_background`. Each grey is `(2^EV)^(1/2.2)`, darktable's.
+  - `Style::Tone`: darktable's exposure cursor, its sizes in points at every zoom. It has these parts:
+    - An outer disc of 16 points in the grey of the tone as it is, hatched above 0 EV.
+    - An inner disc of 8 in the grey after the change.
+    - A crosshair and a level line.
+    - An arc at the left, 45° a EV, rising for a raise.
+    - The label on a plate shaded from the tone after, its text darktable's `match_color_to_background`.
+
+    Each grey is `(2^EV)^(1/2.2)`, darktable's.
   - `Style::Pin`: a fixed tone, the tone's discs in a white ring, with its label, as the wireframe draws it.
 - **The tones a mark shows:** `Mark::tones: Option<Tones { before, after }>`, in EV, which `Tone` and `Pin` read. These greys are the photo's own tones, which the overlay may draw ([gui.md](../gui.md#on-photo-overlays)). With no reading the discs stay empty and the label is a dash.
 - **The words:** a mark's label, the zone "−6.3 EV", is the tool's `MarkLabel`, translated by the client.
@@ -141,7 +157,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - An area does nothing a point cannot: a scroll or ↑ ↓ on it moves the bands at its average zone, as a point at that tone does.
   - Its range readout, "−1.8 to −0.4 EV", is what the zones' histogram and Show zones already show.
   - It is one gesture more to learn, where a drag on the photo is left free.
-- **The readouts' area path kept,** a place that is an area, its least, mean and greatest, for a tool that may read an area later: not chosen, since no tool or plan needs it, and it can return with its first user.
+- **The readouts' area path kept,** a place that is an area, with its least, mean and greatest, for a tool that may read an area later. It is not chosen, since no tool or plan needs it. It can return with its first user.
 - **The mask kept as an image in the viewport,** darktable's `thumb_preview_buf`, each move a probe of it:
   - 15 MB at 2400×1600 while the mode is on, and a full-image pass each time the mask's key changes.
   - A second path beside the readouts' and the pickers'.

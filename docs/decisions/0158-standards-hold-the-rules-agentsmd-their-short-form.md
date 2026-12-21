@@ -2,13 +2,20 @@
 
 ## Context
 
-AGENTS.md held every rule in full, with the commands, the crate table, the CI layers and the review guidelines: about 350 dense lines that every agent reads at the start of every task, most of them about work the task is not doing. A rule had no place of its own to link to, and its reasons and exceptions made the file longer for every reader.
+AGENTS.md held every rule in full, with the commands, the crate table, the CI layers and the review guidelines. That was about 350 dense lines. Every agent reads them at the start of every task, and most are about work the task is not doing. A rule had no place of its own to link to, and its reasons and exceptions made the file longer for every reader.
 
 ## Decision
 
 **The rules live in full in `standards/`,** a top-level folder of one document per area: `code.md`, `gpu.md`, `tools.md`, `darktable.md`, `testing.md`, `licences.md`, `writing.md`, `pull-requests.md`, `security.md`, `review.md`, `checks.md`, `commands.md` and `agents.md`, indexed by `standards/README.md`. Each holds its rules with their exceptions and commands, citing the decisions they come from by number.
 
-**AGENTS.md is their short form:** a few lines on what Apertrust is; numbered rules, one line each, with RFC 2119's key words (MUST, SHOULD, MAY), each naming the standard to read before the work it covers; the review guidelines in short, under their own heading, which Codex reads; and `## This repository`: the phase, the crates' layout in a paragraph, the main checks, and the paths and conventions. A change that departs from a SHOULD says so, and why, in its pull request.
+**AGENTS.md is their short form.** It holds four parts:
+
+- a few lines on what Apertrust is
+- numbered rules, one line each, with RFC 2119's key words (MUST, SHOULD, MAY), each naming the standard to read before the work it covers
+- the review guidelines in short, under their own heading, which Codex reads
+- `## This repository`: the phase, the crates' layout in a paragraph, the main checks, and the paths and conventions
+
+A change that departs from a SHOULD says so, and why, in its pull request.
 
 **`docs/` holds the architecture and the technical decisions:** what Apertrust is built as and why. The standards say how to work on it. The crate table, each crate's role, moves to [crates.md](../crates.md), beside each crate's state.
 
