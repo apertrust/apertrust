@@ -145,6 +145,12 @@ impl Keeper {
         self.store.get(&LIBRARY_REOPEN_LAST)
     }
 
+    /// Whether the app looks for updates on its own, `updates.check`, which Welcome's
+    /// Updates page shows chosen.
+    pub fn updates_check(&self) -> bool {
+        self.store.get(&UPDATES_CHECK)
+    }
+
     /// The Settings dialog's page last shown.
     pub fn page(&self) -> apertrust_base::settings::Page {
         self.store.get(&SETTINGS_WINDOW_PAGE)

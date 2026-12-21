@@ -20,11 +20,12 @@
 //! the person asked; the app writes each choice to the settings ([`crate::app::welcome`])
 //! and the record of where it is to `state.toml` ([`crate::recents::Welcome`]).
 //!
-//! - **Five pages**, Language, Editing, Look, Import and Your photos, each a title, a line
-//!   of introduction and its choices as rows like the recents', the chosen one on `accent`.
-//!   Each choice is asked as it is made ([`Asked`]), so the window takes the language, the
-//!   theme and the size at once; Back keeps them. Editing has nothing chosen until a row
-//!   is, but shown again. The Updates page waits for its setting.
+//! - **Six pages**, Language, Editing, Look, Import, Updates and Your photos, each a title, a
+//!   line of introduction and its choices as rows like the recents', the chosen one on
+//!   `accent`. Each choice is asked as it is made ([`Asked`]), so the window takes the
+//!   language, the theme and the size at once; Back keeps them. Editing and Updates have
+//!   nothing chosen until a row is, but shown again. A snap has no Updates page, five pages
+//!   in all ([`Page::all`]).
 //! - **The foot:** Skip at the start, quiet, which jumps to Your photos, the pages between
 //!   keeping their defaults; Back and Next, the accent button, at the end. The last page
 //!   has neither Skip nor Next: its two rows each carry their own button.
@@ -66,18 +67,37 @@ pub enum Page {
     Editing,
     Look,
     Import,
+    Updates,
     Photos,
 }
 
 impl Page {
     pub const FIRST: Page = Page::Language;
-    const ALL: [Page; 5] = [
-        Page::Language,
-        Page::Editing,
-        Page::Look,
-        Page::Import,
-        Page::Photos,
-    ];
+
+    /// The pages this install shows, in order: Updates only where it checks for updates.
+    pub fn all() -> &'static [Page] {
+        Page::offered(crate::package::offers_update_check())
+    }
+
+    /// The pages of an install that checks for updates, or not.
+    fn offered(updates: bool) -> &'static [Page] {
+        const WITH: [Page; 6] = [
+            Page::Language,
+            Page::Editing,
+            Page::Look,
+            Page::Import,
+            Page::Updates,
+            Page::Photos,
+        ];
+        const WITHOUT: [Page; 5] = [
+            Page::Language,
+            Page::Editing,
+            Page::Look,
+            Page::Import,
+            Page::Photos,
+        ];
+        if updates { &WITH } else { &WITHOUT }
+    }
 
     /// Its id in `state.toml`.
     pub const fn id(self) -> &'static str {
@@ -86,24 +106,29 @@ impl Page {
             Page::Editing => "editing",
             Page::Look => "look",
             Page::Import => "import",
+            Page::Updates => "updates",
             Page::Photos => "photos",
         }
     }
 
+    /// The page a record's id names, if this install shows it.
     pub fn from_id(id: &str) -> Option<Page> {
-        Page::ALL.into_iter().find(|page| page.id() == id)
+        Page::all().iter().copied().find(|page| page.id() == id)
     }
 
     fn place(self) -> usize {
-        Page::ALL.iter().position(|page| *page == self).unwrap_or(0)
+        Page::all()
+            .iter()
+            .position(|page| *page == self)
+            .unwrap_or(0)
     }
 
     fn next(self) -> Option<Page> {
-        Page::ALL.get(self.place() + 1).copied()
+        Page::all().get(self.place() + 1).copied()
     }
 
     fn back(self) -> Option<Page> {
-        Page::ALL.get(self.place().checked_sub(1)?).copied()
+        Page::all().get(self.place().checked_sub(1)?).copied()
     }
 
     /// The step's word in the first column.
@@ -113,6 +138,7 @@ impl Page {
             Page::Editing => "welcome-step-editing",
             Page::Look => "welcome-step-look",
             Page::Import => "welcome-step-import",
+            Page::Updates => "welcome-step-updates",
             Page::Photos => "welcome-step-photos",
         }
     }
@@ -124,6 +150,7 @@ impl Page {
             Page::Editing => ("welcome-editing-title", "welcome-editing-intro"),
             Page::Look => ("welcome-look-title", "welcome-look-intro"),
             Page::Import => ("welcome-import-title", "welcome-import-intro"),
+            Page::Updates => ("welcome-updates-title", "welcome-updates-intro"),
             Page::Photos => ("welcome-photos-title", "welcome-photos-intro"),
         }
     }
@@ -218,6 +245,17 @@ const SUBFOLDERS: [(&str, &str, &str); 5] = [
     ),
 ];
 
+/// The updates choices Updates offers: the value `updates.check` takes, and the row's name
+/// and what it says.
+const UPDATES: [(bool, &str, &str); 2] = [
+    (
+        true,
+        "welcome-updates-check",
+        "welcome-updates-check-detail",
+    ),
+    (false, "welcome-updates-none", "welcome-updates-none-detail"),
+];
+
 /// What the person asked of the assistant, for the app to carry out.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Asked {
@@ -235,6 +273,8 @@ pub enum Asked {
     ChooseFolder,
     /// A subfolder chosen, as its pattern: `import.subfolder`.
     Subfolder(&'static str),
+    /// A choice on Updates: `updates.check`.
+    Updates(bool),
     /// Download and Open, which gets the sample photos.
     Samples,
     /// Choose Folder…, the system's folder picker for a folder to open.
@@ -332,6 +372,8 @@ pub struct Assistant {
     page: Page,
     /// The editor chosen, none until a row is.
     editing: Option<Editor>,
+    /// Whether to check for updates as chosen, none until a row is.
+    updates: Option<bool>,
     /// The row to give the focus at the next frame.
     focus: Option<Id>,
     /// Whether the page's list is to take the focus, as the page shows.
@@ -358,6 +400,7 @@ impl Assistant {
         Assistant {
             page,
             editing: None,
+            updates: None,
             focus: None,
             refocus: true,
             typed: (String::new(), 0.0),
@@ -374,16 +417,17 @@ impl Assistant {
         Assistant::at(step.and_then(Page::from_id).unwrap_or(Page::FIRST))
     }
 
-    /// Starts again on the first page with `editing` chosen, as Help › Welcome… shows it
-    /// with the settings as they are; `again` where the record is done, so that it keeps
-    /// no page. The app's folder chooser stays as it was.
-    pub fn restart(&mut self, editing: Option<Editor>, again: bool) {
+    /// Starts again on the first page with `editing` and `updates` chosen, as Help ›
+    /// Welcome… shows it with the settings as they are; `again` where the record is done, so
+    /// that it keeps no page. The app's folder chooser stays as it was.
+    pub fn restart(&mut self, editing: Option<Editor>, updates: Option<bool>, again: bool) {
         let asker = std::rc::Rc::clone(&self.asker);
         let software = self.software;
         *self = Assistant {
             asker,
             software,
             editing,
+            updates,
             again,
             ..Assistant::at(Page::FIRST)
         };
@@ -504,7 +548,7 @@ fn steps(ui: &mut Ui, shown: Page, columns: &Columns) {
     let words = translator(&ctx);
     let inset = t.spacing.m + t.spacing.xxs;
     let gap = t.spacing.xxs;
-    let height = Page::ALL.len() as f32 * (t.sizes.row + gap) - gap;
+    let height = Page::all().len() as f32 * (t.sizes.row + gap) - gap;
     let label = words.text("welcome-steps");
     let at = Rect::from_min_max(
         pos2(
@@ -524,8 +568,8 @@ fn steps(ui: &mut Ui, shown: Page, columns: &Columns) {
             .accessibility_label(&label),
         |ui| {
             ui.spacing_mut().item_spacing.y = gap;
-            for page in Page::ALL {
-                step(ui, page, shown, &t);
+            for page in Page::all() {
+                step(ui, *page, shown, &t);
             }
         },
     );
@@ -721,6 +765,7 @@ impl Choose<'_> {
             Page::Editing => self.editing(ui),
             Page::Look => self.look(ui),
             Page::Import => self.import(ui),
+            Page::Updates => self.updates(ui),
             Page::Photos => self.photos(ui),
         }
     }
@@ -841,33 +886,21 @@ impl Choose<'_> {
         let chosen = Editor::ALL
             .iter()
             .position(|e| Some(*e) == self.assistant.editing);
-        let label = self.title.to_owned();
-        let key = Id::unique("welcome editing");
-        let picked = ui
-            .scope_builder(
-                UiBuilder::new()
-                    .layout(Layout::top_down(Align::Min))
-                    .accessibility_role(Role::ListBox)
-                    .accessibility_label(&label),
-                |ui| {
-                    let t = theme(ui.ctx());
-                    ui.spacing_mut().item_spacing.y = t.spacing.xxs;
-                    let list = List {
-                        key,
-                        rows: &rows,
-                        chosen,
-                        height: ROW,
-                        divided: None,
-                    };
-                    let off = self.current.workspace_off.as_deref();
-                    let rows = ui.add_enabled_ui(off.is_none(), |ui| list.show(ui, self.assistant));
-                    if let Some(off) = off {
-                        drop(rows.response.disabled_tip(off));
-                    }
-                    rows.inner
-                },
-            )
-            .inner;
+        let list = List {
+            key: Id::unique("welcome editing"),
+            rows: &rows,
+            chosen,
+            height: ROW,
+            divided: None,
+        };
+        let off = self.current.workspace_off.as_deref();
+        let shown = ui.add_enabled_ui(off.is_none(), |ui| {
+            list.show_named(ui, self.title, self.assistant)
+        });
+        if let Some(off) = off {
+            drop(shown.response.disabled_tip(off));
+        }
+        let picked = shown.inner;
         if let Some(editor) = picked.and_then(|at| Editor::ALL.get(at)) {
             self.assistant.editing = Some(*editor);
             self.asked.push(Asked::Workspace(editor.workspace()));
@@ -894,27 +927,14 @@ impl Choose<'_> {
             })
             .collect();
         let chosen = Builtin::ALL.iter().position(|b| *b == self.current.theme);
-        let label = self.title.to_owned();
-        let key = Id::unique("welcome look");
-        let picked = ui
-            .scope_builder(
-                UiBuilder::new()
-                    .layout(Layout::top_down(Align::Min))
-                    .accessibility_role(Role::ListBox)
-                    .accessibility_label(&label),
-                |ui| {
-                    ui.spacing_mut().item_spacing.y = t.spacing.xxs;
-                    let list = List {
-                        key,
-                        rows: &rows,
-                        chosen,
-                        height: SWATCH_ROW,
-                        divided: None,
-                    };
-                    list.show(ui, self.assistant)
-                },
-            )
-            .inner;
+        let list = List {
+            key: Id::unique("welcome look"),
+            rows: &rows,
+            chosen,
+            height: SWATCH_ROW,
+            divided: None,
+        };
+        let picked = list.show_named(ui, self.title, self.assistant);
         if let Some(theme) = picked.and_then(|at| Builtin::ALL.get(at)) {
             self.asked.push(Asked::Theme(*theme));
         }
@@ -990,28 +1010,49 @@ impl Choose<'_> {
         let chosen = SUBFOLDERS
             .iter()
             .position(|(pattern, ..)| *pattern == self.current.subfolder);
-        let key = Id::unique("welcome subfolder");
-        let picked = ui
-            .scope_builder(
-                UiBuilder::new()
-                    .layout(Layout::top_down(Align::Min))
-                    .accessibility_role(Role::ListBox)
-                    .accessibility_label(&heading),
-                |ui| {
-                    ui.spacing_mut().item_spacing.y = t.spacing.xxs;
-                    let list = List {
-                        key,
-                        rows: &rows,
-                        chosen,
-                        height: PLAIN_ROW,
-                        divided: None,
-                    };
-                    list.show(ui, self.assistant)
-                },
-            )
-            .inner;
+        let list = List {
+            key: Id::unique("welcome subfolder"),
+            rows: &rows,
+            chosen,
+            height: PLAIN_ROW,
+            divided: None,
+        };
+        let picked = list.show_named(ui, &heading, self.assistant);
         if let Some((pattern, ..)) = picked.and_then(|at| SUBFOLDERS.get(at)) {
             self.asked.push(Asked::Subfolder(pattern));
+        }
+    }
+
+    /// Updates: whether to check for updates, none chosen at first.
+    fn updates(&mut self, ui: &mut Ui) {
+        let words = translator(ui.ctx());
+        let text: Vec<[String; 2]> = UPDATES
+            .iter()
+            .map(|(_, name, detail)| [words.text(name), words.text(detail)])
+            .collect();
+        let rows: Vec<Row<'_>> = text
+            .iter()
+            .map(|[name, detail]| Row {
+                name,
+                detail: Some(detail),
+                end: None,
+                lead: Lead::None,
+            })
+            .collect();
+        let chosen = UPDATES
+            .iter()
+            .position(|(check, ..)| Some(*check) == self.assistant.updates);
+        let list = List {
+            key: Id::unique("welcome updates"),
+            rows: &rows,
+            chosen,
+            height: ROW,
+            divided: None,
+        };
+        let picked = list.show_named(ui, self.title, self.assistant);
+        if let Some((check, ..)) = picked.and_then(|at| UPDATES.get(at)) {
+            self.assistant.updates = Some(*check);
+            self.asked.push(Asked::Updates(*check));
         }
     }
 
@@ -1182,6 +1223,19 @@ struct List<'a> {
 }
 
 impl List<'_> {
+    /// Shows the rows as one list box named `label`, as [`List::show`] does.
+    fn show_named(self, ui: &mut Ui, label: &str, assistant: &mut Assistant) -> Option<usize> {
+        let builder = UiBuilder::new()
+            .layout(Layout::top_down(Align::Min))
+            .accessibility_role(Role::ListBox)
+            .accessibility_label(label);
+        ui.scope_builder(builder, |ui| {
+            ui.spacing_mut().item_spacing.y = theme(ui.ctx()).spacing.xxs;
+            self.show(ui, assistant)
+        })
+        .inner
+    }
+
     /// Draws the rows, `chosen` on `accent`, and returns the one the person chose: by a
     /// click, or ↑, ↓, Home or End while a row has the focus, which keeps the arrows. The
     /// row chosen, or the first where none is, is the one Tab stops on.

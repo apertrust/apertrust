@@ -1761,7 +1761,7 @@ The cache's `Cache::remove(kind, slot)` removes one limited entry and adjusts th
 - `offered(list, signature, keys, install)`, pure: the signature verified over the list's exact bytes against `keys`, the channel's trusted public keys in minisign's base64, which the caller passes; the list read (`version`, `notes`, `download_page`, and `packages.<kind>.<arch>`, each a `Package { url, size, sha256 }`, `Package::pinned` the downloader's pin); its version compared with `Install::version` by decision 44's order (the three numbers, then an alpha, a beta, the release, then the commits after the tag; the hash and `-dirty` ignored). An equal or older version offers nothing; a newer one is an `Update`, with `Install`'s package by its `kind` and `arch`, or none, when the person is sent to the download page.
 - `Error`: `Download`, `Key` (a trusted key that is not minisign's), `Signature`, `List` (malformed, or a version that is not decision 44's) and `Version` (the running one's).
 - Tested on fixtures signed once with a test key, its secret key not kept: a newer, equal and older list, stages and builds in their order, a bad signature, another key's, a key replaced, no package for the kind or the architecture, and malformed lists.
-- Planned: the keys built into the app, the setting, the dialog and the Toolbar's button (decision 149).
+- Planned: the keys built into the app, the dialog and the Toolbar's button (decision 149).
 
 ### Planned
 

@@ -270,3 +270,65 @@ fn import_s_choose_opens_folder_s_chooser_after_a_plus_left_unasked() {
     let picks = harness.state().stand.person().picks.clone();
     assert_eq!(picks, [crate::dialogs::Pick::ImportFolder { place: false }]);
 }
+
+/// Updates comes after Import and before Your photos, with its two choices and neither
+/// chosen until one is.
+#[test]
+fn updates_comes_after_import_with_two_choices_none_chosen() {
+    let folder = Folder::new("welcome-updates");
+    std::fs::write(
+        folder.0.join("state.toml"),
+        "[welcome]\nstep = \"import\"\n",
+    )
+    .expect("written");
+    let mut harness = bench_welcoming(&folder);
+    click(&mut harness, "Next");
+    assert_eq!(step(&harness), "Updates");
+    harness.get_by_role_and_label(Role::ListBox, "Updates");
+    harness.get_by_label("Check for updates");
+    harness.get_by_label("Don’t check");
+    let chosen: Vec<_> = harness
+        .get_all_by_role(Role::ListBoxOption)
+        .filter(|row| row.accesskit_node().data().is_selected() == Some(true))
+        .collect();
+    assert!(chosen.is_empty());
+    click(&mut harness, "Next");
+    assert_eq!(step(&harness), "Photos");
+}
+
+/// Each choice on Updates is written to `updates.check` as it is made.
+#[test]
+fn an_updates_choice_is_written() {
+    let folder = Folder::new("welcome-updates-write");
+    std::fs::write(
+        folder.0.join("state.toml"),
+        "[welcome]\nstep = \"updates\"\n",
+    )
+    .expect("written");
+    let mut harness = bench_welcoming(&folder);
+    assert!(!harness.state().keeper.updates_check());
+    click(&mut harness, "Check for updates");
+    assert!(harness.state().keeper.updates_check());
+    let text = settings_text(&mut harness, &folder);
+    assert!(text.contains("check = true"), "{text}");
+    click(&mut harness, "Don’t check");
+    assert!(!harness.state().keeper.updates_check());
+    let chosen = harness
+        .get_all_by_role(Role::ListBoxOption)
+        .filter(|row| row.accesskit_node().data().is_selected() == Some(true))
+        .filter_map(|row| row.accesskit_node().label())
+        .collect::<Vec<_>>();
+    assert_eq!(chosen, ["Don’t check"]);
+}
+
+/// Skip, which passes Updates by, leaves the check off, and writes nothing for it.
+#[test]
+fn skip_leaves_updates_off() {
+    let folder = Folder::new("welcome-updates-skip");
+    let mut harness = bench_welcoming(&folder);
+    click(&mut harness, "Skip");
+    assert_eq!(step(&harness), "Photos");
+    assert!(!harness.state().keeper.updates_check());
+    let text = settings_text(&mut harness, &folder);
+    assert!(!text.contains("updates"), "{text}");
+}

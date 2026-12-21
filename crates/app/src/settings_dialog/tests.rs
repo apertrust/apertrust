@@ -855,6 +855,10 @@ fn a_commit_and_a_switch_in_one_frame_are_both_kept() {
         .get_by_role_and_label(Role::TextInput, "Interface size, in %")
         .type_text("125");
     harness.run();
+    harness
+        .get_by_role_and_label(Role::Group, "Log")
+        .scroll_to_me();
+    harness.run_steps(30);
     harness.state_mut().frames.clear();
     let switch = harness
         .get_by_role_and_label(Role::Switch, "Keep a log of this session")
@@ -939,6 +943,10 @@ fn a_switch_s_row_takes_each_click() {
     ];
     for (clicks, before, after) in cases {
         let mut harness = dialog_of(&keep(before), Builtin::Dark);
+        // General's last rows are under the fold: scrolled to.
+        harness
+            .get_by_role_and_label(Role::Group, "Log")
+            .scroll_to_me();
         harness.run_steps(30);
         let (words, switch) = words_and_switch(&harness, KEEP, 0.5);
         let (low, _) = words_and_switch(&harness, ASK[0], 1.0);
@@ -1115,6 +1123,23 @@ fn the_processing_page_shows_the_warp_interpolator_under_warps() {
     let label = harness.get_by_role_and_label(Role::Label, ROW);
     let said = label.accesskit_node().description();
     assert_eq!(said.as_deref(), Some("Set by --conf for this run"));
+}
+
+/// General's Updates group: Check for updates automatically, a switch, off by default, set
+/// at once (decision 149), its help in its tooltip.
+#[test]
+fn the_general_page_shows_check_for_updates_automatically_as_a_switch() {
+    const ROW: &str = "Check for updates automatically";
+    let mut harness = dialog();
+    harness.get_by_label("Updates");
+    let switch = harness.get_by_role_and_label(Role::Switch, ROW);
+    assert_eq!(switch.accesskit_node().toggled(), Some(Toggled::False));
+    harness.get_by_role_and_label(Role::Switch, ROW).click();
+    harness.run();
+    let set = Change::Set("updates.check", Value::Boolean(true));
+    assert_eq!(harness.state().changes.last(), Some(&set));
+    let switch = harness.get_by_role_and_label(Role::Switch, ROW);
+    assert_eq!(switch.accesskit_node().toggled(), Some(Toggled::True));
 }
 
 /// Processing's While dragging group, after Warps: Adaptive resolution while dragging, a

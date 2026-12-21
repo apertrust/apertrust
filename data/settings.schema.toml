@@ -559,6 +559,18 @@ applies = "at-once"
 page = "general"
 group = "start"
 
+# Whether the app looks up the newest version on its own: once at each start and then no
+# more than once a day while it runs (decision 149). Off until a person turns it on, at
+# Welcome's Updates page or here; a snap, which its store updates, has neither the row nor
+# the page. A person's Check for Updates… needs no setting.
+[updates.check]
+owner = "app"
+kind = "boolean"
+default = false
+applies = "at-once"
+page = "general"
+group = "updates"
+
 # The Browser's sort: its key, chosen in the browser bar's Sort or View › Sort By
 # (docs/gui.md, The browser bar). The app's mirror sorts the folder's photos by it.
 [browser.sort]

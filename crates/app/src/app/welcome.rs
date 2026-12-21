@@ -20,7 +20,7 @@
 //!
 //! - **Each choice** goes through the settings' own path, as Settings' rows do, so the
 //!   window takes the language, the theme and the size at once: `locale`, `theme`, `scale`,
-//!   `import.default_folder` and `import.subfolder` as `settings_dialog::Change`s, the
+//!   `import.default_folder`, `import.subfolder` and `updates.check` as `settings_dialog::Change`s, the
 //!   workspace as the View menu's choice of one ([`Shell::switch_workspace`]).
 //! - **Choose…** asks the Import tool's folder chooser, taken for the assistant while its
 //!   `asker` flag is on ([`App::welcome_folder`]).
@@ -120,7 +120,8 @@ impl App {
         self.close();
         let editing = Editor::of(&self.shell.workspace.shown.id);
         let done = self.shell.recents.welcome().done;
-        self.welcome.restart(editing, done);
+        let updates = crate::package::offers_update_check().then(|| self.keeper.updates_check());
+        self.welcome.restart(editing, updates, done);
         self.welcome.asker.set(true);
     }
 
@@ -142,6 +143,7 @@ impl App {
                 Asked::Subfolder(pattern) => {
                     self.welcome_set("import.subfolder", pattern.into(), ctx);
                 }
+                Asked::Updates(check) => self.welcome_set("updates.check", check.into(), ctx),
                 // From where the chooser starts: the disk looks, as the Import tool's does.
                 Asked::ChooseFolder => {
                     // Never Places' ＋'s, whose look a closed Import window left unasked.

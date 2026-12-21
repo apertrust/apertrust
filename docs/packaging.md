@@ -139,7 +139,7 @@ The nightly builds are Apertrust Nightly, a development build that installs and 
 
 ## The package's kind
 
-One binary goes into several packages (the Linux one into the AppImage, the `.deb`, the `.rpm`, the tarball and, from the tarball, the snap; the Windows one into the installer and the zip), so the app cannot know at compile time which it came in, and never guesses from the folder it runs in. Each package carries a file, `package-kind`, holding one word and a newline, which `tools/package.sh` writes for each format (`--snap-from` writes the snap's own, never the tarball's) and the app reads (`crates/app/src/package.rs`, `PackageKind`; nothing uses it yet but the update check, decision 149).
+One binary goes into several packages (the Linux one into the AppImage, the `.deb`, the `.rpm`, the tarball and, from the tarball, the snap; the Windows one into the installer and the zip), so the app cannot know at compile time which it came in, and never guesses from the folder it runs in. Each package carries a file, `package-kind`, holding one word and a newline, which `tools/package.sh` writes for each format (`--snap-from` writes the snap's own, never the tarball's) and the app reads (`crates/app/src/package.rs`, `PackageKind`; so far only `offers_update_check` uses it, which leaves a snap without the update check's setting and page; the update check and the installers will read the rest, decision 149).
 
 | Package | Word | Where the file is |
 | --- | --- | --- |
