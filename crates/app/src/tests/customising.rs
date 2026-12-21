@@ -59,7 +59,7 @@ fn customising_after(
         .center();
     right_click_bench(&mut harness, undo);
     harness
-        .get_by_role_and_label(Role::MenuItem, "Customise toolbar…")
+        .get_by_role_and_label(Role::MenuItem, "Customise Toolbar…")
         .click();
     harness.run();
     harness
@@ -140,7 +140,7 @@ fn done_writes_the_draft_once_and_esc_writes_nothing() {
         .center();
     right_click_bench(&mut harness, undo);
     harness
-        .get_by_role_and_label(Role::MenuItem, "Customise toolbar…")
+        .get_by_role_and_label(Role::MenuItem, "Customise Toolbar…")
         .click();
     harness.run();
     harness.key_press_modifiers(Modifiers::ALT, Key::ArrowRight);
@@ -209,7 +209,7 @@ fn in_touch_mode_the_customise_menu_shows_the_labels_on() {
         .rect()
         .center();
     right_click_bench(&mut harness, undo);
-    let (_, _, checked) = menu_line(&harness, Role::MenuItemCheckBox, "Toolbar labels");
+    let (_, _, checked) = menu_line(&harness, Role::MenuItemCheckBox, "Toolbar Labels");
     assert_eq!(checked, Some(Toggled::True));
 }
 
@@ -517,12 +517,12 @@ fn the_toolbar_menu_at_rest_holds_no_hide() {
         .center();
     right_click_bench(&mut harness, undo);
     let on_undo = labels(&harness);
-    assert_eq!(on_undo, ["Customise toolbar…", "Help", "Toolbar labels"]);
+    assert_eq!(on_undo, ["Customise Toolbar…", "Help", "Toolbar Labels"]);
     assert!(
         on_undo.iter().all(|l| !l.starts_with("Hide")),
         "{on_undo:?}"
     );
-    let customise = harness.get_by_role_and_label(Role::MenuItem, "Customise toolbar…");
+    let customise = harness.get_by_role_and_label(Role::MenuItem, "Customise Toolbar…");
     assert!(!customise.accesskit_node().is_disabled());
     harness.key_press(Key::Escape);
     harness.run();
@@ -536,7 +536,7 @@ fn the_toolbar_menu_at_rest_holds_no_hide() {
         on_menu.iter().all(|l| !l.starts_with("Hide")),
         "{on_menu:?}"
     );
-    assert_eq!(on_menu, ["Customise toolbar…", "Help", "Toolbar labels"]);
+    assert_eq!(on_menu, ["Customise Toolbar…", "Help", "Toolbar Labels"]);
 }
 
 /// Decision 92: the customise menu's Reset Toolbar is drawn disabled while the draft is
@@ -563,7 +563,7 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     let reset_disabled = |harness: &mut Harness<'_, Bench>| {
         harness.key_press_modifiers(Modifiers::SHIFT, egui::Key::F10);
         harness.run();
-        let reset = harness.get_by_role_and_label(Role::MenuItem, "Reset toolbar");
+        let reset = harness.get_by_role_and_label(Role::MenuItem, "Reset Toolbar");
         reset.accesskit_node().is_disabled()
     };
     customise(&mut harness);
@@ -581,7 +581,7 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
         .center();
     right_click_bench(&mut harness, undo);
     harness
-        .get_by_role_and_label(Role::MenuItem, "Remove from toolbar")
+        .get_by_role_and_label(Role::MenuItem, "Remove from Toolbar")
         .click();
     harness.run();
     harness.key_press(Key::Enter);
@@ -592,7 +592,7 @@ fn reset_toolbar_brings_the_default_toolbar_back() {
     customise(&mut harness);
     assert!(!reset_disabled(&mut harness));
     harness
-        .get_by_role_and_label(Role::MenuItem, "Reset toolbar")
+        .get_by_role_and_label(Role::MenuItem, "Reset Toolbar")
         .click();
     harness.run();
     harness.key_press(Key::Enter);
@@ -666,7 +666,7 @@ fn a_right_click_and_shift_f10_on_guides_open_the_toolbar_menu_alone() {
                 .query_by_role_and_label(Role::Menu, "Toolbar")
                 .is_some()
         );
-        assert!(harness.query_by_label("Customise toolbar…").is_some());
+        assert!(harness.query_by_label("Customise Toolbar…").is_some());
         let types = harness.query_all_by_role(Role::MenuItemCheckBox);
         let guides = types.filter(|node| node.accesskit_node().label().as_deref() == Some("Grid"));
         assert_eq!(guides.count(), 0, "a guide type in the toolbar menu");
@@ -715,10 +715,10 @@ fn a_right_click_on_the_toolbar_opens_the_toolbar_menu_and_never_the_window_s() 
         );
         harness.run();
         assert!(harness.state().stand.window().menus.is_empty());
-        let customise = harness.get_by_label("Customise toolbar…");
+        let customise = harness.get_by_label("Customise Toolbar…");
         assert!(!customise.accesskit_node().is_disabled());
         harness
-            .get_by_role_and_label(Role::MenuItemCheckBox, "Toolbar labels")
+            .get_by_role_and_label(Role::MenuItemCheckBox, "Toolbar Labels")
             .click();
         harness.run();
         assert_eq!(harness.state().shell.toolbar_labels, on);
@@ -753,7 +753,7 @@ fn a_right_click_on_the_menu_button_opens_the_window_s_menu() {
     harness.run();
     let ppp = harness.ctx.pixels_per_point();
     assert_eq!(harness.state().stand.window().menus, vec![menu * ppp]);
-    assert!(harness.query_by_label("Customise toolbar…").is_none());
+    assert!(harness.query_by_label("Customise Toolbar…").is_none());
 }
 
 /// The toolbar menu is an open list to Esc while a picker is on (decision 104): the
@@ -779,10 +779,10 @@ fn esc_closes_the_toolbar_menu_before_it_ends_a_picker() {
         [egui::Event::PointerMoved(empty), right(true), right(false)],
     );
     harness.run();
-    assert!(harness.query_by_label("Customise toolbar…").is_some());
+    assert!(harness.query_by_label("Customise Toolbar…").is_some());
     harness.key_press(Key::Escape);
     harness.run();
-    assert!(harness.query_by_label("Customise toolbar…").is_none());
+    assert!(harness.query_by_label("Customise Toolbar…").is_none());
     assert_eq!(offs(&mut harness), 0);
     assert_eq!(chosen(&harness), SPOT);
     harness.key_press(Key::Escape);

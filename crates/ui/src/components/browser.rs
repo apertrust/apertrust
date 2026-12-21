@@ -407,7 +407,7 @@ impl BrowserBarAction {
             BrowserBarAction::Position(chosen) => panel.kept.unwrap_or(panel.position) == chosen,
             BrowserBarAction::Labels => panel.labels,
         };
-        let words = tr(ui.ctx(), &format!("action-{}", self.id()));
+        let words = translator(ui.ctx()).menu_text(&format!("action-{}", self.id()));
         Item::new(self.id(), words).checked(on).into()
     }
 }
@@ -1080,7 +1080,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                         entries.push(Submenu::new(title, tr(ctx, title), items.collect()).into());
                     }
                     BarOption::Help => {
-                        let words = tr(ctx, &format!("action-{HELP}"));
+                        let words = translator(ctx).menu_text(&format!("action-{HELP}"));
                         let mut help = Item::new(HELP, words).enabled(self.help_why_not.is_none());
                         if let Some(why) = self.help_why_not {
                             help = help.tip(why);

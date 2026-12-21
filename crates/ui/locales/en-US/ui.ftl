@@ -29,6 +29,7 @@ theme-grey = Gray
 window-minimise = Minimize
 window-maximise = Maximize
 action-customise-toolbar = Customize toolbar…
+    .menu = Customize Toolbar…
 toolbar-customise-dialog = Customize Toolbar — { $workspace }
 toolbar-customise-entered = Customize Toolbar, { $workspace }. Toolbar, { $count ->
     [one] { $count } item

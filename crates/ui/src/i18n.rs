@@ -276,6 +276,20 @@ impl Translator {
         })
     }
 
+    /// The message `id` as a menu's item says it (`docs/gui.md`, The menu bar,
+    /// Translation): this locale's own `.menu` attribute where its message has one, else the
+    /// message. A locale never takes British English's `.menu`, since English's menus are in
+    /// title case and the other languages' are in sentence case: Ukrainian and Polish without
+    /// one show their own message. American English's overlay writes `.menu` again with each
+    /// message it overrides, since an overriding message hides British English's attributes.
+    pub fn menu_text(&self, id: &str) -> String {
+        match format_attribute(&self.bundle, id, "menu") {
+            Some(text) if self.locale == Locale::Pseudo => lengthen(&text),
+            Some(text) => text,
+            None => self.text(id),
+        }
+    }
+
     /// `value` with `decimals` decimal places in the locale's format, with no digit
     /// grouping, as value fields show it: `−1.25` in English, `−1,25` in Ukrainian and
     /// Polish. A negative value takes the minus sign (U+2212), which has the digits'

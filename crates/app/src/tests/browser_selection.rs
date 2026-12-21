@@ -159,7 +159,7 @@ fn previous_selection_brings_back_a_selection_a_click_on_empty_space_dropped() {
         }
         harness.key_press(Key::ArrowRight);
         harness.run();
-        let item = harness.get_by_role_and_label(Role::MenuItem, "Previous selection");
+        let item = harness.get_by_role_and_label(Role::MenuItem, "Previous Selection");
         let node = item.accesskit_node();
         (
             node.is_disabled(),
@@ -260,7 +260,7 @@ fn previous_selection_brings_back_a_selection_a_click_on_empty_space_dropped() {
     // The menu's item, enabled: forward again, to none, b closed.
     assert_eq!(item(&mut harness), (false, shortcut));
     harness
-        .get_by_role_and_label(Role::MenuItem, "Previous selection")
+        .get_by_role_and_label(Role::MenuItem, "Previous Selection")
         .click();
     harness.run();
     assert_eq!(harness.state().sent.last(), Some(&previous));
@@ -297,12 +297,12 @@ fn the_browser_s_empty_space_opens_its_own_menu_whose_select_items_act() {
     let after = egui::pos2(last.right() + 40.0, last.center().y);
     right_click_at(&mut harness, after);
     assert!(menu(&harness));
-    assert!(enabled(&harness, "Select all"));
-    assert!(!enabled(&harness, "Select none"), "nothing to clear");
-    assert!(enabled(&harness, "Show labels"));
+    assert!(enabled(&harness, "Select All"));
+    assert!(!enabled(&harness, "Select None"), "nothing to clear");
+    assert!(enabled(&harness, "Show Labels"));
     assert!(enabled(&harness, "Position"));
     harness
-        .get_by_role_and_label(Role::MenuItem, "Select all")
+        .get_by_role_and_label(Role::MenuItem, "Select All")
         .click();
     harness.run();
     let all = Command::Selection(SelectionCommand::All);
@@ -314,9 +314,9 @@ fn the_browser_s_empty_space_opens_its_own_menu_whose_select_items_act() {
     harness.state_mut().told(&names, Some("b.ARW"), true);
     harness.run();
     right_click_at(&mut harness, after);
-    assert!(!enabled(&harness, "Select all"), "every photo selected");
+    assert!(!enabled(&harness, "Select All"), "every photo selected");
     harness
-        .get_by_role_and_label(Role::MenuItem, "Select none")
+        .get_by_role_and_label(Role::MenuItem, "Select None")
         .click();
     harness.run();
     let clear = Command::Selection(SelectionCommand::Clear);

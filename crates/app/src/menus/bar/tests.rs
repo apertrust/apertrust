@@ -503,14 +503,14 @@ fn open_recent_lists_the_recents_then_clear_menu_on_every_platform() {
                     false
                 ),
                 Listed::Separator,
-                item(ActionId::CLEAR_RECENT, "Clear menu", None, true),
+                item(ActionId::CLEAR_RECENT, "Clear Menu", None, true),
             ],
             "{os:?}"
         );
         state.recents = [None; crate::recents::MOST];
         assert_eq!(
             open_recent(os, &state, &[]),
-            [item(ActionId::CLEAR_RECENT, "Clear menu", None, false)],
+            [item(ActionId::CLEAR_RECENT, "Clear Menu", None, false)],
             "{os:?}"
         );
         state.recents[0] = Some(true);
@@ -802,7 +802,7 @@ fn the_drawn_open_recent_holds_the_recents_with_their_paths() {
                 .enabled(false)
                 .into(),
             popup::Entry::Separator,
-            popup::Item::new("clear-recent", "Clear menu").into(),
+            popup::Item::new("clear-recent", "Clear Menu").into(),
         ]
     );
     assert_eq!(
@@ -1082,7 +1082,7 @@ fn apply_edit_names_how_many_photos_it_applies_to() {
         let action = registry().action(ActionId::APPLY_EDIT).expect("declared");
         words(action, &Steps::default(), &state, &Translator::new(locale))
     };
-    assert_eq!(named(Locale::EnGb, 1), "Apply edit");
+    assert_eq!(named(Locale::EnGb, 1), "Apply Edit");
     assert_eq!(named(Locale::EnGb, 2), "Apply Edit to 2 Photos");
     assert_eq!(named(Locale::EnGb, 12), "Apply Edit to 12 Photos");
     assert_eq!(named(Locale::EnUs, 12), "Apply Edit to 12 Photos");
@@ -1411,12 +1411,12 @@ fn select_holds_the_selection_s_items_between_photo_and_view() {
         assert_eq!(
             lines,
             [
-                at("Select all", Some("Ctrl+A"), built),
-                at("Select none", Some("Ctrl+Shift+A"), built),
-                at("Invert selection", Some("Ctrl+Shift+I"), built),
-                at("Select unedited", None, built),
+                at("Select All", Some("Ctrl+A"), built),
+                at("Select None", Some("Ctrl+Shift+A"), built),
+                at("Invert Selection", Some("Ctrl+Shift+I"), built),
+                at("Select Unedited", None, built),
                 at("—", None, false),
-                at("Previous selection", Some("Ctrl+Shift+D"), built),
+                at("Previous Selection", Some("Ctrl+Shift+D"), built),
             ]
         );
     }
@@ -1518,17 +1518,17 @@ fn the_rating_s_and_the_labels_items_end_in_the_person_s_notes() {
     // The menu bar's: their words, then the note; none with none, and their ids kept.
     assert_eq!(
         said(ActionId::RATING[3], &noted),
-        "3 stars · Print candidates"
+        "3 Stars · Print candidates"
     );
     assert_eq!(
         said(ActionId::LABEL[4], &noted),
-        "Purple label · Sent to client"
+        "Purple Label · Sent to client"
     );
-    assert_eq!(said(ActionId::RATING[2], &noted), "2 stars");
-    assert_eq!(said(ActionId::RATING[0], &noted), "No stars");
+    assert_eq!(said(ActionId::RATING[2], &noted), "2 Stars");
+    assert_eq!(said(ActionId::RATING[0], &noted), "No Stars");
     let none = Steps::default();
-    assert_eq!(said(ActionId::RATING[3], &none), "3 stars");
-    assert_eq!(said(ActionId::LABEL[4], &none), "Purple label");
+    assert_eq!(said(ActionId::RATING[3], &none), "3 Stars");
+    assert_eq!(said(ActionId::LABEL[4], &none), "Purple Label");
     // A thumbnail's menu, from the notes the context holds.
     let ctx = egui::Context::default();
     ctx.set_os(OperatingSystem::Nix);
@@ -1566,13 +1566,13 @@ fn the_rating_s_and_the_labels_items_end_in_the_person_s_notes() {
     };
     assert_eq!(
         item(ActionId::RATING[3]),
-        Some("3 stars · Print candidates")
+        Some("3 Stars · Print candidates")
     );
     assert_eq!(
         item(ActionId::LABEL[4]),
-        Some("Purple label · Sent to client")
+        Some("Purple Label · Sent to client")
     );
-    assert_eq!(item(ActionId::LABEL[0]), Some("Red label"));
+    assert_eq!(item(ActionId::LABEL[0]), Some("Red Label"));
 }
 
 /// Decision 92: View › Guides ▸, right after the zoom and Clipping Warnings, holds Guides,
@@ -1608,15 +1608,15 @@ fn view_guides_holds_guides_darktable_s_types_and_flip() {
                 "Guides",
                 "—",
                 "Grid",
-                "Rules of thirds",
+                "Rules of Thirds",
                 "Metering",
                 "Perspective",
-                "Diagonal method",
-                "Harmonious triangles",
-                "Golden sections",
-                "Golden spiral",
-                "Golden spiral sections",
-                "Golden mean (all guides)",
+                "Diagonal Method",
+                "Harmonious Triangles",
+                "Golden Sections",
+                "Golden Spiral",
+                "Golden Spiral Sections",
+                "Golden Mean (All Guides)",
                 "—",
                 "Flip",
             ],
@@ -1628,7 +1628,7 @@ fn view_guides_holds_guides_darktable_s_types_and_flip() {
             .filter(|line| line.2 == Some(true))
             .map(|line| line.0.as_str())
             .collect();
-        assert_eq!(checked, ["Golden spiral"]);
+        assert_eq!(checked, ["Golden Spiral"]);
         let popup::Entry::Submenu(flip) = &guides.entries[13] else {
             panic!("no Flip ▸");
         };

@@ -1586,7 +1586,7 @@ fn the_options_menu_hides_tab_names() {
     harness.run();
     harness.get_by_label("Tab options").click();
     harness.run();
-    harness.get_by_label("Show tab names").click();
+    harness.get_by_label("Show Tab Names").click();
     harness.run();
     assert_eq!(harness.state().2, vec![TabBarAction::ShowNames(false)]);
     assert!(!harness.state().1);
@@ -1622,7 +1622,7 @@ fn the_options_menu_holds_the_app_s_items_first_and_reports_the_one_chosen() {
                         .into(),
                 ];
                 let items = vec![
-                    Item::new("tools-panel-show-hidden", "Show hidden tools")
+                    Item::new("tools-panel-show-hidden", "Show Hidden Tools")
                         .checked(false)
                         .into(),
                     Submenu::new("menu-workspace", "Workspace", workspaces).into(),
@@ -1638,8 +1638,8 @@ fn the_options_menu_holds_the_app_s_items_first_and_reports_the_one_chosen() {
     harness.get_by_label("Tab options").click();
     harness.run();
     let top = |label: &str| harness.get_by_label(label).rect().top();
-    assert!(top("Show hidden tools") < top("Workspace"));
-    assert!(top("Workspace") < top("Show tab names"));
+    assert!(top("Show Hidden Tools") < top("Workspace"));
+    assert!(top("Workspace") < top("Show Tab Names"));
     harness.get_by_label("Workspace").click();
     harness.run();
     let complete = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Complete");
@@ -1726,9 +1726,9 @@ fn the_options_menu_is_a_popup_list_with_a_checked_item() {
     harness.get_by_label("Tab options").click();
     harness.run();
     assert!(harness.query_by_role(Role::CheckBox).is_none());
-    let names = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Show tab names");
+    let names = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Show Tab Names");
     assert_eq!(names.accesskit_node().toggled(), Some(Toggled::True));
-    assert_eq!(focused(&harness), "Show tab names");
+    assert_eq!(focused(&harness), "Show Tab Names");
     // Choosing it toggles the setting and closes the menu.
     names.click();
     harness.run();
@@ -1739,7 +1739,7 @@ fn the_options_menu_is_a_popup_list_with_a_checked_item() {
     harness.run();
     harness.get_by_label("Tab options").click();
     harness.run();
-    let names = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Show tab names");
+    let names = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Show Tab Names");
     assert_eq!(names.accesskit_node().toggled(), Some(Toggled::False));
     harness.key_press(Key::Escape);
     harness.run();

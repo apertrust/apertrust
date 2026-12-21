@@ -923,7 +923,7 @@ fn the_first_line_s_clicks_rate_reject_and_open_the_labels_list() {
         .click();
     harness.run();
     harness
-        .get_by_role_and_label(Role::MenuItem, "Clear labels")
+        .get_by_role_and_label(Role::MenuItem, "Clear Labels")
         .click();
     harness.run();
     assert_eq!(harness.state().last(), Some(&CellAction::ClearLabels));

@@ -172,7 +172,7 @@ fn show_labels_shows_the_captions_and_counts_them_in_the_cells_and_the_panel() {
     let mut harness = browser(12);
     harness.run();
     options(&mut harness);
-    assert_eq!(line(&harness, "Show labels"), (true, Some(Toggled::True)));
+    assert_eq!(line(&harness, "Show Labels"), (true, Some(Toggled::True)));
     // A Medium cell is its square and a 40-point caption, the panel as tall as its row.
     let cell = harness.get_by_label("IMG_0000.ARW").rect();
     assert_eq!(cell.size(), egui::vec2(120.0, 160.0));
@@ -192,13 +192,13 @@ fn show_labels_shows_the_captions_and_counts_them_in_the_cells_and_the_panel() {
     // Chosen, it reports itself; the caller turns the captions off, and the cells and the
     // panel lose them.
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "Show labels")
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Show Labels")
         .click();
     harness.run();
     assert_eq!(harness.state().chosen, [BrowserBarAction::Labels]);
     assert!(!harness.state().labels);
     options(&mut harness);
-    assert_eq!(line(&harness, "Show labels"), (true, Some(Toggled::False)));
+    assert_eq!(line(&harness, "Show Labels"), (true, Some(Toggled::False)));
     harness.key_press(egui::Key::Escape);
     harness.run();
     assert_eq!(
@@ -234,14 +234,14 @@ fn sort_s_menu_checks_the_key_and_the_direction_and_reports_a_choice() {
     harness.run();
     harness.get_by_role_and_label(Role::Button, "Sort").click();
     harness.run();
-    assert_eq!(line(&harness, "Capture time"), (true, Some(Toggled::True)));
-    assert_eq!(line(&harness, "File name"), (true, Some(Toggled::False)));
+    assert_eq!(line(&harness, "Capture Time"), (true, Some(Toggled::True)));
+    assert_eq!(line(&harness, "File Name"), (true, Some(Toggled::False)));
     assert_eq!(line(&harness, "Edited"), (true, Some(Toggled::False)));
     assert_eq!(line(&harness, "Rating"), (true, Some(Toggled::False)));
     assert_eq!(line(&harness, "Ascending"), (true, Some(Toggled::True)));
     assert_eq!(line(&harness, "Descending"), (true, Some(Toggled::False)));
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "File name")
+        .get_by_role_and_label(Role::MenuItemCheckBox, "File Name")
         .click();
     harness.run();
     assert_eq!(
@@ -251,7 +251,7 @@ fn sort_s_menu_checks_the_key_and_the_direction_and_reports_a_choice() {
     // The direction, chosen the same way, turns the icon and the value.
     harness.get_by_role_and_label(Role::Button, "Sort").click();
     harness.run();
-    assert_eq!(line(&harness, "File name"), (true, Some(Toggled::True)));
+    assert_eq!(line(&harness, "File Name"), (true, Some(Toggled::True)));
     harness
         .get_by_role_and_label(Role::MenuItemCheckBox, "Descending")
         .click();
@@ -280,7 +280,7 @@ fn zoom_s_menu_checks_the_size_and_a_choice_sizes_the_cells_and_the_panel() {
         ("Small", false),
         ("Medium", true),
         ("Large", false),
-        ("Extra large", false),
+        ("Extra Large", false),
     ] {
         let toggled = if on { Toggled::True } else { Toggled::False };
         assert_eq!(line(&harness, name), (true, Some(toggled)), "{name}");
@@ -727,7 +727,7 @@ fn a_right_click_on_the_browser_bar_opens_its_options_menu() {
     // The bar's empty middle, between Sort at its top and Zoom at its bottom.
     right_click(&mut harness, bar.center());
     let menu = harness.get_by_role_and_label(Role::Menu, "Browser options");
-    assert!(menu.query_by_label("Show labels").is_some());
+    assert!(menu.query_by_label("Show Labels").is_some());
     assert!(menu.query_by_label("Position").is_some());
     harness.get_by_label("Position").click();
     harness.run();

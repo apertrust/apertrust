@@ -17,6 +17,8 @@
 use super::*;
 use crate::testing::actions::registry;
 
+mod title_case;
+
 #[test]
 fn a_choice_names_its_action_by_id() {
     assert_eq!(chosen(registry(), "settings"), Some(ActionId::SETTINGS));

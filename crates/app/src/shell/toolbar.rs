@@ -177,8 +177,9 @@ impl Shell {
                     let (mut name, word) = placed.words.map_or_default(|message| {
                         (words.text(message), toolbar::word(&words, message))
                     });
-                    // Apply edit says how many photos it applies to, as its menu item does.
-                    if action.id == ActionId::APPLY_EDIT {
+                    // Apply edit says how many photos it applies to, as its menu item does;
+                    // alone it keeps the Toolbar's own words, never the menu's title case.
+                    if action.id == ActionId::APPLY_EDIT && state.photos > 1 {
                         name = menus::words(action, &self.steps, state, &words);
                     }
                     // Why it cannot run, as its menu item says (decision 94).
@@ -699,7 +700,7 @@ impl Shell {
         };
         let words = translator(ctx);
         let mut args = apertrust_ui::i18n::Args::new();
-        args.set("item", menus::add_words(&words, id));
+        args.set("item", menus::item_words(&words, id));
         self.say(words.text_with("toolbar-customise-removed", Some(&args)));
     }
 
@@ -795,12 +796,12 @@ impl Shell {
 fn placed_words(ctx: &egui::Context, message: &str, list: &[&'static str], at: usize) -> String {
     let words = translator(ctx);
     let mut args = apertrust_ui::i18n::Args::new();
-    args.set("item", menus::add_words(&words, list[at]));
+    args.set("item", menus::item_words(&words, list[at]));
     args.set("at", at + 1);
     args.set("of", list.len());
     match at.checked_sub(1).map(|before| list[before]) {
         Some(before) => {
-            args.set("after", menus::add_words(&words, before));
+            args.set("after", menus::item_words(&words, before));
             words.text_with(message, Some(&args))
         }
         None => words.text_with(&format!("{message}-start"), Some(&args)),

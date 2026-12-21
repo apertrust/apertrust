@@ -101,7 +101,7 @@ pub fn layout_items(
     }
     let mut entries = Vec::new();
     if let Some(mut pin) = item(ActionId::SECTION_PIN) {
-        pin.text = tr.text(bound.registry.section_words(ActionId::SECTION_PIN, placing));
+        pin.text = tr.menu_text(bound.registry.section_words(ActionId::SECTION_PIN, placing));
         entries.push(pin.into());
     }
     // Move Tool Up and Move Tool Down, each disabled at its end of the tool's list, saying so.

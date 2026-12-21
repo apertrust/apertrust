@@ -317,7 +317,7 @@ fn the_chevron_s_list_checks_each_overlay_and_sets_it() {
     for (chosen, after) in [
         ("Highlights", (true, false, false)),
         ("Shadows", (true, true, false)),
-        ("Out of gamut", (true, true, true)),
+        ("Out of Gamut", (true, true, true)),
     ] {
         let before = overlays(&harness);
         let chevron = harness.get_by_role_and_label(Role::Button, CHEVRON);
@@ -328,7 +328,7 @@ fn the_chevron_s_list_checks_each_overlay_and_sets_it() {
         let expected = [
             ("Highlights".to_owned(), check(before.0)),
             ("Shadows".to_owned(), check(before.1)),
-            ("Out of gamut".to_owned(), check(before.2)),
+            ("Out of Gamut".to_owned(), check(before.2)),
         ];
         assert_eq!(items(&harness), expected, "{chosen}");
         harness
