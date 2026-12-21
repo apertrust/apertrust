@@ -392,6 +392,36 @@ pub fn relative_inside(path: &Path) -> bool {
         && (path.components()).all(|part| matches!(part, std::path::Component::Normal(_)))
 }
 
+/// The trees `listed`'s photos are looked for in ([`imported::trees`]) and, for each photo
+/// by its place in the listing, the candidates the walk found there by name and size
+/// ([`imported::candidates`]); `None` once `cancel` answers true. Never silent where the walk
+/// fails: every photo then has none, so is told new, as a tree that is not there tells it.
+fn candidates_in_trees(
+    listed: &Listed,
+    trees: &Trees,
+    cancel: &(dyn Fn() -> bool + Sync),
+) -> Option<(Vec<PathBuf>, Vec<Vec<Candidate>>)> {
+    let folders = imported::trees(&trees.base_folder, &trees.default_folder, &trees.places);
+    let name = |path: &Path| {
+        (path.file_name()).map_or_else(String::new, |name| name.to_string_lossy().into_owned())
+    };
+    let names: Vec<String> = listed.files.iter().map(|file| name(&file.path)).collect();
+    let sought = Sought::new(
+        (names.iter().zip(&listed.files)).map(|(name, file)| (name.as_str(), file.size)),
+    );
+    let found =
+        match imported::candidates(&folders, &listed.folder, &listed.folders, sought, cancel) {
+            Walked::Found(found) => found,
+            Walked::Cancelled => return None,
+            Walked::Failed => {
+                let walked: Vec<_> = folders.iter().map(|folder| folder.display()).collect();
+                tracing::warn!("the check against {walked:?} failed: every photo told new");
+                vec![Vec::new(); listed.files.len()]
+            }
+        };
+    Some((folders, found))
+}
+
 /// [`check_source`] with chunks of at most `chunk` photos.
 fn check_in_chunks(
     (listing, check): (u64, u64),
@@ -404,27 +434,10 @@ fn check_in_chunks(
     if cancel() {
         return Ended::Cancelled;
     }
-    let folders = imported::trees(&trees.base_folder, &trees.default_folder, &trees.places);
-    let name = |path: &Path| {
-        (path.file_name()).map_or_else(String::new, |name| name.to_string_lossy().into_owned())
-    };
-    let names: Vec<String> = listed.files.iter().map(|file| name(&file.path)).collect();
-    let sought = Sought::new(
-        (names.iter().zip(&listed.files)).map(|(name, file)| (name.as_str(), file.size)),
-    );
     let of = listed.files.len();
-    let found =
-        match imported::candidates(&folders, &listed.folder, &listed.folders, sought, cancel) {
-            Walked::Found(found) => found,
-            Walked::Cancelled => return Ended::Cancelled,
-            // Never silence, which would leave the sheet waiting: every photo new, as a tree
-            // that is not there tells it.
-            Walked::Failed => {
-                let walked: Vec<_> = folders.iter().map(|folder| folder.display()).collect();
-                tracing::warn!("the check against {walked:?} failed: every photo told new");
-                vec![Vec::new(); of]
-            }
-        };
+    let Some((folders, found)) = candidates_in_trees(listed, trees, cancel) else {
+        return Ended::Cancelled;
+    };
     let chunk = chunk.max(1);
     let chunks = of.div_ceil(chunk).max(1);
     for sent in 1..=chunks {

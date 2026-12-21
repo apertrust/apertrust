@@ -942,11 +942,12 @@ impl Settings {
         let lit = !searching || (self.picked && self.finds(self.page, &words, os));
         let pages = tr(&ctx, "settings-pages");
         let later = tr(&ctx, "settings-page-later");
-        // The tabs' plates clear of the page by the header's own room under them.
+        // The tabs' plates clear of the window's top and of the page by the header's own
+        // room, the same above and below.
         let side = egui::Margin {
             left: t.spacing.m as i8,
             right: t.spacing.m as i8,
-            top: 0,
+            top: t.spacing.m as i8,
             bottom: t.spacing.m as i8,
         };
         let in_row = !find_in_frame(&ctx, t);
@@ -964,9 +965,9 @@ impl Settings {
                 .show(ui)
         });
         if in_row {
-            // Centred on the tabs, above the room under their plates.
+            // Centred on the bar, with as much room above the plates as below.
             let row = bar.response.rect;
-            let middle = (row.top() + row.bottom() - t.spacing.m) / 2.0;
+            let middle = row.center().y;
             let field = Rect::from_center_size(
                 pos2(row.right() - t.spacing.l - FIND_WIDTH / 2.0, middle),
                 vec2(FIND_WIDTH, t.sizes.setting_control),

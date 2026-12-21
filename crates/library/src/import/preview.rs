@@ -36,10 +36,11 @@ use apertrust_base::wire::Id;
 use serde::{Deserialize, Serialize};
 
 use super::plan::{self, Place};
-use super::{Ended, Fingerprints, LibraryEvent, SourceState, Trees, confirm, raw_state};
+use super::{
+    Ended, Fingerprints, LibraryEvent, SourceState, Trees, candidates_in_trees, confirm, raw_state,
+};
 use crate::copy::PhotoFiles;
 use crate::import::destination::{self, Patterns, Row, Shot, Uses};
-use crate::import::imported::{self, Sought, Walked};
 use crate::import::settings::ImportSettings;
 use crate::import::source::{self, Listed, SourceFile};
 use crate::index::READERS;
@@ -596,7 +597,7 @@ fn raws_in(folder: &Path) -> Option<usize> {
 }
 
 /// How many of the photos `copied`, of the source's `photos`, were imported before, by the
-/// check against `settings`' trees ([`imported::trees`]), the source's own folders left
+/// check against `settings`' trees ([`super::imported::trees`]), the source's own folders left
 /// out; `None` once `cancel` answers true.
 fn imported_before(
     photos: &ImportPhotos,
@@ -660,26 +661,8 @@ pub(crate) fn check(
     fingerprints: &Arc<Fingerprints>,
     cancel: &(dyn Fn() -> bool + Sync),
 ) -> Option<Vec<SourceState>> {
-    let folders = imported::trees(&trees.base_folder, &trees.default_folder, &trees.places);
-    let name = |path: &Path| {
-        (path.file_name()).map_or_else(String::new, |name| name.to_string_lossy().into_owned())
-    };
-    let names: Vec<String> = listed.files.iter().map(|file| name(&file.path)).collect();
-    let sought = Sought::new(
-        (names.iter().zip(&listed.files)).map(|(name, file)| (name.as_str(), file.size)),
-    );
     let of = listed.files.len();
-    let found =
-        match imported::candidates(&folders, &listed.folder, &listed.folders, sought, cancel) {
-            Walked::Found(found) => found,
-            Walked::Cancelled => return None,
-            // Every photo new, as a tree that is not there tells it, as the source's check does.
-            Walked::Failed => {
-                let walked: Vec<_> = folders.iter().map(|folder| folder.display()).collect();
-                tracing::warn!("the check against {walked:?} failed: every photo told new");
-                vec![Vec::new(); of]
-            }
-        };
+    let (_, found) = candidates_in_trees(listed, trees, cancel)?;
     confirm(listed, &found, 0..of, fingerprints, cancel)
 }
 
