@@ -293,6 +293,14 @@ pub enum Icon {
     AppIcon,
     /// The small ▾ after the app's icon on the menu button.
     Caret,
+    /// The Interface setting's options in Settings: Standard's laptop and Touch's tablet.
+    Laptop,
+    Tablet,
+    /// The Slider marker setting's options in Settings, each the marker's own shape: the
+    /// triangle pointing up as the slider draws it, a circle, a rounded square.
+    MarkerTriangle,
+    MarkerCircle,
+    MarkerSquare,
     /// The Settings dialog's page tabs (`docs/gui.md`, Settings): Processing's chip,
     /// Storage's drive, Shortcuts' keyboard and AI's chip.
     Cpu,
@@ -358,7 +366,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 183] = [
+    pub const ALL: [Icon; 188] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -489,6 +497,11 @@ impl Icon {
         Icon::Output,
         Icon::AppIcon,
         Icon::Caret,
+        Icon::Laptop,
+        Icon::Tablet,
+        Icon::MarkerTriangle,
+        Icon::MarkerCircle,
+        Icon::MarkerSquare,
         Icon::PhotosSelectedFilled,
         Icon::ProofMarginFilled,
         Icon::OverlaysFilled,
@@ -799,6 +812,11 @@ impl Icon {
             Icon::Output => derived!("output", "arrow-right-from-line", 12.0),
             Icon::AppIcon => own!("app-icon", 20.0),
             Icon::Caret => own!("caret", 8.0),
+            Icon::Laptop => derived!("laptop", "laptop", 16.0),
+            Icon::Tablet => derived!("tablet", "tablet", 16.0),
+            Icon::MarkerTriangle => own!("marker-triangle", 16.0),
+            Icon::MarkerCircle => own!("marker-circle", 16.0),
+            Icon::MarkerSquare => own!("marker-square", 16.0),
             Icon::PhotosSelectedFilled => derived!("photos-selected-filled", "layout-grid", 16.0),
             Icon::ProofMarginFilled => own!("proof-margin-filled", 16.0),
             Icon::OverlaysFilled => derived!("overlays-filled", "scan-eye", 16.0),
