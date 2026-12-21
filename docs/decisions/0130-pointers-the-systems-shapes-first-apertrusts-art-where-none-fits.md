@@ -11,13 +11,19 @@ What is built asks egui for its system shapes from a dozen places, and has four 
 - **The badge is sized in the interface's points,** not the system pointer's, so it follows Interface size rather than the pointer size a person chose.
 - **GNOME's Adwaita crosshair covers the pixel being picked:** its 2-pixel bar sits on the hotspot.
 
-egui can show a custom pointer, `CustomCursorImage`, a bitmap with no scale. winit turns it into an `NSImage` sized in points equal to the bitmap's pixels on the Mac, so a 1x bitmap is soft on a Retina display and a 2x one twice too large. On Linux the system does not scale a custom pointer to the person's pointer size, so Apertrust must; Windows enlarges one by the pointer size itself, and macOS by Pointer size.
+egui can show a custom pointer, `CustomCursorImage`, a bitmap with no scale. winit turns it into an `NSImage` sized in points equal to the bitmap's pixels on the Mac. So a 1x bitmap is soft on a Retina display and a 2x one twice too large. On Linux the system does not scale a custom pointer to the person's pointer size, so Apertrust must. Windows enlarges one by the pointer size itself, and macOS does so by Pointer size.
 
 It is product scope darktable does not cover ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), which shows its own arrow while a picker is on.
 
 ## Decision
 
-**Every pointer is asked for by its meaning, through one API, `apertrust_ui::pointer`.** Where the platform has a system shape with that meaning, the system draws it, at the person's size and in their colours; where it has none, Apertrust draws its own art, sized and painted from the system's own pointer. Nothing else in the code sets a pointer. The design in full, with the inventory of every pointer, its tests and its open questions, is [gui.md, Pointers](../gui.md#pointers). Built so far: the API with the system's shapes, every call site on it, the gate and `interface.system_pointers`; the panning hands on Windows, the first art; the system pointer's read; and the picker's precise pointer with its badge, on the Mac through its route, the overlay's badge its fallback sized from the system pointer; the 240 fps check of AppKit's resets is still to do by hand. The steps are 130.1 to 130.3, each a pull request, and 130.4 the upstream proposal ([roadmap.md](../roadmap.md#pointers)).
+**Every pointer is asked for by its meaning, through one API, `apertrust_ui::pointer`.** Where the platform has a system shape with that meaning, the system draws it, at the person's size and in their colours. Where it has none, Apertrust draws its own art, sized and painted from the system's own pointer. Nothing else in the code sets a pointer. The design in full, with the inventory of every pointer, its tests and its open questions, is [gui.md, Pointers](../gui.md#pointers). Built so far:
+- the API with the system's shapes, every call site on it, the gate and `interface.system_pointers`;
+- the panning hands on Windows, the first art;
+- the system pointer's read;
+- the picker's precise pointer with its badge, on the Mac through its route, the overlay's badge its fallback sized from the system pointer.
+
+The 240 fps check of AppKit's resets is still to do by hand. The steps are 130.1 to 130.3, each a pull request, and 130.4 the upstream proposal ([roadmap.md](../roadmap.md#pointers)).
 
 ### One `Pointer` per meaning
 
@@ -45,8 +51,8 @@ It is product scope darktable does not cover ([0002](0002-rewrite-darktable-firs
 
 ### The art
 
-- **One set of shapes in two layers,** an outline and a fill, painted in the palette read from the system's own arrow (its fill, its outline, and on Windows whether it has a shadow), else the platform's default: a black fill and a white outline on macOS and Linux, a white fill and a black outline on Windows. A file for one platform (`hand-open.windows.svg`) only where a palette is not enough.
-- **The precise crosshair** is drawn in code, whole-pixel rectangles, with invariants held at every size: its hotspot pixel and the ring round it empty, its arms an odd number of pixels wide and centred, so the pixel being picked is never covered.
+- **One set of shapes in two layers,** an outline and a fill, painted in the palette read from the system's own arrow (its fill, its outline, and on Windows whether it has a shadow). Else the platform's default applies: a black fill and a white outline on macOS and Linux, a white fill and a black outline on Windows. A file for one platform (`hand-open.windows.svg`) only where a palette is not enough.
+- **The precise crosshair** is drawn in code, whole-pixel rectangles, with invariants held at every size. Its hotspot pixel and the ring round it are empty. Its arms are an odd number of pixels wide and centred. So the pixel being picked is never covered.
 - **The other bases** are SVG files in `crates/ui/assets/pointers/` on a 24-unit grid, as Lucide's icons, each naming its source and licence ([0064](0064-licences-gplv3-darktables-provenance-and-bundled-fonts.md)), rendered by resvg at the exact pixel size ([0036](0036-the-design-system.md)).
 - **Badges** are the existing icons, stroked twice, in the palette's outline at a halo's width, then in its fill: told apart by glyph, never by hue.
 - **Windows' shadow:** Windows adds none to a custom pointer, so the art draws its own, where Windows' pointer shadow is on.
@@ -56,7 +62,7 @@ It is product scope darktable does not cover ([0002](0002-rewrite-darktable-firs
 Never Interface size or the theme:
 
 - **The box** `B` = the system pointer's size × the display's native pixels per point: physical pixels on Windows and Linux, points on the Mac, whose system scales it by Pointer size itself.
-- **On Windows** the system pointer's size is `CursorBaseSize` (32 + 16 × (step − 1)) × the display's scale; `LoadImageW`, `GetCursorInfo` and `SM_CXCURSOR` report step 1's size × the scale whatever the step, so none of them reads the size drawn. Windows enlarges a custom pointer by the step itself, by about `CursorBaseSize` / 32, as it does its own, so the art's `B` is step 1's box, 32 × the scale, which Windows brings to the system pointer's size; the overlay's fallback badge, which Windows does not enlarge, is sized from `CursorBaseSize` × the scale.
+- **On Windows** the system pointer's size is `CursorBaseSize` (32 + 16 × (step − 1)) × the display's scale. `LoadImageW`, `GetCursorInfo` and `SM_CXCURSOR` report step 1's size × the scale whatever the step, so none of them reads the size drawn. Windows enlarges a custom pointer by the step itself, by about `CursorBaseSize` / 32, as it does its own. So the art's `B` is step 1's box, 32 × the scale, which Windows brings to the system pointer's size. The overlay's fallback badge, which Windows does not enlarge, is sized from `CursorBaseSize` × the scale.
 - **On Linux** `XCURSOR_SIZE`, the settings portal's `cursor-size`, KDE's `kcminputrc` or X11's resources, × the scale on Wayland. **On the Mac** the system crosshair's size, 24 points.
 - **The canvas** is round(1.5 × `B`) for a badged pointer and `B` otherwise; **the badge** round(0.5 × `B`); **the hotspot** on a whole pixel.
 
@@ -66,7 +72,7 @@ An image leaves `apertrust-ui` only with a length of exactly w × h × 4, its ho
 
 ### The fallback
 
-**The overlay's badge,** sized and placed from the system pointer's box (on Windows `CursorBaseSize` × the scale, not the art's `B`), 0.5 of it across and 0.5 of it from the hotspot, in points, beside the system shape, wherever no pointer image can be made. On the Mac it stays at the 24-point box whatever Pointer size, which no public API reads. It is drawn:
+**The overlay's badge,** sized and placed from the system pointer's box (on Windows `CursorBaseSize` × the scale, not the art's `B`). It is 0.5 of the box across and 0.5 of it from the hotspot, in points, beside the system shape, wherever no pointer image can be made. On the Mac it stays at the 24-point box whatever Pointer size, which no public API reads. It is drawn:
 
 - Touch mode, where a finger has no pointer and the overlay's badge stands alone;
 - the web client, until its CSS pointers;
@@ -86,7 +92,7 @@ AppKit resets that pointer rarely, only at a change of state, and the next frame
 ### The API
 
 - **`request(ctx, Pointer) -> Shown`** stores the request for the frame, per `egui::Context` (each hosted window has its own), and sets its fallback icon at once, so egui's last-wins order and every existing `cursor_icon` test hold unchanged. `Shown::badge_in_pointer` says whether the image carries the badge; the caller's overlay draws its badge only where it does not.
-- **`finish(ctx) -> Resolved`,** once a frame after every widget, returns the image when the request is still the frame's choice, egui's own later choice (a text field's I-beam) winning over it; on Windows and Linux it also sets it with `set_cursor_image`, and on the Mac it sets none, the app routing the images to `apertrust-display`.
+- **`finish(ctx) -> Resolved`,** once a frame after every widget, returns the image when the request is still the frame's choice. egui's own later choice (a text field's I-beam) wins over it. On Windows and Linux it also sets the image with `set_cursor_image`. On the Mac it sets none, and the app routes the images to `apertrust-display`.
 - **`set_env(ctx, PointerEnv)`:** the platform, the box, the scale, the palette, the alpha (premultiplied on X11, straight elsewhere) and whether art is allowed, which the app sets at start, as the window gains the focus and as the scale changes.
 - **`apertrust_display::pointer::system(window, scale) -> SystemPointer`** gives the box already in physical pixels (points on the Mac), the arrow's colours where they can be read, Windows' shadow and whether the style can be followed, so the app does no unit conversion.
 - **`apertrust_display::pointer::set_cursor` and `release`,** the Mac's, take plain bytes and sizes, never an `apertrust-ui` type: the two crates never depend on each other.
@@ -145,6 +151,17 @@ Measured by hand:
 - **[0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md):** a picker cursor's pointer over the photo is the precise pointer with the cursor's icon as its badge, the overlay drawing the badge only where no pointer image can be made; `CursorOwner::pointer` lets an owner choose its cursor's pointer, with Copy and apply (Phase 3), and a cursor that cannot act shows its own pointer with the cannot badge once its art exists, else the not-allowed pointer.
 - **[0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md):** over the photo the precise pointer, its badge the picker's cursor icon; a picker's corner keeps darktable's move pointer in the first pass, a diagonal resize per corner left to the UX pass.
 - **[0036](0036-the-design-system.md):** the design system holds pointer art beside the icons.
-- **The code,** step by step ([roadmap.md](../roadmap.md#pointers)): 130.1, `apertrust_display::pointer`'s reads and the app's environment; 130.2, `apertrust_ui::pointer` with every call site moved to it, the gate, `interface.system_pointers` in the settings schema, About's version line the arrow, and the panning hands on Windows, the first art; 130.3, the precise pointer with its badge on Windows and Linux, and the Mac's route. Later pointers land with their features: the section header's drag asks for `Hand { closed: true }`, Rotate and perspective's structure lines `Cell` and its deselecting `NotAllowed` (Straighten's line `Precise { badge: None }` from 130.2), Copy and apply `Badged`, thumbnail drags inside the app the hands, `Badged` and `NoDrop`, masks and retouch `Brush`, `Pen` and `Target` with the overlay's circles, and the web client CSS pointers from the same art.
-- **On Windows,** the art is drawn at step 1's box and Windows enlarges it with the pointer size, so at a large step it is as soft as Windows' enlargement makes it; whether that enlargement can be avoided, so the art is drawn sharp at the full size, is a hand check on the RTX 5060 machine with 130.3's art.
+- **The code,** step by step ([roadmap.md](../roadmap.md#pointers)):
+  - 130.1: `apertrust_display::pointer`'s reads and the app's environment;
+  - 130.2: `apertrust_ui::pointer` with every call site moved to it, the gate, `interface.system_pointers` in the settings schema, About's version line the arrow, and the panning hands on Windows, the first art;
+  - 130.3: the precise pointer with its badge on Windows and Linux, and the Mac's route.
+
+  Later pointers land with their features:
+  - the section header's drag asks for `Hand { closed: true }`;
+  - Rotate and perspective's structure lines ask for `Cell` and its deselecting for `NotAllowed` (Straighten's line `Precise { badge: None }` from 130.2);
+  - Copy and apply ask for `Badged`;
+  - thumbnail drags inside the app ask for the hands, `Badged` and `NoDrop`;
+  - masks and retouch ask for `Brush`, `Pen` and `Target` with the overlay's circles;
+  - the web client gets CSS pointers from the same art.
+- **On Windows,** the art is drawn at step 1's box and Windows enlarges it with the pointer size, so at a large step it is as soft as Windows' enlargement makes it. Whether that enlargement can be avoided, so the art is drawn sharp at the full size, is a hand check on the RTX 5060 machine with 130.3's art.
 - **The docs:** [gui.md](../gui.md#pointers) holds the design, [cursors.md](../cursors.md#on-the-photo) and [pickers.md](../pickers.md#on-the-photo) each cursor's and picker's pointer, [crates.md](../crates.md) the modules and `apertrust-display`'s row. The agent kit's `desktop-architecture` and `ui-conventions` gain the rule that pointers go only through `apertrust_ui::pointer`, by meaning, with a fallback.
