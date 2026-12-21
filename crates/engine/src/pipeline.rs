@@ -362,15 +362,20 @@ struct CompiledDispatch {
 impl CompiledPass {
     /// What the pass is taken to cost before it has a time ([`untimed_ms`]).
     fn untimed_ms(&self) -> f64 {
-        let groups = (self.dispatches.iter())
+        untimed_ms(self.groups())
+    }
+
+    /// The workgroups its dispatches run, all together.
+    fn groups(&self) -> u64 {
+        (self.dispatches.iter())
             .map(|dispatch| u64::from(dispatch.workgroups.0) * u64::from(dispatch.workgroups.1))
-            .sum();
-        untimed_ms(groups)
+            .sum()
     }
 
     /// Whether its last time still holds for `pass` of `op` dispatched as `dispatches`:
     /// a pass whose dispatches change size, as at a new viewport size, has no time until
-    /// it runs again (decision 112).
+    /// it runs again, or under [`Chunking::Measured`] its time scaled by its workgroups
+    /// ([`Chunking::resized_time`]; decision 112).
     fn keeps_time(&self, op: &PlannedOperation, pass: &Pass, dispatches: &[Dispatch]) -> bool {
         self.dispatches.len() == dispatches.len()
             && (self.dispatches.iter().zip(dispatches))
@@ -1064,6 +1069,7 @@ impl Pipeline {
             kernels,
             passes,
             times,
+            chunking,
             ..
         } = &mut self;
         let image = |buffer: Buffer| match buffer {
@@ -1084,7 +1090,11 @@ impl Pipeline {
         ) in passes.iter_mut().zip(times.iter_mut()).zip(before).zip(new)
         {
             if !compiled.keeps_time(op, after, dispatches) {
-                *time = None;
+                let groups = (dispatches.iter())
+                    .map(|dispatch| workgroups(op, after, dispatch))
+                    .map(|(across, down)| u64::from(across) * u64::from(down))
+                    .sum();
+                *time = chunking.resized_time(*time, compiled.groups(), groups);
                 compiled.strips.clear();
             }
             for ((buffer, table), previous) in compiled

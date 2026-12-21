@@ -397,6 +397,26 @@ fn an_export_s_chunks_stay_within_the_bound_but_for_a_unit_alone() {
     assert_eq!(chunks(&times, CHUNK_BOUND).len(), 1);
 }
 
+/// A pass whose dispatches change size keeps its last time scaled by their workgroups
+/// under [`Chunking::Measured`], as an export's tile at the 7R V's right edge, 288 of 1024
+/// wide, does after a whole one; under a bound, as the live frame's, or whole, it has no
+/// time until it runs again, and none from no workgroups (decision 112).
+#[test]
+fn a_resized_pass_keeps_its_time_scaled_only_under_measured() {
+    let (before, after) = (64 * 64, 18 * 64);
+    let measured = Chunking::Measured(CHUNK_BOUND);
+    assert_eq!(
+        measured.resized_time(Some(0.5), before, after),
+        Some(0.140625)
+    );
+    assert_eq!(measured.resized_time(None, before, after), None);
+    assert_eq!(measured.resized_time(Some(0.5), 0, after), None);
+    for chunking in [Chunking::Bounded(CHUNK_BOUND), Chunking::Whole] {
+        let time = chunking.resized_time(Some(0.5), before, after);
+        assert_eq!(time, None, "{chunking:?}");
+    }
+}
+
 /// Where the timer has too few slots for every pass's strips, the passes are cut in order
 /// while their strips fit, a slot a unit, and those after stay whole; a pass that cannot
 /// fit stays whole while a later one with fewer strips is cut (decision 112).
