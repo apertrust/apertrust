@@ -34,7 +34,7 @@
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
-use crate::definition::{Control, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition};
+use crate::definition::{Control, ProcessingDefinition, Row, Slider, Tab, ToolDefinition};
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
 
 pub struct HazeRemoval;
@@ -62,27 +62,19 @@ static CONTROLS: [Control; 2] = [
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "haze_removal",
-        tabs: &[Tab {
-            id: None,
-            rows: &[
-                // `dt_bauhaus_slider_from_params`' two decimals.
-                Row::Slider(Slider::new(STRENGTH)),
-                // `dt_bauhaus_slider_set_digits(g->distance, 3)`.
-                Row::Slider(Slider::new(DISTANCE).decimals(3)),
-            ],
-        }],
-        before: &[],
-        after: &[],
         main_controls: &[STRENGTH],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: crate::Lives::ToolsPanel,
+        ..ToolDefinition::processing(
+            "haze_removal",
+            &[Tab {
+                id: None,
+                rows: &[
+                    // `dt_bauhaus_slider_from_params`' two decimals.
+                    Row::Slider(Slider::new(STRENGTH)),
+                    // `dt_bauhaus_slider_set_digits(g->distance, 3)`.
+                    Row::Slider(Slider::new(DISTANCE).decimals(3)),
+                ],
+            }],
+        )
     },
     version: 2,
     layers: true,

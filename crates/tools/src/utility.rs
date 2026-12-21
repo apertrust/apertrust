@@ -88,7 +88,7 @@ impl UtilityDefinition {
     /// for options it has, with rows of their own; what it titles a group of its page, and
     /// what opens at first a collapsible group with rows; no cursors, until the Colour
     /// readout's design; no default shortcuts, its actions being the registry's own, which
-    /// hold their keys; its toolbar items each naming an action, once, with an icon, any
+    /// hold their keys; its header buttons and its toolbar items each naming an action, once, with an icon, any
     /// number of them ([`check_toolbar`]); and its context menu items held to a tool's limits
     /// ([`check_menus`]).
     pub fn check(&self) -> Result<(), DefinitionError> {
@@ -138,7 +138,9 @@ impl UtilityDefinition {
         if !tool.shortcuts.is_empty() {
             return Err(DefinitionError::UtilityShortcuts);
         }
-        // Its toolbar items have no limit: History offers the edit's six (decision 92).
+        // Its header buttons each name an action, once, with an icon; its toolbar items have no
+        // limit: History offers the edit's six (decision 92).
+        check_toolbar(tool.header, None, &[])?;
         check_toolbar(tool.toolbar, None, &[])?;
         check_menus(tool.menus)
     }

@@ -77,6 +77,8 @@ pub enum SectionAction {
     /// A click on its wand ([`Section::auto_adjust`]): run the tool's auto adjust, the
     /// caller's command to send (decision 143).
     AutoAdjust,
+    /// A click on the button at this index of [`Section::buttons`].
+    Button(usize),
     Reset,
     Presets,
     Options,
@@ -121,6 +123,17 @@ pub struct SectionOutput {
     pub rocker: Option<egui::Id>,
 }
 
+/// An icon button a tool declares for its header, before its reset ([`Section::buttons`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeaderButton {
+    pub icon: Icon,
+    /// Its accessible name, translated, and its tooltip unless `tip` says more.
+    pub name: String,
+    /// Its tooltip, translated, in place of its name: why it is drawn disabled.
+    pub tip: Option<String>,
+    pub enabled: bool,
+}
+
 /// What a section header's slot holds, at its start in place of the chevron (decision 115).
 pub enum Slot<'a> {
     /// A processing tool's rocker, its own target.
@@ -147,6 +160,8 @@ pub struct Section<'a> {
     /// An editing tool's wand before its reset, its tooltip and whether it can run
     /// ([`Self::auto_adjust`]).
     auto_adjust: Option<(String, bool)>,
+    /// The buttons a tool declares, drawn before the reset ([`Self::buttons`]).
+    buttons: Vec<HeaderButton>,
     reset: bool,
     /// A utility's reset button, by its name, where it has one.
     utility_reset: Option<&'a str>,
@@ -209,6 +224,7 @@ impl<'a> Section<'a> {
             second_view: SecondView::Graph,
             edits: false,
             auto_adjust: None,
+            buttons: Vec::new(),
             reset: true,
             utility_reset: None,
             utility_presets: None,
@@ -318,6 +334,14 @@ impl<'a> Section<'a> {
     /// editing tool's header ([`Self::edits`]) draws it.
     pub fn auto_adjust(mut self, tip: impl Into<String>, enabled: bool) -> Self {
         self.auto_adjust = Some((tip.into(), enabled));
+        self
+    }
+
+    /// The icon buttons the tool declares for its header (`ToolDefinition::header`), `buttons`
+    /// in order before its reset, or before its wand where it has one, each as wide as the
+    /// others; a click comes back as [`SectionAction::Button`] with its index.
+    pub fn buttons(mut self, buttons: Vec<HeaderButton>) -> Self {
+        self.buttons = buttons;
         self
     }
 
@@ -483,13 +507,15 @@ impl<'a> Section<'a> {
         let ink = (narrow - icon) / 2.0 + 4.0 / 24.0 * icon - STROKE / 2.0;
         let end = (Section::body_margin(&t) - ink).max(0.0);
         let gap = t.spacing.section_button_gap;
-        let count: u8 = if self.edits {
-            3 + u8::from(self.auto_adjust.is_some())
-        } else {
-            1 + u8::from(self.utility_reset.is_some())
-                + u8::from(self.rows_shown.is_some())
-                + u8::from(self.utility_presets.is_some())
-        };
+        let declared = u8::try_from(self.buttons.len()).unwrap_or(u8::MAX);
+        let count: u8 = declared
+            + if self.edits {
+                3 + u8::from(self.auto_adjust.is_some())
+            } else {
+                1 + u8::from(self.utility_reset.is_some())
+                    + u8::from(self.rows_shown.is_some())
+                    + u8::from(self.utility_presets.is_some())
+            };
         let buttons_left =
             header.right() - end - f32::from(count) * narrow - f32::from(count - 1) * gap;
         let mut pressed = Vec::new();
@@ -583,6 +609,16 @@ impl<'a> Section<'a> {
             |ui| {
                 ui.spacing_mut().item_spacing.x = gap;
                 let name = say("section-options");
+                for (i, button) in self.buttons.iter().enumerate() {
+                    let mut drawn =
+                        header_button(button.icon, &button.name, &t).enabled(button.enabled);
+                    if let Some(tip) = &button.tip {
+                        drawn = drawn.tip(tip);
+                    }
+                    if drawn.show(ui).clicked() {
+                        pressed.push(SectionAction::Button(i));
+                    }
+                }
                 if self.edits {
                     if let Some((tip, enabled)) = &self.auto_adjust
                         && header_button(Icon::WandSparkles, &say("section-auto-adjust"), &t)

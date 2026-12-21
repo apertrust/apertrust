@@ -71,6 +71,7 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
     let page = page(with_mode(&rows));
     ProcessingDefinition {
         tool: ToolDefinition {
+            header: &[],
             toolbar: &[],
             cursors: Box::leak(cursors.into()),
             ..page.tool

@@ -643,3 +643,47 @@ fn a_tool_a_history_line_opens_is_shown_in_its_tab_open() {
     assert_eq!(shell.workspace.reveal, None);
     assert!(!shell.revealing());
 }
+
+/// Decision 93: History's header has a Compress History button, just left of ↺, which runs
+/// the action as ⋯'s item does.
+#[test]
+fn the_header_s_compress_button_runs_compress_history() {
+    use crate::testing::mirror::photo;
+    let folder = crate::testing::settings::Folder::new("panel-history-compress-button");
+    let mut harness = three_steps(&folder, photo(1), photo_values(1.5, 3));
+    let compress = harness.get_by_role_and_label(Role::Button, "Compress History");
+    let reset = harness.get_by_role_and_label(Role::Button, "Reset edit");
+    assert!(!compress.accesskit_node().is_disabled());
+    // Just left of ↺: nothing between them but the gap.
+    assert!(compress.rect().right() < reset.rect().left());
+    assert!(reset.rect().left() - compress.rect().right() < compress.rect().width());
+    assert!(harness.state().commands().is_empty());
+    compress.click();
+    harness.run();
+    assert_eq!(
+        harness.state_mut().take_commands(),
+        [Command::Compress { up_to: None }]
+    );
+}
+
+/// Decision 93: where Compress History cannot run, as on a photo open for viewing only, the
+/// header's button is drawn disabled, as ⋯'s item is, and a click sends nothing.
+#[test]
+fn the_header_s_compress_button_rests_where_compress_cannot_run() {
+    use crate::testing::mirror::photo;
+    use apertrust_engine::sidecar::Newer;
+    let newer = Photo {
+        view_only: Some(ViewOnly {
+            build: Some("9.9.9".to_owned()),
+            reason: Reason::Newer(Newer::Tool("lens".to_owned())),
+        }),
+        ..photo(1)
+    };
+    let folder = crate::testing::settings::Folder::new("panel-history-compress-button-rests");
+    let mut harness = three_steps(&folder, newer, photo_values(1.5, 3));
+    let compress = harness.get_by_role_and_label(Role::Button, "Compress History");
+    assert!(compress.accesskit_node().is_disabled());
+    compress.click();
+    harness.run();
+    assert!(harness.state().commands().is_empty());
+}

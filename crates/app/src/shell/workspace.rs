@@ -1012,6 +1012,7 @@ impl Shell {
             open: self.section_open(definition),
             peek,
             options: menus::options(ctx, definition.id, self.bound(), state),
+            buttons: menus::header_buttons(ctx, definition, self.bound(), state),
             enabled: true,
             photo: None,
             layout: None,

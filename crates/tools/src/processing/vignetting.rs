@@ -41,8 +41,8 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, Group, GroupKind, ProcessingDefinition, Reset, Row, Slider,
-    Tab, ToolDefinition, Unit,
+    ChoiceStyle, Control, ControlKind, Group, GroupKind, ProcessingDefinition, Row, Slider, Tab,
+    ToolDefinition, Unit,
 };
 use crate::{
     Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues, switched_from,
@@ -120,49 +120,41 @@ static CONTROLS: [Control; 10] = [
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "vignetting",
-        tabs: &[Tab {
-            id: None,
-            rows: &[
-                // The radii with two decimals, as `dt_bauhaus_slider_from_params` gives
-                // them; brightness and saturation with three, as `gui_init` sets them.
-                Row::Slider(Slider::new("fall_off_start")),
-                Row::Slider(Slider::new("fall_off_radius")),
-                Row::Slider(Slider::new("brightness").decimals(3)),
-                Row::Slider(Slider::new("saturation").decimals(3)),
-                Row::Group(Group {
-                    id: "position_form",
-                    kind: GroupKind::Plain,
-                    rows: &[
-                        Row::Slider(Slider::new("horizontal_centre").decimals(3)),
-                        Row::Slider(Slider::new("vertical_centre").decimals(3)),
-                        Row::Slider(Slider::new("shape")),
-                        Row::Toggle {
-                            control: "automatic_ratio",
-                            end: &[],
-                        },
-                        Row::Slider(Slider::new("width_height_ratio").decimals(3)),
-                        Row::Choice {
-                            control: "dithering",
-                            style: ChoiceStyle::List,
-                            end: &[],
-                        },
-                    ],
-                    ..Group::NONE
-                }),
-            ],
-        }],
-        before: &[],
-        after: &[],
         main_controls: &["fall_off_start", "fall_off_radius", "brightness"],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: crate::Lives::ToolsPanel,
+        ..ToolDefinition::processing(
+            "vignetting",
+            &[Tab {
+                id: None,
+                rows: &[
+                    // The radii with two decimals, as `dt_bauhaus_slider_from_params` gives
+                    // them; brightness and saturation with three, as `gui_init` sets them.
+                    Row::Slider(Slider::new("fall_off_start")),
+                    Row::Slider(Slider::new("fall_off_radius")),
+                    Row::Slider(Slider::new("brightness").decimals(3)),
+                    Row::Slider(Slider::new("saturation").decimals(3)),
+                    Row::Group(Group {
+                        id: "position_form",
+                        kind: GroupKind::Plain,
+                        rows: &[
+                            Row::Slider(Slider::new("horizontal_centre").decimals(3)),
+                            Row::Slider(Slider::new("vertical_centre").decimals(3)),
+                            Row::Slider(Slider::new("shape")),
+                            Row::Toggle {
+                                control: "automatic_ratio",
+                                end: &[],
+                            },
+                            Row::Slider(Slider::new("width_height_ratio").decimals(3)),
+                            Row::Choice {
+                                control: "dithering",
+                                style: ChoiceStyle::List,
+                                end: &[],
+                            },
+                        ],
+                        ..Group::NONE
+                    }),
+                ],
+            }],
+        )
     },
     version: 2,
     layers: true,

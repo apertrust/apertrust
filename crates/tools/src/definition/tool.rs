@@ -70,6 +70,11 @@ pub struct ToolDefinition {
     /// builds the menus, every item, the app's included, where its section and order put
     /// it ([`Section`]).
     pub menus: &'static [MenuItem],
+    /// The actions it shows as icon buttons in its header (decision 93; `docs/gui.md`, One
+    /// tool model), each one of its own, drawn before ↺ in this order, enabled as the action's
+    /// item in ⋯ is, and run as it runs; none for a tool with none. An item is as the
+    /// Toolbar's: the action and its icon, which a header button needs.
+    pub header: &'static [ToolbarItem],
     /// The actions it offers for the Toolbar (decision 92; `docs/gui.md`, Customising the
     /// Toolbar), each one of its own, on the toolbar only where a person places it;
     /// none for a tool with nothing to offer. A processing tool offers two at most
@@ -108,7 +113,7 @@ impl ToolDefinition {
 
     /// A processing tool's declaration with a processing tool's defaults: its page `tabs`
     /// and no rows before or after them, no main controls, so shown whole, its own reset, the presets button, no context menu
-    /// items, toolbar items, cursors or default shortcuts, and closed at first, as every
+    /// items, header buttons, toolbar items, cursors or default shortcuts, and closed at first, as every
     /// processing tool is unless it sets `open_at_first` (decision 93). A tool that differs
     /// writes the fields it changes over it,
     /// `ToolDefinition { menus: MENUS, ..ToolDefinition::processing(id, TABS) }`.
@@ -123,6 +128,7 @@ impl ToolDefinition {
             presets: true,
             open_at_first: false,
             menus: &[],
+            header: &[],
             toolbar: &[],
             cursors: &[],
             shortcuts: &[],

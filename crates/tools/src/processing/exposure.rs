@@ -308,6 +308,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         presets: true,
         open_at_first: false,
         menus: &[],
+        header: &[],
         toolbar: &[],
         cursors: &[CURSOR, REFERENCE_CURSOR],
         shortcuts: &[],

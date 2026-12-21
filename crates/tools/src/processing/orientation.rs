@@ -141,6 +141,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 actions: &ACTIONS,
             },
         }],
+        header: &[],
         // Its two rotations for the Toolbar, each with its button's icon (decision 92).
         toolbar: &[
             ToolbarItem {

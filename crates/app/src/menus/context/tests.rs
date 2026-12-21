@@ -53,19 +53,8 @@ fn tool(id: &'static str, menus: &[MenuItem]) -> &'static ProcessingDefinition {
     let menus = leak(menus);
     Box::leak(Box::new(ProcessingDefinition {
         tool: ToolDefinition {
-            id,
-            tabs: &[],
-            before: &[],
-            after: &[],
-            main_controls: &[],
-            reset: Reset::Tool,
-            presets: true,
-            open_at_first: false,
             menus,
-            toolbar: &[],
-            cursors: &[],
-            shortcuts: &[],
-            lives: apertrust_tools::Lives::ToolsPanel,
+            ..ToolDefinition::processing(id, &[])
         },
         version: 1,
         layers: false,
@@ -194,6 +183,7 @@ fn tools_and_utilities_add_their_items_at_their_places() {
                 at(Open::Photo, 1000, 100, "reset"),
                 at(Open::Options, 4000, 100, "reset"),
             ]),
+            header: &[],
             toolbar: &[],
             cursors: &[],
             shortcuts: &[],

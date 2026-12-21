@@ -25,24 +25,13 @@ use super::*;
 struct Rival;
 
 static RIVAL: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition {
-        id: "rival",
-        tabs: &[Tab {
+    tool: ToolDefinition::processing(
+        "rival",
+        &[Tab {
             id: None,
             rows: &[Row::Slider(Slider::new("amount"))],
         }],
-        before: &[],
-        after: &[],
-        main_controls: &[],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: apertrust_tools::Lives::ToolsPanel,
-    },
+    ),
     version: 1,
     layers: true,
     auto_adjust: None,
@@ -150,9 +139,9 @@ fn counted_asked() -> u64 {
 struct Lists;
 
 static LISTS: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition {
-        id: "lists",
-        tabs: &[Tab {
+    tool: ToolDefinition::processing(
+        "lists",
+        &[Tab {
             id: None,
             rows: &[
                 Row::Choice {
@@ -167,18 +156,7 @@ static LISTS: ProcessingDefinition = ProcessingDefinition {
                 },
             ],
         }],
-        before: &[],
-        after: &[],
-        main_controls: &[],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: apertrust_tools::Lives::ToolsPanel,
-    },
+    ),
     version: 1,
     layers: false,
     auto_adjust: None,

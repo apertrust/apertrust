@@ -615,9 +615,9 @@ pub(super) fn cancel() -> Command {
 pub(super) struct Touchy;
 
 static TOUCHY: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition {
-        id: "touchy",
-        tabs: &[Tab {
+    tool: ToolDefinition::processing(
+        "touchy",
+        &[Tab {
             id: None,
             rows: &[
                 Row::Preset {
@@ -636,18 +636,7 @@ static TOUCHY: ProcessingDefinition = ProcessingDefinition {
                 },
             ],
         }],
-        before: &[],
-        after: &[],
-        main_controls: &[],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: apertrust_tools::Lives::ToolsPanel,
-    },
+    ),
     version: 1,
     layers: false,
     auto_adjust: None,

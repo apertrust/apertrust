@@ -22,10 +22,10 @@
 use apertrust_engine::session::ToolState;
 use apertrust_tools::about::{self, Facts, WorksOn};
 use apertrust_tools::utility;
-use apertrust_tools::{Reset, ToolDefinition, messages};
+use apertrust_tools::{Reset, ToolDefinition, ToolbarItem, messages};
 use apertrust_ui::components::{self as parts, Rocker, RockerForm, Section, SectionAction};
 use apertrust_ui::i18n::Args;
-use apertrust_ui::{Translator, popup, translator};
+use apertrust_ui::{Icon, Translator, popup, translator};
 use eframe::egui;
 use eframe::egui::accesskit::{Action as AccessAction, ActionData, CustomAction};
 
@@ -43,6 +43,10 @@ pub struct Head {
     /// `Place::Options`, as [`crate::menus::options`] builds them, then, until they are
     /// declared, Collections' own; then the layout's ([`Head::with_layout`]).
     pub options: Vec<popup::Entry>,
+    /// The header buttons the tool declares (`ToolDefinition::header`), as
+    /// [`crate::menus::header_buttons`] builds them: each its action's item, enabled and tipped
+    /// as ⋯'s is. One the tool declares and this lacks is drawn disabled.
+    pub buttons: Vec<popup::Item>,
     /// Whether ⋯ opens while it holds anything: History's only while the photo has a
     /// history.
     pub enabled: bool,
@@ -143,6 +147,7 @@ pub fn header<'a>(
     if let Some(found) = head.found {
         section = section.found(found.place, found.hidden);
     }
+    section = section.buttons(buttons(tool, &head.buttons));
     section = match tool.reset {
         Reset::Tool => section.edits().reset(resettable).presets(false),
         Reset::Action(_) | Reset::Own => section.utility_reset(reset_name).reset(resettable),
@@ -156,6 +161,31 @@ pub fn header<'a>(
     } else {
         section.options(head.enabled).options_menu(head.options)
     }
+}
+
+/// The buttons `tool` declares for its header with an icon the design system has, each with
+/// its declaration: the order [`header`] draws them in and [`pressed`] reads a click by.
+fn declared(tool: &ToolDefinition) -> impl Iterator<Item = (&'static ToolbarItem, Icon)> {
+    let icon = |item: &'static ToolbarItem| Some((item, crate::toolbar::named(item.icon?)?));
+    tool.header.iter().filter_map(icon)
+}
+
+/// `tool`'s header buttons for the design system: each its action's item in `items`, enabled
+/// as the registry says; one the app gives no item for is drawn disabled, named by its
+/// action.
+fn buttons(tool: &ToolDefinition, items: &[popup::Item]) -> Vec<parts::HeaderButton> {
+    declared(tool)
+        .map(|(declared, icon)| {
+            let own = crate::actions::tool_action(tool.id, declared.action).0;
+            let item = (items.iter()).find(|item| item.id == declared.action || item.id == own);
+            parts::HeaderButton {
+                icon,
+                name: item.map_or_else(|| declared.action.to_owned(), |item| item.text.clone()),
+                tip: item.and_then(|item| item.tip.clone()),
+                enabled: item.is_some_and(|item| item.enabled),
+            }
+        })
+        .collect()
 }
 
 /// What `tool`'s header, drawn as `out` reports, asked for this frame: its ↺ as the
@@ -198,6 +228,13 @@ pub fn pressed(
             SectionAction::Tab(tab) => Some(Pressed::Tab(*tab)),
             SectionAction::Reset => reset.clone(),
             SectionAction::AutoAdjust => Some(Pressed::AutoAdjust),
+            // A declared button runs its action as ⋯'s item does.
+            SectionAction::Button(at) => declared(tool)
+                .nth(*at)
+                .and_then(|(item, _)| {
+                    registry.and_then(|r| crate::menus::declared_action(r, tool.id, item))
+                })
+                .map(Pressed::Run),
             // A processing tool's rocker is its own ([`section`]); a utility has none.
             SectionAction::Rocker
             | SectionAction::Presets

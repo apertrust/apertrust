@@ -58,6 +58,10 @@ pub enum Icon {
     /// to look ↺'s size at 14.
     WandSparkles,
     Reset,
+    /// Compress History (decision 93): History's header button, left of ↺, Lucide's arrows
+    /// folding in to an axis; its drawing fills the box as the wand's does, so it is drawn at
+    /// 12 points to look ↺'s size at 14.
+    CompressHistory,
     Presets,
     /// A field's button that chooses a folder, as the Export tool's path has: an open
     /// folder at the header's buttons' 14 points, told apart from [`Icon::Folder`],
@@ -366,7 +370,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 188] = [
+    pub const ALL: [Icon; 189] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -376,6 +380,7 @@ impl Icon {
         Icon::Wand,
         Icon::WandSparkles,
         Icon::Reset,
+        Icon::CompressHistory,
         Icon::Presets,
         Icon::ChooseFolder,
         Icon::ShowInFolder,
@@ -682,6 +687,9 @@ impl Icon {
             Icon::Wand => derived!("wand", "wand", 14.0),
             Icon::WandSparkles => derived!("wand-sparkles", "wand-sparkles", 12.0),
             Icon::Reset => derived!("reset", "rotate-ccw", 14.0),
+            Icon::CompressHistory => {
+                derived!("compress-history", "arrows-to-axis-dashed-horizontal", 12.0)
+            }
             Icon::Presets => derived!("presets", "menu", 14.0),
             Icon::ChooseFolder => derived!("folder-open", "folder-open", 14.0),
             Icon::ShowInFolder => derived!("external-link", "external-link", 14.0),

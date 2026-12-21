@@ -842,9 +842,9 @@ fn agx_s_actions_follow_reverse_all() {
 struct Brittle;
 
 static BRITTLE: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition {
-        id: "brittle",
-        tabs: &[Tab {
+    tool: ToolDefinition::processing(
+        "brittle",
+        &[Tab {
             id: None,
             rows: &[
                 Row::Preset {
@@ -856,18 +856,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
                 Row::Slider(Slider::new("percent")),
             ],
         }],
-        before: &[],
-        after: &[],
-        main_controls: &[],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: apertrust_tools::Lives::ToolsPanel,
-    },
+    ),
     version: 1,
     layers: false,
     auto_adjust: None,

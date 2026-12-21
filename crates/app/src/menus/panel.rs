@@ -49,6 +49,45 @@ pub fn options(
     context(ctx, place, &Target::Tool(tool), bound, state, Rect::NOTHING).entries
 }
 
+/// The registry action of `tool`'s header button or toolbar item `item`: a utility's, the
+/// action it names; a processing tool's own, `tool-<tool>-<action>` (decision 91).
+pub fn declared_action(
+    registry: &crate::actions::Registry,
+    tool: &str,
+    item: &apertrust_tools::ToolbarItem,
+) -> Option<ActionId> {
+    let own = crate::actions::tool_action(tool, item.action);
+    let found = registry
+        .named(item.action)
+        .or_else(|| registry.named(own.0));
+    found.map(|action| action.id)
+}
+
+/// The header buttons `definition` declares (`ToolDefinition::header`), one popup item
+/// each, by the action's id: its words, enabled as the action's item in ⋯ is, from the same
+/// `state`, and where it cannot run, the tip ⋯'s item gives
+/// ([`crate::actions::options_tip`]). An item whose action the registry lacks is left out.
+pub fn header_buttons(
+    ctx: &egui::Context,
+    definition: &apertrust_tools::ToolDefinition,
+    bound: Bound<'_>,
+    state: &State,
+) -> Vec<popup::Item> {
+    let (os, tr) = (ctx.os(), translator(ctx));
+    let steps = Steps::default();
+    let button = |declared: &apertrust_tools::ToolbarItem| {
+        let id = declared_action(bound.registry, definition.id, declared)?;
+        let item = action_item(id, bound, state, &steps, os, &tr)?;
+        let tip =
+            crate::actions::options_tip(id, state).filter(|_| !item.enabled && item.tip.is_none());
+        Some(match tip {
+            Some(tip) => item.tip(tr.text(tip)),
+            None => item,
+        })
+    };
+    definition.header.iter().filter_map(button).collect()
+}
+
 /// A tab shown, as ⋯'s Move Tool to Tab ▸ and Show Tool in Tab ▸ list it: its name in the
 /// interface's language, and whether it takes a tool, every tab but one still to come
 /// (`workspaces::Workspace::receiving`).

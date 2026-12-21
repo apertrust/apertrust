@@ -40,6 +40,7 @@ pub const STYLES: UtilityDefinition = UtilityDefinition {
         // Its ⋯ begins with Create a Style…; Mode ▸, Import Style… and Export Style…
         // are the app's own items after it (decision 106).
         menus: &[option(Section::HISTORY, 100, "create-style")],
+        header: &[],
         toolbar: &[],
         cursors: &[],
         shortcuts: &[],

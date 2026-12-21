@@ -17,6 +17,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `wand` | Lucide's `wand` |
 | `wand-sparkles` | Lucide's `wand-sparkles`: a tool's auto adjust (decision 143) |
 | `reset` | Lucide's `rotate-ccw` |
+| `compress-history` | Lucide's `arrows-to-axis-dashed-horizontal`: History's Compress History button, left of ↺ (decision 93) |
 | `presets`, `menu` | Lucide's `menu` |
 | `options` | Lucide's `ellipsis` |
 | `options-vertical` | Lucide's `ellipsis-vertical` |

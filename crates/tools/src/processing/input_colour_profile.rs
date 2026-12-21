@@ -45,7 +45,7 @@ use apertrust_plugin::{ImageContext, Value};
 use super::colour_profiles::operation_index;
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, ProcessingDefinition, Reset, Row, Tab, ToolDefinition,
+    ChoiceStyle, Control, ControlKind, ProcessingDefinition, Row, Tab, ToolDefinition,
 };
 use crate::{Base, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
@@ -198,38 +198,30 @@ static CONTROLS: [Control; 3] = [
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "input_colour_profile",
-        tabs: &[Tab {
-            id: None,
-            rows: &[
-                Row::Choice {
-                    control: TYPE,
-                    style: ChoiceStyle::List,
-                    end: &[],
-                },
-                Row::Choice {
-                    control: TYPE_WORK,
-                    style: ChoiceStyle::List,
-                    end: &[],
-                },
-                Row::Choice {
-                    control: NORMALIZE,
-                    style: ChoiceStyle::List,
-                    end: &[],
-                },
-            ],
-        }],
-        before: &[],
-        after: &[],
         main_controls: &["input_profile"],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: crate::Lives::ToolsPanel,
+        ..ToolDefinition::processing(
+            "input_colour_profile",
+            &[Tab {
+                id: None,
+                rows: &[
+                    Row::Choice {
+                        control: TYPE,
+                        style: ChoiceStyle::List,
+                        end: &[],
+                    },
+                    Row::Choice {
+                        control: TYPE_WORK,
+                        style: ChoiceStyle::List,
+                        end: &[],
+                    },
+                    Row::Choice {
+                        control: NORMALIZE,
+                        style: ChoiceStyle::List,
+                        end: &[],
+                    },
+                ],
+            }],
+        )
     },
     version: 1,
     layers: false,

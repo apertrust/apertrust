@@ -35,7 +35,7 @@ use apertrust_tools::processing::dynamic_range::DynamicRange;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::testing::{self, Sample};
 use apertrust_tools::{
-    ChoiceStyle, ControlKind, Moment, ProcessingDefinition, ProcessingTool, Reset, Row, Slider,
+    ChoiceStyle, ControlKind, Moment, ProcessingDefinition, ProcessingTool, Row, Slider,
     ToolDefinition, check,
 };
 use apertrust_ui::components::Marker;
@@ -680,47 +680,39 @@ pub(crate) struct LocalContrast;
 
 pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "bilat",
-        tabs: &[
-            apertrust_tools::Tab {
-                id: Some("main"),
-                rows: &[
-                    Row::Choice {
-                        control: "mode",
-                        style: ChoiceStyle::List,
-                        end: &[],
-                    },
-                    Row::When {
-                        control: "mode",
-                        is: &["bilateral"],
-                        rows: &[Row::Slider(Slider::new("sigma_r"))],
-                    },
-                    Row::When {
-                        control: "mode",
-                        is: &["laplacian"],
-                        rows: &[Row::Slider(Slider::new("sigma_r").label("highlights"))],
-                    },
-                ],
-            },
-            apertrust_tools::Tab {
-                id: Some("detail"),
-                rows: &[Row::Slider(Slider::new("detail"))],
-            },
-        ],
-        before: &[],
         after: &[Row::Toggle {
             control: "mask",
             end: &[],
         }],
-        main_controls: &[],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: apertrust_tools::Lives::ToolsPanel,
+        ..ToolDefinition::processing(
+            "bilat",
+            &[
+                apertrust_tools::Tab {
+                    id: Some("main"),
+                    rows: &[
+                        Row::Choice {
+                            control: "mode",
+                            style: ChoiceStyle::List,
+                            end: &[],
+                        },
+                        Row::When {
+                            control: "mode",
+                            is: &["bilateral"],
+                            rows: &[Row::Slider(Slider::new("sigma_r"))],
+                        },
+                        Row::When {
+                            control: "mode",
+                            is: &["laplacian"],
+                            rows: &[Row::Slider(Slider::new("sigma_r").label("highlights"))],
+                        },
+                    ],
+                },
+                apertrust_tools::Tab {
+                    id: Some("detail"),
+                    rows: &[Row::Slider(Slider::new("detail"))],
+                },
+            ],
+        )
     },
     version: 1,
     layers: true,
@@ -817,34 +809,26 @@ pub(crate) const FIT_READING: &str = "fit_reading";
 
 pub(crate) static WANDED: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "wanded",
-        tabs: &[apertrust_tools::Tab {
-            id: None,
-            rows: &[
-                Row::Slider(Slider::new("contrast")),
-                Row::Group(apertrust_tools::Group {
-                    id: "details",
-                    kind: apertrust_tools::GroupKind::Options,
-                    rows: &[Row::Slider(Slider::new("feather"))],
-                    ends: &[apertrust_tools::End::Compute(apertrust_tools::ComputeEnd {
-                        id: FIT,
-                        face: apertrust_tools::Face::Icon(apertrust_tools::ButtonIcon::Wand),
-                        unported: false,
-                    })],
-                }),
-            ],
-        }],
-        before: &[],
-        after: &[],
-        main_controls: &[],
-        reset: Reset::Tool,
         presets: false,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: apertrust_tools::Lives::ToolsPanel,
+        ..ToolDefinition::processing(
+            "wanded",
+            &[apertrust_tools::Tab {
+                id: None,
+                rows: &[
+                    Row::Slider(Slider::new("contrast")),
+                    Row::Group(apertrust_tools::Group {
+                        id: "details",
+                        kind: apertrust_tools::GroupKind::Options,
+                        rows: &[Row::Slider(Slider::new("feather"))],
+                        ends: &[apertrust_tools::End::Compute(apertrust_tools::ComputeEnd {
+                            id: FIT,
+                            face: apertrust_tools::Face::Icon(apertrust_tools::ButtonIcon::Wand),
+                            unported: false,
+                        })],
+                    }),
+                ],
+            }],
+        )
     },
     version: 1,
     layers: true,

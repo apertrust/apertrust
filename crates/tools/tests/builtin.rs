@@ -33,7 +33,7 @@ use apertrust_tools::processing::white_balance::CAMERA_PRESET_NAMES;
 use apertrust_tools::utility::UTILITIES;
 use apertrust_tools::{
     Base, Control, ControlKind, ControlValue, Controls, End, Face, LineStart, Owned,
-    ProcessingDefinition, ProcessingTool, Reset, Row, Setting, Slider, TOOLS, Tab, ToolDefinition,
+    ProcessingDefinition, ProcessingTool, Row, Setting, Slider, TOOLS, Tab, ToolDefinition,
     ToolValues, Unit, check, messages,
 };
 use apertrust_ui::icons::Icon;
@@ -976,9 +976,9 @@ fn every_built_in_choice_lists_options_that_hold_on_every_photo() {
 struct Listing;
 
 static LISTING: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition {
-        id: "listing",
-        tabs: &[Tab {
+    tool: ToolDefinition::processing(
+        "listing",
+        &[Tab {
             id: None,
             rows: &[
                 Row::Preset {
@@ -998,18 +998,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
                 },
             ],
         }],
-        before: &[],
-        after: &[],
-        main_controls: &[],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: apertrust_tools::Lives::ToolsPanel,
-    },
+    ),
     version: 1,
     layers: false,
     auto_adjust: None,

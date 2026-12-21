@@ -44,6 +44,7 @@ pub const COLLECTIONS: UtilityDefinition = UtilityDefinition {
         presets: false,
         open_at_first: true,
         menus: &[],
+        header: &[],
         // View › Collections, its tab chosen (decision 92).
         toolbar: &[item("show-collections", "library")],
         cursors: &[],
