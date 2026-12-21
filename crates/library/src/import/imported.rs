@@ -32,8 +32,10 @@
 //!   not there holds nothing.
 //!
 //! The fingerprint that confirms a candidate is the operations' (`ops::check_source`).
-//! The trees are walked on a thread of their own, so a share that hangs holds that thread
-//! alone, never the caller, which returns once cancelled.
+//! The trees are walked on a thread of their own, so a share that hangs during the walk
+//! holds that thread alone, the caller returning once cancelled. Choosing them is the
+//! caller's: [`trees`] reads the file system only where one tree lies inside the other, one
+//! `symlink_metadata` for each folder between the two, which a share that hangs can block.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
