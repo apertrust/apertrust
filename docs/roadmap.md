@@ -71,8 +71,6 @@ Each gate is a question the project answers before going on ([Go/no-go gates](#g
 
 ### Status
 
-As of 6 November 2026.
-
 What Apertrust is building, in the order it is building it, from the first commit on. It is written for anyone following the project: photographers curious about it, people who might contribute, and darktable's developers, whose colour science Apertrust starts from.
 
 **How to read it.**
