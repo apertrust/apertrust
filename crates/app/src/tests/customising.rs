@@ -213,32 +213,35 @@ fn in_touch_mode_the_customise_menu_shows_the_labels_on() {
     assert_eq!(checked, Some(Toggled::True));
 }
 
-/// Decision 92: the window under the scrim takes no input in the mode: a click on the
-/// Tools panel's tabs chooses none.
+/// Decision 92: the window under the scrim takes no input in the mode: a drag of the Tools
+/// panel's edge, which resizes the panel at once with no registry guard in its path,
+/// leaves its width as it was, and the mode stays on. Without the scrim the drag moves it.
 #[test]
 fn the_dimmed_window_takes_no_input() {
     let folder = crate::testing::settings::Folder::new("customise-scrim");
     let mut harness = customising_bench(&folder);
-    let tab = harness.state().shell.workspace.panel_tab;
-    let other = (harness.query_all_by_role(Role::Tab))
-        .find(|node| node.accesskit_node().is_selected() != Some(true))
-        .map(|node| node.rect().center())
-        .expect("another tab");
-    harness.hover_at(other);
-    harness.event(egui::Event::PointerButton {
-        pos: other,
+    let edge = |harness: &Harness<'_, Bench>| {
+        harness
+            .get_by_role_and_label(Role::Splitter, "Tools panel width")
+            .rect()
+    };
+    let before = edge(&harness);
+    let from = before.center();
+    let to = from - egui::vec2(80.0, 0.0);
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
         button: egui::PointerButton::Primary,
-        pressed: true,
+        pressed,
         modifiers: Modifiers::NONE,
-    });
-    harness.event(egui::Event::PointerButton {
-        pos: other,
-        button: egui::PointerButton::Primary,
-        pressed: false,
-        modifiers: Modifiers::NONE,
-    });
+    };
+    frame(
+        &mut harness,
+        [egui::Event::PointerMoved(from), button(from, true)],
+    );
+    frame(&mut harness, [egui::Event::PointerMoved(to)]);
+    frame(&mut harness, [button(to, false)]);
     harness.run();
-    assert_eq!(harness.state().shell.workspace.panel_tab, tab);
+    assert_eq!(edge(&harness), before);
     assert!(harness.state().shell.customising.draft.is_some());
 }
 
