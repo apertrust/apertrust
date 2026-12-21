@@ -149,6 +149,7 @@ mod quitting;
 mod reading;
 mod release_files;
 mod reveals;
+mod rocker_accent;
 mod sample_photos;
 mod scopes_section;
 mod second_start;

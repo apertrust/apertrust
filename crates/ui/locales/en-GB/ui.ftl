@@ -1484,6 +1484,8 @@ setting-accent-label = Accent colour
 setting-accent-help = Replaces the theme's own accent on primary buttons, the focus ring and what is chosen, and carries across themes.
 # The accent's default, each theme's own: its changed mark says "Reset to" these words.
 setting-accent-default = theme default
+setting-accent-colour-on-rockers-label = Accent colour on rockers
+setting-accent-colour-on-rockers-help = Draws the paddle of a tool's rocker in the accent colour while the tool is on.
 setting-locale-label = Language
 setting-locale-help = Shows the menus, tools and messages in this language, whatever the system's is.
 # The language's default, which the app works out from the system's: its changed mark says

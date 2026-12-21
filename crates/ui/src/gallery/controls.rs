@@ -155,6 +155,27 @@ pub(super) fn button_states(ui: &mut Ui, t: &Theme) {
     );
 }
 
+/// A state column's width in the pinned-states rows.
+const STATE_COLUMN: f32 = 84.0;
+
+/// `text` in a state column's cell, as the rows' names and the states' are.
+fn state_label(ui: &mut Ui, t: &Theme, text: &str) {
+    ui.allocate_ui(vec2(STATE_COLUMN, t.sizes.control), |ui| {
+        ui.set_width(STATE_COLUMN);
+        ui.label(RichText::new(text).color(t.colors.text_secondary));
+    });
+}
+
+/// The pinned-states rows' header: an empty cell over the rows' names, then each state's.
+fn state_header(ui: &mut Ui, t: &Theme) {
+    ui.horizontal(|ui| {
+        state_label(ui, t, "");
+        for state in ButtonState::ALL {
+            state_label(ui, t, &format!("{state:?}"));
+        }
+    });
+}
+
 /// A tool's rocker and a section header's slot (decision 115). First the rocker's three
 /// forms in each state, pinned, as the buttons' states: off, on, and fixed, no button, the
 /// same in every state. Then headers as wide as the Tools panel: a processing tool's rocker,
@@ -162,19 +183,9 @@ pub(super) fn button_states(ui: &mut Ui, t: &Theme) {
 /// its rocker fixed; and a utility's icon, a click on it the header's. Every title starts
 /// at one edge.
 pub(super) fn header_slots(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo) {
-    const COLUMN: f32 = 84.0;
-    let label = |ui: &mut Ui, text: &str| {
-        ui.allocate_ui(vec2(COLUMN, t.sizes.control), |ui| {
-            ui.set_width(COLUMN);
-            ui.label(RichText::new(text).color(t.colors.text_secondary));
-        });
-    };
-    ui.horizontal(|ui| {
-        label(ui, "");
-        for state in ButtonState::ALL {
-            label(ui, &format!("{state:?}"));
-        }
-    });
+    const COLUMN: f32 = STATE_COLUMN;
+    let label = |ui: &mut Ui, text: &str| state_label(ui, t, text);
+    state_header(ui, t);
     // Off and no button, as an always-on tool the photo does not run (decision 115).
     for (form, button, name) in [
         (RockerForm::Off, true, "Rocker off"),
@@ -237,6 +248,53 @@ pub(super) fn header_slots(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo) {
                     }
                 }
             }
+        });
+    });
+}
+
+/// The rocker with Accent colour on rockers on ([`Rocker::accent`]): the On rocker's paddle
+/// in the accent in each state, I on it in `text_on_accent`, the Off and Fixed forms the
+/// same as ever, and a processing tool's header as it then reads. Not in the gallery's pages,
+/// which show the rocker as it is by default; photographed alone (`tests/rocker.rs`).
+pub(super) fn accent_rockers(ui: &mut Ui, t: &Theme) {
+    const COLUMN: f32 = STATE_COLUMN;
+    let label = |ui: &mut Ui, text: &str| state_label(ui, t, text);
+    state_header(ui, t);
+    for (form, name) in [
+        (RockerForm::On, "Rocker on"),
+        (RockerForm::Off, "Rocker off"),
+        (RockerForm::Fixed, "Rocker fixed"),
+    ] {
+        ui.push_id(name, |ui| {
+            ui.horizontal(|ui| {
+                label(ui, name);
+                for state in ButtonState::ALL {
+                    ui.allocate_ui(vec2(COLUMN, t.sizes.section_header), |ui| {
+                        ui.set_width(COLUMN);
+                        ui.push_id(state, |ui| {
+                            Rocker::new(form, "Apply Vignetting")
+                                .accent(true)
+                                .state(state)
+                                .show(ui)
+                        });
+                    });
+                }
+            });
+        });
+    }
+    ui.add_space(t.spacing.m);
+    let width = t.sizes.tools_panel;
+    ui.push_id("accent header", |ui| {
+        ui.allocate_ui(vec2(width, 0.0), |ui| {
+            ui.set_width(width);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            Section::new("Vignetting", false)
+                .edits()
+                .reset(false)
+                .slot(Slot::Rocker(
+                    Rocker::new(RockerForm::On, "Apply Vignetting").accent(true),
+                ))
+                .show(ui, |_| {});
         });
     });
 }

@@ -860,6 +860,11 @@ fn a_commit_and_a_switch_in_one_frame_are_both_kept() {
         .scroll_to_me();
     harness.run_steps(30);
     harness.state_mut().frames.clear();
+    // Under the rows above it, which General's page holds more of, it is scrolled to.
+    harness
+        .get_by_role_and_label(Role::Switch, "Keep a log of this session")
+        .scroll_to_me();
+    harness.run_steps(12);
     let switch = harness
         .get_by_role_and_label(Role::Switch, "Keep a log of this session")
         .rect()
@@ -948,6 +953,12 @@ fn a_switch_s_row_takes_each_click() {
             .get_by_role_and_label(Role::Group, "Log")
             .scroll_to_me();
         harness.run_steps(30);
+        // The rows are under those above them, which General's page holds more of: the
+        // last of them scrolled to, so all three are in view.
+        harness
+            .get_by_role_and_label(Role::Switch, ASK[1])
+            .scroll_to_me();
+        harness.run_steps(12);
         let (words, switch) = words_and_switch(&harness, KEEP, 0.5);
         let (low, _) = words_and_switch(&harness, ASK[0], 1.0);
         let (high, _) = words_and_switch(&harness, ASK[1], 0.0);

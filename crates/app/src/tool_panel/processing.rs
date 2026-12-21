@@ -171,7 +171,7 @@ pub fn section(
     let mut args = Args::new();
     args.set("section", title.as_str());
     let rocker_name = words.text_with("section-rocker", Some(&args));
-    let rocker = rocker(applied, &rocker_name).enabled(editable);
+    let rocker = rocker(applied, &rocker_name, head.accent_rocker).enabled(editable);
     // The selected tab's two views, where it has them: the switch is lit for the view shown,
     // and drawn disabled on a tab with one.
     let rows = (drawn.tabs.get(selected)).map_or(&[][..], |tab| tab.rows);

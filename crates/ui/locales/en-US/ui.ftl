@@ -69,6 +69,8 @@ folder-cancelled = Reading { $folder } was canceled
 setting-theme-help = The interface's colors. High contrast is black with brighter text and outlined controls, for easier reading.
 setting-theme-option-grey = Gray
 setting-accent-label = Accent color
+setting-accent-colour-on-rockers-label = Accent color on rockers
+setting-accent-colour-on-rockers-help = Draws the paddle of a tool's rocker in the accent color while the tool is on.
 settings-colour-invalid = Type a color as #RRGGBB
 
 ## About Apertrust

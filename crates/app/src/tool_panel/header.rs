@@ -68,6 +68,9 @@ pub struct Head {
     /// says, its wand then drawn disabled (decision 143); none where it can, or the tool has
     /// none.
     pub unready: Option<Option<&'static str>>,
+    /// Whether a processing tool's On rocker has its paddle in the accent, as
+    /// `accent_colour_on_rockers` says.
+    pub accent_rocker: bool,
 }
 
 impl Head {
@@ -474,9 +477,12 @@ pub fn enable_said(words: &Translator, tool: &str, on: bool) -> String {
 
 /// A processing tool's rocker (decision 115), as `applied` says, named `name`, the same
 /// whatever its state: On or Off for a tool that is not always on, a button; Fixed for an
-/// always-on tool, and Off, no button, for one the photo does not run.
-pub fn rocker(applied: Applied, name: &str) -> Rocker<'_> {
-    Rocker::new(applied.form(), name).button(applied.button())
+/// always-on tool, and Off, no button, for one the photo does not run. On has its paddle
+/// in the accent while `accent` is set (`accent_colour_on_rockers`).
+pub fn rocker(applied: Applied, name: &str, accent: bool) -> Rocker<'_> {
+    Rocker::new(applied.form(), name)
+        .button(applied.button())
+        .accent(accent)
 }
 
 /// What the header's tooltip of the tool or utility `id` says (`docs/gui.md`, The header's

@@ -108,6 +108,9 @@ pub(crate) struct WorkspaceView {
     /// place and the tools found in the tab shown's, which stays as it was beneath.
     pub(crate) find: Option<find::Search>,
     pub(crate) tab_names: bool,
+    /// Whether a processing tool's On rocker has its paddle in the accent
+    /// (`accent_colour_on_rockers`).
+    pub(crate) accent_on_rockers: bool,
     /// Whether opening a processing tool's section closes the tab shown's other processing
     /// tools' sections, Open one processing tool at a time ([`Shell::open_section`]).
     pub(crate) single_tool: bool,
@@ -162,6 +165,7 @@ impl WorkspaceView {
             hidden_for_now: false,
             find: None,
             tab_names: settings.tab_names,
+            accent_on_rockers: settings.accent_on_rockers,
             single_tool: settings.single_tool,
             closed: Vec::new(),
             sections: settings.edit.sections.clone(),
@@ -1024,6 +1028,7 @@ impl Shell {
                 })
                 .flatten(),
             unready: None,
+            accent_rocker: self.workspace.accent_on_rockers,
         }
     }
 
