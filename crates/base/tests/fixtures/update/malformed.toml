@@ -1,0 +1,3 @@
+# A version list without its download page, for the update check's tests.
+version = "0.2.0"
+notes = "https://github.com/apertrust/apertrust/releases/tag/release-0.2.0"

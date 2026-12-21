@@ -18,7 +18,7 @@ Each crate lives in `crates/<name>`, its package name without `apertrust-`: the 
 | `apertrust-gpu-memory` | The GPU's memory as its driver reports it, FFI that may use `unsafe`: each Vulkan heap's size and this process's budget and usage, and on Metal the device's working set and allocations with the memory available, through wgpu's hal layer, from which the engine makes its memory budget (decision 117) |
 | `apertrust-op-<id>` | One operation each, in `crates/op/<id>`: Slang kernel, generated WGSL, CPU-side setup, manifest and schema (decision 20) |
 | `apertrust-operations` | The list of built-in operations, in darktable's order |
-| `apertrust-base` | The foundations below every crate: nothing that decodes images, nothing of colour, the GPU or the UI (decision 43): logging, version, folders, settings, the safe write, darktable's control jobs, darktable's variables with `Places` (decision 85), the disk cache (decision 76), the downloader of pinned files (decision 129) |
+| `apertrust-base` | The foundations below every crate: nothing that decodes images, nothing of colour, the GPU or the UI (decision 43): logging, version, folders, settings, the safe write, darktable's control jobs, darktable's variables with `Places` (decision 85), the disk cache (decision 76), the downloader of pinned files (decision 129), the check for updates (decision 149) |
 | `apertrust-plugin` | The operation interface |
 | `apertrust-color` | Colour maths shared by operations, and numerical helpers two ports share (decision 65), and geometry an operation and its tool share (decision 125): Slang for kernels, Rust for setup; the display's transform the app converts with (decision 26) |
 | `apertrust-tools` | Tools (decision 28): what a person works with, bound to operation parameters, a processing tool in `src/processing/`, a utility in `src/utility/`; no egui, wgpu, engine or operation crate |
@@ -1615,6 +1615,7 @@ The foundations below every crate: nothing that decodes images, nothing of colou
 | `cache` | the disk cache, `UnusedAfter`, `CacheCommand` and `CacheEvent` among it; turns on `fs` | the engine, the app and the CLI; the library is to |
 | `variables` | darktable's variables and `Places` ([The variables](#the-variables)) | the export and the library (decision 85) |
 | `download` | the downloader of pinned files over ureq and rustls with ring ([The downloader](#the-downloader)); turns on `fs` | the library, for the sample photos, and through it the app and the CLI; later the AI code (decision 129) |
+| `update` | the check for updates ([The check for updates](#the-check-for-updates)); turns on `download` | the app is to (decision 149) |
 | `testing` | `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device | the engine's and the design system's `testing`, for tests alone |
 | (none) | `settings`, `wire`, and `fs::file_name`, a file's name or the whole path where it has none, and `fs::home_dir`, the person's home folder: `SNAP_REAL_HOME` inside a snap, where `$HOME` is the snap's own, else the platform's | |
 
@@ -1751,6 +1752,16 @@ The cache's `Cache::remove(kind, slot)` removes one limited entry and adjusts th
 - `Error` says what a person needs: `Connection` (no connection), `Status` (the server's answer), `Size`, `Checksum`, `TooLong`, `NoSize`, `Cancelled`, `File`, and `Pin`, a pinned SHA-256 that is not 64 hex digits.
 - Blocking, on its caller's thread: a job's body (decision 57) runs it, handing it `Context::set_progress` and `Context::cancelled`.
 - Tested against a server the test runs on 127.0.0.1, never the Internet: a whole file, a resume (206), a server ignoring the range (200), a wrong size and a wrong SHA-256 refused with nothing left, a 503 tried again, a 404 not, a cancel, a short answer's limit, and a size from a `HEAD`, tried again after a 503, with none or a 404 an error.
+
+### The check for updates
+
+`update`, behind the `update` feature (decision 149), with `minisign-verify` ([dependencies.md](dependencies.md#updates-minisign-verify)):
+
+- `check(downloader, channel, keys, install)`: the channel's `update.toml` and `update.toml.minisig` read through `Downloader::read` (64 and 16 KiB at most) from their fixed URLs (`Channel::urls`): `nightly`'s release for `Channel::Nightly`, `releases/latest/download/` for `Channel::Release`, never GitHub's API; then `offered`.
+- `offered(list, signature, keys, install)`, pure: the signature verified over the list's exact bytes against `keys`, the channel's trusted public keys in minisign's base64, which the caller passes; the list read (`version`, `notes`, `download_page`, and `packages.<kind>.<arch>`, each a `Package { url, size, sha256 }`, `Package::pinned` the downloader's pin); its version compared with `Install::version` by decision 44's order (the three numbers, then an alpha, a beta, the release, then the commits after the tag; the hash and `-dirty` ignored). An equal or older version offers nothing; a newer one is an `Update`, with `Install`'s package by its `kind` and `arch`, or none, when the person is sent to the download page.
+- `Error`: `Download`, `Key` (a trusted key that is not minisign's), `Signature`, `List` (malformed, or a version that is not decision 44's) and `Version` (the running one's).
+- Tested on fixtures signed once with a test key, its secret key not kept: a newer, equal and older list, stages and builds in their order, a bad signature, another key's, a key replaced, no package for the kind or the architecture, and malformed lists.
+- Planned: the keys built into the app, the setting, the dialog and the Toolbar's button (decision 149).
 
 ### Planned
 

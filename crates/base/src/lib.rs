@@ -40,6 +40,10 @@
 //!   on (decision 129): the downloader, a pinned file fetched by its URL, size and SHA-256,
 //!   resumed, tried again and checked, and a short answer read, over HTTPS with rustls on
 //!   ring, its one place that sets the cryptography provider.
+//! - `update`, behind the `update` feature, which turns on `download`, for the app (decision
+//!   149): the channel's version list fetched, its minisign signature verified against the
+//!   keys its caller trusts, its version compared with the running one by decision 44's
+//!   order and this install's package picked.
 //! - `fs`: `fs::file_name`, a file's name or the whole path where it has none; and, behind the `fs`
 //!   feature, which the sidecar, the export and the library turn on (decision 53), the
 //!   safe write, a file replaced whole through a hidden temporary and a rename, with the
@@ -79,6 +83,8 @@ pub mod log;
 pub mod settings;
 #[cfg(feature = "testing")]
 pub mod testing;
+#[cfg(any(feature = "update", test))]
+pub mod update;
 #[cfg(any(feature = "variables", test))]
 pub mod variables;
 pub mod wire;

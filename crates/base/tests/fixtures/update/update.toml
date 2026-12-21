@@ -1,0 +1,19 @@
+# A version list as decision 149 has it, for the update check's tests; its packages are made up.
+version = "0.2.0"
+notes = "https://github.com/apertrust/apertrust/releases/tag/release-0.2.0"
+download_page = "https://apertrust.org/download/"
+
+[packages.app.aarch64]
+url = "https://github.com/apertrust/apertrust/releases/download/release-0.2.0/Apertrust-0.2.0-macos-aarch64.app.tar.gz"
+size = 123456789
+sha256 = "0f6c2e1d3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f"
+
+[packages.nsis.x86_64]
+url = "https://github.com/apertrust/apertrust/releases/download/release-0.2.0/Apertrust-0.2.0-windows-x86_64-setup.exe"
+size = 98765432
+sha256 = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+
+[packages.nsis.aarch64]
+url = "https://github.com/apertrust/apertrust/releases/download/release-0.2.0/Apertrust-0.2.0-windows-aarch64-setup.exe"
+size = 97654321
+sha256 = "b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1"
