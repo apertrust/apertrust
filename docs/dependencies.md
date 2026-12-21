@@ -208,7 +208,7 @@ Radiance HDR, PFM, binary PNM, QOI and BMP are read by Apertrust's own code, por
 
 #### The volumes and their free space: sysinfo
 
-Import's Source lists the cards and drives mounted, and its preview the destination's free space (decision 85), through `sysinfo` 0.40.4 (MIT). It is a dependency of `apertrust-library` and the app, its default features off and only `disk`, `linux-netdevs` and `system` on (`crates/library/src/volumes.rs`; `system` the app's, below). `linux-netdevs` is on so Linux's CIFS and NFS mounts, a NAS's, are listed. `sysinfo` otherwise leaves them out, since asking a hard mount that is down for its space can hang. The library reads the mounts on a thread of its own for that.
+Import's Source lists the cards and drives mounted, and its preview the destination's free space (decision 85), through `sysinfo` 0.40.4 (MIT). It is a dependency of `apertrust-library` and the app, its default features off and only `disk` and `system` on (`crates/library/src/volumes.rs`; `system` the app's, below). `linux-netdevs` is off: with it, `sysinfo` would ask Linux's CIFS and NFS mounts, a NAS's, for their space and identity as it lists them, a call that never returns for a hard mount whose server is down. The library reads those mounts from the mount table and asks them itself, on threads of its own, through rustix's `statvfs` ([below](#the-main-windows-shadow-on-wayland-rustix)).
 
 - **What it gives,** on macOS, Linux and Windows alike: each volume's name, mount point, removable flag and free and total space, so the library holds no `unsafe` of its own and the CLI has the free space too.
 - **Rust over the system's own calls:**
@@ -236,7 +236,7 @@ With Use the system's title bar on, GNOME on Wayland, which draws no decorations
 
 #### The main window's shadow on Wayland: rustix
 
-Decision 39; [gui.md](gui.md#the-main-windows-shadow-on-wayland). `apertrust-display` draws the main window's shadow on Wayland into shared-memory buffers, a memfd made through rustix 1.1.6 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), the workspace's version with its `fs` feature, which `apertrust-base` uses already. So it is a direct dependency of `apertrust-display` on Linux alone and adds nothing to the tree. The surfaces go through wayland-client, which the crate has already, over the platform's libwayland loaded at run time.
+Decision 39; [gui.md](gui.md#the-main-windows-shadow-on-wayland). `apertrust-display` draws the main window's shadow on Wayland into shared-memory buffers, a memfd made through rustix 1.1.6 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), the workspace's version with its `fs` feature, which `apertrust-base` uses already. So it is a direct dependency of `apertrust-display` on Linux alone and adds nothing to the tree. `apertrust-library` takes it on Linux too, for `statvfs`, a network mount's free space (`volumes::asked`), a safe call. The surfaces go through wayland-client, which the crate has already, over the platform's libwayland loaded at run time.
 
 - **Not used:** smithay-client-toolkit's shared-memory pool, which would make it a direct dependency pinned to winit's exact version; a patched winit from a fork, a git dependency `deny.toml`'s `unknown-git` refuses and off crates.io.
 

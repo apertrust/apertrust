@@ -53,6 +53,11 @@ sha2 = { workspace = true, optional = true }
 # Android, which it does not cover, gives a command-line program none.
 machine-uid.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# A network mount's free space (`statvfs`), which `sysinfo` asks of a local mount alone
+# (decision 85); the call is safe, so the library keeps no `unsafe`.
+rustix.workspace = true
+
 [build-dependencies]
 # The settings generator, which writes Import's settings' statics from the schema.
 apertrust-base = { workspace = true, features = ["codegen"] }
