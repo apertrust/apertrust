@@ -1244,13 +1244,13 @@ impl<'a> Subject<'a> {
             let mirror = cx.mirror();
             let settled = mirror.selection_settled();
             let names = match &mirror.folder.folder {
-                // The Browser's order, the walk ending at the fifth.
+                // The Browser's order, the walk ending at the fifth name, or the last selected.
                 crate::folder::Folder::Open(listing) if settled => {
                     let photos = mirror.folder.photos();
                     (mirror.folder.order().iter())
                         .map(|&i| &photos[i].name)
                         .filter(|name| mirror.is_selected(&listing.path.join(name.as_str())))
-                        .take(5)
+                        .take(count.min(5))
                         .cloned()
                         .collect()
                 }
