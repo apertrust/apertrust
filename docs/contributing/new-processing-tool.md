@@ -448,7 +448,7 @@ Every row is a variant of `Row` in `crates/tools/src/definition/row.rs`:
 | `Line { start, readout, end }` | darktable's packed line: a start (none, a label, or a control) and end items (`End::Picker`, `End::Action`), drawn in three shapes for now: a label or a readout with picker buttons at its end; a control's reset label with icon action buttons that write it; one text action alone, drawn disabled until it runs (decision 107) | AgX's Fit to photo and buttons, Orientation's rotate and flip, the tests' `testing::Sample` |
 | `Computed(Computed)` | A read-only number the operation computes | Exposure's computed EC |
 | `Reference`, `PickWarnings` | A kept reference, and what went wrong with the last pick | Exposure's, and Colour calibration's `Reference` |
-| `Guides` | darktable's guides toggle | Orientation |
+| `Guides` | darktable's guides toggle | No built-in tool |
 
 Each control appears in one row. A row darktable draws only in one mode goes inside a `When`; one parameter shown under two labels by mode has one row per mode.
 

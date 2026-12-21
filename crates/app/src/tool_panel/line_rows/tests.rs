@@ -93,11 +93,10 @@ fn a_button_s_writes_are_one_change() {
     assert_eq!(written, ["first", "second"]);
 }
 
-/// Orientation's page as darktable draws it: the transform label with darktable's
-/// four buttons inline, each named, and show guides with the guide settings button
-/// drawn disabled. A button reports its action on the values shown, which the tool
-/// turns as darktable's `do_rotate` does; a double-click on the label, or Delete on it
-/// focused, resets.
+/// Orientation's page as darktable draws it, less its guides widget: the transform label
+/// with darktable's four buttons inline, each named. A button reports its action on the
+/// values shown, which the tool turns as darktable's `do_rotate` does; a double-click on
+/// the label, or Delete on it focused, resets.
 #[test]
 fn orientation_draws_its_buttons_and_a_click_runs_one() {
     use apertrust_tools::processing::orientation::Orientation;
@@ -125,10 +124,7 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
             .label()
             .is_some()
     );
-    let guides = harness.get_by_label("Show guides");
-    assert!(guides.accesskit_node().is_disabled());
-    let settings = harness.get_by_label("Change global guide settings. These settings apply globally, to every tool that shows guide overlays.");
-    assert!(settings.accesskit_node().is_disabled());
+    assert!(harness.query_by_label("Show guides").is_none());
 
     harness.get_by_label("Rotate 90° clockwise").click();
     harness.run();
@@ -178,6 +174,21 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
     harness.key_press(Key::Delete);
     harness.run();
     assert_eq!(harness.state().changes, std::slice::from_ref(&reset));
+}
+
+/// darktable's guides widget (`Row::Guides`), which no built-in tool uses now: show guides
+/// with the global guide settings button at its end, both drawn disabled, and nothing
+/// reported.
+#[test]
+fn the_guides_row_is_drawn_disabled() {
+    use apertrust_tools::testing::Guided;
+    let mut harness = panel(&Guided, untouched(&Guided));
+    harness.run();
+    let guides = harness.get_by_label("Show guides");
+    assert!(guides.accesskit_node().is_disabled());
+    let settings = harness.get_by_label("Change global guide settings. These settings apply globally, to every tool that shows guide overlays.");
+    assert!(settings.accesskit_node().is_disabled());
+    assert!(harness.state().changes.is_empty());
 }
 
 /// Set from above's writes as the app sends them: every control it writes, in one

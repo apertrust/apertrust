@@ -24,10 +24,10 @@
 //! stored orientation, with darktable's four buttons inline, rotate 90° anticlockwise
 //! and clockwise, flip horizontally and vertically, each composing the orientation shown
 //! with its turn or mirror as darktable's `do_rotate`, `_flip_h` and `_flip_v` do
-//! (`ProcessingTool::action`), a `SetControls` of the orientation; then darktable's guides
-//! widget, show guides with the global guide settings button at its end, no edit's, drawn
-//! disabled until the tool's guides come. darktable's presets are not built in: each is one
-//! orientation, Reset or the buttons' (`docs/ports/flip.md`, Tool binding notes).
+//! (`ProcessingTool::action`), a `SetControls` of the orientation. It leaves out darktable's
+//! guides widget (`IOP_FLAGS_GUIDES_WIDGET`): the Toolbar's Guides is the one guides
+//! overlay. darktable's presets are not built in: each is one orientation, Reset or the
+//! buttons' (`docs/ports/flip.md`, Tool binding notes).
 
 use apertrust_plugin::{ImageContext, Value};
 
@@ -109,20 +109,16 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         id: ORIENTATION,
         tabs: &[Tab {
             id: None,
-            rows: &[
-                Row::Line {
-                    start: LineStart::Control(TRANSFORM),
-                    readouts: &[],
-                    end: &[
-                        button(ACTIONS[0], ButtonIcon::RotateLeft),
-                        button(ACTIONS[1], ButtonIcon::RotateRight),
-                        button(ACTIONS[2], ButtonIcon::FlipHorizontal),
-                        button(ACTIONS[3], ButtonIcon::FlipVertical),
-                    ],
-                },
-                // darktable's guides widget (`IOP_FLAGS_GUIDES_WIDGET`, `flags()`).
-                Row::Guides,
-            ],
+            rows: &[Row::Line {
+                start: LineStart::Control(TRANSFORM),
+                readouts: &[],
+                end: &[
+                    button(ACTIONS[0], ButtonIcon::RotateLeft),
+                    button(ACTIONS[1], ButtonIcon::RotateRight),
+                    button(ACTIONS[2], ButtonIcon::FlipHorizontal),
+                    button(ACTIONS[3], ButtonIcon::FlipVertical),
+                ],
+            }],
         }],
         before: &[],
         after: &[],
@@ -344,10 +340,10 @@ mod tests {
         }
     }
 
-    /// darktable's page: the transform row with its four buttons inline, then show
-    /// guides.
+    /// darktable's page without its guides widget: the transform row with its four
+    /// buttons inline, and nothing else.
     #[test]
-    fn its_page_is_darktable_s() {
+    fn its_page_is_the_transform_row_alone() {
         let rows: Vec<&Row> = DEFINITION.rows().collect();
         let [
             Row::Line {
@@ -355,7 +351,6 @@ mod tests {
                 readouts: [],
                 end,
             },
-            Row::Guides,
         ] = rows[..]
         else {
             panic!("{rows:?}");
