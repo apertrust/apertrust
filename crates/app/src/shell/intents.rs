@@ -80,6 +80,7 @@ impl Shell {
     pub(crate) fn apply(&mut self, intent: Intent, ctx: &egui::Context, regions: &[egui::Rect]) {
         match intent {
             Intent::About => self.about.open(ctx),
+            Intent::CheckForUpdates => self.ask(Ask::CheckForUpdates),
             Intent::Help(topic) => self.ask(Ask::Help(topic)),
             Intent::Feedback(form) => self.ask(Ask::Feedback(form)),
             Intent::Learn => self.flip_learn(ctx),

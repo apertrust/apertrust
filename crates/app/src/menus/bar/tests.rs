@@ -223,18 +223,21 @@ fn settings_and_quit_sit_where_each_platform_puts_them() {
     };
     let mac = OperatingSystem::Mac;
     assert_eq!(menu_of(mac, ActionId::ABOUT), Some("app-name"));
+    assert_eq!(menu_of(mac, ActionId::CHECK_FOR_UPDATES), Some("app-name"));
     assert_eq!(menu_of(mac, ActionId::SETTINGS), Some("app-name"));
     assert_eq!(menu_of(mac, ActionId::QUIT), Some("app-name"));
     assert_eq!(menu_of(mac, ActionId::CLOSE_WINDOW), Some("menu-file"));
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
         assert_eq!(menu_of(os, ActionId::ABOUT), Some("menu-help"));
+        assert_eq!(menu_of(os, ActionId::CHECK_FOR_UPDATES), Some("menu-help"));
         assert_eq!(menu_of(os, ActionId::SETTINGS), Some("menu-edit"));
         assert_eq!(menu_of(os, ActionId::QUIT), Some("menu-file"));
     }
 }
 
 /// Help › Apertrust Guide, Welcome…, Get Sample Photos…, Show Log, then Report a Bug… and Suggest an
-/// Idea…, on every platform, first, About after them on Windows and Linux; Show Log enabled
+/// Idea…, on every platform, first, Check for Updates… and About after them on Windows and
+/// Linux, in the app menu on the Mac; Show Log enabled
 /// whether or not a log is kept: the window says why it is empty.
 #[test]
 fn the_guide_welcome_the_sample_photos_show_log_and_the_forms_open_help_on_every_platform() {
@@ -253,8 +256,12 @@ fn the_guide_welcome_the_sample_photos_show_log_and_the_forms_open_help_on_every
             ActionId::SUGGEST_IDEA,
         ];
         assert_eq!(ids.get(..6), Some(&first[..]), "{os:?}");
-        let about = (os != OperatingSystem::Mac).then_some(ActionId::ABOUT);
-        assert_eq!(ids.get(6..), Some(about.as_slice()), "{os:?}");
+        let last: &[ActionId] = if os == OperatingSystem::Mac {
+            &[]
+        } else {
+            &[ActionId::CHECK_FOR_UPDATES, ActionId::ABOUT]
+        };
+        assert_eq!(ids.get(6..), Some(last), "{os:?}");
         let keymap = Keymap::defaults(registry(), os);
         let item = shown(
             ActionId::SHOW_LOG,

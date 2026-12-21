@@ -68,7 +68,7 @@ Apertrust is installed by downloading a package or running `tools/install.sh`, a
 
 ## Consequences
 
-- **Nothing is built by this decision.** Planned, each its own issue: the workflows' signing and `update.toml`, with a key pair per channel that the maintainer makes and keeps; `apertrust-base`'s `update`; the check itself, the menu item, Toolbar button and dialog; then the macOS and Windows installers.
+- **Built so far:** `apertrust-base`'s `update`, and Check for Updates… with its dialog, in the app menu or Help, an alert that says what the check found and how to get it. **Planned,** each its own issue: the workflows' signing and `update.toml`, with a key pair per channel that the maintainer makes and keeps, whose public keys the app then holds; the automatic check and the Toolbar's button; then Update and Restart with the macOS and Windows installers.
 - **The keys are the maintainer's to make:** generating them, where their backups live and who may rotate them are decisions of the project, not of a pull request.
 - **Docs to follow with the steps:** gui.md (the menus, the question, the Toolbar button, the dialog), settings.md and the schema (`updates.check`), packaging.md (the list, the signatures, the key, the package kind), and the README's Installation.
 - **Decision 0129** is edited to name the one exception; a package file is checked, through the SHA-256 the signed list names; what stays missing is the operating systems' code signing of the packages (Apple's, Windows'), which the signature here does not replace.

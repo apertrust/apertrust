@@ -130,6 +130,7 @@ mod tool_panel;
 mod tool_views;
 mod toolbar;
 mod tree_row;
+mod update;
 mod view_sync;
 mod viewer;
 mod viewport;
@@ -344,6 +345,9 @@ struct App {
     help_asked: Option<help::Asked>,
     /// Get Sample Photos…, its folder's look and the `GetSamples` sent (decision 129).
     samples: samples::Samples,
+    /// Check for Updates…, its check under way and the answer waiting to be told
+    /// (decision 149).
+    update_check: update::Check,
     /// Whether Quit waits for the open dialog's answer ([`hold_for_panel`]).
     quit_held: bool,
     /// The alert asked and not yet answered (`docs/gui.md`, Dialogs and alerts).
@@ -1282,6 +1286,7 @@ impl App {
             preset_asked: None,
             help_asked: None,
             samples: samples::Samples::default(),
+            update_check: update::Check::default(),
             quit_held: false,
             alerts: alerts::Alerts::default(),
             quit: alerts::Guard::default(),
@@ -1780,6 +1785,8 @@ impl App {
         }
         // Get Sample Photos…'s folder, looked for, opened or asked about likewise.
         self.samples_looked(modal, ctx);
+        // Check for Updates…'s answer, told likewise.
+        self.update_looked(modal, ctx);
         if dropped::hovering(ctx, modal) {
             dropped::show_target(ctx, target);
         }

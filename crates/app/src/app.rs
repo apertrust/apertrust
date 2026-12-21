@@ -37,6 +37,7 @@ pub(crate) mod start;
 mod styles;
 pub(crate) mod tools_panel;
 pub(crate) mod turn;
+mod updates;
 pub(crate) mod welcome;
 mod window;
 pub(crate) mod workspace_files;

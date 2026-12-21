@@ -101,6 +101,7 @@ impl std::borrow::Borrow<str> for ActionId {
 
 impl ActionId {
     pub const ABOUT: ActionId = ActionId("about");
+    pub const CHECK_FOR_UPDATES: ActionId = ActionId("check-for-updates");
     /// Help › Apertrust Guide: the Guide's start page (decision 97).
     pub const GUIDE: ActionId = ActionId("guide");
     /// Help › Welcome…: the first-start assistant shown again in the start window, what is
@@ -482,6 +483,9 @@ pub enum Emit {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Intent {
     About,
+    /// Help › Check for Updates…: the version list looked up now, whatever `updates.check`
+    /// says, and the answer told in an alert (decision 149; `update`).
+    CheckForUpdates,
     /// Help: the Apertrust Guide's page of this topic, or its start page for none, opened
     /// in the system's browser, asked first unless its address was agreed to (decision 97;
     /// `help`).

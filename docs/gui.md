@@ -1137,6 +1137,7 @@ macOS only: the app menu, which macOS titles with the app's name.
 | Item | Action | Keys | Now |
 | --- | --- | --- | --- |
 | About Apertrust | `about` | — | Built |
+| Check for Updates… | `check-for-updates`: as in Help ([Help](#help)) | — | Built; not in a snap |
 | — | | | |
 | Settings… | `settings` | Ctrl+, | Built |
 | — | | | |
@@ -1366,6 +1367,7 @@ macOS only: the menu AppKit fills once it is the app's Windows menu.
 | Shortcuts Overview | `shortcuts-overview`: darktable's accels window, toggled ([Tooltips, feedback and the overview](#tooltips-feedback-and-the-overview)) | — | Phase 3, decision 98's step 9 |
 | Map Shortcuts | `map-shortcuts`: visual mapping, checked while on ([Visual mapping](#visual-mapping)) | — | Phase 3, decision 98's step 7 |
 | —, Windows and Linux | | | |
+| Check for Updates…, Windows and Linux; in the app menu on macOS | `check-for-updates`: looks up the newest version now, whatever `updates.check` says, on a thread of its own, never the interface's, and tells the answer in an alert (decision 149): a newer version, "Apertrust Nightly 0.0.0+400 is available. You have 0.0.0+392." (the app's own name, Apertrust Nightly for a development build), with how to get it by package kind and Release Notes, which opens its notes, and Close; "… is the newest version."; or why no check could be made, in plain words, a build in no package (`cargo run`) saying it cannot tell which version to look for, a build with no key of its channel saying so, a failed fetch or signature its error. The macOS app and the Windows installer, the Windows zip, the AppImage and the APK get Open Download Page, which opens the download page; the `.deb` and `.rpm` are told to update with the package manager, the tarball to run `tools/install.sh`; Update and Restart and Later take the place of the page for the macOS app and the Windows installer once their installers are built, in `update::way`. Only https links are offered. Asked while another alert is up, the answer waits for it to go. In no menu of a snap, which its store updates (`package::offers_update_check`); the channels' public keys are added with the workflows that sign the lists, so until then every check says it has no key (`src/update.rs`) | — | Built; the automatic check, the Toolbar's button and Update and Restart are planned |
 | About Apertrust, Windows and Linux; in the app menu on macOS | `about` | — | Built; drawn on Windows and Linux with their menus |
 
 #### Help and the Apertrust Guide
@@ -1953,7 +1955,7 @@ The host draws any dialog the same way (`dialog_host::draw`, which the tests run
 
 #### Built on the Mac, Windows and Linux
 
-The confirmations: Export's overwrite question, the quit alert, the failed-save retry, Discard History… ([Edit](#edit); [history.md](history.md#in-the-app)) and Help's question before it opens the Apertrust Guide at an address not agreed to ([Help and the Apertrust Guide](#help-and-the-apertrust-guide)), and Get Sample Photos…'s before it downloads them ([Help](#help)); and those that only tell, a failed download of the sample photos and a drop that opens nothing ([File](#file), Drag and drop).
+The confirmations: Export's overwrite question, the quit alert, the failed-save retry, Discard History… ([Edit](#edit); [history.md](history.md#in-the-app)) and Help's question before it opens the Apertrust Guide at an address not agreed to ([Help and the Apertrust Guide](#help-and-the-apertrust-guide)), and Get Sample Photos…'s before it downloads them ([Help](#help)); and those that only tell, a failed download of the sample photos, a drop that opens nothing and Check for Updates…'s answer, which opens the notes or the download page on its buttons ([Help](#help)) ([File](#file), Drag and drop).
 
 - **The request** is plain data in `apertrust-ui` (`alert::Request`: a title, a message and buttons, each with its words and a `Role`, Default, Cancel or Destructive), egui-free.
   - The buttons are listed in the order of their answers, the one that goes ahead first. The default, which Return presses, is the first unless the request names another (`Request::default_button`), and it may be the cancel, which Escape presses too. Destructive only marks a button; at most one button is the cancel.
@@ -5949,6 +5951,7 @@ Ctrl means Cmd on macOS.
 
 | Scope | Action | Keys | Now |
 | --- | --- | --- | --- |
+| App | Check for Updates… | None | Checks for a newer version now and tells the answer in an alert; the app menu's on the Mac and Help's, before About, on Windows and Linux; none in a snap |
 | App | About Apertrust | None | Opens the dialog; the app menu's About on the Mac and Help's on Windows and Linux run it |
 | App | Settings | Ctrl+, | Opens the dialog, or brings it to the front |
 | App | Open… | Ctrl+O | Opens the platform's open dialog: raws, opened alone (decision 46) |

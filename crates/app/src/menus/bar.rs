@@ -441,7 +441,10 @@ pub static MENUS: [Menu; 8] = [
         on: Platforms::Mac,
         groups: &[
             // Apertrust's own About, never muda's predefined one, which shows macOS's panel.
-            &[item(ActionId::ABOUT)],
+            &[
+                item(ActionId::ABOUT),
+                Entry::Action(ActionId::CHECK_FOR_UPDATES, Platforms::Mac),
+            ],
             &[item(ActionId::SETTINGS)],
             &[Entry::System(System::Services)],
             &[
@@ -582,15 +585,25 @@ pub static MENUS: [Menu; 8] = [
                 item(ActionId::SHOW_LOG),
             ],
             &[item(ActionId::REPORT_BUG), item(ActionId::SUGGEST_IDEA)],
-            &[Entry::Action(ActionId::ABOUT, Platforms::NotMac)],
+            // Check for Updates… before About; on the Mac both are in the app menu.
+            &[
+                Entry::Action(ActionId::CHECK_FOR_UPDATES, Platforms::NotMac),
+                Entry::Action(ActionId::ABOUT, Platforms::NotMac),
+            ],
         ],
     },
 ];
 
+/// Whether this install offers the action `id` at all: Check for Updates… is in no menu of
+/// a snap, which its store updates (decision 149).
+fn offered(id: ActionId) -> bool {
+    id != ActionId::CHECK_FOR_UPDATES || crate::package::offers_update_check()
+}
+
 /// Whether `entry` has something to show on `os`.
 fn holds(entry: &Entry, os: OperatingSystem) -> bool {
     match entry {
-        Entry::Action(_, on) => on.includes(os),
+        Entry::Action(id, on) => on.includes(os) && offered(*id),
         Entry::Submenu(menu) => present(menu, os),
         Entry::System(_) => os == OperatingSystem::Mac,
         Entry::Recents | Entry::Workspaces => true,

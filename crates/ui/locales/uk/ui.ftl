@@ -1475,12 +1475,28 @@ alert-samples-failed-damaged = Завантажений файл не той, щ
 alert-samples-failed-release = Випуск { $release } прикладів фото не знайдено.
 alert-samples-failed-file = Не вдалося записати { $path }: { $reason }
 alert-samples-failed-button = Гаразд
+alert-update-title = Доступне оновлення
+alert-update-available = Доступна версія { $app } { $version }. У вас { $current }.
+alert-update-way-page = Завантажте її зі сторінки { $page }.
+alert-update-way-manager = Оновіть її за допомогою менеджера пакетів.
+alert-update-way-script = Оновіть її, запустивши tools/install.sh.
+alert-update-page = Відкрити сторінку завантаження
+alert-update-notes = Примітки до випуску
+alert-update-close = Закрити
+alert-update-ok = Гаразд
+alert-update-newest-title = Оновлень немає
+alert-update-newest = { $app } { $current } — найновіша версія.
+alert-update-failed-title = Не вдалося перевірити оновлення
+alert-update-failed-no-package = { app-name } встановлено не з пакета, тож програма не знає, яку версію шукати.
+alert-update-failed-no-keys = У цій збірці { app-name } немає ключа для перевірки підпису оновлення, тож вона не може перевірити оновлення.
+alert-update-failed-check = { app-name } не вдалося перевірити оновлення: { $reason }
 samples-no-alert = Завантаження прикладів фото спершу питає, а це питання тут поки не можна показати.
 samples-no-pictures = На цьому комп’ютері немає теки «Зображення», куди покласти приклади фото.
 
 ## Про Apertrust
 
 action-about = Про { app-name }
+action-check-for-updates = Перевірити оновлення…
 about-version = Версія { $version }
 about-copy-version = Клацніть, щоб скопіювати версію
 about-version-copied = Версію скопійовано

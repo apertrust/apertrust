@@ -1886,6 +1886,24 @@ alert-samples-failed-damaged = The download isn’t the file expected, and was d
 alert-samples-failed-release = Release { $release } of the sample photos can’t be found.
 alert-samples-failed-file = { $path } can’t be written: { $reason }
 alert-samples-failed-button = OK
+# What Check for Updates… tells (decision 149). $app is the app's name, Apertrust Nightly
+# for a development build; $version the newer version and $current the running one; $page
+# the download page's address; $reason why the check failed, in English.
+alert-update-title = Update available
+alert-update-available = { $app } { $version } is available. You have { $current }.
+alert-update-way-page = Get it from { $page }.
+alert-update-way-manager = Update it with your package manager.
+alert-update-way-script = Update it by running tools/install.sh.
+alert-update-page = Open Download Page
+alert-update-notes = Release Notes
+alert-update-close = Close
+alert-update-ok = OK
+alert-update-newest-title = No update available
+alert-update-newest = { $app } { $current } is the newest version.
+alert-update-failed-title = Can’t check for updates
+alert-update-failed-no-package = { app-name } wasn’t installed from a package, so it can’t tell which version to look for.
+alert-update-failed-no-keys = This build of { app-name } has no key to check an update’s signature with, so it can’t check for updates.
+alert-update-failed-check = { app-name } couldn’t check for updates: { $reason }
 # Why Get Sample Photos… is disabled where the platform can't show its question yet, as
 # help-no-alert.
 samples-no-alert = Get Sample Photos asks before it downloads them, and that question can’t be shown here yet.
@@ -1896,6 +1914,7 @@ samples-no-pictures = There’s no Pictures folder on this computer to put the s
 
 # The action, its item in the menus, and the dialog's name for screen readers.
 action-about = About { app-name }
+action-check-for-updates = Check for Updates…
 # $version is the build's version, as 0.1.0+197~g9201df0.
 about-version = Version { $version }
 # The version line's tooltip: a click copies the version alone, as --version prints it.
