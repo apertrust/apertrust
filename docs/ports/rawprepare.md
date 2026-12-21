@@ -93,7 +93,7 @@ The floating-point mosaic path is the same formula on `f32` input, and the third
 ## Precision and special values
 
 - darktable's maths is `f32` already. The division is darktable's; WGSL's is within 2.5 ULP, about 3e-7 at 1, the size of the differences the raw-stage run measures.
-- `div` would be 0 where the white point equals a black level and negative where it lies below one. darktable's ranges allow this and its defaults never produce it; darktable then divides by zero, writing infinities and NaN, or inverts the mosaic. `prepare` keeps each `div` at least 1, one level, which is all a white point above the black can give, the levels being whole numbers. So the output stays finite and is darktable's bit for bit wherever the white point lies above the blacks (Deliberate differences).
+- `div` would be 0 where the white point equals a black level and negative where it lies below one. darktable's ranges allow this and its defaults never produce it. darktable then divides by zero, writing infinities and NaN, or inverts the mosaic. `prepare` keeps each `div` at least 1, one level, which is all a white point above the black can give, the levels being whole numbers. So the output stays finite and is darktable's bit for bit wherever the white point lies above the blacks (Deliberate differences).
 - The input is integers, so there is nothing else to sanitise.
 
 ## CPU and OpenCL differences in darktable
@@ -129,8 +129,8 @@ The darktable-compatible measurement reproduces darktable's exactly on rawspeed'
 ## Deliberate differences
 
 - **No gain maps:** rawler does not read DNG opcode lists, so `flat_field` is never on by default and `embedded` is not ported. A DNG with gain maps (some phones') differs from darktable by the map's gain.
-- **Stored black levels, never darktable's measurement:** on the cameras darktable measures (older Canons and a few compacts, whose raws store no levels darktable's decoder reads), the defaults differ from darktable's by a few units, visible only in the deepest shadows. An example is the 40D's 1023, which rawler reads from the maker notes, against darktable's 1030 and 1026. No raw of the corpus is one of them (decision 23).
-- **A DNG's black levels as the file stores them:** darktable's decoder adds to each black the mean of `BlackLevelDeltaV` and `BlackLevelDeltaH` for its row's and column's parity, tags rawler does not read, and truncates a fractional `BlackLevel`, which Apertrust rounds to the nearest level (`whole`). A DNG with deltas, or with a black such as 63.75, opens with a default black unlike darktable's: 64 against 63 for that one.
+- **Stored black levels, never darktable's measurement:** on the cameras darktable measures (older Canons and a few compacts, whose raws store no levels darktable's decoder reads), the defaults differ from darktable's by a few units. The difference is visible only in the deepest shadows. An example is the 40D's 1023, which rawler reads from the maker notes, against darktable's 1030 and 1026. No raw of the corpus is one of them (decision 23).
+- **A DNG's black levels as the file stores them:** darktable's decoder adds to each black the mean of `BlackLevelDeltaV` and `BlackLevelDeltaH` for its row's and column's parity, tags rawler does not read. It also truncates a fractional `BlackLevel`, which Apertrust rounds to the nearest level (`whole`). A DNG with deltas, or with a black such as 63.75, opens with a default black unlike darktable's: 64 against 63 for that one.
 - **Floating-point and non-mosaic raws are not ported:** the engine uploads only 16-bit mosaics.
 - **Raw stage at full resolution only:** the margins never scale (decision 12).
 - **A crop that leaves nothing is refused** at planning, where darktable warns and continues.

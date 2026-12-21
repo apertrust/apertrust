@@ -12,7 +12,7 @@ Ported. Every mode is in Slang (`crates/op/rgblevels`), with its manifest and sc
 
 Golden result: ten cases on tests 0054 and 0055's mire1.cr2, 3908×2602, Apple M4, 48-byte pass header, one of them Levels' two instances at once and one rgb levels right after AgX, as Levels' Works on Final tones runs it. Every case passes, ΔE2000 mean 0.0004 to 0.0047, max 1.52 at most (Results).
 
-Gradients: every parameter passes on every case of one instance (`levels-tabs`' instances are checked by those cases), and on the synthetic sweep but one, the black point at worst 3.2e-3 on the test image and 2.7e-3 on the sweep, the others 1.0e-4 or better; forward and reverse mode agree within 3.3e-7 (Gradients). `rgblevels-average`'s black is 0, the bottom of its range, so its finite differences step above it alone: 3.1e-3 on the RTX 5060, and sweep-blind on the synthetic sweep (Gradients, The black point at 0).
+Gradients: every parameter passes on every case of one instance (`levels-tabs`' instances are checked by those cases), and on the synthetic sweep but one. The black point is at worst 3.2e-3 on the test image and 2.7e-3 on the sweep, and the others are 1.0e-4 or better. Forward and reverse mode agree within 3.3e-7 (Gradients). `rgblevels-average`'s black is 0, the bottom of its range, so its finite differences step above it alone: 3.1e-3 on the RTX 5060, and sweep-blind on the synthetic sweep (Gradients, The black point at 0).
 
 ## Purpose
 
@@ -72,13 +72,19 @@ Steps 2 and 4 are the kernel's setup, `shape()`, in the same f32 expressions wit
 darktable (`rgblevels.c:process`), with `p = (v − black) · mult` and `C(v) = v ≤ black ? 0 : (v ≥ white ? powf(p, inv_gamma) : lut[clamp((int)(p · 65536), 0, 65535)])` per channel:
 
 1. **Independent channels, or linked with preserve colours none:** `out_c = C_c(in_c)`.
-2. **Linked with a norm** (`dt_rgb_norm`): luminance (the Y row of working RGB → XYZ D50, `dt_ioppr_get_rgb_matrix_luminance`), max, average (r + g + b)/3, sum, norm √(r² + g² + b²), or basic power (r³ + g³ + b³)/(r² + g² + b²). If the norm n > black, `out = in · C_0(n)/n`, all four channels; otherwise the pixel becomes 0, all four channels.
+2. **Linked with a norm** (`dt_rgb_norm`): if the norm n > black, `out = in · C_0(n)/n`, all four channels; otherwise the pixel becomes 0, all four channels. The norm is one of:
+   - luminance (the Y row of working RGB → XYZ D50, `dt_ioppr_get_rgb_matrix_luminance`);
+   - max;
+   - average (r + g + b)/3;
+   - sum;
+   - norm √(r² + g² + b²);
+   - basic power (r³ + g³ + b³)/(r² + g² + b²).
 
 The kernel (`slang/rgblevels.slang`) does the same with, per channel, `C(v) = max(t, 0) · t^(power − 1)`, `t = min((v − black) · scale, limit)`:
 
 - 0 at or below black, the curve itself above, written so that a power of 1 gives t exactly;
 - for a norm, the ratio `C(n)/n` as `scale · (1 − black/n) · t^(power − 1)`, so that the default levels give exactly 1;
-- within the table's first 4 entries above black, `0 < t` and `t · 65536 < 4`, darktable's entry instead, `q · q^(power − 1)` with `q = floor(65536 t)/65536` (entry 0 is 0), and for a norm that entry over n.
+- within the table's first 4 entries above black, `0 < t` and `t · 65536 < 4`: darktable's entry instead, `q · q^(power − 1)` with `q = floor(65536 t)/65536` (entry 0 is 0). For a norm it is that entry over n.
 
 The mode, whether a norm lies above black, and the table entry, if any, are found first (`locate`), outside the differentiable function, which gets them as arguments. Alpha passes through.
 
@@ -122,9 +128,9 @@ flowchart TD
 
 ## Deliberate differences
 
-- **A second place, working 46.3** (decision 151): after filmic rgb and rgb curve's second (46.2), where Levels' Works on Final tones runs both instances, neither darktable's v5.0 place (43) nor its legacy order's (50.2, after colisa and tone curve, which Apertrust leaves out). With no operation between AgX and filmic rgb on, it is the pipe darktable runs with rgb levels moved right after agx in an edit's `iop_order_list`.
+- **A second place, working 46.3** (decision 151): after filmic rgb and rgb curve's second (46.2). Levels' Works on Final tones runs both instances there. It is neither darktable's v5.0 place (43) nor its legacy order's (50.2, after colisa and tone curve, which Apertrust leaves out). With no operation between AgX and filmic rgb on, it is the pipe darktable runs with rgb levels moved right after agx in an edit's `iop_order_list`.
 - **No table beyond its first 4 entries above black: the curve is evaluated at the pixel's value.** darktable's table rounds the curve down to 1/65536 steps of the range, a staircase with no derivative with respect to the levels or the input. The kernel evaluates the power curve, continuous, which needs no 768 KB table upload per change. For a power of 1 or more they differ by at most power/65536 of the range: 2e-5 at test 0054's 1.34, 2.8e-5 at 1.85, 1.5e-4 at 10, the highest `prepare` accepts.
-- **darktable's table within its first 4 entries above black, to match darktable.** There, below a power of about 0.8, the curve is steep and the table coarse: entry 0 turns everything within 1/65536 of the range above black to 0 where the curve reaches (1/65536)^power, 3e-3 at a power of 0.5. The curve alone would put very dark pixels a ΔE of 8 to 10 from darktable's render, past the default tolerance; with the band, `rgblevels-average` and `rgblevels-norm` pass (Results).
+- **darktable's table within its first 4 entries above black, to match darktable.** There, below a power of about 0.8, the curve is steep and the table coarse. Entry 0 turns everything within 1/65536 of the range above black to 0 where the curve reaches (1/65536)^power, 3e-3 at a power of 0.5. The curve alone would put very dark pixels a ΔE of 8 to 10 from darktable's render, past the default tolerance. With the band, `rgblevels-average` and `rgblevels-norm` pass (Results).
   - The band is 4/65536 of the black-to-white range, about 6e-5 of it.
   - Its value is darktable's entry; its derivatives are the curve's (Gradients), so the derivative entry points are those of the curve alone.
   - The band is two lines in `level` and `ratio` and its test in `locate`; without it, those two cases fail.
@@ -139,8 +145,8 @@ flowchart TD
   - a grey outside black and white.
 
   Unused channels are not checked: darktable reads only the first channel's levels when linked.
-- **Levels outside 0 to 1:** darktable's pickers can store a level below 0 or above 1, a picked mean of negative channels or of highlights; the schema keeps darktable's handles' 0 to 1, so Levels' `unbind` refuses such a value as one no control holds (decision 51).
-- **The graph's handles keep the levels in 0 to 1:** Levels' move of a handle is darktable's `_rgblevels_move_handle`, with grey's share of the black-to-white range kept within 0.05 to 0.95 and black's lower bound never below 0. darktable divides by the share as it is, and lets black go negative where white is near 0.
+- **Levels outside 0 to 1:** darktable's pickers can store a level below 0 or above 1, a picked mean of negative channels or of highlights. The schema keeps darktable's handles' 0 to 1, so Levels' `unbind` refuses such a value as one no control holds (decision 51).
+- **The graph's handles keep the levels in 0 to 1:** Levels' move of a handle is darktable's `_rgblevels_move_handle`. It keeps grey's share of the black-to-white range within 0.05 to 0.95 and black's lower bound never below 0. darktable divides by the share as it is, and lets black go negative where white is near 0.
 - **Pickers and Fit to photo read the shown tab's channel**, luminance on Luma, where darktable's pickers read the first channel (`*self->picked_color`, `:786`) on every tab; Levels' Luma reads luminance whatever Preserve colours holds, as it has no row for it. So the last reading (`last_picked_color`, `:788-796`) is compared within the tab it was picked on, and a pick on another tab of the same patch applies.
 - **Fit to photo and negative samples:** darktable's `_auto_levels` skips samples below 0, so black is the smallest non-negative sample, and a region of only negative samples gives black 1 and white 0. The picker's reduction gives the minimum and maximum of every sample, so any negative sample makes black 0 (the minimum clamped to 0), and a region of only negative samples, whose clamped minimum and maximum are both 0, writes nothing.
 - **A Fit with a maximum not above its minimum writes nothing**, where darktable writes the equal levels.
@@ -154,8 +160,12 @@ In the first pass (decision 2) the tool is Levels, darktable's rgb levels with a
 
 - **Grey point:** darktable's handles move grey with black and white, keeping its relative position (`drag_start_percentage`), and so the power, and keep grey 0.05 from each. Levels' follow writes keep the gap, pushing grey with black or white, and the graph's drag keeps its relative position (`levels::moved`), both built.
 - **Preserve colours:** every norm stays, kept by Levels with no row (decision 126), as for RGB curve (`docs/ports/rgbcurve.md`, Tool binding notes). Both operations take darktable's `dt_iop_rgb_norms_t`, here `RgbNorm` in `apertrust-color`, and its kernel twin `rgb_norm` in `color.slang`. Every norm is checked by a golden case here too.
-- **Auto levels** is GUI in darktable, Levels' Fit to photo, built. On the preview pipe, `process()` takes the minimum and maximum of the input's non-negative channels (independent, or linked without a norm) or its non-negative norm, over the image or a drawn region. It clamps them to [0, 1], and sets black and white to them and grey to their middle, a power of 1. In Apertrust it is two area pickers of the tool, Whole photo and Fit to an area (decision 107): a reduction over the tool's input (decision 79) that the binding reads, the shown tab's channel, luminance on Luma, and the minimum and maximum clamped to 0 to 1, not part of this operation. Where darktable skips samples below 0, the reduction gives the minimum and maximum of every sample, so a negative sample makes black 0 (the minimum clamped) and a region of only negative samples, where darktable writes black 1 and white 0, writes nothing (Deliberate differences).
-- **Pickers** (built, [tools/levels.md](../tools/levels.md#the-pickers)): darktable's black, grey and white pickers set a level to the picked point's mean, a point picker's alone, never switched to an area (decision 105), keeping black below grey and white above it by FLT_EPSILON, and grey between them. They are the binding's. A picked mean can lie below 0 (negative channels) or above 1, which `prepare` and the schema refuse. The schema keeps darktable's 0 to 1, as its handles do. A picked point is stored by darktable's rule (`rgblevels.c:774-838`): the mean of the shown tab's channel, luminance on Luma, where darktable reads the first channel for every tab (`*self->picked_color`, `:786`), applied only when it differs from the last picked; black takes it unless it is above grey, then grey − `FLT_EPSILON`; grey takes it only between black and white, otherwise left unchanged; white takes it unless it is below grey, then grey + `FLT_EPSILON`; its one other bound the parameter's 0 to 1 ([pickers.md](../pickers.md#what-a-pick-writes), decision 79).
+- **Auto levels** is GUI in darktable, Levels' Fit to photo, built. On the preview pipe, `process()` takes the minimum and maximum of the input's non-negative channels (independent, or linked without a norm) or its non-negative norm, over the image or a drawn region. It clamps them to [0, 1], and sets black and white to them and grey to their middle, a power of 1. In Apertrust it is two area pickers of the tool, Whole photo and Fit to an area (decision 107). Each is a reduction over the tool's input (decision 79), not part of this operation. The binding reads it for the shown tab's channel, luminance on Luma, with the minimum and maximum clamped to 0 to 1. Where darktable skips samples below 0, the reduction gives the minimum and maximum of every sample. So a negative sample makes black 0 (the minimum clamped). A region of only negative samples, where darktable writes black 1 and white 0, writes nothing (Deliberate differences).
+- **Pickers** (built, [tools/levels.md](../tools/levels.md#the-pickers)): darktable's black, grey and white pickers set a level to the picked point's mean, a point picker's alone, never switched to an area (decision 105). They keep black below grey and white above it by FLT_EPSILON, and grey between them. They are the binding's. A picked mean can lie below 0 (negative channels) or above 1, which `prepare` and the schema refuse. The schema keeps darktable's 0 to 1, as its handles do. A picked point is stored by darktable's rule (`rgblevels.c:774-838`). The value is the mean of the shown tab's channel, luminance on Luma, where darktable reads the first channel for every tab (`*self->picked_color`, `:786`). It is applied only when it differs from the last picked. Then:
+  - black takes it unless it is above grey, then grey − `FLT_EPSILON`;
+  - grey takes it only between black and white, otherwise left unchanged;
+  - white takes it unless it is below grey, then grey + `FLT_EPSILON`;
+  - its one other bound is the parameter's 0 to 1 ([pickers.md](../pickers.md#what-a-pick-writes), decision 79).
 - **Presets:** darktable has none.
 - **The default levels are not a no-op on every pixel.**
   - They change no pixel whose channels, or whose norm, are 4/65536 (6.1e-5) or more: bit for bit on the Apple M4, by the kernel's form; `crates/golden/tests/rgblevels.rs` allows 1e-6 for other GPUs' `pow` and `exp`.
@@ -221,7 +231,7 @@ Every parameter passes on the test image and on the synthetic sweep, but `rgblev
 
 ### The black point at 0
 
-`rgblevels-average`'s black is 0, the lowest darktable's levels allow and `prepare` accepts. Central finite differences would put it at −1e-3 for their lower render, outside its range, where the input's pixels with all three channels at 0 (861 of them in the input darktable's official AppImage renders) have a norm of 0 above black: the ratio's `1 − black/n` divides by 0, and 0 times infinity is NaN, so the whole finite difference is NaN, on the RTX 5060 and the Radeon 780M alike. darktable's own maths divides by the norm there too.
+`rgblevels-average`'s black is 0, the lowest darktable's levels allow and `prepare` accepts. Central finite differences would put it at −1e-3 for their lower render, outside its range. There the input's pixels with all three channels at 0 (861 of them in the input darktable's official AppImage renders) have a norm of 0 above black. The ratio's `1 − black/n` divides by 0, and 0 times infinity is NaN, so the whole finite difference is NaN, on the RTX 5060 and the Radeon 780M alike. darktable's own maths divides by the norm there too.
 
 So the harness steps a parameter at a bound of its range to the other side alone (`ports::perturbed_in_range`, `finite_differences::probes`): the black at 0, 1e-3 and 2e-3, to second order as the central ones. No render takes a black below 0. On the RTX 5060 the case's black passes at 3.1e-3; the other cases' blacks lie more than a step above 0 and keep central differences.
 
@@ -231,8 +241,8 @@ On the synthetic sweep those renders reach past its darkest level, 1e-3, so they
 
 The black point is the hardest. Below a power of 1 the curve's slope there is infinite, and finite differences with a step of 1e-3 measure the secant across the kink for every pixel within a few steps of black. The derivative with respect to black is `−power · p^(power − 1) · scale`.
 
-- A black that is a value the sweep holds fails at a power near 0.5. Black 0.02 at a power of 0.52 lies 2e-9 above a channel of many level-0.05 pixels, 0.05 × 0.4, where the derivative is −8.8e3 (`--explain` shows −8.7976e3 for the pixel (0.05, 0.02, 0.0125)) and the secant −17: a relative error of 0.19.
-- Moving black just off the sweep's values is not enough at a power of 0.52. A CPU emulation of the check, which reproduces the GPU's errors, gives at best about 7e-3 for blacks from 0.015 to 0.035, where the sweep's channels lie at most 2e-4 apart and the finite differences' errors from all those within a few steps of black add up to nearly 1%.
+- A black that is a value the sweep holds fails at a power near 0.5. Black 0.02 at a power of 0.52 lies 2e-9 above a channel of many level-0.05 pixels, 0.05 × 0.4. There the derivative is −8.8e3 (`--explain` shows −8.7976e3 for the pixel (0.05, 0.02, 0.0125)) and the secant −17: a relative error of 0.19.
+- Moving black just off the sweep's values is not enough at a power of 0.52. A CPU emulation of the check, which reproduces the GPU's errors, gives at best about 7e-3 for blacks from 0.015 to 0.035. There the sweep's channels lie at most 2e-4 apart, and the finite differences' errors from all those within a few steps of black add up to nearly 1%.
 - At a power of 0.7 it stays below 2e-3 for a black at least 1e-4 from any sweep value.
 
 So the low-power cases' blacks sit off the sweep's values (Test plan): `rgblevels-none`'s 0.0165, power 0.71, is 1.7e-4 from the nearest sweep value, and `rgblevels-norm`'s 0.008, power 0.50, 2e-3 from the nearest sweep norm. In the emulation they stay below 1.6e-3 and 3.0e-3 when black moves by ±1e-4; on the GPU they give 1.5e-3 and 2.7e-3.
@@ -322,16 +332,38 @@ The first nine run the operation where tests 0054 and 0055 do, `levels-tabs` as 
 
 - **On the GPU** (`crates/golden/tests/rgblevels.rs`, run in CI), on a sweep of greys, colours and out-of-gamut colours, negative channels included, at levels from 0 to 4:
   - the default levels change nothing in any mode but the channels or pixels darktable blackens and the values below 4/65536, which take darktable's table entries;
-  - the kernel follows darktable's curve, with its table's first 4 entries above black and the kernel's overflow limit, in every mode, for test 0054's levels, a power below 1, the handles' extreme powers (0.126 and 7.94), the extremes `prepare` accepts (0.1 and 10, grey at black or at white) and black and white 0.05 apart;
+  - the kernel follows darktable's curve, with its table's first 4 entries above black and the kernel's overflow limit, in every mode, for:
+    - test 0054's levels;
+    - a power below 1;
+    - the handles' extreme powers (0.126 and 7.94);
+    - the extremes `prepare` accepts (0.1 and 10, grey at black or at white);
+    - black and white 0.05 apart;
   - linked, the other channels' levels change nothing;
   - output stays finite for 0, ±1e6, 1e-30, negative and mixed input with all of those levels, in every mode.
 - **On the CPU** (`setup.rs`, `lib.rs`, `apertrust-color`):
   - the default levels have power and scale 1; the power is darktable's, 0.1 to 10 at grey's ends;
   - linked levels are the first channel's, the others unchecked;
-  - a level that is not finite, a black below 0, a white at or below black, a grey outside black and white (black 0, grey 1, white 0.05 among them) and a black and white too close for a finite scale are `NotPorted`, each with its own message, and grey at black or at white is accepted;
-  - the uniform's layout; a slot moves its level; the readout's pass beside `main`, its uniforms moved only by the input's size and the luminance row, and its counts decoded into four channels; the schema's defaults are darktable's, and every parameter reaches the settings; the norms are darktable's.
-- **The readout on the GPU** (`crates/engine/src/pipeline/readouts/tests/rgblevels_histograms.rs`): greys at every bin's centre, colours and values at and past 0 and 1 counted into darktable's bin of each channel, luminance with the working space's row, on the linked and the independent setup; its key left alone by the levels; with no instance planned, counted on the next operation run with the instance's counts and key.
-- **In `ports/rgblevels.rs`:** test 0054's stored params read as darktable stores them, and test 0055's second entry is the active one; every case of one instance has kernel inputs and its gradient slots, each moving the kernel's inputs, and every norm has a case; `levels-tabs` reads each instance as its schema values, and no other case has several; each case's instances come back from Levels' `unbind` then `bind` (`each_rgblevels_case_is_what_levels_binds`).
+  - `NotPorted`, each with its own message, for:
+    - a level that is not finite;
+    - a black below 0;
+    - a white at or below black;
+    - a grey outside black and white (black 0, grey 1, white 0.05 among them);
+    - a black and white too close for a finite scale;
+  - grey at black or at white is accepted;
+  - the uniform's layout;
+  - a slot moves its level;
+  - the readout's pass beside `main`, its uniforms moved only by the input's size and the luminance row, and its counts decoded into four channels;
+  - the schema's defaults are darktable's, and every parameter reaches the settings;
+  - the norms are darktable's.
+- **The readout on the GPU** (`crates/engine/src/pipeline/readouts/tests/rgblevels_histograms.rs`):
+  - greys at every bin's centre, colours and values at and past 0 and 1 counted into darktable's bin of each channel, luminance with the working space's row, on the linked and the independent setup;
+  - its key left alone by the levels;
+  - with no instance planned, counted on the next operation run with the instance's counts and key.
+- **In `ports/rgblevels.rs`:**
+  - test 0054's stored params read as darktable stores them, and test 0055's second entry is the active one;
+  - every case of one instance has kernel inputs and its gradient slots, each moving the kernel's inputs, and every norm has a case;
+  - `levels-tabs` reads each instance as its schema values, and no other case has several;
+  - each case's instances come back from Levels' `unbind` then `bind` (`each_rgblevels_case_is_what_levels_binds`).
 
 ## Changes after the reference release
 

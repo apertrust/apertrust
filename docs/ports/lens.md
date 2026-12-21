@@ -256,7 +256,12 @@ The setup builds knots `knots_dist[16]`, `knots_vig[16]`, values `cor_rgb[3][16]
 **Fujifilm:**
 
 - A knot `(0, 1)` comes first when the first knot is above 0 (none for the X-Trans I to III layout, whose first knot is 0): `knots_in = 0`, `cor_rgb_in = 1`, CA 0, `knots_vig = 0`, `vig = 1`.
-- Then, for each of the data's knots: `knots_in = knots_vig = cropf · knot`, `cor_rgb_in = ft_d · D / 100 + 1` (whatever the flags), `cor_ca_r_in = ft_r · R`, `cor_ca_b_in = ft_b · B`, `vig = 1 − ft_v · (1 − V / 100)` with vignetting on, else 1. There are `ncin` of them.
+- Then, for each of the data's knots (there are `ncin` of them):
+  - `knots_in = knots_vig = cropf · knot`;
+  - `cor_rgb_in = ft_d · D / 100 + 1` (whatever the flags);
+  - `cor_ca_r_in = ft_r · R`;
+  - `cor_ca_b_in = ft_b · B`;
+  - `vig = 1 − ft_v · (1 − V / 100)` with vignetting on, else 1.
 - The distortion spline is then turned from the input's radius to the output's. For i from 0 to 15: `rin = i / 15`, `m = L(knots_in, cor_rgb_in, ncin, rin)`, `knots_dist[i] = rin / m`, `cor_rgb[c][i] = m` with distortion on, else 1. With TCA on, `cor_rgb[0][i] *= L(knots_in, cor_ca_r_in, ncin, rin) + 1`, and blue likewise. `nc = 16`.
 - So the knots move with the distortion even while distortion is off, and the vignetting table keeps `ncin` (10) knots but is read with `nc = 16` (Precision).
 
@@ -335,12 +340,12 @@ At the pipe's scale s:
 
 In processing order:
 
-1. **Manual vignette** (`process`, `_preprocess_vignette`; every method, when `v_strength > 0`): for every input pixel of the input region, `ρ = √((x − w2)² + (y − h2)²) · ρ0` and `g = max(0, 2 · v_strength · S(ρ))`, then `rgb · (1 + g)`. `S` is the 512-entry spline read as `_calc_vignette_spline` reads it: the last entry from ρ ≥ 1; else `t = ρ · 511`, `i = (int)t`, `S[i] + (S[i+1] − S[i]) · (t − trunc(t))`. Alpha is kept, or becomes `g` while the mask is shown (a darkroom view state, not ported).
+1. **Manual vignette** (`process`, `_preprocess_vignette`; every method, when `v_strength > 0`): for every input pixel of the input region, `ρ = √((x − w2)² + (y − h2)²) · ρ0`. Then `g = max(0, 2 · v_strength · S(ρ))`, and the pixel becomes `rgb · (1 + g)`. `S` is the 512-entry spline read as `_calc_vignette_spline` reads it. From ρ ≥ 1 it is the last entry. Otherwise `t = ρ · 511`, `i = (int)t`, and the value is `S[i] + (S[i+1] − S[i]) · (t − trunc(t))`. Alpha is kept, or becomes `g` while the mask is shown (a darkroom view state, not ported).
 2. **Nothing to do** (`!d->nc || modify_flags == NONE`): the output is the input region copied, after step 1.
-3. **Vignetting** (with the vignetting flag on): for every input pixel of the input region, the same `ρ` (`cx = x − w2`, with no `scale_md`), `sf = L(knots_vig, vig, nc, ρ)`, and all four channels divided by `max(1e-4, sf)`, alpha included.
-4. **Distortion and chromatic aberration** (always, once step 2 passed; with distortion and TCA off the tables are 1 and the warp is the image scale alone): for every output pixel, `cx = (X − w2) · (1 / scale_md)`, `cy` likewise, `ρ = ρ0 · √(cx² + cy²)`. Per channel c, alpha taking green's: `d = L(knots_dist, cor_rgb[c], nc, ρ)`, `xs = clamp(d · cx + w2 − roi_in.x, 0, roi_in.width − 1)`, `ys` likewise, and the channel is sampled at `(xs, ys)` of step 3's buffer by the warp interpolator (below). There is no clamp on the output: the bicubic's overshoot can leave small negatives near edges, which are kept.
+3. **Vignetting** (with the vignetting flag on): for every input pixel of the input region, it takes the same `ρ` (`cx = x − w2`, with no `scale_md`). Then `sf = L(knots_vig, vig, nc, ρ)`, and all four channels are divided by `max(1e-4, sf)`, alpha included.
+4. **Distortion and chromatic aberration** (always, once step 2 passed; with distortion and TCA off the tables are 1 and the warp is the image scale alone). For every output pixel, `cx = (X − w2) · (1 / scale_md)`, `cy` likewise, `ρ = ρ0 · √(cx² + cy²)`. Per channel c, alpha taking green's: `d = L(knots_dist, cor_rgb[c], nc, ρ)`, `xs = clamp(d · cx + w2 − roi_in.x, 0, roi_in.width − 1)`, `ys` likewise. The channel is sampled at `(xs, ys)` of step 3's buffer by the warp interpolator (below). There is no clamp on the output: the bicubic's overshoot can leave small negatives near edges, which are kept.
 
-**One pass** (decision 25). The port runs all four steps in one pass, `main`: step 1's gain and step 3's vignetting at each tap (48 tap gains a pixel), then step 4 per channel. That gives exact derivatives and needs no scratch, where darktable's order in two passes would hold 16 bytes a pixel, about 1 GB at 61 MP, and cost one more full pass, about 27 ms at 61 MP on the M4.
+**One pass** (decision 25). The port runs all four steps in one pass, `main`: step 1's gain and step 3's vignetting at each tap (48 tap gains a pixel), then step 4 per channel. That gives exact derivatives and needs no scratch. darktable's order in two passes would hold 16 bytes a pixel, about 1 GB at 61 MP, and cost one more full pass, about 27 ms at 61 MP on the M4.
 
 ### The warp interpolator
 
@@ -379,7 +384,7 @@ From decision 16, with the bounds of decision 25:
 - **No strips** (decision 16). Export tiles go through the geometry, a tile's region inside the bounds. There is no `Operation::reach` (the manifest's radius 0): the geometry's region replaces darktable's tiling overlap of 4.
 - **Drags** re-plan, since the distortion and TCA fine-tunes and `scale_md` move the region (decision 16); the vignetting fine-tune and the manual vignette do not. In the viewport the warp runs after the downscale at the viewport's scale; the viewport holds its fitted scale through a fine-tune drag and pads its first region, at Fit and zoomed (#1135; `docs/engine.md`, Geometry, Drags). With haze removal on, decision 15's full-resolution whole-image results run it at full resolution in their first round, the 100% view's round (`docs/engine.md`, Pipes), which this port extends to a geometry, planned at scale 1 as an export plans it.
 
-**The bounds in detail.** In an untiled export darktable's region is `modify_roi_in` of the whole output: the sweep's box grown by the interpolator's width and truncated, which can end inside the image. Its left and top edges lie at least two pixels before every sample, but its last column and row lie between 0 and 2 pixels past the largest sample, so the samples nearest its right and bottom edges can read taps mirrored inside it.
+**The bounds in detail.** In an untiled export darktable's region is `modify_roi_in` of the whole output: the sweep's box grown by the interpolator's width and truncated, which can end inside the image. Its left and top edges lie at least two pixels before every sample. Its last column and row lie between 0 and 2 pixels past the largest sample, so the samples nearest its right and bottom edges can read taps mirrored inside it.
 
 So the bounds are `input_region` of the untiled output requirement at the pipe's scale: the whole output, or crop's window when a crop follows. The planner works them out and tells `prepare`.
 
@@ -388,8 +393,8 @@ A tile's input region holds the taps of its pixels' positions clamped to the bou
 ## Neighbourhood and scale
 
 - **Neighbourhood:** each output pixel reads a 4 × 4 neighbourhood per channel at its warped position, anywhere in the input region: a gather whose reach is the geometry's, not a radius.
-- **Scale dependence:** none beyond the pipe's scale itself. Radii are normalised to the half-diagonal at that scale, the tables do not depend on it, and `w2`, `h2` are `0.5 · s · W`, so every pipe computes darktable's export at its scale (principle 2). darktable's preview pipe runs the same maths at its scale.
-- **Tile overlap needed:** none fixed. The tile's input region comes back through the geometry with the bounds in hand, and must contain every tap once clamped to and mirrored at the bounds (decision 25; a test on the corpus' tables, tile grids off the workgroup grid included).
+- **Scale dependence:** none beyond the pipe's scale itself. Radii are normalised to the half-diagonal at that scale, and the tables do not depend on it. `w2`, `h2` are `0.5 · s · W`, so every pipe computes darktable's export at its scale (principle 2). darktable's preview pipe runs the same maths at its scale.
+- **Tile overlap needed:** none fixed. The tile's input region comes back through the geometry with the bounds in hand. It must contain every tap once clamped to and mirrored at the bounds (decision 25; a test on the corpus' tables, tile grids off the workgroup grid included).
 - **Region-of-interest changes:** above (Geometry).
 
 ## Precision and special values
@@ -424,11 +429,11 @@ A tile's input region holds the taps of its pixels' positions clamped to the bou
 
 From decision 25:
 
-1. **Version 1 of the embedded algorithm is not ported:** `prepare` returns `NotPorted` for it, with a test. darktable gives every new instance version 2 and shows "use latest algorithm" only for an edit made with version 1, whose module the import of darktable's edits leaves out while version 1 is not ported (decision 51; `docs/tools/README.md`, rule 12). `ports/lens.rs` migrates versions 6 and 7 to it as darktable does, and the cases' `has_been_set` false then renders version 2.
+1. **Version 1 of the embedded algorithm is not ported:** `prepare` returns `NotPorted` for it, with a test. darktable gives every new instance version 2. It shows "use latest algorithm" only for an edit made with version 1. The import of darktable's edits leaves out the module of such an edit while version 1 is not ported (decision 51; `docs/tools/README.md`, rule 12). `ports/lens.rs` migrates versions 6 and 7 to it as darktable does, and the cases' `has_been_set` false then renders version 2.
 2. **The Lensfun method is not in this part:** `NotPorted`, with a test, until lensfun's port (decision 5). So is embedded metadata on an image without corrections, which darktable sends to Lensfun. The tool does not list it there (decision 30). An edit pasted from another photo that holds it keeps it, shown "Not available for this photo", and the session leaves the tool out of the render and reports it, as for any setting not ported (decision 28).
 3. **Divisions guarded** where darktable divides by zero (Precision): a zero-width spline segment, Sony `nc ≤ 1`, a zero denominator read as 0.
 4. **Bounds-checked metadata:** a malformed opcode list or tag gives no correction, or what was read before it, where darktable can read past its buffer.
-5. **Bicubic only in this part:** darktable's warp interpolator is a darktable preference, bicubic by default, which the harness keeps. The preference's other choices, bilinear and lanczos2, already in the shared module (`apertrust_color::interpolation`), are the warp interpolator setting's, `processing.warp_interpolator`, which the session and the CLI put in `ImageContext::warp_interpolator` (decision 123); lens correction is to read it there, as every warp does. This is not a departure from any reference.
+5. **Bicubic only in this part:** darktable's warp interpolator is a darktable preference, bicubic by default, which the harness keeps. The preference's other choices are bilinear and lanczos2, already in the shared module (`apertrust_color::interpolation`). They are the choices of the warp interpolator setting, `processing.warp_interpolator`. The session and the CLI put that setting in `ImageContext::warp_interpolator` (decision 123). Lens correction is to read it there, as every warp does. This is not a departure from any reference.
 
 None departs from what darktable-cli exports reproducibly for the cases, so no setting only the harness reaches is needed (decision 15).
 
@@ -438,7 +443,7 @@ Two behaviours that could differ follow darktable: the clamping and mirroring at
 
 The first pass's Lens correction tool mirrors darktable's page (`docs/tools/README.md`, Lens correction; decisions 2 and 29), in `gui_init`'s order:
 
-- **Correction method** (`method`), always: embedded metadata, Lensfun database (drawn disabled until its port), only manual vignette (ported with the manual vignette; it is the same gain and a copy, so it costs no maths of its own, and the tool lists it, rule 8). darktable lists embedded metadata only while the photo carries corrections (`reload_defaults` rebuilds the list), and so does the tool (`ProcessingTool::options`, decision 30). On a photo without corrections it lists Lensfun database and only manual vignette, and its method is Lensfun, darktable's default there: drawn disabled, "not ported yet", until Lensfun's port, and the tool makes no correction on such a photo.
+- **Correction method** (`method`), always. Its choices are embedded metadata, Lensfun database (drawn disabled until its port) and only manual vignette. That one is ported with the manual vignette: it is the same gain and a copy, so it costs no maths of its own, and the tool lists it (rule 8). darktable lists embedded metadata only while the photo carries corrections (`reload_defaults` rebuilds the list), and so does the tool (`ProcessingTool::options`, decision 30). On a photo without corrections it lists Lensfun database and only manual vignette. Its method is Lensfun, darktable's default there, drawn disabled ("not ported yet") until Lensfun's port. The tool makes no correction on such a photo.
 - **Corrections** (`modify_flags`) and the **corrections done** readout (Setup, The corrections done), hidden for only manual vignette: darktable's eight options in its enum's order.
 - **Embedded metadata:** "use latest algorithm" is not shown (rule 12).
 - **Fine-tuning**, a collapsible group closed at first, under darktable's conditions (`gui_changed`):
@@ -451,7 +456,7 @@ The first pass's Lens correction tool mirrors darktable's page (`docs/tools/READ
 - **Lensfun database** (the later part): camera model and find camera, lens model and find lens, focal length, aperture and distance, target geometry, scale (Auto), mode, TCA override, TCA red and TCA blue.
 - **Manual vignette correction**, a collapsible group, under every method: Strength (`v_strength`, a percentage, with the showmask quad "show applied optical vignette correction mask", a view mode, not stored), Radius (`v_radius`, a percentage), Steepness (`v_steepness`, a percentage).
 
-**What is an identity:** `modify_flags` none with manual vignette strength 0 (darktable copies), or every fine-tune 0 with `scale_md` 1 and strength 0 (every table 1, every position an integer: bit for bit on finite input). darktable's defaults for a new instance, every correction at 1, change the image.
+**What is an identity:** `modify_flags` none with manual vignette strength 0 (darktable copies). It is also every fine-tune 0 with `scale_md` 1 and strength 0 (every table 1, every position an integer: bit for bit on finite input). darktable's defaults for a new instance, every correction at 1, change the image.
 
 **The tool's untouched state** is off. The tool is switched (decision 32), as every tool darktable leaves off on a new photo:
 
@@ -469,7 +474,7 @@ None yet: the operation has no tool, so no darktable action of its module is por
 
 Under decision 11 (a slot only where the output pass's derivative entry points equal finite differences of whole renders): the four fine-tunes, `cor_dist_ft`, `cor_vig_ft`, `cor_ca_r_ft`, `cor_ca_b_ft`, in that order. With the one-pass structure each is exact through it.
 
-- **Structure:** the tables are the setup's, so `prepare` also computes their tangents and passes them as tables: the derivative of every knot and value in each fine-tune through darktable's f32 setup, and the automatic scale's at its maximising sample and channel. The kernel's forward mode takes them through:
+- **Structure:** the tables are the setup's, so `prepare` also computes their tangents and passes them as tables. These are the derivative of every knot and value in each fine-tune through darktable's f32 setup, and the automatic scale's at its maximising sample and channel. The kernel's forward mode takes them through:
   - the spline lookup: its segment chosen by a `no_diff` search, then a differentiable linear interpolation of the entries it read (never a branch choosing which entries a differentiable function reads);
   - the positions;
   - the bicubic weights' derivative in position (Keys' cubic is C¹);
@@ -519,7 +524,10 @@ In `crates/golden/cases/`, sidecars with the camera-RGB edit the tone equalizer'
   - `forward` then `backward` returns within 0.5 pixels;
   - `input_region` of the whole output equals `_modify_roi_in_md`'s region, the bounds, restated in f32;
   - a tile's region contains every tap of every output pixel once clamped to and mirrored at the bounds, and lies inside them, for every corpus raw's tables and tile grids off the workgroup grid.
-- **Invariants:** identity bit for bit at fine-tunes 0 and scale 1, at flags none and on the Pixel 4a's warp; finite output for zero, negative and very bright input, fine-tunes at 0 and 2, `scale_md` at 0.1 and 2 (positions clamped to the box); a tiled export equal to the untiled one bit for bit (decision 16).
+- **Invariants:**
+  - identity bit for bit at fine-tunes 0 and scale 1, at flags none and on the Pixel 4a's warp;
+  - finite output for zero, negative and very bright input, fine-tunes at 0 and 2, `scale_md` at 0.1 and 2 (positions clamped to the box);
+  - a tiled export equal to the untiled one bit for bit (decision 16).
 - **Gradients:** `gradient` and `gradient --synthetic` on every case, exit 0.
 
 ## Slices
@@ -550,7 +558,7 @@ flowchart TD
    - A `LensCorrection` type in `apertrust-raw` on `RawImage`: darktable's four types, each holding `dt_image_correction_data_t`'s values as read.
    - The Fujifilm reader over rawler's public FujiIFD and maker-note parsers, with darktable's two layouts, knot check and `cropf`.
    - `Camera::lens_correction` in `apertrust-plugin` (decision 25), copied by the engine; `-d raw` logs the type read.
-   - `crates/raw/tests/lens.rs` holds every corpus RAF and darktable's two X-Trans test images to Exiv2 0.28.9's dump (`crates/raw/tests/corpus/lens-exiv2.txt`), with darktable's arithmetic restated; the GFX 50S and every other raw give none; every RAF's last knot times `cropf` is at least 1 (1506/1420 on all six).
+   - `crates/raw/tests/lens.rs` holds every corpus RAF and darktable's two X-Trans test images to Exiv2 0.28.9's dump (`crates/raw/tests/corpus/lens-exiv2.txt`), with darktable's arithmetic restated. The GFX 50S and every other raw give none. Every RAF's last knot times `cropf` is at least 1 (1506/1420 on all six).
    - `info` and the decoding corpus's `expected.txt` are unchanged.
    - Files: `crates/raw/src/{lib.rs, lens.rs}`, `crates/raw/tests/lens.rs`, `crates/raw/tests/corpus/lens-exiv2.txt`, `crates/plugin/src/image.rs`, `crates/engine/src/raw.rs`, and the tests that build a `Camera`.
 2. **The operation's setup for Fujifilm.** The crate `apertrust-op-lens`:
@@ -564,7 +572,9 @@ flowchart TD
    Files: `crates/op/lens/{Cargo.toml, src/lib.rs, src/setup.rs, src/geometry.rs}`, the root `Cargo.toml` (`members`). Out of scope: the kernel.
 3. **The warp interpolator** (built): darktable's bilinear, bicubic, lanczos2 and lanczos3, `_compute_upsampling_kernel`'s taps and `_mirror`, as a Slang module with its Rust reference, in `apertrust-color` (decision 65; `docs/engine.md`, Geometry, Interpolation). `dt_interpolation_compute_sample`, one channel at a stride, comes with task 4. Files: `crates/color/slang/interpolation.slang`, `crates/color/src/interpolation.rs`, `crates/color/src/lib.rs`.
 4. **The kernel and registration.**
-   - `main` in one pass (Per pixel): step 1's gain when strength is above 0 and step 3's at each tap, step 4 per channel through the interpolator, clamped to and mirrored at the bounds from the uniforms; the four slots' `lens_forward_diff` and `lens_backward`; the generated WGSL.
+   - `main` in one pass (Per pixel): step 1's gain when strength is above 0 and step 3's at each tap, step 4 per channel through the interpolator, clamped to and mirrored at the bounds from the uniforms.
+   - The four slots' `lens_forward_diff` and `lens_backward`.
+   - The generated WGSL.
    - `OPERATIONS` and `KERNELS`; order.md's row; crates.md's crate table.
    - GPU tests for the identity, the maps against the kernel, finiteness and tiles.
    - A timing at 26 and 61 MP on the M4. If one pass is slower than two would be (a per-pixel gain pass plus the warp with vignetting off), two passes become a decision of their own, weighing their 16 bytes a pixel of scratch.
