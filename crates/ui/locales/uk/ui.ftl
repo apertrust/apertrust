@@ -444,6 +444,10 @@ unit-millimetres-value = { $value } мм
 toolbar = Смуга інструментів
 toolbar-menu = Меню
 toolbar-more = Інші дії
+# The Toolbar's button while an update waits, its word and its tooltip (decision 149). $app and
+# $version are the app's name and the newer version.
+toolbar-update = Оновити
+toolbar-update-tip = Доступна версія { $app } { $version }
 action-toolbar-labels = Підписи на смузі інструментів
 action-customise-toolbar = Налаштувати смугу інструментів…
 action-reset-toolbar = Скинути смугу інструментів
@@ -1485,6 +1489,7 @@ alert-update-way-script = Оновіть її, запустивши tools/instal
 alert-update-page = Відкрити сторінку завантаження
 alert-update-notes = Примітки до випуску
 alert-update-close = Закрити
+alert-update-later = Пізніше
 alert-update-ok = Гаразд
 alert-update-newest-title = Оновлень немає
 alert-update-newest = { $app } { $current } — найновіша версія.
@@ -1499,6 +1504,8 @@ samples-no-pictures = На цьому комп’ютері немає теки 
 
 action-about = Про { app-name }
 action-check-for-updates = Перевірити оновлення…
+# Its label while an update waits and the Toolbar shows its button.
+action-update-available = Доступне оновлення…
 about-version = Версія { $version }
 about-copy-version = Клацніть, щоб скопіювати версію
 about-version-copied = Версію скопійовано

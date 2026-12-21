@@ -1788,7 +1788,7 @@ macOS only: the app menu, which macOS titles with the app's name.
 | Item | Action | Keys | Now |
 | --- | --- | --- | --- |
 | About Apertrust | `about` | none | Built |
-| Check for Updates… | `check-for-updates`: as in Help ([Help](#help)) | none | Built; not in a snap |
+| Check for Updates… | `check-for-updates`: as in Help ([Help](#help)) | none | Built; not in a snap; reads Update Available… while the Toolbar's Update button shows |
 | *separator* | | | |
 | Settings… | `settings` | Ctrl+, | Built |
 | *separator* | | | |
@@ -2041,7 +2041,7 @@ macOS only: the menu AppKit fills once it is the app's Windows menu.
 | Shortcuts Overview | `shortcuts-overview`: darktable's accels window, toggled ([Tooltips, feedback and the overview](#tooltips-feedback-and-the-overview)) | none | Phase 3, decision 98's step 9 |
 | Map Shortcuts | `map-shortcuts`: visual mapping, checked while on ([Visual mapping](#visual-mapping)) | none | Phase 3, decision 98's step 7 |
 | *separator*, Windows and Linux | | | |
-| Check for Updates…, Windows and Linux; in the app menu on macOS | `check-for-updates`: looks up the newest version now, whatever `updates.check` says, on a thread of its own, never the interface's, and tells the answer in an alert (decision 149). The answer is a newer version, "Apertrust Nightly 0.0.0+400 is available. You have 0.0.0+392." (the app's own name, Apertrust Nightly for a development build), with how to get it by package kind and Release Notes, which opens its notes, and Close. Or it is "… is the newest version.", or why no check could be made, in plain words: a build in no package (`cargo run`) says it cannot tell which version to look for, a build with no key of its channel says so, and a failed fetch or signature gives its error. The macOS app and the Windows installer, the Windows zip, the AppImage and the APK get Open Download Page, which opens the download page. The `.deb` and `.rpm` are told to update with the package manager, and the tarball to run `tools/install.sh`. Update and Restart and Later take the place of the page for the macOS app and the Windows installer once their installers are built, in `update::way`. Only https links are offered. Asked while another alert is up, the answer waits for it to go. It is in no menu of a snap, which its store updates (`package::offers_update_check`). The channels' public keys are added with the workflows that sign the lists, so until then every check says it has no key (`src/update.rs`) | none | Built; the automatic check, the Toolbar's button and Update and Restart are planned |
+| Check for Updates…, Windows and Linux; in the app menu on macOS | `check-for-updates`: looks up the newest version now, whatever `updates.check` says, on a thread of its own, never the interface's, and tells the answer in an alert (decision 149). The answer is a newer version, "Apertrust Nightly 0.0.0+400 is available. You have 0.0.0+392." (the app's own name, Apertrust Nightly for a development build), with how to get it by package kind and Release Notes, which opens its notes, Later, which hides the Toolbar's Update button until a newer version, and Close. Or it is "… is the newest version.", or why no check could be made, in plain words: a build in no package (`cargo run`) says it cannot tell which version to look for, a build with no key of its channel says so, and a failed fetch or signature gives its error. The macOS app and the Windows installer, the Windows zip, the AppImage and the APK get Open Download Page, which opens the download page. The `.deb` and `.rpm` are told to update with the package manager, and the tarball to run `tools/install.sh`. Update and Restart takes the place of the page for the macOS app and the Windows installer once their installers are built, in `update::way`. Only https links are offered. Asked while another alert is up, the answer waits for it to go. It is in no menu of a snap, which its store updates (`package::offers_update_check`). The channels' public keys are added with the workflows that sign the lists, so until then every check says it has no key (`src/update.rs`) | none | Built, with the automatic check and the Toolbar's Update button ([The Toolbar](#the-toolbar)), which rename it Update Available… while the button shows; Update and Restart is planned |
 | About Apertrust, Windows and Linux; in the app menu on macOS | `about` | none | Built; drawn on Windows and Linux with their menus |
 
 ##### Help and the Apertrust Guide
@@ -4974,6 +4974,7 @@ Import and Print are task windows and the slideshow an action (decisions 37, 86 
     - a polite live region after the Toolbar says them once;
     - Import opens with the card chosen as the volumes come, in place of the first card and the place last used, a card gone by then falling back to the first card, else the place last used (`Places::prefer`);
     - When a card is connected is a choice of `import::cards::CardConnected` (`nothing`, `mark`, `open`), which `import::cards::watch` follows, a card newly in told by `Cards::take_came` and Import opened for it by `App::open_import_for` where `import_free` says it can (`import::cards::opens`).
+- **The Update button** (decision 149; `Toolbar::update`, drawn by `apertrust-ui`'s `UpdateButton`, built): shown only while an update waits, at the Toolbar's right end after the last item and the guards, fixed and no item of the list, so it is not in Customise Toolbar… and the toolbar menu does not offer it. Unlike the Toolbar's other buttons, which have no border, it has a rounded border in the accent colour (`accent`), Lucide's `circle-arrow-down` (`update`) and its word, **Update**, in the accent (`accent_text`), 32 points high, the word shown whether Toolbar Labels is on or off; under the pointer or pressed it fills with the accent, as a primary button does, its icon and word the text on it. Its tooltip names the app and the version, "Apertrust 0.2.0 is available" (`toolbar-update-tip`; Apertrust Nightly for a development build); a click opens the alert Check for Updates… shows ([Help](#help)). It folds into » last of all, after Undo and Redo, as an item named Update. **The automatic check** that finds it runs while `updates.check` is on, once at each start and then no more than once a day while the app runs (`update::schedule::Schedule`, which owns the timing and knows no clock of its own), on the thread Check for Updates… uses, never opens an alert and says nothing when it finds nothing or fails (logged at `-d control`); with the setting off nothing is checked on its own, and a newer version Check for Updates… finds shows the button too. **Later,** on the alert, hides the button until the next start or a newer version; while the button shows, Check for Updates… reads **Update Available…** and opens the same alert.
 - **When.** Built:
   - the order and the narrowing's steps;
   - the traffic lights' inset on the Mac ([The frame](#the-frame));
@@ -4997,7 +4998,8 @@ Built, decision 92's overflow ([Customising the Toolbar](#customising-the-toolba
    - » stands at the Toolbar's end, after the last item drawn, before the caption buttons on Windows and Linux, never in the middle;
    - » lists them in the Toolbar's order with their keys, disabled where they cannot run;
 3. the save warning and Saving… lose their words, to the sign and "…", and the assistant's connection its, planned with it in Phase 6 (the jobs spinner has none);
-4. Undo and Redo go into » together, and the assistant's connection becomes one button whose menu holds Disconnect, planned with it.
+4. Undo and Redo go into » together, and the assistant's connection becomes one button whose menu holds Disconnect, planned with it;
+5. the Update button, where one shows, goes into » last of all, as an item named Update.
 
 On Windows and Linux the menu button holds the menus at every width.
 
@@ -5171,7 +5173,8 @@ labels = true
    - » stands at the toolbar's end, after the last item drawn and before the caption buttons, never in the middle;
    - the flexible spaces still centre the middle group in the room left;
 3. the status words fold to their signs;
-4. Undo and Redo go into ».
+4. Undo and Redo go into »;
+5. the Update button, where one shows, goes into » last of all.
 
 » lists its items in the toolbar's order with their keys, disabled states and check marks; it matches the Tools panel's ». Never folded: the parts placed, the cursors' well among them, », the caption buttons and 24 points of empty area. When even those do not fit, at a large interface size, the window's minimum width grows to their width. So the bar never overlaps and keeps its 24 points to move the window. A test checks at 500 points, in every language, both platforms' defaults and a list with every part placed.
 
@@ -8834,7 +8837,7 @@ Ctrl means Cmd on macOS.
 
 | Scope | Action | Keys | Now |
 | --- | --- | --- | --- |
-| App | Check for Updates… | None | Checks for a newer version now and tells the answer in an alert; the app menu's on the Mac and Help's, before About, on Windows and Linux; none in a snap |
+| App | Check for Updates… | None | Checks for a newer version now and tells the answer in an alert; the app menu's on the Mac and Help's, before About, on Windows and Linux; none in a snap; reads Update Available… while the Toolbar's Update button shows |
 | App | About Apertrust | None | Opens the dialog; the app menu's About on the Mac and Help's on Windows and Linux run it |
 | App | Settings | Ctrl+, | Opens the dialog, or brings it to the front |
 | App | Open… | Ctrl+O | Opens the platform's open dialog: raws, opened alone (decision 46) |

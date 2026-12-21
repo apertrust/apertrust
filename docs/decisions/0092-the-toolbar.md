@@ -183,9 +183,11 @@ The toolbar is measured every frame at the current scale and language, and gives
    - from the toolbar's end, in reverse reading order across the whole bar, the rightmost first, so the end's group goes before the start's; within a group, between the same flexible spaces, tools' items before the app's; Undo and Redo last;
    - » stands at the toolbar's end, after the last item drawn: before the caption buttons on Windows and Linux, at the bar's right end on the Mac; never in the middle. The flexible spaces still centre the middle group in the room left.
 3. The status words fold to their signs.
-4. Undo and Redo go into ».
+4. Undo and Redo go into »;
+5. the Update button (decision [0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)), where one shows, goes into » last of all.
 
 - » lists its items in the toolbar's order, with their keys, check marks and disabled states. It matches the Tools panel's ».
+- **The Update button** (decision [0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)) is fixed at the Toolbar's end after the last item and the guards, shown only while an update waits, and no item of the list: it is not placeable, hidden or reordered, and folds into » last.
 - **Never folded:** the menu button, the parts placed, the cursors' well among them, », the caption buttons and 24 points of empty area, counted on both sides of the middle group together, the well with the jobs spinner and the save state.
 - **When even those do not fit,** at a large interface size, the window's minimum width grows to their width, so the bar never overlaps itself or the caption buttons and keeps its 24 points to move the window.
 - A test checks at 500 points, in every language, both platforms' defaults and a list with every part placed.

@@ -108,6 +108,8 @@ impl Shell {
             photos: usize::from(photo),
             // The app's, from the selection ([`App::shell_state`]).
             exported: usize::from(photo),
+            // The app's, from the update check ([`App::shell_state`]).
+            update_waiting: false,
             recents,
             // While Find Tool… is open, the tabs give way to its field: their keys and Tools
             // Panel Tab's items do nothing.

@@ -85,6 +85,7 @@ pub(crate) fn everything() -> State {
         },
         photos: 2,
         exported: 2,
+        update_waiting: false,
         recents: [Some(true); crate::recents::MOST],
         tabs: first_tabs(7),
         hidden_tab: Some(false),

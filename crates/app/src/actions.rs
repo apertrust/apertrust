@@ -837,6 +837,9 @@ pub struct State {
     /// How many photos an export takes, which Export… and Export Again name while more
     /// than one (`selection::exported_count`).
     pub exported: usize,
+    /// Whether an update waits and the Toolbar shows its Update button, which Check for
+    /// Updates… then names Update Available… for (decision 149).
+    pub update_waiting: bool,
     /// The recents Open Recent lists, newest first, by place: whether each can be opened,
     /// none where the list holds no entry there. One found missing cannot.
     pub recents: [Option<bool>; crate::recents::MOST],

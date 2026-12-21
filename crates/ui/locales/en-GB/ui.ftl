@@ -574,6 +574,10 @@ toolbar = Toolbar
 toolbar-menu = Menu
 # », holding the actions a narrow Toolbar has no room for.
 toolbar-more = More actions
+# The Toolbar's button while an update waits, its word and its tooltip (decision 149). $app and
+# $version are the app's name and the newer version.
+toolbar-update = Update
+toolbar-update-tip = { $app } { $version } is available
 # The toolbar menu, on a right-click anywhere on the Toolbar, and View › Panels (decision
 # 92): the words under the icons on or off, the customise mode, and Reset Toolbar, which
 # puts the workspace's Toolbar back to the default list.
@@ -1899,6 +1903,7 @@ alert-update-way-script = Update it by running tools/install.sh.
 alert-update-page = Open Download Page
 alert-update-notes = Release Notes
 alert-update-close = Close
+alert-update-later = Later
 alert-update-ok = OK
 alert-update-newest-title = No update available
 alert-update-newest = { $app } { $current } is the newest version.
@@ -1917,6 +1922,8 @@ samples-no-pictures = There’s no Pictures folder on this computer to put the s
 # The action, its item in the menus, and the dialog's name for screen readers.
 action-about = About { app-name }
 action-check-for-updates = Check for Updates…
+# Its label while an update waits and the Toolbar shows its button.
+action-update-available = Update Available…
 # $version is the build's version, as 0.1.0+197~g9201df0.
 about-version = Version { $version }
 # The version line's tooltip: a click copies the version alone, as --version prints it.
