@@ -273,6 +273,49 @@ fn colour_calibration_s_wand_is_disabled_where_the_reading_holds_no_grey() {
     assert!(auto_adjusts(&mut none).is_empty());
 }
 
+/// Colour calibration's wand is disabled, with why, where the session says its
+/// `chroma_grid` reading cannot come, as with White balance off, which its run does not
+/// turn on (decision 156): a click sends nothing, and a reading that comes, White balance
+/// on again, enables it.
+#[test]
+fn colour_calibration_s_wand_is_disabled_where_its_reading_cannot_come() {
+    use apertrust_color::white_balance::Matrices;
+    use apertrust_engine::session::ReadoutReading;
+    use apertrust_tools::processing::colour_calibration::ADAPTATIONS;
+    use apertrust_tools::processing::white_balance::CHROMA_GRID;
+    const SETS: &str = "Set the light from the photo";
+    const NO_READING: &str =
+        "No light measured: White balance is off, or the photo is too large for the graphics card";
+    let best = ADAPTATIONS.iter().position(|a| *a == "best").unwrap() as u32;
+    let mut harness = colour_calibration_bench(best);
+    let wand = |harness: &Harness<'_, Bench>| wand_named(harness, COLOUR_CALIBRATION_WAND);
+    assert_eq!(wand(&harness), (SETS.into(), true));
+    let absent = Event::Readout(ReadoutReading {
+        tool: "colour_calibration".to_owned(),
+        readout: CHROMA_GRID.to_owned(),
+        through: 1,
+        value: None,
+    });
+    harness.state().queue(absent);
+    harness.run();
+    harness.run();
+    assert_eq!(wand(&harness), (NO_READING.into(), false));
+    harness
+        .get_by_role_and_label(Role::Button, COLOUR_CALIBRATION_WAND)
+        .click();
+    harness.run();
+    assert!(auto_adjusts(&mut harness).is_empty());
+    // A grey under 5000 K through the camera's matrix.
+    let camera = apertrust_tools::testing::image().camera.expect("a raw's");
+    let matrices = Matrices::camera(&camera.xyz_to_camera.expect("a matrix"));
+    let [r, _, b] = matrices.coefficients(5000.0, 1.0);
+    let grey = chroma_grid_at("colour_calibration", r.ln() as f32, b.ln() as f32);
+    harness.state().queue(grey);
+    harness.run();
+    harness.run();
+    assert_eq!(wand(&harness), (SETS.into(), true));
+}
+
 /// The tools of each run the Toolbar's face sends when clicked.
 fn face_runs(harness: &mut Harness<'static, Bench>) -> Vec<Vec<&'static str>> {
     harness.state_mut().forget_sent();

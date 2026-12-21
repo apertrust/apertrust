@@ -911,6 +911,7 @@ tool-colour_calibration-title = Калібрування кольору
     .search = Калібрування кольору|channel mixer|white balance|monochrome
 tool-colour_calibration-description = Задає колір освітлення, змішує колірні канали або робить знімок чорно-білим, як плівка. Скористайтеся ним, щоб прибрати колірний відтінок.
 tool-colour_calibration-auto_adjust = Встановити світло за знімком
+tool-colour_calibration-auto_adjust-no_reading = Світло не виміряно: Баланс білого вимкнено або знімок завеликий для відеокарти
 tool-colour_calibration-auto_adjust-no_neutral = На знімку не знайдено нейтральної ділянки; виберіть її піпеткою
 tool-colour_calibration-auto_adjust-no_adaptation = Щоб задати світло, виберіть метод, відмінний від «Немає»
 tool-colour_calibration-enable = Увімкнути або вимкнути: { tool-colour_calibration-title }

@@ -763,7 +763,7 @@ impl ProcessingTool for Exposure {
         values: &Controls,
         _: &ImageContext,
         _: &[(&str, ControlValue)],
-        _: &[(&str, &ReadoutValue)],
+        _: &[(&str, Option<&ReadoutValue>)],
     ) -> Result<(), Reason> {
         if values.choice("mode") == AUTOMATIC {
             return Err(Reason(AUTO_ADJUST_AUTOMATIC));

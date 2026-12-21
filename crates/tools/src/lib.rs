@@ -756,8 +756,9 @@ pub trait ProcessingTool: Send + Sync {
     /// decision 143), with its controls holding `values`, every control, the edit's over
     /// the defaults, on the photo `image`, its pickers' settings as the client keeps them,
     /// `settings`, and `readings`, the reading of each of its readouts it has, by id, none
-    /// for one not yet read (decision 156); where it cannot, why, as Exposure's in
-    /// Automatic mode and White balance's where its reading holds no grey. Pure, as
+    /// for one not yet read, `None` for one the session said cannot come, its operation
+    /// not planned or its input over one binding (decision 156); where it cannot, why, as
+    /// Exposure's in Automatic mode and White balance's where its reading holds no grey. Pure, as
     /// [`Self::bind`] is: a client draws the wand disabled with the reason's words as its
     /// tooltip, and the session skips the tool in `Command::AutoAdjust`. An auto adjust
     /// that picks is also not ready where its picker is not ([`Self::picker_ready`]).
@@ -767,7 +768,7 @@ pub trait ProcessingTool: Send + Sync {
         _values: &Controls,
         _image: &ImageContext,
         _settings: &[(&str, ControlValue)],
-        _readings: &[(&str, &ReadoutValue)],
+        _readings: &[(&str, Option<&ReadoutValue>)],
     ) -> Result<(), Reason> {
         Ok(())
     }

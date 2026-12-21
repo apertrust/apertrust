@@ -975,6 +975,7 @@ tool-colour_calibration-title = Colour calibration
     .search = color calibration|channel mixer|white balance|monochrome
 tool-colour_calibration-description = Sets the colour of the light, mixes the colour channels, or turns the photo black and white as film would. Reach for it to remove a colour cast.
 tool-colour_calibration-auto_adjust = Set the light from the photo
+tool-colour_calibration-auto_adjust-no_reading = No light measured: White balance is off, or the photo is too large for the graphics card
 tool-colour_calibration-auto_adjust-no_neutral = No neutral area found in the photo; pick one with the picker
 tool-colour_calibration-auto_adjust-no_adaptation = Choose a method other than None to set the light
 tool-colour_calibration-enable = Turn { tool-colour_calibration-title } on or off

@@ -222,8 +222,10 @@ impl Engine {
     }
 
     /// Whether `tool`'s auto adjust can start over the edit as it stands, with the readings
-    /// of its readouts current now ([`ProcessingTool::auto_adjust_ready`]); a tool that
-    /// panics there is not ready.
+    /// of its readouts current now ([`ProcessingTool::auto_adjust_ready`]), each with its
+    /// value: one that cannot come is left to the run, which plans the edit it starts and
+    /// leaves the tool as it was where the reading is absent then; a tool that panics
+    /// there is not ready.
     fn auto_adjust_ready(
         &self,
         tool: &dyn ProcessingTool,
@@ -239,7 +241,7 @@ impl Engine {
                     let value = self
                         .readouts
                         .current(definition.tool.id, declared, pipeline)?;
-                    Some((declared.id, value))
+                    Some((declared.id, Some(value)))
                 })
             })
             .collect();
