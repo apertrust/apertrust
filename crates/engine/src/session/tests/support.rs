@@ -25,6 +25,7 @@ use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::processing::white_balance::WhiteBalance;
 
 use super::*;
+use crate::history::{AppliedStyle, StyleTool};
 use crate::session::outbox::Drain;
 use crate::session::view::viewport_limits;
 
@@ -1051,6 +1052,56 @@ pub(super) fn on(control: &str, value: f32) -> ToolValues {
     values.set(control, ControlValue::Number(value));
     values.set_enabled(true);
     values
+}
+
+/// What another program writes beside the session, as `apertrust-cli edit` would: Grain at
+/// `strength` and, where `styled`, the style Other applied on Soften, as one change at a
+/// clock a minute after the file's last, its sidecar read and written with `tools`.
+pub(super) fn write_elsewhere(
+    path: &Path,
+    tools: &'static [&'static dyn ProcessingTool],
+    (tool, values): (&dyn ProcessingTool, ToolValues),
+    styled: bool,
+) {
+    let read = sidecar::read(&sidecar::path_for(path), OPERATIONS, tools, &[]).unwrap();
+    let mut log = read.log.clone();
+    let last = (log.steps().iter().map(|step| step.clock)).max();
+    let clock = Clock::at(
+        last.map_or(0, |last| last.when) + 60_000,
+        None,
+        "00000000".parse().unwrap(),
+    );
+    let mut edit = log.fold();
+    let image = testing::image();
+    (edit.set_tool(tool, &values, &image)).unwrap();
+    if styled {
+        (edit.set_tool(&Soften, &on("mix", 20.0), &image)).unwrap();
+    }
+    let changes = crate::history::Change::between(&log.fold(), &edit, &[]);
+    log.add_change(
+        changes,
+        StepSource::Style,
+        Some(Note::style("Other")),
+        None,
+        clock,
+    );
+    if styled {
+        let other = AppliedStyle {
+            name: "Other".to_owned(),
+            file: "Other.apstyle".to_owned(),
+            tools: vec![StyleTool {
+                tool: "soften".to_owned(),
+                before: ToolValues::new(),
+                after: on("mix", 20.0),
+            }],
+        };
+        let list = crate::history::on_top(log.styles(), other);
+        log.hold_styles(list);
+    }
+    let mut clocks = read.clocks().to_vec();
+    crate::history::advance(&mut clocks, clock);
+    let path = sidecar::path_for(path);
+    sidecar::write_log(&path, &read.file, &log, &clocks, (OPERATIONS, tools), "cli").unwrap();
 }
 
 /// The bits of a reading's statistics, compared exactly.

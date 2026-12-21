@@ -91,5 +91,5 @@ use support::{
     frame_through, framed, gpu, grain_and_bias, hide, history, job_of, last_frame, library_of,
     live, look, of_job, on, open_folder, open_live, pair, photo_folder, pixels, placed, rated,
     refusal, reset, set, slot_of, spawned, start, start_with, synthetic, taken, undo, until,
-    unviewed, values, viewed, written,
+    unviewed, values, viewed, write_elsewhere, written,
 };
