@@ -537,10 +537,18 @@ impl PhotoHistory {
     /// a step laid after them, as an edit after that Undo, they apply again beneath it,
     /// which is a move not kept too. So is a Compress, a Truncate or a Discard History not
     /// yet saved that took out steps the base holds: the newer log keeps them, and its end
-    /// stands. Returns the edit the old log's last step left, which a change not yet a step
-    /// is moved from onto the new [`Self::stepped`], and whether every move not yet saved
-    /// was kept.
-    pub(super) fn take_in(&mut self, log: Log, clocks: Vec<Clock>, base: &Base) -> (Edit, bool) {
+    /// stands. A tool a change laid sets after its Reset is, just before, as the edit a new
+    /// photo's default steps `defaults` fold to leaves it ([`Defaults::edit`]), as the
+    /// change's own application recorded it. Returns the edit the old log's last step left,
+    /// which a change not yet a step is moved from onto the new [`Self::stepped`], and
+    /// whether every move not yet saved was kept.
+    pub(super) fn take_in(
+        &mut self,
+        log: Log,
+        clocks: Vec<Clock>,
+        base: &Base,
+        defaults: &Defaults,
+    ) -> (Edit, bool) {
         let theirs: HashSet<(StepId, Clock)> = (log.steps().iter())
             .map(|step| (step.id, step.clock))
             .collect();
@@ -556,8 +564,9 @@ impl PhotoHistory {
         let mut last: BTreeMap<String, ToolValues> = BTreeMap::new();
         let mut change = None;
         // Whether the change being laid has laid its Reset: the tools it sets after it are
-        // at their reset state just before.
+        // at their reset state just before, the edit of a new photo's default steps.
         let mut reset = false;
+        let reset_to = defaults.edit();
         for (at, step) in self.log.steps()[..self.log.end()].iter().enumerate() {
             let key = (step.id, step.clock);
             if theirs.contains(&key) || base.steps.contains(&key) {
@@ -587,7 +596,7 @@ impl PhotoHistory {
             for entry in step.change.entries() {
                 if let Entry::Tool { tool, .. } = entry {
                     let state = || match reset {
-                        true => ToolValues::new(),
+                        true => reset_to.tools.get(tool).cloned().unwrap_or_default(),
                         false => joined.tools.get(tool).cloned().unwrap_or_default(),
                     };
                     set.entry(tool.clone()).or_insert_with(state);
