@@ -165,6 +165,32 @@ fn a_click_focuses_a_row_its_keys_move_and_copy() {
     assert!(harness.get_by_label("After").accesskit_node().is_focused());
 }
 
+/// The focus and the Tab stop follow a row's label, so a row hidden above them leaves them
+/// on the same row.
+#[test]
+fn a_row_hidden_above_keeps_the_focus_on_its_row() {
+    let mut harness = harness()
+        .with_size(egui::vec2(320.0, 200.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, (hidden, last): &mut (bool, Option<FactListOutput>)| {
+                // The first row names the list, so the one hidden is the second.
+                let facts: Vec<Fact<'_>> = (FACTS.iter().copied())
+                    .filter(|fact| !*hidden || fact.label != "Aperture")
+                    .collect();
+                *last = Some(FactList::new("Exposure", &facts).show(ui));
+            },
+            (false, None),
+        );
+    harness.run();
+    harness.get_by_label("ISO: ISO 200").click();
+    harness.run();
+    assert_eq!(harness.state().1.unwrap().focused, Some(3));
+    harness.state_mut().0 = true;
+    harness.run();
+    assert_eq!(harness.state().1.unwrap().focused, Some(2));
+}
+
 /// The end item is no Tab stop of its own: Tab from the widget before the list reaches the
 /// row that holds the list's stop, not the item, which egui draws before its row.
 #[test]
