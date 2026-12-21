@@ -1,12 +1,75 @@
 # Raw black/white point
 
+## In short
+
+The Raw black/white point is the tool `raw_black_white_point`, version 1. It is darktable's raw black/white point in the first pass (decision 2). The person uses it to set where black and white lie in the camera's raw data, as the sensor recorded them. It is usually left as it is: it is changed only with great care. The tool works on the background only, as the whole raw stage does, and has no Auto.
+
+### The page
+
+- **One column, no tabs:** four black levels, the white point and Flat field correction, in darktable's order under darktable's labels (decision 29). The Complete workspace's tab is Raw, first, before Highlight reconstruction (decision 38).
+- **No first step.** The tool drives `rawprepare` (raw 1, [../ports/rawprepare.md](../ports/rawprepare.md)), which every raw runs. So it adds no operation, and at its defaults it sets nothing and leaves the plan as it was.
+- **A change runs demosaic again,** as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
+- **In no group** in darktable's scene-referred preset, so it takes Base, last, as darktable's other layouts give it (decision 38; [README.md](README.md), In no group).
+- **All the controls are disabled on an image that is not a raw.**
+
+### The controls
+
+The tool owns every parameter of `rawprepare`. The levels are darktable's `uint16_t` fields: whole numbers, hard range 0 to 65535, a track from 0 to 16384 (darktable's soft range), a step of 1. Ids are the labels' words in snake_case (decision 136).
+
+| Control id | Label | Choices or range | Default | Parameter owned |
+| --- | --- | --- | --- | --- |
+| `black_level_0` | Black level 0 | 0 to 65535 | the raw's black at even rows and even columns | `raw_black_level_separate_0` |
+| `black_level_1` | Black level 1 | 0 to 65535 | at even rows and odd columns | `raw_black_level_separate_1` |
+| `black_level_2` | Black level 2 | 0 to 65535 | at odd rows and even columns | `raw_black_level_separate_2` |
+| `black_level_3` | Black level 3 | 0 to 65535 | at odd rows and odd columns | `raw_black_level_separate_3` |
+| `white_point` | White point | 0 to 65535 | the raw's white point | `raw_white_point` |
+| `flat_field_correction` | Flat field correction | Disabled (`disabled`), Embedded GainMap (`embedded_gainmap`, not ported) | Disabled | `flat_field` |
+
+- **The crop margins** (`left`, `top`, `right`, `bottom`) are owned with no control, at the raw's margins, and never set. `--param rawprepare.left=4` is refused as fixed by the tool.
+- A script sends `SetControl { tool: "raw_black_white_point", control: "white_point", value: 16000 }`, and `apertrust-cli edit --set raw_black_white_point.white_point=16000` does the same.
+- **Presets:** none. darktable's passthrough is left out ([README.md](README.md)).
+
+### Rules a change keeps
+
+- **Every default is the photo's** (decision 21). The operation's default is darktable's `reload_defaults` over rawler's levels (decision 23). The tool restates it from the image context, and tests hold the two together. A level is bound only while it is off the photo's default.
+- **At its defaults the tool sets nothing,** and the plan, instances, cache keys and frames are those of no edit (row R0 of the [invariants](#invariants)).
+- **One owner per parameter.** The tool owns all of `rawprepare`'s parameters, the crop margins included, and no other tool binds them (decisions 4, 28 and 29).
+- **Flat field correction changes nothing.** Embedded GainMap is not ported, since rawler reads no DNG opcode lists. The control is drawn disabled on every photo, never hidden (decision 30).
+- **Not copied:** darktable flags the module `IOP_FLAGS_UNSAFE_COPY`, so Copy Edit and Apply Edit skip it, a raw's levels being its own.
+- **A white point at or below a black level stays finite.** The operation keeps each divisor, white less black, at least one level (row R4).
+- **The tool's levels match darktable's.** Row R3 holds darktable's own levels, set as controls, to darktable's parameters bit for bit.
+- **An old edit's `param:` values for `rawprepare`** are dropped with a warning when read.
+
+### Built and planned
+
+- **Built:** the tool, its six controls, its binding, its invariant rows R0 to R4 and its panel.
+- **Planned:** the monochrome and sRAW rows, which come with those raws, and a spike to time a drag's frame time ([Gaps](#gaps)).
+
+### Where the code and tests are
+
+- `crates/tools/src/processing/raw_black_white_point.rs`: the definition and the binding, first in `TOOLS`. Its test `its_sliders_are_darktable_s` holds the sliders to darktable's.
+- `crates/tools/tests/raw_black_white_point.rs`: every invariant row, as the tests `r0_…` to `r4_…`. R3's is `r3_darktable_s_levels_bind_darktable_s_parameters`.
+- The operation: `crates/op/rawprepare`, specified in [../ports/rawprepare.md](../ports/rawprepare.md).
+- The app draws the panel from the definition ([gui.md](../gui.md)). How a tool's rows work is in [README.md](README.md).
+
+### Checking a change
+
+- `cargo test -p apertrust-tools --test raw_black_white_point` runs the rows. The small raw's rows and R3's levels run on CI's software GPUs too. The corpus rows run with `APERTRUST_RAW_CORPUS`, R3's also with `APERTRUST_TEST_IMAGES`, and are `#[ignore]`d.
+- `apertrust-golden raw-defaults` and `apertrust-golden raw-run` check the raw stage against darktable's render. `raw-defaults` recovers darktable's levels and crop, and `raw-run` holds the kernel to darktable's within 7.2e-7 on 30 raws.
+
+## Details
+
+### Status
+
 Tool `raw_black_white_point`, version 1. It works on the background only, as the whole raw stage does, and has no Auto.
 
 Its header's tooltip says what it is for (`tool-raw_black_white_point-description`, [gui.md](../gui.md#the-headers-tooltip)): "Sets where black and white lie in the camera’s raw data, as the sensor recorded them. Usually left as it is: change it only with great care."
 
-It is darktable's raw black/white point in the first pass (decision 2). darktable's page has no tabs, sections or presets of its own: its four black levels and its white point in `gui_init`'s order under darktable's labels, then Flat field correction (decision 29). darktable's scene-referred preset puts it in no group, so it takes Base, last, the group darktable's other layouts give it (decision 38; [README.md](README.md), In no group).
+It is darktable's raw black/white point in the first pass (decision 2). darktable's page has no tabs, sections or presets of its own. It shows its four black levels and its white point in `gui_init`'s order under darktable's labels, then Flat field correction (decision 29).
 
-It drives one operation, `rawprepare` (raw 1, [../ports/rawprepare.md](../ports/rawprepare.md)), which every raw runs. So it adds no operation: it has no first step, and at its defaults it sets nothing and leaves the plan as it was. It owns every parameter of the operation. A change runs demosaic again, as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
+darktable's scene-referred preset puts it in no group. So it takes Base, last, the group darktable's other layouts give it (decision 38; [README.md](README.md), In no group).
+
+It drives one operation, `rawprepare` (raw 1, [../ports/rawprepare.md](../ports/rawprepare.md)), which every raw runs. So it adds no operation. It has no first step, and at its defaults it sets nothing and leaves the plan as it was. It owns every parameter of the operation. A change runs demosaic again, as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
 
 **Status:** built, in `crates/tools/src/processing/raw_black_white_point.rs`, first in `TOOLS`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Raw, first, before Highlight reconstruction (decision 38).
 
@@ -15,7 +78,7 @@ It drives one operation, `rawprepare` (raw 1, [../ports/rawprepare.md](../ports/
 - The [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
-## Controls
+### Controls
 
 Each level is one `rawprepare` parameter as it is ([Sliders against darktable](#sliders-against-darktable)):
 
@@ -33,7 +96,7 @@ Control ids are the labels' words in snake_case (decision 136); the Parameter co
 | Black level 2 (`black_level_2`) | `raw_black_level_separate_2` | 0 to 65535 | 0 to 16384 | 1 | At odd rows and even columns |
 | Black level 3 (`black_level_3`) | `raw_black_level_separate_3` | 0 to 65535 | 0 to 16384 | 1 | At odd rows and odd columns |
 | White point (`white_point`) | `raw_white_point` | 0 to 65535 | 0 to 16384 | 1 | The raw's white point |
-| Flat field correction (`flat_field_correction`) | `flat_field` | Choice: Disabled (`disabled`), Embedded GainMap (`embedded_gainmap`), not ported | — | — | Disabled |
+| Flat field correction (`flat_field_correction`) | `flat_field` | Choice: Disabled (`disabled`), Embedded GainMap (`embedded_gainmap`), not ported | none | none | Disabled |
 
 A black level is the black of one position of the sensor's 2×2 pattern of row and column parities, row parity × 2 + column parity, on the sensor rather than the crop (`docs/ports/rawprepare.md`, Per pixel). The operation scales each photosite to `(raw − black) / (white − black)`.
 
@@ -47,7 +110,7 @@ A script sends `SetControl { tool: "raw_black_white_point", control: "white_poin
 - An image that is not a raw runs no raw stage. Its levels are the operation's schema's, darktable's passthrough preset, black 0 and white 65535, and every control is unavailable, drawn disabled where darktable shows its page saying the module "only works for the sensors that need it".
 - A level is bound only while it is off the photo's default, as the whole number nearest it, darktable's `uint16_t`. The panel sends whole numbers already.
 
-**Flat field correction** lists darktable's two options. Embedded GainMap is not ported, since rawler reads no DNG opcode lists and so no gain maps (`docs/ports/rawprepare.md`, Deliberate differences). It is refused as a value, so Disabled, the default, is the only value the control takes, and it never sets anything. darktable shows the row only for a raw whose gain maps it can apply (`gui_update`, `_check_gain_maps`), which no photo is for Apertrust. So the control can change nothing on any photo and is drawn disabled on every one (decision 30: disabled, never hidden).
+**Flat field correction** lists darktable's two options. Embedded GainMap is not ported, since rawler reads no DNG opcode lists and so no gain maps (`docs/ports/rawprepare.md`, Deliberate differences). It is refused as a value. So Disabled, the default, is the only value the control takes, and it never sets anything. darktable shows the row only for a raw whose gain maps it can apply (`gui_update`, `_check_gain_maps`), which no photo is for Apertrust. So the control can change nothing on any photo and is drawn disabled on every one (decision 30: disabled, never hidden).
 
 **Not shown** (rule 12): darktable's crop label and its left, top, right and bottom margins, which darktable shows only while its preference to edit the raw crop is on, off by default. The tool owns the four parameters, at the raw's margins, the sensor's geometry, and never sets them, so no edit, script or `--param` moves them.
 
@@ -55,11 +118,11 @@ A script sends `SetControl { tool: "raw_black_white_point", control: "white_poin
 
 **Not copied:** darktable flags the module `IOP_FLAGS_UNSAFE_COPY` (`rawprepare.c`, `flags`), so copying a history to other images leaves it out, a raw's levels being its own. Copy Edit and Apply Edit skip it the same way.
 
-The words are darktable's labels and tooltips from its `en@truecase` catalogue, in British English, with a full stop. darktable's tooltip for each level is its label, "Black level 0." and "White point.", and Flat field correction's is "Raw flat field correction to compensate for lens shading.". Ukrainian and Polish are from darktable's `uk.po` and `pl.po` at the tag, capitalised as the other tools' are.
+The words are darktable's labels and tooltips from its `en@truecase` catalogue, in British English, with a full stop. darktable's tooltip for each level is its label, "Black level 0." and "White point.". Flat field correction's is "Raw flat field correction to compensate for lens shading.". Ukrainian and Polish are from darktable's `uk.po` and `pl.po` at the tag, capitalised as the other tools' are.
 
-### Sliders against darktable
+#### Sliders against darktable
 
-Audited against darktable's `src/iop/rawprepare.c`, its params and `gui_init`, and against darktable's panel as it draws them for a Fujifilm X-T5 raw: "black level 0" to "black level 3" at 1020 and "white point" at 16383, whole numbers ([README.md](README.md), Sliders against darktable).
+Audited against darktable's `src/iop/rawprepare.c`, its params and `gui_init` ([README.md](README.md), Sliders against darktable). It is also audited against darktable's panel as it draws them for a Fujifilm X-T5 raw: "black level 0" to "black level 3" at 1020 and "white point" at 16383, whole numbers.
 
 `its_sliders_are_darktable_s`, in `crates/tools/src/processing/raw_black_white_point.rs`, holds the definition to this table.
 
@@ -70,11 +133,11 @@ Audited against darktable's `src/iop/rawprepare.c`, its params and `gui_init`, a
 
 No slider differs. The crop margins' four sliders, 0 to 65535 with a soft maximum of 256, are not shown.
 
-## Main controls
+### Main controls
 
 Black level 0 to 3 and White point (decision 152; [README](README.md#the-rules), rule 16). Flat field correction offers nothing but off yet, a row not built, which More does not count, so the tool is shown whole.
 
-## Invariants
+### Invariants
 
 The rows every first-pass table has (decision 22; [README.md](README.md), Rows every table has), but the first step, since the tool adds no operation, and the layer row, since it works on the background only.
 
@@ -99,7 +162,7 @@ R3's darktable levels, the test's table and the one under Results, are transcrib
 
 R3 is how the tool matches darktable. `apertrust-golden raw-run` holds the operation's kernel to darktable's render at the parameters it is given, within 7.2e-7 on 30 raws (`docs/ports/rawprepare.md`, Results). R3 holds the tool's controls set to darktable's own levels to give exactly those parameters, so darktable's default levels for any raw are one edit away. Where the levels differ the defaults are rawler's, each difference with its verdict in the port's Results (decision 23). The Pixel 4a is left out of R3, since its difference is darktable's embedded gain maps, which no level reproduces.
 
-## Results
+### Results
 
 Measured on the Apple M4 (Metal) by `crates/tools/tests/raw_black_white_point.rs`. The small raw's rows and R3's levels run on CI's software GPUs too; the corpus rows run with `APERTRUST_RAW_CORPUS`, and R3's with `APERTRUST_TEST_IMAGES` as well, `#[ignore]`d.
 
@@ -130,7 +193,7 @@ darktable's levels, where they differ from Apertrust's:
 | Pentax K-3 Mark III | 256 / 256 | 16315 / 16375 |
 | Samsung NX1 | 128 / 0 | 16100 / 16100 |
 
-## In the panel
+### In the panel
 
 - **No tabs and no group labels:** darktable's four black levels, its white point and flat field correction, one under another, in its order.
 - **Values** show as whole numbers, darktable's digits, in the language's number format, the fill from 0, the track's start, as darktable's.
@@ -139,16 +202,16 @@ darktable's levels, where they differ from Apertrust's:
 - **Flat field correction** is a `Choice` drawn disabled at Disabled on every photo. A disabled box does not open, so Embedded GainMap is not seen; once the control is available its list opens, an unported option there drawn disabled.
 - **On an image that is not a raw** every row is drawn disabled.
 
-## Gaps
+### Gaps
 
 What darktable's page has or does that the panel does not yet:
 
 1. **Monochrome and sRAW rows.** darktable hides Black level 1 to 3 for a monochrome sensor and Black level 3 for an sRAW, and its `gui_changed` writes the hidden ones from the others. The engine takes neither kind of raw yet (`docs/ports/rawprepare.md`, Deliberate differences), so every row shows for every photo it opens; they come with the raws.
-2. **A white point at or below a black level.** Each control's range is darktable's, so one drag of the white point, or of a black, can put the white at a black or below it. At a black, darktable divides by zero, writing infinities and NaN into highlight reconstruction, demosaic and the scopes; below it, its divisor is negative and the photosites of that position invert. Neither the tool nor darktable keeps the white above the blacks. The operation does instead: it keeps each divisor, white less black, at least one level, so such a photosite scales to its raw value less the black, finite, and everything else is darktable's bit for bit (`docs/ports/rawprepare.md`, Deliberate differences; row R4).
+2. **A white point at or below a black level.** Each control's range is darktable's, so one drag of the white point, or of a black, can put the white at a black or below it. At a black, darktable divides by zero, writing infinities and NaN into highlight reconstruction, demosaic and the scopes. Below it, its divisor is negative and the photosites of that position invert. Neither the tool nor darktable keeps the white above the blacks. The operation does instead. It keeps each divisor, white less black, at least one level. Such a photosite then scales to its raw value less the black, finite, and everything else is darktable's bit for bit (`docs/ports/rawprepare.md`, Deliberate differences; row R4).
 3. **The passthrough preset** is left out, by the mapping.
 4. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs demosaic at full resolution, as a White balance drag does. `docs/engine.md` estimates it from the per-operation medians: about 40 ms at the 40D's 10 MP and 240 ms at the 7R V's 61 MP on the M4, before the viewport-size rest. A spike is planned to time it.
 
-## Design choices
+### Design choices
 
 - **Tool id:** `raw_black_white_point`, the label's words (decision 136); the operation is `rawprepare`.
 - **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters, darktable's names, by a table in the tool (`black_level_0` is `raw_black_level_separate_0`).
