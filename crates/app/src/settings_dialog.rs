@@ -364,6 +364,7 @@ impl Dialog for Settings {
             close: asked.close,
             keeps_escape: open || repeat,
             gives_escape,
+            ..Asks::default()
         }
     }
 

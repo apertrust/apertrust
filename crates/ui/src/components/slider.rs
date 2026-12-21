@@ -185,23 +185,6 @@ impl Track {
             (1.0, Color32::from_rgb(0xB8, 0x5A, 0xAE)),
         ])
     }
-
-    /// The hue circle, red to red.
-    pub fn hue() -> Track {
-        let stops = [
-            0xD9534F, 0xD9B44F, 0x8CC152, 0x4FC1C1, 0x4F7BD9, 0xA35FD1, 0xD9534F,
-        ];
-        Track::Gradient(
-            stops
-                .iter()
-                .enumerate()
-                .map(|(i, &rgb)| {
-                    let [_, r, g, b] = u32::to_be_bytes(rgb);
-                    (i as f32 / 6.0, Color32::from_rgb(r, g, b))
-                })
-                .collect(),
-        )
-    }
 }
 
 /// darktable's slider curve (`dt_bauhaus_slider_set_curve`): where a value at a position

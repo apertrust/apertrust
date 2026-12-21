@@ -275,6 +275,62 @@ fn save_leaves_the_dialog_to_the_app_and_cancel_closes_it() {
     }
 }
 
+/// Return, in the name or with no control focused, presses Save as its click does; with
+/// Save disabled it does nothing, and with Cancel focused it is Cancel's.
+#[test]
+fn return_presses_the_default_button_where_it_can_be_pressed() {
+    let builder = || {
+        harness()
+            .with_size(egui::vec2(400.0, 240.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+    };
+    let dialog = |name: &str| {
+        let taken = vec!["Bright".to_owned()];
+        Sheet(NameDialog::save(
+            "exposure",
+            "Exposure".to_owned(),
+            taken,
+            name.to_owned(),
+        ))
+    };
+    let asked = |name: &str| Asked::Save {
+        tool: "exposure",
+        name: name.to_owned(),
+        description: None,
+    };
+    // In the name, which has the focus as the dialog opens.
+    let mut harness = drawn(builder(), dialog("Soft"));
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().1, [Output::Preset(asked("Soft"))]);
+    // With nothing focused: the name has let go of the focus.
+    let mut harness = drawn(builder(), dialog("Soft"));
+    harness.ctx.memory_mut(|m| {
+        if let Some(field) = m.focused() {
+            m.surrender_focus(field);
+        }
+    });
+    harness.run();
+    assert!(harness.ctx.memory(|m| m.focused()).is_none());
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().1, [Output::Preset(asked("Soft"))]);
+    // A name Save refuses: nothing.
+    let mut harness = drawn(builder(), dialog("Bright"));
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    assert!(harness.state().1.is_empty());
+    // A focused Cancel is pressed by its own Return, never Save.
+    let mut harness = drawn(builder(), dialog("Soft"));
+    harness
+        .get_by_role_and_label(Role::Button, "Cancel")
+        .focus();
+    harness.run();
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    assert!(harness.state().1.is_empty());
+}
+
 #[test]
 fn a_name_taken_or_empty_disables_save_and_says_why() {
     let taken = vec!["Bright".to_owned()];

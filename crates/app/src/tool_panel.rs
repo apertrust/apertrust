@@ -489,11 +489,12 @@ fn track(
     match track {
         // darktable's stops across the range, a purity's from white to its primary at the
         // hue it follows, a Colour equalizer node's in its hue turned by Range shift, plain
-        // while that has none.
+        // while that has none, Colour calibration's custom light at each hue.
         Track::PrimaryHue(_)
         | Track::PrimaryPurity { .. }
         | Track::TintPurity { .. }
-        | Track::Node { .. } => {
+        | Track::Node { .. }
+        | Track::IlluminantHue => {
             let hue = track.follows().map_or(Some(0.0), value_of);
             hue.and_then(|hue| apertrust_tools::painted::stops(track, range, hue))
                 .map_or(parts::Track::Plain, |stops| over_range(&stops, range))
@@ -507,7 +508,6 @@ fn track(
         Track::Temperature => parts::Track::temperature(),
         // Neutral where 0 sits, its green below and its magenta above.
         Track::Tint => parts::Track::tint(-min / (max - min)),
-        Track::Hue => parts::Track::hue(),
         // darktable's hues across the range, as the wheels' ring places them.
         Track::YrgHue => over_range(&colour_balance::hue_track(), range),
         Track::Lightness => lightness_ramp(range.0, range.1),

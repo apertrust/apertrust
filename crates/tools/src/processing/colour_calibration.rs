@@ -603,7 +603,12 @@ static CAT_TAB: [Row; 6] = [
                 control: "light",
                 is: &["custom"],
                 rows: &[
-                    Row::Slider(Slider::new("hue").track(Track::Hue).decimals(1).no_fill()),
+                    Row::Slider(
+                        Slider::new("hue")
+                            .track(Track::IlluminantHue)
+                            .decimals(1)
+                            .no_fill(),
+                    ),
                     Row::Slider(
                         Slider::new("chroma")
                             .track(Track::Saturation)
