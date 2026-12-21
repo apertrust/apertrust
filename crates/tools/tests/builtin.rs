@@ -264,7 +264,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             "rotate_and_perspective",
             "slider choice pickers group slider slider slider choice when slider slider slider",
         ),
-        ("orientation", "buttons guides"),
+        ("orientation", "buttons"),
         (
             "exposure",
             "choice when toggle toggle slider+picker pick_warnings when slider slider computed \
