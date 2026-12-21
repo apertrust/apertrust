@@ -7,7 +7,8 @@
 # alpha's or a beta's stage as ~a or ~b after X.Y.Z), @BINARIES@ the folder of the release
 # binaries, @INFO_PLIST@ macos/Info.plist with its version filled in, on macOS @ASSETS@ the
 # folder of the compiled asset catalog, and on Linux @PREFIX@ the tarball's tree, laid out
-# as a prefix, and @GLIBC@ the newest glibc the binaries need. Never run cargo-packager on
+# as a prefix, @GLIBC@ the newest glibc the binaries need, and @STAGE@ the build's folder and
+# @PACKAGE@ the package's name, which the package's kind is placed by. Never run cargo-packager on
 # this file itself.
 
 # Named, so cargo-packager does not look for a Cargo.toml beside the filled-in copy.
@@ -52,7 +53,8 @@ icons = [
 # usr/lib/apertrust in the AppImage and the .deb, which also has them in
 # usr/share/doc/apertrust, the prefix's. The line marked macOS only is the bundle's asset
 # catalog with the edit's badge, which tools/package.sh compiles on macOS and leaves out
-# of the filled-in file elsewhere.
+# of the filled-in file elsewhere. The package-kind line is the bundle's and the installer's
+# kind (docs/packaging.md, The package's kind); the AppImage and the .deb have theirs below.
 resources = [
     { src = '@ROOT@/LICENSE', target = "LICENSE" },
     { src = '@ROOT@/CREDITS.md', target = "CREDITS.md" },
@@ -60,6 +62,7 @@ resources = [
     { src = '@ROOT@/crates/ui/assets/icons/LICENSE-Lucide', target = "licences/LICENSE-Lucide" },
     { src = '@ROOT@/licences/components.md', target = "licences/components.md" },
     { src = '@ASSETS@/Assets.car', target = "Assets.car" }, # macOS only
+    { src = '@STAGE@/kind/resource', target = "package-kind" }, # macOS and Windows only
 ]
 
 # Every extension rawler decodes (apertrust_raw::extensions(), held to it by
@@ -134,6 +137,7 @@ depends = [
 # refresh the desktop, MIME and icon caches.
 [deb.files]
 '@PREFIX@/share' = "usr/share"
+'@STAGE@/kind/deb' = "usr/share/@PACKAGE@/package-kind"
 
 [appimage]
 # The platform's libraries are the system's, never bundled (decision 5): linuxdeploy
@@ -153,6 +157,7 @@ excludedLibs = [
 # The desktop file under the binary's name, which cargo-packager links at the AppImage's
 # top, and the prefix's metadata, MIME types and icons.
 [appimage.files]
+'@STAGE@/kind/appimage' = "usr/share/@PACKAGE@/package-kind"
 '@ROOT@/packaging/linux/org.apertrust.Apertrust.desktop' = "usr/share/applications/apertrust.desktop"
 '@PREFIX@/share/metainfo' = "usr/share/metainfo"
 '@PREFIX@/share/mime' = "usr/share/mime"

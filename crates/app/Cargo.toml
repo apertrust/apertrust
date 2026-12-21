@@ -70,6 +70,8 @@ apertrust-base = { workspace = true, features = ["codegen", "build"] }
 winresource.workspace = true
 
 [dev-dependencies]
+# The package kind's tests make installs in folders of their own.
+tempfile = { workspace = true }
 # `testing::harness`, the harness every test of the interface makes.
 apertrust-ui = { workspace = true, features = ["testing"] }
 # A real session on synthetic raws (`session::testing`), whose events the mirror's tests take in.

@@ -67,6 +67,13 @@ parts:
     organize:
       share: usr/share
     parse-info: [usr/share/metainfo/@ID@.metainfo.xml]
+    # Never the tarball's kind: the snap has its own, in the part below.
+    prime: [-usr/share/@BINARY@/package-kind]
+  # The snap's kind, share/<name>/package-kind, which tools/package.sh writes (docs/packaging.md,
+  # The package's kind).
+  package-kind:
+    plugin: dump
+    source: kind
   xdg-env:
     plugin: dump
     source: snap/local

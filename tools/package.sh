@@ -214,6 +214,14 @@ licences() {
         licences/components.md "$1/licences/"
 }
 
+# The package's kind, $2, written as the file $1, which the app reads to know which package
+# it came in (docs/packaging.md, The package's kind; crates/app/src/package.rs). One binary
+# goes into several packages, so the kind is a file each carries, never a constant built in.
+write_kind() {
+    mkdir -p "${1%/*}"
+    echo "$2" >"$1"
+}
+
 # The Android app's APK (--android), then nothing else: the release APK signed with the
 # key the variables name, or without one the debug APK.
 package_android() {
@@ -297,6 +305,7 @@ package_android() {
     mkdir -p "$libs/arm64-v8a" "$stage/out"
     # The licences, handed over as the APK's assets.
     licences "$assets"
+    write_kind "$assets/package-kind" apk
     local strip
     strip=$(echo "$ndk"/toolchains/llvm/prebuilt/*/bin/llvm-strip)
     "$strip" --strip-unneeded -o "$libs/arm64-v8a/libapertrust.so" \
@@ -471,6 +480,9 @@ pack_snap() {
     # Nightly's for --nightly.
     cp "crates/app/assets/icons/png/linux/hicolor/256x256/apps/$id.png" "$dir/snap/gui/icon.png"
     cp packaging/linux/snap/xdg-env.sh "$dir/snap/local/"
+    # The snap's own kind, which the tarball's, in the part that unpacks it, never gives.
+    rm -rf "$dir/kind"
+    write_kind "$dir/kind/share/$package/package-kind" snap
     sed -e "s|@BINARY@|$package|g" -e "s|@ID@|$id|g" \
         -e "s|@GRADE@|$grade|g" -e "s|@VERSION@|$version|g" -e "s|@ARCH@|$arch|g" \
         -e "s|@TARBALL@|${tarball##*/}|g" -e "s|@SHA256@|$(sha256sum "$tarball" | cut -d' ' -f1)|g" \
@@ -742,6 +754,20 @@ package() {
     out=$stage/out
     rm -rf "$out"
     mkdir -p "$out"
+    # The package's kind (docs/packaging.md, The package's kind), a file each package carries,
+    # which Packager.toml and rpm.toml put in place: the bundle's and the installer's as a
+    # resource, the AppImage's and the .deb's as files of their own, the .rpm's as an asset.
+    # The tarball's and the zip's are written into their trees below, the snap's by pack_snap.
+    rm -rf "$stage/kind"
+    case "$platform" in
+    macos) write_kind "$stage/kind/resource" app ;;
+    windows) write_kind "$stage/kind/resource" nsis ;;
+    linux)
+        for kind in appimage deb rpm; do
+            write_kind "$stage/kind/$kind" "$kind"
+        done
+        ;;
+    esac
     # Apertrust Nightly's binaries under their own names, so that its installer and
     # tarball never take Apertrust's place (Windows registers Open With by the
     # executable's name).
@@ -800,7 +826,7 @@ package() {
     fi
 
     # The asset catalog is macOS's alone: its line of Packager.toml is left out elsewhere.
-    drop=
+    drop=()
     if [[ "$platform" = macos ]]; then
         compile_assets "$stage/assets"
         # The CLI and the MCP server signed ad hoc first: cargo-packager signs the bundle's
@@ -809,14 +835,18 @@ package() {
         # signs each again with Packager.toml's identity.
         codesign --force --sign - "$bin_dir/$package-cli" "$bin_dir/$package-mcp"
     else
-        drop='/# macOS only$/d'
+        drop=(-e '/# macOS only$/d')
+    fi
+    # Linux's packages each carry their kind as a file of their own, set below.
+    if [[ "$platform" = linux ]]; then
+        drop+=(-e '/# macOS and Windows only$/d')
     fi
     fill() {
-        with_identity "$1" | sed ${drop:+-e "$drop"} -e "s|@ASSETS@|$stage/assets|g" \
+        with_identity "$1" | sed ${drop[@]+"${drop[@]}"} -e "s|@ASSETS@|$stage/assets|g" \
             -e "s|@ROOT@|$root|g" -e "s|@VERSION@|$version|g" \
             -e "s|@SHORT_VERSION@|$short|g" -e "s|@BUILD@|$build_number|g" \
             -e "s|@BINARIES@|$bin_dir|g" -e "s|@INFO_PLIST@|$stage/Info.plist|g" \
-            -e "s|@STAGE@|$stage|g" -e "s|@PREFIX@|$prefix|g" -e "s|@GLIBC@|$glibc|g" >"$2"
+            -e "s|@STAGE@|$stage|g" -e "s|@PACKAGE@|$package|g" -e "s|@PREFIX@|$prefix|g" -e "s|@GLIBC@|$glibc|g" >"$2"
     }
     fill packaging/Packager.toml "$stage/Packager.toml"
     fill packaging/macos/Info.plist "$stage/Info.plist"
@@ -858,7 +888,9 @@ package() {
         fill packaging/linux/rpm.toml "$stage/rpm/Cargo.toml"
         cargo generate-rpm -p "$stage/rpm" --target "$triple" --auto-req builtin \
             -o "$out/$base.rpm"
-        # The tarball, for ~/.local or /usr/local.
+        # The tarball, for ~/.local or /usr/local, with its kind where the other Linux
+        # packages have theirs, share/<name>/package-kind.
+        write_kind "$prefix/share/$package/package-kind" tarball
         tar -C "$stage/tarball" -czf "$out/$base.tar.gz" "$base"
         if [[ "$snap" = true ]]; then
             pack_snap "$out/$base.tar.gz" "$deb_name"
@@ -874,6 +906,7 @@ package() {
         cp "$bin_dir/$package.exe" "$bin_dir/$package-cli.exe" "$bin_dir/$package-mcp.exe" \
             "$tree/"
         licences "$tree"
+        write_kind "$tree/package-kind" zip
         powershell -NoProfile -Command \
             "Compress-Archive -Path '$(cygpath -w "$tree")' -DestinationPath '$(cygpath -w "$out/$name.zip")' -Force"
         ;;
