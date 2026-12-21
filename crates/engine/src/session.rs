@@ -2217,7 +2217,8 @@ impl Engine {
                 });
             }
             Command::Reset => {
-                let changed = self.change(|edit, _, _, _| styles::reset(edit))?;
+                let defaults = self.defaults();
+                let changed = self.change(|edit, _, _, _| styles::reset(edit, &defaults))?;
                 self.remember_redrawn(None, changed);
                 (changed, true)
             }

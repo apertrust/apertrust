@@ -362,6 +362,8 @@ pub struct SliderRow<'a> {
     enabled: bool,
     unit: Option<&'a str>,
     wheel: Wheel,
+    /// Where the widened span is kept where another view of the control shares it.
+    span: Option<Id>,
 }
 
 impl<'a> SliderRow<'a> {
@@ -389,6 +391,7 @@ impl<'a> SliderRow<'a> {
             enabled: true,
             unit: None,
             wheel: Wheel::Off,
+            span: None,
         }
     }
 
@@ -507,6 +510,14 @@ impl<'a> SliderRow<'a> {
         self
     }
 
+    /// Keeps the row's widened span under the control's own id ([`control_span_id`]), so a
+    /// view of the same control that keeps one too, as a colour wheel does, shares it, and a
+    /// reset of either takes both back to the soft range.
+    pub fn span_of(mut self, tool: &str, control: &str) -> Self {
+        self.span = Some(control_span_id(tool, control));
+        self
+    }
+
     /// Where the row takes the scroll wheel, a notch a step as its keys' ([`Wheel`]):
     /// nowhere unless given, as in the Settings dialog.
     pub fn wheel(mut self, wheel: Wheel) -> Self {
@@ -557,7 +568,7 @@ impl<'a> SliderRow<'a> {
         // What the track spans, darktable's visible range: the soft range at rest, widened
         // to reach each value shown since the row was last reset, never beyond the range,
         // as darktable's `dt_bauhaus_slider_set` widens it ([`kept_span`]).
-        let span_id = id.with("span");
+        let span_id = self.span.unwrap_or_else(|| id.with("span"));
         let rest = rest_span(self.soft.as_ref(), (min, max));
         let (low, high) = widened_span(
             kept_span(ui, span_id, rest, (min, max)),
@@ -1637,6 +1648,13 @@ fn reciprocal_delta(value: f64, by: f64, max: f64) -> f64 {
         max
     };
     target - value
+}
+
+/// Where a control's widened span is kept in memory, whichever view of the control keeps
+/// it: a tool's slider row ([`SliderRow::span_of`]) and its colour wheel, so a value that
+/// widened one widens the other, and a reset of either takes both back to the soft range.
+pub fn control_span_id(tool: &str, control: &str) -> Id {
+    Id::unique(("control span", tool, control))
 }
 
 /// A row's span at rest: its soft range inside its range, or the range.

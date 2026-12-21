@@ -114,36 +114,37 @@ pub(super) fn set_tool(
     Ok(())
 }
 
-/// [`super::Command::Reset`]'s change of `edit`, as a Replace's too: every tool and operation
-/// at its reset state.
-pub(super) fn reset(edit: &mut Edit) -> Result<(), EditError> {
-    *edit = Edit::default();
+/// [`super::Command::Reset`]'s change of `edit`, as a Replace's too: the edit a new photo's
+/// default steps `defaults` fold to, every tool and operation at its reset state but
+/// Dynamic range, on the Default tone mapper's method ([`Defaults::edit`], decision 142).
+pub(super) fn reset(edit: &mut Edit, defaults: &Defaults) -> Result<(), EditError> {
+    *edit = defaults.edit();
     Ok(())
 }
 
 /// A style's rules on one photo's `edit` and `history`, on the photo's `image`, the photo
-/// open or not (decisions 106 and 109): `Reset` first for [`StyleMode::Replace`], then each
-/// of the style's tools set as `SetTool` sets it, all or none, the first refusal returned
-/// and nothing changed; a step of each tool it changes, of source Style noted
-/// `history-style` with the style's name, each in the batch, at its wall time; the style
-/// at the top of the list the change leaves, matched as [`AppliedStyle::is`] matches it,
-/// with each tool's state before and after it. A copied edit is applied so in Append mode,
-/// its steps noted `history-applied-from` with its photo's file name, the list left as it
-/// is. `edit` becomes the edit the change leaves, its tools not applied as the history's
+/// open or not (decisions 106 and 109): `Reset` first for [`StyleMode::Replace`], to the
+/// edit of a new photo's default steps `defaults`, then each of the style's tools set as
+/// `SetTool` sets it, all or none, the first refusal returned and nothing changed; a step
+/// of each tool it changes, of source Style noted `history-style` with the style's name,
+/// each in the batch, at its wall time; the style at the top of the list the change
+/// leaves, matched as [`AppliedStyle::is`] matches it, with each tool's state before and
+/// after it. A copied edit is applied so in Append mode, its steps noted
+/// `history-applied-from` with its photo's file name, the list left as it is. `edit` becomes the edit the change leaves, its tools not applied as the history's
 /// end leaves them. Returns what it wrote, in order: [`Wrote::All`] for a reset that
 /// changed the edit, then each tool whose values moved; and whether it made any step.
 pub(super) fn style_photo(
     history: &mut PhotoHistory,
     edit: &mut Edit,
-    style: Style<'_>,
+    (style, defaults): (Style<'_>, &Defaults),
     (tools, image): (&[&'static dyn ProcessingTool], &ImageContext),
     batch: Batch,
 ) -> Result<(Vec<Wrote>, bool), EditError> {
     let replace = style.applied.mode() == StyleMode::Replace;
     // What the tools held just before: a Replace's reset leaves each at its reset state,
-    // and the list empty.
+    // Dynamic range on the Default tone mapper's method, and the list empty.
     let (start, list) = match replace {
-        true => (Edit::default(), Vec::new()),
+        true => (defaults.edit(), Vec::new()),
         false => (edit.clone(), history.styles().to_vec()),
     };
     let mut styled = edit.clone();
@@ -163,7 +164,7 @@ pub(super) fn style_photo(
         Ok(())
     };
     if replace {
-        command(&mut styled, &reset, Wrote::All)?;
+        command(&mut styled, &|edit| reset(edit, defaults), Wrote::All)?;
     }
     // Each tool once, in the order the style first names it, its last values set.
     let mut order: Vec<&str> = Vec::new();
@@ -215,9 +216,10 @@ pub(super) fn style_photo(
 /// and its copy's clock vector as its sidecar holds them, both empty for a photo never
 /// edited, which is given the default steps `defaults` first, at the batch's wall time; the
 /// fold read as the open reads it, clamped and redrawn on the photo's `image`, so a clamp is no step; then
-/// [`style_photo`], as on the open photo, the steps after the end dropped, which no Undo
-/// brings back. The log and vector to write, `None` where the log holds the batch already,
-/// the batch having reached it, or the change changes nothing.
+/// [`style_photo`], as on the open photo, a Replace's reset to the edit of `defaults`,
+/// the steps after the end dropped, which no Undo brings back. The log and vector to
+/// write, `None` where the log holds the batch already, the batch having reached it, or
+/// the change changes nothing.
 pub(super) fn style_log(
     (log, clocks): (Log, Vec<Clock>),
     defaults: &Defaults,
@@ -232,7 +234,8 @@ pub(super) fn style_log(
     history.set_reader(tools, image);
     let mut edit = history.stepped().clone();
     as_read(&mut edit, tools, image);
-    let (_, stepped) = style_photo(&mut history, &mut edit, style, (tools, image), batch)?;
+    let styled = (style, defaults);
+    let (_, stepped) = style_photo(&mut history, &mut edit, styled, (tools, image), batch)?;
     Ok(stepped.then(|| history.into_log()))
 }
 
@@ -242,6 +245,7 @@ impl Engine {
     /// clock now, a refusal its command's own error, then the tools' memories as a preset's
     /// leave them. Its steps are made here, not by [`Self::apply_edit`].
     pub(super) fn apply_style(&mut self, style: Style<'_>) -> Result<Effect, SessionError> {
+        let defaults = self.defaults();
         let Some(open) = &mut self.open else {
             return Ok(Effect::default());
         };
@@ -255,7 +259,7 @@ impl Engine {
         let (wrote, _) = style_photo(
             &mut open.history,
             &mut open.edit,
-            style,
+            (style, &defaults),
             (&self.tools, &image),
             batch,
         )?;

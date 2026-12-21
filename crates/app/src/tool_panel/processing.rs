@@ -1260,6 +1260,7 @@ pub(super) fn slider_row(
     // track at its end.
     let mut row = SliderRow::new(&label, widen(shown.value), widen(min)..=widen(max))
         .name(&full)
+        .span_of(tool, id)
         .promise(&promise)
         .step(widen(shown.step))
         .step_reciprocal(slider.step_reciprocal.map_or(0.0, widen))

@@ -211,10 +211,12 @@ pub enum Command {
         #[serde(default)]
         instance: u32,
     },
-    /// The whole edit back to nothing, as one history step noted `history-reset`
-    /// ([`Note::reset`]) holding every tool it reset: each back to its defaults, a
-    /// switched one off (decision 32) and one on by default on (decision 115), which Undo
-    /// brings back.
+    /// The whole edit back to a new photo's: one history step noted `history-reset`
+    /// ([`Note::reset`]) holding every tool it reset, each back to its defaults, a
+    /// switched one off (decision 32) and one on by default on (decision 115); and where
+    /// Dynamic range then holds the Default tone mapper's method other than as it held
+    /// (decision 142), a step of Dynamic range after it, in its batch. Undo brings both
+    /// back.
     Reset,
     /// Takes back the newest change to the history this photo's session made, as
     /// darktable's undo does (decision 78): one change's steps added, a batch's whole, leave

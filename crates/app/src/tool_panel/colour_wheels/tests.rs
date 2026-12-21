@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::{RING_HUES, ring};
-use crate::testing::tool_panel::{Panel, panel, set as write, untouched};
+use crate::testing::tool_panel::{Panel, along, panel, set as write, untouched};
 use crate::tool_panel::*;
 use apertrust_color::colour_balance::{TRACK_STOPS, chroma_track};
 use apertrust_engine::session::ControlValue;
@@ -373,6 +373,210 @@ fn a_luminance_arc_dragged_from_past_the_soft_range_moves_over_its_widened_span(
         panic!("{released:?}");
     };
     assert!((luminance - 13.75).abs() < 0.5, "{luminance}");
+}
+
+/// What the wheel and the slider row of one control share: a value past its soft range, the
+/// span at rest and the span that value widens both to, and where its arc's middle sits.
+struct Shared {
+    control: &'static str,
+    slider: &'static str,
+    /// The wheel's label, for its double-click.
+    wheel: &'static str,
+    /// A value past the soft range, the span's far end once it widens.
+    wide: f32,
+    /// The span's width at rest and once widened, in the units the control is set in.
+    rest: f32,
+    widened: f32,
+    /// Where the arc's middle lies, in degrees.
+    middle: f32,
+}
+
+const SHARED: [Shared; 2] = [
+    // Chroma's soft range is 0 to 1 and widens to 0 to 5.
+    Shared {
+        control: "global_chroma",
+        slider: "Global chroma",
+        wheel: "Global",
+        wide: 5.0,
+        rest: 1.0,
+        widened: 5.0,
+        middle: 180.0,
+    },
+    // Luminance's is −5 to 5 and widens to −5 to 20.
+    Shared {
+        control: "global_luminance",
+        slider: "Global luminance",
+        wheel: "Global",
+        wide: 20.0,
+        rest: 10.0,
+        widened: 25.0,
+        middle: 0.0,
+    },
+];
+
+/// The panel with `shared` widened in both views, as a value past its soft range widens
+/// them: drawn in the wheels, then in the sliders.
+fn widened_in_both(shared: &Shared) -> Harness<'static, Panel> {
+    let mut harness = grading_with(&[(shared.control, shared.wide)]);
+    harness.state_mut().shown = ShownAs::Sliders;
+    harness.run();
+    harness.run();
+    harness
+}
+
+/// Puts the control back to `value`, as the session reports it after an edit or a reset.
+fn report(harness: &mut Harness<'static, Panel>, shared: &Shared, value: f32) {
+    let panel = harness.state_mut();
+    write(
+        &mut panel.state,
+        shared.control,
+        ControlValue::Number(value),
+        None,
+    );
+    panel.changes.clear();
+}
+
+/// Drags a wheel's arc up a quarter of its height from its middle, and gives the value the
+/// control is set to: a quarter of the span the arc shows, from where it was.
+fn nudge_arc(harness: &mut Harness<'static, Panel>, shared: &Shared) -> f32 {
+    harness.state_mut().shown = ShownAs::Graph;
+    harness.run();
+    harness.run();
+    let s = scale(harness);
+    let height = ARC_HEIGHT * s;
+    let at = on(harness, 0, ARC, shared.middle);
+    let up = vec2(0.0, -height / 4.0);
+    drag(harness, &[at, at + up / 2.0, at + up]);
+    let released = released(harness);
+    let [(control, value)] = released[..] else {
+        panic!("{released:?}");
+    };
+    assert_eq!(control, shared.control);
+    value
+}
+
+#[test]
+fn a_span_a_slider_widened_is_the_wheel_s_too() {
+    for shared in &SHARED {
+        // Only the slider sees the value past the soft range, which widens its span; it
+        // goes back inside the soft range, the span staying as widened.
+        let mut harness = grading();
+        harness.state_mut().shown = ShownAs::Sliders;
+        harness.run();
+        report(&mut harness, shared, shared.wide);
+        harness.run();
+        harness.run();
+        report(&mut harness, shared, 0.0);
+        harness.run();
+        let moved = nudge_arc(&mut harness, shared);
+        // A quarter of the span it widened to, from 0, never of the soft range's.
+        let quarter = shared.widened / 4.0;
+        assert!(
+            (moved - quarter).abs() < 0.1 * shared.widened.min(5.0),
+            "{}: {moved}, not {quarter} from a rest of {}",
+            shared.control,
+            shared.rest
+        );
+    }
+}
+
+#[test]
+fn a_reset_of_the_slider_narrows_the_wheel_s_span_too() {
+    for shared in &SHARED {
+        let mut harness = widened_in_both(shared);
+        // Half a second on, so the last frame's clicks make no double-click; then two.
+        for _ in 0..30 {
+            harness.step();
+        }
+        for _ in 0..2 {
+            harness
+                .get_by_role_and_label(Role::Slider, shared.slider)
+                .click();
+            harness.step();
+        }
+        harness.run();
+        let reset = Change::Reset {
+            tool: "colour_balance",
+            control: shared.control,
+        };
+        assert!(
+            harness.state().changes.contains(&reset),
+            "{}: {:?}",
+            shared.control,
+            harness.state().changes
+        );
+        report(&mut harness, shared, 0.0);
+        let moved = nudge_arc(&mut harness, shared);
+        let quarter = shared.rest / 4.0;
+        assert!(
+            (moved - quarter).abs() < 0.1,
+            "{}: {moved}, not {quarter}",
+            shared.control
+        );
+    }
+}
+
+#[test]
+fn a_reset_of_the_wheel_narrows_the_slider_s_span_too() {
+    for shared in &SHARED {
+        let mut harness = widened_in_both(shared);
+        harness.state_mut().shown = ShownAs::Graph;
+        harness.run();
+        for _ in 0..30 {
+            harness.step();
+        }
+        for _ in 0..2 {
+            harness
+                .get_by_role_and_label(Role::RadioButton, shared.wheel)
+                .click();
+            harness.step();
+        }
+        harness.run();
+        let reset = Change::Reset {
+            tool: "colour_balance",
+            control: shared.control,
+        };
+        let changes = &harness.state().changes;
+        assert!(
+            changes
+                .iter()
+                .any(|change| matches!(change, Change::Step(steps) if steps.contains(&reset))),
+            "{}: {changes:?}",
+            shared.control
+        );
+        report(&mut harness, shared, 0.0);
+        harness.state_mut().shown = ShownAs::Sliders;
+        harness.run();
+        harness.run();
+        // The track's middle is half of the span at rest, from the soft range's low end.
+        let track = harness
+            .get_by_role_and_label(Role::Slider, shared.slider)
+            .rect();
+        let at = along(track, 0.5);
+        harness.drag_at(at);
+        harness.run();
+        harness.drop_at(at);
+        harness.run();
+        let value = match harness.state().changes.last() {
+            Some(Change::Set {
+                value: ControlValue::Number(value),
+                done: true,
+                ..
+            }) => *value,
+            other => panic!("{}: {other:?}", shared.control),
+        };
+        let low = if shared.control == "global_luminance" {
+            -5.0
+        } else {
+            0.0
+        };
+        let middle = low + shared.rest / 2.0;
+        assert!(
+            (value - middle).abs() < 0.1,
+            "{}: {value}, not {middle}",
+            shared.control
+        );
+    }
 }
 
 /// The ring paints each hue at its most chroma, as a wheel's Chroma track ends, at the

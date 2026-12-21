@@ -26,8 +26,8 @@ use apertrust_color::colour_balance::{TRACK_STOPS, chroma_track};
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::{Group, GroupKind, ProcessingDefinition, Row, Slider, Widget, messages};
 use apertrust_ui::components::{
-    ColourWheel, ColourWheels, ColourWheelsAction, SecondView, keep_span, kept_span, rest_span,
-    widened_span,
+    ColourWheel, ColourWheels, ColourWheelsAction, SecondView, control_span_id, keep_span,
+    kept_span, rest_span, widened_span,
 };
 use apertrust_ui::i18n::Args;
 use eframe::egui;
@@ -86,18 +86,21 @@ struct Shown {
     chroma_span: (f32, f32),
 }
 
-/// Where a wheel keeps the span its row widened to, per control.
-fn span_id(ui: &egui::Ui, tool: &str, control: &str) -> egui::Id {
-    ui.scope_id().with(("colour-wheel-span", tool, control))
-}
-
 /// The span a row's track shows, by the slider's own rule ([`kept_span`] and
-/// [`widened_span`]): the soft range at rest, widened to each value shown since the wheel
-/// was last reset, never beyond the range. Kept while it is widened, as the row keeps its
-/// own, so a drag back inside the soft range holds the span it started on and the wheel
-/// and the slider show one value at one place.
+/// [`widened_span`]): the soft range at rest, widened to each value shown since the control
+/// was last reset, never beyond the range. Kept while it is widened under the control's own
+/// id ([`control_span_id`]), the one its slider row keeps, so a drag back inside the soft
+/// range holds the span it started on and the wheel and the slider show one value at one
+/// place, a reset of either taking both back.
 fn span(ui: &egui::Ui, id: egui::Id, band: &Band, slider: &Slider) -> (f32, f32) {
     let range = (widen(band.min), widen(band.max));
+    // A reset the wheel was asked for in the last frame ([`Shown::of`]'s caller).
+    let reset = ui
+        .data_mut(|d| d.remove_temp::<bool>(id.with("reset")))
+        .is_some();
+    if reset {
+        keep_span(ui, id, (0.0, 0.0), (0.0, 0.0), true);
+    }
     let soft = (slider.soft).map(|(low, high)| widen(low)..=widen(high));
     let rest = rest_span(soft.as_ref(), range);
     let (low, high) = widened_span(kept_span(ui, id, rest, range), range, widen(band.value));
@@ -126,11 +129,11 @@ impl Shown {
         Some(Shown {
             luminance_span: span(
                 ui,
-                span_id(ui, tool, luminance),
+                control_span_id(tool, luminance),
                 &luminance_band,
                 luminance_row,
             ),
-            chroma_span: span(ui, span_id(ui, tool, chroma), &chroma_band, chroma_row),
+            chroma_span: span(ui, control_span_id(tool, chroma), &chroma_band, chroma_row),
             luminance: luminance_band,
             hue: Band::of(definition, page.state, hue)?,
             chroma: chroma_band,
@@ -299,9 +302,15 @@ pub(super) fn row(
                 }
             }
             ColourWheelsAction::Reset(wheel) => {
-                // The reset takes the spans back to their rows' own, as a row's reset does.
-                for &control in selected(controls, wheel) {
-                    keep_span(ui, span_id(ui, tool, control), (0.0, 0.0), (0.0, 0.0), true);
+                // The reset takes the spans back to the soft range, as a row's reset does, at
+                // the next frame's start: the rows under the wheels draw after this one in
+                // this frame, still showing the value, and would widen them again. Hue keeps no
+                // span.
+                if let &[luminance, _, chroma] = selected(controls, wheel) {
+                    for control in [luminance, chroma] {
+                        let id = control_span_id(tool, control).with("reset");
+                        ui.data_mut(|d| d.insert_temp(id, true));
+                    }
                 }
                 let resets = (selected(controls, wheel).iter())
                     .map(|&control| Change::Reset { tool, control });

@@ -778,10 +778,9 @@ impl PhotoHistory {
         // tool, so the log says the edit was reset, as a Replace's style laid on a newer file
         // reads it (decision 106); and a Reset that moves no tool but empties the styles
         // applied is that step alone.
-        let resets = |changes: &[Change]| changes.iter().any(|c| matches!(c, Change::Reset(_)));
         let any = !changes.is_empty() || !self.log.styles().is_empty();
-        if ((reset && any) || replace) && !resets(&changes) {
-            changes.insert(0, Change::Reset(Vec::new()));
+        if (reset && any) || replace {
+            Change::with_reset(&mut changes);
         }
         // A change of the list alone: one step holding it, no tool's (decision 106).
         let list_only = changes.is_empty()
