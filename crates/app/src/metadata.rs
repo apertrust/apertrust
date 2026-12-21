@@ -1238,13 +1238,26 @@ impl<'a> Subject<'a> {
         let count = cx.mirror().selected_count();
         if count > 1 {
             // The session's names, once its selection is the one shown.
-            let settled = cx.mirror().selection_settled();
-            let names = (cx.mirror().selection.photos.iter())
-                .filter(|_| settled)
-                .take(5)
-                .filter_map(|path| path.file_name())
-                .map(|name| name.to_string_lossy().into_owned())
-                .collect();
+            let mirror = cx.mirror();
+            let settled = mirror.selection_settled();
+            let names = match &mirror.folder.folder {
+                // The Browser's order, the walk ending at the fifth.
+                crate::folder::Folder::Open(listing) if settled => {
+                    let photos = mirror.folder.photos();
+                    (mirror.folder.order().iter())
+                        .map(|&i| &photos[i].name)
+                        .filter(|name| mirror.is_selected(&listing.path.join(name.as_str())))
+                        .take(5)
+                        .cloned()
+                        .collect()
+                }
+                _ => (mirror.selection.photos.iter())
+                    .filter(|_| settled)
+                    .take(5)
+                    .filter_map(|path| path.file_name())
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .collect(),
+            };
             return Subject::Several { count, names };
         }
         // The selection on its way may leave the active photo out: nothing until it is told.
