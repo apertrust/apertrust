@@ -56,21 +56,34 @@ pub enum PackageKind {
     Apk,
 }
 
+/// Each kind's word, as `tools/package.sh` writes it and the version list's `packages` names it.
+const WORDS: [(&str, PackageKind); 9] = [
+    ("app", PackageKind::App),
+    ("nsis", PackageKind::Installer),
+    ("zip", PackageKind::Zip),
+    ("appimage", PackageKind::AppImage),
+    ("deb", PackageKind::Deb),
+    ("rpm", PackageKind::Rpm),
+    ("tarball", PackageKind::Tarball),
+    ("snap", PackageKind::Snap),
+    ("apk", PackageKind::Apk),
+];
+
 impl PackageKind {
     /// The kind a file's word names, or None for a word that names none.
     fn parse(text: &str) -> Option<Self> {
-        Some(match text.trim() {
-            "app" => Self::App,
-            "nsis" => Self::Installer,
-            "zip" => Self::Zip,
-            "appimage" => Self::AppImage,
-            "deb" => Self::Deb,
-            "rpm" => Self::Rpm,
-            "tarball" => Self::Tarball,
-            "snap" => Self::Snap,
-            "apk" => Self::Apk,
-            _ => return None,
-        })
+        let text = text.trim();
+        WORDS
+            .iter()
+            .find_map(|&(word, kind)| (word == text).then_some(kind))
+    }
+
+    /// The kind's word, the one its package records.
+    pub fn word(self) -> &'static str {
+        WORDS
+            .iter()
+            .find_map(|&(word, kind)| (kind == self).then_some(word))
+            .expect("every kind has a word")
     }
 }
 
@@ -114,18 +127,6 @@ fn file_of(exe: &Path) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
-    const WORDS: [(&str, PackageKind); 9] = [
-        ("app", PackageKind::App),
-        ("nsis", PackageKind::Installer),
-        ("zip", PackageKind::Zip),
-        ("appimage", PackageKind::AppImage),
-        ("deb", PackageKind::Deb),
-        ("rpm", PackageKind::Rpm),
-        ("tarball", PackageKind::Tarball),
-        ("snap", PackageKind::Snap),
-        ("apk", PackageKind::Apk),
-    ];
-
     /// An install laid out as this platform's packages are, its kind file holding `text`
     /// (none: no file), and the executable's path in it.
     fn install(root: &Path, text: Option<&str>) -> PathBuf {
@@ -165,6 +166,14 @@ mod tests {
                 kind != PackageKind::Snap,
                 "{kind:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_kind_names_the_word_it_was_read_from() {
+        for (word, kind) in WORDS {
+            assert_eq!(kind.word(), word);
+            assert_eq!(PackageKind::parse(word), Some(kind));
         }
     }
 

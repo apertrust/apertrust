@@ -48,6 +48,7 @@ impl App {
                 self.discarding = None;
                 self.preset_asked = None;
                 self.help_asked = None;
+                self.update_check.asked = None;
                 // The app stays: a restart asked with Quit is asked no more.
                 if purpose == alerts::Purpose::Quit {
                     self.restart.cancel();
@@ -82,6 +83,7 @@ impl App {
             alerts::Then::Samples => self.samples_confirmed(false),
             alerts::Then::SamplesFolder => self.samples_opened(ctx),
             alerts::Then::SamplesAgain => self.samples_again(),
+            alerts::Then::Update(place) => self.update_answered(place, ctx),
             alerts::Then::Told => {}
         }
         if purpose == alerts::Purpose::ClearMetadata {

@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The app's confirmations (`docs/gui.md`, Dialogs and alerts; decision 41): the system's
-//! alerts, asked through the dialog host and answered on a later frame. Thirteen so far:
+//! alerts, asked through the dialog host and answered on a later frame. Fourteen so far:
 //!
 //! - **Export's overwrite question** ([`Purpose::Overwrite`]): Export asks before it
 //!   replaces files, as darktable does, from the Export tool or Export Again.
@@ -52,6 +52,10 @@
 //!   ([`Purpose::SamplesFailed`]) once their job fails (decision 129; `samples`). Where
 //!   their folder is there already it asks **Get the sample photos again?**
 //!   ([`Purpose::SamplesAgain`]): Open Folder, Get Again or Cancel.
+//! - **Check for Updates…'s answer** ([`Purpose::Update`], [`Purpose::UpdateTold`]): a newer
+//!   version, with buttons that open its notes and the download page where that is the way
+//!   to get it, or that no newer version is, or why no check could be made (decision 149;
+//!   `update`).
 //!
 //! One alert is up at a time ([`Alerts`]); the words are Fluent messages handed over as
 //! text.
@@ -108,6 +112,12 @@ pub enum Purpose {
     /// The sample photos' folder is there already: the first button opens it, the second
     /// gets them again over it.
     SamplesAgain,
+    /// Check for Updates… found a newer version: each button before Close opens a link, its
+    /// notes or the download page (`update::links`).
+    Update,
+    /// Check for Updates… found no newer version, or could not check: the alert only says
+    /// so.
+    UpdateTold,
 }
 
 /// The open photo's edit as Quit finds it.
@@ -590,6 +600,8 @@ pub enum Then {
     SamplesFolder,
     /// Get the sample photos again, over the folder there.
     SamplesAgain,
+    /// Open the link of the button at this place of the alert about a newer version.
+    Update(usize),
     /// Nothing: the alert only said something, so no question waits on its answer.
     Told,
 }
@@ -629,6 +641,10 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
             Answer::Pressed(1) => Then::SamplesAgain,
             _ => Then::Nothing,
         },
+        Purpose::Update => match answer {
+            Answer::Pressed(place) => Then::Update(place),
+            Answer::Ticked(_) | Answer::Dismissed | Answer::Failed => Then::Nothing,
+        },
         Purpose::Discard
         | Purpose::UpdatePreset
         | Purpose::DeleteStyle
@@ -640,6 +656,7 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
         | Purpose::Running
         | Purpose::PresetFailed
         | Purpose::SamplesFailed
+        | Purpose::UpdateTold
         | Purpose::WorkspaceNotImported => Then::Told,
     }
 }

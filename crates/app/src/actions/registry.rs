@@ -115,6 +115,7 @@ impl Action {
             Intent::GuideFlip(flip) => Some(state.guide_flip == flip),
             Intent::Rate(rate) => state.rating.and_then(|r| rate.checked(r)),
             Intent::About
+            | Intent::CheckForUpdates
             | Intent::Help(_)
             | Intent::Feedback(_)
             | Intent::Learn
@@ -737,6 +738,17 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: no_modal_dialog,
         emits: Emit::Intent(Intent::About),
+    },
+    // Check for Updates…, in the app menu after About on the Mac and in Help before it on
+    // Windows and Linux; not in a snap, which its store updates (`package::offers_update_check`).
+    Action {
+        id: ActionId::CHECK_FOR_UPDATES,
+        message: "action-check-for-updates",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: no_modal_dialog,
+        emits: Emit::Intent(Intent::CheckForUpdates),
     },
     // Help › Apertrust Guide: the Guide's start page, asked first over the main window
     // unless its address was agreed to, so it rests under a modal dialog as About does,

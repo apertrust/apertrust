@@ -64,6 +64,10 @@ file = "jni-sys-macros.txt"
 crates = ["jni-sys-macros"]
 
 [[notice]]
+file = "minisign-verify.txt"
+crates = ["minisign-verify"]
+
+[[notice]]
 file = "ndk.txt"
 crates = ["ndk", "ndk-sys"]
 

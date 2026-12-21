@@ -320,6 +320,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - memchr 2.8.3: Unlicense OR MIT
 - memmap2 0.9.12: MIT OR Apache-2.0
 - memoffset 0.9.1: MIT
+- minisign-verify 0.3.2: MIT
 - miniz_oxide 0.8.9: MIT OR Zlib OR Apache-2.0
 - miniz_oxide 0.9.1: MIT OR Zlib OR Apache-2.0
 - mio 1.2.6: MIT

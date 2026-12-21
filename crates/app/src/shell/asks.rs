@@ -85,6 +85,9 @@ pub(crate) enum Ask {
     /// Get Sample Photos…: the sample photos' folder looked for, then opened or asked
     /// about (decision 129).
     GetSamples,
+    /// Help › Check for Updates…: the version list looked up now, its answer told in an
+    /// alert (decision 149).
+    CheckForUpdates,
     /// Help › Welcome…: what is open closed and the first-start assistant shown again
     /// (decision 155).
     Welcome,
@@ -132,7 +135,7 @@ impl Ask {
     /// action that asked: Settings, Customise Workspace…, View › Jobs, Export Again, a task,
     /// Next or Previous Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
     /// action, a tool's enable, a tool's auto adjust, the Toolbar's Auto adjust, Open Recent, Close, Show Log, Help,
-    /// Report a Bug and Suggest an Idea, Get Sample Photos, Welcome, Grid off and the View off, Help and Grid off asked outside an
+    /// Report a Bug and Suggest an Idea, Get Sample Photos, Check for Updates, Welcome, Grid off and the View off, Help and Grid off asked outside an
     /// action, by a tool's ⋯ or Esc in Grid say, at the frame's end. At the end of the
     /// frame: Open…,
     /// else Open Folder…, the Import tool's Folder, then Locate…, Import Workspace… and
@@ -164,15 +167,16 @@ impl Ask {
             Ask::Help(_) => (When::AfterAction, 18),
             Ask::Feedback(_) => (When::AfterAction, 19),
             Ask::GetSamples => (When::AfterAction, 20),
-            Ask::Welcome => (When::AfterAction, 21),
-            Ask::GridOff => (When::AfterAction, 22),
-            Ask::ViewOff => (When::AfterAction, 23),
-            Ask::Open => (When::FrameEnd, 24),
-            Ask::OpenFolder => (When::FrameEnd, 25),
-            Ask::ImportFolder(_) => (When::FrameEnd, 26),
-            Ask::Locate(_) => (When::FrameEnd, 27),
-            Ask::ImportWorkspace(_) => (When::FrameEnd, 28),
-            Ask::ExportWorkspace { .. } => (When::FrameEnd, 29),
+            Ask::CheckForUpdates => (When::AfterAction, 21),
+            Ask::Welcome => (When::AfterAction, 22),
+            Ask::GridOff => (When::AfterAction, 23),
+            Ask::ViewOff => (When::AfterAction, 24),
+            Ask::Open => (When::FrameEnd, 25),
+            Ask::OpenFolder => (When::FrameEnd, 26),
+            Ask::ImportFolder(_) => (When::FrameEnd, 27),
+            Ask::Locate(_) => (When::FrameEnd, 28),
+            Ask::ImportWorkspace(_) => (When::FrameEnd, 29),
+            Ask::ExportWorkspace { .. } => (When::FrameEnd, 30),
         }
     }
 }

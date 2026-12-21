@@ -1479,12 +1479,28 @@ alert-samples-failed-damaged = Pobrany plik nie jest oczekiwanym plikiem i zosta
 alert-samples-failed-release = Nie znaleziono wydania { $release } przykładowych zdjęć.
 alert-samples-failed-file = Nie można zapisać { $path }: { $reason }
 alert-samples-failed-button = OK
+alert-update-title = Dostępna aktualizacja
+alert-update-available = Dostępna jest wersja { $app } { $version }. Masz { $current }.
+alert-update-way-page = Pobierz ją ze strony { $page }.
+alert-update-way-manager = Zaktualizuj ją za pomocą menedżera pakietów.
+alert-update-way-script = Zaktualizuj ją, uruchamiając tools/install.sh.
+alert-update-page = Otwórz stronę pobierania
+alert-update-notes = Informacje o wydaniu
+alert-update-close = Zamknij
+alert-update-ok = OK
+alert-update-newest-title = Brak aktualizacji
+alert-update-newest = { $app } { $current } to najnowsza wersja.
+alert-update-failed-title = Nie można sprawdzić aktualizacji
+alert-update-failed-no-package = { app-name } nie został zainstalowany z pakietu, więc nie wie, jakiej wersji szukać.
+alert-update-failed-no-keys = Ta wersja { app-name } nie ma klucza do sprawdzenia podpisu aktualizacji, więc nie może sprawdzić aktualizacji.
+alert-update-failed-check = { app-name } nie mógł sprawdzić aktualizacji: { $reason }
 samples-no-alert = Pobieranie przykładowych zdjęć najpierw pyta, a tego pytania nie da się tu jeszcze pokazać.
 samples-no-pictures = Na tym komputerze nie ma folderu Obrazy, do którego można pobrać przykładowe zdjęcia.
 
 ## O programie Apertrust
 
 action-about = O programie { app-name }
+action-check-for-updates = Sprawdź aktualizacje…
 about-version = Wersja { $version }
 about-copy-version = Kliknij, aby skopiować wersję
 about-version-copied = Skopiowano wersję

@@ -1615,7 +1615,7 @@ The foundations below every crate: nothing that decodes images, nothing of colou
 | `cache` | the disk cache, `UnusedAfter`, `CacheCommand` and `CacheEvent` among it; turns on `fs` | the engine, the app and the CLI; the library is to |
 | `variables` | darktable's variables and `Places` ([The variables](#the-variables)) | the export and the library (decision 85) |
 | `download` | the downloader of pinned files over ureq and rustls with ring ([The downloader](#the-downloader)); turns on `fs` | the library, for the sample photos, and through it the app and the CLI; later the AI code (decision 129) |
-| `update` | the check for updates ([The check for updates](#the-check-for-updates)); turns on `download` | the app is to (decision 149) |
+| `update` | the check for updates ([The check for updates](#the-check-for-updates)); turns on `download` | the app, for Check for Updates… (decision 149) |
 | `testing` | `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device | the engine's and the design system's `testing`, for tests alone |
 | (none) | `settings`, `wire`, and `fs::file_name`, a file's name or the whole path where it has none, and `fs::home_dir`, the person's home folder: `SNAP_REAL_HOME` inside a snap, where `$HOME` is the snap's own, else the platform's | |
 
@@ -1761,7 +1761,7 @@ The cache's `Cache::remove(kind, slot)` removes one limited entry and adjusts th
 - `offered(list, signature, keys, install)`, pure: the signature verified over the list's exact bytes against `keys`, the channel's trusted public keys in minisign's base64, which the caller passes; the list read (`version`, `notes`, `download_page`, and `packages.<kind>.<arch>`, each a `Package { url, size, sha256 }`, `Package::pinned` the downloader's pin); its version compared with `Install::version` by decision 44's order (the three numbers, then an alpha, a beta, the release, then the commits after the tag; the hash and `-dirty` ignored). An equal or older version offers nothing; a newer one is an `Update`, with `Install`'s package by its `kind` and `arch`, or none, when the person is sent to the download page.
 - `Error`: `Download`, `Key` (a trusted key that is not minisign's), `Signature`, `List` (malformed, or a version that is not decision 44's) and `Version` (the running one's).
 - Tested on fixtures signed once with a test key, its secret key not kept: a newer, equal and older list, stages and builds in their order, a bad signature, another key's, a key replaced, no package for the kind or the architecture, and malformed lists.
-- Planned: the keys built into the app, the dialog and the Toolbar's button (decision 149).
+- The app calls `check` from Check for Updates… (`apertrust`'s `update` module), with the channel's keys, an empty list for each until the workflows that sign the lists add them. Planned: the automatic check and the Toolbar's button (decision 149).
 
 ### Planned
 

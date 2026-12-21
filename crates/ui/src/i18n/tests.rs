@@ -852,6 +852,10 @@ fn every_message_formats_without_errors() {
             // The sample photos' release and the server's answer (decision 129).
             args.set("release", 2);
             args.set("status", 503);
+            // Check for Updates…'s answer (decision 149).
+            args.set("app", "Apertrust Nightly");
+            args.set("current", "0.0.0+392");
+            args.set("page", "https://apertrust.org/download/");
             // The viewer bar's Overlays: the names a hide or a bring-back lists.
             args.set("overlays", "Guides and highlights");
             args.set("type", "Rules of thirds");
