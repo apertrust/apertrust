@@ -1,10 +1,66 @@
 # Grain
 
+## In short
+
+Grain is the tool `grain`, version 2. It is darktable's grain in the first pass (decision 2). The person uses it to add grain like that of film, fine or coarse, to give a photo the texture of film. The tool works on the background only, has no Auto and is switched (decision 32). Its page has three sliders and no tabs, sections or presets, under darktable's labels in British spelling (decision 29).
+
+### The three controls
+
+Each control is one `grain` parameter as darktable's slider shows it. The ranges are darktable's hard ranges in the unit shown, so each track spans its range. The tool owns all three of the operation's parameters. darktable's `channel`, which its GUI does not show and its `process()` ignores, is not ported ([README.md](README.md), Effect).
+
+| Control id | Label | Shown as | Range | Step | Default | Parameter owned |
+| --- | --- | --- | --- | --- | --- | --- |
+| `coarseness` | Coarseness | ISO, 213.2 × `scale`, no decimals | 20 to 6400 ISO | 50 ISO | 1600 ISO | `scale` |
+| `strength` | Strength | %, two decimals | 0 % to 100 % | 1 % | 25 % | `strength` |
+| `mid_tones_bias` | Mid-tones bias | %, two decimals | 0 % to 100 % | 1 % | 100 % | `midtones_bias` |
+
+- **Coarseness** sets the grain's size, as a film's speed. The binding divides the ISO by darktable's f32 factor in f32, as darktable's slider does, so 20, 1600 and 6400 ISO bind darktable's minimum, default and maximum bit for bit (row G4).
+- **Strength** is how much the grain moves lightness.
+- **Mid-tones bias** is how much the paper response makes the grain fall off towards black and white.
+- **Tooltips** are darktable's, in British English.
+- **Main controls:** none. The tool is always shown whole ([Main controls](#main-controls)).
+- **The tab** is the Complete workspace's Effects, after Vignetting and before Soften and Bloom (decision 38).
+- **A script** sends `SetControl { tool: "grain", control: "strength", value: 25, done: true }`, and `apertrust-cli edit --set grain.strength=25` does the same.
+
+### Rules a change keeps
+
+- **Off is a no-op.** The tool is off on a new photo, as darktable's is, and renders nothing. The operation is planned only while the tool is on, and frames, instances and cache keys are then exactly those of no edit (row G0 of the [invariants](#invariants)).
+- **Any write of a control turns the tool on,** whatever the value. `Enable` turns it off and keeps its values. Its reset turns it off and clears them. Resetting one control leaves it on.
+- **The binding sets a control only while it is off its default.** Every default is darktable's and the operation's own. On at its defaults, the operation runs at its own defaults, darktable's new instance, and is planned with no parameter set.
+- **One owner per parameter.** All three parameters belong to this tool and no other tool binds them (decisions 4, 28 and 29).
+- **The tool's values match darktable's.** Row G4 holds the controls set to the golden cases' values to bind darktable's parameters bit for bit, and the kernel's inputs to the golden harness's.
+- **The offset is not a tool value.** darktable's offset is a hash of the file name and no field of its params. The engine renders every photo at the provisional offset 0 until the seed stored in the edit comes, which is planned.
+- **Version 2.** Version 1 started the strength at 0. A version 1 edit migrates on where its strength was off 0, its values as they were. Otherwise its values are dropped, since they rendered nothing (row G7).
+- **Background only:** the tool has no layer row and is never offered on a layer.
+- **Ids are the labels' words in snake_case** (decision 136), bound to darktable's parameter names: `coarseness` is `scale` and `mid_tones_bias` is `midtones_bias`. Row ids are G, for Grain.
+
+### Built and planned
+
+- **Built:** the tool, its three controls, its binding, its migration from version 1, its invariant rows and its panel.
+- **Planned:** the seed stored in the edit, in place of the provisional offset.
+- **Gaps:** none ([Gaps](#gaps)).
+
+### Where the code and tests are
+
+- `crates/tools/src/processing/grain.rs`: the definition and the binding. Its test `its_sliders_are_darktable_s` holds the sliders to darktable's, and the binding's factor to darktable's.
+- `crates/tools/tests/grain.rs`: every invariant row.
+- The operation: `crates/op/grain`, specified in [../ports/grain.md](../ports/grain.md).
+- The app draws the panel from the definition ([gui.md](../gui.md)). How a tool's rows work is in [README.md](README.md).
+
+### Checking a change
+
+- `cargo test -p apertrust-tools --test grain` runs the rows. The synthetic rows and G4 run on any GPU, software ones included. The corpus rows run with `APERTRUST_RAW_CORPUS` and are `#[ignore]`d.
+- `cargo run --release -p apertrust-golden -- run grain` checks the operation against darktable-cli. The five golden cases are `grain`, `grain-fine`, `grain-channel`, `grain-v1` and `grain-agx`, a ΔE2000 mean of 0.0008 at most ([Invariants](#invariants)).
+
+## Details
+
+### Status
+
 Tool `grain`, version 2. It works on the background only, has no Auto and is switched (decision 32).
 
 Its header's tooltip says what it is for (`tool-grain-description`, [gui.md](../gui.md#the-headers-tooltip)): "Adds grain like that of film, fine or coarse. Reach for it to give a photo the texture of film."
 
-It is darktable's grain in the first pass (decision 2). darktable's page has no tabs, sections or presets: its three sliders are in `gui_init`'s order under darktable's labels in British spelling (decision 29), Coarseness, Strength and Mid-tones bias, as darktable's panel shows them: "1600 ISO", "25.00%" and "100.00%" at darktable's defaults.
+It is darktable's grain in the first pass (decision 2). darktable's page has no tabs, sections or presets. Its three sliders are in `gui_init`'s order under darktable's labels in British spelling (decision 29): Coarseness, Strength and Mid-tones bias. darktable's panel shows them as "1600 ISO", "25.00%" and "100.00%" at darktable's defaults.
 
 It drives one operation, `grain` ([../ports/grain.md](../ports/grain.md)), which an unedited photo does not run. It is planned while the tool is on. The tool owns all three of the operation's parameters. darktable's `channel`, which its GUI does not show and its `process()` ignores, is not ported ([README.md](README.md), Effect).
 
@@ -14,11 +70,11 @@ It drives one operation, `grain` ([../ports/grain.md](../ports/grain.md)), which
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
-**Switched** (decision 32; [README.md](README.md), rule 4). Grain is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value, with the values it kept and darktable's defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. So the binding sets each control off its default, and on at its defaults the operation runs at its own defaults, darktable's new instance.
+**Switched** (decision 32; [README.md](README.md), rule 4). Grain is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value. The tool keeps the values it holds and takes darktable's defaults for any control it holds none for. It stays on until `Enable` turns it off, keeping its values, or its reset turns it off and clears them. Resetting one control leaves it on. So the binding sets each control off its default. On at its defaults, the operation runs at its own defaults, darktable's new instance.
 
 - **Version 2.** Version 1 started the strength at 0 and planned grain only while it was off 0. A version 1 edit migrates on where its strength was off 0, its values as they were; its values are otherwise dropped, since they rendered nothing (row G7).
 
-## Controls
+### Controls
 
 Each control is one `grain` parameter, shown as darktable's slider shows it: the coarseness as ISO, `scale` times darktable's `GRAIN_SCALE_FACTOR`, 213.2, with no decimals; the strength and the mid-tones bias as the percentages they are, with two.
 
@@ -40,7 +96,7 @@ A script sends `SetControl { tool: "grain", control: "strength", value: 25, done
 
 **Presets:** darktable's `grain.c` has none.
 
-### Sliders against darktable
+#### Sliders against darktable
 
 Audited against darktable's `src/iop/grain.c`, its params and `gui_init`, and against darktable's panel as it draws them ([README.md](README.md), Sliders against darktable). darktable's side is in its parameters' units, with the factor its slider shows them by; Apertrust's is the table above, in the units shown.
 
@@ -52,15 +108,15 @@ Audited against darktable's `src/iop/grain.c`, its params and `gui_init`, and ag
 | Strength | 0 to 100; none | "%", as it is: its hard maximum lies beyond ±10, so `dt_bauhaus_slider_set_format` adds no factor | 2 | 1 % | No |
 | Mid-tones bias | 0 to 100; none | as Strength's | 2 | 1 % | No |
 
-The coarseness's step: its range, 29.9 in `scale`, is under 100, so darktable takes a hundredth of it as shown, 63.8 ISO, to the power of ten below it, 10, times 5, as 63.8 lies more than half a decade above: 50 ISO. The strength's and the bias's ranges reach 100, so each steps by 1.
+The coarseness's step comes from its range, 29.9 in `scale`, which is under 100. Darktable takes a hundredth of it as shown, 63.8 ISO. It then takes the power of ten below it, 10, times 5, as 63.8 lies more than half a decade above: 50 ISO. The strength's and the bias's ranges reach 100, so each steps by 1.
 
 No slider differs, and every default is darktable's.
 
-## Main controls
+### Main controls
 
 None: the tool is always shown whole, Main controls first or not (decision 152; [README](README.md#the-rules), rule 16).
 
-## Invariants
+### Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has), but the layer row, since the tool works on the background only. G5, which held the coarseness and the bias to nothing while the strength was 0, is withdrawn: on, they act at any strength.
 
@@ -86,7 +142,7 @@ G4 is how the tool matches darktable. The golden cases check the operation again
 
 darktable's offset, a hash of the file name, is no field of darktable's params, so no tool value reaches it. The engine renders every photo at the provisional offset 0 until the seed stored in the edit, planned (`docs/ports/grain.md`, Deliberate differences).
 
-## Results
+### Results
 
 Measured on the Apple M4 (Metal) by `crates/tools/tests/grain.rs`. The synthetic rows and G4 run on CI's software GPUs too; the corpus rows run with `APERTRUST_RAW_CORPUS`, `#[ignore]`d.
 
@@ -103,24 +159,24 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/grain.rs`. The synthetic
 - **G1:** darktable's new instance, grain at 25 %: on the ramp a mean ΔE2000 of 0.400, max 4.93, 13.0 % of pixels over 1.0; on the sweep a mean of 0.569, max 6.55, 18.8 % over 1.0. On the 31 corpus raws through the export, means at most 1.79, the largest 8.08, at most 66.7 % of a raw's pixels over 1.0.
 - **G4:** all three parameters of all five cases bind darktable's fields bit for bit, `grain`'s 6399.9995 ISO among them, one f32 step under darktable's maximum. Every word of the kernel's inputs is the golden harness's but the offset terms, the provisional offset's, and the gradient slots. Rounded to the ISO shown, 100, 2300, 1150 and 3200 ISO bind their cases' fields exactly, and `grain`'s 6400 ISO binds darktable's maximum, one step above its field.
 
-## In the panel
+### In the panel
 
 - **No tabs and no group labels:** darktable's three sliders, one under another, in its order.
 - **Values** show with darktable's digits and their unit, as darktable writes them, the coarseness with no decimals and the others with two: "1600 ISO", "25.00%" and "100.00%", in the language's number format. Screen readers hear the same; the field a click opens holds the number alone (decision 42).
 - **Tracks** are plain, over the whole range, filled from 0, as darktable's: the strength's and the bias's from their start, the coarseness's from its start at 20 ISO.
-- **Keyboard:** every row is a `SliderRow`, stepping by darktable's step, 50 ISO or 1 %, Shift ten steps and Ctrl a tenth, Option on the Mac, never less than the last decimal shown, 1 ISO or 0.01 %, as darktable's `min_visible`. The value is rounded to the decimals shown before it is sent.
+- **Keyboard:** every row is a `SliderRow`, stepping by darktable's step, 50 ISO or 1 %, Shift ten steps and Ctrl a tenth, Option on the Mac. A step is never less than the last decimal shown, 1 ISO or 0.01 %, as darktable's `min_visible`. The value is rounded to the decimals shown before it is sent.
 - **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then the layout's items.
 
-## Gaps
+### Gaps
 
 None.
 
-## Design choices
+### Design choices
 
 - **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters, darktable's names: `coarseness` is `scale` and `mid_tones_bias` `midtones_bias`.
 - **The coarseness's unit:** stored in ISO, as shown, the binding dividing by darktable's f32 factor in f32, as darktable's slider does.
   - A drag rounds to the ISO shown as `roundf(base · value) / base`, `base` the f32 213.2 (`_slider_set_normalized`). A typed value takes the same rounding, `dt_bauhaus_slider_set_val` setting `value / factor` through `_slider_set_normalized` too, both in f32.
-  - With no digits a whole ISO rounds to itself, so the binding's `value / factor` is the quotient darktable's slider stores for it, before its round trip through the track's position, and every golden case's value round-trips bit for bit.
+  - With no digits a whole ISO rounds to itself. So the binding's `value / factor` is the quotient darktable's slider stores for it, before its round trip through the track's position. Every golden case's value round-trips bit for bit.
   - Dividing in f64 would bind 1129 of the 6381 whole ISO values from 20 to 6400 one f32 step from darktable's, and `grain`'s unrounded 6399.9995 ISO one step below its field (0x41f0266b for 0x41f0266c).
 - **A unit for ISO:** `Unit::Iso`, `unit-iso` and `unit-iso-value`, "ISO" in every language, as darktable's " ISO" format is no translated string. Screen readers hear the unit.
 - **What binds while the tool is on:** each control only while off its default, which is the operation's own, bit for bit.
