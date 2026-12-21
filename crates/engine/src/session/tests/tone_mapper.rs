@@ -284,6 +284,50 @@ fn a_reset_of_the_whole_edit_starts_on_the_setting_s_method() {
     }
 }
 
+/// Undo after a reset of the whole edit, History's Reset or a style applied in Replace mode,
+/// brings back the method the edit held before it, AgX's or Sigmoid's, though the setting
+/// names the other: the reset's steps, its Reset and Dynamic range's, share one batch.
+#[test]
+fn undo_after_a_reset_of_the_whole_edit_brings_back_the_earlier_method() {
+    let settings = [
+        (Method::Agx, Method::Sigmoid, "sigmoid"),
+        (Method::Sigmoid, Method::Agx, "agx"),
+    ];
+    for (setting, held, held_id) in settings {
+        for (case, reset) in [("reset", Command::Reset), ("replace", replace("plain"))] {
+            let path = scratch(&format!("tone-mapper-undo-{case}-{held_id}"));
+            let view = ViewOptions {
+                tone_mapper: held,
+                ..ViewOptions::default()
+            };
+            let mut driven = Driven::with(BOTH, view);
+            driven.open(&path);
+            driven.run([brighter(), Command::ToneMapper(setting)]);
+            assert_eq!(method(&driven), held_id, "{case}");
+            let events = driven.run([reset]);
+            assert!(failures(&events).is_empty(), "{case}: {events:?}");
+            assert_ne!(method(&driven), held_id, "{case}: reset");
+            let events = driven.run([Command::Undo]);
+            assert!(failures(&events).is_empty(), "{case}: {events:?}");
+            assert_eq!(method(&driven), held_id, "{case}: undone");
+            assert!(
+                planned(&driven).contains(&held_id),
+                "{case}: {:?}",
+                planned(&driven)
+            );
+            let open = driven.engine.open.as_ref().unwrap();
+            assert_eq!(
+                method_of(&open.history.log().fold()),
+                held_id,
+                "{case}: the log"
+            );
+            assert!(open.history.log().styles().is_empty(), "{case}: the styles");
+            assert!(edit(&driven).tool("exposure").is_some(), "{case}: Exposure");
+            remove(&path);
+        }
+    }
+}
+
 /// A style applied in Replace mode setting Dynamic range on the other method, laid on a newer
 /// file the session takes in: Dynamic range's state before it stays the edit of a new
 /// photo's default steps, on the method of the setting it was applied under, AgX's or
