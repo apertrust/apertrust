@@ -21,7 +21,7 @@ use crate::{MenuEntry, MenuItem, Place, Reset, Row, Section, Tab, ToolDefinition
 use super::{UtilityDefinition, item, option};
 
 /// History, whose ↺ is Reset Edit, which it adds to the photo's and a thumbnail's menus,
-/// and whose ⋯ holds Compress History, Truncate History and Create a Style…, then Discard
+/// with Compress History as a button before it, and whose ⋯ holds Compress History, Truncate History and Create a Style…, then Discard
 /// History… apart, as the destructive one.
 pub const HISTORY: UtilityDefinition = UtilityDefinition {
     tool: ToolDefinition {
@@ -59,6 +59,8 @@ pub const HISTORY: UtilityDefinition = UtilityDefinition {
             option(Section::HISTORY, 300, "create-style"),
             option(Section(5000), 100, "discard-history"),
         ],
+        // Compress History, ⋯'s first item, as a button left of ↺ (decision 93).
+        header: &[item("compress-history", "compress-history")],
         // The edit's actions for the Toolbar, the default's among them (decision 92).
         toolbar: &[
             item("reset", "reset"),

@@ -68,6 +68,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
                 presets: true,
                 open_at_first: false,
                 menus: &[],
+                header: &[],
                 toolbar: &[],
                 cursors: &[],
                 shortcuts: &[],

@@ -425,6 +425,7 @@ pub const EXPORT: UtilityDefinition = UtilityDefinition {
         presets: true,
         open_at_first: false,
         menus: &[],
+        header: &[],
         // Export… and Export Again for the Toolbar (decision 92).
         toolbar: &[item("export", "export"), item("export-again", "export")],
         cursors: &[],

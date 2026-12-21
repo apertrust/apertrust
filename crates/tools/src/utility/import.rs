@@ -183,6 +183,7 @@ pub const IMPORT: UtilityDefinition = UtilityDefinition {
         presets: true,
         open_at_first: true,
         menus: &[],
+        header: &[],
         toolbar: &[],
         cursors: &[],
         shortcuts: &[],

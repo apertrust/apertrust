@@ -18,8 +18,8 @@
 
 use crate::definition::{
     ActionEnd, ButtonIcon, ChoiceStyle, Control, ControlKind, Coordinate, End, Face, Group,
-    GroupKind, LineStart, Lives, Picker, PickerKind, ProcessingDefinition, ReadoutDef, Reset, Row,
-    SettingRow, Slider, Space, Tab, ToolDefinition, Track, Unit, Widget,
+    GroupKind, LineStart, Picker, PickerKind, ProcessingDefinition, ReadoutDef, Row, SettingRow,
+    Slider, Space, Tab, ToolDefinition, Track, Unit, Widget,
 };
 
 /// A line of one text action not ported, `id`, as AgX's Read exposure.
@@ -99,24 +99,13 @@ pub(crate) static ROWS: &[Row] = &[
 ];
 
 pub(crate) static DEFINITION: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition {
-        id: "look",
-        tabs: &[Tab {
+    tool: ToolDefinition::processing(
+        "look",
+        &[Tab {
             id: None,
             rows: ROWS,
         }],
-        before: &[],
-        after: &[],
-        main_controls: &[],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: Lives::ToolsPanel,
-    },
+    ),
     version: 1,
     layers: true,
     auto_adjust: None,
@@ -222,22 +211,12 @@ static PAGE_TABS: &[Tab] = &[
 
 pub(crate) static PAGE: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "page",
-        tabs: PAGE_TABS,
         before: &[Row::Slider(Slider::new("amount"))],
         after: &[Row::Toggle {
             control: "mask",
             end: &[],
         }],
-        main_controls: &[],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: Lives::ToolsPanel,
+        ..ToolDefinition::processing("page", PAGE_TABS)
     },
     version: 1,
     layers: true,

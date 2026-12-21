@@ -955,7 +955,10 @@ impl ProcessingDefinition {
             check_section(item)?;
         }
         check_menus(self.tool.menus)?;
-        let unknown = (self.tool.toolbar.iter()).find(|item| !runnable.contains(item.action));
+        let (header, toolbar) = (self.tool.header.iter(), self.tool.toolbar.iter());
+        let unknown = header
+            .chain(toolbar)
+            .find(|item| !runnable.contains(item.action));
         if let Some(item) = unknown {
             return Err(DefinitionError::UnknownToolbarAction(item.action));
         }
@@ -964,6 +967,7 @@ impl ProcessingDefinition {
             .filter(|action| matches!(action.face, Face::Icon(_)) && action.menu.is_empty())
             .map(|action| action.id)
             .collect();
+        check_toolbar(self.tool.header, None, &[])?;
         check_toolbar(self.tool.toolbar, Some(MOST_ON_TOOLBAR), &buttons)?;
         check_shortcuts(self.tool.shortcuts, &runnable)?;
         self.check_cursors()?;

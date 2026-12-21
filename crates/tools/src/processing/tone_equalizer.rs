@@ -432,6 +432,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             order: 200,
             entry: MenuEntry::Action(SHOW_AS_SLIDERS),
         }],
+        header: &[],
         toolbar: &[],
         cursors: &[ADJUST_ON_THE_PHOTO_CURSOR],
         shortcuts: &[],

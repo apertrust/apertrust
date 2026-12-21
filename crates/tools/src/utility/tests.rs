@@ -39,6 +39,7 @@ fn with(rows: &'static [Row]) -> UtilityDefinition {
             presets: false,
             open_at_first: false,
             menus: &[],
+            header: &[],
             toolbar: &[],
             cursors: &[],
             shortcuts: &[],
@@ -255,6 +256,32 @@ fn a_utility_offers_any_number_of_toolbar_items_each_once() {
     // A utility has no button to take an icon from.
     offering.tool.toolbar = NO_ICON;
     assert_eq!(offering.check(), Err(DefinitionError::ToolbarIcon("undo")));
+}
+
+/// Decision 93: a utility's header buttons each name an action once, with an icon, and
+/// History declares Compress History.
+#[test]
+fn a_utility_s_header_buttons_each_name_an_action_once_with_an_icon() {
+    const ONE: &[ToolbarItem] = &[item("compress-history", "compress-history")];
+    const TWICE: &[ToolbarItem] = &[item("undo", "undo"), item("undo", "redo")];
+    const NO_ICON: &[ToolbarItem] = &[ToolbarItem {
+        action: "undo",
+        icon: None,
+    }];
+    let mut holding = with(&[]);
+    holding.tool.header = ONE;
+    assert_eq!(holding.check(), Ok(()));
+    holding.tool.header = TWICE;
+    assert_eq!(
+        holding.check(),
+        Err(DefinitionError::DuplicateToolbarItem("undo"))
+    );
+    holding.tool.header = NO_ICON;
+    assert_eq!(holding.check(), Err(DefinitionError::ToolbarIcon("undo")));
+    assert_eq!(
+        history::HISTORY.tool.header,
+        [item("compress-history", "compress-history")]
+    );
 }
 
 /// Every row that edits is refused, by what edits in it, inside a group too.

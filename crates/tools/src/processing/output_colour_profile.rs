@@ -42,7 +42,7 @@ use apertrust_plugin::{ImageContext, Value};
 use super::colour_profiles::operation_index;
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, ProcessingDefinition, Reset, Row, Tab, ToolDefinition,
+    ChoiceStyle, Control, ControlKind, ProcessingDefinition, Row, Tab, ToolDefinition,
 };
 use crate::{Base, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
@@ -113,9 +113,9 @@ static CONTROLS: [Control; 1] = [Control {
 }];
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition {
-        id: "output_colour_profile",
-        tabs: &[Tab {
+    tool: ToolDefinition::processing(
+        "output_colour_profile",
+        &[Tab {
             id: None,
             rows: &[Row::Choice {
                 control: TYPE,
@@ -123,18 +123,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 end: &[],
             }],
         }],
-        before: &[],
-        after: &[],
-        main_controls: &[],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: crate::Lives::ToolsPanel,
-    },
+    ),
     version: 1,
     layers: false,
     auto_adjust: None,

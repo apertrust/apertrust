@@ -310,11 +310,13 @@ pub enum DefinitionError {
         "the context menu item {0} comes before Reset: a tool's in EDIT take order 200 or more"
     )]
     MenuOrder(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("a toolbar item names {0:?}, an empty action or one the tool lacks")]
+    #[error("a toolbar or header item names {0:?}, an empty action or one the tool lacks")]
     UnknownToolbarAction(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the toolbar item {0} is offered twice")]
+    #[error("the toolbar or header item {0} is offered twice")]
     DuplicateToolbarItem(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the toolbar item {0} names no icon, which only an icon action leaves to its button")]
+    #[error(
+        "the toolbar or header item {0} names no icon, which only a toolbar icon action leaves to its button"
+    )]
     ToolbarIcon(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("more than {MOST_ON_TOOLBAR} toolbar items on a processing tool")]
     ToolbarItems,

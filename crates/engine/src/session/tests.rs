@@ -71,7 +71,7 @@ use apertrust_plugin::ParamValues;
 use apertrust_tools::testing::{self, Defaultless, Faulty, Pushing, Sample};
 use apertrust_tools::{
     Base, ChoiceStyle, Control, ControlError, ControlKind, Coordinate, Owned, PresetRow,
-    ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition, ToolValues, View,
+    ProcessingDefinition, Row, Slider, Tab, ToolDefinition, ToolValues, View,
 };
 
 use super::*;

@@ -61,8 +61,8 @@ pub(crate) use context::{Opened, batch, chosen_on_thumbnail, context_popup};
 pub use context::{Place, Target, context};
 pub use help::add_help;
 pub use panel::{
-    AddTool, Every, TabItem, add_tool, all_tools, layout_items, options, tab_all, tab_bar,
-    tool_added, tools_panel,
+    AddTool, Every, TabItem, add_tool, all_tools, declared_action, header_buttons, layout_items,
+    options, tab_all, tab_bar, tool_added, tools_panel,
 };
 pub use toolbar::{
     action_list, auto_adjust_checks, auto_adjust_folded, customise, guides_folded, guides_list,

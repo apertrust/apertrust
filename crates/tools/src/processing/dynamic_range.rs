@@ -788,6 +788,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             order: 200,
             entry: MenuEntry::Action(MATCH_EXPOSURE),
         }],
+        header: &[],
         toolbar: &[],
         cursors: &[],
         shortcuts: &[],

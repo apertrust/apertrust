@@ -39,6 +39,7 @@ pub const INFO: UtilityDefinition = UtilityDefinition {
         presets: false,
         open_at_first: true,
         menus: &[],
+        header: &[],
         toolbar: &[],
         cursors: &[],
         shortcuts: &[],

@@ -38,7 +38,7 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    Control, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition, Track, Unit,
+    Control, ProcessingDefinition, Row, Slider, Tab, ToolDefinition, Track, Unit,
 };
 use crate::painted::Primary;
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
@@ -171,28 +171,6 @@ const fn purity_row(control: &'static str, primary: Primary, hue: &'static str) 
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "primaries",
-        tabs: &[Tab {
-            id: None,
-            rows: &[
-                hue_row("red_hue", Primary::Red),
-                purity_row("red_purity", Primary::Red, "red_hue"),
-                hue_row("green_hue", Primary::Green),
-                purity_row("green_purity", Primary::Green, "green_hue"),
-                hue_row("blue_hue", Primary::Blue),
-                purity_row("blue_purity", Primary::Blue, "blue_hue"),
-                // The tint's hue spans the whole turn, as darktable sets it no soft range;
-                // its colours are red's, as it is measured from red's direction.
-                Row::Slider(slider("tint_hue").track(Track::PrimaryHue(Primary::Red))),
-                Row::Slider(
-                    slider("tint_purity")
-                        .track(Track::TintPurity { hue: "tint_hue" })
-                        .soft(0.0, 20.0),
-                ),
-            ],
-        }],
-        before: &[],
-        after: &[],
         main_controls: &[
             "red_hue",
             "red_purity",
@@ -201,14 +179,28 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             "blue_hue",
             "blue_purity",
         ],
-        reset: Reset::Tool,
-        presets: true,
-        open_at_first: false,
-        menus: &[],
-        toolbar: &[],
-        cursors: &[],
-        shortcuts: &[],
-        lives: crate::Lives::ToolsPanel,
+        ..ToolDefinition::processing(
+            "primaries",
+            &[Tab {
+                id: None,
+                rows: &[
+                    hue_row("red_hue", Primary::Red),
+                    purity_row("red_purity", Primary::Red, "red_hue"),
+                    hue_row("green_hue", Primary::Green),
+                    purity_row("green_purity", Primary::Green, "green_hue"),
+                    hue_row("blue_hue", Primary::Blue),
+                    purity_row("blue_purity", Primary::Blue, "blue_hue"),
+                    // The tint's hue spans the whole turn, as darktable sets it no soft range;
+                    // its colours are red's, as it is measured from red's direction.
+                    Row::Slider(slider("tint_hue").track(Track::PrimaryHue(Primary::Red))),
+                    Row::Slider(
+                        slider("tint_purity")
+                            .track(Track::TintPurity { hue: "tint_hue" })
+                            .soft(0.0, 20.0),
+                    ),
+                ],
+            }],
+        )
     },
     version: 2,
     layers: true,
