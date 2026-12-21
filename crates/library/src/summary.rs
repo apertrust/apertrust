@@ -23,7 +23,7 @@
 //! the fields' properties, and its values typed, never words, which the client writes in
 //! its language.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -210,6 +210,11 @@ pub struct Summary {
     facts: Vec<(&'static str, FactSummary)>,
     #[serde(deserialize_with = "apertrust_base::wire::id::pairs")]
     fields: Vec<(&'static str, FieldSummary)>,
+    /// How many places, as Copy Coordinates writes them, to six decimals, the photos that
+    /// have both coordinates are at: the Latitude and Longitude rows compare to a tenth of a
+    /// minute, so they may read Same for photos tens of metres apart. 0 until every photo
+    /// is read.
+    pub places: usize,
 }
 
 impl Summary {
@@ -282,7 +287,24 @@ pub fn build(photos: &[Summed<'_>]) -> Summary {
         photos: photos.len(),
         facts,
         fields,
+        places: if read < photos.len() {
+            0
+        } else {
+            places(photos)
+        },
     }
+}
+
+/// How many places `photos` are at, to the six decimals Copy Coordinates writes.
+fn places(photos: &[Summed<'_>]) -> usize {
+    let micro = |degrees: f64| (degrees * 1e6).round() as i64;
+    let places: HashSet<(i64, i64)> = (photos.iter())
+        .filter_map(|photo| match photo.facts {
+            Facts::Read(shot) => Some((micro(shot.exif.latitude?), micro(shot.exif.longitude?))),
+            _ => None,
+        })
+        .collect();
+    places.len()
 }
 
 /// The field `property` over `photos`.

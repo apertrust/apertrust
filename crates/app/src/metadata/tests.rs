@@ -1096,6 +1096,10 @@ fn copy_coordinates_says_different_places_only_for_two() {
     );
     let (enabled, some_none) = tip(twelve_located(Some(None)));
     assert_eq!((enabled, some_none), (false, None));
+    // Tens of metres apart: the Latitude row reads one value, the places are two.
+    let (enabled, near) = tip(twelve_located(Some(Some(38.710_3))));
+    assert!(!enabled);
+    assert_eq!(near, apart);
 }
 
 /// Every fact row of the raw's of the declaration has its summary, and every summary is a

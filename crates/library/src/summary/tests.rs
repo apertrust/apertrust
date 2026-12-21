@@ -384,3 +384,24 @@ fn a_bag_compares_its_items_in_any_order_and_a_sequence_in_its_own() {
         Some(FieldSummary::Different { .. })
     ));
 }
+
+/// The Latitude and Longitude rows compare to a tenth of a minute, so photos tens of metres
+/// apart read Same; the places Copy Coordinates writes, to six decimals, are counted apart.
+#[test]
+fn places_are_counted_to_the_six_decimals_copy_coordinates_writes() {
+    let at = |latitude: f64| {
+        shot(|exif| {
+            exif.latitude = Some(latitude);
+            exif.longitude = Some(-9.13);
+        })
+    };
+    let (a, b, c) = (at(38.71), at(38.710_3), at(38.71));
+    let near = summary(&[Facts::Read(&a), Facts::Read(&b)]);
+    assert!(matches!(near.get("latitude"), Some(FactSummary::Same(_))));
+    assert_eq!(near.places, 2);
+    assert_eq!(summary(&[Facts::Read(&a), Facts::Read(&c)]).places, 1);
+    // A photo with no location is no place; photos not read yet say nothing.
+    let none = shot(|_| {});
+    assert_eq!(summary(&[Facts::Read(&a), Facts::Read(&none)]).places, 1);
+    assert_eq!(summary(&[Facts::Read(&a), Facts::Waiting]).places, 0);
+}

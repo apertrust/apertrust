@@ -6043,7 +6043,7 @@ The tool is a utility of the Photos tab: id `metadata`, title Metadata, between 
 **⋯, in order:**
 
 1. Copy Information: every row shown as "Label: value" a line, the groups in order.
-2. Copy Coordinates, "38.710000, -9.130000", while every selected photo has the same location.
+2. Copy Coordinates, "38.710000, -9.130000", while every selected photo has the same location, to the six decimals it writes. The rows read to a tenth of a minute, so photos tens of metres apart show one Latitude but are two places here.
 3. A line, then Clear Metadata Fields on 12 Photos…, darktable's metadata editor reset. It clears every field of the IPTC groups and keeps Notes and the copy's name. It asks first with the count, and runs as one batch with one Undo. It is disabled where no selected photo has a field set.
 4. The section's layout items.
 
