@@ -18,7 +18,7 @@ The question is which dialogs may open inside the main window, how the choice is
 | Choices | **In a separate window**, the default, and **Inside the main window** |
 | Key | `import.window`, owner `app`, a choice of `separate` and `inside` (`ImportWindow`, in `apertrust-ui` beside the `Sheet`), `applies = "at-once"` |
 | When it counts | As Import opens: Import and Settings are never open at once (Settings… rests under Import, Import… under Settings on Windows and Linux, and the Mac's modeless Settings closes as Import opens), so a change counts the next time Import opens |
-| Tooltip | "In a separate window: Import opens in a window you can resize and move, to another monitor too. Inside the main window: Import fills the main window below the Toolbar, over the dimmed view. In Touch mode, Import always opens inside the main window." (`setting-import-window-help`) |
+| Tooltip | "Whether Import opens in a window of its own, which can move to another monitor, or fills the main window." (`setting-import-window-help`) |
 | In Touch mode | Drawn disabled, as a row whose `requires` is off is, its tooltip "Touch mode always opens Import inside the main window." |
 | For one run | `--conf import.window=inside` |
 

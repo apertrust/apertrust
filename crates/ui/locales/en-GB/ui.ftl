@@ -1464,6 +1464,7 @@ settings-group-new-edits = New edits
 # Each setting's row, by the setting's id, its dots and underscores as hyphens; a row's
 # -help, where it has one, is its label's tooltip.
 setting-theme-label = Theme
+setting-theme-help = The interface's colours. High contrast is black with brighter text and outlined controls, for easier reading.
 setting-theme-option-dark = Dark
 setting-theme-option-grey = Grey
 setting-theme-option-light = Light
@@ -1471,14 +1472,16 @@ setting-theme-option-high-contrast = High contrast
 # The accent in place of the theme's own (docs/gui.md, The accent's family), its row under
 # Theme: swatches and a hex field.
 setting-accent-label = Accent colour
-setting-accent-help = The colour of primary buttons, the focus ring and what is chosen, in place of the theme's own. It stays as you change themes.
+setting-accent-help = Replaces the theme's own accent on primary buttons, the focus ring and what is chosen, and carries across themes.
 # The accent's default, each theme's own: its changed mark says "Reset to" these words.
 setting-accent-default = theme default
 setting-locale-label = Language
+setting-locale-help = Shows the menus, tools and messages in this language, whatever the system's is.
 # The language's default, which the app works out from the system's: its changed mark says
 # "Reset to" these words.
 setting-locale-default = the system's language
 setting-scale-label = Interface size
+setting-scale-help = Enlarges or shrinks everything in the interface, on top of the system's display scale.
 # The interface's mode (decision 94), Standard or Touch; its default is the platform's,
 # Touch on Android, which the changed mark's "Reset to" names.
 setting-interface-mode-label = Interface
@@ -1487,49 +1490,55 @@ setting-interface-mode-option-standard = Standard
 setting-interface-mode-option-touch = Touch
 setting-interface-mode-default = this platform's default
 setting-sliders-marker-label = Slider marker
+setting-sliders-marker-help = The shape of the handle on every slider and of the points on curves.
 setting-sliders-marker-option-triangle = Triangle
 setting-sliders-marker-option-circle = Circle
 setting-sliders-marker-option-square = Square
 setting-toolbar-menu-button-label = Menu button
+setting-toolbar-menu-button-help = Whether the Toolbar's button for the menus shows the { app-name } icon or a menu symbol.
 setting-toolbar-menu-button-option-icon = { app-name } icon
 setting-toolbar-menu-button-option-menu = Menu
 setting-window-system-title-bar-label = Use the system's title bar
 setting-window-system-title-bar-help = Shows the system's title bar and window buttons above the Toolbar, as tiling window managers and some desktops need.
 setting-toolbar-labels-label = Toolbar labels
+setting-toolbar-labels-help = Shows each action's name under its icon in the Toolbar. As the window narrows, a button goes under » together with its name.
 # The tooltip of Toolbar labels' row and of Toolbar Labels' menu items while they are
 # disabled, in Touch mode (decision 94).
 setting-toolbar-labels-touch = Touch mode always shows the Toolbar's labels.
 setting-library-reopen-last-label = Reopen what was open last
-setting-library-reopen-last-help = Opens the folder you were working in when { app-name } closed, with its photo. A file or folder opened from the file manager or a terminal opens instead.
+setting-library-reopen-last-help = Brings back the folder and photo you had open when { app-name } closed, unless it is started on a file or folder.
 setting-export-ask-before-overwrite-label = Ask before overwriting an exported file
+setting-export-ask-before-overwrite-help = Asks before an export whose On conflict is Overwrite replaces the files already there, which cannot be brought back.
 setting-history-ask-before-discard-label = Ask before discarding a photo’s history
+setting-history-ask-before-discard-help = Asks before Discard History clears a photo's history. A history that cannot be read always asks first.
 # Import's Folders group (decision 85): darktable's import preferences, its "base directory
 # naming pattern" as Default folder and its "sub directory naming pattern" as Subfolder, the
 # Import tool's Subfolder; Folder in Subfolder's help is the Import tool's row.
 setting-import-default-folder-label = Default folder
 setting-import-default-folder-help = Where an import goes when no folder is open; its folders are also searched for photos imported before.
 setting-import-subfolder-label = Subfolder
-setting-import-subfolder-help = The folder each import makes inside Folder; empty puts the photos straight in.
+setting-import-subfolder-help = Names the folder each import creates inside its Folder, with variables such as the date; empty puts the photos straight in.
 # Import's Cards group (decision 85): what the app does as a camera card comes in. Import…
 # is the Toolbar's and Collections' button; Import, the window it opens.
 setting-import-card-connected-label = When a card is connected
-setting-import-card-connected-help = Do nothing: nothing shows a card coming in. Mark Import: while a card with photos not imported is in, Import… has a dot, and Import opens with the card chosen. Open Import: as a card with photos not imported comes in, Import opens by itself with the card chosen, unless a dialog is open; then the card is only marked.
+setting-import-card-connected-help = Do nothing: nothing shows a card coming in. Mark Import: puts a dot on Import… while a card with photos not yet imported is in. Open Import: opens Import by itself for such a card.
 setting-import-card-connected-option-nothing = Do nothing
 setting-import-card-connected-option-mark = Mark Import
 setting-import-card-connected-option-open = Open Import
 # Import's Window group (decision 114): where Import opens, in a window of its own or
 # inside the main window, over the dimmed view below the Toolbar.
 setting-import-window-label = Open Import
-setting-import-window-help = In a separate window: Import opens in a window you can resize and move, to another monitor too. Inside the main window: Import fills the main window below the Toolbar, over the dimmed view. With nothing open, Import always opens in a separate window. In Touch mode, Import always opens inside the main window.
+setting-import-window-help = Whether Import opens in a window of its own, which can move to another monitor, or fills the main window.
 setting-import-window-option-separate = In a separate window
 setting-import-window-option-inside = Inside the main window
 # Open Import's tooltip while it is disabled, in Touch mode (decision 94).
 setting-import-window-touch = Touch mode always opens Import inside the main window.
 setting-browser-square-thumbnails-label = Square thumbnails
+setting-browser-square-thumbnails-help = Fills each thumbnail's square with its photo, cutting the longer sides, instead of showing the whole photo inside it.
 setting-library-raw-thumbnails-from-label = Raw thumbnails from
 # Raw thumbnails from's tooltip: the setting applies to photos with no edit; those with an
 # edit, or shown in the app for at least 300 ms, show its own render.
-setting-library-raw-thumbnails-from-help = For photos with no edit: thumbnails larger than this size are rendered from the raw, in { app-name }'s look, instead of the camera's embedded JPEG. Slower. Photos with an edit, or shown in { app-name } for at least 300 ms, always show { app-name }'s render.
+setting-library-raw-thumbnails-from-help = Above this size, an unedited photo's thumbnail should come from a render of the raw in { app-name }'s look, not the camera's JPEG. Not built yet: a photo keeps the camera's JPEG until you have opened it, then shows its own render at every size, whatever this says.
 setting-library-raw-thumbnails-from-option-always = Always
 setting-library-raw-thumbnails-from-option-small = Small
 setting-library-raw-thumbnails-from-option-VGA = VGA
@@ -1580,11 +1589,12 @@ setting-labels-note-purple-label = Purple
 setting-labels-note-purple-hint = { rating-note-hint }
 setting-labels-note-purple-help = A note of your own for Purple, shown in tooltips and menus. It is never written to your photos.
 setting-tools-panel-tab-names-label = Show tab names
+setting-tools-panel-tab-names-help = Shows each tab's name under its icon in the Tools panel; off leaves the icons alone and the bar shorter.
 # The tooltip of Show tab names' row and of the tab bar's item while they are disabled, in
 # Touch mode (decision 94).
 setting-tools-panel-tab-names-touch = Touch mode always shows the tabs' names.
 setting-tools-panel-wheel-scrolls-panel-label = Mouse wheel scrolls the Tools panel
-setting-tools-panel-wheel-scrolls-panel-help = On, the wheel changes a slider or a choice under the pointer only with Ctrl held, Option on the Mac. Off, as in darktable, it changes one plain, a slider by a tenth of a step with that key held.
+setting-tools-panel-wheel-scrolls-panel-help = On, the wheel scrolls the panel; hold Ctrl (Option on the Mac) to change a slider or choice. Off, the wheel changes it directly, as in darktable.
 setting-tools-panel-single-tool-label = Open one processing tool at a time
 setting-tools-panel-single-tool-help = Opening a processing tool closes the other processing tools of the tab.
 setting-tools-panel-two-views-open-in-label = Tools with two views open in
@@ -1593,20 +1603,22 @@ setting-tools-panel-two-views-open-in-option-tools_default = Tool's default
 setting-tools-panel-two-views-open-in-option-sliders = Sliders
 setting-tools-panel-two-views-open-in-option-graphs = Graphs
 setting-engine-adapter-label = Graphics card
+setting-engine-adapter-help = The graphics card that renders and processes your photos. Choose one yourself if Automatic picks badly or a driver misbehaves.
 setting-engine-backend-label = Graphics API
+setting-engine-backend-help = The graphics system that talks to your card. Try another if Automatic gives problems with your driver.
 setting-engine-backend-option-auto = Automatic
 setting-engine-backend-option-dx12 = Direct3D 12
 setting-engine-backend-option-vulkan = Vulkan
 setting-processing-warp-interpolator-label = Pixel interpolator (warp)
-setting-processing-warp-interpolator-help = How Rotate and perspective and Lens correction sample the photo as they move its pixels: Bilinear is the softest, Bicubic the default, Lanczos2 and Lanczos3 the sharpest, and Lanczos3 can ring, light and dark halos at hard edges. A photo renders the same on every computer with the same choice.
+setting-processing-warp-interpolator-help = How Rotate and perspective and Lens correction resample pixels: Bilinear is softest, Lanczos2 and Lanczos3 sharpest, and Lanczos3 can leave halos at hard edges.
 setting-processing-warp-interpolator-option-bilinear = Bilinear
 setting-processing-warp-interpolator-option-bicubic = Bicubic
 setting-processing-warp-interpolator-option-lanczos2 = Lanczos2
 setting-processing-warp-interpolator-option-lanczos3 = Lanczos3
 setting-engine-lower-slow-drags-label = Adaptive resolution while dragging
-setting-engine-lower-slow-drags-help = When a tool is too slow to redraw at full resolution, the photo renders at a lower resolution while you drag its slider, so the drag stays smooth; it is sharp again as soon as you let go. Most tools never need it. Off: always full resolution, however slow.
+setting-engine-lower-slow-drags-help = Renders at a lower resolution while you drag a slider on a tool too slow for full resolution, so the drag stays smooth.
 setting-engine-tone-mapper-label = Default tone mapper
-setting-engine-tone-mapper-help = The method Dynamic range starts on in a photo with no edit, whose edit then keeps it. Photos with an edit keep their own method.
+setting-engine-tone-mapper-help = The method Dynamic range starts on in a photo with no edit. Photos with an edit keep their own method.
 setting-engine-tone-mapper-option-sigmoid = Sigmoid
 setting-engine-tone-mapper-option-agx = AgX
 # Processing's Hardware acceleration group (decision 82). The graphics card's list:
@@ -1666,7 +1678,7 @@ setting-cache-unused-after-option-days_180 = 180 days
 setting-cache-unused-after-option-days_365 = 365 days
 setting-cache-unused-after-option-never = Never
 setting-log-keep-label = Keep a log of this session
-setting-log-keep-help = Keeps this session's log in memory from the moment it is on, for Help › Show Log. To log from the start, restart Apertrust. Nothing is written to a file unless you save it.
+setting-log-keep-help = Keeps this session's log in memory, for Help › Show Log. Nothing is written to a file unless you save it.
 setting-log-domains-label = Log
 setting-log-domains-help = What the log keeps besides warnings and errors, which it always keeps. Verbose adds much more, for a developer.
 setting-log-domains-option-gpu = GPU
