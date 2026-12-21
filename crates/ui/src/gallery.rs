@@ -40,8 +40,8 @@ use crate::{set_locale, set_theme};
 
 use cells::{SheetDemo, grid_cells, sheet};
 use controls::{
-    ControlsDemo, button_states, controls, curve_points, header_slots, slider_curves,
-    slider_markers, slider_tracks, slider_warnings,
+    ControlsDemo, accent_rockers, button_states, controls, curve_points, header_slots,
+    slider_curves, slider_markers, slider_tracks, slider_warnings,
 };
 use curves::CurvesDemo;
 use overlays::{overlays, picker_labels, pickers, tone_marks, view_marks};
@@ -113,6 +113,13 @@ impl Gallery {
     pub fn show_header_slots(&mut self, ui: &mut Ui) {
         let t = theme::theme(ui.ctx());
         header_slots(ui, &t, &mut self.demo.controls);
+    }
+
+    /// Draws the rocker with Accent colour on rockers on alone, as the snapshot tests
+    /// photograph it.
+    pub fn show_accent_rockers(&mut self, ui: &mut Ui) {
+        let t = theme::theme(ui.ctx());
+        accent_rockers(ui, &t);
     }
 
     /// Draws the Field row section alone, at `width` points, as the snapshot tests

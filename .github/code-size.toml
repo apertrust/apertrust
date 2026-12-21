@@ -53,6 +53,11 @@ name = "Settings"
 reason = "One concept: the app's settings file, a field for each setting or table of them, each window's place one WindowPlace"
 
 [[struct]]
+path = "crates/app/src/shell/workspace.rs"
+name = "WorkspaceView"
+reason = "The Tools panel's view of the workspace, a field per setting it follows (the tab names, one tool at a time, the Hidden tab, the rockers' accent) and per piece of state the tabs and sections keep for the run"
+
+[[struct]]
 path = "crates/base/src/variables/mod.rs"
 name = "Values"
 reason = "One concept: darktable's dt_variables_params_t and the image's fields its _init_expansion reads, field for field"

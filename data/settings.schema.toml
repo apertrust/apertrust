@@ -84,6 +84,17 @@ applies = "at-once"
 page = "general"
 group = "interface"
 
+# Whether the paddle of an On rocker in a processing tool's header is drawn in the accent,
+# I on it in the label colour the accent carries, in place of the neutral `text` (decision
+# 115): the track, the Off and Fixed rockers and History's rockers stay as they are.
+[accent_colour_on_rockers]
+owner = "app"
+kind = "boolean"
+default = false
+applies = "at-once"
+page = "general"
+group = "interface"
+
 # The interface's language, kept only once the user chooses one: until then it follows
 # the system's, as it does when a release build reads the pseudo-locale.
 [locale]

@@ -30,6 +30,7 @@ impl Shell {
         Settings {
             theme: self.theme,
             accent: self.accent,
+            accent_on_rockers: self.workspace.accent_on_rockers,
             locale: self.kept_locale,
             scale: ctx.zoom_factor(),
             mode: self.mode,
@@ -86,7 +87,7 @@ impl Shell {
 
     /// Takes in what the Settings dialog's rows show of `settings` and shows it in the main
     /// window, `ctx`'s: the theme and its accent, the language, the interface's size and
-    /// mode, the sliders' marker, the menu button, the system's title bar, the tab names,
+    /// mode, whether rockers take the accent, the sliders' marker, the menu button, the system's title bar, the tab names,
     /// what the wheel does over the Tools panel, whether one processing tool is open at a
     /// time, the view tools with two views open in, square thumbnails, whether Export asks before overwriting and the display's
     /// profile. The engine's settings are the session's at its next start, and nothing of
@@ -98,6 +99,7 @@ impl Shell {
             self.accent = settings.accent;
             apertrust_ui::set_theme(ctx, self.look());
         }
+        self.workspace.accent_on_rockers = settings.accent_on_rockers;
         if settings.locale != self.kept_locale {
             self.kept_locale = settings.locale;
             let locale = settings

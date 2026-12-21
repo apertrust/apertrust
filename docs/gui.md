@@ -8014,7 +8014,8 @@ A tooltip appears over a section's header: its title, its empty space and a slot
   - It is a track and on it a paddle two thirds as wide (12 points), flush, the track's full height, both rounded on every corner, 2 of the 12 units, nearly square, the paddle's inner edge too.
   - The track follows the Switch's: `sunken` while Off and `button` while On, `sunken_hover` and `button_hover` under the pointer, `button_pressed` held down, `sunken` disabled. It differs in two states: Off under the pointer (`sunken_hover`, the Switch's `sunken`) and disabled On (`sunken`, the Switch's `button`, on which `text_disabled` would not reach 3:1).
   - The paddle at rest is `text` while the tool is applied, On or Fixed. It is the dimmer `rocker` while the tool is Off (as dim as 3:1 against the panel and its track allow), so the tools applied stand out down the panel. Its I and O are `rocker_mark`.
-  - High contrast, whose plates have an edge, draws it as an outline in the paddle's colour over `rocker_ground`, the paddle rounded as in the other themes. `Theme::check` holds the paddle to 3:1 on its track in each state.
+  - High contrast, whose plates have an edge, draws it as an outline in the paddle's colour over `rocker_ground`, the paddle rounded as in the other themes. `Theme::check` holds the neutral paddle to 3:1 on its track in each state.
+  - Settings › General's Accent colour on rockers (`accent_colour_on_rockers`, off by default, applied at once) draws an On rocker's paddle in a processing tool's header in the accent instead (`Rocker::accent`): `accent` at rest and focused, `accent_hover` under the pointer, `accent_pressed` held down, `text_disabled` disabled. Its I is `text_on_accent`, so it reads on the accent, but `rocker_mark` while disabled, as on any disabled rocker. The track, high contrast's outline (in the paddle's colour), the Off and Fixed forms and the History tab's rockers stay as above. The accent paddle is not held to 3:1 on its track, since the accent, which the person may choose, decides it; its position and its I still say On.
   - It responds as the header's icon buttons, ↺, presets and ⋯ ([Icon buttons](#checkboxes-text-buttons-and-icon-buttons)). It has no plate in any state. Its paddle (and high contrast's outline) is `text_strong` under the pointer, `accent_text` while held down and `text_disabled` disabled. High contrast's `button_edge` is round the slot under the pointer, and the focus ring is round the slot. A rocker that is no button keeps its colour at rest.
 
   The shape and the mark carry the state, never colour or brightness alone:
@@ -9808,7 +9809,8 @@ Phase 3 adds, for the interface:
   - an icon button that is a toggle and is on, its filled icon in `accent_text`, as the cursors' well's chosen cursor, but on the Toolbar (decisions 81 and 104);
   - where a drop lands, while something is dragged over the window;
   - a mode that changes what the controls act on (the Layer button while a layer other than Image is edited);
-  - a dialog's one primary button.
+  - a dialog's one primary button;
+  - an On rocker's paddle in a processing tool's header, only where Settings' Accent colour on rockers is on, off by default.
 - **Anything else selected or on is neutral:**
   - a section's chosen tab is SemiBold in the text colour over a 1-point accent line as wide as its name;
   - an icon button whose menu is open, and a Toolbar toggle that is on, by its filled icon in `text_strong`, with no box, since the Toolbar is always in view and its Browser is on by default. The one that is off shows by its outlined icon in secondary text;

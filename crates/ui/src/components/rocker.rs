@@ -34,6 +34,14 @@
 //! | Off | On mirrored: the paddle on the left, on a `sunken` track, O on it in I's stroke and colour | O |
 //! | Fixed | Filled end to end, at full strength | I |
 //!
+//! A setting, Accent colour on rockers, draws an On rocker's paddle in the accent
+//! ([`Rocker::accent`]), which a processing tool's header asks for, History's never: `accent`
+//! at rest and focused, `accent_hover` under the pointer, `accent_pressed` held down and
+//! `text_disabled` disabled, I on it in `text_on_accent`, `rocker_mark` while disabled. The
+//! track, Off and Fixed stay as they are. The accent paddle is not held to 3:1 on its
+//! track, since the accent, which the person may choose, decides it; its position and its I
+//! still say On.
+//!
 //! High contrast, whose plates have an edge (`button_edge`), outlines the rocker in the
 //! paddle's colour over `rocker_ground` instead, the paddle rounded as in the other themes.
 //!
@@ -82,6 +90,7 @@ pub struct Rocker<'a> {
     state: Option<ButtonState>,
     id: Option<Id>,
     size: Option<Vec2>,
+    accent: bool,
 }
 
 impl<'a> Rocker<'a> {
@@ -96,6 +105,7 @@ impl<'a> Rocker<'a> {
             state: None,
             id: None,
             size: None,
+            accent: false,
         }
     }
 
@@ -139,6 +149,15 @@ impl<'a> Rocker<'a> {
     /// as a History line's end gives it, the rocker centred in it.
     pub fn size(mut self, size: Vec2) -> Self {
         self.size = Some(size);
+        self
+    }
+
+    /// Draws an On rocker's paddle in the accent, I on it in `text_on_accent`, as Settings'
+    /// Accent colour on rockers asks of a processing tool's header: `accent` at rest and
+    /// focused, `accent_hover` under the pointer, `accent_pressed` held down and
+    /// `text_disabled` disabled, as it is without. Off and Fixed are never drawn so.
+    pub fn accent(mut self, accent: bool) -> Self {
+        self.accent = accent;
         self
     }
 
@@ -199,16 +218,29 @@ impl<'a> Rocker<'a> {
             // applied, the dimmer `rocker` while off. Else lit as an icon button's icon is
             // under the pointer, held down and disabled.
             let lit = touch.hovered || touch.pressed || !touch.enabled;
+            // An On paddle in the accent where asked; the mark on it then `text_on_accent`,
+            // but on a paddle disabled, which is `text_disabled`.
+            let accented = self.accent && self.form == RockerForm::On;
             let paddle = if inert || !lit {
                 match self.form {
+                    RockerForm::On if accented => t.colors.accent,
                     RockerForm::On | RockerForm::Fixed => t.colors.text,
                     RockerForm::Off => t.colors.rocker,
                 }
+            } else if accented && touch.enabled && touch.pressed {
+                t.colors.accent_pressed
+            } else if accented && touch.enabled {
+                t.colors.accent_hover
             } else {
                 icon_button::colour(&t, touch, icon_button::On::Off)
             };
+            let mark = if accented && (inert || touch.enabled) {
+                t.colors.text_on_accent
+            } else {
+                t.colors.rocker_mark
+            };
             let track = track(&t, self.form, touch, inert);
-            paint(painter, rocker, self.form, paddle, track, &t);
+            paint(painter, rocker, self.form, (paddle, mark), track, &t);
             if !inert {
                 paint_focus(painter, rect, t.shape.radius, touch, &t);
             }
@@ -258,14 +290,14 @@ fn track(t: &Theme, form: RockerForm, touch: Touch, inert: bool) -> Color32 {
     }
 }
 
-/// The rocker in `rocker`, in `form`, after the board's drawing: its paddle `paddle` on its
-/// track `track`, flush and rounded on every corner, and in high contrast outlined in
+/// The rocker in `rocker`, in `form`, after the board's drawing: its paddle `paddle` with I or
+/// O `mark` on it, on its track `track`, flush and rounded on every corner, and in high contrast outlined in
 /// `paddle`.
 fn paint(
     painter: &Painter,
     rocker: Rect,
     form: RockerForm,
-    paddle: Color32,
+    (paddle, mark): (Color32, Color32),
     track: Color32,
     t: &Theme,
 ) {
@@ -281,7 +313,7 @@ fn paint(
                 pos2(x, rocker.top() + 2.65 * u),
                 pos2(x, rocker.top() + 9.35 * u),
             ],
-            Stroke::new(1.5 * u, c.rocker_mark),
+            Stroke::new(1.5 * u, mark),
         );
     };
     match form {
@@ -302,7 +334,7 @@ fn paint(
             // outer edge as high as I, 6.7 units.
             let at = Rect::from_min_max(rocker.min, pos2(rocker.left() + width, rocker.bottom()));
             painter.rect_filled(at, r, paddle);
-            let ring = Stroke::new(1.5 * u, c.rocker_mark);
+            let ring = Stroke::new(1.5 * u, mark);
             painter.circle_stroke(at.center(), (3.35 - 0.75) * u, ring);
         }
     }

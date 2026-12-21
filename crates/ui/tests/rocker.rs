@@ -586,6 +586,116 @@ fn the_rocker_s_paddle_follows_the_header_buttons_and_its_track_its_form_and_sta
     }
 }
 
+/// With the accent asked for, an On rocker's paddle is `accent` at rest and focused,
+/// `accent_hover` under the pointer, `accent_pressed` held down and `text_disabled` disabled,
+/// I on it in `text_on_accent` where it is lit by the accent and `rocker_mark` disabled; its
+/// track and, in high contrast, its outline in the paddle's colour as they are without. Off and
+/// Fixed are drawn as ever, asked or not; and not asked, On's paddle is `text`.
+#[test]
+fn the_accent_draws_an_on_rocker_s_paddle_in_it_and_nothing_else() {
+    for which in Builtin::ALL {
+        let t = Theme::builtin(which);
+        let c = &t.colors;
+        let edged = c.button_edge.a() > 0;
+        for form in RockerForm::ALL {
+            for state in ButtonState::ALL {
+                let drawn = |accent: bool| {
+                    let theme = t.clone();
+                    let mut harness = harness()
+                        .with_size(egui::vec2(120.0, 60.0))
+                        .with_context_setup(move |ctx| apertrust_ui::install(ctx, theme.clone()))
+                        .build_ui(move |ui| {
+                            Rocker::new(form, "Apply Vignetting")
+                                .accent(accent)
+                                .state(state)
+                                .show(ui);
+                        });
+                    harness.run();
+                    let shapes = shapes(&harness);
+                    let paddle = shapes.iter().find_map(|shape| match shape {
+                        Shape::Rect(r)
+                            if (r.rect.width() - 2.0 / 3.0 * t.sizes.rocker_width).abs() < 0.01 =>
+                        {
+                            Some(r.fill)
+                        }
+                        _ => None,
+                    });
+                    let track = shapes.iter().find_map(|shape| match shape {
+                        Shape::Rect(r)
+                            if (r.rect.width() - t.sizes.rocker_width).abs() < 0.01
+                                && r.fill != Color32::TRANSPARENT =>
+                        {
+                            Some(r.fill)
+                        }
+                        _ => None,
+                    });
+                    let outline = shapes.iter().find_map(|shape| match shape {
+                        Shape::Rect(r)
+                            if (r.rect.width() - t.sizes.rocker_width).abs() < 0.01
+                                && r.stroke.width > 0.0 =>
+                        {
+                            Some(r.stroke.color)
+                        }
+                        _ => None,
+                    });
+                    let mark = shapes.iter().find_map(|shape| match shape {
+                        Shape::LineSegment { stroke, .. } => Some(stroke.color),
+                        Shape::Circle(o) => Some(o.stroke.color),
+                        _ => None,
+                    });
+                    (paddle, track, outline, mark)
+                };
+                let (plain, asked) = (drawn(false), drawn(true));
+                let context = format!("{which:?} {form:?} {state:?}");
+                if form != RockerForm::On {
+                    assert_eq!(asked, plain, "{context}");
+                    continue;
+                }
+                let paddle = match state {
+                    ButtonState::Rest | ButtonState::Focus => c.accent,
+                    ButtonState::Hover => c.accent_hover,
+                    ButtonState::Pressed => c.accent_pressed,
+                    ButtonState::Disabled => c.text_disabled,
+                };
+                let mark = if state == ButtonState::Disabled {
+                    c.rocker_mark
+                } else {
+                    c.text_on_accent
+                };
+                assert_eq!(asked.0, Some(paddle), "{context}");
+                assert_eq!(asked.3, Some(mark), "{context}");
+                // Only the paddle and its mark: the track as without, the outline, in high
+                // contrast, in the paddle's colour.
+                assert_eq!(asked.1, plain.1, "{context}");
+                assert_eq!(asked.2, edged.then_some(paddle), "{context}");
+                if state == ButtonState::Rest {
+                    assert_eq!(plain.0, Some(c.text), "{context}");
+                }
+            }
+        }
+    }
+}
+
+/// The rocker with the accent asked for, in dark, light and high contrast.
+#[test]
+fn the_accent_rocker_in_three_themes() {
+    let mut results = SnapshotResults::new();
+    for (which, name) in [
+        (Builtin::Dark, "rocker-accent-dark"),
+        (Builtin::Light, "rocker-accent-light"),
+        (Builtin::HighContrast, "rocker-accent-high-contrast"),
+    ] {
+        let size = egui::vec2(560.0, 230.0);
+        results.extend(common::photograph_section(
+            which,
+            size,
+            name,
+            Gallery::show_accent_rockers,
+        ));
+    }
+    results.unwrap();
+}
+
 /// A rocker's section alone, and what it reported.
 fn alone_in_a_header() -> Harness<'static, Vec<SectionAction>> {
     let mut harness = harness()

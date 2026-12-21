@@ -39,6 +39,7 @@ fn everything() -> Settings {
     Settings {
         theme: Builtin::HighContrast,
         accent: Some(BLUE),
+        accent_on_rockers: true,
         locale: Some(Locale::Pl),
         scale: 1.3,
         mode: Mode::Touch,
@@ -295,6 +296,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             theme: Builtin::Dark,
             // The theme's own.
             accent: None,
+            accent_on_rockers: false,
             locale: None,
             scale: 1.0,
             // The platform's: Touch on Android, Standard where the tests run (decision 94).
@@ -503,6 +505,7 @@ fn every_key_is_written_byte_for_byte_as_before() {
 
 version = 1
 accent = \"#2F80ED\"
+accent_colour_on_rockers = true
 locale = \"pl\"
 scale = 1.3
 theme = \"high-contrast\"

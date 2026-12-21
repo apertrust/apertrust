@@ -553,6 +553,7 @@ Drawn on nine pages, as darktable's preferences: a toolbar of tabs with each pag
 - **A row's help** is its words' `setting-<id>-help`, shown as its label's tooltip. Every row Settings shows has one in British English, which a test holds. It says what the setting does, for a photographer, in a sentence or two of about 20 words at most. It leaves out its label, default, range and restart note, which the dialog adds.
 - **Interface,** General's first group:
   - the theme, then the accent (`accent`, [above](#the-settings-schema), The accent);
+  - Accent colour on rockers (`accent_colour_on_rockers`, a boolean, off by default, applied at once): a processing tool's On rocker has its paddle in the accent, I on it in `text_on_accent`, in place of `text` ([gui.md](gui.md#a-tools-on-state));
   - the language (`locale`);
   - the interface's size (`scale`);
   - the slider's marker (`sliders.marker`, decision 75);

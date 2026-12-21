@@ -229,6 +229,9 @@ pub struct Settings {
     /// The accent chosen in place of the theme's, `accent`; None for the theme's own, and
     /// for a text that is no `#RRGGBB`, which stays in the file ([`crate::palette`]).
     pub accent: Option<Color32>,
+    /// Whether an On rocker's paddle in a processing tool's header is drawn in the accent,
+    /// `accent_colour_on_rockers`.
+    pub accent_on_rockers: bool,
     /// The language the user chose; None follows the system's.
     pub locale: Option<Locale>,
     /// The interface's scale, egui's zoom factor on top of the system's.
@@ -532,6 +535,7 @@ impl Default for Settings {
         Settings {
             theme: THEME.default(),
             accent: None,
+            accent_on_rockers: ACCENT_COLOUR_ON_ROCKERS.default(),
             locale: None,
             scale: SCALE.default(),
             mode: INTERFACE_MODE.default(),
@@ -605,6 +609,7 @@ impl Settings {
                 .get(&ACCENT)
                 .as_deref()
                 .and_then(apertrust_ui::theme::read_rgb),
+            accent_on_rockers: store.get(&ACCENT_COLOUR_ON_ROCKERS),
             locale: store.kept(&LOCALE),
             scale: store.get(&SCALE),
             mode: store.get(&INTERFACE_MODE),
@@ -713,6 +718,9 @@ impl Settings {
         }
         if s.accent != was.accent {
             store.set(&ACCENT, s.accent.map(apertrust_ui::theme::write_rgb));
+        }
+        if s.accent_on_rockers != was.accent_on_rockers {
+            store.set(&ACCENT_COLOUR_ON_ROCKERS, s.accent_on_rockers);
         }
         if s.locale != was.locale {
             keep(store, &LOCALE, s.locale);
