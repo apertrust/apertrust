@@ -635,8 +635,10 @@ pub fn as_shot_multipliers(
 }
 
 /// [`as_shot_multipliers`] as an operation and its tool hold them, darktable's
-/// `chr->as_shot`: each within the schema's range, 0 to 8, and 1 for one that is no
-/// number, as darktable's fourth on a three-colour sensor, so a strange camera cannot stop
+/// `chr->as_shot`: each held to its slider's 0 to 8
+/// ([`white_balance::COEFFICIENT_SLIDER`]), where darktable keeps it unclamped, a
+/// deliberate difference (`docs/ports/temperature.md`), and 1 for one that is no number,
+/// as darktable's fourth on a three-colour sensor, so a strange camera cannot stop
 /// planning.
 pub fn as_shot_coefficients(
     white_balance: Option<&[f32]>,
@@ -645,7 +647,8 @@ pub fn as_shot_coefficients(
 ) -> [f32; 4] {
     as_shot_multipliers(white_balance, xyz_to_camera, first_preset).map(|c| {
         if c.is_finite() {
-            c.clamp(0.0, 8.0) as f32
+            let (low, high) = white_balance::COEFFICIENT_SLIDER;
+            c.clamp(f64::from(low), f64::from(high)) as f32
         } else {
             1.0
         }

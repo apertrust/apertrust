@@ -1173,13 +1173,13 @@ fn view_problems(tool: &dyn ProcessingTool, image: &ImageContext, exempt: bool) 
 }
 
 /// The views exempt from the grid, each with the coordinate held to a narrower check in
-/// its place: White balance's temperature and tint, darktable's ranges, reach
-/// coefficients outside the operation's 0 to 8 on every camera at extreme tints, negative
-/// ones among them, which the session refuses (`EditError::Coordinate`; on the corpus 10
-/// to 28 % of the grid, `crates/tools/tests/white_balance.rs`, `w_rows_on_the_corpus`),
-/// so every temperature is held in range at a colour raw's as-shot tint instead, which
-/// holds on the corpus. The whole grid is an ignored test until the architect decides what the
-/// coefficients' range should hold (decision 30).
+/// its place: White balance's temperature and tint, darktable's ranges, reach negative
+/// coefficients on most cameras at extreme tints, and some past the operation's bound,
+/// which the session refuses (`EditError::Coordinate`; on the corpus 0 to 20 % of the
+/// grid, `crates/tools/tests/white_balance.rs`, `w_rows_on_the_corpus`), so every
+/// temperature is held in range at a colour raw's as-shot tint instead, which holds on the
+/// corpus. The whole grid is an ignored test while the coefficients' range holds no
+/// negative one (decision 30).
 const GRID_EXEMPT: &[(&str, &str)] = &[("white_balance.temperature_tint", "temperature")];
 
 /// What is wrong with `tool`'s exempt views on `image`, a colour raw: a value of the
@@ -1247,10 +1247,9 @@ fn every_built_in_view_is_given_and_its_coordinates_ranges_keep_its_controls_in_
 }
 
 /// The grid over the views [`GRID_EXEMPT`] names: darktable's temperature and tint range
-/// over lights whose coefficients leave the operation's 0 to 8 on every camera (decision
-/// 30).
+/// over lights whose coefficients are negative on most cameras (decision 30).
 #[test]
-#[ignore = "darktable's temperature and tint reach coefficients outside 0 to 8 on every camera (decision 30)"]
+#[ignore = "darktable's temperature and tint reach negative coefficients on most cameras (decision 30)"]
 fn an_exempt_view_s_coordinates_keep_its_controls_in_their_ranges() {
     for image in images() {
         for tool in TOOLS {

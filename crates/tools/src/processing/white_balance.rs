@@ -87,7 +87,9 @@
 mod camera_presets;
 
 use apertrust_color::light_estimate::{self, Counts, LightEstimate};
-use apertrust_color::white_balance::{Matrices, TEMPERATURE_RANGE};
+use apertrust_color::white_balance::{
+    COEFFICIENT_MAX, COEFFICIENT_SLIDER, Matrices, TEMPERATURE_RANGE,
+};
 use apertrust_plugin::{Camera, CatSource, ImageContext, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
@@ -196,10 +198,12 @@ fn param(control: &'static str) -> &'static str {
     }
 }
 
-/// One channel's coefficient: darktable's 0 to 8, stepping by what
-/// `dt_bauhaus_slider_get_step` gives over it, and 1 before the photo is known.
+/// One channel's coefficient, stepping by what `dt_bauhaus_slider_get_step` gives over its
+/// slider's 0 to 8, and 1 before the photo is known. It holds what temperature and tint
+/// give past 8, as darktable's parameters do, up to [`COEFFICIENT_MAX`]; its row takes
+/// darktable's 0 to 8 ([`coefficient_row`]).
 const fn coefficient(id: &'static str) -> Control {
-    Control::number(id, (0.0, 8.0), 0.1, 1.0, None)
+    Control::number(id, (0.0, COEFFICIENT_MAX), 0.1, 1.0, None)
 }
 
 /// The coefficients, their setting and the late correction, darktable's parameters. A
@@ -263,9 +267,15 @@ static VIEWS: [View; 1] = [View {
 const TINT_SHOWN_MIN: f32 = -84.0;
 const TINT_SHOWN_MAX: f32 = 200.0;
 
-/// A coefficient's row, with darktable's three digits.
+/// A coefficient's row, with darktable's three digits, over darktable's 0 to 8: a drag, a
+/// key and a typed value stay there, and a coefficient past 8 shows as itself, the handle
+/// at the track's end.
 const fn coefficient_row(control: &'static str) -> Row {
-    Row::Slider(Slider::new(control).decimals(3))
+    Row::Slider(
+        Slider::new(control)
+            .decimals(3)
+            .hard(COEFFICIENT_SLIDER.0, COEFFICIENT_SLIDER.1),
+    )
 }
 
 /// The page over darktable 5.8 (decision 27): Light with its picker ◎, temperature and
@@ -450,9 +460,6 @@ const CURSOR: ToolCursor = ToolCursor {
     },
     mode: PICKER.id,
 };
-
-/// darktable's bound on a picked coefficient, `color_picker_apply`'s own.
-const PICKED_MAX: f32 = 8.0;
 
 /// A mean at or below which darktable takes a channel as giving 1.
 const PICKED_FLOOR: f32 = 0.001;
@@ -769,7 +776,8 @@ impl ProcessingTool for WhiteBalance {
         for (c, control) in COEFFICIENTS.into_iter().enumerate() {
             // `fmaxf(0, fminf(8, …))`; a mean is never NaN, and a value that is not
             // finite the session would not write.
-            let coefficient = (inverse(m[c]) / green).clamp(0.0, PICKED_MAX);
+            let coefficient =
+                (inverse(m[c]) / green).clamp(COEFFICIENT_SLIDER.0, COEFFICIENT_SLIDER.1);
             writes.set(control, ControlValue::Number(coefficient));
         }
         writes.set("green", ControlValue::Number(1.0));

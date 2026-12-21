@@ -1238,7 +1238,11 @@ pub(super) fn slider_row(
     let Some(shown) = Shown::of(definition, state, id) else {
         return;
     };
-    let (min, max) = (shown.min, shown.max);
+    // darktable's hard range, where its parameters hold more than its slider takes: a
+    // drag, a key and a typed value stay inside it, and a value past it shows as itself.
+    let (min, max) = slider.hard.map_or((shown.min, shown.max), |(low, high)| {
+        (low.max(shown.min), high.min(shown.max))
+    });
     // A coordinate's words are a control's.
     let [mut label, mut full, promise] = words_of(words, tool, id, slider.label);
     // The words it reads while the photo is turned a quarter after the tool, as the

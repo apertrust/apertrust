@@ -450,6 +450,18 @@ impl ProcessingDefinition {
             {
                 return Err(DefinitionError::TrackHue(control));
             }
+            // A slider's hard range lies inside its control's, as its soft range does
+            // inside either.
+            if let Row::Slider(Slider {
+                control,
+                hard: Some(hard),
+                ..
+            }) = row
+                && let Some(range) = self.number_range(control)
+                && !soft_holds(*hard, range)
+            {
+                return Err(DefinitionError::SoftRange(control));
+            }
             match row {
                 Row::Line { start, end, .. } => {
                     if end.is_empty() {
@@ -566,11 +578,12 @@ impl ProcessingDefinition {
                 Row::Slider(Slider {
                     control,
                     soft: Some(soft),
+                    hard,
                     ..
                 }) => {
                     // A control or a coordinate the tool lacks is refused below.
                     if let Some(range) = self.number_range(control)
-                        && !soft_holds(*soft, range)
+                        && !soft_holds(*soft, hard.unwrap_or(range))
                     {
                         return Err(DefinitionError::SoftRange(control));
                     }

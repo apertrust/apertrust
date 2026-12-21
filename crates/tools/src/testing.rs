@@ -1670,8 +1670,11 @@ pub fn slider_differences(
                         slider.step_reciprocal,
                     )
                 } else {
+                    // darktable's hard range is the row's where its parameters hold more.
                     let (range, step) = match definition.control(id).map(|c| c.kind) {
-                        Some(ControlKind::Number { min, max, step, .. }) => ((min, max), step),
+                        Some(ControlKind::Number { min, max, step, .. }) => {
+                            (slider.hard.unwrap_or((min, max)), step)
+                        }
                         _ => match definition.coordinate(id) {
                             Some((view, at)) => {
                                 let c = &view.coordinates[at];

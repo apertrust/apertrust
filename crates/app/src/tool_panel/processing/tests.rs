@@ -211,6 +211,47 @@ fn a_track_spans_darktable_s_soft_range_and_a_typed_value_reaches_the_range() {
     );
 }
 
+/// White balance's coefficients hold what temperature and tint give past their sliders'
+/// 0 to 8, as darktable's parameters do: such a red shows as itself, the handle at the
+/// track's end, while a drag, a typed value and screen readers keep to darktable's 0 to 8
+/// (`Slider::hard`).
+#[test]
+fn a_coefficient_past_its_slider_shows_as_itself_and_its_slider_keeps_to_0_to_8() {
+    let name = "Red multiplier";
+    let past = || {
+        let mut state = untouched(&WhiteBalance);
+        set(
+            &mut state,
+            "red",
+            ControlValue::Number(10.815),
+            Some(Mark::Kept),
+        );
+        let mut harness = panel(&WhiteBalance, state);
+        harness.set_size(egui::vec2(400.0, 900.0));
+        harness.state_mut().groups.insert("raw_multipliers", true);
+        harness.run();
+        harness
+    };
+    let mut harness = past();
+    let node = harness.get_by_role_and_label(Role::Slider, name);
+    let node = node.accesskit_node();
+    assert_eq!(node.value().as_deref(), Some("10.815"));
+    assert_eq!(
+        (node.min_numeric_value(), node.max_numeric_value()),
+        (Some(0.0), Some(8.0))
+    );
+    let red = |value| Change::Set {
+        tool: "white_balance",
+        control: "red",
+        value: ControlValue::Number(value),
+        done: true,
+    };
+    assert_eq!(drag_to(&mut harness, name, 1.0), ControlValue::Number(8.0));
+    let mut harness = past();
+    type_into(&mut harness, name, "12");
+    assert_eq!(harness.state().changes.last(), Some(&red(8.0)));
+}
+
 #[test]
 fn delete_or_a_double_click_resets_a_control() {
     let mut state = untouched(&Exposure);

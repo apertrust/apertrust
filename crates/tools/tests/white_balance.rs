@@ -358,8 +358,23 @@ fn unviewed([temperature, tint]: [f32; 2], image: &ImageContext) -> [f32; 3] {
 /// back as its twin, with the same coefficients (`apertrust_color::white_balance`).
 const TWINS: (f32, f32) = (3900.33, 4102.41);
 
+/// Whether the coefficients lie in their sliders' 0 to 8, where the model is well
+/// conditioned.
 fn in_range(coefficients: [f32; 3]) -> bool {
     coefficients.iter().all(|&c| (0.0..=8.0).contains(&c))
+}
+
+/// Whether an edit can store the coefficients: each within its control's range, which
+/// holds what temperature and tint give past the sliders' 8.
+fn stored(coefficients: [f32; 3]) -> bool {
+    let definition = WhiteBalance.definition();
+    (COEFFICIENTS.into_iter().zip(coefficients)).all(|(control, c)| {
+        definition
+            .control(control)
+            .unwrap()
+            .check(&number(c))
+            .is_ok()
+    })
 }
 
 /// W3 on `image`, the worst of its round trips.
@@ -1087,12 +1102,143 @@ fn w15_a_pick_on_a_grey_patch_makes_it_neutral() {
     assert!(off <= 1e-5, "W15: {off:e} relative, {low:?} to {high:?}");
 }
 
+// W19: temperature and tint past the coefficients' sliders.
+
+/// A colour raw under the Canon EOS 5D Mark III's colour matrix, rawler's: every end and
+/// corner of temperature's and tint's ranges gives coefficients of 0 or more, and tint's
+/// magenta end a red past the sliders' 8 at every temperature.
+fn past_eight() -> ImageContext {
+    let mut image = raw_context(8, 8, 0.0);
+    let camera = image.camera.as_mut().unwrap();
+    camera.white_balance = Some(vec![2.0, 1.0, 1.5]);
+    camera.xyz_to_camera = Some([
+        [0.6722, -0.0635, -0.0963],
+        [-0.4287, 1.2460, 0.2028],
+        [-0.0908, 0.2162, 0.5668],
+    ]);
+    image
+}
+
+/// W19: Temperature and Tint at the ends of their ranges and at its corners, on
+/// [`past_eight`]'s camera, each set as the session sets it, are applied, never refused:
+/// the coefficients those coordinates give, unclamped as darktable's `_temp_tint_callback`
+/// stores them, red past 8 on the magenta end, and the operation's parameters the same.
+/// Temperature and tint read back as set.
+#[test]
+fn w19_temperature_and_tint_past_the_sliders_are_applied_and_read_back() {
+    let image = past_eight();
+    let (cool, warm) = (TEMPERATURE_RANGE.0 as f32, TEMPERATURE_RANGE.1 as f32);
+    // The shown tint's ends: +200 magenta, −84 green.
+    let (magenta, green) = (200.0, -84.0);
+    let cases = [
+        (cool, 0.0, false),
+        (warm, 0.0, false),
+        (5000.0, magenta, true),
+        (5000.0, green, false),
+        (cool, magenta, true),
+        (cool, green, false),
+        (warm, magenta, true),
+        (warm, green, false),
+    ];
+    for (temperature, tint, past) in cases {
+        let (mut edit, mut held) = (Edit::default(), Held::default());
+        set(
+            &mut edit,
+            &mut held,
+            "temperature",
+            number(temperature),
+            &image,
+        );
+        set(&mut edit, &mut held, "tint", number(tint), &image);
+        let values = every(&edit, &image);
+        let given = WhiteBalance
+            .unview(TEMPERATURE_TINT, &[temperature, tint], &image)
+            .unwrap();
+        let case = format!("{temperature} K, tint {tint}");
+        assert_eq!(coefficients(&values), coefficients(&given), "{case}");
+        println!("W19: {case}: {:?}", coefficients(&values));
+        assert_eq!(values.number("red") > 8.0, past, "{case}: {values:?}");
+        let written = edit.tool(TOOL).unwrap();
+        let off = written.off_defaults(&WhiteBalance.defaults(&image));
+        let bound = WhiteBalance.bind(&off, &image, &Base::new(OPERATIONS, &image));
+        // Green, 1 at the defaults too, sets nothing.
+        let set: Vec<_> = (bound.iter())
+            .filter(|setting| COEFFICIENTS.contains(&setting.param))
+            .map(|setting| (setting.param, setting.value))
+            .collect();
+        let want: Vec<_> = ["red", "blue"]
+            .map(|control| (control, Value::Float(values.number(control))))
+            .into();
+        assert_eq!(set, want, "{case}");
+        let back = WhiteBalance
+            .view(TEMPERATURE_TINT, &values, &image)
+            .unwrap();
+        assert!(
+            (back[0] - temperature).abs() <= 1e-6 * temperature,
+            "{case}: {back:?}"
+        );
+        // A thousandth of the shown tint, 1e-5 of darktable's ratio, as W16 holds it.
+        assert!((back[1] - tint).abs() <= 1e-3, "{case}: {back:?}");
+    }
+}
+
+/// W19: a red past 8 that temperature and tint give renders as it is stored: `temperature`
+/// multiplies each red photosite by it, unclamped, as darktable's does.
+#[test]
+fn w19_a_coefficient_past_8_renders_unclamped() {
+    use apertrust_engine::compute::GpuImage;
+    use apertrust_engine::pipeline::Pipeline;
+
+    let (width, height) = (8u32, 8u32);
+    let image = past_eight();
+    let (mut edit, mut held) = (Edit::default(), Held::default());
+    set(&mut edit, &mut held, "temperature", number(5000.0), &image);
+    set(&mut edit, &mut held, "tint", number(200.0), &image);
+    let red = every(&edit, &image).number("red");
+    assert!(red > 8.0, "{red}");
+    println!("W19: red {red} rendered");
+    // Low enough that no photosite reaches the white times the coefficient.
+    let mosaic: Vec<u16> = (0..width * height).map(|i| 10 + i as u16).collect();
+    let instances: Vec<Instance> = edit::instances(&edit, OPERATIONS, TOOLS, &image)
+        .all()
+        .unwrap()
+        .into_iter()
+        .filter(|instance| matches!(id(instance), "rawprepare" | "temperature"))
+        .collect();
+    let gpu = common::gpu();
+    let input = GpuImage::upload_mosaic(gpu, width, height, &mosaic).unwrap();
+    let plan = pipeline::plan(
+        &instances,
+        &image,
+        input.desc(),
+        Pipe::Export,
+        &Limits::of(gpu),
+    )
+    .unwrap();
+    let mut pipeline = pollster::block_on(Pipeline::new(gpu, plan, input)).unwrap();
+    pipeline.render(gpu).unwrap();
+    let output = pipeline.output().download_mosaic(gpu).unwrap();
+    // The raw's pattern, red at the top left of each 2 × 2, its white 4000.
+    for y in (0..height).step_by(2) {
+        for x in (0..width).step_by(2) {
+            let at = (y * width + x) as usize;
+            let want = f64::from(mosaic[at]) / 4000.0 * f64::from(red);
+            let got = f64::from(output[at]);
+            assert!(
+                (got - want).abs() <= 1e-5 * want,
+                "{x}, {y}: {got} for {want}"
+            );
+        }
+    }
+}
+
 // The corpus, locally.
 
 /// W0, W3, W4 and W5 on every corpus raw, every temperature at its as-shot tint in range,
 /// as `crates/tools/tests/builtin.rs` holds the view, and the reach of temperature and
 /// tint on each camera: the coefficients the corners of their ranges give, which lie
-/// outside the operation's 0 to 8 on every one.
+/// outside the sliders' 0 to 8 on every one, and the share of the grid the session
+/// refuses, its coefficients negative or past the operation's bound.
 #[test]
 #[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
 fn w_rows_on_the_corpus() {
@@ -1135,7 +1281,7 @@ fn w_rows_on_the_corpus() {
         let shot = viewed(coefficients(&WhiteBalance.defaults(&image)), &image);
         let (mut low, mut high) = (f32::MAX, f32::MIN);
         let mut corners = Vec::new();
-        let (mut outside, mut points) = (0, 0);
+        let (mut outside, mut refused, mut points) = (0, 0, 0);
         // The tints at which every temperature gives coefficients in range.
         let mut whole: Vec<f64> = Vec::new();
         for [t, k] in grid(60) {
@@ -1145,6 +1291,7 @@ fn w_rows_on_the_corpus() {
             }
             points += 1;
             outside += usize::from(!in_range(given));
+            refused += usize::from(!stored(given));
             let corner = (t == TEMPERATURE_RANGE.0 || t == TEMPERATURE_RANGE.1)
                 && (k == TINT_RANGE.0 || k == TINT_RANGE.1);
             if corner && !in_range(given) {
@@ -1164,10 +1311,11 @@ fn w_rows_on_the_corpus() {
             _ => "none".to_owned(),
         };
         println!(
-            "{name}: as shot {:.0} K, tint {:.3}; coefficients {low:.3} to {high:.3}, {:.0} % of the grid outside 0 to 8; every temperature in range for tints {band}; corners outside: {}",
+            "{name}: as shot {:.0} K, tint {:.3}; coefficients {low:.3} to {high:.3}, {:.0} % of the grid outside 0 to 8, {:.0} % refused; every temperature in range for tints {band}; corners outside: {}",
             shot[0],
             shot[1],
             100.0 * outside as f64 / points as f64,
+            100.0 * refused as f64 / points as f64,
             if corners.is_empty() {
                 "none".to_owned()
             } else {
@@ -1372,7 +1520,7 @@ fn w12_the_list_is_darktable_s_on_every_model() {
 /// W10: each preset a camera lists writes what `_preset_tune_callback` writes at a tuning
 /// of 0 (the untuned entry's three channels as `f32`, else its interpolation, `various` 1,
 /// and `preset` the preset; `preset` alone where darktable leaves the coefficients, and
-/// nothing where a coefficient is outside the operation's 0 to 8), written into an edit
+/// nothing where a coefficient is outside the sliders' 0 to 8), written into an edit
 /// the operation binds to its `camera` preset and read back as that preset, and setting
 /// `preset` by itself writes the same coefficients.
 #[test]
@@ -1458,7 +1606,7 @@ fn w10_each_camera_preset_writes_darktable_s_values_and_reads_back() {
 /// W10 on the cases darktable's file has none of: a preset whose entries leave the tuning of
 /// 0 out and lie on one side of it, where the callback finds no two around 0 and leaves the
 /// coefficients, so only `preset` is written, as the option and as `preset` set alone; one
-/// that has two around 0, interpolated in `f64`; and one outside the operation's 0 to 8,
+/// that has two around 0, interpolated in `f64`; and one outside the sliders' 0 to 8,
 /// which the option refuses.
 #[test]
 fn w10_a_preset_darktable_leaves_the_coefficients_for_writes_preset_alone() {

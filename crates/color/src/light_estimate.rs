@@ -27,7 +27,7 @@
 //! whose centres lie within 3σ, σ = 0.04. A coarse search every 5 mired and every 0.02 of
 //! `ln(tint)`, then a fine one every mired and every 0.005 within 5 mired and 0.02 of the
 //! best, about 1,000 candidates; the highest score wins, ties going to the lower mired,
-//! then the lower tint. A light whose coefficients leave the operation's 0 to 8 is not
+//! then the lower tint. A light whose coefficients leave the sliders' 0 to 8 is not
 //! searched. Where the winner holds under 0.05 % of the weight, or fewer than 10,000
 //! cells were counted, there is no grey to trust. The search's own `exp` and `log` are
 //! `libm`'s, the same on every computer; a candidate's coefficients are
@@ -35,7 +35,7 @@
 //! library's `exp` and `powi`, which may differ in the last bit from one platform to
 //! another.
 
-use crate::white_balance::Matrices;
+use crate::white_balance::{COEFFICIENT_SLIDER, Matrices};
 
 /// The temperatures searched, in mired: 12000 K's, rounded up, to 2000 K's.
 const MIRED: (i32, i32) = (84, 500);
@@ -60,8 +60,6 @@ const REACH: f64 = 3.0;
 pub const LEAST_SHARE: f64 = 0.0005;
 /// The fewest cells counted an estimate is made from.
 pub const LEAST_CELLS: u64 = 10_000;
-/// The coefficients the operation takes, `temperature`'s 0 to 8.
-const COEFFICIENTS: (f64, f64) = (0.0, 8.0);
 
 /// A photo's raw chromaticities counted, as `chroma_grid` decodes them: counts over square
 /// bins of `ln(G/R)` across and `ln(G/B)` down.
@@ -159,11 +157,15 @@ fn winner(scored: impl Iterator<Item = Scored>) -> Option<Scored> {
 }
 
 /// The light at `mired` and `tint` steps of `ln(tint)` scored on `counts`; `None` where
-/// its coefficients leave the operation's.
+/// its coefficients leave White balance's sliders' 0 to 8.
 fn scored(counts: &Counts, matrices: &Matrices, mired: i32, tint: i32) -> Option<Scored> {
     let t = 1e6 / f64::from(mired);
     let coefficients = matrices.coefficients(t, libm::exp(f64::from(tint) * TINT_STEP));
-    let (low, high) = COEFFICIENTS;
+    // White balance's sliders' 0 to 8.
+    let (low, high) = (
+        f64::from(COEFFICIENT_SLIDER.0),
+        f64::from(COEFFICIENT_SLIDER.1),
+    );
     if !coefficients.iter().all(|&c| c >= low && c <= high) {
         return None;
     }

@@ -128,11 +128,19 @@ pub struct Slider {
     /// Decimals the value shows.
     pub decimals: u8,
     /// darktable's soft range (`dt_bauhaus_slider_set_soft_range`), `(min, max)` in the
-    /// control's units, inside its range: what the track spans at rest. The control's
-    /// range stays what a value may hold, so a typed value, a script or a preset goes
-    /// beyond it, and the track widens to show it, as darktable's does. `None` where
-    /// darktable sets none: the track spans the whole range.
+    /// control's units, inside its range, or its hard range where it has one: what the
+    /// track spans at rest. The control's range stays what a value may hold, so a typed
+    /// value, a script or a preset goes beyond it, and the track widens to show it, as
+    /// darktable's does. `None` where darktable sets none: the track spans the whole range.
     pub soft: Option<(f32, f32)>,
+    /// darktable's hard range, `(min, max)` in the control's units, inside its range, where
+    /// darktable's parameters hold more than its slider takes, as White balance's
+    /// coefficients hold what temperature and tint give past the sliders' 8: what a drag,
+    /// a key or a typed value reaches, while the control's range stays what a value may
+    /// hold. A value beyond it shows as itself, the handle at the track's end, where
+    /// darktable's `dt_bauhaus_slider_set` shows the end's value. `None`, as on every
+    /// other slider: the control's range.
+    pub hard: Option<(f32, f32)>,
     pub track: Track,
     /// Whether the track fills from 0, held to its ends, to the value, as darktable's.
     pub fill: bool,
@@ -171,6 +179,7 @@ impl Slider {
             control,
             decimals: 2,
             soft: None,
+            hard: None,
             track: Track::Plain,
             fill: true,
             end: None,
@@ -206,6 +215,13 @@ impl Slider {
     /// darktable's soft range, in the control's units ([`Self::soft`]).
     pub const fn soft(mut self, min: f32, max: f32) -> Self {
         self.soft = Some((min, max));
+        self
+    }
+
+    /// darktable's hard range, in the control's units, inside the control's range
+    /// ([`Self::hard`]).
+    pub const fn hard(mut self, min: f32, max: f32) -> Self {
+        self.hard = Some((min, max));
         self
     }
 
