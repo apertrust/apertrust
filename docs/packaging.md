@@ -46,7 +46,7 @@ The full list, with each package's contents, is in [The packages](#the-packages)
 1. `tools/package.sh` (with `--nightly` for Apertrust Nightly) builds the release binaries for this platform and works out the version from the build.
 2. cargo-packager reads `packaging/Packager.toml`, with the metadata in `packaging/` and the icons in `crates/app/assets/icons`, and writes the package of this platform.
 3. The script renames what cargo-packager wrote, adds the disk image's window with `hdiutil`, and makes the `.rpm`, the zip and the tarball itself. With `--snap` it packs the snap from the tarball. With `--android` it runs cargo-ndk and Gradle instead.
-4. Each night main has changed, `.github/workflows/nightly-builds.yml` builds Apertrust Nightly's packages on each platform and publishes them as the `nightly` pre-release with `SHA256SUMS` ([Nightly builds](#nightly-builds)).
+4. Each night main has changed, `.github/workflows/nightly-builds.yml` builds Apertrust Nightly's packages on each platform and publishes them as the `nightly` pre-release with `SHA256SUMS` and a version list, `update.toml` with `update.toml.minisig`, which Apertrust Nightly's check for updates reads. The `publish` job signs the list in the `nightly` environment with `UPDATE_SIGNING_KEY` ([Nightly builds](#nightly-builds)).
 5. `tools/install.sh` installs or updates Apertrust on macOS or Linux from GitHub, choosing its package from `SHA256SUMS` ([Installing with the script](#installing-with-the-script)).
 
 ### Where the code is
@@ -680,7 +680,32 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
   - `ANDROID_NIGHTLY_KEYSTORE_PASSWORD`, given to the build's step alone.
 
   The key's alias, `apertrust-nightly`, is in the workflow. A run from another branch takes no environment. Without both secrets, there or in a fork, the job builds nothing and succeeds with a notice saying why, so the rest is still published. An APK signed with the runner's debug key, a new one each run, could never update an install.
-- **Publishing**: once every desktop build has succeeded, with the snaps and Android's APK when they built, `publish`, the one job that may write, makes the `nightly` release again. It deletes the release with its tag, then creates it through GitHub's Releases API on the commit built, with the night's files, titled `Nightly build <date>`.
+- **The version list** (decision 149): `publish` writes `update.toml` beside the packages with `tools/update-list.sh`, and signs it as `update.toml.minisig`.
+  - Apertrust Nightly's check for updates fetches the two from `https://github.com/apertrust/apertrust/releases/download/nightly/`. It uses the list only where the signature verifies against the nightly keys the app holds.
+  - The list holds:
+    - the build's version as its binaries print it, `0.0.0+2899~g7aea981`;
+    - the link to the release's page and `https://apertrust.org/download/`;
+    - a `[packages.<kind>.<architecture>]` table, with the file's URL, size and SHA-256, for each package an install installs itself.
+  - The version is read from a build, never computed a second time, so it cannot differ from what an install reports. The workflow unpacks the Linux x86_64 tarball into the runner's temporary folder and reads the first line of its CLI's `--version`. The CLI prints it before any setting is read or any GPU opened.
+  - The packages with a table are:
+    - `nsis`, the Windows installers, `x86_64` and `aarch64`;
+    - `app`, a macOS `.app.tar.gz` for each chip, which no job builds yet and which is listed where one is found.
+  - `tools/update-list.sh` refuses a package whose name does not carry the list's three numbers.
+  - Every other package, the disk images and the Linux packages among them, is not listed. An install of one is sent to the download page.
+  - The files are not in `SHA256SUMS`, which lists the packages.
+- **The signing key**: `UPDATE_SIGNING_KEY`, a secret of the `nightly` environment. `publish` runs in that environment, which only main reaches.
+  - The secret is a minisign secret key file made with `minisign -G -W`: SLH-DSA, with no password. Its public key is the one built into Apertrust Nightly.
+  - Only the signing step is given the key. The steps before it, which write the list and download minisign, never hold it.
+  - minisign is release 2.0.1's static Linux build, checked against the SHA-256 the workflow holds (`MINISIGN`, `MINISIGN_SHA256`). It is not apt's 0.12, which signs Ed25519 only.
+  - The signing step:
+    - writes the key into the runner's temporary folder, readable by the job's user alone;
+    - signs with `-x update.toml.minisig`, since minisign 2's default name is `.minisig2`, which the app does not fetch;
+    - checks the signature with the public key recovered from the secret one. That finds a signature that does not verify, not a key the app does not trust.
+  - A later step deletes the key, whatever the result.
+  - Without the secret, in a fork or from a branch, neither file is written. The rest is published, with a notice saying why.
+  - A key that fails to sign fails `publish`, so the last nightly stays.
+  - To rotate the key, ship an Apertrust Nightly that trusts the new public key beside the old, then replace the secret.
+- **Publishing**: once every desktop build has succeeded, with the snaps and Android's APK when they built, `publish`, the one job that may write, makes the `nightly` release again. It deletes the release with its tag. It then creates it through GitHub's Releases API on the commit built, titled `Nightly build <date>`, with the night's files, the version list and its signature.
   - Beside them, `SHA256SUMS` gives each file's SHA-256 in `sha256sum`'s format (`<hash>  <file name>`), one line per file, written in this job from the files it uploads and replaced with them each night. `sha256sum -c --ignore-missing SHA256SUMS` (`shasum -a 256 -c --ignore-missing SHA256SUMS` on a Mac) checks a download beside it: its line in the output names the file with `OK`, and a renamed download is skipped, not checked. `tools/install.sh` chooses its package from it (above).
   - The API makes the tag, since GitHub refuses the job's own token a `git push` of a tag whose commit changes workflow files. The release is missing for the minute between.
   - The release's notes give the commit and the date, say that nightlies are untested development builds, and point to the README's [Installation](../README.md#installation) for installing and opening them unsigned. With an APK, they also say it is experimental, for tablets with Android 11 or later, and sideloaded.

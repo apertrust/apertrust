@@ -74,6 +74,7 @@ tools/package.sh --check-versions          # the packages' versions from the bui
 tools/build-icons.sh                       # the app icon's PNGs, .icns and .ico from its SVGs; commit them
 tools/build-dmg-background.sh              # the disk image's background.tiff from its SVG, on a Mac; commit it (docs/packaging.md)
 tools/install.sh [--nightly]               # install or update Apertrust, or Apertrust Nightly, on this Mac or Linux computer
+tools/update-list.sh DIR VERSION BASE_URL  # a build's version list, update.toml, beside its packages in DIR; CI signs it (docs/packaging.md)
 ```
 
 ## Versions
