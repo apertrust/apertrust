@@ -23,8 +23,8 @@ fn accents() -> Vec<Color32> {
     let mut accents: Vec<Color32> = OFFERED_ACCENTS.iter().map(|(_, c)| *c).collect();
     accents.extend(
         [
-            0x000000, 0x0A0A0A, 0x404040, 0x808080, 0xC0C0C0, 0xF5F5F5, 0xFFFFFF, 0xFF0000,
-            0x00FF00, 0x0000FF, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0x101A40,
+            0x000000, 0x0A0A0A, 0x404040, 0x808080, 0xC0C0C0, 0xD9D9D9, 0xF5F5F5, 0xFFFFFF,
+            0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0x101A40,
         ]
         .map(|rgb: u32| {
             let [_, r, g, b] = rgb.to_be_bytes();
@@ -55,11 +55,13 @@ fn with_no_accent_chosen_a_built_in_theme_is_as_its_file_writes_it() {
 }
 
 /// Every built-in theme passes its checks with each swatch and with colours at the ends,
-/// its label one across the three fills.
+/// greys and its own neutral text colours among them, its label one across the three fills.
 #[test]
 fn every_built_in_theme_passes_its_checks_with_any_accent() {
     for which in Builtin::ALL {
-        for accent in accents() {
+        let own = Theme::builtin(which).colors;
+        let neutrals = [own.text_secondary, own.text, own.text_strong];
+        for accent in accents().into_iter().chain(neutrals) {
             let theme = Theme::builtin(which).with_accent(Some(accent));
             assert_eq!(
                 theme.check(),
@@ -491,4 +493,43 @@ fn the_selection_s_text_follows_the_theme_s_ratio() {
         );
         assert_eq!(theme.check(), vec![], "{base}");
     }
+}
+
+/// An accent as grey as a neutral text colour still gives an `accent_text` apart from them,
+/// in High contrast, where the chosen tab's panel and `sunken` are both black; and no
+/// built-in theme's own accent_text moves for the rule.
+#[test]
+fn accent_text_keeps_apart_from_the_neutral_text_colours() {
+    let theme = Theme::builtin(Builtin::HighContrast).with_accent(Some(Color32::from_gray(0xD9)));
+    let c = &theme.colors;
+    assert_ne!(c.accent_text, c.text_secondary);
+    for (token, against, distance) in text_distances(c) {
+        assert!(distance >= TEXT_APART, "{token} {against}: {distance:.3}");
+    }
+    assert!(contrast(c.accent_text, c.panel) >= TEXT_AAA);
+    for which in Builtin::ALL {
+        let own = Theme::builtin(which);
+        assert_eq!(own.clone().with_accent(None), own, "{}", which.id());
+        let rule_free = text_distances(&own.colors);
+        assert!(
+            rule_free.iter().all(|d| d.2 >= TEXT_APART),
+            "{}",
+            which.id()
+        );
+    }
+}
+
+/// A theme whose `accent_text` is a neutral text colour is told so by its check.
+#[test]
+fn a_theme_with_accent_text_as_its_neutral_text_fails_its_check() {
+    let mut theme = Theme::builtin(Builtin::Dark);
+    theme.colors.accent_text = theme.colors.text_secondary;
+    assert!(theme.check().iter().any(|issue| matches!(
+        issue,
+        Issue::Alike {
+            token: "accent_text",
+            against: "text_secondary",
+            ..
+        }
+    )));
 }

@@ -53,6 +53,15 @@ impl Oklch {
         }
     }
 
+    /// How far apart two colours are in OKLab, the straight distance between them in
+    /// lightness and the two colour axes, so that a grey and a colour of the same lightness
+    /// are apart by the colour's chroma.
+    pub fn distance(self, other: Oklch) -> f32 {
+        let axes = |o: Oklch| (o.c * o.h.cos(), o.c * o.h.sin());
+        let ((a, b), (a2, b2)) = (axes(self), axes(other));
+        (self.l - other.l).hypot((a - a2).hypot(b - b2))
+    }
+
     /// This colour with its lightness moved by `by`: past 0 or 1 where it is moved so far,
     /// which [`Oklch::to_srgb`] shows as black or white.
     pub fn lighter(self, by: f32) -> Oklch {
