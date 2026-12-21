@@ -1008,6 +1008,33 @@ fn a_different_row_is_described_to_screen_readers() {
     assert!(!said.contains("different"), "{said}");
 }
 
+/// File name's tooltip names the first five photos selected in the Browser's order, not the
+/// collection's.
+#[test]
+fn file_name_s_tooltip_follows_the_browser_s_sort() {
+    let mut scene = twelve();
+    scene.mirror.folder.sort(apertrust_ui::components::Sort {
+        key: apertrust_ui::components::SortKey::FileName,
+        descending: true,
+    });
+    let mut harness = drawn(Builtin::Dark, 320.0, scene);
+    harness.run();
+    let row = harness.get_by_label("File name: 12 photos");
+    let said = row.accesskit_node().description().unwrap_or_default();
+    let names: Vec<&str> = said.lines().take(5).collect();
+    assert_eq!(
+        names,
+        [
+            "R0001211.DNG",
+            "R0001210.DNG",
+            "R0001209.DNG",
+            "R0001208.DNG",
+            "R0001207.DNG"
+        ],
+        "{said}"
+    );
+}
+
 #[test]
 fn copy_information_and_coordinates_with_several_photos() {
     let mut harness = drawn(Builtin::Dark, 320.0, twelve());
