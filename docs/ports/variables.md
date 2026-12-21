@@ -33,7 +33,7 @@ An export's path is a pattern, `$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)` 
 
 darktable's variables name the photo's file and folder, its shooting data, the time, the export's sizes and the person's folders. Bash-like operations cut and change them: `$(FILE.NAME/IMG_/)`, `$(EXIF.YEAR)/$(EXIF.MONTH)`, `$(SEQUENCE[3,1])`, `$(Xmp.dc.title-untitled)`.
 
-Patterns written for darktable keep working where they use the names the list offers (D7), and a pattern darktable would expand wrongly, or one that uses an older spelling of a name, stops the export at the field instead (D8, [Deliberate differences](#deliberate-differences)).
+Patterns written for darktable keep working where they use the names the list offers (D7). Two kinds of pattern stop the export at the field instead (D8, [Deliberate differences](#deliberate-differences)): a pattern darktable would expand wrongly, and one that uses an older spelling of a name.
 
 ## Where darktable expands them
 
@@ -50,7 +50,9 @@ Patterns written for darktable keep working where they use the names the list of
   - the job code the import's name, `ui_last/import_jobcode`;
   - the photo's file name as `filename`;
   - the time taken once as the import's session starts, local;
-  - the photo's EXIF time, maker and model (`dt_variables_set_exif_basic_info()`), its EXIF time from the file's modified time on the local clock where its EXIF holds none (`dt_datetime_unix_to_exif()`), and the import's time where the file has neither, as `_get_base_value` falls back to `time`.
+  - the photo's EXIF time, maker and model (`dt_variables_set_exif_basic_info()`);
+  - its EXIF time from the file's modified time on the local clock where its EXIF holds none (`dt_datetime_unix_to_exif()`);
+  - the import's time where the file has neither, as `_get_base_value` falls back to `time`.
 
   Apertrust's import (`apertrust-library`'s `destination`, decision 85) does the same, Folder and Subfolder each expanded and joined, a leading `~` the home folder, an empty Subfolder straight into Folder, and Subfolder kept under Folder, a separator it starts with dropped.
 - darktable's image information, overlays and watermarks expand with the job code "infos", which a few variables take ([Variables](#the-variables), [Removed names](#removed-names)). Apertrust expands for exports and the import only.
@@ -169,7 +171,14 @@ Its EXIF values hold what darktable's image holds when the file records none (`d
 - `None` where darktable keeps the case apart (the bias's `DT_EXIF_TAG_UNINITIALIZED`, Flash's -1, the location's NaN);
 - for a photo with no valid DateTimeOriginal, darktable's origin, 0001-01-01 00:00:00.
 
-The export fills it (`apertrust-engine`'s `names`): the path, the sequence, the start time, the largest size and upscaling, the version, the person's folders, `RawImage`'s camera, ISO and bias, `read_exif_file`'s fields, the crop factor among them, the exported copy's metadata fields, name, number and count (`Metadata`, `Field`), and the sizes.
+The export fills it (`apertrust-engine`'s `names`) with:
+
+- the path, the sequence, the start time, the largest size and upscaling, and the version;
+- the person's folders;
+- `RawImage`'s camera, ISO and bias;
+- `read_exif_file`'s fields, the crop factor among them;
+- the exported copy's metadata fields, name, number and count (`Metadata`, `Field`);
+- the sizes.
 
 ## The EXIF fields
 
@@ -200,7 +209,7 @@ Every Exiv2 rational with a denominator of 0 reads as 0, as Exiv2's `toFloat()` 
   - a name in the wrong case (`$(file.name)`);
   - a name [removed](#removed-names): darktable's underscore forms (`$(FILE_NAME)`) and its other older spellings.
 
-  It carries the nearest name, for "Did you mean $(FILE.NAME)?" and the dialog's Use button: the list's names, ignoring case, within an edit distance of 1 up to four characters, 2 up to eight and 3 beyond, the first of the nearest. `$()` and a `$(` at the end are a name that is missing.
+  It carries the nearest name, for "Did you mean $(FILE.NAME)?" and the dialog's Use button. The nearest name is the list's name at the smallest edit distance, ignoring case, within 1 up to four characters, 2 up to eight and 3 beyond. Of names equally near, the first listed is taken. `$()` and a `$(` at the end are a name that is missing.
 - **A variable not closed** (`Unclosed`), where darktable's error case writes the text as it is:
   - no `)` where it ends, at the end or before other text (`$(FILE.NAME:5x)`);
   - no `/` after a substitution's pattern (`$(FILE.FOLDER/home)`, whose pattern runs to the end, as darktable reads past its end there);
@@ -210,7 +219,7 @@ Every Exiv2 rational with a denominator of 0 reads as 0, as Exiv2's `toFloat()` 
 
 Two of these go beyond D8's own two errors, an unknown variable and a missing `)`: a name with more name characters after it, and a character that is no operation. Planned: both read the pattern on as darktable reads it, with a warning in the Export tool's feedback line rather than a refusal.
 
-The name or variable a message shows is cut at 64 characters with an ellipsis, and a typed name is only compared with names whose length is within the suggestion's reach of its own, so a megabyte's name is refused at once.
+The name or variable a message shows is cut at 64 characters with an ellipsis. A typed name is only compared with names whose length is within the suggestion's reach of its own, so a megabyte's name is refused at once.
 
 An empty path is File on disk's to refuse (`disk::Error::Empty`).
 
@@ -236,8 +245,13 @@ Then come the default metadata fields that are not internal, in their display or
 
 ## Deliberate differences
 
-- **D8's refusals**, above, where darktable expands an unknown variable to nothing, leaves a variable it cannot close as text, or drops a character it does not know. darktable's own tests expand some such patterns; restated, they are refused ([Test plan](#test-plan)). Two of them are planned to become warnings ([D8](#d8-what-stops-a-pattern)).
-- **One dotted name for each variable:** the names the `$(` list offers are the only ones read, written with dots, so a pattern and its list say the same ([Removed names](#removed-names)). darktable reads each variable under several names, its underscore forms, `FILE_NAME`, `EXIF_YEAR` and `PICTURES_FOLDER`, its older dotted forms, `DATE.LONG_YEAR` and `FILE.DIRECTORY`, and its legacy aliases, `TITLE` and the others. Here they are unknown variables, with the nearest name offered where one is near. `IMPORT.NAME` stands for darktable's `JOBCODE`, after Import's Import name row (decision 85). A pattern copied from darktable with one of them is corrected once. A pattern with the listed names works in darktable too, but for the names of Apertrust's own: `IMPORT.NAME` (darktable's `JOBCODE`), `EXIF.CROP.FACTOR`, `VERSION.IF.MULTI` and `SIDECAR.TXT` (darktable's `EXIF.CROP_FACTOR`, `VERSION.IF_MULTI` and `SIDECAR_TXT`), `APERTRUST.NAME` and `APERTRUST.VERSION` (D7) and `FOLDER.OPEN`, which darktable expands to nothing.
+- **D8's refusals**, above. darktable expands an unknown variable to nothing, leaves a variable it cannot close as text, and drops a character it does not know. darktable's own tests expand some such patterns; restated, they are refused ([Test plan](#test-plan)). Two of them are planned to become warnings ([D8](#d8-what-stops-a-pattern)).
+- **One dotted name for each variable:** the names the `$(` list offers are the only ones read, written with dots, so a pattern and its list say the same ([Removed names](#removed-names)). darktable reads each variable under several names:
+  - its underscore forms, `FILE_NAME`, `EXIF_YEAR` and `PICTURES_FOLDER`;
+  - its older dotted forms, `DATE.LONG_YEAR` and `FILE.DIRECTORY`;
+  - its legacy aliases, `TITLE` and the others.
+
+  Here they are unknown variables, with the nearest name offered where one is near. `IMPORT.NAME` stands for darktable's `JOBCODE`, after Import's Import name row (decision 85). A pattern copied from darktable with one of them is corrected once. A pattern with the listed names works in darktable too, but for the names of Apertrust's own: `IMPORT.NAME` (darktable's `JOBCODE`), `EXIF.CROP.FACTOR`, `VERSION.IF.MULTI` and `SIDECAR.TXT` (darktable's `EXIF.CROP_FACTOR`, `VERSION.IF_MULTI` and `SIDECAR_TXT`), `APERTRUST.NAME` and `APERTRUST.VERSION` (D7) and `FOLDER.OPEN`, which darktable expands to nothing.
 - **The metadata names take operations as every name does:** `$(Xmp.dc.title-untitled)` reads the title, where darktable's own `$(TITLE-untitled)` is an unknown name, always "untitled", since it replaces only `$(TITLE)` whole.
 - **`FOLDER.OPEN`,** a name darktable has not: the folder open in the app, Import's Folder by default where darktable's base folder is `$(PICTURES_FOLDER)/Darktable`, listed after the person's folders (decision 85). In darktable it is an unknown name.
 - **Only darktable's default metadata fields:** a field the person added in darktable is an unknown variable.
@@ -247,10 +261,12 @@ Then come the default metadata fields that are not internal, in their display or
   - a global substitution's pattern that expands to nothing changes nothing, where darktable reads past its text;
   - two matches that overlap (`$(VAR//aa/b)` on "aaa") are replaced left to right, as bash replaces them, where darktable's `dt_util_str_replace()` fails;
   - a suffix longer than the value matches nothing, where darktable reads before its start.
-- **A name stops at its name characters:** after a name the parser wants an operation, a parameter or `)`. darktable's `$(NLFILE_NAME)` in an export, which skips the infos-only NL and then reads FILE_NAME, is an unknown variable, as are both names on their own.
+- **A name stops at its name characters:** after a name the parser wants an operation, a parameter or `)`. In an export, darktable's `$(NLFILE_NAME)` skips the infos-only NL and then reads FILE_NAME. Here it is an unknown variable, as are both names on their own.
 - **EXIF as far as rawler reaches** ([The EXIF fields](#the-exif-fields)): the focus distance, the white balance and the lens where darktable reads a maker note first.
 - **No crop factor is 0.0:** `Exif::crop_factor` is none both where the file has no tag to work it out from, where darktable's image keeps its 1.0, and where a tag gives none, where darktable's is 0.0.
-- **The metadata from the copy's fields** (decision 110): a language alternative gives its `x-default` item alone, where darktable's metadata, read from an XMP through Exiv2, holds the other languages' items after it, each with its `lang="…"`; and the camera's Artist, Copyright and UserComment stand in at expansion for a Creator, Copyright notice or Description the copy has none of, a cleared one included, where darktable seeds its metadata with them once, at import, so a field cleared there expands to nothing.
+- **The metadata from the copy's fields** (decision 110):
+  - a language alternative gives its `x-default` item alone. darktable's metadata, read from an XMP through Exiv2, holds the other languages' items after it, each with its `lang="…"`;
+  - the camera's Artist, Copyright and UserComment stand in at expansion for a Creator, Copyright notice or Description the copy has none of, a cleared one included. darktable seeds its metadata with them once, at import, so a field cleared there expands to nothing.
 - **The creator and rights from the EXIF:** darktable's import takes Artist and Copyright at its default sidecar mode, and darktable-cli, which turns sidecars off, takes neither. Apertrust follows darktable's import, so a comparison of names with darktable-cli differs there (Results).
 - **Paths on Windows:** `\` and `/` both separate, as glib's. A drive's root and UNC paths are not given glib's special cases in `$(FILE.FOLDER)` yet, which matter only for a raw at a drive's root.
 
@@ -267,7 +283,16 @@ Kept as darktable has them, though odd (darktable-cli does each, Results):
 
 The parser reads only the names the list offers. These, which darktable reads, are unknown variables here; each is shown with the name that stands for it, where there is one.
 
-- **Underscore forms:** `SHORT_YEAR`, `EXIF_YEAR`, `EXIF_MONTH`, `EXIF_DAY`, `EXIF_HOUR`, `EXIF_MINUTE`, `EXIF_SECOND`, `EXIF_MSEC`, `EXIF_ISO`, `EXIF_EXPOSURE_BIAS`, `EXIF_EXPOSURE`, `EXIF_APERTURE`, `EXIF_FOCAL_LENGTH`, `EXIF_FOCUS_DISTANCE`, `VERSION_NAME`, `VERSION_IF_MULTI`, `ROLL_NAME`, `FILE_DIRECTORY`, `FILE_FOLDER`, `FILE_NAME`, `FILE_EXTENSION`, `HOME_FOLDER`, `PICTURES_FOLDER`, `DESKTOP_FOLDER`, `RATING_ICONS`, `LABELS_ICONS`, `LABELS_COLORICONS`, `OPENCL_ACTIVATED`, `MAX_WIDTH`, `SENSOR_WIDTH`, `RAW_WIDTH`, `CROP_WIDTH`, `EXPORT_WIDTH`, `MAX_HEIGHT`, `SENSOR_HEIGHT`, `RAW_HEIGHT`, `CROP_HEIGHT`, `EXPORT_HEIGHT`, `DARKTABLE_VERSION`, `DARKTABLE_NAME`, `IMPORT_NAME`, `OPEN_FOLDER`: each the same name written with dots (`FILE.NAME`, `WIDTH.MAX`, `FOLDER.OPEN`).
+- **Underscore forms**, each the same name written with dots (`FILE.NAME`, `WIDTH.MAX`, `FOLDER.OPEN`):
+  - `SHORT_YEAR`, `EXIF_YEAR`, `EXIF_MONTH`, `EXIF_DAY`, `EXIF_HOUR`, `EXIF_MINUTE`, `EXIF_SECOND`, `EXIF_MSEC`;
+  - `EXIF_ISO`, `EXIF_EXPOSURE_BIAS`, `EXIF_EXPOSURE`, `EXIF_APERTURE`, `EXIF_FOCAL_LENGTH`, `EXIF_FOCUS_DISTANCE`;
+  - `VERSION_NAME`, `VERSION_IF_MULTI`, `ROLL_NAME`;
+  - `FILE_DIRECTORY`, `FILE_FOLDER`, `FILE_NAME`, `FILE_EXTENSION`;
+  - `HOME_FOLDER`, `PICTURES_FOLDER`, `DESKTOP_FOLDER`;
+  - `RATING_ICONS`, `LABELS_ICONS`, `LABELS_COLORICONS`, `OPENCL_ACTIVATED`;
+  - `MAX_WIDTH`, `SENSOR_WIDTH`, `RAW_WIDTH`, `CROP_WIDTH`, `EXPORT_WIDTH`;
+  - `MAX_HEIGHT`, `SENSOR_HEIGHT`, `RAW_HEIGHT`, `CROP_HEIGHT`, `EXPORT_HEIGHT`;
+  - `DARKTABLE_VERSION`, `DARKTABLE_NAME`, `IMPORT_NAME`, `OPEN_FOLDER`.
 - **Older dotted forms:** `DATE.SHORT_YEAR`, `DATE.LONG_YEAR`, `DATE.SHORT_MONTH`, `DATE.LONG_MONTH`, `DATE.MONTH`, `DATE.DAY`, `DATE.HOUR_AMPM`, `DATE.HOUR`, `DATE.MINUTE`, `DATE.SECOND` (`YEAR.SHORT`, `YEAR`, `MONTH.SHORT`, `MONTH.LONG`, `MONTH`, `DAY`, `HOUR.AMPM`, `HOUR`, `MINUTE`, `SECOND`); `EXIF.DATE.SHORT_YEAR` and its kin (`EXIF.YEAR.SHORT` and the others); `FILE.DIRECTORY` (`FILE.FOLDER`); `IMAGE.BASENAME` (`FILE.NAME`); `LABELS.COLORICONS` (`LABELS.ICONS`); `EXIF.CROP_FACTOR` (`EXIF.CROP.FACTOR`); `VERSION.IF_MULTI` (`VERSION.IF.MULTI`); `SIDECAR_TXT` (`SIDECAR.TXT`).
 - **Short names:** `HOME`, `DESKTOP` (`FOLDER.HOME`, `FOLDER.DESKTOP`); `MAKER`, `MODEL`, `LENS` (`EXIF.MAKER`, `EXIF.MODEL`, `EXIF.LENS`); `LONGITUDE`, `LATITUDE`, `ELEVATION` (`GPS.LONGITUDE`, `GPS.LATITUDE`, `GPS.ELEVATION`); `ID` (`IMAGE.ID`); `TAGS` (`IMAGE.TAGS`).
 - **darktable's names for the program and the job:** `DARKTABLE.NAME` and `DARKTABLE.VERSION` (`APERTRUST.NAME`, `APERTRUST.VERSION`); `JOBCODE` (`IMPORT.NAME`).
@@ -280,9 +305,22 @@ A removed name shows the unknown variable problem, with the nearest listed name 
 
 ## Test plan
 
-- darktable's own `src/tests/variables.c`, its six tests case by case, each with its file name, job code and sequence (`crates/export/tests/variables.rs`): every case darktable expands as it expects, expanded the same; its cases on `NONEXISTANT`, `$(FILE.NAME`, `$(FILE.FOLDER/home` and `foo$(bar…`, which darktable expands to nothing or leaves as text, refused with their errors.
-- Every name of the list, in its order, the table held to it whole, expanded for a photo with every value set; every one with no value here expanding to nothing and listed by `not_here`; a photo without EXIF data expanding as darktable's image without them; each metadata field with a value, with none and with the camera's text; `VERSION.IF.MULTI` with one copy and with two; a Creator of two names; a language alternative with no `x-default` item (`crates/base/src/variables/tests.rs`).
-- D8: unknown names with and without a suggestion, its place, wrong case, a name with more after it, inside an operation, no name; a removed name, unknown with its nearest listed name where one is near, and no listed name with an underscore (`crates/base/src/variables/names.rs`); each `Unclosed` and `NoOperation`; the messages.
+- darktable's own `src/tests/variables.c`, its six tests case by case, each with its file name, job code and sequence (`crates/export/tests/variables.rs`):
+  - every case darktable expands as it expects, expanded the same;
+  - its cases on `NONEXISTANT`, `$(FILE.NAME`, `$(FILE.FOLDER/home` and `foo$(bar…`, which darktable expands to nothing or leaves as text, refused with their errors.
+- The names list (`crates/base/src/variables/tests.rs`):
+  - every name of the list, in its order, the table held to it whole, expanded for a photo with every value set;
+  - every one with no value here expanding to nothing and listed by `not_here`;
+  - a photo without EXIF data expanding as darktable's image without them;
+  - each metadata field with a value, with none and with the camera's text;
+  - `VERSION.IF.MULTI` with one copy and with two;
+  - a Creator of two names;
+  - a language alternative with no `x-default` item.
+- D8:
+  - unknown names with and without a suggestion, its place, wrong case, a name with more after it, inside an operation, no name;
+  - a removed name, unknown with its nearest listed name where one is near, and no listed name with an underscore (`crates/base/src/variables/names.rs`);
+  - each `Unclosed` and `NoOperation`;
+  - the messages.
 - Parameters: SEQUENCE's digits and start, its older form, 0 digits, text that is no number; ROLL.NAME's levels clamped; the others read and empty; every entry of the list read once filled.
 - The helpers: `dt_util_format_exposure()`'s branches, glib's dirname and basename, ROLL.NAME's levels, the export size, `strtol()`; the suggestions (unit tests).
 - In `apertrust-raw`: the time taken, its sub-second time and invalid times; GPS's degrees, sides and elevation; darktable's changes to lens names.
@@ -304,7 +342,16 @@ The corpus (`crates/raw/tests/corpus/files.sha256`): darktable-cli expanding two
 - **The first pattern:** `$(EXIF.YEAR)` to `$(EXIF.SECOND)`, `$(EXIF.MSEC)`, `$(EXIF.ISO)`, `$(EXIF.EXPOSURE)`, `$(EXIF.EXPOSURE.BIAS)`, `$(EXIF.EXPOSURE.PROGRAM)`, `$(EXIF.APERTURE)`, `$(EXIF.FOCAL.LENGTH)`, `$(EXIF.FOCUS.DISTANCE)`, `$(EXIF.FLASH)`, `$(EXIF.METERING)` and `$(EXIF.WHITEBALANCE)`.
 - **The second:** `$(EXIF.MAKER)`, `$(EXIF.MODEL)`, `$(EXIF.LENS)`, `$(GPS.LOCATION)`, `$(GPS.ELEVATION)`, `$(Xmp.dc.creator)`, `$(Xmp.dc.rights)` and `$(IMAGE.EXIF)`.
 
-darktable-cli exported no file for six of the 40 (the iPhone 12 Pro's DNG, the X-E4's lossy RAF, the Z 9's high efficiency NEF, the IIQ, the X3F and the 7R V's small ARW). rawler reads neither the GoPro's GPR nor the Hasselblad's 3FR, which Apertrust then cannot export. That leaves 32 raws both read.
+darktable-cli exported no file for six of the 40:
+
+- the iPhone 12 Pro's DNG;
+- the X-E4's lossy RAF;
+- the Z 9's high efficiency NEF;
+- the IIQ;
+- the X3F;
+- the 7R V's small ARW.
+
+rawler reads neither the GoPro's GPR nor the Hasselblad's 3FR, which Apertrust then cannot export. That leaves 32 raws both read.
 
 | Variables | As darktable, of 32 | Where not |
 | --- | --- | --- |
