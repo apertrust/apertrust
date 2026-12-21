@@ -8,7 +8,7 @@ The desktop app, `apertrust` in `crates/app`, is the person's window onto the en
 
 - **egui draws the interface,** one codebase for the desktop and, later, the web browser. Nothing in the UI assumes a local file system, threads or a local GPU.
 - **A wgpu paint callback draws the photo** in the same frame as the interface, with no compositing of two technologies and no pixels copied between processes.
-- **`apertrust-ui` is the design system:** tokens, four themes (dark, grey, light and high contrast), the IBM Plex fonts, SVG icons and every component. Its `i18n` module, built on Fluent, holds British and American English, Ukrainian, Polish and a pseudo-locale.
+- **`apertrust-ui` is the design system:** tokens, four themes (dark, grey, light and high contrast), the IBM Plex fonts, SVG icons and every component. Its `i18n` module, built on Fluent, holds British and American English, Ukrainian, Polish, German and a pseudo-locale.
 - **Tools are data.** `apertrust-tools` declares each tool, and the app draws its section from that ([Tool panels from definitions](#tool-panels-from-definitions)). The engine runs on its own thread, reached through session commands.
 
 egui won because the image and the interface share one frame, and because it compiles to wasm ([Why egui](#why-egui)).
@@ -131,7 +131,7 @@ What the interface looks like and how it behaves is designed on the [UI wirefram
 Steps 1 to 5 of the [build order](#build-order) are built, step 6 has its renderer and its tools, and steps 7 to 9 their first parts:
 
 - `apertrust-ui` with the tokens, the four themes, the fonts, the icons and the gallery, photographed in every theme and in the pseudo-locale ([Design system](#design-system)).
-- Translation, with British and American English, Ukrainian, Polish and the pseudo-locale, and the check for literal strings ([Translation](#translation)).
+- Translation, with British and American English, Ukrainian, Polish, German and the pseudo-locale, and the check for literal strings ([Translation](#translation)).
 - The controls in `crates/ui/src/components`: the slider row, icon button, segmented control, choice list, colour swatches and value field, with AccessKit on in the app and interaction tests for each ([Components](#components)).
 - The painted widgets: [the curve](#the-curve), [the equalizer](#the-equalizer) and [the scopes](#the-scopes) (the histogram, the waveform, the RGB parade and the vectorscope). The app's Scopes section is pinned in the editing tabs and fed by the engine's counts for all four.
 - The section frame: header, buttons, [the header's tooltip](#the-headers-tooltip), tabs, plain, collapsible and options groups, and peeking with H.
@@ -1192,11 +1192,11 @@ Not measured: whether AppKit's resets show; the badge's trail in milliseconds (n
 
 ### Translation
 
-The interface is in British English, as the docs are (colour, grey, centre, customise), with Ukrainian and Polish translated from the start and American English in its own spelling ([Product choices](#product-choices)).
+The interface is in British English, as the docs are (colour, grey, centre, customise), with Ukrainian and Polish translated from the start, German added after them, and American English in its own spelling ([Product choices](#product-choices)).
 
 - **Fluent** (Project Fluent, the `fluent-bundle` crate):
   - Messages carry variables, plurals and selectors, which translators control for their own language: `{ $count -> [one] one photo *[other] { $count } photos }`.
-  - Each locale has its `.ftl` files in `crates/ui/locales/<locale>/`. British English (`en-GB`) is the source; Ukrainian (`uk`) and Polish (`pl`) are translated from the start.
+  - Each locale has its `.ftl` files in `crates/ui/locales/<locale>/`. British English (`en-GB`) is the source; Ukrainian (`uk`) and Polish (`pl`) are translated from the start, and German (`de`) was added after them.
   - American English (`en-US`) is an overlay of British English. Its files hold only the messages whose words it spells differently (color, gray, center, normalize, canceled, license), with the same variables, and every other message is British English's. darktable's module names, American upstream, are darktable's there: Color Balance. A system language of `en-US` chooses it; every other English chooses British English. Numbers are written as in British English.
 - **Every user-visible string is a message id.** Components and the app look text up by id (`tr(ctx, "tool-exposure-control-contrast-label")`), so no English literal reaches the screen. `tools/check-ui-strings.sh`, run in CI, fails on a literal passed to a label, button, heading or tooltip in the interface's code.
 - **Message ids say where a string lives:** `tool-exposure-title`, `tool-exposure-control-contrast-label`, `tool-exposure-control-contrast-promise`, `action-copy-edit`, `error-raw-unsupported`. A tool's ids follow its definition ([Tool panels from definitions](#the-section-and-its-words), decision 28).
@@ -2268,19 +2268,19 @@ Tab closes an open menu, giving the focus back. The focus is on the chosen item,
   - Built: &File, &Edit, &Photo, &Select, &View, &Window and &Help; &Файл, &Редагування, &Знімок, В&ибір, &Перегляд, &Вікно and &Довідка, since Вікно has В; &Plik, &Edycja, &Zdjęcie, Z&aznaczenie, &Widok, &Okno and Po&moc, since Zdjęcie has Z and Plik P.
   - Tests fail when a top-level menu has no access key, when two share one in any language, Window's included, when one needs AltGr in Polish, or when a translation lacks an attribute English has; `crates/ui/locales/README.md` tells translators.
 - **The menu button's name** for screen readers and its tooltip, with F10 beside it, whichever way it is drawn: Menu, the message `toolbar-menu`, beside »'s `toolbar-more`; Меню in Ukrainian and Menu in Polish.
-- **Switching the language** renames the menus at once (decision 39). macOS writes its own items (Services' contents, Dictation, Emoji & Symbols, the tiling items, the Help search) in the language it picks for the app. It picks from the languages the bundle declares, en-GB, uk and pl (`CFBundleLocalizations` in `packaging/macos/Info.plist`). When the user chooses a language in Settings, Apertrust also sets its own `AppleLanguages`, so macOS's items match from the next start; until then they may differ.
+- **Switching the language** renames the menus at once (decision 39). macOS writes its own items (Services' contents, Dictation, Emoji & Symbols, the tiling items, the Help search) in the language it picks for the app. It picks from the languages the bundle declares, en-GB, uk, pl and de (`CFBundleLocalizations` in `packaging/macos/Info.plist`). When the user chooses a language in Settings, Apertrust also sets its own `AppleLanguages`, so macOS's items match from the next start; until then they may differ.
 - **The menus' names,** as drafts for the native review (`crates/ui/locales/README.md`), with the platforms' own words; the access keys are the translators':
 
-  | Menu | en-GB | uk | pl |
-  | --- | --- | --- | --- |
-  | File | File | Файл | Plik |
-  | Edit | Edit | Редагування | Edycja |
-  | Select | Select | Вибір, as Select All's Вибрати все says it | Zaznaczenie, as Select All's Zaznacz wszystko says it |
-  | Photo | Photo | Знімок, as the interface says photo | Zdjęcie |
-  | Layer | Layer | Шар | Warstwa |
-  | View | View | Перегляд, macOS's word; Windows says Вигляд | Widok |
-  | Window | Window | Вікно | Okno |
-  | Help | Help | Довідка | Pomoc |
+  | Menu | en-GB | uk | pl | de |
+  | --- | --- | --- | --- | --- |
+  | File | File | Файл | Plik | Datei |
+  | Edit | Edit | Редагування | Edycja | Bearbeiten |
+  | Select | Select | Вибір, as Select All's Вибрати все says it | Zaznaczenie, as Select All's Zaznacz wszystko says it | Auswahl |
+  | Photo | Photo | Знімок, as the interface says photo | Zdjęcie | Foto |
+  | Layer | Layer | Шар | Warstwa | Ebene |
+  | View | View | Перегляд, macOS's word; Windows says Вигляд | Widok | Ansicht |
+  | Window | Window | Вікно | Okno | Fenster |
+  | Help | Help | Довідка | Pomoc | Hilfe |
 
 
 #### What arrives when

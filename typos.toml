@@ -4,8 +4,9 @@
 
 [files]
 extend-exclude = [
-  # Polish, not English.
+  # Polish and German, not English.
   "crates/ui/locales/pl/",
+  "crates/ui/locales/de/",
   # darktable's sidecars, their parameters encoded.
   "*.xmp",
   # rawler's output for the raw corpus: makes, models and hashes.
@@ -58,6 +59,8 @@ TME_LEAVE = "TME_LEAVE"
 TME_NONCLIENT = "TME_NONCLIENT"
 
 [default.extend-words]
+# German for photo, in the German examples of the tests and docs.
+foto = "foto"
 # JzAzBz's Iz, beside Jz and Cz.
 iz = "iz"
 # The lens's input radius, and denoiseprofile's threshold.

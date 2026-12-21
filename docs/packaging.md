@@ -144,7 +144,7 @@ So `tools/install.sh` compares the bundle's version with the file's as before. A
 In `packaging/`, beside the configuration:
 
 - `macos/Info.plist`: the bundle's keys, merged over those cargo-packager writes.
-  - **The basics:** the name, the version, macOS 11 at least (the oldest that runs on Apple silicon, for both architectures), the photography category and the interface's languages (en-GB, uk, pl).
+  - **The basics:** the name, the version, macOS 11 at least (the oldest that runs on Apple silicon, for both architectures), the photography category and the interface's languages (en-GB, uk, pl, de).
   - **The raw document types:** Apertrust is an editor of them at the Alternate rank, so it is offered in Open With and never takes over the raws another app opens.
   - **Folders:** Apertrust is a viewer of them at the rank None, so a folder dropped on the Dock icon opens while Apertrust is never offered as a folder's app.
   - **Apertrust's own type, the edit** (`.apxmp`), is exported as `org.apertrust.edit`, conforming to `public.xml` and `public.data`, with Apertrust its editor at the rank Owner, so a double-click opens it.
