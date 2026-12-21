@@ -438,22 +438,24 @@ fn the_schema_s_defaults_are_those_the_app_had() {
 /// The settings the app's own settings write: the app's and the export settings the
 /// Export tool keeps. The engine's, and the page Settings last showed, the Settings
 /// dialog keeps through the keeper (`Keeper::apply`), and so is reopening what was open
-/// last, read once at the start (`Keeper::reopen_last`); the old recent folders and tab
-/// are only read, for their move into `state.toml` (`Keeper::old_recent_folders`,
-/// `Keeper::old_tab`).
+/// last, read once at the start (`Keeper::reopen_last`), and Check for updates, which the
+/// dialog and Welcome write through the keeper alone (`Keeper::updates_check`); the old
+/// recent folders and tab are only read, for their move into `state.toml`
+/// (`Keeper::old_recent_folders`, `Keeper::old_tab`).
 fn declared() -> impl Iterator<Item = &'static str> {
     let export = apertrust_export::settings::registry::ALL.iter();
     let tools = apertrust_tools::settings::registry::ALL.iter();
     let import = apertrust_library::import::settings::registry::ALL.iter();
     let (page, old) = (SETTINGS_WINDOW_PAGE.id, LIBRARY_RECENT_FOLDERS.id);
     let (reopen, old_tab) = (LIBRARY_REOPEN_LAST.id, EDIT_TAB.id);
+    let updates = UPDATES_CHECK.id;
     registry::ALL
         .iter()
         .chain(export)
         .chain(tools)
         .chain(import)
         .map(|s| s.id())
-        .filter(move |id| ![page, old, reopen, old_tab].contains(id))
+        .filter(move |id| ![page, old, reopen, old_tab, updates].contains(id))
 }
 
 /// Every setting of the schema is one of the app's or the export's, written once it

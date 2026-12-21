@@ -117,12 +117,13 @@ fn the_action_shows_welcome_on_its_first_page_and_keeps_the_record_done() {
 }
 
 /// Every page shows what the settings hold as chosen: the language, the editor the
-/// workspace stands for, the theme and the size, the subfolder and the folder.
+/// workspace stands for, the theme and the size, the subfolder and the folder, and whether
+/// to check for updates.
 #[test]
 fn every_page_has_the_current_settings_chosen() {
     let settings = "locale = \"en-US\"\nworkspace = \"essentials\"\ntheme = \"light\"\n\
                     scale = 1.25\n\n[import]\ndefault_folder = \"/Volumes/Photos\"\n\
-                    subfolder = \"$(YEAR)/$(YEAR)-$(MONTH)\"\n";
+                    subfolder = \"$(YEAR)/$(YEAR)-$(MONTH)\"\n\n[updates]\ncheck = true\n";
     let (mut harness, _folder) = updated("welcome-again-current", settings);
     show_again(&mut harness);
     assert_eq!(chosen(&harness), ["English (US)"]);
@@ -135,6 +136,8 @@ fn every_page_has_the_current_settings_chosen() {
     assert_eq!(chosen(&harness), ["By year and month"]);
     let field = harness.get_by_role(Role::TextInput);
     assert_eq!(field.value().as_deref(), Some("/Volumes/Photos"));
+    click(&mut harness, "Next");
+    assert_eq!(chosen(&harness), ["Check for updates"]);
 }
 
 /// The editor chosen follows the workspace shown: Complete is darktable, Essentials another

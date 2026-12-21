@@ -178,6 +178,17 @@ fn welcome_look_in_the_dark_theme() {
     harness.snapshot("welcome-look-dark");
 }
 
+/// Updates: its two rows, the one chosen on `accent`.
+#[test]
+fn welcome_updates_in_the_dark_theme() {
+    let mut state = shown(Page::Updates);
+    state.assistant.updates = Some(true);
+    let mut harness = themed(Theme::default(), state);
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+    harness.snapshot("welcome-updates-dark");
+}
+
 /// Your photos with both of its lines: the download failed, and no graphics card was found.
 #[test]
 fn your_photos_with_its_failure_and_its_slow_line() {
@@ -235,7 +246,24 @@ fn next_back_and_skip_move_between_pages() {
     assert!(harness.query_by_label("Next").is_none());
     assert!(harness.query_by_label("Skip").is_none());
     click(&mut harness, "Back");
-    assert_eq!(harness.state().assistant.page(), Page::Import);
+    assert_eq!(harness.state().assistant.page(), Page::Updates);
+}
+
+/// A snap has no Updates page: the pages are the others, in the same order, and a record
+/// naming it reads as none.
+#[test]
+fn a_snap_has_no_updates_page() {
+    let with = Page::offered(true);
+    let without = Page::offered(false);
+    assert!(with.contains(&Page::Updates));
+    assert!(!without.contains(&Page::Updates));
+    let others: Vec<Page> = with
+        .iter()
+        .copied()
+        .filter(|page| *page != Page::Updates)
+        .collect();
+    assert_eq!(others, without);
+    assert_eq!(with[with.len() - 2], Page::Updates, "before Your photos");
 }
 
 /// Enter is Next, Escape Skip and Alt+← Back, but in a text field.
@@ -557,7 +585,10 @@ fn touch_mode_makes_the_steps_a_header_of_dots_over_a_page_that_fills_the_window
     let harness = themed(Theme::default(), touching(Page::Look));
     let items = steps(&harness);
     let names: Vec<&str> = items.iter().map(|(name, _)| name.as_str()).collect();
-    assert_eq!(names, ["Language", "Editing", "Look", "Import", "Photos"]);
+    assert_eq!(
+        names,
+        ["Language", "Editing", "Look", "Import", "Updates", "Photos"]
+    );
     let header = start::STRIP + filling::HEADER;
     for (name, rect) in &items {
         assert!(

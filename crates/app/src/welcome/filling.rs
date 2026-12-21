@@ -82,7 +82,7 @@ pub(super) fn header(ui: &mut Ui, shown: Page, columns: &Columns) {
 
     let side = t.sizes.icon;
     let gap = t.spacing.s;
-    let count = Page::ALL.len() as f32;
+    let count = Page::all().len() as f32;
     let dots = Rect::from_min_max(
         pos2(
             room.right() - t.spacing.xxl - count * side - (count - 1.0) * gap,
@@ -99,8 +99,8 @@ pub(super) fn header(ui: &mut Ui, shown: Page, columns: &Columns) {
             .accessibility_label(&label),
         |ui| {
             ui.spacing_mut().item_spacing.x = gap;
-            for page in Page::ALL {
-                dot(ui, page, shown, side, &t);
+            for page in Page::all() {
+                dot(ui, *page, shown, side, &t);
             }
         },
     );

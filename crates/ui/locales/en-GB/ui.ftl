@@ -1319,6 +1319,7 @@ welcome-step-language = Language
 welcome-step-editing = Editing
 welcome-step-look = Look
 welcome-step-import = Import
+welcome-step-updates = Updates
 welcome-step-photos = Photos
 welcome-step-done = Done
 # The foot's buttons.
@@ -1361,6 +1362,13 @@ welcome-subfolder-year-month = By year and month
 welcome-subfolder-year-month-example = 2026/2026-12
 welcome-subfolder-year-name = By year and import name
 welcome-subfolder-year-name-example = 2026/Photowalk
+
+welcome-updates-title = Updates
+welcome-updates-intro = Should { app-name } look for a new version when it starts?
+welcome-updates-check = Check for updates
+welcome-updates-check-detail = Looks up the newest version at each start, and once a day while it runs
+welcome-updates-none = Don’t check
+welcome-updates-none-detail = Nothing is looked up on its own
 # Your photos: the sample photos, and a folder of the person's own.
 welcome-photos-title = Your photos
 welcome-photos-intro = Open some photos to start with. You can open others at any time.
@@ -1449,6 +1457,7 @@ settings-pages = Pages
 # The titled groups of a page's rows.
 settings-group-interface = Interface
 settings-group-start = Start
+settings-group-updates = Updates
 settings-group-confirmations = Confirmations
 settings-group-thumbnails = Thumbnails
 settings-group-ratings-and-labels = Ratings and labels
@@ -1507,6 +1516,8 @@ setting-toolbar-labels-help = Shows each action's name under its icon in the Too
 setting-toolbar-labels-touch = Touch mode always shows the Toolbar's labels.
 setting-library-reopen-last-label = Reopen what was open last
 setting-library-reopen-last-help = Brings back the folder and photo you had open when { app-name } closed, unless it is started on a file or folder.
+setting-updates-check-label = Check for updates automatically
+setting-updates-check-help = Looks up the newest version of { app-name } when it starts, and once a day while it runs. Nothing else is sent or downloaded until you choose to update.
 setting-export-ask-before-overwrite-label = Ask before overwriting an exported file
 setting-export-ask-before-overwrite-help = Asks before an export whose On conflict is Overwrite replaces the files already there, which cannot be brought back.
 setting-history-ask-before-discard-label = Ask before discarding a photo’s history

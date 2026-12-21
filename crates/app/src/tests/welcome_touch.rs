@@ -71,7 +71,7 @@ fn touch_mode_draws_the_header_and_the_page_across_the_window_and_follows_the_mo
 
     set_mode(&mut harness, "touch");
     let (steps, row) = layout(&harness);
-    assert_eq!(steps.len(), 5);
+    assert_eq!(steps.len(), 6);
     assert!(
         steps.iter().all(|s| s.center().y == steps[0].center().y),
         "{steps:?}"

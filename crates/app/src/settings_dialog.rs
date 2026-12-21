@@ -112,7 +112,7 @@ use crate::dialog_host::{Asks, Dialog, Form, Handed, KeptWindow, Keys, Look, Out
 use crate::hardware::{self, Hardware};
 use crate::palette::Palette;
 use crate::settings::registry::{
-    ACCENT, IMPORT_WINDOW, INTERFACE_MODE, TOOLBAR_LABELS, TOOLS_PANEL_TAB_NAMES,
+    ACCENT, IMPORT_WINDOW, INTERFACE_MODE, TOOLBAR_LABELS, TOOLS_PANEL_TAB_NAMES, UPDATES_CHECK,
 };
 use crate::settings::{self, Keeper, Position};
 use crate::{help, storage, task};
@@ -419,6 +419,7 @@ impl Settings {
         let rows: Vec<Row> = settings::shown()
             .into_iter()
             .filter_map(|setting| Row::of(setting, keeper))
+            .filter(|row| row.id != UPDATES_CHECK.id || crate::package::offers_update_check())
             .collect();
         let mut dialog = Settings {
             rows,

@@ -28,9 +28,6 @@
 //! A build from `cargo run` has no file, so no kind. The Android app's kind is an asset of
 //! its APK, which nothing reads yet.
 
-// Nothing reads the kind yet but the tests: the update check will.
-#![expect(dead_code, reason = "nothing reads the package's kind yet")]
-
 use std::path::{Path, PathBuf};
 
 /// The file's name in every package.
@@ -80,6 +77,19 @@ impl PackageKind {
 /// This install's package kind, None for a build that is in no package (`cargo run`).
 pub fn kind() -> Option<PackageKind> {
     kind_of(&std::env::current_exe().ok()?)
+}
+
+/// Whether this install offers the update check: the setting `updates.check`, Welcome's
+/// Updates page and Settings' row. A snap has none, its store updating it (decision 149);
+/// every other install has, a build in no package among them. Read once.
+pub fn offers_update_check() -> bool {
+    static OFFERED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OFFERED.get_or_init(|| offers_check(kind()))
+}
+
+/// Whether an install of `kind` offers the update check.
+fn offers_check(kind: Option<PackageKind>) -> bool {
+    kind != Some(PackageKind::Snap)
 }
 
 /// The kind of the package the executable `exe` is in: None where its package has no file,
@@ -142,6 +152,19 @@ mod tests {
             // The script writes the word and a newline.
             let exe = install(root.path(), Some(&format!("{word}\n")));
             assert_eq!(kind_of(&exe), Some(kind), "{word}");
+        }
+    }
+
+    #[test]
+    fn only_a_snap_has_no_update_check() {
+        assert!(!offers_check(Some(PackageKind::Snap)));
+        assert!(offers_check(None), "a build in no package");
+        for (_, kind) in WORDS {
+            assert_eq!(
+                offers_check(Some(kind)),
+                kind != PackageKind::Snap,
+                "{kind:?}"
+            );
         }
     }
 
