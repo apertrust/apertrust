@@ -480,7 +480,7 @@ The window's frame time stays under about 20 ms while a slow render runs, a slid
     - 26.0 to 26.6 ms to the detail's frame on the Radeon 780M, from 37.1 to 39.3;
     - 7.8 to 8.5 ms on the RTX 5060, from 9.9 to 11.4;
     - 20.5 to 23.0 ms on the M4, from 30.8 to 35.7;
-  - held, the detail now renders the visible rectangle without the margin, the release growing it back: 20.0 to 20.8 ms on the 780M, 6.3 to 6.8 ms on the 5060 and 14.8 to 16.1 ms on the M4, which meets the 16.7 ms frame.
+  - held, the detail now renders the visible rectangle without the margin, the release growing it back: 20.0 to 20.8 ms on the 780M, 6.3 to 6.8 ms on the 5060 and 14.8 to 16.1 ms on the M4, which meets the 16.7 ms frame at the median.
 - [ ] Later: 120 Hz, with chunks of about 2 ms.
 
 #### Pickers

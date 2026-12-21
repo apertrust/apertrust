@@ -65,7 +65,7 @@ With high quality, or above 1, every geometry runs at full resolution before fin
   - On the M4 it takes 20.5 to 23.0 ms, 14.8 to 15.9 ms of it on the GPU, where both pipelines took 30.8 to 35.7. The fitted frame follows at 32.3 to 37.0.
   - Without the margin the 780M's detail frame takes 20.0 to 20.8 ms, 13.0 to 13.6 ms of it on the GPU, and the fitted frame follows at 33.4 to 35.9. The 5060's takes 6.3 to 6.8 ms, with the fitted frame at 10.1 to 10.8. The M4's takes 14.8 to 16.1 ms, 9.8 to 10.1 ms of it on the GPU.
   - The hold's first step is about 30 ms sooner on the 780M. The release, its region grown back, is 8 to 13 ms later in most cases.
-  - The 780M stays 3 to 4 ms past the 16.7 ms frame. The M4 meets it without the margin; with the margin it stays 4 to 6 ms past.
+  - The 780M stays 3 to 4 ms past the 16.7 ms frame. The M4 meets it at the median without the margin; with the margin it stays 4 to 6 ms past.
 
 A lower scale for a slow drag ([0132](0132-a-lower-scale-while-a-slow-slider-drag-lasts.md), [0112](0112-the-live-render-in-bounded-submissions.md)'s B) lowers this same held scale during a geometry drag, never a second one. The hold is handed the lowered plan as the fitted one, and holds its scale within the band. While the scale is lowered, the scopes read the held frame and a tool's picker measures nothing (decision 132).
 
