@@ -513,6 +513,9 @@ impl Shell {
             ToolbarAction::MaximiseOrRestore => window(TitleBar::MaximiseOrRestore),
             // Closing the window cancels the mode, then quits, through the app's way out.
             ToolbarAction::Close => Some(FromToolbar::Action(ActionId::QUIT)),
+            // The guards of a part the list leaves out, as at rest.
+            ToolbarAction::Jobs => Some(FromToolbar::Jobs),
+            ToolbarAction::NotSaved => Some(FromToolbar::NotSaved),
             _ => None,
         }
     }

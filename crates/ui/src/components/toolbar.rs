@@ -37,7 +37,7 @@
 //!
 //! **Guards** (decision 92): with no save state, a failed write still shows its warning at
 //! the end, and its live region stays; with no jobs, the spinner still shows at the end
-//! while a failed job is left. With no entries at all, the whole panel but the menu button
+//! while a failed job is left; the edit state draws them too, before », outside its line. With no entries at all, the whole panel but the menu button
 //! is empty area.
 //!
 //! **The toolbar menu** (decision 92): a right-click anywhere on the panel, on an entry or
@@ -738,7 +738,7 @@ impl<'a> Toolbar<'a> {
 
     /// Where the jobs spinner stands as last drawn: its slot's rectangle, kept with or without
     /// jobs, the guard's at the panel's end where the list leaves it out; None where the last
-    /// panel drew neither, or was customised: what the jobs window's card in Touch mode hangs under.
+    /// panel drew neither: what the jobs window's card in Touch mode hangs under.
     pub fn jobs_anchor(ctx: &egui::Context) -> Option<Rect> {
         ctx.data(|d| d.get_temp(jobs_anchor_id()))
     }
@@ -1187,7 +1187,7 @@ impl<'a> Toolbar<'a> {
         // Customised, the panel never folds: it draws every entry on one line that scrolls,
         // marking what the fold at rest would take at this width.
         if let Some(customising) = self.customising.take() {
-            // No spinner stands where it would at rest: nothing hangs from it.
+            // No spinner stands where it would at rest: nothing hangs from it, unless a guard shows.
             ctx.data_mut(|d| {
                 d.remove::<Rect>(jobs_anchor_id());
                 d.remove::<Anchors>(anchors_id());
@@ -1201,6 +1201,7 @@ impl<'a> Toolbar<'a> {
                 saving,
                 folded,
                 more,
+                guards: (save_guard && failed, jobs_guard),
             };
             return edit::show(&self, customising, well, ui, frame);
         }

@@ -165,6 +165,9 @@ pub(super) struct Frame {
     pub folded: Vec<bool>,
     /// Whether » shows at rest at this width.
     pub more: bool,
+    /// Whether the save warning, and the spinner, show as guards at rest: a part the list
+    /// leaves out with something to say.
+    pub guards: (bool, bool),
 }
 
 /// A plate's height with labels, and without.
@@ -237,6 +240,7 @@ pub(super) fn show(
         saving,
         folded,
         more,
+        guards,
     } = frame;
     let id = response.id.with("customising");
     let mut kept: Kept = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
@@ -296,6 +300,12 @@ pub(super) fn show(
         end = rect.left() - t.spacing.xxs;
         rect
     });
+    // The guards the list leaves out, as at rest, before » and outside the line.
+    let guard = show_guards(toolbar, ui, &saving, guards, bar, end);
+    end = guard.end;
+    if guard.action.is_some() {
+        action = guard.action;
+    }
 
     // The menu button, at the start, as at rest, with no plate: no entry, taking no click.
     let mut start = inner.min.x;
@@ -877,7 +887,7 @@ pub(super) fn show(
     // never on the caption buttons or Done.
     if let Some((at, _)) = super::menu_click(ui, bar) {
         let caption = captions.iter().any(|r| r.contains(at));
-        if !caption && !done.rect.contains(at) {
+        if !caption && !done.rect.contains(at) && !guard.rects.iter().any(|r| r.contains(at)) {
             touch::take(&ctx, Secondary::Menu);
             let on = items.iter().find(|(_, item)| item.rect.contains(at));
             let on_menu = menu_rect.is_some_and(|r| r.contains(at)) || at.x < line.left();
@@ -902,6 +912,76 @@ pub(super) fn show(
     ctx.data_mut(|d| d.insert_temp(rest, true));
     ui.advance_cursor_after_rect(bar);
     action
+}
+
+/// What [`show_guards`] drew.
+struct Guarded {
+    /// Where the line ends, before the guards.
+    end: f32,
+    /// Each guard's rectangle, which take no menu.
+    rects: Vec<Rect>,
+    action: Option<ToolbarAction>,
+}
+
+/// The guards (decision 92) drawn as at rest, leftward from `end`: the save warning, then the
+/// spinner before it. They are no option of the list and take no plate; a press reports
+/// [`ToolbarAction::NotSaved`] or [`ToolbarAction::Jobs`].
+fn show_guards(
+    toolbar: &Toolbar<'_>,
+    ui: &mut Ui,
+    saving: &SaveSlot,
+    (save, jobs): (bool, bool),
+    bar: Rect,
+    mut end: f32,
+) -> Guarded {
+    let t = theme(ui.ctx());
+    let mut guarded = Guarded {
+        end: 0.0,
+        rects: Vec::new(),
+        action: None,
+    };
+    let slot = |end: f32, width: f32| {
+        UiBuilder::new()
+            .max_rect(Rect::from_min_max(
+                pos2(end - width, bar.top()),
+                pos2(end, bar.bottom()),
+            ))
+            .layout(egui::Layout::right_to_left(egui::Align::Center))
+    };
+    if save || jobs {
+        end -= t.spacing.s;
+    }
+    if save {
+        let width = saving.width(false);
+        let shown = ui.scope_builder(slot(end, width).id_salt("guard save state"), |ui| {
+            saving.show(ui, toolbar.saved, false, false)
+        });
+        if let Some(button) = shown.inner {
+            guarded.rects.push(button.rect);
+            if button.clicked() {
+                guarded.action = Some(ToolbarAction::NotSaved);
+            }
+        }
+        end -= width + t.spacing.m;
+    }
+    if let (true, Some(jobs)) = (jobs, toolbar.jobs.as_ref()) {
+        let width = t.sizes.toolbar_button;
+        let shown = ui.scope_builder(slot(end, width).id_salt("guard jobs"), |ui| {
+            jobs.spinner(ui)
+        });
+        if let Some(spinner) = shown.inner {
+            guarded.rects.push(spinner.rect);
+            // Where the jobs window opens from.
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(super::jobs_anchor_id(), spinner.rect));
+            if spinner.clicked() {
+                guarded.action = Some(ToolbarAction::Jobs);
+            }
+        }
+        end -= width + t.spacing.m;
+    }
+    guarded.end = end;
+    guarded
 }
 
 /// Forgets what the edit state kept, as the Toolbar is drawn at rest again, so the next
