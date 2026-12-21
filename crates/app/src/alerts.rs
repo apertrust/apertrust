@@ -54,8 +54,8 @@
 //!   ([`Purpose::SamplesAgain`]): Open Folder, Get Again or Cancel.
 //! - **Check for Updates…'s answer** ([`Purpose::Update`], [`Purpose::UpdateTold`]): a newer
 //!   version, with buttons that open its notes and the download page where that is the way
-//!   to get it, or that no newer version is, or why no check could be made (decision 149;
-//!   `update`).
+//!   to get it, Later, which hides the Toolbar's Update button, and Close; or that no newer
+//!   version is, or why no check could be made (decision 149; `update`).
 //!
 //! One alert is up at a time ([`Alerts`]); the words are Fluent messages handed over as
 //! text.

@@ -444,6 +444,10 @@ unit-millimetres-value = { $value } mm
 toolbar = Pasek narzędzi
 toolbar-menu = Menu
 toolbar-more = Więcej działań
+# The Toolbar's button while an update waits, its word and its tooltip (decision 149). $app and
+# $version are the app's name and the newer version.
+toolbar-update = Zaktualizuj
+toolbar-update-tip = Dostępna jest wersja { $app } { $version }
 action-toolbar-labels = Podpisy na pasku narzędzi
 action-customise-toolbar = Dostosuj pasek narzędzi…
 action-reset-toolbar = Resetuj pasek narzędzi
@@ -1489,6 +1493,7 @@ alert-update-way-script = Zaktualizuj ją, uruchamiając tools/install.sh.
 alert-update-page = Otwórz stronę pobierania
 alert-update-notes = Informacje o wydaniu
 alert-update-close = Zamknij
+alert-update-later = Później
 alert-update-ok = OK
 alert-update-newest-title = Brak aktualizacji
 alert-update-newest = { $app } { $current } to najnowsza wersja.
@@ -1503,6 +1508,8 @@ samples-no-pictures = Na tym komputerze nie ma folderu Obrazy, do którego możn
 
 action-about = O programie { app-name }
 action-check-for-updates = Sprawdź aktualizacje…
+# Its label while an update waits and the Toolbar shows its button.
+action-update-available = Dostępna aktualizacja…
 about-version = Wersja { $version }
 about-copy-version = Kliknij, aby skopiować wersję
 about-version-copied = Skopiowano wersję

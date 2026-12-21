@@ -234,7 +234,8 @@ impl Shell {
             .menu_button(self.drawn_menus)
             .menu_button_style(self.menu_button)
             .jobs(jobs.file_manager(reveal::FILE_MANAGER))
-            .saved(saved);
+            .saved(saved)
+            .update(self.update.clone().map(|button| button.at_rest(resting)));
         if let Some(inset) = title_bar {
             bar = bar.title_bar(true).start_inset(inset);
         }
@@ -265,6 +266,7 @@ impl Shell {
                     ToolbarAction::Cursors(_)
                         | ToolbarAction::ContextMenu(_)
                         | ToolbarAction::Button(_)
+                        | ToolbarAction::Update
                 )
         });
         match shown? {
@@ -288,6 +290,7 @@ impl Shell {
             ToolbarAction::Close => Some(FromToolbar::Action(ActionId::QUIT)),
             ToolbarAction::Jobs => Some(FromToolbar::Jobs),
             ToolbarAction::NotSaved => Some(FromToolbar::NotSaved),
+            ToolbarAction::Update => Some(FromToolbar::Update),
             ToolbarAction::Menu => Some(FromToolbar::Action(ActionId::MENU)),
             // The edit state's, drawn only while customising ([`Shell::customising_toolbar`]).
             ToolbarAction::Edit(_) => None,

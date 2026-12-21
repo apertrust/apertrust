@@ -18,6 +18,11 @@
 //! Linux and an action of the app menu on the Mac, checks now, off the frame; its answer is
 //! an alert, a newer version with its way to get it by package kind, the newest version, or
 //! why no check could be made. The check is a stand-in: nothing is fetched.
+//!
+//! The automatic check, while `updates.check` is on, makes the same check once at the start
+//! and tells nothing in an alert: a newer version shows the Toolbar's Update button, whose
+//! press opens the alert Check for Updates… shows, whose Later hides the button until a
+//! newer version, and while it shows Check for Updates… reads Update Available….
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -137,15 +142,15 @@ fn a_newer_version_says_how_to_get_it_by_package_kind() {
         let (how, expected) = match way {
             Way::Page => (
                 format!("Get it from {PAGE}."),
-                ["Open Download Page", "Release Notes", "Close"].as_slice(),
+                ["Open Download Page", "Release Notes", "Later", "Close"].as_slice(),
             ),
             Way::Manager => (
                 "Update it with your package manager.".to_owned(),
-                ["Release Notes", "Close"].as_slice(),
+                ["Release Notes", "Later", "Close"].as_slice(),
             ),
             Way::Script => (
                 "Update it by running tools/install.sh.".to_owned(),
-                ["Release Notes", "Close"].as_slice(),
+                ["Release Notes", "Later", "Close"].as_slice(),
             ),
         };
         assert!(request.message.ends_with(&how), "{}", request.message);
@@ -154,9 +159,10 @@ fn a_newer_version_says_how_to_get_it_by_package_kind() {
 }
 
 #[test]
-fn a_button_of_a_newer_version_opens_its_link_and_close_opens_none() {
+fn a_button_of_a_newer_version_opens_its_link_and_later_and_close_open_none() {
     let checks = Arc::new(AtomicUsize::new(0));
-    for (pressed, opens) in [(0, Some(PAGE)), (1, Some(NOTES)), (2, None)] {
+    // Later, at 2, and Close, at 3, open nothing.
+    for (pressed, opens) in [(0, Some(PAGE)), (1, Some(NOTES)), (2, None), (3, None)] {
         let mut harness = checking(OperatingSystem::Nix, newer(Way::Page), &checks);
         choose(&mut harness);
         let host = harness.state().host.clone();
@@ -240,4 +246,156 @@ fn the_answer_waits_for_another_alert_to_go() {
     let asked = told(&harness);
     assert_eq!(asked.len(), 2, "the answer, once the refusal has gone");
     assert_eq!(asked[1].title, "No update available");
+}
+
+/// Turns `updates.check` on, as Welcome's Updates page or Settings does.
+fn automatic(harness: &mut Harness<'_, Bench>) {
+    let check = &crate::settings::registry::UPDATES_CHECK;
+    assert!(harness.state_mut().keeper.set_text(check, "true"));
+}
+
+/// The Update button, where the Toolbar shows one.
+fn update_button<'h>(harness: &'h Harness<'_, Bench>) -> Option<egui_kittest::Node<'h>> {
+    harness.query_by_role_and_label(Role::Button, "Update")
+}
+
+/// The bench of a check that finds `outcome`, with the setting on and the automatic check
+/// made and taken.
+fn checked_automatically(outcome: Outcome, checks: &Arc<AtomicUsize>) -> Harness<'static, Bench> {
+    let mut harness = checking(OperatingSystem::Nix, outcome, checks);
+    automatic(&mut harness);
+    harness.run();
+    answered(&mut harness);
+    harness
+}
+
+#[test]
+fn a_newer_version_found_on_its_own_shows_the_button_once_and_opens_no_alert() {
+    let checks = Arc::new(AtomicUsize::new(0));
+    let mut harness = checking(OperatingSystem::Nix, newer(Way::Page), &checks);
+    assert!(update_button(&harness).is_none());
+    automatic(&mut harness);
+    harness.run();
+    answered(&mut harness);
+    harness.run();
+    assert!(update_button(&harness).is_some());
+    assert!(told(&harness).is_empty(), "no alert");
+    assert_eq!(checks.load(Ordering::SeqCst), 1, "once at the start");
+}
+
+#[test]
+fn the_button_says_what_it_tells_of_in_its_tooltip() {
+    let checks = Arc::new(AtomicUsize::new(0));
+    let harness = checked_automatically(newer(Way::Page), &checks);
+    let button = harness.state().app.update_button(&harness.ctx);
+    let tip = format!("{} 0.0.0+400 is available", crate::window::APP_NAME);
+    assert!(button.is_some_and(|button| format!("{button:?}").contains(&tip)));
+}
+
+#[test]
+fn nothing_is_checked_on_its_own_with_the_setting_off() {
+    let checks = Arc::new(AtomicUsize::new(0));
+    let mut harness = checking(OperatingSystem::Nix, newer(Way::Page), &checks);
+    harness.run();
+    answered(&mut harness);
+    assert_eq!(checks.load(Ordering::SeqCst), 0);
+    assert!(update_button(&harness).is_none());
+    // A check the person asks for tells its answer, and the newer version waits in the
+    // Toolbar as one found on its own does: the setting is only whether the app looks.
+    choose(&mut harness);
+    assert_eq!(told(&harness).len(), 1);
+    assert!(update_button(&harness).is_some());
+}
+
+#[test]
+fn what_is_not_a_newer_version_shows_and_tells_nothing_when_found_on_its_own() {
+    let outcomes = [
+        Outcome::Newest,
+        Outcome::Failed(Failure::Check("cannot reach the server".into())),
+    ];
+    for outcome in outcomes {
+        let checks = Arc::new(AtomicUsize::new(0));
+        let mut harness = checked_automatically(outcome, &checks);
+        harness.run();
+        assert_eq!(checks.load(Ordering::SeqCst), 1);
+        assert!(update_button(&harness).is_none());
+        assert!(told(&harness).is_empty());
+    }
+}
+
+#[test]
+fn the_button_opens_the_alert_check_for_updates_shows() {
+    let checks = Arc::new(AtomicUsize::new(0));
+    let mut harness = checked_automatically(newer(Way::Page), &checks);
+    update_button(&harness).expect("the button").click();
+    harness.run();
+    let [request] = &told(&harness)[..] else {
+        panic!("one alert");
+    };
+    assert_eq!(request.title, "Update available");
+    assert_eq!(
+        buttons(request),
+        ["Open Download Page", "Release Notes", "Later", "Close"]
+    );
+    assert_eq!(checks.load(Ordering::SeqCst), 1, "no second check");
+    // Close leaves the button where it is.
+    answer_alert(
+        &harness.state().host.clone(),
+        dialog_host::Answer::Pressed(3),
+    );
+    harness.run();
+    assert!(update_button(&harness).is_some());
+}
+
+#[test]
+fn later_hides_the_button_until_a_newer_version() {
+    let checks = Arc::new(AtomicUsize::new(0));
+    let mut harness = checked_automatically(newer(Way::Page), &checks);
+    update_button(&harness).expect("the button").click();
+    harness.run();
+    answer_alert(
+        &harness.state().host.clone(),
+        dialog_host::Answer::Pressed(2),
+    );
+    harness.run();
+    assert!(update_button(&harness).is_none(), "hidden by Later");
+    // The same version found again brings nothing back.
+    let ctx = harness.ctx.clone();
+    harness.state_mut().update_check.start_automatic(&ctx);
+    answered(&mut harness);
+    harness.run();
+    assert!(update_button(&harness).is_none(), "still the same version");
+    // A newer one does.
+    let mut again = newer(Way::Page);
+    if let Outcome::Newer { update, .. } = &mut again {
+        update.version = "0.0.0+401".into();
+    }
+    harness.state_mut().update_check.source = Arc::new(move || again.clone());
+    harness.state_mut().update_check.start_automatic(&ctx);
+    answered(&mut harness);
+    harness.run();
+    assert!(update_button(&harness).is_some(), "a newer version");
+}
+
+#[test]
+fn the_menu_item_reads_update_available_and_tells_the_waiting_update() {
+    let checks = Arc::new(AtomicUsize::new(0));
+    let mut harness = checked_automatically(newer(Way::Page), &checks);
+    alt(&mut harness, Key::H, Some("h"));
+    assert!(
+        harness
+            .query_by_role_and_label(Role::MenuItem, "Check for Updates…")
+            .is_none()
+    );
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Update Available…")
+        .click();
+    harness.run();
+    answered(&mut harness);
+    let [request] = &told(&harness)[..] else {
+        panic!("one alert");
+    };
+    assert_eq!(request.title, "Update available");
+    // The update that waits, as the button tells it: no check again, which could fail.
+    assert_eq!(checks.load(Ordering::SeqCst), 1);
 }

@@ -14,20 +14,66 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Help › Check for Updates… as the app runs it ([`crate::update`]; decision 149): the check
-//! started on a thread, its answer taken a later frame once no modal dialog is up, and told
-//! in an alert; a button of a newer version's alert opens its link in the browser.
+//! Help › Check for Updates… and the automatic check as the app runs them
+//! ([`crate::update`]; decision 149): the check started on a thread, its answer taken a
+//! later frame once no modal dialog is up, and told in an alert; a button of a newer
+//! version's alert opens its link in the browser, or Later hides the Toolbar's Update
+//! button. The automatic check, while `updates.check` is on, starts when it is due
+//! ([`crate::update::schedule::Schedule`]) and only sets that button.
 
+use std::time::Instant;
+
+use apertrust_ui::components::UpdateButton;
+use apertrust_ui::i18n::Args;
+use apertrust_ui::translator;
 use eframe::egui;
 
 use crate::update::{self, Outcome};
-use crate::{App, alerts, dialog_host};
+use crate::{App, alerts, dialog_host, package};
 
 impl App {
+    /// Whether the app looks for updates on its own: the install offers the check and
+    /// `updates.check` is on.
+    fn checks_automatically(&self) -> bool {
+        package::offers_update_check() && self.keeper.updates_check()
+    }
+
+    /// Starts the automatic check when the schedule says it is due. No frame is asked for
+    /// when the next is due: the first frame after it, a person's next input, starts it.
+    pub(crate) fn update_due(&mut self, ctx: &egui::Context) {
+        let on = self.checks_automatically();
+        if self.update_schedule.due(Instant::now(), on) {
+            self.update_check.start_automatic(ctx);
+        }
+    }
+
+    /// The Toolbar's Update button, while an update waits, found on its own or by Check for
+    /// Updates…: its tooltip names the app and the version.
+    pub(crate) fn update_button(&self, ctx: &egui::Context) -> Option<UpdateButton> {
+        let update = self.update_check.button()?;
+        let mut args = Args::new();
+        args.set("app", crate::window::APP_NAME);
+        args.set("version", update.version.as_str());
+        let tip = translator(ctx).text_with("toolbar-update-tip", Some(&args));
+        Some(UpdateButton::new(tip))
+    }
+
+    /// The Update button pressed: the alert Check for Updates… would show for the update
+    /// that waits.
+    pub(crate) fn update_clicked(&mut self, ctx: &egui::Context) {
+        self.update_check.tell_waiting();
+        ctx.request_repaint();
+    }
+
     /// Check for Updates…: the check started, whatever `updates.check` says; one already
-    /// under way is not started again.
+    /// under way is not started again. While the Update button shows, the item reads Update
+    /// Available… and tells the update that waits, as the button does, checking nothing.
     pub(crate) fn check_for_updates(&mut self, ctx: &egui::Context) {
-        self.update_check.start(ctx);
+        if self.update_check.button().is_some() {
+            self.update_clicked(ctx);
+        } else {
+            self.update_check.start(ctx);
+        }
     }
 
     /// Takes the check's answer, but not under a modal dialog, waiting for it to go as the
@@ -62,13 +108,18 @@ impl App {
     }
 
     /// The button at `place` pressed on the alert about a newer version: the link it names
-    /// opens in the browser; Close, after the links, opens nothing.
+    /// opens in the browser; Later, after the links, hides the Toolbar's button; Close,
+    /// after it, does nothing.
     pub(crate) fn update_answered(&mut self, place: usize, ctx: &egui::Context) {
         let Some((update, way)) = self.update_check.asked.take() else {
             return;
         };
-        if let Some(link) = update::links(&update, way).get(place) {
-            self.platform.open_url(link.url, ctx);
+        let links = update::links(&update, way);
+        match links.get(place) {
+            Some(link) => self.platform.open_url(link.url, ctx),
+            // The button after the links.
+            None if place == links.len() => self.update_check.later(&update),
+            None => {}
         }
     }
 }

@@ -124,6 +124,8 @@ pub enum ToolbarAction {
     Close,
     /// What was done to the Toolbar while it is customised ([`Toolbar::customising`]).
     Edit(ToolbarEdit),
+    /// The Update button ([`Toolbar::update`]), pressed on the panel or chosen under ».
+    Update,
 }
 
 /// Where the toolbar menu was asked for ([`ToolbarAction::ContextMenu`]), for the app to
@@ -460,8 +462,10 @@ fn app_icon_width() -> f32 {
 }
 
 mod edit;
+mod update;
 
 pub use edit::{Customising, EditMenu, ToolbarEdit, ToolbarSpot};
+pub use update::UpdateButton;
 
 #[derive(Default)]
 pub struct Toolbar<'a> {
@@ -480,6 +484,7 @@ pub struct Toolbar<'a> {
     maximised: bool,
     customising: Option<Customising>,
     at_rest: bool,
+    update: Option<UpdateButton>,
 }
 
 /// How the window's caption buttons are drawn (`docs/gui.md`, Windows' and Linux's
@@ -637,6 +642,8 @@ struct Fold {
     status: bool,
     /// The buttons that fold last, Undo and Redo, are under » too.
     last: bool,
+    /// The Update button is under » too, the very last to go.
+    update: bool,
 }
 
 /// What the panel draws at a fold, in order: the entries that show, and » where buttons
@@ -830,6 +837,14 @@ impl<'a> Toolbar<'a> {
         self
     }
 
+    /// The Update button (decision 149; [`UpdateButton`]) while an update waits, at the
+    /// panel's end after the guards, no entry of the list, and under » last of all. Its
+    /// press comes back as [`ToolbarAction::Update`].
+    pub fn update(mut self, update: Option<UpdateButton>) -> Self {
+        self.update = update;
+        self
+    }
+
     /// The keys that run `action`, in the platform's spelling (`Ctrl+E`), for its tooltip;
     /// the app's actions registry handles them.
     pub fn shortcut(mut self, action: ToolbarAction, keys: &'a str) -> Self {
@@ -892,8 +907,8 @@ impl<'a> Toolbar<'a> {
     /// The overflow's steps, from nothing folded to all that folds (decision 92), the same
     /// with labels or without: the fixed spaces narrow to 8 points, then go one at a time
     /// from the end; the buttons go under » one at a time ([`Toolbar::fold_order`]);
-    /// the status words fold; and last the buttons that fold last, Undo and Redo,
-    /// together.
+    /// the status words fold; then the buttons that fold last, Undo and Redo,
+    /// together; and last the Update button.
     fn steps(&self) -> Vec<Fold> {
         let spaces = (self.entries.iter())
             .filter(|entry| **entry == ToolbarEntry::Space)
@@ -914,6 +929,10 @@ impl<'a> Toolbar<'a> {
         steps.push(fold);
         fold.last = true;
         steps.push(fold);
+        if self.update.is_some() {
+            fold.update = true;
+            steps.push(fold);
+        }
         steps
     }
 
@@ -1037,7 +1056,7 @@ impl<'a> Toolbar<'a> {
         }
         let hidden = (self.entries.iter().zip(&folded))
             .any(|(entry, folded)| *folded && matches!(entry, ToolbarEntry::Button(_)));
-        if hidden {
+        if hidden || (fold.update && self.update.is_some()) {
             drawn.push(Drawn::More);
         }
         drawn
@@ -1109,17 +1128,26 @@ impl<'a> Toolbar<'a> {
         };
         // The room the guards take after the list, the save warning `save` wide and the
         // spinner `jobs`: a group's gap before them, and one between them.
-        let guards = |save: f32, jobs: f32| {
+        let guards = |save: f32, jobs: f32, update: f32| {
             let apart = if save > 0.0 && jobs > 0.0 {
                 t.spacing.m
             } else {
                 0.0
             };
             let room = save + jobs + apart;
+            let room = match (room > 0.0, update > 0.0) {
+                (true, true) => room + t.spacing.m + update,
+                (false, true) => update,
+                _ => room,
+            };
             if room > 0.0 { room + t.spacing.m } else { 0.0 }
         };
-        // Where the list ends at `fold`: before the guards that show.
-        let list_end = |fold: Fold| inner.max.x - guards(guard_save(fold), guard_jobs);
+        // The Update button, after the guards, until it is under ».
+        let update_width = (self.update.as_ref()).map_or(0.0, |_| update::width(ui));
+        let update_at = |fold: Fold| if fold.update { 0.0 } else { update_width };
+        // Where the list ends at `fold`: before the guards and the button that show.
+        let list_end =
+            |fold: Fold| inner.max.x - guards(guard_save(fold), guard_jobs, update_at(fold));
 
         let labelled = self.labels;
         let width = |drawn: Drawn, fold: Fold| match drawn {
@@ -1177,7 +1205,8 @@ impl<'a> Toolbar<'a> {
         } else {
             0.0
         };
-        let outside = (inner.min.x - bar.min.x) + (bar.max.x - inner.max.x) + guards(save, jobs);
+        let outside =
+            (inner.min.x - bar.min.x) + (bar.max.x - inner.max.x) + guards(save, jobs, 0.0);
         let least = needs(&self.arrange(all, well.is_some()), all) + outside;
         ctx.data_mut(|d| d.insert_temp(least_width_id(), least.ceil()));
         // At rest, what the edit state kept goes.
@@ -1250,6 +1279,12 @@ impl<'a> Toolbar<'a> {
         placed.extend(more_last);
         let room =
             |x: f32, w: f32| Rect::from_min_max(pos2(x, inner.top()), pos2(x + w, inner.bottom()));
+        // The Update button stands at the end, before », the guards before it.
+        let update_room = (update_at(fold) > 0.0).then(|| {
+            let rect = room(guards_end - update_width, update_width);
+            guards_end -= update_width + t.spacing.m;
+            rect
+        });
 
         // Where each entry drawn stands, by its place in the list, for the toolbar menu
         // asked for on it; and the menu asked for from the keys on a focused button. The
@@ -1502,6 +1537,23 @@ impl<'a> Toolbar<'a> {
                 action = Some(ToolbarAction::NotSaved);
             }
         }
+        // The Update button, after the guards in the focus order and before ».
+        if let (Some(button), Some(rect)) = (&self.update, update_room) {
+            let response = ui.scope_builder(
+                UiBuilder::new()
+                    .id_salt("update")
+                    .max_rect(rect)
+                    .layout(Layout::left_to_right(Align::Center)),
+                |ui| update::show(ui, button, rect),
+            );
+            let response = response.inner;
+            if menu_asked(&ctx, &response) {
+                keyed = Some(keyed_menu(None, &response));
+            }
+            if pressed(response) {
+                action = Some(ToolbarAction::Update);
+            }
+        }
         // » last, after the guards, in the focus order as it stands.
         if let Some(rect) = more_at {
             let left = UiBuilder::new()
@@ -1530,6 +1582,11 @@ impl<'a> Toolbar<'a> {
                     // readers hear its name, and the keys as its shortcut, as on
                     // every control.
                     pull_down(ui, &more, &name, || {
+                        let update = (fold.update).then_some(self.update.as_ref()).flatten();
+                        let update = update.map(|button| {
+                            let word = update::word(ui.ctx());
+                            popup::Item::new(update::ID, word).tip(button.tip()).into()
+                        });
                         (hidden.iter())
                             .map(|button| {
                                 // An item given entries for » ([`ToolbarButton::menu`]) is a submenu.
@@ -1552,10 +1609,14 @@ impl<'a> Toolbar<'a> {
                                 }
                                 .into()
                             })
+                            .chain(update)
                             .collect()
                     })
                 })
                 .inner;
+            if chosen.as_deref() == Some(update::ID) {
+                action = Some(ToolbarAction::Update);
+            }
             // A button, or an item of one's list, by its id.
             let chosen = chosen.and_then(|chosen| {
                 hidden.iter().find_map(|b| {

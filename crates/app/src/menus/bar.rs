@@ -145,6 +145,9 @@ pub fn words(action: &Action, steps: &Steps, state: &State, tr: &Translator) -> 
             args.set("count", state.photos as f64);
             return tr.text_with("menu-apply-edit-photos", Some(&args));
         }
+        ActionId::CHECK_FOR_UPDATES if state.update_waiting => {
+            return tr.menu_text("action-update-available");
+        }
         _ => return tr.menu_text(action.message),
     };
     match step {
@@ -172,7 +175,8 @@ fn rating_note(id: ActionId, notes: &RatingNotes) -> Option<&str> {
     }
 }
 
-/// Whether `id`'s words follow the photo's history, the selection or the person's notes,
+/// Whether `id`'s words follow the photo's history, the selection, the person's notes or an
+/// update waiting,
 /// so the Mac's menus word its item again each frame rather than only when the language
 /// changes.
 pub(super) fn names_a_step(id: ActionId) -> bool {
@@ -183,6 +187,7 @@ pub(super) fn names_a_step(id: ActionId) -> bool {
             | ActionId::EXPORT
             | ActionId::EXPORT_AGAIN
             | ActionId::APPLY_EDIT
+            | ActionId::CHECK_FOR_UPDATES
     ) || rating_note(id, &RatingNotes::default()).is_some()
 }
 

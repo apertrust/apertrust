@@ -31,7 +31,15 @@
 //!   download page too, until their installers are built and Update and Restart takes the
 //!   page's place for them ([`way`] is the one place that changes).
 //!
+//! - **The automatic check** ([`Check::start_automatic`], when [`schedule::Schedule`] says it
+//!   is due) is the same check on the same thread: it never opens an alert, and finds only
+//!   an update that waits ([`Check::waiting`]), which the Toolbar's Update button shows
+//!   ([`Check::button`]) until Later ([`Check::later`]) hides it, until a newer version. A
+//!   failure is silent, logged at `-d control`.
+//!
 //! The app's side is `App::check_for_updates` and the steps after it (`app/updates.rs`).
+
+pub mod schedule;
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -161,6 +169,12 @@ pub struct Check {
     pub(crate) answer: Option<Outcome>,
     /// The newer version the alert up tells of, which its buttons open the links of.
     pub(crate) asked: Option<(Update, Way)>,
+    /// Whether the check under way is the automatic one, which tells nothing in an alert.
+    automatic: bool,
+    /// The newer version the last check found, which the Toolbar's button tells of.
+    waiting: Option<(Update, Way)>,
+    /// The version Later hid the button for.
+    hidden: Option<String>,
 }
 
 impl Default for Check {
@@ -170,6 +184,9 @@ impl Default for Check {
             running: None,
             answer: None,
             asked: None,
+            automatic: false,
+            waiting: None,
+            hidden: None,
         }
     }
 }
@@ -178,9 +195,29 @@ impl Check {
     /// Starts the check on a thread of its own, unless one is under way or its answer has
     /// not been told yet; `ctx` is asked for a frame once it has answered.
     pub fn start(&mut self, ctx: &egui::Context) {
+        if self.running.is_some() {
+            // An automatic check under way is asked for: its answer is told.
+            self.automatic = false;
+            return;
+        }
+        if self.answer.is_some() {
+            return;
+        }
+        self.begin(ctx);
+    }
+
+    /// Starts the automatic check, which tells nothing in an alert, unless a check is under
+    /// way or an answer waits to be told.
+    pub fn start_automatic(&mut self, ctx: &egui::Context) {
         if self.running.is_some() || self.answer.is_some() {
             return;
         }
+        self.begin(ctx);
+        self.automatic = self.running.is_some();
+    }
+
+    fn begin(&mut self, ctx: &egui::Context) {
+        self.automatic = false;
         let (answer, running) = mpsc::channel();
         let (source, ctx) = (Arc::clone(&self.source), ctx.clone());
         let started = std::thread::Builder::new()
@@ -201,13 +238,48 @@ impl Check {
             match running.try_recv() {
                 Err(TryRecvError::Empty) => {}
                 Ok(outcome) => {
-                    self.answer = Some(outcome);
                     self.running = None;
+                    self.found(outcome);
                 }
                 Err(TryRecvError::Disconnected) => self.running = None,
             }
         }
         self.answer.is_some()
+    }
+
+    /// Takes what a check found: a newer version waits for the button, and is told in an
+    /// alert unless the check was the automatic one; the rest is told, or logged when it
+    /// was.
+    fn found(&mut self, outcome: Outcome) {
+        if let Outcome::Newer { update, way } = &outcome {
+            self.waiting = Some((update.clone(), *way));
+        }
+        if !std::mem::take(&mut self.automatic) {
+            self.answer = Some(outcome);
+        } else if let Outcome::Failed(failure) = &outcome {
+            tracing::debug!(target: "control", "automatic update check: {failure:?}");
+        }
+    }
+
+    /// The newer version the Toolbar's Update button tells of: the one a check found, unless
+    /// Later hid the button for it.
+    pub fn button(&self) -> Option<&Update> {
+        let (update, _) = self.waiting.as_ref()?;
+        (self.hidden.as_deref() != Some(update.version.as_str())).then_some(update)
+    }
+
+    /// Later, pressed on the alert about `update`: the button is hidden until a newer version.
+    pub fn later(&mut self, update: &Update) {
+        self.hidden = Some(update.version.clone());
+    }
+
+    /// The waiting update as a check's answer, for the alert the button opens.
+    pub fn tell_waiting(&mut self) {
+        if self.answer.is_none()
+            && let Some((update, way)) = self.waiting.clone()
+        {
+            self.answer = Some(Outcome::Newer { update, way });
+        }
     }
 
     /// Waits until the check under way has answered and its thread has asked for its frame,
@@ -227,6 +299,8 @@ impl Check {
 }
 
 /// A link the alert about a newer version offers, as a button.
+///
+/// The buttons after the links are Later, which hides the Toolbar's button, and Close.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Link<'a> {
     /// The message of the button's words.
@@ -253,7 +327,7 @@ pub fn links(update: &Update, way: Way) -> Vec<Link<'_>> {
 }
 
 /// The alert that tells `outcome` to the person running `current` of the app named `app`: a
-/// newer version with its links and Close, the newest version or why no check could be
+/// newer version with its links, Later and Close, the newest version or why no check could be
 /// made, each with one OK.
 pub fn request(ctx: &egui::Context, outcome: &Outcome, app: &str, current: &str) -> Request {
     let words = translator(ctx);
@@ -279,6 +353,7 @@ pub fn request(ctx: &egui::Context, outcome: &Outcome, app: &str, current: &str)
             let request = links(update, *way).iter().fold(request, |request, link| {
                 request.button(tr(ctx, link.label), Role::Default)
             });
+            let request = request.button(tr(ctx, "alert-update-later"), Role::Default);
             request.button(tr(ctx, "alert-update-close"), Role::Cancel)
         }
         Outcome::Newest => ok(Request::new(

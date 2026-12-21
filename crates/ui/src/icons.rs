@@ -78,6 +78,8 @@ pub enum Icon {
     More,
     /// The Toolbar's », at its icons' 16 points: the actions that don't fit.
     ToolbarMore,
+    /// The Toolbar's Update button: a circle with an arrow down, at the Toolbar's 16 points.
+    Update,
     /// A quad's eyedropper: pick from the photo. Drawn at 12 points, as the wand, its
     /// drawing filling Lucide's box.
     Pick,
@@ -380,7 +382,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 192] = [
+    pub const ALL: [Icon; 193] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -398,6 +400,7 @@ impl Icon {
         Icon::OptionsVertical,
         Icon::More,
         Icon::ToolbarMore,
+        Icon::Update,
         Icon::Pick,
         Icon::Select,
         Icon::Pan,
@@ -710,6 +713,7 @@ impl Icon {
             Icon::OptionsVertical => derived!("options-vertical", "ellipsis-vertical", 14.0),
             Icon::More => derived!("more", "chevrons-right", 14.0),
             Icon::ToolbarMore => derived!("toolbar-more", "chevrons-right", 16.0),
+            Icon::Update => derived!("update", "circle-arrow-down", 16.0),
             Icon::Pick => derived!("pick", "pipette", 12.0),
             Icon::Select => derived!("select", "mouse-pointer-2", 16.0),
             Icon::Pan => derived!("pan", "hand", 16.0),

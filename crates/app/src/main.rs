@@ -348,6 +348,8 @@ struct App {
     /// Check for Updates…, its check under way and the answer waiting to be told
     /// (decision 149).
     update_check: update::Check,
+    /// When the automatic check is due next.
+    update_schedule: update::schedule::Schedule,
     /// Whether Quit waits for the open dialog's answer ([`hold_for_panel`]).
     quit_held: bool,
     /// The alert asked and not yet answered (`docs/gui.md`, Dialogs and alerts).
@@ -477,6 +479,8 @@ enum FromToolbar {
     Jobs,
     /// The save warning was pressed: why the edit is not saved shows, with Try Again.
     NotSaved,
+    /// The Update button was pressed: the alert about the update that waits shows.
+    Update,
     /// A tool checked or unchecked in Auto adjust's list, by its id (decision 143).
     AutoAdjustTool(&'static str),
     /// A cursor chosen in the cursors' well, by its face or its line in its group's list,
@@ -639,6 +643,9 @@ struct Shell {
     /// The edit Copy Edit copied, kept for the run, never on disk (decision 106): Apply
     /// Edit applies it, and its Toolbar button's tooltip says what it holds.
     copied: Option<styles::Copied>,
+    /// The Toolbar's Update button while an update waits, set each frame by the app
+    /// ([`App::update_button`]; decision 149).
+    update: Option<apertrust_ui::components::UpdateButton>,
     /// Whether the menus are the menu button's, drawn: on Windows and Linux (decision 39),
     /// where the frameless window has no menu bar. The Mac has its own.
     drawn_menus: bool,
@@ -831,6 +838,7 @@ impl Shell {
             safe_mode: false,
             styles: styles::tool::Kept::default(),
             copied: None,
+            update: None,
             drawn_menus: os != OperatingSystem::Mac,
             caption_style: CAPTION_STYLE,
             caption_buttons: CAPTION_BUTTONS,
@@ -1287,6 +1295,7 @@ impl App {
             help_asked: None,
             samples: samples::Samples::default(),
             update_check: update::Check::default(),
+            update_schedule: update::schedule::Schedule::default(),
             quit_held: false,
             alerts: alerts::Alerts::default(),
             quit: alerts::Guard::default(),
@@ -1427,6 +1436,7 @@ impl App {
             photos: (self.mirror.selected_count())
                 .max(usize::from(self.mirror.photo.asked().is_some())),
             exported: selection::exported_count(&self.mirror),
+            update_waiting: self.update_button(ctx).is_some(),
             select: selection::selectable(&self.mirror),
             rating: selection::rateable(&self.mirror),
             ..shell
@@ -1785,7 +1795,8 @@ impl App {
         }
         // Get Sample Photos…'s folder, looked for, opened or asked about likewise.
         self.samples_looked(modal, ctx);
-        // Check for Updates…'s answer, told likewise.
+        // The automatic check, when it is due, and Check for Updates…'s answer, told likewise.
+        self.update_due(ctx);
         self.update_looked(modal, ctx);
         if dropped::hovering(ctx, modal) {
             dropped::show_target(ctx, target);
@@ -1948,6 +1959,7 @@ impl eframe::App for App {
         self.say_warnings(&ctx);
         let keyed = keys.pressed;
         let mut run = Vec::new();
+        self.shell.update = self.update_button(&ctx);
         // The Tools panel runs the window's height under the Toolbar; the Browser runs
         // under the photo only.
         let toolbar = egui::Panel::top("toolbar")
@@ -1996,6 +2008,7 @@ impl eframe::App for App {
                 jobs::spinner(&self.jobs_view, &mut self.dialogs, place, &ctx);
             }
             Some(FromToolbar::NotSaved) => self.ask_why_not_saved(&ctx),
+            Some(FromToolbar::Update) => self.update_clicked(&ctx),
             Some(FromToolbar::Cursor(cursor)) => self.shell.choose_cursor(cursor, &ctx),
             Some(FromToolbar::CursorAgain(cursor)) => self.cursor_again(cursor, &ctx),
             None => {}
