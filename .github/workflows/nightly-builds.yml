@@ -62,7 +62,7 @@ jobs:
             echo "build=false" >>"$GITHUB_OUTPUT"
           fi
 
-  # Both chips' disk images, Apple silicon native and Intel cross-built.
+  # Both chips' disk images and app tarballs, Apple silicon native and Intel cross-built.
   macos:
     needs: check
     if: needs.check.outputs.build == 'true'
@@ -83,7 +83,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages-macos
-          path: target/package/*/out/*.dmg
+          path: |
+            target/package/*/out/*.dmg
+            target/package/*/out/*.app.tar.gz
           if-no-files-found: error
           retention-days: 7
 

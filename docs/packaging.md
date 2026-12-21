@@ -26,7 +26,7 @@ One tool builds every package, [cargo-packager](https://github.com/crabnebula-de
 
 | Platform | Packages |
 | --- | --- |
-| macOS | `apertrust-<version>-macos-arm64.dmg` and `-macos-x86_64.dmg`, each holding `Apertrust.app` with the app, `apertrust-cli` and `apertrust-mcp`, signed ad hoc |
+| macOS | `apertrust-<version>-macos-arm64.dmg` and `-macos-x86_64.dmg`, each holding `Apertrust.app` with the app, `apertrust-cli` and `apertrust-mcp`, signed ad hoc, and the same bundle as `-macos-arm64.app.tar.gz` and `-macos-x86_64.app.tar.gz`, for the app's own updater, planned (#2038) |
 | Windows | An NSIS installer for the person installing, with no administrator's rights (`-windows-x64-setup.exe`, or `-windows-arm64-setup.exe`), and a portable zip (`-windows-x64-portable.zip`, or `-windows-arm64-portable.zip`) |
 | Linux | An AppImage, a `.deb`, an `.rpm`, a strict snap of base `core24` and a tarball, for `x86_64` and `aarch64` |
 | Android | `apertrust-<version>-android-arm64.apk`, experimental, for Android 11 (API level 30) or later |
@@ -85,6 +85,7 @@ The full list, with each package's contents, is in [The packages](#the-packages)
 | --- | --- | --- |
 | macOS | `Apertrust.app` | `Contents/MacOS/apertrust` (the app), `apertrust-cli` and `apertrust-mcp`; `Contents/Resources/` with the icon, `LICENSE`, `CREDITS.md` and `licences/`; the bundle's `Info.plist` |
 | macOS | `apertrust-<version>-macos-arm64.dmg` for Apple silicon and `apertrust-<version>-macos-x86_64.dmg` for Intel | The app and a link to Applications, with the icon as the volume's, in a window of Apertrust's own with a background (below), signed ad hoc; one image per architecture, so each download holds only its own code |
+| macOS | `apertrust-<version>-macos-arm64.app.tar.gz` and `apertrust-<version>-macos-x86_64.app.tar.gz` | The bundle the disk image holds, `Apertrust.app`, as the tarball's one top-level entry, with its `package-kind` file `app`. It is for the app's own updater, which is planned (decision 149, #2038). Nobody installs from it by hand. Made by the system's `tar` with `COPYFILE_DISABLE=1`, so it holds no `._` files, and with the bundle's links and modes kept |
 | Windows | `apertrust-<version>-windows-x64-setup.exe`, or `-windows-arm64-setup.exe` for Windows on Arm | An NSIS installer for the person installing, with no administrator's rights, into `%LOCALAPPDATA%\Programs\Apertrust`: the three executables and the licences, a Start menu shortcut, the raw file types in Open With, the edit's as Apertrust's own, and an uninstaller (below, Windows) |
 | Windows | `apertrust-<version>-windows-x64-portable.zip`, or `-windows-arm64-portable.zip` | An `Apertrust` folder with the three executables and the licences, to run from anywhere |
 | Linux | `apertrust-<version>-linux-x86_64.AppImage`, or `-linux-aarch64.AppImage` for Arm | The app, the CLI and the MCP server in `usr/bin`, the desktop file, the AppStream metadata, the MIME types, the icons and the licences (in `usr/lib/apertrust`) |
@@ -299,7 +300,7 @@ The packaging files are given the identity `packaging/nightly-identity.txt` list
 
 | Platform | Apertrust Nightly's packages |
 | --- | --- |
-| macOS | `apertrust-nightly-<version>-macos-arm64.dmg` and `apertrust-nightly-<version>-macos-x86_64.dmg`, the volume `Apertrust Nightly`, laid out by `layout-nightly.DS_Store`, holding `Apertrust Nightly.app`: the bundle id `org.apertrust.Apertrust.Nightly`, its name `Apertrust Nightly`, the executables `apertrust-nightly`, `apertrust-nightly-cli` and `apertrust-nightly-mcp`, the edit's type at the rank Alternate, so it opens edits but never takes them from Apertrust |
+| macOS | `apertrust-nightly-<version>-macos-arm64.dmg` and `apertrust-nightly-<version>-macos-x86_64.dmg`, each beside its `.app.tar.gz` holding `Apertrust Nightly.app`, the volume `Apertrust Nightly`, laid out by `layout-nightly.DS_Store`, holding `Apertrust Nightly.app`: the bundle id `org.apertrust.Apertrust.Nightly`, its name `Apertrust Nightly`, the executables `apertrust-nightly`, `apertrust-nightly-cli` and `apertrust-nightly-mcp`, the edit's type at the rank Alternate, so it opens edits but never takes them from Apertrust |
 | Windows | `apertrust-nightly-<version>-windows-x64-setup.exe` and `-windows-arm64-setup.exe`, installing into `%LOCALAPPDATA%\Programs\Apertrust Nightly` with its own uninstall entry, Start menu shortcut `Apertrust Nightly`, ProgIDs `Apertrust.Nightly.RawImage` and `Apertrust.Nightly.Edit`, the edit's in Open With alone, never `.apxmp`'s default, and Open With entry `Applications\apertrust-nightly.exe`; `apertrust-nightly-<version>-windows-x64-portable.zip` and `-windows-arm64-portable.zip`, an `Apertrust Nightly` folder |
 | Linux | `apertrust-nightly-<version>-linux-x86_64.AppImage`, `-linux-amd64.deb`, `-linux-x86_64.rpm`, `-linux-amd64.snap` and `-linux-x86_64.tar.gz`, and `-linux-aarch64` (`-linux-arm64.deb` and `-linux-arm64.snap`) for Arm, each AppImage with its `.zsync` (below, Nightly builds), with `apertrust-nightly`, `apertrust-nightly-cli` and `apertrust-nightly-mcp`, the desktop entry `org.apertrust.Apertrust.Nightly.desktop` (named Apertrust Nightly), the metadata `org.apertrust.Apertrust.Nightly.metainfo.xml`, the MIME types `org.apertrust.Apertrust.Nightly.xml`, the icons under its id, `org.apertrust.Apertrust.Nightly.png`, on the night plate, and the licences in `share/doc/apertrust-nightly`, so the `.deb` and the `.rpm` install beside Apertrust's with no file in common; the snap `apertrust`'s grade `devel` build, for `edge`, with `apertrust`, `apertrust.apertrust-cli` and `apertrust.apertrust-mcp` |
 
@@ -599,7 +600,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 - **Running**: once the version decides it installs, it refuses while the app runs, `apertrust` or `apertrust-nightly`, and checks again just before installing:
   - on macOS a process whose executable, as `ps` gives its path, is the app's, a bundle's wherever it is;
   - on Linux a process of that name whose executable, in `/proc`, is the app's, so another program given a folder named `apertrust` is not taken for it.
-- **macOS**: the disk image for the Mac's chip, `arm64` or `x86_64` from `uname -m`, `arm64` too for a shell under Rosetta (`sysctl.proc_translated`). Its quarantine is removed, since the packages are signed ad hoc and not notarised ([Unsigned packages](#unsigned-packages)). It is mounted read-only and the app's signature verified with `codesign --verify --deep --strict`. The app is copied into a staging folder in `/Applications` and verified again, its quarantine removed, and only then put in place.
+- **macOS**: the disk image for the Mac's chip, `arm64` or `x86_64` from `uname -m`, `arm64` too for a shell under Rosetta (`sysctl.proc_translated`). The `.app.tar.gz` beside it is for the app's planned updater and never chosen here, as its name ends in no `-macos-<arch>.dmg`. Its quarantine is removed, since the packages are signed ad hoc and not notarised ([Unsigned packages](#unsigned-packages)). It is mounted read-only and the app's signature verified with `codesign --verify --deep --strict`. The app is copied into a staging folder in `/Applications` and verified again, its quarantine removed, and only then put in place.
   - The previous app is set aside in the staging folder and removed only once the new app is confirmed in place. It is put back if anything stops the install before.
   - If something appears at the app's path in between, the script stops and keeps the staging folder, with the new app and the previous one.
   - sudo is asked for only where `/Applications` is not writable.
@@ -642,7 +643,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 
 | Job | Runner | Files |
 | --- | --- | --- |
-| `macos` | `macos-26`, its Xcode 26 and macOS 26 SDK giving the app macOS 26's window look; it still runs from macOS 11 (`MACOSX_DEPLOYMENT_TARGET`) | Both chips' disk images, Intel's cross-built with `--target x86_64-apple-darwin` |
+| `macos` | `macos-26`, its Xcode 26 and macOS 26 SDK giving the app macOS 26's window look; it still runs from macOS 11 (`MACOSX_DEPLOYMENT_TARGET`) | Both chips' disk images and app tarballs (`.app.tar.gz`), Intel's cross-built with `--target x86_64-apple-darwin` |
 | `windows` | `windows-2025` | The x64 installer and zip |
 | `windows-arm` | `windows-11-arm` | The arm64 installer and zip, with `--target aarch64-pc-windows-msvc`; rustup, pinned and checked by its SHA-256, is installed first should the image lack it |
 | `linux` | `ubuntu-24.04`, in an `ubuntu:22.04` container | The x86_64 AppImage, its `.zsync`, the `.deb`, the `.rpm` and the tarball |

@@ -44,6 +44,8 @@
 # Intel, into target/package/aarch64-apple-darwin/out and x86_64-apple-darwin/out, for
 # each Rust target installed (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`);
 # --target packages one. The bundles and the images are signed ad hoc, not notarised.
+# Each bundle is also packed as <package>-<version>-macos-<arch>.app.tar.gz, for the app's
+# own updater, planned (decision 149, #2038).
 # The bundle's Resources also hold Assets.car, an asset catalog that actool compiles from
 # crates/app/assets/icons/png/macos/Assets.xcassets (Xcode's, which GitHub's macOS runners
 # select): the badge macOS draws on the page of the edit's document icon.
@@ -874,6 +876,11 @@ package() {
             codesign --verify --strict "$dmg"
         done
         rename_package .dmg "$base.dmg"
+        # The bundle the image holds, as a tarball for the app's planned updater (decision 149),
+        # named as the image with .app.tar.gz for .dmg and holding the bundle alone, as
+        # <product>.app. The system's tar keeps the links and modes; COPYFILE_DISABLE=1
+        # leaves out the ._ files it would write for extended attributes.
+        COPYFILE_DISABLE=1 /usr/bin/tar -C "$out" -czf "$out/$base.app.tar.gz" "$product.app"
         ;;
     linux)
         rename_package .AppImage "$base.AppImage"
