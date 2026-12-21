@@ -36,13 +36,14 @@
 //!
 //! A session's export job shares the GPU with the viewport (`export_handing`, decision 56):
 //! it plans, compiles and allocates where it runs, on the job's worker, and hands each
-//! render the export makes to the engine thread as a `Submit`, one submission, one step,
-//! each finished tile read back through a mapping the worker waits for, which the engine
-//! thread's polls give. It always tiles, its tiles at most [`Tiling::AtMost`]'s edge (spike
-//! X1). Beside a live frame the operations before the tiles (the raw stage on a default
-//! edit) take a step per pass, a pass in row strips of the size the job gives a step per
-//! strip, each buffer they make touched in a step of its own first; with nothing live
-//! sharing the GPU they are one step. The renders and their order are [`export_at`]'s, and
+//! render the export makes to the engine thread as a `Submit`, a step per chunk of bounded
+//! GPU time (decision 112), each finished tile read back through a mapping the worker
+//! waits for, which the engine thread's polls give. It always tiles, its tiles at most
+//! [`Tiling::AtMost`]'s edge (spike X1). Beside a live frame the operations before the
+//! tiles (the raw stage on a default edit) take a step per pass, a pass in row strips of
+//! the size the job gives a step per strip, each buffer they make touched in a step of its
+//! own first; with nothing live sharing the GPU they take a step per chunk, as the tiles
+//! do. The renders and their order are [`export_at`]'s, and
 //! strips change only how a pass dispatches (decision 14), so the two give the same pixels.
 
 use std::sync::mpsc;
@@ -56,8 +57,8 @@ use crate::gpu::GpuContext;
 use crate::jobs::{GpuTask, Step, TaskError};
 pub use crate::pipeline::BUDGET;
 use crate::pipeline::{
-    self, AsRegion, Instance, Limits, Parts, Pipe, Pipeline, Plan, PlanError, Resample,
-    SMALLEST_TILE, reads_the_whole_image, runs, split,
+    self, AsRegion, CHUNK_BOUND, Chunking, Chunks, Instance, Limits, Parts, Pipe, Pipeline, Plan,
+    PlanError, Recording, Resample, SMALLEST_TILE, reads_the_whole_image, runs, split,
 };
 use crate::raw_histogram;
 
@@ -80,7 +81,7 @@ pub enum Tiling {
     Tiles([u32; 2]),
     /// Always tiles, even where the whole image fits, square ones of at most `edge`
     /// pixels, or the smaller ones `Auto`'s search finds within `budget`: a session's
-    /// export job, each of whose tiles is one submission beside the viewport (spike X1).
+    /// export job, each of whose tiles is a render beside the viewport (spike X1).
     /// `edge` must be a power of two of at least the search's smallest tile, 64, one of
     /// the sizes the search tries, so that its tiles are those it would find below
     /// `edge`.
@@ -152,6 +153,7 @@ pub async fn export_at(
     tiling: Tiling,
     resample: Option<Resample>,
 ) -> Result<Exported, ExportError> {
+    let turns = Turns::Waiting;
     render_export(
         gpu,
         instances,
@@ -159,17 +161,25 @@ pub async fn export_at(
         input,
         tiling,
         resample,
-        Turns::Waiting,
+        turns,
+        EXPORT_CHUNKING,
     )
     .await
 }
 
-/// What a thread that may not submit does with each of an export's renders: hands it to
-/// the thread that may, the engine thread for a session's job, and waits for its one
-/// submission to be made; then, where it reads the render back, waits for the readback's
-/// mapping, which that thread's polls give. Both waits return at a cancel.
+/// How an export's renders are submitted (decision 112): in chunks within the live frame's
+/// bound by their passes' measured times, a pass with no time yet a chunk of its own, and
+/// a pass longer than the bound in row strips where it takes them, so that no submission
+/// of an export runs for seconds, past a driver's limit, amdgpu's 2 s: on a 61 MP photo
+/// the guided filter's whole-image passes in one ran 1.7 s on the M4.
+pub(crate) const EXPORT_CHUNKING: Chunking = Chunking::Measured(CHUNK_BOUND);
+
+/// What a thread that may not submit does with each of an export's renders: hands it to the
+/// thread that may, the engine thread for a session's job, and waits for its submissions to
+/// be made, a step per chunk; then, where it reads the render back, waits for the
+/// readback's mapping, which that thread's polls give. Both waits return at a cancel.
 pub(crate) trait Hand {
-    /// Hands `submit` and waits for its step.
+    /// Hands `submit` and waits for its steps.
     fn hand(&mut self, submit: Submit) -> Result<Rendered, TaskError>;
     /// Hands `commands`, the engine's own, and waits for their step, which asks for their
     /// readback's mapping: the raw's histogram's count (decision 87).
@@ -179,8 +189,8 @@ pub(crate) trait Hand {
     /// The most bytes a row strip of a pass before the tiles binds of an image, asked as
     /// each export's operations before the tiles are planned: the passes that take strips
     /// run in strips of it, a step each, and every pass is a step. `None` where no live
-    /// frame shares the GPU, as in the CLI's session: those operations are then one step,
-    /// which takes less time alone than steps of a pass (spike X1).
+    /// frame shares the GPU, as in the CLI's session: those operations then take a step
+    /// per chunk, as the tiles do, fewer steps than a pass's (spike X1).
     fn strip(&self) -> Option<u64>;
 }
 
@@ -196,8 +206,9 @@ pub(crate) type Mapping = mpsc::Receiver<MapResult>;
 /// submissions and asks for readbacks' mappings, never waiting for either. Where
 /// [`Hand::strip`] gives a size, the operations before the tiles take a step per pass, a
 /// pass that takes row strips planned in strips whose windows bind at most its bytes, a
-/// step per strip; where it gives none, one step. The renders are untimed, so the perf line
-/// gives the export's time alone.
+/// step per strip; where it gives none, in chunks as the rest. Each render in chunks is
+/// timed, its times read through a mapping the worker waits for, so the perf line adds
+/// them up as [`export_at`]'s.
 pub(crate) async fn export_handing(
     gpu: &GpuContext,
     instances: &[Instance<'_>],
@@ -208,7 +219,17 @@ pub(crate) async fn export_handing(
     hand: &mut dyn Hand,
 ) -> Result<Exported, ExportError> {
     let turns = Turns::Handed(hand);
-    render_export(gpu, instances, image, input, tiling, resample, turns).await
+    render_export(
+        gpu,
+        instances,
+        image,
+        input,
+        tiling,
+        resample,
+        turns,
+        EXPORT_CHUNKING,
+    )
+    .await
 }
 
 /// How an export's renders reach the GPU.
@@ -221,7 +242,12 @@ enum Turns<'a> {
     Handed(&'a mut dyn Hand),
 }
 
-/// [`export_at`], its renders reaching the GPU as `turns` says.
+/// [`export_at`], its renders reaching the GPU as `turns` says, each submitted as
+/// `chunking` says, [`EXPORT_CHUNKING`] but in a test.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "an export's inputs and how it runs"
+)]
 async fn render_export(
     gpu: &GpuContext,
     instances: &[Instance<'_>],
@@ -230,6 +256,7 @@ async fn render_export(
     tiling: Tiling,
     resample: Option<Resample>,
     mut turns: Turns<'_>,
+    chunking: Chunking,
 ) -> Result<Exported, ExportError> {
     let start = Instant::now();
     let image = &with_raw_histogram(gpu, instances, image, &input, &mut turns).await?;
@@ -272,7 +299,8 @@ async fn render_export(
         }
     };
     let Some([tile_width, tile_height]) = size.filter(|_| split < whole.operations.len()) else {
-        let pipeline = Pipeline::new(gpu, whole, input).await?;
+        let mut pipeline = Pipeline::new(gpu, whole, input).await?;
+        pipeline.set_chunking(chunking);
         let desc = pipeline.output().desc();
         let (_, pixels) = render_and_read(pipeline, gpu, &mut turns, &mut Vec::new())?;
         return Ok(Exported {
@@ -288,7 +316,7 @@ async fn render_export(
     // whole image, at the export's size once they take in its resample; only their output
     // is kept. Handed beside a live frame, in row strips of the job's size where a pass
     // takes them, which change only how it dispatches (decision 14), each strip, each pass
-    // and each touch of a new buffer a step; with none, in one step.
+    // and each touch of a new buffer a step; with none, in chunks as the tiles.
     let (before, after) = divide(instances, &whole, split);
     let before_pipe = match resample {
         Some(resample) if resampled => Pipe::Resampled(in_its_stage(&whole, resample)),
@@ -302,12 +330,13 @@ async fn render_export(
         binding: strip.map_or(limits.binding, |strip| limits.binding.min(strip)),
         ..limits
     };
-    let prefix = Pipeline::new(
+    let mut prefix = Pipeline::new(
         gpu,
         pipeline::plan(&before, image, input.desc(), before_pipe, &before_limits)?,
         input,
     )
     .await?;
+    prefix.set_chunking(chunking);
     let mut renders = Vec::new();
     let prefix = match strip {
         Some(_) => render_in_parts(prefix, gpu, &mut turns, &mut renders)?,
@@ -346,6 +375,7 @@ async fn render_export(
         let plans = rounds.first(run, &earlier)?;
         let mut tiles =
             Pipeline::holding(gpu, largest(&plans).clone(), source.clone(), &held).await?;
+        tiles.set_chunking(chunking);
         held.push((run, tiles.scratch_of(run).into_iter().map(Some).collect()));
         for plan in plans {
             tiles = tiles.update_holding(gpu, plan, &held).await?;
@@ -357,6 +387,7 @@ async fn render_export(
     let plans = rounds.last(&earlier)?;
     // Buffers for the largest tile, so every other one fits them.
     let mut tiles = Pipeline::holding(gpu, largest(&plans).clone(), source, &held).await?;
+    tiles.set_chunking(chunking);
     let (width, height) = (extent[0] as usize, extent[1] as usize);
     let mut pixels = vec![[0.0; 4]; width * height];
     for (region, plan) in regions.iter().zip(plans) {
@@ -553,7 +584,7 @@ impl TileRounds<'_> {
     }
 }
 
-/// Renders `pipeline` once: here, waiting, its timings kept in `renders`, or handed.
+/// Renders `pipeline` once, here, waiting, or handed, its timings kept in `renders`.
 fn render(
     mut pipeline: Pipeline,
     gpu: &GpuContext,
@@ -563,10 +594,29 @@ fn render(
     match turns {
         Turns::Waiting => renders.push(pipeline.render(gpu)?),
         Turns::Handed(hand) => {
-            pipeline = hand.hand(Submit::new(pipeline, None))?.pipeline;
+            let rendered = hand.hand(Submit::new(pipeline, None))?;
+            pipeline = rendered.pipeline;
+            timed(&mut **hand, &mut pipeline, rendered.timestamps, renders)?;
         }
     }
     Ok(pipeline)
+}
+
+/// Keeps in `renders` the timings of a render handed, once its `timestamps` are mapped,
+/// which the worker waits for; none where the device took none.
+fn timed(
+    hand: &mut dyn Hand,
+    pipeline: &mut Pipeline,
+    timestamps: Option<Timestamps>,
+    renders: &mut Vec<Timings>,
+) -> Result<(), ExportError> {
+    let Some(Timestamps { recording, mapping }) = timestamps else {
+        return Ok(());
+    };
+    hand.wait(&mapping)?
+        .map_err(|error| TaskError::Failed(format!("reading the timestamps back: {error}")))?;
+    renders.push(pipeline.mapped_timings(recording));
+    Ok(())
 }
 
 /// [`render`], but handed in parts, a step each ([`Pipeline::parts`]).
@@ -584,6 +634,7 @@ fn render_in_parts(
         pipeline: Some(pipeline),
         readback: None,
         parts: Some((parts, 0)),
+        chunks: None,
     };
     Ok(hand.hand(submit)?.pipeline)
 }
@@ -634,7 +685,7 @@ async fn with_raw_histogram(
 }
 
 /// Renders `pipeline` once and reads its output back: here, waiting, its timings kept in
-/// `renders`, or handed with a buffer the CPU maps, into which its submission copies the
+/// `renders`, or handed with a buffer the CPU maps, into which its last chunk copies the
 /// output, its mapping waited for here, so a readback takes the engine thread no step of
 /// its own (spike X1).
 fn render_and_read(
@@ -655,7 +706,11 @@ fn render_and_read(
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    let Rendered { pipeline, readback } = hand.hand(Submit::new(pipeline, Some(staging)))?;
+    let Rendered {
+        mut pipeline,
+        readback,
+        timestamps,
+    } = hand.hand(Submit::new(pipeline, Some(staging)))?;
     let Readback {
         buffer,
         mapping,
@@ -663,6 +718,7 @@ fn render_and_read(
     } = readback.expect("a readback was asked for");
     hand.wait(&mapping)?
         .map_err(|error| TaskError::Failed(format!("reading the export back: {error}")))?;
+    timed(&mut **hand, &mut pipeline, timestamps, renders)?;
     let ms = submitted.elapsed().as_secs_f64() * 1e3;
     tracing::trace!(target: "perf", "readback mapped {ms:.2} ms after its submission");
     // Copied here, on the worker, and unmapped, so the engine thread copies nothing.
@@ -683,25 +739,38 @@ fn render_and_read(
 }
 
 /// One render of an export's pipeline, built on the job's worker and handed to the engine
-/// thread as its [`GpuTask`] (decision 57), in one step: it submits the passes, with the
-/// output's copy into the readback buffer where there is one, asks for that buffer's
-/// mapping and hands the pipeline back. The engine thread polls until the step's work is
-/// done before it steps again, and the poll that finds it done answers the mapping too, for
-/// which the worker waits ([`Hand::wait`]); so a readback takes no turn of its own (spike
-/// X1). A later submission, and the uniforms the worker writes for it, come after this one
-/// on the queue. A render in parts, the operations before the tiles, takes a step per part
-/// instead, with no readback.
+/// thread as its [`GpuTask`] (decision 57), a step per chunk of bounded GPU time, as the
+/// pipeline cuts it ([`EXPORT_CHUNKING`], decision 112): the last chunk with the output's
+/// copy into the readback buffer where there is one and the timestamps' copy, whose
+/// mappings it asks for before it hands the pipeline back. The engine thread polls until
+/// a step's work is done before it steps again, and the poll that finds the last done
+/// answers the mappings too, for which the worker waits ([`Hand::wait`]); so a readback
+/// takes no turn of its own (spike X1). A later submission, and the uniforms the worker
+/// writes for it, come after this one on the queue. A render in parts, the operations
+/// before the tiles beside a live frame, takes a step per part instead, untimed, with no
+/// readback.
 pub(crate) struct Submit {
     pipeline: Option<Pipeline>,
     readback: Option<wgpu::Buffer>,
-    /// A render in parts and the next part to submit; `None` for one submission.
+    /// A render in parts and the next part to submit; `None` for one in chunks.
     parts: Option<(Parts, usize)>,
+    /// A render in chunks, once its first is submitted.
+    chunks: Option<Chunks>,
 }
 
-/// A [`Submit`] done: its pipeline, and its readback where it has one, on its way.
+/// A [`Submit`] done: its pipeline, its readback where it has one, and its timestamps
+/// where they were taken, on their way.
 pub(crate) struct Rendered {
     pipeline: Pipeline,
     readback: Option<Readback>,
+    timestamps: Option<Timestamps>,
+}
+
+/// A render's recording, with the mapping of the buffer its timestamps are copied into,
+/// for the worker to read its timings once mapped ([`Pipeline::mapped_timings`]).
+pub(crate) struct Timestamps {
+    recording: Recording,
+    mapping: Mapping,
 }
 
 /// A readback asked for: the buffer the submission copies the output into, for the
@@ -717,11 +786,11 @@ pub(crate) struct Readback {
 impl Submit {
     fn new(pipeline: Pipeline, readback: Option<wgpu::Buffer>) -> Self {
         let pipeline = Some(pipeline);
-        let parts = None;
         Self {
             pipeline,
             readback,
-            parts,
+            parts: None,
+            chunks: None,
         }
     }
 
@@ -747,16 +816,10 @@ impl GpuTask for Commands {
     fn step(&mut self, gpu: &GpuContext) -> Result<Step<Readback>, String> {
         gpu.submit(self.commands.take());
         let buffer = self.readback.take().expect("its commands are one step");
-        let (sender, mapping) = mpsc::channel();
-        buffer.map_async(wgpu::MapMode::Read, .., move |result| {
-            // A worker that has stopped waiting hears nothing.
-            let _ = sender.send(result);
-        });
-        let submitted = Instant::now();
         Ok(Step::Done(Readback {
+            mapping: mapped(&buffer),
             buffer,
-            mapping,
-            submitted,
+            submitted: Instant::now(),
         }))
     }
 }
@@ -775,39 +838,66 @@ impl GpuTask for Submit {
                 return Ok(Step::Again);
             }
             let pipeline = self.pipeline.take().expect("stepped until done");
-            let readback = None;
-            return Ok(Step::Done(Rendered { pipeline, readback }));
+            return Ok(Step::Done(Rendered {
+                pipeline,
+                readback: None,
+                timestamps: None,
+            }));
         }
-        let mut pipeline = self.pipeline.take().expect("a render is one step");
+        let pipeline = self.pipeline.as_mut().expect("stepped until done");
+        let chunks = (self.chunks).get_or_insert_with(|| pipeline.plan_chunks(gpu));
         let output = pipeline.output();
-        pipeline.submit_then(gpu, |encoder| {
-            if let Some(readback) = &self.readback {
+        let readback = &self.readback;
+        let mut then = Some(|encoder: &mut wgpu::CommandEncoder| {
+            if let Some(readback) = readback {
                 let bytes = readback.size();
                 encoder.copy_buffer_to_buffer(output.buffer(), 0, readback, 0, bytes);
             }
         });
-        let readback = self.readback.take().map(|buffer| {
-            let (sender, mapping) = mpsc::channel();
-            buffer.map_async(wgpu::MapMode::Read, .., move |result| {
-                // A worker that has stopped waiting hears nothing.
-                let _ = sender.send(result);
-            });
-            let submitted = Instant::now();
-            Readback {
-                buffer,
-                mapping,
-                submitted,
-            }
+        let submit = |commands| {
+            gpu.submit([commands]);
+            Ok(())
+        };
+        (pipeline.submit_chunk(gpu, chunks, &mut None, &mut then, submit))
+            .map_err(|error| error.to_string())?;
+        if !chunks.all_submitted() {
+            return Ok(Step::Again);
+        }
+        let chunks = self.chunks.take().expect("its chunks are planned");
+        let mut pipeline = self.pipeline.take().expect("stepped until done");
+        let recording = pipeline.recorded(chunks);
+        let timestamps = recording
+            .timestamps()
+            .map(mapped)
+            .map(|mapping| Timestamps { recording, mapping });
+        let readback = self.readback.take().map(|buffer| Readback {
+            mapping: mapped(&buffer),
+            buffer,
+            submitted: Instant::now(),
         });
-        Ok(Step::Done(Rendered { pipeline, readback }))
+        Ok(Step::Done(Rendered {
+            pipeline,
+            readback,
+            timestamps,
+        }))
     }
+}
+
+/// Asks for `buffer`'s mapping for reading, and where it is heard.
+fn mapped(buffer: &wgpu::Buffer) -> Mapping {
+    let (sender, mapping) = mpsc::channel();
+    buffer.map_async(wgpu::MapMode::Read, .., move |result| {
+        // A worker that has stopped waiting hears nothing.
+        let _ = sender.send(result);
+    });
+    mapping
 }
 
 /// The perf domain's line for a tiled export of `tiles` that took `ms`, from planning to
 /// the last tile read back, compiling included, with its `renders` added up, the
 /// operations' before the tiles and each tile's, from submission to the GPU finishing:
-/// `exported 20 tiles in 1195 ms, rendering: 632.1 ms, GPU: 610.3 ms`. Without them, as a
-/// job's untimed renders, the time alone.
+/// `exported 20 tiles in 1195 ms, rendering: 632.1 ms, GPU: 610.3 ms`. Without them, as on
+/// a device without timestamp queries, the time alone.
 fn exported(tiles: usize, ms: f64, renders: &[Timings]) -> String {
     let tiles = format!("{tiles} {}", if tiles == 1 { "tile" } else { "tiles" });
     if renders.is_empty() {

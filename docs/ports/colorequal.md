@@ -244,7 +244,7 @@ On the Radeon 780M (RADV, Linux, on battery), an export through the default pipe
 | Canon 5D Mark III DNG, 5760×3840 | over 2 s: the driver resets the GPU | 448 ms | → 116 ms | → 18 ms |
 | Canon 5D Mark IV, 6720×4480 | not run | 595 ms | → 144 ms | → 23 ms |
 
-The export runs as one submission, and this kernel driver resets a GPU whose submission runs past 2 s (amdgpu's `lockup_timeout`), as the 22 MP DNG's did before staging. The exports' pixels before and after staging are the same.
+These exports ran as one submission, and this kernel driver resets a GPU whose submission runs past 2 s (amdgpu's `lockup_timeout`), as the 22 MP DNG's did before staging; an export's renders now run in bounded submissions (decision 112). The exports' pixels before and after staging are the same.
 
 **On the GPU, needing no darktable** (`crates/golden/tests/colorequal.rs`): the operation equals darktable's `process()` restated on the CPU (`apertrust_op_colorequal::reference`, loop by loop with its buffers blurred in place as darktable's are) within 7.3e-6 of each pixel's largest channel on a 64×60 image of every hue at five saturations and four values, without the filter, at darktable's defaults (both grids the image), at test 0159's radii (the guide's grid a fourth) and with both grids a third; alpha passes through. At a fourth of a 256×240 image, with test 0159's effect radius and a hue analysis radius of 10, whose export downsamples by 4 and 3 while the view's grids are the image, it equals the restatement whose filters blur copies as the export's do within 6.5e-6, and is 0.22 from darktable's preview, which blurs in place (`a_smaller_view_does_the_exports_processing_at_its_scale`).
 

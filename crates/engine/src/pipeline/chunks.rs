@@ -21,6 +21,7 @@
 
 use std::collections::VecDeque;
 use std::ops::Range;
+use std::time::Instant;
 
 use super::*;
 use crate::compute::{ComputeError, Done, Timings, WORKGROUP};
@@ -56,8 +57,7 @@ pub const MOST_STRIPS: u32 = 16;
 /// How [`Pipeline::render`] submits a render's passes (decision 112).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Chunking {
-    /// In one submission: every pipe's but the fitted viewport's, an export's tiles among
-    /// them.
+    /// In one submission: every pipe's but the fitted viewport's and an export's.
     Whole,
     /// In chunks of at most this many milliseconds of GPU time each, by the last render's
     /// timestamps ([`chunks`]), at most two in flight: the fitted viewport's, at
@@ -66,15 +66,33 @@ pub enum Chunking {
     ///
     /// [`chunks`]: fn@chunks
     Bounded(f64),
+    /// As [`Self::Bounded`], but a pass with no time yet is a chunk of its own, its size
+    /// placing only its row strips: an export's, at [`CHUNK_BOUND`], each of whose
+    /// renders runs tens of passes, not a tiled viewport's thousands, among them line
+    /// passes, one invocation a row, whose size says a thousandth of their time, as the
+    /// guided filter's: on a 61 MP photo its whole-image passes, grouped by their sizes,
+    /// made chunks of up to 486 ms on the M4.
+    Measured(f64),
 }
 
 impl Chunking {
     /// How a render of a plan for `pipe` is submitted unless told otherwise: a detail's
-    /// plan and a round's tile as a whole, until the session bounds them.
+    /// plan and a round's tile as a whole, until the session bounds them, and an export's
+    /// as its export sets it.
     pub(super) fn of(pipe: &Pipe) -> Self {
         match pipe {
             Pipe::Viewport { .. } => Chunking::Bounded(CHUNK_BOUND),
             _ => Chunking::Whole,
+        }
+    }
+
+    /// The bound it cuts within, and whether a pass with no time yet is a chunk of its
+    /// own; `None` for one submission.
+    pub(super) fn bound(self) -> Option<(f64, bool)> {
+        match self {
+            Chunking::Whole => None,
+            Chunking::Bounded(bound) => Some((bound, false)),
+            Chunking::Measured(bound) => Some((bound, true)),
         }
     }
 }
@@ -82,9 +100,10 @@ impl Chunking {
 /// The chunks a render of passes whose last GPU times are `times`, in milliseconds and in
 /// the order they run, takes as submissions, as ranges over them (decision 112): each
 /// takes passes in order while the sum of their times stays within `bound`. A pass longer
-/// than `bound` is a chunk of its own, and so is a `None` one, though [`Pipeline::render`]
-/// passes none: it gives each pass with no time one by [`untimed_ms`] first. Every pass is
-/// in exactly one chunk, in order; no passes, no chunks.
+/// than `bound` is a chunk of its own, and so is a `None` one, which [`Pipeline::render`]
+/// passes only under [`Chunking::Measured`]: otherwise it gives each pass with no time one
+/// by [`untimed_ms`] first. Every pass is in exactly one chunk, in order; no passes, no
+/// chunks.
 pub fn chunks(times: &[Option<f64>], bound: f64) -> Vec<Range<usize>> {
     let mut chunks = Vec::new();
     // The chunk being filled: its first pass and its passes' summed time.
@@ -225,6 +244,44 @@ pub(super) fn units(passes: &[Timed], bound: f64, slots: usize) -> (Vec<Unit>, V
     (units, times)
 }
 
+/// A render's chunks as [`Pipeline::plan_chunks`] planned them, submitted one at a time
+/// ([`Pipeline::submit_chunk`]): all at once by the live frame, at most two in flight
+/// ([`Pipeline::submit_chunks`]), or one a step by an export's job (decision 112).
+pub(crate) struct Chunks {
+    /// When they were planned, for the render's wall time.
+    pub(super) start: Instant,
+    pub(super) submitted: Submitted,
+    pub(super) copies: Copies,
+    /// The compiled passes the render runs, in order.
+    pub(super) run: Vec<usize>,
+    /// What they are cut between, and the chunks, as ranges over them.
+    pub(super) units: Vec<Unit>,
+    pub(super) ranges: Vec<Range<usize>>,
+    /// The next chunk to submit.
+    pub(super) next: usize,
+    /// The timestamps copied out for the CPU, once the last is recorded.
+    pub(super) copied: Option<wgpu::Buffer>,
+}
+
+impl Chunks {
+    /// Whether every chunk is submitted.
+    pub(crate) fn all_submitted(&self) -> bool {
+        self.next == self.ranges.len()
+    }
+}
+
+/// The times [`chunks`](fn@chunks) cuts `units` by under [`Chunking::Measured`]
+/// (decision 112): `times`, but none for each unit of a pass with no time of its own yet,
+/// `timed` false at its place, which makes the unit a chunk alone. A pure function, as
+/// [`units`](fn@units) is.
+pub(super) fn untimed_alone(units: &[Unit], times: &mut [Option<f64>], timed: &[bool]) {
+    for (unit, time) in units.iter().zip(times) {
+        if !timed[unit.at] {
+            *time = None;
+        }
+    }
+}
+
 /// One of the row strips a live render cuts a pass into ([`strip_rows`]): made the first
 /// time and kept while the pass is cut into the same rows, its uniforms written from the
 /// plan as it is at each render; dropped where the pass's dispatches change size.
@@ -237,15 +294,16 @@ pub(super) struct Strip {
 impl Pipeline {
     /// What a render of the compiled passes `run` is cut between, in order, and each one's
     /// GPU time by the last render's ([`units`](fn@units)), a pass with no time yet taking
-    /// the one its size gives it ([`untimed_ms`]): under a bound, a pass whose time passes
-    /// it, that can run in row strips or bands (`Pass::strips`, `Pass::bands`) and that
-    /// the plan dispatches whole, cut into row
-    /// strips, each its own compute pass binding its images whole, as the pass does, with
-    /// its own rows in its header, so it computes what the pass computes there (decision
-    /// 14). A pass that binds a window of an image stays as the plan has it: one in strips
-    /// on a GPU that binds less, keeping the plan's, and a tile's copy of the rows it
-    /// needs. A pass stays whole where its strips would take more timestamp slots than the
-    /// timer has left.
+    /// the one its size gives it ([`untimed_ms`]), or none under [`Chunking::Measured`]
+    /// where the pipeline times its passes, which makes each of its units a chunk, its size
+    /// placing only its strips: under a bound, a pass whose time passes it, that can run in
+    /// row strips or bands (`Pass::strips`, `Pass::bands`) and that the plan dispatches
+    /// whole, cut into row strips, each its own compute pass binding its images whole, as
+    /// the pass does, with its own rows in its header, so it computes what the pass
+    /// computes there (decision 14). A pass that binds a window of an image stays as the
+    /// plan has it: one in strips on a GPU that binds less, keeping the plan's, and a
+    /// tile's copy of the rows it needs. A pass stays whole where its strips would take
+    /// more timestamp slots than the timer has left.
     pub(super) fn units(
         &mut self,
         gpu: &GpuContext,
@@ -268,11 +326,17 @@ impl Pipeline {
             let times = timed.iter().map(|pass| pass.time).collect();
             (Unit::whole(run.len()), times)
         };
-        let Chunking::Bounded(bound) = self.chunking else {
+        let Some((bound, measured)) = self.chunking.bound() else {
             return whole();
         };
         let slots = (self.timer.as_ref()).map_or(usize::MAX, |timer| timer.slots() as usize);
-        let (cut, times) = units(&timed, bound, slots);
+        let (cut, mut times) = units(&timed, bound, slots);
+        // Only where its passes are timed: on a device without timestamp queries no pass
+        // ever has a time, so they take their sizes' as under a bound.
+        if measured && self.timer.is_some() {
+            let timed: Vec<bool> = run.iter().map(|&pass| self.times[pass].is_some()).collect();
+            untimed_alone(&cut, &mut times, &timed);
+        }
         for (at, &pass) in run.iter().enumerate() {
             let rows: Vec<[u32; 2]> = (cut.iter())
                 .filter(|unit| unit.at == at)

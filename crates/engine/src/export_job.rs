@@ -27,14 +27,15 @@
 //!   uploaded raw serves its own export); named, its folder and temporary file made
 //!   through `apertrust_export::disk` before it renders; planned, its kernels compiled and
 //!   its buffers made, always in tiles of at most [`LARGEST_TILE`], each render handed
-//!   to the engine thread as a GPU task it steps after the live frame, one submission,
-//!   one step, each tile read back through a mapping the thread's polls answer, which
-//!   the worker waits for ([`crate::export`]'s handing export), and the operations
-//!   before the tiles (the raw stage on a default edit), beside a live frame, a step per
-//!   pass, in row strips of [`STRIP_BINDING`] a step per strip, each new buffer touched
-//!   first, and with no live frame, the CLI's session's, one step; then
-//!   quantised, encoded and written into its temporary file, and renamed into place, by
-//!   the worker itself, as darktable's store runs on its worker.
+//!   to the engine thread as a GPU task it steps after the live frame, a step per chunk
+//!   of bounded GPU time (decision 112), each tile read back through a mapping the
+//!   thread's polls answer, which the worker waits for ([`crate::export`]'s handing
+//!   export), and the operations before the tiles (the raw stage on a default edit),
+//!   beside a live frame, a step per pass, in row strips of [`STRIP_BINDING`] a step per
+//!   strip, each new buffer touched first, and with no live frame, the CLI's session's,
+//!   in chunks as the tiles; then quantised, encoded and written into its temporary
+//!   file, and renamed into place, by the worker itself, as darktable's store runs on its
+//!   worker.
 //! - **What the client hears:** the job's whole row as `Event::Job` (decision 72): as it
 //!   is added, darktable's title at 0, its photos as its total, its folder as its
 //!   destination where it holds no variable, and a queued detail; for each photo its
@@ -519,7 +520,7 @@ pub const LARGEST_TILE: u32 = 1024;
 /// before the tiles. Highlights' dilation, which binds only its masks, runs in bands of as
 /// many rows, a step each; a pass that takes no strips stays one step: its chroma
 /// (`opposed_chroma`) and demosaic (spike X1). Only beside a live frame: with none those
-/// operations are one step, the stepping costing an export alone about 8%.
+/// operations take a step per chunk, as the tiles do.
 pub const STRIP_BINDING: u64 = 32 << 20;
 
 /// How a job's export reaches the engine thread: each render handed through `tasks` and
