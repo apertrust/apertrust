@@ -187,7 +187,7 @@ The toolbar is measured every frame at the current scale and language, and gives
 5. the Update button (decision [0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)), where one shows, goes into » last of all.
 
 - » lists its items in the toolbar's order, with their keys, check marks and disabled states. It matches the Tools panel's ».
-- **The Update button** (decision [0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)) is fixed at the Toolbar's end after the last item and the guards, shown only while an update waits, and no item of the list: it is not placeable, hidden or reordered, and folds into » last.
+- **The Update button** (decision [0149](0149-the-app-checks-for-and-installs-its-own-updates-signed.md)) is fixed at the Toolbar's end, after the last item and the guards. It shows only while an update waits. It is no item of the list, so it is not placeable, hidden or reordered. It folds into » last.
 - **Never folded:** the menu button, the parts placed, the cursors' well among them, », the caption buttons and 24 points of empty area, counted on both sides of the middle group together, the well with the jobs spinner and the save state.
 - **When even those do not fit,** at a large interface size, the window's minimum width grows to their width, so the bar never overlaps itself or the caption buttons and keeps its 24 points to move the window.
 - A test checks at 500 points, in every language, both platforms' defaults and a list with every part placed.

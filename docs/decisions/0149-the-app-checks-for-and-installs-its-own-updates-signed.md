@@ -68,7 +68,18 @@ Apertrust is installed by downloading a package or running `tools/install.sh`, a
 
 ## Consequences
 
-- **Built so far:** `apertrust-base`'s `update`, and Check for Updates… with its dialog, in the app menu or Help, an alert that says what the check found and how to get it, with Later; the automatic check, timed by `update::schedule::Schedule`, and the Toolbar's Update button with the menu item's Update Available… label. **Planned,** each its own issue: the workflows' signing and `update.toml`, with a key pair per channel that the maintainer makes and keeps, whose public keys the app then holds; then Update and Restart with the macOS and Windows installers.
-- **The keys are the maintainer's to make:** generating them, where their backups live and who may rotate them are decisions of the project, not of a pull request.
+- **Built so far:**
+  - `apertrust-base`'s `update`.
+  - Check for Updates… with its dialog, in the app menu or Help. The alert says what the check found and how to get it, and has Later.
+  - The automatic check, timed by `update::schedule::Schedule`, and the Toolbar's Update button, with the menu item's Update Available… label.
+  - Each channel's public keys, which the app holds in `data/update-keys.toml`. They are made and rotated with `tools/update-key.sh` ([packaging.md](../packaging.md), Update keys).
+  - The nightly workflow, which writes, signs and publishes Apertrust Nightly's `update.toml` with the `nightly` environment's secret key.
+- **Planned,** each its own issue:
+  - a release workflow that does the same for releases;
+  - Update and Restart with the macOS and Windows installers.
+- **The keys are the maintainer's:**
+  - each channel's secret key is its environment's `UPDATE_SIGNING_KEY`, backed up offline;
+  - a key is replaced by shipping its successor first;
+  - `tools/update-key.sh` does all of this ([packaging.md](../packaging.md), Update keys).
 - **Docs to follow with the steps:** gui.md (the menus, the question, the Toolbar button, the dialog), settings.md and the schema (`updates.check`), packaging.md (the list, the signatures, the key, the package kind), and the README's Installation.
 - **Decision 0129** is edited to name the one exception; a package file is checked, through the SHA-256 the signed list names; what stays missing is the operating systems' code signing of the packages (Apple's, Windows'), which the signature here does not replace.

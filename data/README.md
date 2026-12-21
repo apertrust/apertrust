@@ -11,6 +11,7 @@ Each file arrives with its first consumer, never before. It is embedded at build
 | File | Provenance | Licence | Read by |
 | --- | --- | --- | --- |
 | `settings.schema.toml` | Apertrust's own: every setting declared once (decision 43) | GPL-3.0-or-later | `apertrust-base`'s generator, `settings::codegen`, through the app's, the engine's and `apertrust-export`'s `build.rs` |
+| `update-keys.toml` | Apertrust's own: the minisign public keys each update channel's app trusts, Apertrust Nightly's and Apertrust's apart (decision 149), made and changed by `tools/update-key.sh`; a test holds every key to be a valid SLH-DSA key of one channel alone | GPL-3.0-or-later | `apertrust-base`'s `update::keys`, embedded with `include_str!` |
 | `themes/dark.toml`, `grey.toml`, `light.toml`, `high-contrast.toml` | Apertrust's own: the built-in themes' tokens and their accent's rules (decision 36) | GPL-3.0-or-later | `apertrust-ui`'s `theme.rs`, with `include_str!` |
 | `themes/touch.toml` | Apertrust's own: Touch mode's sizes, in place of a theme's own in Touch mode (decision 94) | GPL-3.0-or-later | `apertrust-ui`'s `theme.rs`, with `include_str!` |
 | `workspaces/complete.toml` | Apertrust's own: the Complete workspace, built in, from decision 38's tabs and lists (decision 96), the Toolbar's default list (decision 92), its panels' positions and `main_controls_first = false` (decision 152); a test holds it to them | GPL-3.0-or-later | The app's `workspaces.rs`, embedded with `include_str!` |

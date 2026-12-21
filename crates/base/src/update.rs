@@ -23,6 +23,8 @@
 //!   bytes verifies against a key its caller trusts, each channel's app trusting its own
 //!   keys alone, and only where its version is newer than the running one by decision
 //!   44's order; then this install's package is picked by its kind and architecture.
+//! - [`Channel::keys`] holds the public keys each channel trusts, read from
+//!   `data/update-keys.toml`.
 //! - An [`Update`] with no [`Package`] is a newer version the list has no package of
 //!   this install for: the person is sent to its download page.
 //!
@@ -48,6 +50,7 @@ use serde::Deserialize;
 
 use crate::download::{self, Downloader, Pinned};
 
+mod keys;
 mod version;
 
 use version::Version;

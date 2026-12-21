@@ -19,9 +19,9 @@
 //!
 //! - **The check** runs on a thread of its own, never the interface's ([`Check::start`]),
 //!   through base's `update::check` with the downloader, the channel this build is on
-//!   ([`channel`]), that channel's trusted keys ([`keys`]) and the running install: its
-//!   version, its package's kind and its architecture. A later frame takes its answer
-//!   ([`Check::looked`]).
+//!   ([`channel`]), that channel's trusted keys (`Channel::keys`, from
+//!   `data/update-keys.toml`) and the running install: its version, its package's kind and
+//!   its architecture. A later frame takes its answer ([`Check::looked`]).
 //! - **The answer** is an [`Outcome`], told in an alert ([`request`]): a newer version, with
 //!   a link to its notes and how to get it by package kind ([`way`]); the newest version;
 //!   or why the check could not be made ([`Failure`]).
@@ -53,14 +53,6 @@ use eframe::egui;
 
 use crate::package::{self, PackageKind};
 
-/// The public keys Apertrust Nightly trusts, minisign's, in base64 (`RW…`). Empty until the
-/// channels' keys are added with the workflows that sign the lists (#2033): with none, the
-/// check says it could not be made ([`Failure::NoKeys`]).
-const KEYS_NIGHTLY: &[&str] = &[];
-/// The public keys Apertrust trusts, as [`KEYS_NIGHTLY`] holds the nightly's. Each channel
-/// trusts its own alone (decision 149).
-const KEYS_RELEASE: &[&str] = &[];
-
 /// The channel a build checks: Apertrust Nightly, a development build, the `nightly`
 /// release's; Apertrust the latest release's.
 pub fn channel(dev: bool) -> Channel {
@@ -68,14 +60,6 @@ pub fn channel(dev: bool) -> Channel {
         Channel::Nightly
     } else {
         Channel::Release
-    }
-}
-
-/// The keys `channel` trusts.
-fn keys(channel: Channel) -> &'static [&'static str] {
-    match channel {
-        Channel::Nightly => KEYS_NIGHTLY,
-        Channel::Release => KEYS_RELEASE,
     }
 }
 
@@ -109,7 +93,8 @@ pub fn way(kind: PackageKind) -> Way {
 pub enum Failure {
     /// This build is in no package (`cargo run`): nothing says which package to look for.
     NoPackage,
-    /// This build trusts no key of its channel, so no list could be believed.
+    /// This build trusts no key of its channel, so no list could be believed. The keys file
+    /// holds at least one for each (a test of base's holds it to that), so this is a guard.
     NoKeys,
     /// The list could not be fetched, believed or read, in the check's own words.
     Check(String),
@@ -140,7 +125,12 @@ fn check_for(kind: Option<PackageKind>, dev: bool, version: &str) -> Outcome {
         return Outcome::Failed(Failure::NoPackage);
     };
     let channel = channel(dev);
-    let keys = keys(channel);
+    let keys: Vec<&str> = channel.keys().iter().map(String::as_str).collect();
+    check_with(kind, channel, &keys, version)
+}
+
+/// The check of an install of package `kind` on `channel`, which trusts `keys`.
+fn check_with(kind: PackageKind, channel: Channel, keys: &[&str], version: &str) -> Outcome {
     if keys.is_empty() {
         return Outcome::Failed(Failure::NoKeys);
     }
@@ -403,11 +393,11 @@ mod tests {
 
     #[test]
     fn a_channel_with_no_key_cannot_check() {
-        for dev in [true, false] {
+        for channel in [Channel::Nightly, Channel::Release] {
             assert_eq!(
-                check_for(Some(PackageKind::Deb), dev, "0.0.0+392"),
+                check_with(PackageKind::Deb, channel, &[], "0.0.0+392"),
                 Outcome::Failed(Failure::NoKeys),
-                "dev: {dev}"
+                "{channel:?}"
             );
         }
     }
