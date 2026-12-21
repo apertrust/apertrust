@@ -1,10 +1,85 @@
 # Packaging
 
-How Apertrust becomes a package a person installs on macOS, Windows and Linux, and, experimental, on Android tablets: what each package holds, how to build one, and what is still missing (decisions 68 and 122). Android's APK is built outside cargo-packager, by Gradle (below, Android, experimental).
+## In short
 
-One tool builds every package, [cargo-packager](https://github.com/crabnebula-dev/cargo-packager), from one file, `packaging/Packager.toml`, but the `.rpm`, which cargo-packager does not make: [cargo-generate-rpm](https://github.com/cat-in-136/cargo-generate-rpm) builds it from `packaging/linux/rpm.toml`. `tools/package.sh` builds the release binaries for the computer it runs on, fills in the version and runs them. Both are build tools, installed on the machine that packages; nothing of them is compiled into Apertrust or shipped with it.
+Packaging turns Apertrust into the packages a person installs on macOS, Windows and Linux and, experimental, on Android tablets ([decision 68](decisions/0068-packages-built-by-cargo-packager.md) and [decision 122](decisions/0122-apertrust-on-android.md)). This document says what each package holds, how to build one and what is still missing.
 
-## The packages
+One tool builds every package, [cargo-packager](https://github.com/crabnebula-dev/cargo-packager), from one file, `packaging/Packager.toml`. Two packages are made another way. The `.rpm` is built by [cargo-generate-rpm](https://github.com/cat-in-136/cargo-generate-rpm) from `packaging/linux/rpm.toml`. Android's APK is built by Gradle, outside cargo-packager. `tools/package.sh` builds the release binaries for the computer it runs on, fills in the version and runs the tools. They are build tools, installed on the machine that packages; nothing of them is compiled into Apertrust or shipped with it. [packaging/README.md](../packaging/README.md) is the short version: what each platform needs, the command, and how to try each package.
+
+### The rules a change keeps
+
+- **Build tools are never shipped.** cargo-packager, cargo-generate-rpm, snapcraft, Gradle and the rest stay on the machine that packages ([Building one](#building-one)).
+- **No package has a data folder,** since the app's data is compiled into the binaries (decision 45). On Linux the platform's libraries stay the system's (decision 5): they are loaded at run time, left out of the AppImage and the snap, and named as dependencies of the `.deb` and the `.rpm` ([The packages](#the-packages)).
+- **Every package ships the licences:** `LICENSE`, `CREDITS.md` and `licences/`. `tools/credits.sh` writes `licences/components.md` ([dependencies.md](dependencies.md#tracking-them)).
+- **File names follow one pattern,** `<name>-<version>-<os>-<arch>[-<kind>].<ext>`, in lower case but for `.AppImage`. `tools/package.sh` renames or names each file ([The packages](#the-packages)).
+- **Each package names its kind** in a file, `package-kind`, which `tools/package.sh` writes and Check for Updates… reads. The app never guesses its package from the folder it runs in ([The package's kind](#the-packages-kind)).
+- **A package's version is the release's three numbers and the count of commits,** `0.2.0+615`, since installers take numbers only (decision 44). An alpha or a beta keeps its stage on Linux as `~a` or `~b`. `tools/package.sh --check-versions` checks the mapping.
+- **Raws are offered in Open With and never taken over.** macOS lists Apertrust as an editor of the raw types at the Alternate rank. Windows never writes a raw extension's default value. The Linux desktop entry and every registration pass the files alone, and no package offers Apertrust as a folder's app ([Opening a raw from the system](#opening-a-raw-from-the-system)).
+- **The edit, `.apxmp`, is Apertrust's own type,** `org.apertrust.edit` on macOS and `application/x-apertrust-edit` on Linux. Apertrust Nightly never takes it from Apertrust where the system has a rank ([The metadata](#the-metadata)).
+- **One app id,** `org.apertrust.Apertrust`, in every file that names it. Apertrust Nightly has its own name, id, executables, package files and user data folder, so it installs beside Apertrust ([Apertrust Nightly](#apertrust-nightly)). The snap is the exception: one name, `apertrust`, on every channel, so `edge` replaces `stable` rather than installing beside it.
+- **The file types and the decoders agree.** `crates/app/tests/packaging.rs` holds every package's types to `apertrust_raw::extensions()`, so a rawler update that adds a format fails until the packages open it too.
+- **The Linux packages are built on Ubuntu 22.04,** whose glibc, 2.35, is the oldest of the systems they are for. RHEL 9 is not supported ([Linux](#linux)).
+- **The Android key never enters the repository,** and its password is never in the environment of the build's tools ([Android, experimental](#android-experimental)).
+- **A pull request a person notices gets a line in `RELEASE_NOTES.md`,** added in batches ([Release notes](#release-notes)).
+
+### What it makes
+
+| Platform | Packages |
+| --- | --- |
+| macOS | `apertrust-<version>-macos-arm64.dmg` and `-macos-x86_64.dmg`, each holding `Apertrust.app` with the app, `apertrust-cli` and `apertrust-mcp`, signed ad hoc |
+| Windows | An NSIS installer for the person installing, with no administrator's rights (`-windows-x64-setup.exe`, or `-windows-arm64-setup.exe`), and a portable zip (`-windows-x64-portable.zip`, or `-windows-arm64-portable.zip`) |
+| Linux | An AppImage, a `.deb`, an `.rpm`, a strict snap of base `core24` and a tarball, for `x86_64` and `aarch64` |
+| Android | `apertrust-<version>-android-arm64.apk`, experimental, for Android 11 (API level 30) or later |
+| Apertrust Nightly | The same, under `apertrust-nightly-`, built each night |
+
+The full list, with each package's contents, is in [The packages](#the-packages). Other names the document uses:
+
+| Name | What it is |
+| --- | --- |
+| The metadata | The files in `packaging/` beside the configuration: the bundle's `Info.plist`, the desktop entry, the AppStream metadata, the MIME package, the installer's script ([The metadata](#the-metadata)) |
+| The tarball | The Linux files laid out as a prefix (`bin/`, `share/`); the `.deb`, the `.rpm` and the snap come from the same tree |
+| Open With | The system's list of apps for a file, where Apertrust offers the raw types and the edit |
+| `SHA256SUMS` | The file of each nightly file's SHA-256, from which `tools/install.sh` chooses its package ([Installing with the script](#installing-with-the-script)) |
+
+### How a package is made
+
+1. `tools/package.sh` (with `--nightly` for Apertrust Nightly) builds the release binaries for this platform and works out the version from the build.
+2. cargo-packager reads `packaging/Packager.toml`, with the metadata in `packaging/` and the icons in `crates/app/assets/icons`, and writes the package of this platform.
+3. The script renames what cargo-packager wrote, adds the disk image's window with `hdiutil`, and makes the `.rpm`, the zip and the tarball itself. With `--snap` it packs the snap from the tarball. With `--android` it runs cargo-ndk and Gradle instead.
+4. Each night main has changed, `.github/workflows/nightly-builds.yml` builds Apertrust Nightly's packages on each platform and publishes them as the `nightly` pre-release with `SHA256SUMS` ([Nightly builds](#nightly-builds)).
+5. `tools/install.sh` installs or updates Apertrust on macOS or Linux from GitHub, choosing its package from `SHA256SUMS` ([Installing with the script](#installing-with-the-script)).
+
+### Where the code is
+
+- **`tools/package.sh`,** `tools/install.sh`, `tools/build-icons.sh`, `tools/build-dmg-background.sh` and `tools/credits.sh`.
+- **`packaging/`:** `Packager.toml`, `nightly-identity.txt`, `macos/` (`Info.plist` and the disk image's `dmg/`), `windows/installer.nsi`, `linux/` (the desktop file, the AppStream metadata, the MIME package, `rpm.toml` and `snap/`) and `android/`.
+- **`crates/app`:** `build.rs` compiles the Windows executable's icon and version resource; `tests/packaging.rs` holds the packages' file types, ids and identity.
+- **`apertrust-display`:** the Windows console attach and the files the system asks the app to open.
+- **`.github/workflows/nightly-builds.yml`** and **`RELEASE_NOTES.md`.**
+
+### What is built and planned
+
+- **Built:** the macOS disk images, the Windows installer and zip, the Linux AppImage, `.deb`, `.rpm`, snap and tarball, Apertrust Nightly's nightly builds, `tools/install.sh`, and the experimental Android APK.
+- **Planned** ([Signing and notarisation, planned](#signing-and-notarisation-planned)):
+  - signing and notarisation of the macOS and Windows packages;
+  - an MSIX package for the Microsoft Store;
+  - Flatpak through Flathub;
+  - releases of the snap to `stable` from CI;
+  - a release workflow for version tags;
+  - the release notes' page on apertrust.org.
+- **Known gaps** ([Known gaps](#known-gaps)): the Windows packages are untested, macOS's dark and tinted icons need an asset catalog, and RHEL 9 is not supported.
+
+### Checking a change
+
+- `cargo test -p apertrust --test packaging` holds the bundle's document types, the desktop file, the MIME package, the installer's extensions, the edit's type, the app id and Apertrust Nightly's identity.
+- `tools/package.sh --check-versions` checks the version mapping; pre-commit runs it when the script changes.
+- `tools/package.sh` builds this platform's packages into `target/package/<target>/out`; `--nightly`, `--snap` and `--android` build the others ([Building one](#building-one)).
+- The system's opening of files is checked by hand on each platform, since no test drives it ([Opening a raw from the system](#opening-a-raw-from-the-system)).
+
+## Details
+
+
+### The packages
 
 | Platform | Package | What it holds |
 | --- | --- | --- |
@@ -18,50 +93,126 @@ One tool builds every package, [cargo-packager](https://github.com/crabnebula-de
 | Linux | `apertrust-<version>-linux-amd64.snap`, or `-linux-arm64.snap` for Arm | A strict snap of base `core24`, with the tarball's files, of which snapd exports the desktop file and its icon, running on the platform's libraries from content snaps (below, Linux, the snap) |
 | Linux | `apertrust-<version>-linux-x86_64.tar.gz`, or `-linux-aarch64.tar.gz` | The same laid out as a prefix (`bin/`, `share/applications`, `share/metainfo`, `share/mime/packages`, `share/icons/hicolor`, `share/doc/apertrust`), to copy into `~/.local` or `/usr/local` |
 
-**The file names** are `<name>-<version>-<os>-<arch>[-<kind>].<ext>`, all lower case but the AppImage's extension, `.AppImage`, with `-` between every part: the name `apertrust`, or `apertrust-nightly` (below); the system `macos`, `windows` or `linux`; the architecture in the system's own words, `arm64` or `x86_64` on macOS, `x64` or `arm64` on Windows, `x86_64` or `aarch64` on Linux, but Debian's own, `amd64` or `arm64`, in the `.deb`, as its control file names it, and in the `.snap`, as the Snap Store does; and the kind on Windows, `setup` for the installer and `portable` for the zip. So `apertrust-0.2.0+615-macos-arm64.dmg`, `apertrust-nightly-0.2.0+615-linux-aarch64.AppImage`, `apertrust-0.2.0+615-linux-amd64.deb`, `apertrust-0.2.0+615-linux-x86_64.rpm`. cargo-packager has no template for its files' names, so `tools/package.sh` renames the disk image, the installer, the AppImage and the `.deb` it writes, mapping the target to `<os>-<arch>` in one function, and names the `.rpm`, the zip, the tarball and the snap itself.
+**The file names** are `<name>-<version>-<os>-<arch>[-<kind>].<ext>`, all lower case but the AppImage's extension, `.AppImage`, with `-` between every part:
 
-**The licences** in every package: `LICENSE` (the GPL), `CREDITS.md` (every component with its licence, and the fonts' and icons' notices, which About also shows), `licences/OFL.txt` (the fonts' licence: the binary compiles IBM Plex Sans in, decision 64), `licences/LICENSE-Lucide` (the interface's icons) and `licences/components.md` (the full text of every component's licence, with the component's own notice where its crate publishes one, the Android app's Java libraries' too, which `tools/credits.sh` writes with cargo-about; [dependencies.md](dependencies.md#tracking-them)).
+- the name: `apertrust`, or `apertrust-nightly` (below);
+- the system: `macos`, `windows` or `linux`;
+- the architecture, in the system's own words: `arm64` or `x86_64` on macOS, `x64` or `arm64` on Windows, `x86_64` or `aarch64` on Linux. The `.deb` and the `.snap` use Debian's own, `amd64` or `arm64`: the `.deb` as its control file names it, the `.snap` as the Snap Store does;
+- the kind on Windows: `setup` for the installer and `portable` for the zip.
 
-**Nothing else is bundled.** The app's data, the settings schema among it, is compiled into the binaries (decision 45), so no package has a data folder. On Linux the platform's libraries stay the system's (decision 5): the Vulkan loader and drivers, libwayland, libxkbcommon, the X11 libraries and libdbus are loaded at run time, left out of the AppImage and the snap and named as dependencies of the `.deb` and the `.rpm`.
+Examples are `apertrust-0.2.0+615-macos-arm64.dmg`, `apertrust-nightly-0.2.0+615-linux-aarch64.AppImage`, `apertrust-0.2.0+615-linux-amd64.deb` and `apertrust-0.2.0+615-linux-x86_64.rpm`. cargo-packager has no template for its files' names, so `tools/package.sh` renames the disk image, the installer, the AppImage and the `.deb` it writes, mapping the target to `<os>-<arch>` in one function. It names the `.rpm`, the zip, the tarball and the snap itself.
 
-**The version** is the build's (decision 44), as `--version` prints it, `0.2.0+12~gabc1234`. A package's own version is the release's three numbers and the count of commits, `0.2.0+615`, since installers take numbers only: the bundle's `CFBundleShortVersionString` is `0.2.0` and its `CFBundleVersion` `615`, the Windows executable's version resource `0.2.0.615` with the full version as its text, the `.deb`'s `Version` and the `.rpm`'s `Version` `0.2.0+615` (with the `Release` `1`), and the files are named with `0.2.0+615`. Both formats take it as it is: it has only digits, dots and `+`, and `~` for an alpha or a beta (below), never Debian's revision separator `-`, which RPM's version forbids; the script drops the build's `~gHASH` with the rest after the three numbers. A `+` sorts after, so `0.2.0+615` is newer than `0.2.0` to apt and to rpm alike, and newer than `0.2.0+614`. With `APERTRUST_VERSION` set, the version is the packager's and the package's is its leading `X.Y.Z`, which it must have.
+**The licences** in every package:
 
-**An alpha or a beta**, built from `release-X.Y.Za` or `release-X.Y.Zb` (decision 44), as `0.1.0a+12~gabc1234`, keeps its stage on Linux as `~a` or `~b` after the three numbers: the `.deb`'s and the `.rpm`'s `Version` `0.1.0~a+615`, and the AppImage, the `.deb`, the `.rpm` and the tarball named with it, `apertrust-0.1.0~a+615-linux-amd64.deb`. apt and rpm sort `0.1.0a` after `0.1.0`, so the release would look like a downgrade; `~` sorts before the version it follows, so `0.1.0~a+615`, `0.1.0~b+700`, `0.1.0+800` and `0.2.0~a+900` come in that order to both (`dpkg --compare-versions`, rpm's `rpm.vercmp`). The AppImage, with no version of its own but its name, takes the `.deb`'s, so every Linux file of a build names one version. macOS's and Windows' packages keep numbers only, their files' names too, `apertrust-0.1.0+615-macos-arm64.dmg`: the bundle's `0.1.0` and `615`, the installer's `0.1.0+615`, which NSIS reads as numbers alone, and the executable's `0.1.0.615` with the full version as its text; so `tools/install.sh` compares the bundle's version with the file's as before. Android's `versionName` is the full version, its `versionCode` the count. `tools/package.sh --check-versions`, which pre-commit runs when the script changes, checks the mapping on its cases.
+- `LICENSE`, the GPL;
+- `CREDITS.md`, every component with its licence, and the fonts' and icons' notices, which About also shows;
+- `licences/OFL.txt`, the fonts' licence: the binary compiles IBM Plex Sans in (decision 64);
+- `licences/LICENSE-Lucide`, the interface's icons;
+- `licences/components.md`, the full text of every component's licence, with the component's own notice where its crate publishes one, the Android app's Java libraries' too. `tools/credits.sh` writes it with cargo-about ([dependencies.md](dependencies.md#tracking-them)).
 
-## The metadata
+**Nothing else is bundled.** The app's data, the settings schema among it, is compiled into the binaries (decision 45), so no package has a data folder. On Linux the platform's libraries stay the system's (decision 5): the Vulkan loader and drivers, libwayland, libxkbcommon, the X11 libraries and libdbus. They are loaded at run time, left out of the AppImage and the snap, and named as dependencies of the `.deb` and the `.rpm`.
+
+**The version** is the build's (decision 44), as `--version` prints it, `0.2.0+12~gabc1234`. A package's own version is the release's three numbers and the count of commits, `0.2.0+615`, since installers take numbers only:
+
+- the bundle's `CFBundleShortVersionString` is `0.2.0` and its `CFBundleVersion` `615`;
+- the Windows executable's version resource is `0.2.0.615`, with the full version as its text;
+- the `.deb`'s `Version` and the `.rpm`'s `Version` are `0.2.0+615` (with the `Release` `1`);
+- the files are named with `0.2.0+615`.
+
+Both formats take it as it is: it has only digits, dots and `+`, and `~` for an alpha or a beta (below). It never has Debian's revision separator `-`, which RPM's version forbids. The script drops the build's `~gHASH` with the rest after the three numbers. A `+` sorts after, so `0.2.0+615` is newer than `0.2.0` to apt and to rpm alike, and newer than `0.2.0+614`. With `APERTRUST_VERSION` set, the version is the packager's and the package's is its leading `X.Y.Z`, which it must have.
+
+**An alpha or a beta**, built from `release-X.Y.Za` or `release-X.Y.Zb` (decision 44), as `0.1.0a+12~gabc1234`, keeps its stage on Linux as `~a` or `~b` after the three numbers:
+
+- the `.deb`'s and the `.rpm`'s `Version` are `0.1.0~a+615`;
+- the AppImage, the `.deb`, the `.rpm` and the tarball are named with it, `apertrust-0.1.0~a+615-linux-amd64.deb`.
+
+apt and rpm sort `0.1.0a` after `0.1.0`, so the release would look like a downgrade. `~` sorts before the version it follows, so `0.1.0~a+615`, `0.1.0~b+700`, `0.1.0+800` and `0.2.0~a+900` come in that order to both (`dpkg --compare-versions`, rpm's `rpm.vercmp`). The AppImage has no version of its own but its name, and takes the `.deb`'s, so every Linux file of a build names one version.
+
+macOS's and Windows' packages keep numbers only, their files' names too, `apertrust-0.1.0+615-macos-arm64.dmg`:
+
+- the bundle's `0.1.0` and `615`;
+- the installer's `0.1.0+615`, which NSIS reads as numbers alone;
+- the executable's `0.1.0.615`, with the full version as its text.
+
+So `tools/install.sh` compares the bundle's version with the file's as before. Android's `versionName` is the full version, its `versionCode` the count. `tools/package.sh --check-versions`, which pre-commit runs when the script changes, checks the mapping on its cases.
+
+### The metadata
 
 In `packaging/`, beside the configuration:
 
-- `macos/Info.plist`: the bundle's keys, merged over those cargo-packager writes: the name, the version, macOS 11 at least (the oldest that runs on Apple silicon, for both architectures), the photography category, the interface's languages (en-GB, uk, pl), and the raw document types, Apertrust an editor of them at the Alternate rank, so it is offered in Open With and never takes over the raws another app opens; and folders, as a viewer at the rank None, so a folder dropped on the Dock icon opens while Apertrust is never offered as a folder's app. Apertrust's own type, the edit (`.apxmp`), is exported as `org.apertrust.edit`, conforming to `public.xml` and `public.data`, with Apertrust its editor at the rank Owner, so a double-click opens it; its icon is macOS's own document page with the mark on it and the word APXMP under it, which macOS draws once the bundle is signed, as the script signs it ad hoc: `UTTypeIcons` names the badge, the icon set `EditBadge` of an asset catalog (`UTTypeIconBadgeName`, which Apple documents as the name of an icon set in the app's asset catalog), and the word (`UTTypeIconText`); the script compiles the catalog into `Contents/Resources/Assets.car`, which Packager.toml's `Assets.car` resource, left out on other platforms, puts in the bundle. Apertrust Nightly's bundle names the same badge, so the edit's icon is the same in both. Each type is the system's where macOS declares one; seven formats macOS does not name (ARI, CRM, DCS, KDC, MEF, QTK, X3F) are imported as `org.apertrust.raw-image.<extension>`. The binary embeds `crates/app/assets/macos/Info.plist` for a run without a bundle; its keys agree with these.
-- `linux/org.apertrust.Apertrust.desktop`: the desktop entry, with the MIME types of every raw format and the edit's, `application/x-apertrust-edit`, its `Exec` passing `%F`, the files alone ([Opening a raw from the system](#opening-a-raw-from-the-system)); `Icon=`, `StartupWMClass=` and the window's app id, Wayland's and X11's window class alike, are the app's id, so the desktop finds the window's icon: by the file's name where it is the app id, and by `StartupWMClass` where it is not, as for the AppImage's, named after the binary.
+- `macos/Info.plist`: the bundle's keys, merged over those cargo-packager writes.
+  - **The basics:** the name, the version, macOS 11 at least (the oldest that runs on Apple silicon, for both architectures), the photography category and the interface's languages (en-GB, uk, pl).
+  - **The raw document types:** Apertrust is an editor of them at the Alternate rank, so it is offered in Open With and never takes over the raws another app opens.
+  - **Folders:** Apertrust is a viewer of them at the rank None, so a folder dropped on the Dock icon opens while Apertrust is never offered as a folder's app.
+  - **Apertrust's own type, the edit** (`.apxmp`), is exported as `org.apertrust.edit`, conforming to `public.xml` and `public.data`, with Apertrust its editor at the rank Owner, so a double-click opens it.
+  - **The edit's icon** is macOS's own document page with the mark on it and the word APXMP under it, which macOS draws once the bundle is signed, as the script signs it ad hoc. `UTTypeIcons` names the badge, the icon set `EditBadge` of an asset catalog (`UTTypeIconBadgeName`, which Apple documents as the name of an icon set in the app's asset catalog), and the word (`UTTypeIconText`). The script compiles the catalog into `Contents/Resources/Assets.car`, which Packager.toml's `Assets.car` resource, left out on other platforms, puts in the bundle. Apertrust Nightly's bundle names the same badge, so the edit's icon is the same in both.
+  - **Other raw types:** each type is the system's where macOS declares one. Seven formats macOS does not name (ARI, CRM, DCS, KDC, MEF, QTK, X3F) are imported as `org.apertrust.raw-image.<extension>`.
+  - The binary embeds `crates/app/assets/macos/Info.plist` for a run without a bundle; its keys agree with these.
+- `linux/org.apertrust.Apertrust.desktop`: the desktop entry, with the MIME types of every raw format and the edit's, `application/x-apertrust-edit`, its `Exec` passing `%F`, the files alone ([Opening a raw from the system](#opening-a-raw-from-the-system)). `Icon=`, `StartupWMClass=` and the window's app id, Wayland's and X11's window class alike, are the app's id. The desktop then finds the window's icon by the file's name where that is the app id. Where it is not, as for the AppImage's, named after the binary, it finds it by `StartupWMClass`.
 - `linux/org.apertrust.Apertrust.metainfo.xml`: the AppStream metadata: the name, the summary, the GPL-3.0-or-later licence, the homepage and the repository.
-- `linux/org.apertrust.Apertrust.mime.xml`: the MIME types for the five formats shared-mime-info does not name (ARI, CRM, DCS, ORI, QTK), and the edit's, `application/x-apertrust-edit`, an XML file named `*.apxmp`, which Apertrust is then the one app to declare, so a double-click opens its photo; installed as `share/mime/packages/org.apertrust.Apertrust.xml`.
+- `linux/org.apertrust.Apertrust.mime.xml`: the MIME types for the five formats shared-mime-info does not name (ARI, CRM, DCS, ORI, QTK), and the edit's, `application/x-apertrust-edit`, an XML file named `*.apxmp`. Apertrust is then the one app to declare it, so a double-click opens its photo. It is installed as `share/mime/packages/org.apertrust.Apertrust.xml`.
 - **Windows**: the executable's icon and version resource are compiled by the app's `build.rs` through winresource and the SDK's `rc.exe`. `windows/installer.nsi` is the installer's script, cargo-packager's own template at 0.11.8 with Apertrust's changes (below, Windows), which registers every raw extension in `Packager.toml`'s list, and the edit's, `.apxmp`, its second association.
 
-**The file types are tested.** `crates/app/tests/packaging.rs` holds the bundle's document types, the desktop file's MIME types, the MIME package and the installer's extensions, in the config and as its template registers and removes them, to `apertrust_raw::extensions()`, the formats rawler decodes, so a rawler update that adds one fails until the packages open it too; and the edit's type, its document entry, its registration and its removal, and its MIME type in the MIME package and the desktop file. It also holds the app's id to be the same in every file.
+**The file types are tested.** `crates/app/tests/packaging.rs` holds these to `apertrust_raw::extensions()`, the formats rawler decodes:
 
-**The disk image's window**, what Finder shows when the image is mounted, is Apertrust's in `packaging/macos/dmg`: a 660 × 400 point window on the dark theme's ground, the logo at the top, the app's icon and the Applications link side by side with a thin arrow between them, and "Drag Apertrust to Applications" under them. Finder draws the icons' labels in black over a background picture, in dark mode too, so each sits on a light plate. Its files:
+- the bundle's document types;
+- the desktop file's MIME types;
+- the MIME package;
+- the installer's extensions, in the config and as its template registers and removes them.
+
+So a rawler update that adds a format fails until the packages open it too. The test also holds the edit's type: its document entry, its registration and its removal, and its MIME type in the MIME package and the desktop file. It holds the app's id to be the same in every file too.
+
+**The disk image's window**, what Finder shows when the image is mounted, is Apertrust's in `packaging/macos/dmg`. It is a 660 × 400 point window on the dark theme's ground, holding:
+
+- the logo at the top;
+- the app's icon and the Applications link side by side with a thin arrow between them;
+- "Drag Apertrust to Applications" under them.
+
+Finder draws the icons' labels in black over a background picture, in dark mode too, so each sits on a light plate. Its files:
 
 - `background.svg`: the source, in the dark theme's tokens, with the layout in its comment; the logo is linked and the caption outlined, so it renders with no fonts. To change the words, set them as text, outline them with usvg and replace the path.
-- `background.tiff`: the background at 1× (660 × 400, 72 dpi) and 2× (1320 × 800, 144 dpi) in one file, as Finder takes a background for Retina screens; written by `tools/build-dmg-background.sh`, which renders the SVG with resvg through the app's `dmg_background` example and joins the two with macOS's `tiffutil`. Run it on a Mac after the SVG or the logo changes and commit the TIFF.
-- `layout.DS_Store`: Finder's view of the window: its size, icon view with no toolbar, icons of 128 points with labels of 13, the app at (170, 196) and Applications at (490, 196), and the background. `layout-nightly.DS_Store` is the same for Apertrust Nightly's image (below), its volume and its bundle named `Apertrust Nightly`. `generate.py` writes both from nothing, holding no path, user or disk of the machine that ran it; run it by hand when the layout changes, with `pip install ds_store==1.3.3 mac_alias==2.2.3` (both MIT) in a virtual environment, and commit the files, so packaging never needs Python.
+- `background.tiff`: the background at 1× (660 × 400, 72 dpi) and 2× (1320 × 800, 144 dpi) in one file, as Finder takes a background for Retina screens. `tools/build-dmg-background.sh` writes it: it renders the SVG with resvg through the app's `dmg_background` example and joins the two with macOS's `tiffutil`. Run it on a Mac after the SVG or the logo changes and commit the TIFF.
+- `layout.DS_Store`: Finder's view of the window: its size, icon view with no toolbar, icons of 128 points with labels of 13, the app at (170, 196) and Applications at (490, 196), and the background. `layout-nightly.DS_Store` is the same for Apertrust Nightly's image (below), its volume and its bundle named `Apertrust Nightly`. `generate.py` writes both from nothing, holding no path, user or disk of the machine that ran it. Run it by hand when the layout changes, with `pip install ds_store==1.3.3 mac_alias==2.2.3` (both MIT) in a virtual environment, and commit the files, so packaging never needs Python.
 
 `tools/package.sh` adds both to each image after cargo-packager makes it, with `hdiutil` alone: the image made writable, attached with no Finder window, given `.background/background.tiff` and `.DS_Store`, compressed again and signed again. The layout finds its background by the volume's name, so the volume is the product's, `Apertrust` or `Apertrust Nightly`, with no version, as cargo-packager names it; the script stops on any other.
 
-**The icons** are rendered from the mark's SVGs by `tools/build-icons.sh` into `crates/app/assets/icons`, beside their sources and the window's icon, which the binary compiles from the same tree: the `.icns`, the `.ico` (16 to 256 px) and the hicolor tree, named after the app id ([its README](../crates/app/assets/icons/README.md)). Apertrust Nightly has a set of its own beside them, from its own SVGs, on a night plate; the Windows executable's `.ico`, and the window's icon, come from the build flag that names the app Apertrust Nightly. The edit's document icon on Windows, `apertrust-apxmp.ico`, is the executable's icon resource 2, beside the app's, 1 (`crates/app/build.rs`), Nightly's too; on macOS the system draws the edit's page and its text, and the badge on it is the mark alone, rendered from `apertrust-apxmp-macos-badge.svg` and its `-small` drawing into the icon set `EditBadge` of `png/macos/Assets.xcassets`, which `tools/package.sh` compiles with `actool` into `Assets.car` for the bundle; Apertrust Nightly's bundle takes the same badge, as its Windows executable takes the same edit icon.
+**The icons** are rendered from the mark's SVGs by `tools/build-icons.sh` into `crates/app/assets/icons`, beside their sources and the window's icon, which the binary compiles from the same tree. They are the `.icns`, the `.ico` (16 to 256 px) and the hicolor tree, named after the app id ([its README](../crates/app/assets/icons/README.md)). Apertrust Nightly has a set of its own beside them, from its own SVGs, on a night plate. The Windows executable's `.ico`, and the window's icon, come from the build flag that names the app Apertrust Nightly.
 
-## Windows
+- **On Windows,** the edit's document icon, `apertrust-apxmp.ico`, is the executable's icon resource 2, beside the app's, 1 (`crates/app/build.rs`), Nightly's too.
+- **On macOS** the system draws the edit's page and its text, and the badge on it is the mark alone. It is rendered from `apertrust-apxmp-macos-badge.svg` and its `-small` drawing into the icon set `EditBadge` of `png/macos/Assets.xcassets`, which `tools/package.sh` compiles with `actool` into `Assets.car` for the bundle. Apertrust Nightly's bundle takes the same badge, as its Windows executable takes the same edit icon.
+
+### Windows
 
 - **A windowed program.** `apertrust.exe` is built for Windows' window subsystem, in a release build and a debug one alike (`#![windows_subsystem = "windows"]`), so no console opens beside it from Explorer or the Start menu. `apertrust-cli.exe` and `apertrust-mcp.exe` stay console programs.
-- **Its terminal.** Started from one, the app attaches to its console first thing (`AttachConsole(ATTACH_PARENT_PROCESS)`, in `apertrust-display`), before the log is set up, and points stdout and stderr at it where they have no handle; one redirected to a file or a pipe is kept. So `--version`, `-d`'s lines and its errors print there; started from Explorer, nothing is printed. cmd and PowerShell do not wait for a windowed program, so its lines come after their prompt; `start /wait apertrust --version` in cmd, or a pipe (`apertrust --version | more`), waits.
+- **Its terminal.** Started from one, the app attaches to its console first thing (`AttachConsole(ATTACH_PARENT_PROCESS)`, in `apertrust-display`), before the log is set up. It points stdout and stderr at it where they have no handle; one redirected to a file or a pipe is kept. So `--version`, `-d`'s lines and its errors print there; started from Explorer, nothing is printed. cmd and PowerShell do not wait for a windowed program, so its lines come after their prompt. `start /wait apertrust --version` in cmd, or a pipe (`apertrust --version | more`), waits.
 - **The install folder** is `%LOCALAPPDATA%\Programs\Apertrust`, Windows' place for a person's programs; `%LOCALAPPDATA%\Apertrust` is left to the cache folder (`docs/settings.md`).
-- **A program running as it installs.** Before it installs, and before it uninstalls, the installer finds which of the install folder's `apertrust.exe`, `apertrust-mcp.exe` and `apertrust-cli.exe` run (Apertrust Nightly's under their own names), lists them in one question and stops them on OK, or at once in a silent or passive install. Windows refuses to overwrite or delete an executable while it runs, and an MCP client keeps `apertrust-mcp.exe` running for as long as the client is open, as a long command keeps `apertrust-cli.exe`, so without the check an update over them, a silent one reporting success, leaves the old files in place. It counts one as running where Windows refuses to open that file for writing, so another copy of the same name, a developer's build or another user's install, never stops an install; a read-only attribute, which would refuse it too, is cleared first, but a copy another program holds open, a scanner say, is still taken for one running. On an update it checks the old install's folder, which `/D` may make another than the new one. Once one of the install's own runs, they are stopped by name, as the installer's plugin stops processes, so another copy of that name running at the time stops too. Stopping the server closes the assistant's connection to Apertrust; an MCP client marks the server disconnected and may need reconnecting or restarting, rather than starting it again by itself.
-- **Open With only.** For each raw extension, in `HKCU\Software\Classes`, the installer writes the ProgID `Apertrust.RawImage` (its name, icon and `shell\open\command`), the ProgID's name under `.<ext>\OpenWithProgids`, and the app's own entry, `Applications\apertrust.exe`, with its name, icon, command and the extensions under `SupportedTypes`. It never writes a raw extension's default value, so Apertrust is offered in Open With and becomes a type's default only when the person chooses it. Each `shell\open` verb, the ProgIDs' and the `Applications` entry's, has `MultiSelectModel` = `Document` ([decision 89](decisions/0089-one-instance-and-one-window-per-user-data-folder.md)): where the person makes Apertrust a type's default, Open on several files starts the app once per file, each start handing its file to the running instance. `Player` would invoke it once, its `%1` the first file alone. Windows shows a command-line verb with `Document` for up to 15 selected files and hides it past that, so larger selections go through Send To.
-- **Send To.** Explorer offers Open With for one file alone, so the installer adds `Apertrust.lnk` (Apertrust Nightly's `Apertrust Nightly.lnk`) to the person's Send To folder (`%APPDATA%\Microsoft\Windows\SendTo`): Send To on several raws starts the app once with every file on its command line, without making it any type's default. Windows limits a command line to 32,767 characters, a few hundred files with typical paths, so a larger selection cannot all arrive this way. It is part of the file types' registration, not one of the shortcuts `/NS` or the Start menu page's "Do not create shortcuts" leaves out. Explorer offers it for any selection, folders included, and the app takes what it passes as a command line's paths: raws and edits open one photo, a folder opens folder mode, and anything else is refused with the alert. Windows 11 shows Send To under Show more options. The uninstaller removes it.
-- **The edit, Apertrust's own.** `.apxmp` gets the ProgID `Apertrust.Edit`, named "Apertrust edit", its `DefaultIcon` the executable's document icon, `"<install folder>\apertrust.exe",-2`, and the same `shell\open\command`, which opens the edit's photo; the ProgID's name under `.apxmp\OpenWithProgids`, `.apxmp` in the `Applications` entry's `SupportedTypes`, and, as Apertrust owns the extension, `.apxmp`'s default value, `Apertrust.Edit`.
-- **The uninstaller** removes exactly those: `.apxmp`'s default where it is still `Apertrust.Edit`, the ProgIDs' names from each `OpenWithProgids` (the key, and the extension's, only where nothing else is left in it), the ProgIDs, the `Applications` entry, the Start menu entry (in the folder chosen at install, which the installer's key keeps), the desktop shortcut, the Send To shortcut, the files it installed with the install folder once empty, the uninstall entry and the installer's own key. The person's settings and edits, elsewhere, stay. A default the person chose for a type is the system's to forget.
+- **A program running as it installs.** Before it installs, and before it uninstalls, the installer finds which of the install folder's `apertrust.exe`, `apertrust-mcp.exe` and `apertrust-cli.exe` run (Apertrust Nightly's under their own names). It lists them in one question and stops them on OK, or at once in a silent or passive install.
+  - Windows refuses to overwrite or delete an executable while it runs. An MCP client keeps `apertrust-mcp.exe` running for as long as the client is open, as a long command keeps `apertrust-cli.exe`. So without the check an update over them, a silent one reporting success, leaves the old files in place.
+  - It counts one as running where Windows refuses to open that file for writing, so another copy of the same name, a developer's build or another user's install, never stops an install. A read-only attribute, which would refuse it too, is cleared first. A copy another program holds open, a scanner say, is still taken for one running.
+  - On an update it checks the old install's folder, which `/D` may make another than the new one.
+  - Once one of the install's own runs, they are stopped by name, as the installer's plugin stops processes, so another copy of that name running at the time stops too.
+  - Stopping the server closes the assistant's connection to Apertrust. An MCP client marks the server disconnected and may need reconnecting or restarting, rather than starting it again by itself.
+- **Open With only.** For each raw extension, in `HKCU\Software\Classes`, the installer writes:
+  - the ProgID `Apertrust.RawImage` (its name, icon and `shell\open\command`);
+  - the ProgID's name under `.<ext>\OpenWithProgids`;
+  - the app's own entry, `Applications\apertrust.exe`, with its name, icon, command and the extensions under `SupportedTypes`.
 
-## Linux
+  It never writes a raw extension's default value, so Apertrust is offered in Open With and becomes a type's default only when the person chooses it. Each `shell\open` verb, the ProgIDs' and the `Applications` entry's, has `MultiSelectModel` = `Document` ([decision 89](decisions/0089-one-instance-and-one-window-per-user-data-folder.md)). Where the person makes Apertrust a type's default, Open on several files starts the app once per file, each start handing its file to the running instance. `Player` would invoke it once, its `%1` the first file alone. Windows shows a command-line verb with `Document` for up to 15 selected files and hides it past that, so larger selections go through Send To.
+- **Send To.** Explorer offers Open With for one file alone, so the installer adds `Apertrust.lnk` (Apertrust Nightly's `Apertrust Nightly.lnk`) to the person's Send To folder (`%APPDATA%\Microsoft\Windows\SendTo`): Send To on several raws starts the app once with every file on its command line, without making it any type's default. Windows limits a command line to 32,767 characters, a few hundred files with typical paths, so a larger selection cannot all arrive this way. It is part of the file types' registration, not one of the shortcuts `/NS` or the Start menu page's "Do not create shortcuts" leaves out. Explorer offers it for any selection, folders included, and the app takes what it passes as a command line's paths: raws and edits open one photo, a folder opens folder mode, and anything else is refused with the alert. Windows 11 shows Send To under Show more options. The uninstaller removes it.
+- **The edit, Apertrust's own.** `.apxmp` gets the ProgID `Apertrust.Edit`, named "Apertrust edit", its `DefaultIcon` the executable's document icon, `"<install folder>\apertrust.exe",-2`, and the same `shell\open\command`, which opens the edit's photo. The installer also writes the ProgID's name under `.apxmp\OpenWithProgids` and `.apxmp` in the `Applications` entry's `SupportedTypes`. As Apertrust owns the extension, it writes `.apxmp`'s default value too, `Apertrust.Edit`.
+- **The uninstaller** removes exactly those:
+  - `.apxmp`'s default where it is still `Apertrust.Edit`;
+  - the ProgIDs' names from each `OpenWithProgids` (the key, and the extension's, only where nothing else is left in it);
+  - the ProgIDs;
+  - the `Applications` entry;
+  - the Start menu entry (in the folder chosen at install, which the installer's key keeps);
+  - the desktop shortcut and the Send To shortcut;
+  - the files it installed with the install folder once empty;
+  - the uninstall entry and the installer's own key.
+
+  The person's settings and edits, elsewhere, stay. A default the person chose for a type is the system's to forget.
+
+### Linux
 
 The `.deb` and the `.rpm` install into `/usr`, from the tree `tools/package.sh` lays out for the tarball:
 
@@ -70,7 +221,7 @@ The `.deb` and the `.rpm` install into `/usr`, from the tree `tools/package.sh` 
 - the icons in `/usr/share/icons/hicolor/<size>/apps/org.apertrust.Apertrust.png`, and the scalable `.svg`;
 - the licences in `/usr/share/doc/apertrust/`: `LICENSE`, `CREDITS.md` and `licences/`.
 
-cargo-packager's `.deb` also holds what it puts in every Linux package, the AppImage's too: the licences again in `/usr/lib/apertrust` and the icons again under the binary's name, `apertrust.png`. Its own desktop file, named after the binary, is turned off (`generateDesktopEntry = false`), since the desktop file must be named after the app id, which the window's Wayland app id and the metadata's `launchable` name; the AppImage takes ours under the binary's name, as cargo-packager links it at the AppImage's top.
+cargo-packager's `.deb` also holds what it puts in every Linux package, the AppImage's too: the licences again in `/usr/lib/apertrust` and the icons again under the binary's name, `apertrust.png`. Its own desktop file, named after the binary, is turned off (`generateDesktopEntry = false`), since the desktop file must be named after the app id. The window's Wayland app id and the metadata's `launchable` name that id. The AppImage takes ours under the binary's name, as cargo-packager links it at the AppImage's top.
 
 **No maintainer scripts.** The system's triggers refresh the desktop, MIME and icon caches when either package installs or removes its files: dpkg's on Debian and Ubuntu (desktop-file-utils, shared-mime-info, hicolor-icon-theme), rpm's file triggers on Fedora, RHEL and openSUSE. The `.rpm` needs no shell (`require-sh = false`).
 
@@ -88,8 +239,8 @@ cargo-packager's `.deb` also holds what it puts in every Linux package, the AppI
 | A Vulkan driver, recommended | through `libvulkan1`, which recommends `mesa-vulkan-drivers \| vulkan-icd` | `Recommends: (mesa-vulkan-drivers or libvulkan_lvp or libvulkan_radeon or libvulkan_intel or libvulkan_nouveau)` |
 
 - **Debian's names** are each library's package, the same from Ubuntu 22.04 and Debian 12 on. cargo-packager 0.11.8 writes `Depends` alone, no `Recommends`; libvulkan1's own recommendation brings a driver, which apt installs by default.
-- **RPM's capabilities** name each library by its file, as rpm itself does, so one `.rpm` installs on Fedora, RHEL and openSUSE, whose packages of them are named differently. rpm marks every 64-bit library `(64bit)`, on aarch64 as on x86_64, so the list is the same for both.
-- **The build base.** The nightly builds make the Linux packages in an Ubuntu 22.04 container: a binary needs the glibc it was linked against or newer, and Ubuntu 22.04's, 2.35, is the oldest of the systems the packages are for, so one package of each runs on Ubuntu 22.04 and later, Debian 12 and later, Fedora, openSUSE Leap 15.6 and Tumbleweed, and RHEL 10. RHEL 9's glibc is 2.34: the binaries need 2.35 for `hypot`, whose symbol glibc 2.35 versioned anew, so neither package installs there.
+- **RPM's capabilities** name each library by its file, as rpm itself does, so one `.rpm` installs on Fedora, RHEL and openSUSE, whose packages of them are named differently. Every 64-bit library is marked `(64bit)` by rpm, on aarch64 as on x86_64, so the list is the same for both.
+- **The build base.** The nightly builds make the Linux packages in an Ubuntu 22.04 container. A binary needs the glibc it was linked against or newer, and Ubuntu 22.04's, 2.35, is the oldest of the systems the packages are for. So one package of each runs on Ubuntu 22.04 and later, Debian 12 and later, Fedora, openSUSE Leap 15.6 and Tumbleweed, and RHEL 10. RHEL 9's glibc is 2.34: the binaries need 2.35 for `hypot`, whose symbol glibc 2.35 versioned anew, so neither package installs there.
 
 **Installing:**
 
@@ -102,18 +253,27 @@ sudo zypper install --allow-unsigned-rpm ~/Downloads/apertrust-*-linux-x86_64.rp
 
 `sudo apt remove apertrust`, `sudo dnf remove apertrust` or `sudo zypper remove apertrust` removes it. `tools/install.sh` downloads and installs the right one itself ([Installing with the script](#installing-with-the-script)).
 
-**Checked** on x86_64 in containers of Ubuntu 22.04 and 24.04, Debian 12, Fedora 43, AlmaLinux 10 (RHEL 10's), and openSUSE Leap 15.6 and Tumbleweed: installed with its dependencies, both programs run, `apertrust-cli gpu` finds lavapipe, the Vulkan driver the dependencies brought (but on openSUSE, whose container images install no recommended package), the caches name its desktop file, MIME types and icons, and removing it removes its files and its desktop file's entries, Apertrust and Apertrust Nightly installed side by side.
+**Checked** on x86_64 in containers of Ubuntu 22.04 and 24.04, Debian 12, Fedora 43, AlmaLinux 10 (RHEL 10's), and openSUSE Leap 15.6 and Tumbleweed:
 
-## The snap
+- installed with its dependencies, both programs run;
+- `apertrust-cli gpu` finds lavapipe, the Vulkan driver the dependencies brought (but on openSUSE, whose container images install no recommended package);
+- the caches name its desktop file, MIME types and icons;
+- removing it removes its files and its desktop file's entries, Apertrust and Apertrust Nightly installed side by side.
 
-`tools/package.sh --snap` also packs Linux's snap (decision 144), `apertrust-<version>-linux-amd64.snap` or `-linux-arm64.snap`, its version the `.deb`'s. It is built from the tarball the script has just made, so it holds the same files as the other Linux packages; nothing is compiled for it. snapd exports only its desktop file and icon: a raw opens from the file manager through the desktop file's MIME types, which the system's MIME database defines, but the edit's type, `application/x-apertrust-edit`, is not registered from a snap. The binaries are the ones built on Ubuntu 22.04 (glibc 2.35), which run on `core24`'s glibc 2.39.
+### The snap
 
-- **The recipe** is `packaging/linux/snap/snapcraft.yaml`, a template the script fills in with the package's binaries (`@BINARY@`), desktop id (`@ID@`), grade, version, architecture and the tarball's name and SHA-256 (`@SHA256@`), and snapcraft packs in LXD from a folder of its own, `target/package/<target>/snap`. Its `dump` part unpacks the tarball, checking its `source-checksum`, which also makes snapcraft unpack again a changed tarball of the same name in the LXD instance it keeps between packs, its `share/` moved to `usr/share`, where snapcraft finds the desktop file's icon, and no other part builds or stages anything: no `stage-packages`.
-- **The store page:** the summary and the description come from the AppStream metadata (`adopt-info`), the title, the links and the icon from the recipe, and the categories, screenshots and banner, which snapcraft cannot set, are entered on the store's page as `packaging/linux/snap/listing.md` gives them.
+`tools/package.sh --snap` also packs Linux's snap (decision 144), `apertrust-<version>-linux-amd64.snap` or `-linux-arm64.snap`, its version the `.deb`'s. It is built from the tarball the script has just made, so it holds the same files as the other Linux packages; nothing is compiled for it. snapd exports only its desktop file and icon. A raw opens from the file manager through the desktop file's MIME types, which the system's MIME database defines. The edit's type, `application/x-apertrust-edit`, is not registered from a snap. The binaries are the ones built on Ubuntu 22.04 (glibc 2.35), which run on `core24`'s glibc 2.39.
+
+- **The recipe** is `packaging/linux/snap/snapcraft.yaml`, a template the script fills in with the package's binaries (`@BINARY@`), desktop id (`@ID@`), grade, version, architecture and the tarball's name and SHA-256 (`@SHA256@`). It packs with snapcraft in LXD from a folder of its own, `target/package/<target>/snap`. Its `dump` part unpacks the tarball, checking its `source-checksum`, which also makes snapcraft unpack again a changed tarball of the same name in the LXD instance it keeps between packs. Its `share/` is moved to `usr/share`, where snapcraft finds the desktop file's icon. No other part builds or stages anything: no `stage-packages`.
+- **The store page:** the summary and the description come from the AppStream metadata (`adopt-info`), and the title, the links and the icon from the recipe. The categories, screenshots and banner, which snapcraft cannot set, are entered on the store's page as `packaging/linux/snap/listing.md` gives them.
 - **One name:** the snap is `apertrust` on every channel, with the apps `apertrust`, `apertrust.apertrust-cli` and `apertrust.apertrust-mcp` (decision 144). A release is grade `stable`, for `stable`, or `beta` for an alpha or a beta; `--nightly` packs Apertrust Nightly's build, grade `devel`, for `edge`, with its binaries, desktop file, icons and settings folder under its own id, as in its other packages. The snap's icon, `snap/gui/icon.png`, is the package's own 256-pixel icon, Apertrust Nightly's for `--nightly`, and snapcraft points the desktop file's `Icon` at it, so the launcher shows the build's icon. The store page has one icon for every channel, set on the page where the snap's own would not do.
 - **Confinement** is strict. The plugs are `home`, `network` and `removable-media`, and the `gnome` extension's: `desktop`, `desktop-legacy`, `gsettings`, `opengl`, `wayland` and `x11`, and the `gpu-2404` content interface. The MCP server's are `home`, `opengl` and `removable-media` alone, as it downloads nothing and draws no window. `removable-media` is not connected automatically until the Snap Store grants it: a card under `/media` is reached after `sudo snap connect apertrust:removable-media`.
 - **The platform's libraries** are the snap's runtime and are never shipped in it (decision 5). The extension wires them at run time: `gnome-46-2404` (libxkbcommon-x11, libXcursor, libXi, libdbus), `core24` itself (libxkbcommon, libdbus) and, through `gpu-2404`, `mesa-2404` (the Vulkan loader, libwayland, libX11, libxcb and Mesa's drivers, the GPU's on the host's own). Both content snaps install with the first install of Apertrust.
-- **The settings and the cache** are in `$SNAP_USER_COMMON`, which snapd does not copy at a refresh as it does the per-revision `$HOME` (`$SNAP_USER_DATA`): `~/snap/apertrust/common/.config/apertrust` and `~/snap/apertrust/common/.cache/apertrust`, Apertrust Nightly's, from `edge`, `~/snap/apertrust/common/.config/apertrust-nightly` and `.cache/apertrust-nightly`. They are the platform's default folders, so the window's title names no folder, and they are the snap's own, apart from the `.deb`'s and the AppImage's. The `gnome` extension's launcher points `XDG_CONFIG_HOME` at `$SNAP_USER_DATA`, so a last link of each app's command chain, `snap/command-chain/xdg-env.sh`, puts both variables back, for the app, the CLI and the MCP server alike, and copies the `user-dirs.dirs` and `user-dirs.locale` the launcher wrote there, with the real home in them, into the new `XDG_CONFIG_HOME` at each launch, so Pictures, Desktop and Downloads are the person's own and a change they make is followed.
+- **The settings and the cache** are in `$SNAP_USER_COMMON`, which snapd does not copy at a refresh as it does the per-revision `$HOME` (`$SNAP_USER_DATA`):
+  - `~/snap/apertrust/common/.config/apertrust` and `~/snap/apertrust/common/.cache/apertrust`;
+  - Apertrust Nightly's, from `edge`: `~/snap/apertrust/common/.config/apertrust-nightly` and `.cache/apertrust-nightly`.
+
+  They are the platform's default folders, so the window's title names no folder, and they are the snap's own, apart from the `.deb`'s and the AppImage's. The `gnome` extension's launcher points `XDG_CONFIG_HOME` at `$SNAP_USER_DATA`. So a last link of each app's command chain, `snap/command-chain/xdg-env.sh`, puts both variables back, for the app, the CLI and the MCP server alike. It also copies the `user-dirs.dirs` and `user-dirs.locale` the launcher wrote there, with the real home in them, into the new `XDG_CONFIG_HOME` at each launch, so Pictures, Desktop and Downloads are the person's own and a change they make is followed.
 - **The MCP server's stdout** carries JSON-RPC alone, which one stray line breaks, so `apertrust.apertrust-mcp` runs without the `gnome` extension, whose launcher prints to stdout when `SNAP_DESKTOP_DEBUG` is set or a cache it rebuilds fails. Its command chain is the GPU wrapper the extension adds for the other apps, `snap/command-chain/gpu-2404-wrapper`, which gives it the Vulkan loader and drivers, then `xdg-env.sh`; it needs no display, fonts or themes. Its `--user-data-dir` is a folder the snap may write, `~/snap/apertrust/common/mcp` say: confinement refuses a hidden folder at the top of the home folder, as `~/.apertrust-mcp`, and the server then exits saying so.
 - **The home folder** is not `$HOME` in a snap, which snapd points at `$SNAP_USER_DATA`, but `$SNAP_REAL_HOME`: `apertrust_base::fs::home_dir` returns it where set and not empty, else the platform's home, for Import's and Export's Home, the folders' `~` and the machine id, which a refresh would otherwise change.
 - **The hand-off's socket** is `snap.<snap>.apertrust-<uid>-<hash>` inside a snap, the only abstract names strict confinement lets it bind ([gui.md](gui.md#instances-and-windows)).
@@ -121,13 +281,21 @@ sudo zypper install --allow-unsigned-rpm ~/Downloads/apertrust-*-linux-x86_64.rp
 
 **Installing** a local snap installs `gnome-46-2404` and `mesa-2404` from the store as well, so it needs the network; `snap run apertrust`, or the menu entry, starts the app, `apertrust.apertrust-cli gpu` the CLI, and `apertrust.apertrust-mcp --headless --user-data-dir ~/snap/apertrust/common/mcp` the MCP server.
 
-## Apertrust Nightly
+### Apertrust Nightly
 
 The nightly builds are Apertrust Nightly, a development build that installs and runs beside Apertrust: its own name, id, executables, package files and user data folder ([settings.md](settings.md), Development builds), so neither replaces the other.
 
 **Which builds are Nightly:** the nightly packages are always Nightly; the nightly job says so explicitly. Every other build, from source or `cargo run`, stays Apertrust while no release tag exists, and becomes Nightly once one does: a build not on a release tag, when the history has one.
 
-`tools/package.sh --nightly` packages it. The binaries are built with `APERTRUST_NIGHTLY=1`, which makes them name themselves Apertrust Nightly and keep their settings in its folder, and are copied as `apertrust-nightly`, `apertrust-nightly-cli` and `apertrust-nightly-mcp`: the Windows installer registers Open With and finds a running app by the executable's name, and the tarball's `bin/` shares a prefix with Apertrust's. Its icon is its own, the Slider A on a night-indigo plate, so the Dock, the taskbar and the launcher never show two alike (`crates/app/assets/icons/README.md`): the `.icns`, the `.ico` and the hicolor files under its id take Apertrust's place through `nightly-identity.txt`, the executable's `.ico` and the window's icon follow the same build flag, and the Android APK takes its own foreground and background. The packaging files are given the identity `packaging/nightly-identity.txt` lists, each line a text and what replaces it; without `--nightly` they are used as they are. The Linux tree the script lays out names the MIME types, the icons and the licences' folder after Apertrust Nightly's id and name itself.
+`tools/package.sh --nightly` packages it. The binaries are built with `APERTRUST_NIGHTLY=1`, which makes them name themselves Apertrust Nightly and keep their settings in its folder. They are copied as `apertrust-nightly`, `apertrust-nightly-cli` and `apertrust-nightly-mcp`: the Windows installer registers Open With and finds a running app by the executable's name, and the tarball's `bin/` shares a prefix with Apertrust's.
+
+Its icon is its own, the Slider A on a night-indigo plate, so the Dock, the taskbar and the launcher never show two alike (`crates/app/assets/icons/README.md`):
+
+- the `.icns`, the `.ico` and the hicolor files under its id take Apertrust's place through `nightly-identity.txt`;
+- the executable's `.ico` and the window's icon follow the same build flag;
+- the Android APK takes its own foreground and background.
+
+The packaging files are given the identity `packaging/nightly-identity.txt` lists, each line a text and what replaces it; without `--nightly` they are used as they are. The Linux tree the script lays out names the MIME types, the icons and the licences' folder after Apertrust Nightly's id and name itself.
 
 | Platform | Apertrust Nightly's packages |
 | --- | --- |
@@ -137,9 +305,9 @@ The nightly builds are Apertrust Nightly, a development build that installs and 
 
 `crates/app/tests/packaging.rs` applies `nightly-identity.txt` to the files as the script does, and checks that each line still matches and that every package names Apertrust Nightly by its own id.
 
-## The package's kind
+### The package's kind
 
-One binary goes into several packages (the Linux one into the AppImage, the `.deb`, the `.rpm`, the tarball and, from the tarball, the snap; the Windows one into the installer and the zip), so the app cannot know at compile time which it came in, and never guesses from the folder it runs in. Each package carries a file, `package-kind`, holding one word and a newline, which `tools/package.sh` writes for each format (`--snap-from` writes the snap's own, never the tarball's) and the app reads (`crates/app/src/package.rs`, `PackageKind`; Check for Updates… reads it to pick the package to offer and how to get it, and `offers_update_check` leaves a snap without the check, its setting and its page; the installers will read it too, decision 149).
+One binary goes into several packages, so the app cannot know at compile time which it came in, and never guesses from the folder it runs in. The Linux binary goes into the AppImage, the `.deb`, the `.rpm`, the tarball and, from the tarball, the snap; the Windows one into the installer and the zip. Each package carries a file, `package-kind`, holding one word and a newline. `tools/package.sh` writes it for each format (`--snap-from` writes the snap's own, never the tarball's), and the app reads it (`crates/app/src/package.rs`, `PackageKind`). Check for Updates… reads it to pick the package to offer and how to get it, and `offers_update_check` leaves a snap without the check, its setting and its page. The installers will read it too (decision 149).
 
 | Package | Word | Where the file is |
 | --- | --- | --- |
@@ -152,9 +320,9 @@ One binary goes into several packages (the Linux one into the AppImage, the `.de
 | snap | `snap` | `share/<name>/package-kind` of the snap |
 | Android APK | `apk` | the asset `package-kind` |
 
-`<name>` is the executable's own, `apertrust` or `apertrust-nightly`; on Linux the file is where `../share/<name>` of the executable's folder is. A word the app does not know, or no file, as in a `cargo run` build, is no kind, and such an install never checks for updates. The architecture is not written: the app knows its own at compile time. The Android app reads its kind from its assets, which nothing does yet; a store's kind, if there is one, is written where that build is made.
+`<name>` is the executable's own, `apertrust` or `apertrust-nightly`. On Linux the file is where `../share/<name>` of the executable's folder is. A word the app does not know, or no file, as in a `cargo run` build, is no kind, and such an install never checks for updates. The architecture is not written: the app knows its own at compile time. The Android app reads its kind from its assets, which nothing does yet. A store's kind, if there is one, is written where that build is made.
 
-## Opening a raw from the system
+### Opening a raw from the system
 
 Decision 46. A raw opened with Apertrust from the system, by Open With or a double-click, opens that photo alone, [one photo](library.md#one-photo), as `apertrust FILE` from a terminal, File › Open… and a drop do; several opened together open together. An edit, `IMG.ARW.apxmp`, opens its photo the same way, the name without its lower-case `.apxmp` (`sidecar::photo_for`); one whose photo is not beside it is refused with the alert, which names the photo. Each platform delivers them its own way:
 
@@ -163,28 +331,51 @@ Decision 46. A raw opened with Apertrust from the system, by Open With or a doub
 - **Android:** a file manager's or a gallery's open is an `ACTION_VIEW` intent, at the start or as a new intent; its URI, mapped to a path, opens that file alone (below, Android, Opening from another app).
 - **Linux:** the desktop entry's `Exec` passes `%F`, every file chosen, alone; started from a menu it passes none, and nothing opens. Apertrust Nightly's entry declares the edit's type too, Linux having no rank to keep it from a desktop's default; where both are installed, a desktop that takes the first entry in its cache's order takes Apertrust's, `org.apertrust.Apertrust.desktop`.
 
-The app takes the paths on its command line as a drop's, whoever passed them, Windows' Send To among them, whatever its selection holds, so it never needs to tell a launcher from a terminal: looked at off the interface's thread once the window is open, a file that opens nothing refused with an alert in the window, a launcher having no terminal, its reason also on stderr; `apertrust IMG.ARW.apxmp` from a terminal opens its photo, as a double-click on the edit does. **`--in-folder`**, which the registrations passed while Open With opened the photo's folder and a terminal the photo alone, is accepted and ignored, left out of `--help`, until the first release is tagged, so a desktop entry or a registration an earlier nightly build wrote still opens its files; it is removed in that release, whose registrations never passed it.
+The app takes the paths on its command line as a drop's, whoever passed them, Windows' Send To among them, whatever its selection holds, so it never needs to tell a launcher from a terminal. The paths are looked at off the interface's thread once the window is open. A file that opens nothing is refused with an alert in the window, a launcher having no terminal, its reason also on stderr. `apertrust IMG.ARW.apxmp` from a terminal opens its photo, as a double-click on the edit does.
 
-**A folder from the system** opens in folder mode from a drop on the Mac's Dock icon, from Windows' Send To, which Explorer offers for a folder as for any selection, and from a terminal, `apertrust FOLDER`. Neither Windows' registrations nor the Linux desktop entry declare folders (no `inode/directory`), so Apertrust is never offered in a folder's Open With or as its default app; a folder passed on the command line, as a script may give, opens it too.
+**`--in-folder`**, which the registrations passed while Open With opened the photo's folder and a terminal the photo alone, is accepted and ignored, left out of `--help`, until the first release is tagged. So a desktop entry or a registration an earlier nightly build wrote still opens its files. It is removed in that release, whose registrations never passed it.
+
+**A folder from the system** opens in folder mode from a drop on the Mac's Dock icon, from Windows' Send To, which Explorer offers for a folder as for any selection, and from a terminal, `apertrust FOLDER`. Neither Windows' registrations nor the Linux desktop entry declare folders (no `inode/directory`), so Apertrust is never offered in a folder's Open With or as its default app. A folder passed on the command line, as a script may give, opens it too.
 
 `tests/packaging.rs` holds the desktop entry and both installer lines to passing the files alone, with no `--in-folder`, and the folder's document type to the rank None.
 
-**One instance and one window per user data folder** ([decision 89](decisions/0089-one-instance-and-one-window-per-user-data-folder.md); [gui.md](gui.md#instances-and-windows)). On Windows and Linux a start that finds the app running on its user data folder hands its paths, already absolute, and its activation token to that instance through a named pipe or an abstract Unix socket, and exits; the instance opens them as an open from outside, replacing its window's place. By platform:
+**One instance and one window per user data folder** ([decision 89](decisions/0089-one-instance-and-one-window-per-user-data-folder.md); [gui.md](gui.md#instances-and-windows)). On Windows and Linux a start that finds the app running on its user data folder hands its paths, already absolute, and its activation token to that instance through a named pipe or an abstract Unix socket, and exits. The instance opens them as an open from outside, replacing its window's place. By platform:
 
 - **macOS:** LaunchServices sends Open With, a double-click and a Dock drop to the running app as the open-documents event, and activates it; there is no channel. A start of the binary that finds the lock held, from a terminal say, is refused on stderr with exit status 1. An instance on another user data folder takes an open-documents event LaunchServices delivers to it, as any instance does.
-- **Windows:** Open With takes one file. Several come through Send To, one start with every file, or through Open where Apertrust is the type's default, one start per file, each handing off. A start that finds the instance hands off, calling `AllowSetForegroundWindow` so the instance may come to the front, and the instance joins the files, each arriving within 500 ms of the one before, into one open, so raws opened together open together while their hand-offs arrive less than 500 ms apart; a later one is an open of its own. While the instance is starting, every hand-off joins its own command line. The switch test opens 15 raws with Open, the most Explorer offers it for with `Document`, Apertrust the type's default, on Windows 11, the app closed and running, and records the largest gap between the hand-offs' arrivals at the instance, the gap the join times; Send To cannot stand in, being one start. Above 250 ms, Explorer's `DelegateExecute` verb replaces the join before the first release.
+- **Windows:** Open With takes one file. Several come through Send To, one start with every file, or through Open where Apertrust is the type's default, one start per file, each handing off.
+  - A start that finds the instance hands off, calling `AllowSetForegroundWindow` so the instance may come to the front.
+  - The instance joins the files, each arriving within 500 ms of the one before, into one open. So raws opened together open together while their hand-offs arrive less than 500 ms apart; a later one is an open of its own. While the instance is starting, every hand-off joins its own command line.
+  - The switch test opens 15 raws with Open, the most Explorer offers it for with `Document`, Apertrust the type's default, on Windows 11, the app closed and running. It records the largest gap between the hand-offs' arrivals at the instance, the gap the join times. Send To cannot stand in, being one start. Above 250 ms, Explorer's `DelegateExecute` verb replaces the join before the first release.
 - **Linux:** the desktop entry passes every file in one start, which hands off with `XDG_ACTIVATION_TOKEN` on Wayland, or `DESKTOP_STARTUP_ID` on X11, so the compositor lets the window come forward.
 
 Every user data folder is the same application: one app id, `org.apertrust.Apertrust`, one icon and one set of file associations, opens from outside reaching, on Windows and Linux, the instance on the folder a start with no `--user-data-dir` uses: `APERTRUST_USER_DATA_DIR`'s where the desktop session sets it, else the platform's. Apertrust Nightly, with its own identity, is the one separate application.
 
 **Checked by hand** on each platform, since no test drives the system's opening:
 
-- macOS: a double-click on a raw with the app closed and with it running; a double-click on an edit, and on one whose photo is gone; the edit's icon in Finder, the Apertrust mark on the page and the word APXMP under it, in Apertrust's bundle and in Apertrust Nightly's; Open With; raws and a folder dropped on the Dock icon; several raws from one folder and from two; a raw opened while the window is minimised, which brings it back; one opened under About or Settings, which opens once it closes.
-- Windows: Open With and a double-click on a raw after installing, the registry's command passing the file alone; Send To on 20 raws opening them together in one window; Open on up to 15, Apertrust the type's default, doing the same (still to check, #346); a folder through Send To opening in folder mode; a raw opened while the app runs coming to the front; a double-click on an edit, its icon in Explorer; a file that opens nothing refused with the alert; after uninstalling, `.apxmp`'s default gone where it was still Apertrust's.
+- macOS:
+  - a double-click on a raw with the app closed and with it running;
+  - a double-click on an edit, and on one whose photo is gone;
+  - the edit's icon in Finder, the Apertrust mark on the page and the word APXMP under it, in Apertrust's bundle and in Apertrust Nightly's;
+  - Open With;
+  - raws and a folder dropped on the Dock icon;
+  - several raws from one folder and from two;
+  - a raw opened while the window is minimised, which brings it back;
+  - one opened under About or Settings, which opens once it closes.
+- Windows:
+  - Open With and a double-click on a raw after installing, the registry's command passing the file alone;
+  - Send To on 20 raws opening them together in one window;
+  - Open on up to 15, Apertrust the type's default, doing the same (still to check, #346);
+  - a folder through Send To opening in folder mode;
+  - a raw opened while the app runs coming to the front;
+  - a double-click on an edit, its icon in Explorer;
+  - a file that opens nothing refused with the alert;
+  - after uninstalling, `.apxmp`'s default gone where it was still Apertrust's.
 - Android: a raw opened from the system's Files app, browsing the tablet, its Images and its Downloads, and from Files by Google's Open with, the app closed and running; one from a cloud drive refused with the alert.
-- Linux: a file manager's Open With with one file and several, a double-click on an edit opening its photo, and the app started from the menu with none; a file opened while the app runs coming to the front on GNOME and KDE, on Wayland and X11.
+- Linux:
+  - a file manager's Open With with one file and several, a double-click on an edit opening its photo, and the app started from the menu with none;
+  - a file opened while the app runs coming to the front on GNOME and KDE, on Wayland and X11.
 
-## Building one
+### Building one
 
 [packaging/README.md](../packaging/README.md) is the short version: what each platform needs, the command, and how to try each package.
 
@@ -205,10 +396,14 @@ APERTRUST_VERSION=0.2.0 tools/package.sh                  # a packager's version
   & "C:\Program Files\Git\bin\bash.exe" tools/package.sh --nightly
   ```
 - **Linux**: an x86_64 or aarch64 system with `objdump` (binutils), which the `.deb`'s glibc is read with, and `ldd`, which cargo-generate-rpm finds the `.rpm`'s libraries with. The packages need the glibc they are built on or newer, so a build for others is made on the oldest system they are for, as the nightly builds are (above, Linux). The AppImage runs linuxdeploy without FUSE; in a container with no FUSE at all, `APPIMAGE_EXTRACT_AND_RUN=1` has linuxdeploy's AppImage plugin extract itself too.
-- **The snap** (`--snap`, Linux only, for the machine's own architecture, since snapcraft builds where it runs) also needs snapcraft and LXD, `sudo snap install snapcraft --classic`, `sudo snap install lxd` and `sudo lxd init --auto`, with the user in the `lxd` group; snapcraft builds in a container of its own, which downloads `core24` and the `gnome-46-2404` SDK the first time, and clones Canonical's `gpu-snap` for the GPU wrapper's cleanup. `--snap-from TARBALL` packs the snap of a tarball made earlier, with no build and no cargo-packager: the version, the architecture and Apertrust Nightly's identity come from the tarball's name, and `--nightly`, if given, must agree with it. `SNAPCRAFT_BUILD_ENVIRONMENT=host` has snapcraft build on the machine itself, which must be Ubuntu 24.04 as `core24` is, instead of in LXD, as the nightly builds' snap jobs do. They are build tools, as cargo-packager is, installed on the machine that packages and shipped with nothing. The binaries should be built on Ubuntu 22.04 for the snap as for the other packages: a build on a newer system links a newer glibc than `core24`'s 2.39 and does not start in the snap.
-- **What cargo-packager downloads** into its tools folder the first time: the create-dmg script, pinned by its commit, on macOS; NSIS and its plugins, checked by SHA-1, on Windows; linuxdeploy and its AppImage plugin on Linux. AppRun, the AppImage's launcher, `tools/package.sh` puts there first, from the same URL, checked by its SHA-256, with mode 0755: cargo-packager 0.11.8 gives the one it downloads 0764, which the AppDir's copy keeps as 0744, and appimagetool refuses an AppRun that others cannot run.
+- **The snap** (`--snap`, Linux only, for the machine's own architecture, since snapcraft builds where it runs) also needs snapcraft and LXD, installed with `sudo snap install snapcraft --classic`, `sudo snap install lxd` and `sudo lxd init --auto`. The user must be in the `lxd` group. snapcraft builds in a container of its own, which downloads `core24` and the `gnome-46-2404` SDK the first time, and clones Canonical's `gpu-snap` for the GPU wrapper's cleanup.
+  - `--snap-from TARBALL` packs the snap of a tarball made earlier, with no build and no cargo-packager: the version, the architecture and Apertrust Nightly's identity come from the tarball's name, and `--nightly`, if given, must agree with it.
+  - `SNAPCRAFT_BUILD_ENVIRONMENT=host` has snapcraft build on the machine itself, which must be Ubuntu 24.04 as `core24` is, instead of in LXD, as the nightly builds' snap jobs do.
+  - snapcraft and LXD are build tools, as cargo-packager is, installed on the machine that packages and shipped with nothing.
+  - The binaries should be built on Ubuntu 22.04 for the snap as for the other packages: a build on a newer system links a newer glibc than `core24`'s 2.39 and does not start in the snap.
+- **What cargo-packager downloads** into its tools folder the first time: the create-dmg script, pinned by its commit, on macOS; NSIS and its plugins, checked by SHA-1, on Windows; linuxdeploy and its AppImage plugin on Linux. `tools/package.sh` puts AppRun, the AppImage's launcher, there first. It comes from the same URL, checked by its SHA-256, with mode 0755. cargo-packager 0.11.8 gives the one it downloads 0764, which the AppDir's copy keeps as 0744, and appimagetool refuses an AppRun that others cannot run.
 
-## The CLI and the MCP server
+### The CLI and the MCP server
 
 Every desktop package holds `apertrust-cli` and `apertrust-mcp`, the MCP server an agent's client launches (decision 108; [crates.md](crates.md#apertrust-mcp)), beside the app; Android's APK holds neither, the CLI there being a development build run over `adb` (decision 122):
 
@@ -216,11 +411,11 @@ Every desktop package holds `apertrust-cli` and `apertrust-mcp`, the MCP server 
 - **Windows**: `apertrust-cli.exe` and `apertrust-mcp.exe` in the install folder, `%LOCALAPPDATA%\Programs\Apertrust`, or in the zip's folder; add the folder to the user's `Path` to run them anywhere.
 - **Linux**: `/usr/bin/apertrust-cli` and `/usr/bin/apertrust-mcp` from the `.deb` or the `.rpm`, on the `PATH`; the tarball's `bin/`; the snap's `apertrust.apertrust-cli` and `apertrust.apertrust-mcp`. The AppImage starts the app; the other two are in `usr/bin` once extracted with `--appimage-extract`.
 
-Planned with joining the app (Phase 6; decision 108): in Flatpak and the Snap the assistants' channel is a socket file in a runtime folder the sandbox shares, decided with the Flatpak and, for the Snap, with MCP itself (decision 144; [session-protocol.md](session-protocol.md#the-local-channel)).
+Planned with joining the app (Phase 6; decision 108): in Flatpak and the Snap the assistants' channel is a socket file in a runtime folder the sandbox shares. It is decided with the Flatpak and, for the Snap, with MCP itself (decision 144; [session-protocol.md](session-protocol.md#the-local-channel)).
 
-## Android, experimental
+### Android, experimental
 
-The app runs on an Android tablet, experimental (decision 122, steps 1 to 4, step 5's Touch mode in part and Font size, and step 6's signed packages with their licences and opening from another app): an APK for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later, its description saying it is experimental.
+The app runs on an Android tablet, experimental (decision 122, steps 1 to 4, step 5's Touch mode in part and Font size, and step 6's signed packages with their licences and opening from another app). Its package is an APK for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later, its description saying it is experimental.
 
 | APK | App id and name | Signed with |
 | --- | --- | --- |
@@ -228,22 +423,24 @@ The app runs on an Android tablet, experimental (decision 122, steps 1 to 4, ste
 | `apertrust-nightly-<version>-android-arm64.apk` | `org.apertrust.Apertrust.Nightly`, Apertrust Nightly | Apertrust Nightly's own key |
 | `apertrust-<version>-android-arm64-debug.apk`, `apertrust-nightly-<version>-android-arm64-debug.apk` | as above | the SDK's debug key, when no key is given, as contributors build it |
 
-Apertrust Nightly is an app of its own, installing beside Apertrust, its library built with `APERTRUST_NIGHTLY=1` as the desktop's is (above, Apertrust Nightly). Each APK's `versionName` is the build's version (decision 44), and its `versionCode` the count of commits in the build's history, which rises with every build of main; the script refuses a shallow clone, which has no such count (`git fetch --unshallow --tags`). Each APK holds the licences every package ships in its assets, `assets/LICENSE`, `assets/CREDITS.md` and `assets/licences/` (above, The packages), and About shows `LICENSE` and `CREDITS.md`, compiled into the app, as on the desktop.
+Apertrust Nightly is an app of its own, installing beside Apertrust, its library built with `APERTRUST_NIGHTLY=1` as the desktop's is (above, Apertrust Nightly). Each APK's `versionName` is the build's version (decision 44), and its `versionCode` the count of commits in the build's history, which rises with every build of main. The script refuses a shallow clone, which has no such count (`git fetch --unshallow --tags`). Each APK holds the licences every package ships in its assets, `assets/LICENSE`, `assets/CREDITS.md` and `assets/licences/` (above, The packages). About shows `LICENSE` and `CREDITS.md`, compiled into the app, as on the desktop.
 
 **Building it:** `tools/package.sh --android`, or `--android --nightly` for Apertrust Nightly, from any desktop platform, into `target/package/aarch64-linux-android/out/`. It needs:
 
 - cargo-ndk 4.1.2 (`cargo install --locked cargo-ndk --version 4.1.2`), which the script checks, and the NDK, `ANDROID_NDK_HOME` or else `ANDROID_NDK_LATEST_HOME`, as GitHub's Ubuntu runner sets both; r30 is the one used;
 - the SDK, `ANDROID_HOME`, with the platform `compileSdk` names and build-tools 35 or later, whose `zipalign` aligns for 16 KB pages, the newest installed used, and a JDK 17 or later (`JAVA_HOME`, Android Studio's `jbr` will do);
-- Gradle, which the script downloads once into `external/gradle-<version>`, its SHA-256 checked, as `tools/fetch-slang.sh` does Slang's compiler. Every dependency Gradle fetches is checked against `packaging/android/gradle/verification-metadata.xml`'s SHA-256s, written by Gradle (`--write-verification-metadata sha256`) and holding `aapt2` for Linux, macOS and Windows; after a version changes, write it again and review its diff. Gradle retries a download up to 8 times from 2 s apart (`gradle.properties`), and the nightly build keeps its downloads between runs, saved even when a run fails, so Maven Central's 429s to GitHub's runners cost each run only what the last one lacked.
+- Gradle, which the script downloads once into `external/gradle-<version>`, its SHA-256 checked, as `tools/fetch-slang.sh` does Slang's compiler.
+  - Every dependency Gradle fetches is checked against `packaging/android/gradle/verification-metadata.xml`'s SHA-256s, written by Gradle (`--write-verification-metadata sha256`) and holding `aapt2` for Linux, macOS and Windows. After a version changes, write it again and review its diff.
+  - Gradle retries a download up to 8 times from 2 s apart (`gradle.properties`). The nightly build keeps its downloads between runs, saved even when a run fails, so Maven Central's 429s to GitHub's runners cost each run only what the last one lacked.
 
 **What it does:**
 
-1. cargo-ndk builds the app for `aarch64-linux-android` at API level 30, release. On Android the app's binary is linked as a shared object, `libapertrust.so`, for 16 KB pages, exporting only what GameActivity looks up by name (`crates/app/build.rs`), since cargo makes no `cdylib` of a binary's crate; decision 122 has this go once the app is a library. The script strips it with the NDK's `llvm-strip`: about 36 MB.
-2. Gradle builds the project in `packaging/android/` with the Android Gradle Plugin, the library handed over as the `jniLibs` folder, the licences as the `assets` folder, laid out as `Packager.toml`'s resources are, and the app id, the name and the version as properties, into the APK, about 45 MB: with a key, its release build, unsigned; without, its debug build, signed with the debug key.
+1. cargo-ndk builds the app for `aarch64-linux-android` at API level 30, release. On Android the app's binary is linked as a shared object, `libapertrust.so`, for 16 KB pages, exporting only what GameActivity looks up by name (`crates/app/build.rs`), since cargo makes no `cdylib` of a binary's crate. Decision 122 has this go once the app is a library. The script strips it with the NDK's `llvm-strip`: about 36 MB.
+2. Gradle builds the project in `packaging/android/` with the Android Gradle Plugin into the APK, about 45 MB. The library is handed over as the `jniLibs` folder, the licences as the `assets` folder, laid out as `Packager.toml`'s resources are, and the app id, the name and the version as properties. With a key, it is the release build, unsigned; without, the debug build, signed with the debug key.
 3. With a key, the build-tools' `zipalign -P 16` aligns the release build, the library, stored uncompressed, on a 16 KB page, and `apksigner` signs it, after aligning, as the signature covers the alignment.
 4. `apksigner verify` checks the signature, and `zipalign -c -P 16` that the library is on a 16 KB page, which Android 15's devices with 16 KB pages need, failing the build otherwise.
 
-**Signing it:** the key never enters the repository. The script takes it from the variables below, `APERTRUST_ANDROID_*` for Apertrust's and `APERTRUST_ANDROID_NIGHTLY_*` for Apertrust Nightly's; with no keystore named, it builds the debug APK. The password is not passed to the build's tools in their environment: the script unexports the variable as `--android` starts, before any tool runs, and exports it again only for `apksigner`, handing it the variable's name (`--ks-pass env:…`), never its value; unset, `apksigner` asks for it on the terminal. The script's own process still holds it in the environment it started with, readable by the user's other processes as any variable is; nothing writes it to a file or the log.
+**Signing it:** the key never enters the repository. The script takes it from the variables below, `APERTRUST_ANDROID_*` for Apertrust's and `APERTRUST_ANDROID_NIGHTLY_*` for Apertrust Nightly's; with no keystore named, it builds the debug APK. The password is not passed to the build's tools in their environment. The script unexports the variable as `--android` starts, before any tool runs, and exports it again only for `apksigner`, handing it the variable's name (`--ks-pass env:…`), never its value. Unset, `apksigner` asks for it on the terminal. The script's own process still holds it in the environment it started with, readable by the user's other processes as any variable is; nothing writes it to a file or the log.
 
 | Variable | What it names |
 | --- | --- |
@@ -258,7 +455,7 @@ APERTRUST_ANDROID_NIGHTLY_KEYSTORE=~/keys/apertrust-nightly.p12 \
     APERTRUST_ANDROID_NIGHTLY_KEY_ALIAS=apertrust-nightly tools/package.sh --android --nightly
 ```
 
-An installed app's updates can never change their key: Android refuses an APK signed with another, the debug key's included, over it, so moving a tablet from a debug APK to the release one, or back, needs `adb uninstall org.apertrust.Apertrust` first, which deletes the app's settings, recents and cache, never the edits beside the photos. Apertrust Nightly's id is its own, so it installs beside either. The nightly builds sign Apertrust Nightly's APK with its key from the `nightly` environment and publish it in the `nightly` pre-release (Nightly builds); the release APK is signed by hand.
+An installed app's updates can never change their key: Android refuses an APK signed with another, the debug key's included, over it. So moving a tablet from a debug APK to the release one, or back, needs `adb uninstall org.apertrust.Apertrust` first, which deletes the app's settings, recents and cache, never the edits beside the photos. Apertrust Nightly's id is its own, so it installs beside either. The nightly builds sign Apertrust Nightly's APK with its key from the `nightly` environment and publish it in the `nightly` pre-release (Nightly builds); the release APK is signed by hand.
 
 **The project** (`packaging/android/`):
 
@@ -271,10 +468,19 @@ An installed app's updates can never change their key: Android refuses an APK si
 | SDK levels | compile 37, target 36, minimum 30 | Android 11 is the least (decision 122) |
 
 - **`ApertrustActivity`**, `org.apertrust.Apertrust.ApertrustActivity`, a subclass of GameActivity, which loads `libapertrust.so` and runs its `android_main`. It only forwards: `startForRust` starts an intent Rust built on the activity's thread, `onActivityResult` hands a system picker's result to its native method `picked`, and `onNewIntent` a new intent to `newIntent`, both of which Rust registers as it starts.
-- **The manifest** names the app Apertrust, or Apertrust Nightly from `build.gradle.kts`, describes it as experimental (`android:description`, `res/values/strings.xml`), asks for All files access (`MANAGE_EXTERNAL_STORAGE`), which the person allows on the system's screen the start window opens, and declares Vulkan 1.1 required and large screens alone (`supports-screens`, at least 600 dp at the narrowest), for a store's listing, which stops no sideloaded install; the app itself refuses a phone or a device with less than 7 GiB of memory as it starts, with an alert saying what it needs. The activity handles its own configuration changes, rotation, size, keyboard, density, theme, language and font scale among them, so Android never recreates it under the running engine. It is offered for opening raws from other apps, `ACTION_VIEW` (below, Opening from another app). Backup and device transfer are off for every domain: `android:allowBackup="false"`, `android:dataExtractionRules` (`res/xml/data_extraction_rules.xml`) excluding every domain from `cloud-backup` and `device-transfer`, which Android 12 and later would otherwise do with `allowBackup` off, and `android:fullBackupContent` (`res/xml/backup_rules.xml`) excluding every domain for Android 11. A manufacturer's own transfer tool may still copy the app's data; what it copies is harmless on another tablet: the machine id is worked out there from that tablet's `ANDROID_ID`, and a folder record answers only where the same photos are (decision 122).
+- **The manifest:**
+  - names the app Apertrust, or Apertrust Nightly from `build.gradle.kts`;
+  - describes it as experimental (`android:description`, `res/values/strings.xml`);
+  - asks for All files access (`MANAGE_EXTERNAL_STORAGE`), which the person allows on the system's screen the start window opens;
+  - declares Vulkan 1.1 required and large screens alone (`supports-screens`, at least 600 dp at the narrowest), for a store's listing, which stops no sideloaded install. The app itself refuses a phone or a device with less than 7 GiB of memory as it starts, with an alert saying what it needs;
+  - has the activity handle its own configuration changes, rotation, size, keyboard, density, theme, language and font scale among them, so Android never recreates it under the running engine;
+  - offers it for opening raws from other apps, `ACTION_VIEW` (below, Opening from another app);
+  - turns backup and device transfer off for every domain: `android:allowBackup="false"`, `android:dataExtractionRules` (`res/xml/data_extraction_rules.xml`) excluding every domain from `cloud-backup` and `device-transfer`, which Android 12 and later would otherwise do with `allowBackup` off, and `android:fullBackupContent` (`res/xml/backup_rules.xml`) excluding every domain for Android 11.
+
+  A manufacturer's own transfer tool may still copy the app's data. What it copies is harmless on another tablet: the machine id is worked out there from that tablet's `ANDROID_ID`, and a folder record answers only where the same photos are (decision 122).
 - **The launcher icon** is adaptive: the Slider A on the plate's cream, `ic_launcher` and `ic_launcher_round` in `res/mipmap-anydpi-v26`, the background a colour (`src/icon`) and the foreground `crates/app/assets/icons/android/mipmap-<density>/ic_launcher_foreground.png`, which `tools/build-icons.sh` renders from `svg/apertrust-android-foreground.svg` for mdpi to xxxhdpi. Apertrust Nightly's is the same drawing on night indigo: its background `src/icon-nightly` and its foregrounds in `android-nightly`, which `build.gradle.kts` takes for `-Pnightly=true`.
 
-**Trying it** on a tablet over `adb`: push raws to a folder of the tablet's storage, allow All files access from the start window, or with `appops`, and open them with File › Open… or Open Folder…, or name one in the intent's `args` extra, the app's command line (flags naming a folder are refused there):
+**Trying it** on a tablet over `adb`: push raws to a folder of the tablet's storage, and allow All files access from the start window, or with `appops`. Then open them with File › Open… or Open Folder…, or name one in the intent's `args` extra, the app's command line (flags naming a folder are refused there):
 
 ```sh
 adb install -r target/package/aarch64-linux-android/out/apertrust-*-android-arm64*.apk
@@ -291,7 +497,12 @@ The inner quotes keep the extra whole through `adb shell`; `-S` stops a running 
 **Opening from another app** (decision 122, step 6): the manifest has two `ACTION_VIEW` filters for `content:` and `file:` URIs, checked against the decoder's extensions by `tests/packaging.rs`:
 
 - the raw types the Linux desktop file declares (`image/x-adobe-dng` to `image/x-sony-arw`), which Android's own table knows in part and file managers send for the extensions it knows;
-- for the extensions Android has no type for, CR3, IIQ, 3FR, X3F and the rest, `application/octet-stream`, the type a file manager gives those, and `application/x-director`, Android's for `.dcr`, each only with a path ending in one of those extensions, either case, so the app is never offered for any other unknown file. `pathPattern` is matched against the URI's decoded path, so it catches a file manager's URI that carries the name, the system Files app's when browsing the tablet, and not one with an id alone.
+- for the extensions Android has no type for, CR3, IIQ, 3FR, X3F and the rest:
+  - `application/octet-stream`, the type a file manager gives those;
+  - `application/x-director`, Android's for `.dcr`;
+  - each only with a path ending in one of those extensions, either case, so the app is never offered for any other unknown file.
+
+  `pathPattern` is matched against the URI's decoded path, so it catches a file manager's URI that carries the name, the system Files app's when browsing the tablet, and not one with an id alone.
 
 The URI is mapped to a path in Rust (`crates/app/src/android/opened.rs`), what each app sends and what is refused:
 
@@ -305,7 +516,13 @@ The URI is mapped to a path in Rust (`crates/app/src/android/opened.rs`), what e
 | `content://com.google.android.apps.nbu.files.provider/2/<id>` | Files by Google, a photo's ⋮ › Open with | its provider's `_data` |
 | any other content URI, a cloud drive's | | its provider's `_data` where it gives one, else refused |
 
-A path is taken only under `/storage` or `/sdcard`, never in the app's own folders. With All files access the file opens as a drop of it would, replacing the window's place; a URI with no path is refused with the alert a picker's choice from another provider gets, until a design for copying it is decided; without All files access the open is dropped, a warning logged. Known gaps: a raw Android has no type for is offered only where the URI carries its name, so not from the Files app's Downloads or Files by Google, which give an id, and only where the decoded path has one or two dots and the extension is all lower or all upper case, so not `…/2024.06.01/IMG_1.CR3` or `IMG_1.Cr3`; a new intent arriving before the main window is made, as the app starts, after its GPU is set up, is lost, GameActivity keeping no intent but the first for `getIntent()` to give.
+A path is taken only under `/storage` or `/sdcard`, never in the app's own folders. With All files access the file opens as a drop of it would, replacing the window's place. A URI with no path is refused with the alert a picker's choice from another provider gets, until a design for copying it is decided. Without All files access the open is dropped, a warning logged.
+
+Known gaps:
+
+- a raw Android has no type for is offered only where the URI carries its name, so not from the Files app's Downloads or Files by Google, which give an id;
+- it is offered only where the decoded path has one or two dots and the extension is all lower or all upper case, so not `…/2024.06.01/IMG_1.CR3` or `IMG_1.Cr3`;
+- a new intent arriving before the main window is made, as the app starts, after its GPU is set up, is lost, GameActivity keeping no intent but the first for `getIntent()` to give.
 
 To try it, with the app installed and All files access allowed, `-W` waiting for the activity:
 
@@ -323,9 +540,21 @@ adb shell am start -W -a android.intent.action.VIEW -t image/x-sony-arw \
 adb logcat -s RustStdoutStderr | grep viewed             # the app started with -d control
 ```
 
-**What runs there now:** Standard sizes, the Toolbar's padding the desktop's until Touch mode; the interface within the status and navigation bars and the display cutout, the window drawn edge to edge; every dialog, alert and task window drawn inside the main window, the log window modal there for now and the jobs window a card under the jobs spinner, modal to nothing; the soft keyboard's text through GameActivity, its Done and composing underline still to come; the log on logcat, tagged `RustStdoutStderr` by android-activity, the banner's command line the intent's. Without All files access nothing opens, and the start window explains it with a button opening the system's screen for it; the app reads it again as it comes back. Open… opens the system's file picker and Open Folder…, Locate… and the Export and Import tools' folder buttons its folder picker, a choice on the tablet's storage, a card or a drive mapped to its path under `/storage`, one from another provider refused with an alert; since Android 11 the folder picker cannot choose the root of the tablet's storage, Downloads, or a card's or a drive's root as a whole, though any folder inside them. Import's sources are the volumes Android reports, the tablet's own storage among them; a card's and a USB drive's are untested ([#1050](https://github.com/apertrust/apertrust/issues/1050)). Settings and recents are kept in the app's files folder and the cache in its no-backup folder ([settings.md](settings.md#user-data-folders), [cache.md](cache.md#the-folder)). Settings › Processing shows no graphics card or API rows. Leaving the app and coming back keeps the photo and its edit, drawn again with no render; a slider dragged as the app is left keeps its change, one history step; as the app leaves the screen the engine frees what it can render again, `-d memory` logging it, and an export goes on as it comes back.
+**What runs there now:**
 
-## Unsigned packages
+- Standard sizes, the Toolbar's padding the desktop's until Touch mode.
+- The interface within the status and navigation bars and the display cutout, the window drawn edge to edge.
+- Every dialog, alert and task window drawn inside the main window, the log window modal there for now and the jobs window a card under the jobs spinner, modal to nothing.
+- The soft keyboard's text through GameActivity, its Done and composing underline still to come.
+- The log on logcat, tagged `RustStdoutStderr` by android-activity, the banner's command line the intent's.
+- Without All files access nothing opens, and the start window explains it with a button opening the system's screen for it; the app reads it again as it comes back.
+- Open… opens the system's file picker. Open Folder…, Locate… and the Export and Import tools' folder buttons open its folder picker. A choice on the tablet's storage, a card or a drive is mapped to its path under `/storage`; one from another provider is refused with an alert. Since Android 11 the folder picker cannot choose the root of the tablet's storage, Downloads, or a card's or a drive's root as a whole, though any folder inside them.
+- Import's sources are the volumes Android reports, the tablet's own storage among them; a card's and a USB drive's are untested ([#1050](https://github.com/apertrust/apertrust/issues/1050)).
+- Settings and recents are kept in the app's files folder and the cache in its no-backup folder ([settings.md](settings.md#user-data-folders), [cache.md](cache.md#the-folder)).
+- Settings › Processing shows no graphics card or API rows.
+- Leaving the app and coming back keeps the photo and its edit, drawn again with no render. A slider dragged as the app is left keeps its change, one history step. As the app leaves the screen the engine frees what it can render again, `-d memory` logging it, and an export goes on as it comes back.
+
+### Unsigned packages
 
 The packages are not signed with a developer's certificate yet, so each system warns the first time:
 
@@ -335,7 +564,7 @@ The packages are not signed with a developer's certificate yet, so each system w
 
 Apertrust Nightly's are the same, under its names: `/Applications/Apertrust Nightly.app`, `apertrust-nightly-*-linux-x86_64.AppImage`.
 
-## Installing with the script
+### Installing with the script
 
 `tools/install.sh` installs or updates Apertrust on macOS or Linux from GitHub: the latest release by default, or with `--nightly` Apertrust Nightly, its only option. No release is published yet, so without `--nightly` it finds no `SHA256SUMS`, says so and stops.
 
@@ -350,10 +579,30 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercontent.com/apertrust/apertrust/main/tools/install.sh -o install.sh && bash install.sh --nightly
 ```
 
-- **The package** is chosen from the release's `SHA256SUMS` ([Nightly builds](#nightly-builds)), the one file named `apertrust-<version>` or `apertrust-nightly-<version>` and this system's ending, its version starting with a digit so neither channel takes the other's; it is downloaded over https alone, redirects too, by a `curl -q` that reads no `.curlrc`, so a user's configuration cannot weaken that, giving up on a server that takes 30 s to connect or sends under 1 KB/s for a minute (a large download still moving is never cut off), and checked against its line (`shasum -a 256 -c` on macOS, `sha256sum -c` on Linux). A release's `SHA256SUMS` comes from `releases/latest/download/`, GitHub's newest release that is not a pre-release, the nightly's from `releases/download/nightly/`. With no file, none of this system's, or more than one, it stops and says why.
-- **The version**: the package's, `X.Y.Z+N`, or on Linux an alpha's or a beta's `X.Y.Z~a+N` or `X.Y.Z~b+N`, its `~` and `+` published as `.` in the file's name and read back as they were. Before downloading, the script reads the version installed, from the app's `Info.plist` (`CFBundleShortVersionString`+`CFBundleVersion`, or the first alone where both are the same, as a packager's `APERTRUST_VERSION` makes them) on macOS, `dpkg-query` (installed and with no error, held or not) or `rpm -q` for the `.deb` or the `.rpm`, for the tarball the record the script writes once it has unpacked it whole, `doc/<package>/installed-version` in the data directory (the tarball row below), the package's version and the binary's `--version`, counted while the binary in `~/.local/bin` still prints that `--version` (its count of commits starts at the last release tag, the package's at the first commit), none where it cannot be read, and says what it does: `Installing Apertrust Nightly 0.0.0+392`, or `Updating Apertrust Nightly 0.0.0+380 → 0.0.0+392`; with the same version installed it says so and stops, changing nothing but, on macOS, where the installed executable has no build for this Mac's chip (read with `file`, part of macOS, an Intel-only app on Apple silicon): it replaces it, saying so, and an executable it cannot read is left to the version check; and, for the tarball, the menu and file types, refreshed again. Versions are compared as they are, never ordered, so the channel's current build installs over a newer one.
-- **Running**: once the version decides it installs, it refuses while the app runs, `apertrust` or `apertrust-nightly`, and checks again just before installing: on macOS a process whose executable, as `ps` gives its path, is the app's, a bundle's wherever it is; on Linux a process of that name whose executable, in `/proc`, is the app's, so another program given a folder named `apertrust` is not taken for it.
-- **macOS**: the disk image for the Mac's chip, `arm64` or `x86_64` from `uname -m`, `arm64` too for a shell under Rosetta (`sysctl.proc_translated`). Its quarantine is removed, since the packages are signed ad hoc and not notarised ([Unsigned packages](#unsigned-packages)); it is mounted read-only, the app's signature verified with `codesign --verify --deep --strict`, copied into a staging folder in `/Applications` and verified again, its quarantine removed, and only then put in place. The previous app is set aside in the staging folder and removed only once the new app is confirmed in place; it is put back if anything stops the install before, and if something appears at the app's path in between, the script stops and keeps the staging folder, with the new app and the previous one. sudo is asked for only where `/Applications` is not writable.
+- **The package** is chosen from the release's `SHA256SUMS` ([Nightly builds](#nightly-builds)): the one file named `apertrust-<version>` or `apertrust-nightly-<version>` and this system's ending, its version starting with a digit so neither channel takes the other's.
+  - It is downloaded over https alone, redirects too, by a `curl -q` that reads no `.curlrc`, so a user's configuration cannot weaken that. The download gives up on a server that takes 30 s to connect or sends under 1 KB/s for a minute (a large download still moving is never cut off).
+  - It is checked against its line (`shasum -a 256 -c` on macOS, `sha256sum -c` on Linux).
+  - A release's `SHA256SUMS` comes from `releases/latest/download/`, GitHub's newest release that is not a pre-release, the nightly's from `releases/download/nightly/`.
+  - With no file, none of this system's, or more than one, it stops and says why.
+- **The version**: the package's, `X.Y.Z+N`, or on Linux an alpha's or a beta's `X.Y.Z~a+N` or `X.Y.Z~b+N`, its `~` and `+` published as `.` in the file's name and read back as they were. Before downloading, the script reads the version installed:
+  - on macOS, from the app's `Info.plist` (`CFBundleShortVersionString`+`CFBundleVersion`, or the first alone where both are the same, as a packager's `APERTRUST_VERSION` makes them);
+  - from `dpkg-query` (installed and with no error, held or not) or `rpm -q` for the `.deb` or the `.rpm`;
+  - for the tarball, the record the script writes once it has unpacked it whole, `doc/<package>/installed-version` in the data directory (the tarball row below), the package's version and the binary's `--version`. The `--version` is counted while the binary in `~/.local/bin` still prints that `--version` (its count of commits starts at the last release tag, the package's at the first commit);
+  - none where it cannot be read.
+
+  The script says what it does: `Installing Apertrust Nightly 0.0.0+392`, or `Updating Apertrust Nightly 0.0.0+380 → 0.0.0+392`. With the same version installed it says so and stops, changing nothing, with two exceptions:
+  - on macOS, where the installed executable has no build for this Mac's chip (an Intel-only app on Apple silicon, read with `file`, part of macOS), it replaces it, saying so;
+  - on macOS, an executable it cannot read is left to the version check;
+  - for the tarball, the menu and file types are refreshed again.
+
+  Versions are compared as they are, never ordered, so the channel's current build installs over a newer one.
+- **Running**: once the version decides it installs, it refuses while the app runs, `apertrust` or `apertrust-nightly`, and checks again just before installing:
+  - on macOS a process whose executable, as `ps` gives its path, is the app's, a bundle's wherever it is;
+  - on Linux a process of that name whose executable, in `/proc`, is the app's, so another program given a folder named `apertrust` is not taken for it.
+- **macOS**: the disk image for the Mac's chip, `arm64` or `x86_64` from `uname -m`, `arm64` too for a shell under Rosetta (`sysctl.proc_translated`). Its quarantine is removed, since the packages are signed ad hoc and not notarised ([Unsigned packages](#unsigned-packages)). It is mounted read-only and the app's signature verified with `codesign --verify --deep --strict`. The app is copied into a staging folder in `/Applications` and verified again, its quarantine removed, and only then put in place.
+  - The previous app is set aside in the staging folder and removed only once the new app is confirmed in place. It is put back if anything stops the install before.
+  - If something appears at the app's path in between, the script stops and keeps the staging folder, with the new app and the previous one.
+  - sudo is asked for only where `/Applications` is not writable.
 - **Linux**, by the package manager present, each architecture in its format's own words, sudo only where not root:
 
   | Found | Format | Architecture | Installed with |
@@ -366,14 +615,30 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
   It never installs the AppImage.
 - **Refused**: any other system than macOS and Linux, any other architecture, each naming what it found. Windows has its installer; nothing is uninstalled.
 - **Unattended**: it asks nothing. sudo alone asks for a password, where one is needed, on the terminal; everything else runs with no stdin, since under `curl | bash` stdin is the script.
-- **Its output**: a banner in a box, the logo's orange square with the name and the channel, then one line a step (the system, the architecture and the format with why, the package found, the download with curl's progress bar, the checksum, the install's own steps), each marked done, failed with its reason, or a warning, and a summary: what was installed, where, its version, the one it updated, and how to open it, the command by its full path, with a warning where the one on the `PATH` is another copy, an older tarball's in `~/.local/bin` say, which it never removes. A failure goes to stderr and ends with what was changed: nothing; on macOS the previous app put back, or where it is if it could not be; for the tarball, that `~/.local` may hold part of its files; for apt, dnf or zypper, that their output says whether they changed anything. Colour and the marks ✓, ✗ and ! only on a terminal, with `NO_COLOR` unset and `TERM` not `dumb`; otherwise `[ok]`, `[fail]` and `[warn]`.
+- **Its output:**
+  - a banner in a box, the logo's orange square with the name and the channel;
+  - then one line a step (the system, the architecture and the format with why, the package found, the download with curl's progress bar, the checksum, the install's own steps), each marked done, failed with its reason, or a warning;
+  - a summary: what was installed, where, its version, the one it updated, and how to open it, the command by its full path. It warns where the one on the `PATH` is another copy, an older tarball's in `~/.local/bin` say, which it never removes.
 
-## Nightly builds
+  A failure goes to stderr and ends with what was changed:
+  - nothing;
+  - on macOS, the previous app put back, or where it is if it could not be;
+  - for the tarball, that `~/.local` may hold part of its files;
+  - for apt, dnf or zypper, that their output says whether they changed anything.
+
+  Colour and the marks ✓, ✗ and ! are used only on a terminal, with `NO_COLOR` unset and `TERM` not `dumb`; otherwise the output has `[ok]`, `[fail]` and `[warn]`.
+
+### Nightly builds
 
 `.github/workflows/nightly-builds.yml` builds Apertrust Nightly's packages each night at 00:00 UTC, each on its own platform, and publishes them as the `nightly` pre-release on GitHub, [releases/tag/nightly](https://github.com/apertrust/apertrust/releases/tag/nightly).
 
 - **When**: only when main has changed since the commit the `nightly` tag points at. A run by hand from the Actions tab builds the same way, and its `force` input builds and publishes an unchanged main too. One run at a time; a second waits.
-- **The jobs**: `check` compares main with the tag; then five desktop builds, each `tools/package.sh --nightly` with cargo-packager 0.11.8 (and cargo-generate-rpm 0.21.1 on Linux), and Android's, `tools/package.sh --android --nightly` with cargo-ndk 4.1.2, each from a full clone so the version is computed; then the two snaps, each packed from its Linux job's tarball. Each uploads its packages as an artifact, kept seven days.
+- **The jobs**, in order:
+  - `check` compares main with the tag;
+  - five desktop builds, each `tools/package.sh --nightly` with cargo-packager 0.11.8 (and cargo-generate-rpm 0.21.1 on Linux), and Android's, `tools/package.sh --android --nightly` with cargo-ndk 4.1.2, each from a full clone so the version is computed;
+  - the two snaps, each packed from its Linux job's tarball.
+
+  Each uploads its packages as an artifact, kept seven days.
 
 | Job | Runner | Files |
 | --- | --- | --- |
@@ -386,35 +651,91 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 | `snap-arm` | `ubuntu-24.04-arm`, after `linux-arm` | The arm64 snap, `apertrust-nightly-<version>-linux-arm64.snap`, released to `edge` |
 | `android` | `ubuntu-24.04`, with the NDK, the SDK and the JDK its image ships | Apertrust Nightly's APK, `apertrust-nightly-<version>-android-arm64.apk`, signed with its key |
 
-- **The Linux container** is Ubuntu 22.04's image, pinned by its digest, for its glibc (above, Linux). Its first step installs what the runner's image has and the container lacks, before the checkout, which needs git for a full clone: `ca-certificates`, `curl`, `git`, `build-essential`, `file` and `zsync` from apt, and rustup, pinned and checked by its SHA-256 as on Windows on Arm. git is told the checkout, owned by the runner's user and not the container's root, is safe, so the version is computed. `APPIMAGE_EXTRACT_AND_RUN=1` runs linuxdeploy, its plugin and appimagetool without FUSE.
+- **The Linux container** is Ubuntu 22.04's image, pinned by its digest, for its glibc (above, Linux). Its first step installs what the runner's image has and the container lacks, before the checkout, which needs git for a full clone:
+  - `ca-certificates`, `curl`, `git`, `build-essential`, `file` and `zsync` from apt;
+  - rustup, pinned and checked by its SHA-256 as on Windows on Arm.
 
-- **Updates of the AppImage**: each Linux job embeds the AppImage's update information, `gh-releases-zsync|apertrust|apertrust|latest-pre|apertrust-nightly-*-linux-<arch>.AppImage.zsync` (`x86_64` or `aarch64`), and publishes `<AppImage>.zsync` beside it, so AppImageUpdate fetches only the blocks that changed. It names the latest pre-release, `latest-pre` in the AppImage update-information specification, rather than the tag `nightly`: Gear Lever ignores a fixed tag and asks GitHub for the latest release, which is never a pre-release. AppImageUpdate takes `latest-pre` from `2.0.0-alpha-1-20251018` and its `continuous` build; an earlier one treats any tag holding "latest" as the latest release and finds no update, so update `appimageupdatetool` first. A release of Apertrust must therefore not be a pre-release, or nightly AppImages would look there for a file of their name and find none (#151). After packaging, the job gives the AppImage its published name, its `+`, and an alpha's or a beta's `~`, a `.`, so the `.zsync`'s URL names the published file; extracts it with `--appimage-extract`, which leaves every folder 0700, and gives the folders 0755 and every file read access for all, so a user other than its builder can run it; and packs it again with appimagetool, `-u` and the update information, which writes the `.zsync` with zsyncmake (apt's `zsync`). appimagetool and its runtime are pinned to a release, appimagetool 1.9.1 and the type2 runtime 20251108, each checked against the SHA-256 the workflow holds. An AppImage downloaded while the files were named `apertrust-nightly_<version>_<arch>.AppImage` looks for a `.zsync` of that name, which the release no longer holds, so it finds no update: download the new AppImage once, and it updates from then on. In Gear Lever, one downloaded before its update information named `latest-pre` finds none either: download it once, or set its update source by hand (GitHub, `apertrust/apertrust`, the file name `apertrust-nightly-*-linux-<arch>.AppImage`, pre-releases allowed).
-- **The snaps** (decision 144): `snap` and `snap-arm` run on the runner itself, not in a container, which is Ubuntu 24.04 as `core24` is, after the Linux job of their architecture. Each downloads that job's artifact, installs snapcraft from the `9.x/stable` channel (`SNAPCRAFT` in the workflow; 9.3.0 when it was last checked) and runs `tools/package.sh --snap-from <tarball> --nightly` as root with `SNAPCRAFT_BUILD_ENVIRONMENT=host`, snapcraft's destructive mode, which builds on the runner instead of in LXD and installs the build snaps and packages there, so needs root. The snap is the tarball's files, so it holds the binaries built in the Ubuntu 22.04 container, and it is uploaded as an artifact, `packages-snap` or `packages-snap-arm`, then released with `snapcraft upload --release=edge`, which its grade `devel` allows. `publish` attaches the snap to the release with the other files.
-- **The store token**: the upload reads `SNAPCRAFT_STORE_CREDENTIALS`, a secret of the repository's `nightly` environment, which deploys from main alone, given to the upload's step alone; snapcraft logs in with it, no other step runs. It is a macaroon limited to the snap `apertrust`, the `edge` channel and the permissions to push, update and release it (`package_access`, `package_push`, `package_update`, `package_release`), so a leak cannot touch another snap, `beta` or `stable`. A run from another branch takes no environment, and without the secret, there or in a fork, the snap is still packed and attached to the release by `publish`, but not uploaded, and the job succeeds with a notice saying why. A token expires; to renew it, a maintainer who owns the snap runs `snapcraft export-login --snaps=apertrust --channels=edge --acls=package_access,package_push,package_update,package_release --expires=<date> <file>`, the date a year ahead, `2027-12-31T00:00:00` say, and puts the file's text into the `nightly` environment's `SNAPCRAFT_STORE_CREDENTIALS` secret, then deletes the file. An expired token fails the upload step, and with it the job, shown in the run with the store's message.
-- **Android's key**: the `android` job runs in the repository's `nightly` environment, which deploys from main alone, and signs with its secrets: `ANDROID_NIGHTLY_KEYSTORE_BASE64`, the keystore in base64, decoded into the runner's temporary folder readable by the job's user alone and deleted as the job ends, whatever its result, and `ANDROID_NIGHTLY_KEYSTORE_PASSWORD`, given to the build's step alone; the key's alias, `apertrust-nightly`, is in the workflow. A run from another branch takes no environment, and without both secrets, there or in a fork, the job builds nothing and succeeds with a notice saying why, so the rest is still published: an APK signed with the runner's debug key, a new one each run, could never update an install.
-- **Publishing**: once every desktop build has succeeded, with the snaps and Android's APK when they built, `publish`, the one job that may write, makes the `nightly` release again: it deletes the release with its tag, then creates it through GitHub's Releases API on the commit built, with the night's files, titled `Nightly build <date>`. Beside them, `SHA256SUMS` gives each file's SHA-256 in `sha256sum`'s format (`<hash>  <file name>`), one line per file, written in this job from the files it uploads and replaced with them each night; `sha256sum -c --ignore-missing SHA256SUMS` (`shasum -a 256 -c --ignore-missing SHA256SUMS` on a Mac) checks a download beside it: its line in the output names the file with `OK`, and a renamed download is skipped, not checked; `tools/install.sh` chooses its package from it (above). The API makes the tag, since GitHub refuses the job's own token a `git push` of a tag whose commit changes workflow files. The release is missing for the minute between. The release's notes give the commit and the date, say that nightlies are untested development builds, and point to the README's [Installation](../README.md#installation) for installing and opening them unsigned; with an APK, they also say it is experimental, for tablets with Android 11 or later, and sideloaded. It is a pre-release, never the latest release. A file's version `+`, and an alpha's or a beta's `~`, is published as `.` (`apertrust-nightly-0.0.0.615-windows-x64-setup.exe`, `apertrust-nightly-0.1.0.a.615-linux-amd64.deb`), as GitHub would otherwise rename it.
-- **On failure**: when a desktop build fails, nothing is published and the last nightly stays. When Android's fails, the rest is published without the APK (decision 122: an Android bug holds back no release): the `android` job, `continue-on-error`, shows as failed in the run, with its error in the run's summary, while the run itself passes. The snap jobs are the same, since an expired store token or the store's being down holds back no release: a snap that was packed is published even when its upload failed. A run from another branch builds but never publishes.
+  git is told the checkout, owned by the runner's user and not the container's root, is safe, so the version is computed. `APPIMAGE_EXTRACT_AND_RUN=1` runs linuxdeploy, its plugin and appimagetool without FUSE.
+
+- **Updates of the AppImage:**
+  - Each Linux job embeds the AppImage's update information, `gh-releases-zsync|apertrust|apertrust|latest-pre|apertrust-nightly-*-linux-<arch>.AppImage.zsync` (`x86_64` or `aarch64`), and publishes `<AppImage>.zsync` beside it, so AppImageUpdate fetches only the blocks that changed.
+  - It names the latest pre-release, `latest-pre` in the AppImage update-information specification, rather than the tag `nightly`: Gear Lever ignores a fixed tag and asks GitHub for the latest release, which is never a pre-release.
+  - AppImageUpdate takes `latest-pre` from `2.0.0-alpha-1-20251018` and its `continuous` build. An earlier one treats any tag holding "latest" as the latest release and finds no update, so update `appimageupdatetool` first.
+  - A release of Apertrust must therefore not be a pre-release, or nightly AppImages would look there for a file of their name and find none (#151).
+  - After packaging, the job gives the AppImage its published name, with its `+`, and an alpha's or a beta's `~`, made a `.`, so the `.zsync`'s URL names the published file. It extracts it with `--appimage-extract`, which leaves every folder 0700, and gives the folders 0755 and every file read access for all, so a user other than its builder can run it. It packs it again with appimagetool, `-u` and the update information, which writes the `.zsync` with zsyncmake (apt's `zsync`).
+  - appimagetool and its runtime are pinned to a release, appimagetool 1.9.1 and the type2 runtime 20251108, each checked against the SHA-256 the workflow holds.
+  - An AppImage downloaded while the files were named `apertrust-nightly_<version>_<arch>.AppImage` looks for a `.zsync` of that name, which the release no longer holds, so it finds no update. Download the new AppImage once, and it updates from then on. In Gear Lever, one downloaded before its update information named `latest-pre` finds none either. Download it once, or set its update source by hand (GitHub, `apertrust/apertrust`, the file name `apertrust-nightly-*-linux-<arch>.AppImage`, pre-releases allowed).
+- **The snaps** (decision 144): `snap` and `snap-arm` run on the runner itself, not in a container, which is Ubuntu 24.04 as `core24` is, after the Linux job of their architecture. Each:
+  - downloads that job's artifact;
+  - installs snapcraft from the `9.x/stable` channel (`SNAPCRAFT` in the workflow; 9.3.0 when it was last checked);
+  - runs `tools/package.sh --snap-from <tarball> --nightly` as root with `SNAPCRAFT_BUILD_ENVIRONMENT=host`, snapcraft's destructive mode, which builds on the runner instead of in LXD and installs the build snaps and packages there, so needs root.
+
+  The snap is the tarball's files, so it holds the binaries built in the Ubuntu 22.04 container. It is uploaded as an artifact, `packages-snap` or `packages-snap-arm`, then released with `snapcraft upload --release=edge`, which its grade `devel` allows. `publish` attaches the snap to the release with the other files.
+- **The store token**: the upload reads `SNAPCRAFT_STORE_CREDENTIALS`, a secret of the repository's `nightly` environment, which deploys from main alone, given to the upload's step alone; snapcraft logs in with it, no other step runs. It is a macaroon limited to the snap `apertrust`, the `edge` channel and the permissions to push, update and release it (`package_access`, `package_push`, `package_update`, `package_release`), so a leak cannot touch another snap, `beta` or `stable`.
+  - A run from another branch takes no environment. Without the secret, there or in a fork, the snap is still packed and attached to the release by `publish`, but not uploaded, and the job succeeds with a notice saying why.
+  - A token expires. To renew it, a maintainer who owns the snap runs `snapcraft export-login --snaps=apertrust --channels=edge --acls=package_access,package_push,package_update,package_release --expires=<date> <file>`, the date a year ahead, `2027-12-31T00:00:00` say. They put the file's text into the `nightly` environment's `SNAPCRAFT_STORE_CREDENTIALS` secret, then delete the file.
+  - An expired token fails the upload step, and with it the job, shown in the run with the store's message.
+- **Android's key**: the `android` job runs in the repository's `nightly` environment, which deploys from main alone, and signs with its secrets:
+  - `ANDROID_NIGHTLY_KEYSTORE_BASE64`, the keystore in base64, decoded into the runner's temporary folder readable by the job's user alone and deleted as the job ends, whatever its result;
+  - `ANDROID_NIGHTLY_KEYSTORE_PASSWORD`, given to the build's step alone.
+
+  The key's alias, `apertrust-nightly`, is in the workflow. A run from another branch takes no environment. Without both secrets, there or in a fork, the job builds nothing and succeeds with a notice saying why, so the rest is still published. An APK signed with the runner's debug key, a new one each run, could never update an install.
+- **Publishing**: once every desktop build has succeeded, with the snaps and Android's APK when they built, `publish`, the one job that may write, makes the `nightly` release again. It deletes the release with its tag, then creates it through GitHub's Releases API on the commit built, with the night's files, titled `Nightly build <date>`.
+  - Beside them, `SHA256SUMS` gives each file's SHA-256 in `sha256sum`'s format (`<hash>  <file name>`), one line per file, written in this job from the files it uploads and replaced with them each night. `sha256sum -c --ignore-missing SHA256SUMS` (`shasum -a 256 -c --ignore-missing SHA256SUMS` on a Mac) checks a download beside it: its line in the output names the file with `OK`, and a renamed download is skipped, not checked. `tools/install.sh` chooses its package from it (above).
+  - The API makes the tag, since GitHub refuses the job's own token a `git push` of a tag whose commit changes workflow files. The release is missing for the minute between.
+  - The release's notes give the commit and the date, say that nightlies are untested development builds, and point to the README's [Installation](../README.md#installation) for installing and opening them unsigned. With an APK, they also say it is experimental, for tablets with Android 11 or later, and sideloaded.
+  - It is a pre-release, never the latest release.
+  - A file's version `+`, and an alpha's or a beta's `~`, is published as `.` (`apertrust-nightly-0.0.0.615-windows-x64-setup.exe`, `apertrust-nightly-0.1.0.a.615-linux-amd64.deb`), as GitHub would otherwise rename it.
+- **On failure**: when a desktop build fails, nothing is published and the last nightly stays. When Android's fails, the rest is published without the APK (decision 122: an Android bug holds back no release). The `android` job, `continue-on-error`, shows as failed in the run, with its error in the run's summary, while the run itself passes. The snap jobs are the same, since an expired store token or the store's being down holds back no release: a snap that was packed is published even when its upload failed. A run from another branch builds but never publishes.
 - **What is not there**: tests, which CI runs on every push to main, signing of the desktop packages (above), and an APT or RPM repository: the `.deb` and the `.rpm` update when a newer one is installed by hand.
 
-## Release notes
+### Release notes
 
 `RELEASE_NOTES.md`, at the repository's root, holds the notes of the release in development, filled as its pull requests merge, as darktable's are. At the release it becomes the release's description on GitHub and, planned, its page on apertrust.org.
 
 - **A line per pull request** a person notices: one line, or two short sentences, for photographers, in the interface's words, ending with its pull request, `(#1234)`. CI, refactors and fixes of something no release had get none, so the first release has no Fixed.
 - **Added after the merges, in batches:** a pull request of its own adds the lines of those merged since the last, "Add the latest merges to the release notes", so open pull requests never conflict over the file.
-- **Sections by area**, each taking the pull requests its label gives: Highlights, Before you update, New tools (`port`), Editing (`scope: tools`), Viewer and interface (`scope: ui`), Library and import (`scope: library`), Export (`scope: export`), Speed and memory (`performance`, `scope: engine`), Cameras (`scope: raw`), Command line (`scope: cli`), Fixed (`bugfix`, `bug`), Known issues, Translations (`translation`), For packagers (`scope: packaging`), Installing, Thanks and Every change. A comment in each says what goes in it.
-- **Before you update** is always filled, straight after the highlights: whether edits open and render as before, both ways, the first release saying instead whether Apertrust Nightly's edits open in it; each change to how a photo renders, from the pull requests labelled `baseline change`; what is removed or will be; and systems dropped or to be dropped. Known issues is always filled too, "None known." where there are none.
+- **Sections by area**, each taking the pull requests its label gives:
+  - Highlights;
+  - Before you update;
+  - New tools (`port`);
+  - Editing (`scope: tools`);
+  - Viewer and interface (`scope: ui`);
+  - Library and import (`scope: library`);
+  - Export (`scope: export`);
+  - Speed and memory (`performance`, `scope: engine`);
+  - Cameras (`scope: raw`);
+  - Command line (`scope: cli`);
+  - Fixed (`bugfix`, `bug`);
+  - Known issues;
+  - Translations (`translation`);
+  - For packagers (`scope: packaging`);
+  - Installing;
+  - Thanks;
+  - Every change.
+
+  A comment in each says what goes in it.
+- **Before you update** is always filled, straight after the highlights. It says:
+  - whether edits open and render as before, both ways, the first release saying instead whether Apertrust Nightly's edits open in it;
+  - each change to how a photo renders, from the pull requests labelled `baseline change`;
+  - what is removed or will be;
+  - systems dropped or to be dropped.
+
+  Known issues is always filled too, "None known." where there are none.
 - **Every change** is one link, never a list: the milestone's merged pull requests for the first release, the comparison with the release before for each later one.
 - **No changelog file:** each release's notes stay on its GitHub release and, planned, on apertrust.org, and git's history keeps the file's earlier versions.
 
-### At the release
+#### At the release
 
-1. **Check every pull request has its line:** first give the milestone to any merged pull request without one, `gh pr list --state merged --search "no:milestone" --limit 1000`, so neither the check nor Every change misses it; then list the milestone's merged pull requests with their labels, `gh pr list --state merged --search "milestone:0.1" --limit 1000 --json number,title,labels`, and look at each whose number is not in the file, a label or none: its line is added, or it is left out where a person sees nothing of it.
+1. **Check every pull request has its line:**
+   - first give the milestone to any merged pull request without one, `gh pr list --state merged --search "no:milestone" --limit 1000`, so neither the check nor Every change misses it;
+   - then list the milestone's merged pull requests with their labels, `gh pr list --state merged --search "milestone:0.1" --limit 1000 --json number,title,labels`, and look at each whose number is not in the file, a label or none;
+   - its line is added, or it is left out where a person sees nothing of it.
 2. **Fill** the opening, Highlights, Before you update, Cameras' rawler version, Known issues, Installing and Thanks; delete the other sections left empty and every comment.
 3. **Publish** the file's text as the release's description, with a screenshot for each highlight; planned, the same on apertrust.org.
 4. **Blank it** for the next release, in the first commit of its cycle: the sections and their comments again, under the next version's heading.
 
-## The Android package
+### The Android package
 
 What decision 122's Gradle project makes of the APKs above (Android, experimental). Android is experimental, and its packages say so. cargo-packager has no Android target, so Android is the one platform it does not package.
 
@@ -430,21 +751,30 @@ What decision 122's Gradle project makes of the APKs above (Android, experimenta
   - backup and device transfer off, as the debug APK has them (above);
 - **Publishing:** the release APK goes on GitHub's releases alone, named experimental there, once releases are published (Signing and notarisation, CI); Apertrust Nightly's is already in the nightly pre-release (Nightly builds). F-Droid is not planned. Google Play is decided once the app is in use: it allows All files access only for the uses it lists, so it would need the Storage Access Framework backend.
 
-## Signing and notarisation, planned
+### Signing and notarisation, planned
 
-- **macOS**: a Developer ID Application certificate (the Apple Developer Program) for `macos.signingIdentity`, and notarisation through `notarytool`, which cargo-packager runs once the certificate and an App Store Connect API key are given as `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH`; the ticket is then stapled to the disk image.
+- **macOS**: a Developer ID Application certificate (the Apple Developer Program) for `macos.signingIdentity`, and notarisation through `notarytool`. cargo-packager runs it once the certificate and an App Store Connect API key are given as `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH`. The ticket is then stapled to the disk image.
 - **Windows**: a code-signing certificate (an organisation's, or a cloud signing service's) for the installer and both executables, through `windows.certificateThumbprint` or `windows.signCommand`. An MSIX package for the Microsoft Store is planned beside the installer.
-- **Linux**: Flatpak, through Flathub, with its runtime giving the platform's libraries; the desktop file, the metadata and the icons here are already named after the app id it needs. Beside it, the Snap's publishing (decision 144): the name `apertrust` is registered in the Snap Store and the nightly builds release to `edge` (Nightly builds); releases to `stable` from CI with a store token of their own, and the store listing at the first release, are planned; the store signs each snap, so it needs no certificate of Apertrust's.
+- **Linux**: Flatpak, through Flathub, with its runtime giving the platform's libraries; the desktop file, the metadata and the icons here are already named after the app id it needs. Beside it, the Snap's publishing (decision 144): the name `apertrust` is registered in the Snap Store and the nightly builds release to `edge` (Nightly builds). Releases to `stable` from CI with a store token of their own, and the store listing at the first release, are planned. The store signs each snap, so it needs no certificate of Apertrust's.
 - **CI**: a release workflow for version tags, building every package on its own platform as the nightly builds do and publishing `SHA256SUMS` beside them the same way, for `tools/install.sh`, comes next.
 
-## Known gaps
+### Known gaps
 
-- **Android** (above): Touch mode (step 5) is still to build. Apertrust Nightly's signed APK installed beside the debug APK on the reference tablet and started; the release APK is untried there. The lifecycle (step 4) ran on the reference tablet, the TB710FU: leaving the app and coming back kept the photo and its edit with no render; a slider dragged as the app was left saved its change as one history step; leaving the screen freed 641 MiB of GPU memory, editing on return building it again; an export started just before Home finished in the background. A touch Android cancels while the app is on screen, a back swipe starting on a button among them, and freeing memory while zoomed past Fit are tested off the device and untried on the tablet. Import's sources are Android's volumes, untested on a card or a USB drive ([#1050](https://github.com/apertrust/apertrust/issues/1050)), but the card watch still reads the Linux mounts the process sees, unreadable ones logged as warnings every few seconds. The log window's Save to file… answers as a cancel. The soft keyboard covers the bottom of the window rather than the window giving way to it.
+- **Android** (above): Touch mode (step 5) is still to build. Apertrust Nightly's signed APK installed beside the debug APK on the reference tablet and started; the release APK is untried there.
+  - The lifecycle (step 4) ran on the reference tablet, the TB710FU:
+    - leaving the app and coming back kept the photo and its edit with no render;
+    - a slider dragged as the app was left saved its change as one history step;
+    - leaving the screen freed 641 MiB of GPU memory, editing on return building it again;
+    - an export started just before Home finished in the background.
+  - A touch Android cancels while the app is on screen, a back swipe starting on a button among them, and freeing memory while zoomed past Fit are tested off the device and untried on the tablet.
+  - Import's sources are Android's volumes, untested on a card or a USB drive ([#1050](https://github.com/apertrust/apertrust/issues/1050)), but the card watch still reads the Linux mounts the process sees, unreadable ones logged as warnings every few seconds.
+  - The log window's Save to file… answers as a cancel.
+  - The soft keyboard covers the bottom of the window rather than the window giving way to it.
 
 - **Windows is untested**: the installer, the Open With entries, the edit's type and icon, the uninstaller and the terminal attach wait for the first build on Windows.
-- **The edit's badge on macOS** is untried in Finder: the icon set's `Contents.json` is written by hand, and the script checks that the compiled `Assets.car` holds `EditBadge`, but how Finder draws the page, the mark and APXMP waits for a hand check on a signed bundle.
+- **The edit's badge on macOS** is untried in Finder. The icon set's `Contents.json` is written by hand, and the script checks that the compiled `Assets.car` holds `EditBadge`, but how Finder draws the page, the mark and APXMP waits for a hand check on a signed bundle.
 - **The dark icon**: an `.icns` holds one appearance; macOS's dark and tinted icons need an asset catalog.
 - **RHEL 9**, and any system with a glibc older than 2.35, installs neither the `.deb` nor the `.rpm` (above, Linux); the tarball's and the AppImage's binaries fail to start there too.
 - **The `.rpm`'s folders**: cargo-generate-rpm 0.21.1 cannot make a package own a folder (its `dir` assets fail), so removing the package leaves `/usr/share/doc/apertrust` and its `licences` empty on Fedora, RHEL and openSUSE Leap.
-- **The snap and the home folder's top level**: strict confinement's `home` lets a snap write anywhere in the home folder but its hidden files at the top, so a file written straight into the home folder itself, as an export to `~`, fails, the safe write's temporary file being hidden there; a folder below it, as `~/Pictures`, works.
-- **Older Linux systems**: the desktop file relies on shared-mime-info for 24 of the formats, and an older release may lack some of the newer ones (CR3, NRW, IIQ among them); such files then do not offer Apertrust until it is updated.
+- **The snap and the home folder's top level**: strict confinement's `home` lets a snap write anywhere in the home folder but its hidden files at the top. So a file written straight into the home folder itself, as an export to `~`, fails, the safe write's temporary file being hidden there. A folder below it, as `~/Pictures`, works.
+- **Older Linux systems**: the desktop file relies on shared-mime-info for 24 of the formats, and an older release may lack some of the newer ones (CR3, NRW, IIQ among them). Such files then do not offer Apertrust until it is updated.
