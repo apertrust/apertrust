@@ -1,10 +1,74 @@
 # Highlight reconstruction
 
+## In short
+
+The Highlight reconstruction is the tool `highlight_reconstruction`, version 1. It is darktable's highlight reconstruction in the first pass (decision 2). The person uses it to keep clipped highlights from turning magenta and to try to recover their colour, when the brightest areas look flat or tinted. The tool works on the background only, as the whole raw stage does, and has no Auto. It is on by default, so its table has off rows (decision 115).
+
+### The page
+
+- **No tabs, sections or presets:** every control is in darktable's `gui_init` order under darktable's labels, each shown for the methods darktable shows it for (decision 29). darktable's `highlights.c` has no presets.
+- **The tab** is the Complete workspace's Raw, after Raw black/white point and before Demosaic, in processing order (decision 38; [README.md](README.md), Raw).
+- **No first step.** The tool drives `highlights` (raw 4, [../ports/highlights.md](../ports/highlights.md)), which every raw runs, with inpaint opposed its one method ported. So it adds no operation, and at its defaults it sets nothing and leaves the plan as it was.
+- **A change runs demosaic again,** as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
+- **On a photo that is not a colour raw,** every control is unavailable, drawn disabled.
+
+### The controls
+
+The tool owns every parameter of the operation: the method and the clipping threshold. Only those two controls are built. The others are darktable's page too and follow its methods, but their methods are not ported, so they own no parameter yet and take only darktable's default (`Control::unported`). Ids are the labels' words in snake_case (decision 136).
+
+| Control id | Range or options | Default | Parameter owned |
+| --- | --- | --- | --- |
+| `method` | Inpaint opposed (`inpaint_opposed`); not ported: Reconstruct in LCh, Clip highlights, Segmentation based, Guided laplacians | Inpaint opposed | `mode` |
+| `clipping_threshold` | 0 to 2, three decimals, step 0.01 | the photo's: the lower of 1 and its linear response limit | `clip` |
+| `combine`, `candidating`, `rebuild`, `strength` | not ported, shown for Segmentation based | darktable's | none yet |
+| `noise_level`, `iterations`, `inpaint_flat_colour`, `diameter_of_reconstruction` | not ported, shown for Guided laplacians (Noise level also for Segmentation based with Rebuild on) | darktable's | none yet |
+
+- A script sends `SetControl { tool: "highlight_reconstruction", control: "clipping_threshold", value: 0.95 }`, and `apertrust-cli edit --set highlight_reconstruction.clipping_threshold=0.95` does the same. `--param highlights.clip=0.95` is refused, since the tool owns it.
+- **Clipping threshold** is where clipping starts, as a fraction of each colour's white point. Inpaint opposed counts a photosite as clipped at 0.987 of it, times its colour's white balance coefficient.
+
+### Rules a change keeps
+
+- **Only Clipping threshold can move.** The method takes only inpaint opposed, and the other controls only their defaults. Row K0 and the unit tests hold this.
+- **Its default is the operation's for the photo** (rule 4, decision 21): darktable's `reload_defaults`. The tool restates it from the image context, and tests hold the two together. The binding sets `clip` only while the control is off it.
+- **At its defaults the tool sets nothing,** and the plan, instances, cache keys and frames are those of no edit (K0).
+- **One owner per parameter** (decisions 4, 28 and 29). The other methods' parameters come with their methods (decision 51), and this tool owns them then.
+- **A method not ported is drawn disabled** and refused as a value (rule 8 of [README.md](README.md)).
+- **Off is the default pipeline without the operations** (decision 115). Turned off and on again, the tool renders as before. Reset while off renders as no edit, the tool on.
+- **The tool's threshold matches darktable's.** Row K3 holds the default, the parameters and the clipping levels to darktable's, bit for bit.
+
+### Built and planned
+
+- **Built:** the tool, Method and Clipping threshold, its binding, its invariant rows K0 to K3 and the off rows, and its panel.
+- **Planned:**
+  - the method's list per sensor, through `ProcessingTool::options` (decision 30);
+  - the other methods and their controls, with their ports (decision 51);
+  - the showmask buttons, as `View` end items (decision 107), once the renderer draws their quad;
+  - clip highlights alone on an image that is not a raw, with the tool's RGB pass (decision 111).
+
+  All are in [Gaps](#gaps).
+
+### Where the code and tests are
+
+- `crates/tools/src/processing/highlight_reconstruction.rs`: the definition and the binding, in `TOOLS` after Raw black/white point. Its test `its_sliders_are_darktable_s` is in `crates/tools/src/processing/highlight_reconstruction/tests.rs`.
+- `crates/tools/tests/highlight_reconstruction.rs`: every invariant row, as the tests `k0_…` to `k3_…` and `off_…`.
+- The operation: `crates/op/highlights`, specified in [../ports/highlights.md](../ports/highlights.md).
+- The app draws the panel from the definition ([gui.md](../gui.md)). How a tool's rows work is in [README.md](README.md).
+
+### Checking a change
+
+- `cargo test -p apertrust-tools --test highlight_reconstruction` runs the rows. The small raw's rows and K3's values run on CI's software GPUs too. The corpus rows run with `APERTRUST_RAW_CORPUS` and are `#[ignore]`d.
+- `apertrust-golden raw-run` holds the raw stage to darktable's render with the parameters an edit renders: 29 of 33 mosaics pass, the other four failing for their decoders or camera matrix.
+- `apertrust-golden pipeline --off highlight_reconstruction` checks the tool off against darktable-cli ([Off (decision 115)](#off-decision-115)).
+
+## Details
+
+### Status
+
 Tool `highlight_reconstruction`, version 1. It works on the background only, as the whole raw stage does, and has no Auto.
 
 Its header's tooltip says what it is for (`tool-highlight_reconstruction-description`, [gui.md](../gui.md#the-headers-tooltip)): "Keeps clipped highlights from turning magenta and tries to recover their colour. Reach for it when the brightest areas look flat or tinted."
 
-It is darktable's highlight reconstruction in the first pass (decision 2). darktable's page has no tabs, sections or presets of its own: every control is in `gui_init`'s order under darktable's labels, each shown for the methods darktable shows it for (decision 29). Its tab is the Complete workspace's Raw, after Raw black/white point and before Demosaic, in processing order (decision 38; [README.md](README.md), Raw).
+It is darktable's highlight reconstruction in the first pass (decision 2). darktable's page has no tabs, sections or presets of its own. Every control is in `gui_init`'s order under darktable's labels, each shown for the methods darktable shows it for (decision 29). Its tab is the Complete workspace's Raw, after Raw black/white point and before Demosaic, in processing order (decision 38; [README.md](README.md), Raw).
 
 It drives one operation, `highlights` (raw 4, [../ports/highlights.md](../ports/highlights.md)), which every raw runs, with inpaint opposed its one method ported. So it adds no operation: it has no first step, and at its defaults it sets nothing and leaves the plan as it was. It owns every parameter of the operation, the method and the clipping threshold. A change runs demosaic again, as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
 
@@ -15,7 +79,7 @@ It drives one operation, `highlights` (raw 4, [../ports/highlights.md](../ports/
 - The [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
-## Controls
+### Controls
 
 Each control is darktable's parameter as its slider shows it ([Sliders against darktable](#sliders-against-darktable)):
 
@@ -27,16 +91,16 @@ Control and option ids are the labels' words in snake_case (decision 136); the P
 
 | Control | Parameter | Range or options | Step | Default | Shows |
 | --- | --- | --- | --- | --- | --- |
-| Method (`method`) | `mode` | Inpaint opposed (`inpaint_opposed`); Reconstruct in LCh (`reconstruct_in_lch`), Clip highlights (`clip_highlights`), Segmentation based (`segmentation_based`), Guided laplacians (`guided_laplacians`), not ported | — | Inpaint opposed | Always |
+| Method (`method`) | `mode` | Inpaint opposed (`inpaint_opposed`); Reconstruct in LCh (`reconstruct_in_lch`), Clip highlights (`clip_highlights`), Segmentation based (`segmentation_based`), Guided laplacians (`guided_laplacians`), not ported | none | Inpaint opposed | Always |
 | Clipping threshold (`clipping_threshold`) | `clip` | 0 to 2, three decimals | 0.01 | The photo's: the lower of 1 and its linear response limit | Always |
 | Combine (`combine`) | none yet | 0 to 8, no decimals; not ported | 0.1 | 2 | Segmentation based |
 | Candidating (`candidating`) | none yet | 0 % to 100 %, no decimals; not ported | 1 % | 40 % | Segmentation based |
-| Rebuild (`rebuild`) | none yet | Off, Generic, Flat generic, Small segments, Large segments, Flat small segments, Flat large segments; not ported | — | Off | Segmentation based |
+| Rebuild (`rebuild`) | none yet | Off, Generic, Flat generic, Small segments, Large segments, Flat small segments, Flat large segments; not ported | none | Off | Segmentation based |
 | Strength (`strength`) | none yet | 0 % to 100 %, no decimals; not ported | 1 % | 0 % | Segmentation based, Rebuild not off |
 | Noise level (`noise_level`) | none yet | 0 to 0.5, three decimals; not ported | 0.005 | 0 | Guided laplacians; segmentation based with Rebuild not off |
 | Iterations (`iterations`) | none yet | 1 to 256, a whole number; not ported | 1 | 30 | Guided laplacians |
 | Inpaint a flat colour (`inpaint_flat_colour`) | none yet | 0 % to 100 %, no decimals; not ported | 1 % | 0 % | Guided laplacians |
-| Diameter of reconstruction (`diameter_of_reconstruction`) | none yet | 2 px to 4096 px, darktable's twelve (128 px and 256 px "slow", 512 px and 1024 px "very slow", 2048 px and 4096 px "insanely slow"); not ported | — | 128 px (slow) | Guided laplacians |
+| Diameter of reconstruction (`diameter_of_reconstruction`) | none yet | 2 px to 4096 px, darktable's twelve (128 px and 256 px "slow", 512 px and 1024 px "very slow", 2048 px and 4096 px "insanely slow"); not ported | none | 128 px (slow) | Guided laplacians |
 
 **Method** lists darktable's methods for a Bayer raw, as its `reload_defaults` builds the list: from inpaint opposed to guided laplacians in its enum's declaration order. Inpaint opposed is ported and the default; the others are drawn disabled and refused as values (rule 8 of [README.md](README.md)).
 
@@ -57,7 +121,10 @@ darktable's enum's last value, reconstruct colour, is listed for no sensor, so t
 
 - **each photo lists darktable's methods,** as in the table above;
 - **Method defaults to clip highlights** where darktable's `reload_defaults` does, an image that is not a raw or a four-colour sensor's raw, and to inpaint opposed elsewhere;
-- **a stored method the photo does not list** binds as darktable's `gui_changed` rewrites it: clip highlights on an image that is not a raw or a four-colour sensor's raw; inpaint opposed for guided laplacians on a raw that is not Bayer, and for reconstruct in LCh or segmentation based on a linear raw;
+- **a stored method the photo does not list** binds as darktable's `gui_changed` rewrites it:
+  - clip highlights on an image that is not a raw or a four-colour sensor's raw;
+  - inpaint opposed for guided laplacians on a raw that is not Bayer;
+  - inpaint opposed for reconstruct in LCh or segmentation based on a linear raw;
 - **Method is unavailable** where the photo lists one option only (decision 30).
 
 `available` reads a raw with no colour filter array (`cfa: None`) as monochrome, which darktable shows "not applicable" for. A linear raw has none either, and lists two methods, so the image context must tell the two apart before the lists come.
@@ -72,7 +139,10 @@ A script sends `SetControl { tool: "highlight_reconstruction", control: "clippin
 
 Their methods are not ported, so these controls are not either (`Control::unported`). Each takes only darktable's default, a value refused otherwise, and their rows never show, since their methods cannot be chosen. The operation's schema holds only the method and the threshold, which inpaint opposed reads. The other parameters come with their methods (decision 51), and the tool owns them then.
 
-**On a photo that is not a colour raw** every control is unavailable, drawn disabled: an image that is not a raw runs no raw stage until the tool's RGB pass comes with the images other than raws, then lists clip highlights alone as darktable's does (decision 111, planned), and on a monochrome raw darktable shows a "not applicable" page in place of the controls (`reload_defaults`, `gui_init`), the operation refusing it.
+**On a photo that is not a colour raw** every control is unavailable, drawn disabled.
+
+- An image that is not a raw runs no raw stage until the tool's RGB pass comes with the images other than raws. The tool then lists clip highlights alone, as darktable's does (decision 111, planned).
+- On a monochrome raw darktable shows a "not applicable" page in place of the controls (`reload_defaults`, `gui_init`), and the operation refuses it.
 
 **Not shown:** darktable's showmask buttons beside Clipping threshold, Combine, Candidating and Strength. They show the clipped highlights or the segments in false colours and store nothing, and wait for the renderer's quad, a `View` end item of decision 107 ([Gaps](#gaps)).
 
@@ -80,9 +150,9 @@ Their methods are not ported, so these controls are not either (`Control::unport
 
 The words are darktable's labels and tooltips from its `en@truecase` catalogue, in British English ("colour", "favour"), a tooltip's lines joined into sentences, with a full stop. Ukrainian and Polish are from darktable's `uk.po` and `pl.po` at the tag, capitalised as the other tools' are.
 
-### Sliders against darktable
+#### Sliders against darktable
 
-Audited against darktable's `src/iop/highlights.c`, its params and `gui_init`, and against darktable's panel as it draws it for a raw: "method" at "inpaint opposed" and "clipping threshold" at "1.000", the track at its middle, with the showmask button ([README.md](README.md), Sliders against darktable). darktable's side is in its parameters' units, with the factor its slider shows them by.
+Audited against darktable's `src/iop/highlights.c`, its params and `gui_init` ([README.md](README.md), Sliders against darktable). It is also audited against darktable's panel as it draws it for a raw. There "method" is at "inpaint opposed" and "clipping threshold" at "1.000", the track at its middle, with the showmask button. darktable's side is in its parameters' units, with the factor its slider shows them by.
 
 `its_sliders_are_darktable_s`, in `crates/tools/src/processing/highlight_reconstruction/tests.rs`, holds the definition to this table.
 
@@ -105,11 +175,11 @@ The steps:
 
 No slider differs.
 
-## Main controls
+### Main controls
 
 None: the tool is always shown whole, Main controls first or not (decision 152; [README](README.md#the-rules), rule 16).
 
-## Invariants
+### Invariants
 
 The rows every first-pass table has (decision 22; [README.md](README.md), Rows every table has), but the first step, since the tool adds no operation, and the layer row, since it works on the background only.
 
@@ -132,7 +202,7 @@ K3 must hold:
 
 K3 is how the tool matches darktable. `apertrust-golden raw-run` writes the parameters an edit renders into darktable's history and holds the raw stage to darktable's render with them: 29 of 33 mosaics pass, the other four failing for their decoders or camera matrix (`docs/ports/highlights.md`, Results). K3 holds the tool's threshold, at its default and moved, to give exactly darktable's parameters and clipping levels.
 
-### Off (decision 115)
+#### Off (decision 115)
 
 A tool on by default, so its table has the off rows ([README.md](README.md#rows-every-table-has)), tests of `crates/tools/tests/on_by_default` called from its test file, and the golden harness's whole-pipeline case.
 
@@ -143,9 +213,14 @@ A tool on by default, so its table has the off rows ([README.md](README.md#rows-
 | Reset when off | The tool's reset while it is off | Holding values | Frame | As no edit, the tool on | Exact | The small raw through the export and the viewport |
 | darktable's match off | The tool turned off | At its defaults | Frame, ΔE2000 against darktable-cli with `highlights` disabled in its history | The whole pipeline's bound (decision 62) | Mean ≤ 0.01; ≤ 0.01% over 2.3 | Panasonic DC-S5M2, `P1126458_mechanical.RW2` (`apertrust-golden pipeline --off highlight_reconstruction`) |
 
-Results: Off, Off and on again and Reset when off hold exactly on the small raw through the export and the viewport (`off_renders_as_the_default_pipeline_without_its_operations`); their corpus run, `off_on_the_corpus`, waits for the corpus helper to skip the samples rawler cannot decode. darktable's match off holds: mean 0.001, max 0.77, 0% over 2.3; turning the tool off moves Apertrust's own render by mean 0.044, 0.69% over 2.3 ([testing.md](../testing.md#tools-on-by-default-turned-off)).
+Results:
 
-## Results
+- Off, Off and on again and Reset when off hold exactly on the small raw through the export and the viewport (`off_renders_as_the_default_pipeline_without_its_operations`).
+- Their corpus run, `off_on_the_corpus`, waits for the corpus helper to skip the samples rawler cannot decode.
+- darktable's match off holds: mean 0.001, max 0.77, 0% over 2.3.
+- Turning the tool off moves Apertrust's own render by mean 0.044, 0.69% over 2.3 ([testing.md](../testing.md#tools-on-by-default-turned-off)).
+
+### Results
 
 Measured on the Apple M4 (Metal) by `crates/tools/tests/highlight_reconstruction.rs`. The small raw's rows and K3's values run on CI's software GPUs too; the corpus rows run with `APERTRUST_RAW_CORPUS`, `#[ignore]`d.
 
@@ -159,23 +234,29 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/highlight_reconstruction
 - **K0:** every default is the operation's, on synthetic contexts with limits below, at and above 1, below 0 and not finite, and on all 31 corpus raws the pipeline takes. `bind` sets nothing with every control written at its default or kept there. Frames are byte-identical to no edit on the small raw through the export and the viewport, each on one pipeline that a moved threshold passes through first. On all 31 corpus raws, the same instances and cache keys as no edit.
 - **K3:** inpaint opposed and the threshold bit for bit in the edit's parameters and in darktable's highlights v4 entry, and darktable's clipping levels in the kernel's inputs. On all 31 corpus raws the default is 1, darktable's: none records a linear response limit below 1.
 
-## In the panel
+### In the panel
 
 - **No tabs and no group labels:** Method and Clipping threshold, then, when their method is ported and chosen, its rows, in darktable's order.
 - **Method** is a `Choice` list, inpaint opposed the one option live, the others drawn disabled.
 - **Clipping threshold** shows three decimals, "1.000", in the language's number format; its track is plain over 0 to 2, filled from 0, as darktable's. A key steps by 0.01, Shift by 0.1, Alt by 0.001, the last decimal shown; a value is rounded to three decimals before it is sent.
 - **On a photo that is not a colour raw** every row is drawn disabled.
 
-## Gaps
+### Gaps
 
 What darktable's page has or does that the panel does not yet:
 
-1. **The showmask buttons** beside Clipping threshold, Combine, Candidating and Strength, to be named Show clipping, Show segments, Show candidates and Show added detail (decision 134): the renderer draws no quad of that kind yet, planned as `View` end items (decision 107), and the false-colour views they toggle need the engine to render a mask. They store nothing, so no edit waits on them.
-2. **The method's list per sensor,** planned through `ProcessingTool::options` (decision 30). darktable leaves guided laplacians out of an X-Trans raw's list, lists two methods for a linear raw and clip highlights alone for an image that is not a raw or a four-colour sensor's raw. Until the tool gives each photo its own list, it lists the Bayer list there too, every method but inpaint opposed disabled, as every method not ported is. What changes then is under [Controls](#controls): each photo's list, clip highlights as the default where darktable's is, `gui_changed`'s rewrites for a stored method the photo does not list, and Method unavailable where one option is listed. The image context has to tell a linear raw from a monochrome one first.
+1. **The showmask buttons** beside Clipping threshold, Combine, Candidating and Strength, to be named Show clipping, Show segments, Show candidates and Show added detail (decision 134). The renderer draws no quad of that kind yet, planned as `View` end items (decision 107). The false-colour views they toggle need the engine to render a mask. They store nothing, so no edit waits on them.
+2. **The method's list per sensor,** planned through `ProcessingTool::options` (decision 30). darktable leaves guided laplacians out of an X-Trans raw's list. It lists two methods for a linear raw, and clip highlights alone for an image that is not a raw or a four-colour sensor's raw. Until the tool gives each photo its own list, it lists the Bayer list there too, every method but inpaint opposed disabled, as every method not ported is. What changes then is under [Controls](#controls):
+   - each photo's list;
+   - clip highlights as the default where darktable's is;
+   - `gui_changed`'s rewrites for a stored method the photo does not list;
+   - Method unavailable where one option is listed.
+
+   The image context has to tell a linear raw from a monochrome one first.
 3. **The other methods,** and their controls with them, wait for their ports (decision 51): reconstruct in LCh, clip highlights, segmentation based and guided laplacians.
 4. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs highlight reconstruction's statistic and demosaic at full resolution, as Raw black/white point's do (`docs/tools/raw-black-white-point.md`, Gaps).
 
-## Design choices
+### Design choices
 
 - **Tool id and control ids:** the labels' words in snake_case (decision 136); the operation is `highlights`, its `clip` set by the binding off its default, the method setting nothing until its table comes with `options` ([Gaps](#gaps)). The method's options take their labels' words; Rebuild's and the diameter's take darktable's descriptions as ids (`flat_generic`, `px_128`).
 - **The method's options:** darktable's list for a Bayer raw, in its order, on every photo for now, until each photo lists darktable's own through `ProcessingTool::options` (decision 30; [Controls](#controls)). Reconstruct colour is left out, as darktable lists it for no sensor.
