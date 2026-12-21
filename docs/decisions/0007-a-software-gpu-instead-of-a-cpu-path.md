@@ -2,7 +2,7 @@
 
 ## Context
 
-Every operation runs on the GPU ([0008](0008-a-gpu-resident-fp32-pipeline-on-wgpu.md)). What happens on a machine without a usable GPU? darktable keeps a CPU version of every module beside its OpenCL one, and the two drift apart in places. A software GPU, a driver that implements the graphics API on the CPU, runs the same kernels but binds far less memory at once: lavapipe binds 128 MiB, WARP 2047 MiB, where the hardware GPUs measured bind 2047 MiB (an RTX 5060, a Radeon 780M) to 4095 MiB (the Apple M4).
+Every operation runs on the GPU ([0008](0008-a-gpu-resident-fp32-pipeline-on-wgpu.md)). What happens on a machine without a usable GPU? darktable keeps a CPU version of every module beside its OpenCL one, and the two drift apart in places. A software GPU is a driver that implements the graphics API on the CPU. It runs the same kernels but binds far less memory at once. Lavapipe binds 128 MiB and WARP 2047 MiB. The hardware GPUs measured bind 2047 MiB (an RTX 5060, a Radeon 780M) to 4095 MiB (the Apple M4).
 
 ## Decision
 
@@ -29,7 +29,12 @@ Every operation runs on the GPU ([0008](0008-a-gpu-resident-fp32-pipeline-on-wgp
 
 A later port's refusal on a software GPU joins this list, stated in its spec with the pass and the sizes, while its port and tool go ahead.
 
-**Image-shaped scratch bound in windows** ([0015](0015-whole-image-passes.md)) is planned engine work before Phase 3's exit, lifting the refusals of local contrast, bloom, soften, the colour equalizer, filmic rgb and haze removal. **The recorded remedies** come with the ports that need them: transposed line passes (a block transpose so each column becomes a row walked whole in row strips, darktable's sums bit for bit), which lift bloom's, soften's, filmic's and the colour equalizer's refusals; non-local means' offsets in groups, each binding only the window it reaches. The other refusals stay accepted limits.
+**Image-shaped scratch bound in windows** ([0015](0015-whole-image-passes.md)) is planned engine work before Phase 3's exit, lifting the refusals of local contrast, bloom, soften, the colour equalizer, filmic rgb and haze removal. **The recorded remedies** come with the ports that need them:
+
+- Transposed line passes: a block transpose so each column becomes a row walked whole in row strips, darktable's sums bit for bit. They lift bloom's, soften's, filmic's and the colour equalizer's refusals.
+- Non-local means' offsets in groups, each binding only the window it reaches.
+
+The other refusals stay accepted limits.
 
 **The acceptance holds for software GPUs, and for a tablet's GPU that binds 128 MiB, as the Adreno 750 does, once the recorded remedies below are built** ([0122](0122-apertrust-on-android.md)): Android's promotion from experimental to supported waits for them. Any other hardware GPU that binds 128 MiB or less, or running the engine on a phone, reopens it.
 

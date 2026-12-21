@@ -2,7 +2,16 @@
 
 ## Context
 
-What exact shape does an operation take, so that the engine can plan, tile, cache and fuse it without knowing what it computes? The raw stage brings mosaics, crops that change the image's size, demosaic's large intermediates and defaults that come from the file; later operations bring statistics, geometry and the pipe's output profile. Each parameter must keep darktable's meaning, so that a port can be checked against darktable's render.
+What exact shape does an operation take, so that the engine can plan, tile, cache and fuse it without knowing what it computes?
+
+The raw stage brings:
+
+- mosaics;
+- crops that change the image's size;
+- demosaic's large intermediates;
+- defaults that come from the file.
+
+Later operations bring statistics, geometry and the pipe's output profile. Each parameter must keep darktable's meaning, so that a port can be checked against darktable's render.
 
 ## Decision
 
@@ -19,9 +28,26 @@ What exact shape does an operation take, so that the engine can plan, tile, cach
 
 **Images:** `prepare` receives the image it gets and returns the one it produces, size and format (the 16-bit mosaic, an f32 mosaic or RGBA f32). Each stage takes only its own formats. The engine gives each operation an output buffer of that image, reusing a working buffer of the same size and format that is not its input. An operation whose output has no pixels is refused at planning (`PlanError::Empty`).
 
-**The image description** (`ImageDesc`) carries darktable's buffer descriptor: size and format, where its top-left pixel sits on the sensor, each channel's saturation level (darktable's processed maximum), the white balance coefficients applied; rawprepare's black, averaged and rounded, and white point ([0087](0087-the-raws-histogram-counted-once-for-an-operation-that-reads-it.md)); and its stage's extent, origin and scaled extent ([0015](0015-whole-image-passes.md), [0016](0016-geometry-for-operations-that-move-pixels.md)).
+**The image description** (`ImageDesc`) carries darktable's buffer descriptor:
 
-**The image context** (`ImageContext`) carries the camera's metadata ([0024](0024-the-cameras-data-in-the-image-context.md)), the developed image's size (the declared crop), the pipe's kind and scale, a tile's region, the pipe's output profile and, for an operation that asks, the full-resolution image; planned, what the image is, `kind` (raw, LDR or HDR, darktable's flags), and for one that is not a raw its file's own colour description, `profile` ([0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)). It also carries what White balance applied, its coefficients, the D65 ones, the late correction, Camera reference and whether it ran, past colorin, as darktable's `pipe->wb` does on its master ([0027](0027-both-of-darktables-white-balances.md)), so the operations after it read it there: the planner asks every instance before any `prepare`, as for the output profile.
+- size and format;
+- where its top-left pixel sits on the sensor;
+- each channel's saturation level (darktable's processed maximum);
+- the white balance coefficients applied;
+- rawprepare's black, averaged and rounded, and white point ([0087](0087-the-raws-histogram-counted-once-for-an-operation-that-reads-it.md));
+- its stage's extent, origin and scaled extent ([0015](0015-whole-image-passes.md), [0016](0016-geometry-for-operations-that-move-pixels.md)).
+
+**The image context** (`ImageContext`) carries:
+
+- the camera's metadata ([0024](0024-the-cameras-data-in-the-image-context.md));
+- the developed image's size (the declared crop);
+- the pipe's kind and scale;
+- a tile's region;
+- the pipe's output profile;
+- for an operation that asks, the full-resolution image;
+- planned: what the image is, `kind` (raw, LDR or HDR, darktable's flags), and for one that is not a raw its file's own colour description, `profile` ([0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)).
+
+It also carries what White balance applied: its coefficients, the D65 ones, the late correction, Camera reference and whether it ran. It carries them past colorin, as darktable's `pipe->wb` does on its master ([0027](0027-both-of-darktables-white-balances.md)), so the operations after it read it there. The planner asks every instance before any `prepare`, as for the output profile.
 
 **Passes:** each lists exactly what it binds (input, output, uniforms, tables, scratch) at the bindings its kernel declares, by convention 0, 1, 2, 3 to 7 and 10 up; `Pass::per_pixel` keeps the common layout. A pass runs over the operation's output by default, or its own size (`Pass::size`, demosaic's passes over its input). Its kind is per-pixel (fusable), spatial or whole-image. A multi-pass kernel names its passes. A pass may declare row strips ([0014](0014-row-strips-for-images-over-one-binding.md)).
 

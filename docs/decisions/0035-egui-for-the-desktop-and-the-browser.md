@@ -2,11 +2,13 @@
 
 ## Context
 
-Which toolkit draws Apertrust's interface, and can one interface serve both the desktop app and a browser? The photo is drawn by wgpu on the GPU and must appear in the same frame as the controls, with overlays painted on it. The editor needs custom widgets (curves, the tone equalizer's graph, colour wheels, scopes), works well on Linux, Wayland included, and is written in Rust ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)).
+Which toolkit draws Apertrust's interface, and can one interface serve both the desktop app and a browser?
+
+The photo is drawn by wgpu on the GPU and must appear in the same frame as the controls, with overlays painted on it. The editor needs custom widgets (curves, the tone equalizer's graph, colour wheels, scopes), works well on Linux, Wayland included, and is written in Rust ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)).
 
 ## Decision
 
-**egui, through eframe, draws the desktop app.** The photo is drawn by a wgpu paint callback in the same frame as the interface, straight from the engine's display buffer ([0017](0017-threads-and-the-engines-session.md)): no compositing of two technologies, no IPC for pixels, and on-image overlays are more painting. Custom widgets use egui's painter.
+**egui, through eframe, draws the desktop app.** The photo is drawn by a wgpu paint callback in the same frame as the interface, straight from the engine's display buffer ([0017](0017-threads-and-the-engines-session.md)). There is no compositing of two technologies and no IPC for pixels, and on-image overlays are more painting. Custom widgets use egui's painter.
 
 **One egui interface serves the desktop app and a desktop browser.** Desktop and browser share mouse, keyboard and a large screen, so they share the interface. Two pieces are pluggable: the engine connection (in process on the desktop, remote over the session protocol in a browser, [0058](0058-a-native-engine-every-client-through-the-session-protocol.md)) and the viewport's source (a GPU display buffer on the desktop, streamed frames in a browser). Platform services sit behind traits so that the browser build can supply its own.
 
@@ -15,7 +17,7 @@ Which toolkit draws Apertrust's interface, and can one interface serve both the 
 - a design system before panels are written: tokens, typography and standard components ([0036](0036-the-design-system.md));
 - widgets only emit session commands; they never touch engine state.
 
-**Touch is a mode of this interface,** Touch beside Standard, with the same tabs, tools, rows and actions, Touch changing sizes, spacing and gestures and adapting the layout in three named places; planned for tablets after Phase 3, a phone's layout a later design ([0094](0094-one-interface-standard-and-touch-modes.md)).
+**Touch is a mode of this interface,** Touch beside Standard, with the same tabs, tools, rows and actions. Touch changes sizes, spacing and gestures and adapts the layout in three named places. It is planned for tablets after Phase 3, a phone's layout a later design ([0094](0094-one-interface-standard-and-touch-modes.md)).
 
 The accepted costs of a canvas-drawn browser interface: weaker accessibility than the DOM, no native text selection, a download of several megabytes, less integration with the browser.
 

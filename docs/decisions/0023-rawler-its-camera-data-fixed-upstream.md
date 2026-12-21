@@ -2,7 +2,9 @@
 
 ## Context
 
-Which raw decoder does Apertrust use, whose camera data does it trust for crops and levels, and what size is the developed image? darktable decodes with rawspeed, a C++ library ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)), and its camera database differs from other decoders' on crops, black and white levels. darktable is the reference for processing; it is not the reference for camera data.
+Which raw decoder does Apertrust use? Whose camera data does it trust for crops and levels? What size is the developed image?
+
+darktable decodes with rawspeed, a C++ library ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)), and its camera database differs from other decoders' on crops, black and white levels. darktable is the reference for processing; it is not the reference for camera data.
 
 ## Decision
 
@@ -10,9 +12,16 @@ Which raw decoder does Apertrust use, whose camera data does it trust for crops 
 
 **A corpus test pins its output** (`tools/fetch-raw-corpus.sh`, then `cargo test --release -p apertrust-raw -- --ignored` against `tests/corpus/expected.txt`), so updating rawler is deliberate and a changed result is blessed and reviewed (`APERTRUST_BLESS=1`).
 
-**rawler's camera data is trusted, its errors fixed upstream, nothing patched locally.** A difference counts as a rawler bug only when the evidence shows it, never because darktable differs: what rawler's code intends, what the manufacturer's metadata says (read independently with exiftool), what the photosites show (the histogram's floor and clip, whether an edge strip holds image data), and what upstream's history and issues say. A bug goes upstream as a fix; a deliberate choice whose reason is unknown goes upstream as a question with the evidence.
+**rawler's camera data is trusted, its errors fixed upstream, nothing patched locally.** A difference counts as a rawler bug only when the evidence shows it, never because darktable differs. The evidence is:
 
-**The developed image:** rawprepare keeps the active area, every valid photosite, so demosaic reads real neighbours at the edges; the developed image is the manufacturer's declared size, rawler's default crop (a DNG's DefaultCrop, the camera's JPEG size), or the active area for a raw that declares none. The crop to the declared size comes after demosaic, through the regions ([0012](0012-planning-regions-scale-and-cache-points.md)).
+- what rawler's code intends;
+- what the manufacturer's metadata says (read independently with exiftool);
+- what the photosites show (the histogram's floor and clip, whether an edge strip holds image data);
+- what upstream's history and issues say.
+
+A bug goes upstream as a fix. A deliberate choice whose reason is unknown goes upstream as a question with the evidence.
+
+**The developed image:** rawprepare keeps the active area, every valid photosite, so demosaic reads real neighbours at the edges. The developed image is the manufacturer's declared size, rawler's default crop (a DNG's DefaultCrop, the camera's JPEG size), or the active area for a raw that declares none. The crop to the declared size comes after demosaic, through the regions ([0012](0012-planning-regions-scale-and-cache-points.md)).
 
 **Black levels are the stored ones:** a level from the raw or rawler's camera data, and a measurement only where there is none, rawler's own order, whose fallback is the mean of every masked photosite. `apertrust-raw`'s `RawImage::masked_black` reproduces darktable's measurement (rawspeed's `calculateBlackAreas`, with its single-column bug) only to explain darktable's levels, in `apertrust-cli info` and `apertrust-golden raw-defaults`.
 

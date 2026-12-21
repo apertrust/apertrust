@@ -2,7 +2,9 @@
 
 ## Context
 
-A major part of Apertrust is built on darktable's trusted colour science. How close should the first tools stay to darktable, when does that closeness end, and what is Apertrust's relation to darktable afterwards? Mirroring darktable needs no product choice per control, since every darktable widget is already a view of one stored parameter, and it proves the engine and the edit on tools photographers know.
+A major part of Apertrust is built on darktable's trusted colour science. How close should the first tools stay to darktable? When does that closeness end? What is Apertrust's relation to darktable afterwards?
+
+Mirroring darktable needs no product choice per control, since every darktable widget is already a view of one stored parameter, and it proves the engine and the edit on tools photographers know.
 
 ## Decision
 
@@ -15,10 +17,20 @@ A major part of Apertrust is built on darktable's trusted colour science. How cl
 - The raw tools are darktable's three, Raw black/white point, Highlight reconstruction and Demosaic, not one combined tool.
 - Both of darktable's white balances, their processing darktable's, White balance's page Apertrust's own ([0027](0027-both-of-darktables-white-balances.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)).
 - Tools that do another's job are left out: colour zones (the colour equalizer's), monochrome (colour calibration's grey), base curve and the other display-referred legacy tone tools, and every module darktable marks deprecated.
-- darktable's processing as darktable has it: its v5.0 pipeline order ([0022](0022-pipeline-order-and-the-default-pipeline.md)), its parameters and defaults (colour balance rgb's `contrast` as darktable's percentage and `grey_fulcrum` at 18.45 %, darktable UCS its default saturation formula), the tone equalizer's own curve, Curves drawn as darktable's rgb curve graph.
+- darktable's processing as darktable has it:
+  - its v5.0 pipeline order ([0022](0022-pipeline-order-and-the-default-pipeline.md));
+  - its parameters and defaults (colour balance rgb's `contrast` as darktable's percentage and `grey_fulcrum` at 18.45 %, darktable UCS its default saturation formula);
+  - the tone equalizer's own curve;
+  - Curves drawn as darktable's rgb curve graph.
 - Whatever follows from the rule is decided by the rule. Only a deviation, scope darktable does not cover (layers and masks, the library, export, AI) and blockers need the maintainer's decision.
 
-**The agreed differences**, kept because they make the later evolution easier: one view and Apertrust's design system; layers in place of darktable's instances and per-module masks ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)); darktable's order kept fixed; the tone mappers one tool, Dynamic range, its method chosen per edit ([0033](0033-one-tone-mapper-per-edit.md), [0142](0142-dynamic-range-one-tool-with-a-method-row.md)); darktable's legacy and overlapping modules left out.
+**The agreed differences**, kept because they make the later evolution easier:
+
+- one view and Apertrust's design system;
+- layers in place of darktable's instances and per-module masks ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md));
+- darktable's order kept fixed;
+- the tone mappers as one tool, Dynamic range, its method chosen per edit ([0033](0033-one-tone-mapper-per-edit.md), [0142](0142-dynamic-range-one-tool-with-a-method-row.md));
+- darktable's legacy and overlapping modules left out.
 
 **Tools of Apertrust's own design join the first pass,** each decided on its own, of two kinds ([0131](0131-tones-a-tool-of-apertrusts-own.md)):
 
@@ -29,7 +41,7 @@ An unedited photo still renders as darktable's. Every other tool keeps darktable
 
 **The migration ends once, for the whole project,** at the end of Phase 3, when:
 
-- every darktable module of the first pass is in the app, as its operation and its tool, and passes its comparisons, a tool over an operation of Apertrust's own counting neither way (darktable's retouch is not one: it is ported as retouch layers in Phase 4, [0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)), and
+- every darktable module of the first pass is in the app, as its operation and its tool, and passes its comparisons. A tool over an operation of Apertrust's own counts neither way (darktable's retouch is not one: it is ported as retouch layers in Phase 4, [0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)), and
 - darktable's edits that use only ported modules import and render as in darktable ([0051](0051-importing-darktables-edits.md)).
 
 **Until then** image quality is judged against darktable-cli at the reference release ([0003](0003-the-reference-is-darktables-latest-stable-release.md)): golden ΔE2000 comparisons with per-case tolerances ([0061](0061-golden-image-tests-against-darktable-cli.md)) and the whole-pipeline comparison ([0062](0062-the-whole-pipeline-comparison.md)).

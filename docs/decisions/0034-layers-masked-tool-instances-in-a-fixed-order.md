@@ -2,7 +2,9 @@
 
 ## Context
 
-Local edits need masks. darktable gives each module instance its own mask and lets users add instances and reorder them; layered image editors composite finished images on top of each other. How does Apertrust mask edits without leaving the scene-referred pipeline, and without darktable's free reordering ([0001](0001-what-apertrust-is-the-principles.md))? Layers come in Phase 4, after the migration ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), so their maths may depart from darktable's where that serves photographers; the masks are ported from darktable's master ([0074](0074-masks-ported-from-darktables-master.md)).
+Local edits need masks. darktable gives each module instance its own mask and lets users add instances and reorder them; layered image editors composite finished images on top of each other. How does Apertrust mask edits without leaving the scene-referred pipeline, and without darktable's free reordering ([0001](0001-what-apertrust-is-the-principles.md))?
+
+Layers come in Phase 4, after the migration ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), so their maths may depart from darktable's where that serves photographers. The masks are ported from darktable's master ([0074](0074-masks-ported-from-darktables-master.md)).
 
 ## Decision
 
@@ -24,13 +26,21 @@ Local edits need masks. darktable gives each module instance its own mask and le
 
 **A mask is a list of parts,** Flexi's tree underneath ([0074](0074-masks-ported-from-darktables-master.md)):
 
-- **Parts:** brush with optional edge-aware auto-masking, linear and radial gradients, paths, luminance and colour ranges, depth (by distance from the camera, from a depth model), AI selections (subject, sky, background, people, a clicked object), **Fill** (the whole photo), and another layer's mask.
+- **Parts:**
+  - brush with optional edge-aware auto-masking;
+  - linear and radial gradients;
+  - paths;
+  - luminance and colour ranges;
+  - depth (by distance from the camera, from a depth model);
+  - AI selections (subject, sky, background, people, a clicked object);
+  - **Fill** (the whole photo);
+  - another layer's mask.
 - **Combined top to bottom,** each part changing the mask the parts above it made, starting from an empty mask: Add as the maximum, Intersect as the minimum, Subtract as the mask times one minus the part. These three are the only operations. Whether Add and Intersect keep the maximum and minimum or take darktable's screen and product, which blend more softly where feathered parts overlap, the masks-on-the-GPU spike settles, behind the same names. Parts can be dragged to reorder. Each part can be inverted.
 - **A mask with no parts changes nothing.** New Filled Layer and Fill Mask give a layer a Fill part, which other parts can be subtracted from. Deleting a part only ever shrinks where a layer acts.
 - **Feather and Edge** refine the layer's whole mask after its parts: a blur and a guided filter.
 - **Range parts are read once per layer** on the photo with Image's edits and no layer's, at a reference point, scene-linear after colour calibration. The result serves every instance in the layer, so the mask looks the same whatever tools the layer holds and no layer's mask depends on another layer's edits. Per-tool evaluation stays as an advanced option.
 - **Shapes** are stored in the original image's coordinates and mapped forward through the geometry ([0016](0016-geometry-for-operations-that-move-pixels.md)).
-- **Drawn** from the Layers section's buttons or from the Mask cursors on the Toolbar's well, Brush, Linear gradient, Radial gradient, AI object and Path ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)): one state, so a part's button pressed chooses its cursor, which the well shows, and the cursor chosen shows the button on. Each stroke or shape is one step on the chosen layer's mask.
+- **Drawn** from the Layers section's buttons or from the Mask cursors on the Toolbar's well, Brush, Linear gradient, Radial gradient, AI object and Path ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)). It is one state: a part's button pressed chooses its cursor, which the well shows, and the cursor chosen shows the button on. Each stroke or shape is one step on the chosen layer's mask.
 
 **AI parts** store their request (the model, the class or the clicked point) and the resulting raster in `.apdata`:
 
@@ -47,7 +57,7 @@ Local edits need masks. darktable gives each module instance its own mask and le
 
 **Colour calibration's adaptation on a layer** is allowed only with a mask, stacked: it runs after Image's inside the mask and corrects what remains, starting at no change, its picker reading the pixels as Image left them. That is darktable's second, masked colour calibration for mixed light.
 
-**Limits:** a notice past the count where editing slows, and a hard limit only where the engine can no longer render within its memory budget, both set by the stress test; brush strokes and AI parts count as well as layers.
+**Limits:** a notice past the count where editing slows, and a hard limit only where the engine can no longer render within its memory budget, both set by the stress test. Brush strokes and AI parts count as well as layers.
 
 **Styles preview on hover,** and apply as layers with opacity (planned).
 
@@ -75,4 +85,8 @@ Local edits need masks. darktable gives each module instance its own mask and le
 - darktable's two "sharpen demosaicing" presets of diffuse or sharpen are left out: they need an instance moved before input colour, and Demosaic's capture sharpening does that job there.
 - Golden comparisons with darktable cover opacity for the operations that mix linearly, drawn shapes and the refinement; range parts and layer order are checked by Apertrust's own invariants.
 - The Mask and Retouch cursors ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)) come with layers: their group settings, amounts, keys and what a press does with no layer to draw on are designed with them.
-- Spikes before Phase 4's interface: the layer graph (15 layers, 100 brush strokes and 5 AI parts at 60 MP on the M4, the RTX 5060 and lavapipe), masks on the GPU (brushes and paths), shapes through the geometry, and AI parts through ONNX Runtime ([0060](0060-ai-inference-with-onnx-runtime.md)).
+- Spikes before Phase 4's interface:
+  - the layer graph (15 layers, 100 brush strokes and 5 AI parts at 60 MP on the M4, the RTX 5060 and lavapipe);
+  - masks on the GPU (brushes and paths);
+  - shapes through the geometry;
+  - AI parts through ONNX Runtime ([0060](0060-ai-inference-with-onnx-runtime.md)).

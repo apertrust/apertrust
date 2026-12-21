@@ -8,7 +8,7 @@ A GPU binds only so much of a buffer at once: lavapipe 128 MiB, WebGPU's default
 
 **A pass whose image is larger than one binding runs in row strips over windows of whole buffers.** Buffers stay whole (lavapipe and WARP make buffers up to 2 GiB, 536 MP of float mosaic).
 
-- A pass that can (`Pass::strips`: the rows each row of invocations covers, the multiple of rows its strips keep, the rows of halo it reads) runs once per strip, binding the window of each image the strip reads or writes, its offset aligned to `min_storage_buffer_offset_alignment`.
+- A pass that can (`Pass::strips`: the rows each row of invocations covers, the multiple of rows its strips keep, the rows of halo it reads) runs once per strip. It binds the window of each image the strip reads or writes, with its offset aligned to `min_storage_buffer_offset_alignment`.
 - The planner sizes strips to the binding and splits only the passes whose images do not fit, so a GPU that binds everything plans as before. A plan that would bind more than the GPU allows is refused, naming the operation and the sizes.
 - A pass that binds only scratch may declare strips and run in bands of its rows with no window (highlights' dilation).
 
@@ -33,6 +33,6 @@ A GPU binds only so much of a buffer at once: lavapipe 128 MiB, WebGPU's default
 
 ## Consequences
 
-- Opened at 128 MiB on the M4, a 61 MP export runs the raw stage in two strips a pass and the rest in 20 tiles, byte-identical to the default's; the tiled viewport equals the untiled one bit for bit.
+- Opened at 128 MiB on the M4, a 61 MP export runs the raw stage in two strips a pass and the rest in 20 tiles, byte-identical to the default's. The tiled viewport equals the untiled one bit for bit.
 - The integer footprints make the viewport identical on every GPU, where float footprints depended on each GPU's division.
 - What still does not fit is a software-GPU limit ([0007](0007-a-software-gpu-instead-of-a-cpu-path.md)).

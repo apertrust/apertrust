@@ -2,7 +2,14 @@
 
 ## Context
 
-How is the interface built so that its parts are reused, it can be themed and translated, it is accessible and it can be tested without looking at it? egui ([0035](0035-egui-for-the-desktop-and-the-browser.md)) draws whatever it is told, so consistency has to come from a layer above it.
+How is the interface built so that:
+
+- its parts are reused;
+- it can be themed and translated;
+- it is accessible;
+- it can be tested without looking at it?
+
+egui ([0035](0035-egui-for-the-desktop-and-the-browser.md)) draws whatever it is told, so consistency has to come from a layer above it.
 
 ## Decision
 
@@ -14,13 +21,21 @@ How is the interface built so that its parts are reused, it can be themed and tr
 
 **Icons** are one-colour SVG files, rendered by resvg (pure Rust) at their pixel size and tinted with a theme colour, with no gradients or opacity; `Picture` draws an SVG in its own colours, for the logo.
 
-**Pointer art** sits beside the icons (planned, [0130](0130-pointers-the-systems-shapes-first-apertrusts-art-where-none-fits.md)): one set of shapes in two layers, an outline and a fill, SVG files in `crates/ui/assets/pointers/` on the icons' 24-unit grid, rendered by resvg at the exact pixel size of the pointer's box (on Windows step 1's, which Windows enlarges with the pointer size) and painted in the platform's palette, read from the system's own arrow, never in a theme colour; the precise crosshair drawn in code; badges the icons, stroked twice.
+**Pointer art** sits beside the icons (planned, [0130](0130-pointers-the-systems-shapes-first-apertrusts-art-where-none-fits.md)):
+
+- one set of shapes in two layers, an outline and a fill, SVG files in `crates/ui/assets/pointers/` on the icons' 24-unit grid;
+- rendered by resvg at the exact pixel size of the pointer's box (on Windows step 1's, which Windows enlarges with the pointer size);
+- painted in the platform's palette, read from the system's own arrow, never in a theme colour;
+- the precise crosshair drawn in code;
+- badges the icons, stroked twice.
 
 **Translation** lives in an egui-free `i18n` module: Fluent messages in `crates/ui/locales`, so translators control plurals and selectors, and ICU4X for numbers and dates in each language's CLDR format. British English, the source, with Ukrainian and Polish from the start, American English as an overlay of the messages it spells differently, and a pseudo-locale that catches clipped and untranslated text. Every user-visible string is a message id; `tools/check-ui-strings.sh` refuses English literals in CI. The engine sends error codes and message ids, never words. Plex covers Latin, Cyrillic and Greek; CJK comes with fallback fonts loaded on demand; right-to-left languages once egui lays them out. The module becomes a crate, `apertrust-i18n`, only when the CLI or the server needs translated text.
 
 **Also:**
 
-- one actions registry for buttons, menus, tooltips and rebindable shortcuts ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)), darktable's action and shortcut framework on it ([0098](0098-actions-and-shortcuts-after-darktable.md), planned), a candidate for the toolbar either an item a tool declares or a registry action that belongs to no tool and has an icon ([0092](0092-the-toolbar.md), planned);
+- one actions registry for buttons, menus, tooltips and rebindable shortcuts ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)):
+  - darktable's action and shortcut framework on it ([0098](0098-actions-and-shortcuts-after-darktable.md), planned);
+  - a candidate for the toolbar either an item a tool declares or a registry action that belongs to no tool and has an icon ([0092](0092-the-toolbar.md), planned);
 - AccessKit on, each component reporting its role, full name and value;
 - one versioned settings file for the interface (theme, language, scale, keyboard map, workspace), never edits ([0043](0043-settings-and-apertrusts-folders.md));
 - four rules for interface code, which keep Touch mode an add-on ([0094](0094-one-interface-standard-and-touch-modes.md)):

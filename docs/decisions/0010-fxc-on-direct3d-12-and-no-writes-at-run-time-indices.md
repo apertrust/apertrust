@@ -2,7 +2,7 @@
 
 ## Context
 
-On Windows, wgpu compiles shaders for Direct3D 12 with FXC or DXC. wgpu's default, `Dx12Compiler::Auto`, loads DXC from any `dxcompiler.dll` on the DLL search path and falls back to FXC only without one, so users could compile with a compiler CI never runs. FXC cannot write a function-local vector component at an index known only at run time ("array reference cannot be used as an l-value; not natively addressable"): it tries to unroll the loop around the write, and naga's `force_loop_bounding` stops the unrolling. Demosaic, highlight reconstruction and the viewport's demosaic failed this way.
+On Windows, wgpu compiles shaders for Direct3D 12 with FXC or DXC. wgpu's default, `Dx12Compiler::Auto`, loads DXC from any `dxcompiler.dll` on the DLL search path and falls back to FXC only without one, so users could compile with a compiler CI never runs. FXC cannot write a function-local vector component at an index known only at run time ("array reference cannot be used as an l-value; not natively addressable"). It tries to unroll the loop around the write, and naga's `force_loop_bounding` stops the unrolling. Demosaic, highlight reconstruction and the viewport's demosaic failed this way.
 
 ## Decision
 
