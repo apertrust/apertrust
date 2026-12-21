@@ -2,7 +2,7 @@
 
 ## In short
 
-Orientation is the tool `orientation`, version 1. It is darktable's orientation in the first pass (decision 2). The person uses it to turn the photo a quarter turn at a time, or to mirror it, for example when a photo shows on its side. It works on the background only and has no Auto. Its page is darktable's: no tabs, sections or sliders, just the Transform row with darktable's four buttons and a Show guides row under it (decision 29).
+Orientation is the tool `orientation`, version 1. It is darktable's orientation in the first pass (decision 2). The person uses it to turn the photo a quarter turn at a time, or to mirror it, for example when a photo shows on its side. It works on the background only and has no Auto. Its page is darktable's but for the guides widget it leaves out: no tabs, sections or sliders, just the Transform row with darktable's four buttons (decision 29).
 
 ### The control and its buttons
 
@@ -22,7 +22,7 @@ Orientation is the tool `orientation`, version 1. It is darktable's orientation 
 | `flip_vertically` | the rows shown flipped |
 
 - **Crop's frame moves with the photo.** Each button carries Crop's writes after its own, in the same change, so one Undo takes both back. Orientation knows nothing of Crop's controls: Crop lists the four buttons in `ProcessingDefinition::follows_actions` and gives its margins through `ProcessingTool::after_action`. A reset of the orientation and a script's write of it move no margin.
-- **Show guides** is drawn disabled, off, until the tool's guides come.
+- **No guides widget.** darktable's Show guides row is left out, since the Toolbar's Guides is Apertrust's one guides overlay ([Deliberate differences](#deliberate-differences)).
 - **Main controls:** Transform with its turns and flips. The tool is shown whole ([Main controls](#main-controls)).
 - **The tab** is Geometry in both built-in workspaces, last, after Crop (decisions 38 and 96).
 
@@ -45,7 +45,7 @@ Orientation is the tool `orientation`, version 1. It is darktable's orientation 
 ### Built and planned
 
 - **Built:** the tool, its nine options, its four buttons with Crop's frame following, its binding, its invariant rows and its panel. It is in the photo's right-click menu as Orientation ▸, after Background ▸.
-- **Planned:** Show guides, once the tool's guides come, and the header's "auto" label, once Apertrust's section header has a label. darktable's presets are left out: Reset and at most two presses of the buttons give each ([Gaps](#gaps), [Controls](#controls)).
+- **Planned:** the header's "auto" label, once Apertrust's section header has a label. darktable's presets are left out: Reset and at most two presses of the buttons give each ([Gaps](#gaps), [Controls](#controls)).
 
 ### Where the code and tests are
 
@@ -69,10 +69,7 @@ Tool `orientation`, version 1. It works on the background only and has no Auto.
 
 Its header's tooltip says what it is for (`tool-orientation-description`, [gui.md](../gui.md#the-headers-tooltip)): "Turns the photo a quarter turn at a time, or mirrors it. Reach for it when a photo shows on its side."
 
-It is darktable's orientation in the first pass (decision 2), its page as darktable draws it. It has no tabs, sections or sliders. It has:
-
-- its transform label, a reset label of the stored orientation, with darktable's four buttons on the same line: rotate 90° anticlockwise, rotate 90° clockwise, flip horizontally and flip vertically (`gui_init`, `flip.c:596`);
-- under it, darktable's guides widget, show guides with the global guide settings button at its end (`dt_guides_init_module_widget`, `src/gui/guides.c`).
+It is darktable's orientation in the first pass (decision 2), its page as darktable draws it but for the guides widget it leaves out ([Deliberate differences](#deliberate-differences)). It has no tabs, sections or sliders. It has its transform label, a reset label of the stored orientation, with darktable's four buttons on the same line: rotate 90° anticlockwise, rotate 90° clockwise, flip horizontally and flip vertically (`gui_init`, `flip.c:596`).
 
 Its tab is Geometry in both built-in workspaces, last, after Crop, in the one order they share (decisions 38 and 96).
 
@@ -107,8 +104,6 @@ Each tooltip and screen-reader name is the button's full name, darktable's `rota
 
 **The Viewer's zoom** keeps its centre on the same part of the photo through each turn and flip, their undo and the tool turned off or on, by its rocker or the History tab's rocker. Its mode is worked out again for the new shape ([gui.md](../gui.md#when-the-room-or-the-photo-changes)). `shown_bits` gives the app the orientation the frame shows, auto the photo's own.
 
-**Show guides**, darktable's per-module toggle of the composition guides while the module has focus, kept in darktablerc and never in an edit, with the global guide settings button at its end, is drawn disabled, off, until the tool's guides come: Apertrust's guides overlay (the Toolbar's Guides) is global, and Apertrust has no focused tool to show a tool's own guides with.
-
 **Commands.**
 
 - The buttons send `SetControls { tool: "orientation", values: [("transform", …)] }`, the value their action computes, with Crop on and its frame moved a `Step` of it and Crop's `SetControls`; a script sends the same, or `SetControl`, and `apertrust-cli edit --set orientation.transform=rotate_minus_90` does too, neither moving Crop's frame.
@@ -126,11 +121,11 @@ Each tooltip and screen-reader name is the button's full name, darktable's `rota
 
 Auto is Reset. Every other is two presses of the buttons at most, which also move Crop's frame with the photo where a preset would not. So they add nothing a person needs (`docs/ports/flip.md`, Tool binding notes). The header's presets hold the person's own. darktable's header shows "auto" after the module's name while the auto preset's orientation applies; Apertrust's section header shows no such label yet.
 
-The words are darktable's label, button names and the guides widget's in British English, capitalised as the other tools' are; Ukrainian and Polish from darktable's `uk.po` and `pl.po` at the tag. The promise is darktable's module description, "flip or rotate image by step of 90 degrees"; the buttons' promises are Apertrust's drafts.
+The words are darktable's label and button names in British English, capitalised as the other tools' are; Ukrainian and Polish from darktable's `uk.po` and `pl.po` at the tag. The promise is darktable's module description, "flip or rotate image by step of 90 degrees"; the buttons' promises are Apertrust's drafts.
 
 ### Main controls
 
-Transform with its turns and flips (decision 152; [README](README.md#the-rules), rule 16). The guides' row is not built yet and not counted, so the tool is shown whole.
+Transform with its turns and flips (decision 152; [README](README.md#the-rules), rule 16). Its page holds that one row, so the tool is shown whole.
 
 ### Invariants
 
@@ -183,18 +178,17 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/orientation.rs` and the 
 
 ### In the panel
 
-- **No tabs:** the Transform row, its label and darktable's four buttons inline, then Show guides with the guide settings button at its end, drawn disabled.
+- **No tabs:** the Transform row, its label and darktable's four buttons inline, and nothing else.
 - **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then the layout's items.
 - **In the photo's right-click menu** (decision 91; [gui.md](../gui.md#context-menus)): Orientation ▸, after Background ▸ (`VIEW`, 200), holding its four buttons in their order, each the registry's `tool-orientation-<button>` with its full name, as Rotate 90° clockwise is `tool-orientation-rotate_90_clockwise`. It is hidden while the photo takes no edits, and shown disabled while the photo waits to go live.
 
 ### Gaps
 
-1. **Show guides** waits for the tool's guides: an overlay, which darktable shows while the module has focus and Apertrust, with no focused tool, has yet to place, and the global guide settings the button opens.
-2. **The header's "auto" label** waits for a label in Apertrust's section header. darktable's presets are left out ([Controls](#controls), Presets).
+1. **The header's "auto" label** waits for a label in Apertrust's section header. darktable's presets are left out ([Controls](#controls), Presets).
 
 ### Deliberate differences
 
-None: the page is darktable's.
+**No guides widget.** darktable's page ends with its guides widget, a per-module Show guides toggle with the global guide settings button (`IOP_FLAGS_GUIDES_WIDGET`, `dt_guides_init_module_widget`); the tool leaves it out, since the Toolbar's Guides is Apertrust's one guides overlay.
 
 ### Design choices
 
