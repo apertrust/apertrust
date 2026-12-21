@@ -5,7 +5,7 @@ Source: darktable (the reference release, commit 20891f6c6f), `src/iop/demosaic.
 Status: ported.
 
 - **Code:** the kernel is `slang/demosaic.slang` in `crates/op/demosaic`, with its operation and setup in `src/lib.rs`.
-- **Coverage:** only RCD and Markesteijn 1-pass, darktable's defaults for Bayer and X-Trans sensors: RCD inside the band of PPG darktable keeps at the edges, Markesteijn 1-pass inside darktable's band of linear VNG. The other methods return `NotPorted` (decision 51), VNG4 and Monochrome among them, darktable's defaults for a pattern of four colours and a raw with no colour filters, which are refused; so do green equilibration, colour smoothing, dual demosaicing and capture sharpening.
+- **Coverage:** only RCD and Markesteijn 1-pass, darktable's defaults for Bayer and X-Trans sensors. RCD runs inside the band of PPG that darktable keeps at the edges. Markesteijn 1-pass runs inside darktable's band of linear VNG. The other methods return `NotPorted` (decision 51). Among them are VNG4 and Monochrome, darktable's defaults for a pattern of four colours and for a raw with no colour filters, which are refused. Green equilibration, colour smoothing, dual demosaicing and capture sharpening also return `NotPorted`.
 - **Checks:** with the same parameters the raw stage matches darktable to a mean difference of about 1e-8 (Results). Checked on one GPU so far.
 - **Tool:** Demosaic (`docs/tools/demosaic.md`), darktable's page, in the Complete workspace's Raw tab (decision 38), its defaults the operation's, the methods and controls not ported drawn disabled.
 
@@ -47,11 +47,27 @@ Version 2 (`green_eq`, `median_thrs`), 3 (adds smoothing, method, LMMSE refine),
 
 ## Per pixel
 
-**Bayer, `rcd_demosaic`:** `demosaic_ppg` over the whole mosaic first (the outermost three photosites from each colour's mean in their 3×3 neighbourhood; green elsewhere by PPG's gradients; red and blue from the green), then RCD's steps 0 to 4.3 (populate, vertical and horizontal discrimination, low-pass filter, green at red and blue, diagonal filters and discrimination, red and blue), whose result replaces PPG's 9 or more photosites from the edges (`RCD_MARGIN`). darktable runs RCD only when the mosaic is at least 20 photosites in both directions.
+**Bayer, `rcd_demosaic`:** `demosaic_ppg` runs over the whole mosaic first. On the outermost three photosites it takes each colour's mean in the 3×3 neighbourhood. Elsewhere it takes green by PPG's gradients, then red and blue from the green. RCD's steps 0 to 4.3 follow: populate, vertical and horizontal discrimination, low-pass filter, green at red and blue, diagonal filters and discrimination, red and blue. Their result replaces PPG's 9 or more photosites from the edges (`RCD_MARGIN`). darktable runs RCD only when the mosaic is at least 20 photosites in both directions.
 
-The kernel follows the CPU loops' bounds exactly, and their planes: the half-width `lpf` and `PQ_Dir` share one plane, so step 4.2 reads low-pass values where step 4.1 wrote no direction, and the diagonal filters are stored for odd columns only, so step 4.1 reads them at asymmetric neighbours; both packings use an even row stride, as darktable's tiles of 112 have. The vertical and horizontal discrimination is 0 within 4 photosites of the edges, as in darktable's zeroed tile planes.
+The kernel follows the CPU loops' bounds exactly, and their planes:
 
-**X-Trans, `xtrans_markesteijn_interpolate` with one pass:** the green bounds of each red and blue pair, green in four directions, red and blue at solitary greens (six steps, alternately horizontal and vertical, the better of the two by steepness for the last two directions), red at blue and blue at red, red and blue for the 2×2 blocks of green (the first two directions only, as darktable fills them), YPbPr (ITU-R BT.2020), second derivatives along each direction, homogeneity counts against 8 times the smallest derivative, their 5×5 sums, then the mean of the directions within an eighth of the most homogeneous. `_vng_lininterpolate` then replaces everything within 12 photosites of the edges: each colour's mean in the 3×3 neighbourhood on the outermost photosites, a weighted mean of each colour's neighbours (2 along the axes, 1 on the diagonals) inside them.
+- The half-width `lpf` and `PQ_Dir` share one plane, so step 4.2 reads low-pass values where step 4.1 wrote no direction.
+- The diagonal filters are stored for odd columns only, so step 4.1 reads them at asymmetric neighbours.
+- Both packings use an even row stride, as darktable's tiles of 112 have.
+ The vertical and horizontal discrimination is 0 within 4 photosites of the edges, as in darktable's zeroed tile planes.
+
+**X-Trans, `xtrans_markesteijn_interpolate` with one pass:** the steps, in order, are:
+
+- the green bounds of each red and blue pair;
+- green in four directions;
+- red and blue at solitary greens (six steps, alternately horizontal and vertical, the better of the two by steepness for the last two directions);
+- red at blue and blue at red;
+- red and blue for the 2×2 blocks of green (the first two directions only, as darktable fills them);
+- YPbPr (ITU-R BT.2020);
+- second derivatives along each direction;
+- homogeneity counts against 8 times the smallest derivative, then their 5×5 sums;
+- the mean of the directions within an eighth of the most homogeneous.
+ `_vng_lininterpolate` then replaces everything within 12 photosites of the edges. On the outermost photosites it takes each colour's mean in the 3×3 neighbourhood. Inside them it takes a weighted mean of each colour's neighbours (2 along the axes, 1 on the diagonals).
 
 The CPU's tiles pad the mosaic with mirrored photosites; nothing that reaches the result 12 or more photosites from the edges depends on them, so the kernel computes over the mosaic alone.
 
@@ -75,12 +91,17 @@ darktable's OpenCL RCD computes the discrimination planes over a wider area than
 - **Only RCD and Markesteijn 1-pass are ported** (decision 51): PPG alone, AMaZE, VNG4, LMMSE, VNG, Markesteijn 3-pass, frequency domain chroma, the passthroughs, Monochrome and the dual methods return `NotPorted`, as do green equilibration, colour smoothing and capture sharpening. Mosaics under 16 photosites, for which darktable switches to VNG, do too.
 - **A pattern of four colours and a raw with no pattern are refused** (`prepare`: colour filters other than red, green and blue; monochrome raws), so their darktable defaults, VNG4 and Monochrome, which the operation's defaults follow, never render.
 - **The declared crop** (decision 23): darktable writes the whole active area, with PPG or VNG at its edges; Apertrust writes the manufacturer's size, so on most cameras the edge bands are cropped away.
-- **Contrast sensitivity's default** is the params' 0.4. darktable's `reload_defaults` computes `cs_thrs` from the photo (`_get_variance_threshold`, `src/iop/demosaicing/capture.c`, line 49): 0.07 lower for a raw white point above 4096, then 0.012 lower for each 100 ISO below 600 and higher above, the ISO within 100 to 1000. Capture sharpening is not ported, so it never renders.
+- **Contrast sensitivity's default** is the params' 0.4. darktable's `reload_defaults` computes `cs_thrs` from the photo (`_get_variance_threshold`, `src/iop/demosaicing/capture.c`, line 49). It is 0.07 lower for a raw white point above 4096, then 0.012 lower for each 100 ISO below 600 and higher above, the ISO within 100 to 1000. Capture sharpening is not ported, so it never renders.
 - **Memory:** RCD's planes take about 26 bytes per photosite and Markesteijn's 96 (darktable's CPU path works in tiles); the engine's tiling bounds them.
 
 ## Tool binding notes
 
-The Demosaic tool is darktable's (decision 2; `docs/tools/demosaic.md`), in the Complete workspace's Raw tab, after Highlight reconstruction (decision 38): the method, the per-method thresholds and LMMSE refine, colour smoothing, match greens and the Capture sharpen toggle, each shown where darktable's `gui_changed` shows it, and capture sharpening's five controls, darktable's collapsible section, a collapsible group shown while the toggle is on (decision 29), in the raw stage where darktable has it (`docs/tools/README.md`). It owns every parameter, its defaults the operation's for the photo, so an untouched tool sets nothing; what is not ported is drawn disabled and refused. A change re-runs demosaic (decision 12).
+The Demosaic tool is darktable's (decision 2; `docs/tools/demosaic.md`). It sits in the Complete workspace's Raw tab, after Highlight reconstruction (decision 38), in the raw stage where darktable has it (`docs/tools/README.md`). It shows:
+
+- the method, the per-method thresholds, LMMSE refine, colour smoothing, match greens and the Capture sharpen toggle, each shown where darktable's `gui_changed` shows it;
+- capture sharpening's five controls, darktable's collapsible section, as a collapsible group shown while the toggle is on (decision 29).
+
+It owns every parameter. Its defaults are the operation's for the photo, so an untouched tool sets nothing. What is not ported is drawn disabled and refused. A change re-runs demosaic (decision 12).
 
 ## Actions
 
@@ -120,5 +141,5 @@ Every edge band matches exactly: PPG's 9 photosites around RCD and the 12 of lin
 
 ## Open questions
 
-- A raw with no colour filters: the image context gives `cfa: None` to every raw that is not a mosaic, a linear raw (the corpus's lossy Adobe DNG, iPhone 12 Pro DNG, Canon sRAW and Sony small lossless ARW) as well as one of a monochrome sensor (the Leica M Monochrom). darktable reads the first as a colour sraw, demosaic not applicable and `reload_defaults` RCD, and only the second, of one component a pixel, as its monochrome sraw, Monochrome. The context cannot tell them apart yet, so the defaults take the monochrome sraw's; settle it when the pipeline first takes either. Highlight reconstruction's spec notes the same gap.
+- A raw with no colour filters: the image context gives `cfa: None` to every raw that is not a mosaic. That covers two kinds. One is a linear raw (the corpus's lossy Adobe DNG, iPhone 12 Pro DNG, Canon sRAW and Sony small lossless ARW). The other is a raw of a monochrome sensor (the Leica M Monochrom). darktable reads the first as a colour sraw: demosaic is not applicable and `reload_defaults` gives RCD. It reads only the second, of one component a pixel, as its monochrome sraw, with Monochrome. The context cannot tell them apart yet, so the defaults take the monochrome sraw's. Settle it when the pipeline first takes either. Highlight reconstruction's spec notes the same gap.
 - Memory: RCD's and Markesteijn's planes at 50 to 100 megapixels, where the engine's tiling has to bound them.
