@@ -291,3 +291,18 @@ fn a_raw_of_the_photo_s_name_is_a_candidate_before_a_renamed_copy() {
         );
     }
 }
+
+fn failure<T>() -> io::Result<T> {
+    Err(io::Error::other("failed"))
+}
+
+/// An entry that cannot be read is skipped and the folder's others are still found; a
+/// listing that keeps failing still ends, after a bound.
+#[test]
+fn a_failed_entry_is_skipped_and_a_failing_listing_still_ends() {
+    let entries = vec![Ok(1), failure(), Ok(2), failure(), Ok(3)];
+    assert_eq!(readable(entries.into_iter()).collect::<Vec<_>>(), [1, 2, 3]);
+    assert_eq!(readable(std::iter::repeat_with(failure::<u8>)).count(), 0);
+    let kept = std::iter::once(Ok(7)).chain(std::iter::repeat_with(failure));
+    assert_eq!(readable(kept).collect::<Vec<_>>(), [7]);
+}
