@@ -8,7 +8,7 @@ The desktop app, `apertrust` in `crates/app`, is the person's window onto the en
 
 - **egui draws the interface,** one codebase for the desktop and, later, the web browser. Nothing in the UI assumes a local file system, threads or a local GPU.
 - **A wgpu paint callback draws the photo** in the same frame as the interface, with no compositing of two technologies and no pixels copied between processes.
-- **`apertrust-ui` is the design system:** tokens, four themes (dark, grey, light and high contrast), the IBM Plex fonts, SVG icons and every component. Its `i18n` module, built on Fluent, holds British and American English, Ukrainian, Polish and a pseudo-locale.
+- **`apertrust-ui` is the design system:** tokens, four themes (dark, grey, light and high contrast), the IBM Plex fonts, SVG icons and every component. Its `i18n` module, built on Fluent, holds British and American English, Ukrainian, Polish, German and a pseudo-locale.
 - **Tools are data.** `apertrust-tools` declares each tool, and the app draws its section from that ([Tool panels from definitions](#tool-panels-from-definitions)). The engine runs on its own thread, reached through session commands.
 
 egui won because the image and the interface share one frame, and because it compiles to wasm ([Why egui](#why-egui)).
@@ -131,7 +131,7 @@ What the interface looks like and how it behaves is designed on the [UI wirefram
 Steps 1 to 5 of the [build order](#build-order) are built, step 6 has its renderer and its tools, and steps 7 to 9 their first parts:
 
 - `apertrust-ui` with the tokens, the four themes, the fonts, the icons and the gallery, photographed in every theme and in the pseudo-locale ([Design system](#design-system)).
-- Translation, with British and American English, Ukrainian, Polish and the pseudo-locale, and the check for literal strings ([Translation](#translation)).
+- Translation, with British and American English, Ukrainian, Polish, German and the pseudo-locale, and the check for literal strings ([Translation](#translation)).
 - The controls in `crates/ui/src/components`: the slider row, icon button, segmented control, choice list, colour swatches and value field, with AccessKit on in the app and interaction tests for each ([Components](#components)).
 - The painted widgets: [the curve](#the-curve), [the equalizer](#the-equalizer) and [the scopes](#the-scopes) (the histogram, the waveform, the RGB parade and the vectorscope). The app's Scopes section is pinned in the editing tabs and fed by the engine's counts for all four.
 - The section frame: header, buttons, [the header's tooltip](#the-headers-tooltip), tabs, plain, collapsible and options groups, and peeking with H.
@@ -1192,11 +1192,11 @@ Not measured: whether AppKit's resets show; the badge's trail in milliseconds (n
 
 ### Translation
 
-The interface is in British English, as the docs are (colour, grey, centre, customise), with Ukrainian and Polish translated from the start and American English in its own spelling ([Product choices](#product-choices)).
+The interface is in British English, as the docs are (colour, grey, centre, customise), translated into Ukrainian, Polish and German, and with American English in its own spelling ([Product choices](#product-choices)).
 
 - **Fluent** (Project Fluent, the `fluent-bundle` crate):
   - Messages carry variables, plurals and selectors, which translators control for their own language: `{ $count -> [one] one photo *[other] { $count } photos }`.
-  - Each locale has its `.ftl` files in `crates/ui/locales/<locale>/`. British English (`en-GB`) is the source; Ukrainian (`uk`) and Polish (`pl`) are translated from the start.
+  - Each locale has its `.ftl` files in `crates/ui/locales/<locale>/`. British English (`en-GB`) is the source; Ukrainian (`uk`), Polish (`pl`) and German (`de`) are its translations.
   - American English (`en-US`) is an overlay of British English. Its files hold only the messages whose words it spells differently (color, gray, center, normalize, canceled, license), with the same variables, and every other message is British English's. darktable's module names, American upstream, are darktable's there: Color Balance. A system language of `en-US` chooses it; every other English chooses British English. Numbers are written as in British English.
 - **Every user-visible string is a message id.** Components and the app look text up by id (`tr(ctx, "tool-exposure-control-contrast-label")`), so no English literal reaches the screen. `tools/check-ui-strings.sh`, run in CI, fails on a literal passed to a label, button, heading or tooltip in the interface's code.
 - **Message ids say where a string lives:** `tool-exposure-title`, `tool-exposure-control-contrast-label`, `tool-exposure-control-contrast-promise`, `action-copy-edit`, `error-raw-unsupported`. A tool's ids follow its definition ([Tool panels from definitions](#the-section-and-its-words), decision 28).
@@ -2079,7 +2079,7 @@ Decision 97. Help opens the Apertrust Guide, a website of its own at `guide.aper
 Planned: the `help` action on the Browser.
 
 - **Topics.** The app names a topic, the path of the Guide's page that answers it. A tool that declares nothing gets one made from its kind and id: `tools/processing/<id>` for a processing tool and `tools/utility/<id>` for a utility tool, as `tools/processing/exposure` and `tools/utility/export`. That is built; planned, `ToolDefinition::help` overriding it. Every other place names its own: `browser`, `viewer`, `toolbar`, `tools-panel`, `import`, `settings/<page>`, `dialogs/<id>`. Help always opens a reference page, the one for the place it is in; in the Guide a tool's page sits at its title and claims its id's topic, so `tools/processing/white_balance` lands on White Balance's page. A topic in a release is never renamed: a page that moves keeps its old path among its front matter's `topics`, and the Guide leaves a redirect there, so the app needs no change.
-- **The URL:** `{help.url}/{version}/{language}/{topic}/` for a topic, as `https://guide.apertrust.org/1.0/uk/tools/processing/exposure/`, and `{help.url}/{version}/{language}/` for the start page, the version `X.Y` for a release build and `development` for any other, the language the interface's, `en` for both Englishes. `help.url` is a hidden setting, on no page of Settings, changed only in `settings.toml`.
+- **The URL:** `{help.url}/{version}/{language}/{topic}/` for a topic, as `https://guide.apertrust.org/1.0/uk/tools/processing/exposure/`, and `{help.url}/{version}/{language}/` for the start page, the version `X.Y` for a release build and `development` for any other, the language the interface's, `en` for both Englishes and for German, which has no Guide yet. `help.url` is a hidden setting, on no page of Settings, changed only in `settings.toml`.
 - **Where:**
   - Help, last in every Tools panel tool's ⋯, after the layout's items, a line before it (`section-help`). It is drawn disabled, saying why, where Help › Apertrust Guide is (built). The Import tool's ⋯ takes none, the sheet's Help being the button at its footer's start ([Sheets](#the-footer));
   - Apertrust Guide in the Help menu (`guide`);
@@ -2096,7 +2096,7 @@ Planned: the `help` action on the Browser.
 - **The first time,** the app asks, "Open the Apertrust Guide?", "Help opens the Apertrust Guide, at https://guide.apertrust.org, in your web browser.", naming `help.url` as set, with Open, the default, and Cancel (`alerts::Purpose::Help`); Open opens the page and keeps the address (`help.allowed`, kept by the app), so Help opens at once from then on. Cancel keeps nothing, so the next Help asks again, as it does for a `help.url` other than the one kept (built). Where the platform shows no alert, Help runs only where it would not ask, `help.allowed` being `help.url`, and is drawn disabled otherwise, saying why (`help::runs`, `help-no-alert`), as Discard History is: it never opens without asking. While another alert is up, Help opens nothing. Help › Report a Bug… and Suggest an Idea… open the repository's issue forms. They ask a question of their own, "Open GitHub?", naming the form (`help::feedback_request`). The remembered answer is the same: once kept, they open at once, as Help does (`help::Feedback`, `Intent::Feedback`, `Ask::Feedback`, `App::feedback`). The bug form's URL holds `version`, `os` and `gpu`, percent-encoded, and nothing else (built).
 - **In the code:**
   - Every place asks the app for its `Topic`'s page (`apertrust-tools`), `None` for the start page. Help › Apertrust Guide's asks through `Intent::Help`, and the app answers it (`Ask::Help`, `App::help`).
-  - The `help` module builds the URL (`Guide`): the version `X.Y` only for a release's exact `X.Y.Z`, its stage apart (`0.1.0a` opens `0.1`), `development` for every other build, `0.0.0` included; `en` for both Englishes and the pseudo-locale. It asks first and opens the URL through `Platform::open_url`, which the tests' `Standing` records. On the desktop that is `xdg-open` on Linux, which follows the browser's desktop entry as egui's `open_url` there does not, and egui's `open_url` elsewhere (built).
+  - The `help` module builds the URL (`Guide`): the version `X.Y` only for a release's exact `X.Y.Z`, its stage apart (`0.1.0a` opens `0.1`), `development` for every other build, `0.0.0` included; `en` for both Englishes, German and the pseudo-locale. It asks first and opens the URL through `Platform::open_url`, which the tests' `Standing` records. On the desktop that is `xdg-open` on Linux, which follows the browser's desktop entry as egui's `open_url` there does not, and egui's `open_url` elsewhere (built).
   - A tool's topic comes from its definition (`ProcessingDefinition::topic`, `UtilityDefinition::topic`, `help::tool` by id). A ⋯'s Help, `section-help`, acts on its own section as the layout's items do. Its ask, made outside an action, is answered at the frame's end (built).
   - Every other place's topic comes from the app's `help::Place`. `apertrust --list-help-topics` prints every topic the app opens, one a line, with no window, for the Guide's checks (built).
   - A place's menu item is the action `help`, added by `menus::add_help` as ⋯'s is. It is enabled wherever Help can run (`actions::help_runs`) and run on its place by the menu it is in (`Shell::place_help`). The exception is the browser bar's options, whose Help `apertrust-ui`'s `Browser` draws (`BarOption::Help`), resting where `help::why_not` gives a reason.
@@ -2268,19 +2268,19 @@ Tab closes an open menu, giving the focus back. The focus is on the chosen item,
   - Built: &File, &Edit, &Photo, &Select, &View, &Window and &Help; &Файл, &Редагування, &Знімок, В&ибір, &Перегляд, &Вікно and &Довідка, since Вікно has В; &Plik, &Edycja, &Zdjęcie, Z&aznaczenie, &Widok, &Okno and Po&moc, since Zdjęcie has Z and Plik P.
   - Tests fail when a top-level menu has no access key, when two share one in any language, Window's included, when one needs AltGr in Polish, or when a translation lacks an attribute English has; `crates/ui/locales/README.md` tells translators.
 - **The menu button's name** for screen readers and its tooltip, with F10 beside it, whichever way it is drawn: Menu, the message `toolbar-menu`, beside »'s `toolbar-more`; Меню in Ukrainian and Menu in Polish.
-- **Switching the language** renames the menus at once (decision 39). macOS writes its own items (Services' contents, Dictation, Emoji & Symbols, the tiling items, the Help search) in the language it picks for the app. It picks from the languages the bundle declares, en-GB, uk and pl (`CFBundleLocalizations` in `packaging/macos/Info.plist`). When the user chooses a language in Settings, Apertrust also sets its own `AppleLanguages`, so macOS's items match from the next start; until then they may differ.
+- **Switching the language** renames the menus at once (decision 39). macOS writes its own items (Services' contents, Dictation, Emoji & Symbols, the tiling items, the Help search) in the language it picks for the app. It picks from the languages the bundle declares, en-GB, uk, pl and de (`CFBundleLocalizations` in `packaging/macos/Info.plist`). When the user chooses a language in Settings, Apertrust also sets its own `AppleLanguages`, so macOS's items match from the next start; until then they may differ.
 - **The menus' names,** as drafts for the native review (`crates/ui/locales/README.md`), with the platforms' own words; the access keys are the translators':
 
-  | Menu | en-GB | uk | pl |
-  | --- | --- | --- | --- |
-  | File | File | Файл | Plik |
-  | Edit | Edit | Редагування | Edycja |
-  | Select | Select | Вибір, as Select All's Вибрати все says it | Zaznaczenie, as Select All's Zaznacz wszystko says it |
-  | Photo | Photo | Знімок, as the interface says photo | Zdjęcie |
-  | Layer | Layer | Шар | Warstwa |
-  | View | View | Перегляд, macOS's word; Windows says Вигляд | Widok |
-  | Window | Window | Вікно | Okno |
-  | Help | Help | Довідка | Pomoc |
+  | Menu | en-GB | uk | pl | de |
+  | --- | --- | --- | --- | --- |
+  | File | File | Файл | Plik | Datei |
+  | Edit | Edit | Редагування | Edycja | Bearbeiten |
+  | Select | Select | Вибір, as Select All's Вибрати все says it | Zaznaczenie, as Select All's Zaznacz wszystko says it | Auswahl |
+  | Photo | Photo | Знімок, as the interface says photo | Zdjęcie | Foto |
+  | Layer | Layer | Шар | Warstwa | Ebene |
+  | View | View | Перегляд, macOS's word; Windows says Вигляд | Widok | Ansicht |
+  | Window | Window | Вікно | Okno | Fenster |
+  | Help | Help | Довідка | Pomoc | Hilfe |
 
 
 #### What arrives when
@@ -2807,7 +2807,7 @@ The alerts that only tell are a failed download of the sample photos, a drop tha
   - a button that is both the default and the cancel, as the overwrite question's Cancel, takes Return as its key equivalent and Escape from a helper. The helper is a button of no size in the alert's window, whose key equivalent is Escape and whose action clicks the cancel (`escape_too`), since a button has one key equivalent. That helper is a hand check;
   - shown as a sheet from the run loop, as `begin_sheet` is, on the dialog's own sheet while one is up (a window with a sheet already would queue the alert behind it) and else on the main window. It calls back on the main thread with the index pressed, or none if the response is none of the buttons'. Elsewhere it returns false and asks nothing.
   - The host (`Dialogs::ask`, `Dialogs::answer`) keeps the answer for the app, which takes it before the next frame, `App::logic`.
-- **The words** are Fluent messages in three languages (`alert-*`):
+- **The words** are Fluent messages in every language (`alert-*`):
   - the overwrite question ("Export in overwrite mode?"): Overwrite, destructive and with no key, and Cancel, the default, which Return and Escape both press;
   - the quit alert ("Quit while a job is running?"): Quit and Cancel. Its message says what a yes does: only stoppable jobs stop, or some stop and the app waits for the rest, or it only waits;
   - after a failed write of the edit, "Quit without your last changes?": Quit Anyway and Cancel, the default ([The edit, saved](#the-edit-saved)).
@@ -8065,7 +8065,7 @@ A tooltip appears over a section's header: its title, its empty space and a slot
     - Off and no button for an always-on tool the photo does not run (`Rocker::button`);
     - a click or Space sends `Enable`, said politely (`tool_panel::header::enable_said`);
     - ↺ follows `ToolState::edited`;
-    - the screen readers' words are in the four locales;
+    - the screen readers' words are in every locale;
     - every utility's header has its icon, `UtilityDefinition::icon`, the Info tool's Lucide's `info`, added for it;
   - in the app (step 115.3, its second part): the History tab's rocker, below, and `tool-<tool>-enable`, one per tool that is not always on (`actions::registry::enable_actions`), sending the rocker's `Enable`.
 
@@ -8418,7 +8418,7 @@ Not built yet: the tooltip's details of the chosen entry, the maker before the m
 - **The unit messages** `unit-<unit>-value` are drawn as well as spoken, each language placing the unit; `$value` arrives in the language's number format.
 - **Ukrainian and Polish as darktable's uk.po and pl.po:** "50%" and "px". darktable translates only " EV" and " px", and its uk.po and pl.po keep both; "%", "°", " K", " ISO" and " mired" are never translated.
 - **The closed list grows with its first control:** `unit-mm` and `unit-mm-value` with the first control in millimetres.
-- **The messages,** in the three languages: the value's tooltip (`slider-value-tip`), the field's name with its unit for screen readers (`field-value-in`, `$unit` the unit as `unit-<unit>` writes it), its error ("Not a value. Correct it, or press Esc.", `field-no-value`, which waits with the expressions), and the popup's name and description of its keys (`slider-popup-keys`, with the popup).
+- **The messages,** in every language: the value's tooltip (`slider-value-tip`), the field's name with its unit for screen readers (`field-value-in`, `$unit` the unit as `unit-<unit>` writes it), its error ("Not a value. Correct it, or press Esc.", `field-no-value`, which waits with the expressions), and the popup's name and description of its keys (`slider-popup-keys`, with the popup).
 
 #### Where else it applies
 
@@ -9780,7 +9780,7 @@ show_selected = false       # from Phase 3
 Phase 2's interface, each step usable on its own. Steps 1 to 5 and 8 are built; steps 6, 7 and 9 have their first parts built, and what is left of each is listed with it.
 
 1. `apertrust-ui`: the tokens, the dark (the default), grey, light and high-contrast themes, the fonts, the icons and the gallery; snapshot tests running in CI.
-2. Translation, in `apertrust-ui`'s `i18n` module: British and American English, Ukrainian, Polish and the pseudo-locale; the check for literal strings.
+2. Translation, in `apertrust-ui`'s `i18n` module: British and American English, Ukrainian, Polish, German and the pseudo-locale; the check for literal strings.
 3. The controls and the slider row, with AccessKit and interaction tests.
 4. The section frame and the Tools panel: icon tabs, pinned and scrolling sections.
 5. The shell: Toolbar, viewer bar, the viewport's paint callback, Browser. No Map toggle on the viewer bar, since Photo is the only layout until the Map (decision 37), and no switcher in the Toolbar.
