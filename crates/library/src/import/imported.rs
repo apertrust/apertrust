@@ -37,6 +37,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,6 +52,10 @@ use crate::sidecar::{Edits, SUFFIX};
 
 /// How often the caller asks its cancel while it waits on the walking thread.
 const CANCEL_POLL: Duration = Duration::from_millis(20);
+
+/// How many entries of one folder may fail to be read before its walk ends there: an
+/// iterator that keeps failing still ends.
+const FAILED_ENTRIES: usize = 16;
 
 /// The folder a folder pattern's tree starts at: `pattern` expanded from `places` up to
 /// its first variable that is not the person's own folder or name or the folder open in the
@@ -348,13 +353,10 @@ impl Tree<'_> {
             };
             let mut raws = Vec::new();
             let mut sidecars = HashSet::new();
-            for entry in entries {
+            for entry in readable(entries) {
                 if stopped() {
                     return false;
                 }
-                let Ok(entry) = entry else {
-                    break;
-                };
                 let Ok(name) = entry.file_name().into_string() else {
                     continue;
                 };
@@ -446,6 +448,22 @@ impl Tree<'_> {
             }
         }
     }
+}
+
+/// The entries of a folder that could be read: one that fails is skipped, so a raw after it
+/// is still found, up to [`FAILED_ENTRIES`] failures, where the folder is left as read.
+fn readable<T>(entries: impl Iterator<Item = io::Result<T>>) -> impl Iterator<Item = T> {
+    let mut failed = 0;
+    (entries.inspect(|entry| {
+        if let Err(error) = entry {
+            tracing::debug!("an entry is not checked: {error}");
+        }
+    }))
+    .take_while(move |entry| {
+        failed += usize::from(entry.is_err());
+        failed <= FAILED_ENTRIES
+    })
+    .flatten()
 }
 
 /// The camera name the `.apxmp` at `path` keeps, its `xmpMM:PreservedFileName`; none where
