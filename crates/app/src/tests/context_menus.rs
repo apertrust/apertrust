@@ -130,13 +130,13 @@ fn the_photo_s_orientation_submenu_chooses_a_button_s_action() {
     assert_eq!(
         buttons,
         [
-            "Rotate 90° anticlockwise",
-            "Rotate 90° clockwise",
-            "Flip horizontally",
-            "Flip vertically"
+            "Rotate 90° Anticlockwise",
+            "Rotate 90° Clockwise",
+            "Flip Horizontally",
+            "Flip Vertically"
         ]
     );
-    harness.get_by_label("Rotate 90° clockwise").click();
+    harness.get_by_label("Rotate 90° Clockwise").click();
     harness.run();
     let rotate = registry()
         .named("tool-orientation-rotate_90_clockwise")

@@ -126,7 +126,7 @@ pub struct Steps {
 /// their ids stay.
 pub fn words(action: &Action, steps: &Steps, state: &State, tr: &Translator) -> String {
     if let Some(note) = rating_note(action.id, &steps.notes) {
-        return RatingNotes::noted(tr.text(action.message), note, tr);
+        return RatingNotes::noted(tr.menu_text(action.message), note, tr);
     }
     let (step, message) = match action.id {
         ActionId::UNDO => (&steps.undo, "menu-undo-step"),
@@ -145,7 +145,7 @@ pub fn words(action: &Action, steps: &Steps, state: &State, tr: &Translator) -> 
             args.set("count", state.photos as f64);
             return tr.text_with("menu-apply-edit-photos", Some(&args));
         }
-        _ => return tr.text(action.message),
+        _ => return tr.menu_text(action.message),
     };
     match step {
         Some(step) if !state.text => {
@@ -153,7 +153,7 @@ pub fn words(action: &Action, steps: &Steps, state: &State, tr: &Translator) -> 
             args.set("step", step.as_str());
             tr.text_with(message, Some(&args))
         }
-        _ => tr.text(action.message),
+        _ => tr.menu_text(action.message),
     }
 }
 
@@ -654,7 +654,7 @@ pub fn listed(
                     let Some(action) = bound.registry.action(*id) else {
                         continue;
                     };
-                    items.push(item(*id, tr.text(action.message), None));
+                    items.push(item(*id, tr.menu_text(action.message), None));
                 }
                 Entry::Recents => {
                     for (id, recent) in ActionId::OPEN_RECENT.iter().zip(lists.recents) {

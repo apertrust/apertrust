@@ -38,7 +38,7 @@ pub fn add_help(
         return;
     };
     let mut item =
-        popup::Item::new(id.0, tr.text(action.message)).enabled(actions::help_runs(state));
+        popup::Item::new(id.0, tr.menu_text(action.message)).enabled(actions::help_runs(state));
     if let Some(why) = actions::why_unavailable(id, state) {
         item = item.tip(tip_words(why, tr));
     }

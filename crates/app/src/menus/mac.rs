@@ -246,7 +246,7 @@ impl NativeMenus {
                     Entry::Action(id, _) => {
                         let words = registry
                             .action(*id)
-                            .map_or(String::new(), |a| tr.text(a.message));
+                            .map_or(String::new(), |a| tr.menu_text(a.message));
                         let item = MenuItem::with_id(id.0, &words, false, None);
                         let position = submenu.items().len();
                         submenu.append(&item)?;

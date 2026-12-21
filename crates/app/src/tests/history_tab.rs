@@ -194,7 +194,7 @@ fn a_step_s_menu_sends_its_command_with_the_step() {
             enabled("Go to Step"),
             enabled("Show Tool"),
             enabled("Compress up to Here"),
-            enabled("Truncate after Here"),
+            enabled("Truncate After Here"),
         ]
     );
     // A right-click goes to no step by itself.
@@ -209,7 +209,7 @@ fn a_step_s_menu_sends_its_command_with_the_step() {
     let first = Some(StepId(7));
     let sent = choose(&mut harness, "Step 1: Exposure", "Compress up to Here");
     assert_eq!(sent, [Command::Compress { up_to: first }]);
-    let sent = choose(&mut harness, "Step 1: Exposure", "Truncate after Here");
+    let sent = choose(&mut harness, "Step 1: Exposure", "Truncate After Here");
     assert_eq!(sent, [Command::Truncate { after: first }]);
     // Show Tool: Grain's section, in Effects, open; no command.
     let sent = choose(&mut harness, "Step 2: Grain", "Show Tool");
@@ -228,7 +228,7 @@ fn a_step_s_menu_sends_its_command_with_the_step() {
             ("Go to Step".to_owned(), false),
             enabled("Show Tool"),
             enabled("Compress up to Here"),
-            ("Truncate after Here".to_owned(), false),
+            ("Truncate After Here".to_owned(), false),
         ]
     );
 }
@@ -313,7 +313,7 @@ fn a_step_s_menu_rests_where_the_photo_takes_no_edit() {
                 ("Go to Step".to_owned(), false),
                 ("Show Tool".to_owned(), true),
                 ("Compress up to Here".to_owned(), false),
-                ("Truncate after Here".to_owned(), false),
+                ("Truncate After Here".to_owned(), false),
             ],
             "{name}"
         );

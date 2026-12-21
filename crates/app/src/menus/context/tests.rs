@@ -853,7 +853,7 @@ fn a_step_s_menu_holds_its_four_items_enabled_from_the_step() {
             line("Show Tool", true),
             line("-", true),
             line("Compress up to Here", true),
-            line("Truncate after Here", true),
+            line("Truncate After Here", true),
         ]
     );
     let enabled = |state: &State| -> Vec<bool> {
@@ -1015,7 +1015,7 @@ fn the_surround_s_menu_is_view_background_s_items() {
         words,
         [
             ("Black", Some(false)),
-            ("Very dark", Some(false)),
+            ("Very Dark", Some(false)),
             ("Dark", Some(true)),
             ("Medium", Some(false)),
             ("Light", Some(false)),
@@ -1152,15 +1152,15 @@ fn the_browser_s_menu_is_select_all_select_none_then_the_browser_bar_s_options()
     assert_eq!(
         flat(select),
         [
-            line("select-all", "Select all", None),
-            line("select-none", "Select none", None),
+            line("select-all", "Select All", None),
+            line("select-none", "Select None", None),
             ("-".into(), String::new(), false, None, false),
         ]
     );
     assert_eq!(
         flat(options),
         [
-            line("show-labels", "Show labels", Some(false)),
+            line("show-labels", "Show Labels", Some(false)),
             line("browser-position", "Position", None),
             line("browser-position-left", "Left", Some(false)),
             line("browser-position-right", "Right", Some(true)),

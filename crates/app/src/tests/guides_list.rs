@@ -29,15 +29,15 @@ const CHEVRON: &str = "Guides options";
 /// darktable's ten guide types, in the order the list holds them.
 const TYPES: [&str; 10] = [
     "Grid",
-    "Rules of thirds",
+    "Rules of Thirds",
     "Metering",
     "Perspective",
-    "Diagonal method",
-    "Harmonious triangles",
-    "Golden sections",
-    "Golden spiral",
-    "Golden spiral sections",
-    "Golden mean (all guides)",
+    "Diagonal Method",
+    "Harmonious Triangles",
+    "Golden Sections",
+    "Golden Spiral",
+    "Golden Spiral Sections",
+    "Golden Mean (All Guides)",
 ];
 
 fn list_open(harness: &Harness<'_, Bench>) -> bool {
@@ -74,7 +74,7 @@ fn the_chevron_opens_the_ten_types_and_flip() {
     harness.run();
     assert!(list_open(&harness));
     let expected: Vec<(String, bool)> = (TYPES.iter())
-        .map(|name| ((*name).to_owned(), *name == "Rules of thirds"))
+        .map(|name| ((*name).to_owned(), *name == "Rules of Thirds"))
         .collect();
     assert_eq!(checks(&harness), expected);
     assert!(
@@ -94,7 +94,7 @@ fn a_type_chosen_in_the_list_turns_the_guides_on() {
     harness.get_by_role_and_label(Role::Button, CHEVRON).click();
     harness.run();
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "Golden spiral")
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Golden Spiral")
         .click();
     harness.run();
     let shell = &harness.state().shell;
@@ -106,7 +106,7 @@ fn a_type_chosen_in_the_list_turns_the_guides_on() {
     let on: Vec<String> = (checks(&harness).into_iter())
         .filter_map(|(name, on)| on.then_some(name))
         .collect();
-    assert_eq!(on, ["Golden spiral"]);
+    assert_eq!(on, ["Golden Spiral"]);
 }
 
 /// Flip ▸, a submenu of the list, holds the four flips; with a type that takes one, a flip
@@ -118,7 +118,7 @@ fn a_flip_chosen_in_the_list_is_kept() {
     harness.get_by_role_and_label(Role::Button, CHEVRON).click();
     harness.run();
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "Golden spiral")
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Golden Spiral")
         .click();
     harness.run();
     harness.get_by_role_and_label(Role::Button, CHEVRON).click();
@@ -160,7 +160,7 @@ fn under_more_guides_is_a_submenu_of_the_action_and_its_items() {
     harness.run();
     // Guides' own submenu's items, in a column of their own: not Grid, the button, which
     // is folded under » too.
-    let thirds = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Rules of thirds");
+    let thirds = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Rules of Thirds");
     let column = thirds.rect().left();
     let held: Vec<String> = (harness.query_all_by_role(Role::MenuItemCheckBox))
         .filter(|node| (node.rect().left() - column).abs() < 1.0)

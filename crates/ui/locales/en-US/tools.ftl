@@ -101,6 +101,7 @@ tool-rotate_and_perspective-action-auto-promise = Automatically analyze line str
 tool-orientation-action-rotate_90_anticlockwise-label = Rotate 90° counterclockwise
 tool-orientation-action-rotate_90_anticlockwise-full = Rotate 90° counterclockwise
     .toolbar = Rotate left
+    .menu = Rotate 90° Counterclockwise
 tool-orientation-action-rotate_90_anticlockwise-promise = Rotate the image 90° counterclockwise.
 
 ## Exposure

@@ -21,6 +21,14 @@ The pseudo-locale (`en-XA`) has no folder: it is English, accented, 40% longer a
 - Let the language choose its own forms: a count is a variable with a selector (`{ $count -> [one] … *[other] … }`), and Ukrainian and Polish add `few` and `many`. Never build a sentence from pieces in code.
 - Numbers passed as variables are written in the language's format (`1,5` in Ukrainian and Polish) and pick its plural form.
 
+## Menu words
+
+An English menu item is in title case; the rest of the interface is in sentence case (`docs/gui.md`, The menu bar, Translation). A menu reads an action's `.menu` attribute first, then its message, so `en-GB` writes `.menu` only where the message differs: `action-copy-edit = Copy edit` with `.menu = Copy Edit`. A message only a menu shows is written in title case itself.
+
+- `en-US` writes `.menu` again with each message it overrides, since its message hides en-GB's attributes.
+- `uk` and `pl` write none, and their menus show their own messages in the sentence case their menus have; a menu never takes en-GB's `.menu`. A language that wants its own menu wording writes `.menu` in its own file.
+- A test fails on an English menu item not in title case. Every word starts with a capital but the articles, conjunctions and short prepositions, which stay lower case unless first or last; the list is in `docs/gui.md`, The menu bar, Translation.
+
 ## Access keys
 
 The top-level menus' names (`menu-file`, `menu-edit` and the rest) carry an access key: the `&` marks the letter after it, which Alt opens the menu at on Windows and Linux (`docs/gui.md`, The menu bar, Translation; decision 39). The Mac shows no `&`.

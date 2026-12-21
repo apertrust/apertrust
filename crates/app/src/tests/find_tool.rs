@@ -753,8 +753,8 @@ fn the_tools_panel_s_options_open_find_tool() {
     harness.get_by_label("Tab options").click();
     harness.run();
     let top = |label: &str| harness.get_by_label(label).rect().top();
-    assert!(top("Find tool…") < top("Show hidden tools"));
-    harness.get_by_label("Find tool…").click();
+    assert!(top("Find Tool…") < top("Show Hidden Tools"));
+    harness.get_by_label("Find Tool…").click();
     harness.run();
     harness.run();
     assert!(find_field(&harness).is_focused());

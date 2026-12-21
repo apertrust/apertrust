@@ -370,7 +370,7 @@ fn select_s_select_all_from_its_menu_selects_the_focused_field_s_text() {
     harness.key_press(Key::ArrowDown);
     harness.key_press(Key::ArrowRight);
     harness.run();
-    let select_all = harness.get_by_role_and_label(Role::MenuItem, "Select all");
+    let select_all = harness.get_by_role_and_label(Role::MenuItem, "Select All");
     assert!(!select_all.accesskit_node().is_disabled());
     assert_eq!(
         select_all.accesskit_node().data().keyboard_shortcut(),

@@ -202,7 +202,7 @@ pub fn overlays_list(
             } => {
                 let chosen = items.iter().find_map(|id| {
                     let action = bound.registry.action(*id)?;
-                    action.checked(state)?.then(|| tr.text(action.message))
+                    action.checked(state)?.then(|| tr.menu_text(action.message))
                 });
                 let mut args = apertrust_ui::i18n::Args::new();
                 args.set(*variable, chosen.unwrap_or_default());
@@ -336,14 +336,23 @@ pub fn add_entry(tr: &Translator, placed: &[&str]) -> popup::Entry {
 }
 
 /// What Add ▸ calls the item `id`: a part or a spacing by its own words, Jobs Progress for
-/// the jobs, since Jobs is View › Jobs's; an action by its message.
-pub fn add_words(tr: &Translator, id: &str) -> String {
+/// the jobs, since Jobs is View › Jobs's; an action by its message. Title case, as a menu's.
+fn add_words(tr: &Translator, id: &str) -> String {
+    words_with(tr, id, Translator::menu_text)
+}
+
+/// [`add_words`] in sentence case, as the screen readers hear it.
+pub fn item_words(tr: &Translator, id: &str) -> String {
+    words_with(tr, id, Translator::text)
+}
+
+fn words_with(tr: &Translator, id: &str, text: fn(&Translator, &str) -> String) -> String {
     match id {
-        "jobs" => tr.text("toolbar-jobs-progress"),
-        "save-state" => tr.text("toolbar-save-state"),
-        "space" => tr.text("toolbar-space"),
-        "flexible-space" => tr.text("toolbar-flexible-space"),
-        id => crate::toolbar::words(id).map_or_else(|| id.to_owned(), |w| tr.text(w)),
+        "jobs" => text(tr, "toolbar-jobs-progress"),
+        "save-state" => text(tr, "toolbar-save-state"),
+        "space" => text(tr, "toolbar-space"),
+        "flexible-space" => text(tr, "toolbar-flexible-space"),
+        id => crate::toolbar::words(id).map_or_else(|| id.to_owned(), |w| text(tr, w)),
     }
 }
 

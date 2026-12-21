@@ -232,16 +232,16 @@ fn the_list_shows_each_overlay_with_its_keys_and_checks() {
         lines,
         [
             ("Guides".to_owned(), check(true), Some("G".to_owned())),
-            ("Type: Rules of thirds".to_owned(), None, None),
+            ("Type: Rules of Thirds".to_owned(), None, None),
             ("Flip: None".to_owned(), None, None),
             (
-                "Clipping warnings".to_owned(),
+                "Clipping Warnings".to_owned(),
                 check(false),
                 Some("J".to_owned())
             ),
             ("Highlights".to_owned(), check(true), None),
             ("Shadows".to_owned(), check(false), None),
-            ("Out of gamut".to_owned(), check(false), None),
+            ("Out of Gamut".to_owned(), check(false), None),
         ]
     );
 }
@@ -268,22 +268,22 @@ fn type_and_flip_set_the_guides_and_name_the_value_in_use() {
         harness.key_press(Key::Escape);
         harness.run();
     }
-    open(&mut harness, "Type: Rules of thirds");
-    let submenu = harness.get_by_role_and_label(Role::Menu, "Type: Rules of thirds");
+    open(&mut harness, "Type: Rules of Thirds");
+    let submenu = harness.get_by_role_and_label(Role::Menu, "Type: Rules of Thirds");
     assert_eq!(
         submenu
             .query_all_by_role(Role::MenuItemCheckBox)
             .filter(|node| node.accesskit_node().toggled() == Some(Toggled::True))
             .map(|node| node.accesskit_node().label().unwrap_or_default())
             .collect::<Vec<_>>(),
-        ["Rules of thirds"]
+        ["Rules of Thirds"]
     );
     assert_eq!(
         submenu.query_all_by_role(Role::MenuItemCheckBox).count(),
         10
     );
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "Golden mean (all guides)")
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Golden Mean (All Guides)")
         .click();
     harness.run();
     assert_eq!(harness.state().shell.guide.kind, Guide::GoldenMean);
@@ -302,7 +302,7 @@ fn type_and_flip_set_the_guides_and_name_the_value_in_use() {
     harness.run();
     assert!(
         harness
-            .query_by_role_and_label(Role::MenuItem, "Type: Golden mean (all guides)")
+            .query_by_role_and_label(Role::MenuItem, "Type: Golden Mean (All Guides)")
             .is_some()
     );
     assert!(
@@ -333,10 +333,10 @@ fn the_items_set_guides_and_each_clipping_warning() {
         ("Guides", [true, false, false, false]),
         ("Highlights", [true, true, false, false]),
         ("Shadows", [true, true, true, false]),
-        ("Out of gamut", [true, true, true, true]),
+        ("Out of Gamut", [true, true, true, true]),
         ("Highlights", [true, false, true, true]),
-        ("Clipping warnings", [true, true, true, true]),
-        ("Clipping warnings", [true, false, false, false]),
+        ("Clipping Warnings", [true, true, true, true]),
+        ("Clipping Warnings", [true, false, false, false]),
         ("Guides", [false, false, false, false]),
     ] {
         choose(&mut harness, name);
@@ -348,9 +348,9 @@ fn the_items_set_guides_and_each_clipping_warning() {
         assert_eq!(checked(&harness, "Guides"), after[0], "{name}");
         assert_eq!(checked(&harness, "Highlights"), after[1], "{name}");
         assert_eq!(checked(&harness, "Shadows"), after[2], "{name}");
-        assert_eq!(checked(&harness, "Out of gamut"), after[3], "{name}");
+        assert_eq!(checked(&harness, "Out of Gamut"), after[3], "{name}");
         assert_eq!(
-            checked(&harness, "Clipping warnings"),
+            checked(&harness, "Clipping Warnings"),
             after[1] && after[2] && after[3],
             "{name}"
         );

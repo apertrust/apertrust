@@ -368,21 +368,21 @@ fn the_menu_shows_each_item_as_the_registry_has_it() {
     // Full screen and the Tools panel's tabs are checked as they are.
     alt(&mut harness, Key::V, Some("v"));
     assert_eq!(
-        menu_line(&harness, check, "Full screen"),
+        menu_line(&harness, check, "Full Screen"),
         (true, keys("F11"), Some(Toggled::False))
     );
     // The photo's zoom first, with its keys: at Fit, both steps, Fit checked and 100%
     // not.
     assert_eq!(
-        menu_line(&harness, item, "Zoom in"),
+        menu_line(&harness, item, "Zoom In"),
         (true, keys("Ctrl+="), None)
     );
     assert_eq!(
-        menu_line(&harness, item, "Zoom out"),
+        menu_line(&harness, item, "Zoom Out"),
         (true, keys("Ctrl+−"), None)
     );
     assert_eq!(
-        menu_line(&harness, check, "Zoom to fit"),
+        menu_line(&harness, check, "Zoom to Fit"),
         (true, keys("Ctrl+0"), Some(Toggled::True))
     );
     assert_eq!(
@@ -391,7 +391,7 @@ fn the_menu_shows_each_item_as_the_registry_has_it() {
     );
     // Then Clipping Warnings, with its key J, unchecked while the overlays are off.
     assert_eq!(
-        menu_line(&harness, check, "Clipping warnings"),
+        menu_line(&harness, check, "Clipping Warnings"),
         (true, keys("J"), Some(Toggled::False))
     );
     // Then, past Guides, Sort By, its checks the Browser's sort, resting with no photos
@@ -403,7 +403,7 @@ fn the_menu_shows_each_item_as_the_registry_has_it() {
     harness.run();
     assert!(menu_open(&harness, "Sort By"));
     assert_eq!(
-        menu_line(&harness, check, "Capture time"),
+        menu_line(&harness, check, "Capture Time"),
         (false, None, Some(Toggled::True))
     );
     assert_eq!(
@@ -412,7 +412,7 @@ fn the_menu_shows_each_item_as_the_registry_has_it() {
     );
     // Show labels after Thumbnail Size, checked while the captions show.
     assert_eq!(
-        menu_line(&harness, check, "Show labels"),
+        menu_line(&harness, check, "Show Labels"),
         (false, None, Some(Toggled::True))
     );
     // Past Browser Position, Tools Panel Position and Collections.
@@ -424,12 +424,12 @@ fn the_menu_shows_each_item_as_the_registry_has_it() {
     harness.run();
     assert!(menu_open(&harness, "Tools Panel Tab"));
     let tab = |harness: &Harness<'_, Bench>, n| {
-        menu_line(harness, check, &format!("Tools panel tab {n}")).2
+        menu_line(harness, check, &format!("Tools Panel Tab {n}")).2
     };
     assert_eq!(tab(&harness, ADJUST + 1), Some(Toggled::True));
     assert_eq!(tab(&harness, 1), Some(Toggled::False));
     // The Photos tab is the first, built.
-    let photos = menu_line(&harness, check, "Tools panel tab 1");
+    let photos = menu_line(&harness, check, "Tools Panel Tab 1");
     assert!(photos.0);
     // Reset is disabled while the photo is as it opened.
     harness.key_press(Key::Escape);
@@ -515,13 +515,13 @@ fn the_drawn_open_recent_opens_a_recent_and_clear_menu_empties_it() {
     harness.run();
     assert!(opens_folder(&mut harness, &wedding));
     open_recent(&mut harness);
-    harness.get_by_role_and_label(item, "Clear menu").click();
+    harness.get_by_role_and_label(item, "Clear Menu").click();
     harness.run();
     assert_eq!(harness.state().shell.recents.entries().count(), 0);
     open_recent(&mut harness);
     assert!(harness.query_by_label("Folder: Wedding").is_none());
     assert!(
-        !menu_line(&harness, item, "Clear menu").0,
+        !menu_line(&harness, item, "Clear Menu").0,
         "nothing to clear"
     );
 }

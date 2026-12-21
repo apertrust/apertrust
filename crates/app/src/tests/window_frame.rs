@@ -492,5 +492,5 @@ fn a_right_click_on_the_caption_opens_the_toolbar_menu() {
     );
     harness.run();
     assert!(harness.state().stand.window().menus.is_empty());
-    harness.get_by_label("Customise toolbar…");
+    harness.get_by_label("Customise Toolbar…");
 }

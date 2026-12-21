@@ -525,17 +525,17 @@ fn plus_menu(ctx: &egui::Context, keys: &Keys) -> Vec<Entry> {
     };
     vec![
         Entry::Item(
-            Item::new("new-library", words.text("action-new-library"))
+            Item::new("new-library", words.menu_text("action-new-library"))
                 .enabled(false)
                 .tip(later),
         ),
         Entry::Separator,
         Entry::Item(with_keys(
-            Item::new("open-folder", words.text("action-open-folder")),
+            Item::new("open-folder", words.menu_text("action-open-folder")),
             &keys.folder,
         )),
         Entry::Item(with_keys(
-            Item::new("open", words.text("action-open")),
+            Item::new("open", words.menu_text("action-open")),
             &keys.files,
         )),
     ]
@@ -549,7 +549,7 @@ fn plus_menu(ctx: &egui::Context, keys: &Keys) -> Vec<Entry> {
 fn recents_menu(ctx: &egui::Context, collections: &Collections<'_>) -> (Vec<Entry>, Vec<PathBuf>) {
     let words = translator(ctx);
     // Open Recent's Clear Menu, its words and its state: with no recent, disabled.
-    let clear = Item::new(CLEAR_RECENTS, words.text("action-clear-recent"))
+    let clear = Item::new(CLEAR_RECENTS, words.menu_text("action-clear-recent"))
         .enabled(!collections.recent.is_empty());
     if collections.recent.is_empty() {
         let none = Item::new("none", words.text("collections-recents-none")).enabled(false);
@@ -585,7 +585,7 @@ fn recents_menu(ctx: &egui::Context, collections: &Collections<'_>) -> (Vec<Entr
             )));
             entries.push(Entry::Item(Item::new(
                 format!("remove:{i}"),
-                words.text("collections-remove"),
+                words.menu_text("collections-remove"),
             )));
             Entry::Submenu(Submenu::new(format!("missing:{i}"), text, entries))
         })

@@ -334,6 +334,88 @@ fn a_missing_message_falls_back_to_english_then_its_id() {
     assert_eq!(us.text("no-such-message"), "no-such-message");
 }
 
+/// The ids of the messages that have the attribute `name` in `locale`'s own files.
+fn with_attribute(locale: Locale, name: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for source in locale.sources() {
+        let resource = FluentResource::try_new((*source).to_owned())
+            .unwrap_or_else(|(_, errors)| panic!("{}: {errors:?}", locale.id()));
+        for entry in resource.entries() {
+            if let ast::Entry::Message(message) = entry
+                && message.attributes.iter().any(|a| a.id.name == name)
+            {
+                found.push(message.id.name.to_owned());
+            }
+        }
+    }
+    found
+}
+
+/// A menu's item is its message's `.menu` where the locale's own message has one, else
+/// the message; the Toolbar's and the keys' list's words stay the message's.
+#[test]
+fn a_menu_item_reads_its_menu_attribute_first() {
+    let gb = Translator::new(Locale::EnGb);
+    assert_eq!(gb.text("action-copy-edit"), "Copy edit");
+    assert_eq!(gb.menu_text("action-copy-edit"), "Copy Edit");
+    // None written: the message itself.
+    assert_eq!(gb.menu_text("action-undo"), "Undo");
+    assert_eq!(gb.menu_text("no-such-message"), "no-such-message");
+    // American English writes `.menu` again with each message it overrides, since its
+    // message hides British English's attributes.
+    let us = Translator::new(Locale::EnUs);
+    assert_eq!(us.text("action-customise-toolbar"), "Customize toolbar…");
+    assert_eq!(
+        us.menu_text("action-customise-toolbar"),
+        "Customize Toolbar…"
+    );
+    assert_eq!(us.menu_text("action-copy-edit"), "Copy Edit");
+}
+
+/// Ukrainian and Polish write no `.menu`: their menus show their own message, in the
+/// sentence case their menus are written in, never British English's title-case attribute,
+/// which [`Translator::attribute`] would fall back to for a word a translation lacks.
+#[test]
+fn a_translation_without_menu_words_shows_its_own_message_never_english_s() {
+    for locale in [Locale::Uk, Locale::Pl] {
+        let tr = Translator::new(locale);
+        let english = with_attribute(Locale::EnGb, "menu");
+        assert!(english.len() > 50, "British English has few `.menu`s");
+        let own = with_attribute(locale, "menu");
+        for id in &english {
+            if own.contains(id) {
+                continue;
+            }
+            assert_eq!(tr.menu_text(id), tr.text(id), "{} {id}", locale.id());
+        }
+        assert_eq!(
+            tr.menu_text("action-copy-edit"),
+            tr.text("action-copy-edit")
+        );
+        // The attribute's own lookup does fall back; menus must not use it.
+        assert_eq!(
+            tr.attribute("action-copy-edit", "menu").as_deref(),
+            Some("Copy Edit")
+        );
+    }
+}
+
+/// A `.menu` in one language is the menu's words there: a locale that writes one has it
+/// read, and the pseudo-locale lengthens it as it does a message.
+#[test]
+fn a_locale_s_own_menu_words_are_read() {
+    let ftl = "item = Copy edit\n    .menu = Copy Edit\nother = Kopiuj\n";
+    let uk = Translator::with_messages(Locale::Uk, ftl);
+    assert_eq!(uk.menu_text("item"), "Copy Edit");
+    assert_eq!(uk.menu_text("other"), "Kopiuj");
+    let pseudo = Translator::with_messages(Locale::Pseudo, ftl);
+    let shown = pseudo.menu_text("item");
+    assert!(
+        shown.starts_with("[Çöpý Éďíť~") && shown.ends_with("~]"),
+        "{shown}"
+    );
+}
+
 #[test]
 fn american_english_spells_its_own_words_and_takes_british_english_s_others() {
     let us = Translator::new(Locale::EnUs);

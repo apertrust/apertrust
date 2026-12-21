@@ -74,7 +74,7 @@ fn guides_opens_the_toolbar_menu_alone() {
             assert_eq!(menu.name, "Toolbar", "{os:?} {item:?}");
             let lines = guide_lines(&menu.entries);
             let words: Vec<&str> = lines.iter().map(|line| line.0.as_str()).collect();
-            let expected = ["Toolbar labels", "Customise toolbar…", "—", "Help"];
+            let expected = ["Toolbar Labels", "Customise Toolbar…", "—", "Help"];
             assert_eq!(words, expected, "{os:?} {item:?}");
             assert!(lines.iter().all(|line| line.3.is_none()), "keys shown");
         }
@@ -89,15 +89,15 @@ fn guides_list_holds_the_types_then_flip() {
     use apertrust_ui::guides::{Guide, GuideFlip};
     let types = [
         "Grid",
-        "Rules of thirds",
+        "Rules of Thirds",
         "Metering",
         "Perspective",
-        "Diagonal method",
-        "Harmonious triangles",
-        "Golden sections",
-        "Golden spiral",
-        "Golden spiral sections",
-        "Golden mean (all guides)",
+        "Diagonal Method",
+        "Harmonious Triangles",
+        "Golden Sections",
+        "Golden Spiral",
+        "Golden Spiral Sections",
+        "Golden Mean (All Guides)",
     ];
     let tr = Translator::new(Locale::EnGb);
     for os in PLATFORMS {
@@ -412,12 +412,12 @@ fn the_toolbar_menu_holds_its_items_as_their_states_say() {
         vec![
             line(
                 "toolbar-labels",
-                "Toolbar labels",
+                "Toolbar Labels",
                 true,
                 Some(labels),
                 &None,
             ),
-            line("customise-toolbar", "Customise toolbar…", true, None, &None),
+            line("customise-toolbar", "Customise Toolbar…", true, None, &None),
             line("-", "", false, None, &None),
             line("help", "Help", true, None, &None),
         ]

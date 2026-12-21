@@ -313,7 +313,7 @@ fn in_touch_mode_the_names_items_change_nothing() {
     harness.run();
     harness.key_press_modifiers(Modifiers::SHIFT, Key::F10);
     harness.run();
-    let item = harness.get_by_label("Toolbar labels");
+    let item = harness.get_by_label("Toolbar Labels");
     assert!(item.accesskit_node().is_disabled());
     assert_eq!(
         item.accesskit_node().description().as_deref(),
@@ -327,7 +327,7 @@ fn in_touch_mode_the_names_items_change_nothing() {
     // The tab bar's ⋮.
     harness.get_by_label("Tab options").click();
     harness.run();
-    let item = harness.get_by_label("Show tab names");
+    let item = harness.get_by_label("Show Tab Names");
     assert!(item.accesskit_node().is_disabled());
     assert_eq!(
         item.accesskit_node().description().as_deref(),

@@ -65,8 +65,8 @@ pub use panel::{
     tool_added, tools_panel,
 };
 pub use toolbar::{
-    action_list, add_words, auto_adjust_checks, auto_adjust_folded, customise, guides_folded,
-    guides_list, list_entries, overlays_list, toolbar_added,
+    action_list, auto_adjust_checks, auto_adjust_folded, customise, guides_folded, guides_list,
+    item_words, list_entries, overlays_list, toolbar_added,
 };
 
 /// What joins an Add Tool ▸ item's action and its tool in its id ([`add_tool`],

@@ -980,20 +980,20 @@ fn interface_size_keeps_its_menu_items_without_keys() {
     assert!(menu_open(&harness, "Interface Size"));
     let item = Role::MenuItem;
     assert_eq!(
-        menu_line(&harness, item, "Larger interface"),
+        menu_line(&harness, item, "Larger Interface"),
         (true, None, None)
     );
     assert_eq!(
-        menu_line(&harness, item, "Smaller interface"),
+        menu_line(&harness, item, "Smaller Interface"),
         (true, None, None)
     );
     // At its normal size already.
     assert_eq!(
-        menu_line(&harness, item, "Normal interface size"),
+        menu_line(&harness, item, "Normal Interface Size"),
         (false, None, None)
     );
     harness
-        .get_by_role_and_label(item, "Larger interface")
+        .get_by_role_and_label(item, "Larger Interface")
         .click();
     harness.run();
     assert_eq!(harness.ctx.zoom_factor(), 1.1);

@@ -355,7 +355,7 @@ fn the_tools_panel_s_options_move_it_left_and_right() {
     harness.run();
     let top = |harness: &Harness<'_, Bench>, label: &str| harness.get_by_label(label).rect().top();
     assert!(top(&harness, "Workspace") < top(&harness, "Position"));
-    assert!(top(&harness, "Position") < top(&harness, "Show tab names"));
+    assert!(top(&harness, "Position") < top(&harness, "Show Tab Names"));
     harness.get_by_label("Position").click();
     harness.run();
     let toggled = |harness: &Harness<'_, Bench>, place: &str| {
@@ -480,13 +480,13 @@ fn the_browser_bar_s_show_labels_turns_the_captions_off_and_the_panel_loses_thei
             .rect();
         right_click_at(harness, bar.center());
         harness
-            .get_by_role_and_label(Role::MenuItemCheckBox, "Show labels")
+            .get_by_role_and_label(Role::MenuItemCheckBox, "Show Labels")
             .accesskit_node()
             .toggled()
     };
     assert_eq!(show_labels(&mut harness), Some(Toggled::True));
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "Show labels")
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Show Labels")
         .click();
     harness.run();
     harness.run();

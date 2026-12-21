@@ -814,7 +814,7 @@ fn a_recent_that_failed_can_be_tried_again() {
         .click();
     harness.run();
     harness
-        .get_by_role_and_label(Role::MenuItem, "Folder: Gone, not found")
+        .get_by_role_and_label(Role::MenuItem, "Folder: Gone, Not Found")
         .click();
     harness.run();
     harness
@@ -915,7 +915,7 @@ fn a_missing_recent_offers_locate_and_remove() {
             .click();
         harness.run();
         harness
-            .get_by_role_and_label(Role::MenuItem, "Folder: Gone, not found")
+            .get_by_role_and_label(Role::MenuItem, "Folder: Gone, Not Found")
             .click();
         harness.run();
         let why = harness.get_by_label("This folder could not be opened. the folder is missing");
@@ -957,7 +957,7 @@ fn the_recents_end_with_clear_menu_disabled_with_none() {
         entries[entries.len() - 2..],
         [Entry::Separator, Entry::Item(_)]
     ));
-    let clear = harness.get_by_role_and_label(Role::MenuItem, "Clear menu");
+    let clear = harness.get_by_role_and_label(Role::MenuItem, "Clear Menu");
     assert!(!clear.accesskit_node().is_disabled());
     clear.click();
     harness.run();
@@ -968,7 +968,7 @@ fn the_recents_end_with_clear_menu_disabled_with_none() {
     none.get_by_role_and_label(Role::ComboBox, "What is open")
         .click();
     none.run();
-    let clear = none.get_by_role_and_label(Role::MenuItem, "Clear menu");
+    let clear = none.get_by_role_and_label(Role::MenuItem, "Clear Menu");
     assert!(clear.accesskit_node().is_disabled());
 }
 

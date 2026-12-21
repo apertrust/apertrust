@@ -30,20 +30,28 @@ action-redo = Redo
     .toolbar = Redo
 action-copy-edit = Copy edit
     .toolbar = Copy edit
+    .menu = Copy Edit
 action-apply-edit = Apply edit
     .toolbar = Apply edit
+    .menu = Apply Edit
 action-copy-apply-parts = Copy or apply parts
     .toolbar = Copy or apply parts
+    .menu = Copy or Apply Parts
 # Edit › Save Edit as Style…: Create a Style…'s dialog, from the Edit menu.
 action-save-style = Save Edit as Style…
 # The Select menu's items, darktable's select all, select none, invert selection and select
 # untouched: they act on the Browser's photos, the folder open's.
 action-select-all = Select all
+    .menu = Select All
 action-select-none = Select none
+    .menu = Select None
 action-invert-selection = Invert selection
+    .menu = Invert Selection
 action-select-unedited = Select unedited
+    .menu = Select Unedited
 # Goes back to the selection as it was before its last change, one level.
 action-previous-selection = Previous selection
+    .menu = Previous Selection
 action-settings = Settings
     .toolbar = Settings
 # Heard once the edit is saved again after a failed write (the Toolbar's save state).
@@ -102,7 +110,7 @@ panel-tab-later = { $tab }: coming in a later version
 tools-panel-tabs = Tools panel tabs
 panel-more-tabs = More tabs
 panel-tab-options = Tab options
-panel-show-tab-names = Show tab names
+panel-show-tab-names = Show Tab Names
 tools-panel-width = Tools panel width
 # The Tools panel as a bottom sheet in Touch mode's portrait: its handle's name, and the
 # heights it rests at, which screen readers hear as the handle's value.
@@ -570,19 +578,27 @@ toolbar-more = More actions
 # 92): the words under the icons on or off, the customise mode, and Reset Toolbar, which
 # puts the workspace's Toolbar back to the default list.
 action-toolbar-labels = Toolbar labels
+    .menu = Toolbar Labels
 action-customise-toolbar = Customise toolbar…
+    .menu = Customise Toolbar…
 action-reset-toolbar = Reset toolbar
+    .menu = Reset Toolbar
 # The Toolbar's customise mode (decision 92): its list box's name with nothing on it, and the
 # customise menu's items, which are also each item's actions for screen readers.
 toolbar-empty = Toolbar, empty
 action-toolbar-move-left = Move left
+    .menu = Move Left
 action-toolbar-move-right = Move right
+    .menu = Move Right
 action-toolbar-remove = Remove from toolbar
+    .menu = Remove from Toolbar
 action-toolbar-done = Done
 # The spacings' and the save state's names, which have no action's words.
 toolbar-space = Space
 toolbar-flexible-space = Flexible space
+    .menu = Flexible Space
 toolbar-save-state = Save state
+    .menu = Save State
 # An item's tooltip in the customise mode, after its words; the line a fold mark adds, and its
 # description to screen readers.
 toolbar-customise-tip = Drag to move. Right-click for more
@@ -603,6 +619,7 @@ toolbar-customise-entered = Customise Toolbar, { $workspace }. Toolbar, { $count
 # The customise menu's Add, and the jobs' words in it, since Jobs is also View › Jobs.
 toolbar-add = Add
 toolbar-jobs-progress = Jobs progress
+    .menu = Jobs Progress
 # A part's guard, the last line of its tooltip in the customise mode.
 toolbar-guard-cursors = Hidden, every cursor keeps its key
 toolbar-guard-jobs = Hidden, a failed job still shows
@@ -948,8 +965,8 @@ photo-zoom = Zoom
 photo-zoom-small = Small
 photo-zoom-fit = Fit
 photo-zoom-fill = Fill
-photo-zoom-in = Zoom in
-photo-zoom-out = Zoom out
+photo-zoom-in = Zoom In
+photo-zoom-out = Zoom Out
 # The zoom's tooltip. $command is the pointer's modifier as shortcuts spell it: "Cmd" on
 # the Mac, "Ctrl" elsewhere.
 photo-zoom-tip = Zoom: pinch or { $command }+scroll; Z for 100%; middle-click cycles 100%, 200% and Fit. Scroll moves a zoomed photo, Shift+scroll sideways
@@ -1049,7 +1066,7 @@ grid-cell-rate =
 grid-cell-reject = Reject
 grid-cell-colour-labels = Colour labels
 grid-cell-no-labels = None
-grid-cell-clear-labels = Clear labels
+grid-cell-clear-labels = Clear Labels
 # What screen readers hear first in a cell's description, after its file name, for a
 # photo whose file holds no picture Apertrust reads and that has not been rendered yet:
 # its cell shows an image glyph on a plain plate in place of a picture.
@@ -1211,11 +1228,12 @@ collections-open-name = What is open
 collections-no-folder = No folder open
 # The box's list, the recents: with none; a missing one, marked, its label its open kind's
 # ("Folder: 2026-10 Lisbon"), and what it offers.
-collections-recents-none = No recent folders
-collections-recent-missing = { $label }, not found
+collections-recents-none = No Recent Folders
+collections-recent-missing = { $label }, Not Found
 collections-try-again = Try Again
 collections-locate = Locate…
 collections-remove = Remove from the List
+    .menu = Remove from the List
 # The title of the platform's folder dialog Locate… opens.
 collections-locate-title = Locate Folder
 # ＋ beside the box, and its items that come with the library.
@@ -1879,23 +1897,38 @@ action-show-collections = Collections
     .toolbar = Collections
 # The Tools panel's tabs by position, whatever they hold.
 action-panel-tab-1 = Tools panel tab 1
+    .menu = Tools Panel Tab 1
 action-panel-tab-2 = Tools panel tab 2
+    .menu = Tools Panel Tab 2
 action-panel-tab-3 = Tools panel tab 3
+    .menu = Tools Panel Tab 3
 action-panel-tab-4 = Tools panel tab 4
+    .menu = Tools Panel Tab 4
 action-panel-tab-5 = Tools panel tab 5
+    .menu = Tools Panel Tab 5
 action-panel-tab-6 = Tools panel tab 6
+    .menu = Tools Panel Tab 6
 action-panel-tab-7 = Tools panel tab 7
+    .menu = Tools Panel Tab 7
 action-panel-tab-8 = Tools panel tab 8
+    .menu = Tools Panel Tab 8
 action-panel-tab-9 = Tools panel tab 9
+    .menu = Tools Panel Tab 9
 action-panel-tab-10 = Tools panel tab 10
+    .menu = Tools Panel Tab 10
 action-panel-tab-11 = Tools panel tab 11
+    .menu = Tools Panel Tab 11
 action-panel-tab-12 = Tools panel tab 12
+    .menu = Tools Panel Tab 12
 # The Hidden tab, after the twelve, while it shows (decision 96).
 action-panel-tab-hidden = Hidden tab
+    .menu = Hidden Tab
 # The Tools panel's ⋮: the Hidden tab shown last and chosen, or taken away.
 # Find Tool…, in the Tools panel's ⋮: the tab bar becomes a search field (decision 96).
 action-find-tool = Find tool…
+    .menu = Find Tool…
 action-tools-panel-show-hidden = Show hidden tools
+    .menu = Show Hidden Tools
 # The tab bar's menu's and the Tools panel's ⋮'s Expand All Tools and Collapse All Tools
 # (decision 96): every section of the tab shown open, or closed; the tips say which tab.
 action-expand-all-tools = Expand All Tools
@@ -1930,21 +1963,27 @@ action-section-paste-settings = Paste Settings
 # A tool's options menu's last item: the Apertrust Guide's page of the tool (decision 97).
 action-section-help = { help }
 action-scale-up = Larger interface
+    .menu = Larger Interface
 action-scale-down = Smaller interface
+    .menu = Smaller Interface
 action-scale-reset = Normal interface size
+    .menu = Normal Interface Size
 # View › Touch Mode, checked while on: the Interface setting switched between Touch and
 # Standard.
 action-touch-mode = Touch mode
+    .menu = Touch Mode
 # F6 moves the focus between the Toolbar, the viewer bar, the Tools panel and the Browser.
 action-next-region = Next pane
 action-previous-region = Previous pane
 action-full-screen = Full screen
     .toolbar = Full screen
+    .menu = Full Screen
 # Hidden, run by its key alone: the window and its panels set for the Guide's screenshots.
 action-guide-layout = { app-name } Guide screenshot layout
 # File › Close Window on the Mac: the window with the focus, Settings' or the main window,
 # which quits.
 action-close-window = Close window
+    .menu = Close Window
 # File › Close: the folder or photo open, its edit saved; then where to start.
 action-close = Close
 # File › Open Recent's items by place, newest first, as the keyboard map names them;
@@ -1960,34 +1999,52 @@ action-open-recent-8 = Open recent 8
 action-open-recent-9 = Open recent 9
 action-open-recent-10 = Open recent 10
 action-clear-recent = Clear menu
+    .menu = Clear Menu
 action-quit = Quit
 action-restart = Restart
 action-peek = See the photo without the section under the pointer
 action-pan = Pan a zoomed photo by a drag, with any cursor
 action-next-photo = Next photo
     .toolbar = Next
+    .menu = Next Photo
 action-previous-photo = Previous photo
     .toolbar = Previous
+    .menu = Previous Photo
 # The rating's actions (decision 110), on the active photo, in Photo › Rating and Colour
 # Label: no stars to five, the reject, each colour label turned on or off, and every label
 # off. Edit › Undo names a rating's change by them ("Undo 3 stars").
 action-rating-0 = No stars
+    .menu = No Stars
 action-rating-1 = 1 star
+    .menu = 1 Star
 action-rating-2 = 2 stars
+    .menu = 2 Stars
 action-rating-3 = 3 stars
+    .menu = 3 Stars
 action-rating-4 = 4 stars
+    .menu = 4 Stars
 action-rating-5 = 5 stars
+    .menu = 5 Stars
 action-reject = Reject
 action-label-red = Red label
+    .menu = Red Label
 action-label-yellow = Yellow label
+    .menu = Yellow Label
 action-label-green = Green label
+    .menu = Green Label
 action-label-blue = Blue label
+    .menu = Blue Label
 action-label-purple = Purple label
+    .menu = Purple Label
 action-label-clear = Clear labels
+    .menu = Clear Labels
 action-zoom-in = Zoom in
+    .menu = Zoom In
 action-zoom-out = Zoom out
+    .menu = Zoom Out
 action-zoom-fit = Zoom to fit
     .toolbar = Fit
+    .menu = Zoom to Fit
 action-zoom-100 = Zoom to 100%
     .toolbar = 100%
 action-zoom-small = Zoom to small
@@ -2014,7 +2071,9 @@ action-pan-page-down = Move the view a screen down
 # The browser bar's menus, and View › Sort By and Thumbnail Size: the sort's key and
 # direction, and the thumbnails' size.
 action-sort-capture-time = Capture time
+    .menu = Capture Time
 action-sort-file-name = File name
+    .menu = File Name
 action-sort-edited = Edited
 action-sort-rating = Rating
 action-sort-ascending = Ascending
@@ -2023,6 +2082,7 @@ action-thumbnails-small = Small
 action-thumbnails-medium = Medium
 action-thumbnails-large = Large
 action-thumbnails-extra-large = Extra large
+    .menu = Extra Large
 # The Toolbar's Browser and View › Panels › Browser (decision 37): the Browser shown or
 # hidden, and what the button's tooltip says a press does.
 action-browser = Browser
@@ -2051,8 +2111,10 @@ action-tools-panel-position-left = Left
 action-tools-panel-position-right = Right
 # View › Show Labels and the browser bar's options menu: the captions under the thumbnails.
 action-show-labels = Show labels
+    .menu = Show Labels
 action-background-black = Black
 action-background-very-dark = Very dark
+    .menu = Very Dark
 action-background-dark = Dark
 action-background-medium = Medium
 action-background-light = Light
@@ -2061,23 +2123,32 @@ action-background-white = White
 # alone, the Toolbar list's items, with what Out of gamut marks in its tip.
 action-clipping = Clipping warnings
     .toolbar = Clipping
+    .menu = Clipping Warnings
 action-clipping-highlights = Highlights
 action-clipping-shadows = Shadows
 action-clipping-gamut = Out of gamut
+    .menu = Out of Gamut
 action-clipping-gamut-tip = Colours the export’s profile can’t hold: too saturated, though not too bright or too dark. Dynamic range’s colour rows, Colour balance’s saturation or Colour calibration’s gamut compression bring them in.
 # View › Guides (decision 92): Guides on or off, darktable's guide types, its flips.
 action-guides = Guides
     .toolbar = Guides
 action-guides-grid = Grid
 action-guides-rules-of-thirds = Rules of thirds
+    .menu = Rules of Thirds
 action-guides-metering = Metering
 action-guides-perspective = Perspective
 action-guides-diagonal-method = Diagonal method
+    .menu = Diagonal Method
 action-guides-harmonious-triangles = Harmonious triangles
+    .menu = Harmonious Triangles
 action-guides-golden-sections = Golden sections
+    .menu = Golden Sections
 action-guides-golden-spiral = Golden spiral
+    .menu = Golden Spiral
 action-guides-golden-spiral-sections = Golden spiral sections
+    .menu = Golden Spiral Sections
 action-guides-golden-mean = Golden mean (all guides)
+    .menu = Golden Mean (All Guides)
 action-guides-flip-none = None
 action-guides-flip-horizontally = Horizontally
 action-guides-flip-vertically = Vertically
@@ -2094,6 +2165,7 @@ toolbar-clipping-options = Clipping warnings options
 # live, the photo is open for viewing only, or no checked tool can adjust it now.
 action-auto-adjust = Auto adjust
     .toolbar = Auto adjust
+    .menu = Auto Adjust
 toolbar-auto-adjust-options = Auto adjust options
 action-auto-adjust-not-live = Auto adjust is available once a photo has opened
 action-auto-adjust-view-only = A photo open for viewing only cannot be changed
@@ -2374,8 +2446,10 @@ history-step-go-to-tip = Shows the photo as it was at this step. The steps after
 history-step-show-tool = Show Tool
 history-step-show-tool-tip = Opens this step’s tool in the Tools panel, as Shift-click on the step does.
 history-step-compress = Compress up to Here
+    .menu = Compress up to Here
 history-step-compress-tip = Goes to this step, then keeps each tool’s last step up to it and removes the rest.
 history-step-truncate = Truncate after Here
+    .menu = Truncate After Here
 history-step-truncate-tip = Goes to this step, then removes the steps after it and keeps the rest as they are.
 
 ## The History section in the Tools panel's History tab (docs/history.md)

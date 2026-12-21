@@ -2980,13 +2980,13 @@ fn the_zoom_is_one_button_whose_menu_is_darktable_s_list_then_the_steps() {
     assert_eq!(
         zoom_lines(&harness),
         [
-            "Small", "Fit", "Fill", "50%", "100%", "200%", "400%", "800%", "1600%", "Zoom in",
-            "Zoom out"
+            "Small", "Fit", "Fill", "50%", "100%", "200%", "400%", "800%", "1600%", "Zoom In",
+            "Zoom Out"
         ]
     );
     assert_eq!(zoom_line(&harness, "Fit"), (true, Some(true)));
     assert_eq!(zoom_line(&harness, "100%"), (true, Some(false)));
-    assert_eq!(zoom_line(&harness, "Zoom in"), (true, None));
+    assert_eq!(zoom_line(&harness, "Zoom In"), (true, None));
     // Each entry with its keys where it has them.
     let keys = |name: &str| {
         harness
@@ -3021,7 +3021,7 @@ fn the_zoom_is_one_button_whose_menu_is_darktable_s_list_then_the_steps() {
     harness.get_by_role_and_label(Role::Button, "Zoom").click();
     harness.run();
     harness
-        .get_by_role_and_label(Role::MenuItem, "Zoom in")
+        .get_by_role_and_label(Role::MenuItem, "Zoom In")
         .click();
     harness.run();
     assert_eq!(
@@ -3053,8 +3053,8 @@ fn an_in_between_scale_shows_rounded_and_checks_nothing() {
     harness.run();
     harness.get_by_role_and_label(Role::Button, "Zoom").click();
     harness.run();
-    assert_eq!(zoom_line(&harness, "Zoom in"), (false, None));
-    assert_eq!(zoom_line(&harness, "Zoom out"), (true, None));
+    assert_eq!(zoom_line(&harness, "Zoom In"), (false, None));
+    assert_eq!(zoom_line(&harness, "Zoom Out"), (true, None));
 }
 
 #[test]
@@ -3068,7 +3068,7 @@ fn every_zoom_entry_is_enabled_once_the_view_zooms() {
         for name in zoom_lines(&harness) {
             let (enabled, _) = zoom_line(&harness, &name);
             // Zoom out has nowhere to go at Small.
-            let expected = !(zoom == Zoom::Small && name == "Zoom out");
+            let expected = !(zoom == Zoom::Small && name == "Zoom Out");
             assert_eq!(enabled, expected, "{zoom:?}: {name}");
             // No entry says zoom is still to come.
             let tip = harness
@@ -3090,8 +3090,8 @@ fn every_zoom_entry_is_enabled_once_the_view_zooms() {
     harness.run();
     harness.get_by_role_and_label(Role::Button, "Zoom").click();
     harness.run();
-    assert_eq!(zoom_line(&harness, "Zoom in"), (false, None));
-    assert_eq!(zoom_line(&harness, "Zoom out"), (true, None));
+    assert_eq!(zoom_line(&harness, "Zoom In"), (false, None));
+    assert_eq!(zoom_line(&harness, "Zoom Out"), (true, None));
     // A scale chosen goes to the app.
     harness
         .get_by_role_and_label(Role::MenuItemCheckBox, "200%")

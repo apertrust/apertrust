@@ -860,16 +860,20 @@ tool-orientation-control-transform-option-transverse = Transverse
 tool-orientation-action-rotate_90_anticlockwise-label = Rotate 90° anticlockwise
 tool-orientation-action-rotate_90_anticlockwise-full = Rotate 90° anticlockwise
     .toolbar = Rotate left
+    .menu = Rotate 90° Anticlockwise
 tool-orientation-action-rotate_90_anticlockwise-promise = Rotate the image 90° anticlockwise.
 tool-orientation-action-rotate_90_clockwise-label = Rotate 90° clockwise
 tool-orientation-action-rotate_90_clockwise-full = Rotate 90° clockwise
     .toolbar = Rotate right
+    .menu = Rotate 90° Clockwise
 tool-orientation-action-rotate_90_clockwise-promise = Rotate the image 90° clockwise.
 tool-orientation-action-flip_horizontally-label = Flip horizontally
 tool-orientation-action-flip_horizontally-full = Flip horizontally
+    .menu = Flip Horizontally
 tool-orientation-action-flip_horizontally-promise = Mirror the image left to right.
 tool-orientation-action-flip_vertically-label = Flip vertically
 tool-orientation-action-flip_vertically-full = Flip vertically
+    .menu = Flip Vertically
 tool-orientation-action-flip_vertically-promise = Mirror the image top to bottom.
 
 ## Exposure (docs/tools/exposure.md): darktable's exposure, its labels and tooltips in

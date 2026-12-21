@@ -285,18 +285,18 @@ fn the_tools_panel_s_options_show_hidden_tools_and_carry_the_dot() {
     );
     harness.get_by_label("Tab options").click();
     harness.run();
-    let item = harness.get_by_label("Show hidden tools");
+    let item = harness.get_by_label("Show Hidden Tools");
     assert!(!item.accesskit_node().is_disabled());
     // Show Hidden Tools first, then the tab bar's own items.
     let top = |label: &str| harness.get_by_label(label).rect().top();
-    let item = top("Show hidden tools");
-    assert!(item < top("Show tab names"));
+    let item = top("Show Hidden Tools");
+    assert!(item < top("Show Tab Names"));
     // Its tip says it too, beside the live region that said it as the dot appeared.
     assert_eq!(harness.query_all_by_label(says).count(), 1);
-    harness.get_by_label("Show hidden tools").hover();
+    harness.get_by_label("Show Hidden Tools").hover();
     harness.run();
     assert_eq!(harness.query_all_by_label(says).count(), 2);
-    harness.get_by_label("Show hidden tools").click();
+    harness.get_by_label("Show Hidden Tools").click();
     harness.run();
     harness.run();
     assert!(harness.state().shell.workspace.show_hidden);
@@ -341,8 +341,8 @@ fn the_tools_panel_s_options_switch_workspaces() {
     harness.get_by_label("Tab options").click();
     harness.run();
     let top = |label: &str| harness.get_by_label(label).rect().top();
-    assert!(top("Show hidden tools") < top("Workspace"));
-    assert!(top("Workspace") < top("Show tab names"));
+    assert!(top("Show Hidden Tools") < top("Workspace"));
+    assert!(top("Workspace") < top("Show Tab Names"));
     harness.get_by_label("Workspace").click();
     harness.run();
     let default = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Complete");
@@ -384,7 +384,7 @@ fn show_hidden_tools_given_by_conf_cannot_be_turned_off() {
     harness.get_by_role_and_label(Role::Tab, "Hidden");
     harness.get_by_label("Tab options").click();
     harness.run();
-    let item = harness.get_by_label("Show hidden tools");
+    let item = harness.get_by_label("Show Hidden Tools");
     assert!(item.accesskit_node().is_disabled());
     item.hover();
     harness.run();
