@@ -163,6 +163,7 @@ fn kind(event: &Event) -> Topic {
         },
         Event::ExportPreview { .. } => Topic::Fact(Fact::ExportPreview),
         Event::Summary { .. } => Topic::Fact(Fact::Summary),
+        Event::UpdateDownload { .. } => Topic::Notice,
         Event::Library(event) => match event {
             LibraryEvent::Opened { .. }
             | LibraryEvent::Subfolders { .. }

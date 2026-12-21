@@ -413,6 +413,7 @@ pub fn ending_of(command: &Command, tool: &str) -> Option<Ended> {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
@@ -479,6 +480,7 @@ pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)

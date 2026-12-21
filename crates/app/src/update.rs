@@ -25,11 +25,14 @@
 //! - **The answer** is an [`Outcome`], told in an alert ([`request`]): a newer version, with
 //!   a link to its notes and how to get it by package kind ([`way`]); the newest version;
 //!   or why the check could not be made ([`Failure`]).
-//! - **How to get a newer version** is the download page for the packages with no package
-//!   manager of their own, the package manager for the `.deb` and `.rpm`, and
-//!   `tools/install.sh` for the tarball. The macOS app and the Windows installer show the
-//!   download page too, until their installers are built and Update and Restart takes the
-//!   page's place for them ([`way`] is the one place that changes).
+//! - **How to get a newer version** ([`way`]) is:
+//!   - Update and Restart on the macOS app, which installs the package itself
+//!     ([`installing`], [`install`]), where the list names a package for it and its bundle
+//!     can be replaced; where it cannot, the download page, saying why ([`Way::Blocked`]);
+//!   - the download page for the other packages with no package manager of their own, the
+//!     Windows installer among them until its installer is built;
+//!   - the package manager for the `.deb` and `.rpm`;
+//!   - `tools/install.sh` for the tarball.
 //!
 //! - **The automatic check** ([`Check::start_automatic`], when [`schedule::Schedule`] says it
 //!   is due) is the same check on the same thread: it never opens an alert, and finds only
@@ -39,6 +42,9 @@
 //!
 //! The app's side is `App::check_for_updates` and the steps after it (`app/updates.rs`).
 
+pub mod helper;
+pub mod install;
+pub mod installing;
 pub mod schedule;
 
 use std::sync::Arc;
@@ -52,6 +58,7 @@ use apertrust_ui::{tr, translator};
 use eframe::egui;
 
 use crate::package::{self, PackageKind};
+use install::{Blocked, Bundle};
 
 /// The channel a build checks: Apertrust Nightly, a development build, the `nightly`
 /// release's; Apertrust the latest release's.
@@ -64,22 +71,45 @@ pub fn channel(dev: bool) -> Channel {
 }
 
 /// How a person gets a newer version of a package.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Way {
+    /// Update and Restart: the app downloads the package and puts it in place of this
+    /// running bundle.
+    Install(Bundle),
     /// From the download page, which picks the package.
     Page,
+    /// From the download page, where the app installs updates itself but cannot here, and
+    /// why.
+    Blocked(Blocked),
     /// Through the package manager that installed it.
     Manager,
     /// By running `tools/install.sh` again.
     Script,
 }
 
-/// How a person gets a newer version of a package of `kind` (decision 149's table).
-pub fn way(kind: PackageKind) -> Way {
+impl Way {
+    /// Whether the way is the download page, which the alert offers as a button.
+    pub fn page(&self) -> bool {
+        matches!(self, Way::Page | Way::Blocked(_))
+    }
+}
+
+/// How a person gets a newer version of a package of `kind` (decision 149's table): on the
+/// macOS app, Update and Restart where the list names a package for it (`package`) and the
+/// running bundle can be replaced, as `here` finds it, asked only then.
+pub fn way(
+    kind: PackageKind,
+    package: bool,
+    here: impl FnOnce() -> Result<Bundle, Blocked>,
+) -> Way {
     match kind {
-        // The macOS app and the Windows installer take Update and Restart here once their
-        // installers are built; until then, the page.
-        PackageKind::App | PackageKind::Installer => Way::Page,
+        PackageKind::App if package => match here() {
+            Ok(bundle) => Way::Install(bundle),
+            Err(blocked) => Way::Blocked(blocked),
+        },
+        PackageKind::App => Way::Page,
+        // The Windows installer takes Update and Restart once its installer is built.
+        PackageKind::Installer => Way::Page,
         PackageKind::Zip | PackageKind::AppImage | PackageKind::Apk => Way::Page,
         PackageKind::Deb | PackageKind::Rpm => Way::Manager,
         PackageKind::Tarball => Way::Script,
@@ -140,10 +170,10 @@ fn check_with(kind: PackageKind, channel: Channel, keys: &[&str], version: &str)
         arch: std::env::consts::ARCH,
     };
     match update::check(&Downloader::new(version), channel, keys, &install) {
-        Ok(Some(update)) => Outcome::Newer {
-            update,
-            way: way(kind),
-        },
+        Ok(Some(update)) => {
+            let way = way(kind, update.package.is_some(), install::here);
+            Outcome::Newer { update, way }
+        }
         Ok(None) => Outcome::Newest,
         Err(error) => Outcome::Failed(Failure::Check(error.to_string())),
     }
@@ -242,7 +272,7 @@ impl Check {
     /// was.
     fn found(&mut self, outcome: Outcome) {
         if let Outcome::Newer { update, way } = &outcome {
-            self.waiting = Some((update.clone(), *way));
+            self.waiting = Some((update.clone(), way.clone()));
         }
         if !std::mem::take(&mut self.automatic) {
             self.answer = Some(outcome);
@@ -261,6 +291,17 @@ impl Check {
     /// Later, pressed on the alert about `update`: the button is hidden until a newer version.
     pub fn later(&mut self, update: &Update) {
         self.hidden = Some(update.version.clone());
+    }
+
+    /// The update `version` installed by Update and Restart: nothing waits, the button and
+    /// an alert about it to come gone, and a later check finding it again shows no button.
+    pub fn installed(&mut self, version: &str) {
+        self.waiting = None;
+        self.asked = None;
+        if matches!(&self.answer, Some(Outcome::Newer { .. })) {
+            self.answer = None;
+        }
+        self.hidden = Some(version.to_owned());
     }
 
     /// The waiting update as a check's answer, for the alert the button opens.
@@ -288,9 +329,18 @@ impl Check {
     }
 }
 
+/// The bundle Update and Restart, the alert's first button, replaces where `way` installs.
+pub fn installs(way: &Way) -> Option<&Bundle> {
+    match way {
+        Way::Install(bundle) => Some(bundle),
+        Way::Page | Way::Blocked(_) | Way::Manager | Way::Script => None,
+    }
+}
+
 /// A link the alert about a newer version offers, as a button.
 ///
-/// The buttons after the links are Later, which hides the Toolbar's button, and Close.
+/// Update and Restart comes before the links where the app installs the update; the
+/// buttons after them are Later, which hides the Toolbar's button, and Close.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Link<'a> {
     /// The message of the button's words.
@@ -298,11 +348,12 @@ pub struct Link<'a> {
     pub url: &'a str,
 }
 
-/// The links an alert about `update` offers, in the order of its buttons, the download page
-/// first where `way` is the page: only addresses of https, which the list's signature does
-/// not make safe to hand a browser.
-pub fn links(update: &Update, way: Way) -> Vec<Link<'_>> {
-    let page = (way == Way::Page).then_some(Link {
+/// The links an alert about `update` offers, in the order of its buttons after Update and
+/// Restart where it installs ([`installs`]), the download page first where `way` is the
+/// page: only addresses of https, which the list's signature does not make safe to hand a
+/// browser.
+pub fn links<'a>(update: &'a Update, way: &Way) -> Vec<Link<'a>> {
+    let page = way.page().then_some(Link {
         label: "alert-update-page",
         url: &update.download_page,
     });
@@ -330,7 +381,9 @@ pub fn request(ctx: &egui::Context, outcome: &Outcome, app: &str, current: &str)
             args.set("version", update.version.as_str());
             args.set("page", update.download_page.as_str());
             let how = match way {
+                Way::Install(_) => "alert-update-way-install",
                 Way::Page => "alert-update-way-page",
+                Way::Blocked(blocked) => blocked.message(),
                 Way::Manager => "alert-update-way-manager",
                 Way::Script => "alert-update-way-script",
             };
@@ -339,8 +392,11 @@ pub fn request(ctx: &egui::Context, outcome: &Outcome, app: &str, current: &str)
                 words.text_with("alert-update-available", Some(&args)),
                 words.text_with(how, Some(&args))
             );
-            let request = Request::new(tr(ctx, "alert-update-title"), message);
-            let request = links(update, *way).iter().fold(request, |request, link| {
+            let mut request = Request::new(tr(ctx, "alert-update-title"), message);
+            if installs(way).is_some() {
+                request = request.button(tr(ctx, "alert-update-install"), Role::Default);
+            }
+            let request = links(update, way).iter().fold(request, |request, link| {
                 request.button(tr(ctx, link.label), Role::Default)
             });
             let request = request.button(tr(ctx, "alert-update-later"), Role::Default);
@@ -402,21 +458,34 @@ mod tests {
         }
     }
 
+    /// Each kind's way, the macOS app's by whether the list names its package and whether
+    /// its bundle can be replaced, which is asked of the disk only then.
     #[test]
     fn each_package_kind_gets_a_newer_version_as_decision_149_says() {
         use PackageKind::*;
+        let bundle = Bundle::at("/Users/me/Applications/Apertrust.app".into());
+        let here = Ok(bundle.clone());
+        let blocked = Err(Blocked::NotOwner);
         let ways = [
-            (App, Way::Page),
-            (Installer, Way::Page),
-            (Zip, Way::Page),
-            (AppImage, Way::Page),
-            (Apk, Way::Page),
-            (Deb, Way::Manager),
-            (Rpm, Way::Manager),
-            (Tarball, Way::Script),
+            (App, true, here.clone(), Way::Install(bundle)),
+            (App, true, blocked, Way::Blocked(Blocked::NotOwner)),
+            (App, false, here.clone(), Way::Page),
+            (Installer, true, here.clone(), Way::Page),
+            (Zip, true, here.clone(), Way::Page),
+            (AppImage, true, here.clone(), Way::Page),
+            (Apk, true, here.clone(), Way::Page),
+            (Deb, true, here.clone(), Way::Manager),
+            (Rpm, true, here.clone(), Way::Manager),
+            (Tarball, true, here, Way::Script),
         ];
-        for (kind, expected) in ways {
-            assert_eq!(way(kind), expected, "{kind:?}");
+        for (kind, package, found, expected) in ways {
+            let asked = std::cell::Cell::new(false);
+            let here = || {
+                asked.set(true);
+                found.clone()
+            };
+            assert_eq!(way(kind, package, here), expected, "{kind:?} {package}");
+            assert_eq!(asked.get(), kind == App && package, "{kind:?} {package}");
         }
     }
 
@@ -425,12 +494,20 @@ mod tests {
         let page = "https://apertrust.org/download/";
         let notes = "https://github.com/apertrust/apertrust/releases/tag/nightly";
         let newer = update(page, notes);
-        let urls = |way| links(&newer, way).iter().map(|l| l.url).collect::<Vec<_>>();
+        let urls = |way| {
+            links(&newer, &way)
+                .iter()
+                .map(|l| l.url)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(urls(Way::Page), [page, notes]);
+        assert_eq!(urls(Way::Blocked(Blocked::ReadOnly)), [page, notes]);
+        let bundle = Bundle::at("/Applications/Apertrust.app".into());
+        assert_eq!(urls(Way::Install(bundle)), [notes]);
         assert_eq!(urls(Way::Manager), [notes]);
         assert_eq!(urls(Way::Script), [notes]);
         let unsafe_links = update("file:///etc/passwd", "javascript:alert(1)");
-        assert!(links(&unsafe_links, Way::Page).is_empty());
+        assert!(links(&unsafe_links, &Way::Page).is_empty());
     }
 
     fn context() -> egui::Context {

@@ -139,6 +139,7 @@ mod styles;
 mod summary;
 mod thumbnail;
 mod tool_view;
+mod update;
 mod values;
 mod view;
 mod warp;
@@ -280,6 +281,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
@@ -1514,6 +1516,15 @@ impl Engine {
                     self.summarise(self.applied, photos);
                     Ok(())
                 }
+                Command::DownloadUpdate {
+                    url,
+                    size,
+                    sha256,
+                    destination,
+                } => {
+                    self.download_update(url, size, sha256, destination);
+                    Ok(())
+                }
                 Command::Library(command) => {
                     self.library(command, &mut events);
                     Ok(())
@@ -1989,6 +2000,7 @@ impl Engine {
                 | Command::Export { .. }
                 | Command::PreviewExport { .. }
                 | Command::Summarise { .. }
+                | Command::DownloadUpdate { .. }
                 | Command::Library(_)
                 | Command::Selection(_)
                 | Command::Cache(_)
@@ -2265,6 +2277,7 @@ impl Engine {
             | Command::Export { .. }
             | Command::PreviewExport { .. }
             | Command::Summarise { .. }
+            | Command::DownloadUpdate { .. }
             | Command::Library(_)
             | Command::Selection(_)
             | Command::UndoBatch { .. }
@@ -2454,6 +2467,7 @@ impl Engine {
                 | Command::RetryJob { .. }
                 | Command::PreviewExport { .. }
                 | Command::Summarise { .. }
+                | Command::DownloadUpdate { .. }
                 | Command::Library(_)
                 | Command::Selection(_)
                 | Command::Rate { .. }

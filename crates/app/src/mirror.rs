@@ -145,6 +145,13 @@ pub enum Reaction {
         open: u64,
         got: Result<PathBuf, SamplesFailure>,
     },
+    /// The `DownloadUpdate` numbered `open` downloaded the package to this path, or failed,
+    /// why in the downloader's words (decision 149): the app installs it, or says why not,
+    /// where it is the app's last.
+    UpdateDownload {
+        open: u64,
+        result: Result<PathBuf, String>,
+    },
 }
 
 /// What the Tools panel's editing tabs draw (`docs/gui.md`, The Tools panel): the values
@@ -867,6 +874,10 @@ impl Mirror {
             // The Metadata tool keeps the answer to its latest request.
             Event::Summary { through, summary } => {
                 reactions.push(Reaction::Summary { through, summary });
+            }
+            // Update and Restart's download (decision 149).
+            Event::UpdateDownload { open, result } => {
+                reactions.push(Reaction::UpdateDownload { open, result });
             }
             // The sample photos' answers, Get Sample Photos…'s (decision 129).
             Event::Library(LibraryEvent::SamplesRelease { open, release }) => {

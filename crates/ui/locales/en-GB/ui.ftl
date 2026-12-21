@@ -697,6 +697,7 @@ job-thumbnails = Creating thumbnails
 job-folder = Reading { $folder }
 # The sample photos being downloaded and unpacked (decision 129).
 job-samples = Getting the sample photos
+job-update = Downloading the update
 
 ## The cache's Clear: $kind is what it clears, thumbnails or pipelines; $done the entries
 ## done of $total; $entries those it removed, $size and $unit how much they held, the unit
@@ -1911,6 +1912,15 @@ alert-update-failed-title = Can’t check for updates
 alert-update-failed-no-package = { app-name } wasn’t installed from a package, so it can’t tell which version to look for.
 alert-update-failed-no-keys = This build of { app-name } has no key to check an update’s signature with, so it can’t check for updates.
 alert-update-failed-check = { app-name } couldn’t check for updates: { $reason }
+alert-update-way-install = Update and Restart downloads it, puts it in place of this app and opens it. Every edit is saved first.
+alert-update-way-blocked-bundle = { app-name } can’t update itself, because it isn’t running from its app bundle. Get it from { $page }.
+alert-update-way-blocked-translocated = { app-name } can’t update itself while macOS runs it from a temporary copy. Move it to your Applications folder and open it from there, or get it from { $page }.
+alert-update-way-blocked-read-only = { app-name } can’t update itself, because it runs from a disk that can’t be written to, such as its disk image. Get it from { $page }.
+alert-update-way-blocked-folder = { app-name } can’t update itself, because you can’t change the folder it is in. Get it from { $page }.
+alert-update-way-blocked-owner = { app-name } can’t update itself, because another user installed it. Get it from { $page }.
+alert-update-install = Update and Restart
+alert-update-install-failed-title = Can’t install the update
+alert-update-install-failed = { $app } { $version } couldn’t be installed: { $reason }
 # Why Get Sample Photos… is disabled where the platform can't show its question yet, as
 # help-no-alert.
 samples-no-alert = Get Sample Photos asks before it downloads them, and that question can’t be shown here yet.

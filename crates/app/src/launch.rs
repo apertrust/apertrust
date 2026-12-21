@@ -668,6 +668,9 @@ pub(crate) fn run() -> eframe::Result {
         }
         None => None,
     };
+    // What an interrupted update left beside the macOS app's bundle, removed off this
+    // thread once this start is the instance (decision 149).
+    crate::update::install::clean_at_start();
     // A folder an environment variable chose is a flag for a restart, which the Mac's
     // `open` starts without this process's environment (`restart`).
     let mut flags = flags;

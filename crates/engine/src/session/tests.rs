@@ -60,6 +60,7 @@ mod support;
 mod tasks;
 mod tone_mapper;
 mod tool_view;
+mod update;
 mod values;
 mod view;
 mod warp;

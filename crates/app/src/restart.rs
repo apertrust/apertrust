@@ -215,6 +215,9 @@ pub struct Restart {
     /// Asked, with the app found to start, keeping `--safe-mode` where this run had it
     /// (Restart now) or not (Try again).
     asked: Option<(Launcher, bool)>,
+    /// The update's helpers, once Update and Restart has put the new app in place: one
+    /// starts whatever ends this run, whatever was declined.
+    updated: Option<Updated>,
     /// How the app to start is found.
     find: fn() -> std::io::Result<Launcher>,
     slot: Slot,
@@ -227,6 +230,7 @@ impl Restart {
             flags,
             safe_mode,
             asked: None,
+            updated: None,
             find: Launcher::here,
             slot,
         }
@@ -241,15 +245,30 @@ impl Restart {
     /// Asked for: by Restart now, `--safe-mode` kept where the graphics settings are as the
     /// run started; by Try again, which starts with the settings, never kept, whatever is
     /// asked after it. The app to start is found now, so a restart that could not start it
-    /// is refused, the error returned, before anything quits.
+    /// is refused, the error returned, before anything quits. Once an update is in place,
+    /// the app to start is its helper that opens the new app.
     pub fn ask(&mut self, keep_safe_mode: bool) -> std::io::Result<()> {
-        let launcher = (self.find)()?;
+        let launcher = match &self.updated {
+            Some(updated) => updated.opens.clone(),
+            None => (self.find)()?,
+        };
         let kept = self.asked.as_ref().is_none_or(|(_, kept)| *kept);
         self.asked = Some((launcher, kept && keep_safe_mode));
         Ok(())
     }
 
-    /// The quit it asked for was answered no: the app stays, and a later Quit only quits.
+    /// Asked for by Update and Restart (decision 149), once the new app is in place: the
+    /// update's helper (`update::helper`) that opens it starts once this one has ended,
+    /// with this run's flags, `--safe-mode` kept as Restart now keeps it, and what is open.
+    /// Where the quit is declined, a later restart starts that one again, and any other end
+    /// the one that only deletes the old bundle, opening nothing.
+    pub fn ask_launching(&mut self, updated: Updated) {
+        self.asked = Some((updated.opens.clone(), true));
+        self.updated = Some(updated);
+    }
+
+    /// The quit it asked for was answered no: the app stays, and a later Quit only quits,
+    /// the update's helper that opens nothing started ([`Restart::ask_launching`]).
     pub fn cancel(&mut self) {
         self.asked = None;
     }
@@ -260,10 +279,11 @@ impl Restart {
     }
 
     /// The app ends, with `open` open and the graphics card or API `changed` since the
-    /// start or not: where a restart was asked, the new start goes to the slot, opening
-    /// what is open where it is still there.
+    /// start or not: where a restart was asked, or an update is in place, the new start goes
+    /// to the slot, opening what is open where it is still there.
     pub fn ended(&mut self, open: Open, changed: bool) {
-        let Some((launcher, keep)) = self.asked.take() else {
+        let finishes = self.updated.take().map(|updated| (updated.finishes, true));
+        let Some((launcher, keep)) = self.asked.take().or(finishes) else {
             return;
         };
         let safe = self.safe_mode && keep && !changed;
@@ -275,6 +295,14 @@ impl Restart {
         };
         *self.slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(relaunch);
     }
+}
+
+/// The update's helpers once the new app is in place (`update::helper`): the one a restart
+/// starts, which opens it, and the one any other end starts, which opens nothing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Updated {
+    pub opens: Launcher,
+    pub finishes: Launcher,
 }
 
 /// The program, and the arguments before the app's own, that start the app again.
@@ -367,7 +395,7 @@ impl Launcher {
 }
 
 /// The app bundle `exe` runs in: `<name>.app` where `exe` is in its `Contents/MacOS`.
-fn bundle(exe: &Path) -> Option<PathBuf> {
+pub(crate) fn bundle(exe: &Path) -> Option<PathBuf> {
     let macos = exe.parent()?;
     let contents = macos.parent()?;
     let bundle = contents.parent()?;

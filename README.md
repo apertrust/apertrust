@@ -91,6 +91,7 @@ To install a package yourself, the commands below assume the download is in `~/D
     ```
 
   - Without Terminal: open it once, then choose Open Anyway in System Settings › Privacy & Security (on macOS 14 and earlier, Control-click it and choose Open).
+  - **Updates:** once installed, the app updates itself. Check for Updates…, or the Toolbar's Update button, offers Update and Restart, which downloads the new version, puts it in place of the app and opens it. An app run from the disk image, or one another user installed, offers the download page instead.
 - **Windows** shows SmartScreen's "Windows protected your PC".
   - **The installer:** choose More info, then Run anyway.
   - **The portable zip:** unblock it before extracting, or each program in it warns again: right-click › Properties › Unblock.

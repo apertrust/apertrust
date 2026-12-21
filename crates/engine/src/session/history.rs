@@ -1562,6 +1562,7 @@ pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)>
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
@@ -1640,6 +1641,7 @@ pub(super) fn resets(command: &Command) -> Vec<Wrote> {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
@@ -1721,6 +1723,7 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
@@ -1781,6 +1784,7 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
@@ -1843,6 +1847,7 @@ pub(super) fn writes(command: &Command, tool: &str) -> bool {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
@@ -1905,6 +1910,7 @@ pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
@@ -1979,6 +1985,7 @@ pub(super) fn target(command: &Command) -> Option<Target> {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
@@ -2071,6 +2078,7 @@ pub(super) fn in_step(command: &Command) -> bool {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
@@ -2612,6 +2620,7 @@ pub(super) fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)

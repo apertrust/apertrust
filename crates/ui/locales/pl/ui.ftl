@@ -525,6 +525,7 @@ job-delete = Usuwanie { $done } / { $total }
 job-thumbnails = Tworzenie miniatur
 job-folder = Odczytywanie { $folder }
 job-samples = Pobieranie przykładowych zdjęć
+job-update = Pobieranie aktualizacji
 
 ## Czyszczenie pamięci podręcznej: $kind to, co jest czyszczone, thumbnails lub pipelines;
 ## $done to usunięte wpisy z $total; $entries to wpisy usunięte, $size i $unit, ile
@@ -1501,6 +1502,15 @@ alert-update-failed-title = Nie można sprawdzić aktualizacji
 alert-update-failed-no-package = { app-name } nie został zainstalowany z pakietu, więc nie wie, jakiej wersji szukać.
 alert-update-failed-no-keys = Ta wersja { app-name } nie ma klucza do sprawdzenia podpisu aktualizacji, więc nie może sprawdzić aktualizacji.
 alert-update-failed-check = { app-name } nie mógł sprawdzić aktualizacji: { $reason }
+alert-update-way-install = „Aktualizuj i uruchom ponownie” pobierze ją, umieści w miejscu tej aplikacji i ją otworzy. Najpierw zostaną zapisane wszystkie zmiany.
+alert-update-way-blocked-bundle = { app-name } nie może zaktualizować się sam, bo nie działa ze swojego pakietu .app. Pobierz aktualizację ze strony { $page }.
+alert-update-way-blocked-translocated = { app-name } nie może zaktualizować się sam, gdy macOS uruchamia go z tymczasowej kopii. Przenieś go do folderu Aplikacje i otwórz stamtąd albo pobierz aktualizację ze strony { $page }.
+alert-update-way-blocked-read-only = { app-name } nie może zaktualizować się sam, bo działa z dysku, na którym nie można zapisywać, na przykład z obrazu dysku. Pobierz aktualizację ze strony { $page }.
+alert-update-way-blocked-folder = { app-name } nie może zaktualizować się sam, bo nie możesz zmieniać folderu, w którym się znajduje. Pobierz aktualizację ze strony { $page }.
+alert-update-way-blocked-owner = { app-name } nie może zaktualizować się sam, bo zainstalował go inny użytkownik. Pobierz aktualizację ze strony { $page }.
+alert-update-install = Aktualizuj i uruchom ponownie
+alert-update-install-failed-title = Nie można zainstalować aktualizacji
+alert-update-install-failed = Nie udało się zainstalować { $app } { $version }: { $reason }
 samples-no-alert = Pobieranie przykładowych zdjęć najpierw pyta, a tego pytania nie da się tu jeszcze pokazać.
 samples-no-pictures = Na tym komputerze nie ma folderu Obrazy, do którego można pobrać przykładowe zdjęcia.
 

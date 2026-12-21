@@ -356,6 +356,7 @@ pub(crate) fn told(event: &Event) -> u64 {
         | Event::Export { .. }
         | Event::ExportPreview { .. }
         | Event::Summary { .. }
+        | Event::UpdateDownload { .. }
         | Event::Library(_)
         | Event::Cache(_)
         | Event::History(_)

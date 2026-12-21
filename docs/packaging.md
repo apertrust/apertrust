@@ -13,6 +13,7 @@ One tool builds every package, [cargo-packager](https://github.com/crabnebula-de
 - **Every package ships the licences:** `LICENSE`, `CREDITS.md` and `licences/`. `tools/credits.sh` writes `licences/components.md` ([dependencies.md](dependencies.md#tracking-them)).
 - **File names follow one pattern,** `<name>-<version>-<os>-<arch>[-<kind>].<ext>`, in lower case but for `.AppImage`. `tools/package.sh` renames or names each file ([The packages](#the-packages)).
 - **Each package names its kind** in a file, `package-kind`, which `tools/package.sh` writes and Check for Updates… reads. The app never guesses its package from the folder it runs in ([The package's kind](#the-packages-kind)).
+- **The macOS app updates itself** with Update and Restart, from a package the signed version list pins. Where it cannot replace its bundle, it offers the download page and says why ([The macOS app's updates](#the-macos-apps-updates)).
 - **A package's version is the release's three numbers and the count of commits,** `0.2.0+615`, since installers take numbers only (decision 44). An alpha or a beta keeps its stage on Linux as `~a` or `~b`. `tools/package.sh --check-versions` checks the mapping.
 - **Raws are offered in Open With and never taken over.** macOS lists Apertrust as an editor of the raw types at the Alternate rank. Windows never writes a raw extension's default value. The Linux desktop entry and every registration pass the files alone, and no package offers Apertrust as a folder's app ([Opening a raw from the system](#opening-a-raw-from-the-system)).
 - **The edit, `.apxmp`, is Apertrust's own type,** `org.apertrust.edit` on macOS and `application/x-apertrust-edit` on Linux. Apertrust Nightly never takes it from Apertrust where the system has a rank ([The metadata](#the-metadata)).
@@ -59,13 +60,14 @@ The full list, with each package's contents, is in [The packages](#the-packages)
 
 ### What is built and planned
 
-- **Built:** the macOS disk images, the Windows installer and zip, the Linux AppImage, `.deb`, `.rpm`, snap and tarball, Apertrust Nightly's nightly builds, `tools/install.sh`, the experimental Android APK, and the update keys in `data/update-keys.toml`, rotated with `tools/update-key.sh` ([Update keys](#update-keys)).
+- **Built:** the macOS disk images, the Windows installer and zip, the Linux AppImage, `.deb`, `.rpm`, snap and tarball, Apertrust Nightly's nightly builds, `tools/install.sh`, the experimental Android APK, the update keys in `data/update-keys.toml`, rotated with `tools/update-key.sh` ([Update keys](#update-keys)), and the macOS app's installer ([The macOS app's updates](#the-macos-apps-updates)).
 - **Planned** ([Signing and notarisation, planned](#signing-and-notarisation-planned)):
   - signing and notarisation of the macOS and Windows packages;
   - an MSIX package for the Microsoft Store;
   - Flatpak through Flathub;
   - releases of the snap to `stable` from CI;
   - a release workflow for version tags;
+  - the Windows installer's Update and Restart (decision 149);
   - the release notes' page on apertrust.org.
 - **Known gaps** ([Known gaps](#known-gaps)): the Windows packages are untested, macOS's dark and tinted icons need an asset catalog, and RHEL 9 is not supported.
 
@@ -75,6 +77,7 @@ The full list, with each package's contents, is in [The packages](#the-packages)
 - `tools/package.sh --check-versions` checks the version mapping; pre-commit runs it when the script changes.
 - `tools/package.sh` builds this platform's packages into `target/package/<target>/out`; `--nightly`, `--snap` and `--android` build the others ([Building one](#building-one)).
 - The system's opening of files is checked by hand on each platform, since no test drives it ([Opening a raw from the system](#opening-a-raw-from-the-system)).
+- `cargo test -p apertrust update::` holds the macOS app's installer on fake bundles and packages made in the test; its run from one nightly to the next is checked by hand ([The macOS app's updates](#the-macos-apps-updates)).
 
 ## Details
 
@@ -307,7 +310,7 @@ The packaging files are given the identity `packaging/nightly-identity.txt` list
 
 ### The package's kind
 
-One binary goes into several packages, so the app cannot know at compile time which it came in, and never guesses from the folder it runs in. The Linux binary goes into the AppImage, the `.deb`, the `.rpm`, the tarball and, from the tarball, the snap; the Windows one into the installer and the zip. Each package carries a file, `package-kind`, holding one word and a newline. `tools/package.sh` writes it for each format (`--snap-from` writes the snap's own, never the tarball's), and the app reads it (`crates/app/src/package.rs`, `PackageKind`). Check for Updates… reads it to pick the package to offer and how to get it, and `offers_update_check` leaves a snap without the check, its setting and its page. The installers will read it too (decision 149).
+One binary goes into several packages, so the app cannot know at compile time which it came in, and never guesses from the folder it runs in. The Linux binary goes into the AppImage, the `.deb`, the `.rpm`, the tarball and, from the tarball, the snap; the Windows one into the installer and the zip. Each package carries a file, `package-kind`, holding one word and a newline. `tools/package.sh` writes it for each format (`--snap-from` writes the snap's own, never the tarball's), and the app reads it (`crates/app/src/package.rs`, `PackageKind`). Check for Updates… reads it to pick the package to offer and how to get it, and `offers_update_check` leaves a snap without the check, its setting and its page. The macOS app's installer reads the new bundle's file too, and installs only a package whose word is `app` ([The macOS app's updates](#the-macos-apps-updates)). The Windows installer's will read it when it is built (decision 149).
 
 | Package | Word | Where the file is |
 | --- | --- | --- |
@@ -798,6 +801,33 @@ An install whose build trusts only the leaked key cannot verify the successor's 
 - the nightly workflow signs Apertrust Nightly's list with the `nightly` environment's `UPDATE_SIGNING_KEY` (Nightly builds).
 
 The release channel's list waits for a release workflow. Until it is built, a release build's check ends with the fetch's error.
+
+### The macOS app's updates
+
+Decision 149. On the macOS app, the package kind `app`, a newer version's alert offers **Update and Restart**. The app downloads the package the signed version list names, puts it in place of its own bundle and opens it. The code is `crates/app/src/update/install.rs` (the steps on paths), `update/installing.rs` (the steps between the click and the restart) and `update/helper.rs` (the restart).
+
+- **The package** is `<package>-<version>-macos-<arch>.app.tar.gz`, such as `apertrust-nightly-0.0.0+3014-macos-arm64.app.tar.gz`, whose only top-level entry is the app bundle. The list names it under `packages.app.<arch>` with its URL, size and SHA-256. Where the list names none, the alert offers the download page.
+- **Whether the app can replace itself** is decided on the check's thread, before anything is downloaded (`install::here`). The bundle is found from the running executable, `…/X.app/Contents/MacOS/<exe>`, whatever the person renamed it to. The app makes a trial file beside the bundle and removes it. The alert offers the download page instead, saying why, where:
+
+  | Case | Why |
+  | --- | --- |
+  | macOS runs the app from a temporary copy (App Translocation), as an app opened where it was downloaded | `Translocated` |
+  | the bundle's disk is read-only, as the disk image's | `ReadOnly` |
+  | this user cannot write the folder the bundle is in | `NotWritable` |
+  | another user owns the bundle, as an app another user put in `/Applications` | `NotOwner` |
+  | the executable is in no app bundle | `NotInBundle` |
+
+- **The download** is the session's job, `DownloadUpdate`, with its progress and Cancel in the jobs window, as Get Sample Photos… downloads. Base's downloader checks the size and the SHA-256 the list pins, and refuses and deletes a file that differs. The file goes to `update.tar.gz` in the hidden staging folder `.<name>.update` beside the bundle, on the same volume, so each rename is atomic.
+- **The install** runs on a thread of its own once the package is there:
+  1. `/usr/bin/tar -xzf` unpacks it into the staging folder. No library is added for it.
+  2. The unpacked package must hold one `.app` alone. Its `CFBundleIdentifier` must be the running bundle's, so a release never replaces Apertrust Nightly, nor the reverse. Its `Contents/Resources/package-kind` must read `app`.
+  3. The running bundle is renamed to the hidden `.<name>.old`, and the new one into its place. On an error the running one is renamed back. Where that fails too, the staging folder is kept, the new bundle in it, and the log names both paths.
+
+  Any other failure deletes the staging folder, leaves the running app as it was, and says why in an alert, "Can't install the update".
+- **The identifier** is read from `Contents/Info.plist` by a small reader of XML property lists, which the packages hold. It runs everywhere, so the installer's tests run on Linux CI too. `PlistBuddy` would read binary lists as well, but only on macOS.
+- **The restart** happens only on the person's click of Update and Restart. Once the new app is in place, the app quits through Quit's own path, which saves every edit and asks first where a job runs. Its restart is a helper, `/bin/sh` with the process id and the paths as its arguments, never written into its script. `launch::run` starts the helper as its last step. The helper waits for the app's process to end, deletes the old bundle, and opens the new one with `/usr/bin/open`, passing the restart's flags and what was open. Where the person cancels that quit, the app runs on from the old bundle, and the Update button and the update's alert are gone. Whatever ends it next still starts a helper (`Restart::ask_launching`): a Restart, Try again or second Update and Restart starts the one that opens the new app; a plain Quit starts one that deletes the old bundle and opens nothing.
+- **What an interrupted update left,** `.<name>.old` and `.<name>.update`, is removed at the next start, on a thread of its own (`install::clean_at_start`).
+- **A hand check on a Mac** goes from one nightly to the next for: an app in `~/Applications`, an app in `/Applications` that another user owns, and the app run from its disk image.
 
 ### Signing and notarisation, planned
 

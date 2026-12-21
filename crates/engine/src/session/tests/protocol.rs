@@ -419,6 +419,13 @@ pub(super) fn every_command() -> Vec<Command> {
         Command::Summarise {
             photos: vec![photo(), other()],
         },
+        Command::DownloadUpdate {
+            url: "https://github.com/apertrust/apertrust/releases/download/nightly/x.app.tar.gz"
+                .to_owned(),
+            size: 98_765_432,
+            sha256: "a1".repeat(32),
+            destination: PathBuf::from("/Applications/.Apertrust.app.update/update.tar.gz"),
+        },
         Command::Library(LibraryCommand::Open(Source::Folder(PathBuf::from(
             "/photos",
         )))),
@@ -501,7 +508,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 49;
+pub(super) const COMMAND_VARIANTS: usize = 50;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -556,6 +563,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::ShowView(_) => 46,
         Command::AutoAdjust { .. } => 47,
         Command::ToneMapper(_) => 48,
+        Command::DownloadUpdate { .. } => 49,
         Command::Test(_) => return None,
     })
 }
@@ -1293,6 +1301,16 @@ fn every_event() -> Vec<Event> {
             through: 15,
             summary: Arc::new(summary),
         },
+        Event::UpdateDownload {
+            open: 16,
+            result: Ok(PathBuf::from(
+                "/Applications/.Apertrust.app.update/update.tar.gz",
+            )),
+        },
+        Event::UpdateDownload {
+            open: 17,
+            result: Err("cannot reach github.com".to_owned()),
+        },
         Event::Library(LibraryEvent::Opened {
             open: 4,
             name: "photos".to_owned(),
@@ -1806,7 +1824,7 @@ fn every_event() -> Vec<Event> {
 }
 
 /// How many variants [`event_variant`] counts.
-const EVENT_VARIANTS: usize = 23;
+const EVENT_VARIANTS: usize = 24;
 
 /// Each event's variant, `None` for a frame. A new variant takes the next index and raises
 /// the count.
@@ -1836,6 +1854,7 @@ fn event_variant(event: &Event) -> Option<usize> {
         Event::PhotoMode { .. } => 20,
         Event::Readout(_) => 21,
         Event::Notice { .. } => 22,
+        Event::UpdateDownload { .. } => 23,
     })
 }
 
@@ -2515,6 +2534,15 @@ fn every_command_states_its_access() {
                 photos: vec![photo(), other()],
             },
             Access::View,
+        ),
+        (
+            Command::DownloadUpdate {
+                url: "https://example.org/x.app.tar.gz".to_owned(),
+                size: 1,
+                sha256: "0".repeat(64),
+                destination: PathBuf::from("/Applications/.X.app.update/update.tar.gz"),
+            },
+            Access::Person,
         ),
         (
             Command::Library(LibraryCommand::Open(Source::Folder(PathBuf::from(

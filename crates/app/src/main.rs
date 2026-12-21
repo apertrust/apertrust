@@ -350,6 +350,8 @@ struct App {
     update_check: update::Check,
     /// When the automatic check is due next.
     update_schedule: update::schedule::Schedule,
+    /// Update and Restart between its click and the restart (decision 149).
+    update_install: update::installing::Installing,
     /// Whether Quit waits for the open dialog's answer ([`hold_for_panel`]).
     quit_held: bool,
     /// The alert asked and not yet answered (`docs/gui.md`, Dialogs and alerts).
@@ -1296,6 +1298,7 @@ impl App {
             samples: samples::Samples::default(),
             update_check: update::Check::default(),
             update_schedule: update::schedule::Schedule::default(),
+            update_install: update::installing::Installing::default(),
             quit_held: false,
             alerts: alerts::Alerts::default(),
             quit: alerts::Guard::default(),
@@ -1798,6 +1801,7 @@ impl App {
         // The automatic check, when it is due, and Check for Updates…'s answer, told likewise.
         self.update_due(ctx);
         self.update_looked(modal, ctx);
+        self.update_installed(modal, ctx);
         if dropped::hovering(ctx, modal) {
             dropped::show_target(ctx, target);
         }
