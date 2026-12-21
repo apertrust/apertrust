@@ -375,14 +375,17 @@ impl Tree<'_> {
             }
             // A raw's own name is told before any raw's preserved one, so where both copies
             // are identical the one named the same is the candidate first.
-            let mut preserved = vec![Vec::new(); found.len()];
+            let mut preserved = HashMap::new();
             for (name, entry) in raws {
                 self.raw(&folder, &name, &entry, &sidecars, found, &mut preserved);
             }
-            for (found, preserved) in found.iter_mut().zip(preserved) {
-                for candidate in preserved {
-                    if !found.iter().any(|known| known.path == candidate.path) {
-                        found.push(candidate);
+            for (photo, candidates) in preserved {
+                for candidate in candidates {
+                    if !found[photo]
+                        .iter()
+                        .any(|known| known.path == candidate.path)
+                    {
+                        found[photo].push(candidate);
                     }
                 }
             }
@@ -392,8 +395,8 @@ impl Tree<'_> {
 
     /// Adds the raw `name` of `folder` to the candidates of each sought photo it may be a
     /// copy of: of its size, under the photo's name or the one its `.apxmp`, among
-    /// `sidecars`, keeps; those by the name the sidecar keeps go to `preserved`, for the
-    /// caller to add after the folder's own. A raw of no name sought with no sidecar is not
+    /// `sidecars`, keeps; those by the name the sidecar keeps go to `preserved`, by photo, for
+    /// the caller to add after the folder's own. A raw of no name sought with no sidecar is not
     /// measured, and its sidecar is read only where its size is sought.
     fn raw(
         &self,
@@ -402,7 +405,7 @@ impl Tree<'_> {
         entry: &fs::DirEntry,
         sidecars: &HashSet<String>,
         found: &mut [Vec<Candidate>],
-        preserved: &mut [Vec<Candidate>],
+        preserved: &mut HashMap<usize, Vec<Candidate>>,
     ) {
         let sidecar = format!("{name}{SUFFIX}");
         let with_sidecar = sidecars.contains(&sidecar);
@@ -435,12 +438,12 @@ impl Tree<'_> {
             let photos = self.sought.names.get(&(name, size));
             for &photo in photos.into_iter().flatten() {
                 let into = if at == 0 {
-                    &mut *found
+                    &mut found[photo]
                 } else {
-                    &mut *preserved
+                    preserved.entry(photo).or_default()
                 };
-                if !into[photo].iter().any(|candidate| candidate.path == path) {
-                    into[photo].push(Candidate {
+                if !into.iter().any(|candidate| candidate.path == path) {
+                    into.push(Candidate {
                         path: path.clone(),
                         local,
                     });
