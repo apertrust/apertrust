@@ -1,10 +1,92 @@
 # Session protocol
 
-Every client reaches the engine through one session protocol: the desktop app, the command line, and later the web client, MCP agents and scripts. A client sends commands and receives events; it never calls into the engine's state. This document describes the protocol: who speaks it, the commands as they are today, how they are numbered and batched, the transports, the commands planned, and what stays out on purpose. The events, their kinds, order and delivery, are in [events.md](events.md).
+## In short
 
-**Status.** The in-process protocol is built, as `apertrust_engine::session`'s `Command` and `Event` (decisions 17 and 28, and the decisions that add commands). The library's first commands, a folder opened and closed, are built, and so is the selection of the folder's photos (decision 37). The library's other commands, remote transports and several photos in one session are planned (decisions 37, 54 and 59); so are agents through `apertrust-mcp`, the remote protocol's first client, in Phase 6, but for their two foundation pieces and `apertrust-mcp --headless`, a session of its own, built (decision 108; [Agents](#agents)). The session's behaviour behind each command is in [engine.md](engine.md#session-and-threads).
+Every client reaches the engine through one session protocol: the desktop app, the command line, and later the web client, MCP agents and scripts. A client sends commands and receives events. It never calls into the engine's state, so the CLI and MCP see what the app sees, and undo, agents and the remote web mode behave as the app does ([Every client through the session](#every-client-through-the-session)).
 
-## Every client through the session
+[Decision 58](decisions/0058-a-native-engine-every-client-through-the-session-protocol.md) records why every client goes through the protocol, [decision 17](decisions/0017-threads-and-the-engines-session.md) the session and its threads, [decision 28](decisions/0028-tools-bound-to-operations.md) the tools bound to operations and [decision 108](decisions/0108-agents-through-apertrust-mcp-joining-the-apps-session.md) agents through `apertrust-mcp`. The events, their kinds, order and delivery, are in [events.md](events.md). The session's behaviour behind each command is in [engine.md](engine.md#session-and-threads).
+
+### The rules a change keeps
+
+- **The engine depends on no UI code** (rule 17 of [AGENTS.md](../AGENTS.md)). Every client reaches it through the session protocol, and widgets only emit commands, never touching engine state ([Every client through the session](#every-client-through-the-session)).
+- **Clients speak tools, not operations** (decisions 4 and 28). A client sets, resets and keeps a tool's controls by the tool's and the control's ids, and the session turns tool values into operation parameters through each tool's binding. `Set` is the one operation-level command, and it leaves before the first release.
+- **A match on `Command`, `Event`, `Intent` or `Output` lists every variant** (rule 13 of [AGENTS.md](../AGENTS.md)): no `_ =>`, no `#[cfg]` arm. A new command is decided by every classifier of the session, and states its access in `Command::access()`. It is also put on one side of `on_edit`. None compiles until it has all of these ([Where it lives](#where-it-lives)).
+- **Every type moves unchanged:** plain data, no references, no GPU objects, deriving serde. `Event::Frame`, which carries a GPU buffer in process, and the tests' own commands are the exceptions. A new variant of an enum the round-trip test indexes fails the test until it has a sample ([Where it lives](#where-it-lives), [Tests](#tests)).
+- **Every command is numbered,** by `Session::send` or a `Sender` on one counter. Events name the commands they include or answer. The engine thread coalesces the commands that have arrived into one batch, so a fast drag renders only its latest value ([Numbers and batches](#numbers-and-batches)).
+- **A command on the edit is refused** on a photo open for viewing only (`ViewOnly`) and from an `Open` until its `Values { live: true }` (`NotLive`). A client that edits waits for `live` ([Numbers and batches](#numbers-and-batches)).
+- **A refused command changes nothing.** A value out of range, of the wrong kind or not listed for the photo is refused whole, and reported as `SessionError::Refused` with the command's number.
+- **Every command states its access,** one of five levels or `Person`, which is never granted to an agent. The headless MCP adapter checks it before it sends a command (`access::needs`). The session itself checks nothing until agents join it ([Access](#access)).
+- **Some things stay out on purpose:** operations, engine state held by a client, files a client should read, a bus, a second API for the library, history in the client and MCP in the app ([What stays out](#what-stays-out)).
+
+### The command families
+
+Each command, with what it does and its access, is in the [Commands](#commands) table.
+
+| Family | Commands | Access |
+| --- | --- | --- |
+| Opening | `Open`, `Close` | `Photos` |
+| Editing | `SetControl`, `SetControls`, `Compute`, `AutoAdjust`, `ResetControl`, `ResetTool`, `SetTool`, `Enable`, `CancelGesture`, `Keep`, `ApplyPreset`, `Set`, `Step` | `EditOpenPhoto` (a `Step` takes the most its commands need) |
+| History | `Undo`, `Redo`, `UndoBatch`; `Reset`, `GoTo`, `Compress`, `Truncate`, `DiscardHistory` | `Photos` for the first three, `Person` for the rest |
+| Styles, rating and metadata | `ApplyStyle`, `ApplyEdit`, `ClearStyle`, `Rate`, `SetMetadata`, `RenameCopy` | `EditOpenPhoto`, `Photos` where they name photos |
+| View state | `Resize`, `View`, `FreeMemory`, `Hide`, `ShowView`, `Scopes`, `Readouts` | `Person` |
+| Photo modes | `PhotoMode(...)`, with `Once` | `Person`; `Once` is `EditOpenPhoto` |
+| Settings | `WarpInterpolator`, `LowerSlowDrags`, `ToneMapper` | `Organise` |
+| Jobs and export | `CancelJob`, `RetryJob`, `Export`, `PreviewExport`, `Summarise` | `Organise` for the jobs, `Export` for the exports, `View` for `Summarise` |
+| Cache | `Cache(Limit)`, `Cache(Sizes)`, `Cache(Clear)` | `Organise`, `View` for `Sizes` |
+| Library | `Library(LibraryCommand)`: the folder's reading, thumbnails, Import, the sample photos | `Photos` for most; `View` for thumbnails and subfolders; `Organise` for Import's copy, the samples and `RawThumbnails` |
+| Selection | `Selection(SelectionCommand)` | `Photos` |
+
+The five levels are `View`, `EditOpenPhoto`, `Photos`, `Export` and `Organise`, each including those before it ([Access](#access)). A photo mode is one of Pick, Adjust or Mask, one on at a time ([Photo modes](#photo-modes)). A tool's `View` end item is shown on the photo with `ShowView` ([Views](#views)).
+
+### How a command travels
+
+1. A client calls `Session::send(command) -> u64`, or `Sender::send` from another thread. Both number the command and never wait.
+2. The engine thread waits for a command, takes every other that has arrived, and applies them in order as one batch.
+3. A batch on the edit sends one `Values` after its commands, and renders one `Frame` where the frame shown is not already the one its plans would render.
+4. The session's outbox sends the events ([events.md](events.md#one-outbox-per-session)). The client drains `Session::events()`, which never waits. The app does it in `App::logic`, through its `SessionLink`.
+5. A remote client, planned, gets commands and events as JSON tagged by `type`, whose shape is built, with frames and stills as binary messages, planned ([Remote clients](#remote-clients)). In process the client holds the engine's own `Event` values.
+
+### Its code
+
+- The protocol's types, `Command` and `Event` and what they carry, are in `crates/engine/src/session/protocol.rs`. `Access`, `Command::access()` and `on_edit` are there too. `session` re-exports them.
+- The handle is `Session` and `Sender`, in `crates/engine/src/session/handle.rs`. The history's classifiers are in `session/history.rs`, and `changed_tool` is in `crates/engine/src/session.rs`.
+- `LibraryCommand` and what its events carry are `apertrust_library::ops`'s (`crates/library/src/ops.rs`), re-exported as `session::library`.
+- The wire helpers, `apertrust_base::wire`, are in `crates/base/src/wire.rs`.
+- The app reaches its session through `SessionLink`, in `crates/app/src/session_link.rs`. The CLI's export runs the same session in `crates/cli/src/export.rs`. `apertrust-mcp` is `crates/mcp`.
+
+### Built and planned
+
+- **Built:**
+  - the in-process protocol, and every type's JSON shape (decision 108);
+  - each command's access, which the headless MCP adapter checks and the session does not yet;
+  - the library's commands for a folder, thumbnails, Import and the sample photos, and the selection (decisions 37 and 85);
+  - photo modes (decision 124) and tool views (decision 107);
+  - `apertrust-mcp --headless`, a session of its own with `--access view` or `edit` and six MCP tools.
+- **Planned:** `ImportDarktableEdit`; a tool's action run by the session; `Samples`; `Show` and `Page`; `CacheCommand::Remove`; `Sync` and the handshake; remote transports and the local channel; the agents' `Render`, `seen` and refusals; masks and layers; several photos in one session ([Commands planned](#commands-planned), [Transports](#transports)).
+
+### Checking a change
+
+- `cargo test -p apertrust-engine` runs the session's tests, in `crates/engine/src/session/tests/`.
+- `protocol.rs` there holds `every_command_round_trips_through_json` and `every_event_round_trips_through_json`, which fail until a new variant has a sample. It also holds `every_command_states_its_access`, `every_command_on_the_edit_needs_at_least_edit_open_photo` and `each_access_includes_those_before_it`.
+- `classifiers.rs` holds each classifier's answers for each command: `each_classifier_answers_each_command_as_its_list_says`.
+- `cargo test -p apertrust` runs the app's frame on a recorded session, through `SessionLink`.
+- A change to a command updates the [Commands](#commands) table and [Tests](#tests).
+
+## Details
+
+### Status
+
+This document describes the protocol: who speaks it, the commands as they are today, how they are numbered and batched, the transports, the commands planned, and what stays out on purpose. The events, their kinds, order and delivery, are in [events.md](events.md). The session's behaviour behind each command is in [engine.md](engine.md#session-and-threads).
+
+- **Built:**
+  - the in-process protocol, as `apertrust_engine::session`'s `Command` and `Event` (decisions 17 and 28, and the decisions that add commands);
+  - the library's first commands, a folder opened and closed, and the selection of the folder's photos (decision 37);
+  - for agents, the two foundation pieces and `apertrust-mcp --headless`, a session of its own (decision 108; [Agents](#agents)).
+- **Planned:**
+  - the library's other commands, remote transports and several photos in one session (decisions 37, 54 and 59);
+  - agents through `apertrust-mcp`, the remote protocol's first client, in Phase 6, but for their two foundation pieces and `apertrust-mcp --headless`, a session of its own, which are built (decision 108; [Agents](#agents)).
+
+### Every client through the session
 
 - **The engine never depends on UI code** ([standards/code.md](../standards/code.md#the-engine-and-the-ui)). Every client, the desktop UI, the web UI, MCP and scripts, reaches it through the session protocol. Widgets only emit commands; they never touch engine state. This keeps undo, agents and the remote web mode behaving as the app does.
 - **Clients speak tools, not operations** (decisions 4 and 28). A client sets, resets and keeps a tool's controls by the tool's and the control's ids. The session turns tool values into operation parameters through each tool's binding. No client translates tool values itself, so the CLI and MCP see what the app sees. Operations never appear in the protocol, apart from `Set`, which leaves it before the first release.
@@ -24,7 +106,7 @@ flowchart TB
     session["Session: tools bound to operation parameters; jobs"] --> engine["Engine: the pipeline, its caches and tiles; the edit writer; the library's calls"]
 ```
 
-## Where it lives
+### Where it lives
 
 The protocol's types are `Command` and `Event`, with the types they carry, in `crates/engine/src/session/protocol.rs`, which `session` re-exports, so a client names them `apertrust_engine::session::Command` and the rest. They are plain data, so that they can move unchanged.
 
@@ -33,33 +115,67 @@ They stay in the engine, in that module, until a client must compile them withou
 **Built (decision 108):** every one of them derives serde's `Serialize` and `Deserialize`, across the engine, base, plugin, raw, tools, library and export, with no feature, in the JSON shape of [Remote clients](#remote-clients):
 
 - **`Event::Frame` is the one exception,** skipped: serializing it is serde's error, and deserializing never gives it. The remote protocol sends a frame as a binary message. The tests' own commands, `Command::Test`, are skipped too: its `TestCommand` (`Synthetic` and the `Hold…` ones) has no value outside the engine's tests, so none leaves a test.
-- **Ids are interned on the way in.** A `&'static str` id (a tool's, a control's, a preset's, an operation's, a job's kind) is written as text and read through `apertrust_base::wire::id`, which leaks each distinct text once into a process-wide set: at most 4096 ids of at most 256 bytes, past which reading fails. The session's own ids are a few hundred, and in-process clients never deserialize, so the app leaks nothing. Such a field is written `wire::Id`, the same type, where it is the id alone or an `Option` of it, so serde's derive does not take it as borrowed.
-- **`apertrust_base::wire`** also writes an `io::Error` as its kind and its words, an `io::ErrorKind` by its name, and the scopes' GPU time, NaN where the device has no timestamps, as `null`. That is the one float non-finite by design: any other has no JSON form, since serde_json writes it as `null`, which reads back as an error, so a client sends `ViewScale::Fit`, never a factor that is not finite, and a value it sends is finite, as is what a refusal echoes of it. A number past an `f32`'s range, `1e39`, would read as infinite, so the numbers of a command's values and points (a control's number and curve, an operation's float, the view's factor and centre, a picker's point, area and region) are read through `wire::finite`, which refuses one. A file's modified time and a job's end are written through `wire::system_time`, as signed seconds and nanoseconds from 1970, since serde's own refuses a time before it, as a camera with its clock unset gives. An `Option` read through a helper is marked `default`, so a field left out is `None`, as a plain `Option`'s is. A cache kind is its id; the raw's histogram its counts, read back through `RawHistogram::new`; wgpu's poll and map errors go through serde's remote definitions.
+- **Ids are interned on the way in.** A `&'static str` id is a tool's, a control's, a preset's, an operation's or a job's kind. It is written as text and read through `apertrust_base::wire::id`, which leaks each distinct text once into a process-wide set. The set holds at most 4096 ids of at most 256 bytes, and past that reading fails. The session's own ids are a few hundred, and in-process clients never deserialize, so the app leaks nothing. Such a field is written `wire::Id`, the same type, where it is the id alone or an `Option` of it, so serde's derive does not take it as borrowed.
+- **`apertrust_base::wire`** also writes:
+  - an `io::Error` as its kind and its words, and an `io::ErrorKind` by its name;
+  - the scopes' GPU time, NaN where the device has no timestamps, as `null`;
+  - a file's modified time and a job's end through `wire::system_time`, as signed seconds and nanoseconds from 1970, since serde's own refuses a time before it, as a camera with its clock unset gives;
+  - a cache kind as its id, and the raw's histogram as its counts, read back through `RawHistogram::new`;
+  - wgpu's poll and map errors through serde's remote definitions.
+- **Floats are finite.** The scopes' GPU time is the one float non-finite by design. Any other has no JSON form, since serde_json writes it as `null`, which reads back as an error. So a client sends `ViewScale::Fit`, never a factor that is not finite, and a value it sends is finite, as is what a refusal echoes of it. A number past an `f32`'s range, `1e39`, would read as infinite. So the numbers of a command's values and points (a control's number and curve, an operation's float, the view's factor and centre, a picker's point, area and region) are read through `wire::finite`, which refuses one.
+- **An `Option` read through a helper** is marked `default`, so a field left out is `None`, as a plain `Option`'s is.
 
-Shape a new command so it moves unchanged: plain data, no references, no GPU objects (the `desktop-architecture` skill). A new command, event or carried type derives serde with the rest, or nothing that carries it compiles; a new variant of an enum the round-trip test indexes (`Command`, `Event`, the picker's, library's, selection's and cache's commands, the library's, job, export, batch and cache events, an exported photo's result and `SessionError`) fails the test until it has a sample ([Tests](#tests)). Other carried enums, `ViewScale` among them, are not gated. A new command also states its access, or `Command::access()`'s match does not compile (decision 108; [Numbers and batches](#numbers-and-batches)), and is decided by every classifier of the session, each a match naming every command with no wildcard, clippy's `wildcard_enum_match_arm` denied on it (decision 119): `on_edit`, `changed_tool`, the history's `history_move`, `completes`, `resets`, `gesture_of`, `keeps_gesture`, `writes`, `wrote`, `target` and `in_step`, and the turn's arms (`apply_batch`, `apply_edits`, `apply_edit`, `apply_command`); none compiles until it has, and `session/tests/classifiers.rs` holds each one's answers.
+Shape a new command so it moves unchanged: plain data, no references, no GPU objects (the `desktop-architecture` skill). A new command also meets these rules:
 
-## The in-process session
+- **Serde.** A new command, event or carried type derives serde with the rest, or nothing that carries it compiles.
+- **The round-trip sample.** A new variant of an enum the round-trip test indexes fails the test until it has a sample ([Tests](#tests)). Those enums are `Command`, `Event`, the picker's, library's, selection's and cache's commands, the library's, job, export, batch and cache events, an exported photo's result and `SessionError`. Other carried enums, `ViewScale` among them, are not gated.
+- **Its access.** A new command states its access, or `Command::access()`'s match does not compile (decision 108; [Numbers and batches](#numbers-and-batches)).
+- **The classifiers.** A new command is decided by every classifier of the session, each a match naming every command with no wildcard, clippy's `wildcard_enum_match_arm` denied on it (decision 119). They are `on_edit`, `changed_tool`, the history's `history_move`, `completes`, `resets`, `gesture_of`, `keeps_gesture`, `writes`, `wrote`, `target` and `in_step`, and the turn's arms (`apply_batch`, `apply_edits`, `apply_edit`, `apply_command`). None compiles until the command is in it, and `session/tests/classifiers.rs` holds each one's answers.
+
+### The in-process session
 
 Built. A client starts a session and talks to it through its handle:
 
-- `Session::start(gpu, operations, tools, build, view, cache, wake)` starts the engine thread on `gpu` with the binaries' `OPERATIONS` and `TOOLS`, the build that every edit written records (decision 44), `view: ViewOptions`, how the session renders its photo (the memory budget, decision 12, and the ceiling the zoomed view's rounds stay within and, on Metal, what both are read again from, decision 117, the margin the detail renders past the visible rectangle, decision 99, the warp interpolator, decision 123, whether slow drags are lowered, decision 132, and the method a photo with no edit starts on, decision 142), the disk cache the binary opened with its limit, or none (decision 76; [cache.md](cache.md#through-the-session)), and `wake`, which the session calls when events arrive ([events.md](events.md#one-outbox-per-session)).
+- `Session::start(gpu, operations, tools, build, view, cache, wake)` starts the engine thread on `gpu`. Its other arguments:
+  - `operations` and `tools`: the binaries' `OPERATIONS` and `TOOLS`;
+  - `build`: the build that every edit written records (decision 44);
+  - `view: ViewOptions`: how the session renders its photo:
+    - the memory budget (decision 12);
+    - the ceiling the zoomed view's rounds stay within and, on Metal, what both are read again from (decision 117);
+    - the margin the detail renders past the visible rectangle (decision 99);
+    - the warp interpolator (decision 123);
+    - whether slow drags are lowered (decision 132);
+    - the method a photo with no edit starts on (decision 142);
+  - `cache`: the disk cache the binary opened with its limit, or none (decision 76; [cache.md](cache.md#through-the-session));
+  - `wake`: which the session calls when events arrive ([events.md](events.md#one-outbox-per-session)).
 - `Session::send(command) -> u64` sends a command and returns its number. It never waits.
-- `Session::sender() -> Sender` (decision 113): a handle of the same session that can be cloned and sent to any thread, `Sender::send(command) -> u64`, numbering on the session's one counter, the number taken and the command queued under one lock, so the engine thread's order is the numbers' whichever handle sent. A task window of the app's sends through one, being drawn outside the app's frame ([gui.md](gui.md#task-windows)); once the session has dropped, its commands go nowhere, still numbered.
+- `Session::sender() -> Sender` (decision 113): a handle of the same session that can be cloned and sent to any thread.
+  - `Sender::send(command) -> u64` numbers on the session's one counter. The number is taken and the command queued under one lock, so the engine thread's order is the numbers' whichever handle sent.
+  - A task window of the app's sends through one, being drawn outside the app's frame ([gui.md](gui.md#task-windows)).
+  - Once the session has dropped, its commands go nowhere, still numbered.
 - `Session::events() -> Vec<Event>` drains the events that have arrived, oldest first. It never waits.
-- Dropping the handle ends the session: the edit commands still queued apply, rendering nothing, up to one that opens another photo or closes this one, `Close`, a `Selection` command that leaves it out or a `Previous` that opens another, one among them naming photos a batch as in a turn; the edit is saved; every batch on several photos still to end, a style's, a copied edit's, a rating's or the Metadata fields', sent then or earlier, is carried out on every photo it names, the end waiting for it, unless the client cancelled its job (`CancelJob`) or took it back then: an `UndoBatch`, or an Undo or Redo crossing it, among the commands still queued moves it on the open photo as in a turn, an `UndoBatch` taking a rating or Metadata fields back there from the record the batch kept where a later change to its edit means its own Undo no longer moves them, and stops it on the others as `CancelJob` would, since the end starts no move of a batch, so it reaches no photo it had not reached and a photo its job wrote already keeps it; and a batch's take-back or put-back still running is cancelled, a take-back or put-back of fields still queued behind another job first taken on the open photo from the record the batch kept, as its job's route would take it live; then the jobs end, as the control's shutdown ends them.
+- Dropping the handle ends the session, in this order:
+  1. The edit commands still queued apply, rendering nothing. They stop at one that opens another photo or closes this one: `Close`, a `Selection` command that leaves it out or a `Previous` that opens another. One among them naming photos is a batch, as in a turn.
+  2. The edit is saved.
+  3. A batch on several photos still to end (a style's, a copied edit's, a rating's or the Metadata fields'), sent then or earlier, is carried out on every photo it names. The end waits for it, unless the client cancelled its job (`CancelJob`) or took it back then.
+     - A take-back is an `UndoBatch`, or an Undo or Redo crossing the batch, among the commands still queued.
+     - It moves the batch on the open photo as in a turn. An `UndoBatch` takes a rating or Metadata fields back there from the record the batch kept, where a later change to its edit means its own Undo no longer moves them.
+     - It stops the batch on the others as `CancelJob` would. The end starts no move of a batch, so it reaches no photo it had not reached, and a photo its job wrote already keeps it.
+  4. A batch's take-back or put-back still running is cancelled. A take-back or put-back of fields still queued behind another job is first taken on the open photo from the record the batch kept, as its job's route would take it live.
+  5. Then the jobs end, as the control's shutdown ends them.
 
-The app sends commands from its frame and drains in `App::logic`, its `wake` `egui::Context::request_repaint`. The app reaches its session through a trait of its own, `SessionLink` (decision 120), holding the four calls its frame makes, `send`, `sender`, `events` and `values_due` (the number of the last command sent that a `Values` reports after), so its tests run the app's frame on a recorded session; the engine's handle does not change. The CLI runs the same session in-process: `apertrust-cli export` sends `Export` and waits on a channel its `wake` sends to, printing each photo's result as the job reports it (`crates/cli/src/export.rs`, `export_in_session`).
+The app sends commands from its frame and drains in `App::logic`, its `wake` `egui::Context::request_repaint`. The app reaches its session through a trait of its own, `SessionLink` (decision 120). It holds the four calls the app's frame makes: `send`, `sender`, `events` and `values_due` (the number of the last command sent that a `Values` reports after). So the app's tests run its frame on a recorded session, and the engine's handle does not change. The CLI runs the same session in-process: `apertrust-cli export` sends `Export` and waits on a channel its `wake` sends to, printing each photo's result as the job reports it (`crates/cli/src/export.rs`, `export_in_session`).
 
-## Numbers and batches
+### Numbers and batches
 
-- **Numbers.** Commands are numbered in the order sent, 1 for the first, by `Session::send` and every `Sender` on one counter; the engine thread counts them in the same order, since one channel carries them, each queued under the lock its number is taken under. Events name the commands they include or answer ([events.md](events.md#numbers)).
-- **Batches coalesce commands** (decision 17). The engine thread waits for a command, then takes every other that has arrived, and applies them in order as one batch. A folder's listing chunk that arrives after a command of the batch ends it: the chunk is applied first next turn, and the commands sent after it wait with it. A batch sends one `Values` after its commands on the edit, failed or not, and renders one `Frame`, none where the frame shown, at Fit or zoomed past it, is already the one its plans would render, as a drag of Crop's frame leaves it ([engine.md](engine.md#a-render-end-to-end)). So a fast drag renders only its latest value, and a client's pending value is replaced by the engine's either way. Nothing else merges commands: each is applied, and each refusal reported.
-- **Commands on the edit.** Every command acts on the open photo's edit except `Open`, `Close`, `Resize`, `View` (decision 99), `FreeMemory` (decision 122), `Scopes`, `WarpInterpolator` (decision 123), `LowerSlowDrags` (decision 132), `ToneMapper` (decision 142), `Readouts` (decision 19), `Hide`, `ShowView` (decision 107), `PhotoMode`, `AutoAdjust` (decision 143), `CancelJob`, `RetryJob`, `Export`, `PreviewExport`, `Summarise`, `Library`, `Selection`, `Rate`, `SetMetadata`, `RenameCopy` and `Cache` (`on_edit` in `session/protocol.rs`). A command on the edit ends a gesture under way (decision 42), but for a change that goes on with it or takes it in, a `Step` refused as `DefaultSource` or `EmptyStep`, `RetrySave` and a `CancelGesture` naming another tool, is followed by a `Values`, and is refused on a photo open for viewing only (decision 43), but `DiscardHistory` on an edit view-only because of a `sidecar::Problem`, never a newer build's (decision 78), and an `ApplyStyle` naming photos, which skips a view-only active photo and changes the rest (below), and from an `Open` until its `Values { live: true }`, as `NotLive` (decision 77). Refused rather than held, so `through` keeps counting what a report includes and a newer `Open` is never held behind it; a client that edits waits for `live`. `on_edit` names every command, so a new one, as `Samples` will be, does not compile until it is put on one side.
+- **Numbers.** Commands are numbered in the order sent, 1 for the first, by `Session::send` and every `Sender` on one counter. The engine thread counts them in the same order, since one channel carries them, each queued under the lock its number is taken under. Events name the commands they include or answer ([events.md](events.md#numbers)).
+- **Batches coalesce commands** (decision 17). The engine thread waits for a command, then takes every other that has arrived, and applies them in order as one batch. A folder's listing chunk that arrives after a command of the batch ends it: the chunk is applied first next turn, and the commands sent after it wait with it. A batch sends one `Values` after its commands on the edit, failed or not. It renders one `Frame`, none where the frame shown, at Fit or zoomed past it, is already the one its plans would render, as a drag of Crop's frame leaves it ([engine.md](engine.md#a-render-end-to-end)). So a fast drag renders only its latest value, and a client's pending value is replaced by the engine's either way. Nothing else merges commands: each is applied, and each refusal reported.
+- **Commands on the edit.** Every command acts on the open photo's edit except these: `Open`, `Close`, `Resize`, `View` (decision 99), `FreeMemory` (decision 122), `Scopes`, `WarpInterpolator` (decision 123), `LowerSlowDrags` (decision 132), `ToneMapper` (decision 142), `Readouts` (decision 19). The rest of the exceptions are `Hide`, `ShowView` (decision 107), `PhotoMode`, `AutoAdjust` (decision 143), `CancelJob`, `RetryJob`, `Export`, `PreviewExport`, `Summarise`, `Library`, `Selection`, `Rate`, `SetMetadata`, `RenameCopy` and `Cache` (`on_edit` in `session/protocol.rs`). A command on the edit ends a gesture under way (decision 42), except a change that goes on with it or takes it in, a `Step` refused as `DefaultSource` or `EmptyStep`, `RetrySave` and a `CancelGesture` naming another tool. It is followed by a `Values`. It is refused on a photo open for viewing only (decision 43). The exceptions are `DiscardHistory` on an edit view-only because of a `sidecar::Problem`, never a newer build's (decision 78), and an `ApplyStyle` naming photos, which skips a view-only active photo and changes the rest (below). It is also refused from an `Open` until its `Values { live: true }`, as `NotLive` (decision 77). It is refused rather than held, so `through` keeps counting what a report includes and a newer `Open` is never held behind it. A client that edits waits for `live`. `on_edit` names every command, so a new one, as `Samples` will be, does not compile until it is put on one side.
 - **Access** (decision 108; [Access](#access)). Every command states what a client must be granted to send it, `Command::access()`, an `Access`: `View`, `EditOpenPhoto`, `Photos`, `Export` or `Organise`, five levels each including those before it, or `Person`, the person's own, never granted to an agent ([Commands](#commands) gives each command's). It reads the command alone, so where the session's state decides what a command does, the active picker's moves, `CancelJob` by its job's kind and `RetryJob` by the command it runs again, it takes the most it can do. A `Step` takes the most its commands need, at least `EditOpenPhoto`, so one holding `Reset` needs `Person`; `Rate`, `SetMetadata` and `ApplyStyle` take `Photos` where they name photos, which may not be open. Every command on the edit needs at least `EditOpenPhoto`. Nothing checks it until agents join the session; the match has no wildcard, so a new command, or a new picker, library, selection or cache command, does not compile until it states its access.
-- **Gestures.** A gesture is the `SetControl { done: false }` changes on one tool, of one source and note: they merge into one change on the `done: true` that ends them, or on a `Step` of their source and note writing their tool; a change of another source or note on the tool ends the gesture as a step of its own. Only a completed change saves the edit. `CancelGesture` takes a gesture back ([engine.md](engine.md#session-and-threads)). Another command on the edit that ends a gesture makes the gesture a step of its own first, as its own release refused does. Planned (decision 108), an agent's command on the edit is refused instead, `GestureUnderway`, while another client's gesture is under way ([Gestures](#gestures)). A client's quick completed changes to one control, or one preset row, may merge into the step before them, timed from when the client sent them, as darktable's undo merges a widget's ([history.md](history.md#merging-consecutive-changes)), so one `Undo` takes them all back.
-- **Refusals.** A value out of range or of the wrong kind (decision 21), out of the range its tool's values give (decision 30), or an option the photo does not list (decision 30) is refused whole, the command changing nothing, and reported as `SessionError::Refused` with the command's number. `SetTool` is the exception for a number outside its range, which it brings inside and takes (decision 106). A `Step` of source `Default` and one holding nothing are refused as `DefaultSource` and `EmptyStep` in any state, before `NotLive` and `ViewOnly`.
+- **Gestures.** A gesture is the `SetControl { done: false }` changes on one tool, of one source and note. They merge into one change on the `done: true` that ends them, or on a `Step` of their source and note writing their tool. A change of another source or note on the tool ends the gesture as a step of its own. Only a completed change saves the edit. `CancelGesture` takes a gesture back ([engine.md](engine.md#session-and-threads)). Another command on the edit that ends a gesture makes the gesture a step of its own first, as its own release refused does. Planned (decision 108), an agent's command on the edit is refused instead, `GestureUnderway`, while another client's gesture is under way ([Gestures](#gestures)). A client's quick completed changes to one control, or one preset row, may merge into the step before them, timed from when the client sent them, as darktable's undo merges a widget's ([history.md](history.md#merging-consecutive-changes)), so one `Undo` takes them all back.
+- **Refusals.** A value out of range or of the wrong kind (decision 21) is refused whole, the command changing nothing, and reported as `SessionError::Refused` with the command's number. So is a value out of the range its tool's values give (decision 30), or an option the photo does not list (decision 30). `SetTool` is the exception for a number outside its range, which it brings inside and takes (decision 106). A `Step` of source `Default` and one holding nothing are refused as `DefaultSource` and `EmptyStep` in any state, before `NotLive` and `ViewOnly`.
 
-## Commands
+### Commands
 
 `Command` today. Each is described more fully on the session's side in [engine.md](engine.md#session-and-threads), and the export's in [engine.md](engine.md#export-jobs).
 
@@ -150,7 +266,7 @@ The app sends commands from its frame and drains in `App::logic`, its `wake` `eg
 
 `places` are the person's folders and name, which the client passes since the engine reads no platform folder (decision 43). `LibraryCommand` and what its events carry are `apertrust_library::ops`'s, re-exported as `session::library`. `RetrySave`, a client's Try again after a failed write ([engine.md](engine.md#session-and-threads)), needs `EditOpenPhoto`, and `UndoBatch` ([Commands planned](#commands-planned)) `Photos`. A command planned takes its access as it lands, the match asking for it: `Samples` `View`, unless a pick from it writes the edit, decided with it; `CacheCommand::Remove` `Organise`, as Move to…, Copy to…, Rename, Delete and Import… are. One more variant, `Test`, carries the tests' own commands, `TestCommand`'s `Synthetic` and `Hold…` ones, with no value outside the engine's tests: `Organise`, the top level granted, so none is the loosest case.
 
-### Photo modes
+#### Photo modes
 
 A photo mode is a way of working on the photo, of one of three kinds (decision 124): **Pick**, a picker measuring the photo ([pickers.md](pickers.md)); **Adjust**, a tool's controls on the photo, taking gestures and possibly changing what the viewport shows, as Straighten; **Mask**, a layer's mask drawn (planned, [layers.md](layers.md)). One is on per session, view state never in the edit, through one command family:
 
@@ -214,63 +330,103 @@ pub struct MarkLabel {
 ```
 
 - **`On` and `Off`** for every kind; the Pick kind's moves, `Point`, `Area`, `Switch`, `Reset`, `Settings`, `Channel` and `Once`, as the table above has them; `Gesture` for the Adjust kind, and later the Mask kind.
-- **An Adjust photo mode that reads** (decision 139): `Pointer` and `Point` are its places, `Point`'s kept by the session in the original image's coordinates as a picker's point, `Pointer`'s in the photo's, mapped back through the live frame's geometries each turn it is measured, so an edit or a history move that changes them reads what is now under the pointer with no new `Pointer`, `Area` refused (`NotPick`), a drag fixing nothing, mapped through the live frame's geometries into its operation's input, both dropped as another photo opens and as the mode turns off or another turns on; its tool's readout is the session's own ask, measured there at its operation in the viewport, by the render that runs it where its key changed or, where a place moved with no edit, by one sample-only render after the turn's commands, however many moves the turn held; the readings go out in the fact as they arrive, a place's reading only while it was counted at that place and its operation is planned, none while its tool is off. `Gesture`'s `Scroll` writes from them, waiting for its place's reading where it is not current; the readouts of the tool's line that show them go out with them (`ModeReading::readouts`), and its tool's marks at its places with the fact's marks.
+- **An Adjust photo mode that reads** (decision 139): `Pointer` and `Point` are its places.
+  - `Point`'s is kept by the session in the original image's coordinates, as a picker's point. `Pointer`'s is kept in the photo's, and mapped back through the live frame's geometries each turn it is measured. So an edit or a history move that changes them reads what is now under the pointer with no new `Pointer`.
+  - `Area` is refused (`NotPick`). A drag fixes nothing, and is mapped through the live frame's geometries into its operation's input.
+  - Both places are dropped as another photo opens and as the mode turns off or another turns on.
+  - Its tool's readout is the session's own ask, measured there at its operation in the viewport. It is measured by the render that runs it where its key changed or, where a place moved with no edit, by one sample-only render after the turn's commands, however many moves the turn held.
+  - The readings go out in the fact as they arrive: a place's reading only while it was counted at that place and its operation is planned, none while its tool is off.
+  - `Gesture`'s `Scroll` writes from them, waiting for its place's reading where it is not current. The readouts of the tool's line that show them go out with them (`ModeReading::readouts`), and its tool's marks at its places with the fact's marks.
 - **`Event::PhotoMode { through, on }`** is sent as a photo mode turns on or off, whatever turned it off, and as its marks or its reading change; a client follows it for what is on. `Event::Picker` carries a picker's readings alone ([pickers.md](pickers.md#events)).
-- **What ends one,** by kind: every kind `Off` and another `On`; a picker also as another photo opens or its tool changes by anything but its picks; an Adjust photo mode nothing else, kept across photos and with no photo open; a mask's, planned, as another photo opens or its layer is removed.
-- **Built:** the commands under these names, `On` and `Off` for an Adjust photo mode with its view in the viewport's plans, `NotPick`, `Gesture` with `NoGesture`, a reading mode's `Pointer` and `Point`, and the fact with its marks and its `ModeReading`. The app follows the fact for every kind, draws an Adjust photo mode's marks and sends its gestures, and a reading mode's `Pointer` as the pointer moves over the photo or leaves it.
+- **What ends one,** by kind:
+  - every kind: `Off` and another `On`;
+  - a picker also as another photo opens or its tool changes by anything but its picks;
+  - an Adjust photo mode nothing else, kept across photos and with no photo open;
+  - a mask's, planned, as another photo opens or its layer is removed.
+- **Built:**
+  - the commands under these names;
+  - `On` and `Off` for an Adjust photo mode with its view in the viewport's plans, and `NotPick`;
+  - `Gesture` with `NoGesture`;
+  - a reading mode's `Pointer` and `Point`;
+  - the fact with its marks and its `ModeReading`.
+  - The app follows the fact for every kind, draws an Adjust photo mode's marks and sends its gestures, and a reading mode's `Pointer` as the pointer moves over the photo or leaves it.
 
-### Views
+#### Views
 
 A tool's `View` end item shows on the photo, in place of the render, what one of its controls acts on, as the tone equalizer's Show zones shows its zones (decision 107, rule 6). One view is on across the edit, view state as `Hide` is:
 
-- **`Command::ShowView(Some(ViewRef { tool, view, checkerboard }))`** turns it on, any other off; `ShowView(None)` turns it off. `checkerboard` is the client's, from its theme, which a view laying the render over one draws, as Colour balance's Show eyes: two sRGB colours and a square's side in the pipe's pixels, darktable's white, 0.18 grey and 8 where a client sends none. A client follows `ToolState::view`, the view on of each tool, `None` for every other.
+- **`Command::ShowView(Some(ViewRef { tool, view, checkerboard }))`** turns it on, any other off; `ShowView(None)` turns it off. `checkerboard` is the client's, from its theme. A view laying the render over one draws it, as Colour balance's Show eyes. It is two sRGB colours and a square's side in the pipe's pixels: darktable's white, 0.18 grey and 8 where a client sends none. A client follows `ToolState::view`, the view on of each tool, `None` for every other.
 - **What the frame shows:** the view's operation, `ViewEnd::operation`, lists it in `Manifest::views`; the live frame's plans alone carry it as `ImageContext::view`, which the operation's `prepare` reads. For a view shown alone (`ViewDef::alone`), the tone equalizer's zones, the planner leaves out the operations after it but those that move pixels, as darktable's passthrough does; Colour balance's ranges, laid over the checkerboard, the rest of the pipe renders, as darktable's does. Exports, stills and thumbnails never see it.
 - **What ends it:** `ShowView(None)` or another view; its tool turned off, reset or hidden, checked as each batch ends; another photo opening, or the photo closing. The app's Esc, Select's key, sends `ShowView(None)`.
-- **While one is on,** a tool's picker measures and applies nothing, as while a tool is hidden: the frame is not the edit's. The scopes and the Colour picker stay on the edit, as darktable's histogram does, its preview pipe never showing the mask: they read the edit's own frame, the live frame's plan without the view at its size, which the session renders beside the view's only while they read a frame, reading the live pipeline's cache points in place, and keeps while that plan's output stays the same; the view ending renders nothing more. The app marks no clipping on the view's frame, its toggles kept for the edit's.
-- **Built:** the command, the fact, the tone equalizer's view `zones` and Colour balance's `shadows`, `mid_tones` and `highlights`; the app draws the eye at the line's end, or as a slider's quad, lit while on, sends its theme's checkerboard, and draws a label naming the view at the photo's top-left corner.
+- **While one is on,** a tool's picker measures and applies nothing, as while a tool is hidden: the frame is not the edit's.
+  - The scopes and the Colour picker stay on the edit, as darktable's histogram does, its preview pipe never showing the mask.
+  - They read the edit's own frame: the live frame's plan without the view at its size. The session renders it beside the view's only while they read a frame, reading the live pipeline's cache points in place. It keeps it while that plan's output stays the same. The view ending renders nothing more.
+  - The app marks no clipping on the view's frame, its toggles kept for the edit's.
+- **Built:**
+  - the command, the fact, the tone equalizer's view `zones` and Colour balance's `shadows`, `mid_tones` and `highlights`;
+  - the app draws the eye at the line's end, or as a slider's quad, lit while on. It sends its theme's checkerboard, and draws a label naming the view at the photo's top-left corner.
 
-### The selection
+#### The selection
 
 The selection and the active photo are the session's (decision 37; [gui.md](gui.md#selection-and-the-active-photo)), so a script reads and sets them with the commands the app sends, `Command::Selection(SelectionCommand)`, as the Browser's gestures do, and hears them as one fact, `Event::Selection` ([events.md](events.md#the-selection)).
 
-- **The collection** is the folder open, as its reading lists it, each chunk taken after the commands sent before it and before those after; or the photos opened alone, `Source::Photos`, in the order given, each told by its absolute path, `Unedited` reading their sidecars as a background job reads them; it never waits for those reads, so a photo whose sidecar is still being read is not known as unedited and is left out, but for the open photo, read by its edit as it stands. Photos opened alone again replace them, and a folder opened replaces them. With neither, the collection is empty, and the selection holds the active photo alone.
+- **The collection** is the folder open or the photos opened alone:
+  - **The folder open,** as its reading lists it, each chunk taken after the commands sent before it and before those after.
+  - **The photos opened alone,** `Source::Photos`, in the order given, each told by its absolute path. `Unedited` reads their sidecars as a background job reads them. It never waits for those reads, so a photo whose sidecar is still being read is not known as unedited and is left out, but for the open photo, read by its edit as it stands.
+  - Photos opened alone again replace them, and a folder opened replaces them. With neither, the collection is empty, and the selection holds the active photo alone.
 - **A photo named** by `Set`, `Add` or `Range`'s `to` must be one of the collection's or the active photo; any other refuses the command, `NotInCollection { photo }`, and the selection is as it was. `Remove` of such a photo, and one in `Range`'s `order`, are passed over.
 - **A photo is known by its path made absolute,** as the client spelled it, with no disk asked: a listed photo as its folder's path joined with its name. Another spelling of the same file, through `..` or a link, names another photo, so a client names photos as the listing does.
 - **The active photo** is the photo open or opening. `Open` of a photo outside the selection selects it alone; of a selected one keeps the selection.
 - **The selection holds the active photo:** a command whose result leaves it out closes it, as `Close` does, its edit saved. A client that knows its sort then opens the nearest selected photo, as the Browser's Ctrl-click does ([gui.md](gui.md#selection-and-the-active-photo), The pointer).
-- **A folder listed again,** opened anew while it is open, under its path or another with the same absolute form (a relative path and the absolute one it names; not a link to it, which is another folder), keeps the selection by photo, told in the new spelling; the photos its listing brings can be selected as they come, a photo of the folder opened before the listing brings it is one of the collection's too, and a photo is dropped only once a listing is done without it, whatever a listing it replaced had brought; every command names the photos the selection tells; a listing cancelled before it is done, as the jobs window's Cancel does, leaves the folder with no photo, as one that failed, and a cancel after the reading has claimed its last chunk changes nothing, as the Browser keeps the photos (the reading claims its last chunk or failure just before sending it, and that claim or a cancel, whichever comes first, stands, the other dropped); another folder, or a close, leaves the active photo selected alone.
-- **One earlier selection** (decision 90), which `Previous` puts back: the photos selected and the active photo as they stood just before the last change of the photos selected, by any `Selection` command or an `Open` selecting a photo alone. The active photo moving within the same photos, as an `Open` of a selected photo, a command that changes nothing, and a change from no photo selected and none active, as the first `Open`, leave it. `Previous` from an empty selection, after `Clear`, still swaps, so a second goes back to none. View state, never a history step nor saved. Photos no longer in the collection when it comes back are left out; where the active photo is one, the nearest of those put back in the listing's order is active, the later of two as near, or none; an active photo opened alone outside the collection comes back. Another folder or photos opened alone, or a close, leave none; `Selection::previous` says whether there is one.
+- **A folder listed again,** opened anew while it is open, keeps the selection by photo, told in the new spelling. It is the same folder under its path or another with the same absolute form (a relative path and the absolute one it names; not a link to it, which is another folder).
+  - The photos its listing brings can be selected as they come. A photo of the folder opened before the listing brings it is one of the collection's too. A photo is dropped only once a listing is done without it, whatever a listing it replaced had brought.
+  - Every command names the photos the selection tells.
+  - A listing cancelled before it is done, as the jobs window's Cancel does, leaves the folder with no photo, as one that failed.
+  - A cancel after the reading has claimed its last chunk changes nothing, as the Browser keeps the photos. The reading claims its last chunk or failure just before sending it, and that claim or a cancel, whichever comes first, stands, the other dropped.
+  - Another folder, or a close, leaves the active photo selected alone.
+- **One earlier selection** (decision 90), which `Previous` puts back: the photos selected and the active photo as they stood just before the last change of the photos selected, by any `Selection` command or an `Open` selecting a photo alone. Three things leave it: the active photo moving within the same photos, as an `Open` of a selected photo; a command that changes nothing; and a change from no photo selected and none active, as the first `Open`. `Previous` from an empty selection, after `Clear`, still swaps, so a second goes back to none. View state, never a history step nor saved. Photos no longer in the collection when it comes back are left out. Where the active photo is one, the nearest of those put back in the listing's order is active, the later of two as near, or none. An active photo opened alone outside the collection comes back. Another folder or photos opened alone, or a close, leave none; `Selection::previous` says whether there is one.
 - **The sort** is the client's until the protocol carries it ([gui.md](gui.md#the-browser-bar)), so `Range` carries the client's order of the collection; the session works the range out from it.
 
-## Commands planned
+### Commands planned
 
-- **`ImportDarktableEdit`** (decision 51; [roadmap](roadmap.md#importing-darktables-edits)): the open photo's darktable edit imported as one batch, source `Darktable`, noted "Imported from darktable", undone whole, each module the gate cannot take left out with its reason (`LeftOut`) and the rest imported; refused where the photo has no darktable history or an unreadable one, and while it is open for viewing only. The `Photo` fact's `darktable_edit` reports the result as a photo opens: none, `Imported(DarktableImport)`, `Offered(DarktableImport)` where the photo has an `.apxmp` or is open for viewing only, or `Unreadable`; a `DarktableImport` holds the tools set, the left-out modules with their reasons and the reordered ones. A photo with a darktable history and no `.apxmp` imports it by itself as it opens, unless open for viewing only.
+- **`ImportDarktableEdit`** (decision 51; [roadmap](roadmap.md#importing-darktables-edits)): the open photo's darktable edit imported as one batch, source `Darktable`, noted "Imported from darktable", undone whole. Each module the gate cannot take is left out with its reason (`LeftOut`) and the rest imported. It is refused where the photo has no darktable history or an unreadable one, and while it is open for viewing only. The `Photo` fact's `darktable_edit` reports the result as a photo opens: none, `Imported(DarktableImport)`, `Offered(DarktableImport)` where the photo has an `.apxmp` or is open for viewing only, or `Unreadable`. A `DarktableImport` holds the tools set, the left-out modules with their reasons and the reordered ones. A photo with a darktable history and no `.apxmp` imports it by itself as it opens, unless open for viewing only.
 - **A tool's action run by the session,** for scripts (decision 107), as `Compute` runs a compute. Until then a client runs one itself, as its writes, one `SetControls` ([gui.md](gui.md#line-rows-and-end-items)), by the availability `Values` reports with the tool's state ([events.md](events.md#the-events-the-session-sends)).
-- **`Samples(SamplesCommand)`**, the stored samples, answered by the `Samples` fact (decision 79; [pickers.md](pickers.md#through-the-session)).
-- **`Show(cells)`**, the cells on screen, each a photo id and a size, with commands naming photos by id, the selection and the active photo the session's (decision 37).
-- **The library's commands**, `Command::Library(LibraryCommand)` (decision 54). `LibraryCommand`, about forty commands in the end, is layer 4 of the library's API, served by the session from `apertrust-library`.
+- **`Samples(SamplesCommand)`,** the stored samples, answered by the `Samples` fact (decision 79; [pickers.md](pickers.md#through-the-session)).
+- **`Show(cells)`,** the cells on screen, each a photo id and a size, with commands naming photos by id, the selection and the active photo the session's (decision 37).
+- **The library's commands,** `Command::Library(LibraryCommand)` (decision 54). `LibraryCommand`, about forty commands in the end, is layer 4 of the library's API, served by the session from `apertrust-library`.
   - The long ones run as jobs of the session's control on darktable's queues: a folder's reading on `UserBackground`; thumbnails on `SystemForeground`; Move to…, Copy to…, Rename, Delete and Import… on `UserForeground`. Each call into a folder tree runs on that tree's queue (decisions 53 and 57).
-  - The first five, `Open(Source::Folder)` and `Open(Source::Photos)`, `Close`, `Thumbnails`, `PhotoThumbnails` and `Subfolders`, are built, and Import's (decision 85), its reading before a copy, `ListSource`, `CancelListing`, `CheckSource`, `SourceThumbnails`, `ListVolumes`, `SourceSubfolders` and `PreviewImport`, the copy, `Import`, a card coming in watched for, `WatchCards` and `StopWatchingCards`, and the sample photos, `LookUpSamples` and `GetSamples` (decision 129) ([Commands](#commands)). `Show` and `Page` are planned; meanwhile the client keeps the photos listed and asks for the thumbnails of the cells it draws.
+  - Built (see [Commands](#commands)):
+    - the first five, `Open(Source::Folder)` and `Open(Source::Photos)`, `Close`, `Thumbnails`, `PhotoThumbnails` and `Subfolders`;
+    - Import's (decision 85): its reading before a copy, `ListSource`, `CancelListing`, `CheckSource`, `SourceThumbnails`, `ListVolumes`, `SourceSubfolders` and `PreviewImport`, the copy, `Import`, and a card coming in watched for, `WatchCards` and `StopWatchingCards`;
+    - the sample photos, `LookUpSamples` and `GetSamples` (decision 129).
+  - `Show` and `Page` are planned. Meanwhile the client keeps the photos listed and asks for the thumbnails of the cells it draws.
   - Clients see `PhotoRef`, `Target` and `Rules`, never the library's lower layers ([library.md](library.md#planned)). Its events are `Event::Library(LibraryEvent)` ([events.md](events.md#lower-crates-report-through-an-observer)).
-- **A kept index removed**, `CacheCommand::Remove { index }`, with the library's step 23 (decisions 76 and 101): a `cache-clear` job as Clear's, skipping an index another process has open, and `Event::Cache` listing each kept index. The cache's types are `apertrust-base`'s `cache`, as the jobs' are its `jobs`.
+- **A kept index removed,** `CacheCommand::Remove { index }`, with the library's step 23 (decisions 76 and 101): a `cache-clear` job as Clear's, skipping an index another process has open, and `Event::Cache` listing each kept index. The cache's types are `apertrust-base`'s `cache`, as the jobs' are its `jobs`.
 - **`Sync`** and the handshake, for remote clients ([below](#remote-clients)).
 - **For agents** (decision 108; [Agents](#agents)): `Render { size, region }`, a still for the client that asks, of its own topic; `Step`'s `seen`, the `through` the client last saw, refused as `Stale` when the open photo's edit changed after it, or another photo opened after it; `PhotoMode(Once)`'s source and note, Assistant and the request's, from an agent; the refusals `GestureUnderway`, `NotOwnChange`, `NoAccess { needs }` and `PhotoModeInUse`.
-- **Masks and layers**, later phases.
+- **Masks and layers,** later phases.
 
-## Transports
+### Transports
 
-- **In process**, built: the app and the CLI, as above.
-- **IPC, WebSocket or WebTransport**, later: `apertrust-cli serve` for web clients on a home server (`apertrust-server`; [architecture.md](architecture.md#programs)). The engine is the same; only the transport differs. The same server may later, if asked, sync the desktop app's photos (decision 71), through the library's storage protocol, not this one ([library.md](library.md#a-server)).
-- **A local channel**, Phase 6: `apertrust-mcp` joining the running app's session, the remote protocol's first client, over a named pipe on Windows, an abstract socket on Linux and a socket in the per-user temporary folder on macOS, each only the user's own (decision 108; [The local channel](#the-local-channel)).
-- **MCP**, Phase 6: `apertrust-mcp`, a program of its own, speaks MCP over stdio through `rmcp` and the session protocol on the local channel, a thin adapter between them; the app never speaks MCP and has no HTTP endpoint. Its MCP tools are generated from the tools' definitions and `LibraryCommand`'s schema, off until the person allows them and read-only unless writes are allowed (principle 8; decisions 54 and 108).
+- **In process,** built: the app and the CLI, as above.
+- **IPC, WebSocket or WebTransport,** later: `apertrust-cli serve` for web clients on a home server (`apertrust-server`; [architecture.md](architecture.md#programs)). The engine is the same; only the transport differs. The same server may later, if asked, sync the desktop app's photos (decision 71), through the library's storage protocol, not this one ([library.md](library.md#a-server)).
+- **A local channel,** Phase 6: `apertrust-mcp` joining the running app's session, the remote protocol's first client, over a named pipe on Windows, an abstract socket on Linux and a socket in the per-user temporary folder on macOS, each only the user's own (decision 108; [The local channel](#the-local-channel)).
+- **MCP,** Phase 6: `apertrust-mcp`, a program of its own, speaks MCP over stdio through `rmcp` and the session protocol on the local channel, a thin adapter between them; the app never speaks MCP and has no HTTP endpoint. Its MCP tools are generated from the tools' definitions and `LibraryCommand`'s schema, off until the person allows them and read-only unless writes are allowed (principle 8; decisions 54 and 108).
 
-## Web, tablets and remote access
+### Web, tablets and remote access
 
 Planned (decision 58). The web browser is a remote client of a native engine, and an Android tablet runs the engine itself on its own GPU, in the app's process (decision 122); [gui.md](gui.md#why-egui) holds why the desktop and the web browser share one egui interface.
 
 **Web mode** (decision 58). Desktop and web browser share mouse, keyboard and a large screen, so they share the UI. Two pieces are pluggable: the engine connection (in-process on the desktop, remote over WebSocket or WebTransport on the web) and the viewport's source (a GPU display buffer on the desktop, decision 17; streamed frames on the web). The remote engine on a GPU machine gives full native performance and full AI models.
 
-**Why there is no in-browser processing.** It faces uneven WebGPU on Linux (as of September 2026, Chrome enables it only on Intel Gen12+ and recent NVIDIA, Firefox not at all), memory and buffer limits that force tiling, cross-origin isolation for threads, and smaller AI models through ONNX Runtime Web. The engine always runs natively, on the user's machine, a home server or an Android tablet (decision 122), and browsers connect to it on the local network or over the Internet.
+**Why there is no in-browser processing.** It faces:
+
+- uneven WebGPU on Linux (as of September 2026, Chrome enables it only on Intel Gen12+ and recent NVIDIA, Firefox not at all);
+- memory and buffer limits that force tiling;
+- cross-origin isolation for threads;
+- smaller AI models through ONNX Runtime Web.
+
+The engine always runs natively, on the user's machine, a home server or an Android tablet (decision 122), and browsers connect to it on the local network or over the Internet.
 
 **Remote access.** The main web use is a home server running the engine, reached from a browser or tablet at home or over the Internet. That adds requirements a local app does not have:
 
@@ -278,22 +434,27 @@ Planned (decision 58). The web browser is a remote client of a native engine, an
 - Bandwidth-aware frame streaming: compressed frames at reduced resolution while dragging sliders, full quality when idle. Wide-gamut and HDR frames need a codec that keeps them.
 - The photo library lives on the server; the client only browses and edits it.
 
-**Touch** comes with the mobile phase, after Phase 3 (decisions 1 and 94): on tablets, Touch mode of the one interface, its tabs, tools, actions and session commands the same as Standard's, Touch changing sizes, spacing and gestures, with three named layout adaptations ([gui.md](gui.md#touch-mode)); a phone's layout is a later, separate design. A tablet's app reaches the engine it runs through the session protocol, in-process, as the desktop app does (decision 122).
+**Touch** comes with the mobile phase, after Phase 3 (decisions 1 and 94). On tablets it is Touch mode of the one interface. Its tabs, tools, actions and session commands are the same as Standard's, and Touch changes sizes, spacing and gestures, with three named layout adaptations ([gui.md](gui.md#touch-mode)). A phone's layout is a later, separate design. A tablet's app reaches the engine it runs through the session protocol, in-process, as the desktop app does (decision 122).
 
-## Remote clients
+### Remote clients
 
 Planned (decision 59), with MCP, its first client (decision 108):
 
-- **Per connection, notices are queued** in order, to a bound, 1024 to start with, **and facts are coalesced by topic**: a later fact replaces the queued one of its topic and takes its place after the notices before it, so the order guarantees still hold ([events.md](events.md#order-and-delivery)). A frame or a still is encoded only while none is in flight to that client.
+- **Per connection, notices are queued** in order, to a bound, 1024 to start with. **Facts are coalesced by topic:** a later fact replaces the queued one of its topic and takes its place after the notices before it, so the order guarantees still hold ([events.md](events.md#order-and-delivery)). A frame or a still is encoded only while none is in flight to that client.
 - **A connection that overflows its notices is closed as lagged.** Its client reconnects and syncs; the engine never waits for it.
 - **`Command::Sync`** sends the current facts and the open folder's listing again, as to a client joining late.
 - **Versioning:** `Hello { protocol, client }` and `Welcome { protocol, build }`, with one protocol number, raised only by a change a client cannot ignore. New variants and fields with defaults keep it, and a client ignores what it does not know.
-- **Encoding:** commands and events as JSON tagged by `type`, built ([Where it lives](#where-it-lives)): an enum with data adjacently tagged, its variant's name as `type` and its content as `data` (`{"type":"Open","data":"/photos/a.cr3"}`, `{"type":"Reset"}`, `{"type":"Library","data":{"type":"Close"}}`), a unit-only enum its variant's name (`"You"`), fields and variants named as in the code, unknown fields ignored. Step and batch ids are 16 hex digits, as `.apxmp` writes them, since a random 64-bit number would lose its last digits in a JavaScript client; job ids, clocks and command numbers stay numbers. Frames and stills as binary messages, planned.
+- **Encoding:** commands and events as JSON tagged by `type`, built ([Where it lives](#where-it-lives)).
+  - An enum with data is adjacently tagged, its variant's name as `type` and its content as `data` (`{"type":"Open","data":"/photos/a.cr3"}`, `{"type":"Reset"}`, `{"type":"Library","data":{"type":"Close"}}`).
+  - A unit-only enum is its variant's name (`"You"`).
+  - Fields and variants are named as in the code, and unknown fields are ignored.
+  - Step and batch ids are 16 hex digits, as `.apxmp` writes them, since a random 64-bit number would lose its last digits in a JavaScript client. Job ids, clocks and command numbers stay numbers.
+  - Frames and stills as binary messages, planned.
 - **Numbers** stay one sequence across connections, assigned as a command enters the inbox, each connection learning its own from the acknowledgement.
 - **Client identity** (decision 108): every connection, the app's in-process handle among them, has a `ClientId`, and each command is tagged with it as it enters the inbox. A refusal goes to the client whose command it names.
 - **Per-client facts** (decision 108): a client's renders, scopes readings, readouts, stored samples and Export's preview are facts of its own topic, keyed by its `ClientId` and sent to it alone, extending decision 90's rule for `ExportPreview`. `Sync` sends the shared facts and the client's own.
 
-## Agents
+### Agents
 
 Planned for Phase 6 with MCP, but for 108.1 ([Tests](#tests)), 108.2 ([Access](#access)) and the headless slice ([The headless slice](#the-headless-slice)), built (decision 108). An agent reaches the person's session through `apertrust-mcp`, so the person sees its edits live, in the same history, and can undo them.
 
@@ -313,22 +474,22 @@ sequenceDiagram
     M-->>C: the tool's result, with the new through
 ```
 
-### Where it runs
+#### Where it runs
 
 - **`apertrust-mcp`** is a program of its own, the binary of the `apertrust-mcp` crate. It speaks MCP over stdio through `rmcp`, its stdout JSON-RPC alone and its logs on stderr, and the session protocol on the local channel. There is no `apertrust-cli mcp`, and the app never speaks MCP.
-- **With no app running,** each MCP tool answers "Apertrust isn't running; open it to edit live". With the folder's lock held and no channel to join, the app running with assistants not allowed or a headless run on the folder: "Apertrust has this folder open with assistants not allowed (Settings › Assistants), or another assistant has it open headless". The adapter tells the two apart by trying the user data folder's `instance.lock`, letting it go at once where it takes it.
+- **With no app running,** each MCP tool answers "Apertrust isn't running; open it to edit live". With the folder's lock held and no channel to join, it answers "Apertrust has this folder open with assistants not allowed (Settings › Assistants), or another assistant has it open headless". That is the app running with assistants not allowed, or a headless run on the folder. The adapter tells the two apart by trying the user data folder's `instance.lock`, letting it go at once where it takes it.
 - **`--headless`** starts a session of its own in the adapter's process, as `apertrust-cli export` does, never as a silent fallback. It holds `instance.lock` while it runs, so the app refuses to start on that folder meanwhile, with decision 89's refusal worded for an assistant, and it is refused itself on a folder the app holds. A run with its own `--user-data-dir` works beside the app.
 - **`--access LEVEL`** names the level of access it asks for and the MCP tools it lists, `view` by default ([Access](#access)).
 
-### The headless slice
+#### The headless slice
 
 Built first, with no interface (decision 108; [crates.md](crates.md#apertrust-mcp)): `apertrust-mcp --headless`, a session of its own in its process holding the folder's `instance.lock`. The app started on that folder meanwhile is refused as decision 89 refuses a start whose holder does not answer the hand-off (on macOS, as a second start), not yet in words for an assistant. `--headless` is required until the live connection lands; without it the binary says that joining the running app is not built yet.
 
 - **Two levels,** `--access view` and `--access edit`, `View` and `EditOpenPhoto`; Photos, Export and Organise come with their MCP tools.
 - **Six MCP tools:** `list_tools`, `open_photo`, `get_state` and `render` at View; `edit` and `undo` at Edit the open photo. `list_tools` gives each processing tool's controls from its definition, each with a JSON Schema; `edit` is one `Step { source: Assistant, note }` with `seen`; `undo` takes back the run's own newest step alone.
-- **Its own session, its own view:** `open_photo` sends `Open` and `render` a `Resize` of the long edge asked, which need View here, the session being the adapter's alone, and `undo` sends `Undo`, Edit the open photo here, as it reaches no other photo's batch. The adapter checks every command an MCP tool sends against the level through `Command::access()` with that narrowing, and keeps `Stale` and the run's own steps itself, until the session holds them with the remote side.
+- **Its own session, its own view:** `open_photo` sends `Open` and `render` a `Resize` of the long edge asked, which need View here, the session being the adapter's alone. `undo` sends `Undo`, Edit the open photo here, as it reaches no other photo's batch. The adapter checks every command an MCP tool sends against the level through `Command::access()` with that narrowing, and keeps `Stale` and the run's own steps itself, until the session holds them with the remote side.
 
-### The local channel
+#### The local channel
 
 A second endpoint beside decision 89's hand-off ([gui.md](gui.md#instances-and-windows)), with its own name and format version, bound by the app only while Allow assistants to connect is on, so with it off nothing listens. `<hash>` is the hand-off's.
 
@@ -338,11 +499,15 @@ A second endpoint beside decision 89's hand-off ([gui.md](gui.md#instances-and-w
 | Linux | The abstract socket `apertrust-mcp-<uid>-<hash>` | `SO_PEERCRED`, both ways |
 | macOS | A Unix socket in the per-user temporary folder, `confstr(_CS_DARWIN_USER_TEMP_DIR)`, mode 0700, named by the hash | `getpeereid`, both ways; a stale file removed as the app binds when nothing answers on it |
 
-- **Sandboxed Linux packages:** a Flatpak sits in a network namespace of its own, which an abstract socket does not cross, so there the channel is a socket file in a runtime folder both sides share, decided with the Flatpak. A strict Snap shares the host's network namespace, and the name `apertrust-mcp-<uid>-<hash>` is not one it may bind, strict confinement allowing only names under its own prefix, as the hand-off's socket takes (decision 144): the channel there is decided with the MCP feature.
-- **Limits:** a message from the adapter over 4 MiB, or one that is not a protocol message, closes the connection, the app's stills to it being binary messages of the size `Render` asks, which the session caps; no `Hello` within 5 s closes it; an idle connection closes after 10 minutes with a notice saying so, and the adapter reconnects on its next call, its approval and its `ClientId` kept for the app's run by a token the app gives it as it approves, held in its memory alone, so its own changes stay its own for Undo. The adapter rate-limits every tool call, reads and renders as well as edits, as MCP's tools page requires of a server.
+- **Sandboxed Linux packages:** a Flatpak sits in a network namespace of its own, which an abstract socket does not cross, so there the channel is a socket file in a runtime folder both sides share, decided with the Flatpak. A strict Snap shares the host's network namespace. The name `apertrust-mcp-<uid>-<hash>` is not one it may bind, strict confinement allowing only names under its own prefix, as the hand-off's socket takes (decision 144). The channel there is decided with the MCP feature.
+- **Limits:**
+  - A message from the adapter over 4 MiB, or one that is not a protocol message, closes the connection. The app's stills to it are binary messages of the size `Render` asks, which the session caps.
+  - No `Hello` within 5 s closes it.
+  - An idle connection closes after 10 minutes with a notice saying so. The adapter reconnects on its next call. Its approval and its `ClientId` are kept for the app's run by a token the app gives it as it approves, held in its memory alone, so its own changes stay its own for Undo.
+  - The adapter rate-limits every tool call, reads and renders as well as edits, as MCP's tools page requires of a server.
 - **One agent connection at a time:** a second asks "Replace *name*?", naming the client connected, in the app. Client identity is per connection from the start, so several can be added later without changing it.
 
-### Shared and per client
+#### Shared and per client
 
 | State | Shared or per client |
 | --- | --- |
@@ -352,22 +517,26 @@ A second endpoint beside decision 89's hand-off ([gui.md](gui.md#instances-and-w
 | Renders, scopes readings, readouts, stored samples, Export's preview | Per client ([Remote clients](#remote-clients)); a render through `Render { size, region }`, which MCP returns as an image |
 | The photo mode on, the live picker among them | The person's: its `On`, `Off`, `Gesture`, `Point`, `Area`, `Switch`, `Reset`, `Settings` and `Channel` are `Access::Person`, whatever its kind (decision 124); an agent sends `PhotoMode(Once)` alone, refused as `PhotoModeInUse` while the person's photo mode is on, rather than turning it off, and straightens or crops by writing the controls in a `Step` |
 
-### Gestures
+#### Gestures
 
-- **An agent's command on the edit, its `PhotoMode(Once)`, which writes the edit, and any command of its that would close or replace the open photo (`Open`, `Close`, a `Selection` that leaves the active photo out or opens another) are refused, `GestureUnderway`,** while another client's gesture is under way ([Numbers and batches](#numbers-and-batches)). The adapter retries for a few seconds, then tells the agent "the person is adjusting *tool*; try again", naming the tool.
+- **An agent's command is refused, `GestureUnderway`,** while another client's gesture is under way ([Numbers and batches](#numbers-and-batches)). This holds for:
+  - its command on the edit;
+  - its `PhotoMode(Once)`, which writes the edit;
+  - any command of its that would close or replace the open photo (`Open`, `Close`, a `Selection` that leaves the active photo out or opens another).
+  - The adapter retries for a few seconds, then tells the agent "the person is adjusting *tool*; try again", naming the tool.
 - **The person's commands are never refused because of the agent:** the adapter sends edits as `Step`s alone, holding no `SetControl { done: false }`, each one completed change, so an agent never holds a gesture.
 - **Gestures per client and per tool** come only if agents are often blocked in practice.
 
-### History
+#### History
 
-- **Each request that edits is one `Step { source: Assistant, note }`,** its note the agent's own words, a step of each tool it writes in one batch, one Undo for the request ([history.md](history.md#commands)); a one-shot pick is `PhotoMode(Once)` alone, which no `Step` holds, one Undo too unless the person's command splits it ([pickers.md](pickers.md#a-one-shot-pick)). The session sets the source of every `Step` from an agent's connection to Assistant itself, whatever it sends, so no agent's change is recorded as the person's.
+- **Each request that edits is one `Step { source: Assistant, note }`,** its note the agent's own words, a step of each tool it writes in one batch, one Undo for the request ([history.md](history.md#commands)). A one-shot pick is `PhotoMode(Once)` alone, which no `Step` holds. It is one Undo too, unless the person's command splits it ([pickers.md](pickers.md#a-one-shot-pick)). The session sets the source of every `Step` from an agent's connection to Assistant itself, whatever it sends, so no agent's change is recorded as the person's.
 - **An Assistant step never merges,** unless Merge an assistant's quick changes is on, and then only with a step of the same client (`ClientId`) and note ([history.md](history.md#merging-consecutive-changes)).
 - **An agent's `PhotoMode(Once)`** is a step of source Assistant with the request's note.
 - **The agent undoes and redoes only its own newest change,** planned with MCP: today `Undo` and `Redo` are the session's, whoever sends them (decision 78). From an agent's connection they are refused, `NotOwnChange`, unless the newest done record, or for Redo the newest undone one, is that connection's Assistant step. `GoTo`, `Compress`, `Truncate`, `DiscardHistory` and `Reset` are `Access::Person`, refused from an assistant's connection. The person's Undo stays global and linear.
 
-### Access
+#### Access
 
-Five levels, each including those above it, and a class for the person alone, `Access` in the code (not "scope", which names the Scopes tool's graphs). A connection asks one level in `Hello`; the person approves it in the app's own window, never through MCP elicitation, but for a remembered client at View or Edit the open photo and a reconnect within the app's run, which connect with no sheet; a command beyond it is refused, `NoAccess { needs }`.
+Five levels, each including those above it, and a class for the person alone, `Access` in the code (not "scope", which names the Scopes tool's graphs). A connection asks one level in `Hello`. The person approves it in the app's own window, never through MCP elicitation. A remembered client at View or Edit the open photo, and a reconnect within the app's run, connect with no sheet. A command beyond the level is refused, `NoAccess { needs }`.
 
 | `Access` | Commands |
 | --- | --- |
@@ -378,16 +547,16 @@ Five levels, each including those above it, and a class for the person alone, `A
 | `Organise` | Move to…, Copy to…, Rename and Delete, each put to the person as a question before it runs, every time; the person's settings and files, Import's copy (`Library(Import)`), the sample photos' lookup and download (`Library(LookUpSamples)`, `Library(GetSamples)`), `Cache(Clear)`, `Cache(Limit)`, `Library(RawThumbnails)`, `WarpInterpolator`, `LowerSlowDrags` and `ToneMapper`; `CancelJob` and `RetryJob`, the most they can stop or run again |
 | `Person` | Never granted to an agent, at any level: `Resize`, `View`, `Scopes`, `Hide`, the `PhotoMode` commands of the photo mode on, of every kind (all but `Once`; decision 124), and `GoTo`, `Compress`, `Truncate`, `DiscardHistory` and `Reset` |
 
-**`Command::access()`** (108.2, built, nothing calling it yet) gives each command's class through an exhaustive match beside `on_edit`, so each new command states where it belongs ([Numbers and batches](#numbers-and-batches); [Commands](#commands) gives each command's). A command whose effect depends on the session's state takes the most it can do; the session may narrow it later. Each command inside a `Step` is checked against its own class, so a `Step` holding `Reset` is refused whole, `NoAccess { needs: Person }`, applying none of its commands. The Toolbar's assistant connection shows the access granted ([gui.md](gui.md#the-toolbar)), and the app remembers a client by its self-declared name for View and Edit the open photo alone: a remembered client connects at that level with no sheet, in later runs of the app too, as does any process of the same account that sends the name, so no higher level is remembered ([settings.md](settings.md#the-settings-dialog), Settings › Assistants).
+**`Command::access()`** (108.2, built, called by the headless MCP adapter through `access::needs`, not yet by the session) gives each command's class through an exhaustive match beside `on_edit`, so each new command states where it belongs ([Numbers and batches](#numbers-and-batches); [Commands](#commands) gives each command's). A command whose effect depends on the session's state takes the most it can do; the session may narrow it later. Each command inside a `Step` is checked against its own class, so a `Step` holding `Reset` is refused whole, `NoAccess { needs: Person }`, applying none of its commands. The Toolbar's assistant connection shows the access granted ([gui.md](gui.md#the-toolbar)). The app remembers a client by its self-declared name for View and Edit the open photo alone. A remembered client connects at that level with no sheet, in later runs of the app too, as does any process of the same account that sends the name, so no higher level is remembered ([settings.md](settings.md#the-settings-dialog), Settings › Assistants).
 
-### What the agent learns
+#### What the agent learns
 
 - **Tools first.** `get_state` returns the open photo's values, the history's tail, the selection and `through`; every editing tool's result carries the new `through`.
-- **The guard:** an editing call may carry the `through` the agent last saw, `Step`'s `seen`, refused as `Stale` when the open photo's edit changed after it, or another photo opened after it, which the adapter words "the photo has changed; read it again".
+- **The guard:** an editing call may carry the `through` the agent last saw, `Step`'s `seen`. It is refused as `Stale` when the open photo's edit changed after it, or another photo opened after it. The adapter words it "the photo has changed; read it again".
 - **Resources later,** with `subscriptions/listen` and `notifications/resources/updated` ([MCP, revision 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions)), once the major MCP clients forward them to the model.
 - **MCP tools generated** from the tools' definitions and `LibraryCommand`'s schema, each with a real JSON Schema, grouped by level of access.
 
-## What stays out
+### What stays out
 
 On purpose, so that the protocol stays one boundary:
 
@@ -399,10 +568,24 @@ On purpose, so that the protocol stays one boundary:
 - **History in the client.** Undo and history are the session's; a client asks for them and draws the `History` fact ([history.md](history.md)).
 - **MCP in the app.** The protocol is the one boundary; `apertrust-mcp` turns MCP into it outside the app (decision 108).
 
-## Tests
+### Tests
 
-Built (decision 108, 108.1): `crates/engine/src/session/tests/protocol.rs` sends a sample of every command and event to JSON and back, and the text read back writes the same again, a command reading back equal; `Frame`'s GPU buffer and the tests' own commands are the exceptions. Each enum of commands or events (`Command`, `Event`, the picker's, library's, selection's and cache's commands, the library's, job, export, batch and cache events, an exported photo's result and `SessionError`; no other) has a match on every variant, with no wildcard, giving its index: a new variant does not compile until it has one, and the test fails until it has a sample. Built too (108.2): `every_command_states_its_access` holds each command's access, by its content where that decides it, to the [Commands](#commands) table, a row of every variant of each enum of commands; `every_command_on_the_edit_needs_at_least_edit_open_photo` and `each_access_includes_those_before_it`. Planned with the remote protocol: an encoded frame for remote clients; a JSON fixture for each variant, read and written byte for byte, so a change on the wire is deliberate; a client that syncs mid-session mirrors what a client there from the start mirrors; a slow connection closed as lagged while the live frame keeps its time. The in-process side is held by the session's tests ([events.md](events.md#tests)).
+Built (decision 108, 108.1):
 
-## Open questions
+- `crates/engine/src/session/tests/protocol.rs` sends a sample of every command and event to JSON and back, and the text read back writes the same again, a command reading back equal. `Frame`'s GPU buffer and the tests' own commands are the exceptions.
+- For each enum of commands or events, a match on every variant, with no wildcard, gives its index. The enums are `Command`, `Event`, the picker's, library's, selection's and cache's commands, the library's, job, export, batch and cache events, an exported photo's result and `SessionError`; no other. A new variant does not compile until it has an index, and the test fails until it has a sample.
+
+Built too (108.2): `every_command_states_its_access` holds each command's access, by its content where that decides it, to the [Commands](#commands) table, a row of every variant of each enum of commands; `every_command_on_the_edit_needs_at_least_edit_open_photo` and `each_access_includes_those_before_it`.
+
+Planned with the remote protocol:
+
+- an encoded frame for remote clients;
+- a JSON fixture for each variant, read and written byte for byte, so a change on the wire is deliberate;
+- a client that syncs mid-session mirrors what a client there from the start mirrors;
+- a slow connection closed as lagged while the live frame keeps its time.
+
+The in-process side is held by the session's tests ([events.md](events.md#tests)).
+
+### Open questions
 
 - **Remote access:** which codec streams wide-gamut and HDR viewport frames efficiently over the Internet, and how does authentication work beyond VPN access?
