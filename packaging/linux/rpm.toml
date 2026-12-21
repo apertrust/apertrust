@@ -2,8 +2,9 @@
 # cargo-packager makes none. cargo-generate-rpm reads a Cargo manifest, so
 # tools/package.sh fills in the placeholders as it does Packager.toml's and writes the
 # result as the Cargo.toml of a folder of its own: @VERSION@ is the package's version and
-# @PREFIX@ the tarball's tree, laid out as a prefix, whose bin and share are the
-# package's /usr/bin and /usr/share. Never run cargo-generate-rpm on this file itself.
+# @PREFIX@ the tarball's tree, laid out as a prefix, whose bin and share are the package's
+# /usr/bin and /usr/share, @STAGE@ the build's folder, which holds the package's kind, and
+# @PACKAGE@ the package's name. Never run cargo-generate-rpm on this file itself.
 
 [package]
 name = "apertrust"
@@ -20,6 +21,8 @@ require-sh = false
 assets = [
     { source = "@PREFIX@/bin/*", dest = "/usr/bin/", mode = "755" },
     { source = "@PREFIX@/share/**/*", dest = "/usr/share/", mode = "644" },
+    # The package's kind (docs/packaging.md, The package's kind).
+    { source = "@STAGE@/kind/rpm", dest = "/usr/share/@PACKAGE@/package-kind", mode = "644" },
 ]
 
 # The libraries loaded at run time, never linked, as the AppImage leaves them out

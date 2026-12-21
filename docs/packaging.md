@@ -137,6 +137,23 @@ The nightly builds are Apertrust Nightly, a development build that installs and 
 
 `crates/app/tests/packaging.rs` applies `nightly-identity.txt` to the files as the script does, and checks that each line still matches and that every package names Apertrust Nightly by its own id.
 
+## The package's kind
+
+One binary goes into several packages (the Linux one into the AppImage, the `.deb`, the `.rpm`, the tarball and, from the tarball, the snap; the Windows one into the installer and the zip), so the app cannot know at compile time which it came in, and never guesses from the folder it runs in. Each package carries a file, `package-kind`, holding one word and a newline, which `tools/package.sh` writes for each format (`--snap-from` writes the snap's own, never the tarball's) and the app reads (`crates/app/src/package.rs`, `PackageKind`; nothing uses it yet but the update check, decision 149).
+
+| Package | Word | Where the file is |
+| --- | --- | --- |
+| macOS app bundle, and the disk image that holds it | `app` | `Contents/Resources/package-kind` |
+| Windows installer | `nsis` | beside `apertrust.exe`, in the install folder |
+| Windows portable zip | `zip` | beside `apertrust.exe` |
+| AppImage | `appimage` | `usr/share/<name>/package-kind` |
+| `.deb`, `.rpm` | `deb`, `rpm` | `/usr/share/<name>/package-kind` |
+| Linux tarball | `tarball` | `share/<name>/package-kind` of the prefix |
+| snap | `snap` | `share/<name>/package-kind` of the snap |
+| Android APK | `apk` | the asset `package-kind` |
+
+`<name>` is the executable's own, `apertrust` or `apertrust-nightly`; on Linux the file is where `../share/<name>` of the executable's folder is. A word the app does not know, or no file, as in a `cargo run` build, is no kind, and such an install never checks for updates. The architecture is not written: the app knows its own at compile time. The Android app reads its kind from its assets, which nothing does yet; a store's kind, if there is one, is written where that build is made.
+
 ## Opening a raw from the system
 
 Decision 46. A raw opened with Apertrust from the system, by Open With or a double-click, opens that photo alone, [one photo](library.md#one-photo), as `apertrust FILE` from a terminal, File › Open… and a drop do; several opened together open together. An edit, `IMG.ARW.apxmp`, opens its photo the same way, the name without its lower-case `.apxmp` (`sidecar::photo_for`); one whose photo is not beside it is refused with the alert, which names the photo. Each platform delivers them its own way:

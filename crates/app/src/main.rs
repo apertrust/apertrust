@@ -96,6 +96,7 @@ mod mirror;
 mod more;
 mod opening;
 mod overlays;
+mod package;
 mod palette;
 mod parts;
 mod paths;

@@ -19,6 +19,7 @@ crates/gpu-memory/**
 
 # Paths, files and folders.
 crates/app/src/opening.rs
+crates/app/src/package.rs
 crates/app/src/opening/**
 crates/app/src/testing/opening.rs
 crates/base/src/cache/**
