@@ -4,11 +4,22 @@
 
 Apertrust has one actions registry for buttons, menus, tooltips and keys ([0036](0036-the-design-system.md), [0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)), a default keyboard map, keys overridden by id in `settings.toml`'s `[keys]` ([0043](0043-settings-and-apertrusts-folders.md)), tools' buttons generated as `tool-<tool>-<action>` ([0091](0091-context-menus-places-and-tools-items-as-actions.md)) and toolbar items that are registry actions ([0092](0092-the-toolbar.md)). It has no way to give a key to a tool's control, no page to set keys on, and a key is only ever a press.
 
-darktable at the reference release has a whole framework for this (`src/gui/accelerators.c`, `src/common/action.h`, `src/bauhaus/bauhaus.c`, `src/develop/imageop.c`, `src/libs/lib.c`, `src/libs/tools/global_toolbox.c`, `data/shortcutsrc`): every widget an action with elements and effects, shortcuts of keys, presses, clicks and moves at a speed, fallbacks, a shortcuts page, visual mapping, MIDI and gamepads, and Lua's calls. The first pass mirrors darktable ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), so the question is how much of it is ported, and where Apertrust's decisions make it differ.
+darktable at the reference release has a whole framework for this. Its code is in `src/gui/accelerators.c`, `src/common/action.h`, `src/bauhaus/bauhaus.c`, `src/develop/imageop.c`, `src/libs/lib.c`, `src/libs/tools/global_toolbox.c` and `data/shortcutsrc`. The framework has these parts: every widget an action with elements and effects; shortcuts of keys, presses, clicks and moves at a speed; fallbacks; a shortcuts page; visual mapping; MIDI and gamepads; and Lua's calls. The first pass mirrors darktable ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), so the question is how much of it is ported, and where Apertrust's decisions make it differ.
 
 ## Decision
 
-**darktable's action and shortcut framework is ported whole,** with its model, its names and its behaviour: one registry shown as darktable's tree; every tool control generated as an action of its widget's kind, as bauhaus defines it; darktable's elements and effects per kind, by their words; darktable's shortcut, with its key, modifiers, presses, mouse button and click, move and direction, element, effect, speed, instance and device; fallbacks, off by default as darktable has them; the Shortcuts page with darktable's two lists; visual mapping; the accels window. Three things Apertrust has stay: stable ids rather than label paths; `[keys]` holding only what differs from the defaults (43); and one view (37). Every place it differs from darktable is in [the deviations](#deviations-from-darktable) below. All of it is planned, in the steps under [Consequences](#consequences); the registry, the default keyboard map, `[keys]` as plain keys and a tool's default keys on its own actions (`ShortcutDef { action, key }`) are built.
+**darktable's action and shortcut framework is ported whole,** with its model, its names and its behaviour:
+
+- One registry shown as darktable's tree.
+- Every tool control generated as an action of its widget's kind, as bauhaus defines it.
+- darktable's elements and effects per kind, by their words.
+- darktable's shortcut, with its key, modifiers, presses, mouse button and click, move and direction, element, effect, speed, instance and device.
+- Fallbacks, off by default as darktable has them.
+- The Shortcuts page with darktable's two lists.
+- Visual mapping.
+- The accels window.
+
+Three things Apertrust has stay: stable ids rather than label paths; `[keys]` holding only what differs from the defaults (43); and one view (37). Every place it differs from darktable is in [the deviations](#deviations-from-darktable) below. All of it is planned, in the steps under [Consequences](#consequences). Four parts are built: the registry, the default keyboard map, `[keys]` as plain keys, and a tool's default keys on its own actions (`ShortcutDef { action, key }`).
 
 ### Names
 
@@ -63,7 +74,7 @@ The registry stays flat by id. Each action gains an **owner**, which places it i
 | A preset | `tool-<tool>-preset-<name>`, with the presets API | `iop/<module>/preset/<name>` |
 | A fallback node | `fallbacks-<kind>` | `fallbacks/<kind>` |
 
-A preset's id is `tool-<tool>-preset-` and its name, encoded to stay ASCII and reversible: `a`–`z`, `0`–`9` and `_` as they are, and every other byte of the name's UTF-8, upper-case letters among them, as `~` and two lower-case hex digits (`été` is `~c3~a9t~c3~a9`, `C3A9` is `~433~419`), `~` taken by nothing else; every escape is three characters, so no two names meet. So the preset row's family is `preset_row`, with an underscore: no other family starts with `preset-`, and no preset's name can make another family's id. `tabs` is reserved: no `Action` end item of a tool may take it as its id, since `tool-<tool>-tabs` is the tool's tabs, and the tools' check refuses it with the other id rules. The other families cannot collide with a button's id, which has no hyphen, as each adds a further part after its word. Renaming a preset moves its shortcuts, as darktable's `dt_action_rename_preset` does; it is the one rename the registry handles. A test fails on two actions with one id, on a tool action named `tabs`, and on a family's words missing in any language.
+A preset's id is `tool-<tool>-preset-` and its name, encoded to stay ASCII and reversible: `a`–`z`, `0`–`9` and `_` stay as they are. Every other byte of the name's UTF-8, upper-case letters among them, becomes `~` and two lower-case hex digits (`été` is `~c3~a9t~c3~a9`, `C3A9` is `~433~419`). Nothing else takes `~`. Every escape is three characters, so no two names meet. So the preset row's family is `preset_row`, with an underscore: no other family starts with `preset-`, and no preset's name can make another family's id. `tabs` is reserved. No `Action` end item of a tool may take it as its id, since `tool-<tool>-tabs` is the tool's tabs, and the tools' check refuses it with the other id rules. The other families cannot collide with a button's id, which has no hyphen, as each adds a further part after its word. Renaming a preset moves its shortcuts, as darktable's `dt_action_rename_preset` does; it is the one rename the registry handles. A test fails on two actions with one id, on a tool action named `tabs`, and on a family's words missing in any language.
 
 ### What becomes an action
 
@@ -89,7 +100,14 @@ The app's actions keep their ids and get a kind: `command` (Undo, Open…), `tog
 
 ### Kinds, elements and effects
 
-`Kind` is darktable's `dt_action_def_t`: its name, its elements each with its effects, its fallbacks, and `process(target, element, effect, size)`, which performs the effect and returns the value; with no size it only reads, as `DT_READ_ACTION_ONLY` does, for tooltips, a device's feedback and scripts. `Effect` has one variant per darktable word. A test holds every list to darktable's arrays, word for word and in order, but `enable`, an action of its own (below), and `focus`, deviation 23.
+`Kind` is darktable's `dt_action_def_t`. It holds:
+
+- its name;
+- its elements, each with its effects;
+- its fallbacks;
+- `process(target, element, effect, size)`, which performs the effect and returns the value. With no size it only reads, as `DT_READ_ACTION_ONLY` does, for tooltips, a device's feedback and scripts.
+
+`Effect` has one variant per darktable word. A test holds every list to darktable's arrays, word for word and in order, but `enable`, an action of its own (below), and `focus`, deviation 23.
 
 | Kind | Elements: effects |
 | --- | --- |
@@ -108,11 +126,19 @@ The app's actions keep their ids and get a kind: `command` (Undo, Open…), `tog
 - **A slider's** up and down move by its step × size × speed × precision, darktable's `_slider_add_step`, within the span shown; `force` goes past the soft range to the hard one; `zoom` changes the span shown, as the popup's wheel does; `edit` opens the slider popup (42), the value field until it is built; `set` sets the speed as the value.
 - **A dropdown's** next and previous skip disabled options; `item:` names the option by its id, where darktable uses its untranslated words.
 - **A tool's node:** `show` does what darktable's `_show_module_callback` does, a hidden tool shown in the Hidden tab as decision 96's reveals are, its tab chosen, its section opened or closed; `reset` is the header's ↺, `ResetTool` or the utility's own reset (93); `presets`' previous and next move through its presets, as `dt_gui_presets_apply_adjacent_preset` does, with the presets API; `instance` with layers; `focus` is not ported, Apertrust having no focused tool (deviation 23). An element not built yet is listed and does nothing.
-- **`enable` is an action of its own,** `tool-<tool>-enable` ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md); built for each tool not always on, its toggle alone), not an element of the tool's node: one per processing tool that is not always on, of the `toggle` kind, its effects darktable's `enable` element's, owned by the tool's node in the tree where darktable lists the element, no default key. It turns the tool on or off, its values kept (`Enable`), as the header's rocker does; an always-on tool has none, as darktable refuses its `enable` element on a module with no button. A menu item or a Toolbar item runs an action at its default element and effect, the node's being `show`, so only an action of its own can be placed there. `enable` is reserved as an action id, as `tabs` is.
+- **`enable` is an action of its own,** `tool-<tool>-enable` ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md); built for each tool not always on, its toggle alone), not an element of the tool's node. There is one per processing tool that is not always on. It is of the `toggle` kind, its effects are darktable's `enable` element's, and it has no default key. The tool's node owns it in the tree, where darktable lists the element. It turns the tool on or off, its values kept (`Enable`), as the header's rocker does. An always-on tool has none, as darktable refuses its `enable` element on a module with no button. A menu item or a Toolbar item runs an action at its default element and effect, the node's being `show`, so only an action of its own can be placed there. `enable` is reserved as an action id, as `tabs` is.
 - **The `<focused>` node,** darktable's `iop/focus`, which targets the focused module's sliders, dropdowns and buttons as the elements `1st` to `20th`, its tabs, `show`, new and delete instance, and darkroom's cycle through tools, is not ported: Apertrust has no focused tool, a tool's controls being on the photo while one of its Adjust photo modes is on instead, one photo mode at a time (planned, [0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md); deviation 23).
 - **The precision** of every step, darktable's `accel/slider_precision`, is the setting `shortcuts.slider_precision` (normal, fine or coarse, ×1, ×0.1 or ×10, darktable's multipliers), with no row in Settings, as darktable has none, and the action that cycles it, as darktable's.
 
-**What a change makes.** Only an effect that changes a value makes a change: a slider's `set`, `up`, `down`, `reset`, `top` and `bottom`, on its `value` or `force` element; a dropdown's `next`, `previous`, `reset`, `last`, `first` and `item:`; a toggle's `toggle`, `on`, `off` and their ctrl- and right- forms; a button's `activate` and its ctrl- and right- forms, as its button runs it; a tool's `reset`, its presets' `previous` and `next`, and `tool-<tool>-enable`'s effects. On a processing tool it is one completed change, `SetControl { done: true }`, `ResetControl`, `ResetTool`, `ApplyPreset` or `Enable`, as darktable's `dt_bauhaus_slider_set` makes one history item; repeated effects on one control merge into one step by decision 78's rule. No gesture is opened, so a shortcut needs nothing of the session the wheel does not. **An effect that opens or shows something makes no change** and never turns a switched tool on: a slider's `edit`, which opens the slider popup (the value field until it is built), a dropdown's `popup`, which opens its list, a tool's `show`, a presets' `show`, a zoom of the span shown. What the popup then changes is the popup's own ([0042](0042-numbers-shown-typed-and-stored.md)): live changes as a gesture, Enter keeping them as one step, Esc or a cancel putting the value back (`CancelGesture`). An effect on a utility's setting row goes through the app's settings store (`set`, [0093](0093-one-tool-model-processing-tools-and-utility-tools.md)), never through the session, as the row itself does. A control whose rows the current mode all hides, or one the photo cannot take, is not active: the shortcut says "not active", as darktable's toast does.
+**What a change makes.** Only an effect that changes a value makes a change:
+
+- a slider's `set`, `up`, `down`, `reset`, `top` and `bottom`, on its `value` or `force` element;
+- a dropdown's `next`, `previous`, `reset`, `last`, `first` and `item:`;
+- a toggle's `toggle`, `on`, `off` and their ctrl- and right- forms;
+- a button's `activate` and its ctrl- and right- forms, as its button runs it;
+- a tool's `reset`, its presets' `previous` and `next`, and `tool-<tool>-enable`'s effects.
+
+On a processing tool it is one completed change: `SetControl { done: true }`, `ResetControl`, `ResetTool`, `ApplyPreset` or `Enable`, as darktable's `dt_bauhaus_slider_set` makes one history item. Repeated effects on one control merge into one step by decision 78's rule. No gesture is opened, so a shortcut needs nothing of the session the wheel does not. **An effect that opens or shows something makes no change** and never turns a switched tool on. These are a slider's `edit`, which opens the slider popup (the value field until it is built), a dropdown's `popup`, which opens its list, a tool's `show`, a presets' `show`, and a zoom of the span shown. What the popup then changes is the popup's own ([0042](0042-numbers-shown-typed-and-stored.md)). Its live changes are a gesture, Enter keeps them as one step, and Esc or a cancel puts the value back (`CancelGesture`). An effect on a utility's setting row goes through the app's settings store (`set`, [0093](0093-one-tool-model-processing-tools-and-utility-tools.md)), never through the session, as the row itself does. A control whose rows the current mode all hides, or one the photo cannot take, is not active: the shortcut says "not active", as darktable's toast does.
 
 **Every menu item, toolbar item and context menu item** names an action and runs it at its default element and effect (91, 92). A menu shows an item's key only for a plain key at the default element and effect.
 
@@ -143,21 +169,37 @@ pub enum Input { Key(egui::Key), Device { device: Device, code: u32 } }
 pub enum Move { Scroll, Pan, Horizontal, Vertical, Diagonal, Skew }
 ```
 
-- **Moves:** a key held while the wheel turns is `scroll`, the size the notches; a key held with a drag is `horizontal`, `vertical`, `diagonal` or `skew`, a step per 10 points, chosen as darktable's motion branch chooses; a sideways wheel is `pan`. A move needs a key held.
+- **Moves:** a key held while the wheel turns is `scroll`, its size the notches. A key held with a drag is `horizontal`, `vertical`, `diagonal` or `skew`, a step per 10 points, chosen as darktable's motion branch chooses. A sideways wheel is `pan`. A move needs a key held.
 - **Presses and clicks:** a double, triple or long press of the key, and a click, double, triple or long, of a mouse button while the key is held, as darktable has them.
-- **No key, no shortcut:** as darktable's `dt_shortcut_dispatcher`, which passes a scroll or a button event on to the widget under the pointer while no key is held, a move or a click with no key held is never a shortcut. A trigger of modifiers alone, with or without a click or a move, exists only as a fallback, which the widgets read themselves (`dt_accel_get_speed_multiplier` and the fallback tables); a speed adjustment has no trigger at all.
+- **No key, no shortcut:** a move or a click with no key held is never a shortcut. This is as in darktable's `dt_shortcut_dispatcher`, which passes a scroll or a button event on to the widget under the pointer while no key is held. A trigger of modifiers alone, with or without a click or a move, exists only as a fallback, which the widgets read themselves (`dt_accel_get_speed_multiplier` and the fallback tables). A speed adjustment has no trigger at all.
 - **A speed adjustment** is a shortcut with no trigger, an action and a speed, darktable's `_shortcut_is_speed`: it scales that action's every move.
 - **The device** is part of the shortcut from the start, darktable's numbering: 0 the keyboard and mouse, from 10 each driver's devices.
 
 ### Which shortcut runs
 
 - **Scopes keep darktable's meaning,** the scope coming from the action as darktable's views come from its owner. With one view there are three, the focused widget's fixed list (`Focus::keeps`), the view's and the app's, and the narrowest wins.
-- **The dispatcher runs in eframe's `raw_input_hook`,** before egui reads the input: only while a key that a shortcut with a click or a move uses is held does it take the wheel, pointer and button events out of the frame, as darktable's seat grab does; with no such key held they go to the widget under the pointer, so a row keeps Ctrl+wheel by its own wheel rule (42; [gui.md](../gui.md#the-scroll-wheel-over-a-row)); it keeps the keys held, the presses, the move's start and a delayed release across frames; it asks for a repaint after the double-click time; its clock is injected for tests.
-- **A key acts at press** only where nothing longer is defined on it: no move, no click and no double, triple or long press shortcut on that key and modifiers, and fallbacks off or a kind without them. A key with any longer shortcut on it acts at release, as darktable's, after the double-click time where a multi-press exists, and a move or a click while it is held cancels its plain action: with Right bound to the next photo and Right with the wheel to a slider, Right pressed and released goes to the next photo, and Right held while the wheel turns moves the slider alone. A hold acts on press and release; a move acts at each step. A key that holds an action, as H holds peek, takes no longer shortcut: the Shortcuts page and mapping mode refuse a move, a click or a longer press on it as a clash, naming the hold, and load refuses one in `[keys]` with a warning, the same test, so a held key never starts its action under a move meant for something else. So the arrows act at once and repeat only while no move or click shortcut uses them.
-- **The closest match wins,** darktable's `_shortcut_closest_match`: a move, a click or a longer press while the key is held matches the shortcut that has it, never the key's plain action, which it cancels; what is left over goes to the fallbacks, when they are on.
-- **Fallbacks** are darktable's tables, off by default (`shortcuts.fallbacks`, darktable's `accel/enable_fallbacks`), turned on from the Shortcuts page. The value node's are darktable's: Ctrl a tenth of a step, Shift ten, Ctrl+Shift ten, a horizontal move a tenth, a vertical move ten, a left double-click reset, with a vertical move top. They are the same modifiers as a slider's fine step on its arrows and its wheel (42), one table, as darktable's `dt_accel_get_speed_multiplier` reads its fallbacks for the mouse; on the Mac Option takes Ctrl's place, as decision 42 gives it. The processing module's left click, darktable's `enable`, is not ported, `enable` being an action of its own (deviation 11). A person may add, change and delete fallbacks of their own on the Shortcuts page's fallbacks branch, as darktable lets them, listed with darktable's; each is recorded as darktable records one, its recording starting with a keyless press (`_grab_in_tree_view`), so modifiers, a button or a move with no key become its trigger, which needs step 5's recording. The slider's Ctrl+Shift to `force` waits on Ctrl+Shift's steps past the soft range, still open.
-- **Conflicts** on the page and in mapping mode ask darktable's questions as alerts ([0041](0041-dialogs-as-native-modal-windows.md)): remove the clashing shortcuts, reset a shortcut's settings, disable a default or remove a shortcut, split a move into up and down; Ctrl-clicking the mapping button skips them for the session. A clash is two shortcuts with the same whole trigger, compared part by part: the key and its modifiers together by Apertrust's matching (`actions::conflict`: logical key, layouts, AltGr, the digit row, and the modifiers a symbol may need, so Ctrl++ and Ctrl+Shift++ are one), then the presses, the buttons and click, the move and its direction. Right alone and Right with the wheel are two triggers, no clash, and both survive load; the page and load apply this one test, so a pair the page accepts is never refused at a restart. A speed adjustment has no trigger and clashes with nothing. The keys kept from actions stay kept (39).
-- **On load, a person's shortcut wins** over another action's default it clashes with, the default left out with a warning and listed among the disabled defaults, as darktable's load does, so a person's key survives a later version's new default. Two of a person's own that clash, which only a hand-edited file can hold, are both refused, as now.
+- **The dispatcher runs in eframe's `raw_input_hook`,** before egui reads the input. Only while a key that a shortcut with a click or a move uses is held does it take the wheel, pointer and button events out of the frame, as darktable's seat grab does. With no such key held they go to the widget under the pointer, so a row keeps Ctrl+wheel by its own wheel rule (42; [gui.md](../gui.md#the-scroll-wheel-over-a-row)). It keeps the keys held, the presses, the move's start and a delayed release across frames. It asks for a repaint after the double-click time. Its clock is injected for tests.
+- **A key acts at press** only where nothing longer is defined on it: no move, no click and no double, triple or long press shortcut on that key and modifiers, and fallbacks off or a kind without them. A key with any longer shortcut on it acts at release, as darktable's does, after the double-click time where a multi-press exists. A move or a click while it is held cancels its plain action. For example, with Right bound to the next photo and Right with the wheel to a slider, Right pressed and released goes to the next photo, and Right held while the wheel turns moves the slider alone. A hold acts on press and release. A move acts at each step. A key that holds an action, as H holds peek, takes no longer shortcut. The Shortcuts page and mapping mode refuse a move, a click or a longer press on it as a clash, naming the hold. Load refuses one in `[keys]` with a warning, by the same test, so a held key never starts its action under a move meant for something else. So the arrows act at once and repeat only while no move or click shortcut uses them.
+- **The closest match wins,** as in darktable's `_shortcut_closest_match`. A move, a click or a longer press while the key is held matches the shortcut that has it, never the key's plain action, which it cancels. What is left over goes to the fallbacks, when they are on.
+- **Fallbacks** are darktable's tables, off by default (`shortcuts.fallbacks`, darktable's `accel/enable_fallbacks`), turned on from the Shortcuts page. The value node's are darktable's:
+
+  - Ctrl: a tenth of a step.
+  - Shift: ten.
+  - Ctrl+Shift: ten.
+  - A horizontal move: a tenth.
+  - A vertical move: ten.
+  - A left double-click: reset.
+  - A vertical move with a key: top.
+
+  They are the same modifiers as a slider's fine step on its arrows and its wheel (42), one table, as darktable's `dt_accel_get_speed_multiplier` reads its fallbacks for the mouse. On the Mac Option takes Ctrl's place, as decision 42 gives it. The processing module's left click, darktable's `enable`, is not ported, `enable` being an action of its own (deviation 11). A person may add, change and delete fallbacks of their own on the Shortcuts page's fallbacks branch, as darktable lets them, listed with darktable's. Each is recorded as darktable records one, its recording starting with a keyless press (`_grab_in_tree_view`). So modifiers, a button or a move with no key become its trigger, which needs step 5's recording. The slider's Ctrl+Shift to `force` waits on Ctrl+Shift's steps past the soft range, still open.
+- **Conflicts** on the page and in mapping mode ask darktable's questions as alerts ([0041](0041-dialogs-as-native-modal-windows.md)): remove the clashing shortcuts, reset a shortcut's settings, disable a default or remove a shortcut, or split a move into up and down. Ctrl-clicking the mapping button skips them for the session. A clash is two shortcuts with the same whole trigger, compared part by part:
+  1. The key and its modifiers together, by Apertrust's matching (`actions::conflict`: logical key, layouts, AltGr, the digit row, and the modifiers a symbol may need, so Ctrl++ and Ctrl+Shift++ are one).
+  2. The presses.
+  3. The buttons and click.
+  4. The move and its direction.
+
+  Right alone and Right with the wheel are two triggers, no clash, and both survive load. The page and load apply this one test, so a pair the page accepts is never refused at a restart. A speed adjustment has no trigger and clashes with nothing. The keys kept from actions stay kept (39).
+- **On load, a person's shortcut wins** over another action's default it clashes with. The default is left out with a warning and listed among the disabled defaults, as darktable's load does, so a person's key survives a later version's new default. Two of a person's own that clash are both refused, as now. Only a hand-edited file can hold such a pair.
 - **The Mac's native menus act at press** (39), so an item shows no key equivalent where its key waits for a longer press; the dispatcher keeps that key.
 
 ### Kept: `[keys]`, differences only
@@ -173,13 +215,13 @@ tool-tone_equalizer = [{ keys = "T", press = "double", element = "show", effect 
 fallbacks-value = [{ keys = "Ctrl", speed = 0.1 }, { keys = "Shift", speed = 10 }]   # in place of darktable's value fallbacks
 ```
 
-The fields are `keys`, `press`, `button`, `click`, `move`, `direction`, `element`, `effect`, `speed`, `instance`, `device` and `default`; `keys` holds modifiers alone, or is left out, only under a fallback (`fallbacks-value = [{ keys = "Ctrl", button = "left", click = "double", effect = "reset" }]`); every other shortcut has a key. **A speed adjustment is stored apart,** in `[shortcuts.speeds]`, an action's id to its speed (`tool-exposure-control-exposure = 2.0`), which visual mapping's wheel writes and a restart keeps; it never sits in an action's list in `[keys]`, which replaces the action's defaults, so a speed set for Exposure leaves its default shortcuts in place and scales them. Existing files read unchanged.
+The fields are `keys`, `press`, `button`, `click`, `move`, `direction`, `element`, `effect`, `speed`, `instance`, `device` and `default`. `keys` holds modifiers alone, or is left out, only under a fallback (`fallbacks-value = [{ keys = "Ctrl", button = "left", click = "double", effect = "reset" }]`). Every other shortcut has a key. **A speed adjustment is stored apart,** in `[shortcuts.speeds]`, an action's id to its speed (`tool-exposure-control-exposure = 2.0`). Visual mapping's wheel writes it and a restart keeps it. It never sits in an action's list in `[keys]`, which replaces the action's defaults, so a speed set for Exposure leaves its default shortcuts in place and scales them. Existing files read unchanged.
 
 **What the stored entries mean** depends on Load default shortcuts at startup (`shortcuts.load_defaults`, on), and turning it on or off never rewrites the file:
 
 - **On:** the keymap is the built-in defaults, each action with an entry taking its entry's list instead; an entry equal to the action's defaults means what no entry means.
 - **Off:** the keymap is the entries alone, darktable's blank slate; an action with no entry has no shortcut.
-- **Written:** an entry equal to its action's built-in defaults is left out, but one whose shortcuts carry `default = true`, darktable's `is_default`: a shortcut a person assigns while loading is off that equals its built-in default is written so (`undo = [{ keys = "Ctrl+Z", default = true }]`), so it is there after a restart with loading still off.
+- **Written:** an entry equal to its action's built-in defaults is left out, unless its shortcuts carry `default = true`, darktable's `is_default`. A shortcut a person assigns while loading is off, equal to its built-in default, is written so (`undo = [{ keys = "Ctrl+Z", default = true }]`). It is then there after a restart with loading still off.
 
 darktable's file-based behaviour stays:
 
@@ -187,26 +229,62 @@ darktable's file-based behaviour stays:
 - **Load default shortcuts at startup,** `shortcuts.load_defaults`, as above;
 - **Export…** writes the same TOML, the keyboard's or one device's; **Import…** merges or replaces from such a file or from a darktable `shortcutsrc`.
 
-**darktable's own files** come through one reader of darktable's grammar, mapping darktable's paths to Apertrust's ids through a table each port fills: the module to the tool, the widget's label and section to the control, `global/…` and `views/…` to the app's ids. **Import extras** reads `data/shortcutsrc` and `data/shortcutsrc.de`, darktable's, verbatim ([0045](0045-a-top-level-data-folder.md)), by language as darktable chooses; **Import…** also reads a darktable user's own `shortcutsrc`, so a person coming from darktable keeps their shortcuts. A fallback line for a kind Apertrust has is imported as the person's own fallback; a line naming a module not ported, a widget with no counterpart, or a fallback of a kind not ported, is listed, never guessed.
+**darktable's own files** come through one reader of darktable's grammar. It maps darktable's paths to Apertrust's ids through a table each port fills: the module to the tool, the widget's label and section to the control, `global/…` and `views/…` to the app's ids. **Import extras** reads `data/shortcutsrc` and `data/shortcutsrc.de`, darktable's, verbatim ([0045](0045-a-top-level-data-folder.md)), by language as darktable chooses. **Import…** also reads a darktable user's own `shortcutsrc`, so a person coming from darktable keeps their shortcuts. A fallback line for a kind Apertrust has is imported as the person's own fallback. A line naming a module not ported, a widget with no counterpart, or a fallback of a kind not ported is listed, never guessed.
 
 ### The interface
 
-- **Settings › Shortcuts** is darktable's page (`dt_shortcuts_prefs`): darktable's notice recommending visual mapping, with a close button (`shortcuts.hide_notice`); the actions tree, its columns the action and its kind; a splitter; the shortcuts list grouped in active view, fallbacks (while on), speed adjustments and disabled defaults, its columns shortcut, action, element, effect, speed (−1000 to 1000, three decimals) and instance (preferred, first, last, second, last but one, or ±1 to ±9), the last four edited in place; then Search actions and Search shortcuts, darktable's incremental searches; ?; Restore…; Enable fallbacks from step 6; Export…, Import extras and Import… from step 8, an export carrying `[keys]` and `[shortcuts.speeds]` together and an import merging or replacing both the same way; and Load default shortcuts at startup, and from Phase 4 the instance preferences. Settings stays one window (43), modal on Windows and Linux as darktable's dialog is, modeless on the Mac.
+- **Settings › Shortcuts** is darktable's page (`dt_shortcuts_prefs`). It holds, in order:
+  - darktable's notice recommending visual mapping, with a close button (`shortcuts.hide_notice`);
+  - the actions tree, its columns the action and its kind;
+  - a splitter;
+  - the shortcuts list, grouped in active view, fallbacks (while on), speed adjustments and disabled defaults. Its columns are shortcut, action, element, effect, speed (−1000 to 1000, three decimals) and instance (preferred, first, last, second, last but one, or ±1 to ±9). The last four are edited in place;
+  - Search actions and Search shortcuts, darktable's incremental searches;
+  - ?;
+  - Restore…;
+  - Enable fallbacks, from step 6;
+  - Export…, Import extras and Import…, from step 8. An export carries `[keys]` and `[shortcuts.speeds]` together, and an import merges or replaces both the same way;
+  - Load default shortcuts at startup, and from Phase 4 the instance preferences.
+
+  Settings stays one window (43). It is modal on Windows and Linux, as darktable's dialog is, and modeless on the Mac.
 - **Recording** is darktable's `_grab_in_tree_view`. From step 3 the page records a key with its modifiers. From step 5, with the dispatcher, it records what darktable's does: a key's double, triple or long press, and a click or a move with a key held; a device's input with the devices. A trigger with no key, modifiers alone with or without a click or a move, is recorded only on the page's fallbacks branch, from step 6, as above; mapping assigns to a control's action, never to a fallback. A right-click with nothing held, or Esc, cancels, but on the fallbacks branch Esc alone, so a plain right-click can be recorded as a fallback's trigger; a key kept from actions is refused with its reason. A recording is announced as it starts, and each assignment as darktable logs it. Every part of a shortcut but its trigger can be edited without a mouse; the tree is an AccessKit tree and the list a grid.
 - **Tooltips** end with each of the control's shortcuts and what it does, the element under the pointer first, hidden while a modifier or a button is held, as darktable's `dt_shortcut_tooltip_callback`.
-- **Feedback** is darktable's toast as an echo ([0118](0118-notices-over-the-photo-states-where-they-live.md)): "Exposure: +1.20 EV", "Exposure: not active", "Shift+E not assigned", at the photo's top for 1.5 s, the newest replacing the last, shown only while the changed control is out of sight, and said politely to screen readers whenever the change was made away from its control, once the value has rested.
-- **Visual mapping** is darktable's: while it is on, the cursor says whether the control under it can be mapped; a trigger over a control assigns it to the control's action at the element under the pointer, one already there removed with the confirmations; the wheel with nothing held sets its speed adjustment, ×10 a notch, and a middle click resets it; a click or a move over a control with a key held is recorded as a trigger, as on the page, and with no key held nothing is assigned; a plain left click, nothing held, ends the mode and opens Settings › Shortcuts at that control's action, as darktable's does; a right click, Esc or Map Shortcuts again ends it without opening Settings. Started from the Shortcuts page's button, Settings closes, being modal on Windows and Linux, and mapping runs in the main window; the Mac does the same, for one rule. Each row, Toolbar item and viewer bar toggle registers its rectangle, action and element for the frame; menus are not mappable, as darktable has none. Its action, Map Shortcuts (`map-shortcuts`), a toggle, is a Toolbar item outside the default list, so decision 92's default is unchanged, Help › Map Shortcuts, and a button on the Shortcuts page.
+- **Feedback** is darktable's toast as an echo ([0118](0118-notices-over-the-photo-states-where-they-live.md)): "Exposure: +1.20 EV", "Exposure: not active", "Shift+E not assigned". It shows at the photo's top for 1.5 s, the newest replacing the last. It shows only while the changed control is out of sight. Screen readers are told politely whenever the change was made away from its control, once the value has rested.
+- **Visual mapping** is darktable's. While it is on:
+  - The cursor says whether the control under it can be mapped.
+  - A trigger over a control assigns it to the control's action at the element under the pointer. One already there is removed, with the confirmations.
+  - The wheel with nothing held sets its speed adjustment, ×10 a notch, and a middle click resets it.
+  - A click or a move over a control with a key held is recorded as a trigger, as on the page. With no key held nothing is assigned.
+  - A plain left click, nothing held, ends the mode and opens Settings › Shortcuts at that control's action, as darktable's does.
+  - A right click, Esc or Map Shortcuts again ends it without opening Settings.
+
+  Started from the Shortcuts page's button, Settings closes, being modal on Windows and Linux, and mapping runs in the main window. The Mac does the same, for one rule. Each row, Toolbar item and viewer bar toggle registers its rectangle, action and element for the frame. Menus are not mappable, as darktable has none. Its action, Map Shortcuts (`map-shortcuts`), is a toggle. It is a Toolbar item outside the default list, so decision 92's default is unchanged. It is also Help › Map Shortcuts, and a button on the Shortcuts page.
 - **The accels window,** darktable's `show accels window`, every shortcut of the view in columns by category, is a hold action with no default key: H stays the peek. Help › Shortcuts Overview (`shortcuts-overview`) toggles it, its hold kind's toggle effect, and a person may give it a key.
 - **Help › Keyboard Shortcuts** (`keyboard-shortcuts`) opens Settings at Shortcuts.
 
 ### Input devices and scripts
 
-- **MIDI and gamepads** come later, on demand: darktable's drivers' behaviour on Rust crates, `midir` and `gilrs`, where darktable uses PortMidi and SDL2 ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)), with a `Driver` trait of darktable's five functions, its devices numbered as darktable's, and `modifiers`, "reinitialise input devices" and `all_actions` with them. midir's libasound on Linux is confirmed under decision 5 then.
+- **MIDI and gamepads** come later, on demand. They have darktable's drivers' behaviour on Rust crates, `midir` and `gilrs`, where darktable uses PortMidi and SDL2 ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)). A `Driver` trait has darktable's five functions. Devices are numbered as darktable's, and `modifiers`, "reinitialise input devices" and `all_actions` come with them. midir's libasound on Linux is confirmed under decision 5 then.
 - **The engine never sees an action.** A control's action sends the session's own commands, so a script or an MCP tool already does through the session protocol what a control action does. The registry is the app's, as darktable's tree exists only with a GUI. When scripting is designed, the app offers darktable's `dt.gui.action` by Apertrust's ids to the scripts it runs, and `mimic`'s run-time actions under Scripts.
 
 ### Where the code lives
 
-No new crate. `crates/app/src/actions/` splits today's `actions.rs`: `registry.rs` (built: the owned `Registry` on `Shell`, lent by `&Registry` to what reads it, each action found by its id through a `HashMap` index, made once at start from `ACTIONS`, the tools' own actions, the enables, the cursors and the workspaces; planned: the actions added at run time, presets and Phase 3's workspace commands, and each `Action`'s `owner` and `kind`; `ActionId` stays a `&'static str` newtype, so the built-in constants and every `Shortcut::action` keep their type: an id the app did not compile in, a tool's generated action at start or a preset added or renamed while it runs, is interned by `actions::intern`, a process-wide interner, a `static` set of texts behind a mutex (`LazyLock<Mutex<HashSet<&'static str>>>`), not a field of the `Registry`: the first time a text comes it is leaked once with `Box::leak`, safe Rust with no `unsafe`, and every later time the same `&'static str` is handed back, so the texts live for the whole run, each stored once however often it comes back, a rename adding one, the memory bounded by the number of distinct ids; every file, `[keys]`, `[shortcuts.speeds]` and an export, stores the text), `kinds.rs`, `shortcut.rs`, `keymap.rs`, `dispatch.rs`, `darktable.rs` and later `devices/`; the page is `settings_dialog/shortcuts.rs`, mapping mode the shell's. `apertrust-tools` gains `ToolDefinition::shortcuts: &'static [ShortcutDef]`, a tool's default shortcuts as plain data of its own, no app type: the target (the tool's node, a control or an action by id), darktable's element and effect words, and the trigger as text, which the app converts into its registry's `DefaultShortcut`, a test failing on one it cannot parse, so `apertrust-tools` never depends on the app (built as its first slice, `ShortcutDef { action, key }`, a key on one of the tool's own actions, read into that action's default keys by `actions::tool_actions`, which refuses a key it cannot read or one another action takes); `apertrust-ui` a tree list, a grid with editable cells, a recording field and the mapping cursor, with no action types; `data/` darktable's `shortcutsrc` and `shortcutsrc.de`. The engine and the protocol do not change.
+No new crate. `crates/app/src/actions/` splits today's `actions.rs`:
+
+- **`registry.rs`** holds the registry.
+  - Built: the owned `Registry` on `Shell`, lent by `&Registry` to what reads it. Each action is found by its id through a `HashMap` index, made once at start from `ACTIONS`, the tools' own actions, the enables, the cursors and the workspaces.
+  - Planned: the actions added at run time, presets and Phase 3's workspace commands, and each `Action`'s `owner` and `kind`.
+  - `ActionId` stays a `&'static str` newtype, so the built-in constants and every `Shortcut::action` keep their type.
+  - An id the app did not compile in is interned by `actions::intern`. Such an id is a tool's generated action at start, or a preset added or renamed while the app runs.
+  - The interner is process-wide: a `static` set of texts behind a mutex (`LazyLock<Mutex<HashSet<&'static str>>>`), not a field of the `Registry`.
+  - The first time a text comes it is leaked once with `Box::leak`, which is safe Rust with no `unsafe`. Every later time the same `&'static str` is handed back.
+  - So the texts live for the whole run, each stored once however often it comes back. A rename adds one, and the memory is bounded by the number of distinct ids.
+  - Every file stores the text: `[keys]`, `[shortcuts.speeds]` and an export.
+- **The other modules** are `kinds.rs`, `shortcut.rs`, `keymap.rs`, `dispatch.rs`, `darktable.rs` and later `devices/`. The page is `settings_dialog/shortcuts.rs`, and mapping mode is the shell's.
+- **`apertrust-tools`** gains `ToolDefinition::shortcuts: &'static [ShortcutDef]`, a tool's default shortcuts as plain data of its own, with no app type. It holds the target (the tool's node, a control or an action by id), darktable's element and effect words, and the trigger as text. The app converts it into its registry's `DefaultShortcut`, and a test fails on one it cannot parse, so `apertrust-tools` never depends on the app. Built as its first slice: `ShortcutDef { action, key }`, a key on one of the tool's own actions. `actions::tool_actions` reads it into that action's default keys, and refuses a key it cannot read or one another action takes.
+- **`apertrust-ui`** gains a tree list, a grid with editable cells, a recording field and the mapping cursor, with no action types.
+- **`data/`** gains darktable's `shortcutsrc` and `shortcutsrc.de`.
+
+The engine and the protocol do not change.
 
 ### Deviations from darktable
 
@@ -237,11 +315,27 @@ No new crate. `crates/app/src/actions/` splits today's `actions.rs`: `registry.r
 | 23 | The `<focused>` node, a processing module's `focus` element and the instance preference "prefer focused", all on the module with focus | Not ported | Apertrust has no focused tool; a tool's controls are to be on the photo while one of its Adjust photo modes is on, one photo mode at a time (124, planned) |
 | 24 | The toast echoes every change an action makes | An echo only while the changed control is out of sight; a key with nothing on it always ([0118](0118-notices-over-the-photo-states-where-they-live.md)) | A control in sight shows its own change; the echo would only cover the photo |
 
-Everything else is darktable's: every control an action, fallbacks off by default, multiple presses, speed and its adjustments, slider precision, instances from Phase 4, visual mapping, the modal page on Windows and Linux, Import extras, a shortcut's step merged as darktable's undo merges, tooltips listing every shortcut, the toasts as echoes, and darktable's default keys as their features land, exposure's slider on E and crop on C first. **Rotation's defaults,** darktable's Alt+R, Alt+[ and Alt+], follow deviations 10 and 21: Alt with a letter opens the menus on Windows and Linux, so there the three are Ctrl+R, Ctrl+[ and Ctrl+], kept together and held by no built default, and on the Mac Option+R, Option+[ and Option+], darktable's; the audit confirms them. **The default keyboard map is audited** against darktable's 247 default registrations before Phase 3's defaults land: each difference moves to darktable's key or becomes a listed deviation with its reason.
+Everything else is darktable's:
+
+- every control an action;
+- fallbacks off by default;
+- multiple presses;
+- speed and its adjustments;
+- slider precision;
+- instances from Phase 4;
+- visual mapping;
+- the modal page on Windows and Linux;
+- Import extras;
+- a shortcut's step merged as darktable's undo merges;
+- tooltips listing every shortcut;
+- the toasts as echoes;
+- darktable's default keys as their features land, exposure's slider on E and crop on C first.
+
+**Rotation's defaults,** darktable's Alt+R, Alt+[ and Alt+], follow deviations 10 and 21. Alt with a letter opens the menus on Windows and Linux, so there the three are Ctrl+R, Ctrl+[ and Ctrl+], kept together and held by no built default. On the Mac they are Option+R, Option+[ and Option+], darktable's. The audit confirms them. **The default keyboard map is audited** against darktable's 247 default registrations before Phase 3's defaults land. Each difference moves to darktable's key or becomes a listed deviation with its reason.
 
 ## Options considered
 
-- **Flattening element × effect into action ids** (`control-<tool>-<control>-<effect>`), with no fallbacks, multiple presses, instances or visual mapping: simpler, but darktable's model with its words is what a darktable user and a device mapping expect, and nothing in Apertrust forces the cut.
+- **Flattening element × effect into action ids** (`control-<tool>-<control>-<effect>`), with no fallbacks, multiple presses, instances or visual mapping: simpler. But darktable's model with its words is what a darktable user and a device mapping expect, and nothing in Apertrust forces the cut.
 - **darktable's label paths as ids,** or paths of stable ids with `/`: a relabelled control loses its shortcuts, and the second breaks every id the registry has.
 - **darktable's `shortcutsrc` and its three companion files:** a later version's defaults never reach a person, decision 43 changes, four files and a migration from `[keys]`.
 - **A `shortcuts.toml` of its own,** differences only: a second file and decision 43 changed, for an export that `[keys]`'s table gives already.
@@ -249,7 +343,7 @@ Everything else is darktable's: every control an action, fallbacks off by defaul
 - **`enable` as an element of the tool's node,** darktable's own form: no menu item or Toolbar item could run it, those running an action at its default element (115). **No `enable` at all:** a tool could not be turned off and on from a key, as the rocker turns it.
 - **Alt for a tenth in the value fallbacks:** darktable's users reach for Ctrl, and window managers on Linux desktops take Alt with the mouse.
 - **Fallbacks on by default:** darktable keeps them off because they surprise; **no fallbacks:** a person who wants darktable's behaviour could not have it.
-- **"Assign Shortcut…" in a tool's ⋯, a "Try it" field on the page, a built-in "darktable set":** none is darktable's; visual mapping is darktable's way to try a key, and with darktable's defaults as Apertrust's the set adds nothing beyond Import extras.
+- **"Assign Shortcut…" in a tool's ⋯, a "Try it" field on the page, a built-in "darktable set":** none is darktable's. Visual mapping is darktable's way to try a key, and with darktable's defaults as Apertrust's the set adds nothing beyond Import extras.
 - **H for the accels window,** peek moved: peek is used constantly, the overview is a reference. **No accels window:** a darktable user's overview lost.
 - **Map Shortcuts in the default Toolbar:** decision 92's default changes for a tool used rarely.
 - **Input devices now, or on PortMidi and SDL2:** C libraries (5), and no demand yet.
@@ -261,12 +355,38 @@ Everything else is darktable's: every control an action, fallbacks off by defaul
 **The steps,** each one pull request usable alone:
 
 - **Phase 2:**
-  1. The model: `Shortcut`, `Trigger`, `DefaultShortcut` (and `apertrust_tools::ShortcutDef` converted into it), `Kind`, `Effect`, `Action::owner` and `kind`, the built `Trigger::Hold` becoming the hold kind and `Repeat` a flag; the owned registry (built); `[keys]`' inline form, the load rule and `default = true`. Tests: every kind's lists against darktable's; a version-2 `settings.toml` of today read and written byte for byte; each form round-tripped; a person's override beating a default; two clashing overrides refused; with loading off, an assigned shortcut equal to its default written with `default = true` and there after a restart, and turning loading on or off writing nothing; the Mac's menu showing only plain-key, default-effect equivalents.
-  2. The tools' actions: each tool's node (show and reset acting; presets and instance listed), its tabs, controls (one action per control, acting on the row the current mode shows), `tool-<tool>-enable` for each processing tool that is not always on, built as its toggle alone (115), preset rows, toggles, buttons, pickers and setting rows, a processing tool's effects run as session commands from the mirror, a utility's setting rows through the app's settings store (`set`, 93). Tests: one action per control, ids unique, words in every locale; a table of effects to commands per kind, and to the store for a utility's settings; a control in a row per mode acting on the current mode's; a control every row of which the mode hides not active; ten effects on one control within 10 s one step.
-  3. Settings › Shortcuts: the tree, the grouped list, both searches, recording a key with its modifiers, editing element, effect and speed (the instance column shows the preferred instance alone, read-only, until instances come in Phase 4), Delete, the clash alerts, Restore…, Load default shortcuts at startup, the notice, and Help › Keyboard Shortcuts. Tests: kittest flows, snapshots in every theme, the AccessKit tree, Esc and right-click cancelling, the Mac's menu following a change.
+  1. The model: `Shortcut`, `Trigger`, `DefaultShortcut` (and `apertrust_tools::ShortcutDef` converted into it), `Kind`, `Effect`, `Action::owner` and `kind`, the built `Trigger::Hold` becoming the hold kind and `Repeat` a flag; the owned registry (built); `[keys]`' inline form, the load rule and `default = true`. Tests:
+     - every kind's lists against darktable's;
+     - a version-2 `settings.toml` of today read and written byte for byte;
+     - each form round-tripped;
+     - a person's override beating a default;
+     - two clashing overrides refused;
+     - with loading off, an assigned shortcut equal to its default written with `default = true` and there after a restart;
+     - turning loading on or off writing nothing;
+     - the Mac's menu showing only plain-key, default-effect equivalents.
+  2. The tools' actions:
+     - each tool's node (show and reset acting; presets and instance listed);
+     - its tabs;
+     - controls (one action per control, acting on the row the current mode shows);
+     - `tool-<tool>-enable` for each processing tool that is not always on, built as its toggle alone (115);
+     - preset rows, toggles, buttons, pickers and setting rows;
+     - a processing tool's effects run as session commands from the mirror;
+     - a utility's setting rows through the app's settings store (`set`, 93).
+
+     Tests:
+     - one action per control, ids unique, words in every locale;
+     - a table of effects to commands per kind, and to the store for a utility's settings;
+     - a control in a row per mode acting on the current mode's;
+     - a control every row of which the mode hides not active;
+     - ten effects on one control within 10 s one step.
+  3. Settings › Shortcuts: the tree, the grouped list, both searches, recording a key with its modifiers, editing element, effect and speed, Delete, the clash alerts, Restore…, Load default shortcuts at startup, the notice, and Help › Keyboard Shortcuts. The instance column shows the preferred instance alone, read-only, until instances come in Phase 4. Tests: kittest flows; snapshots in every theme; the AccessKit tree; Esc and right-click cancelling; the Mac's menu following a change.
   4. Tooltips and echoes, the echoes decision 118's step 118.3. Tests: the tooltip per kind, an echo only while its control is out of sight, the announcements.
 - **Phase 3:**
-  5. The dispatcher in `raw_input_hook`: release timing, multiple and long presses, clicks and the six moves with a key held, the input taken from widgets only while such a key is held; recording double, triple and long presses, and clicks and moves with a key held, on the Shortcuts page. Tests: synthetic input against an injected clock, darktable's cases: a key with a move shortcut acting at release and a move cancelling its plain action, a move or a click with no key held reaching the row under the pointer, the double-press wait only where one exists, the arrows repeating while no move uses them.
+  5. The dispatcher in `raw_input_hook`: release timing, multiple and long presses, clicks and the six moves with a key held, the input taken from widgets only while such a key is held. Also, recording double, triple and long presses, and clicks and moves with a key held, on the Shortcuts page. Tests use synthetic input against an injected clock, with darktable's cases:
+     - a key with a move shortcut acting at release and a move cancelling its plain action;
+     - a move or a click with no key held reaching the row under the pointer;
+     - the double-press wait only where one exists;
+     - the arrows repeating while no move uses them.
   6. Fallbacks, with a person's own on the page's fallbacks branch, recorded with no key, modifiers alone with or without a click or a move, through step 5's recording; speed adjustments and slider precision.
   7. Visual mapping, with Help › Map Shortcuts and its Toolbar item.
   8. The files: Export… and Import… by device, Import extras, importing a darktable `shortcutsrc`. Tests: every line of darktable's sample files mapped for the ported tools, the rest listed.
