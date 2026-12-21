@@ -371,8 +371,18 @@ impl Tree<'_> {
                     Kind::Folder { .. } | Kind::File | Kind::Hidden | Kind::Unreadable => {}
                 }
             }
+            // A raw's own name is told before any raw's preserved one, so where both copies
+            // are identical the one named the same is the candidate first.
+            let mut preserved = vec![Vec::new(); found.len()];
             for (name, entry) in raws {
-                self.raw(&folder, &name, &entry, &sidecars, found);
+                self.raw(&folder, &name, &entry, &sidecars, found, &mut preserved);
+            }
+            for (found, preserved) in found.iter_mut().zip(preserved) {
+                for candidate in preserved {
+                    if !found.iter().any(|known| known.path == candidate.path) {
+                        found.push(candidate);
+                    }
+                }
             }
         }
         true
@@ -380,8 +390,9 @@ impl Tree<'_> {
 
     /// Adds the raw `name` of `folder` to the candidates of each sought photo it may be a
     /// copy of: of its size, under the photo's name or the one its `.apxmp`, among
-    /// `sidecars`, keeps. A raw of no name sought with no sidecar is not measured, and its
-    /// sidecar is read only where its size is sought.
+    /// `sidecars`, keeps; those by the name the sidecar keeps go to `preserved`, for the
+    /// caller to add after the folder's own. A raw of no name sought with no sidecar is not
+    /// measured, and its sidecar is read only where its size is sought.
     fn raw(
         &self,
         folder: &Path,
@@ -389,6 +400,7 @@ impl Tree<'_> {
         entry: &fs::DirEntry,
         sidecars: &HashSet<String>,
         found: &mut [Vec<Candidate>],
+        preserved: &mut [Vec<Candidate>],
     ) {
         let sidecar = format!("{name}{SUFFIX}");
         let with_sidecar = sidecars.contains(&sidecar);
@@ -417,11 +429,16 @@ impl Tree<'_> {
         {
             names.push(preserved);
         }
-        for name in names {
+        for (at, name) in names.into_iter().enumerate() {
             let photos = self.sought.names.get(&(name, size));
-            for &at in photos.into_iter().flatten() {
-                if !found[at].iter().any(|candidate| candidate.path == path) {
-                    found[at].push(Candidate {
+            for &photo in photos.into_iter().flatten() {
+                let into = if at == 0 {
+                    &mut *found
+                } else {
+                    &mut *preserved
+                };
+                if !into[photo].iter().any(|candidate| candidate.path == path) {
+                    into[photo].push(Candidate {
                         path: path.clone(),
                         local,
                     });

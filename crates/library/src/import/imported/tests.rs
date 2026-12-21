@@ -251,3 +251,43 @@ fn candidates_are_found_by_size_and_name() {
     assert_eq!(crate::testing::reads(&day.join("big.CR3.apxmp")), 0);
     assert_eq!(crate::testing::reads(&day.join("other.CR3.apxmp")), 1);
 }
+
+/// Within a folder a raw of the photo's own name is its candidate before one that keeps the
+/// name in its sidecar, whichever the folder lists first (several photos, so the listing's
+/// order is both ways at least once).
+#[test]
+fn a_raw_of_the_photo_s_name_is_a_candidate_before_a_renamed_copy() {
+    let dir = TempDir::new().unwrap();
+    let tree = dir.path().join("Apertrust");
+    let source = dir.path().join("incoming");
+    for folder in [&tree, &source] {
+        fs::create_dir_all(folder).unwrap();
+    }
+    let names: Vec<String> = (0..12).map(|at| format!("P{at}.CR3")).collect();
+    for (at, name) in names.iter().enumerate() {
+        fs::write(tree.join(name), b"aaaa").unwrap();
+        let renamed = format!("Q{at}.CR3");
+        fs::write(tree.join(&renamed), b"aaaa").unwrap();
+        let mut edits = Edits::new("test");
+        edits.other.push(preserved(name));
+        fs::write(tree.join(format!("{renamed}.apxmp")), edits.to_xml()).unwrap();
+    }
+    let sought = Sought::new(names.iter().map(|name| (name.as_str(), 4)));
+    let found = candidates(std::slice::from_ref(&tree), &source, &[], sought, &|| false);
+    let Walked::Found(found) = found else {
+        panic!("{found:?}");
+    };
+    for (at, found) in found.iter().enumerate() {
+        let paths: Vec<_> = found
+            .iter()
+            .map(|candidate| candidate.path.clone())
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                tree.join(format!("P{at}.CR3")),
+                tree.join(format!("Q{at}.CR3"))
+            ]
+        );
+    }
+}
