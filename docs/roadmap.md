@@ -333,7 +333,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [ ] Phase 2's tools are darktable's. They are raw black/white point, white balance, highlight reconstruction, demosaic, denoise (profiled), rotate and perspective, orientation, input colour profile, exposure, tone equalizer, colour calibration, Primaries, colour equalizer, colour balance RGB, AgX and output colour profile. Of these, left:
   - [x] Input colour profile as a tool.
   - [x] Colour equalizer as a tool; its pickers' quads and mask displays to come.
-  - [ ] Rotate and perspective, ported.
+  - [x] Rotate and perspective, ported.
   - [ ] Denoise (profiled), ported, with darktable's noise profiles.
 - [x] Exposure's page as redesigned, a darktable tool with a page of Apertrust's own in the first pass (decision 131), its edits and renders unchanged (decision 88; [tools/exposure.md](tools/exposure.md#the-page-as-redesigned)), one pull request each:
   - [x] 1. The camera's rows: hidden where the photo gives them nothing to do, their labels with the camera's value.
@@ -1372,11 +1372,11 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | local contrast | [x] | [ ] | 3 |
 | colour equalizer | [x] | [x] | 2 |
 | bloom | [x] | [ ] | 3 |
-| sigmoid | [x] | [ ] | 3 |
+| sigmoid | [x] | [x] a method of Dynamic range | 3 |
 | filmic rgb | [x] | [ ] | 3 |
 | lens correction | [ ] | [ ] | 3 |
 | chromatic aberrations | [ ] | [ ] | 3 |
-| rotate and perspective | [ ] | [ ] | 2 |
+| rotate and perspective | [x] | [x] | 2 |
 | orientation | [x] | [x] | 2 |
 | crop | [x] | [x] | 3 |
 | denoise (profiled) | [ ] | [ ] | 2 |
