@@ -494,9 +494,14 @@ fn the_styles_applied_are_saved_and_read_again_on_reopening() {
 
 /// What another program writes beside the session, as `apertrust-cli edit` would: Grain at
 /// `strength` and, where `styled`, the style Other applied on Soften, as one change at a
-/// clock a minute after the file's last.
-fn write_elsewhere(path: &Path, (tool, values): (&dyn ProcessingTool, ToolValues), styled: bool) {
-    let read = saved(path);
+/// clock a minute after the file's last, its sidecar read and written with `tools`.
+fn write_elsewhere(
+    path: &Path,
+    tools: &'static [&'static dyn ProcessingTool],
+    (tool, values): (&dyn ProcessingTool, ToolValues),
+    styled: bool,
+) {
+    let read = sidecar::read(&sidecar::path_for(path), OPERATIONS, tools, &[]).unwrap();
     let mut log = read.log.clone();
     let last = (log.steps().iter().map(|step| step.clock)).max();
     let clock = Clock::at(
@@ -534,7 +539,7 @@ fn write_elsewhere(path: &Path, (tool, values): (&dyn ProcessingTool, ToolValues
     let mut clocks = read.clocks().to_vec();
     crate::history::advance(&mut clocks, clock);
     let path = sidecar::path_for(path);
-    sidecar::write_log(&path, &read.file, &log, &clocks, (OPERATIONS, TOOLS), "cli").unwrap();
+    sidecar::write_log(&path, &read.file, &log, &clocks, (OPERATIONS, tools), "cli").unwrap();
 }
 
 /// A newer file taken in: the session's style laid on it is replayed onto the newer list,
@@ -547,7 +552,7 @@ fn a_newer_file_taken_in_replays_the_style_with_the_joined_log_s_before() {
     driven.open(&path);
     driven.run([set_tool(grain(10.0))]);
     driven.writes();
-    write_elsewhere(&path, (&Grain, on("strength", 20.0)), true);
+    write_elsewhere(&path, TOOLS, (&Grain, on("strength", 20.0)), true);
     // The session applies Warm film, setting Grain from 10, as it holds it, to 40.
     driven.run([append("Warm film", &[grain(40.0)])]);
     assert_eq!(
@@ -579,7 +584,7 @@ fn a_reset_laid_on_a_newer_file_empties_its_list() {
     driven.open(&path);
     driven.run([set_tool(grain(10.0))]);
     driven.writes();
-    write_elsewhere(&path, (&Grain, on("strength", 20.0)), true);
+    write_elsewhere(&path, TOOLS, (&Grain, on("strength", 20.0)), true);
     driven.run([Command::Reset]);
     assert_eq!(log(&driven).steps().last().unwrap().styles, None);
     assert!(driven.writes().is_empty());
@@ -604,7 +609,7 @@ fn a_compress_laid_on_a_newer_file_keeps_the_styles_records() {
     driven.run([set_tool(grain(10.0))]);
     driven.run([append("Warm film", &[grain(40.0)])]);
     driven.writes();
-    write_elsewhere(&path, (&Grain, on("strength", 20.0)), true);
+    write_elsewhere(&path, TOOLS, (&Grain, on("strength", 20.0)), true);
     driven.run([Command::Compress { up_to: None }]);
     assert!(driven.writes().is_empty());
     let taken = driven.engine.newer_file(false);
@@ -630,7 +635,7 @@ fn a_style_applied_before_a_compress_is_kept_on_a_newer_file(styled: bool) {
     driven.open(&path);
     driven.run([set_tool(grain(10.0))]);
     driven.writes();
-    write_elsewhere(&path, (&Grain, on("strength", 20.0)), styled);
+    write_elsewhere(&path, TOOLS, (&Grain, on("strength", 20.0)), styled);
     driven.run([append("Warm film", &[vignette(30.0)])]);
     driven.run([Command::Compress { up_to: None }]);
     assert!(driven.writes().is_empty());
@@ -720,7 +725,12 @@ fn a_clear_laid_on_a_newer_file_leaves_the_style_below_as_it_was() {
     driven.run([append("Faded", &[grain(20.0)])]);
     driven.run([append("Warm film", &[grain(40.0)])]);
     driven.writes();
-    write_elsewhere(&path, (&Vignetting, on("fall_off_start", 50.0)), false);
+    write_elsewhere(
+        &path,
+        TOOLS,
+        (&Vignetting, on("fall_off_start", 50.0)),
+        false,
+    );
     driven.run([clear("Warm film")]);
     assert!(driven.writes().is_empty());
     let taken = driven.engine.newer_file(false);
@@ -746,7 +756,12 @@ fn a_replace_laid_on_a_newer_file_keeps_the_reset_state_before() {
     driven.open(&path);
     driven.run([set_tool(grain(10.0))]);
     driven.writes();
-    write_elsewhere(&path, (&Vignetting, on("fall_off_start", 50.0)), false);
+    write_elsewhere(
+        &path,
+        TOOLS,
+        (&Vignetting, on("fall_off_start", 50.0)),
+        false,
+    );
     driven.run([apply("Warm film", StyleMode::Replace, &[grain(40.0)])]);
     let replaced = log(&driven);
     let [.., reset, _] = replaced.steps() else {
@@ -779,7 +794,7 @@ fn a_style_replayed_keeps_the_earlier_item_s_other_tools() {
     driven.run([set_tool(grain(10.0))]);
     driven.writes();
     // The other side applies Other on Soften; the session a style of that name on Grain.
-    write_elsewhere(&path, (&Grain, on("strength", 20.0)), true);
+    write_elsewhere(&path, TOOLS, (&Grain, on("strength", 20.0)), true);
     driven.run([append("Other", &[grain(40.0)])]);
     // The session's save finds the newer file first.
     assert!(driven.writes().is_empty());
@@ -803,7 +818,7 @@ fn a_style_replayed_keeps_the_newer_item_s_state_of_a_tool_it_does_not_set() {
     driven.run([append("Other", &[soften(30.0), grain(40.0)])]);
     driven.writes();
     // The other side applies Other again, Soften at 20; the session Other on Grain alone.
-    write_elsewhere(&path, (&Grain, on("strength", 20.0)), true);
+    write_elsewhere(&path, TOOLS, (&Grain, on("strength", 20.0)), true);
     driven.run([append("Other", &[grain(50.0)])]);
     assert!(driven.writes().is_empty());
     driven.engine.newer_file(false);
@@ -828,7 +843,7 @@ fn a_style_applied_again_unchanged_is_replayed_on_a_newer_file() {
     driven.run([append("Warm film", &[grain(40.0)])]);
     driven.run([set_tool(grain(10.0))]);
     driven.writes();
-    write_elsewhere(&path, (&Grain, on("strength", 20.0)), false);
+    write_elsewhere(&path, TOOLS, (&Grain, on("strength", 20.0)), false);
     // Applied again from 10, its item as it was, at the top already.
     let listed_before = styles(&driven);
     driven.run([append("Warm film", &[grain(40.0)])]);
