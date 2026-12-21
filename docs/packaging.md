@@ -51,7 +51,7 @@ The full list, with each package's contents, is in [The packages](#the-packages)
 
 ### Where the code is
 
-- **`tools/package.sh`,** `tools/install.sh`, `tools/build-icons.sh`, `tools/build-dmg-background.sh` and `tools/credits.sh`.
+- **`tools/package.sh`,** `tools/install.sh`, `tools/build-icons.sh`, `tools/build-dmg-background.sh`, `tools/credits.sh` and `tools/update-key.sh`.
 - **`packaging/`:** `Packager.toml`, `nightly-identity.txt`, `macos/` (`Info.plist` and the disk image's `dmg/`), `windows/installer.nsi`, `linux/` (the desktop file, the AppStream metadata, the MIME package, `rpm.toml` and `snap/`) and `android/`.
 - **`crates/app`:** `build.rs` compiles the Windows executable's icon and version resource; `tests/packaging.rs` holds the packages' file types, ids and identity.
 - **`apertrust-display`:** the Windows console attach and the files the system asks the app to open.
@@ -59,7 +59,7 @@ The full list, with each package's contents, is in [The packages](#the-packages)
 
 ### What is built and planned
 
-- **Built:** the macOS disk images, the Windows installer and zip, the Linux AppImage, `.deb`, `.rpm`, snap and tarball, Apertrust Nightly's nightly builds, `tools/install.sh`, and the experimental Android APK.
+- **Built:** the macOS disk images, the Windows installer and zip, the Linux AppImage, `.deb`, `.rpm`, snap and tarball, Apertrust Nightly's nightly builds, `tools/install.sh`, the experimental Android APK, and the update keys in `data/update-keys.toml`, rotated with `tools/update-key.sh` ([Update keys](#update-keys)).
 - **Planned** ([Signing and notarisation, planned](#signing-and-notarisation-planned)):
   - signing and notarisation of the macOS and Windows packages;
   - an MSIX package for the Microsoft Store;
@@ -775,6 +775,54 @@ What decision 122's Gradle project makes of the APKs above (Android, experimenta
   - `launchMode="singleTask"` and All files access (`MANAGE_EXTERNAL_STORAGE`);
   - backup and device transfer off, as the debug APK has them (above);
 - **Publishing:** the release APK goes on GitHub's releases alone, named experimental there, once releases are published (Signing and notarisation, CI); Apertrust Nightly's is already in the nightly pre-release (Nightly builds). F-Droid is not planned. Google Play is decided once the app is in use: it allows All files access only for the uses it lists, so it would need the Storage Access Framework backend.
+
+### Update keys
+
+The app's update check reads a version list (decision 149). The app uses the list only where its minisign signature verifies against a key the build trusts.
+
+Each channel has keys of its own. Apertrust Nightly trusts the nightly keys alone, and Apertrust trusts the release keys alone.
+
+So a leak of the nightly key cannot sign an update that release people install. A workflow that runs on every push to `main` uses that key.
+
+- **The public keys** are `data/update-keys.toml`, a table for each channel.
+  - They are compiled into the app and read by `apertrust-base`'s `update` (`Channel::keys`).
+  - A channel can trust several keys, and any one of them verifies a list.
+  - A test holds every key to be a valid minisign SLH-DSA public key, each channel to have at least one, and no key to be in two places.
+- **The secret keys** are made by `tools/update-key.sh new` under `~/apertrust-keys` (mode 0600, no password, as a workflow cannot type one). Each lives in two places:
+  - the maintainer's offline backup;
+  - the secret `UPDATE_SIGNING_KEY` of the GitHub environment named for the channel, `nightly` or `release`. Only that channel's signing step reads it, and GitHub never shows it again.
+  - A key is never in the repository, a log or a message.
+- **The tool** is `tools/update-key.sh`, run by hand and never by CI:
+  - `new CHANNEL` makes a pair and adds its public key to the channel;
+  - `use CHANNEL SECRET_KEY_FILE` sets that key as the environment's secret, and refuses a key the file does not list for the channel;
+  - `retire CHANNEL PUBLIC_KEY` removes a key, and refuses a channel's last.
+  - It needs minisign 2.x, since 0.x makes Ed25519 keys only. 2.x names a signature `.minisig2` unless the signing says `-x update.toml.minisig`.
+- **Backups:** each secret key is copied offline when it is made.
+  - The copy is on storage that is not the computer it was made on and is not connected to the network, an encrypted drive, say.
+  - It is kept until no install may trust its public key any more.
+  - The public keys are in the repository and need no backup.
+
+**Rotating a key,** when it is planned, breaks no install, because an install only trusts what its build holds. So a successor ships first:
+
+1. `tools/update-key.sh new CHANNEL`, then back up the new secret key.
+2. Merge the change and ship a build that trusts both keys: the next nightly, or the next release. Lists are still signed by the old key.
+3. When the channel's installs have updated to that build, run `tools/update-key.sh use CHANNEL SECRET_KEY_FILE`. The new key signs from the next list. An install that has not updated does not trust it and updates by hand from the download page.
+4. In the next build, run `tools/update-key.sh retire CHANNEL OLD_PUBLIC_KEY` and ship it. Delete the old secret key's backups once no install of the channel may still need it.
+
+**A leaked key** is replaced at once:
+
+1. Run `new` and `use` for its successor.
+2. Run `retire` for the leaked key's public key.
+3. Ship.
+
+An install whose build trusts only the leaked key cannot verify the successor's lists. It needs a manual update from the download page, and until it has one it still trusts the leaked key. A build that trusted another key as well updates by itself.
+
+**What is built:**
+
+- the app holds both channels' public keys;
+- the nightly workflow signs Apertrust Nightly's list with the `nightly` environment's `UPDATE_SIGNING_KEY` (Nightly builds).
+
+The release channel's list waits for a release workflow. Until it is built, a release build's check ends with the fetch's error.
 
 ### Signing and notarisation, planned
 

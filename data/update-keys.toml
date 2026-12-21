@@ -1,0 +1,15 @@
+# The public keys each channel's app trusts to sign its version list (decision 149), in
+# minisign's base64, one line each as `minisign -G` writes it. Apertrust Nightly trusts the
+# nightly keys alone and Apertrust the release keys alone. Keys are added, retired and
+# their secrets set with `tools/update-key.sh`; docs/packaging.md, Update keys, says how to
+# rotate them. Never put a secret key here.
+
+[nightly]
+keys = [
+  "U0zOjqqi7nP9jH1JI7UezQHO8yCH0cRt1SGqkxcM8PfSoeWuwWSDTWS/",
+]
+
+[release]
+keys = [
+  "U0z6cEE3hYZhHC+FI/UPnYeZrwobcIXwcLWsX3tBBD8AdjL0rOmINVOL",
+]

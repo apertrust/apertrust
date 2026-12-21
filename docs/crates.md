@@ -33,7 +33,7 @@ From the bottom up, a crate depends only on the layers below it. `apertrust-ui` 
 
 | Layer | Crate | Role |
 | --- | --- | --- |
-| Foundations | [`apertrust-base`](#apertrust-base) | Logging, version, folders, settings, the safe write, darktable's control jobs and variables, the disk cache, the downloader of pinned files, the check for updates |
+| Foundations | [`apertrust-base`](#apertrust-base) | Logging, version, folders, settings, the safe write, darktable's control jobs and variables, the disk cache, the downloader of pinned files, the check for updates with each channel's trusted keys |
 | Colour and operations | [`apertrust-color`](#apertrust-color) | Colour maths shared by operations, numerical helpers two ports share and geometry an operation and its tool share: Slang for kernels, Rust for setup |
 | | [`apertrust-plugin`](#apertrust-plugin) | The operation interface |
 | | [`apertrust-op-<id>`](#operation-crates) | One operation each: Slang kernel, generated WGSL, CPU-side setup, manifest and schema |
@@ -1832,11 +1832,19 @@ The cache's `Cache::remove(kind, slot)` removes one limited entry and adjusts th
 
 `update`, behind the `update` feature (decision 149), with `minisign-verify` ([dependencies.md](dependencies.md#updates-minisign-verify)):
 
+- `Channel::keys` holds the public keys the channel's app trusts.
+  - They are read once from `data/update-keys.toml`, which is compiled in (`update/keys.rs`).
+  - `tools/update-key.sh` makes, sets and retires them. [packaging.md](packaging.md#update-keys), Update keys, says how they are rotated.
+  - Tests hold each key to be a valid SLH-DSA minisign key, and each channel to have at least one. They also hold that no key is listed twice or by both channels.
 - `check(downloader, channel, keys, install)` reads the channel's `update.toml` and `update.toml.minisig` through `Downloader::read` (64 and 16 KiB at most), then calls `offered`. They come from fixed URLs (`Channel::urls`): `nightly`'s release for `Channel::Nightly`, `releases/latest/download/` for `Channel::Release`, never GitHub's API.
 - `offered(list, signature, keys, install)` is pure. It verifies the signature over the list's exact bytes against `keys`, the channel's trusted public keys in minisign's base64, which the caller passes. It reads the list: `version`, `notes`, `download_page`, and `packages.<kind>.<arch>`, each a `Package { url, size, sha256 }`, `Package::pinned` the downloader's pin. It compares the version with `Install::version` by decision 44's order: the three numbers, then an alpha, a beta, the release, then the commits after the tag, the hash and `-dirty` ignored. An equal or older version offers nothing. A newer one is an `Update`, with `Install`'s package by its `kind` and `arch`, or none, when the person is sent to the download page.
 - `Error`: `Download`, `Key` (a trusted key that is not minisign's), `Signature`, `List` (malformed, or a version that is not decision 44's) and `Version` (the running one's).
 - Tested on fixtures signed once with a test key, its secret key not kept. They cover a newer, equal and older list, stages and builds in their order, a bad signature, another key's, a key replaced, no package for the kind or the architecture, and malformed lists.
-- The app calls `check` from Check for Updates… (`apertrust`'s `update` module), with the channel's keys. Each is an empty list until the workflows that sign the lists add them. It is called too from the automatic check, which `update::schedule::Schedule` times (at the start, then once a day, only while `updates.check` is on) and which tells no alert: the update it finds is shown by the Toolbar's Update button (`apertrust-ui`'s `UpdateButton`; decision 149), which Later hides until a newer version. Planned: Update and Restart.
+- The app calls `check` from Check for Updates… (`apertrust`'s `update` module), with the channel's keys (`Channel::keys`).
+- The automatic check calls it too.
+  - `update::schedule::Schedule` times it: at the start, then once a day, only while `updates.check` is on.
+  - It opens no alert. The Toolbar's Update button (`apertrust-ui`'s `UpdateButton`; decision 149) shows the update it finds, and Later hides the button until a newer version.
+- Planned: Update and Restart.
 
 #### Planned
 
