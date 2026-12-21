@@ -571,22 +571,25 @@ impl Readouts {
         }
     }
 
-    /// The readout that a count of instance `instance` of `operation` counting `readout` is
+    /// The readouts that a count of instance `instance` of `operation` counting `readout` is
     /// of: the reading photo mode's, with the places it was last asked at, where it is;
-    /// else the client's the plan last resolved there.
+    /// else every one asked that the plan last resolved there, each tool's, as White
+    /// balance's and Colour calibration's `chroma_grid` share one count (decision 156).
     fn counted_mut(
         &mut self,
         operation: &str,
         instance: u32,
         readout: &str,
-    ) -> Option<(&mut Readout, Option<[ReadoutPlace; 2]>)> {
+    ) -> Vec<(&mut Readout, Option<[ReadoutPlace; 2]>)> {
         let found =
             |r: &Readout| (r.operation, r.at, r.readout) == (operation, Some(instance), readout);
         if let Some(mode) = self.mode.as_mut().filter(|mode| found(&mode.readout)) {
-            return Some((&mut mode.readout, Some(mode.boxes)));
+            return vec![(&mut mode.readout, Some(mode.boxes))];
         }
-        let client = self.readouts.iter_mut().find(|r| r.wanted() && found(r))?;
-        Some((client, None))
+        (self.readouts.iter_mut())
+            .filter(|r| r.wanted() && found(r))
+            .map(|client| (client, None))
+            .collect()
     }
 
     /// Resolves each readout a client or a run asked for to where `plan` counts it
@@ -661,7 +664,7 @@ impl Engine {
         let (_, error) = self.caught(|engine| {
             for counted in counted {
                 let gpu = &engine.gpu;
-                if let Some((readout, mode)) = (engine.readouts).counted_mut(
+                for (readout, mode) in (engine.readouts).counted_mut(
                     counted.operation,
                     counted.instance,
                     counted.readout,
@@ -896,4 +899,35 @@ fn poll(
         },
     );
     (arrived, polled)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One count reaches every readout it counts, the client's and a run's (decision 156):
+    /// White balance's `chroma_grid` asked by the client and Colour calibration's held by
+    /// its auto adjust's run, both at `temperature`'s first instance, are each handed it.
+    #[test]
+    fn a_count_reaches_every_readout_of_it() {
+        let readout = |tool: &str| {
+            let id = ReadoutId {
+                tool: tool.to_owned(),
+                readout: "chroma_grid".to_owned(),
+            };
+            Readout::new(id, "temperature", "chroma_grid")
+        };
+        let mut readouts = Readouts::default();
+        readouts.readouts.push(Readout {
+            asked: true,
+            ..readout("white_balance")
+        });
+        readouts.readouts.push(Readout {
+            run: true,
+            ..readout("colour_calibration")
+        });
+        let counted = readouts.counted_mut("temperature", 0, "chroma_grid");
+        let tools: Vec<_> = (counted.iter()).map(|(r, _)| r.id.tool.as_str()).collect();
+        assert_eq!(tools, ["white_balance", "colour_calibration"]);
+    }
 }

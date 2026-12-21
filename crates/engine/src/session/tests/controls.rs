@@ -1032,9 +1032,10 @@ fn a_view_whose_tool_panics_is_left_out_and_refuses_its_coordinates() {
 fn a_control_s_follow_writes_are_one_change_with_it() {
     use apertrust_color::illuminants::{self, Illuminant};
     use apertrust_tools::processing::colour_calibration::ColourCalibration;
+    use apertrust_tools::processing::white_balance::WhiteBalance;
     let path = scratch("follow");
     let sidecar = sidecar::path_for(&path);
-    let mut driven = Driven::new(&[&ColourCalibration]);
+    let mut driven = Driven::new(&[&WhiteBalance, &ColourCalibration]);
     let opened = driven.open(&path);
     let untouched = frame(&driven.gpu, &opened);
     let shown = |values: &Values, id: &str| {
@@ -1066,7 +1067,11 @@ fn a_control_s_follow_writes_are_one_change_with_it() {
     assert_eq!(shown(daylight, "temperature").1, None);
     assert_eq!(number(daylight, "temperature"), temperature);
     // Hue and chroma, a view of x and y, follow.
-    let views = &daylight.tools[0].views;
+    let state = daylight
+        .tools
+        .iter()
+        .find(|t| t.tool == "colour_calibration");
+    let views = &state.unwrap().views;
     let viewed = ColourCalibration.view(
         "hue_chroma",
         &{

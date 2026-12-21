@@ -39,10 +39,15 @@
 //!   to the Picker group's Target, darktable's `_auto_set_illuminant` in correction mode
 //!   ([`ProcessingTool::pick`]); the group's Reference row has a picker of its own,
 //!   darktable's measure mode, that hands back the L, h and c the area renders at.
-//! - **Its auto adjust,** from the wand in its header: the readout row's picker read once
-//!   over its default area toward Target (decision 143), not ready toward Reference with
-//!   none set, as the picker is not. It excludes White balance's, which sets the light
-//!   too; its pick takes the light, so White balance is handed over with nothing more.
+//! - **Its auto adjust,** from the wand in its header (decisions 143 and 156): the compute
+//!   `light_from_photo` over `temperature`'s readout `chroma_grid`, the one White
+//!   balance's reads, the light the estimator finds along the daylight locus
+//!   (`white_balance::estimated`) written as As shot in camera takes the camera's own
+//!   light, then Daylight, Black body or Custom as `_check_if_close_to_daylight` describes
+//!   it; not ready where the reading holds no grey, without a colour matrix, on a
+//!   monochrome raw and with no adaptation ([`ProcessingTool::auto_adjust_ready`]). It
+//!   excludes White balance's, which sets the light too; it takes the light, so White
+//!   balance is handed over with nothing more. The picker is not read.
 //! - **Mixer,** darktable's R, G, B, Colourfulness, Brightness and Grey tabs as six
 //!   collapsible groups, closed at first.
 //! - **Red, Green and Blue:** the mixer's output rows, each From red, From green and From
@@ -69,8 +74,9 @@
 use apertrust_base::settings::Choice;
 use apertrust_color::adaptation::{NORM_MIN, chroma_adapt_pixel};
 use apertrust_color::illuminants::{self, D50_XY, Illuminant, TEMPERATURE_RANGE};
+use apertrust_color::light_estimate::LightEstimate;
 use apertrust_color::{Adaptation, Mat3, WorkingProfile, apply, lab_to_xyz_d50, xyz_to_lab_d50};
-use apertrust_plugin::{AppliedWhiteBalance, ImageContext, PlaceStats, Value};
+use apertrust_plugin::{AppliedWhiteBalance, ImageContext, PlaceStats, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
@@ -81,12 +87,18 @@ use crate::definition::{
 };
 use crate::pick::{PickKeys, Picked, Reading, Readout, Shown};
 use crate::processing::white_balance;
-use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
+use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Reason, Setting, ToolValues};
 
 pub struct ColourCalibration;
 
 /// The operation it drives.
 const CHANNEL_MIXER: &str = "channelmixerrgb";
+
+/// Why its auto adjust is not ready ([`ProcessingTool::auto_adjust_ready`]), beside the
+/// reasons it shares with White balance's (`white_balance::light_from_photo_ready`): the
+/// reading holds no grey to trust; the adaptation is none, which ignores the light.
+pub const AUTO_ADJUST_NO_NEUTRAL: &str = "tool-colour_calibration-auto_adjust-no_neutral";
+pub const AUTO_ADJUST_NO_ADAPTATION: &str = "tool-colour_calibration-auto_adjust-no_adaptation";
 
 /// Each of the Adaptation tab's controls and the `channelmixerrgb` parameter it sets, in
 /// `gui_init`'s order. `x` and `y`, the stored light, have no rows of their own: hue and
@@ -845,9 +857,10 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     version: 2,
     // Background only until Phase 4's layers (`docs/tools/colour-calibration.md`).
     layers: false,
-    auto_adjust: Some(AutoAdjust::Pick(&PICKER)),
-    // White balance sets the light too; this tool's pick takes it, so nothing is handed
-    // back (decision 143).
+    // White balance's compute, over the one count both read (decision 156).
+    auto_adjust: Some(AutoAdjust::Compute(white_balance::LIGHT_FROM_PHOTO)),
+    // White balance sets the light too; this tool's auto adjust takes it, so nothing is
+    // handed back (decision 143).
     auto_adjust_excludes: &[Excluded {
         tool: "white_balance",
         hand_back: None,
@@ -876,7 +889,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     mapping: &[],
     follows_actions: &[],
     show_as: &[],
-    readouts: &[],
+    // White balance's operation's, which this tool owns nothing of: its auto adjust
+    // excludes White balance's (decision 156).
+    readouts: &[white_balance::LIGHT_READOUT],
 };
 
 /// Every parameter of `channelmixerrgb`: the Adaptation tab's, the mixer's, then those with no
@@ -1251,6 +1266,49 @@ impl ProcessingTool for ColourCalibration {
         writes.set("temperature", ControlValue::Number(temperature));
         Some(Picked { writes, shown })
     }
+
+    /// Its auto adjust, `light_from_photo` (decision 156): the light `chroma_grid`'s
+    /// reading says the photo was taken under (`white_balance::estimated`, White
+    /// balance's), its coefficients in camera RGB taken to this tool's light as As shot in
+    /// camera takes the camera's own (`light_through`), then described as darktable hands
+    /// its own detection's light to `_check_if_close_to_daylight` (`described`). The
+    /// adaptation is left as it is; the Picker group's Target is the picker's alone. None
+    /// where the reading holds no grey, the auto adjust is not ready
+    /// ([`Self::auto_adjust_ready`]), or no usable light resolves.
+    fn apply(
+        &self,
+        compute: &str,
+        readings: &[(&str, &ReadoutValue)],
+        values: &Controls,
+        image: &ImageContext,
+    ) -> Option<Controls> {
+        if compute != white_balance::LIGHT_FROM_PHOTO || !adapts(values) {
+            return None;
+        }
+        let LightEstimate::Estimate(light) = white_balance::estimated(readings, image)? else {
+            return None;
+        };
+        described(light_through(light.coefficients.map(|c| c as f32), image)?)
+    }
+
+    /// White balance's rule (`white_balance::light_from_photo_ready`), the no-grey reason
+    /// this tool's own; and not with no adaptation, which ignores the light, as darktable's
+    /// `_update_illuminants` hides it then ([`AUTO_ADJUST_NO_ADAPTATION`]). It reads no
+    /// Target.
+    fn auto_adjust_ready(
+        &self,
+        values: &Controls,
+        image: &ImageContext,
+        _: &[(&str, ControlValue)],
+        readings: &[(&str, &ReadoutValue)],
+    ) -> Result<(), Reason> {
+        white_balance::light_from_photo_ready(image, readings, AUTO_ADJUST_NO_NEUTRAL)?;
+        if adapts(values) {
+            Ok(())
+        } else {
+            Err(Reason(AUTO_ADJUST_NO_ADAPTATION))
+        }
+    }
 }
 
 /// What the Picker group's settings hold, as the client sent them: each at darktable's
@@ -1468,22 +1526,30 @@ fn as_shot(image: &ImageContext) -> AsShot {
 }
 
 /// What a colour raw's lights need, restating the operation's `camera_white`: its XYZ to
-/// camera matrix, its as-shot multipliers, and what White balance applied, darktable's
-/// `pipe->wb`, which the session puts in the tools' image context (decision 27), with the
-/// camera's D65 coefficients from the matrix. None on a photo without a camera matrix or
-/// as-shot multipliers, or that is no colour raw.
+/// camera matrix, its as-shot multipliers, and what White balance applied
+/// ([`camera_applied`]). None on a photo without a camera matrix or as-shot multipliers,
+/// or that is no colour raw.
 fn camera_white(image: &ImageContext) -> Option<(Mat3, [f32; 3], AppliedWhiteBalance)> {
+    let (matrix, applied) = camera_applied(image)?;
+    let &[r, g, b, ..] = image.camera.as_ref()?.white_balance.as_deref()? else {
+        return None;
+    };
+    Some((matrix, [r, g, b], applied))
+}
+
+/// A colour raw's XYZ to camera matrix and what White balance applied, darktable's
+/// `pipe->wb`, which the session puts in the tools' image context (decision 27), with the
+/// camera's D65 coefficients from the matrix. None on a photo without a camera matrix, or
+/// that is no colour raw.
+fn camera_applied(image: &ImageContext) -> Option<(Mat3, AppliedWhiteBalance)> {
     let camera = image.camera.as_ref()?;
     camera.cfa.as_ref()?;
     let matrix = camera.xyz_to_camera?;
-    let &[r, g, b, ..] = camera.white_balance.as_deref()? else {
-        return None;
-    };
     let applied = AppliedWhiteBalance {
         d65: apertrust_color::daylight_multipliers(&matrix),
         ..image.applied_white_balance
     };
-    Some((matrix, [r, g, b], applied))
+    Some((matrix, applied))
 }
 
 /// The light a colour raw's as-shot white balance neutralises at the camera's reference,
@@ -1500,8 +1566,43 @@ fn as_shot_light(image: &ImageContext) -> Option<[f32; 2]> {
 /// balance applied (`_get_d65_correction_ratios`). None where [`camera_white`] is, or
 /// where no usable light resolves.
 fn camera_light(image: &ImageContext) -> Option<[f32; 2]> {
-    let (matrix, as_shot, applied) = camera_white(image)?;
-    illuminants::as_shot_illuminant_xy(&matrix, as_shot, applied.d65_correction_ratios())
+    let (_, as_shot, _) = camera_white(image)?;
+    light_through(as_shot, image)
+}
+
+/// The light a colour raw's multipliers `coefficients` neutralise, as As shot in camera
+/// takes the camera's own and auto adjust the estimate's (decision 156): darktable's
+/// `find_illuminant_xy_from_as_shot_coeffs` with the correction ratios of what White
+/// balance applied (`_get_d65_correction_ratios`), so the light written depends on what
+/// White balance applies, as From White balance's does, while the light it describes in
+/// camera RGB does not. None where [`camera_applied`] is, or where no usable light
+/// resolves.
+fn light_through(coefficients: [f32; 3], image: &ImageContext) -> Option<[f32; 2]> {
+    let (matrix, applied) = camera_applied(image)?;
+    illuminants::as_shot_illuminant_xy(&matrix, coefficients, applied.d65_correction_ratios())
+}
+
+/// The light `[x, y]` as its controls, as darktable's `_check_if_close_to_daylight`
+/// describes a light its detection found: Daylight or Black body at its correlated colour
+/// temperature where either model there lies within 0.005 of it in darktable's UCS, `x`
+/// and `y` then that model's, as choosing it writes them ([`ProcessingTool::follow`]);
+/// otherwise Custom with its `x` and `y`. The temperature is held to its control's range;
+/// none where darktable's fit gives no number.
+fn described([x, y]: [f32; 2]) -> Option<Controls> {
+    let (t, model) = illuminants::closest_cct_model(x, y);
+    let temperature = within(t)?;
+    let [x, y] = match model {
+        Illuminant::D | Illuminant::BlackBody => {
+            illuminants::illuminant_to_xy(model, temperature, 0, 0, None)?
+        }
+        _ => [x, y],
+    };
+    let mut writes = Controls::new();
+    writes.set("light", ControlValue::Choice(illuminant(model)));
+    writes.set("x", ControlValue::Number(x));
+    writes.set("y", ControlValue::Number(y));
+    writes.set("temperature", ControlValue::Number(temperature));
+    Some(writes)
 }
 
 /// From White balance's light, darktable's `_illuminant_xy_from_wb_or_D50`, as the

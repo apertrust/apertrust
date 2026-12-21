@@ -407,6 +407,28 @@ pub(super) fn revealed_with(
     harness
 }
 
+/// A reading of `tool`'s `chroma_grid`, White balance's or Colour calibration's, of 20,000
+/// cells, all of their weight in the bin holding `(u, v)`, `ln(G/R)` and `ln(G/B)`.
+pub(super) fn chroma_grid_at(tool: &str, u: f32, v: f32) -> Event {
+    use apertrust_engine::session::ReadoutReading;
+    use apertrust_plugin::{Grid, ReadoutValue};
+    use apertrust_tools::processing::white_balance::CHROMA_GRID;
+    let bin = |x: f32| ((x + 1.0) * 32.0) as usize;
+    let mut counts = vec![0; 128 * 128];
+    counts[bin(v) * 128 + bin(u)] = 16 * 20_000;
+    Event::Readout(ReadoutReading {
+        tool: tool.to_owned(),
+        readout: CHROMA_GRID.to_owned(),
+        through: 1,
+        value: Some(ReadoutValue::Grid(Grid {
+            range: [-1.0, 3.0],
+            size: [128, 128],
+            counts,
+            cells: 20_000,
+        })),
+    })
+}
+
 /// `tool`'s control `id` set to `value` in `values`, the tool edited.
 pub(super) fn set_in(values: &mut Values, tool: &str, id: &str, value: ControlValue) {
     let state = (values.tools.iter_mut()).find(|state| state.tool == tool);

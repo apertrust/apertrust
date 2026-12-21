@@ -42,13 +42,13 @@ mod common;
 mod corpus;
 mod on_by_default;
 
-use apertrust_color::Adaptation;
 use apertrust_color::illuminants::{self, Illuminant, TEMPERATURE_RANGE};
 use apertrust_color::xyz_to_lab_d50;
+use apertrust_color::{Adaptation, Mat3};
 use apertrust_engine::edit::{self, Edit, Held};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::{OPERATIONS, channelmixerrgb};
-use apertrust_plugin::{ImageContext, ParamValues, Value};
+use apertrust_plugin::{ImageContext, ParamValues, ReadoutValue, Value};
 use apertrust_tools::pick::{PickKeys, Picked, Reading, Stats};
 use apertrust_tools::processing::colour_calibration::{
     ADAPTATION_VALUES, CAT, ColourCalibration, HUE_CHROMA, ILLUMINANT_VALUES, ILLUMINANTS, PARAMS,
@@ -1487,24 +1487,214 @@ fn off_on_the_corpus() {
     OFF_ROWS.off_on_the_corpus();
 }
 
-/// C10: Colour calibration's auto adjust (decision 143) is its Adaptation picker, which
-/// writes the light, read once over its default area toward Target; not ready toward
-/// Reference with none set, as the picker is not, and ready toward Neutral, a Colour and a
-/// reference set. It excludes White balance's, handing nothing back: its pick takes the
-/// light.
+/// C10: Colour calibration's auto adjust (decisions 143 and 156) is White balance's
+/// compute `light_from_photo` over `temperature`'s `chroma_grid`, which it declares too,
+/// its picker not read. It excludes White balance's both ways, handing nothing back.
 #[test]
-fn c10_auto_adjust_picks_the_light_and_excludes_white_balance_s() {
-    use apertrust_tools::AutoAdjust;
-    use apertrust_tools::processing::white_balance::WhiteBalance;
+fn c10_auto_adjust_is_white_balance_s_compute_and_excludes_white_balance_s() {
+    use apertrust_tools::processing::white_balance::{CHROMA_GRID, LIGHT_FROM_PHOTO, WhiteBalance};
+    use apertrust_tools::{AutoAdjust, OperationReadout};
     let definition = ColourCalibration.definition();
-    let Some(AutoAdjust::Pick(picker)) = definition.auto_adjust else {
-        panic!("C10: Colour calibration's auto adjust picks");
+    assert_eq!(
+        definition.auto_adjust,
+        Some(AutoAdjust::Compute(LIGHT_FROM_PHOTO))
+    );
+    let grid = OperationReadout {
+        id: CHROMA_GRID,
+        operation: "temperature",
     };
-    assert_eq!(picker.id, "light");
-    assert!(picker.writes.contains(&"light"));
+    assert_eq!(definition.readouts, [grid]);
+    assert_eq!(WhiteBalance.definition().readouts, [grid]);
+    assert!(definition.computes().any(|id| id == LIGHT_FROM_PHOTO));
     assert!(definition.excludes("white_balance"));
-    assert!(WhiteBalance.definition().excludes("colour_calibration"));
+    assert!(WhiteBalance.definition().excludes(TOOL));
     assert!(definition.auto_adjust_excludes[0].hand_back.is_none());
+}
+
+/// C10's photo, a colour raw with a colour matrix, and its matrix.
+fn c10_photo() -> (ImageContext, Mat3) {
+    let image = raw_context(1, 1, 0.0);
+    let matrix = image.camera.as_ref().unwrap().xyz_to_camera.unwrap();
+    (image, matrix)
+}
+
+/// A reading of `chroma_grid` of 20,000 cells grey under `t` K and `tint` through `matrix`.
+fn c10_grey(matrix: &Mat3, t: f64, tint: f64) -> ReadoutValue {
+    use apertrust_color::white_balance::Matrices;
+    let [r, _, b] = Matrices::camera(matrix).coefficients(t, tint);
+    common::chroma_grid_at(r.ln(), b.ln(), 20_000)
+}
+
+/// C10: on a reading grey under each light Colour calibration's auto adjust writes the
+/// light the estimate's coefficients neutralise through what White balance applies: with
+/// nothing applied, the light itself; at another White balance's coefficients, the light
+/// of the estimate's times the D65 ones over those; with the estimate's own applied and
+/// prepared, the light From White balance reads. Daylight or Black body where either model
+/// lies within 0.005 in uv of it, at its temperature, otherwise Custom with its x and y.
+#[test]
+fn c10_auto_adjust_writes_the_light_the_estimate_gives() {
+    use apertrust_color::illuminants::AppliedCoefficients;
+    use apertrust_color::light_estimate::{self, Counts, LightEstimate};
+    use apertrust_color::white_balance::Matrices;
+    use apertrust_plugin::AppliedWhiteBalance;
+    use apertrust_tools::processing::white_balance::{CHROMA_GRID, LIGHT_FROM_PHOTO};
+    let (image, matrix) = c10_photo();
+    let values = ColourCalibration.defaults(&image);
+    let matrices = Matrices::camera(&matrix);
+    let d65 = apertrust_color::daylight_multipliers(&matrix);
+    let estimated = |reading: &ReadoutValue| {
+        let ReadoutValue::Grid(grid) = reading else {
+            unreachable!()
+        };
+        let counts = Counts {
+            counts: &grid.counts,
+            range: grid.range,
+            size: grid.size,
+            cells: grid.cells,
+        };
+        match light_estimate::estimate(&counts, &matrices) {
+            LightEstimate::Estimate(light) => light.coefficients.map(|c| c as f32),
+            LightEstimate::NoEstimate => panic!("no light found"),
+        }
+    };
+    // The light a raw's multipliers neutralise.
+    let neutralised = |multipliers: [f32; 3]| {
+        illuminants::camera_illuminant_xy(&matrix, multipliers).expect("a usable light")
+    };
+    let uv_apart = |a: [f32; 2], b: [f32; 2]| {
+        let ([au, av], [bu, bv]) = (illuminants::xy_to_uv(a), illuminants::xy_to_uv(b));
+        (au - bu).hypot(av - bv)
+    };
+    let mut models = std::collections::BTreeSet::new();
+    let lights = [
+        (2500.0, 1.0),
+        (3200.0, 1.0),
+        (4500.0, 1.0),
+        (5500.0, 0.95),
+        (6500.0, 1.0),
+        (9000.0, 1.05),
+    ];
+    for (t, tint) in lights {
+        let reading = c10_grey(&matrix, t, tint);
+        let readings = [(CHROMA_GRID, &reading)];
+        let found = estimated(&reading);
+        let other = [2.2, 1.0, 1.4];
+        // What White balance applies, and the light the estimate's coefficients then give.
+        let applied = [
+            (AppliedWhiteBalance::NEUTRAL, neutralised(found)),
+            (
+                AppliedWhiteBalance {
+                    coefficients: other,
+                    ran: true,
+                    ..AppliedWhiteBalance::NEUTRAL
+                },
+                neutralised(std::array::from_fn(|c| {
+                    found[c] * (d65[c] / f64::from(other[c])) as f32
+                })),
+            ),
+            (
+                AppliedWhiteBalance {
+                    coefficients: found,
+                    late_correction: true,
+                    ran: true,
+                    ..AppliedWhiteBalance::NEUTRAL
+                },
+                illuminants::white_balance_illuminant_xy(
+                    &matrix,
+                    [2.0, 1.0, 1.5],
+                    &AppliedCoefficients {
+                        coefficients: found,
+                        d65,
+                        prepared: true,
+                    },
+                )
+                .expect("From White balance's light"),
+            ),
+        ];
+        for (at, (applied_white_balance, expected)) in applied.into_iter().enumerate() {
+            let image = ImageContext {
+                applied_white_balance,
+                ..image.clone()
+            };
+            let case = format!("{t} K, tint {tint}, White balance {at}");
+            let ready = ColourCalibration.auto_adjust_ready(&values, &image, &[], &readings);
+            assert_eq!(ready, Ok(()), "{case}");
+            let writes = ColourCalibration.apply(LIGHT_FROM_PHOTO, &readings, &values, &image);
+            let writes = writes.expect(&case);
+            let ControlValue::Choice(light) = writes.get("light").cloned().expect(&case) else {
+                panic!("{case}: Light");
+            };
+            let [x, y, temperature] = ["x", "y", "temperature"].map(|id| match writes.get(id) {
+                Some(ControlValue::Number(value)) => *value,
+                other => panic!("{case}: {id} {other:?}"),
+            });
+            let (cct, model) = illuminants::closest_cct_model(expected[0], expected[1]);
+            assert_eq!(ILLUMINANT_VALUES[light as usize], model, "{case}");
+            let (min, max) = TEMPERATURE_RANGE;
+            assert!(
+                (temperature - cct.clamp(min, max)).abs() < 1e-3,
+                "{case}: {temperature} K"
+            );
+            match model {
+                Illuminant::D | Illuminant::BlackBody => {
+                    let drawn = illuminants::illuminant_to_xy(model, temperature, 0, 0, None);
+                    assert_eq!(drawn, Some([x, y]), "{case}: the model's own x and y");
+                    assert!(uv_apart([x, y], expected) < 0.005, "{case}");
+                }
+                _ => assert_eq!([x, y], expected, "{case}"),
+            }
+            models.insert(model.to_darktable());
+            // Another compute writes nothing.
+            assert_eq!(
+                ColourCalibration.apply("other", &readings, &values, &image),
+                None
+            );
+        }
+    }
+    // Both a model's light and a custom one among them.
+    assert!(
+        models.contains(&Illuminant::Custom.to_darktable()),
+        "{models:?}"
+    );
+    assert!(models.len() > 1, "{models:?}");
+}
+
+/// C10: Colour calibration's auto adjust writes nothing, and is not ready with its reason,
+/// on a reading with no grey or too few cells, without a colour matrix, on a monochrome
+/// raw and with no adaptation; it is ready before a reading and toward every Target.
+#[test]
+fn c10_auto_adjust_is_not_ready_where_it_cannot_tell() {
+    use apertrust_color::white_balance::Matrices;
+    use apertrust_tools::Reason;
+    use apertrust_tools::processing::colour_calibration::{
+        AUTO_ADJUST_NO_ADAPTATION, AUTO_ADJUST_NO_NEUTRAL,
+    };
+    use apertrust_tools::processing::white_balance::{CHROMA_GRID, LIGHT_FROM_PHOTO};
+    let (image, matrix) = c10_photo();
+    let values = ColourCalibration.defaults(&image);
+    let ready = |values: &Controls, image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
+        ColourCalibration.auto_adjust_ready(values, image, &[], readings)
+    };
+    let apply = |values: &Controls, image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
+        ColourCalibration.apply(LIGHT_FROM_PHOTO, readings, values, image)
+    };
+    // It cannot tell: a reading strongly saturated, one of too few cells.
+    let [r, _, b] = Matrices::camera(&matrix).coefficients(5000.0, 1.0);
+    for reading in [
+        common::chroma_grid_at(2.5, -0.8, 20_000),
+        common::chroma_grid_at(r.ln(), b.ln(), 5_000),
+    ] {
+        let readings = [(CHROMA_GRID, &reading)];
+        let why = Err(Reason(AUTO_ADJUST_NO_NEUTRAL));
+        assert_eq!(ready(&values, &image, &readings), why);
+        assert_eq!(apply(&values, &image, &readings), None);
+    }
+    // Before a reading: ready, and nothing to write yet.
+    assert_eq!(ready(&values, &image, &[]), Ok(()));
+    assert_eq!(apply(&values, &image, &[]), None);
+    // Ready toward every Target, Reference with none set too: it reads none.
+    let reading = c10_grey(&matrix, 5000.0, 1.0);
+    let readings = [(CHROMA_GRID, &reading)];
     let target = |at: u32| ("picker_target", ControlValue::Choice(at));
     let reference = [
         target(2),
@@ -1512,11 +1702,36 @@ fn c10_auto_adjust_picks_the_light_and_excludes_white_balance_s() {
         ("reference_hue", ControlValue::Number(40.0)),
         ("reference_chroma", ControlValue::Number(20.0)),
     ];
-    for settings in [&[][..], &[target(0)], &[target(1)], &reference] {
-        assert!(
-            ColourCalibration.picker_ready(picker.id, settings),
-            "{settings:?}"
-        );
+    for settings in [
+        &[][..],
+        &[target(0)],
+        &[target(1)],
+        &reference,
+        &[target(2)],
+    ] {
+        let ready = ColourCalibration.auto_adjust_ready(&values, &image, settings, &readings);
+        assert_eq!(ready, Ok(()), "{settings:?}");
     }
-    assert!(!ColourCalibration.picker_ready(picker.id, &[target(2)]));
+    // With no adaptation, which ignores the light.
+    let mut none = values.clone();
+    none.set("method", choice("method", "none"));
+    let why = Err(Reason(AUTO_ADJUST_NO_ADAPTATION));
+    assert_eq!(ready(&none, &image, &readings), why);
+    assert_eq!(apply(&none, &image, &readings), None);
+    // Without a colour matrix, and on a monochrome raw, White balance's reasons.
+    let mut no_matrix = image.clone();
+    no_matrix.camera.as_mut().unwrap().xyz_to_camera = None;
+    let mut monochrome = image.clone();
+    monochrome.camera.as_mut().unwrap().cfa = None;
+    for (image, why) in [
+        (no_matrix, "tool-white_balance-unavailable-no_matrix"),
+        (monochrome, "tool-white_balance-unavailable-monochrome"),
+    ] {
+        assert_eq!(ready(&values, &image, &readings), Err(Reason(why)), "{why}");
+        assert_eq!(apply(&values, &image, &readings), None, "{why}");
+    }
+    let known = apertrust_ui::i18n::message_ids();
+    for reason in [AUTO_ADJUST_NO_NEUTRAL, AUTO_ADJUST_NO_ADAPTATION] {
+        assert!(known.iter().any(|id| id == reason), "{reason}");
+    }
 }

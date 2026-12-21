@@ -31,8 +31,8 @@
 //!   strip, the one its values choose (`ProcessingTool::drawn_readout`), or Curves' curve
 //!   or Levels' graph, whose one reading every tab draws from (decision 140); and every
 //!   readout of a tool whose auto adjust computes, while its section is open, which its
-//!   wand's readiness reads, as White balance's `chroma_grid` (decision 156); asked again
-//!   as that changes ([`Readouts::ask`]).
+//!   wand's readiness reads, as White balance's and Colour calibration's `chroma_grid`
+//!   (decision 156); asked again as that changes ([`Readouts::ask`]).
 //! - **What a compute waits for:** a tool's `Compute` changes the values its reading was
 //!   counted from, so the reading is stale until a newer one comes; the tool's computes
 //!   are drawn disabled from the press until it does ([`Readouts::computing`]), as the

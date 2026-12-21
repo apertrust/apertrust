@@ -43,7 +43,7 @@
 //! and the app share.
 //!
 //! It also holds the light estimate (`light_estimate`, decision 156), Apertrust's own,
-//! which White balance's auto adjust uses and Colour calibration's is to share, and the
+//! which White balance's and Colour calibration's auto adjust share, and the
 //! display's transform (`display`, decision 26), which the app applies
 //! on the way to the screen, through moxcms.
 

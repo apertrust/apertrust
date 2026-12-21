@@ -416,10 +416,14 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     mapping: &[],
     follows_actions: &[],
     show_as: &[],
-    readouts: &[OperationReadout {
-        id: CHROMA_GRID,
-        operation: OPERATION,
-    }],
+    readouts: &[LIGHT_READOUT],
+};
+
+/// `temperature`'s `chroma_grid`, the photo's raw chromaticities its auto adjust reads,
+/// and Colour calibration's too, both reading one count (decision 156).
+pub(crate) const LIGHT_READOUT: OperationReadout = OperationReadout {
+    id: CHROMA_GRID,
+    operation: OPERATION,
 };
 
 /// Its picker's id.
@@ -812,11 +816,8 @@ impl ProcessingTool for WhiteBalance {
         self.unview(TEMPERATURE_TINT, &coordinates, image)
     }
 
-    /// Not on a monochrome raw, which takes no white balance, nor without the camera's
-    /// colour matrix, whose locus the estimator searches, each in the words of the rows
-    /// they disable; nor where `chroma_grid`'s reading holds no grey to trust
-    /// ([`AUTO_ADJUST_NO_NEUTRAL`], decision 156). Ready before the reading has come: the
-    /// run reads it, and writes nothing where it holds no grey.
+    /// The rule both tools' auto adjust share (`light_from_photo_ready`), the no-grey
+    /// reason [`AUTO_ADJUST_NO_NEUTRAL`].
     fn auto_adjust_ready(
         &self,
         _: &Controls,
@@ -824,16 +825,7 @@ impl ProcessingTool for WhiteBalance {
         _: &[(&str, ControlValue)],
         readings: &[(&str, &ReadoutValue)],
     ) -> Result<(), Reason> {
-        if monochrome(image) {
-            return Err(Reason(AUTO_ADJUST_MONOCHROME));
-        }
-        if matrix(image).is_none() {
-            return Err(Reason(AUTO_ADJUST_NO_MATRIX));
-        }
-        match estimated(readings, image) {
-            Some(LightEstimate::NoEstimate) => Err(Reason(AUTO_ADJUST_NO_NEUTRAL)),
-            Some(LightEstimate::Estimate(_)) | None => Ok(()),
-        }
+        light_from_photo_ready(image, readings, AUTO_ADJUST_NO_NEUTRAL)
     }
 
     /// Temperature and tint of the coefficients through the camera's matrix, darktable's
@@ -909,10 +901,37 @@ fn coefficients_for(setting: u32, image: &ImageContext) -> Option<Controls> {
     Some(values)
 }
 
+/// Whether the light can be found from the photo now, the rule White balance's and Colour
+/// calibration's auto adjust share (decision 156): not on a monochrome raw, which takes no
+/// white balance, nor without the camera's colour matrix, whose locus the estimator
+/// searches, each in the words of White balance's rows they disable; nor where
+/// `readings`' `chroma_grid` holds no grey to trust, `no_neutral` the tool's words for it.
+/// Ready before the reading has come: the run reads it, and writes nothing where it holds
+/// no grey.
+pub(crate) fn light_from_photo_ready(
+    image: &ImageContext,
+    readings: &[(&str, &ReadoutValue)],
+    no_neutral: &'static str,
+) -> Result<(), Reason> {
+    if monochrome(image) {
+        return Err(Reason(AUTO_ADJUST_MONOCHROME));
+    }
+    if matrix(image).is_none() {
+        return Err(Reason(AUTO_ADJUST_NO_MATRIX));
+    }
+    match estimated(readings, image) {
+        Some(LightEstimate::NoEstimate) => Err(Reason(no_neutral)),
+        Some(LightEstimate::Estimate(_)) | None => Ok(()),
+    }
+}
+
 /// The light `readings`' `chroma_grid` says `image` was taken under (decision 156), through
-/// the camera's colour matrix; `None` with no such reading, or on a photo that is no colour
-/// raw with a colour matrix.
-fn estimated(readings: &[(&str, &ReadoutValue)], image: &ImageContext) -> Option<LightEstimate> {
+/// the camera's colour matrix, which both tools' auto adjust write in their own terms;
+/// `None` with no such reading, or on a photo that is no colour raw with a colour matrix.
+pub(crate) fn estimated(
+    readings: &[(&str, &ReadoutValue)],
+    image: &ImageContext,
+) -> Option<LightEstimate> {
     colour_raw(image)?;
     let matrix = matrix(image)?;
     let (_, ReadoutValue::Grid(grid)) = readings.iter().find(|(id, _)| *id == CHROMA_GRID)? else {

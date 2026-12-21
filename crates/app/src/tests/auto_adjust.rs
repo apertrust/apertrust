@@ -199,6 +199,80 @@ fn checked(items: &[(String, bool)], title: &str) -> Option<bool> {
     (items.iter()).find(|(t, _)| t == title).map(|(_, on)| *on)
 }
 
+/// Colour calibration's wand, by its name.
+const COLOUR_CALIBRATION_WAND: &str = "Auto adjust Colour calibration";
+
+/// The bench with Colour calibration shown on a raw with a colour matrix, its adaptation
+/// `method`.
+fn colour_calibration_bench(method: u32) -> Harness<'static, Bench> {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().open_folder_at("/photos", &["a.ARW"]);
+    harness.run();
+    let photo = Photo {
+        image: Box::new(crate::testing::tool_panel::preset_photo()),
+        ..photo_at(OPEN_PHOTO)
+    };
+    harness.state().queue(Event::Opened(photo));
+    let mut values = photo_values(0.0, harness.state().record.count());
+    set_in(
+        &mut values,
+        "colour_calibration",
+        "method",
+        ControlValue::Choice(method),
+    );
+    harness.state().queue(Event::Values(values));
+    harness.run();
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.reveal("colour_calibration", &ctx);
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// Colour calibration's wand follows its `chroma_grid` reading, which the app asks for
+/// while its section is open (decision 156): enabled before one comes and on a grey,
+/// disabled with why on a reading with no grey, and with its adaptation None, where a
+/// click sends nothing.
+#[test]
+fn colour_calibration_s_wand_is_disabled_where_the_reading_holds_no_grey() {
+    use apertrust_color::white_balance::Matrices;
+    use apertrust_tools::processing::colour_calibration::ADAPTATIONS;
+    const SETS: &str = "Set the light from the photo";
+    const NO_NEUTRAL: &str = "No neutral area found in the photo; pick one with the picker";
+    let at = |id: &str| ADAPTATIONS.iter().position(|a| *a == id).unwrap() as u32;
+    let mut harness = colour_calibration_bench(at("best"));
+    let wand = |harness: &Harness<'_, Bench>| wand_named(harness, COLOUR_CALIBRATION_WAND);
+    assert_eq!(wand(&harness), (SETS.into(), true));
+    // A grey under 5000 K through the camera's matrix.
+    let camera = apertrust_tools::testing::image().camera.expect("a raw's");
+    let matrices = Matrices::camera(&camera.xyz_to_camera.expect("a matrix"));
+    let [r, _, b] = matrices.coefficients(5000.0, 1.0);
+    let grey = chroma_grid_at("colour_calibration", r.ln() as f32, b.ln() as f32);
+    harness.state().queue(grey);
+    harness.run();
+    harness.run();
+    assert_eq!(wand(&harness), (SETS.into(), true));
+    // A strong green, which no light makes grey.
+    let green = chroma_grid_at("colour_calibration", 1.6, 1.6);
+    harness.state().queue(green);
+    harness.run();
+    harness.run();
+    assert_eq!(wand(&harness), (NO_NEUTRAL.into(), false));
+    harness
+        .get_by_role_and_label(Role::Button, COLOUR_CALIBRATION_WAND)
+        .click();
+    harness.run();
+    assert!(auto_adjusts(&mut harness).is_empty());
+
+    let mut none = colour_calibration_bench(at("none"));
+    let why = "Choose a method other than None to set the light";
+    assert_eq!(wand(&none), (why.into(), false));
+    none.get_by_role_and_label(Role::Button, COLOUR_CALIBRATION_WAND)
+        .click();
+    none.run();
+    assert!(auto_adjusts(&mut none).is_empty());
+}
+
 /// The tools of each run the Toolbar's face sends when clicked.
 fn face_runs(harness: &mut Harness<'static, Bench>) -> Vec<Vec<&'static str>> {
     harness.state_mut().forget_sent();

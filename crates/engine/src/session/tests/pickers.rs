@@ -4202,8 +4202,9 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
 #[test]
 fn colour_calibration_s_light_picker_is_refused_and_turned_off_with_no_adaptation() {
     use apertrust_tools::processing::colour_calibration::{ADAPTATIONS, ColourCalibration};
+    use apertrust_tools::processing::white_balance::WhiteBalance;
     let path = scratch("picker-no-adaptation");
-    let mut driven = Driven::new(&[&ColourCalibration]);
+    let mut driven = Driven::new(&[&WhiteBalance, &ColourCalibration]);
     driven.open(&path);
     let method = |option: &str| Command::SetControl {
         tool: "colour_calibration".to_owned(),
@@ -4252,8 +4253,9 @@ fn colour_calibration_s_light_picker_is_refused_and_turned_off_with_no_adaptatio
 #[test]
 fn colour_calibration_s_readout_follows_the_illuminant() {
     use apertrust_tools::processing::colour_calibration::{ColourCalibration, ILLUMINANTS};
+    use apertrust_tools::processing::white_balance::WhiteBalance;
     let path = scratch("readout-colour-calibration");
-    let mut driven = Driven::new(&[&ColourCalibration]);
+    let mut driven = Driven::new(&[&WhiteBalance, &ColourCalibration]);
     let readout = |values: &Values| {
         let tool = (values.tools.iter())
             .find(|tool| tool.tool == "colour_calibration")

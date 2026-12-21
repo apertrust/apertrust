@@ -47,6 +47,22 @@ pub fn profile() -> &'static WorkingProfile {
     PROFILE.get_or_init(WorkingProfile::linear_rec2020)
 }
 
+/// A reading of `temperature`'s `chroma_grid` (decision 156) of `cells` cells, all of their
+/// weight in the bin holding `(u, v)`, `ln(G/R)` and `ln(G/B)`: White balance's and Colour
+/// calibration's auto adjust read it.
+pub fn chroma_grid_at(u: f64, v: f64, cells: u64) -> apertrust_plugin::ReadoutValue {
+    let (bins, low, step) = (128, -1.0, 1.0 / 32.0);
+    let bin = |x: f64| ((x - low) / step).floor() as usize;
+    let mut counts = vec![0; bins * bins];
+    counts[bin(v) * bins + bin(u)] = 16 * cells as u32;
+    apertrust_plugin::ReadoutValue::Grid(apertrust_plugin::Grid {
+        range: [-1.0, 3.0],
+        size: [bins as u32; 2],
+        counts,
+        cells,
+    })
+}
+
 /// A colour raw's image context, `width` by `height` after its crop, with this exposure
 /// bias.
 pub fn raw_context(width: u32, height: u32, bias: f32) -> ImageContext {
