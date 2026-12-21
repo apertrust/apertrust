@@ -18,8 +18,8 @@
 //! 156), Apertrust's own, which White balance's and Colour calibration's auto adjust
 //! share: among the lights of White balance's model ([`Matrices::coefficients`], a black
 //! body below 4000 K and CIE daylight from it, through the camera's matrix), from 2000 to
-//! 12000 K uniform in mired and `ln(tint)` within ±0.1, the one under which the most of
-//! the photo's weight comes out grey.
+//! about 11900 K, 84 mired, uniform in mired and `ln(tint)` within ±0.1, the one under
+//! which the most of the photo's weight comes out grey.
 //!
 //! A light's grey falls at the inverse of its coefficients, `(ln(c_R / c_G), ln(c_B /
 //! c_G))` on the grid of temperature's `chroma_grid`, `ln(G/R)` across and `ln(G/B)` down.
