@@ -7,7 +7,24 @@ darktable at the reference release, commit 20891f6c6f. The reference is darktabl
 - `src/iop/exposure.c`: the params (`:66-75`), `legacy_params()` (`:157-310`), `reload_defaults()` (`:346-372`), `_get_exposure_bias()` (`:569-581`), `_get_highlight_bias()` (`:584-602`), `commit_params()` (`:605-641`) and `process()` (`:541`); `gui_update()`'s toggle (`:695-705`), `gui_init()`'s (`:1202-1209`) and the picker's `_auto_set_exposure()` (`:866-965`).
 - `src/common/exif.cc`: `_check_highlight_preservation()` (`:1146-1283`), which `dt_exif_img_check_additional_tags()` (`:1285-1310`) calls on every raw rawspeed decodes (`src/imageio/imageio_rawspeed.cc:278`) and every raw LibRaw decodes, the path a CR3 takes (`src/imageio/imageio_libraw.c:490`). It sets the image's `exif_highlight_preservation` (`src/common/image.h:266`), which the library's database does not keep.
 - Exiv2 0.28, the version darktable 5.6.2's packages ship (`libexiv2.28`), through which darktable reads the maker notes.
-- Automatic mode, darktable's deflicker: `src/iop/exposure.c`'s `DEFLICKER_BINS_COUNT` (`:64`), `EXPOSURE_CORRECTION_UNDEFINED` (`:117`), the preset "magic lantern defaults" (`:316-322`), `_deflicker_prepare_histogram()` (`:374-412`), `_raw_to_ev()` (`:415-428`), `_compute_correction()` (`:430-464`), `_process_common_setup()` (`:468-510`), `commit_params()`'s test (`:629-642`), `gui_update()` (`:665-748`), `gui_changed()` (`:976-1023`), `_show_computed()` (`:1026-1041`), `gui_init()`'s automatic rows (`:1220-1245`) and the exposure proxy (`:836-841`); `src/common/histogram.c`'s `_bin_raw()` (`:53-69`), `_hist_worker()` (`:163-198`) and `dt_histogram_helper()` (`:202-221`); `src/iop/rawprepare.c`'s `output_format()` (`:288-299`) and `commit_params()` (`:716-724`); `src/imageio/imageio_rawspeed.cc`'s crop (`:294-312`) and buffer format (`:338-346`).
+- Automatic mode, darktable's deflicker:
+  - `src/iop/exposure.c`'s:
+    - `DEFLICKER_BINS_COUNT` (`:64`);
+    - `EXPOSURE_CORRECTION_UNDEFINED` (`:117`);
+    - the preset "magic lantern defaults" (`:316-322`);
+    - `_deflicker_prepare_histogram()` (`:374-412`);
+    - `_raw_to_ev()` (`:415-428`);
+    - `_compute_correction()` (`:430-464`);
+    - `_process_common_setup()` (`:468-510`);
+    - `commit_params()`'s test (`:629-642`);
+    - `gui_update()` (`:665-748`);
+    - `gui_changed()` (`:976-1023`);
+    - `_show_computed()` (`:1026-1041`);
+    - `gui_init()`'s automatic rows (`:1220-1245`);
+    - the exposure proxy (`:836-841`);
+  - `src/common/histogram.c`'s `_bin_raw()` (`:53-69`), `_hist_worker()` (`:163-198`) and `dt_histogram_helper()` (`:202-221`);
+  - `src/iop/rawprepare.c`'s `output_format()` (`:288-299`) and `commit_params()` (`:716-724`);
+  - `src/imageio/imageio_rawspeed.cc`'s crop (`:294-312`) and buffer format (`:338-346`).
 - OpenCL: `data/kernels/basic.cl`.
 
 This spec covers the operation as ported. The Exposure tool's page (`docs/tools/exposure.md`) holds the controls, the picker and the invariant rows.
@@ -24,7 +41,14 @@ Ported. The kernel is `slang/exposure.slang` in `crates/op/exposure`, with its o
 
 Brightens or darkens the photo as if it had been exposed differently: every RGB value is scaled by one factor, after a black level is subtracted. It is darktable's exposure module, the Exposure tool (`docs/tools/exposure.md`).
 
-Some cameras underexpose the raw in their highlight-preserving modes and brighten their own JPEG to match: Canon's Auto Lighting Optimizer, Fujifilm's dynamic range DR200 and DR400, Nikon's HLG tone mode and Active D-Lighting, Olympus's gradation. darktable estimates the exposure held back from the maker notes and, with highlight preservation compensation on, as it is by default, gives it back.
+Some cameras underexpose the raw in their highlight-preserving modes and brighten their own JPEG to match. These modes are:
+
+- Canon's Auto Lighting Optimizer;
+- Fujifilm's dynamic range DR200 and DR400;
+- Nikon's HLG tone mode and Active D-Lighting;
+- Olympus's gradation.
+
+darktable estimates the exposure held back from the maker notes and, with highlight preservation compensation on, as it is by default, gives it back.
 
 ## Pipeline
 
@@ -91,7 +115,13 @@ darktable reads the first of these tags the raw holds, through Exiv2's keys, `FI
 
 **`_get_highlight_bias`:** the value where it is above 0, clamped to −1 to +4 EV; 0 otherwise. darktable shows the toggle only where this is above 0.
 
-**Apertrust** reads the same tags over rawler's public parsers in `apertrust-raw` (`crates/raw/src/highlight.rs`), with no change to rawler: a CR3's Canon maker note from its CMT3 box (`formats::bmff`), a RAF's Fujifilm maker note from its embedded JPEG's EXIF (as lens correction reads CropMode, decision 25), and the others from the TIFF's EXIF maker note (`IFD::parse_makernote`), Olympus's and OM System's directories by their headers and offsets from the note's start. `RawImage::highlight_preservation` carries the value, and the engine copies it into `Camera::highlight_preservation` in the image context (decision 24).
+**Apertrust** reads the same tags over rawler's public parsers in `apertrust-raw` (`crates/raw/src/highlight.rs`), with no change to rawler:
+
+- a CR3's Canon maker note comes from its CMT3 box (`formats::bmff`);
+- a RAF's Fujifilm maker note comes from its embedded JPEG's EXIF (as lens correction reads CropMode, decision 25);
+- the others come from the TIFF's EXIF maker note (`IFD::parse_makernote`), Olympus's and OM System's directories by their headers and offsets from the note's start.
+
+`RawImage::highlight_preservation` carries the value, and the engine copies it into `Camera::highlight_preservation` in the image context (decision 24).
 
 ## Setup on the CPU (`commit_params`)
 
@@ -150,7 +180,9 @@ So `ev` is 0 at the white point, above 0 for a raw value above the white (the fo
 
 ### The panel
 
-- **Rows** (`gui_init`, `exposure.c:1184-1262`): Mode, then a stack whose manual page holds Compensate camera exposure, Highlight preservation mode and Exposure, and whose automatic page holds Percentile (in %), Target level (in EV) and the computed EC row; then Black level correction and the Area exposure mapping group, on both.
+- **Rows** (`gui_init`, `exposure.c:1184-1262`): Mode, then a stack, then Black level correction and the Area exposure mapping group, on both.
+  - The stack's manual page holds Compensate camera exposure, Highlight preservation mode and Exposure.
+  - Its automatic page holds Percentile (in %), Target level (in EV) and the computed EC row.
 - **Computed EC:** a row of two labels, "computed EC: " and the value, `"%.2f EV"` of the exposure applied (`:1236-1245, :1026-1041`), with the tooltip "what exposure correction has actually been used". Only the preview pipe sets it (`dt_pipe_is_preview`, `:497-504`); `gui_update` empties it (`:720-725`), so it is blank until the preview has run.
 - **The picker** is turned off as the mode becomes automatic (`_autoexp_disable`, `:731, :991`); its quad sits on Exposure, which automatic mode hides.
 - **The exposure proxy**, the histogram's drag and scroll, moves Target level in automatic mode (`:836-841`).
@@ -178,7 +210,7 @@ rawspeed's crop, which darktable meters, is not Apertrust's: Apertrust crops the
 
 ### Gradients in automatic mode
 
-`exposure = target_level − ev`, computed on the CPU in `prepare` and handed to the kernel as manual mode's exposure, so the kernel and its derivative entry points are unchanged: the derivative with respect to Target level is the kernel's with respect to its exposure input, times 1, and Black level correction's is unchanged. Where `prepare` holds the black at `2^−exposure − 0.01` (Deliberate differences), the black follows the exposure too, so Target level's derivative adds the kernel's black derivative times `−ln 2 · 2^−exposure`, and Black level correction's is 0 there. The percentile picks a bin: the exposure is a step function of it, its derivative 0 almost everywhere, so Percentile is no gradient parameter; an optimiser would move Target level. The histogram is a statistic of the raw, which no parameter of the operation changes, a constant to the derivatives.
+`exposure = target_level − ev` is computed on the CPU in `prepare` and handed to the kernel as manual mode's exposure. So the kernel and its derivative entry points are unchanged. The derivative with respect to Target level is the kernel's with respect to its exposure input, times 1, and Black level correction's is unchanged. Where `prepare` holds the black at `2^−exposure − 0.01` (Deliberate differences), the black follows the exposure too. Then Target level's derivative adds the kernel's black derivative times `−ln 2 · 2^−exposure`, and Black level correction's is 0 there. The percentile picks a bin, and the exposure is a step function of it, its derivative 0 almost everywhere. So Percentile is no gradient parameter; an optimiser would move Target level. The histogram is a statistic of the raw, which no parameter of the operation changes, a constant to the derivatives.
 
 ## Neighbourhood and scale
 
@@ -200,11 +232,20 @@ None.
 
 Automatic mode (decision 87):
 
-- **The metered region** is the declared image, the one Apertrust shows (`Camera::declared`), where darktable meters rawspeed's crop, which Apertrust does not know and which differs from it on most raws by a few photosites at the edges. The golden comparisons meter darktable's crop instead, recovered from darktable's own render, through a region only the harness gives (decision 63), so the algorithm is checked exactly. Size, the exposure over the declared image against darktable's crop, `pipeline --automatic` (Results): none on 15 of the 29 raws at 50 % and −4 EV, at most 0.012 EV (the OM-1 Mark II) and 0.011 EV (the K-3 Mark III), 0.008 EV or less on the others; up to 0.0072 EV at the other settings measured.
-- **The computed EC readout** shows with the values as soon as the photo is live and its histogram is counted: the session reports it from the edit as it renders, where darktable leaves it blank until its preview pipe has run. Where automatic mode has no histogram, on an image that is not a raw or after a count that failed, it is blank, as darktable's is where it computes none, and the photo renders as manual mode. Nothing renders differently.
+- **The metered region** is the declared image, the one Apertrust shows (`Camera::declared`). darktable meters rawspeed's crop. Apertrust does not know that crop, and it differs from the declared image on most raws by a few photosites at the edges. The golden comparisons meter darktable's crop instead, recovered from darktable's own render, through a region only the harness gives (decision 63), so the algorithm is checked exactly. Its size, the exposure over the declared image against darktable's crop, `pipeline --automatic` (Results):
+  - none on 15 of the 29 raws at 50 % and −4 EV;
+  - at most 0.012 EV (the OM-1 Mark II) and 0.011 EV (the K-3 Mark III);
+  - 0.008 EV or less on the others;
+  - up to 0.0072 EV at the other settings measured.
+- **The computed EC readout** shows with the values as soon as the photo is live and its histogram is counted. The session reports it from the edit as it renders, where darktable leaves it blank until its preview pipe has run. Where automatic mode has no histogram, on an image that is not a raw or after a count that failed, it is blank, as darktable's is where it computes none, and the photo renders as manual mode. Nothing renders differently.
 - **No histogram renders as manual mode,** never a black image: darktable's `−FLT_MAX` where the raw cannot be read (`exposure.c:436-439`) is a black image; Apertrust's count failing leaves the exposure manual mode's, and the next render counts again.
-- **A white at or below rawprepare's black** meters as one level above it, as rawprepare's divisor is kept at least one level. darktable's unsigned `white − black` (`exposure.c:419`) wraps where the white is below the black, near 2³², metering the value some 32 EV below its white, and is 0 where they are equal, `log2(0)` making the exposure −∞ and the image black. Only an edit of Raw black/white point that inverts or meets the levels reaches it.
-- **The black is held below automatic mode's white:** in automatic mode the tool binds Black level correction as the offset over the photo's black within darktable's ±1 alone, and `prepare` puts a black that reaches the white the photo renders, `2^−exposure` at the computed exposure or at manual mode's without a histogram, 0.01 below it, darktable's margin, the rule the tool applies in manual mode; any other black is kept. darktable's `gui_changed` compares the black with the white of its manual Exposure in either mode and, where the black reaches it, raises that Exposure (`_exposure_set_white`, `exposure.c:1017-1022`), which automatic mode ignores; nothing bounds the black against the computed exposure, so where that is higher darktable's scale `1 / (white − black)` grows without bound, turns infinite or negative, inverting the image, and where it is lower the black is the one set. Apertrust renders darktable's image wherever the black lies below the white rendered, every default edit included; in manual mode the tool keeps its own bound (decision 30).
+- **A white at or below rawprepare's black** meters as one level above it, as rawprepare's divisor is kept at least one level. darktable's unsigned `white − black` (`exposure.c:419`) wraps where the white is below the black, to a value near 2³². That meters the value some 32 EV below its white. Where they are equal it is 0, and `log2(0)` makes the exposure −∞ and the image black. Only an edit of Raw black/white point that inverts or meets the levels reaches it.
+- **The black is held below automatic mode's white:**
+  - In automatic mode the tool binds Black level correction as the offset over the photo's black within darktable's ±1 alone.
+  - `prepare` puts a black that reaches the white the photo renders 0.01 below that white, darktable's margin, the rule the tool applies in manual mode. That white is `2^−exposure` at the computed exposure, or at manual mode's without a histogram. Any other black is kept.
+  - darktable's `gui_changed` compares the black with the white of its manual Exposure in either mode. Where the black reaches it, darktable raises that Exposure (`_exposure_set_white`, `exposure.c:1017-1022`), which automatic mode ignores.
+  - Nothing bounds the black against the computed exposure. Where that is higher, darktable's scale `1 / (white − black)` grows without bound, turns infinite or negative, and inverts the image. Where it is lower, the black is the one set.
+  - Apertrust renders darktable's image wherever the black lies below the white rendered, every default edit included. In manual mode the tool keeps its own bound (decision 30).
 - **The computed EC is signed,** "+0.83 EV", as a slider's value is and as the wireframe shows it, where darktable writes `%.2f EV`, "0.83 EV".
 - **Automatic held on an image that is not a raw** stays in the edit, rendering as manual mode; darktable's darkroom resets it to manual with a history item (`gui_update`, `exposure.c:671-681`). An edit pasted onto a series keeps its rule for the raws in it.
 
@@ -214,10 +255,16 @@ Exposure owns every parameter (`docs/tools/exposure.md`).
 
 - **Highlight preservation mode** is `compensate_hilite_pres` itself, on by default, as darktable's first instance. Written only where set.
 - **Availability:** it can change the photo only where `_get_highlight_bias` is above 0. darktable hides the toggle elsewhere, and so does Apertrust, through the tool's redesign (decision 88: `ProcessingTool::visible`).
-- **Its label:** darktable's "highlight preservation mode (0.5 EV)" shows the value; the redesign adds it as "+0.5 EV", one decimal, signed, and Undo exposure compensation's as the camera writes it, in thirds, "(−⅔ EV)", where darktable writes `%+.1f` (decision 88: `ProcessingTool::label_value`).
+- **Its label:** darktable's "highlight preservation mode (0.5 EV)" shows the value. The redesign adds it as "+0.5 EV", one decimal, signed. It adds Undo exposure compensation's as the camera writes it, in thirds, "(−⅔ EV)", where darktable writes `%+.1f` (decision 88: `ProcessingTool::label_value`).
 - **The tool's version 3:** before it the toggle was not ported and took only off, the one value an edit held, so an edit of version 2 or 1 reads it off, as it rendered.
 - **The picker** adds the held-back exposure as darktable's `_auto_set_exposure` does: correction writes `−log2(Y / Y_target)` plus the compensated bias less the held-back exposure, and measure reads the area at the exposure the operation applies.
-- **Automatic mode:** Mode takes automatic where the photo is a raw, every raw the engine develops being one of 16 bits in one channel, darktable's test, and is drawn disabled elsewhere; an edit holding automatic on an image that is not a raw renders as manual mode, as darktable's `commit_params` leaves it. Mode, Percentile and Target level are their parameters, written where set. Percentile, Target level and the computed EC, a computed value (`Row::Computed`, `computed_exposure`, the operation's `computed`, two decimals in EV) show in automatic mode; Compensate camera exposure, Highlight preservation mode, Exposure and its picker in manual mode only, as darktable's stack has them, with Picker target in place of darktable's Area exposure mapping (decision 88); Black level correction in both. Defaults do not change, so the tool keeps version 3 with no migration; E32 now holds that every value is taken.
+- **Automatic mode:**
+  - Mode takes automatic where the photo is a raw. Every raw the engine develops is one of 16 bits in one channel, darktable's test. Mode is drawn disabled elsewhere. An edit holding automatic on an image that is not a raw renders as manual mode, as darktable's `commit_params` leaves it.
+  - Mode, Percentile and Target level are their parameters, written where set.
+  - Percentile, Target level and the computed EC, a computed value (`Row::Computed`, `computed_exposure`, the operation's `computed`, two decimals in EV), show in automatic mode.
+  - Compensate camera exposure, Highlight preservation mode, Exposure and its picker show in manual mode only, as darktable's stack has them, with Picker target in place of darktable's Area exposure mapping (decision 88).
+  - Black level correction shows in both.
+  - Defaults do not change, so the tool keeps version 3 with no migration. E32 now holds that every value is taken.
 
 ## Presets
 
@@ -228,7 +275,7 @@ darktable's one preset but its scene-referred default, which Apertrust's default
 | Magic Lantern defaults | `magic-lantern-defaults` | `mode` automatic, `black` 0, `exposure` 0, `deflicker_percentile` 50, `deflicker_target_level` −4, `compensate_exposure_bias` and `compensate_hilite_pres` off | Mode Automatic, Black level correction +2⁻¹² (0.000244140625), Exposure 0 EV, Percentile 50 %, Target level −4 EV, Undo exposure compensation (`camera_bias`) and Undo highlight protection off |
 
 - **Every parameter has its control,** so the preset leaves nothing to the operation's defaults.
-- **Black level correction** is an offset over the photo's own black (decision 22), so the preset holds +2⁻¹², chosen so the black is darktable's 0 on a colour raw, whose own black is −2⁻¹², darktable's scene-referred default; a test binds it there and gets 0 exactly. Automatic mode meters only raws.
+- **Black level correction** is an offset over the photo's own black (decision 22), so the preset holds +2⁻¹². That value is chosen so the black is darktable's 0 on a colour raw, whose own black is −2⁻¹², darktable's scene-referred default. A test binds it there and gets 0 exactly. Automatic mode meters only raws.
 - **Automatic** is an option only on a raw (Tool binding notes), so on another image the preset is refused, as `SetTool` refuses an option the photo does not list.
 
 ## Actions
@@ -260,7 +307,9 @@ Parameters (black, exposure), the kernel's order. The compensations, and automat
 - **Reader:** `crates/raw/src/highlight.rs`'s tests: darktable's table per mode, and every corpus raw read as Exiv2 0.28.9 reads it (`--ignored`, with the corpus).
 - **Operation and tool:** the bias added after the camera's, its bounds, the toggle's default, availability and migration; the invariant rows E0, E32 and E33 (`docs/tools/exposure.md`).
 - **Automatic mode:**
-  - `apertrust-golden pipeline --automatic PERCENTILE,TARGET` on the corpus raws, Exposure in automatic mode on both sides, Apertrust metering darktable's crop, in the exit test's terms: every raw at 50 % and −4 EV, and six raws at 10 % and 90 % with −4 EV and 50 % and 90 % with −2 EV;
+  - `apertrust-golden pipeline --automatic PERCENTILE,TARGET` on the corpus raws, Exposure in automatic mode on both sides, Apertrust metering darktable's crop, in the exit test's terms:
+    - every raw at 50 % and −4 EV;
+    - six raws at 10 % and 90 % with −4 EV, and at 50 % and 90 % with −2 EV;
   - `RawHistogram`'s search, EV and exposure against a float64 restatement of `_compute_correction` and `_raw_to_ev` (`apertrust-plugin`): percentile 0 and 100, a count reached exactly and just missed, values at and below the black, a white at the black;
   - the operation (`apertrust-op-exposure`): the target reached, both compensations replaced, the black kept, rawprepare's levels from its input, manual mode without a histogram, `computed` equal to what `prepare` packs;
   - rawprepare's levels carried (`raw_black` the rounded mean, `raw_white`);
@@ -271,22 +320,46 @@ Parameters (black, exposure), the kernel's order. The compensations, and automat
 
 Apple M4.
 
-- **Reader:** every one of the 40 corpus raws reads as Exiv2 0.28.9 reads it: Canon's Auto Lighting Optimizer standard on the 5D Mark IV, 90D, M50, R5 and R6 Mark II, off on the 7D Mark II, none on the 5D Mark II's sRAW; Fujifilm's DR100 on four RAFs, none on the X-H2S; Nikon's ColorSpace sRGB on all six NEFs; Olympus's gradation normal on both ORFs.
-- **The held-back exposure against darktable** (800 px renders, darktable-cli 5.6.2): ΔE2000 mean and max 0.0000 on all 13 raws checked. +0.5 EV on the 5D Mark IV, 90D, M50, R5 and R6 Mark II; none on the 7D Mark II (optimizer off), the K-3 Mark III (expansion on, Pentax), the Z 9 (Active D-Lighting normal under ColorSpace), the D5100, the X-T5 (DR100), the OM-1 Mark II and E-M1 Mark III (gradation normal) and the A7R V. On the K-3 Mark III, darktable's own reading against +1 EV gives a mean of 9.72, so darktable gives none there.
-- **`apertrust-golden pipeline`** with the held-back exposure given back by default (the 90D's exposure +1.867 EV where it was +1.367): every raw passes the exit test, ΔE2000 mean 0.001 on each. The 5D Mark IV max 1.29, the 90D 0.54, the M50 2.72, the R5 3.36 (in 4 tiles), the R6 Mark II 0.79, each with 0.0000% of pixels over 2.3; the 7D Mark II and the K-3 Mark III, none held back, max 0.73 and 0.95.
+- **Reader:** every one of the 40 corpus raws reads as Exiv2 0.28.9 reads it:
+  - Canon's Auto Lighting Optimizer standard on the 5D Mark IV, 90D, M50, R5 and R6 Mark II, off on the 7D Mark II, none on the 5D Mark II's sRAW;
+  - Fujifilm's DR100 on four RAFs, none on the X-H2S;
+  - Nikon's ColorSpace sRGB on all six NEFs;
+  - Olympus's gradation normal on both ORFs.
+- **The held-back exposure against darktable** (800 px renders, darktable-cli 5.6.2): ΔE2000 mean and max 0.0000 on all 13 raws checked.
+  - +0.5 EV on the 5D Mark IV, 90D, M50, R5 and R6 Mark II.
+  - None on these raws:
+    - the 7D Mark II (optimizer off);
+    - the K-3 Mark III (expansion on, Pentax);
+    - the Z 9 (Active D-Lighting normal under ColorSpace);
+    - the D5100;
+    - the X-T5 (DR100);
+    - the OM-1 Mark II and E-M1 Mark III (gradation normal);
+    - the A7R V.
+  - On the K-3 Mark III, darktable's own reading against +1 EV gives a mean of 9.72, so darktable gives none there.
+- **`apertrust-golden pipeline`** with the held-back exposure given back by default (the 90D's exposure +1.867 EV where it was +1.367): every raw passes the exit test, ΔE2000 mean 0.001 on each. The maxima:
+  - the 5D Mark IV 1.29, the 90D 0.54, the M50 2.72, the R5 3.36 (in 4 tiles) and the R6 Mark II 0.79, each with 0.0000% of pixels over 2.3;
+  - the 7D Mark II and the K-3 Mark III, none held back, 0.73 and 0.95.
 - **Golden case `exposure`** (3908×2602): ΔE2000 mean 0.0000, p95 0.0000, max 0.0002.
 - **Gradient check:** on the case, black 5.2e-7 and exposure 6.9e-6 relative to finite differences, forward against reverse 2.7e-8 and 3.6e-8 per pixel; on the synthetic sweep, 1.2e-5 and 7.5e-6, forward against reverse 2.7e-8 and 2.9e-8. The kernel is unchanged, and automatic mode leaves these as they were.
 
 Automatic mode:
 
-- **`apertrust-golden pipeline --automatic 50,-4`** on the corpus, darktable-cli 5.6.2 in automatic mode, Apertrust metering darktable's crop: 27 of the 29 raws pass the exit test, ΔE2000 mean 0.001 on each, at most 0.0002% of pixels over 2.3 (the X-H2S, X-T5 and X100VI, maxima 6.45, 5.70 and 12.10, as in manual mode's X-Trans renders). The two that fail are Sony's lossy ARWs, the A1 (mean 0.038) and the A6400 (0.071), which fail manual mode's exit test too until rawler's dither seed is fixed ([standards/testing.md](../../standards/testing.md#the-raw-corpus)). The computed exposures run from −1.41 EV (the 7D Mark II) to +2.28 EV (the Pixel 4a); each passing means darktable applied the same exposure, since its history's manual exposure is not it.
-- **At other settings** on the 5D Mark IV, X-T5, Z 6, OM-1 Mark II, 7R V and S5 II, at 10 % and 90 % with −4 EV and 50 % and 90 % with −2 EV: all 24 pass, mean 0.001 each, at most 0.0027% of pixels over 2.3 (the X-T5 at 10 %).
-- **The metered region:** the exposure over the declared image against darktable's crop differs by none on 15 raws at 50 % and −4 EV; by 0.0118 EV on the OM-1 Mark II, 0.0112 on the K-3 Mark III, 0.0083 on the D5100, 0.0060 on the 5D Mark IV and E-M1 Mark III, and less on the rest; at most 0.0072 EV at the other settings.
-- **Cost,** the 7R V's 61 MP raw on the M4: the count of 60,217,344 photosites takes 20 to 32 ms of wall time once, its kernel compiled in under 1 ms, submitted and read back included; the export then takes 691 and 694 ms against manual mode's 671 and 700; an exposure change in the viewport 7.07 ms median against manual mode's 7.06; the plan of the six operations up to exposure for the readout, at each values report while it shows, 0.035 ms median. Manual mode counts nothing (E37).
+- **`apertrust-golden pipeline --automatic 50,-4`** on the corpus, darktable-cli 5.6.2 in automatic mode, Apertrust metering darktable's crop: 27 of the 29 raws pass the exit test. ΔE2000 mean is 0.001 on each, with at most 0.0002% of pixels over 2.3 (the X-H2S, X-T5 and X100VI, maxima 6.45, 5.70 and 12.10, as in manual mode's X-Trans renders). The two that fail are Sony's lossy ARWs, the A1 (mean 0.038) and the A6400 (0.071), which fail manual mode's exit test too until rawler's dither seed is fixed ([standards/testing.md](../../standards/testing.md#the-raw-corpus)). The computed exposures run from −1.41 EV (the 7D Mark II) to +2.28 EV (the Pixel 4a). Each passing means darktable applied the same exposure, since its history's manual exposure is not it.
+- **At other settings** on the 5D Mark IV, X-T5, Z 6, OM-1 Mark II, 7R V and S5 II: 10 % and 90 % with −4 EV, and 50 % and 90 % with −2 EV. All 24 pass, mean 0.001 each, with at most 0.0027% of pixels over 2.3 (the X-T5 at 10 %).
+- **The metered region:** the exposure over the declared image against darktable's crop differs as follows:
+  - none on 15 raws at 50 % and −4 EV;
+  - 0.0118 EV on the OM-1 Mark II, 0.0112 on the K-3 Mark III, 0.0083 on the D5100, 0.0060 on the 5D Mark IV and E-M1 Mark III, and less on the rest;
+  - at most 0.0072 EV at the other settings.
+- **Cost,** the 7R V's 61 MP raw on the M4:
+  - the count of 60,217,344 photosites takes 20 to 32 ms of wall time once, its kernel compiled in under 1 ms, submitted and read back included;
+  - the export then takes 691 and 694 ms against manual mode's 671 and 700;
+  - an exposure change in the viewport takes 7.07 ms median against manual mode's 7.06;
+  - the plan of the six operations up to exposure for the readout, at each values report while it shows, takes 0.035 ms median;
+  - manual mode counts nothing (E37).
 
 ### On the Radeon 780M
 
-On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103): `apertrust-golden run` with one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median, and `gradient`. Every case passes its tolerance with no pixel over its max.
+On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103). The commands are `apertrust-golden run` and `gradient`. `run` takes one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median. Every case passes its tolerance with no pixel over its max.
 
 | Case | ΔE2000 mean | p95 | max | Pixels over max | GPU time, one render | Gradient check |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -295,7 +368,7 @@ On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against r
 ## Open questions
 
 - **Metering rawspeed's crop** would give darktable's computed exposure on every raw, from rawspeed's camera data as a data file (decision 87, Options considered); kept for later, should the up to 0.012 EV matter.
-- [x] **Hiding the toggle and its label with the value:** settled by decision 88, the tool's redesign: this toggle and Undo exposure compensation hidden where the photo gives them nothing to do, by `ProcessingTool::visible`, and labels with the photo's value by `ProcessingTool::label_value`; built ([tools/exposure.md](../tools/exposure.md#the-page-as-redesigned)).
+- [x] **Hiding the toggle and its label with the value:** settled by decision 88, the tool's redesign. This toggle and Undo exposure compensation are hidden where the photo gives them nothing to do, by `ProcessingTool::visible`. Labels carry the photo's value, by `ProcessingTool::label_value`. Built ([tools/exposure.md](../tools/exposure.md#the-page-as-redesigned)).
 - **Denoise (profiled)** reads the same value (`_get_iso_highlight_preservation_shift`, whole EV only); its port still takes the shift as 0 (`docs/ports/denoiseprofile.md`, difference 6), and can now read it from the image context.
 
 ## Input validation
