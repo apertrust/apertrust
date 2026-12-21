@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The check on fixtures, never the network. `tests/fixtures/update/update.toml` and
-//! `malformed.toml` were signed once with minisign 2.0, Ed25519 and pre-hashed, by a test
-//! key pair made for them alone (`minisign -G -E -W -p test.pub -s test.key`, then
+//! `malformed.toml` were signed once with minisign 2.0, SLH-DSA as the channels' lists are, by a
+//! test key pair made for them alone (`minisign -G -W -p test.pub -s test.key`, then
 //! `minisign -S -s test.key -t "file:NAME test fixture" -m NAME -x NAME.minisig`); its
 //! secret key was not kept, so no build ever trusts it. A fixture changed is signed again
 //! with a new test key, its public key replacing [`TEST_KEY`].
@@ -24,9 +24,9 @@
 use super::*;
 
 /// The public key of the test key pair the fixtures are signed with.
-const TEST_KEY: &str = "RWR45ZrGaNWuX6PzeGJuQX7bQ0L0X95qjrprSi8+VFWGH0NjjMyzFstA";
+const TEST_KEY: &str = "U0yLabOjZUsGfYQ8q1VfUdCH4PBnZPTlTQE68bYl7hpGfkS9nclqSvZ0";
 /// Another test key pair's public key, which signed none of them: the other channel's.
-const OTHER_KEY: &str = "RWSE2p2jRRJnfZUrcw6GdVq9jiFP+4rwUSZWF+k4DkTQyKn5Yr5W5WdQ";
+const OTHER_KEY: &str = "U0wg+fv5KnlJHSrr0oitVXHZtVb/ILN8W+qFDfCElLoUP+n6M+O5NG49";
 
 const LIST: &[u8] = include_bytes!("../../tests/fixtures/update/update.toml");
 const SIGNATURE: &[u8] = include_bytes!("../../tests/fixtures/update/update.toml.minisig");

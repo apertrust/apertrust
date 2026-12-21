@@ -54,8 +54,7 @@ use version::Version;
 
 /// The longest version list read, far more than one holds.
 const LIST_LIMIT: u64 = 64 * 1024;
-/// The longest signature read: an Ed25519 one is under 400 bytes, a post-quantum SLH-DSA
-/// one under 11 KiB.
+/// The longest signature read: a post-quantum SLH-DSA one, the channels', is under 11 KiB.
 const SIGNATURE_LIMIT: u64 = 16 * 1024;
 
 /// Where a build's updates come from, each with keys of its own (decision 149).
@@ -179,8 +178,9 @@ pub fn check(
 
 /// The update a version list offers `install`: none where its version is the running one
 /// or older. `list` is `update.toml`'s bytes, `signature` `update.toml.minisig`'s, and
-/// `keys` the channel's trusted public keys, each minisign's in base64 (`RW…`); the
-/// signature must be a pre-hashed one, as minisign makes by default.
+/// `keys` the channel's trusted public keys, each minisign's in base64, SLH-DSA's
+/// (`U0…`) as the channels' are; a key verifies only signatures of its own algorithm, and
+/// a legacy Ed25519 signature, not pre-hashed, is refused.
 pub fn offered(
     list: &[u8],
     signature: &[u8],

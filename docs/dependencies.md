@@ -178,7 +178,7 @@ Decision 149. The version list a check for updates reads is used only where its 
 
 | Crate | Licence | Why |
 | --- | --- | --- |
-| minisign-verify 0.3 | MIT | minisign's signatures verified, Ed25519 among them; no dependencies of its own |
+| minisign-verify 0.3 | MIT | minisign's signatures verified, post-quantum SLH-DSA among them; no dependencies of its own |
 
 - **Not used:** `cargo-packager-updater`, which brings reqwest beside ureq (decision 149, Options considered).
 
