@@ -50,6 +50,31 @@ pub(super) fn selected(controls: &'static [&'static str], wheel: usize) -> &'sta
     controls.chunks(3).nth(wheel).unwrap_or(&[])
 }
 
+/// Takes the spans back to the soft range for each control a wheel's reset asked for in the
+/// last frame ([`ColourWheelsAction::Reset`]'s arm of [`row`]). Run at the start of every
+/// frame the tool is drawn, before any of its rows, whichever view and tab are shown: a
+/// reset left to the wheel's own drawing would wait for the wheels to draw again.
+pub(super) fn settle_resets(ui: &egui::Ui, definition: &ProcessingDefinition) {
+    let wheels = (definition.tool.tabs.iter())
+        .flat_map(|tab| tab.rows)
+        .filter_map(|row| match row {
+            Row::Custom {
+                widget: Widget::ColourWheels,
+                controls,
+            } => Some(*controls),
+            _ => None,
+        });
+    for control in wheels.flatten() {
+        let id = control_span_id(definition.tool.id, control);
+        if ui
+            .data_mut(|d| d.remove_temp::<bool>(id.with("reset")))
+            .is_some()
+        {
+            keep_span(ui, id, (0.0, 0.0), (0.0, 0.0), true);
+        }
+    }
+}
+
 /// The second view the tool's Show as switch shows: the colour wheels where a tab it lists
 /// holds them, else a graph.
 pub(super) fn second_view(definition: &ProcessingDefinition) -> SecondView {
@@ -94,13 +119,6 @@ struct Shown {
 /// place, a reset of either taking both back.
 fn span(ui: &egui::Ui, id: egui::Id, band: &Band, slider: &Slider) -> (f32, f32) {
     let range = (widen(band.min), widen(band.max));
-    // A reset the wheel was asked for in the last frame ([`Shown::of`]'s caller).
-    let reset = ui
-        .data_mut(|d| d.remove_temp::<bool>(id.with("reset")))
-        .is_some();
-    if reset {
-        keep_span(ui, id, (0.0, 0.0), (0.0, 0.0), true);
-    }
     let soft = (slider.soft).map(|(low, high)| widen(low)..=widen(high));
     let rest = rest_span(soft.as_ref(), range);
     let (low, high) = widened_span(kept_span(ui, id, rest, range), range, widen(band.value));
@@ -303,9 +321,9 @@ pub(super) fn row(
             }
             ColourWheelsAction::Reset(wheel) => {
                 // The reset takes the spans back to the soft range, as a row's reset does, at
-                // the next frame's start: the rows under the wheels draw after this one in
-                // this frame, still showing the value, and would widen them again. Hue keeps no
-                // span.
+                // the next frame's start ([`settle_resets`]): the rows under the wheels draw
+                // after this one in this frame, still showing the value, and would widen them
+                // again. Hue keeps no span.
                 if let &[luminance, _, chroma] = selected(controls, wheel) {
                     for control in [luminance, chroma] {
                         let id = control_span_id(tool, control).with("reset");

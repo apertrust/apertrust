@@ -176,6 +176,7 @@ pub fn section(
     // and drawn disabled on a tab with one.
     let rows = (drawn.tabs.get(selected)).map_or(&[][..], |tab| tab.rows);
     let two = (drawn.tabs.get(selected)).is_some_and(|tab| definition.shows_as(tab.show_as_name()));
+    colour_wheels::settle_resets(ui, definition);
     let graph = rows.iter().find_map(|row| match row {
         Row::Custom {
             widget: Widget::Equalizer | Widget::HueCurve | Widget::ColourWheels,
