@@ -245,7 +245,9 @@ fn an_export_in_chunks_equals_one_whose_renders_are_one_submission_each() {
 /// the edges of the synthetic 84 × 62 photo in tiles of 24 × 20, keeps their times through
 /// the pipeline's update, scaled by their workgroups (`Chunking::resized_time`), so in the
 /// job each tile after the first is one chunk within the bound, not a chunk a pass as the
-/// first, untimed, is (decision 112).
+/// first, untimed, is (decision 112). The bound is one no tile reaches, so the count does
+/// not depend on the GPU's speed: on lavapipe on a loaded machine a tile's 17 passes come
+/// near [`CHUNK_BOUND`], and a tile after one that passed it takes two chunks.
 #[test]
 fn an_export_s_tiles_of_another_size_keep_their_passes_times() {
     let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
@@ -261,7 +263,11 @@ fn an_export_s_tiles_of_another_size_keep_their_passes_times() {
     let input = GpuImage::upload_mosaic(&gpu, 96, 72, &tools::mosaic()).unwrap();
     let mut hand = Stepped::new(&gpu, None);
     let tiling = Tiling::Tiles([24, 20]);
-    let handed = export_handing(&gpu, &instances, &image, input, tiling, None, &mut hand);
+    let turns = Turns::Handed(&mut hand);
+    let chunking = Chunking::Measured(f64::MAX);
+    let handed = render_export(
+        &gpu, &instances, &image, input, tiling, None, turns, chunking,
+    );
     let handed = pollster::block_on(handed).expect("the export");
     // The operations before the tiles, then each tile, in one round.
     let tiles = &hand.chunks[1..];
