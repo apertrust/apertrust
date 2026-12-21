@@ -87,7 +87,7 @@ What the move ports:
 13. **The processing moves first,** from darktable's master, above.
 14. **Without a colour matrix** Temperature and Tint are unavailable ("Needs a colour profile for this camera; none is available yet.") and Light offers As shot, Auto, Pick an area…, Custom and Camera reference. **On a monochrome raw** every row is disabled ("No white balance on a monochrome sensor"). Built, but for Auto.
 
-**Not mirrored:** a camera preset's fourth channel; the two preset entries above the operation's 8, refused. Mirrored and reported upstream: darktable's dead daylight fallback, under which camera reference stays 1, 1, 1 for a camera without a matrix.
+**Not mirrored:** a camera preset's fourth channel. Mirrored and reported upstream: darktable's dead daylight fallback, under which camera reference stays 1, 1, 1 for a camera without a matrix.
 
 ## Options considered
 
