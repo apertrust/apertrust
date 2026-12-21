@@ -520,6 +520,9 @@ impl Metadata {
         };
         let (latitude, longitude) = (summary.get("latitude"), summary.get("longitude"));
         match (same("latitude"), same("longitude")) {
+            // The rows read Same to a tenth of a minute: the places Copy Coordinates
+            // writes, to six decimals, may still be two.
+            (Some(_), Some(_)) if summary.places > 1 => Located::Apart,
             (Some(shot), Some(_)) => match format::coordinates(&shot.exif) {
                 Some(here) => Located::Here(here),
                 None => Located::Nowhere(true),
