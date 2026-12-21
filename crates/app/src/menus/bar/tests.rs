@@ -41,7 +41,7 @@ use crate::testing::menus::{PLATFORMS, everything, guide_lines, items, placed, p
 /// on its job alone (decision 91); and the cursors', the well's and their keys' alone
 /// (decision 104); and the toolbar menu's Hide, which acts on its item alone (decision
 /// 92).
-const LEFT_OUT: [ActionId; 71] = [
+const LEFT_OUT: [ActionId; 73] = [
     ActionId::EDIT_VIEW,
     ActionId::NEXT_REGION,
     ActionId::PREVIOUS_REGION,
@@ -65,6 +65,8 @@ const LEFT_OUT: [ActionId; 71] = [
     // The Tools panel's ⋮ holds them, and the tab bar's menu will (decision 96).
     ActionId::FIND_TOOL,
     ActionId::SHOW_HIDDEN_TOOLS,
+    ActionId::EXPAND_ALL_TOOLS,
+    ActionId::COLLAPSE_ALL_TOOLS,
     // A section's layout, in its ⋯ and on its header's keys and screen readers'
     // actions, acting on that section (decisions 83 and 96).
     ActionId::SECTION_PIN,
@@ -704,7 +706,8 @@ fn tools_panel_position_follows_browser_position_the_one_in_use_checked() {
         Some(ActionId::TOOLS_PANEL_POSITION[1])
     );
     // The Tools panel's ⋮: Find Tool…, Show Hidden Tools, Workspace ▸, Add Tool ▸,
-    // drawn disabled with nothing to list, saying why, then Position ▸.
+    // drawn disabled with nothing to list, saying why, Expand All Tools and Collapse All
+    // Tools, then Position ▸.
     let ctx = egui::Context::default();
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
     let keymap = Keymap::defaults(registry(), OperatingSystem::Nix);
@@ -717,7 +720,7 @@ fn tools_panel_position_follows_browser_position_the_one_in_use_checked() {
         &builtin_workspaces(),
         add,
     );
-    let Some(popup::Entry::Item(add)) = options.iter().rev().nth(1) else {
+    let Some(popup::Entry::Item(add)) = options.iter().rev().nth(3) else {
         panic!("no Add Tool: {options:?}");
     };
     assert_eq!(add.text, "Add Tool");
@@ -726,6 +729,14 @@ fn tools_panel_position_follows_browser_position_the_one_in_use_checked() {
         add.tip.as_deref(),
         Some("Every tool is in this tab already")
     );
+    let all: Vec<&str> = options[options.len() - 3..options.len() - 1]
+        .iter()
+        .map(|entry| match entry {
+            popup::Entry::Item(item) => item.id.as_str(),
+            other => panic!("not an item: {other:?}"),
+        })
+        .collect();
+    assert_eq!(all, ["expand-all-tools", "collapse-all-tools"]);
     let last = options.last().expect("items");
     let popup::Entry::Submenu(position) = last else {
         panic!("not a submenu: {last:?}");

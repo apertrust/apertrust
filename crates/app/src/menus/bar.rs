@@ -811,9 +811,14 @@ pub(super) fn action_item(
 
 /// The message id of what a pointer resting on `id`'s item is told while it can run, for an
 /// item whose words alone do not say what it does: Out of gamut's, what it marks and what
-/// brings those colours in.
-fn about(id: ActionId) -> Option<&'static str> {
-    (id == ActionId::CLIPPING_GAMUT).then_some("action-clipping-gamut-tip")
+/// brings those colours in, and Expand All Tools' and Collapse All Tools', which tab.
+pub(super) fn about(id: ActionId) -> Option<&'static str> {
+    match id {
+        ActionId::CLIPPING_GAMUT => Some("action-clipping-gamut-tip"),
+        ActionId::EXPAND_ALL_TOOLS => Some("action-expand-all-tools-tip"),
+        ActionId::COLLAPSE_ALL_TOOLS => Some("action-collapse-all-tools-tip"),
+        _ => None,
+    }
 }
 
 /// The words of `tip`, a message id saying why an action cannot run, for a menu item's tip

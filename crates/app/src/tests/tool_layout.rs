@@ -1805,19 +1805,25 @@ fn add_tool_on_another_tab_s_icon_adds_to_that_tab() {
     added_here(&harness, "grain", "adjust");
 }
 
-/// The tab bar's menu holds nothing on the Hidden tab or a tab still to come, so none
-/// opens there, and ⋮ has no Add Tool ▸ while the Hidden tab is shown (decision 96).
+/// Add Tool ▸ is not offered on the Hidden tab, whose menu holds Expand All Tools and
+/// Collapse All Tools alone, nor on a tab still to come, which opens no menu, and ⋮ has no
+/// Add Tool ▸ while the Hidden tab is shown (decision 96).
 #[test]
 fn add_tool_is_not_offered_on_the_hidden_tab_or_a_tab_to_come() {
     let folder = crate::testing::settings::Folder::new("add-tool-hidden");
     let mut harness = effects_without_grain(&folder);
     harness.state_mut().shell.choose_hidden();
     harness.run();
-    for tab in ["Hidden", "Detail"] {
-        let icon = harness.get_by_role_and_label(Role::Tab, tab).rect();
-        right_click_at(&mut harness, icon.center());
-        assert!(!tab_menu_open(&harness), "{tab}");
-    }
+    let icon = harness.get_by_role_and_label(Role::Tab, "Hidden").rect();
+    right_click_at(&mut harness, icon.center());
+    assert!(tab_menu_open(&harness));
+    assert!(harness.query_by_label("Add Tool").is_none());
+    harness.get_by_label("Expand All Tools");
+    harness.key_press(Key::Escape);
+    harness.run();
+    let icon = harness.get_by_role_and_label(Role::Tab, "Detail").rect();
+    right_click_at(&mut harness, icon.center());
+    assert!(!tab_menu_open(&harness));
     harness.get_by_label("Tab options").click();
     harness.run();
     assert!(harness.query_by_label("Add Tool").is_none());

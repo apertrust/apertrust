@@ -1896,6 +1896,12 @@ action-panel-tab-hidden = Hidden tab
 # Find Tool…, in the Tools panel's ⋮: the tab bar becomes a search field (decision 96).
 action-find-tool = Find tool…
 action-tools-panel-show-hidden = Show hidden tools
+# The tab bar's menu's and the Tools panel's ⋮'s Expand All Tools and Collapse All Tools
+# (decision 96): every section of the tab shown open, or closed; the tips say which tab.
+action-expand-all-tools = Expand All Tools
+action-expand-all-tools-tip = Expand every tool in this tab
+action-collapse-all-tools = Collapse All Tools
+action-collapse-all-tools-tip = Collapse every tool in this tab
 # A section's layout (decisions 83 and 96), each acting on the section whose header has the
 # focus, or in ⋯ on its own: the words carry "Tool", so each reads on its own in the keymap.
 # Pin Tool is Unpin Tool while the tool is pinned.
@@ -2231,6 +2237,9 @@ menu-section-show-in-tab = Show Tool in Tab
 # tools not in the tab; with none, it is drawn disabled with the second as its tooltip.
 tab-add-tool = Add Tool
 tab-add-tool-none = Every tool is in this tab already
+# Their tooltips where the tab has nothing to open, or to close.
+tab-expand-all-none = Every tool in this tab is open
+tab-collapse-all-none = Every tool in this tab is closed
 # Remove Tool's tooltip; $tool is the tool's name. Export's is drawn disabled, saying why.
 section-hide-tip = Takes { $tool } out of this workspace's tabs. Its edit stays; Show Hidden Tools shows it.
 section-hide-export = Export stays in every workspace

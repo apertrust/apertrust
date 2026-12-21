@@ -35,6 +35,7 @@ impl Shell {
             Some(draft) => draft.resettable(),
             None => self.workspace.shown.keeps_toolbar(),
         };
+        let every = self.every_section(None);
         State {
             view: self.view,
             photo,
@@ -55,6 +56,8 @@ impl Shell {
                     ActionId::SHOW_HIDDEN_TOOLS,
                     !self.workspace.show_hidden_given,
                 ),
+                (ActionId::EXPAND_ALL_TOOLS, !every.open),
+                (ActionId::COLLAPSE_ALL_TOOLS, !every.closed),
                 (ActionId::GUIDE, help::offered(&self.help, ctx.os())),
             ]),
             checked: actions::ActionSet::of([

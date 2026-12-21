@@ -61,7 +61,8 @@ pub(crate) use context::{Opened, batch, chosen_on_thumbnail, context_popup};
 pub use context::{Place, Target, context};
 pub use help::add_help;
 pub use panel::{
-    AddTool, TabItem, add_tool, layout_items, options, tab_bar, tool_added, tools_panel,
+    AddTool, Every, TabItem, add_tool, all_tools, layout_items, options, tab_all, tab_bar,
+    tool_added, tools_panel,
 };
 pub use toolbar::{
     action_list, add_words, auto_adjust_checks, auto_adjust_folded, customise, guides_folded,
@@ -69,7 +70,8 @@ pub use toolbar::{
 };
 
 /// What joins an Add Tool ▸ item's action and its tool in its id ([`add_tool`],
-/// [`tool_added`]).
+/// [`tool_added`]), and an Expand All Tools or Collapse All Tools item's action and its tab
+/// ([`all_tools`], [`tab_all`]).
 const ADDED: char = '/';
 
 /// The action of the item chosen in the menu button's menu, by its id, if `registry` has

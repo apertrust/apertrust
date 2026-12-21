@@ -390,7 +390,7 @@ pub(crate) fn edit_tab(
         };
         let resettable = tool_panel::utility::resettable(&shell.registry, definition, state);
         let rows = |ui: &mut egui::Ui| tool_panel::utility::rows(ui, &mut history, &mut cx);
-        let below = |ui: &mut egui::Ui| space_menu(ui, shell);
+        let below = |ui: &mut egui::Ui| space_menu(ui, shell, state);
         let registry = &shell.registry;
         let (pressed, (changes, actions)) =
             history::tab(ui, registry, head, resettable, rows, below);
@@ -728,19 +728,19 @@ fn panel_body(
             draw(ui, id);
         }
         reveal(ui, &tab.order);
-        space_menu(ui, shell);
+        space_menu(ui, shell, state);
     });
     drawn.into_inner().2
 }
 
 /// The empty space under the tab's last tool, the rest of `ui`, opening the tab bar's menu
 /// for the tab shown on a right-click (decision 96); never Find Tool…'s list's.
-fn space_menu(ui: &mut egui::Ui, shell: &Shell) {
+fn space_menu(ui: &mut egui::Ui, shell: &Shell, state: &State) {
     let space = ui.scope_id().with("space below");
     if shell.workspace.find.is_none()
         && let Some(at) = components::space_below(ui, space)
     {
-        shell.open_tab_menu(ui.ctx(), None, at, None);
+        shell.open_tab_menu(ui.ctx(), state, None, at, None);
     }
 }
 

@@ -138,6 +138,8 @@ impl Action {
             | Intent::CopyEdit
             | Intent::ApplyEdit
             | Intent::View(_)
+            | Intent::ExpandAllTools
+            | Intent::CollapseAllTools
             | Intent::FindTool
             | Intent::ShowCollections
             | Intent::ScaleUp
@@ -282,6 +284,13 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
             return Some("action-tools-panel-sheet");
         }
     }
+    // Nothing to open or to close in the tab shown (the fact says so alone).
+    if id == ActionId::EXPAND_ALL_TOOLS && !state.can.contains(id) {
+        return Some(ALL_OPEN);
+    }
+    if id == ActionId::COLLAPSE_ALL_TOOLS && !state.can.contains(id) {
+        return Some(ALL_CLOSED);
+    }
     if state.workspace_given && id == ActionId::RESET_TOOLBAR {
         return Some(SET_BY_CONF);
     }
@@ -380,6 +389,10 @@ pub const NO_FILES: &str = "action-files-needed";
 /// The message that says `--conf` sets a setting for this run, as a Settings row says it,
 /// which names the flag (`utility::overridden`).
 pub const SET_BY_CONF: &str = "settings-overridden";
+
+/// What Expand All Tools and Collapse All Tools say where the tab has nothing to do.
+pub const ALL_OPEN: &str = "tab-expand-all-none";
+pub const ALL_CLOSED: &str = "tab-collapse-all-none";
 
 /// What the action `id`'s item says in its tip in a tool's ⋯ (decision 93) and a History
 /// step's menu (decision 91), as the pull-down's items do: why it cannot run where
@@ -1350,6 +1363,26 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: |s| panel_available(s) && s.can.contains(ActionId::SHOW_HIDDEN_TOOLS),
         emits: Emit::Intent(Intent::ShowHiddenTools),
+    },
+    // The tab bar's menu's and ⋮'s Expand All Tools and Collapse All Tools (decision 96),
+    // each disabled where the tab shown has nothing to do, with no default key.
+    Action {
+        id: ActionId::EXPAND_ALL_TOOLS,
+        message: "action-expand-all-tools",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| panel_available(s) && s.can.contains(ActionId::EXPAND_ALL_TOOLS),
+        emits: Emit::Intent(Intent::ExpandAllTools),
+    },
+    Action {
+        id: ActionId::COLLAPSE_ALL_TOOLS,
+        message: "action-collapse-all-tools",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| panel_available(s) && s.can.contains(ActionId::COLLAPSE_ALL_TOOLS),
+        emits: Emit::Intent(Intent::CollapseAllTools),
     },
     // A section's layout (decisions 83 and 96), on the section whose header has the focus,
     // none with a default key: Alt+↑ and Alt+↓ are the header's own.
