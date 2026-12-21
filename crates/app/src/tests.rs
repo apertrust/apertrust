@@ -114,6 +114,7 @@ mod disk_cache;
 mod display_colour;
 mod drops;
 mod editing;
+mod expand_all_tools;
 mod export_alerts;
 mod find_tool;
 mod frame_steps;

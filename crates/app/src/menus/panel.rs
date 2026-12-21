@@ -16,7 +16,8 @@
 
 //! The Tools panel's menus (decisions 93 and 96): a tool's ⋯ ([`options`]) with the
 //! layout's items ([`layout_items`]), the Tools panel's ⋮ ([`tools_panel`]), and the tab
-//! bar's menu with its Add Tool ▸ ([`tab_bar`], [`add_tool`]).
+//! bar's menu with its Add Tool ▸ and its Expand All Tools and Collapse All Tools
+//! ([`tab_bar`], [`add_tool`], [`all_tools`]).
 
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{popup, translator};
@@ -24,10 +25,10 @@ use eframe::egui::{self, Rect};
 
 use super::ADDED;
 use super::bar::{
-    Lists, Steps, TOOLS_PANEL_POSITION, WORKSPACE, WorkspaceItem, action_item, drawn,
+    Lists, Steps, TOOLS_PANEL_POSITION, WORKSPACE, WorkspaceItem, about, action_item, drawn,
 };
 use super::context::{Place, Target, context, name};
-use crate::actions::{ActionId, Bound, State};
+use crate::actions::{ALL_CLOSED, ALL_OPEN, ActionId, Bound, State};
 
 /// The entries of `tool`'s ⋯, its header's options (decisions 91 and 93): the app's editing
 /// items first, Reset where it has ↺, then Copy Settings and Paste Settings on a processing
@@ -150,7 +151,8 @@ pub fn layout_items(
 /// Workspace's submenu with `workspaces`, the one shown checked, each item its
 /// `workspace-<id>`, so a choice runs as the menu's does ([`chosen`](super::chosen)); then
 /// `add`, the tab bar's menu's Add Tool ▸ for the tab shown where it takes a tool
-/// ([`add_tool`]); then Position ▸, View › Tools Panel Position's items, the one in use
+/// ([`add_tool`]), then its Expand All Tools and Collapse All Tools ([`all_tools`]); then
+/// Position ▸, View › Tools Panel Position's items, the one in use
 /// checked. The tab bar's menu's other items join them with that menu.
 pub fn tools_panel(
     ctx: &egui::Context,
@@ -181,7 +183,8 @@ pub fn tools_panel(
     );
     let entries = find.into_iter().chain(item).map(Into::into);
     let entries = entries.chain([workspace.into()]).chain(add);
-    entries.chain([position.into()]).collect()
+    let all = all_tools(ctx, bound, state, None, Every::default());
+    entries.chain(all).chain([position.into()]).collect()
 }
 
 /// One tool Add Tool ▸ lists (decision 96): its id, its name in the interface's language,
@@ -230,13 +233,81 @@ pub fn tool_added(id: &str) -> Option<(usize, &'static str)> {
     Some((tab, tool))
 }
 
+/// Whether every tool of a tab has its section open, or closed: what Expand All Tools and
+/// Collapse All Tools have nothing to do with ([`all_tools`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Every {
+    pub open: bool,
+    pub closed: bool,
+}
+
+/// Expand All Tools and Collapse All Tools (decision 96), the tab bar's menu's after Add Tool
+/// ▸ and ⋮'s. For the tab shown, `tab` none, they are the registry's items, enabled as
+/// `state` says; for the tab `tab` a menu opened on a tab's icon is for, by its place among
+/// the tabs shown and a tab past them the Hidden tab, each item's id is its action's and the
+/// tab's ([`tab_all`]), enabled and saying why not as `every` tells.
+pub fn all_tools(
+    ctx: &egui::Context,
+    bound: Bound<'_>,
+    state: &State,
+    tab: Option<usize>,
+    every: Every,
+) -> Vec<popup::Entry> {
+    let (os, tr) = (ctx.os(), translator(ctx));
+    let steps = Steps::default();
+    let items = [
+        (ActionId::EXPAND_ALL_TOOLS, every.open, ALL_OPEN),
+        (ActionId::COLLAPSE_ALL_TOOLS, every.closed, ALL_CLOSED),
+    ];
+    let item = |(id, nothing, why): (ActionId, bool, &str)| {
+        let mut item = action_item(id, bound, state, &steps, os, &tr)?;
+        if let Some(tab) = tab {
+            item.id = format!("{}{ADDED}{tab}", id.0);
+            item.enabled = !nothing;
+            item.tip = if nothing {
+                Some(tr.text(why))
+            } else {
+                about(id).map(|about| tr.text(about))
+            };
+        }
+        Some(popup::Entry::from(item))
+    };
+    items.into_iter().filter_map(item).collect()
+}
+
+/// Whether the item `id` of [`all_tools`] opens the sections, else closes them, and the tab
+/// it was opened on, none for the tab shown; none for any other item.
+pub fn tab_all(id: &str) -> Option<(bool, Option<usize>)> {
+    let (action, tab) = match id.split_once(ADDED) {
+        Some((action, tab)) => (action, Some(tab.parse().ok()?)),
+        None => (id, None),
+    };
+    let open = match action {
+        _ if action == ActionId::EXPAND_ALL_TOOLS.0 => true,
+        _ if action == ActionId::COLLAPSE_ALL_TOOLS.0 => false,
+        _ => return None,
+    };
+    Some((open, tab))
+}
+
 /// The tab bar's menu (decision 96; [`Place::TabBar`]), hung from `anchor`: `add`, its Add
-/// Tool ▸ ([`add_tool`]). Find Tool…, Show Hidden Tools, Workspace ▸, Reset Tab and
-/// Processing Order join it later, as ⋮ holds the first three already.
-pub fn tab_bar(ctx: &egui::Context, add: popup::Entry, anchor: Rect) -> popup::Request {
+/// Tool ▸ ([`add_tool`]) where the tab takes a tool, a line where it holds both, then `all`,
+/// its Expand All Tools and Collapse All Tools ([`all_tools`]). Find Tool…, Show Hidden
+/// Tools, Workspace ▸, Reset Tab and Processing Order join it later, as ⋮ holds the first
+/// three already.
+pub fn tab_bar(
+    ctx: &egui::Context,
+    add: Option<popup::Entry>,
+    all: Vec<popup::Entry>,
+    anchor: Rect,
+) -> popup::Request {
     let tr = translator(ctx);
     let name = name(Place::TabBar, &Target::App, &tr);
-    popup::Request::pull_down(anchor, name, vec![add])
+    let line = add.is_some() && !all.is_empty();
+    let entries = add
+        .into_iter()
+        .chain(line.then_some(popup::Entry::Separator));
+    popup::Request::pull_down(anchor, name, entries.chain(all).collect())
 }
 
 #[cfg(test)]

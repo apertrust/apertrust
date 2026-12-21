@@ -835,6 +835,63 @@ impl Shell {
         self.keep_section_open(id, open);
     }
 
+    /// The tab a menu is for (decision 96): `asked`, a tab's place among the tabs shown, a
+    /// place past them the Hidden tab's while it shows; else the tab shown, the Hidden tab
+    /// and Find Tool…'s list included. None for any other place.
+    fn tab_asked(&self, asked: Option<usize>) -> Option<&workspaces::Tab> {
+        let tabs = self.workspace.shown.tabs().len();
+        match asked {
+            Some(tab) if tab < tabs => self.workspace.shown.tab(tab),
+            Some(tab) if tab == tabs && self.hidden_shown() => {
+                Some(self.workspace.shown.hidden_tab())
+            }
+            Some(_) => None,
+            None => self.shown_tab(),
+        }
+    }
+
+    /// Whether every tool of the tab `asked` ([`Shell::tab_asked`]) has its section open, or
+    /// closed: what Expand All Tools and Collapse All Tools have nothing to do with. Pinned
+    /// tools count, and a tab with no tool is both.
+    pub(crate) fn every_section(&self, asked: Option<usize>) -> menus::Every {
+        let tab = self.tab_asked(asked).into_iter();
+        let tools = tab.flat_map(workspaces::Tab::tools).filter_map(declaration);
+        let mut every = menus::Every {
+            open: true,
+            closed: true,
+        };
+        for tool in tools {
+            match self.section_open(tool) {
+                true => every.closed = false,
+                false => every.open = false,
+            }
+        }
+        every
+    }
+
+    /// Opens, or closes, every tool's section in the tab `asked` ([`Shell::tab_asked`]),
+    /// pinned tools and utilities too, as Expand All Tools and Collapse All Tools ask
+    /// (decision 96): the one place they run, other tabs' sections keeping their state, and,
+    /// while Find Tool… is open, the search's alone ([`Shell::keep_section_open`]). Open one
+    /// processing tool at a time is not asked, since every section is to open; a section
+    /// closed turns its tool's picker off, as its own close does ([`Shell::closed_picker`]).
+    pub(crate) fn open_all_sections(&mut self, asked: Option<usize>, open: bool) {
+        let tab = self.tab_asked(asked).into_iter();
+        let tools: Vec<&'static ToolDefinition> = tab
+            .flat_map(workspaces::Tab::tools)
+            .filter_map(declaration)
+            .collect();
+        for tool in tools {
+            if self.section_open(tool) == open {
+                continue;
+            }
+            self.keep_section_open(tool.id, open);
+            if !open {
+                self.workspace.closed.push(tool.id);
+            }
+        }
+    }
+
     /// Keeps the section `id` open or closed alone; while Find Tool… is open, for the search
     /// alone, so the tab comes back as it was (decision 96).
     fn keep_section_open(&mut self, id: &str, open: bool) {
@@ -1229,7 +1286,7 @@ impl Shell {
                 }
             },
             Some(TabBarAction::Menu(asked)) => {
-                self.open_tab_menu(&ctx, asked.tab, asked.at, asked.opener);
+                self.open_tab_menu(&ctx, state, asked.tab, asked.at, asked.opener);
                 None
             }
             None => None,
@@ -1273,22 +1330,33 @@ impl Shell {
         egui::Id::unique("tab bar menu")
     }
 
-    /// Opens the tab bar's menu, hung from `at`, adding to the tab `asked` on, by its place
-    /// among the tabs shown, else to the tab shown ([`Shell::adding_to`]): Add Tool ▸ alone
-    /// for now. Nothing opens where it would hold nothing, on the Hidden tab or a tab still to
-    /// come. Asked from the keys, the focus goes back to `opener` as it closes.
+    /// Opens the tab bar's menu, hung from `at`, for the tab `asked` on, by its place among
+    /// the tabs shown, else for the tab shown ([`Shell::tab_asked`]): Add Tool ▸, where the
+    /// tab takes a tool ([`Shell::adding_to`]), then Expand All Tools and Collapse All Tools.
+    /// Nothing opens on a tab still to come. Asked from the keys, the focus goes back to
+    /// `opener` as it closes.
     pub(crate) fn open_tab_menu(
         &self,
         ctx: &egui::Context,
+        state: &State,
         asked: Option<usize>,
         at: egui::Pos2,
         opener: Option<egui::Id>,
     ) {
-        let add = self.adding_to(asked);
-        let Some(add) = add.and_then(|tab| self.add_tool_entry(ctx, tab)) else {
+        if self.tab_asked(asked).is_none() {
             return;
+        }
+        let add = match self.adding_to(asked) {
+            Some(tab) => match self.add_tool_entry(ctx, tab) {
+                Some(add) => Some(add),
+                None => return,
+            },
+            None => None,
         };
-        let request = menus::tab_bar(ctx, add, egui::Rect::from_min_size(at, egui::Vec2::ZERO));
+        let every = self.every_section(asked);
+        let all = menus::all_tools(ctx, self.bound(), state, asked, every);
+        let anchor = egui::Rect::from_min_size(at, egui::Vec2::ZERO);
+        let request = menus::tab_bar(ctx, add, all, anchor);
         let request = match opener {
             Some(opener) => request.opened_by(opener),
             None => request,
@@ -1297,16 +1365,20 @@ impl Shell {
     }
 
     /// The tab bar's menu, drawn while open; a tool chosen in it is added to its tab
-    /// ([`Shell::add_tool`]).
+    /// ([`Shell::add_tool`]), and Expand All Tools or Collapse All Tools opens or closes every
+    /// section of the tab it was opened on ([`Shell::open_all_sections`]).
     fn tab_menu(&mut self, ctx: &egui::Context, state: &State) {
         let id = Self::tab_menu_id();
         if popup::is_open(ctx, id) {
             popup::show(ctx);
         }
-        if let Some(popup::Answer::Chosen(chosen)) = popup::answer(ctx, id)
-            && let Some((tab, tool)) = menus::tool_added(&chosen)
-        {
+        let Some(popup::Answer::Chosen(chosen)) = popup::answer(ctx, id) else {
+            return;
+        };
+        if let Some((tab, tool)) = menus::tool_added(&chosen) {
             self.add_tool(tab, tool, state, ctx);
+        } else if let Some((open, tab)) = menus::tab_all(&chosen) {
+            self.open_all_sections(tab, open);
         }
     }
 

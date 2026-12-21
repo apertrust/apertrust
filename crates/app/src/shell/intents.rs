@@ -183,6 +183,8 @@ impl Shell {
                 }
             }
             Intent::ShowHiddenTools => self.toggle_show_hidden(),
+            Intent::ExpandAllTools => self.open_all_sections(None, true),
+            Intent::CollapseAllTools => self.open_all_sections(None, false),
             // The hidden Tools panel shown first, its search opened: hiding it closed the
             // search.
             Intent::FindTool => {

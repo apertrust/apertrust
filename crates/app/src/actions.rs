@@ -71,9 +71,9 @@ pub(crate) use registry::declared;
 #[cfg(test)]
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
-    Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, files, grid_icon,
-    help_runs, options_tip, panel_tip, show_as_tools, step_scale, tool_action, tool_action_bits,
-    tools_panel_icon, why_unavailable, workspace,
+    ALL_CLOSED, ALL_OPEN, Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon,
+    files, grid_icon, help_runs, options_tip, panel_tip, show_as_tools, step_scale, tool_action,
+    tool_action_bits, tools_panel_icon, why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};
 
@@ -216,6 +216,10 @@ impl ActionId {
     /// Show Hidden Tools, in the Tools panel's ⋮: the Hidden tab shown last and chosen, or
     /// taken away (decision 96).
     pub const SHOW_HIDDEN_TOOLS: ActionId = ActionId("tools-panel-show-hidden");
+    /// Expand All Tools and Collapse All Tools, in the tab bar's menu and the Tools panel's
+    /// ⋮: every section of the tab shown open, or closed (decision 96).
+    pub const EXPAND_ALL_TOOLS: ActionId = ActionId("expand-all-tools");
+    pub const COLLAPSE_ALL_TOOLS: ActionId = ActionId("collapse-all-tools");
     /// A section's layout (decisions 83 and 96), each acting on the section whose header has
     /// the focus, or in ⋯ on its own: Pin Tool or Unpin Tool, in ⋯.
     pub const SECTION_PIN: ActionId = ActionId("section-pin");
@@ -540,6 +544,12 @@ pub enum Intent {
     /// Show Hidden Tools turned on, the Hidden tab shown last and chosen, or off, it gone
     /// and the tab shown before it shown again (decision 96).
     ShowHiddenTools,
+    /// Expand All Tools: every section of the tab shown opened, for this run and the next
+    /// (decision 96).
+    ExpandAllTools,
+    /// Collapse All Tools: every section of the tab shown closed, a closed tool's picker
+    /// turned off as its own close turns it off.
+    CollapseAllTools,
     /// Find Tool… opened, the search field in the tab bar's place, or closed, the tab shown
     /// before it as it was (decision 96).
     FindTool,
@@ -927,7 +937,7 @@ pub struct State {
 
 /// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of
 /// an [`ActionSet`].
-const FACTS: [ActionId; 33] = [
+const FACTS: [ActionId; 35] = [
     ActionId::RESET,
     ActionId::ZOOM_IN,
     ActionId::ZOOM_IN_ALL,
@@ -935,6 +945,8 @@ const FACTS: [ActionId; 33] = [
     ActionId::ZOOM_OUT_ALL,
     ActionId::RESET_TOOLBAR,
     ActionId::SHOW_HIDDEN_TOOLS,
+    ActionId::EXPAND_ALL_TOOLS,
+    ActionId::COLLAPSE_ALL_TOOLS,
     ActionId::UNDO,
     ActionId::REDO,
     ActionId::CREATE_STYLE,
