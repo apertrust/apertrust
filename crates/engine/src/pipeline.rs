@@ -48,7 +48,7 @@ pub use chunks::{
     CHUNK_BOUND, Chunking, MOST_STRIPS, UNTIMED_MS_PER_MPIXEL, chunks, strip_rows, untimed_ms,
 };
 use chunks::{Chunked, Part, Strip, TOUCH, Touched, Unit};
-pub(crate) use chunks::{InFlight, Parts};
+pub(crate) use chunks::{Chunks, InFlight, Parts};
 pub(crate) use describe::mebibytes;
 use describe::{MESSAGE, count, describe, log, log_full_resolution, pack, pass_lines};
 #[cfg(test)]
@@ -390,8 +390,6 @@ struct Submitted {
     runs: Vec<bool>,
     /// The passes that ran, in order.
     names: Vec<&'static str>,
-    /// Their timestamps, copied out for the CPU, where they were taken.
-    copied: Option<wgpu::Buffer>,
 }
 
 /// A render's chunks submitted ([`Pipeline::submit_chunks`]): what its timings need once
@@ -418,6 +416,19 @@ pub(crate) struct Probe<'a> {
     #[allow(clippy::type_complexity, reason = "a recording given two buffers")]
     pub(crate) record:
         Box<dyn FnOnce(&mut wgpu::CommandEncoder, &wgpu::Buffer, &wgpu::Buffer) + 'a>,
+}
+
+impl Recording {
+    /// Each timestamp slot's pass, by its name.
+    fn slot_names(&self) -> Vec<&'static str> {
+        self.slots.iter().map(|&at| self.names[at]).collect()
+    }
+
+    /// The buffer its last chunk copies its timestamps into, for a caller that maps it
+    /// itself before [`Pipeline::mapped_timings`]; `None` without timestamp queries.
+    pub(crate) fn timestamps(&self) -> Option<&wgpu::Buffer> {
+        self.copied.as_ref()
+    }
 }
 
 /// The copies between the edit cache and an operation's input a render records before
@@ -1167,8 +1178,9 @@ impl Pipeline {
     /// Runs the passes from the newest valid cache point to the end and waits for the GPU,
     /// but for the whole-image passes whose result their operation's scratch still holds
     /// (decision 15): in one submission, or as [`Self::set_chunking`] says, the fitted
-    /// viewport's in chunks of bounded GPU time (decision 112). On the way it keeps the
-    /// cache points it passes, and the input of the operation the last change began at.
+    /// viewport's and an export's in chunks of bounded GPU time (decision 112). On the way
+    /// it keeps the cache points it passes, and the input of the operation the last change
+    /// began at.
     pub fn render(&mut self, gpu: &GpuContext) -> Result<Timings, ComputeError> {
         self.render_then(gpu, |_| {})
     }
@@ -1221,44 +1233,99 @@ impl Pipeline {
         probe: Option<Probe>,
         then: impl FnOnce(&mut wgpu::CommandEncoder),
     ) -> Result<(Recording, bool), ComputeError> {
+        let mut chunks = self.plan_chunks(gpu);
+        let (mut probe, mut probed) = (probe, false);
+        let mut then = Some(then);
+        while !chunks.all_submitted() {
+            // Recorded while the two before it run; submitted once the older is done.
+            let submit = |commands| flight.submit(gpu, commands);
+            probed |= self.submit_chunk(gpu, &mut chunks, &mut probe, &mut then, submit)?;
+        }
+        Ok((self.recorded(chunks), probed))
+    }
+
+    /// The chunks a render from the newest valid cache point to the end takes, as
+    /// [`Self::set_chunking`] says, none of them submitted yet: for
+    /// [`Self::submit_chunks`], and for an export's job, which submits them one a step
+    /// (decision 112).
+    pub(crate) fn plan_chunks(&mut self, gpu: &GpuContext) -> Chunks {
         let start = Instant::now();
         let (submitted, copies) = self.begin();
         let run = ran(&submitted.runs);
         let (units, times) = self.units(gpu, &run);
-        let chunks = self.chunks_of(&times);
-        let (mut probe, mut probed) = (probe, false);
-        let mut then = Some(then);
-        let mut copied = None;
+        let ranges = self.chunks_of(&times);
         #[cfg(test)]
         self.turns.clear();
-        for (index, chunk) in chunks.iter().enumerate() {
-            let mut encoder = gpu.device.create_command_encoder(&Default::default());
-            let (record, slots) = (chunk.clone(), units.len() as u32);
-            probed |=
-                self.record_passes(&mut encoder, &run, &units, record, copies, true, &mut probe);
-            if index + 1 == chunks.len() {
-                copied =
-                    (self.timer.as_ref()).map(|timer| timer.copy_out(gpu, &mut encoder, slots));
-                if let Some(then) = then.take() {
-                    then(&mut encoder);
-                }
-            }
-            // Recorded while the two before it run; submitted once the older is done.
-            flight.submit(gpu, encoder.finish())?;
-            #[cfg(test)]
-            self.turns.push(gpu.gate.turns());
-            // The passes it finishes, and whether it ends inside one, between its strips.
-            // A render of no passes is one empty chunk.
-            let place = |unit: Option<&Unit>| unit.map_or(run.len(), |unit| unit.at);
-            let next = units.get(chunk.end);
-            let passes = place(units.get(chunk.start))..place(next);
-            self.settle_chunk(&submitted, passes, next.is_some_and(|unit| !unit.begins()));
-            #[cfg(test)]
-            if let Some(hold) = self.hold.take() {
-                hold();
+        Chunks {
+            start,
+            submitted,
+            copies,
+            run,
+            units,
+            ranges,
+            next: 0,
+            copied: None,
+        }
+    }
+
+    /// Records the next of `chunks` and submits it through `submit`: `probe`, taking it,
+    /// in the chunk of its operation's last pass, and the timestamps' resolve and copy and
+    /// `then`, taking it, in the last. Once it is submitted it settles what it wrote.
+    /// Whether `probe` was recorded.
+    pub(crate) fn submit_chunk(
+        &mut self,
+        gpu: &GpuContext,
+        chunks: &mut Chunks,
+        probe: &mut Option<Probe>,
+        then: &mut Option<impl FnOnce(&mut wgpu::CommandEncoder)>,
+        submit: impl FnOnce(wgpu::CommandBuffer) -> Result<(), ComputeError>,
+    ) -> Result<bool, ComputeError> {
+        let chunk = chunks.ranges[chunks.next].clone();
+        let (run, units) = (&chunks.run, &chunks.units);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let record = chunk.clone();
+        let probed =
+            self.record_passes(&mut encoder, run, units, record, chunks.copies, true, probe);
+        if chunks.next + 1 == chunks.ranges.len() {
+            let slots = units.len() as u32;
+            chunks.copied =
+                (self.timer.as_ref()).map(|timer| timer.copy_out(gpu, &mut encoder, slots));
+            if let Some(then) = then.take() {
+                then(&mut encoder);
             }
         }
-        self.chunks = chunks.len();
+        submit(encoder.finish())?;
+        chunks.next += 1;
+        #[cfg(test)]
+        self.turns.push(gpu.gate.turns());
+        // The passes it finishes, and whether it ends inside one, between its strips.
+        // A render of no passes is one empty chunk.
+        let place = |unit: Option<&Unit>| unit.map_or(chunks.run.len(), |unit| unit.at);
+        let next = chunks.units.get(chunk.end);
+        let passes = place(chunks.units.get(chunk.start))..place(next);
+        let inside = next.is_some_and(|unit| !unit.begins());
+        self.settle_chunk(&chunks.submitted, passes, inside);
+        #[cfg(test)]
+        if let Some(hold) = self.hold.take() {
+            hold();
+        }
+        Ok(probed)
+    }
+
+    /// `chunks`, every one submitted, as the recording [`Self::timings`] reads once the GPU
+    /// has done them; and from now on, the chunks [`Self::chunks`] counts and the passes
+    /// [`Self::cut`] names.
+    pub(crate) fn recorded(&mut self, chunks: Chunks) -> Recording {
+        let Chunks {
+            start,
+            submitted,
+            run,
+            units,
+            ranges,
+            copied,
+            ..
+        } = chunks;
+        self.chunks = ranges.len();
         self.cut = (units.iter())
             .filter_map(|unit| {
                 unit.strip
@@ -1272,22 +1339,22 @@ impl Pipeline {
         let Submitted {
             first, runs, names, ..
         } = submitted;
-        let recording = Recording {
+        Recording {
             first,
             runs,
             names,
             slots: units.iter().map(|unit| unit.at).collect(),
             copied,
             start,
-            chunks,
-        };
-        Ok((recording, probed))
+            chunks: ranges,
+        }
     }
 
     /// How [`Self::render`] submits from now on: [`Chunking::Bounded`] at
     /// [`CHUNK_BOUND`] for the fitted viewport, [`Chunking::Whole`] for every other pipe,
-    /// unless told otherwise here, as the session does for the zoomed view's detail and a
-    /// test or a measurement does. A pipeline rebuilt by [`Self::update`] keeps it.
+    /// unless told otherwise here, as the session does for the zoomed view's detail, an
+    /// export for each of its pipelines ([`Chunking::Measured`]), and a test or a
+    /// measurement does. A pipeline rebuilt by [`Self::update`] keeps it.
     pub fn set_chunking(&mut self, chunking: Chunking) {
         self.chunking = chunking;
     }
@@ -1332,10 +1399,7 @@ impl Pipeline {
         if self.hold.is_some() && !times.is_empty() {
             return (0..times.len()).map(|unit| unit..unit + 1).collect();
         }
-        let cut = match self.chunking {
-            Chunking::Whole => Vec::new(),
-            Chunking::Bounded(bound) => chunks(times, bound),
-        };
+        let cut = (self.chunking.bound()).map_or_else(Vec::new, |(bound, _)| chunks(times, bound));
         if cut.is_empty() {
             return std::iter::once(0..times.len()).collect();
         }
@@ -1389,26 +1453,6 @@ impl Pipeline {
         Some(cost)
     }
 
-    /// [`Self::render_then`] without waiting for the GPU, and so untimed: the passes and
-    /// `then` in one submission, whose work the caller waits for as it chooses, as a job's
-    /// GPU step does (decision 57). The cache points and the scratch's results are taken
-    /// as the submission leaves them, which every later submission on the queue sees.
-    pub(crate) fn submit_then(
-        &mut self,
-        gpu: &GpuContext,
-        then: impl FnOnce(&mut wgpu::CommandEncoder),
-    ) {
-        let (submitted, _) = self.submit(gpu, None, then, false);
-        self.settle(&submitted);
-        let from = self
-            .plan
-            .operations
-            .get(submitted.first)
-            .map_or(String::new(), |op| format!(" from {}", op.id));
-        let passes = count(submitted.names.len(), "pass", "passes");
-        tracing::trace!(target: "perf", "submitted {passes}{from}");
-    }
-
     /// The timings of `recording`, once the GPU has done its chunks, logged as a render's:
     /// its passes' GPU times, kept for the next render's chunks, and the time since it was
     /// recorded.
@@ -1417,18 +1461,31 @@ impl Pipeline {
         gpu: &GpuContext,
         recording: Recording,
     ) -> Result<Timings, ComputeError> {
+        let ticks = self.timer.as_ref().zip(recording.copied.as_ref());
+        let by_slot = Timings::read(gpu, ticks, &recording.slot_names(), recording.start)?;
+        Ok(self.timed(recording, &by_slot))
+    }
+
+    /// [`Self::timings`] once `recording`'s timestamps are mapped, which an export's job
+    /// asks for with its last chunk ([`Recording::timestamps`]), so its worker reads them
+    /// without waiting for the GPU.
+    pub(crate) fn mapped_timings(&mut self, recording: Recording) -> Timings {
+        let ticks = self.timer.as_ref().zip(recording.copied.as_ref());
+        let by_slot = Timings::mapped(ticks, &recording.slot_names(), recording.start);
+        self.timed(recording, &by_slot)
+    }
+
+    /// The timings of `recording` from those of its timestamp slots, `by_slot`, logged as
+    /// a render's, its passes' times kept for the next render's chunks.
+    fn timed(&mut self, recording: Recording, by_slot: &Timings) -> Timings {
         let Recording {
             first,
             runs,
             names,
             slots,
-            copied,
-            start,
             chunks,
+            ..
         } = recording;
-        let ticks = self.timer.as_ref().zip(copied.as_ref());
-        let named: Vec<&'static str> = slots.iter().map(|&at| names[at]).collect();
-        let by_slot = Timings::read(gpu, ticks, &named, start)?;
         // A pass cut into row strips takes the sum of theirs.
         let mut passes: Vec<(&'static str, f64)> = names.iter().map(|&name| (name, 0.0)).collect();
         for (&at, &(_, ms)) in slots.iter().zip(&by_slot.passes) {
@@ -1439,9 +1496,9 @@ impl Pipeline {
             wall_ms: by_slot.wall_ms,
         };
         self.keep_times(&ran(&runs), &timings);
-        let chunked = Chunked::of(&slots, &chunks, &by_slot);
+        let chunked = Chunked::of(&slots, &chunks, by_slot);
         self.log_render(first, &runs, &names, &timings, &chunked);
-        Ok(timings)
+        timings
     }
 
     /// Forgets that the last render rendered the plan, so [`Self::rendered`] is false until
@@ -1546,44 +1603,6 @@ impl Pipeline {
         self.kernels.clone()
     }
 
-    /// Records the passes from the newest valid cache point to the end, the timestamps
-    /// where `timed` and the device has them, `probe` after its operation's last pass,
-    /// then `then`, and submits them; and whether `probe` was recorded.
-    fn submit(
-        &mut self,
-        gpu: &GpuContext,
-        probe: Option<Probe>,
-        then: impl FnOnce(&mut wgpu::CommandEncoder),
-        timed: bool,
-    ) -> (Submitted, bool) {
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        let recorded = self.record_into(gpu, &mut encoder, probe, timed);
-        then(&mut encoder);
-        gpu.submit([encoder.finish()]);
-        recorded
-    }
-
-    /// Records into `encoder` the passes from the newest valid cache point to the end, the
-    /// timestamps where `timed` and the device has them, and `probe` after its operation's
-    /// last pass, for the caller to submit; and whether `probe` was recorded.
-    fn record_into(
-        &self,
-        gpu: &GpuContext,
-        encoder: &mut wgpu::CommandEncoder,
-        mut probe: Option<Probe>,
-        timed: bool,
-    ) -> (Submitted, bool) {
-        let (mut submitted, copies) = self.begin();
-        let run = ran(&submitted.runs);
-        let units = Unit::whole(run.len());
-        let passes = 0..run.len();
-        let probed = self.record_passes(encoder, &run, &units, passes, copies, timed, &mut probe);
-        submitted.copied = (self.timer.as_ref())
-            .filter(|_| timed)
-            .map(|timer| timer.copy_out(gpu, encoder, run.len() as u32));
-        (submitted, probed)
-    }
-
     /// What a render from the newest valid cache point to the end runs, before it is
     /// recorded: from the edit cache's operation where it holds that operation's input,
     /// capturing the edited operation's input into it where it takes it; and those copies.
@@ -1621,7 +1640,6 @@ impl Pipeline {
             capture,
             runs,
             names,
-            copied: None,
         };
         (submitted, Copies { restore, capture })
     }
@@ -1963,7 +1981,6 @@ impl Pipeline {
             capture: None,
             runs,
             names,
-            copied: None,
         };
         let parts = Parts { submitted, order };
         if parts.order.is_empty() {
@@ -1974,8 +1991,8 @@ impl Pipeline {
 
     /// Submits the part `part` of `parts`, one dispatch or one touch in a submission of its
     /// own, without waiting for the GPU. After the last, the cache points and the
-    /// scratch's results are taken as the parts leave them, as [`Self::submit_then`] takes
-    /// them.
+    /// scratch's results are taken as the parts leave them, as a render's last chunk
+    /// leaves them ([`Self::submit_chunk`]).
     pub(crate) fn submit_part(&mut self, gpu: &GpuContext, parts: &Parts, part: usize) {
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
         let label = match parts.order[part] {

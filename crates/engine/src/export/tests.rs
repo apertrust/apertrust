@@ -32,7 +32,7 @@ use crate::gpu::GpuOptions;
 /// a size after demosaic and at finalscale's place, through bloom, whose first round of
 /// tiles holds its scratch across rounds (decision 15), the operations before the tiles
 /// (the raw stage on a default edit) in row strips, a step each, as beside a live
-/// frame, or in one step, as with none.
+/// frame, or a step per chunk, as with none.
 #[test]
 fn a_handed_export_equals_one_rendered_where_it_runs() {
     let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
@@ -100,26 +100,31 @@ fn a_handed_export_equals_one_rendered_where_it_runs() {
             &mut hand,
         );
         let handed = pollster::block_on(handed).unwrap_or_else(|e| panic!("{at}: {e}"));
-        let Stepped { steps, .. } = hand;
-        let submissions = steps.len();
-        // Each tile's render one step, its readback's included: a turn of the engine
-        // thread each, a readback taking no turn of its own (spike X1); the operations
-        // before them, the raw stage on a default edit, a step per strip of each pass
-        // and per pass without them, rawprepare, temperature and highlights' mask,
-        // dilation, sums and inpainting in two strips, its chroma (`opposed_chroma`)
-        // whole, and a step touching each new buffer before its first use, its two work
-        // buffers and highlights' four scratch buffers; or, with no strip's size, one
-        // step.
-        match (tiling, strip) {
-            (Tiling::Whole, _) => assert_eq!(steps, [1], "{at}"),
-            (_, None) => assert!(steps.iter().all(|&n| n == 1), "{at}: {steps:?}"),
-            _ => {
-                let touches = 2 + 4;
-                let before = 2 * 6 + 1 + touches;
-                assert_eq!(steps[0], before, "{at}: the steps before the tiles");
-                assert!(steps[1..].iter().all(|&n| n == 1), "{at}: {steps:?}");
-            }
+        let Stepped { steps, chunks, .. } = hand;
+        let renders = steps.len();
+        // Each tile's render a step per chunk (decision 112), its readback's included in
+        // the last: a turn of the engine thread each, a readback taking no turn of its own
+        // (spike X1); the operations before them, the raw stage on a default edit, a step
+        // per strip of each pass and per pass without them, rawprepare, temperature and
+        // highlights' mask, dilation, sums and inpainting in two strips, its chroma
+        // (`opposed_chroma`) whole, and a step touching each new buffer before its first
+        // use, its two work buffers and highlights' four scratch buffers; or, with no
+        // strip's size, a step per chunk too.
+        let in_parts = usize::from(tiling != Tiling::Whole && strip.is_some());
+        // Each pass alone, untimed, only on a device that times passes.
+        if in_parts == 1 && timed(&gpu) {
+            let touches = 2 + 4;
+            let before = 2 * 6 + 1 + touches;
+            assert_eq!(steps[0], before, "{at}: the steps before the tiles");
         }
+        assert_eq!(
+            steps[in_parts..],
+            chunks[in_parts..],
+            "{at}: a step a chunk"
+        );
+        // A pass with no time yet is a chunk of its own: each pipeline's first render, on a
+        // device that times passes; without timestamp queries the passes take their sizes'.
+        assert!(!timed(&gpu) || chunks[in_parts] > 1, "{at}: {chunks:?}");
         assert_eq!(
             (handed.tiles, handed.rounds, handed.desc),
             (here.tiles, here.rounds, here.desc),
@@ -130,12 +135,148 @@ fn a_handed_export_equals_one_rendered_where_it_runs() {
         // Whole, one; tiled, the operations before the tiles, then each tile of each
         // round, all of the output's but haze removal's, at full resolution.
         match (tiling, rounds) {
-            (Tiling::Whole, _) => assert_eq!(submissions, 1, "{at}"),
-            (_, 2) => assert_eq!(submissions, 1 + here.tiles * 2, "{at}"),
-            _ => assert!(submissions > 1 + here.tiles * 2, "{at}: {submissions}"),
+            (Tiling::Whole, _) => assert_eq!(renders, 1, "{at}"),
+            (_, 2) => assert_eq!(renders, 1 + here.tiles * 2, "{at}"),
+            _ => assert!(renders > 1 + here.tiles * 2, "{at}: {renders}"),
         }
         assert!(handed.pixels == here.pixels, "{at}: the pixels differ");
     }
+}
+
+/// An export in chunks (decision 112) gives what one with each render one submission
+/// gives, bit for bit, here and handed, with the operations before the tiles in parts or
+/// not: untiled, its passes over the photo cut into row strips, and in tiles, through the
+/// colour equalizer and, on the Bayer photo, haze removal; on a Bayer photo and an X-Trans
+/// one, the first render after any in parts in more than one chunk.
+#[test]
+fn an_export_in_chunks_equals_one_whose_renders_are_one_submission_each() {
+    use crate::pipeline::untimed_ms;
+    use apertrust_operations::colorequal;
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
+        .expect("a GPU adapter, hardware or software");
+    // So small an image hardly shows the colour equalizer at its defaults, which only
+    // filter: its curves, as its tiled test has them.
+    let curved = colorequal::Settings {
+        param_size: 25.0,
+        chroma_size: 2.0,
+        saturation: [1.3, 1.0, 0.7, 1.0, 1.3, 1.0, 0.7, 1.0],
+        hue: [40.0, -20.0, 0.0, 0.0, 40.0, 0.0, -45.0, 0.0],
+        brightness: [1.0, 1.2, 1.0, 0.8, 1.0, 1.3, 1.0, 0.7],
+        ..colorequal::Settings::default()
+    };
+    let haze = hazeremoval::Settings {
+        strength: 0.9,
+        distance: 0.8,
+    };
+    // Half what a pass over the 84 × 62 photo is taken to cost with no time yet, so an
+    // untiled export's passes over it that take strips or bands run in two or three; only
+    // its one render, untimed, sees it, so the strips are the same on every GPU.
+    let photo_pass = untimed_ms(84_u64.div_ceil(16) * 62_u64.div_ceil(16));
+    let in_strips = Chunking::Measured(photo_pass / 2.0);
+    let tiled = Tiling::Tiles([24, 20]);
+    for (photo, (image, mosaic)) in [
+        ("Bayer", (tools::image(), tools::mosaic())),
+        ("X-Trans", x_trans()),
+    ] {
+        let input = || GpuImage::upload_mosaic(&gpu, 96, 72, &mosaic).unwrap();
+        let defaults = edit::instances(&Edit::default(), OPERATIONS, &[], &image)
+            .all()
+            .unwrap();
+        let with = |operation: &'static dyn Operation, params| {
+            let mut instances = defaults.clone();
+            instances.push(Instance {
+                operation,
+                params,
+                number: 0,
+                second_slot: false,
+            });
+            instances
+        };
+        let equalized = with(&colorequal::ColorEqual, colorequal::values(&curved));
+        let hazy = with(&HazeRemoval, hazeremoval::values(&haze));
+        let mut cases = vec![
+            (&defaults, Tiling::Whole, in_strips),
+            (&equalized, tiled, EXPORT_CHUNKING),
+        ];
+        if photo == "Bayer" {
+            cases.push((&hazy, tiled, EXPORT_CHUNKING));
+        }
+        for (instances, tiling, chunking) in cases {
+            let at = format!("{photo}, {tiling:?}");
+            let run = |turns: Turns<'_>, chunking| {
+                let export = render_export(
+                    &gpu,
+                    instances,
+                    &image,
+                    input(),
+                    tiling,
+                    None,
+                    turns,
+                    chunking,
+                );
+                pollster::block_on(export).unwrap_or_else(|e| panic!("{at}: {e}"))
+            };
+            let one = run(Turns::Waiting, Chunking::Whole);
+            let here = run(Turns::Waiting, chunking);
+            assert!(here.pixels == one.pixels, "{at}: here");
+            let strips = match tiling {
+                Tiling::Whole => &[None][..],
+                _ => &[Some(SYNTHETIC_STRIP), None],
+            };
+            for &strip in strips {
+                let at = format!("{at}, strip {strip:?}");
+                let mut hand = Stepped::new(&gpu, strip);
+                let handed = run(Turns::Handed(&mut hand), chunking);
+                assert!(handed.pixels == one.pixels, "{at}: handed");
+                // The first render after any in parts, untimed, in a chunk a pass where the
+                // device times passes, and untiled, its passes over the photo cut into strips.
+                let in_parts = usize::from(strip.is_some());
+                let first = hand.chunks[in_parts];
+                assert!(!timed(&gpu) || first > 1, "{at}: {:?}", hand.chunks);
+                if tiling == Tiling::Whole {
+                    assert!(hand.strips[0] > 0, "{at}: no strips");
+                }
+            }
+        }
+    }
+}
+
+/// Whether `gpu` times passes, without which an export's chunks follow their passes'
+/// sizes alone and no pass is a chunk of its own for want of a time.
+fn timed(gpu: &GpuContext) -> bool {
+    (gpu.device.features()).contains(wgpu::Features::TIMESTAMP_QUERY)
+}
+
+/// [`tools::image`] with the X-Trans colour filter array, and its mosaic, the same
+/// gradient over its colours.
+fn x_trans() -> (ImageContext, Vec<u16>) {
+    #[rustfmt::skip]
+    const X_TRANS: [u32; 36] = [
+        1, 1, 0, 1, 1, 2,
+        1, 1, 2, 1, 1, 0,
+        2, 0, 1, 0, 2, 1,
+        1, 1, 2, 1, 1, 0,
+        1, 1, 0, 1, 1, 2,
+        0, 2, 1, 2, 0, 1,
+    ];
+    let mut image = tools::image();
+    let camera = image.camera.as_mut().expect("a raw's");
+    camera.cfa = Some(apertrust_plugin::Pattern {
+        width: 6,
+        height: 6,
+        values: X_TRANS.to_vec(),
+    });
+    let (width, height) = (96, 72);
+    let mosaic = (0..width * height)
+        .map(|i| {
+            let (x, y) = (i % width, i / width);
+            let c = X_TRANS[((y % 6) * 6 + x % 6) as usize] as f32;
+            let level =
+                0.1 + 0.6 * x as f32 / width as f32 + 0.1 * c + 0.2 * y as f32 / height as f32;
+            (level.min(1.0) * 4000.0).round() as u16
+        })
+        .collect();
+    (image, mosaic)
 }
 
 /// What a strip of the synthetic mosaic binds at most in
@@ -147,18 +288,26 @@ const SYNTHETIC_STRIP: u64 = 24 << 10;
 
 /// A [`Hand`] that steps each render as the engine thread steps it, waiting for its
 /// work before the next, as the engine thread's polls do, and counts each render's
-/// steps, those of the operations before the tiles in strips of `strip` bytes, or one
-/// with none.
+/// steps, those of the operations before the tiles in strips of `strip` bytes, or in
+/// chunks with none, and the chunks and row strips its pipeline last took.
 struct Stepped<'a> {
     gpu: &'a GpuContext,
     strip: Option<u64>,
     steps: Vec<usize>,
+    chunks: Vec<usize>,
+    strips: Vec<usize>,
 }
 
 impl<'a> Stepped<'a> {
     fn new(gpu: &'a GpuContext, strip: Option<u64>) -> Self {
-        let steps = Vec::new();
-        Self { gpu, strip, steps }
+        let (steps, chunks, strips) = (Vec::new(), Vec::new(), Vec::new());
+        Self {
+            gpu,
+            strip,
+            steps,
+            chunks,
+            strips,
+        }
     }
 }
 
@@ -170,6 +319,8 @@ impl Hand for Stepped<'_> {
             let step = submit.step(self.gpu).map_err(TaskError::Failed)?;
             self.gpu.wait().unwrap();
             if let Step::Done(rendered) = step {
+                self.chunks.push(rendered.pipeline.chunks());
+                self.strips.push(rendered.pipeline.strips());
                 return Ok(rendered);
             }
         }
@@ -196,8 +347,8 @@ impl Hand for Stepped<'_> {
 
 /// A job's export of the corpus's largest raws, the 7R V's 61 MP and the X-T5's 40 MP
 /// X-Trans, the operations before its tiles (the raw stage on a default edit) in row
-/// strips of [`STRIP_BINDING`] a step each, as beside a live frame, or in one step, as
-/// with none, gives what the same tiles rendered here give, bit for bit, so its file is
+/// strips of [`STRIP_BINDING`] a step each, as beside a live frame, or a step per chunk,
+/// as with none, gives what the same tiles rendered here give, bit for bit, so its file is
 /// the same too.
 #[test]
 #[ignore = "needs the raw.pixls.us corpus: tools/fetch-raw-corpus.sh"]
@@ -236,10 +387,10 @@ fn a_job_s_raw_stage_in_strips_or_whole_exports_the_corpus_s_largest_raws_unchan
             let at = format!("{name}, strip {strip:?}");
             let handed = pollster::block_on(handed).unwrap_or_else(|e| panic!("{at}: {e}"));
             // The raw stage's seven passes, a default edit's operations before the
-            // tiles, in more steps than seven, in strips; or in one.
+            // tiles, in more steps than seven, in strips; or a step a chunk.
             match strip {
                 Some(_) => assert!(hand.steps[0] > 7, "{at}: {:?}", &hand.steps[..2]),
-                None => assert_eq!(hand.steps[0], 1, "{at}"),
+                None => assert_eq!(hand.steps[0], hand.chunks[0], "{at}"),
             }
             assert_eq!(handed.tiles, here.tiles, "{at}");
             assert!(handed.pixels == here.pixels, "{at}: the pixels differ");
@@ -305,7 +456,7 @@ fn a_tiled_export_adds_up_its_renders() {
         exported(1, 400.0, &untimed),
         "exported 1 tile in 400 ms, rendering: 306.6 ms"
     );
-    // A job's renders are untimed.
+    // Without its renders' timings, as on a device without timestamp queries.
     assert_eq!(exported(3, 812.4, &[]), "exported 3 tiles in 812 ms");
 }
 

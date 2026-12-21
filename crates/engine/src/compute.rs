@@ -605,10 +605,29 @@ impl Timings {
             Some((timer, copied)) => timer.read_copied(gpu, copied)?,
             None => vec![f64::NAN; names.len()],
         };
-        Ok(Self {
+        Ok(Self::of(names, times, wall_ms))
+    }
+
+    /// [`Self::read`] where `ticks`' buffer is mapped already, without waiting for the
+    /// GPU; it is unmapped after.
+    pub(crate) fn mapped(
+        ticks: Option<(&GpuTimer, &wgpu::Buffer)>,
+        names: &[&'static str],
+        start: Instant,
+    ) -> Self {
+        let wall_ms = start.elapsed().as_secs_f64() * 1e3;
+        let times = match ticks {
+            Some((timer, copied)) => timer.read_mapped(copied),
+            None => vec![f64::NAN; names.len()],
+        };
+        Self::of(names, times, wall_ms)
+    }
+
+    fn of(names: &[&'static str], times: Vec<f64>, wall_ms: f64) -> Self {
+        Self {
             passes: names.iter().copied().zip(times).collect(),
             wall_ms,
-        })
+        }
     }
 }
 
@@ -704,12 +723,25 @@ impl GpuTimer {
         copied: &wgpu::Buffer,
     ) -> Result<Vec<f64>, ComputeError> {
         let bytes = read_back(gpu, copied)?;
-        let ticks: Vec<u64> = bytemuck::pod_collect_to_vec(&bytes);
+        Ok(self.of_ticks(&bytes))
+    }
+
+    /// [`Self::read_copied`] where `copied` is mapped already, without waiting for the GPU;
+    /// it is unmapped after.
+    pub(crate) fn read_mapped(&self, copied: &wgpu::Buffer) -> Vec<f64> {
+        let times = self.of_ticks(&copied.get_mapped_range(..).expect("it is mapped"));
+        copied.unmap();
+        times
+    }
+
+    /// The milliseconds of each slot whose start and end ticks `bytes` holds.
+    fn of_ticks(&self, bytes: &[u8]) -> Vec<f64> {
+        let ticks: Vec<u64> = bytemuck::pod_collect_to_vec(bytes);
         let (pairs, _) = ticks.as_chunks::<2>();
-        Ok(pairs
+        pairs
             .iter()
             .map(|&[begin, end]| self.milliseconds(begin, end))
-            .collect())
+            .collect()
     }
 
     /// Records resolving slots `0..used` into [`Self::resolved`], and returns it.

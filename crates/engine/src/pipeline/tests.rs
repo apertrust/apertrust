@@ -20,7 +20,7 @@ use apertrust_plugin::{
     Scratch, Slot, Stage, Strips, Value,
 };
 
-use super::chunks::{Timed, units};
+use super::chunks::{Timed, Unit, units, untimed_alone};
 use super::*;
 use crate::testing::gpu;
 
@@ -296,6 +296,105 @@ fn no_chunk_passes_the_bound_but_a_pass_that_stays_whole() {
             assert!(stays, "{unit:?} within {bound}: {sum} ms");
         }
     }
+}
+
+/// An export's renders of the 7R V's 61 MP raw through the colour equalizer, by the M4's
+/// times, each pass whether it has a time yet, its time or the one its size gives it, and
+/// where it takes row strips its rows and their granularity: the operations before the
+/// tiles, the raw stage over the whole image, run once, so with no times; a tile of 1024
+/// rendered before, timed; and the last tile of the equalizer's first round, its guided
+/// filter's whole-image passes, line passes of one invocation a row, which take no strips
+/// and whose sizes say a thousandth of their times, with none yet.
+fn an_export_s_renders() -> [Vec<(bool, Timed)>; 3] {
+    let groups = |width: u64, height: u64| width.div_ceil(16) * height.div_ceil(16);
+    let untimed = |[width, height]: [u32; 2], granularity| {
+        let time = Some(untimed_ms(groups(width.into(), height.into())));
+        (
+            false,
+            Timed {
+                time,
+                rows: Some([height, granularity]),
+            },
+        )
+    };
+    let timed = |time| {
+        (
+            true,
+            Timed {
+                time: Some(time),
+                rows: None,
+            },
+        )
+    };
+    let line = |lines: u64| {
+        let time = Some(untimed_ms(groups(16, lines.div_ceil(16))));
+        (false, Timed { time, rows: None })
+    };
+    let raw_stage = vec![
+        untimed([9504, 6336], 1),
+        untimed([9504, 6336], 1),
+        untimed([3168, 2112], 1),
+        untimed([3168, 2112], 1),
+        untimed([2376, 1584], 16),
+        (
+            false,
+            Timed {
+                time: Some(untimed_ms(1)),
+                rows: None,
+            },
+        ),
+        untimed([9504, 6336], 1),
+    ];
+    let tile = [
+        0.1, 0.6, 0.4, 0.3, 0.5, 0.4, 0.3, 0.6, 0.6, 0.5, 0.2, 0.4, 0.3, 0.3, 0.4, 0.2,
+    ]
+    .map(timed)
+    .to_vec();
+    let mut whole_image: Vec<(bool, Timed)> = tile.clone();
+    whole_image.extend((0..36).flat_map(|_| [line(9504), line(6336)]));
+    whole_image.extend([line(2112), line(9504), line(6336)]);
+    [raw_stage, tile, whole_image]
+}
+
+/// Under [`Chunking::Measured`], an export's on a 61 MP raw, every chunk of several units
+/// stays within the bound, its units all timed, and every unit of a pass with no time yet
+/// is a chunk alone, those the bound passes by their sizes cut into row strips where they
+/// take them; so no submission of an export runs the guided filter's whole-image passes
+/// together, as one of 1.7 s did on the M4, nor groups them by their sizes, as one of
+/// 486 ms did (decision 112).
+#[test]
+fn an_export_s_chunks_stay_within_the_bound_but_for_a_unit_alone() {
+    for (render, passes) in an_export_s_renders().into_iter().enumerate() {
+        let (timed, passes): (Vec<bool>, Vec<Timed>) = passes.into_iter().unzip();
+        let (units, mut times) = units(&passes, CHUNK_BOUND, usize::MAX);
+        untimed_alone(&units, &mut times, &timed);
+        let chunks = chunks(&times, CHUNK_BOUND);
+        for (chunk, sum) in chunks.iter().zip(sums(&times, &chunks)) {
+            let own: Vec<Unit> = units[chunk.clone()].to_vec();
+            if own.len() > 1 {
+                assert!(sum <= CHUNK_BOUND, "render {render}, {chunk:?}: {sum} ms");
+                // Each unit of a pass with no time yet alone, the line passes among them.
+                assert!(
+                    own.iter().all(|unit| timed[unit.at]),
+                    "render {render}, {chunk:?}"
+                );
+            }
+        }
+        for (at, pass) in passes.iter().enumerate() {
+            let cut = units.iter().filter(|unit| unit.at == at).count();
+            let past = pass.time.is_some_and(|time| time > CHUNK_BOUND);
+            match (timed[at], pass.rows) {
+                (false, Some(_)) if past => assert!(cut > 1, "render {render}, pass {at}"),
+                _ => assert!(cut <= 1 || past, "render {render}, pass {at}: {cut}"),
+            }
+        }
+    }
+    // The tile, timed, is one chunk.
+    let [_, tile, _] = an_export_s_renders();
+    let (timed, tile): (Vec<bool>, Vec<Timed>) = tile.into_iter().unzip();
+    let (units, mut times) = units(&tile, CHUNK_BOUND, usize::MAX);
+    untimed_alone(&units, &mut times, &timed);
+    assert_eq!(chunks(&times, CHUNK_BOUND).len(), 1);
 }
 
 /// Where the timer has too few slots for every pass's strips, the passes are cut in order
