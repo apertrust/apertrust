@@ -214,17 +214,14 @@ impl Pattern {
     pub fn expand_fixed(&self, values: &Values) -> (String, bool) {
         let mut text = String::new();
         for part in &self.parts {
+            if !is_fixed(part) {
+                return (text, false);
+            }
             match part {
                 Part::Text(fixed) => text.push_str(fixed),
-                Part::Variable(variable)
-                    if matches!(
-                        variable.key,
-                        Key::Home | Key::Pictures | Key::Desktop | Key::Username | Key::OpenFolder
-                    ) =>
-                {
-                    text.push_str(&expand::parts(std::slice::from_ref(part), values));
+                Part::Variable(_) => {
+                    text.push_str(&expand::parts(std::slice::from_ref(part), values))
                 }
-                Part::Variable(_) => return (text, false),
             }
         }
         (text, true)
@@ -254,6 +251,33 @@ pub struct Reads {
     pub camera: bool,
     /// [`Values::open_folder`]: `$(FOLDER.OPEN)`.
     pub open_folder: bool,
+}
+
+/// Whether `part` stays the same from photo to photo ([`Pattern::expand_fixed`]): text, or
+/// a variable of the person's own, home, Pictures and desktop folders, login name or the
+/// folder open, with nothing but such parts nested in its operation.
+fn is_fixed(part: &Part) -> bool {
+    let Part::Variable(variable) = part else {
+        return true;
+    };
+    let own = matches!(
+        variable.key,
+        Key::Home | Key::Pictures | Key::Desktop | Key::Username | Key::OpenFolder
+    );
+    own && match &variable.operation {
+        Some(
+            Operation::Default(parts)
+            | Operation::Alternative(parts)
+            | Operation::RemovePrefix(parts)
+            | Operation::RemoveSuffix(parts),
+        ) => parts.iter().all(is_fixed),
+        Some(Operation::Replace {
+            pattern,
+            replacement,
+            ..
+        }) => pattern.iter().chain(replacement).all(is_fixed),
+        _ => true,
+    }
 }
 
 fn reads_of(parts: &[Part], reads: &mut Reads) {

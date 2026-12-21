@@ -426,6 +426,15 @@ fn a_pattern_s_fixed_part_ends_at_its_first_other_variable() {
         cut("/home/ana/Shoot_")
     );
     assert_eq!(fixed("$(EXIF.YEAR)"), cut(""));
+    // A variable of the person's own with another nested in its operation is as fixed as
+    // that one: a dynamic one ends the fixed part before it.
+    assert_eq!(fixed("$(USERNAME-$(FOLDER.HOME))/x"), whole("ana/x"));
+    assert_eq!(
+        fixed("$(FOLDER.HOME)/$(USERNAME+$(YEAR))/x"),
+        cut("/home/ana/")
+    );
+    assert_eq!(fixed("$(USERNAME/a/$(MONTH))"), cut(""));
+    assert_eq!(fixed("$(USERNAME-$(IMPORT.NAME-$(YEAR)))"), cut(""));
 }
 
 /// Import's name, darktable's job code, expands with its operations as any variable does
