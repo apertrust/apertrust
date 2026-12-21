@@ -269,3 +269,113 @@ fn two_cards_alike_are_told_apart_by_their_identities() {
     };
     assert!(card_changes(&[first], &[read_again]).is_empty());
 }
+
+/// The network mounts of a Linux mount table, its other lines left out, a mount point's
+/// escapes read.
+#[test]
+fn the_network_mounts_are_read_from_a_linux_mount_table() {
+    let table = "\
+26 1 259:2 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p2 rw
+41 26 0:38 / /mnt/nas rw,relatime shared:50 - nfs4 nas:/volume1/photos rw,vers=4.2
+42 26 0:39 / /mnt/My\\040Share rw,relatime - cifs //nas/My\\040Share rw,vers=3.1.1
+43 26 0:40 / /mnt/tmp rw,relatime - tmpfs tmpfs rw
+44 26 0:41 / /mnt/old rw,relatime - nfs old:/export rw
+garbage";
+    let found = network_mounts(table);
+    let told: Vec<(&str, &str, &str)> = (found.iter())
+        .map(|mount| {
+            let point = mount.mount_point.to_str().unwrap();
+            (point, mount.name.as_str(), mount.file_system.as_str())
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("/mnt/nas", "nas:/volume1/photos", "nfs4"),
+            ("/mnt/My Share", "//nas/My Share", "cifs"),
+            ("/mnt/old", "old:/export", "nfs"),
+        ]
+    );
+    assert!(
+        found
+            .iter()
+            .all(|mount| mount.total == 0 && !mount.removable)
+    );
+    assert_eq!(unescaped("a\\134b\\012"), "a\\b\n");
+    assert_eq!(unescaped("100\\%"), "100\\%");
+}
+
+/// Work that does not return holds its own thread alone: the answers of the others come, the
+/// mount point is not asked again while it is held, and is once it answered.
+#[test]
+fn work_that_does_not_return_is_left_out_and_not_started_again() {
+    let (release, held) = mpsc::channel::<()>();
+    let dir = TempDir::new().unwrap();
+    let (hung, fine) = (dir.path().join("hung"), dir.path().join("fine"));
+    let blocked: Work<u8> = Box::new(move || {
+        let _ = held.recv();
+        1
+    });
+    let quick: Work<u8> = Box::new(|| 2);
+    let started = Instant::now();
+    let answers = bounded(
+        vec![(hung.clone(), blocked), (fine.clone(), quick)],
+        Duration::from_millis(200),
+    );
+    assert_eq!(answers, [None, Some(2)]);
+    assert!(started.elapsed() < Duration::from_secs(2));
+    // Asked again while it is held: not started, whatever it would answer.
+    let again: Work<u8> = Box::new(|| 3);
+    assert_eq!(
+        bounded(vec![(hung.clone(), again)], Duration::from_millis(50)),
+        [None]
+    );
+    // Released, it ends and its mount point is free to be asked.
+    release.send(()).unwrap();
+    let freed = Instant::now();
+    while RUNNING.lock().unwrap().contains(&hung) {
+        assert!(freed.elapsed() < Duration::from_secs(5), "never freed");
+        thread::sleep(Duration::from_millis(5));
+    }
+    let after: Work<u8> = Box::new(|| 4);
+    assert_eq!(
+        bounded(vec![(hung, after)], Duration::from_secs(5)),
+        [Some(4)]
+    );
+}
+
+/// A network mount that does not answer is left out and a card is still shown, at once; the
+/// share is shown, its space asked, once it answers.
+#[test]
+fn a_network_mount_that_does_not_answer_holds_back_no_volume() {
+    let card = TempDir::new().unwrap();
+    fs::create_dir(card.path().join("DCIM")).unwrap();
+    let share = TempDir::new().unwrap();
+    let point = |dir: &TempDir| dir.path().to_string_lossy().into_owned();
+    let mut nas = mount("nas", &point(&share), "nfs4", false);
+    (nas.available, nas.total) = (0, 0);
+    let mounts = [nas, mount("EOS_DIGITAL", &point(&card), "exfat", true)];
+    let wait = Duration::from_millis(200);
+    let names = |volumes: Vec<Volume>| -> Vec<String> {
+        volumes.into_iter().map(|volume| volume.name).collect()
+    };
+    crate::listing::stall::hold(share.path());
+    let started = Instant::now();
+    let told = volumes_waiting(&mounts, System::Windows, wait);
+    assert_eq!(names(told), ["EOS_DIGITAL"]);
+    assert!(started.elapsed() < Duration::from_secs(2));
+    // Released, the share answers.
+    crate::listing::stall::release(share.path());
+    let freed = Instant::now();
+    let told = loop {
+        let told = volumes_waiting(&mounts, System::Windows, Duration::from_secs(5));
+        if told.len() == 2 || freed.elapsed() > Duration::from_secs(5) {
+            break told;
+        }
+        thread::sleep(Duration::from_millis(5));
+    };
+    assert_eq!(told.len(), 2);
+    assert_eq!(told[0].mount_point, share.path());
+    #[cfg(target_os = "linux")]
+    assert!(told[0].total > 0 && told[0].id.is_some());
+}

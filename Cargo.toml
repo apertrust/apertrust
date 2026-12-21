@@ -181,10 +181,11 @@ sha2 = "0.11.3"
 strsim = "0.11.1"
 # The volumes mounted and their free space for Import (apertrust-library, decision 85): its
 # disk part alone, the system's own calls on macOS, Linux and Windows, with no `unsafe` of
-# Apertrust's; with `linux-netdevs`, Linux's CIFS and NFS mounts, a NAS among them, which
-# it otherwise leaves out, read on a thread of the library's own. Its `system` part is read
+# Apertrust's; without `linux-netdevs`, which would have it ask Linux's CIFS and NFS mounts,
+# a NAS among them, as it lists them, where a share that is down blocks the call: those are
+# read from the mount table and asked on threads of the library's own. Its `system` part is read
 # for the system's name and version alone, which the app's Report a Bug fills in.
-sysinfo = { version = "0.40.4", default-features = false, features = ["disk", "linux-netdevs", "system"] }
+sysinfo = { version = "0.40.4", default-features = false, features = ["disk", "system"] }
 # The export's temporary files, made exclusively beside their names and renamed into place
 # (apertrust-export's disk, decision 56).
 tempfile = "3.27.0"

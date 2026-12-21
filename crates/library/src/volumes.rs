@@ -24,10 +24,21 @@
 //! snapshots and virtual file systems, are left out. A card is the card rule's
 //! ([`crate::import::source::card_at`]); which cards came in or went between two reads is
 //! [`card_changes`]'s, pure too. Nothing is written on any volume.
+//!
+//! A network share can stop answering: a hard NFS or CIFS mount whose server is down blocks
+//! every call into it, forever. On Linux `sysinfo` leaves those mounts out, as it would
+//! ask them for their space as it lists them; they are read here from the system's mount
+//! table ([`network_mounts`]) and asked after the local volumes, each on a thread of its
+//! own with a bound (`bounded`), so a share that does not answer is left out of this
+//! read and a card is shown at once.
 
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::mpsc;
+use std::sync::{Mutex, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -70,6 +81,8 @@ pub struct Mount {
     /// Its file system's name, as the system reports it (`apfs`, `ext4`, `NTFS`).
     pub file_system: String,
     pub removable: bool,
+    /// Its free and its whole space, in bytes; 0 for a network mount until [`volumes`] has
+    /// asked it.
     pub available: u64,
     pub total: u64,
     /// Its identity, `sysinfo`'s: the volume's serial number on Windows, its file system's
@@ -128,6 +141,13 @@ const VIRTUAL: &[&str] = &[
     "tracefs",
     "fuse.gvfsd-fuse",
 ];
+
+/// The file systems of network mounts that block every call into them where their server
+/// does not answer.
+const NETWORK: &[&str] = &["cifs", "nfs", "nfs4"];
+
+/// How long one read of the volumes waits for the network mounts it asks.
+const NETWORK_WAIT: Duration = Duration::from_secs(2);
 
 /// The system's own folders at the top of a Linux file system, a mount under which is the
 /// system's: boot and EFI partitions, snaps, run-time and virtual file systems.
@@ -192,8 +212,10 @@ pub fn volume_for<'a>(path: &Path, mounts: &'a [Mount]) -> Option<&'a Mount> {
         .max_by_key(|mount| mount.mount_point.components().count())
 }
 
-/// The mounts the system reports, through `sysinfo`'s disk part; none where it cannot list
-/// them, which is logged. A blocking call: it asks each mount for its space.
+/// The mounts the system reports, through `sysinfo`'s disk part, and on Linux the network
+/// mounts of its mount table ([`network_mounts`]), whose space is not asked yet; none where
+/// it cannot list them, which is logged. A blocking call: it asks each local mount for its
+/// space.
 pub fn mounts() -> Vec<Mount> {
     let disks = match sysinfo::Disks::new_with_refreshed_list() {
         Ok(disks) => disks,
@@ -202,7 +224,7 @@ pub fn mounts() -> Vec<Mount> {
             return Vec::new();
         }
     };
-    (disks.iter())
+    let mut mounts: Vec<Mount> = (disks.iter())
         .map(|disk| Mount {
             name: disk.name().to_string_lossy().into_owned(),
             mount_point: disk.mount_point().to_owned(),
@@ -212,33 +234,204 @@ pub fn mounts() -> Vec<Mount> {
             total: disk.total_space(),
             id: disk.id(),
         })
+        .collect();
+    if cfg!(target_os = "linux") {
+        match fs::read_to_string("/proc/self/mountinfo") {
+            Ok(table) => mounts.extend(network_mounts(&table)),
+            Err(error) => tracing::warn!("the network mounts cannot be listed: {error}"),
+        }
+    }
+    mounts
+}
+
+/// The network mounts (`NETWORK`) of a Linux mount table, `/proc/self/mountinfo`'s text,
+/// in its order, with no space asked: a mount's line is its numbers, its root, its mount
+/// point (a space, tab, newline or backslash in it written as the octal `\040`, `\011`,
+/// `\012`, `\134`), its options, then ` - `, its file system and its source.
+pub fn network_mounts(table: &str) -> Vec<Mount> {
+    (table.lines())
+        .filter_map(|line| {
+            let (before, after) = line.split_once(" - ")?;
+            let mut after = after.split(' ');
+            let (file_system, source) = (after.next()?, after.next()?);
+            if !NETWORK.contains(&file_system) {
+                return None;
+            }
+            Some(Mount {
+                name: unescaped(source),
+                mount_point: PathBuf::from(unescaped(before.split(' ').nth(4)?)),
+                file_system: file_system.to_owned(),
+                removable: false,
+                available: 0,
+                total: 0,
+                id: None,
+            })
+        })
+        .collect()
+}
+
+/// `text` with the octal escapes `\nnn` of the mount table read.
+fn unescaped(text: &str) -> String {
+    let (mut bytes, mut rest) = (Vec::new(), text.as_bytes());
+    while let Some((&byte, after)) = rest.split_first() {
+        let octal = (byte == b'\\')
+            .then(|| rest.get(1..4))
+            .flatten()
+            .and_then(|digits| u8::from_str_radix(std::str::from_utf8(digits).ok()?, 8).ok());
+        if let Some(byte) = octal {
+            bytes.push(byte);
+            rest = &rest[4..];
+        } else {
+            bytes.push(byte);
+            rest = after;
+        }
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// Whether `mount` is a network mount ([`NETWORK`]).
+fn is_network(mount: &Mount) -> bool {
+    NETWORK.contains(&mount.file_system.as_str())
+}
+
+/// `mount` with its space and identity asked of the system, as `sysinfo` asks a local
+/// one's. A blocking call that never returns where the share does not answer: made by
+/// [`bounded`]. What it cannot ask is left as it is.
+fn asked(mount: Mount) -> Mount {
+    #[cfg(test)]
+    crate::listing::stall::wait(&mount.mount_point);
+    #[cfg(target_os = "linux")]
+    let mount = {
+        use std::os::unix::fs::MetadataExt;
+        let mut mount = mount;
+        if let Ok(stat) = rustix::fs::statvfs(&mount.mount_point) {
+            mount.total = stat.f_frsize.saturating_mul(stat.f_blocks);
+            mount.available = stat.f_frsize.saturating_mul(stat.f_bavail);
+        }
+        if let Ok(meta) = fs::metadata(&mount.mount_point) {
+            mount.id = Some(meta.dev());
+        }
+        mount
+    };
+    mount
+}
+
+/// The mount points whose earlier work is still running, [`bounded`]'s: a share that does
+/// not answer holds one thread, however often it is asked.
+static RUNNING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Takes its mount point off [`RUNNING`] as it is dropped, a panic included.
+struct Running(PathBuf);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+        running.retain(|point| *point != self.0);
+    }
+}
+
+/// What [`bounded`] runs for a mount point.
+type Work<T> = Box<dyn FnOnce() -> T + Send>;
+
+/// Runs each of `works`, a mount point and what to ask of it, on a thread of its own, all
+/// at once, and waits `wait` for them all together: each answer in the order of `works`,
+/// none for one that did not come in time, which goes on running on its thread, or whose
+/// mount point still has work running from an earlier call, which is not started again.
+fn bounded<T: Send + 'static>(works: Vec<(PathBuf, Work<T>)>, wait: Duration) -> Vec<Option<T>> {
+    let deadline = Instant::now() + wait;
+    let started: Vec<Option<mpsc::Receiver<T>>> = works
+        .into_iter()
+        .map(|(point, work)| {
+            {
+                let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+                if running.contains(&point) {
+                    tracing::debug!("{}: still not answering", point.display());
+                    return None;
+                }
+                running.push(point.clone());
+            }
+            let (sent, answer) = mpsc::sync_channel(1);
+            let running = Running(point.clone());
+            let spawned = thread::Builder::new()
+                .name("volume".to_owned())
+                .spawn(move || {
+                    let _running = running;
+                    let _ = sent.send(work());
+                });
+            if let Err(error) = spawned {
+                tracing::warn!("{}: cannot be asked: {error}", point.display());
+                return None;
+            }
+            Some(answer)
+        })
+        .collect();
+    started
+        .into_iter()
+        .map(|answer| {
+            let left = deadline.saturating_duration_since(Instant::now());
+            answer?.recv_timeout(left).ok()
+        })
         .collect()
 }
 
 /// The volumes a person would import from among `mounts` on `system`, in the order the
 /// system lists them, each told a card or not; a mount point that cannot be read is left
-/// out and logged. A blocking call: it looks at each volume's top.
+/// out and logged. A blocking call: it looks at each volume's top, the local ones first,
+/// then the network mounts, all at once and for `NETWORK_WAIT` at most; one that does not
+/// answer in time is left out of this read.
 pub fn volumes(mounts: &[Mount], system: System) -> Vec<Volume> {
-    (mounts.iter())
-        .filter(|mount| shown(mount, system))
-        .filter(|mount| match fs::metadata(&mount.mount_point) {
-            Ok(_) => true,
-            Err(error) => {
-                let point = mount.mount_point.display();
-                tracing::warn!("{point}: left out of the volumes, cannot be read: {error}");
-                false
+    volumes_waiting(mounts, system, NETWORK_WAIT)
+}
+
+/// [`volumes`], waiting `wait` for the network mounts.
+fn volumes_waiting(mounts: &[Mount], system: System, wait: Duration) -> Vec<Volume> {
+    let shown: Vec<&Mount> = mounts.iter().filter(|mount| shown(mount, system)).collect();
+    let local: Vec<Option<Volume>> = (shown.iter())
+        .map(|mount| {
+            if is_network(mount) {
+                None
+            } else {
+                volume_of(mount, system)
             }
         })
-        .map(|mount| Volume {
-            name: name(mount, system),
-            mount_point: mount.mount_point.clone(),
-            card: crate::import::source::card_at(&mount.mount_point, &mount.mount_point).is_some(),
-            removable: mount.removable,
-            available: mount.available,
-            total: mount.total,
-            id: mount.id,
+        .collect();
+    let works = (shown.iter())
+        .filter(|mount| is_network(mount))
+        .map(|mount| {
+            let mount = Mount::clone(mount);
+            let point = mount.mount_point.clone();
+            let work: Work<Option<Volume>> = Box::new(move || volume_of(&asked(mount), system));
+            (point, work)
+        })
+        .collect();
+    let mut network = bounded(works, wait).into_iter();
+    (shown.iter().zip(local))
+        .filter_map(|(mount, volume)| {
+            if is_network(mount) {
+                network.next().flatten().flatten()
+            } else {
+                volume
+            }
         })
         .collect()
+}
+
+/// `mount` as a volume: none, logged, where its mount point cannot be read.
+fn volume_of(mount: &Mount, system: System) -> Option<Volume> {
+    if let Err(error) = fs::metadata(&mount.mount_point) {
+        let point = mount.mount_point.display();
+        tracing::warn!("{point}: left out of the volumes, cannot be read: {error}");
+        return None;
+    }
+    Some(Volume {
+        name: name(mount, system),
+        mount_point: mount.mount_point.clone(),
+        card: crate::import::source::card_at(&mount.mount_point, &mount.mount_point).is_some(),
+        removable: mount.removable,
+        available: mount.available,
+        total: mount.total,
+        id: mount.id,
+    })
 }
 
 /// What changed among the cards between two reads of the volumes (decision 85, A card
@@ -283,10 +476,17 @@ pub fn card_changes(before: &[Volume], now: &[Volume]) -> CardChanges {
 
 /// The free space of the volume `path` lies on ([`volume_for`]) among the system's mounts,
 /// and the volume's name; `None` where no mount holds it or the mounts cannot be listed. A
-/// blocking call.
+/// blocking call, which does not return where the path is on a network mount that does not
+/// answer.
 pub fn free_space(path: &Path) -> Option<FreeSpace> {
     let mounts = mounts();
     let mount = volume_for(path, &mounts)?;
+    // A network mount's space is asked only where the path lies on it.
+    let mount = &if is_network(mount) {
+        asked(mount.clone())
+    } else {
+        mount.clone()
+    };
     Some(FreeSpace {
         volume: name(mount, System::THIS),
         available: mount.available,

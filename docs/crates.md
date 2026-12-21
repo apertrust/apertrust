@@ -2455,7 +2455,7 @@ One folder, not its subfolders, listed on a worker thread of its own with `std::
 
 #### volumes
 
-The volumes mounted (decision 85), through `sysinfo`'s disk part alone, with `linux-netdevs` so Linux's CIFS and NFS mounts are listed too, nothing written on any.
+The volumes mounted (decision 85), through `sysinfo`'s disk part alone, and on Linux the CIFS and NFS mounts of `/proc/self/mountinfo` (`network_mounts`), which `sysinfo` would ask as it lists them; the local volumes are read first, then the network mounts at once on threads of their own, each given 2 s and left out of the read where it does not answer, nor asked again while its earlier call has not returned (`bounded`). Nothing is written on any.
 
 - `volumes::mounts()`: each `Mount` the system reports. It has its name (the label on macOS and Windows, the device on Linux), mount point, file system, removable flag, free and total space and identity (`id`, `sysinfo`'s `Disk::id`: the volume's serial number on Windows, the device number elsewhere). The result is none, logged, where they cannot be listed.
 - `volumes::card_changes(before, now)`, pure: the cards come in between two reads and the mount points of those gone, a volume that is no card in neither, a card the same while its mount point, name, size and identity are (`CardChanges`).
