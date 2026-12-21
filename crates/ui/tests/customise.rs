@@ -19,8 +19,8 @@
 //! at a window's widths.
 
 use apertrust_ui::components::{
-    CaptionStyle, CursorWell, EditMenu, Jobs, SaveState, Toolbar, ToolbarAction, ToolbarEdit,
-    ToolbarEntry, ToolbarSpot, WellCursor, WellGroup,
+    CaptionStyle, CursorWell, EditMenu, Job, JobMessage, JobPhase, Jobs, SaveState, Toolbar,
+    ToolbarAction, ToolbarEdit, ToolbarEntry, ToolbarSpot, WellCursor, WellGroup,
 };
 use apertrust_ui::gallery::{customising, toolbar_entries};
 use apertrust_ui::testing::harness;
@@ -41,6 +41,11 @@ struct Bench {
     menu: bool,
     caption: Option<CaptionStyle>,
     customised: bool,
+    /// Entries left out of the list.
+    without: Vec<ToolbarEntry>,
+    /// The last write failed, and a job failed.
+    write_failed: bool,
+    job_failed: bool,
     actions: Vec<ToolbarAction>,
 }
 
@@ -55,6 +60,9 @@ impl Default for Bench {
             menu: false,
             caption: None,
             customised: true,
+            without: Vec::new(),
+            write_failed: false,
+            job_failed: false,
             actions: Vec::new(),
         }
     }
@@ -93,7 +101,20 @@ fn edit_in(which: Builtin, width: f32, bench: Bench) -> Harness<'static, Bench> 
                 let entries = if bench.empty {
                     Vec::new()
                 } else {
-                    toolbar_entries(ui.ctx(), &[])
+                    let mut entries = toolbar_entries(ui.ctx(), &[]);
+                    entries.retain(|entry| !bench.without.contains(entry));
+                    entries
+                };
+                let failed = [Job::new(
+                    1,
+                    JobPhase::Failed,
+                    JobMessage::new("export-failed"),
+                )];
+                let jobs = if bench.job_failed { &failed[..] } else { &[] };
+                let saved = if bench.write_failed {
+                    SaveState::Failed("the disk is full")
+                } else {
+                    SaveState::Saved
                 };
                 let edit = customising(ui.ctx(), &entries, bench.selected)
                     .since(bench.since, bench.still)
@@ -101,8 +122,8 @@ fn edit_in(which: Builtin, width: f32, bench: Bench) -> Harness<'static, Bench> 
                 let mut bar = Toolbar::new()
                     .entries(entries)
                     .labels(bench.labels)
-                    .saved(SaveState::Saved)
-                    .jobs(Jobs::new(&[]))
+                    .saved(saved)
+                    .jobs(Jobs::new(jobs))
                     .title_bar(true)
                     .menu_button(bench.menu)
                     .caption_buttons(bench.caption);
@@ -802,4 +823,78 @@ fn the_wheel_scrolls_a_narrow_line_and_done_stays() {
     let after = place(&harness);
     assert!(after.0 < before.0, "{before:?} {after:?}");
     assert_eq!(after.1, before.1);
+}
+
+/// A guard the list leaves out shows before Done, outside the line, as at rest, and
+/// reports what a press of it does; a listed part shows it on its own face.
+#[test]
+fn a_guard_the_list_leaves_out_shows_before_done() {
+    let guarded = |without: Vec<ToolbarEntry>| Bench {
+        without,
+        write_failed: true,
+        job_failed: true,
+        ..Bench::default()
+    };
+    // The save state left out and the write failed: Not saved, before Done.
+    let mut harness = edit(guarded(vec![ToolbarEntry::SaveState]));
+    harness.run();
+    let not_saved = harness.get_by_role_and_label(Role::Button, "Not saved");
+    let done = harness.get_by_role_and_label(Role::DefaultButton, "Done");
+    assert!(not_saved.rect().right() < done.rect().left());
+    // No option of the list box, and no spinner: the jobs are listed.
+    assert!(
+        options(&harness)
+            .iter()
+            .all(|(name, _)| name != "Not saved" && name != "Save state")
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Jobs")
+            .is_none()
+    );
+    not_saved.click();
+    harness.run();
+    assert_eq!(harness.state().actions, [ToolbarAction::NotSaved]);
+
+    // The jobs left out and one failed: the spinner, before Done.
+    let mut harness = edit(guarded(vec![ToolbarEntry::Jobs]));
+    harness.run();
+    let spinner = harness.get_by_role_and_label(Role::Button, "Jobs");
+    let done = harness.get_by_role_and_label(Role::DefaultButton, "Done");
+    assert!(spinner.rect().right() < done.rect().left());
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Not saved")
+            .is_none()
+    );
+    spinner.click();
+    harness.run();
+    assert_eq!(harness.state().actions, [ToolbarAction::Jobs]);
+
+    // Both listed: the faces show them, no guard.
+    let mut harness = edit(guarded(Vec::new()));
+    harness.run();
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Not saved")
+            .is_none()
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Jobs")
+            .is_none()
+    );
+}
+
+/// Both guards, the list leaving out both parts, photographed in the dark theme.
+#[test]
+fn the_guards_are_photographed() {
+    let mut harness = edit(Bench {
+        without: vec![ToolbarEntry::SaveState, ToolbarEntry::Jobs],
+        write_failed: true,
+        job_failed: true,
+        ..Bench::default()
+    });
+    harness.run();
+    harness.snapshot("toolbar-customising-guards-dark");
 }

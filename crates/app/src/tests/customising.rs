@@ -943,3 +943,87 @@ fn a_toolbar_option_still_takes_a_request_of_a_screen_reader() {
     let after = harness.state().shell.customising.draft.clone().unwrap();
     assert_eq!(after.list()[at + 1], "undo");
 }
+
+/// The bench of a photo open whose edit could not be written, on Linux, whose host draws
+/// its alerts, the customise mode on and `part` taken out of the Toolbar's list.
+fn guarded_bench(part: &str, host: &FakeHost) -> Harness<'static, Bench> {
+    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
+    let size = egui::vec2(1200.0, 600.0);
+    let mut harness = bench_on(
+        OperatingSystem::Nix,
+        &Settings::default(),
+        size,
+        1.0,
+        host.clone(),
+        restart,
+    );
+    let folder = crate::testing::settings::Folder::new("customise-guard");
+    harness.state_mut().shell.workspace.files = workspaces::Files::new(folder.0.join("workspaces"));
+    harness
+        .state_mut()
+        .open_photo_at(crate::testing::export_again::PHOTO);
+    harness.run();
+    let ctx = harness.ctx.clone();
+    let state = harness.state().shell.state(&ctx, true, false);
+    harness
+        .state_mut()
+        .shell
+        .run(ActionId::CUSTOMISE_TOOLBAR, &state, &ctx, &[]);
+    harness.run_steps(30);
+    let shell = &mut harness.state_mut().shell;
+    let list = shell.customising.draft.as_ref().expect("the mode is on");
+    let at = list
+        .list()
+        .iter()
+        .position(|id| *id == part)
+        .expect("listed");
+    shell.remove_item(at, &ctx);
+    harness.run();
+    harness
+}
+
+/// Decision 92: a part the list leaves out still guards a failed write, drawn while
+/// customising, and a press on its warning does what it does at rest: asks why the edit is
+/// not saved, the mode staying on under the alert.
+#[test]
+fn the_not_saved_guard_asks_why_while_customising() {
+    let host = with_drawn_alerts();
+    let mut harness = guarded_bench("save-state", &host);
+    let through = harness.state_mut().change_edit();
+    harness.state().save_failed(through, "disk full");
+    harness.run();
+    assert_eq!(asked_alerts(&host), 0);
+    harness
+        .get_by_role_and_label(Role::Button, "Not saved")
+        .click();
+    harness.run();
+    assert_eq!(asked_alerts(&host), 1);
+    assert_eq!(
+        harness.state().alerts.pending(),
+        Some(alerts::Purpose::Save)
+    );
+    assert!(host.0.borrow().alert.is_some());
+    assert!(harness.state().shell.customising.draft.is_some());
+}
+
+/// Decision 92: a part the list leaves out still guards a failed job, drawn while
+/// customising, and a press on its spinner opens the jobs window as it does at rest, the
+/// mode staying on.
+#[test]
+fn the_jobs_guard_opens_the_jobs_window_while_customising() {
+    use apertrust_engine::jobs::{Failure, State};
+    let host = FakeHost::on(OperatingSystem::Nix);
+    let mut harness = guarded_bench("jobs", &host);
+    let job = crate::testing::jobs::ids(1)[0];
+    let added = crate::testing::jobs::added(job, apertrust_engine::jobs::Queue::UserExport, None);
+    harness.state().queue(added);
+    let failure = Failure::new("engine", "the engine stopped");
+    let ended = crate::testing::jobs::ended(job, State::Finished, Some(failure));
+    harness.state().queue(ended);
+    harness.run();
+    assert!(host.0.borrow().jobs.is_none());
+    harness.get_by_role_and_label(Role::Button, "Jobs").click();
+    harness.run();
+    assert!(host.0.borrow().jobs.is_some());
+    assert!(harness.state().shell.customising.draft.is_some());
+}
