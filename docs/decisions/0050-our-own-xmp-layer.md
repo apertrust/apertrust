@@ -6,7 +6,7 @@ Who reads and writes XMP? The `.apxmp` is XMP ([0048](0048-the-apxmp-format.md))
 
 ## Decision
 
-**An XMP layer of Apertrust's own on quick-xml, its target conformance to ISO 16684-1:2019 (which revises ISO 16684-1:2012, whose text Adobe publishes free as the XMP Specification Part 1),** XMP Part 1: data model, serialization and core properties, held by its fixtures: `apertrust_library::xmp`, with no dependency of its own beyond quick-xml.
+**An XMP layer of Apertrust's own on quick-xml:** `apertrust_library::xmp`, with no dependency of its own beyond quick-xml. Its target conformance is ISO 16684-1:2019, XMP Part 1: data model, serialization and core properties (it revises ISO 16684-1:2012, whose text Adobe publishes free as the XMP Specification Part 1). Its fixtures hold it.
 
 - **The tree:** `Xmp` (its toolkit, `about`, declared prefixes and properties in order); `Property`; `Node` with `Value` simple, resource, struct, or a Bag, Seq or Alt array; qualifiers, `xml:lang` first.
 - **Reading** (`Xmp::parse`, `parse_bytes`): any valid packet, with or without the xpacket wrapper, a BOM or UTF-16, a bare `rdf:RDF`; merged descriptions; attribute and element forms; `parseType="Resource"`; nested descriptions; `rdf:resource`; `rdf:value` qualifiers; CDATA. An error names its line; RDF beyond XMP's subset is refused.

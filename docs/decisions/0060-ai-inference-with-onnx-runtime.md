@@ -21,11 +21,17 @@ Object masks, denoise and AI erase need neural network inference on the person's
 
 **Vendor providers are optional packs** downloaded on demand, so packages stay small and redistribution licences simple.
 
-**Models and packs are pinned downloads** (planned, [0129](0129-downloads-pinned-files-through-one-downloader-on-rustls-with-ring.md)): each file named by the build with its URL fixed to a commit or a release, its size and its SHA-256, fetched through the one downloader only after the app shows what it fetches, its size and, for a model, its licence and source, which are written beside its files. Models are kept in a models folder of their own until the person removes them, never in the disk cache.
+**Models and packs are pinned downloads** (planned, [0129](0129-downloads-pinned-files-through-one-downloader-on-rustls-with-ring.md)). Each file is named by the build with its URL fixed to a commit or a release, its size and its SHA-256. It is fetched through the one downloader only after the app shows what it fetches, its size and, for a model, its licence and source, which are written beside its files. Models are kept in a models folder of their own until the person removes them, never in the disk cache.
 
-**The AI spike** runs the object mask, denoise and inpainting models on the WebGPU provider on the RTX 5060, Radeon RX 9060, Radeon 780M and Apple M4; it passes when their speed is acceptable against CUDA, MIGraphX and Core ML, with no hidden CPU fallback and the copy time measured against the inference time; otherwise that model ships only in a pack. Every shipped model is profiled for operators that fall back to the CPU.
+**The AI spike** runs the object mask, denoise and inpainting models on the WebGPU provider on the RTX 5060, Radeon RX 9060, Radeon 780M and Apple M4. It passes when:
 
-**No zero-copy yet.** The pipeline (wgpu) and ONNX Runtime (Dawn) are two devices even on one GPU, so a model's input and output are copied through system memory: negligible for a mask at preview size, tens of milliseconds for a full-resolution denoise at export, small beside seconds of inference. The door stays open: model inputs and outputs are GPU storage buffers in a fixed layout, and the transfer sits behind an interface that a zero-copy version (external memory on Vulkan, Metal and DX12) can replace without touching anything else. Revisit only if an interactive AI feature spends more than about 10 to 20% of each update on copies.
+- their speed is acceptable against CUDA, MIGraphX and Core ML;
+- there is no hidden CPU fallback;
+- the copy time is measured against the inference time.
+
+Otherwise that model ships only in a pack. Every shipped model is profiled for operators that fall back to the CPU.
+
+**No zero-copy yet.** The pipeline (wgpu) and ONNX Runtime (Dawn) are two devices even on one GPU, so a model's input and output are copied through system memory. The cost is negligible for a mask at preview size, tens of milliseconds for a full-resolution denoise at export, and small beside seconds of inference. The door stays open: model inputs and outputs are GPU storage buffers in a fixed layout, and the transfer sits behind an interface that a zero-copy version (external memory on Vulkan, Metal and DX12) can replace without touching anything else. Revisit only if an interactive AI feature spends more than about 10 to 20% of each update on copies.
 
 **Models are pipeline nodes** producing masks or pixels. They run on the person's computer, and the editor is complete without them (principle 8). AI erase removes small distractions by filling from their surroundings; adding or replacing content is not built.
 

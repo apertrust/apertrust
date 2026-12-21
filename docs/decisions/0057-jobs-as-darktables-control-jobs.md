@@ -20,15 +20,53 @@ Exports, a folder's reading, thumbnails, imports and file moves are long work th
 
 The scheduling rules are pure functions (`jobs::schedule`'s `add` and `pick`), held by tables worked through darktable's code.
 
-**The API:** `Control` (`start`, `add`, `run_now`, `cancel`, `state`, `pending`, `shutdown`), `Job` (`new(kind, description, body)`, `dedup`, `progress`), `Context` for the body (`cancelled`, what it reports, and `wait`, which waits for another thread's answer and returns at cancel); a body returns its failure, and a panic is caught as one. Messages are ids with arguments the client translates. `JobEvent`s report jobs with a progress, everything a job's row shows ([0072](0072-each-job-reports-its-own-row.md): `Added`, `Progress`, `Title`, `Detail`, `Destination`, `State`, `Ended`); what a job produced for a script, such as an export's files, goes in its caller's own events.
+**The API:**
 
-**The engine's part:** each session owns one `Control`. A job's body hands the engine thread `GpuTask`s and waits for them; the engine thread takes the commands, renders the live frame, then steps one waiting task by the same order and ageing, one submission at a time, a cancelled task dropped before its next step. A step comes only after the live frame's last submission, the frame planned in bounded submissions of its own ([0112](0112-the-live-render-in-bounded-submissions.md)). Jobs reach clients as `Event::Job` (`Added` naming the command that started it) and are cancelled by `Command::CancelJob { job }`, refused for a job that cannot be cancelled; a failed job that offers it is tried again by `Command::RetryJob { job }` ([0072](0072-each-job-reports-its-own-row.md)). The session's drop steps tasks until the control has shut down. The edit writer stays a thread of the session, so a save never waits for a worker.
+- `Control` (`start`, `add`, `run_now`, `cancel`, `state`, `pending`, `shutdown`);
+- `Job` (`new(kind, description, body)`, `dedup`, `progress`);
+- `Context` for the body (`cancelled`, what it reports, and `wait`, which waits for another thread's answer and returns at cancel).
 
-**Callers:** export `UserExport` ([0056](0056-export-as-an-engine-job.md)) and its preview `UserForeground` with no progress; a folder's reading `UserBackground`, cancellable, and the listing of a subfolder's subfolders for Collections' tree beside it, cancellable, with no progress; thumbnails and stills `SystemForeground`, deduplicated by photo, size and edit; the thumbnail crawler `SystemBackground`, paused by an export; move, copy, rename and Import… (kind `import`) `UserForeground`, cancellable, delete not cancellable, and Import's preview `UserForeground` with no progress; the listing of Import's source and its check against the destination (kind `import-source`) `UserBackground`, cancellable, with no progress, beside the volumes mounted for its Source (kind `volumes`) and a place's subfolders for its Folders tree (kind `subfolders`, as Collections' tree lists them), each `UserBackground` with no progress; counting a card's new photos `SystemBackground` ([0085](0085-import-in-folder-mode.md)); rescans, conflict copies and the cache's walk and eviction `SystemBackground`; Rebuild Index and clearing the cache `UserBackground` ([0076](0076-the-cache-kinds-limits-and-control.md)); Apply edit, styles and virtual copies `UserForeground`; later print, AI batches and tethering.
+A body returns its failure, and a panic is caught as one. Messages are ids with arguments the client translates. `JobEvent`s report jobs with a progress, everything a job's row shows ([0072](0072-each-job-reports-its-own-row.md): `Added`, `Progress`, `Title`, `Detail`, `Destination`, `State`, `Ended`); what a job produced for a script, such as an export's files, goes in its caller's own events.
 
-**Shown:** one spinner in the Toolbar's middle, after the cursors' well and before the save state, while any job with a progress is queued or running, the warning sign in its place after a failure until it is dismissed or tried again, nothing otherwise ([0072](0072-each-job-reports-its-own-row.md)); a click opens the jobs window, a modeless window of the dialog host ([0041](0041-dialogs-as-native-modal-windows.md)), one row per job, each part from the job's own events ([0072](0072-each-job-reports-its-own-row.md)). A job the person started opens it, but for one its own notice reports, a style on several photos and its Undo ([0109](0109-a-style-on-every-selected-photo-one-batch-one-undo.md)); a system job never does, a thumbnail's never shows, and closing it stops no job. No progress on the Dock, the taskbar or a launcher. The window is for jobs alone: how a job ended is also a result or problem notice over the photo where the person should hear of it, an export's end among them, and what is no job, the library's notices, shows only as notices, with no history of them ([0118](0118-notices-over-the-photo-states-where-they-live.md)).
+**The engine's part:** each session owns one `Control`. A job's body hands the engine thread `GpuTask`s and waits for them. The engine thread takes the commands, renders the live frame, then steps one waiting task by the same order and ageing, one submission at a time, a cancelled task dropped before its next step. A step comes only after the live frame's last submission, the frame planned in bounded submissions of its own ([0112](0112-the-live-render-in-bounded-submissions.md)). Jobs reach clients as `Event::Job` (`Added` naming the command that started it). They are cancelled by `Command::CancelJob { job }`, refused for a job that cannot be cancelled. A failed job that offers it is tried again by `Command::RetryJob { job }` ([0072](0072-each-job-reports-its-own-row.md)). The session's drop steps tasks until the control has shut down. The edit writer stays a thread of the session, so a save never waits for a worker.
 
-**Where it differs from darktable, each for a reason:** a job's GPU work is stepped by the engine thread, not rendered on its worker; no reserved workers; plain events, not a proxy into the toolkit; message ids, not translated text; the worker count without darktable's memory term, since jobs keep pixels on the GPU under the session's budget; no kicker thread; the throttle for every caller; no progress without a job; quitting asks first, cancellable jobs stopping and the rest finishing; a failure is a failure, not a cancel; the spinner and window in place of darktable's background jobs panel, its rows told by the jobs themselves ([0072](0072-each-job-reports-its-own-row.md)).
+**Callers:**
+
+- export `UserExport` ([0056](0056-export-as-an-engine-job.md)) and its preview `UserForeground` with no progress;
+- a folder's reading `UserBackground`, cancellable, and the listing of a subfolder's subfolders for Collections' tree beside it, cancellable, with no progress;
+- thumbnails and stills `SystemForeground`, deduplicated by photo, size and edit;
+- the thumbnail crawler `SystemBackground`, paused by an export;
+- move, copy, rename and Import… (kind `import`) `UserForeground`, cancellable, delete not cancellable, and Import's preview `UserForeground` with no progress;
+- the listing of Import's source and its check against the destination (kind `import-source`) `UserBackground`, cancellable, with no progress;
+- the volumes mounted for Import's Source (kind `volumes`) and a place's subfolders for its Folders tree (kind `subfolders`, as Collections' tree lists them), each `UserBackground` with no progress;
+- counting a card's new photos `SystemBackground` ([0085](0085-import-in-folder-mode.md));
+- rescans, conflict copies and the cache's walk and eviction `SystemBackground`;
+- Rebuild Index and clearing the cache `UserBackground` ([0076](0076-the-cache-kinds-limits-and-control.md));
+- Apply edit, styles and virtual copies `UserForeground`;
+- later print, AI batches and tethering.
+
+**Shown:**
+
+- one spinner in the Toolbar's middle, after the cursors' well and before the save state, while any job with a progress is queued or running. The warning sign takes its place after a failure, until it is dismissed or tried again. Nothing shows otherwise ([0072](0072-each-job-reports-its-own-row.md));
+- a click opens the jobs window, a modeless window of the dialog host ([0041](0041-dialogs-as-native-modal-windows.md)), one row per job, each part from the job's own events ([0072](0072-each-job-reports-its-own-row.md));
+- a job the person started opens it, but for one its own notice reports, a style on several photos and its Undo ([0109](0109-a-style-on-every-selected-photo-one-batch-one-undo.md)). A system job never does, a thumbnail's never shows, and closing it stops no job;
+- no progress on the Dock, the taskbar or a launcher.
+
+The window is for jobs alone: how a job ended is also a result or problem notice over the photo where the person should hear of it, an export's end among them. What is no job, the library's notices, shows only as notices, with no history of them ([0118](0118-notices-over-the-photo-states-where-they-live.md)).
+
+**Where it differs from darktable, each for a reason:**
+
+- a job's GPU work is stepped by the engine thread, not rendered on its worker;
+- no reserved workers;
+- plain events, not a proxy into the toolkit;
+- message ids, not translated text;
+- the worker count without darktable's memory term, since jobs keep pixels on the GPU under the session's budget;
+- no kicker thread;
+- the throttle for every caller;
+- no progress without a job;
+- quitting asks first, cancellable jobs stopping and the rest finishing;
+- a failure is a failure, not a cancel;
+- the spinner and window in place of darktable's background jobs panel, its rows told by the jobs themselves ([0072](0072-each-job-reports-its-own-row.md)).
 
 ## Options considered
 

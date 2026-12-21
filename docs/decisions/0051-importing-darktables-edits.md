@@ -8,7 +8,7 @@ Most others use one or two modules Apertrust cannot yet take: one not ported, a 
 
 ## Decision
 
-**Apertrust imports darktable's edits now, one edit at a time, as much of each as it can.** Each module instance an edit has on is either imported into its tool or left out with its reason, and the rest of the edit imports. Only a history that cannot be read at all imports nothing. The share of each edit that imports grows with each port. Each step is one pull request ([roadmap](../roadmap.md#importing-darktables-edits)). Built: the ratings, labels and metadata fields below, the decoders' interface with Exposure's, `temperature`'s, `channelmixerrgb`'s and `rgbcurve`'s decoders, and the mapping table's types with `ProcessingTool::unbind`, `ProcessingTool::instance_of` and `check::round_trip`. The rest is planned.
+**Apertrust imports darktable's edits now, one edit at a time, as much of each as it can.** Each module instance an edit has on is either imported into its tool or left out with its reason. The rest of the edit imports. Only a history that cannot be read at all imports nothing. The share of each edit that imports grows with each port. Each step is one pull request ([roadmap](../roadmap.md#importing-darktables-edits)). Built: the ratings, labels and metadata fields below, the decoders' interface with Exposure's, `temperature`'s, `channelmixerrgb`'s and `rgbcurve`'s decoders, and the mapping table's types with `ProcessingTool::unbind`, `ProcessingTool::instance_of` and `check::round_trip`. The rest is planned.
 
 ### What is imported
 
@@ -17,11 +17,15 @@ Most others use one or two modules Apertrust cannot yet take: one not ported, a 
 - **A tool's values are read as darktable stores them.** Each module's parameters are decoded at their version by its operation's decoder, through darktable's `legacy_params` chain, up to the version Apertrust ports. Then the tool's own mapping table turns them into the tool's controls, so the photo renders as it does in darktable.
 - **A module is matched to a tool by the parameters the tool owns** ([0004](0004-tools-for-people-operations-for-algorithms.md), [0028](0028-tools-bound-to-operations.md)), never by id. Tool, control and option ids are Apertrust's own; the operations, their parameters and the stored values stay darktable's ([0136](0136-ids-follow-the-interfaces-english-words.md)).
 - **The import's contract** is [the mapping](../tools/darktable-mapping.md): each control's darktable `module.parameter` and its value mapping, which a test generates and checks. Built, the test probes each tool's real binding control by control; planned, it walks every tool's mapping table instead (step 51.5).
-- **A module darktable's history has off** keeps its parameters. It is imported as its tool off with its values kept, its on state taken from darktable's `enabled` ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)). This covers a module on by default, such as exposure or temperature. An always-on module, rawprepare, demosaic, colorin or colorout, is never off in darktable. A module off renders nothing, so what cannot be taken from it is dropped quietly, never listed as left out: a module off with no tool, an off instance past the first, the blend of a module off (its tool imported off with its values, unmasked), and an off module's values that cannot be decoded (its tool off at its defaults).
+- **A module darktable's history has off** keeps its parameters. It is imported as its tool off with its values kept, its on state taken from darktable's `enabled` ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)). This covers a module on by default, such as exposure or temperature. An always-on module, rawprepare, demosaic, colorin or colorout, is never off in darktable. A module off renders nothing, so what cannot be taken from it is dropped quietly, never listed as left out. That covers:
+  - a module off with no tool;
+  - an off instance past the first;
+  - the blend of a module off (its tool imported off with its values, unmasked);
+  - an off module's values that cannot be decoded (its tool off at its defaults).
 - **A module missing from the history** is read as darktable reads it (`dt_dev_read_history_ext`). darktable turns some modules on by default for the photo (its `default_enabled`): those are on at their defaults. Every other is off. So a tool on by default in Apertrust is imported off where the edit lacks its module, as AgX is in an edit without agx.
 - **A module left out** leaves its tool as the history would without that module: on at its defaults where darktable turns it on by default, otherwise off. So leaving out a masked AgX never leaves Apertrust's default AgX on beside the tone mapper the edit uses.
 - **darktable's hidden modules** carry no edit of their own and are accepted as Apertrust's pipeline has them: `gamma` (the display encoding) and `finalscale`. The masks a `mask_manager` entry holds are read only with the modules whose blend uses them, which are left out until layers.
-- **The import is one history step:** one batch with a step for each tool it sets, as every change on several tools is ([0078](0078-undo-redo-and-the-edits-history.md)). The History tab shows it as one line. It has a source of its own, `StepSource::Darktable`, and the note "Imported from darktable" (`history-imported-darktable`). Where something was left out or reordered, the note is a message of its own whose arguments carry each left-out module and its reason, and each reordered module, so the log keeps them and the History tab shows them after the photo reopens. It comes after a new photo's default steps, and Undo takes it back whole. An import that would change no tool adds no batch; the photo's fact still reports what was left out.
+- **The import is one history step:** one batch with a step for each tool it sets, as every change on several tools is ([0078](0078-undo-redo-and-the-edits-history.md)). The History tab shows it as one line. It has a source of its own, `StepSource::Darktable`, and the note "Imported from darktable" (`history-imported-darktable`). Where something was left out or reordered, the note is a message of its own. Its arguments carry each left-out module and its reason, and each reordered module. So the log keeps them, and the History tab shows them after the photo reopens. It comes after a new photo's default steps, and Undo takes it back whole. An import that would change no tool adds no batch; the photo's fact still reports what was left out.
 - **Ratings, colour labels, keywords and darktable's metadata fields** are read either way, whatever the edit's modules. They are read while a photo has no `.apxmp` and copied into the `.apxmp` the first time Apertrust writes one: Title, Description, Creator, Publisher and Rights as their Dublin Core properties, the notes into Apertrust's Notes, and the version name into the virtual copy's name ([0110](0110-the-metadata-tool-groups-after-exif-and-iptc-metadata-as-values-beside-the-edit.md)). Built for the ratings, labels and metadata fields; the keywords come with the library's step 15.
 
 ### The mapping lives in each tool
@@ -35,7 +39,10 @@ Each tool's mapping is declared in the tool itself. Nothing central knows any on
 - **The forward binding and the reverse are both derived from that table.** `mapping::bind` gives `bind`, and `mapping::unbind` gives `ProcessingTool::unbind`. A tool whose table covers every control writes neither by hand.
 - **Hand-written parts:** a tool whose binding has logic beyond the table writes those parts by hand, such as follow writes ([0031](0031-views-and-curves-of-the-same-stored-values.md)), values computed from the photo, or a parameter relative to `base`. Its `bind` and `unbind` call the table's for the rest. The round-trip test, darktable's values to Apertrust's and back to darktable's, holds the hand-written parts to the table.
 - **Per operation:** the decoder of darktable's blob, every version with `legacy_params`, is in the operation's crate.
-- **Central, with no knowledge of any one tool:** the importer, which reads the history, decides what is left out and then asks each tool to map its parameters, the table of modules Apertrust never ports, and the generated mapping document, which walks every tool's table.
+- **Central, with no knowledge of any one tool:**
+  - the importer, which reads the history, decides what is left out and then asks each tool to map its parameters;
+  - the table of modules Apertrust never ports;
+  - the generated mapping document, which walks every tool's table.
 
 ### What is left out, and why
 
@@ -64,7 +71,7 @@ The gate decides module by module. Each module instance on at the end of the his
 - **A second instance of the same setup** is left out as `Instance`, until layers ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md), Phase 4).
 - **Instances in another order** than Luma's, RGB's, then Red, Green and Blue's are imported in Curves' order and named reordered, as a module moved is (the module order, below).
 - **A blended instance** is left out as `Blend`.
-- **An instance on at every default,** its curves straight, in the RGB or the Red, Green and Blue setup, is imported as its tab at the defaults, which Curves does not run ([0140](0140-one-tool-over-several-instances-of-one-operation.md)). darktable's instance turns negative channels to 0 and Curves keeps them: a departure in pixels with a negative channel alone, which the import does not name.
+- **An instance on at every default,** its curves straight, in the RGB or the Red, Green and Blue setup, is imported as its tab at the defaults. Curves does not run that tab ([0140](0140-one-tool-over-several-instances-of-one-operation.md)). darktable's instance turns negative channels to 0 and Curves keeps them. That is a departure in pixels with a negative channel alone, which the import does not name.
 - **An instance off,** beside instances on, is dropped quietly, never listed as left out: it renders nothing, and Curves has one on state for all its tabs. Curves is imported off, with the values of the first instance of each setup, only where every instance imported is off.
 - **A value the setup never reads,** a linked instance's green and blue curves and an independent instance's preserve colours, is not kept (the round trip's second exception, below).
 
@@ -102,7 +109,12 @@ An edit imported whole shows nothing but the History line's usual "Imported from
 
 ### The rule that keeps pages importable
 
-**Every darktable parameter value a ported module can store must survive the round trip through its tool:** `bind(unbind(p)) == p`, at every version its decoder reads. There are two exceptions. A value whose processing is not ported (`NotPorted`): the import leaves out the module holding that value, naming it, until it is ported. And a value the module's setup never reads, which renders nothing: the tool does not keep it, and the round trip compares the values the setup reads. rgb curve's are the first: a linked instance's green and blue curves (their nodes, node counts and interpolations) and an independent instance's preserve colours, which Curves does not keep. A page of Apertrust's own design ([0131](0131-tones-a-tool-of-apertrusts-own.md)), Exposure's say, may regroup, relabel or hide controls, but never lose a value darktable can store. `check::round_trip`, over each table row's range and choices and every decoded fixture, holds each tool to the rule ([tools/README.md](../tools/README.md#the-rules), rule 15). The mapping document's diff shows any change to a mapping in review.
+**Every darktable parameter value a ported module can store must survive the round trip through its tool:** `bind(unbind(p)) == p`, at every version its decoder reads. There are two exceptions:
+
+- A value whose processing is not ported (`NotPorted`): the import leaves out the module holding that value, naming it, until it is ported.
+- A value the module's setup never reads, which renders nothing: the tool does not keep it, and the round trip compares the values the setup reads. The first such values are rgb curve's: a linked instance's green and blue curves (their nodes, node counts and interpolations) and an independent instance's preserve colours, which Curves does not keep.
+
+A page of Apertrust's own design ([0131](0131-tones-a-tool-of-apertrusts-own.md)), Exposure's say, may regroup, relabel or hide controls, but never lose a value darktable can store. `check::round_trip`, over each table row's range and choices and every decoded fixture, holds each tool to the rule ([tools/README.md](../tools/README.md#the-rules), rule 15). The mapping document's diff shows any change to a mapping in review.
 
 ### Entry points
 
@@ -116,8 +128,8 @@ An edit imported whole shows nothing but the History line's usual "Imported from
 
 ## Options considered
 
-- **All or nothing: an edit imports only when every module it has on is in Apertrust, else it is refused whole.** An edit with one unported module, a second instance or one mask would lose everything else the person did, and most edits made over years have one; the photo would open unedited, which is further from the person's edit than the rest of it imported.
-- **Leaving out only the value not ported, keeping the rest of its module:** the module would render as neither darktable's nor its defaults; one rule for every reason, the whole module as if missing, is simpler to tell and to test.
+- **All or nothing:** an edit imports only when every module it has on is in Apertrust, else it is refused whole. An edit with one unported module, a second instance or one mask would lose everything else the person did, and most edits made over years have one. The photo would open unedited, which is further from the person's edit than the rest of it imported.
+- **Leaving out only the value not ported, keeping the rest of its module:** the module would render as neither darktable's nor its defaults. One rule for every reason, the whole module as if missing, is simpler to tell and to test.
 - **Applying a blended module to the whole photo:** a local adjustment spread over the whole photo is usually worse than none.
 - **Refusing an edit whose order moves the modules it uses:** the same cost as all or nothing for a difference that is often small; the modules are imported in Apertrust's order and named.
 - **Listing a module off with no tool as left out:** it renders nothing, so nearly every older edit would warn about a difference that does not exist.
@@ -125,7 +137,7 @@ An edit imported whole shows nothing but the History line's usual "Imported from
 - **Waiting until every first-pass module is ported:** darktable users would get nothing until Phase 3 ends, though many of their edits use only the tools already built.
 - **No import, only ratings, labels and keywords:** a darktable user's past work would not carry over, though the ports decode darktable's parameters anyway.
 - **Writing darktable's edits back:** darktable's binary parameter blobs and history make it close to impossible, and nothing needs it.
-- **The decoders in the golden harness, or in a crate of their own:** the harness is not shipped, and a separate crate would split each operation's knowledge of its parameters in two and add a crate for no boundary ([0065](0065-names-and-crates.md)).
+- **The decoders in the golden harness, or in a crate of their own:** the harness is not shipped. A separate crate would split each operation's knowledge of its parameters in two and add a crate for no boundary ([0065](0065-names-and-crates.md)).
 - **The gate in `apertrust-library`:** the library may not depend on the tools or the plugin crate.
 - **A central mapping file** for every tool: it would drift from the tool, and it would split one concept, a tool and its binding, across two places ([0119](0119-code-organised-by-concept-for-people-to-read.md)).
 - **Asking before importing, or importing only from a menu item:** the edit is the person's own, and one Undo takes the import back, so a question on every photo would only slow opening a darktable folder.

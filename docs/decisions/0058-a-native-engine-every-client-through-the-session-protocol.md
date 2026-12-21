@@ -15,7 +15,7 @@ Apertrust should be usable from the desktop app, the command line, a browser or 
 - **The library's commands are the session's too** ([0054](0054-four-layers-for-the-librarys-code.md)), so a browser client's library lives on the server.
 - **The types stay in the engine** (`apertrust_engine::session`'s `Command` and `Event`) until a client must compile them without it; then they become `apertrust-protocol`.
 
-**One server, planned:** `apertrust-cli serve`, the `apertrust-server` library crate ([0006](0006-two-programs-on-three-desktop-platforms.md)). It serves the engine to browser clients, and to any other client that asks, through this protocol; syncing the desktop app's photos with a NAS ([0071](0071-a-self-hosted-server-with-sync.md)), through the library's storage protocol rather than this one, is a separate option for the same program, later, if asked; neither waits for the other.
+**One server, planned:** `apertrust-cli serve`, the `apertrust-server` library crate ([0006](0006-two-programs-on-three-desktop-platforms.md)). It serves the engine to browser clients, and to any other client that asks, through this protocol. Syncing the desktop app's photos with a NAS ([0071](0071-a-self-hosted-server-with-sync.md)), through the library's storage protocol rather than this one, is a separate option for the same program, later, if asked. Neither waits for the other.
 
 **Remote access, planned,** has requirements a local app does not:
 

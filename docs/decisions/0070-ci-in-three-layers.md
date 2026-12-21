@@ -8,13 +8,33 @@ Apertrust runs on Windows, macOS and Linux ([0006](0006-two-programs-on-three-de
 
 **Three layers.**
 
-1. **Every pull request and push to main** (`.github/workflows/ci.yml`): `pre-commit`, every check of `.pre-commit-config.yaml` on every file on one Linux runner (the formatting, pre-commit's general file checks, shellcheck, actionlint, typos, cargo-deny, the licence headers, the UI strings, the Windows paths' guard, the documentation paths, the credits, the generated WGSL, the API docs, and **clippy for Linux, Windows and macOS**, `tools/clippy.sh --all`, which compiles the tests and each platform's cfg code without linking; a build script is compiled for Linux, so its code for another platform is compiled there where `cfg!()` chooses it at run time, which needs its dependencies to build on every machine), and **the full test suite on Linux and macOS**, on lavapipe and on the runner's paravirtual Metal device. The checks are pre-commit's, so a contributor runs locally what CI runs.
-2. **Windows' tests are off for now:** on WARP the suite ran past two hours even in release and one test at a time, and in parallel its Direct3D 12 devices crash; clippy on Windows still compiles the tests. When they run again, they run on a pull request that changes a Windows-relevant path, listed in `.github/windows-paths.txt`, one git glob a line, and on one labelled `full-ci`, which also runs every check on a pull request that changes only docs. The list is wider than the files with a platform cfg, since Windows also fails in code without one, on Unix paths in tests and CR LF in fixtures: the window's platform code and the packages; every crate or file that handles paths, files or folders; every file with a platform cfg; the manifests, the lockfile, the toolchain, `.cargo/`, `.gitattributes`, the workflows and `kittest.toml`. CI's `platforms` job matches the pull request's changes, from its merge base, against the list.
+1. **Every pull request and push to main** (`.github/workflows/ci.yml`):
+   - `pre-commit`, every check of `.pre-commit-config.yaml` on every file on one Linux runner. The checks are:
+     - the formatting, pre-commit's general file checks, shellcheck, actionlint, typos, cargo-deny;
+     - the licence headers, the UI strings, the Windows paths' guard, the documentation paths, the credits, the generated WGSL, the API docs;
+     - **clippy for Linux, Windows and macOS**, `tools/clippy.sh --all`, which compiles the tests and each platform's cfg code without linking. A build script is compiled for Linux, so its code for another platform is compiled there where `cfg!()` chooses it at run time, which needs its dependencies to build on every machine;
+   - **the full test suite on Linux and macOS**, on lavapipe and on the runner's paravirtual Metal device.
+
+   The checks are pre-commit's, so a contributor runs locally what CI runs.
+2. **Windows' tests are off for now:** on WARP the suite ran past two hours even in release and one test at a time, and in parallel its Direct3D 12 devices crash. Clippy on Windows still compiles the tests. When they run again, they run on a pull request that changes a Windows-relevant path, listed in `.github/windows-paths.txt`, one git glob a line. They also run on one labelled `full-ci`. That label runs every check on a pull request that changes only docs too.
+
+   The list is wider than the files with a platform cfg, since Windows also fails in code without one, on Unix paths in tests and CR LF in fixtures. It covers:
+   - the window's platform code and the packages;
+   - every crate or file that handles paths, files or folders;
+   - every file with a platform cfg;
+   - the manifests, the lockfile, the toolchain, `.cargo/`, `.gitattributes`, the workflows and `kittest.toml`.
+
+   CI's `platforms` job matches the pull request's changes, from its merge base, against the list.
 3. **Every night** (`.github/workflows/nightly-tests.yml`, 02:23 UTC, and by hand): the full test suite on Linux and macOS, and on Windows once its tests run again. A failed night opens an issue labelled `nightly-tests-failed`, naming the failed jobs and linking the run, or comments on the one already open; a night that passes closes it.
 
-**A guard keeps the list current.** `tools/check-windows-paths.sh`, run by pre-commit in CI and locally, fails when a Rust source or Cargo manifest with a platform cfg (`cfg(windows)`, `cfg!(target_os = …)`, `cfg_attr(unix, …)`, inside `any()` or `not()` too) is not covered by the list. With `--changed REVS` it prints the files a diff changes that the list covers, which is how CI matches.
+**A guard keeps the list current.** `tools/check-windows-paths.sh` is run by pre-commit in CI and locally. It fails when a Rust source or Cargo manifest with a platform cfg (`cfg(windows)`, `cfg!(target_os = …)`, `cfg_attr(unix, …)`, inside `any()` or `not()` too) is not covered by the list. With `--changed REVS` it prints the files a diff changes that the list covers, which is how CI matches.
 
-**A pull request that changes only documentation skips the code's checks:** when every file it changes is matched by `.github/docs-only-paths.txt` (`docs/` and the top-level Markdown, the issue forms and the pull request template, less `CREDITS.md`, which code reads; nothing under `docs/` is read by code, so every edit there skips them), the `platforms` job skips pre-commit's long checks, clippy and the API docs, and the tests, which report as skipped, and CodeQL's own first job skips its analysis by the same check, main's pushes and its weekly run analysing every change still; `tools/check-docs-paths.sh`, in pre-commit, fails when a file the list matches is named by code in `crates/` or `tools/`, and main and a pull request labelled `full-ci` always run everything.
+**A pull request that changes only documentation skips the code's checks.** It does so when every file it changes is matched by `.github/docs-only-paths.txt`. The list holds `docs/` and the top-level Markdown, the issue forms and the pull request template, less `CREDITS.md`, which code reads. Nothing under `docs/` is read by code, so every edit there skips them.
+
+- The `platforms` job skips pre-commit's long checks, clippy and the API docs, and the tests, which report as skipped.
+- CodeQL's own first job skips its analysis by the same check, main's pushes and its weekly run analysing every change still.
+- `tools/check-docs-paths.sh`, in pre-commit, fails when a file the list matches is named by code in `crates/` or `tools/`.
+- Main and a pull request labelled `full-ci` always run everything.
 
 **One check is required of CI:** `ci-passed`, the last job of `ci.yml`, passes when every other job passed or was skipped and fails naming those that failed or were cancelled. The ruleset on main requires it and the DCO workflow's `signoff` alone, since a skipped matrix job or reusable workflow reports under another name than its runs.
 
