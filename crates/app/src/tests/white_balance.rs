@@ -835,28 +835,6 @@ fn the_wand_hands_the_light_back_where_handed_over_and_not_on_a_monochrome_raw()
     assert!(auto_adjusts(&mut monochrome).is_empty());
 }
 
-/// A reading of White balance's `chroma_grid` of 20,000 cells, all of their weight in the
-/// bin holding `(u, v)`, `ln(G/R)` and `ln(G/B)`.
-fn chroma_grid_at(u: f32, v: f32) -> Event {
-    use apertrust_engine::session::ReadoutReading;
-    use apertrust_plugin::{Grid, ReadoutValue};
-    use apertrust_tools::processing::white_balance::CHROMA_GRID;
-    let bin = |x: f32| ((x + 1.0) * 32.0) as usize;
-    let mut counts = vec![0; 128 * 128];
-    counts[bin(v) * 128 + bin(u)] = 16 * 20_000;
-    Event::Readout(ReadoutReading {
-        tool: "white_balance".to_owned(),
-        readout: CHROMA_GRID.to_owned(),
-        through: 1,
-        value: Some(ReadoutValue::Grid(Grid {
-            range: [-1.0, 3.0],
-            size: [128, 128],
-            counts,
-            cells: 20_000,
-        })),
-    })
-}
-
 /// White balance's wand follows its `chroma_grid` reading, which the app asks for while
 /// its section is open (decision 156): enabled before one comes and on a grey, disabled
 /// with why on a reading with no grey, where a click sends nothing and the Toolbar's Auto
@@ -872,9 +850,11 @@ fn the_wand_is_disabled_where_the_reading_holds_no_grey() {
     let camera = apertrust_tools::testing::image().camera.expect("a raw's");
     let matrices = Matrices::camera(&camera.xyz_to_camera.expect("a matrix"));
     let [r, _, b] = matrices.coefficients(5000.0, 1.0);
-    harness
-        .state()
-        .queue(chroma_grid_at(r.ln() as f32, b.ln() as f32));
+    harness.state().queue(chroma_grid_at(
+        "white_balance",
+        r.ln() as f32,
+        b.ln() as f32,
+    ));
     harness.run();
     harness.run();
     assert_eq!(wand(&harness), (SETS.into(), true));
@@ -886,7 +866,9 @@ fn the_wand_is_disabled_where_the_reading_holds_no_grey() {
             .contains(&"white_balance")
     );
     // A strong green, which no light makes grey.
-    harness.state().queue(chroma_grid_at(1.6, 1.6));
+    harness
+        .state()
+        .queue(chroma_grid_at("white_balance", 1.6, 1.6));
     harness.run();
     harness.run();
     assert_eq!(wand(&harness), (NO_NEUTRAL.into(), false));

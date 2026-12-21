@@ -217,8 +217,9 @@ pub enum ToolError {
     /// darktable's 4-channel conversions and B-spline cannot (decision 79).
     #[error("its picker {0} reads a mosaic, which it can only in its own space and not denoised")]
     PickerMosaic(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    /// A readout of an operation the tool owns no parameter of, or that the operation's
-    /// manifest does not declare, or declared twice (decision 19).
+    /// A readout of an operation the tool owns no parameter of, and that no tool listed
+    /// before it whose auto adjust its own excludes declares (decision 156), or that the
+    /// operation's manifest does not declare, or declared twice (decision 19).
     #[error("its readout {readout} is no readout of {operation}'s it may declare")]
     ReadoutOperation {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
@@ -373,7 +374,13 @@ fn admit(
             .iter()
             .find(|candidate| candidate.manifest().id == operation)
             .is_some_and(|found| found.manifest().readout(readout.id).is_some());
-        let owned = owns.iter().any(|owned| owned.operation == operation);
+        // Its own operation's, or one a tool listed before it whose auto adjust its own
+        // excludes declares, so the two read one count, as Colour calibration reads White
+        // balance's (decision 156).
+        let owned = owns.iter().any(|owned| owned.operation == operation)
+            || (accepted.iter())
+                .filter(|other| definition.excludes(other.definition().tool.id))
+                .any(|other| other.definition().readouts.contains(readout));
         let twice = definition.readouts[..i].iter().any(|r| r.id == readout.id);
         if !declared || !owned || twice {
             return Err(ToolError::ReadoutOperation {

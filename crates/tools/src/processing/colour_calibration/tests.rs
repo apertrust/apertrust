@@ -108,9 +108,11 @@ fn as_param(control: &str, value: &ControlValue) -> Value {
 #[test]
 fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     ColourCalibration.definition().check().unwrap();
-    let (accepted, rejected) = check::accept(&[&ColourCalibration], OPERATIONS);
+    // After White balance, whose `chroma_grid` its auto adjust reads (decision 156).
+    let tools: [&dyn ProcessingTool; 2] = [&white_balance::WhiteBalance, &ColourCalibration];
+    let (accepted, rejected) = check::accept(&tools, OPERATIONS);
     assert!(rejected.is_empty(), "{rejected:?}");
-    assert_eq!(accepted.len(), 1);
+    assert_eq!(accepted.len(), 2);
     for image in images() {
         let problems = check::sweep(&ColourCalibration, OPERATIONS, &image);
         assert!(problems.is_empty(), "{problems:?}");

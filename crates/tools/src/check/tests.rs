@@ -482,6 +482,28 @@ fn a_readout_is_its_operations_and_declared_once() {
     );
 }
 
+/// A readout of an operation the tool owns nothing of is one where a tool accepted before
+/// it, whose auto adjust and its own exclude each other, declares the same readout
+/// (decision 156): Colour calibration's of White balance's `chroma_grid`, accepted after
+/// White balance and refused without it.
+#[test]
+fn a_readout_of_an_excluded_tool_s_operation_is_accepted_after_that_tool() {
+    use crate::processing::colour_calibration::ColourCalibration;
+    use crate::processing::white_balance::WhiteBalance;
+    let (accepted, rejected) = accept(&[&WhiteBalance, &ColourCalibration], OPERATIONS);
+    assert_eq!(accepted.len(), 2);
+    assert_eq!(rejected, []);
+    let (_, rejected) = accept(&[&ColourCalibration], OPERATIONS);
+    let errors: Vec<_> = rejected.into_iter().map(|r| r.error).collect();
+    assert_eq!(
+        errors,
+        [ToolError::ReadoutOperation {
+            readout: "chroma_grid",
+            operation: "temperature",
+        }]
+    );
+}
+
 /// A view is one its operation's manifest lists, of an operation its tool owns a
 /// parameter of (decision 107).
 #[test]

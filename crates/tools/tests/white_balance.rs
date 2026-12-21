@@ -1791,21 +1791,6 @@ fn off_plans_no_temperature_and_no_late_correction() {
     }
 }
 
-/// A `chroma_grid` reading of `cells` cells, all of their weight in the bin holding
-/// `(u, v)`, `ln(G/R)` and `ln(G/B)`.
-fn grid_at(u: f64, v: f64, cells: u64) -> apertrust_plugin::ReadoutValue {
-    let (bins, low, step) = (128, -1.0, 1.0 / 32.0);
-    let bin = |x: f64| ((x - low) / step).floor() as usize;
-    let mut counts = vec![0; bins * bins];
-    counts[bin(v) * bins + bin(u)] = 16 * cells as u32;
-    apertrust_plugin::ReadoutValue::Grid(apertrust_plugin::Grid {
-        range: [-1.0, 3.0],
-        size: [bins as u32; 2],
-        counts,
-        cells,
-    })
-}
-
 /// W18: White balance's auto adjust (decisions 143 and 156) is the compute
 /// `light_from_photo` over `temperature`'s `chroma_grid`, its picker not read: on a reading
 /// grey under a light it writes the coefficients its Temperature and Tint sliders write
@@ -1851,7 +1836,7 @@ fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
     // A grey under each light, found and written as the sliders write it.
     for (t, tint) in [(3200.0, 1.0), (5500.0, 0.97), (8000.0, 1.03)] {
         let [r, _, b] = matrices.coefficients(t, tint);
-        let reading = grid_at(r.ln(), b.ln(), 20_000);
+        let reading = common::chroma_grid_at(r.ln(), b.ln(), 20_000);
         let readings = [(CHROMA_GRID, &reading)];
         assert_eq!(ready(&image, &readings), Ok(()), "{t} K");
         let ReadoutValue::Grid(grid) = &reading else {
@@ -1885,7 +1870,7 @@ fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
         );
     }
     // A reading with no grey, strongly saturated, and none at all.
-    let saturated = grid_at(2.5, -0.8, 20_000);
+    let saturated = common::chroma_grid_at(2.5, -0.8, 20_000);
     let none = [(CHROMA_GRID, &saturated)];
     assert_eq!(ready(&image, &none), Err(Reason(AUTO_ADJUST_NO_NEUTRAL)));
     assert_eq!(apply(&image, &none), None);
@@ -1895,7 +1880,7 @@ fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
     let mut no_matrix = image.clone();
     no_matrix.camera.as_mut().unwrap().xyz_to_camera = None;
     let [r, _, b] = matrices.coefficients(5000.0, 1.0);
-    let grey = grid_at(r.ln(), b.ln(), 20_000);
+    let grey = common::chroma_grid_at(r.ln(), b.ln(), 20_000);
     let grey = [(CHROMA_GRID, &grey)];
     let no_matrix_reason = "tool-white_balance-unavailable-no_matrix";
     assert_eq!(ready(&no_matrix, &grey), Err(Reason(no_matrix_reason)));
