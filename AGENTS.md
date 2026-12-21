@@ -82,7 +82,7 @@ These are the rules for every change, in short; each names the standard in [stan
 
 43. You MUST NOT name commercial raw editors anywhere in the repository, commit messages included; say "commercial raw editors".
 44. The window's parts MUST be named by their role: the Toolbar, Tools, the Viewer, the Browser (decision 95).
-45. Documents MUST state what is decided and built now: no dates of decisions, no who decided, no board cards, no earlier designs. Before writing a document, read [standards/writing.md](standards/writing.md).
+45. Documents MUST state what is decided and built now: no dates of decisions, no who decided, no board cards, no earlier designs. An area document or a tool page over about 1,500 words MUST open with `## In short`, enough to contribute to the area in about five minutes, and keep the full reference under `## Details`; every document SHOULD be written in plain sentences (decision 160). Before writing a document, read [standards/writing.md](standards/writing.md).
 46. Every commit MUST carry a human's `Signed-off-by:` (`git commit -s`), never an AI's (decision 67). Commit messages and pull request descriptions SHOULD be short and plain, as `/draft-commit` and `/draft-pr` write them.
 
 ## Pull requests

@@ -93,6 +93,10 @@ reviews:
         British spelling. Never name a commercial raw editor; say "commercial raw editors".
         "Module" names only darktable's modules and the languages' own; Apertrust's are
         tools (what a person works with) and operations (engine algorithms).
+        An area document or tool page over about 1,500 words opens with `## In short`
+        and keeps the full reference under `## Details` (standards/writing.md); a change
+        to the area keeps both parts true, and no heading of the first part repeats one
+        of the second.
     - path: "docs/decisions/**"
       instructions: |
         One decision per file, in Context, Decision, Options considered, Consequences.

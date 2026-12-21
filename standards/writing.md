@@ -19,6 +19,33 @@ How Apertrust names things and writes its documents, commit messages and pull re
   - the API docs are rustdoc's, built by `tools/build-api-docs.sh` into `target/doc`.
 - **Working material stays out of this repository** (decision 67): research, deliberation, session reports, product ideas, usability-test notes. What is decided is recorded here.
 
+## A document in two parts
+
+Each area document in `docs/` and each tool page in `docs/tools/` has two parts, so a person can work from the first and an agent, or a person with one question, can find the rest (decision 160).
+
+1. **`## In short`,** right after the title: what someone needs to contribute to the area, readable in about five minutes, at most about 1,500 words. It is not a summary of the second part. It says what the area does and why, the rules a change must keep, how it is put together, where its code lives, what is built and what is planned, and how to check a change. Its sections are `###`.
+2. **`## Details`:** the full reference, every fact, number, measurement, type and edge case, with the sections it always had, one level down (`###`, `####`). Its last section is `### Open questions`, where the area has any.
+
+**The rules of the two parts:**
+
+- **The first part may repeat** what the second says, in fewer words; the second stays complete on its own, so nothing is only in the first.
+- **No heading in the first part repeats a heading in the second.** GitHub builds a heading's link from its text, so a repeated heading would move the existing links to the first part.
+- **A change keeps both parts true:** a change to the area updates the first part where it changes a rule, a module, the state or a check, and the second part always.
+- **A document short enough to read in five minutes,** about 1,500 words or fewer, stays one part, with no `## In short` or `## Details`.
+- **Fixed shapes keep their shape:** a decision record (Context, Decision, Options considered, Consequences), a port spec, a standard, an index such as `docs/decisions/README.md` and a generated document such as `docs/tools/darktable-mapping.md` have no two parts. A generated document changes through its generator, never by hand.
+
+## Plain sentences
+
+Every document, in every folder, is written for a person to read.
+
+- **One idea a sentence,** with its subject and its verb. A sentence of more than about 35 words, or of more than two clauses, is split.
+- **A run of facts goes in a list or a table,** never in a chain of commas and possessives ("its X, its Y, the Z its…").
+- **Name the thing** where a pronoun would be several clauses from what it stands for.
+- **Common words first;** a term of the code is written as code and explained where it first appears.
+- **No AI tells:** no contrast that only adds weight ("not X but Y"), no one-line closer repeating the paragraph, no forced triads, no run-up before the point ("Here's the thing"), no inflated words. No em dash: a comma, a colon, parentheses or a new sentence instead; an en dash only in a range of numbers, as in "59–62 ms".
+- **A bold lead-in** names the item its bullet or paragraph defines, so the list can be scanned; it is never decoration.
+- **A changed document** is checked on the prose it changes, with the humanizer skill where you have it, or against this list, keeping every fact, name, number and link.
+
 ## Commit messages and pull requests
 
 - **Short and plain,** written as a person would write them: the style is in `/draft-commit` and `/draft-pr`.
