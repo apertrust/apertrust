@@ -2,7 +2,14 @@
 
 ## Context
 
-[0058](0058-a-native-engine-every-client-through-the-session-protocol.md) made MCP a thin client of the session protocol, through `rmcp`, allowed by the person and read-only unless writes are allowed (principle 8). It left open where MCP runs and how it reaches the running app, what an agent shares with the person and what is its own, what happens during the person's drag, how the agent's changes enter the history and what it may undo, how the person consents, and how the agent learns of the person's changes.
+[0058](0058-a-native-engine-every-client-through-the-session-protocol.md) made MCP a thin client of the session protocol, through `rmcp`, allowed by the person and read-only unless writes are allowed (principle 8). It left open:
+
+- where MCP runs and how it reaches the running app;
+- what an agent shares with the person and what is its own;
+- what happens during the person's drag;
+- how the agent's changes enter the history and what it may undo;
+- how the person consents;
+- how the agent learns of the person's changes.
 
 The constraints:
 
@@ -13,7 +20,7 @@ The constraints:
 
 ## Decision
 
-**Agents reach Apertrust through `apertrust-mcp`, a program of its own that speaks MCP over stdio and joins the running app's session over a local channel, as a remote client of the session protocol.** Everything is planned for Phase 6 with MCP, but for two foundation pieces (9 below) and the headless slice, built first (10 below). [session-protocol.md](../session-protocol.md#agents) holds the details.
+**Agents reach Apertrust through `apertrust-mcp`, a program of its own.** It speaks MCP over stdio. It joins the running app's session over a local channel, as a remote client of the session protocol. Everything is planned for Phase 6 with MCP, except two foundation pieces (9 below) and the headless slice, which is built first (10 below). [session-protocol.md](../session-protocol.md#agents) holds the details.
 
 ```mermaid
 flowchart LR
@@ -40,16 +47,23 @@ A second endpoint beside [0089](0089-one-instance-and-one-window-per-user-data-f
 | Linux | An abstract Unix socket, `apertrust-mcp-<uid>-<hash>` | `SO_PEERCRED`, checked both ways, as the hand-off's |
 | macOS | A Unix socket in the per-user temporary folder, `confstr(_CS_DARWIN_USER_TEMP_DIR)`, mode 0700, named by the hash | `getpeereid`, checked both ways; a stale file is removed as the app binds when nothing answers on it |
 
-- **macOS gets a socket file here.** [0089](0089-one-instance-and-one-window-per-user-data-folder.md)'s reasons against one for the hand-off do not apply in that folder: it is the user's own, made by the system with mode 0700, so no directory to check and no fallback another account could take; its path is well under the 104-byte limit; and it is never on a network file system.
-- **Flatpak and Snap:** an abstract socket belongs to a network namespace, so a Flatpak app and an adapter outside its sandbox would not meet; a strict snap shares the host's namespace but binds only abstract names under its own prefix ([0144](0144-a-snap-on-linux-beside-flatpak.md)). The channel in each is decided with this feature.
-- **Limits:** a message from the adapter over 4 MiB, or one that is not a protocol message, closes the connection, the app's stills to it being binary messages of the size `Render` asks, which the session caps; a connection that sends no `Hello` within 5 s is closed; an idle one closes after 10 minutes with a notice saying so, and the adapter reconnects on its next call, its approval and its `ClientId` kept for the app's run through a token the app gives the adapter as it approves, held in the adapter's memory alone, so its own changes stay its own for Undo.
-- **The adapter rate-limits every tool call, reads and renders as well as edits,** as MCP's tools page requires of a server; each batch already renders one frame ([0017](0017-threads-and-the-engines-session.md)), and an agent's renders are one in flight per client ([0059](0059-one-event-system.md)).
+- **macOS gets a socket file here.** [0089](0089-one-instance-and-one-window-per-user-data-folder.md)'s reasons against one for the hand-off do not apply in that folder:
+  - it is the user's own, made by the system with mode 0700, so there is no directory to check and no fallback another account could take;
+  - its path is well under the 104-byte limit;
+  - it is never on a network file system.
+- **Flatpak and Snap:** an abstract socket belongs to a network namespace, so a Flatpak app and an adapter outside its sandbox would not meet. A strict snap shares the host's namespace but binds only abstract names under its own prefix ([0144](0144-a-snap-on-linux-beside-flatpak.md)). The channel in each is decided with this feature.
+- **Limits:**
+  - A message from the adapter over 4 MiB, or one that is not a protocol message, closes the connection. The app's stills to it are binary messages of the size `Render` asks, which the session caps.
+  - A connection that sends no `Hello` within 5 s is closed.
+  - An idle connection closes after 10 minutes with a notice saying so. The adapter reconnects on its next call.
+  - Its approval and its `ClientId` are kept for the app's run through a token the app gives the adapter as it approves. The token is held in the adapter's memory alone, so its own changes stay its own for Undo.
+- **The adapter rate-limits every tool call, reads and renders as well as edits,** as MCP's tools page requires of a server. Each batch already renders one frame ([0017](0017-threads-and-the-engines-session.md)), and an agent's renders are one in flight per client ([0059](0059-one-event-system.md)).
 
 ### 3. With no app running
 
 - **Without `--headless`,** `apertrust-mcp` tries the folder's `instance.lock`, letting it go at once where it takes it. Free: each MCP tool answers "Apertrust isn't running; open it to edit live". Held, with no channel to join: "Apertrust has this folder open with assistants not allowed (Settings › Assistants), or another assistant has it open headless".
 - **`--headless`** starts a session of its own in the adapter's process, as `apertrust-cli export` does, on a software GPU where there is no hardware one ([0007](0007-a-software-gpu-instead-of-a-cpu-path.md)). It is never a silent fallback: a person editing live would not see what the agent did.
-- **A headless run holds the user data folder's `instance.lock` while it runs,** so the app refuses to start on that folder meanwhile, with [0089](0089-one-instance-and-one-window-per-user-data-folder.md)'s refusal worded for an assistant, planned: on Windows and Linux the adapter answers the hand-off channel with Refused and that reason, and on macOS the refusal says that Apertrust or an assistant has the folder open. A headless run on a folder the app holds is refused the same way. A run with its own `--user-data-dir` works beside the app.
+- **A headless run holds the user data folder's `instance.lock` while it runs,** so the app refuses to start on that folder meanwhile. The refusal is [0089](0089-one-instance-and-one-window-per-user-data-folder.md)'s, worded for an assistant (planned). On Windows and Linux the adapter answers the hand-off channel with Refused and that reason. On macOS the refusal says that Apertrust or an assistant has the folder open. A headless run on a folder the app holds is refused the same way. A run with its own `--user-data-dir` works beside the app.
 
 ### 4. Shared and per client
 
@@ -68,15 +82,20 @@ A second endpoint beside [0089](0089-one-instance-and-one-window-per-user-data-f
 
 ### 5. During the person's gesture
 
-- **While another client's gesture is under way, an agent's command on the edit, its `PhotoMode(Once)`, which writes the edit, and any command of its that would close or replace the open photo (`Open`, `Close`, and a `Selection` that leaves the active photo out or opens another) are refused, `GestureUnderway`.** An agent's `PhotoMode(Once)` already waiting for its reading when another client's gesture begins is ended by that gesture's first change: its reading never writes. The adapter retries for a few seconds, then tells the agent "the person is adjusting *tool*; try again", naming the tool.
-- **The person's commands are never refused because of the agent.** The adapter sends edits only as `Step`s holding no `SetControl { done: false }`, each one completed change, so an agent never holds a gesture of its own that the person would cut into.
+- **While another client's gesture is under way, these commands of an agent are refused, `GestureUnderway`:**
+  - a command on the edit;
+  - its `PhotoMode(Once)`, which writes the edit;
+  - any command that would close or replace the open photo (`Open`, `Close`, and a `Selection` that leaves the active photo out or opens another).
+
+  An agent's `PhotoMode(Once)` already waiting for its reading when another client's gesture begins is ended by that gesture's first change: its reading never writes. The adapter retries for a few seconds, then tells the agent "the person is adjusting *tool*; try again", naming the tool.
+- **The person's commands are never refused because of the agent.** The adapter sends edits only as `Step`s holding no `SetControl { done: false }`. Each is one completed change, so an agent never holds a gesture of its own that the person would cut into.
 - **Gestures per client and per tool,** an agent working on one tool while the person drags another, come only if agents are often blocked in practice.
 
 ### 6. History
 
 - **Each agent request that edits is one `Step { source: Assistant, note }`,** its note the agent's own words, `Note::Text`: a step of each tool it writes, sharing a batch, so one Undo takes the request back ([0078](0078-undo-redo-and-the-edits-history.md)). The exception is a one-shot pick, sent as `PhotoMode(Once)` alone, since no `Step` holds a `PhotoMode` command. The session sets the source of every `Step` from an agent's connection to Assistant itself, whatever it sends, so no agent's change is recorded as the person's.
-- **An Assistant step never merges,** as the merge rule already holds (You or Auto alone), so each request stays one line the person sees and can undo. A setting, Merge an assistant's quick changes, off by default, on Settings › Assistants, folds consecutive Assistant changes to one control within the merge window, as You's and Auto's fold; there the merge rule's "no note" becomes "the same note" of the same client (`ClientId`), so steps with the same note from one connection may merge, and steps with different notes, or from two clients, never do, so one agent's Undo never takes back another's change. The app sends the setting's value to the session.
-- **An agent's `PhotoMode(Once)`** is a step of source Assistant with the request's note, not Auto: `Once` carries a source and a note when an agent sends it. Where a command of the person's comes before its reading, the one-shot splits as any does, its turning on a step of its own and its pick another, both the agent's; the agent's Undo then takes back the pick alone, its newest change, and the turning on stays, under the person's change, for the person to undo. This is the one case where a request takes more than one Undo.
+- **An Assistant step never merges,** as the merge rule already holds (You or Auto alone), so each request stays one line the person sees and can undo. A setting, Merge an assistant's quick changes, is off by default, on Settings › Assistants. It folds consecutive Assistant changes to one control within the merge window, as You's and Auto's fold. There the merge rule's "no note" becomes "the same note" of the same client (`ClientId`). So steps with the same note from one connection may merge, and steps with different notes, or from two clients, never do. One agent's Undo therefore never takes back another's change. The app sends the setting's value to the session.
+- **An agent's `PhotoMode(Once)`** is a step of source Assistant with the request's note, not Auto: `Once` carries a source and a note when an agent sends it. Where a command of the person's comes before its reading, the one-shot splits as any does. Its turning on is a step of its own and its pick is another, both the agent's. The agent's Undo then takes back the pick alone, its newest change. The turning on stays, under the person's change, for the person to undo. This is the one case where a request takes more than one Undo.
 - **The person's Undo stays global and linear,** as darktable's: it takes back the newest record, the agent's or the person's.
 - **The agent may undo, and redo, only its own newest change,** planned with MCP: today `Undo` and `Redo` are the session's, whoever sends them ([0078](0078-undo-redo-and-the-edits-history.md)). From an agent's connection they are refused, `NotOwnChange`, unless the newest done record, or for Redo the newest undone one, is that connection's Assistant step. The undo record keeps the client that made it, in memory alone.
 - **`GoTo`, `Compress`, `Truncate`, `DiscardHistory` and `Reset`** are not offered to agents at first: they are `Access::Person`, and the session refuses them from an assistant's connection.
@@ -98,13 +117,13 @@ A second endpoint beside [0089](0089-one-instance-and-one-window-per-user-data-f
   | `Person` | Never granted to an agent, at any level: the one view and the photo mode on every client shares (`Resize`, `View`, `Scopes`, `Hide`, and `PhotoMode`'s `On`, `Off`, `Gesture`, `Point`, `Area`, `Switch`, `Reset`, `Settings` and `Channel`), and the history's commands not offered to agents at first (`GoTo`, `Compress`, `Truncate`, `DiscardHistory` and `Reset`) |
 
   A command whose effect depends on the session's state takes the most it can do; the session may narrow it later. Each command inside a `Step` is checked against its own class, so a `Step` holding `Reset` is refused whole, `NoAccess { needs: Person }`, applying none of its commands. `apertrust-mcp --access LEVEL` names the level it asks for and lists only that level's MCP tools; `view` by default. A command beyond the access granted is refused, `NoAccess { needs }`. An Organise command reaches the person as a question and runs on their answering command, as [0059](0059-one-event-system.md) has every question asked.
-- **Remembering a client:** by its self-declared name, for View and Edit the open photo alone: a remembered client connects at that level with no sheet, in later runs of the app too, and so does any process of the same account that sends the name, which is why higher levels are never remembered; Photos, Export and Organise always ask again. A reconnect within the app's run keeps its approval through the token above. Settings › Assistants lists the remembered clients, each with Forget. A higher level may be remembered only if MCP clients gain a real way to prove who they are.
+- **Remembering a client:** by its self-declared name, for View and Edit the open photo alone. A remembered client connects at that level with no sheet, in later runs of the app too. So does any process of the same account that sends the name, which is why higher levels are never remembered. Photos, Export and Organise always ask again. A reconnect within the app's run keeps its approval through the token above. Settings › Assistants lists the remembered clients, each with Forget. A higher level may be remembered only if MCP clients gain a real way to prove who they are.
 - **The Toolbar's assistant connection** ([0092](0092-the-toolbar.md)) shows the client's name and a busy state while a request runs. Its menu shows the access granted, Disconnect and Undo the assistant's last change, enabled under the agent's own-change rule. Disconnect closes the connection and refuses its queued commands; what it applied stays, for the person to undo as any step. The History tab tags Assistant steps.
 
 ### 8. What the agent learns of changes
 
 - **Tools first.** `get_state` returns the open photo's values, the history's tail, the selection and `through`. Every editing tool's result carries the new `through`.
-- **The guard:** an editing call may carry the `through` the agent last saw, `Step { seen, .. }`, and is refused, `Stale`, when the open photo's edit changed after it, or another photo opened after it: the adapter answers "the photo has changed; read it again".
+- **The guard:** an editing call may carry the `through` the agent last saw, `Step { seen, .. }`. It is refused, `Stale`, when the open photo's edit changed after it, or another photo opened after it. The adapter answers "the photo has changed; read it again".
 - **Resources later,** with `subscriptions/listen` and `notifications/resources/updated`, once the major MCP clients forward them to the model.
 - **MCP tools generated** from the tools' definitions and `LibraryCommand`'s schema, each with a real JSON Schema, grouped by level of access, never hundreds of free-form tools. A tool result that is a render is MCP image content.
 
@@ -118,13 +137,13 @@ A second endpoint beside [0089](0089-one-instance-and-one-window-per-user-data-f
 - **`apertrust-mcp --headless`,** with no interface, so an agent edits with Apertrust before the live connection and its consent exist. `--headless` is required until the live connection lands; without it the binary says that joining the running app is not built yet.
 - **Two levels,** `--access view`, the default, and `--access edit`, `View` and `EditOpenPhoto`; Photos, Export and Organise come with their MCP tools.
 - **Six MCP tools:** `list_tools`, `open_photo`, `get_state` and `render` at View; `edit`, one `Step { source: Assistant, note }` with its `seen`, and `undo`, the run's own newest step alone, at Edit the open photo.
-- **Its own session narrows three commands:** `Open` and `Resize` need View there, and `Undo` Edit the open photo, since the session, its view and its photo are the adapter's alone and the agent undoes only its own step; every other command keeps its class. The adapter refuses a stale `seen` and another's step itself until the session holds `Stale` and `NotOwnChange` with the remote side.
+- **Its own session narrows three commands:** `Open` and `Resize` need View there, and `Undo` needs Edit the open photo. The session, its view and its photo are the adapter's alone, and the agent undoes only its own step. Every other command keeps its class. The adapter refuses a stale `seen` and another's step itself until the session holds `Stale` and `NotOwnChange` with the remote side.
 
 ## Options considered
 
 - **MCP hosted in the app, with a stdio bridge passing its bytes through:** the app would carry `rmcp` and MCP's churn between revisions, and `--headless` would need a second copy of the server.
-- **Streamable HTTP on localhost in the app:** any local process and a DNS-rebinding page can reach a port, so it needs an `Origin` check and a token file, ports collide between user data folders, and per-connection permissions need authorisation under 2026-07-28.
-- **Loopback TCP, with a token or none:** a fixed port collides with a second instance; with no token any local process, under any account, drives the app; a token needs a file only the user can read, where a pipe or socket restricted to the user needs none.
+- **Streamable HTTP on localhost in the app:** any local process and a DNS-rebinding page can reach a port. It needs an `Origin` check and a token file, ports collide between user data folders, and per-connection permissions need authorisation under 2026-07-28.
+- **Loopback TCP, with a token or none:** a fixed port collides with a second instance. With no token any local process, under any account, drives the app. A token needs a file only the user can read, where a pipe or socket restricted to the user needs none.
 - **XPC or Mach ports on macOS:** a launchd service and C or Objective-C APIs ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)), for what a Unix socket in the per-user temporary folder does with `getpeereid`.
 - **`apertrust-cli mcp`:** an MCP client launches a command; a program of its own keeps stdout for JSON-RPC alone from its first byte, and carries none of the CLI's subcommands.
 - **A silent headless fallback when the app is closed:** the person would not see the agent's edits, while expecting to.
@@ -139,6 +158,17 @@ A second endpoint beside [0089](0089-one-instance-and-one-window-per-user-data-f
 ## Consequences
 
 - [0006](0006-two-programs-on-three-desktop-platforms.md): three programs, `apertrust-mcp` the third. [0058](0058-a-native-engine-every-client-through-the-session-protocol.md) and [0059](0059-one-event-system.md): MCP through `apertrust-mcp` over the local channel, the remote protocol's first client. [0078](0078-undo-redo-and-the-edits-history.md): an Assistant step never merges, but with the setting. [0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md): an agent's `Once` of source Assistant. [0089](0089-one-instance-and-one-window-per-user-data-folder.md): the second channel, and a headless adapter holding the lock. [0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md): one view per session, an agent rendering its own.
-- Code: built, `apertrust-mcp`'s library and binary with the headless slice (10); planned, joining the app; the engine's protocol module with the remote side (queues, coalescing, client identity, per-client topics, `GestureUnderway`, `Stale`, `NotOwnChange`, `NoAccess`, `PhotoModeInUse`); the app's listener, approval sheet, Settings › Assistants and the Toolbar's connection; the app's side of the channel's platform calls (the named pipe's security descriptor and token check, `getpeereid`) in `apertrust-display`, as the hand-off's, and `apertrust-mcp`'s checks of the server placed with that crate by [0065](0065-names-and-crates.md)'s rule, so it never links the window's code.
-- Tests: the round-trip of every command and event (108.1); `access()` over every command (108.2); with Phase 6, the adapter driving the app and a headless session over stdio on a temporary user data folder, a connection from another user refused, the gesture refusal and its retry, the agent's own undo, the `through` guard and the refusals by access.
+- Code:
+  - Built: `apertrust-mcp`'s library and binary with the headless slice (10).
+  - Planned: joining the app.
+  - Planned: the engine's protocol module with the remote side (queues, coalescing, client identity, per-client topics, `GestureUnderway`, `Stale`, `NotOwnChange`, `NoAccess`, `PhotoModeInUse`).
+  - Planned: the app's listener, approval sheet, Settings › Assistants and the Toolbar's connection.
+  - Planned: the app's side of the channel's platform calls (the named pipe's security descriptor and token check, `getpeereid`) in `apertrust-display`, as the hand-off's.
+  - Planned: `apertrust-mcp`'s checks of the server, placed with that crate by [0065](0065-names-and-crates.md)'s rule, so it never links the window's code.
+- Tests:
+  - the round-trip of every command and event (108.1);
+  - `access()` over every command (108.2);
+  - with Phase 6, the adapter driving the app and a headless session over stdio on a temporary user data folder;
+  - with Phase 6, a connection from another user refused;
+  - with Phase 6, the gesture refusal and its retry, the agent's own undo, the `through` guard and the refusals by access.
 - Docs: [session-protocol.md](../session-protocol.md#agents), [events.md](../events.md), [history.md](../history.md), [pickers.md](../pickers.md#a-one-shot-pick), [ai.md](../ai.md#agents), [gui.md](../gui.md), [settings.md](../settings.md#the-settings-dialog), [architecture.md](../architecture.md#programs), [crates.md](../crates.md) and [roadmap.md](../roadmap.md).
