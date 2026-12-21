@@ -195,7 +195,7 @@ pub use toolbar::{
 };
 pub use tools_panel::{
     FindBar, FindBarAction, PanelBody, PanelEdge, PanelEdgeAction, PanelTab, TabBar, TabBarAction,
-    TabMenu, ToolsPanelPosition, quiet_scroll, quiet_scroll_rows, space_below,
+    TabMenu, ToolsPanelPosition, quiet_scroll, quiet_scroll_bare, quiet_scroll_rows, space_below,
 };
 pub use value_field::ValueField;
 pub(crate) use value_field::takes;
