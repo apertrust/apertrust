@@ -99,9 +99,9 @@ Each tier is a slice of the plan ([roadmap.md](../roadmap.md#images-other-than-r
 
 ## Consequences
 
-- `apertrust-raw` gains the decoders and their metadata; its role in AGENTS.md and [crates.md](../crates.md) names them. `apertrust-plugin`'s image context gains `kind` and `profile`; the engine its upload, unpack and non-raw order; colorin its profile types through moxcms in `apertrust-color`; every tool's spec its page on a non-raw; the library its listing by the tiers' extensions; the packages their file types, registered never as the default handler, as darktable's are ([packaging.md](../packaging.md)).
+- `apertrust-raw` gains the decoders and their metadata; its role in [crates.md](../crates.md) names them. `apertrust-plugin`'s image context gains `kind` and `profile`; the engine its upload, unpack and non-raw order; colorin its profile types through moxcms in `apertrust-color`; every tool's spec its page on a non-raw; the library its listing by the tiers' extensions; the packages their file types, registered never as the default handler, as darktable's are ([packaging.md](../packaging.md)).
 - The planned crates are in [dependencies.md](../dependencies.md#images-other-than-raws-planned), each checked with `cargo deny check` when added; `avif-parse` is MPL-2.0, already allowed.
 - Decisions 22, 26, 32 and 33 say what a non-raw changes in them; [engine.md](../engine.md), [library.md](../library.md), [plugins.md](../plugins.md) and [history.md](../history.md) describe it.
-- Decision 2 states the decoders' exception; [testing.md](../testing.md) and AGENTS.md restate it where they give the rule after the migration.
+- Decision 2 states the decoders' exception; [testing.md](../testing.md) and [standards/darktable.md](../../standards/darktable.md#correctness) restate it where they give the rule after the migration.
 - The golden harness gains the decode's check, colorin's profile cases and JPEGs in `pipeline`, with a script that fetches libjpeg-turbo's test images and exports the generated JPEGs.
 - Open: HEIF and HEIC's decoder, among the four above, chosen after the tier's spike.

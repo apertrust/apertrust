@@ -21,7 +21,7 @@ Each record has a line in `docs/decisions/README.md`, its number linked to its f
 
 **A record wholly replaced by a later one is a stub,** never deleted, so its number and every link to it stay: its title kept, then one line under it, "Superseded by NNNN" linking its successor, and its four sections cut to a sentence each, its question and where the answer now is, nothing of the design it held. Its line in the index says "superseded by NNNN". A record only partly changed is edited, not superseded.
 
-**What else agrees with the records:** the current state by area in [the index](README.md#the-current-state-by-area), the sections of the design docs that describe the area, the open questions, AGENTS.md's rules and crate table, [crates.md](../crates.md), and the project's skills. The `decision-log` skill in the agent kit walks through them; the `architect` agent records decisions with it.
+**What else agrees with the records:** the current state by area in [the index](README.md#the-current-state-by-area), the sections of the design docs that describe the area, the open questions, the standards in `standards/` and their short form in AGENTS.md ([0158](0158-standards-hold-the-rules-agentsmd-their-short-form.md)), [crates.md](../crates.md) with its crate table, and the project's skills. The `decision-log` skill in the agent kit walks through them; the `architect` agent records decisions with it.
 
 ## Options considered
 

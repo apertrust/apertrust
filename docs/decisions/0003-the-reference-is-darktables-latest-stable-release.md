@@ -39,4 +39,4 @@ The rule ends with the migration.
 
 - Behaviour does not depend on how the docs name the release; the harness renders against the constant's version.
 - The `port-module` skill's "Following an upstream darktable change" holds the steps above.
-- AGENTS.md names the current number once, beside the constant.
+- [standards/darktable.md](../../standards/darktable.md#the-reference-release) names the current number once, beside the constant `REFERENCE_VERSION` that holds it.

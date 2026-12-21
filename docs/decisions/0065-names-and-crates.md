@@ -31,4 +31,4 @@ Kept apart, each for its reason: `apertrust-display` (FFI), `apertrust-raw` (raw
 ## Consequences
 
 - A proposal for a new crate names which of the three reasons applies.
-- AGENTS.md's crate table lists every crate with its role; [crates.md](../crates.md) holds each crate's state, built and planned.
+- [crates.md](../crates.md) lists every crate with its role, and holds each crate's state, built and planned.

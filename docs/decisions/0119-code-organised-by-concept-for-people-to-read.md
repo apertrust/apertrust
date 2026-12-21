@@ -24,7 +24,7 @@ Code is organised so a person can read and understand it: one concept to a modul
 
 ## Consequences
 
-- AGENTS.md's engineering rules state the six rules; the agent kit's reviewer checklist, developer brief and `desktop-architecture` skill follow.
+- [standards/code.md](../../standards/code.md) states the six rules, and AGENTS.md in short; the agent kit's reviewer checklist, developer brief and `desktop-architecture` skill follow.
 - `tools/check-code-size.py` runs in pre-commit and so in CI; `.github/code-size.toml` starts with every file, struct and inline test module over its prompt today, each with its reason, and each step of the reorganisation removes its own entries.
 - `too_many_lines` is a workspace lint at 150 lines; the functions over it carry their reasons.
 - Rule 3's lint is denied on the engine's classifiers of `Command`, made exhaustive, the tests' own commands one `Command::Test` whose payload has no value outside the tests, so no arm needs a `#[cfg]`; the engine's matches on `Event` and the app's follow.

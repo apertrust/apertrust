@@ -4,7 +4,7 @@ How a dependency is chosen and tracked, the main libraries Apertrust builds on a
 
 ## Choosing one
 
-- **Rust first.** No C or C++ library is compiled into Apertrust or shipped with it unless no Rust option exists (architecture decision 5). Libraries the platform provides, loaded at run time, are outside the rule; AGENTS.md lists them. The maintainer's exceptions: ONNX Runtime, loaded at run time (decision 60); ring, rustls's cryptography provider for downloads, compiled in (decision 129, [Downloads](#downloads-ureq-rustls-with-ring-and-webpki-roots)); and, planned, GameActivity's glue on Android, compiled in, with AndroidX's `games-activity` and one Java class of Apertrust's own (decision 122).
+- **Rust first.** No C or C++ library is compiled into Apertrust or shipped with it unless no Rust option exists (architecture decision 5). Libraries the platform provides, loaded at run time, are outside the rule; [standards/licences.md](../standards/licences.md#rust-not-c-or-c) lists them. The maintainer's exceptions: ONNX Runtime, loaded at run time (decision 60); ring, rustls's cryptography provider for downloads, compiled in (decision 129, [Downloads](#downloads-ureq-rustls-with-ring-and-webpki-roots)); and, planned, GameActivity's glue on Android, compiled in, with AndroidX's `games-activity` and one Java class of Apertrust's own (decision 122).
 - **A compatible licence.** Every licence must be compatible with GPLv3. `cargo deny check` checks it against `deny.toml`; run it before you add a dependency.
 - **Maintained.** Prefer a crate with a history of releases and an active maintainer.
 - **Real.** Check that the crate exists on [crates.io](https://crates.io) under that exact name before you add it. AI tools sometimes suggest crates that do not exist, or names close to real ones.
@@ -183,4 +183,4 @@ Decision 64. Porting darktable code makes the project GPLv3, chosen deliberately
 - **Dependencies** must pass `cargo deny check`, every licence compatible with GPLv3 ([Choosing one](#choosing-one)).
 - **webpki-roots' CDLA-Permissive-2.0** is allowed in `deny.toml` with the downloader's code (decision 129): a permissive data licence on Mozilla's certificate list, which is itself MPL-2.0.
 - **Bundled fonts** are the one other licence: OFL-1.1, the files unmodified and shipped with their licence text; the icons, derived from Lucide, keep its ISC and MIT notices.
-- **Every source file** starts with the GPLv3 header, and a file that ports darktable code keeps darktable's copyright line (AGENTS.md, Licence headers).
+- **Every source file** starts with the GPLv3 header, and a file that ports darktable code keeps darktable's copyright line ([standards/licences.md](../standards/licences.md#the-licence-header)).

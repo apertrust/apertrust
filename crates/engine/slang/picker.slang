@@ -43,7 +43,7 @@
 // it, since a GPU's division need only be within 2.5 ulp: so it too is the same bits on
 // every GPU. The engine's own kernel, run at an operation's place in the live viewport
 // pipe and on the frame: no operation's pass, no golden case and no derivatives. No NaN
-// checks: the operations before it sanitise their outputs (AGENTS.md).
+// checks: the operations before it sanitise their outputs (standards/gpu.md).
 
 import pass;
 import components;

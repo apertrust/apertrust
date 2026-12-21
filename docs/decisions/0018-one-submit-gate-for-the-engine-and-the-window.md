@@ -33,6 +33,6 @@ The window and the engine share one wgpu device ([0017](0017-threads-and-the-eng
 
 ## Consequences
 
-- The `desktop-architecture` skill and AGENTS.md's GPU rule hold it.
+- The `desktop-architecture` skill and the GPU rule in AGENTS.md and [standards/gpu.md](../../standards/gpu.md) hold it.
 - Long submissions lengthen a reconfigure's wait and hold the window's frames behind them, so background work is bounded per submission ([0057](0057-jobs-as-darktables-control-jobs.md)), and the live frame is to be ([0112](0112-the-live-render-in-bounded-submissions.md)).
 - wgpu's trunk no longer fails the reconfigure ([#10296](https://github.com/gfx-rs/wgpu/pull/10296), [#10675](https://github.com/gfx-rs/wgpu/pull/10675)). Planned with wgpu 31: once a stress test of resizes during renders passes on the M4, Linux and Windows, the gate shrinks to a reconfigure's own span or goes, though the reconfigure's wait stays, and the live frame's chunks drop to about 4 ms ([0112](0112-the-live-render-in-bounded-submissions.md)).
