@@ -656,7 +656,7 @@ impl Settings {
         let scroll_to = self.list.aim(self.page, &self.query);
         let mut matching = 0;
         let mut sections = Sections::default();
-        let (offset, view, end) = apertrust_ui::components::quiet_scroll(
+        let (offset, view, end) = apertrust_ui::components::quiet_scroll_bare(
             ui,
             ScrollArea::vertical()
                 .id_salt("settings list")

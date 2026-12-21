@@ -1210,6 +1210,11 @@ struct Saved(std::sync::Arc<egui::Style>);
 /// thumb (`scroll_thumb`) on a `sunken` track, a step brighter under the pointer and
 /// another while dragged. The sections inside get the normal style back ([`restore`]).
 pub(super) fn scroll_area(ui: &mut Ui, t: &crate::Theme, add: impl FnOnce(&mut Ui)) {
+    scroll_area_on(ui, t, t.colors.sunken, add);
+}
+
+/// [`scroll_area`] with the bar's track in `track`.
+fn scroll_area_on(ui: &mut Ui, t: &crate::Theme, track: egui::Color32, add: impl FnOnce(&mut Ui)) {
     let saved = Saved(ui.style().clone());
     ui.scope(|ui| {
         ui.data_mut(|d| d.insert_temp(egui::Id::unique("apertrust-ui saved style"), saved));
@@ -1217,7 +1222,7 @@ pub(super) fn scroll_area(ui: &mut Ui, t: &crate::Theme, add: impl FnOnce(&mut U
         widgets.inactive.bg_fill = t.colors.scroll_thumb;
         widgets.hovered.bg_fill = t.colors.scroll_thumb_hover;
         widgets.active.bg_fill = t.colors.scroll_thumb_active;
-        ui.visuals_mut().extreme_bg_color = t.colors.sunken;
+        ui.visuals_mut().extreme_bg_color = track;
         add(ui);
     });
 }
@@ -1251,9 +1256,26 @@ pub fn space_below(ui: &Ui, id: Id) -> Option<egui::Pos2> {
 /// Shows `area` with the Tools panel's quiet scroll bar, `add` drawing its content in the
 /// normal style: for any other scrolling text, as About's Credits and Licence.
 pub fn quiet_scroll<R>(ui: &mut Ui, area: ScrollArea, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let track = theme(ui.ctx()).colors.sunken;
+    quiet_scroll_on(ui, area, track, add)
+}
+
+/// [`quiet_scroll`] with no track behind the thumb, for a list on its window's own
+/// background, as Settings' pages: the thumb alone, quiet as the Tools panel's.
+pub fn quiet_scroll_bare<R>(ui: &mut Ui, area: ScrollArea, add: impl FnOnce(&mut Ui) -> R) -> R {
+    quiet_scroll_on(ui, area, egui::Color32::TRANSPARENT, add)
+}
+
+/// [`quiet_scroll`] with the bar's track in `track`.
+fn quiet_scroll_on<R>(
+    ui: &mut Ui,
+    area: ScrollArea,
+    track: egui::Color32,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> R {
     let t = theme(ui.ctx());
     let mut out = None;
-    scroll_area(ui, &t, |ui| {
+    scroll_area_on(ui, &t, track, |ui| {
         out = Some(
             area.show(ui, |ui| ui.scope(|ui| restore(ui, add)).inner)
                 .inner,
