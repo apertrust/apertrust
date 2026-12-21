@@ -222,7 +222,7 @@ pub fn accesskit(program: &Program) -> Item {
     Item::package(program, "AccessKit", "accesskit").detail("screen readers")
 }
 
-/// ONNX Runtime, which AI masks will load at run time (AGENTS.md, Rust, not C or C++).
+/// ONNX Runtime, which AI masks will load at run time (standards/licences.md, Rust, not C or C++).
 pub fn onnx_runtime() -> Item {
     Item::disabled("ONNX Runtime", "AI masks are not available yet")
 }

@@ -24,7 +24,7 @@ use anyhow::{Context, Result, bail, ensure};
 /// The darktable release every reference is rendered with: the reference release, which is
 /// darktable's latest stable release (decision 3), 5.6.2 today. The harness and the tools
 /// read its number here; each operation's manifest records the release its port was written
-/// from. Moving to a new release changes the references: follow AGENTS.md's steps and
+/// from. Moving to a new release changes the references: follow standards/darktable.md's steps and
 /// re-check every module's tolerance.
 pub const REFERENCE_VERSION: &str = "5.6.2";
 

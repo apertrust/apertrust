@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-# Fails if a file given lacks the GPLv3 licence header described in AGENTS.md.
+# Fails if a file given lacks the GPLv3 licence header described in standards/licences.md.
 #   tools/check-license-headers.sh FILE...   paths from the repository's root
 # pre-commit's `license-headers` hook gives it the sources; every one of them:
 #   pre-commit run license-headers --all-files

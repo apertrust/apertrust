@@ -100,7 +100,7 @@ flowchart LR
 - **Tools over operations** (decision 4). A tool is what people work with, a processing tool that edits the photo through operations or a utility that edits nothing of its own (decision 93); an operation is one engine algorithm and never appears in the interface; each operation parameter has at most one owning tool. A tool at its defaults, or off, leaves the render byte for byte as it was. Details: [engine.md, The tool layer](engine.md#the-tool-layer), [tools/README.md](tools/README.md).
 - **Sidecars are the truth** (decision 46). Edits, ratings and albums live in files people can see and copy; each folder tree's index is per computer and rebuilt from them. Details: [library.md](library.md).
 - **Widgets only emit commands** (decision 58). No client touches engine state; the engine never depends on UI code ([below](#the-engineui-boundary)).
-- **Code a person can read** (decision 119). One concept to a module, tests beside what they test, every rule written once, classifying matches exhaustive; a long file, function or struct split along its concepts or carrying its reason. Details: [AGENTS.md, Engineering rules](../AGENTS.md#engineering-rules).
+- **Code a person can read** (decision 119). One concept to a module, tests beside what they test, every rule written once, classifying matches exhaustive; a long file, function or struct split along its concepts or carrying its reason. Details: [standards/code.md](../standards/code.md).
 - **Data files in `data/`** (decision 45), darktable's verbatim, each embedded at build time by the one crate that parses it, never read from an installed folder. Details: [engine.md, Data files](engine.md#data-files).
 
 ## The engine–UI boundary
@@ -348,9 +348,11 @@ Apertrust builds a raw editor on darktable's trusted colour science, with a disc
 | [testing.md](testing.md) | The golden-image harness, the migration's baselines, departures from darktable | [Yes](testing.md#open-questions) |
 | [dependencies.md](dependencies.md) | How a dependency is chosen and tracked, the main libraries, the licence | — |
 | [packaging.md](packaging.md) | The packages on each platform, what they hold, how to build one, the unsigned state and signing to come | — |
-| [crates.md](crates.md) | Each crate's state, built and planned | — |
+| [crates.md](crates.md) | Each crate's role, and its state, built and planned | — |
 | [tools/](tools/README.md) | Every tool of the first pass, its rules, and each tool's page with its invariants | — |
 | `docs/ports/` | One spec per darktable port, from darktable's source, with its deliberate differences | — |
+
+The rules for working on the code are not here: [standards/](../standards/README.md) holds them in full, and AGENTS.md in short (decision 158).
 
 ## Implementation plan
 

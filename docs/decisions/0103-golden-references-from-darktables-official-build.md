@@ -40,7 +40,7 @@ Measured on a Linux machine, an AMD Ryzen 7 8845HS (Zen 4, AVX-512) with a Radeo
 
 ## Consequences
 
-- AGENTS.md's golden-image harness paragraph and [testing.md](../testing.md#the-golden-image-harness-during-the-migration) say the references need darktable's official build, and how to install it on each platform.
+- [standards/testing.md](../../standards/testing.md#the-golden-image-harness) and [testing.md](../testing.md#the-golden-image-harness-during-the-migration) say the references need darktable's official build, and how to install it on each platform.
 - `DarktableCli::locate` (`crates/golden/src/darktable.rs`) drops `/opt/darktable/bin/darktable-cli` from its default locations, so a machine with a local build in `/opt/darktable` no longer renders references with it unasked.
 - The tone equalizer's filtered cases pass on the Radeon 780M against the official AppImage ([docs/ports/toneequal.md](../ports/toneequal.md), Results). Apertrust's tone equalizer and its tolerances are unchanged.
 - Even the official Linux build picks its cloned functions by the CPU at run time, so its references on an x86 CPU without AVX-512 are not yet measured against those on one with it (testing.md, Open questions).

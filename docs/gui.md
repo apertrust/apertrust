@@ -197,7 +197,7 @@ flowchart TD
 - **Translation is a module of `apertrust-ui`**, `apertrust_ui::i18n`, which doesn't use egui.
   - Nothing outside the GUI translates yet, and a crate with a single user would protect no boundary.
   - When the CLI or the server first needs translated text, the module moves out unchanged into its own crate, `apertrust-i18n`, so they can use it without egui.
-- A crate is added when its first real code lands (AGENTS.md).
+- A crate is added when its first real code lands ([standards/code.md](../standards/code.md#crates)).
 
 ## A frame
 

@@ -15,7 +15,7 @@ Each port passing its own case does not prove that the whole pipeline renders as
 - **The scope:** the samples both decoders read as colour mosaics, 29 of the 40. The other 11 skip only for their listed reason (`EXPECTED_SKIPS`): rawler cannot decode it, it is not a colour mosaic, or darktable-cli's loader rejects it. Any other error or skip fails the run; the list comes from the corpus manifest, so a missing sample fails too.
 - **At a size:** `pipeline IMAGE --width W --height H [--hq BOOL]` compares an export at a size with darktable-cli's at the same size, measured without a bound, and `--add CASE` puts a golden case's operation on Apertrust's side and darktable's module on the other.
 
-The current results are in AGENTS.md and the roadmap: Sony's two lossy ARWs fail until rawler seeds their dither as rawspeed does ([0023](0023-rawler-its-camera-data-fixed-upstream.md)).
+The current results are in the roadmap and AGENTS.md's phase: Sony's two lossy ARWs fail until rawler seeds their dither as rawspeed does ([0023](0023-rawler-its-camera-data-fixed-upstream.md)).
 
 ## Options considered
 

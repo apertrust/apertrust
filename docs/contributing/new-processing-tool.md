@@ -217,7 +217,7 @@ void exposure_forward_diff(uint3 id: SV_DispatchThreadID) { /* fwd_diff(…) */ 
 
 The bindings are fixed by convention: input 0, output 1, uniforms 2, tables from 3, the derivative buffers 8 and 9, scratch from 10 ([plugins.md](../plugins.md#images-bindings-and-scratch)). Every differentiable operation exports `<id>_backward` and `<id>_forward_diff`, and documents their parameter order in the kernel. The raw stage's kernels and operations with no continuous parameter export none, with `derivatives: false` and `differentiable: false`.
 
-The rules that bite ([AGENTS.md](../../AGENTS.md#engineering-rules), Kernels):
+The rules that bite ([standards/gpu.md](../../standards/gpu.md#kernels)):
 
 - **fp32 only.** Redesign darktable's `double` maths for fp32, and say so in the spec.
 - **No NaN or infinity checks.** WGSL may assume they never occur, so `isnan` can compile to `false`. Clamp and guard inputs instead.
@@ -236,7 +236,7 @@ tools/build-kernels.sh --check    # lists stale or orphaned generated files; cha
 
 ### 3.5 Licence headers
 
-Every `.rs`, `.slang`, `.wgsl` and `.sh` file starts with the GPLv3 header in [AGENTS.md](../../AGENTS.md#licence-headers). A file that ports darktable code adds darktable's copyright as its third line, with the years of the darktable file it ports:
+Every `.rs`, `.slang`, `.wgsl` and `.sh` file starts with the GPLv3 header in [standards/licences.md](../../standards/licences.md#the-licence-header). A file that ports darktable code adds darktable's copyright as its third line, with the years of the darktable file it ports:
 
 ```text
 // Copyright (C) 2010-2026  darktable developers (ported from src/iop/vignette.c)

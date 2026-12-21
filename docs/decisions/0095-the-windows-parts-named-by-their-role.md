@@ -127,7 +127,7 @@ Every identifier that names a part's old name follows its new name; "panel" alon
 
 ### The steps
 
-1. **This decision,** with decision 37's paragraph naming the parts, the index, the roadmap and AGENTS.md.
+1. **This decision,** with decision 37's paragraph naming the parts, the index, the roadmap, AGENTS.md and [standards/writing.md](../../standards/writing.md).
 2. **One rename pull request,** built, in commits by layer, each building and passing its tests:
    1. the code's identifiers;
    2. the words and their Fluent ids in en-GB, en-US, uk and pl;

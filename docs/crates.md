@@ -1,8 +1,32 @@
 # Crates
 
-What each of Apertrust's crates holds today, and what is planned for it. [AGENTS.md](../AGENTS.md) lists the crates with their roles and the rules for adding one; this document is their state.
+What each of Apertrust's crates holds today, and what is planned for it. The table gives each crate's role; the sections below, its state. The rules for adding a crate are in [standards/code.md](../standards/code.md#crates).
 
 Each crate lives in `crates/<name>`, its package name without `apertrust-`: the desktop app in `crates/app`, operation crates in `crates/op/<id>`.
+
+## The crates and their roles
+
+| Crate | Role |
+| --- | --- |
+| `apertrust-engine` | The GPU-resident pipeline and the editing session; no UI dependencies |
+| `apertrust-cli` | The headless binary: `gpu`, `info`, `edit`, `history`, `export`, `preview`, `import`, `library scan`, `cache info`, `cache clear`; `batch` and `serve` later |
+| `apertrust-golden` | The golden-image harness against darktable-cli, and Phase 1's exit test |
+| `apertrust-raw` | Raw decoding via rawler, metadata as darktable reads it; planned, the decoders of other images, JPEG first (decision 111) |
+| `apertrust` | The desktop app (egui), in `crates/app` |
+| `apertrust-ui` | The design system (decision 36): tokens, themes, fonts, icons, translation, components; no engine or tool types; `apertrust-base` for `settings::Choice` alone, and its tests' GPU lock |
+| `apertrust-display` | The window's platform code, FFI that may use `unsafe`: display colour, the screen's colour read on Wayland, X11 and Windows, the window frame and menu bar where winit and muda cannot (decision 39), native popups (decision 40), modal dialogs and alerts (decision 41), the files Finder opens with the app (decision 46), a touchpad's pinch on Wayland, which winit 0.30 does not read, on Android the intent, the system bars' insets, the memory, the no-backup folder, `ANDROID_ID`, All files access, the system's pickers, their result and a new intent, another app's open among them, through native methods registered at start, the storage volumes and the text sizes Font size gives through JNI (decision 122), Windows' named pipe and Linux's peer credentials for the single-instance hand-off (decision 89), the system pointer's size, colours and shadow and the Mac's sharp pointers (decision 130), the Windows app's terminal, attached to at its start (`docs/packaging.md`, Windows), and, planned, the assistants' channel beside the hand-off (decision 108) |
+| `apertrust-gpu-memory` | The GPU's memory as its driver reports it, FFI that may use `unsafe`: each Vulkan heap's size and this process's budget and usage, and on Metal the device's working set and allocations with the memory available, through wgpu's hal layer, from which the engine makes its memory budget (decision 117) |
+| `apertrust-op-<id>` | One operation each, in `crates/op/<id>`: Slang kernel, generated WGSL, CPU-side setup, manifest and schema (decision 20) |
+| `apertrust-operations` | The list of built-in operations, in darktable's order |
+| `apertrust-base` | The foundations below every crate: nothing that decodes images, nothing of colour, the GPU or the UI (decision 43): logging, version, folders, settings, the safe write, darktable's control jobs, darktable's variables with `Places` (decision 85), the disk cache (decision 76), the downloader of pinned files (decision 129) |
+| `apertrust-plugin` | The operation interface |
+| `apertrust-color` | Colour maths shared by operations, and numerical helpers two ports share (decision 65), and geometry an operation and its tool share (decision 125): Slang for kernels, Rust for setup; the display's transform the app converts with (decision 26) |
+| `apertrust-tools` | Tools (decision 28): what a person works with, bound to operation parameters, a processing tool in `src/processing/`, a utility in `src/utility/`; no egui, wgpu, engine or operation crate |
+| `apertrust-export` | What an export writes and where, with no GPU (decision 56): settings, size, file-on-disk rules, JPEG and PNG; darktable's variables re-exported from `apertrust-base` |
+| `apertrust-library` | One photo, folders and optional Libraries, with no GPU (decisions 46, 47, 52 to 55 and 101), and the sample photos' download (decision 129); never depends on the engine, tools, plugin or wgpu |
+| `apertrust-fs` | Planned, only if bulk listing needs FFI that `rustix` and the `windows` crate do not cover (decision 65) |
+| `apertrust-protocol`, `apertrust-server` | Session protocol; the server, the engine for browsers (decision 58) and, later, if asked, sync (decision 71); later phases |
+| `apertrust-mcp` | The MCP server agents launch, a library and its binary, MCP over stdio through `rmcp` (decision 108): built, `--headless`, a session of its own holding the folder's lock, at `--access view` or `edit`, with six MCP tools; planned for Phase 6, joining the running app's session over a local channel |
 
 ## How they depend on each other
 
@@ -431,7 +455,7 @@ The session's events (decision 59, [docs/events.md](events.md)):
 
 ## apertrust-cli
 
-The headless binary. Its commands are `gpu`, `info`, `edit`, `history`, `export`, `preview`, `import` (decision 85; its other flags with the library's step 20a2), `library scan`, `cache info` and `cache clear`; `batch` and `serve` are planned; MCP is a program of its own, `apertrust-mcp` (decision 108). AGENTS.md's Commands list shows how to run each.
+The headless binary. Its commands are `gpu`, `info`, `edit`, `history`, `export`, `preview`, `import` (decision 85; its other flags with the library's step 20a2), `library scan`, `cache info` and `cache clear`; `batch` and `serve` are planned; MCP is a program of its own, `apertrust-mcp` (decision 108). [standards/commands.md](../standards/commands.md#the-cli) shows how to run each.
 
 Each command has its module in `crates/cli/src`, which holds its flags, its `Args`, and its run: `info.rs` (`gpu` and `info`), `edit.rs`, `history.rs`, `export.rs`, `preview.rs` with `zoom.rs` and `beside.rs` for its other modes, `library.rs`, `import.rs` and `cache.rs`. `set_flags.rs` holds `--set` and `--param`, which `edit` and `export` share, and `sidecar_edit.rs` the edit saved beside a photo as several commands read and write it; `main.rs` keeps the flags every command takes, the settings and the dispatch, and `tests.rs` the tests of the folders' flags. Each command's tests are beside it (decision 119): `info/tests.rs`, `edit/tests.rs`, `history/tests.rs`, `export/tests.rs`, `preview/tests.rs`, `set_flags/tests.rs` and `sidecar_edit/tests.rs`, and inline in `library.rs`, `import.rs` and `cache.rs`; `testing.rs` holds what several share, Sample's tools and the `--set` and `--param` flags applied as `edit` and `export` apply them.
 
@@ -601,7 +625,7 @@ The modules (decision 119): `access.rs` the levels and the check, `rate.rs` the 
 
 ## apertrust-golden
 
-The golden-image harness against darktable-cli (decision 61). AGENTS.md lists its commands, and the `golden-tests` skill explains them.
+The golden-image harness against darktable-cli (decision 61). [standards/testing.md](../standards/testing.md#the-golden-image-harness) lists its commands, and the `golden-tests` skill explains them.
 
 **Cases**, each a one-instance engine plan:
 

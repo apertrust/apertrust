@@ -312,7 +312,7 @@ One export can take haze removal's first round of tiles at full resolution and t
 - **Divisions.** darktable divides by A0 unguarded: a black A0 gives an infinite inverse and NaN downstream. The GPU guards the inverse with `away_from_zero(A0, NORM_MIN)` (Deliberate differences, 4); A0 itself, in the output, is darktable's. t ≥ t_min ≥ 1/1024, so the output's division is safe. The guided filter divides by its window's pixel count and by det0, which its regularisation keeps at or above about eps³ ≈ 1.6e-5 for any guide, so the singular branch practically never runs.
 - **The critical haze level.** A positive one gives the depth's logarithm; zero or negative gives `logf(FLT_MAX) / 2`, as darktable. A critical level above 1, an image hazier than white, makes the depth negative and t_min 1, so no haze is removed: darktable's behaviour, kept.
 - **t_min's exponent,** −distance × depth, is clamped to ±80 before `exp`, so a depth far from any image's, from a critical level near `FLT_MAX`, cannot overflow. t_min's own clamp to [1/1024, 1] gives the same value either side.
-- **NaN** in the input reaches the selections as a key above +∞, so they still end, and the box filters' min and max as the GPU's min and max do. Nothing checks for it (AGENTS.md, Kernels).
+- **NaN** in the input reaches the selections as a key above +∞, so they still end, and the box filters' min and max as the GPU's min and max do. Nothing checks for it ([standards/gpu.md](../../standards/gpu.md#kernels)).
 - **The order key** takes −0 as +0, so the critical levels compare as darktable's floats do.
 
 ## CPU and OpenCL differences in darktable

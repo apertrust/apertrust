@@ -40,7 +40,7 @@
 // no golden case and no derivatives.
 //
 // The frame holds no NaN or infinity, since every operation sanitises its input
-// (AGENTS.md). Were one there, an infinity would count in an end bin and in a total as a
+// (standards/gpu.md). Were one there, an infinity would count in an end bin and in a total as a
 // finite value there does, a NaN in a bin the GPU chooses and in neither total; no value
 // can index outside the counts.
 

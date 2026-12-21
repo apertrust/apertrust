@@ -29,7 +29,7 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
-      # Raws and models are never committed (AGENTS.md); the interface's snapshots reach
+      # Raws and models are never committed (standards/testing.md); the interface's snapshots reach
       # 1.1 MB. darktable's white balance presets, 4.4 MB, are its file unchanged
       # (decision 45).
       - id: check-added-large-files
@@ -192,7 +192,7 @@ repos:
         name: cargo clippy
         entry: tools/clippy.sh --all
         language: system
-        exclude: &docs-only ^(docs/(?!tools/darktable-mapping\.md$).*|(?!CREDITS\.md$)[^/]+\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$
+        exclude: &docs-only ^(docs/(?!tools/darktable-mapping\.md$).*|standards/.*|(?!CREDITS\.md$)[^/]+\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$
         pass_filenames: false
         stages: [manual]
       - id: api-docs

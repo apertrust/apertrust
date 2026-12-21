@@ -7,7 +7,7 @@ Thank you for your interest. Apertrust is in early development, so the way to co
 - **Start with an issue** for a feature, a darktable port or any large change, so we agree on the scope before you spend time on code. A small fix or a typo needs no issue.
 - **Issues come in four types.** An **Idea** is something you'd like Apertrust to do, from the Idea form. A **Bug** is something that doesn't work as it should, from the Bug report form. Once an idea is decided, we write a **Feature**: the spec a pull request builds, small enough for one pull request, with its goal, steps, rules and what done means. A **Task** is work nobody sees in the app, such as CI, a refactor or the docs. A pull request builds a Feature, a Bug or a Task; an Idea first becomes one of them.
 - **A new tool or a port:** [docs/contributing/new-processing-tool.md](docs/contributing/new-processing-tool.md) walks through one, from the operation's crate to the pull request.
-- **Read the rules.** [AGENTS.md](AGENTS.md) holds the engineering rules and the commands. [docs/principles.md](docs/principles.md) says what Apertrust is for.
+- **Read the rules.** [AGENTS.md](AGENTS.md) holds them in short, and [standards/](standards/README.md) in full, with the commands. [docs/principles.md](docs/principles.md) says what Apertrust is for.
 - **Design decisions** are recorded in [docs/decisions/](docs/decisions/README.md), a file each with its number. They are settled. To change one, open an issue that says which decision and why.
 
 ## Pull requests
@@ -20,7 +20,7 @@ Thank you for your interest. Apertrust is in early development, so the way to co
 
 ## Where code goes
 
-The code is organised for people to read (decisions [119](docs/decisions/0119-code-organised-by-concept-for-people-to-read.md) and [120](docs/decisions/0120-tests-drive-the-apps-real-frame.md); AGENTS.md's Engineering rules hold the details):
+The code is organised for people to read (decisions [119](docs/decisions/0119-code-organised-by-concept-for-people-to-read.md) and [120](docs/decisions/0120-tests-drive-the-apps-real-frame.md); [standards/code.md](standards/code.md) holds the details):
 
 - **One concept, one module.** New code goes in the module of its concept; a concept of its own gets its module. A module grown past one concept is split along its concepts.
 - **Tests beside what they test**, in `foo/tests.rs` or `foo/tests/<topic>.rs`; a fixture several modules share in the crate's `testing` module.
@@ -66,11 +66,11 @@ pre-commit run --hook-stage manual --from-ref main --to-ref HEAD   # every check
 - **Windows and macOS:** a pull request that changes code, or is labelled `full-ci`, runs the tests on Linux and macOS, and clippy for Windows and macOS on Linux, as `tools/clippy.sh --all` does, which compiles their code and tests; a build script is compiled for Linux, so its code for another platform is checked there where `cfg!()` chooses it at run time, as the app's Windows resources are, which needs its dependencies to build on every machine; code behind `#[cfg]` is first compiled on its own platform, so `tools/check-build-script-cfgs.py` asks for a `// host-only: <reason>` on the line before it. Windows' tests are off for now, since they take hours there. A file that gains a `cfg(windows)`, `cfg(unix)` or `cfg(target_os = …)` goes into that list; `tools/check-windows-paths.sh` says which are missing.
 - **Required checks:** a pull request merges when `ci-passed`, which CI's other jobs feed, and `signoff`, the sign-off check, pass. A pull request that changes only documentation skips the code's checks, and `ci-passed` still passes.
 - **A new dependency:** run `cargo deny check`, and follow [docs/dependencies.md](docs/dependencies.md). `tools/check-crate-deps.py` fails when a crate depends on one its place in the layers does not allow, naming the rule; a new crate gets its rule in the root `Cargo.toml`'s `[workspace.metadata.crate-deps]`.
-- **A kernel or a port:** CI cannot run darktable-cli, so run the golden checks locally and paste their results in the pull request: `apertrust-golden run CASE` for the ΔE2000 results and `apertrust-golden gradient CASE` for the derivatives. AGENTS.md's Golden-image harness section says what they need.
+- **A kernel or a port:** CI cannot run darktable-cli, so run the golden checks locally and paste their results in the pull request: `apertrust-golden run CASE` for the ΔE2000 results and `apertrust-golden gradient CASE` for the derivatives. [standards/testing.md](standards/testing.md#the-golden-image-harness) says what they need.
 
 ## Licence headers
 
-Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`) starts with the GPLv3 header given in AGENTS.md. A file that ports darktable code also keeps darktable's copyright line, with the years of the file it ports.
+Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`) starts with the GPLv3 header given in [standards/licences.md](standards/licences.md#the-licence-header). A file that ports darktable code also keeps darktable's copyright line, with the years of the file it ports.
 
 ## Sign-off
 

@@ -1,8 +1,10 @@
 # Testing
 
-How Apertrust knows its images are right: image quality judged by measurement, never by eye. The golden-image harness came before any engine code, because image quality, not feature count, is the hard part. How to run the checks is in AGENTS.md and the `golden-tests` skill; what each part of the engine tests is [engine.md](engine.md#testing)'s.
+How Apertrust knows its images are right: image quality judged by measurement, never by eye. The golden-image harness came before any engine code, because image quality, not feature count, is the hard part. How to run the checks is in [standards/testing.md](../standards/testing.md) and the `golden-tests` skill; what each part of the engine tests is [engine.md](engine.md#testing)'s.
 
 **Status.** Built: the golden-image harness against darktable-cli with per-operation cases, the raw stage's checks, the whole-pipeline exit test, the gradient check, every tool's invariants tables as tests, and Tones' operation against its CPU reference, by its invariants table and by the gradient check (decision 131). Planned: homelab GPUs as self-hosted runners, published results and the baselines after the migration.
+
+**Where the checks stand.** Every golden case (`apertrust-golden run`) passes on the M4 and on the Radeon 780M, the 780M's against darktable's official AppImage (decision 103), and every gradient check; `rgblevels-average`'s black point, stepped one-sided at its bound of 0, is so far checked on an RTX 5060 only. `gradient --synthetic` skips as sweep-blind (`ports::sweep_blind`) the primaries' hues and purities, `channelmixerrgb-from-wb-unprepared`'s x, a kink at the clip, and `rgblevels-average`'s black, whose one-sided steps reach the sweep's darkest level. The whole-pipeline exit test passes 27 of its 29 raws ([roadmap.md](roadmap.md#phase-1-engine-and-command-line)). lavapipe binds at most 128 MiB at once, less than the 61 MP raw's 233 MiB mosaic, so such passes run in row strips and the rest in tiles (decision 14), byte-identical on the M4 at that limit.
 
 **The checks:**
 

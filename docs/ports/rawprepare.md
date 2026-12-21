@@ -136,7 +136,7 @@ The darktable-compatible measurement reproduces darktable's exactly on rawspeed'
 - **A crop that leaves nothing is refused** at planning, where darktable warns and continues.
 - **A white point at or below a black level** divides by one level, not by 0 or less.
   - `prepare` keeps each divisor, white less black, at least 1, so the photosites of that position scale to finite values, their raw value less the black. darktable writes infinities or NaN into highlight reconstruction, demosaic and everything after, or inverts them.
-  - It sanitises the parameters at the operation's boundary, as the kernel rules ask (AGENTS.md).
+  - It sanitises the parameters at the operation's boundary, as [the kernel rules](../../standards/gpu.md#kernels) ask.
   - Wherever the white point lies above the blacks nothing changes, so `raw-run` and `raw-defaults` give the same results. The unit test `a_white_point_at_or_below_a_black_level_gives_finite_output` and Raw black/white point's row R4 hold it.
 
 ## Tool binding notes
