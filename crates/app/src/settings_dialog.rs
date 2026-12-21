@@ -1539,7 +1539,14 @@ fn control(
             let chosen = row.value.as_ref().and_then(Value::as_str);
             let selected = ids.iter().position(|id| Some(*id) == chosen);
             let picked = if row.control == Some(Control::Segmented) {
-                Segmented::new(label, &names, selected).show(ui)
+                let icons: Vec<Option<Icon>> = (row.options.iter())
+                    .map(|option| option_icons::of(row.id, option))
+                    .collect();
+                let mut segmented = Segmented::new(label, &names, selected);
+                if icons.iter().any(Option::is_some) {
+                    segmented = segmented.icons_with_words(&icons);
+                }
+                segmented.show(ui)
             } else {
                 let mut combo = Combo::new(label, &names, selected);
                 if let Some(said) = said {
@@ -1727,6 +1734,7 @@ fn options(ctx: &egui::Context, row: &Row) -> (Vec<&'static str>, Vec<String>) {
 
 mod accent;
 mod list;
+mod option_icons;
 
 #[cfg(test)]
 mod tests;

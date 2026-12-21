@@ -775,13 +775,21 @@ pub(super) fn settings_controls(ui: &mut Ui, t: &Theme, demo: &mut SettingsDemo)
                 demo.scale = 100.0;
             }
             let out = SettingRow::new("marker", "Slider marker").show(ui, |ui| {
-                Segments::new("Slider marker", &shapes, Some(demo.marker)).show(ui)
+                Segments::new("Slider marker", &shapes, Some(demo.marker))
+                    .icons_with_words(&[
+                        Some(Icon::MarkerTriangle),
+                        Some(Icon::MarkerCircle),
+                        Some(Icon::MarkerSquare),
+                    ])
+                    .show(ui)
             });
             if let Some(i) = out.inner {
                 demo.marker = i;
             }
             let out = SettingRow::new("menu", "Menu button").show(ui, |ui| {
-                Segments::new("Menu button", &menus, Some(demo.menu)).show(ui)
+                Segments::new("Menu button", &menus, Some(demo.menu))
+                    .icons_with_words(&[Some(Icon::AppIcon), Some(Icon::Menu)])
+                    .show(ui)
             });
             if let Some(i) = out.inner {
                 demo.menu = i;

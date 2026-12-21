@@ -1459,8 +1459,17 @@ fn the_general_page_draws_each_kind_with_its_control() {
     for name in ["Theme", "Language"] {
         assert_eq!(rect(Role::ComboBox, name).height(), 24.0);
     }
-    // Slider marker's three words, Menu button's two options.
-    for name in ["Triangle", "Circle", "Square", "Apertrust icon", "Menu"] {
+    // The options' icons are drawn beside their words, which stay the options' names:
+    // Interface's two, Slider marker's three and Menu button's two.
+    for name in [
+        "Standard",
+        "Touch",
+        "Triangle",
+        "Circle",
+        "Square",
+        "Apertrust icon",
+        "Menu",
+    ] {
         harness.get_by_role_and_label(Role::RadioButton, name);
     }
     let slider = rect(Role::Slider, "Interface size");

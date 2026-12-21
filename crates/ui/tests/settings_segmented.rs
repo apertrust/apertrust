@@ -81,3 +81,39 @@ fn a_disabled_option_tells_screen_readers_why_in_either_mode() {
         assert!(description.contains(WHY), "{mode:?}: {description:?}");
     }
 }
+
+fn with_words() -> Harness<'static> {
+    let mut harness = harness()
+        .with_size(vec2(300.0, 80.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui(|ui| {
+            Segmented::new("Interface", &["Standard", "Touch"], Some(0))
+                .icons_with_words(&[Some(Icon::Laptop), Some(Icon::Tablet)])
+                .show(ui);
+        });
+    harness.run();
+    harness
+}
+
+#[test]
+fn an_option_with_an_icon_and_words_keeps_its_words_as_its_name() {
+    let harness = with_words();
+    for words in ["Standard", "Touch"] {
+        harness.get_by_role_and_label(Role::RadioButton, words);
+    }
+}
+
+#[test]
+fn an_option_with_an_icon_and_words_has_no_tooltip() {
+    let mut harness = with_words();
+    let touch = harness
+        .get_by_role_and_label(Role::RadioButton, "Touch")
+        .rect();
+    harness.hover_at(touch.center());
+    harness.run_steps(5);
+    assert_eq!(
+        harness.query_all_by_label("Touch").count(),
+        1,
+        "the option alone, no tooltip repeating it"
+    );
+}

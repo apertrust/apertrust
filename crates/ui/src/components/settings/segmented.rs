@@ -26,6 +26,12 @@
 //! accessible name; a reason given with [`Segmented::why_disabled`] is the tooltip of every
 //! option while the row is disabled.
 //!
+//! Given icons with words ([`Segmented::icons_with_words`]), each option is its icon, the
+//! chosen one's its `-filled` variant, and its words to the icon's right, `spacing.xs` apart,
+//! the pair centred in its segment, the words truncated where it is narrow; the words are
+//! shown, so there is no tooltip, and they stay the accessible name. An option given no icon
+//! draws its words alone.
+//!
 //! With [`Segmented::item_size`] each option is that size, centred in its segment, and the
 //! well takes the room of its options, their gaps and padding alone ([`Segmented::width_of`]),
 //! never the column's width: a caller puts it at the row's end (a right-to-left layout).
@@ -45,6 +51,7 @@ pub struct Segmented<'a> {
     options: &'a [&'a str],
     selected: Option<usize>,
     icons: Option<&'a [Icon]>,
+    words_icons: Option<&'a [Option<Icon>]>,
     item_size: Option<Vec2>,
     why_disabled: Option<&'a str>,
 }
@@ -57,6 +64,7 @@ impl<'a> Segmented<'a> {
             options,
             selected,
             icons: None,
+            words_icons: None,
             item_size: None,
             why_disabled: None,
         }
@@ -66,6 +74,14 @@ impl<'a> Segmented<'a> {
     /// tooltip and the accessible name.
     pub fn icons(mut self, icons: &'a [Icon]) -> Self {
         self.icons = Some(icons);
+        self
+    }
+
+    /// Draws each option as its icon and its words to the icon's right, `icons` giving each
+    /// option's icon in order, none for an option drawn as its words alone. Unlike
+    /// [`Segmented::icons`] the words are shown, so there is no tooltip.
+    pub fn icons_with_words(mut self, icons: &'a [Option<Icon>]) -> Self {
+        self.words_icons = Some(icons);
         self
     }
 
@@ -159,14 +175,28 @@ impl<'a> Segmented<'a> {
                     icon.paint(&painter, side, colour);
                 }
                 None => {
-                    let room = rect.width() - 2.0 * t.spacing.xs;
+                    let icon = self
+                        .words_icons
+                        .and_then(|icons| icons.get(i).copied().flatten());
+                    // The icon, if any, and the gap after it take their room from the words.
+                    let beside = icon.map_or(0.0, |_| t.sizes.icon + t.spacing.xs);
+                    let room = rect.width() - 2.0 * t.spacing.xs - beside;
                     let words = painter.layout_job(super::super::truncated(
                         option,
                         body(&t),
                         room.max(0.0),
                         Color32::PLACEHOLDER,
                     ));
-                    let at = rect.center() - words.size() / 2.0;
+                    let left = rect.center().x - (beside + words.size().x) / 2.0;
+                    if let Some(icon) = icon {
+                        let icon = if on { icon.filled() } else { icon };
+                        let side = Rect::from_min_size(
+                            pos2(left, rect.center().y - t.sizes.icon / 2.0),
+                            vec2(t.sizes.icon, t.sizes.icon),
+                        );
+                        icon.paint(&painter, side, colour);
+                    }
+                    let at = pos2(left + beside, rect.center().y - words.size().y / 2.0);
                     painter.galley(at, words, colour);
                 }
             }
