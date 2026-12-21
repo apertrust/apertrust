@@ -40,7 +40,9 @@ mod common;
 mod corpus;
 mod on_by_default;
 
-use apertrust_color::white_balance::{Matrices, TEMPERATURE_RANGE, TINT_RANGE, temperature_to_xyz};
+use apertrust_color::white_balance::{
+    COEFFICIENT_MAX, Matrices, TEMPERATURE_RANGE, TINT_RANGE, temperature_to_xyz,
+};
 use apertrust_engine::edit::{self, Edit, Held};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::OPERATIONS;
@@ -1520,7 +1522,7 @@ fn w12_the_list_is_darktable_s_on_every_model() {
 /// W10: each preset a camera lists writes what `_preset_tune_callback` writes at a tuning
 /// of 0 (the untuned entry's three channels as `f32`, else its interpolation, `various` 1,
 /// and `preset` the preset; `preset` alone where darktable leaves the coefficients, and
-/// nothing where a coefficient is outside the sliders' 0 to 8), written into an edit
+/// nothing where a coefficient is outside the control's 0 to a million), written into an edit
 /// the operation binds to its `camera` preset and read back as that preset, and setting
 /// `preset` by itself writes the same coefficients.
 #[test]
@@ -1533,7 +1535,7 @@ fn w10_each_camera_preset_writes_darktable_s_values_and_reads_back() {
             let preset = id_of(&entries[first].name);
             let option = camera_option(preset);
             let expected = darktable_at_zero(entries, first);
-            let in_range = |c: [f32; 4]| c[..3].iter().all(|c| (0.0..=8.0).contains(c));
+            let in_range = |c: [f32; 4]| c[..3].iter().all(|c| (0.0..=COEFFICIENT_MAX).contains(c));
             let given = WhiteBalance.preset(SETTINGS_ROW, preset, &image);
             let label = format!("{make} {model}: {preset}");
             match expected {
@@ -1595,7 +1597,7 @@ fn w10_each_camera_preset_writes_darktable_s_values_and_reads_back() {
         }
     }
     println!(
-        "W10: {checked} presets, {interpolated} of them starting at another tuning, {left} leaving the coefficients, {outside} outside 0 to 8"
+        "W10: {checked} presets, {interpolated} of them starting at another tuning, {left} leaving the coefficients, {outside} outside the control's range"
     );
     assert!(
         checked > 4000 && interpolated > 0,
@@ -1606,7 +1608,8 @@ fn w10_each_camera_preset_writes_darktable_s_values_and_reads_back() {
 /// W10 on the cases darktable's file has none of: a preset whose entries leave the tuning of
 /// 0 out and lie on one side of it, where the callback finds no two around 0 and leaves the
 /// coefficients, so only `preset` is written, as the option and as `preset` set alone; one
-/// that has two around 0, interpolated in `f64`; and one outside the sliders' 0 to 8,
+/// that has two around 0, interpolated in `f64`; one past the sliders' 8, which darktable
+/// stores unclamped and the option writes as it is; and one outside the control's range,
 /// which the option refuses.
 #[test]
 fn w10_a_preset_darktable_leaves_the_coefficients_for_writes_preset_alone() {
@@ -1621,6 +1624,7 @@ fn w10_a_preset_darktable_leaves_the_coefficients_for_writes_preset_alone() {
         entry("cloudy", -4, 1.5),
         entry("cloudy", 2, 3.0),
         entry("shade", 0, 9.0),
+        entry("sunny", 0, 2.0 * f64::from(COEFFICIENT_MAX)),
         entry("flash", -2, 2.0),
         entry("flash", 2, 3.0),
     ];
@@ -1653,8 +1657,57 @@ fn w10_a_preset_darktable_leaves_the_coefficients_for_writes_preset_alone() {
     // Flash: -2 and 2, halfway.
     let values = WhiteBalance.preset(SETTINGS_ROW, "flash", &image).unwrap();
     assert_eq!(values.number("red"), (1.0 / (0.5 / 2.0 + 0.5 / 3.0)) as f32);
-    // Shade is at 0 but outside 0 to 8.
-    assert_eq!(WhiteBalance.preset(SETTINGS_ROW, "shade", &image), None);
+    // Shade is at 0 and past the sliders' 8, which the control holds.
+    let values = WhiteBalance.preset(SETTINGS_ROW, "shade", &image).unwrap();
+    assert_eq!(values.number("red"), 9.0);
+    // Sunny is past the control's range.
+    assert_eq!(WhiteBalance.preset(SETTINGS_ROW, "sunny", &image), None);
+}
+
+/// W10 on the Olympus C5050Z's two presets with a coefficient past 8, White fluorescent and
+/// Incandescent, whose entries at +7 hold 8.094203 and 8.066667: darktable's file, which
+/// has no Finetune here, applies each at its untuned entry, as `_preset_tune_callback` at 0
+/// does; and given as the entry at 0, as a file with no tuning would, the coefficients are
+/// stored as darktable stores them, unclamped, as `f32`, and read back as the preset.
+#[test]
+fn w10_the_c5050z_s_presets_past_8_are_applied_unclamped() {
+    let cameras = file_cameras();
+    let (make, model, entries) = cameras
+        .iter()
+        .find(|(_, model, _)| model == "C5050Z")
+        .unwrap();
+    for (name, untuned, past) in [
+        ("white fluorescent", [1.0, 1.07563, 3.151_261], 8.094_203),
+        ("incandescent", [1.0, 1.094_017, 3.123_932], 8.066_667),
+    ] {
+        let preset = id_of(name);
+        let label = format!("{make} {model}: {preset}");
+        let image = with_presets(make, model, entries);
+        let values = WhiteBalance.preset(SETTINGS_ROW, preset, &image).unwrap();
+        assert_eq!(coefficients(&values), untuned.map(|c| c as f32), "{label}");
+        // The +7 entry as the preset's one entry at 0.
+        let at_7 = entries
+            .iter()
+            .find(|entry| entry.name == name && entry.tuning == 7)
+            .unwrap();
+        assert_eq!(at_7.channels[2], past, "{label}");
+        let only = WhiteBalancePreset {
+            tuning: 0,
+            ..at_7.clone()
+        };
+        let image = with_presets(make, model, &[only]);
+        let values = WhiteBalance.preset(SETTINGS_ROW, preset, &image).unwrap();
+        let expected = [0, 1, 2].map(|c| at_7.channels[c] as f32);
+        assert_eq!(coefficients(&values), expected, "{label}");
+        assert!(expected[2] > 8.0, "{label}");
+        assert_eq!(values.get("light"), Some(&camera_option(preset)), "{label}");
+        let mut every = WhiteBalance.defaults(&image);
+        for (control, value) in values.iter() {
+            every.set(control, value.clone());
+        }
+        let matching = WhiteBalance.matching(SETTINGS_ROW, &every, &image);
+        assert_eq!(matching.as_deref(), Some(preset), "{label}");
+    }
 }
 
 /// W11: a preset darktable's edit holds at a tuning other than 0 (the coefficients of an

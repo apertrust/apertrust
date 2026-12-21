@@ -22,7 +22,7 @@
 //! `Camera::white_balance_presets`. There is no Finetune: a preset applies at its untuned
 //! entry, and coefficients that are a preset's at another tuning read as user modified.
 
-use apertrust_color::white_balance::COEFFICIENT_SLIDER;
+use apertrust_color::white_balance::COEFFICIENT_MAX;
 use apertrust_plugin::{Camera, ImageContext, WhiteBalancePreset};
 
 use super::{COEFFICIENTS, PRESETS};
@@ -287,14 +287,14 @@ pub(super) fn listed(image: &ImageContext) -> Vec<Listed> {
 /// - else `Some(None)`: the callback leaves the coefficients as they are (its `break`,
 ///   "hysteresis"), so only `light` is written.
 ///
-/// `None` where a coefficient falls outside the sliders' 0 to 8, which the option then
-/// refuses, and for an id the camera does not list.
+/// `None` where a coefficient falls outside the control's 0 to [`COEFFICIENT_MAX`], which
+/// the option then refuses (darktable stores a preset unclamped, so none of its file's
+/// does), and for an id the camera does not list.
 pub(super) fn applied(id: usize, image: &ImageContext) -> Option<Option<[f32; 3]>> {
     let camera = image.camera.as_ref()?;
     let (_, run) = runs(camera).find(|(found, _)| *found == id)?;
     let channels = untuned(run);
-    let (low, high) = COEFFICIENT_SLIDER;
-    let in_range = |c: &[f32; 3]| c.iter().all(|c| (low..=high).contains(c));
+    let in_range = |c: &[f32; 3]| c.iter().all(|c| (0.0..=COEFFICIENT_MAX).contains(c));
     match channels {
         Some(c) if in_range(&c) => Some(Some(c)),
         Some(_) => None,

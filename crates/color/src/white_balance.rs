@@ -36,8 +36,8 @@ pub const TINT_RANGE: (f64, f64) = (0.135, 2.326);
 
 /// darktable's range for a coefficient's slider, `temperature`'s parameters' `$MIN` and
 /// `$MAX`: what White balance's Red, Green and Blue take, the bound darktable's pick
-/// (`color_picker_apply`) holds a coefficient to, the as-shot coefficients' (a deliberate
-/// difference) and, for now, the camera's presets'.
+/// (`color_picker_apply`) holds a coefficient to and the as-shot coefficients' (a
+/// deliberate difference).
 pub const COEFFICIENT_SLIDER: (f32, f32) = (0.0, 8.0);
 
 /// The most a coefficient holds, `temperature`'s parameters and White balance's controls.
