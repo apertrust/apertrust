@@ -1,5 +1,65 @@
 # Soften
 
+## In short
+
+Soften is the tool `soften`, version 2. It is darktable's soften in the first pass (decision 2). The person uses it to add a soft glow by blending a blurred, brighter copy over the photo, for a dreamy look: the Orton effect. The tool works on layers, has no Auto and is switched (decision 32). Its page has four sliders and no tabs, sections or presets, under darktable's labels in British spelling (decision 29).
+
+### The four controls
+
+Each control is one `soften` parameter as darktable's slider shows it, with two decimals. The binding passes each as it is. The ranges are darktable's hard ranges, so each track spans its range. The tool owns all four of the operation's parameters, and none is fixed ([README.md](README.md), Effect).
+
+| Control id | Label | Shown as | Range | Step | Default | Parameter owned |
+| --- | --- | --- | --- | --- | --- | --- |
+| `size` | Size | % | 0 % to 100 % | 1 % | 50 % | `size` |
+| `saturation` | Saturation | % | 0 % to 100 % | 1 % | 100 % | `saturation` |
+| `brightness` | Brightness | EV | −2 to +2 EV | 0.01 EV | +0.33 EV | `brightness` |
+| `mix` | Mix | % | 0 % to 100 % | 1 % | 50 % | `amount` |
+
+- **Size** sets the blur's radius, in percent of the largest radius, 1 % of the image's diagonal, in whole pixels.
+- **Saturation and Brightness** scale the copy's HSL saturation and lightness before the blur.
+- **Mix** is the copy's weight. A mix of 0, once the tool is on, returns the operation's input.
+- **Tooltips** are darktable's, in British English.
+- **Main controls:** none. The tool is always shown whole ([Main controls](#main-controls)).
+- **The tab** is the Complete workspace's Effects, last, after Grain (decision 38).
+- **A script** sends `SetControl { tool: "soften", control: "mix", value: 50, done: true }`, and `apertrust-cli edit --set soften.mix=50` does the same.
+
+### Rules a change keeps
+
+- **Off is a no-op.** The tool is off on a new photo, as darktable's is, and renders nothing. The operation is planned only while the tool is on. While it is off, frames, instances and cache keys are exactly those of no edit (row S0 of the [invariants](#invariants)).
+- **Any write of a control turns the tool on,** whatever the value. `Enable` turns it off and keeps its values. Its reset turns it off and clears them. Resetting one control leaves it on.
+- **The binding sets a control only while it is off its default.** Every default is darktable's and the operation's own. On at its defaults, the operation runs at its own defaults, darktable's new instance, and is planned with no parameter set.
+- **One owner per parameter.** All four parameters belong to this tool and no other tool binds them (decisions 4, 28 and 29).
+- **The tool's values match darktable's.** Row S4 holds the controls set to the golden case's values to bind darktable's parameters bit for bit.
+- **Version 2.** Version 1 started the mix at 0. A version 1 edit migrates on where its mix was off 0, its values as they were. Otherwise its values are dropped, since they rendered nothing (row S8).
+- **Ids are the labels' words in snake_case** (decision 136), the mix's `mix` bound to `amount`. Row ids are S, for Soften.
+- **The size moves in whole pixels,** so a test that moves it uses 100 %, not one step, on the small test images.
+
+### How it stays within memory
+
+The operation's two scratch images, 24 bytes a pixel of the whole image, are held across an export's tiles. Each tile is sized without that scratch (decision 15). At a 2048 MiB budget (`--conf engine.memory_budget=2048`) the corpus's largest raws still export with the mix on ([Exports of the largest raws](#exports-of-the-largest-raws)).
+
+### Built and planned
+
+- **Built:** the tool, its four controls, its binding, its migration from version 1, its invariant rows and its panel.
+- **Planned:** row S5, each control on a layer, which waits for Phase 4's layers.
+- **Gaps:** none ([Gaps](#gaps)).
+
+### Where the code and tests are
+
+- `crates/tools/src/processing/soften.rs`: the definition and the binding. Its test `its_sliders_are_darktable_s` holds the sliders to darktable's.
+- `crates/tools/tests/soften.rs`: every invariant row.
+- The operation: `crates/op/soften`, specified in [../ports/soften.md](../ports/soften.md).
+- The app draws the panel from the definition ([gui.md](../gui.md)). How a tool's rows work is in [README.md](README.md).
+
+### Checking a change
+
+- `cargo test -p apertrust-tools --test soften` runs the rows. The synthetic rows and S4 run on any GPU, software ones included. The corpus rows run with `APERTRUST_RAW_CORPUS` and are `#[ignore]`d.
+- `cargo run --release -p apertrust-golden -- run soften` checks the operation against darktable-cli: a ΔE2000 mean of 0.0001, max 0.0042 ([Invariants](#invariants)).
+
+## Details
+
+### Status
+
 Tool `soften`, version 2. It works on layers, has no Auto and is switched (decision 32).
 
 Its header's tooltip says what it is for (`tool-soften-description`, [gui.md](../gui.md#the-headers-tooltip)): "Adds a soft glow by blending a blurred, brighter copy over the photo. Reach for it for a dreamy look."
@@ -14,11 +74,11 @@ It drives one operation, `soften` ([../ports/soften.md](../ports/soften.md)), wh
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
-**Switched** (decision 32; [README.md](README.md), rule 4). Soften is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value, with the values it kept and darktable's defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. So the binding sets each control off its default, and on at its defaults the operation runs at its own defaults, darktable's new instance.
+**Switched** (decision 32; [README.md](README.md), rule 4). Soften is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value. The tool keeps the values it holds and takes darktable's defaults for any control it holds none for. It stays on until `Enable` turns it off, keeping its values, or its reset turns it off and clears them. Resetting one control leaves it on. So the binding sets each control off its default. On at its defaults, the operation runs at its own defaults, darktable's new instance.
 
 - **Version 2.** Version 1 started the mix at 0 and planned soften only while it was off 0. A version 1 edit migrates on where its mix was off 0, its values as they were; its values are otherwise dropped, since they rendered nothing (row S8).
 
-## Controls
+### Controls
 
 Each control is one `soften` parameter, shown as darktable's slider shows it, as it is, with two decimals: the size, the saturation and the mix as percentages, the brightness in EV. The binding passes each as it is.
 
@@ -43,7 +103,7 @@ The promises, the tooltips, are darktable's in British English: "The size of blu
 
 **Presets:** darktable's `soften.c` has none.
 
-### Sliders against darktable
+#### Sliders against darktable
 
 Audited against darktable's `src/iop/soften.c`, its params and `gui_init`, and against darktable's panel as it draws them ([README.md](README.md), Sliders against darktable). darktable's side is in its parameters' units, which are the units shown; Apertrust's is the table above. `its_sliders_are_darktable_s`, in `crates/tools/src/processing/soften.rs`, holds the definition to this table.
 
@@ -54,13 +114,13 @@ Audited against darktable's `src/iop/soften.c`, its params and `gui_init`, and a
 | Brightness | −2 to 2; none | " EV", as it is, signed, as its range crosses 0 | 2 | 0.01 EV | No |
 | Mix | 0 to 100; none | as Size's | 2 | 1 % | No |
 
-The brightness's step: its range's top, the smaller of its width, 4, and its larger end, 2, is under 100, so darktable takes a hundredth of it, 0.02 EV, to the power of ten below it, 0.01, which it lies less than half a decade above. The others reach 100 and step by 1. No slider differs, and every default is darktable's.
+The brightness's step comes from its range's top, the smaller of its width, 4, and its larger end, 2. That top is under 100, so darktable takes a hundredth of it, 0.02 EV. It then takes the power of ten below, 0.01, which 0.02 lies less than half a decade above. The others reach 100 and step by 1. No slider differs, and every default is darktable's.
 
-## Main controls
+### Main controls
 
 None: the tool is always shown whole, Main controls first or not (decision 152; [README](README.md#the-rules), rule 16).
 
-## Invariants
+### Invariants
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has). On, the other controls act at any mix. No control's unit is Apertrust's: the percentages and EV are darktable's parameters as they are, and S4 holds the tool's values to darktable's parameters.
 
@@ -77,7 +137,7 @@ A switched tool's rows (decision 32; [README.md](README.md), Rows every table ha
 
 S4 is how the tool matches darktable. The golden case checks the operation against darktable-cli at the case's settings, a ΔE2000 mean of 0.0001, max 0.0042 (`docs/ports/soften.md`, Results), as a one-instance plan of the engine with the harness's parameter values. S4 holds the tool's controls set to those settings to bind those values, bit for bit.
 
-## Results
+### Results
 
 Measured on the Apple M4 (Metal) by `crates/tools/tests/soften.rs`. The synthetic rows and S4 run on CI's software GPUs too; the corpus rows run with `APERTRUST_RAW_CORPUS`, `#[ignore]`d.
 
@@ -92,7 +152,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/soften.rs`. The syntheti
 | S7 | Holds, exactly |
 | S8 | Holds, exactly |
 
-### Exports of the largest raws
+#### Exports of the largest raws
 
 The operation's two scratch images, 24 bytes a pixel of the whole image, are held across an export's tiles. Each tile is sized without that scratch (decision 15), so at a 2048 MiB budget (`--conf engine.memory_budget=2048`) the corpus's largest raws export with the mix on:
 
@@ -106,7 +166,7 @@ Each logs under `-d memory` its held scratch with its tiles over the budget (M4,
 
 The viewport on the corpus meets decision 15's target: all 31 corpus raws at every scale (`docs/ports/soften.md`, Results, On the corpus).
 
-## In the panel
+### In the panel
 
 - **No tabs and no group labels:** darktable's four sliders, one under another, in its order.
 - **Values** show two decimals with their unit, as darktable writes them, in the language's number format: "50.00%", "+0.33 EV". The brightness is signed, as its range spans zero. Screen readers hear the same; the field a click opens holds the number alone (decision 42).
@@ -114,11 +174,11 @@ The viewport on the corpus meets decision 15's target: all 31 corpus raws at eve
 - **Keyboard:** every row is a `SliderRow`, stepping by darktable's step, 1 % or 0.01 EV, Shift ten steps and Ctrl a tenth, Option on the Mac, never less than 0.01, the last decimal shown, as darktable's `min_visible`. The value is rounded to the decimals shown before it is sent.
 - **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then the layout's items.
 
-## Gaps
+### Gaps
 
 None.
 
-## Design choices
+### Design choices
 
 - **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters, darktable's names: `mix` is `amount`.
 - **Switched** (decision 32): off until a control is written, every default darktable's.
