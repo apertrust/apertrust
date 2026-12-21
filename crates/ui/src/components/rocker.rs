@@ -37,8 +37,10 @@
 //! A setting, Accent colour on rockers, draws an On rocker's paddle in the accent
 //! ([`Rocker::accent`]), which a processing tool's header asks for, History's never: `accent`
 //! at rest and focused, `accent_hover` under the pointer, `accent_pressed` held down and
-//! `text_disabled` disabled, I on it in `text_on_accent`. The track, Off and Fixed stay as
-//! they are.
+//! `text_disabled` disabled, I on it in `text_on_accent`, `rocker_mark` while disabled. The
+//! track, Off and Fixed stay as they are. The accent paddle is not held to 3:1 on its
+//! track, since the accent, which the person may choose, decides it; its position and its I
+//! still say On.
 //!
 //! High contrast, whose plates have an edge (`button_edge`), outlines the rocker in the
 //! paddle's colour over `rocker_ground` instead, the paddle rounded as in the other themes.
