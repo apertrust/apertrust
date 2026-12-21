@@ -172,6 +172,16 @@ Decision 129. Every download, the sample photos first and later the models and a
 - **ring is reversible:** rustls takes its provider as a setting, so graviola, a provider in pure Rust (x86-64 and arm64 only), could replace it in one place and end the exception.
 - **Not used:** aws-lc-rs, rustls's default provider, a large C library built with CMake; native-tls, the system's OpenSSL on Linux and a vendored one on Android; the platform's HTTP through FFI, with none on Linux; `rustls-platform-verifier`, whose Android part is Java and Kotlin beyond decision 122's one forwarding class; reqwest, an async runtime for a few downloads.
 
+### Updates: minisign-verify
+
+Decision 149. The version list a check for updates reads is used only where its minisign signature verifies against a key the channel trusts, through `apertrust-base`'s `update` module, behind its `update` feature, over the downloader above:
+
+| Crate | Licence | Why |
+| --- | --- | --- |
+| minisign-verify 0.3 | MIT | minisign's signatures verified, Ed25519 among them; no dependencies of its own |
+
+- **Not used:** `cargo-packager-updater`, which brings reqwest beside ureq (decision 149, Options considered).
+
 ### The session protocol on the wire: serde and serde_json
 
 The session protocol's types derive serde's `Serialize` and `Deserialize` (decision 108; [session-protocol.md](session-protocol.md#where-it-lives)), so serde, with its `derive` and `rc` features, is a plain dependency, behind no feature, of the seven crates whose types the protocol carries: the engine, base, plugin, raw, tools, library and export; the design system had it already. `rc` serializes the `Arc` fields, a thumbnail's pixels, the vectorscope's colours and the history's steps, each read back as an `Arc` of its own. serde_json (MIT OR Apache-2.0) is a dev-dependency of the engine and base alone, for the round-trip tests, shipped in no build; the MCP adapter is to make it a dependency of its own (decision 108).

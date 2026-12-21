@@ -137,6 +137,9 @@ libm = "0.2.16"
 # (decision 47): /var/lib/dbus/machine-id, else /etc/machine-id, on Linux, gethostuuid
 # on macOS, the registry's MachineGuid on Windows, with no `unsafe` of Apertrust's.
 machine-uid = "0.6.0"
+# The version list's signature, minisign's, for apertrust-base's update (decision 149): no
+# dependencies of its own.
+minisign-verify = "0.3.2"
 # ICC profiles, pure Rust (decision 26): the display's transform in apertrust-color; the
 # version `image` brings already, pre-1.0 and so taken a release at a time.
 moxcms = "0.9.2"
