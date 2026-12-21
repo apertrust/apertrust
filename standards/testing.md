@@ -2,6 +2,15 @@
 
 How Apertrust's code and images are tested, and what each kind of check needs. The design is in [docs/testing.md](../docs/testing.md) and [docs/engine.md](../docs/engine.md#testing); the `golden-tests` skill explains the harness. Which checks to run before a pull request is in [checks.md](checks.md); what image quality is judged against is in [darktable.md](darktable.md#correctness).
 
+## Tests are never weakened to pass
+
+- **Never delete, weaken, `#[ignore]` or skip a test to make a check pass,** nor widen a golden case's tolerance or accept a changed snapshot or corpus result to the same end. A test that fails is a finding: fix the code, or report it.
+- **A test removed on purpose** goes in a pull request of its own that lists each one and why. A test changed with the behaviour it checks is an ordinary part of that change; a golden baseline's change is a decision ([darktable.md](darktable.md#correctness)).
+
+## A bug fix's test
+
+A bug fix adds a test that fails without it, unless the fixed code is a few lines a reviewer can check by reading. The test sits beside the code it tests, and its name says the behaviour that broke.
+
 ## Where tests go
 
 Tests sit beside what they test, a fixture other modules share in the crate's `testing` module ([code.md](code.md#code-a-person-can-read)).

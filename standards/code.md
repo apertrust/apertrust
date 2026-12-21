@@ -22,6 +22,16 @@ Code is read by people first: organise it so a reviewer, a contributor or the ma
   - A pull request adding more than about 300 lines of code to `crates/app/src/main.rs` or `crates/engine/src/session.rs` says why.
 - **A move is its own commit,** changing nothing but the imports, visibility and module paths the move needs, so `git diff --color-moved` shows it whole.
 
+## Lints
+
+- **Fix the code a lint reports;** do not silence it with `#[allow]` or an edit to the lint configuration in `Cargo.toml` or `clippy.toml`.
+- **Where a lint must yield,** `#[expect(lint, reason = "…")]` says why, on the narrowest item, as a long function's `clippy::too_many_lines` does; an `#[expect]` fails once its lint no longer fires, so it never outlives its reason.
+- **The FFI crates' `#![allow(unsafe_code)]`** is the one crate-wide opt-out ([`unsafe`](#unsafe)). The `#[allow]`s already in the code are changed only when a task works on their code.
+
+## Unsupported is never success
+
+Behaviour that is not supported, partial or a placeholder is never presented as success. The person is told, in the app (a disabled control with its reason in a tooltip, or a problem as a warning button), in the CLI (an error, a non-zero exit status) and in MCP results (an error, never an empty success). A command the session cannot carry out answers with its error, never silently.
+
 ## The engine and the UI
 
 - **The engine never depends on UI code.** Every client (the desktop UI, the web UI, MCP, scripts) reaches it through the session protocol ([docs/session-protocol.md](../docs/session-protocol.md)).

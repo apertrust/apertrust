@@ -6,7 +6,7 @@ AGENTS.md held every rule in full, with the commands, the crate table, the CI la
 
 ## Decision
 
-**The rules live in full in `standards/`,** a top-level folder of one document per area: `code.md`, `gpu.md`, `tools.md`, `darktable.md`, `testing.md`, `licences.md`, `writing.md`, `pull-requests.md`, `review.md`, `checks.md`, `commands.md` and `agents.md`, indexed by `standards/README.md`. Each holds its rules with their exceptions and commands, citing the decisions they come from by number.
+**The rules live in full in `standards/`,** a top-level folder of one document per area: `code.md`, `gpu.md`, `tools.md`, `darktable.md`, `testing.md`, `licences.md`, `writing.md`, `pull-requests.md`, `security.md`, `review.md`, `checks.md`, `commands.md` and `agents.md`, indexed by `standards/README.md`. Each holds its rules with their exceptions and commands, citing the decisions they come from by number.
 
 **AGENTS.md is their short form:** a few lines on what Apertrust is; numbered rules, one line each, with RFC 2119's key words (MUST, SHOULD, MAY), each naming the standard to read before the work it covers; the review guidelines in short, under their own heading, which Codex reads; and `## This repository`: the phase, the crates' layout in a paragraph, the main checks, and the paths and conventions. A change that departs from a SHOULD says so, and why, in its pull request.
 
