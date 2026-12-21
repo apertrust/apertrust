@@ -2,7 +2,7 @@
 
 ## Context
 
-Many photographers keep their photos on a NAS. A share over SMB lists slowly (21.6 s for 2,825 files with a call per file on macOS, [0053](0053-finding-folders-and-photos.md)), pays the network's latency on every call, needs a VPN away from home, and keeps nothing beside the files: no index of them, nothing a laptop away from home can sync with. Sidecars must stay the truth ([0046](0046-sidecars-are-the-truth-folder-mode-library-and-project.md)), and no lock may decide between copies ([0052](0052-comparing-two-copies-of-a-sidecar.md)). How does Apertrust use a home server for the photos?
+Many photographers keep their photos on a NAS. A share over SMB lists slowly (21.6 s for 2,825 files with a call per file on macOS, [0053](0053-finding-folders-and-photos.md)). It pays the network's latency on every call and needs a VPN away from home. It keeps nothing beside the files: no index of them, nothing a laptop away from home can sync with. Sidecars must stay the truth ([0046](0046-sidecars-are-the-truth-folder-mode-library-and-project.md)), and no lock may decide between copies ([0052](0052-comparing-two-copies-of-a-sidecar.md)). How does Apertrust use a home server for the photos?
 
 ## Decision
 
@@ -14,9 +14,9 @@ Many photographers keep their photos on a NAS. A share over SMB lists slowly (21
 
 - The desktop keeps local copies to edit and sends back what changed. Raws never change, so only sidecars and `.apdata` files go back: kilobytes a photo.
 - A raw comes down once, into a local copy in the cache keyed by its fingerprint, local copies coming with the server ([0101](0101-folders-first-libraries-optional.md)).
-- The desktop keeps the sidecars of a server folder that it has read or written, by folder and path, with the changes the server has not taken yet, in that folder's record in its user data folder, not the cache, since the changes are nowhere else ([0076](0076-the-cache-kinds-limits-and-control.md)). So a photo can be rated and edited while the server is out of reach, and the changes go back once it answers.
+- The desktop keeps the sidecars of a server folder that it has read or written, by folder and path, with the changes the server has not taken yet. They are in that folder's record in its user data folder, not the cache, since the changes are nowhere else ([0076](0076-the-cache-kinds-limits-and-control.md)). So a photo can be rated and edited while the server is out of reach, and the changes go back once it answers.
 
-**A server folder** is a folder record of a new kind ([0053](0053-finding-folders-and-photos.md)): found by the server's URL, an account and the folder's path on the server instead of a local path, the record holding those three where a local folder's holds its path and volume, so one server holds several folders. A Library may mix server folders and local ones.
+**A server folder** is a folder record of a new kind ([0053](0053-finding-folders-and-photos.md)). It is found by the server's URL, an account and the folder's path on the server, instead of a local path. The record holds those three where a local folder's holds its path and volume, so one server holds several folders. A Library may mix server folders and local ones.
 
 **Conflicts are decision 52's.** The server is one more copy. A sidecar sent or received is compared by its clock vectors and merged as copies from several computers are, before every write on either side. There is no lock and no check-out.
 
@@ -27,7 +27,7 @@ Many photographers keep their photos on a NAS. A share over SMB lists slowly (21
 - The server lists and reads its own folders through the same library code, with the local-files backend, and serves what that code finds.
 - Sync is the storage backend's protocol: listing, reading, writing and fetching by folder and path. It is not the session protocol, since the desktop's engine and library stay in its own process.
 
-**One server,** `apertrust-cli serve`, running the `apertrust-server` library crate ([0006](0006-two-programs-on-three-desktop-platforms.md), [0058](0058-a-native-engine-every-client-through-the-session-protocol.md)). It serves sync, later, if asked. The engine for browser and tablet clients through the session protocol ([0058](0058-a-native-engine-every-client-through-the-session-protocol.md)) is a separate option of the same program, not part of this one, and neither waits for the other. Authentication and encrypted transport are as [0058](0058-a-native-engine-every-client-through-the-session-protocol.md) requires: an account, and TLS by rustls with a crypto provider written in Rust, so nothing compiled in needs an exception to [0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md); a reverse proxy in front (the NAS's own, Traefik, Caddy) may terminate the clients' TLS, the hop from the proxy to the server then using TLS too, so no credential crosses a network in the clear. A VPN is still the recommended default in front of a server reached over the Internet.
+**One server,** `apertrust-cli serve`, running the `apertrust-server` library crate ([0006](0006-two-programs-on-three-desktop-platforms.md), [0058](0058-a-native-engine-every-client-through-the-session-protocol.md)). It serves sync, later, if asked. The engine for browser and tablet clients through the session protocol ([0058](0058-a-native-engine-every-client-through-the-session-protocol.md)) is a separate option of the same program, not part of this one, and neither waits for the other. Authentication and encrypted transport are as [0058](0058-a-native-engine-every-client-through-the-session-protocol.md) requires: an account, and TLS by rustls with a crypto provider written in Rust, so nothing compiled in needs an exception to [0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md). A reverse proxy in front (the NAS's own, Traefik, Caddy) may terminate the clients' TLS, the hop from the proxy to the server then using TLS too, so no credential crosses a network in the clear. A VPN is still the recommended default in front of a server reached over the Internet.
 
 **The container's base system counts as the platform,** as a Linux distribution's own libraries do: the C library, the certificates and what else the image's base gives. Only what Apertrust itself compiles into the server follows [0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md).
 
@@ -39,7 +39,7 @@ Many photographers keep their photos on a NAS. A share over SMB lists slowly (21
 
 **When:** later, if asked, after Phase 5's Libraries, with no phase yet ([roadmap.md](../roadmap.md#later-with-no-phase-yet)).
 
-**Pushed changes,** the server telling every connected machine of a change as it is made, within about 2 s on a good local network, and [0052](0052-comparing-two-copies-of-a-sidecar.md)'s tool-by-tool merge, planned as a setting, are later still, for people working one shoot together on their own computers.
+**Pushed changes** and [0052](0052-comparing-two-copies-of-a-sidecar.md)'s tool-by-tool merge are later still, for people working one shoot together on their own computers. Pushed changes are the server telling every connected machine of a change as it is made, within about 2 s on a good local network. The tool-by-tool merge is planned as a setting.
 
 **Open questions:**
 

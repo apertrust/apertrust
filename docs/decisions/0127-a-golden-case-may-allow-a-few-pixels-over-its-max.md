@@ -19,7 +19,7 @@ Every one of them lies on the photo's edge. No single order of arithmetic gives 
 
 **A case's tolerance holds a count of pixels allowed over its max,** `Tolerance::over_max`, 0 by default and in `Tolerance::DARKTABLE`. A case passes when its mean is within the tolerance's mean and at most `over_max` pixels are over its max. `apertrust-golden run` prints the allowance beside the pixels over the max where it is not 0, "(≤ 3)".
 
-- **Only for the photo's edge:** an allowance is given only for pixels where the last bit of a position decides whether a pixel lies inside or outside the photo, in geometry, never to cover an algorithm that differs from darktable's.
+- **Only for the photo's edge:** an allowance is given only for pixels where the last bit of a position decides whether a pixel lies inside or outside the photo. It is for geometry only, never to cover an algorithm that differs from darktable's.
 - **The other thresholds still apply:** the mean is held as before, the max still decides which pixels count, and a case whose differences spread past its few pixels fails.
 - **Each allowance has its reason** in its case's doc comment and in its port spec's results, with what was measured on which hardware.
 - **Rotate and perspective's nine cases** allow 3 (`ASHIFT` in `crates/golden/src/cases.rs`), `ashift-crop`'s included, the most measured on any GPU; the kernel keeps the macOS arm64 build's order.
@@ -27,7 +27,7 @@ Every one of them lies on the photo's edge. No single order of arithmetic gives 
 ## Options considered
 
 - **Following darktable's x86-64 order:** it would move the edge pixels the M4 now matches to the other side there, and the GPUs would still differ among themselves.
-- **The source's plain order of arithmetic:** with the homography in plain f32 sums the M4 already lands each edge pixel on the other side (3.41 to 21.76), and no build compiles the source's order, so it would likely fail on every build.
+- **The source's plain order of arithmetic:** with the homography in plain f32 sums the M4 already lands each edge pixel on the other side (3.41 to 21.76). No build compiles the source's order, so it would likely fail on every build.
 - **A share of the image, as the whole-pipeline test's 0.01% of pixels over 2.3** ([0062](0062-the-whole-pipeline-comparison.md)): about 1,000 pixels on a 10 MP case, loose enough to hide a wrong row or column.
 - **A wider max for the cases:** the edge pixels are 8 to 48 ΔE2000 over, so the max would allow nearly any error.
 

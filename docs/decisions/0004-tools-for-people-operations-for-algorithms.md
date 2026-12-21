@@ -12,7 +12,7 @@ Apertrust ports darktable's processing, and darktable calls both what a person w
   - **Everything in the Tools panel is a tool:** the tools that edit the photo, such as Exposure or Colour calibration, and Collections, Filters, Keywords, Metadata, Export, Scopes, History, Snapshots and the Colour picker.
   - **A tool has one place:** the Tools panel, Export among its utilities ([0090](0090-export-as-a-photos-tab-tool.md)), or the Import sheet, whose one tool is Import, and appears nowhere else ([0086](0086-import-in-a-window-of-the-dialog-host.md)).
   - **A processing tool** edits the photo through operations it binds, as darktable's processing modules (iop) do.
-  - **A utility tool,** "utility" for short, edits nothing of its own, with no controls and no operation, such as Collections, Scopes, History, Export or the Colour picker, as darktable's utility modules (lib). "Utility" names only that kind of tool, never a second level beside tools.
+  - **A utility tool,** "utility" for short, edits nothing of its own and has no controls and no operation. Examples are Collections, Scopes, History, Export and the Colour picker, as darktable's utility modules (lib). "Utility" names only that kind of tool, never a second level beside tools.
   - **"Section" names only the Tools panel's block,** a header with its body, in which a tool is shown, never the tool itself.
   - **A processing tool has controls,** and the edit stores them. **Any tool may have settings,** the options darktable keeps in darktablerc, which Apertrust keeps in `settings.toml`, never in an edit. What another tool holds is what it is: view state, such as the folder Collections shows or the Scopes' mode, or the photo's metadata, such as Keywords' and Metadata's fields ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)), never controls in the edit.
 - An **operation** is one algorithm in the engine, usually a darktable port, with its manifest, schema and kernels ([0020](0020-operations-as-native-plugins-one-crate-each.md)). darktable's own XMP history calls these operations (`darktable:operation`).
@@ -20,7 +20,12 @@ Apertrust ports darktable's processing, and darktable calls both what a person w
 
 **"Module" names only darktable's own things and the languages' own modules.**
 
-- **darktable's:** a darktable module, its source (`src/iop`, `src/libs`) and its identifiers (`dt_iop_module_t`, `dt_module_introspection`); its module groups and its utility modules; its strings and data files quoted verbatim; an operation manifest's `darktable_module` provenance field; the `port-module` skill, `/port <module>`, the port spec's template and the "Port a darktable module" issue form.
+- **darktable's:**
+  - a darktable module, its source (`src/iop`, `src/libs`) and its identifiers (`dt_iop_module_t`, `dt_module_introspection`);
+  - its module groups and its utility modules;
+  - its strings and data files quoted verbatim;
+  - an operation manifest's `darktable_module` provenance field;
+  - the `port-module` skill, `/port <module>`, the port spec's template and the "Port a darktable module" issue form.
 - **The languages':** Rust's `mod` and "this module" in its doc comments; Slang's `module` declarations; wgpu's and naga's `ShaderModule`, `naga::Module` and `ModuleInfo`.
 - **Porting a darktable module yields an operation and a tool.**
 

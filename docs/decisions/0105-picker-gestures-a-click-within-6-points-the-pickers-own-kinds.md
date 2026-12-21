@@ -16,7 +16,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
 
 ## Decision
 
-**A press on the photo is a click while the pointer stays within 6 points of where it went down, and a drag once it moves past them. The picker's declared kinds decide what a click and a drag make. A picker that takes one kind keeps it everywhere: on the photo and in the session.** Built but for a picker that takes both kinds, a point from a click and an area from a drag with no switch (105.5), and the Done button (rule 7), both planned; [pickers.md](../pickers.md#on-the-photo) holds the tables and [the plan](../pickers.md#the-plan).
+**A press on the photo is a click while the pointer stays within 6 points of where it went down, and a drag once it moves past them. The picker's declared kinds decide what a click and a drag make. A picker that takes one kind keeps it everywhere: on the photo and in the session.** Built, but for two planned parts. One is a picker that takes both kinds: a point from a click and an area from a drag, with no switch (105.5). The other is the Done button (rule 7). [pickers.md](../pickers.md#on-the-photo) holds the tables and [the plan](../pickers.md#the-plan).
 
 1. **The threshold** is 6 points on screen, egui's `max_click_dist`: a press that moves exactly 6 points is still a click, as egui counts a drag only past it.
    - It is measured by distance alone, however long the press is held, and never by egui's 0.8 s click time.

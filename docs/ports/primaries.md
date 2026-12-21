@@ -139,7 +139,7 @@ As in darktable, the operation at its defaults is not quite an identity. Step 1'
 
 Every row adds up to 1, so greys stay grey: white goes to white whatever the primaries, while the tint's purity is 0. Blue becomes B + 0.0024 (R − B) and green G + 0.000025 (R − G). A pure Rec2020 red (1, 0, 0) comes out (1, 0.000025, 0.0024), a pure blue (0, 0, 0.9976).
 
-darktable does the same. Its render of test 0152's sidecar with the module at its defaults applies this matrix (fitted from the render, within 3e-8), and the port's defaults match that render within a ΔE2000 mean of 0.0000, max 0.0002 (a local check, not a case).
+darktable does the same. Its render of test 0152's sidecar with the module at its defaults applies this matrix (fitted from the render, within 3e-8). The port's defaults match that render within a ΔE2000 mean of 0.0000, max 0.0002 (a local check, not a case).
 
 So a tool's first step, which adds the operation (decision 28), moves colours that are not grey as darktable's first step does: on the case's input, a ΔE2000 mean of 0.028, p95 0.117, max 0.380.
 
@@ -226,7 +226,7 @@ The derivative entry points differentiate against four of the eight parameters, 
 - The finite differences go through `prepare`'s f64 matrix, so the check also holds the kernel's setup to the colour library's.
 - `prepare` gives the slots `red_hue`, `green_purity`, `achromatic_tint_hue` and `achromatic_tint_purity`, one of each path through the setup (a primary's rotation, a primary's scale, the white's rotation and scale), which the case checks. Two slots naming one parameter each get its whole gradient.
 - GPU tests check all eight against f64 finite differences of `prepare`'s matrix (Test plan).
-- **Four of eight per dispatch:** an optimiser over all eight dispatches twice with two sets of slots, as for RGB levels' nine levels, until the derivative interface takes more than four parameters per pass, planned with reference matching in Phase 3 (`docs/ports/channelmixerrgb.md`, Gradients).
+- **Four of eight per dispatch:** an optimiser over all eight dispatches twice with two sets of slots, as for RGB levels' nine levels. This lasts until the derivative interface takes more than four parameters per pass, planned with reference matching in Phase 3 (`docs/ports/channelmixerrgb.md`, Gradients).
 - **The input derivative** is M itself. The per-pixel function takes the pixel as `no_diff` until the derivative interface gains input-derivative entry points, planned with reference matching in Phase 3, per-pixel operations first (`docs/ports/agx.md`, Gradients).
 
 Results, Apple M4, step 1e-3, the sum of output RGB as the loss: relative error of reverse mode against central finite differences, and the per-pixel difference between forward and reverse mode.
@@ -244,7 +244,7 @@ The synthetic sweep cannot see a primary's hue or purity. This is an understood 
 
 - **Why:** the matrix sends grey to the white whatever the primaries are, `M · (1, 1, 1)` depending on the tint alone, and the sweep, every hue at every saturation, is grey on average. So the derivative of the sum of RGB with respect to a primary's setting is a sum of per-pixel terms up to 1.3 in size that cancel, over the sweep's 66,240 pixels, to about 0.01.
 - **The finite differences** of that sum are then rounding, chiefly of the f32 matrix entries `main` reads, each step's change rounded to about 6e-8 and multiplied by the sweep's summed input.
-- **Per pixel** the modes and the finite differences agree (`--explain`): relative errors from −3.2e-4 to 1.3e-3 (`red_hue`) and −9.1e-4 to 1.6e-3 (`green_purity`) between the 5th and 95th percentiles, the largest at the brightest level, 4, where f32 output rounds most.
+- **Per pixel** the modes and the finite differences agree (`--explain`). Relative errors run from −3.2e-4 to 1.3e-3 (`red_hue`) and −9.1e-4 to 1.6e-3 (`green_purity`) between the 5th and 95th percentiles. The largest is at the brightest level, 4, where f32 output rounds most.
 - **The tint** moves grey's image, so its two settings pass on the sweep too.
 
 Any slot naming a primary's setting would fail the sweep this way, so `ports::sweep_blind` names them, with this reason, and `gradient --synthetic` skips them and reports them as sweep-blind. `gradient` on the case still checks all four slots, and, as for vignette's saturation, the GPU tests check every setting per pixel with unequal channel weights.
@@ -275,14 +275,17 @@ The tests allow 1e-4 and 1e-5.
   - test 0152's matrix is that of a float64 model of darktable's maths written apart from the crate, within 1e-7;
   - white stays white without a tint, and the tint moves it;
   - hues of −π and π give the same matrix;
-  - red turned into the sector opposite it at purity 1 is singular and gives the zero matrix, as are red at 150° and green at +60° together, and red is not singular within its own sectors or off purity 1;
+  - red turned into the sector opposite it at purity 1 is singular and gives the zero matrix, as are red at 150° and green at +60° together. Red is not singular within its own sectors or off purity 1;
   - the matrix is finite and under 1000 at every range end;
   - the uniform's layout.
 - **In `apertrust-color`:** primaries on one point or one line give the zero matrix, and just off the line a finite one.
-- **In `ports/primaries.rs`:** test 0152 reads as darktable stores it, its hues to the tenth of a degree its sliders show; its inputs through the operation equal the setup's, and every gradient slot moves them; of every case's slots, only `red_hue` and `green_purity` here, and `channelmixerrgb-from-wb-unprepared`'s `x` (`docs/ports/channelmixerrgb.md`, Gradients), are sweep-blind.
+- **In `ports/primaries.rs`:**
+  - test 0152 reads as darktable stores it, its hues to the tenth of a degree its sliders show;
+  - its inputs through the operation equal the setup's, and every gradient slot moves them;
+  - of every case's slots, only `red_hue` and `green_purity` here, and `channelmixerrgb-from-wb-unprepared`'s `x` (`docs/ports/channelmixerrgb.md`, Gradients), are sweep-blind.
 - **On the GPU** (`crates/golden/tests/primaries.rs`, run in CI):
   - the kernel applies the setup's f64 matrix within 1e-6 of the pixel's size, at the defaults, test 0152's and the second set, alpha kept;
   - at the defaults greys stay grey within 2.5e-7;
-  - output, forward and reverse derivatives are finite for black, tiny, negative and very bright input at every range end, from the defaults and from test 0152's settings, and the six singular ends (red, green or blue at ±π from the defaults) give derivatives of 0;
+  - output, forward and reverse derivatives are finite for black, tiny, negative and very bright input at every range end, from the defaults and from test 0152's settings. The six singular ends (red, green or blue at ±π from the defaults) give derivatives of 0;
   - every setting's derivative agrees with the setup's (Gradients).
 - **Measured once, not cases:** the defaults against darktable's render of them (Per pixel), and darktable's render of a singular setting, red at 150° (Precision).

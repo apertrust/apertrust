@@ -2,7 +2,9 @@
 
 ## Context
 
-darktable's processing modules (iops) are each one unit: parameters, processing and interface together. How are Apertrust's operations packaged, how do they reach the engine, and can darktable's own modules or third parties' plug in? A kernel split from its operation spreads one algorithm over two places; darktable's code is C and is never to be loaded ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)).
+darktable's processing modules (iops) are each one unit: parameters, processing and interface together. How are Apertrust's operations packaged? How do they reach the engine? Can darktable's own modules or third parties' plug in?
+
+A kernel split from its operation spreads one algorithm over two places. darktable's code is C and is never to be loaded ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)).
 
 ## Decision
 

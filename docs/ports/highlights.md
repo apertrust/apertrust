@@ -60,7 +60,7 @@ Its default threshold is the lower of 1 and the DNG tag LinearResponseLimit (`re
 ## Setup on the CPU (`commit_params` and `_process_opposed`)
 
 - **Clipping levels:** `0.987 × clip × coefficient`, temperature's coefficient for each colour (`highlights_clip_magics`).
-- **Late correction:** where temperature ran and asks for it, with `late_correction` (version 4's "as shot to reference"), never in Camera reference, the opposing averages weigh each colour by the camera's D65 multipliers over the coefficients temperature applied (`dt_dev_wb_get_rgb_correction`, darktable's master), the correction colorin completes later. Otherwise 1 (`AppliedWhiteBalance::late_correction_ratios`). darktable 5.6.2 divided by the as-shot coefficients whenever the preset asked: the same at the as-shot coefficients, but for their f32 rounding.
+- **Late correction:** it applies where temperature ran and asks for it, with `late_correction` (version 4's "as shot to reference"), never in Camera reference. There the opposing averages weigh each colour by the camera's D65 multipliers over the coefficients temperature applied (`dt_dev_wb_get_rgb_correction`, darktable's master). This is the correction colorin completes later. Otherwise it is 1 (`AppliedWhiteBalance::late_correction_ratios`). darktable 5.6.2 divided by the as-shot coefficients whenever the preset asked: the same at the as-shot coefficients, but for their f32 rounding.
 - **The masks' grid:** a superpixel per 3×3 photosites, `width / 3` by `height / 3`. darktable allocates each mask with both sides rounded up to 8 and keeps six masks one after another.
 - **The colours:** a 6×6 tile of filter colours from the mosaic's corner, X-Trans's pattern or Bayer's repeated.
 
@@ -121,7 +121,7 @@ The OpenCL path rounds the masks' size to 4, not 8, keeps only the three dilated
 
 ## Deliberate differences
 
-- **darktable's reads past its masks:** the last rows and columns of the mosaic map to superpixels beyond the grid, and darktable reads them as the entries that follow in memory: the next row's first superpixel, the padding, and past the end of one dilated mask the next colour's. Apertrust reproduces this, and reads past the last mask, which darktable does not own, as unset.
+- **darktable's reads past its masks:** the last rows and columns of the mosaic map to superpixels beyond the grid. darktable reads them as the entries that follow in memory: the next row's first superpixel, the padding, and, past the end of one dilated mask, the next colour's. Apertrust reproduces this. It reads past the last mask, which darktable does not own, as unset.
 - **No shared state between pipes:** darktable keeps the full pipe's offsets with the image (`img_oppchroma`) so its preview pipe, which sees a downscaled image, reuses them. Apertrust's pipes all run the raw stage on the full mosaic (decision 12), so every pipe computes the same offsets. The engine's cache will keep them (engine.md, Caching).
 - **The sums' order:** a tree of workgroups, not darktable's threads (Precision).
 - **The dilation reads each entry once.** darktable's `_mask_dilated` tests one colour's mask at a time, reading the 45 entries of the square three times. The kernel ORs the entries' bits once and keeps the three colours'. The bits are the same, since a colour's dilated bit is set exactly when one of the entries has it, so the masks, the offsets and every photosite are darktable's bit for bit.
@@ -139,7 +139,7 @@ The tool is built (`crates/tools/src/processing/highlight_reconstruction.rs`, [.
 
 The other methods' controls are in its definition, not ported, at darktable's defaults, with no parameter here until their methods come.
 
-Planned, with this tool's `ProcessingTool::options` (decision 30; the tool doc's Gaps): the method listing darktable's methods for the photo, as `reload_defaults` rebuilds its list, reconstruct colour, which darktable lists on no photo, left out; and an edit from another photo that holds a method this photo does not list rendering as darktable's darkroom renders it:
+Planned, with this tool's `ProcessingTool::options` (decision 30; the tool doc's Gaps). The method list holds darktable's methods for the photo, as `reload_defaults` rebuilds its list. Reconstruct colour, which darktable lists on no photo, is left out. An edit from another photo that holds a method this photo does not list renders as darktable's darkroom renders it:
 
 - guided laplacians on a raw that is not Bayer, and LCh, reconstruct colour or segmentation on a linear raw, as inpaint opposed. Only darktable's `gui_changed` writes this, so the binding does here. darktable-cli, which has no panel, runs its Bayer laplacian on an X-Trans mosaic;
 - every method on an image that is not a raw, or on a four-colour sensor, as clip, as darktable's `commit_params` does.
@@ -169,7 +169,7 @@ None: the raw stage exports no derivatives (decision 21).
 
 - **`crates/engine/tests/highlights.rs`:** the pipeline on a GPU against darktable's CPU loops restated in Rust.
   - Synthetic Bayer and X-Trans scenes with clipped highlights at the corners and in the middle, at sizes that are not multiples of 3. The Bayer grid is 48 × 40, so the last rows read past one dilated mask into the next. The X-Trans case runs with the late correction.
-  - The same scenes on the GPU opened to bind 40 KiB at once, so every pass that reads the mosaic runs in two bands, the dilation too, and the middle highlight crosses the sums' boundary at row 64 and the dilation's. They give the same offsets, counts and photosites bit for bit (decision 14). A dilation that left out the header's origin fails it.
+  - The same scenes on the GPU opened to bind 40 KiB at once. Every pass that reads the mosaic then runs in two bands, the dilation too. The middle highlight crosses the sums' boundary at row 64 and the dilation's. They give the same offsets, counts and photosites bit for bit (decision 14). A dilation that left out the header's origin fails it.
 - **`apertrust-golden raw-run`:** the raw stage with highlight reconstruction, demosaic and colorin, against darktable with the same parameters, highlights v4 written into its history. By default with temperature as shot with the late correction, "as shot to reference" to the reference release, so the opposing averages weigh by it (decision 27), and with `--white-balance as-shot` without it. With `--reference master` highlight reconstruction is off on both sides, its own changes on master not ported.
 - **Unit tests:** the clipping levels and grid, the uniform block's size, the late correction, the default threshold from LinearResponseLimit, what is not ported.
 

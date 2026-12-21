@@ -17,7 +17,7 @@ Ported. Every mode is in Slang (`crates/op/rgbcurve`), with its manifest and sch
 
 The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). Curves runs it as up to three instances, one for each of darktable's setups (decision 140; [Tool binding notes](#tool-binding-notes)), at working 42 or, where Curves' Works on chooses Final tones, all three at the second slot, working 46.2, right after the tone mapper (decision 151).
 
-Golden result: nine cases on test 0060's mire1.cr2, 3908×2602, Apple M4, ΔE2000 mean 0.0007 to 0.0038, max 0.47 at most, and a tenth of two instances, the engine's several instances of one operation (decision 140), on an RTX 5060, mean 0.0055, max 1.83 (Results). Curves' cases add five more, `curves-final-tones` among them, rgb curve right after AgX as Works on Final tones runs it: on the M4, mean 0.0022, max 0.462 ([Curves' tabs](#curves-tabs)).
+Golden result: nine cases on test 0060's mire1.cr2, 3908×2602, on the Apple M4, with ΔE2000 mean 0.0007 to 0.0038 and max 0.47 at most. A tenth case has two instances, the engine's several instances of one operation (decision 140). It runs on an RTX 5060 with mean 0.0055, max 1.83 (Results). Curves' cases add five more, `curves-final-tones` among them, with rgb curve right after AgX as Works on Final tones runs it. On the M4 the mean is 0.0022 and the max 0.462 ([Curves' tabs](#curves-tabs)).
 
 ## Purpose
 
@@ -32,7 +32,7 @@ Algorithmically, each curve is an interpolating spline through up to 20 nodes, e
 
 - **darktable position:** 42.0 in the v5.0 order (and the v3.0 order test 0060 uses), after color balance rgb (41.5), before rgb levels (43.0), sigmoid (45.3), AgX (45.5) and filmic rgb (46.0).
 - **Apertrust slot:** darktable's, working space 42, after color balance rgb and before RGB levels (43) and the tone mapper (decision 22; `docs/engine.md`, Order). The manifest has working space 42 and the scene domain, and its second slot (`Manifest::second_slot`) at working 46.2, right after the tone mapper, before rgb levels' second (46.3), where Curves' Works on chooses Final tones (decision 151).
-- **Domain:** either. darktable's description calls its input display-referred ("linear, RGB, display-referred" in, "non-linear, RGB" out), and its manual calls it incompatible with a scene-referred workflow, yet its v3.0 and v5.0 orders place it before the tone mappers, and its legacy order after them. The maths is the same in both: a per-channel table on linear working RGB, values above 1 meeting the extrapolation past the last node, as in darktable. So Curves' Works on chooses the place: Captured light, the default, darktable's v5.0 place, or Final tones, right after the tone mapper (decision 151).
+- **Domain:** either. darktable's description calls its input display-referred ("linear, RGB, display-referred" in, "non-linear, RGB" out). Its manual calls it incompatible with a scene-referred workflow. Yet its v3.0 and v5.0 orders place it before the tone mappers, and its legacy order after them. The maths is the same in both: a per-channel table on linear working RGB, values above 1 meeting the extrapolation past the last node, as in darktable. So Curves' Works on chooses the place: Captured light, the default, darktable's v5.0 place, or Final tones, right after the tone mapper (decision 151).
 - **Input and output:** RGBA in the working space, linear Rec2020, scene-referred before the tone mapper, or display-referred after it on Final tones (decision 151); alpha passes through.
 - **Assumes earlier modules:** demosaic and the input profile. The luminance norm and middle grey compensation read the working space's matrices.
 - **Layer support:** yes: per pixel, no statistics of the image.
@@ -75,10 +75,10 @@ darktable defers the setup to `_generate_curve_lut`, which `process` calls:
    The table holds sample / 65536. The interpolations (`curve_tools.c`), all in f32:
    - **Cubic spline** (`spline_cubic_set`, natural: zero second derivative at both ends): the second derivatives from a tridiagonal system solved without pivoting (`d3_np_fs`), evaluated by `spline_cubic_val`.
    - **Catmull-Rom** (`catmull_rom_set`): tangent `m_i = (y_{i+1} − y_{i−1}) / (x_{i+1} − x_{i−1})`, one-sided at the ends; evaluated as cubic Hermite segments (`catmull_rom_val`).
-   - **Monotone Hermite** (`monotone_hermite_set`, Fritsch–Carlson): secants δᵢ, with δ_{n−1} = δ_{n−2}; tangents `m_i = (δ_{i−1} + δᵢ) / 2`, one-sided at the ends; then for i = 0 to n − 1 in order: if |δᵢ| < 2·FLT_MIN, mᵢ = m_{i+1} = 0; else with α = mᵢ/δᵢ, β = m_{i+1}/δᵢ, τ = α² + β², if τ > 9, mᵢ = 3αδᵢ/√τ and m_{i+1} = 3βδᵢ/√τ. Each step sees the tangent the previous one left. Evaluated by `catmull_rom_val`.
+   - **Monotone Hermite** (`monotone_hermite_set`, Fritsch–Carlson): secants δᵢ, with δ_{n−1} = δ_{n−2}; tangents `m_i = (δ_{i−1} + δᵢ) / 2`, one-sided at the ends. Then for i = 0 to n − 1 in order: if |δᵢ| < 2·FLT_MIN, mᵢ = m_{i+1} = 0. Otherwise, with α = mᵢ/δᵢ, β = m_{i+1}/δᵢ, τ = α² + β², if τ > 9, mᵢ = 3αδᵢ/√τ and m_{i+1} = 3βδᵢ/√τ. Each step sees the tangent the previous one left. Evaluated by `catmull_rom_val`.
    - Every evaluation picks the first segment whose right node lies above x, or the last.
    - `interpolate_set` fails with one node or x not strictly increasing. `dt_draw_curve_calc_values` then still copies the curve's 16-bit samples into the table: those of its last successful build, uninitialised memory before the first (`dt_draw_curve_new` mallocs them). With no nodes, `CurveDataSample` draws the identity line, and the extrapolation reads node −1.
-3. **The extrapolation** (`dt_iop_estimate_exp`), per curve: with x₀ the last node's x, the table at `0.7 x₀, 0.8 x₀, 0.9 x₀` and `x₀` (index `(int)(x · 65536)` clamped) gives y₀ (the last) and the exponent g, the mean of `ln(y_k/y₀) / ln(x_k/x₀)` over the samples with `y_k/y₀ > 0`, or 1 without one. Coefficients `(1/x₀, y₀, g)`.
+3. **The extrapolation** (`dt_iop_estimate_exp`), per curve. With x₀ the last node's x, the table at `0.7 x₀, 0.8 x₀, 0.9 x₀` and `x₀` (index `(int)(x · 65536)` clamped) gives y₀ (the last) and the exponent g. The exponent g is the mean of `ln(y_k/y₀) / ln(x_k/x₀)` over the samples with `y_k/y₀ > 0`, or 1 without one. Coefficients `(1/x₀, y₀, g)`.
 
 ### Apertrust
 
@@ -88,7 +88,7 @@ darktable defers the setup to `_generate_curve_lut`, which `process` calls:
 2. For each curve the mode uses, the tangents darktable's interpolation gives each node, by darktable's own code in f32. For a cubic spline, darktable's second derivatives become each node's slope, `mᵢ = (y_{i+1} − yᵢ)/hᵢ − hᵢ(2 ypp_i + ypp_{i+1})/6`, the last node's from the last segment's right end, in f64 rounded once. Every interpolation is then cubic Hermite segments through (x, y, m): on each segment the same cubic darktable samples.
 3. The extrapolation by darktable's fit, sampling the curve itself at the same four points, so y₀ is the last node's y. A non-finite exponent becomes 1.
 4. A curve the mode does not read (green and blue when linked) becomes the identity.
-5. The kernel's inputs: a uniform with the working space's luminance row, each curve's node count, end value y₀ and end power g, the mode and the norm, and four gradient slots (Gradients); and a table at binding 3 of 3 × 20 knots, (x, y, tangent, 0).
+5. The kernel's inputs are a uniform and a table. The uniform holds the working space's luminance row, each curve's node count, end value y₀ and end power g, the mode and the norm, and four gradient slots (Gradients). The table, at binding 3, holds 3 × 20 knots, (x, y, tangent, 0).
 
 ## Per pixel (`process`)
 
@@ -96,7 +96,13 @@ darktable (`rgbcurve.c:process`), with `C(v) = v < x₀ ? table[clamp((int)(v ·
 
 1. **Independent channels:** `out_c = C_c(in_c)`.
 2. **Linked, preserve colours none:** `out_c = C_0(in_c)`.
-3. **Linked with a norm** (`dt_rgb_norm`): luminance (the Y row of working RGB → XYZ D50, `dt_ioppr_get_rgb_matrix_luminance`), max, average (r + g + b)/3, sum, norm √(r² + g² + b²), or basic power (r³ + g³ + b³)/(r² + g² + b²). If the norm n > 0, `out = in · C_0(n)/n`; otherwise the pixel is left as it is.
+3. **Linked with a norm** (`dt_rgb_norm`): if the norm n > 0, `out = in · C_0(n)/n`; otherwise the pixel is left as it is. The norm is one of:
+   - luminance (the Y row of working RGB → XYZ D50, `dt_ioppr_get_rgb_matrix_luminance`);
+   - max;
+   - average (r + g + b)/3;
+   - sum;
+   - norm √(r² + g² + b²);
+   - basic power (r³ + g³ + b³)/(r² + g² + b²).
 4. Alpha passes through.
 
 ```mermaid
@@ -110,7 +116,7 @@ flowchart TD
     Q -- no --> U[pixel unchanged]
 ```
 
-The kernel (`slang/rgbcurve.slang`) does the same with `C(v) = v < x₀ ? clamp(H(max(v, x_first)), 0, 1) : y₀ · (v/x₀)^g`, H the cubic Hermite segment v falls in: flat at the first node's y below it, clamped to [0, 1] as darktable clamps its table. The segment, the sides of the first and the last node, the norm and the mode are found first (`locate_pixel`), outside the differentiable function, which gets them as arguments.
+The kernel (`slang/rgbcurve.slang`) does the same with `C(v) = v < x₀ ? clamp(H(max(v, x_first)), 0, 1) : y₀ · (v/x₀)^g`. H is the cubic Hermite segment v falls in: flat at the first node's y below it, clamped to [0, 1] as darktable clamps its table. The segment, the sides of the first and the last node, the norm and the mode are found first (`locate_pixel`), outside the differentiable function, which gets them as arguments.
 
 ## Neighbourhood and scale
 
@@ -135,18 +141,18 @@ The kernel (`slang/rgbcurve.slang`) does the same with `C(v) = v < x₀ ? clamp(
 ## Deliberate differences
 
 - **A second place, working 46.2** (decision 151): after filmic rgb, where Curves' Works on Final tones runs every instance, neither darktable's v5.0 place (42) nor its legacy order's (50.5, after colisa, tone curve and levels, which Apertrust leaves out). With no operation between AgX and filmic rgb on, it is the pipe darktable runs with rgb curve moved right after agx in an edit's `iop_order_list`.
-- **No table: the curve is evaluated at the pixel's value.** darktable's 16-bit table makes the curve a staircase, with no derivative with respect to its nodes or its input; the kernel evaluates the cubic darktable samples. They differ by about 1e-5 of the curve's range, more where the curve is steep. That is visible in one place: a norm within a table step or two of the first node, where a spline leaves 0 steeply, makes `C(n)/n` of very dark saturated colours differ by up to a factor of two (case `rgbcurve-luminance`'s max, 0.47; Results). The kernel needs no 768 KB table upload per change, and keeps a 960-byte one.
+- **No table: the curve is evaluated at the pixel's value.** darktable's 16-bit table makes the curve a staircase, with no derivative with respect to its nodes or its input; the kernel evaluates the cubic darktable samples. They differ by about 1e-5 of the curve's range, more where the curve is steep. That is visible in one place, a norm within a table step or two of the first node, where a spline leaves 0 steeply. There `C(n)/n` of very dark saturated colours differs by up to a factor of two (case `rgbcurve-luminance`'s max, 0.47; Results). The kernel needs no 768 KB table upload per change, and keeps a 960-byte one.
 - **The cubic spline in Hermite form:** the same cubic, with the slopes taken from darktable's second derivatives; rounding differs by under 2e-6 (`the_hermite_form_is_darktables_cubic_spline`).
-- **The extrapolation fitted to the curve, not to its table:** y₀ is the last node's y rather than its 16-bit sample, so the curve is continuous at the last node, and the identity curve stays the identity above 1 within 1e-6.
+- **The extrapolation fitted to the curve, not to its table:** y₀ is the last node's y rather than its 16-bit sample. So the curve is continuous at the last node, and the identity curve stays the identity above 1 within 1e-6.
 - **A degenerate extrapolation exponent is 1** (a curve ending at 0, where darktable's is −∞): same output.
-- **Nodes darktable cannot interpolate** (fewer than 2, more than 20, x not strictly increasing): darktable's table keeps the samples of the curve's last successful build, undefined before the first (Setup). `prepare` returns `NotPorted`, since there is no behaviour to port. Unused curves are not checked: darktable builds all three but reads only red's when linked. Curves' `unbind`, which the import of darktable's edits is to run (decision 51, planned), takes only two to twenty nodes, each coordinate from 0 to 1, x increasing by at least 0.0025, and reports any other as a value no control holds (`Unbound`), which that import will leave out; `prepare` keeps its refusal as a last guard.
+- **Nodes darktable cannot interpolate** (fewer than 2, more than 20, x not strictly increasing): darktable's table keeps the samples of the curve's last successful build, undefined before the first (Setup). `prepare` returns `NotPorted`, since there is no behaviour to port. Unused curves are not checked: darktable builds all three but reads only red's when linked. Curves' `unbind`, which the import of darktable's edits is to run (decision 51, planned), takes only two to twenty nodes, each coordinate from 0 to 1, x increasing by at least 0.0025. It reports any other as a value no control holds (`Unbound`), which that import will leave out. `prepare` keeps its refusal as a last guard.
 - **The basic power norm of black** is 0, not NaN: same output.
 - **No picker or GUI:** the curve editor and its pickers are interface, for Curves: its Point and Area pickers, darktable's show color picker's two modes, and the "create curve from area" picker left out (`docs/tools/curves.md`).
-- **The histograms are a readout** (decision 19), in place of darktable's histogram request on the preview pipe: `input_histogram` counts the instance's input into eight histograms of 256 bins, red, green, blue and luminance on the curve's linear axes, then the same middle grey compensated as the request's are by `compensate_middle_grey`, whatever the instance's own setting, so a tab of Curves draws the set on its curve's axis. Dispatched in the viewport alone, never by an export, a golden case or a derivative, it leaves `main` and the gradients as they were; `main`'s uniforms hold zeros in the readout's words. Curves reads it at its input, the first instance planned, and draws it ([docs/tools/curves.md](../tools/curves.md#the-graph)).
+- **The histograms are a readout** (decision 19), in place of darktable's histogram request on the preview pipe. `input_histogram` counts the instance's input into eight histograms of 256 bins: red, green, blue and luminance on the curve's linear axes, then the same middle grey compensated as the request's are by `compensate_middle_grey`, whatever the instance's own setting. So a tab of Curves draws the set on its curve's axis. Dispatched in the viewport alone, never by an export, a golden case or a derivative, it leaves `main` and the gradients as they were. `main`'s uniforms hold zeros in the readout's words. Curves reads it at its input, the first instance planned, and draws it ([docs/tools/curves.md](../tools/curves.md#the-graph)).
 
 ## Tool binding notes
 
-In the first pass (decision 2) Curves runs this operation as up to three instances at its place, working 42, or 46.2 where its Works on chooses Final tones (decision 151), each one of darktable's setups, in a fixed order (decision 140; `docs/tools/curves.md`):
+In the first pass (decision 2) Curves runs this operation as up to three instances at its place. The place is working 42, or 46.2 where its Works on chooses Final tones (decision 151). Each instance is one of darktable's setups, in a fixed order (decision 140; `docs/tools/curves.md`):
 
 | Instance | Curves' tab | `curve_autoscale` | `preserve_colors` | Curves read |
 | --- | --- | --- | --- | --- |
@@ -154,9 +160,12 @@ In the first pass (decision 2) Curves runs this operation as up to three instanc
 | 1 | RGB | `linked_channels` | `none` | curve 0 |
 | 2 | Red, Green, Blue | `independent_channels` | not read | curves 0, 1 and 2 |
 
-- **Each instance's processing is this port's, unchanged:** Curves sets an instance's parameters as darktable's GUI holds them for that setup, and each setup is compared with darktable's rgb curve set up the same way, the golden cases below among them.
-- **Which instances run:** instance 0 while Curves is on, every value of it bound, so a straight curve keeps its `curve_type`, `compensate_middle_grey` and `preserve_colors`, and at the operation's defaults where every value is at its default; instances 1 and 2 only while one of their values is off its default: a curve off the straight line, a `curve_type` or `compensate_middle_grey` changed. A curve is straight while its first node is at (0, 0) and every node on the diagonal.
-- **The ends are nodes like the rest** (decision 31): each curve starts with two, at (0, 0) and (1, 1), both movable, as darktable's are; 2 to 20 nodes, x 0.0025 or more apart, darktable's editor's `DT_IOP_RGBCURVE_MIN_X_DISTANCE`, each coordinate 0 to 1. A black end moved off (0, 0) lifts black in the channel setups, while the norm setup, Luma's, leaves a pixel whose norm is 0 unchanged ([Per pixel](#per-pixel-process), 3), so black stays black there (Curves' T21). An end is never removed: a double-click resets it to its corner, as darktable's right-click on an end node does (`rgbcurve.c:1406-1416`).
+- **Each instance's processing is this port's, unchanged:** Curves sets an instance's parameters as darktable's GUI holds them for that setup. Each setup is compared with darktable's rgb curve set up the same way, the golden cases below among them.
+- **Which instances run:**
+  - instance 0 while Curves is on, every value of it bound, so a straight curve keeps its `curve_type`, `compensate_middle_grey` and `preserve_colors`, and at the operation's defaults where every value is at its default;
+  - instances 1 and 2 only while one of their values is off its default: a curve off the straight line, a `curve_type` or `compensate_middle_grey` changed.
+  - A curve is straight while its first node is at (0, 0) and every node on the diagonal.
+- **The ends are nodes like the rest** (decision 31): each curve starts with two, at (0, 0) and (1, 1), both movable, as darktable's are. A curve has 2 to 20 nodes, x 0.0025 or more apart, darktable's editor's `DT_IOP_RGBCURVE_MIN_X_DISTANCE`, each coordinate 0 to 1. A black end moved off (0, 0) lifts black in the channel setups. The norm setup, Luma's, leaves a pixel whose norm is 0 unchanged ([Per pixel](#per-pixel-process), 3), so black stays black there (Curves' T21). An end is never removed: a double-click resets it to its corner, as darktable's right-click on an end node does (`rgbcurve.c:1406-1416`).
 - **Interpolation:** Curve shape, Smooth, Balanced and No overshoot, darktable's cubic spline, centripetal spline (Catmull-Rom) and monotonic spline (monotone Hermite), one a tab: `luma_curve_shape` instance 0's `curve_type[0]`, `rgb_curve_shape` instance 1's, `red_curve_shape`, `green_curve_shape` and `blue_curve_shape` instance 2's three. No overshoot is the default, darktable's, the only one that never overshoots between monotone nodes. darktable's interpolation list writes an instance's three `curve_type`s at once (`interpolator_callback`); Curves writes the shown tab's.
 - **compensate_middle_grey:** Middle grey in the centre, off by default, darktable's, one an instance: `luma_middle_grey_in_centre`, `rgb_middle_grey_in_centre` and `channels_middle_grey_in_centre`, whose row Red, Green and Blue share. It puts middle grey at 0.5 of the curve's axes. Turning it on or off moves every node of the instance's three curves to the new scale, as darktable's `gui_changed` does, so the render keeps.
 - **Presets:** darktable's (`init_presets`) are Curves' built-in presets (Presets).
@@ -182,7 +191,10 @@ darktable's ten presets (`init_presets`, `rgbcurve.c`) are built in as Curves' (
 | Non-contrast curve \| Logarithm (base 2) | `logarithm` | non-contrast curve \| logarithm (base 2) | The same, log₂(x + 1) | No overshoot |
 | Non-contrast curve \| Exponential (base 2) | `exponential` | non-contrast curve \| exponential (base 2) | The same, 2ˣ − 1 | No overshoot |
 
-- **The names** are `Group | Name`, as darktable's submenus, the pull-down grouping them at the last ` | `: under the title Contrast, Compression, Medium and High (linear and gamma 2.2), under Non-contrast curve, Gamma 2.0 and 0.5, Logarithm and Exponential; Linear in no group (`docs/gui.md`, A tool's presets).
+- **The names** are `Group | Name`, as darktable's submenus. The pull-down groups them at the last ` | `:
+  - under the title Contrast, Compression, Medium and High (linear and gamma 2.2);
+  - under Non-contrast curve, Gamma 2.0 and 0.5, Logarithm and Exponential;
+  - Linear in no group (`docs/gui.md`, A tool's presets).
 - **darktable's arithmetic:** `y -= 0.020` computes in double and narrows to float; `powf` and `logf` are taken correctly rounded from f64, so every platform writes the same nodes (`crates/app/src/testing/darktable.rs`).
 - **The blend colour space,** darktable's display RGB for these presets, has no counterpart until blending comes; a preset holds the tool's controls alone.
 - **T29** (`docs/tools/curves.md`) holds each preset applied over an edit: every control the preset's.
@@ -211,7 +223,7 @@ The derivative entry points differentiate against four of the kernel's own value
 
 `main` ignores the slots: it passes `slots` as a literal false, which Slang emits as a run-time argument, and the comparisons then cost nothing measurable. With `--repeat 32`, test 0060's case takes 2.47 ms a pass and the luminance case 1.48 ms, the same as a kernel without slots (2.47 and 1.50 ms).
 
-In darktable's units a node's y also moves the tangents (all of them for a cubic spline, its neighbours' for Catmull-Rom, a cascade through the monotone limiter) and the extrapolation. The kernel's gradients are with respect to its own knots, tangents and ends, so an optimiser over node positions needs either the setup in the kernel, as planned for AgX's curve (`docs/ports/agx.md`, Gradients), or the setup's Jacobian chained on the CPU, at most 20 nodes per curve. That choice is made with reference matching in Phase 3, when the derivative interface takes more than four parameters per pass.
+In darktable's units a node's y also moves the tangents (all of them for a cubic spline, its neighbours' for Catmull-Rom, a cascade through the monotone limiter) and the extrapolation. The kernel's gradients are with respect to its own knots, tangents and ends. So an optimiser over node positions needs either the setup in the kernel, as planned for AgX's curve (`docs/ports/agx.md`, Gradients), or the setup's Jacobian chained on the CPU, at most 20 nodes per curve. That choice is made with reference matching in Phase 3, when the derivative interface takes more than four parameters per pass.
 
 Slots per case, knots in the range most pixels fall in and an end the brightest reach:
 
@@ -236,7 +248,7 @@ Results, Apple M4, step 1e-3, relative error of reverse mode against central fin
 | `rgbcurve-norm` | 1.3e-5 | 4.7e-5 | 1.3e-5 | 1.3e-5 | 1.7e-7 |
 | `rgbcurve-power` | 2.0e-6 | 4.3e-6 | 2.2e-5 | 8.7e-5 | 1.4e-7 |
 
-With `--synthetic`, every slot passes at 1.2e-4 or better and forward and reverse agree within 2.5e-7, the Curves cases' too, except `rgbcurve-max`'s R5 tangent at 2.8e-3. That gap is the finite differences' own. Every pixel is off by the same 6e-5, since adding ±1e-3 to a tangent near 1.5 in f32 moves it by 1e-3 ± 6e-8, and the knot's two segments pull in opposite directions, so the total nearly cancels and the relative error grows. It shrinks as the step grows (1.4e-2 at 1e-4, 2.3e-4 at 1e-2), as such an error does.
+With `--synthetic`, every slot passes at 1.2e-4 or better and forward and reverse agree within 2.5e-7, the Curves cases' too, except `rgbcurve-max`'s R5 tangent at 2.8e-3. That gap is the finite differences' own. Every pixel is off by the same 6e-5, since adding ±1e-3 to a tangent near 1.5 in f32 moves it by 1e-3 ± 6e-8. The knot's two segments pull in opposite directions, so the total nearly cancels and the relative error grows. It shrinks as the step grows (1.4e-2 at 1e-4, 2.3e-4 at 1e-2), as such an error does.
 
 Known non-smooth spots, where finite differences straddle a kink, and what an optimiser would use instead, with `s(t) = log(1 + e^{kt}) / k` a softplus of sharpness k (around 10³ for values in [0, 1]):
 
@@ -245,7 +257,7 @@ Known non-smooth spots, where finite differences straddle a kink, and what an op
 - **The change to the extrapolation at the last knot** is continuous in value, not in slope: a smoothstep blend of the cubic and the power law over a band of a few table steps around the knot.
 - **A knot's x crossing pixels' values** moves them to the next segment. With the knot's tangent held, the curve's value is continuous there, and so is its derivative with respect to the knot's x, minus the tangent on both sides; only the second derivative jumps, so an optimiser needs nothing smoother.
 
-A value exactly on a knot takes the segment that starts there, and the kernel floors a value below the first knot by the point's side, found with the segment, rather than by `max(v, a.x)` against its segment's start knot: that `max` ties at every knot a value sits exactly on, and at a tie Slang's `max` gives each argument half the derivative, which would halve the derivative with respect to the knot's x of every value on it. `curves-rgb`'s R2 x, its knot at 0.6, has 739 of the sweep's channels exactly on it, 363 each at level 1 and saturation 0.4 and at level 2 and saturation 0.7: halving each one's −0.854, minus the knot's tangent, would put the total 739 × 0.427 = 315 off, a relative error of 1.6e-2. It passes at 1.8e-7.
+A value exactly on a knot takes the segment that starts there, and the kernel floors a value below the first knot by the point's side, found with the segment, rather than by `max(v, a.x)` against its segment's start knot. That `max` ties at every knot a value sits exactly on. At a tie Slang's `max` gives each argument half the derivative, which would halve the derivative with respect to the knot's x of every value on it. `curves-rgb`'s R2 x, its knot at 0.6, has 739 of the sweep's channels exactly on it, 363 each at level 1 and saturation 0.4 and at level 2 and saturation 0.7. Halving each one's −0.854, minus the knot's tangent, would put the total 739 × 0.427 = 315 off, a relative error of 1.6e-2. It passes at 1.8e-7.
 
 ## Results
 
@@ -286,7 +298,7 @@ The same run gives `rgbcurve` and `rgbcurve-luminance`, its two instances alone,
 | `curves-channels` | 0.0029 | 0.0082 | 0.0280 | 0 | 0.85 ms, 1 pass | passes, 4 parameters, relative error ≤ 4.7e-5 |
 | `curves-tabs` | 0.0039 | 0.0115 | 0.0990 | 0 | 2.53 ms, 3 passes | the single cases' |
 
-`curves-final-tones` is Curves' Works on Final tones (decision 151): the Luma setup right after AgX, at darktable's defaults, the sidecar's `iop_order_list` darktable's v3.0 order with rgb curve moved after agx. On the Apple M4 (Metal), two runs alike, `Tolerance::DARKTABLE`: a mean ΔE2000 of 0.0022, p95 0.0079, max 0.462, no pixel over the max, 3.5 ms a pass; its gradient check passes, 4 parameters, relative error ≤ 8.8e-5, and with `--synthetic` ≤ 3.4e-5. `curves-luma`, `curves-rgb`, `curves-channels` and `curves-tabs` give the same ΔE2000 on the M4 as above.
+`curves-final-tones` is Curves' Works on Final tones (decision 151): the Luma setup right after AgX, at darktable's defaults, the sidecar's `iop_order_list` darktable's v3.0 order with rgb curve moved after agx. On the Apple M4 (Metal), two runs alike, `Tolerance::DARKTABLE`: a mean ΔE2000 of 0.0022, p95 0.0079, max 0.462, no pixel over the max, 3.5 ms a pass. Its gradient check passes, 4 parameters, relative error ≤ 8.8e-5, and with `--synthetic` ≤ 3.4e-5. `curves-luma`, `curves-rgb`, `curves-channels` and `curves-tabs` give the same ΔE2000 on the M4 as above.
 
 ### On the Radeon 780M
 
@@ -338,7 +350,7 @@ Curves' cases are the same sidecar with their own entries, written to Curves' se
 | `curves-tabs` | the three, `multi_priority` 0, 1 and 2, in that order | as above | as above | as above |
 | `curves-final-tones` | `curves-luma`'s, after AgX at darktable's defaults | (0, 0), (0.25, 0.2), (0.5, 0.55), (0.8, 0.85), (1, 1) | monotone Hermite | yes |
 
-`curves-final-tones` keeps its ends at the corners: the input render holds AgX's black a hair below 0 (−9.7e-10) after output colour's conversion, where darktable's pipe has it a hair above, so a lifted black end lifts it in darktable and leaves it black here, a ΔE2000 of 2.33 on 1151 pixels with `curves-luma`'s ends. AgX's output stays below the last node, so its fourth gradient slot is a knot's y, not the end power.
+`curves-final-tones` keeps its ends at the corners: the input render holds AgX's black a hair below 0 (−9.7e-10) after output colour's conversion, where darktable's pipe has it a hair above. So a lifted black end lifts it in darktable and leaves it black here, a ΔE2000 of 2.33 on 1151 pixels with `curves-luma`'s ends. AgX's output stays below the last node, so its fourth gradient slot is a knot's y, not the end power.
 
 ### Tolerance
 
@@ -354,13 +366,16 @@ Curves' cases are the same sidecar with their own entries, written to Curves' se
   - every interpolation passes through its nodes; the Hermite form equals darktable's `spline_cubic_val`; the natural spline's ends; Catmull-Rom's tangents; monotone Hermite stays monotone over a step; darktable's refusals;
   - the identity is exact at its nodes; compensated nodes become linear (0.5 to 0.1842); the extrapolation of y = x² has power 2;
   - the uniform's layout; the schema's defaults are darktable's, and every parameter reaches the settings; nodes out of order are `NotPorted`.
-- **In `ports/rgbcurve.rs`:** test 0060's stored params read as darktable stores them; every case has kernel inputs and four gradient slots inside its curves; each Curves case is what Curves binds, its instances placed by `instance_of` and given back by `unbind` then `bind`.
+- **In `ports/rgbcurve.rs`:**
+  - test 0060's stored params read as darktable stores them;
+  - every case has kernel inputs and four gradient slots inside its curves;
+  - each Curves case is what Curves binds, its instances placed by `instance_of` and given back by `unbind` then `bind`.
 
 ## Changes after the reference release
 
 `git log $DT_TAG..upstream/master` over the manifest's sources (`rgbcurve.c`, `curve_tools.c`, `rgb_norms.h`, `iop_profile.h`, `imageop_math.h`, `draw.h`, `rgbcurve.cl`) and the helpers the spec names (`colorspaces_inline_conversions.h`, `color_conversion.h`), upstream/master at 37d514c78c, 2026-10-14:
 
-- **Bounds checks, no effect on valid params:** efd77b42de (after fdc1e0ed40 and its revert 3066f48caf) clamps a stored node count to 1 to 20 and refuses an unknown curve type in `interpolate_set` and `interpolate_val`, where the reference release could read out of bounds. Apertrust's schema already limits both.
+- **Bounds checks, no effect on valid params:** efd77b42de (after fdc1e0ed40 and its revert 3066f48caf) clamps a stored node count to 1 to 20 and refuses an unknown curve type in `interpolate_set` and `interpolate_val`. The reference release could read out of bounds there. Apertrust's schema already limits both.
 - **No effect on linear Rec2020, Apertrust's working space:**
   - 4b0878d14a sends `dt_ioppr_uncompensate_middle_grey`'s result through the working profile's encoding (`dt_ioppr_encode_rgb`) where the reference release used the profile's curve only when non-linear. For a linear profile, whose transfer tables darktable marks as linear (`lut[0] = -1`), the encoding passes values through, and it is no HDR transfer.
   - Its `color_conversion.h` change and 6f95aa9f30's are OpenCL HDR transfer code, which the CPU path does not use.

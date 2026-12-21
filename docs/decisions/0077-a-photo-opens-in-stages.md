@@ -2,7 +2,15 @@
 
 ## Context
 
-Opening a photo is one step on the engine thread: the raw decoded (135 to 245 ms at 61 MP on the M4), uploaded, its sidecar read, its kernels compiled (38 to 303 ms), its first frame rendered (302 to 388 ms for the 61 MP Sony 7R V). Until all of it is done the Viewer says "Opening …" and the Tools panel shows every tool at its defaults, drawn disabled; `Opened`, `Values` and the first `Frame` then come together. On WARP the first open compiles the viewport's kernels in 0.9 s on a Ryzen 7 8845HS ([0080](0080-workgroup-memory-written-before-it-is-read-and-not-zeroed.md)).
+Opening a photo is one step on the engine thread. The step does these things in order:
+
+- decodes the raw (135 to 245 ms at 61 MP on the M4);
+- uploads it;
+- reads its sidecar;
+- compiles its kernels (38 to 303 ms);
+- renders its first frame (302 to 388 ms for the 61 MP Sony 7R V).
+
+Until all of it is done, the Viewer says "Opening …" and the Tools panel shows every tool at its defaults, drawn disabled. `Opened`, `Values` and the first `Frame` then come together. On WARP the first open compiles the viewport's kernels in 0.9 s on a Ryzen 7 8845HS ([0080](0080-workgroup-memory-written-before-it-is-read-and-not-zeroed.md)).
 
 Opening should feel instant, in three stages: at once a picture of the photo, within milliseconds its tool values, then the live frame. That raises four questions:
 
@@ -23,18 +31,18 @@ Principle 2 constrains the picture: what is not the engine's render of the edit 
 | 2. The values | Milliseconds after the `Open` | The same picture, in the place the live frame will cover | The photo's values from its sidecar, drawn as live and taking no input until 150 ms after a switch from a live photo, then drawn disabled | `Opened`, `Values { live: false }` |
 | 3. Live | Once the raw is decoded, uploaded and rendered | The live frame, in one swap, the picture fading out over it in 120 ms unless the system asks for reduced motion; then scopes | The values, enabled | `Values { live: true }`, then `Frame` |
 
-**The photo left stays in the Tools panel until the next photo's values come,** so a switch goes from one photo's values to the next's with no frame of defaults between, the opening state showing only where the opening is slow:
+**The photo left stays in the Tools panel until the next photo's values come.** A switch goes from one photo's values to the next's with no frame of defaults between. The opening state shows only where the opening is slow:
 
-- **For 150 ms from a switch away from a live photo** (`HELD_PLAIN`, counted from the first switch while it lasts), the values shown, the photo left's and then the next photo's before it is live, are drawn as a live photo's, enabled to the eye and to screen readers, with no tooltip of the opening and nothing new announced, but they take no input: no processing tool's section takes a press, a drag or a hover, and a control there with the keyboard's focus loses it. A next photo live within that time changes nothing in the panel but its values.
+- **For 150 ms from a switch away from a live photo** (`HELD_PLAIN`, counted from the first switch while it lasts), the values shown are drawn as a live photo's. These are the photo left's values and then the next photo's before it is live. They look enabled to the eye and to screen readers, with no tooltip of the opening and nothing new announced. But they take no input: no processing tool's section takes a press, a drag or a hover, and a control there with the keyboard's focus loses it. A next photo live within that time changes nothing in the panel but its values.
 - **From 150 ms on,** until the photo is live, they are drawn disabled with the tooltip "Opening IMG_2041…", as a photo opening is drawn.
-- **Nothing of them reaches the next photo:** the changes pending, the colour picker and the scopes reading go as the open is sent, every command on the edit is dropped, and History's rocker on a step rests. History, the applied styles and the photo's facts stay the photo left's with them; the Styles tool and the Metadata tool's rating row keep their look for the 150 ms, a choice made meanwhile running only as the photo takes it.
+- **Nothing of them reaches the next photo.** As the open is sent, the changes pending, the colour picker and the scopes reading go. Every command on the edit is dropped, and History's rocker on a step rests. History, the applied styles and the photo's facts stay the photo left's, with them. The Styles tool and the Metadata tool's rating row keep their look for the 150 ms. A choice made meanwhile runs only as the photo takes it.
 - **The next photo's `Opened`** takes its history and facts; its values, which may come in a later drain, replace the photo left's. An open that fails, or whose values have not come 1 second after the first switch while they are held, as long as the app waits before "Rendering…", ends with every tool at its defaults, drawn disabled.
 
 **The session's side.** `Open(path)` saves and closes the photo before it, cancels the earlier open's job, and adds a job of kind `open` on `SystemForeground`, with no progress, so it is never shown ([0057](0057-jobs-as-darktables-control-jobs.md)). Its body, on a job worker:
 
 1. **The rendered thumbnail.** It reads the largest of the photo's rendered thumbnails in the cache, through the library's thumbnail cache, stale or not, since a reader may show a stale picture meanwhile ([0076](0076-the-cache-kinds-limits-and-control.md)). If it finds one, it sends it as `OpenPreview`.
 2. **The metadata and the sidecar.** It maps the raw once for the whole open. It reads the raw's metadata without its pixels (a metadata read in `apertrust-raw`, rawler's decode with `dummy`), its EXIF, and its sidecar, after the edit writer's writes of that file, clamped as an opened edit is. It hands them to the engine thread, which sends `Opened(Photo)` and `Values { live: false }` while this open is still the latest.
-3. **The embedded picture.** Where step 1 found no rendered thumbnail, it reads the camera's embedded picture at the longer side of the last `Resize`, never larger than the picture itself, and sends it as `OpenPreview`; where there is none, `OpenPreview` with no picture.
+3. **The embedded picture.** Where step 1 found no rendered thumbnail, it reads the camera's embedded picture at the longer side of the last `Resize`, never larger than the picture itself. It sends the picture as `OpenPreview`. Where there is no embedded picture, it sends `OpenPreview` with no picture.
 4. **The decode.** It waits for the session's one decode slot through `Context::wait`, so a cancel ends the wait, then decodes. A result whose open was cancelled meanwhile is dropped; otherwise the raw goes to the engine thread.
 
 **The engine thread's side.**
@@ -69,13 +77,13 @@ Refused, not queued:
 
 **The picture for stage 1.**
 
-- **In the frame of the click,** the app shows the best picture its mirror already holds for that photo: the largest thumbnail the Browser has received, scaled to the place the photo takes: before the photo's values, its own shape fitted to the room; from them on, the place the live frame covers. This is the app's own state, with no round trip. `OpenPreview` replaces it when it is larger or rendered.
+- **In the frame of the click,** the app shows the best picture its mirror already holds for that photo: the largest thumbnail the Browser has received. It is scaled to the place the photo takes. Before the photo's values, that place is the photo's own shape fitted to the room. From the values on, it is the place the live frame covers. This is the app's own state, with no round trip. `OpenPreview` replaces it when it is larger or rendered.
 - **The session's order:** the largest cached rendered thumbnail (at most 1024 pixels, step 6's), else the camera's embedded picture at the Viewer's size, else none, the Viewer saying "Opening IMG_2041.ARW".
 - **The session fetches it,** not the app through the library's `Thumbnails`. So it comes with no folder open (one photo from a terminal), to every client, at the panel's size, and with the open's number. The cache is the handle the binary hands the session ([0076](0076-the-cache-kinds-limits-and-control.md)) and the raw is the file the `Open` names, so the engine opens no folder by itself ([0043](0043-settings-and-apertrusts-folders.md)).
 - **No mark.** The picture is shown scaled to the place the photo takes, the place the live frame covers once the photo's values have come, with no mark, badge or words over it. Until the live frame there is no scopes graph, no clipping overlay, no value under the cursor, no zoom past fit and no on-photo control, and the swap to the live frame is one swap.
 - **Two quiet hints instead:**
   - while the photo is not live, the disabled controls' tooltip says why, "Opening IMG_2041…", a message id with the file's name, from 150 ms after a switch where the photo left's controls are drawn;
-  - only if the photo is still not live about 1 second after the click (a slow share, lavapipe or WARP), a quiet "Rendering…", never over the photo, gone when the live frame arrives: in the viewer bar beside its other contents as built, and planned in the caption after the file name, a state drawn where it lives ([0118](0118-notices-over-the-photo-states-where-they-live.md)). A fast open shows nothing.
+  - only if the photo is still not live about 1 second after the click (a slow share, lavapipe or WARP), a quiet "Rendering…". It is never over the photo, and it is gone when the live frame arrives. As built, it sits in the viewer bar beside its other contents. Planned, it moves to the caption after the file name, a state drawn where it lives ([0118](0118-notices-over-the-photo-states-where-they-live.md)). A fast open shows nothing.
 
 **Switching quickly**, as with the arrow keys through a folder:
 
@@ -118,7 +126,7 @@ Refused, not queued:
 
 ## Options considered
 
-- **One step on the engine thread, as now:** the values, the picture and the frame arrive together, 0.5 to 0.9 s after the click at 61 MP on the M4 and over half a minute on WARP's first open, with the engine thread held throughout.
+- **One step on the engine thread, as now:** the values, the picture and the frame arrive together. They arrive 0.5 to 0.9 s after the click at 61 MP on the M4, and over half a minute on WARP's first open. The engine thread is held throughout.
 - **`Values` before `Opened`,** with a state saying the photo is not live: a client needs the photo's image context, which `Opened` carries, to show the views of its pending values, so `Opened` comes first.
 - **A `Live` notice at stage 3** in place of `Values::live`: whether the controls take a change is state, which a notice neither resends to a client joining late nor keeps when a remote queue coalesces.
 - **Edits queued until live:** `through` no longer counts what a report includes, or a newer `Open` waits; above.

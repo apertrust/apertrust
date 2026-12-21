@@ -29,7 +29,13 @@ darktable 5.6.2's color balance rgb has no wheels; Colour balance's are its page
 
 ## Options considered
 
-- **One even, perceptually spaced hue scale for every hue control,** converted to each tool's angle by a transfer. Not chosen: each tool's space differs, and AgX's and Sigmoid's hue rows are shifts, not positions; the readout's degrees would differ from darktable's numbers, its manual and imported edits; a curved transfer makes rule 15's exact round trip (`bind(unbind(p)) == p`, [0051](0051-importing-darktables-edits.md); [the tools' rules](../tools/README.md)) harder to hold; and it adds four transfers and their tests. To revisit after the migration, when Apertrust evolves on its own.
+- **One even, perceptually spaced hue scale for every hue control,** converted to each tool's angle by a transfer. Not chosen, for four reasons:
+  - Each tool's space differs, and AgX's and Sigmoid's hue rows are shifts, not positions.
+  - The readout's degrees would differ from darktable's numbers, its manual and imported edits.
+  - A curved transfer makes rule 15's exact round trip (`bind(unbind(p)) == p`, [0051](0051-importing-darktables-edits.md); [the tools' rules](../tools/README.md)) harder to hold.
+  - It adds four transfers and their tests.
+
+  To revisit after the migration, when Apertrust evolves on its own.
 - **The generic even sRGB hue track,** as Colour balance's Hue rows had: paints each hue in the wrong place for the tool's space.
 
 ## Consequences

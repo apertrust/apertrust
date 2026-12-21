@@ -84,7 +84,7 @@ darktable params version 3, 16 bytes: `strength`, `distance` (f32), `compatibili
 
 From `process()` (`crates/op/hazeremoval/src/setup.rs`, `prepare`):
 
-- **Windows:** darktable's `wscale = adaptive ? CLIP(roi_in->scale / piece->pipe->iscale) : 1`, then `w1 = 2 + ceil(4 × wscale)`, the radius of the dark channel's and the transmission's boxes, and `w2 = 3 + ceil(6 × wscale)`, the guided filter's: 6 and 9 at full resolution. Apertrust takes those, `DARK_RADIUS` and `GUIDE_RADIUS`, times the pipe's scale, rounded to the nearest integer (`radii`; Neighbourhood and scale).
+- **Windows:** darktable's `wscale = adaptive ? CLIP(roi_in->scale / piece->pipe->iscale) : 1`. Then `w1 = 2 + ceil(4 × wscale)` is the radius of the dark channel's and the transmission's boxes, and `w2 = 3 + ceil(6 × wscale)` is the guided filter's. They are 6 and 9 at full resolution. Apertrust takes those, `DARK_RADIUS` and `GUIDE_RADIUS`, times the pipe's scale, rounded to the nearest integer (`radii`; Neighbourhood and scale).
 - **The first quantile's rank:** darktable's `p = (size_t)(size * 0.95f)`, the product in f32, which rounds the pixel count above 2^24 (`rank`).
 - **eps:** `sqrtf(0.025f)`, squared by the guided filter: `eps()`.
 - **The depth without haze:** `logf(FLT_MAX) / 2`, for a critical haze level that is not positive.
@@ -106,7 +106,7 @@ darktable's CPU path, in order:
 3. **Transmission** (`_transition_map()` and the `dt_box_min` after it): `1 - strength × min(p0 / A0_0, p1 / A0_1, p2 / A0_2)`, each channel multiplied by A0's inverse, then `dt_box_max` over 2 w1 + 1, then `dt_box_min` over the same box.
 4. **Guided filter** (`guided_filter()` with the image as its colour guide, radius w2, eps, guide weight 1, no clipping):
    - the box means, `dt_box_mean` of radius w2 along the rows then the columns with Kahan sums, of the input p, the guide's R, G and B, their products with p and their six products with each other;
-   - per pixel, the regularised covariance of the guide solved against its covariance with p by Cramer's rule, a = Σ⁻¹ cov and b = mean(p) − a · mean(I); a singular system (|det| ≤ 4 FLT_EPSILON) gives a = 0 and b = mean(p);
+   - per pixel, the regularised covariance of the guide solved against its covariance with p by Cramer's rule, a = Σ⁻¹ cov and b = mean(p) − a · mean(I). A singular system (|det| ≤ 4 FLT_EPSILON) gives a = 0 and b = mean(p);
    - the box means of a and b, and the output mean(a) · I + mean(b).
 
    darktable processes it in tiles of 512 pixels, each with an overlap of `dt_round_size(3 w2, 16)`, 32 at w2 = 9. That is more than the 2 w2 its result depends on, so the tiles change only the rounding of the Kahan sums.
@@ -142,7 +142,7 @@ flowchart LR
 
 ### The quick selects, exactly
 
-darktable's `_quick_select()` returns the value of a rank in ascending order. The GPU finds the same value as a radix select on the floats' bits, `apertrust-color`'s `crates/color/slang/select.slang`, which Tones' anchors share (decision 131): the kernel's `select_*` entry points say where the bins and the state live (`ISelectState`) and which values are selected (`ISelectValues`).
+darktable's `_quick_select()` returns the value of a rank in ascending order. The GPU finds the same value as a radix select on the floats' bits, `apertrust-color`'s `crates/color/slang/select.slang`, which Tones' anchors share (decision 131). The kernel's `select_*` entry points say where the bins and the state live (`ISelectState`) and which values are selected (`ISelectValues`).
 
 - **The order key:** unsigned integers that keep the floats' order: negative values' bits flipped, positive values' sign bit set, −0 taken as +0 as float comparisons take it.
 - **Three digits** of 11, 11 and 10 bits. Each `select_count` counts the values whose higher digits match the prefix found so far, with integer atomics in shared memory and then in a buffer of 2048 bins (decision 19's counting, inside an operation). `select_scan`, one workgroup, finds the bin holding the rank, extends the prefix, subtracts the counts below and clears the bins. After the third digit the prefix is the value.
@@ -159,9 +159,9 @@ No float atomics, no sorting, no readback. The result is the exact value of the 
 - Its box means run tile by tile in shared memory. A workgroup of a 16×16 tile takes the tile's rows and w2 rows above and below, 8 at a time. It loads each chunk's pixels (the tile's columns and w2 more each side, the guide's RGB with p) into shared memory once and adds up each row's means for the tile's columns from there, all thirteen in one sweep. Each invocation then adds up the rows of its own column among them, and solves. The second pass does the same for a and b.
 - It takes 11 KB of shared memory, within WebGPU's default 16 KB.
 - The box means sum directly in f32 rather than as darktable's running Kahan sums: the same to about 1e-7 relative.
-- The counts take 4×4 pixels per invocation, so fewer, larger workgroups each clear and add up their 8 KB of bins once; the guided filter stages its chunks, so each row mean reads its pixels from workgroup memory rather than the image.
+- The counts take 4×4 pixels per invocation, so fewer, larger workgroups each clear and add up their 8 KB of bins once. The guided filter stages its chunks, so each row mean reads its pixels from workgroup memory rather than the image.
 
-**Workgroup memory's zero-initialisation.** wgpu's default asks naga to zero-initialise workgroup memory, which naga's Metal backend does from one invocation per workgroup (`write_workgroup_variables_initialization`). On a layout of the guided filter with 11 KB of shared memory per 16×16 tile, reading one pixel per row mean so that memory did not hide it, its passes took 140 and 155 ms at 10 MP on the M4 with it, against 13 and 34 ms with it off (`PipelineCompilationOptions::zero_initialize_workgroup_memory: false` in `ImageKernel`); the counts, one pixel per invocation, 44 ms against 17. The engine leaves the zeroing out for every kernel ([0080](../decisions/0080-workgroup-memory-written-before-it-is-read-and-not-zeroed.md)), and every kernel writes its workgroup memory before reading it: the counts clear their bins with `store(0)`, and each chunk writes every slot its row means read, zero outside the image.
+**Workgroup memory's zero-initialisation.** wgpu's default asks naga to zero-initialise workgroup memory, which naga's Metal backend does from one invocation per workgroup (`write_workgroup_variables_initialization`). A layout of the guided filter with 11 KB of shared memory per 16×16 tile read one pixel per row mean, so that memory did not hide the cost. Its passes took 140 and 155 ms at 10 MP on the M4 with the zeroing, against 13 and 34 ms with it off (`PipelineCompilationOptions::zero_initialize_workgroup_memory: false` in `ImageKernel`). The counts, one pixel per invocation, took 44 ms against 17. The engine leaves the zeroing out for every kernel ([0080](../decisions/0080-workgroup-memory-written-before-it-is-read-and-not-zeroed.md)). Every kernel writes its workgroup memory before reading it: the counts clear their bins with `store(0)`, and each chunk writes every slot its row means read, zero outside the image.
 
 ### The strength last
 
@@ -187,9 +187,9 @@ Bindings 10 to 16:
 
 In all 40 bytes a pixel: 407 MB at 10 MP, 2.4 GB at 61 MP (2297 MiB for the 7R V's 9504×6336).
 
-The planes, the coefficients and the image are laid out as the whole image at the pipe's scale (`ImageContext::whole_image`), or the window of it before a geometry that keeps part of it (below), so a tile of an export holds its part at its origin. Every scratch buffer is bound whole (decision 14's windows are for images; decision 15's image-shaped scratch in strips is planned), so each plane must fit one binding.
+The planes, the coefficients and the image are laid out as the whole image at the pipe's scale (`ImageContext::whole_image`), or the window of it before a geometry that keeps part of it (below). A tile of an export therefore holds its part at its origin. Every scratch buffer is bound whole (decision 14's windows are for images; decision 15's image-shaped scratch in strips is planned). So each plane must fit one binding.
 
-**Memory and software GPUs.** The scratch is held by the export across its rounds beside one tile's buffers (decision 15), and logged under `-d memory` where it and the largest plan's other buffers exceed the budget. On lavapipe, which binds 128 MiB, the coefficients and the image, four floats a pixel each and bound whole, cannot bind above 8.4 MP. So a large export with haze removal is refused there, naming the pass before any tile size is tried (`ExportError::HeldScratch`). With `apertrust-cli --max-binding 128` the 7R V's export gives `hazeremoval's image_copy binds 918.8 MiB of whole-image scratch at once, which no tile size makes smaller, more than the GPU allows (128.0 MiB)`. That is an accepted limit of software GPUs (decision 7) until image-shaped scratch binds in windows (decision 15), planned engine work before Phase 3's exit, which lifts the same limit for local contrast, bloom, soften, the colour equalizer and filmic rgb.
+**Memory and software GPUs.** The scratch is held by the export across its rounds beside one tile's buffers (decision 15), and logged under `-d memory` where it and the largest plan's other buffers exceed the budget. On lavapipe, which binds 128 MiB, the coefficients and the image, four floats a pixel each and bound whole, cannot bind above 8.4 MP. So a large export with haze removal is refused there, naming the pass before any tile size is tried (`ExportError::HeldScratch`). With `apertrust-cli --max-binding 128` the 7R V's export gives `hazeremoval's image_copy binds 918.8 MiB of whole-image scratch at once, which no tile size makes smaller, more than the GPU allows (128.0 MiB)`. That is an accepted limit of software GPUs (decision 7) until image-shaped scratch binds in windows (decision 15). That is planned engine work before Phase 3's exit, and it lifts the same limit for local contrast, bloom, soften, the colour equalizer and filmic rgb.
 
 ### One run
 
@@ -211,21 +211,21 @@ With haze removal, only the raw stage runs whole before the tiles (`pipeline::sp
 
 Measured on the M4 at a 2048 MiB budget (`--conf engine.memory_budget=2048`):
 
-- The 7R V's 61 MP raw at test 0166's settings exports in 6 tiles of up to 4096 in two rounds, holding 2297 MiB, its PNG byte-identical to the untiled export's. 2.9 to 3.6 s in all over three runs, kernels compiled; 1.41 to 1.50 s rendering and 0.94 to 1.02 s on the GPU.
+- The 7R V's 61 MP raw at test 0166's settings exports in 6 tiles of up to 4096 in two rounds, holding 2297 MiB. Its PNG is byte-identical to the untiled export's. Time: 2.9 to 3.6 s in all over three runs, kernels compiled; 1.41 to 1.50 s rendering and 0.94 to 1.02 s on the GPU.
 - The Panasonic S5 II's 96 MP raw exports in 6 tiles, holding 3662 MiB.
 
 ## Neighbourhood and scale
 
 - **Neighbourhood:** two boxes of radius w1 and two means of radius w2: 2 × 6 + 2 × 9 = 30 pixels at full resolution, and the whole image through A0 and the depth.
 - **Tile overlap needed:** none. In an export's first round each tile copies its own pixels, and in the last round `main` reads its own pixel and the whole image's scratch.
-- **An accepted overlap:** haze removal's first round's tiles are grown a pixel right and below, the default overlap (`Operation::first_round_overlap`, decision 15, for the tone equalizer's grid samples), so `image_copy` also writes the column and row it shares with its neighbours, which they write too. It writes them the same values, bit for bit, since the tiles' demosaic equals the untiled one and the tiles run one after another. So the copy stays the whole input exactly, as the tiled export's test holds. `tiles_whole_image_passes`' promise, each tile writing only what it owns, holds up to that one overlap of equal values, as bloom's `threshold` and soften's `overexpose` share it.
+- **An accepted overlap:** haze removal's first round's tiles are grown a pixel right and below, the default overlap (`Operation::first_round_overlap`, decision 15, for the tone equalizer's grid samples). So `image_copy` also writes the column and row it shares with its neighbours, which they write too. It writes them the same values, bit for bit, since the tiles' demosaic equals the untiled one and the tiles run one after another. So the copy stays the whole input exactly, as the tiled export's test holds. `tiles_whole_image_passes`' promise, each tile writing only what it owns, holds up to that one overlap of equal values, as bloom's `threshold` and soften's `overexpose` share it.
 - **Region-of-interest changes:** none (no `modify_roi_in()` or `modify_roi_out()`).
 
 ### Whole image, every pipe
 
 Every pass but `image_copy` and `main` runs over the whole image at the pipe's scale, never a visible region or a tile (decision 15), so the manifest's radius is 0. `image_copy` writes its own pixels, which in an export's first round of tiles are its tile's; `main` reads its own pixel and the whole-image results at its absolute place.
 
-**Before a geometry that keeps part of the image,** rotate and perspective's crop or crop's window, the whole image is the window the untiled whole output needs of it at the pipe's scale, `ImageContext::window`, as darktable's export estimates over its `roi_in` (decision 16; `Operation::whole_image_covers_window`). The scratch is laid out as the window, and every pass places its pixel at the pass header's origin less the window's corner, `window_x` and `window_y` in the uniforms, 0 without a window, so a plan without one keeps its bytes and keys. The window's corner is in every pass's uniforms, so a geometry change that moves the window recomputes the estimate and one that does not keeps it. An export's first round takes tiles of the window; the viewport estimates over it at its own scale, as with any geometry after haze removal (below); the zoomed view's detail estimates over it in a round of its own, its tiles of the window as an export's are (`docs/engine.md`, Whole-image passes before a crop). `crates/engine/tests/geometry.rs` holds an export through the test-only window, whole and in two rounds of tiles, and the viewport at a half, to haze removal on the image the window keeps, bit for bit.
+**Before a geometry that keeps part of the image,** rotate and perspective's crop or crop's window, the whole image is the window the untiled whole output needs of it at the pipe's scale, `ImageContext::window`. This is as darktable's export estimates over its `roi_in` (decision 16; `Operation::whole_image_covers_window`). The scratch is laid out as the window. Every pass places its pixel at the pass header's origin less the window's corner, `window_x` and `window_y` in the uniforms, 0 without a window. So a plan without a window keeps its bytes and keys. The window's corner is in every pass's uniforms, so a geometry change that moves the window recomputes the estimate and one that does not keeps it. An export's first round takes tiles of the window. The viewport estimates over it at its own scale, as with any geometry after haze removal (below). The zoomed view's detail estimates over it in a round of its own, its tiles of the window as an export's are (`docs/engine.md`, Whole-image passes before a crop). `crates/engine/tests/geometry.rs` holds an export through the test-only window, whole and in two rounds of tiles, and the viewport at a half, to haze removal on the image the window keeps, bit for bit.
 
 | Pipe | Where the estimate runs |
 | --- | --- |
@@ -240,7 +240,11 @@ Every pass but `image_copy` and `main` runs over the whole image at the pipe's s
 - An export, with no GUI, computes them from its own region of interest, the whole image when untiled.
 - Each pipe filters the transmission at its own scale with its adaptive windows, `2 + ceil(4 × scale)` and `3 + ceil(6 × scale)`. The preview's windows are wider than its scale alone would give (3 and 4 at an eighth), to make the preview's data "more consistent" with the full pipe's, as its comment says.
 
-Apertrust follows principle 2 instead: every pipe estimates from the whole image, with the full-resolution windows times the scale, rounded to the nearest (decision 15's rule for a length that needs an integer): 6 and 9 at scale 1, darktable's; 4 and 6 at 2400×1600 of the 10 MP test image (0.614); 3 and 5 at a half.
+Apertrust follows principle 2 instead: every pipe estimates from the whole image, with the full-resolution windows times the scale, rounded to the nearest (decision 15's rule for a length that needs an integer):
+
+- 6 and 9 at scale 1, darktable's;
+- 4 and 6 at 2400×1600 of the 10 MP test image (0.614);
+- 3 and 5 at a half.
 
 ### The viewport at full resolution
 
@@ -252,7 +256,7 @@ So the operation opts in through `Operation::whole_image_at_full_resolution` (de
 - `plane_downscale` takes plane A, the filtered transmission, to the whole image at the viewport's scale (`ImageContext::whole_image`) by the viewport's box filter, a plane laid out as the whole image, as plane A is at the pipe's scale;
 - `main` reads it at its pixel's place in it, at the viewport's scale, with A0 and the depth as they are.
 
-The plane is the whole image's however much of it the pipe renders, so the fitted viewport's and the zoomed view's detail between Fit and 100%, a region of the image at its scale (decision 99), take the same passes, uniforms and scratch. For the fitted viewport, whose input is the whole image at its scale, the bytes are those of a plane sized by its input, as before (`a_region_lays_its_plane_out_as_the_whole_image`); an export never takes this path, and its golden cases are unchanged (Results).
+The plane is the whole image's however much of it the pipe renders. So the fitted viewport's and the zoomed view's detail between Fit and 100%, a region of the image at its scale (decision 99), take the same passes, uniforms and scratch. For the fitted viewport, whose input is the whole image at its scale, the bytes are those of a plane sized by its input, as before (`a_region_lays_its_plane_out_as_the_whole_image`). An export never takes this path, and its golden cases are unchanged (Results).
 
 Decision 15's baseline, every value a pixel reads from other pixels computed at full resolution and downscaled by the viewport's box filter, is this viewport. So the share decision 15's target applies to is 0, and the whole gap, `main`'s per-pixel gap at the viewport's scale, is within the target too.
 
@@ -272,15 +276,15 @@ On the corpus each raw is developed up to haze removal by an export and measured
 - A drag of strength or distance runs `main` alone, not the whole-image passes, which only a change of the strength's sign runs again, since it orders the transmission's filters. On the M4 at 2400×1600 from the 7R V's 61 MP raw, a strength drag runs 6 passes instead of 29: 12.6 to 16.1 ms from submission to done, against 33 to 40.
 - A resize of the 7R V's viewport runs `plane_downscale` and `main`: 22 to 34 ms from submission to done in place, against 395 to 463 ms for the whole estimate.
 
-**The 100% view** binds the fitted viewport's estimate, plane A and the statistics, in place, running no pass of it; where the fitted viewport estimates at its own scale, with geometry after haze removal, the detail estimates at full resolution in a round of its own over the whole image (decision 99; `docs/engine.md`, The zoomed view).
+**The 100% view** binds the fitted viewport's estimate, plane A and the statistics, in place, running no pass of it. Where the fitted viewport estimates at its own scale, with geometry after haze removal, the detail estimates at full resolution in a round of its own over the whole image (decision 99; `docs/engine.md`, The zoomed view).
 
-**Between Fit and 100%,** upright, the detail borrows the fitted viewport's estimate alone, through `guide_result`, and its round runs `plane_downscale` to the whole image at its own scale, its plane the detail's; where the fitted viewport holds none, the round estimates at full resolution first. With geometry after haze removal, or from a tiled viewport's mosaic, it estimates at its own scale, as the fitted viewport does there.
+**Between Fit and 100%,** upright, the detail borrows the fitted viewport's estimate alone, through `guide_result`. Its round runs `plane_downscale` to the whole image at its own scale, its plane the detail's. Where the fitted viewport holds none, the round estimates at full resolution first. With geometry after haze removal, or from a tiled viewport's mosaic, it estimates at its own scale, as the fitted viewport does there.
 
 **Planned:** an operation ported between demosaic and haze removal reaches the fitted viewport's estimate through the 100% view's round, an engine change made before the first of their tools ships; orientation offers it with geometry after haze removal. Until each is built, the fitted viewport estimates at its own scale there, logged under `-d pipe`, as it does in a tiled viewport.
 
 ### At the viewport's own scale
 
-A tiled viewport still estimates at its own scale. Measured on the two cases' images (`the_viewport_follows_the_export_downscaled`, ignored, run locally): the viewport's mean ΔE2000 against the export downscaled, and the part of it the filtering makes (the same less a render with the filtering left out, windows 0, the statistic kept), decision 15's measure:
+A tiled viewport still estimates at its own scale. The table gives two figures, decision 15's measure, on the two cases' images (`the_viewport_follows_the_export_downscaled`, ignored, run locally). One is the viewport's mean ΔE2000 against the export downscaled. The other is the part of it the filtering makes: the same less a render with the filtering left out, windows 0, the statistic kept.
 
 | Case | | 2400×1600 | 1/2 | 1/4 | 1/8 |
 | --- | --- | --- | --- | --- | --- |
@@ -302,7 +306,7 @@ A restatement in numpy at a half on test 0166 separates the two parts of the est
 Decisions 15 and 56; `docs/ports/finalscale.md`.
 
 - **With high quality, or above a scale of 1,** the operation runs before the resample at full resolution, its first round of tiles at full resolution.
-- **Without high quality,** darktable resamples in demosaic and estimates A0, the depth and the transmission on the downscaled image: a new instance with its adaptive windows (3 and 5 at the 7R V's 2048, scale 0.2155), and versions 1 and 2, golden cases 0026 and 0166 among them, with their fixed windows of 6 and 9 (Deliberate differences, 2). Apertrust resamples after haze removal instead while it is planned, so the estimate and `main` are the full-size export's (decision 15), and only the operations after it run at the export's scale. The operation needs no change for it.
+- **Without high quality,** darktable resamples in demosaic and estimates A0, the depth and the transmission on the downscaled image. That holds for a new instance with its adaptive windows (3 and 5 at the 7R V's 2048, scale 0.2155). It holds for versions 1 and 2 too, golden cases 0026 and 0166 among them, with their fixed windows of 6 and 9 (Deliberate differences, 2). Apertrust resamples after haze removal instead while it is planned, so the estimate and `main` are the full-size export's (decision 15), and only the operations after it run at the export's scale. The operation needs no change for it.
 
 One export can take haze removal's first round of tiles at full resolution and the tone equalizer's after the resample at the export's scale.
 
@@ -326,13 +330,13 @@ One export can take haze removal's first round of tiles at full resolution and t
 
 1. **Compatibility mode is not ported.** darktable migrates params version 1 to compatibility mode, whose `_partition()` and `_quick_select()` partition wrongly (the pivot is assumed to land in the middle), so the selected "quantiles" depend on the pixels' order. A sequential, order-dependent selection cannot run on the GPU without a host round trip, and only edits from before params version 2 use it. An imported darktable edit at version 1 leaves haze removal out (`NotPorted`, decision 51), and a new instance in darktable runs the exact selection.
 
-   The harness renders test 0026 (version 1) with the exact selection. darktable's own render of test 0026 with compatibility mode differs from its render with it off by a mean ΔE2000 of 0.0218, p95 0.0518, max 0.135, with A0 2% apart (0.5455, 0.5428, 0.5592 against 0.5350, 0.5321, 0.5474, darktable's `-d verbose`). The port's result on the case is that gap.
+   The harness renders test 0026 (version 1) with the exact selection. darktable's own render of test 0026 with compatibility mode differs from its render with it off by a mean ΔE2000 of 0.0218, p95 0.0518, max 0.135. A0 is 2% apart (0.5455, 0.5428, 0.5592 against 0.5350, 0.5321, 0.5474, darktable's `-d verbose`). The port's result on the case is that gap.
 2. **Fixed windows (`adaptive` off) are not ported.** darktable migrates versions 1 and 2 to them: w1 = 6 and w2 = 9 at every scale. At scale 1, where the golden cases and every full-size export render, they are the adaptive windows, so the cases see no difference. At smaller scales Apertrust scales the windows (Neighbourhood and scale).
 3. **The strength after the filters.** darktable filters 1 − strength × m, Apertrust m, applying the strength in `main`: the same transmission in real arithmetic (On the GPU, The strength last), rounding apart in floats. The GPU's output is within 1e-6 of an f64 restatement of darktable's order on the GPU test's image, at strengths −0.5 to 1. It keeps the strength out of the whole-image passes' keys and makes its derivative exact.
 4. **A0's inverse is guarded** against a black A0, where darktable's is infinite and its output NaN. Elsewhere it is darktable's.
 5. **Alpha passes through**, as in every Apertrust kernel; darktable divides the fourth channel by t too.
-6. **Every pipe estimates from the whole image,** at full resolution in an export and in the untiled viewport (decision 15). darktable's darkroom takes the preview pipe's A0 and depth, estimated at the preview's own scale, for the visible region, and darktable's tiled export estimates per tile. An untiled export, which the golden cases compare, is darktable's. The viewport follows principle 2, the export downscaled, which is no departure in decision 15's sense, and is measured above. A tiled viewport estimates at its own scale.
-7. **The quick selects are exact; darktable's are not.** darktable's `_quick_select()` with compatibility mode off means to return the value of the rank, as its comment says. But its `_partition()` starts its scan from the end on the pivot's own slot (`last++`, then `last--` before the first comparison), so the pivot can be swapped away before `_quick_select()` moves "the pivot" to the returned place, and the partition is not always a partition.
+6. **Every pipe estimates from the whole image,** at full resolution in an export and in the untiled viewport (decision 15). darktable's darkroom takes the preview pipe's A0 and depth, estimated at the preview's own scale, for the visible region. darktable's tiled export estimates per tile. An untiled export, which the golden cases compare, is darktable's. The viewport follows principle 2, the export downscaled, which is no departure in decision 15's sense, and is measured above. A tiled viewport estimates at its own scale.
+7. **The quick selects are exact; darktable's are not.** darktable's `_quick_select()` with compatibility mode off means to return the value of the rank, as its comment says. But its `_partition()` starts its scan from the end on the pivot's own slot (`last++`, then `last--` before the first comparison). So the pivot can be swapped away before `_quick_select()` moves "the pivot" to the returned place, and the partition is not always a partition.
 
    On arrays of a million values, darktable's two functions, copied unchanged, against a sort:
 
@@ -384,9 +388,9 @@ The harness runs them as a one-instance plan, `Pipeline::derivative` binding the
 | `hazeremoval-v2`, `--synthetic` | strength | −2.538345e4 | −2.538338e4 | 2.8e-6 | 4.3e-8 |
 | | distance | 0 | 0 | 0 | 0 |
 
-The distance's derivative is 0 wherever no pixel's transmission falls below t_min: test 0026's (t_min 0.74 at distance 0.2), and the synthetic sweep's, whose levels up to 4 put its critical haze level above 1, its depth below 0 and t_min at 1.
+The distance's derivative is 0 wherever no pixel's transmission falls below t_min. That holds for test 0026's (t_min 0.74 at distance 0.2), and for the synthetic sweep's, whose levels up to 4 put its critical haze level above 1, its depth below 0 and t_min at 1.
 
-Test 0166's case checks it, and so does a GPU test that CI runs (`crates/golden/tests/hazeremoval.rs`). That test uses the test's hazy scene without its negative and −0.0 channels, which otherwise take the critical haze level to 0 and t_min to its lowest, with a loss weighting the channels 0.25, 0.5 and 1 (M4, step 0.001, relative to finite differences):
+Test 0166's case checks it, and so does a GPU test that CI runs (`crates/golden/tests/hazeremoval.rs`). That test uses the test's hazy scene without its negative and −0.0 channels, which otherwise take the critical haze level to 0 and t_min to its lowest. Its loss weights the channels 0.25, 0.5 and 1 (M4, step 0.001, relative to finite differences):
 
 | Settings | Strength | Distance | Forward against reverse, at most |
 | --- | --- | --- | --- |
@@ -407,19 +411,29 @@ Derivatives with respect to the input image are not exported (a gather's reverse
 
 - **Golden cases** (`crates/golden/src/cases.rs`):
   - test 0026 (`hazeremoval`), basecurve off; its params version 1 runs darktable's compatibility mode, which the port does not reproduce;
-  - test 0166 (`hazeremoval-v2`), version 2 with the mode off, the exact selection a new instance runs; its exposure off and temperature's "as shot to reference" edited to "user modified" (the same coefficients without colorin's late correction), both after haze removal and not commuting with it;
+  - test 0166 (`hazeremoval-v2`), version 2 with the mode off, the exact selection a new instance runs. Its exposure is off, and temperature's "as shot to reference" is edited to "user modified" (the same coefficients without colorin's late correction), both after haze removal and not commuting with it;
   - colorin edited to the linear Rec2020 input profile in both, an identity, as in the tone equalizer's cases, so both renders and the kernel's input are camera RGB.
 - **Tolerance:** `Tolerance::DARKTABLE`.
 - **The harness** runs both as one-instance plans of the engine (decision 15; `run_plan` and `gradient_plan` in `crates/golden/src/main.rs`, shared with the tone equalizer's mask filters and local contrast; haze removal's arms in `ports::plan_values`, `plan_context` and `perturbed_values`). `run` compares the plan's output and times its renders; `gradient` checks the output pass's derivatives, `main`'s, over the forward render's scratch. `Pipeline::derivative` picks the pass that binds the output, decision 15's definition, and returns `ComputeError::Derivative` for an empty plan, an operation with no output pass, or an output pass in row strips.
 - **GPU tests** (`crates/golden/tests/hazeremoval.rs`, no darktable):
-  - the plan follows darktable's `process()` restated in Rust (exact selections by sorting, A0 and the guided filter in f64) within 2e-5 at strengths 0.2 to 1 and −0.5, on a 70×300 image with plateaus of equal values, negative and −0.0 channels and edges, across the guided filter's tiles, partial ones at the edges (1e-6 on the M4);
+  - the plan follows darktable's `process()` restated in Rust (exact selections by sorting, A0 and the guided filter in f64) within 2e-5 at strengths 0.2 to 1 and −0.5. It runs on a 70×300 image with plateaus of equal values, negative and −0.0 channels and edges, across the guided filter's tiles, partial ones at the edges (1e-6 on the M4);
   - a pipe at a half follows it with windows 3 and 5;
   - strength 0 changes each value by one rounding at most;
   - the output stays finite for black, negative and very bright images;
-  - `main`'s reverse mode is within 1e-4 of forward mode and 1e-2 of central finite differences of whole renders, for both parameters, with a loss weighting the channels unequally: at test 0166's settings and a lighter one, where the sky's transmission falls below t_min so the distance's derivative is not zero, and at a negative strength, where it is (Gradients);
+  - `main`'s reverse mode is within 1e-4 of forward mode and 1e-2 of central finite differences of whole renders, for both parameters, with a loss weighting the channels unequally. It is checked at test 0166's settings and a lighter one, where the sky's transmission falls below t_min, so the distance's derivative is not zero. It is also checked at a negative strength, where that derivative is zero (Gradients);
   - ignored and run locally, the viewport against the export downscaled, on the two images and on the corpus (Neighbourhood and scale).
 - **Engine tests** (`crates/engine/tests/tiles.rs`): an export through the default pipeline and haze removal in tiles of four sizes equals the whole one, bit for bit, in two rounds, at test 0166's settings and at a negative strength. An export at a budget of haze removal's held scratch alone, 40 bytes a pixel and its fixed buffers, still tiles, equal to the whole one, as decision 15's tile search lets it.
-- **Unit tests** (`crates/op/hazeremoval`): the uniforms' size, the windows at each scale, the rank's f32 product, eps, the passes and their scratch, 40 bytes a pixel, one run (only `image_copy` and `main` read the input), a tile's passes and scratch covering the whole image, the strength's sign ordering the box filters, the whole-image passes' bytes independent of the strength and distance, mosaics `NotPorted`, the schema and the opt-in.
+- **Unit tests** (`crates/op/hazeremoval`):
+  - the uniforms' size;
+  - the windows at each scale;
+  - the rank's f32 product;
+  - eps;
+  - the passes and their scratch, 40 bytes a pixel, one run (only `image_copy` and `main` read the input);
+  - a tile's passes and scratch covering the whole image;
+  - the strength's sign ordering the box filters;
+  - the whole-image passes' bytes independent of the strength and distance;
+  - mosaics `NotPorted`;
+  - the schema and the opt-in.
 
 ## Results
 
@@ -430,7 +444,7 @@ Means 0.0213 and 0.0025 (Status).
 On test 0166's case an f64 numpy restatement of darktable's algorithm on the harness's input gets the same mean (0.0025), p95 (0.0062) and max (0.1291) against darktable as the GPU. So the GPU adds nothing visible to the gap, which is the harness's:
 
 - Its input, darktable's render of the module's input through an identity colorin and colorout, is about 0.04% from what darktable's module saw: darktable's `-d verbose` A0 is 0.5419, 0.5365, 0.5475, the restatement's on the harness's input 0.5421, 0.5366, 0.5477. That moves the depth and t_min.
-- darktable's inexact quick select (Deliberate differences, 7) is not the gap. Its `_ambient_light()`, copied into C and run on the harness's input, gives A0 0.542059, 0.536624, 0.547658 with darktable's select and 0.542066, 0.536631, 0.547663 with an exact one: 7e-6 apart, a thirtieth of the 2e-4 between darktable's A0 and the restatement's, with the same critical haze level and depth.
+- darktable's inexact quick select (Deliberate differences, 7) is not the gap. Its `_ambient_light()`, copied into C and run on the harness's input, gives A0 0.542059, 0.536624, 0.547658 with darktable's select and 0.542066, 0.536631, 0.547663 with an exact one. The two are 7e-6 apart, a thirtieth of the 2e-4 between darktable's A0 and the restatement's, with the same critical haze level and depth.
 
 ### On the Radeon 780M
 

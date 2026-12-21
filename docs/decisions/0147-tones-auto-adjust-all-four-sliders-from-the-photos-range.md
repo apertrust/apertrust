@@ -13,17 +13,17 @@ A person who presses a wand on a tool of four sliders expects all four set. Dyna
 ### What a person sees
 
 - **The wand** in Tones' header, left of ↺, as every auto adjust's (decision 143), its tooltip "Set the highlights, shadows, whites and blacks from the photo" (`tool-tones-auto_adjust`). One click writes the four sliders as one change of source Auto, which one Undo reverts. Tones is switched and off on a new photo: the click turns it on, as a one-shot pick turns its tool on.
-- **The Toolbar's Auto adjust** lists Tones in pipeline order, after Colour calibration and before Dynamic range, checked by default, while the workspace shows Tones: where it hides it, as Complete does, the run and the list leave it out (decision 143), its check kept.
+- **The Toolbar's Auto adjust** lists Tones in pipeline order, after Colour calibration and before Dynamic range, checked by default, while the workspace shows Tones. Where a workspace hides it, as Complete does, the run and the list leave it out (decision 143), and its check is kept.
 - **The Photo menu's Auto adjust ▸** lists it with the others, when that menu is built.
 - **It overwrites,** as every auto adjust does: values set by hand are written over.
 
 ### What it writes
 
 - **Whites** from where the top lies above the median, **Blacks** from where the floor lies below it: each moves its end toward a target distance from the median.
-- **Highlights** from the spread of the tones between the median and the top, **Shadows** from those between the floor and the median: a photo whose bright tones crowd toward the top gets Highlights pulled down, one with deep shadows gets Shadows lifted.
+- **Highlights** from the spread of the tones between the median and the top, **Shadows** from those between the floor and the median. A photo whose bright tones crowd toward the top gets Highlights pulled down. One with deep shadows gets Shadows lifted.
 - **Each value is held within its slider's range** and is not rounded to its step, as the Tone equalizer's Fit zones' are not.
 - **The statistics, each slider's function of them and the targets** are set by a tuning spike against the reference edits of the eight reference raws that tuned version 1 (decision 131's spike). A photo already at the targets gets 0 on all four.
-- **It reads what Tones receives,** never what it gives: the readout is of the operation's input, so a second run writes what the first wrote, and set relative to the median, it writes the same values at any Exposure, to the readout's bin.
+- **It reads what Tones receives,** never what it gives. The readout is of the operation's input, so a second run writes what the first wrote. Set relative to the median, it writes the same values at any Exposure, to the readout's bin.
 - **Its maths is not stored.** Auto adjust writes ordinary values, so a later retune changes no edit and needs no tool version; the tool's response stays version 1's.
 
 ### Beside Dynamic range's Fit to photo
@@ -33,13 +33,13 @@ Both may run in one Toolbar run, in pipeline order, each measured on the render 
 ### The mechanism
 
 - **`AutoAdjust::Compute(&'static str)`,** decision 143's later variant: one of the tool's computes (decision 107), its readings the tool's readouts (decision 19), worked out by the tool's pure `ProcessingTool::apply`. A compute may have no end item on any row where the wand is its only door, as Tones', `fit_to_photo`, has none; its id is never `auto_adjust`, which decision 143 reserves for the wand's action.
-- **In `Command::AutoAdjust`,** the session runs a `Compute` entry as it runs a `Pick`, in the pipeline's order: a tool that is off is turned on as `Once` turns it on, its readouts measured on the render with the earlier tools' writes, whether or not its section is open, and `apply` given the current readings. Its writes are held for the run's one change, as a pick's are. A tool whose readings give nothing to write is skipped and left as it was.
+- **In `Command::AutoAdjust`,** the session runs a `Compute` entry as it runs a `Pick`, in the pipeline's order. A tool that is off is turned on as `Once` turns it on. Its readouts are measured on the render with the earlier tools' writes, whether or not its section is open, and `apply` is given the current readings. Its writes are held for the run's one change, as a pick's are. A tool whose readings give nothing to write is skipped and left as it was.
 - **The readout,** `guide_histogram`, a declaration of the operation `tones`: its guide's cells counted by log₂ Y in bins of 1/32 EV, as the Tone equalizer's `mask_histogram` counts. From it `apply` finds the median, the floor and the top at the anchors' percentiles (0.5th and 99.5th), to the bin, and the spike's other statistics.
 - **Readiness:** ready wherever the photo takes edits; `auto_adjust_ready` keeps its default.
 
 ### Tests
 
-Two invariant rows of Tones', with the build: the auto adjust writing what `apply` gives from the readout, idempotent, the same at Exposure −2, 0 and +2 to the bin, and each value within its range; and `apply` alone, on synthetic histograms, 0 on all four at the targets, each slider moving the way its statistic asks. The spike's report gives each slider's mean error against the reference edits.
+Two invariant rows of Tones', with the build. One checks the auto adjust: it writes what `apply` gives from the readout, is idempotent, gives the same at Exposure −2, 0 and +2 to the bin, and keeps each value within its range. The other checks `apply` alone, on synthetic histograms: 0 on all four at the targets, each slider moving the way its statistic asks. The spike's report gives each slider's mean error against the reference edits.
 
 ### Steps
 
@@ -53,7 +53,7 @@ One pull request each, each reviewed before the next:
 
 ## Options considered
 
-- **Highlights and Shadows alone, leaving the ends to Fit to photo:** a wand on four sliders that leaves two at 0, and nothing setting the ends while Sigmoid is the method; running in pipeline order, the two tools do not fight.
+- **Highlights and Shadows alone, leaving the ends to Fit to photo:** a wand on four sliders that leaves two at 0, and nothing setting the ends while Sigmoid is the method. Running in pipeline order, the two tools do not fight.
 - **`AutoAdjust::Pick` over the default area:** a picker gives an area's mean, minimum and maximum, not the spread of the tones; Highlights and Shadows need the distribution.
 - **Reading the operation's anchors as they are,** the floor, median and top it already selects: they say where the ends are, nothing about the tones between them.
 - **An Auto quad on each slider** (rule 10): four buttons for one job; one may come later for a slider alone, on top of the wand.

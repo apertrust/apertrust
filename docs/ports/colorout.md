@@ -6,7 +6,7 @@ Status: ported.
 
 - **Code:** the kernel is `slang/colorout.slang` in `crates/op/colorout`, its setup `src/lib.rs`.
 - **Coverage:** sRGB, linear Rec2020 and linear Rec709 as output; other profiles and ICC files return `NotPorted`. It reports the pipe's output profile through `Operation::output_profile` (decision 26), sRGB's for a type without a matrix.
-- **Checks:** unit tests, the engine's tests and the CLI's exports; darktable's sRGB export is its comparison through Phase 1's exit test, `apertrust-golden pipeline`, which holds colorout at its defaults to darktable-cli's 16-bit sRGB export, 27 of the corpus's 29 raws passing (Sony's two lossy ARWs wait for rawler's dither-seed fix).
+- **Checks:** unit tests, the engine's tests and the CLI's exports. darktable's sRGB export is its comparison, through Phase 1's exit test, `apertrust-golden pipeline`. That test holds colorout at its defaults against darktable-cli's 16-bit sRGB export. 27 of the corpus's 29 raws pass (Sony's two lossy ARWs wait for rawler's dither-seed fix).
 - **Tool:** the Output colour profile tool owns both parameters (`docs/tools/output-colour-profile.md`), so `--param` sets neither. Its Export profile writes `type`, an edit choosing only sRGB until the display path converts from the edit's profile (decision 26), and it fixes `intent` at perceptual.
 
 ## Purpose
@@ -21,19 +21,19 @@ Takes the finished image from the working space, linear Rec2020, to the output's
 
 ## Parameters
 
-darktable params version 5: `type` (profile type, default sRGB), `filename`, `intent`. Apertrust leaves out the file name. Both belong to the Output colour profile tool, which shows `type` as Export profile and fixes `intent`, shown by darktable only under a preference that is off by default. darktable's export overrides the type with the export's profile; the CLI uses colorout's.
+darktable params version 5: `type` (profile type, default sRGB), `filename`, `intent`. Apertrust leaves out the file name. Both belong to the Output colour profile tool. It shows `type` as Export profile and fixes `intent`, which darktable shows only under a preference that is off by default. darktable's export overrides the type with the export's profile; the CLI uses colorout's.
 
-**The pipe's output profile** (decision 26): colorout implements `Operation::output_profile(params)`, the matrices to and from XYZ D50 of its `type`, which the planner puts into the image context for every operation's `prepare`, as darktable's `commit_params` publishes the pipe's output profile (`dt_ioppr_set_pipe_output_profile_info`). A type without a matrix reports sRGB's, which darktable puts in place of a profile without one, Lab's included, so the pipe always has a profile; here that is every type `prepare` refuses as not ported. In an export with a profile of its own, that profile reaches colorout as its `type` for that export only, as darktable's export sets `p->type = pipe->icc_type`; the viewport and stills keep the edit's, never the display's, which darktable's darkroom uses (principle 2).
+**The pipe's output profile** (decision 26): colorout implements `Operation::output_profile(params)`. It returns the matrices to and from XYZ D50 of its `type`. The planner puts them into the image context for every operation's `prepare`, as darktable's `commit_params` publishes the pipe's output profile (`dt_ioppr_set_pipe_output_profile_info`). A type without a matrix reports sRGB's, which darktable puts in place of a profile without one, Lab's included, so the pipe always has a profile. Here that is every type `prepare` refuses as not ported. In an export with a profile of its own, that profile reaches colorout as its `type` for that export only, as darktable's export sets `p->type = pipe->icc_type`. The viewport and stills keep the edit's profile, never the display's, which darktable's darkroom uses (principle 2).
 
 ## Setup on the CPU
 
-The matrix is XYZ D50 → output RGB after working RGB → XYZ D50, both from lcms profiles built as darktable builds them: the profile's primaries with `D65xyY`, Bradford-adapted to D50. sRGB and the working space share their white, so for them the adaptation cancels.
+The matrix is XYZ D50 → output RGB after working RGB → XYZ D50. Both come from lcms profiles built as darktable builds them: the profile's primaries with `D65xyY`, Bradford-adapted to D50. sRGB and the working space share their white, so for them the adaptation cancels.
 
 ## Per pixel (`process`)
 
 `out = curve(M · in)`: for sRGB, darktable's parametric curve (2.4, 1/1.055, 0.055/1.055, 1/12.92, 0.04045) inverted, `12.92 x` up to 0.0031308 and `1.055 x^(1/2.4) − 0.055` above; negative values clip to 0, as darktable's table does. Linear profiles have no curve. Alpha passes through.
 
-**The live frame's gamut marks:** in the live frame's plans alone, where the session sets `ImageContext::marks_gamut`, the fourth channel is 1 where a channel of `M · in` is below 0, a colour outside the output profile's gamut, which sRGB's curve clips to 0 and a linear profile keeps, and 0 elsewhere; the colour is the same to the bit. The Viewer's out of gamut overlay reads it (`docs/gui.md`, The scopes). Its word in the parameters, after `curve`, was their padding, so an export's, a thumbnail's, a still's and the golden harness's parameters, keys and output are as they were.
+**The live frame's gamut marks:** in the live frame's plans alone, where the session sets `ImageContext::marks_gamut`, the fourth channel is 1 where a channel of `M · in` is below 0, and 0 elsewhere. A channel below 0 is a colour outside the output profile's gamut, which sRGB's curve clips to 0 and a linear profile keeps. The colour is the same to the bit. The Viewer's out of gamut overlay reads it (`docs/gui.md`, The scopes). Its word in the parameters, after `curve`, was their padding. So the parameters, keys and output of an export, a thumbnail, a still and the golden harness are as they were.
 
 ## Deliberate differences
 
@@ -41,9 +41,9 @@ The matrix is XYZ D50 → output RGB after working RGB → XYZ D50, both from lc
 - **No Lab before colorout.**
 - **Only sRGB and linear Rec2020 and Rec709.**
 - **No derivatives:** colorout has no continuous parameters.
-- **The live frame's gamut marks,** which darktable's colorout does not write: darktable's gamut check (`DT_PROFILE_GAMUTCHECK`) paints those colours in the display pipe instead, checking against the softproof profile, sRGB by default, where Apertrust checks against the edit's output profile, and Apertrust's Viewer draws its overlay from the mark, the colour unchanged.
+- **The live frame's gamut marks,** which darktable's colorout does not write. darktable's gamut check (`DT_PROFILE_GAMUTCHECK`) paints those colours in the display pipe instead. It checks against the softproof profile, sRGB by default. Apertrust checks against the edit's output profile, and its Viewer draws its overlay from the mark, the colour unchanged.
 - **The viewport's output profile is the edit's, never the display's** (decision 26, principle 2): darktable's darkroom publishes the display's profile as the pipe's, so filmic rgb and AgX's "export profile" map against the display there. Apertrust's viewport and stills keep the edit's profile, so the screen computes what the export does, and the display colour path converts from it.
-- **The output profile's XYZ D50 to RGB matrix is inverted in f64:** `xyz_d50_to_rgb` is the f64 inverse of the profile's RGB to XYZ D50, rounded to f32, where darktable inverts the f32 matrix with `mat3SSEinv` (`_colorspaces_get_matrix_from_profile`), so the two can differ in their last bits.
+- **The output profile's XYZ D50 to RGB matrix is inverted in f64:** `xyz_d50_to_rgb` is the f64 inverse of the profile's RGB to XYZ D50, rounded to f32. In darktable the f32 matrix is inverted with `mat3SSEinv` (`_colorspaces_get_matrix_from_profile`), so the two can differ in their last bits.
 
 ## Actions
 
@@ -58,6 +58,17 @@ The module's own `show`, `reset` and `presets` elements are the node `tool-outpu
 
 ## Test plan
 
-- **Unit tests:** sRGB keeps white and has the curve; Rec2020's red lies outside sRGB; linear Rec2020 out is the identity; only the live frame's parameters mark the gamut, an export's keeping their bytes; each ported type's `output_profile` matrices invert each other, both ways, within 4 f32 epsilons (the largest error 1.2e-7); a type without a matrix, Lab, reports sRGB's.
-- **In the engine:** every `prepare` sees colorout's profile, in the export and viewport pipes, and a plan without colorout sees `None`; changing `type` changes it; through sRGB, the live frame marks Rec2020's primaries and a red too bright as outside, its colour the export's to the bit, while the export clips them to 0 and passes alpha through (`crates/engine/tests/pipeline.rs`); the session's live frame marks a photo's colours once its red is mixed out of gamut, and the photo's own context marks nothing (`session/tests/frames.rs`); every part of a tiled export, before its tiles and in a first round, sees the whole export's (`crates/engine/tests/tiles.rs`).
+- **Unit tests:**
+  - sRGB keeps white and has the curve.
+  - Rec2020's red lies outside sRGB.
+  - Linear Rec2020 out is the identity.
+  - Only the live frame's parameters mark the gamut, an export's keeping their bytes.
+  - Each ported type's `output_profile` matrices invert each other, both ways, within 4 f32 epsilons (the largest error 1.2e-7).
+  - A type without a matrix, Lab, reports sRGB's.
+- **In the engine:**
+  - Every `prepare` sees colorout's profile, in the export and viewport pipes, and a plan without colorout sees `None`.
+  - Changing `type` changes it.
+  - Through sRGB, the live frame marks Rec2020's primaries and a red too bright as outside, its colour the export's to the bit, while the export clips them to 0 and passes alpha through (`crates/engine/tests/pipeline.rs`).
+  - The session's live frame marks a photo's colours once its red is mixed out of gamut, and the photo's own context marks nothing (`session/tests/frames.rs`).
+  - Every part of a tiled export, before its tiles and in a first round, sees the whole export's (`crates/engine/tests/tiles.rs`).
 - **Against darktable:** `apertrust-golden pipeline`, the exit test, compares each corpus raw's sRGB export, colorout at sRGB and perceptual, with darktable-cli's; no golden case moves colorout's profile.

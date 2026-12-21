@@ -2,7 +2,7 @@
 
 ## Context
 
-Which language are the GPU kernels written in? wgpu takes WGSL and translates it to every backend, so a kernel language is chosen for what it gives the authors, not for portability or speed: a kernel spike found Slang's WGSL no slower than hand-written WGSL. The differentiable pipeline ([0011](0011-a-differentiable-pipeline-and-matching-a-reference-photo.md)) needs a derivative of every kernel that stays in step with its forward code.
+Which language are the GPU kernels written in? wgpu takes WGSL and translates it to every backend. A kernel language is therefore chosen for what it gives the authors, and portability and speed play no part: a kernel spike found Slang's WGSL no slower than hand-written WGSL. The differentiable pipeline ([0011](0011-a-differentiable-pipeline-and-matching-a-reference-photo.md)) needs a derivative of every kernel that stays in step with its forward code.
 
 ## Decision
 

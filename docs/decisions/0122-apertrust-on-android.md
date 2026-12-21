@@ -2,12 +2,12 @@
 
 ## Context
 
-Can the app, not only a remote client of it, run on an Android tablet, and what does it take? Decision 94 made Touch mode the default on Android without saying how Apertrust gets there, and decision 58 made tablets remote clients of an engine on another computer.
+Can the app, not only a remote client of it, run on an Android tablet, and what does it take? Decision 94 made Touch mode the default on Android without saying how Apertrust gets there. Decision 58 made tablets remote clients of an engine on another computer.
 
 The engine has already run on a tablet. `apertrust-cli` builds for `aarch64-linux-android` at API level 24 with cargo-ndk, with no C or C++ compiled in, and runs over `adb shell`. That run was on a Lenovo TB710FU: a Snapdragon 8 Gen 3 with an Adreno 750, 12 GB of memory and Android 16. The results:
 
 - **Limits:** the GPU binds 128 MiB at once, as lavapipe does, so the raw stage runs in row strips and the rest in tiles ([0014](0014-row-strips-for-images-over-one-binding.md)), with nothing in the engine changed.
-- **Correctness:** the 27 raws the whole-pipeline test passes, exported by the same build on the tablet and on an RTX 5060, meet the exit bar against each other: a mean ΔE2000 of 0.0001 or less each, and at most 0.0004% of pixels over 2.3.
+- **Correctness:** the 27 raws the whole-pipeline test passes, exported by the same build on the tablet and on an RTX 5060, meet the exit bar against each other. Each has a mean ΔE2000 of 0.0001 or less, and at most 0.0004% of its pixels are over 2.3.
 - **Speed:** on the Sony 7R V's 61 MP raw at 2400×1600, an exposure change takes 13.9 to 14.3 ms from its command to done. A full-size export takes 2.27 to 2.31 s with compiling and reading back, 0.60 s of it rendering.
 - **Memory:** the 2048 MiB default budget held for every raw of the corpus.
 
@@ -25,13 +25,13 @@ What constrains the design:
 
 ## Decision
 
-**Android tablets are an experimental platform for the app and the CLI, the engine running on the tablet's own GPU.** Built: steps 1 to 4 and 6 of the build steps below, opening from another app only by a URI that maps to a path; step 5, Touch mode, in part.
+**Android tablets are an experimental platform for the app and the CLI, the engine running on the tablet's own GPU.** Built: steps 1 to 4 and 6 of the build steps below, with opening from another app only by a URI that maps to a path. Step 5, Touch mode, is built in part.
 
 ### The platform
 
 - **Devices:** arm64 (`arm64-v8a`) alone, Android 11 (API level 30) at least, with Vulkan 1.1. Android requires Vulkan 1.1 of every 64-bit device launched with Android 10 or later. API level 30 is also where All files access starts (below). The CLI keeps API level 24, which is enough for a program run over `adb`.
 - **Tablets alone, refused at start otherwise:** a screen whose smallest width is at least 600 dp, with at least 8 GB of memory, until a phone's layout is designed ([0094](0094-one-interface-standard-and-touch-modes.md)).
-  - **The check** runs as the app starts, before the engine opens: the smallest width from the configuration (`smallestScreenWidthDp`), and the memory from `ActivityManager.MemoryInfo.totalMem`, at least 7 GiB, which is what an 8 GB tablet reports after the share its firmware keeps. A device that fails either gets an alert saying it is not supported, with the requirements: a tablet, its screen at least 600 dp across at its narrowest, and 8 GB of memory. The app then ends.
+  - **The check** runs as the app starts, before the engine opens. It reads the smallest width from the configuration (`smallestScreenWidthDp`). It reads the memory from `ActivityManager.MemoryInfo.totalMem`, which must be at least 7 GiB, what an 8 GB tablet reports after the share its firmware keeps. A device that fails either gets an alert saying it is not supported, with the requirements: a tablet, its screen at least 600 dp across at its narrowest, and 8 GB of memory. The app then ends.
   - **The manifest declares large screens alone** (`supports-screens`), for a store's filter later. It only filters a store's listing: an APK from GitHub's releases still installs on a phone, so the check at start is the limit.
 - **Vulkan alone,** through wgpu's primary backends, never GL ([0082](0082-hardware-acceleration-the-backends-the-graphics-card-and-the-api-as-settings.md)). A device with no Vulkan 1.1 adapter gets an alert saying so at the start, and the app ends.
 - **Experimental:**
@@ -70,11 +70,11 @@ The refusals left are accepted on a tablet as on a software GPU:
   - Once the app crate's reorganisation by concept lands (#868), the app becomes a library with a small binary. The entry then moves into a tiny FFI crate building the `cdylib`, and both the exception and the link workaround go.
 - **Why GameActivity:**
   - **Screen readers:** AccessKit's Android adapter works only with GameActivity, and eframe refuses its `accesskit` feature with NativeActivity.
-  - **Typing:** the soft keyboard's text, composed in Ukrainian or Polish as in English, arrives only through GameActivity's text input. winit 0.30 drops those text events, so the app reads android-activity's text input state each frame and gives egui the text itself, until winit does.
+  - **Typing:** the soft keyboard's text, composed in Ukrainian or Polish as in English, arrives only through GameActivity's text input. winit 0.30 drops those text events. So the app reads android-activity's text input state each frame and gives egui the text itself, until winit does.
 - **What it compiles and bundles,** the maintainer's exception to decision 5 ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)):
   - android-activity's build script compiles GameActivity's C++ and C glue, from the Android Games SDK vendored in the crate (Apache-2.0), with the NDK's clang, and links the NDK's libc++ statically;
   - the package bundles AndroidX's `games-activity` library and what it depends on (Java, Apache-2.0);
-  - one small Java class of Apertrust's own, `ApertrustActivity`, a subclass of GameActivity, only forwards: it starts on the activity's thread an intent Rust built, a picker's or All files access's screen, and hands Rust the two things native code cannot receive, a system picker's result and a new intent. It holds no other logic.
+  - one small Java class of Apertrust's own, `ApertrustActivity`, a subclass of GameActivity, only forwards. It starts on the activity's thread an intent Rust built, a picker's or All files access's screen. It hands Rust the two things native code cannot receive: a system picker's result and a new intent. It holds no other logic.
 - **No command line:**
   - Logs go to logcat through liblog, a library the platform provides, the banner among them ([0044](0044-logging-the-banner-and-versions.md)).
   - The activity's intent extra `args` is read as the desktop's command line, so `adb shell am start -n org.apertrust.Apertrust/.ApertrustActivity --es args "-d perf"` turns on a debug domain for one run.
@@ -90,7 +90,7 @@ The refusals left are accepted on a tablet as on a software GPU:
   - `android:fullBackupContent`, excluding every domain, for Android 11.
 - **What that guarantees:** nothing leaves the tablet through Android's backup or its own transfer unasked. A manufacturer's own transfer tool may still copy the app's data to a new tablet, and what it carries is harmless there:
   - the machine id is never stored but worked out from `ANDROID_ID`, which differs on each device, so the new tablet's clocks carry its own id (below);
-  - a folder record holds a path and a volume's id, never a machine. On the new tablet it is found as decision 101 finds a folder, by its last path, then by its volume's id and the path below it, the photos' fingerprints confirming, so it answers only where the same photos are at that place, copied by the same transfer. Otherwise its folder is away, with Locate…, and the record is never deleted on its own ([0101](0101-folders-first-libraries-optional.md));
+  - a folder record holds a path and a volume's id, never a machine. On the new tablet it is found as decision 101 finds a folder: by its last path, then by its volume's id and the path below it, with the photos' fingerprints confirming. So it answers only where the same photos are at that place, copied by the same transfer. Otherwise its folder is away, with Locate…, and the record is never deleted on its own ([0101](0101-folders-first-libraries-optional.md));
   - settings and Open Recent come along as they are, a recent whose folder is not there showing Not found.
 - **Settings and `state.toml` are written as the app leaves the screen (winit's `Suspended`),** as the desktop writes them on exit, since Android ends a process without one.
 - **The machine id** comes from `ANDROID_ID`, read through JNI and handed to the library as the system's id before its first clock. Since Android 8 it is a 64-bit value for each app signing key, user and device, reset by a factory reset. It is hashed as on the desktop, with the files folder in place of the home folder, and never stored. A generated id kept in the files folder would break decision 47's rule, and a copy of the folder, by a manufacturer's transfer tool say, would give two tablets one id. The CLI under `adb`, with no app context, keeps a random id each run.
@@ -103,11 +103,18 @@ The refusals left are accepted on a tablet as on a software GPU:
 - **The system's pickers choose,** in place of rfd's dialogs ([0041](0041-dialogs-as-native-modal-windows.md)): Open Folder… opens the folder picker, `ACTION_OPEN_DOCUMENT_TREE`, and Open… the file picker, `ACTION_OPEN_DOCUMENT`. `ApertrustActivity` starts them and forwards their results to Rust.
   - A choice from Android's external storage provider is mapped to its path: `primary` to the running user's primary storage (`/storage/emulated/<user>`), a volume's id to `/storage/<id>`.
   - A folder or a file another provider gives, a cloud drive or another app, is refused, saying to choose one on the tablet, its card or a drive.
-- **Import needs no picker for cards and drives.** Its sources are the volumes Android reports, `StorageManager.getStorageVolumes()` with each one's directory and description, read through JNI in `apertrust-display`'s Android module, as the desktop's Import shows the cards and drives it finds. It reads `DCIM` from the one chosen ([0085](0085-import-in-folder-mode.md)).
+- **Import needs no picker for cards and drives.** Its sources are the volumes Android reports. They come from `StorageManager.getStorageVolumes()` with each one's directory and description, read through JNI in `apertrust-display`'s Android module, as the desktop's Import shows the cards and drives it finds. It reads `DCIM` from the one chosen ([0085](0085-import-in-folder-mode.md)).
 - **The known gap:** from Android 11 the folder picker cannot choose the root of the tablet's storage, Downloads, or a card's or a drive's root as a whole. Any folder inside them can be chosen, and Import covers cards and drives by listing them.
 - **The Storage Access Framework as a storage backend** (document trees, persisted URI permissions, files read through descriptors) is not built. It would come only with Google Play, which allows All files access only for the uses it lists and is decided once the app is in use (Packaging). It would be decision 54's storage interface with a second backend under layer 1, listing through `DocumentsContract` and a safe write without an atomic replace.
-- **Opening from another app** (`ACTION_VIEW` with a content URI, which may have no path and no folder for its sidecar), step 6. The manifest offers the app for the raw types by MIME type, and by the name's extension where a file manager gives a raw type Android does not know as `application/octet-stream`. A URI that maps to a path on the tablet's storage, a card or a drive opens as a drop of that file would, at the start or as a new intent; any other is refused with the picker's alert until a design for copying it is decided.
-  - Mapped in Rust, pure and tested: a `file://` path, the external storage provider's documents as a picker's, the downloads provider's `raw:` path, the media and downloads providers' documents to the MediaStore item they stand for, and any other provider's item by the path its provider gives, its `_data` column, MediaStore's and Files by Google's. A path is taken only under `/storage` or `/sdcard`.
+- **Opening from another app** (`ACTION_VIEW` with a content URI, which may have no path and no folder for its sidecar), step 6. The manifest offers the app for the raw types by MIME type, and by the name's extension where a file manager gives a raw type Android does not know as `application/octet-stream`. A URI that maps to a path on the tablet's storage, a card or a drive opens as a drop of that file would, at the start or as a new intent. Any other is refused with the picker's alert until a design for copying it is decided.
+  - Mapped in Rust, pure and tested:
+    - a `file://` path;
+    - the external storage provider's documents as a picker's;
+    - the downloads provider's `raw:` path;
+    - the media and downloads providers' documents to the MediaStore item they stand for;
+    - any other provider's item by the path its provider gives, its `_data` column, MediaStore's and Files by Google's.
+
+    A path is taken only under `/storage` or `/sdcard`.
 - **The library's code does not change,** and nor does Import's, beyond its sources.
 
 ### One instance, and the lifecycle
@@ -116,7 +123,7 @@ The refusals left are accepted on a tablet as on a software GPU:
 - **The surface comes and goes; the engine stays.** When Android takes the window away, winit reports Suspended and eframe drops the surface; on Resumed it makes a new one. The engine's device, its session, its pipelines and the photo's buffers live through it. The first frame after resuming draws from the session's display buffer, with no render ([0017](0017-threads-and-the-engines-session.md), [0018](0018-one-submit-gate-for-the-engine-and-the-window.md)).
 - **As the app leaves the screen (winit's `Suspended`),** a gesture under way ends as a cancelled touch, so its change completes and the session saves it as it saves every completed change; settings and state are written.
 - **In the background** Android may freeze the process or end it at any time. A job freezes with it and continues on return. An export running in the background, in a foreground service with its notification (`mediaProcessing` from Android 15), is a later step.
-- **As the app leaves the screen,** which the app takes as winit's `Suspended` (android-activity's `TerminateWindow`; winit 0.30 drops `Pause` and `Stop`), the app sends the session `Command::FreeMemory`, which frees what the engine can render again: the edit cache, cache points and the zoomed view's detail, keeping the raw stage's output and the frame shown. It is `Access::Person`, refused from an assistant's connection, so an agent cannot make the session drop what the person's frames render from. Leaving the screen is the one trigger that holds on every version: from Android 14 the system calls `onTrimMemory` only with `TRIM_MEMORY_UI_HIDDEN` and `TRIM_MEMORY_BACKGROUND`, both after the app has left the screen, and never calls `onLowMemory`.
+- **As the app leaves the screen,** which the app takes as winit's `Suspended` (android-activity's `TerminateWindow`; winit 0.30 drops `Pause` and `Stop`), the app sends the session `Command::FreeMemory`. It frees what the engine can render again: the edit cache, cache points and the zoomed view's detail. It keeps the raw stage's output and the frame shown. The command is `Access::Person`, refused from an assistant's connection, so an agent cannot make the session drop what the person's frames render from. Leaving the screen is the one trigger that holds on every version. From Android 14 the system calls `onTrimMemory` only with `TRIM_MEMORY_UI_HIDDEN` and `TRIM_MEMORY_BACKGROUND`, both after the app has left the screen. It never calls `onLowMemory`.
 - **Memory pressure while in use is best effort.** GameActivity hands every `onTrimMemory` to android-activity as `LowMemory`, with no level, and the app sends the same command on it. Only Android 11 to 13 still deliver the running levels (`TRIM_MEMORY_RUNNING_*`) while the app is on screen. On every version the engine stays within its memory budget while in use, decision 117's reading or 2048 MiB ([0117](0117-the-memory-budget-measured-from-the-gpu.md)), rather than waiting for a callback.
 
 ### The interface
@@ -126,7 +133,7 @@ The refusals left are accepted on a tablet as on a software GPU:
   - Standard stays a choice, for a tablet with a keyboard cover and a trackpad.
 - **Android's sizes are followed** (decision 94):
   - Display size through the density, which winit reads as the scale, a point a dp;
-  - Font size, each of the design system's type tokens converted from sp through `TypedValue.applyDimension(COMPLEX_UNIT_SP, size, displayMetrics)`, which applies Android 14's non-linear curve from API level 34 and the linear `Configuration.fontScale` before it, read through JNI as the app starts and again as Android's configuration changes (android-activity's `ConfigChanged`), scaling the type tokens alone, layout sizes staying in dp; rows and controls growing with their text, the layouts photographed at its largest step, 200%.
+  - Font size: each of the design system's type tokens is converted from sp through `TypedValue.applyDimension(COMPLEX_UNIT_SP, size, displayMetrics)`. That call applies Android 14's non-linear curve from API level 34, and the linear `Configuration.fontScale` before it. It is read through JNI as the app starts and again as Android's configuration changes (android-activity's `ConfigChanged`). It scales the type tokens alone, and layout sizes stay in dp. Rows and controls grow with their text, and the layouts are photographed at its largest step, 200%.
 - **What the desktop has natively is drawn or left out:**
   - no native menu bar: the menu button, as on Windows and Linux ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md));
   - popups drawn ([0040](0040-popup-menus-native-on-the-mac-drawn-elsewhere.md));
@@ -148,11 +155,11 @@ The refusals left are accepted on a tablet as on a software GPU:
   - `versionName` is the build's version ([0044](0044-logging-the-banner-and-versions.md));
   - `versionCode` is the number of commits in the build's history, which rises with every build of main.
 - **The licences** go in the package's assets, as every package ships them, and About shows them.
-- **Where they are published:** the APKs go on GitHub's releases and in the nightly pre-release alone, signed with a release key the maintainer holds; Apertrust Nightly has a key of its own. An installed app's updates can never change their key. The keys never enter the repository: `tools/package.sh --android` signs with the keystore its variables name, and with none builds the debug APK, signed with the SDK's debug key, as contributors do; the nightly builds sign Apertrust Nightly's with its key from a GitHub environment that deploys from main alone, and publish none without it. F-Droid is not planned. Google Play is decided once the app is in use, since it would need the Storage Access Framework backend (Opening photos).
+- **Where they are published:** the APKs go on GitHub's releases and in the nightly pre-release alone, signed with a release key the maintainer holds. Apertrust Nightly has a key of its own. An installed app's updates can never change their key. The keys never enter the repository. `tools/package.sh --android` signs with the keystore its variables name. With none, it builds the debug APK, signed with the SDK's debug key, as contributors do. The nightly builds sign Apertrust Nightly's with its key from a GitHub environment that deploys from main alone, and publish none without it. F-Droid is not planned. Google Play is decided once the app is in use, since it would need the Storage Access Framework backend (Opening photos).
 
 ### The build steps
 
-Each step is a pull request of its own. Steps 1 and 2 start as soon as the app crate's reorganisation by concept lands (decision 119), so code that assumes a desktop is caught as it is written; steps 3 to 6 come in the mobile phase, after Phase 3.
+Each step is a pull request of its own. Steps 1 and 2 start as soon as the app crate's reorganisation by concept lands (decision 119), so code that assumes a desktop is caught as it is written. Steps 3 to 6 come in the mobile phase, after Phase 3.
 
 | Step | What it builds | Size |
 | --- | --- | --- |
@@ -178,7 +185,7 @@ Each step is a pull request of its own. Steps 1 and 2 start as soon as the app c
 - **API level 24 for the app, as the CLI has it:** Vulkan 1.0 drivers of uneven quality, and no All files access before API level 30.
 - **Phones now, or allowed to start but unsupported:** they need the phone's layout, a separate design (decision 94).
 - **Phones refused only by the manifest's screen declarations:** those filter a store's listing and set compatibility, but an APK from GitHub's releases still installs and starts on a phone.
-- **A folder chooser of the app's own,** drawn over the volumes and their folders, to reach the roots the system's folder picker refuses: more code, unlike the system's dialog people know, with accessibility of its own to build, for roots rarely wanted, since Import lists cards and drives.
+- **A folder chooser of the app's own,** drawn over the volumes and their folders, to reach the roots the system's folder picker refuses. It is more code, unlike the system's dialog people know, and has accessibility of its own to build. It serves roots rarely wanted, since Import lists cards and drives.
 - **`allowBackup="false"` alone:** Android 12 and later can still copy the app's data in a device-to-device transfer.
 - **Android supported from its first release, or first-class:** a device runner in CI, and a release held back by bugs only Android has, before the engine's remedies for a 128 MiB binding are built.
 - **F-Droid, or Google Play now:** F-Droid builds and signs from source on its own servers; Play needs the Storage Access Framework backend and a review of All files access whose outcome cannot be known before the app is in use.

@@ -8,16 +8,30 @@ What is Apertrust, beyond a rewrite of darktable, and what do product decisions 
 
 **[principles.md](../principles.md) is the basis of every product decision.** It holds:
 
-- **The promise:** a free, non-destructive, cross-platform raw photo editor that will also open JPEG, TIFF and other common image files (planned, [0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)), and aims for measured image quality, controls that keep to what they say, and help in reaching the look you want. It names no other product.
+- **The promise:** a free, non-destructive, cross-platform raw photo editor that will also open JPEG, TIFF and other common image files (planned, [0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)). It aims for measured image quality, controls that keep to what they say, and help in reaching the look you want. It names no other product.
 - **What it is built on:** darktable's trusted colour science, migrated first, then evolved in Apertrust's own way ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)).
 - **The users:** photographers who care how their pictures look and want to get there quickly. The darktable veteran and the subscription leaver matter equally; photographers delivering hundreds of photos a job, and people editing on phones and tablets, come later.
 - **Eight principles in three groups:**
   - Trust: quality is never traded for simplicity; what you see is true; your work is safe, and it is yours.
   - Ease: start from a good picture; every control keeps its promise; one place for each task, in words you know.
   - Help: show or tell the goal and the editor sets the sliders; help is visible, reversible and yours to accept.
-- **The quality bar**, which every feature meets: immediate (the picture follows a slider, styles preview on hover, no progress bars while editing, it still runs without a GPU); first-class on Windows, macOS and Linux, with the same results on each; accessible (keyboard, scaling, colour-blind-safe overlays, screen readers as far as the toolkit allows).
-- **When principles conflict:** picture quality over convenience; predictable over clever; newcomers succeed without help while veterans' control is one level down, never removed; the user's choice over automation; fewer, better tools over a feature list; local and private over connected.
-- **What will not be built:** a darktable skin or a copy of a commercial editor as where Apertrust ends up; reordering the processing, copies of a tool outside layers, expert and legacy tools; accounts, subscriptions, cloud processing or telemetry; generative content. Not yet: video, archive-scale photo management, a web version for a home server.
+- **The quality bar**, which every feature meets:
+  - Immediate: the picture follows a slider, styles preview on hover, there are no progress bars while editing, and it still runs without a GPU.
+  - First-class on Windows, macOS and Linux, with the same results on each.
+  - Accessible: keyboard, scaling, colour-blind-safe overlays, and screen readers as far as the toolkit allows.
+- **When principles conflict:**
+  - Picture quality over convenience.
+  - Predictable over clever.
+  - Newcomers succeed without help, while veterans' control is one level down, never removed.
+  - The user's choice over automation.
+  - Fewer, better tools over a feature list.
+  - Local and private over connected.
+- **What will not be built:**
+  - A darktable skin, or a copy of a commercial editor as where Apertrust ends up.
+  - Reordering the processing, copies of a tool outside layers, expert and legacy tools.
+  - Accounts, subscriptions, cloud processing or telemetry.
+  - Generative content.
+  - Not yet: video, archive-scale photo management, a web version for a home server.
 - **First numeric targets** for each promise, measured as the principles' table says.
 
 **Assistants are a core capability but not the headline.** They work through the same tools, history and undo as a person.

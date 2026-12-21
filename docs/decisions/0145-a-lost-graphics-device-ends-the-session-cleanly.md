@@ -6,7 +6,7 @@ The window and the engine share one wgpu device (decision 17). When the driver r
 
 ## Decision
 
-**A lost device is an error, never a panic.** `GpuContext` records the device's loss as the driver reports it (`Device::set_device_lost_callback`), for the context and every clone of it, and every poll of the engine's goes through `GpuContext::poll`, which answers `ComputeError::DeviceLost` for a lost device where wgpu's own poll panics, a panic of the poll that finds the loss included. A wait for submitted work returns the same error, and a task whose work will never finish is dropped, so its job fails at its next step.
+**A lost device is an error, never a panic.** `GpuContext` records the device's loss as the driver reports it (`Device::set_device_lost_callback`), for the context and every clone of it. Every poll of the engine's goes through `GpuContext::poll`. For a lost device it answers `ComputeError::DeviceLost`, where wgpu's own poll panics, a panic of the poll that finds the loss included. A wait for submitted work returns the same error. A task whose work will never finish is dropped, so its job fails at its next step.
 
 **The session says so once and goes on refusing.** The first turn that finds the device lost:
 
@@ -15,7 +15,7 @@ The window and the engine share one wgpu device (decision 17). When the driver r
 - hands the photos a batch's job brings meanwhile to the edit writer, so the job goes on to its end;
 - and refuses each command of that turn and of every turn after, `Refused { command, error: DeviceLost }`, which changed nothing, since nothing more computes or draws on the device.
 
-The app takes `DeviceLost` as it takes `Panicked`: the photo's open ends and the Settings › Storage clears stop waiting; the jobs it shows are not ended as failed, since the engine goes on and each ends by its own event, a GPU job failing through its step.
+The app takes `DeviceLost` as it takes `Panicked`: the photo's open ends and the Settings › Storage clears stop waiting. The jobs it shows are not ended as failed, since the engine goes on and each ends by its own event, a GPU job failing through its step.
 
 ## Options considered
 

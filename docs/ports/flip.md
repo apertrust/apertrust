@@ -18,9 +18,9 @@ Golden results (mire1.cr2, 3908×2602, Apple M4), through the operation's `prepa
 
 Every case is darktable's output bit for bit: the tolerance is none (`cases::FLIP`).
 
-The exit test (`apertrust-golden pipeline`, Apple M4), with orientation at auto on both sides: 27 of the 29 colour mosaics pass, as before the port, the two Sony lossy ARWs failing as they did. The X100VI's raw, which its EXIF turns, is compared upright, 5152×7728: mean ΔE2000 0.001, max 13.68, 0.0003% of pixels over 2.3, the same as with orientation off on both sides. With the vignette case added (`--add vignette`), the turned X100VI is 0.064 mean ΔE2000 from darktable, where the X-T5, landscape, is 0.079 and the X100VI with orientation off on both sides 0.083: the vignette frames the turned photo as darktable's does.
+The exit test (`apertrust-golden pipeline`, Apple M4), with orientation at auto on both sides: 27 of the 29 colour mosaics pass, as before the port, the two Sony lossy ARWs failing as they did. The X100VI's raw, which its EXIF turns, is compared upright, 5152×7728: mean ΔE2000 0.001, max 13.68, 0.0003% of pixels over 2.3, the same as with orientation off on both sides. With the vignette case added (`--add vignette`), the turned X100VI is 0.064 mean ΔE2000 from darktable. The X-T5, landscape, is 0.079, and the X100VI with orientation off on both sides is 0.083. The vignette frames the turned photo as darktable's does.
 
-Golden results on the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103): `apertrust-golden run` with one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median, and `gradient`. Every case passes its tolerance with no pixel over its max.
+Golden results on the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103). The commands are `apertrust-golden run` and `gradient`. `run` takes one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median. Every case passes its tolerance with no pixel over its max.
 
 | Case | ΔE2000 mean | p95 | max | Pixels over max | GPU time, one render | Gradient check |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -92,19 +92,33 @@ The golden cases hold version 2; `ports/flip.rs` refuses version 1, which needs 
 
 ## The photo's orientation
 
-darktable reads it as it imports the raw (`exif.cc:1737`): the EXIF `Exif.Image.Orientation` tag, IFD0's, else a Panasonic raw's `Exif.PanasonicRaw.Orientation`, each turned into flip bits by `dt_image_orientation_to_flip_bits` (`image.h:532`): EXIF 1 none, 2 flip horizontally, 3 rotate 180°, 4 flip vertically, 5 transpose, 6 rotate -90° (clockwise), 7 transverse, 8 rotate 90° (anticlockwise), any other none. `dt_image_orientation` (`image.h:526`) reads an image that records none as none. A Sinar back's orientation in its thumbnail's IFD (`exif.cc:1748`) is not read.
+darktable reads it as it imports the raw (`exif.cc:1737`): the EXIF `Exif.Image.Orientation` tag, IFD0's, else a Panasonic raw's `Exif.PanasonicRaw.Orientation`. `dt_image_orientation_to_flip_bits` (`image.h:532`) turns each into flip bits:
 
-Apertrust reads the same tag through rawler's EXIF metadata, which reads tag 0x112 from the IFD darktable's Exiv2 calls IFD0 (or a Panasonic raw's root, PanasonicRaw's), into `apertrust_raw::RawImage::orientation`; rawler's decoders set their own orientation only for a DNG, so a Fujifilm raw taken upright read as normal until this port. The engine turns it into darktable's flip bits (`apertrust_engine::raw::flip_bits`) in the image context's `Camera::orientation`. Of the raw.pixls.us corpus, the Fujifilm X100VI's `DSCF0074.RAF` is rotate 270° (EXIF 8), the iPhone 12 Pro's DNG rotate 90° (6), and the rest normal; the GoPro HERO5's GPR (2) is a file rawler cannot decode.
+- EXIF 1: none;
+- 2: flip horizontally;
+- 3: rotate 180°;
+- 4: flip vertically;
+- 5: transpose;
+- 6: rotate -90° (clockwise);
+- 7: transverse;
+- 8: rotate 90° (anticlockwise);
+- any other: none.
+
+`dt_image_orientation` (`image.h:526`) reads an image that records none as none. A Sinar back's orientation in its thumbnail's IFD (`exif.cc:1748`) is not read.
+
+Apertrust reads the same tag through rawler's EXIF metadata. Rawler reads tag 0x112 from the IFD that darktable's Exiv2 calls IFD0 (or a Panasonic raw's root, PanasonicRaw's), into `apertrust_raw::RawImage::orientation`. Rawler's decoders set their own orientation only for a DNG, so a Fujifilm raw taken upright read as normal until this port. The engine turns it into darktable's flip bits (`apertrust_engine::raw::flip_bits`) in the image context's `Camera::orientation`. Of the raw.pixls.us corpus, the Fujifilm X100VI's `DSCF0074.RAF` is rotate 270° (EXIF 8), the iPhone 12 Pro's DNG rotate 90° (6), and the rest normal; the GoPro HERO5's GPR (2) is a file rawler cannot decode.
 
 ## Setup on the CPU (`commit_params`)
 
 `flip.c:410`: auto takes the photo's orientation (`dt_image_orientation`), any other value is its own; and where the result is none, the piece is disabled (`piece->enabled = FALSE`). `apertrust_op_flip::orientation` restates the first part. For the second, `prepare` returns no pass, its output its input, and the planner leaves an operation that moves no pixel and runs no pass, keeping its input as it is, out of the plan (`pipeline/builder.rs`, `add`). So a photo the right way up has no orientation in its plan, its bytes and cache keys those it had before, as the geometry tests' fingerprints of six plans without geometry hold.
 
-Otherwise `prepare` returns one pass, the kernel's `main`, with the input region's width and height and the flip bits (`FlipParams`, 16 bytes after the header), and an output of the output region's size: the input's sides swapped where the axes swap.
+Otherwise `prepare` returns one pass, the kernel's `main`. Its parameters are the input region's width and height and the flip bits (`FlipParams`, 16 bytes after the header). Its output has the output region's size: the input's sides swapped where the axes swap.
 
 ## Per pixel (`process`)
 
-`flip.c:354` turns its whole input region with `dt_imageio_flip_buffers` (`imageio.c:860`): input pixel (i, j) of a region `wd` by `ht` lands at x = `wd` − 1 − i where the columns flip, else i, and y = `ht` − 1 − j where the rows flip, else j, the two then swapped where the axes swap, in an output `ht` wide. The kernel gathers instead: each output pixel (x, y) of its region reads the input pixel (i, j) with (i, j) = (y, x) where the axes swap, else (x, y), then i = `iw` − 1 − i where the columns flip and j = `ih` − 1 − j where the rows flip (`source` in `flip.slang`), and copies its four channels. The input region is exactly the output region turned back (below), so the kernel needs no position.
+`flip.c:354` turns its whole input region with `dt_imageio_flip_buffers` (`imageio.c:860`). Input pixel (i, j) of a region `wd` by `ht` lands at x = `wd` − 1 − i where the columns flip, else i. It lands at y = `ht` − 1 − j where the rows flip, else j. The two are then swapped where the axes swap, in an output `ht` wide.
+
+The kernel gathers instead. Each output pixel (x, y) of its region reads the input pixel (i, j). Here (i, j) = (y, x) where the axes swap, else (x, y). Then i = `iw` − 1 − i where the columns flip, and j = `ih` − 1 − j where the rows flip (`source` in `flip.slang`). The kernel copies the pixel's four channels. The input region is exactly the output region turned back (below), so the kernel needs no position.
 
 ## Neighbourhood and scale
 
@@ -116,7 +130,11 @@ Otherwise `prepare` returns one pass, the kernel's `main`, with the input region
   - `backward`, `distort_backtransform` (`flip.c:249`): the swap, then the flips on the input's sides.
 - **Scale dependence:** none of its own. It runs after the viewport's downscale at the pipe's scale, as every geometry does (`docs/engine.md`, Geometry, Where it runs).
 - **Tile overlap needed:** none. A tile's input region comes back through `input_region`. A first round of tiles before it, haze removal's, is of that operation's own stage, the photo before the turn.
-- **At a size** (decision 56; `docs/ports/finalscale.md`): a geometry of whole pixels (`Geometry::whole_pixels`), so the export resamples in the stage its place gives, as darktable's does: without high quality after demosaic in the photo's own stage, its sides the output's turned back, the turn after it, as darktable's `modify_roi_in` takes the export's region back through the turn; with it at finalscale's place in the turned image. Each stage's size at the export's scale is the output's taken back through the turns after the resample, a turn's extent its own inverse. Its `makes_any_region` is false, its output exactly the pixels it reads turned; the planner hands it the whole stage after it instead (decision 153).
+- **At a size** (decision 56; `docs/ports/finalscale.md`): a geometry of whole pixels (`Geometry::whole_pixels`), so the export resamples in the stage its place gives, as darktable's does.
+  - Without high quality, the resample is after demosaic in the photo's own stage, its sides the output's turned back, and the turn comes after it. darktable's `modify_roi_in` takes the export's region back through the turn in the same way.
+  - With high quality, the resample is at finalscale's place in the turned image.
+  - Each stage's size at the export's scale is the output's taken back through the turns after the resample, a turn's extent its own inverse.
+  - Its `makes_any_region` is false: its output is exactly the pixels it reads, turned. The planner hands it the whole stage after it instead (decision 153).
 - **Fusion:** its pass is declared per pixel, though it reads another pixel than it writes; the fuser takes no pass of an operation that returns a geometry, so a run ends at it (`docs/engine.md`, Fusion).
 - **What later operations see:** the turned image. The pass header's full size is each operation's stage at full resolution, darktable's per-module `buf_in`, and whole-image passes cover their stage at the pipe's scale (decision 16), so vignetting centres itself on the turned photo, as darktable's does. Soften's and the tone equalizer's radii come from the pipe's input, the raw's readout, as darktable's `piece->iwidth` and `iheight` do; neither turns.
 
@@ -130,14 +148,24 @@ darktable's OpenCL `flip` (`basic.cl`) scatters each input pixel to its turned p
 
 ## Deliberate differences
 
-- **The input stage's size at the pipe's scale:** `input_region` turns a region back on the planner's `Extent::scaled`, every stage's extent times the fitted scale rounded once, where darktable's `modify_roi_in` takes `buf_out × roi_out->scale` truncated to an integer. They can differ by a pixel in the viewport alone, where the scale is not 1, moving the turned region by that pixel; an export at full size and at a size, whose stage sizes are the output's taken back exactly, agree with darktable. Rounded once, a quarter turn swaps the sides exactly (decision 16).
+- **The input stage's size at the pipe's scale:** `input_region` turns a region back on the planner's `Extent::scaled`, every stage's extent times the fitted scale rounded once, where darktable's `modify_roi_in` takes `buf_out × roi_out->scale` truncated to an integer. They can differ by a pixel in the viewport alone, where the scale is not 1, and that moves the turned region by a pixel. An export at full size and at a size, whose stage sizes are the output's taken back exactly, agree with darktable. Rounded once, a quarter turn swaps the sides exactly (decision 16).
 - **The planner leaves the identity out:** darktable disables the piece at no rotation; Apertrust's operation returns no pass and the planner leaves it out. The same render; it is no departure.
 - **The photo's orientation from rawler's EXIF reading,** not Exiv2's: the same tag in the same IFD. A Sinar back's thumbnail orientation is not read.
 - **darktable's legacy user flip** (`reload_defaults`, `flip.c:479`), the orientation an old darktable library database kept beside the image, has no source in Apertrust, which has no such database.
 
 ## Tool binding notes
 
-The Orientation tool owns `orientation`, darktable's page: the transform label with darktable's four buttons inline, its values the schema's, written as the same index once off auto ([../tools/orientation.md](../tools/orientation.md)). **What is an identity:** no rotation, and auto on a photo that records none; then the operation leaves the plan. **darktable's defaults for a new instance:** auto, on every photo (`reload_defaults`), and its "auto" preset auto-applies it (`init_presets`, `flip.c:442`). The tool is not switched: darktable enables it on every image. darktable's presets, auto, no rotation, flip horizontally, flip vertically, rotate by -90 degrees, rotate by 90 degrees and rotate by 180 degrees, are not built in (decision 106): each is one stored orientation, auto the tool's Reset and every other at most two presses of the buttons away from any orientation shown, the buttons moving Crop's frame with the photo where a preset's `SetTool` would leave it, so they add nothing. darktable's buttons, rotate 90° anticlockwise and clockwise (`do_rotate`, `flip.c:525`) and flip horizontally and vertically (`_flip_h`, `_flip_v`, 563 and 579), write the orientation from the one rendered, auto read as the photo's, through `ProcessingTool::action`, sent as `SetControls`; they also tell crop to follow (`_crop_callback`), which Crop does through its `after_action` on them, in the same change ([../tools/crop.md](../tools/crop.md#orientations-turns)).
+The Orientation tool owns `orientation`, darktable's page: the transform label with darktable's four buttons inline, its values the schema's, written as the same index once off auto ([../tools/orientation.md](../tools/orientation.md)).
+
+- **What is an identity:** no rotation, and auto on a photo that records none. Then the operation leaves the plan.
+- **darktable's defaults for a new instance:** auto, on every photo (`reload_defaults`). Its "auto" preset auto-applies it (`init_presets`, `flip.c:442`).
+- **Switch:** the tool is not switched, because darktable enables it on every image.
+- **darktable's presets** (auto, no rotation, flip horizontally, flip vertically, rotate by -90 degrees, rotate by 90 degrees and rotate by 180 degrees) are not built in (decision 106). They add nothing, for these reasons:
+  - each is one stored orientation;
+  - auto is the tool's Reset;
+  - every other is at most two presses of the buttons away from any orientation shown;
+  - the buttons move Crop's frame with the photo, where a preset's `SetTool` would leave it.
+- **darktable's buttons** are rotate 90° anticlockwise and clockwise (`do_rotate`, `flip.c:525`) and flip horizontally and vertically (`_flip_h`, `_flip_v`, 563 and 579). They write the orientation from the one rendered, auto read as the photo's, through `ProcessingTool::action`, sent as `SetControls`. They also tell crop to follow (`_crop_callback`), which Crop does through its `after_action` on them, in the same change ([../tools/crop.md](../tools/crop.md#orientations-turns)).
 
 ## Actions
 
@@ -157,10 +185,17 @@ None: the one parameter is a choice of eight permutations, with nothing continuo
 
 ## Test plan
 
-- **Golden cases:** darktable's tests 0005, 0006 and 0007 (rotate 90°, rotate -90°, rotate 180°), and test 0005 edited to each other orientation, flip horizontally and vertically, transpose and transverse, since darktable's own mirroring tests (0008 to 0010) mirror through crop. Each runs as a one-instance plan; the harness takes the output's size from the plan, which an operation that moves pixels changes.
+- **Golden cases:** darktable's tests 0005, 0006 and 0007 (rotate 90°, rotate -90°, rotate 180°), and test 0005 edited to each other orientation: flip horizontally and vertically, transpose and transverse. The edits are needed because darktable's own mirroring tests (0008 to 0010) mirror through crop. Each runs as a one-instance plan; the harness takes the output's size from the plan, which an operation that moves pixels changes.
 - **Tolerance:** none, mean and max ΔE2000 0 (`cases::FLIP`): a permutation of darktable's input renders darktable's output bit for bit.
 - **The exit test:** `apertrust-golden pipeline` keeps darktable's orientation on at auto on its side, as Apertrust's default, and crops darktable's render to the declared image turned the same way. The X100VI's raw, turned by its EXIF, is checked upright on both sides. At a size, `pipeline X100VI --width 2048 --height 2048` measures 1365×2048 at mean ΔE2000 0.001, max 1.90, with high quality, and 0.002, max 2.42, without, none over 2.3; the X-T5, landscape, at the same size 0.002, max 1.46 and 1.81.
-- **The engine** (`crates/engine/tests/geometry.rs`): through the default pipeline, every orientation's export is the export the right way up with darktable's buffer flip, bit for bit, Bayer and X-Trans, and its tiles the whole export; a photo the right way up plans without orientation, and one its EXIF turns plans it, with its sides swapped, in the export and the viewport; the vignette after every orientation renders what it renders on the image flipped beforehand, bit for bit, whole and in tiles; an export at a size of a turned raw without high quality is the turned export of the photo the right way up at the swapped size, bit for bit, and with high quality or without its tiles are the whole export; haze removal's first round before every orientation tiles as it runs whole, at full size and at half without high quality. The session (`session/tests/frames.rs`): a photo its EXIF turns opens upright, its frame the level photo's turned pixel for pixel, its size the turned photo's fitted (`Values::extent`, `Values::viewport_size`).
+- **The engine** (`crates/engine/tests/geometry.rs`): through the default pipeline, these hold:
+  - every orientation's export is the export the right way up with darktable's buffer flip, bit for bit, Bayer and X-Trans, and its tiles are the whole export;
+  - a photo the right way up plans without orientation, and one its EXIF turns plans it, with its sides swapped, in the export and the viewport;
+  - the vignette after every orientation renders what it renders on the image flipped beforehand, bit for bit, whole and in tiles;
+  - an export at a size of a turned raw without high quality is the turned export of the photo the right way up at the swapped size, bit for bit;
+  - an export at a size of a turned raw, with high quality or without, has its tiles the whole export;
+  - haze removal's first round before every orientation tiles as it runs whole, at full size and at half without high quality.
+- **The session** (`session/tests/frames.rs`): a photo its EXIF turns opens upright, its frame the level photo's turned pixel for pixel, its size the turned photo's fitted (`Values::extent`, `Values::viewport_size`).
 - **The operation** (`crates/op/flip`): auto is the photo's orientation, the region map exactly the output region's pixels turned back by darktable's buffer flip, the point maps each other's inverse and the buffer flip's on pixel centres, no rotation no pass.
 - **Invariants:** the tool's (`docs/tools/orientation.md`).
 

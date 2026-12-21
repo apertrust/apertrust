@@ -99,7 +99,7 @@ The kernel (`slang/vignette.slang`) does the same on RGB with the global positio
 
 **What darktable does.** darktable's dithering adds triangular noise, `tpdf(u)` in [−1, 1] for a uniform 32-bit `u`, times 1/256 or 1/65536, to every channel of each pixel in the fall-off (weight strictly between 0 and 1), after the brightness step. Its random numbers are not deterministic across machines or tiles:
 
-- **CPU:** each OpenMP thread keeps a TEA state (`alloc_tea_states`), whose first word is reset to `j · height` at each row (the region's row `j`, so a tile reseeds differently) and whose second word carries over from the thread's previous rows. Each pixel in the fall-off advances it once. Which rows a thread handles depends on the thread count (`schedule(static)`), so the noise differs from one machine to another.
+- **CPU:** each OpenMP thread keeps a TEA state (`alloc_tea_states`). Its first word is reset to `j · height` at each row (the region's row `j`, so a tile reseeds differently). Its second word carries over from the thread's previous rows. Each pixel in the fall-off advances it once. Which rows a thread handles depends on the thread count (`schedule(static)`), so the noise differs from one machine to another.
 - **OpenCL:** the kernel seeds each pixel independently, `{mad24(y, width, x), 0}`, one TEA encryption each, with `x`, `y` and `width` those of the region it renders, so its noise changes with darktable's tiles too.
 
 **The noise alone fails test 0045.** No port can match darktable's noise pixel for pixel. Against a CPU emulation of darktable's `process()` without the noise (`0.5 − cos` weight, test 0045's parameters), darktable's render differs by exactly the noise:
@@ -121,7 +121,7 @@ That difference is ΔE2000 mean 0.133, p95 0.77, max 2.98, with 621 pixels over 
   - The kernel takes `W`, `H` and `s` from the pass header and adds the header's origin to its invocation, so a tile, a region and the viewport compute what the whole image would at their scale (decision 13).
   - `crates/golden/tests/vignette.rs` checks a tiled export against the whole one bit for bit, and the viewport pipe at scales 0.5 and 0.3 against darktable's formula at that scale.
 - **Region-of-interest changes:** none. vignette.c has no `modify_roi_in`, `modify_roi_out` or `tiling_callback`, and does not read `piece->iwidth`, `piece->iheight` or `piece->iscale`; it uses `piece->buf_in` and `roi->scale` alone. Its flags allow darktable's tiling with the full region of interest (`IOP_FLAGS_TILING_FULL_ROI`), so a darktable tile also places itself through `roi_in->x` and `roi_in->y`.
-- **Full resolution in the header:** the engine fills `full_width` and `full_height` with the operation's stage at full resolution, its input's, as darktable's per-module `buf_in` is (decision 16): the developed image, or after Orientation's quarter turn the turned image, so the vignette centres and shapes itself on the photo as shown, as darktable's does. `crates/engine/tests/geometry.rs` holds the vignette after each of the seven orientations to the vignette on the image flipped beforehand, bit for bit, whole and in tiles (`a_vignette_after_orientation_frames_the_turned_image`). Rotate and perspective's and Crop's sizes reach it the same way, through their operations' `extent`, so the vignette centres on the cropped photo, as darktable's does.
+- **Full resolution in the header:** the engine fills `full_width` and `full_height` with the operation's stage at full resolution, its input's, as darktable's per-module `buf_in` is (decision 16). That is the developed image, or after Orientation's quarter turn the turned image. So the vignette centres and shapes itself on the photo as shown, as darktable's does. `crates/engine/tests/geometry.rs` holds the vignette after each of the seven orientations to the vignette on the image flipped beforehand, bit for bit, whole and in tiles (`a_vignette_after_orientation_frames_the_turned_image`). Rotate and perspective's and Crop's sizes reach it the same way, through their operations' `extent`, so the vignette centres on the cropped photo, as darktable's does.
 
 ## Precision and special values
 
@@ -129,19 +129,23 @@ That difference is ΔE2000 mean 0.133, p95 0.77, max 2.98, with 621 pixels over 
 - **The length's underflow and overflow at small shapes:** darktable's `powf(powf(pv.x, exp1) + powf(pv.y, exp1), exp2)`, with `exp1 = 2 / shape` large, goes wrong both ways below a shape of about 0.03, inside the image.
   - **Underflow:** where both `pv.x^exp1` and `pv.y^exp1` fall below the smallest f32, the length is 0 and the pixel gets no vignette, whatever the radii. For pixels at 0.5 from the centre that starts at `exp1` = 126, a shape of 0.016; at shape 0 (taken as 0.001, `exp1` = 2000), every pixel whose `pv.x` and `pv.y` both lie below about 0.95 gets length 0.
   - **Overflow:** `pv^exp1` passes the largest f32 for `pv` above `e^(44.36 · shape)`: 1.045 at shape 0.001, 1.56 at 0.01, 2.43 at 0.02, 3.96 at 0.031. There the length is infinite and the weight 1, a full vignette, wherever the fall-off ends beyond that point (`dscale + fscale` reaches 4). At shape 0, scale 80 and fall-off 100, a pixel at `pv.x` = 1.2 gets weight 1 from darktable and 0.4 from the kernel.
-  - The kernel's `m · (1 + (n/m)^exp1)^exp2` is the same length (`exp1 · exp2 = 1`), its base between 1 and 2, so it neither underflows nor overflows: at shape 0 its length is the larger of `pv.x` and `pv.y`, a rectangle (`a_rectangle_keeps_its_inner_radius`). Below a shape of about 0.03 it therefore differs from darktable through both; for shapes from 0.2 to 5 the two agree within f32 rounding.
-  - That is on the M4 and lavapipe (6.6e-7). Elsewhere the kernel and the CPU model of darktable's process differ by up to 2.2e-5 on CI's paravirtual Metal device (shape 1.49) and 4.5e-5 on an RTX 5060 and a Radeon 780M (Vulkan, shape 3.7, in the viewport test at scale 0.5, on the vignette's centre column). There, `abs(position · scale − center)` is fused into one multiply-add, which keeps the product's rounding, about 4e-8, where darktable's f32 gives exactly 0; at shapes above 2 the exponent `2/shape` is below 1, so `pv.x^(2/shape)` grows that to about 1e-4 of the length and 4e-5 of the output. These GPUs are the nearer to the float64 value (8e-6 against darktable's 4.1e-5 at pixel [71, 25]), and moving that pixel by half a pixel or a row moves the float64 value by 9e-3 or more, so nothing is misplaced. Both tests in `crates/golden/tests/vignette.rs` allow 5e-5, and the kernel's test reports its worst pixel.
+  - The kernel's `m · (1 + (n/m)^exp1)^exp2` is the same length (`exp1 · exp2 = 1`). Its base lies between 1 and 2, so it neither underflows nor overflows. At shape 0 its length is the larger of `pv.x` and `pv.y`, a rectangle (`a_rectangle_keeps_its_inner_radius`). Below a shape of about 0.03 it therefore differs from darktable through both; for shapes from 0.2 to 5 the two agree within f32 rounding.
+  - That is on the M4 and lavapipe (6.6e-7). Elsewhere the kernel and the CPU model of darktable's process differ by up to:
+    - 2.2e-5 on CI's paravirtual Metal device (shape 1.49);
+    - 4.5e-5 on an RTX 5060 and a Radeon 780M (Vulkan, shape 3.7, in the viewport test at scale 0.5, on the vignette's centre column).
+
+    There, `abs(position · scale − center)` is fused into one multiply-add. That keeps the product's rounding, about 4e-8, where darktable's f32 gives exactly 0. At shapes above 2 the exponent `2/shape` is below 1, so `pv.x^(2/shape)` grows that to about 1e-4 of the length and 4e-5 of the output. These GPUs are the nearer to the float64 value (8e-6 against darktable's 4.1e-5 at pixel [71, 25]), and moving that pixel by half a pixel or a row moves the float64 value by 9e-3 or more, so nothing is misplaced. Both tests in `crates/golden/tests/vignette.rs` allow 5e-5, and the kernel's test reports its worst pixel.
 - **Division by zero in the ratio:** at a `whratio` of exactly 0 or 2, without the automatic ratio, darktable divides by zero and `xscale` (or `yscale`) is +inf. What follows depends on the region:
-  - where `vc · s − roi.x` is positive, as for the whole image or a tile before the centre, `roi_center_scaled` is +inf and every `pv` NaN (`i · inf − inf`), every comparison false, and the pixels are left unchanged;
+  - where `vc · s − roi.x` is positive, as for the whole image or a tile before the centre, `roi_center_scaled` is +inf and every `pv` is NaN (`i · inf − inf`). Every comparison is false, and the pixels are left unchanged;
   - where it is negative, a darktable tile past the centre, it is −inf, `pv` is +inf but in the tile's first column (`0 · inf`, NaN), and the weight 1, a full vignette.
 
   Just inside either end the vignette is an extremely narrow ellipse that covers nearly the whole image. `prepare` keeps geometry within [0.001, 1.999]. At exactly 0 or 2 it instead bypasses shading in every pipe and tile, matching the reference export's unchanged image.
 - **Branches:** the weight's clip, the gate on weight above 0, the brightness's sign and `whratio ≤ 1` are darktable's; the kernel keeps them (Gradients).
-- **NaN, infinity and negative values:** the weight is finite and within [0, 1] for any finite position, so finite input gives finite output; negative channels pass through every step, unclipped while `unbound`. darktable's NaN at a ratio of 0 or 2 cannot occur in the kernel.
+- **NaN, infinity and negative values:** the weight is finite and within [0, 1] for any finite position, so finite input gives finite output. Negative channels pass through every step, unclipped while `unbound`. darktable's NaN at a ratio of 0 or 2 cannot occur in the kernel.
 
 ## CPU and OpenCL differences in darktable
 
-- **The fall-off curve:** the OpenCL kernel always turns a weight strictly between 0 and 1 into `0.5 − cos(π · weight) / 2`; the CPU only with dithering on. So with dithering off, darktable's CPU fall-off is linear and its GPU's a raised cosine; test 0045's `cpugpu.maxpix` allows 720 000 pixels to differ between the two. Before darktable 3.4 both paths always used the cosine: f9454c05e2 ("don't compute random number for dither when dithering is disabled", 2020) added an early branch for dithering off that skipped the cosine along with the random number, and c803502df4 (2023) kept that behaviour.
+- **The fall-off curve:** the OpenCL kernel always turns a weight strictly between 0 and 1 into `0.5 − cos(π · weight) / 2`; the CPU only with dithering on. So with dithering off, darktable's CPU fall-off is linear and its GPU's a raised cosine; test 0045's `cpugpu.maxpix` allows 720 000 pixels to differ between the two. Before darktable 3.4 both paths always used the cosine. Then f9454c05e2 ("don't compute random number for dither when dithering is disabled", 2020) added an early branch for dithering off that skipped the cosine along with the random number. c803502df4 (2023) kept that behaviour.
 - **The dither noise's seeds:** per thread and row on the CPU, per pixel on OpenCL (Dithering). OpenCL also adds noise where the unclipped weight is exactly 1, the CPU only strictly between 0 and 1.
 - **Alpha:** the CPU's `for_each_channel` runs over four channels, so the brightness step (and its noise) and the saturation step change alpha too; OpenCL changes only RGB. The CPU path has done so only since c803502df4 (2023), which replaced its per-channel code, alpha copied, with the four-wide loop; before, both paths kept alpha.
 - Apertrust follows the CPU, and passes alpha through.
@@ -153,7 +157,7 @@ That difference is ΔE2000 mean 0.133, p95 0.77, max 2.98, with 621 pixels over 
 - **The length from the centre** as `m · (1 + (n/m)^exp1)^exp2`: the same function, free of darktable's underflow (no vignette) and overflow (a full vignette), both of which change the image below a shape of about 0.03 (Precision).
 - **A ratio of exactly 0 or 2** when not automatic: darktable divides by zero and leaves the image unchanged or vignettes it fully, depending on the tile; `prepare` sets `bypass` and the kernel copies the image, every tile alike (Precision).
 - **The geometry computed in the kernel**, in f32, so the derivatives are with respect to darktable's own parameters; darktable computes the minimum fall-off in f64.
-- **The whole image's coordinates:** `X · xscale − vc.x s · xscale` with `X` the pixel's column in the whole image at the pipe's scale, where darktable computes `i · xscale − (vc.x s − roi.x) · xscale` with `i` the column in its region: the same value, rounded differently, and the same in every tile.
+- **The whole image's coordinates:** `X · xscale − vc.x s · xscale`, with `X` the pixel's column in the whole image at the pipe's scale. darktable computes `i · xscale − (vc.x s − roi.x) · xscale`, with `i` the column in its region. It is the same value, rounded differently, and the same in every tile.
 - **Alpha passes through**; darktable's CPU path applies the brightness and saturation steps to it. Apertrust's layers blend in the engine, not by alpha.
 
 ## Tool binding notes
@@ -162,7 +166,7 @@ In the first pass (decision 2) the Vignetting tool, built (`docs/tools/vignettin
 
 - **Controls:** brightness, saturation, fall-off start and radius, centre, shape, automatic ratio and width/height ratio.
 - **Defaults:** darktable's, brightness and saturation −0.5 among them; the tool is switched (decision 32), so off it leaves the plan. darktable's lomo is its built-in preset (Presets).
-- **Brightness and saturation at 0 are a no-op** when `unbound` is on, darktable's default: brightness 0 and saturation 0 give every pixel back bit for bit, whatever the radii, ratio, shape and centre (`col + w · 0`, `col − (mv − col) · 0`; `crates/golden/tests/vignette.rs`).
+- **Brightness and saturation at 0 are a no-op** when `unbound` is on, darktable's default. Brightness 0 and saturation 0 give every pixel back bit for bit, whatever the radii, ratio, shape and centre (`col + w · 0`, `col − (mv − col) · 0`; `crates/golden/tests/vignette.rs`).
 - **Clipping stays off:** the binding owns `unbound` and fixes it on, with no control, as darktable shows none. With `unbound` off, darktable clips the vignetted pixels to [0, 1] after each step, which also makes brightness 0 change pixels outside [0, 1] beyond the inner radius. After the tone mapper Apertrust's values mostly lie within [0, 1], but not always (HDR headroom, out-of-gamut colours).
 
 ## Presets
@@ -232,7 +236,14 @@ The cases' slots (`ports/vignette.rs`) cover every other parameter at least once
 
 ### Choosing the slots near the fall-off's edges
 
-**The narrow case does not check the centre's x.** At shape 0.37 (`exp1` = 5.4) the vignette's sides are nearly straight columns. On the sweep its outer edge passes within 1.3e-7 of one column, x = 347, so that whole column sits on the fall-off's kink at weight 1, where autodiff takes the inner slope and central differences average it with 0: reverse mode there is twice the finite difference (reverse −63.2, finite differences −138.2, relative error 0.54, the same at steps from 1e-4 to 1e-2, forward and reverse within 8.3e-8). A step of the centre's x moves the sides by 0.18 of the sweep's pixels, and the left and right sides' contributions largely cancel in the total, −63, so any column near an edge weighs heavily.
+**The narrow case does not check the centre's x.** At shape 0.37 (`exp1` = 5.4) the vignette's sides are nearly straight columns. On the sweep its outer edge passes within 1.3e-7 of one column, x = 347, so that whole column sits on the fall-off's kink at weight 1. There autodiff takes the inner slope and central differences average it with 0, so reverse mode is twice the finite difference. The numbers are:
+
+- reverse −63.2;
+- finite differences −138.2;
+- relative error 0.54, the same at steps from 1e-4 to 1e-2;
+- forward and reverse within 8.3e-8.
+
+A step of the centre's x moves the sides by 0.18 of the sweep's pixels, and the left and right sides' contributions largely cancel in the total, −63, so any column near an edge weighs heavily.
 
 **The slots were chosen by a float64 emulation of the check** (finite differences at the check's step against a step of 1e-6), on the sweep and under small moves of every setting. It reproduces the finite differences above, −138.2, and shows no setting near the narrow case's safe for the centre's x: settings that pass fail again when the centre or the ratio moves by 0.002.
 
@@ -265,9 +276,16 @@ With `--synthetic`:
 | `vignette-clip` | brightness 1.4e-5, fall-off 8.0e-4 | 2.2e-7 |
 | `vignette-white` | brightness 1.1e-5, scale 1.4e-4, fall-off 1.9e-3, shape 1.7e-5 | 9.7e-8 |
 
-The star's and the white vignette's radii are the largest: a step of 1e-3 percent moves the weights by about 1e-5, a few hundred ulps of the output, and the float64 emulation of the same check gives 1e-5 or less, so the rest is the f32 output's rounding, not a kink.
+The star's and the white vignette's radii are the largest. A step of 1e-3 percent moves the weights by about 1e-5, a few hundred ulps of the output. The float64 emulation of the same check gives 1e-5 or less, so the rest is the f32 output's rounding, not a kink.
 
-**With unequal channel weights** (`derivatives_match_finite_differences_for_every_parameter`, a 192×128 gradient image with channels below 0 and above 1, step 1e-3), on test 0045's settings and on a ratio below 1 with positive saturation (ratio 0.71, shape 0.9, fall-off from 31.3% over 112.3%, brightness −0.57, saturation +0.29, centre (−0.09, 0.21)):
+**With unequal channel weights** (`derivatives_match_finite_differences_for_every_parameter`, a 192×128 gradient image with channels below 0 and above 1, step 1e-3), the check runs on test 0045's settings and on a ratio below 1 with positive saturation. The second set is:
+
+- ratio 0.71, shape 0.9;
+- fall-off from 31.3% over 112.3%;
+- brightness −0.57, saturation +0.29;
+- centre (−0.09, 0.21).
+
+The results:
 
 | Parameter | Test 0045's settings | Ratio below 1 |
 | --- | --- | --- |
@@ -309,7 +327,7 @@ A single pass takes 3.6 to 4.5 ms over 10 MP (exposure's 3.9 ms: memory-bound); 
 | `vignette-clip` | 15.10 | 0.0000 | 0.0000 | 0.0001 | 0 | pass |
 | `vignette-white` | 20.65 | 0.0000 | 0.0001 | 0.0002 | 0 | pass |
 
-Test 0045 as it stands, with 8-bit dithering, is not a case: against a CPU emulation of darktable without the noise its render differs by the noise alone, at most 0.9995/256 per channel, ΔE2000 mean 0.133, p95 0.77, max 2.98, 621 pixels over 2.3 (Dithering).
+Test 0045 as it stands, with 8-bit dithering, is not a case. Against a CPU emulation of darktable without the noise, its render differs by the noise alone: at most 0.9995/256 per channel, ΔE2000 mean 0.133, p95 0.77, max 2.98, and 621 pixels over 2.3 (Dithering).
 
 ### On the Radeon 780M
 
@@ -338,15 +356,31 @@ On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against r
 - **Tolerance:** `Tolerance::DARKTABLE` (mean ΔE2000 ≤ 0.767, max ≤ 2.3) for every case.
 - **Invariants:**
   - On the GPU (`crates/golden/tests/vignette.rs`, run in CI, one `GpuContext` shared through `OnceLock`):
-    - the kernel follows darktable's `process()` (a CPU transcription, without dithering, within `TOLERANCE`, 5e-5) on a gradient image with channels below 0 and above 1 for every case's settings, darktable's defaults and "lomo" preset, ratios from 0.05 to 1.95, the automatic ratio, shapes from 0.2 to 5, the minimum fall-off, no inner radius, a radius beyond the image, the centre at the corners, clipped and not, alpha passing through;
+    - the kernel follows darktable's `process()` (a CPU transcription, without dithering, within `TOLERANCE`, 5e-5) on a gradient image with channels below 0 and above 1. The settings are:
+      - every case's settings, darktable's defaults and "lomo" preset;
+      - ratios from 0.05 to 1.95, and the automatic ratio;
+      - shapes from 0.2 to 5;
+      - the minimum fall-off, no inner radius, and a radius beyond the image;
+      - the centre at the corners;
+      - clipped and not, with alpha passing through;
     - brightness 0 and saturation 0 with `unbound` give every pixel back bit for bit, whatever the geometry;
     - output stays finite for 0, ±1e6, 1e-30 and negative input at the extreme settings (shapes 0 and 5, ratios 0, 1e-4 and 2, radii 0 and 200, centre at ±1, strengths at ±1, clipped or not);
     - at shape 0 the vignette is a rectangle with its inner radius where darktable's underflows;
     - every parameter's derivatives, the saturation's included, match finite differences with unequal channel weights, on test 0045's settings and on settings with a ratio below 1 chosen by emulation for their margin (Gradients);
     - a tiled export (after exposure, at its identity, in tiles of 37×33, 64×1000 and 1000×40 over 150×101) equals the whole one bit for bit, and the whole one the kernel's own output;
     - the viewport pipe at scales 0.5 and 0.3 (400×300 into 200×150 and 120×90) gives darktable's `process()` at that scale, with the full-resolution size as `buf_in`, for every case, the white one included.
-  - On the CPU (`setup.rs`, `lib.rs`): dithering is `NotPorted`; the ratio is kept within [0.001, 1.999]; values that are not finite are `NotPorted`; the uniform's layout; a gradient slot moves its parameter; the schema's defaults are darktable's, and every parameter reaches the settings; the manifest agrees with the kernel about derivatives.
-  - In `ports/vignette.rs`: test 0045's stored params read as darktable stores them, but for dithering, which the case turns off; every case has kernel inputs and its gradient slots, each moving the kernel's inputs, and every parameter but the saturation is checked on some case.
+  - On the CPU (`setup.rs`, `lib.rs`):
+    - dithering is `NotPorted`;
+    - the ratio is kept within [0.001, 1.999];
+    - values that are not finite are `NotPorted`;
+    - the uniform's layout;
+    - a gradient slot moves its parameter;
+    - the schema's defaults are darktable's, and every parameter reaches the settings;
+    - the manifest agrees with the kernel about derivatives.
+  - In `ports/vignette.rs`:
+    - test 0045's stored params read as darktable stores them, but for dithering, which the case turns off;
+    - every case has kernel inputs and its gradient slots, each moving the kernel's inputs;
+    - every parameter but the saturation is checked on some case.
 
 ## Changes after the reference release
 

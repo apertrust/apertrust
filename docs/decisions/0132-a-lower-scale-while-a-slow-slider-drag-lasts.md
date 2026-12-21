@@ -36,14 +36,23 @@ stateDiagram-v2
 
 ### Which drags
 
-- **A slider gesture:** the run of `SetControl { done: false }` on one tool (decision [0042](0042-numbers-shown-typed-and-stored.md)), or a `Step` of them, whose batch is a drag's step (`Engine::dragging`: the gesture's changes alone, with `FreeMemory`, a `View` of the view held and a test's own command, `Command::Test`, among them).
-- **Never lowered:** any drag while `engine.lower_slow_drags` is off; a click, a typed value, a reset, an undo, a preset or any other completed change; a picker's drag, whose picks read at the fitted scale ([Scopes and pickers](#scopes-and-pickers)); and any drag past Fit ([Zoom](#zoom)).
+- **A slider gesture:** the run of `SetControl { done: false }` on one tool (decision [0042](0042-numbers-shown-typed-and-stored.md)), or a `Step` of them. Its batch is a drag's step (`Engine::dragging`: the gesture's changes alone, with `FreeMemory`, a `View` of the view held and a test's own command, `Command::Test`, among them).
+- **Never lowered:**
+  - any drag while `engine.lower_slow_drags` is off;
+  - a click, a typed value, a reset, an undo, a preset or any other completed change;
+  - a picker's drag, whose picks read at the fitted scale ([Scopes and pickers](#scopes-and-pickers));
+  - any drag past Fit ([Zoom](#zoom)).
 
 ### The trigger
 
 - **The timings:** the per-pass GPU times the fitted pipeline already keeps for its chunks (`Pipeline::timings`, decision 112), each from the last render that ran the pass in its plan. They are this photo's, at this viewport's size, on this adapter.
-- **The step's cost:** the sum of the times of the passes a step of this gesture reruns once under way, from the first operation the gesture's tool binds to the end of the plan the step renders (the plan decision [0016](0016-geometry-for-operations-that-move-pixels.md)'s hold gives, during a geometry drag). Passes a step reruns only because its plan changed, as the hold's first step reruns the downscale, are not counted.
-  - It splits into `full`, the passes at full resolution: up to and including the viewport's downscale (the raw stage, demosaic, the downscale), every pass where the image fits the viewport undownscaled, and an operation's whole-image passes over the full-resolution image (decision [0015](0015-whole-image-passes.md)); and `scaled`, the passes after it. Whole-image passes whose result the step keeps are not counted.
+- **The step's cost:** the sum of the times of the passes a step of this gesture reruns once under way. They run from the first operation the gesture's tool binds to the end of the plan the step renders (the plan decision [0016](0016-geometry-for-operations-that-move-pixels.md)'s hold gives, during a geometry drag). Passes a step reruns only because its plan changed, as the hold's first step reruns the downscale, are not counted.
+  - It splits into `full` and `scaled`. `full` is the passes at full resolution:
+    - up to and including the viewport's downscale (the raw stage, demosaic, the downscale);
+    - every pass where the image fits the viewport undownscaled;
+    - an operation's whole-image passes over the full-resolution image (decision [0015](0015-whole-image-passes.md)).
+
+    `scaled` is the passes after it. Whole-image passes whose result the step keeps are not counted.
   - `Pipeline::drag_cost(plan, operation) -> Option<DragCost { full_ms, scaled_ms }>`, `None` where any of those passes has no time.
 - **The cold start:** while the cost is `None` the gesture is undecided, and its steps render at the fitted scale. Each such render measures its passes. The first step whose passes all have times decides: after a photo opens, a resize or a tool's first change, that is the drag's first or second step. A pass has no time where its plan is new, where it has not run since, or on a device without timestamp queries, where a drag is never lowered.
 - **The budget,** `DRAG_BUDGET`: 16.7 ms of GPU time a step, one frame at 60 Hz, the frame decision 112 aims for. A gesture whose cost is within it stays at the fitted scale: an Exposure drag, 7.3 ms on the M4 at 2400×1600.
@@ -60,21 +69,21 @@ stateDiagram-v2
 
 ### Rendering
 
-- **The lowered plan** is the viewport pipe's, `Pipe::Viewport`, planned for the bounds times the scale, each side rounded: the same planner, every operation at that scale as at any fitted scale, its lengths the full-resolution ones times the scale (decision [0015](0015-whole-image-passes.md)). It is a lower scale of the fitted pipeline, not a pipe of its own.
+- **The lowered plan** is the viewport pipe's, `Pipe::Viewport`, planned for the bounds times the scale, each side rounded. It is the same planner, with every operation at that scale as at any fitted scale and its lengths the full-resolution ones times the scale (decision [0015](0015-whole-image-passes.md)). It is a lower scale of the fitted pipeline, not a pipe of its own.
 - **Its first step** reruns from demosaic's full-resolution cache point through the downscale; each later step from the edited instance, as now. Coalescing (decision [0017](0017-threads-and-the-engines-session.md)) and the bounded submissions (decision 112) are unchanged.
-- **During a geometry drag** the lowered plan is the plan decision 16's hold is handed as the fitted one, so the hold restarts at the lowered scale and holds it within its band, its padding and headroom at that scale. There is one held scale, never a second. A slider drag's lowered step goes through the hold as well: every one of `DRAG_SCALES` lies below `BAND`'s 0.8 of the fitted scale, so the first lowered step restarts the hold at the lowered scale and every lowered step is planned by `plan_held`.
+- **During a geometry drag** the lowered plan is the plan decision 16's hold is handed as the fitted one. So the hold restarts at the lowered scale and holds it within its band, its padding and headroom at that scale. There is one held scale, never a second. A slider drag's lowered step goes through the hold as well. Every one of `DRAG_SCALES` lies below `BAND`'s 0.8 of the fitted scale, so the first lowered step restarts the hold at the lowered scale, and every lowered step is planned by `plan_held`.
 
 ### Presenting
 
 - **The frame carries its scale** in `Frame::place`: the place of the whole photo at the plan's scale, as a held frame's (`FramePlace::held`). A client draws it resampled to the fitted size, as it draws decision 16's held frame: its corners on the photo's corners, so the photo does not move as its sharpness changes. No client code is added.
-- **Memory:** every buffer of a lowered plan is no larger than the fitted plan's, so it is taken in place in the fitted pipeline's buffers (`Pipeline::accepts`), with no allocation or rebuild; where an operation's passes change with the scale, it is rebuilt as any plan is, within the same budget. The display pair follows the frame's size, as a held frame's does: a smaller pair at the first lowered step, the fitted size's again at the settle.
+- **Memory:** every buffer of a lowered plan is no larger than the fitted plan's, so it is taken in place in the fitted pipeline's buffers (`Pipeline::accepts`), with no allocation or rebuild. Where an operation's passes change with the scale, it is rebuilt as any plan is, within the same budget. The display pair follows the frame's size, as a held frame's does. It is a smaller pair at the first lowered step, and the fitted size's again at the settle.
 
 ### The settle
 
 - **Every batch that is not a drag's step ends the lowering and renders at the fitted scale,** through decision 16's rule for a hold (`Engine::holds`, which counts a lowered gesture):
   - the release, `done: true`, even at the last step's value, where today the frame shown would be current;
   - a cancel (`CancelGesture`), rendering the edit it restores;
-  - any other command on the edit, a resize, a `View` that moves the view, another photo, or any render that is not a drag's step, even one that fails; a drag's step that fails leaves the gesture lowered until then.
+  - any other command on the edit, a resize, a `View` that moves the view, another photo, or any render that is not a drag's step, even one that fails. A drag's step that fails leaves the gesture lowered until then.
 - **The settled frame** is the fitted pipeline's frame of the final edit, bit-identical to a fresh render of it. It reruns from the downscale, about one full render: an estimated 130 ms for the colour equalizer on the M4 at 2400×1600, where a release at the last step's value renders nothing today.
 - **Order:** one engine thread renders and publishes frames in the order of their commands, each `Frame::through` larger than the last, and a stale render is finished, not dropped (decisions 17 and 112). So a lowered frame never follows the settled frame of a later command, and a photo, view or gesture that supersedes it only renders after it.
 - **History, saves and exports are untouched:** the scale is view state, never in the edit; a gesture's step is made and merged as now (decision [0078](0078-undo-redo-and-the-edits-history.md)).
@@ -95,10 +104,16 @@ stateDiagram-v2
 
 ### Measuring
 
-- **Under `-d perf`** the engine's line for each live frame adds its latency (`Frame::latency_ms`, from the first command it answers to its publication) and its scale, a lowered one marked, so a drag in the app gives its input-to-frame latency and its frame rate.
+- **Under `-d perf`** the engine's line for each live frame adds its latency (`Frame::latency_ms`, from the first command it answers to its publication) and its scale, with a lowered one marked. So a drag in the app gives its input-to-frame latency and its frame rate.
 - **`apertrust-cli -d perf preview FILE --zoom 0.1 --changes N --change OPERATION.PARAM=FROM:TO`** drives the drag through the session at Fit (a factor below Fit's is Fit) and prints each step's latency and scale, then the release's.
-- **Each pull request reports,** for the colour equalizer's drag on the 7R V at 2400×1600 and #702's workload at 1424×1899, before and after: the median and 95th percentile input-to-frame latency, the frame rate (frames over the drag's time, in the app under `-d perf`), the release's final-frame latency, the scale chosen and the passes still over the budget at it. On the M4 for development, the Radeon 780M for acceptance. **The bar** for a drag's step, input to frame at the median: 16.7 ms on the M4 and a discrete GPU, 33 ms on an integrated GPU such as the Radeon 780M, whose bandwidth-bound passes keep it past one 60 Hz frame; meeting 16.7 ms there waits for fusion ([engine.md](../engine.md#fusion)), after 0.1. An Exposure drag stays at the fitted scale.
-- **Measured, the second pull request.** On the M4 (Metal), the 7R V's 61 MP raw at 2400×1600, 20 steps and the release, three runs each, before and after, a release build each in its own folder; the before runs' spread is the GPU's, the first run of each set cooler than the next two:
+- **Each pull request reports,** for the colour equalizer's drag on the 7R V at 2400×1600 and #702's workload at 1424×1899, before and after:
+  - the median and 95th percentile input-to-frame latency;
+  - the frame rate (frames over the drag's time, in the app under `-d perf`);
+  - the release's final-frame latency;
+  - the scale chosen and the passes still over the budget at it.
+
+  It is measured on the M4 for development and the Radeon 780M for acceptance. **The bar** for a drag's step, input to frame at the median, is 16.7 ms on the M4 and a discrete GPU. It is 33 ms on an integrated GPU such as the Radeon 780M, whose bandwidth-bound passes keep it past one 60 Hz frame. Meeting 16.7 ms there waits for fusion ([engine.md](../engine.md#fusion)), after 0.1. An Exposure drag stays at the fitted scale.
+- **Measured, the second pull request.** On the M4 (Metal), the 7R V's 61 MP raw at 2400×1600, 20 steps and the release, three runs each, before and after, with a release build each in its own folder. The before runs' spread is the GPU's, the first run of each set cooler than the next two:
 
 | Drag | | To the frame, median | 95th percentile | GPU, median | Scale | The release |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -109,9 +124,9 @@ stateDiagram-v2
 | Exposure, `preview --change exposure.exposure=0.7:1.7` | before | 9.1 to 11.2 ms | 10.4 to 12.9 ms | 8.2 to 10.2 ms | fitted | 7.7 to 8.8 ms |
 | | after | 10.8 to 11.6 ms | 11.5 to 12.3 ms | 9.3 to 10.3 ms | fitted | 8.0 to 12.0 ms |
 
-The colour equalizer's cost by the start's times, 118 to 145 ms, all at the viewport's scale, predicts 7.4 to 9.0 ms at 1/4, and its first lowered step, which reruns the downscale, takes 40 to 51 ms to the frame. At 1/4 its line passes stay over the budget, as the model under-predicts them: `blur_rows2` 8.9 to 10.4 ms over 15 dispatches and `blur_columns2` 4.4 to 4.9 ms, with a median 2.8 to 5.2 ms of re-planning a step. The release reruns from the downscale at the fitted scale, every pass of it with no time, the lowered dispatches having taken theirs, so cut by its size: on the GPU, measured with every pass a chunk of its own, about a fitted step and the downscale, 15 ms. Before, the CLI's release rendered from the colour equalizer and the session's rendered nothing. An Exposure drag, 7.4 to 12.4 ms by the start's times, stays at the fitted scale, as before.
+The colour equalizer's cost by the start's times, 118 to 145 ms, all at the viewport's scale, predicts 7.4 to 9.0 ms at 1/4. Its first lowered step, which reruns the downscale, takes 40 to 51 ms to the frame. At 1/4 its line passes stay over the budget, as the model under-predicts them. `blur_rows2` takes 8.9 to 10.4 ms over 15 dispatches and `blur_columns2` 4.4 to 4.9 ms, with a median 2.8 to 5.2 ms of re-planning a step. The release reruns from the downscale at the fitted scale, every pass of it with no time, the lowered dispatches having taken theirs, so cut by its size. On the GPU, measured with every pass a chunk of its own: about a fitted step and the downscale, 15 ms. Before, the CLI's release rendered from the colour equalizer and the session's rendered nothing. An Exposure drag, 7.4 to 12.4 ms by the start's times, stays at the fitted scale, as before.
 
-**Measured again on the M4** with the downscale reading each footprint's rows through workgroup memory (#1822), from one release build, three runs each, the 7R V with no sidecar and an empty user data folder: the downscale takes 12.1 to 12.8 ms at 1/4 of the fitted scale and 10.5 to 10.7 ms at the fitted scale. The first lowered step, which reruns it, takes 32.7 to 39.3 ms to the frame, 27.6 to 32.0 ms on the GPU, where it took 40 to 51 ms. The later steps take 20.1 to 21.4 ms at the median under `preview --change` and 22.1 to 24.1 ms through the session, 15.4 to 16.8 ms on the GPU, at about the 16.7 ms budget. Through the session the GPU time does not climb through the drag as on the Radeon 780M: 15 to 19 ms at the first steps and 15 to 17 ms at the last. The release takes 127.2 to 138.3 ms to the frame, where it took 137.3 to 172.6 ms. Waiting for each frame before the next change, as the CLI does, the session's drag gives 40 to 42 frames a second and `preview --change`'s 46 to 47.
+**Measured again on the M4** with the downscale reading each footprint's rows through workgroup memory (#1822), from one release build, three runs each, the 7R V with no sidecar and an empty user data folder. The downscale takes 12.1 to 12.8 ms at 1/4 of the fitted scale and 10.5 to 10.7 ms at the fitted scale. The first lowered step, which reruns it, takes 32.7 to 39.3 ms to the frame, 27.6 to 32.0 ms on the GPU, where it took 40 to 51 ms. The later steps take 20.1 to 21.4 ms at the median under `preview --change` and 22.1 to 24.1 ms through the session, 15.4 to 16.8 ms on the GPU, at about the 16.7 ms budget. Through the session the GPU time does not climb through the drag as on the Radeon 780M: 15 to 19 ms at the first steps and 15 to 17 ms at the last. The release takes 127.2 to 138.3 ms to the frame, where it took 137.3 to 172.6 ms. Waiting for each frame before the next change, as the CLI does, the session's drag gives 40 to 42 frames a second and `preview --change`'s 46 to 47.
 
 **Measured on the Radeon 780M,** the acceptance GPU: the Ryzen 7 8845HS's integrated Radeon 780M (Vulkan, RADV, Mesa 26.2.4), chosen with `--adapter`, from one release build. The before runs take `--conf engine.lower_slow_drags=false`, which renders every step at the fitted scale and, through the session, leaves a release at the last step's value unrendered, as before this decision. The same drags, 20 steps and the release, three runs each, before and after in turn, each run started with no build running and the processor idle. The 7R V's raw has no sidecar, so each drag starts from a new photo's edit. #702's workload is darktable's `mire1.cr2` at 1424×1899, a 1424×948 frame, and at those bounds turned, 1899×1424, whose 1899×1266 frame costs the 78 ms a step that #702 measured:
 
@@ -132,7 +147,29 @@ The colour equalizer's cost by the start's times, 118 to 145 ms, all at the view
 | Colour equalizer through the session, `mire1.cr2` at 1899×1424 | before | 88.9 to 89.4 ms | 90.7 to 91.1 ms | 78.7 to 79.2 ms | fitted | nothing rendered |
 | | after | 33.7 to 37.8 ms | 39.6 to 41.2 ms | 19.3 to 23.5 ms | 1/4 | 119.4 to 122.8 ms |
 
-Every colour equalizer drag is lowered. The 7R V's cost by the start's times, 142 to 144 ms, predicts 8.9 to 9.0 ms at 1/4; `mire1.cr2`'s 81 to 82 ms at 1424×1899 gives 1/(2√2), predicting 10.1 to 10.2 ms. Under `preview --change` a lowered step is within the 16.7 ms budget on the GPU, 13.5 to 16.3 ms at the median. Through the session it is not: its GPU time climbs through the drag, from 12 to 14 ms at the first steps to 22 to 24 ms at the last, where `colorequal.white_level` dragged under `preview --change` stays at 14 to 15 ms; on one run of `mire1.cr2` at 1424×1899 it stayed at 15 to 17 ms. Its cause is not found yet. The colour equalizer's line passes are most of a lowered step: at 1/4 on the 7R V, `blur_rows2` 6.9 to 7.8 ms over 15 dispatches and `blur_columns2` 3.4 to 3.7 ms, with a median 5.4 to 7.2 ms of re-planning a step. The first lowered step reruns the downscale. Its workgroups read each footprint's rows side by side through workgroup memory (#1822), so on the 7R V's raw it takes 12.5 to 13.0 ms at 1/4 of the fitted scale and 13.6 to 13.9 ms at the fitted scale, and 13 to 15.4 ms at every scale between; on the RTX 5060 (Vulkan, NVIDIA 595.112.07) 2.4 to 2.6 ms at each. That step takes 42 to 45 ms to the frame and 26 ms on the GPU, a fitted downscale more than a later step's 31 ms and 16 to 17 ms at the median; on `mire1.cr2` 29 to 36 ms, its downscale 2.2 ms. The release reruns from the downscale at the fitted scale. Waiting for each frame before the next change, as the CLI does, the session's drag gives 8 frames a second before and 26 after on the 7R V, and 11 before and 28 to 30 after on `mire1.cr2` at 1899×1424. An Exposure drag, 8.3 to 8.5 ms by the start's times, stays at the fitted scale. In the app under `-d perf`, the 7R V at Fit in a 1671×1114 viewport, dragging White point and Red saturation: on the RTX 5060 at 1/2, 27 to 30 photo frames a second, 35.8 to 35.9 ms input to frame at the median and 43.6 to 43.8 at the 95th percentile, a step 20 to 24 ms from its start to its frame and 13.0 to 13.5 ms on the GPU, the release 53 to 59 ms, the window at 60 fps with no frame over 20 ms; on the Radeon 780M at 1/(2√2) and 1/4, 20 to 21 photo frames a second, 59.6 to 67.5 ms input to frame at the median and 76.9 to 89.4 at the 95th percentile, a step 29.8 to 33.7 ms from its start to its frame and 18.6 to 22.4 ms on the GPU, the release 137 to 141 ms, the window at 51 to 62 frames a second with up to 11 over 20 ms in a second. The app sends a value at each display frame, so a value waits for the step before it and then takes its own, and its input-to-frame time is about two steps; `preview --change` waits for each frame before the next value, which hides the wait. Neither GPU meets the bar above; the wait and a step's CPU time are #1868.
+Every colour equalizer drag is lowered. The 7R V's cost by the start's times, 142 to 144 ms, predicts 8.9 to 9.0 ms at 1/4. `mire1.cr2`'s 81 to 82 ms at 1424×1899 gives 1/(2√2), predicting 10.1 to 10.2 ms. Under `preview --change` a lowered step is within the 16.7 ms budget on the GPU, 13.5 to 16.3 ms at the median.
+
+Through the session it is not. Its GPU time climbs through the drag, from 12 to 14 ms at the first steps to 22 to 24 ms at the last, where `colorequal.white_level` dragged under `preview --change` stays at 14 to 15 ms. On one run of `mire1.cr2` at 1424×1899 it stayed at 15 to 17 ms. Its cause is not found yet.
+
+The colour equalizer's line passes are most of a lowered step. At 1/4 on the 7R V, `blur_rows2` takes 6.9 to 7.8 ms over 15 dispatches and `blur_columns2` 3.4 to 3.7 ms, with a median 5.4 to 7.2 ms of re-planning a step. The first lowered step reruns the downscale. Its workgroups read each footprint's rows side by side through workgroup memory (#1822). On the 7R V's raw it takes 12.5 to 13.0 ms at 1/4 of the fitted scale and 13.6 to 13.9 ms at the fitted scale, and 13 to 15.4 ms at every scale between. On the RTX 5060 (Vulkan, NVIDIA 595.112.07) it takes 2.4 to 2.6 ms at each. That step takes 42 to 45 ms to the frame and 26 ms on the GPU, a fitted downscale more than a later step's 31 ms and 16 to 17 ms at the median. On `mire1.cr2` it takes 29 to 36 ms, its downscale 2.2 ms. The release reruns from the downscale at the fitted scale.
+
+Waiting for each frame before the next change, as the CLI does, the session's drag gives 8 frames a second before and 26 after on the 7R V, and 11 before and 28 to 30 after on `mire1.cr2` at 1899×1424. An Exposure drag, 8.3 to 8.5 ms by the start's times, stays at the fitted scale.
+
+In the app under `-d perf`, the 7R V at Fit in a 1671×1114 viewport, dragging White point and Red saturation:
+- on the RTX 5060 at 1/2:
+  - 27 to 30 photo frames a second;
+  - 35.8 to 35.9 ms input to frame at the median and 43.6 to 43.8 at the 95th percentile;
+  - a step 20 to 24 ms from its start to its frame and 13.0 to 13.5 ms on the GPU;
+  - the release 53 to 59 ms;
+  - the window at 60 fps with no frame over 20 ms;
+- on the Radeon 780M at 1/(2√2) and 1/4:
+  - 20 to 21 photo frames a second;
+  - 59.6 to 67.5 ms input to frame at the median and 76.9 to 89.4 at the 95th percentile;
+  - a step 29.8 to 33.7 ms from its start to its frame and 18.6 to 22.4 ms on the GPU;
+  - the release 137 to 141 ms;
+  - the window at 51 to 62 frames a second with up to 11 over 20 ms in a second.
+
+The app sends a value at each display frame, so a value waits for the step before it and then takes its own, and its input-to-frame time is about two steps. `preview --change` waits for each frame before the next value, which hides the wait. Neither GPU meets the bar above. The wait and a step's CPU time are #1868.
 
 ## Options considered
 
@@ -153,7 +190,7 @@ Every colour equalizer drag is lowered. The 7R V's cost by the start's times, 14
 
 **The pipe:**
 
-- **A smaller pipe of its own,** borrowing the fitted pipeline's image at the edited instance as the detail borrows demosaic's: the fitted cache points kept, so the release would save the downscale and the passes before the edited instance, about 10 to 25 ms on the M4 at 61 MP. It needs buffers and a pipe kind of its own, which decisions 99 and 112 rejected.
+- **A smaller pipe of its own,** borrowing the fitted pipeline's image at the edited instance as the detail borrows demosaic's, with the fitted cache points kept. So the release would save the downscale and the passes before the edited instance, about 10 to 25 ms on the M4 at 61 MP. It needs buffers and a pipe kind of its own, which decisions 99 and 112 rejected.
 - **The engine enlarging the lowered frame to the fitted size:** a pass and a buffer each step for what the client already draws.
 
 **Scopes and pickers:**
@@ -172,10 +209,42 @@ Every colour equalizer drag is lowered. The 7R V's cost by the start's times, 14
 
 ## Consequences
 
-- **The code, built.** `apertrust-engine`'s pipeline has `pipeline/drag_scale.rs`: `DragCost`, `DRAG_BUDGET`, `DRAG_TARGET`, `DRAG_SCALES` and `drag_scale`, pure, with `Pipeline::drag_cost` beside the chunks' use of the same times, and `Lowering`, the gesture's choice, undecided, fitted or lowered, whose `plan` makes each step's plan, hands it to the hold and decides once from the cost of the held plan, as `Holding` does for decision 16, so the session and `preview --change` share it. The session keeps it beside decision 16's `Viewport::holding`, uses it in `render` for a drag's step at Fit, clears it with the hold and as another gesture begins, counts it in `Engine::holds`, places a lowered frame at its own bounds' scale, as `FramePlace::held` places a held one, and skips a tool picker's probe in a lowered render and alone (`session/drag_scale.rs`). The setting `engine.lower_slow_drags` is read in `render`, where the scale is chosen, and held in `Engine::lower_slow_drags`, set from `ViewOptions` and `Command::LowerSlowDrags`; the CLI's `drag::Planner` carries it for `preview --change`. No change to the edit, history or export. The golden cases do not move: settled frames are the fitted ones.
-- **Decisions it touches:** 112's B is this decision; decision 16's hold is handed the lowered plan; decision 79's tool pickers measure nothing in a lowered render; decision 99's zoomed view is unchanged; decision 17's order makes a lowered frame never follow a settled one.
+- **The code, built.** `apertrust-engine`'s pipeline has `pipeline/drag_scale.rs`:
+  - `DragCost`, `DRAG_BUDGET`, `DRAG_TARGET`, `DRAG_SCALES` and `drag_scale`, pure, with `Pipeline::drag_cost` beside the chunks' use of the same times;
+  - `Lowering`, the gesture's choice, undecided, fitted or lowered. Its `plan` makes each step's plan, hands it to the hold and decides once from the cost of the held plan, as `Holding` does for decision 16, so the session and `preview --change` share it.
+
+  The session keeps it beside decision 16's `Viewport::holding`. It uses it in `render` for a drag's step at Fit, clears it with the hold and as another gesture begins, and counts it in `Engine::holds`. It places a lowered frame at its own bounds' scale, as `FramePlace::held` places a held one, and skips a tool picker's probe in a lowered render and alone (`session/drag_scale.rs`). The setting `engine.lower_slow_drags` is read in `render`, where the scale is chosen, and held in `Engine::lower_slow_drags`, set from `ViewOptions` and `Command::LowerSlowDrags`. The CLI's `drag::Planner` carries it for `preview --change`. No change to the edit, history or export. The golden cases do not move: settled frames are the fitted ones.
+- **Decisions it touches:**
+  - 112's B is this decision;
+  - decision 16's hold is handed the lowered plan;
+  - decision 79's tool pickers measure nothing in a lowered render;
+  - decision 99's zoomed view is unchanged;
+  - decision 17's order makes a lowered frame never follow a settled one.
 - **It builds on decision 16's hold** (#1135): its `Holding`, `FramePlace::held`, `Engine::dragging` and `Engine::holds`. Nothing in the hold changes first.
 - **The build, two pull requests, each reviewed before the next:**
-  1. **The cost and the choice,** built, in the pipeline alone, no behaviour changed. `drag_scale.rs` and `Pipeline::drag_cost`; `preview --change` prints each drag's cost from its start's times and the scale it would choose. Tests: a table of costs to scales (within the budget and at exactly 16.7 ms, the fitted scale; the colour equalizer's 0 + 113 ms, 1/4; 0 + 40 ms, 1/2; 0 + 20 ms, 1/√2; 5 + 30 ms, 1/(2√2); White balance's 230 + 10 ms, the fitted scale; a pass with no time, undecided); `drag_cost` summing from the tool's first operation and splitting at the downscale, and `None` on a rebuilt pipeline. It reports the M4's predicted against measured costs at each step for the colour equalizer and Exposure.
-  2. **The session at Fit,** built, after decision 16's hold: the choice at a drag's step, the lowered plan held through the gesture and handed to the hold, the settle, the tool picker's probe skipped, the `-d perf` line and the CLI's printed scale. Tests, a table through the session with the budget set low: a fast drag stays fitted at every step; a slow one lowers from its first step with times, the same scale and place at each step; a cold start renders its first step fitted, then lowers; the release at the last step's value and at a new one, and a cancel, render the fitted frame byte for byte equal to a fresh render; two drags in a row, and a release batched with the next gesture's first step; a resize, a `View` past Fit and an `Open` of another photo while a lowered frame's chunks run, the frames in the order of `through` and the last one fitted; a lowered geometry drag holding the lowered scale, and `drag_cost` on its held plan; no lowering past Fit; a tool picker on reading nothing in a lowered render and reading again on the settle, a picker command mid-drag measuring at the fitted scale, the scopes counted on every frame; a lowered plan taken in place, no rebuild and the pipeline's bytes unchanged (`session/tests/drag_scale.rs`, the budget and the target set below any cost through `Seams::drag_budget` and `TestCommand::DragBudget`). It reports the measurements above, on the M4 and on the Radeon 780M, and the app's under `-d perf` on the Radeon 780M and the RTX 5060.
+  1. **The cost and the choice,** built, in the pipeline alone, no behaviour changed. `drag_scale.rs` and `Pipeline::drag_cost`. `preview --change` prints each drag's cost from its start's times and the scale it would choose. Tests:
+     - a table of costs to scales:
+       - within the budget and at exactly 16.7 ms, the fitted scale;
+       - the colour equalizer's 0 + 113 ms, 1/4;
+       - 0 + 40 ms, 1/2;
+       - 0 + 20 ms, 1/√2;
+       - 5 + 30 ms, 1/(2√2);
+       - White balance's 230 + 10 ms, the fitted scale;
+       - a pass with no time, undecided;
+     - `drag_cost` summing from the tool's first operation and splitting at the downscale, and `None` on a rebuilt pipeline.
+
+     It reports the M4's predicted against measured costs at each step for the colour equalizer and Exposure.
+  2. **The session at Fit,** built, after decision 16's hold. It covers the choice at a drag's step, the lowered plan held through the gesture and handed to the hold, the settle, the tool picker's probe skipped, the `-d perf` line and the CLI's printed scale. Tests, a table through the session with the budget set low:
+     - a fast drag stays fitted at every step;
+     - a slow one lowers from its first step with times, the same scale and place at each step;
+     - a cold start renders its first step fitted, then lowers;
+     - the release at the last step's value and at a new one, and a cancel, render the fitted frame byte for byte equal to a fresh render;
+     - two drags in a row, and a release batched with the next gesture's first step;
+     - a resize, a `View` past Fit and an `Open` of another photo while a lowered frame's chunks run, the frames in the order of `through` and the last one fitted;
+     - a lowered geometry drag holding the lowered scale, and `drag_cost` on its held plan;
+     - no lowering past Fit;
+     - a tool picker on reading nothing in a lowered render and reading again on the settle, a picker command mid-drag measuring at the fitted scale, the scopes counted on every frame;
+     - a lowered plan taken in place, no rebuild and the pipeline's bytes unchanged (`session/tests/drag_scale.rs`, the budget and the target set below any cost through `Seams::drag_budget` and `TestCommand::DragBudget`).
+
+     It reports the measurements above, on the M4 and on the Radeon 780M, and the app's under `-d perf` on the Radeon 780M and the RTX 5060.
 - **Docs:** [engine.md](../engine.md#the-live-frame-in-bounded-submissions) describes it; the roadmap's Smooth dragging step 6 is these two pull requests.

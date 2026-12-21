@@ -2,13 +2,23 @@
 
 ## Context
 
-WebGPU zeroes a kernel's workgroup memory before it runs, so no kernel reads what another left there, and wgpu does it by default by adding code at the kernel's start (`zero_initialize_workgroup_memory`). On Direct3D 12 that code goes through naga's HLSL and FXC ([0010](0010-fxc-on-direct3d-12-and-no-writes-at-run-time-indices.md)), and FXC takes seconds over it beside the barriers of a reduction over shared arrays. Highlight reconstruction's `opposed_sums` and `opposed_chroma`, each a tree over 256 `float4` and 256 `uint4` entries, took 16 to 18 s and 8 to 9 s to compile, on any GPU on Direct3D 12, every time a device compiled them; on Vulkan on the RTX 5060 about 40 ms. On WARP the zeroing also ran at every dispatch: `opposed_sums` took 6.6 s on a 61 MP raw. On Metal naga zeroes from one invocation per workgroup, and a layout of haze removal's guided filter took 140 and 155 ms at 10 MP on the M4 with it, 13 and 34 ms without ([hazeremoval.md](../ports/hazeremoval.md)). Every engine test opens its own device, so on Windows' CI runner each one pays it, and the suite runs past six hours.
+WebGPU zeroes a kernel's workgroup memory before it runs, so no kernel reads what another left there. wgpu does it by default by adding code at the kernel's start (`zero_initialize_workgroup_memory`).
+
+On Direct3D 12 that code goes through naga's HLSL and FXC ([0010](0010-fxc-on-direct3d-12-and-no-writes-at-run-time-indices.md)). FXC takes seconds over it, beside the barriers of a reduction over shared arrays. Highlight reconstruction's `opposed_sums` and `opposed_chroma` are each a tree over 256 `float4` and 256 `uint4` entries. They took 16 to 18 s and 8 to 9 s to compile, on any GPU on Direct3D 12, every time a device compiled them. On Vulkan on the RTX 5060 they took about 40 ms.
+
+On WARP the zeroing also ran at every dispatch: `opposed_sums` took 6.6 s on a 61 MP raw.
+
+On Metal, naga zeroes from one invocation per workgroup. A layout of haze removal's guided filter took 140 and 155 ms at 10 MP on the M4 with it, and 13 and 34 ms without ([hazeremoval.md](../ports/hazeremoval.md)).
+
+Every engine test opens its own device, so on Windows' CI runner each one pays the cost, and the suite runs past six hours.
 
 ## Decision
 
 **Every kernel writes each element of its workgroup memory before any invocation reads it, and the engine leaves wgpu's zeroing out** (`zero_initialize_workgroup_memory: false` in `ImageKernel::with_entry_point`, where the engine creates every compute pipeline), on every platform and backend.
 
-- A reduction writes its invocation's own element before the first barrier; an atomic counter array is cleared with `store(0)` across the workgroup, then a barrier, before any `add`; a tile loaded into workgroup memory covers every element its reads use.
+- A reduction writes its invocation's own element before the first barrier.
+- An atomic counter array is cleared with `store(0)` across the workgroup, then a barrier, before any `add`.
+- A tile loaded into workgroup memory covers every element its reads use.
 - The kernels with workgroup memory now, each checked: highlight reconstruction's sums and chroma, the scopes, filmic rgb's clipped counts, haze removal's histogram, prefix sums, ambient light and guided filter tiles, and the tone equalizer's minimum and maximum.
 - The rule holds on every platform, so a kernel that breaks it reads leftover values on Linux and macOS as on Windows, and their tests can catch it, not only Windows users.
 

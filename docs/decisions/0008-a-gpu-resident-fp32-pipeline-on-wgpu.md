@@ -2,7 +2,7 @@
 
 ## Context
 
-How does the engine process a photo? A slider must move the picture on a 60 MP raw and on a modest laptop, the same image must come out on every GPU and platform, and the engine must also run where only WebGPU is available. Measured on the M4, an RTX 5060 and a Radeon 780M, simple operations are memory-bound: a full-image pass costs about 1.3 ms at viewport size and 27 ms at 60 MP, whatever it computes.
+How does the engine process a photo? A slider must move the picture on a 60 MP raw and on a modest laptop. The same image must come out on every GPU and platform. The engine must also run where only WebGPU is available. Measured on the M4, an RTX 5060 and a Radeon 780M, simple operations are memory-bound: a full-image pass costs about 1.3 ms at viewport size and 27 ms at 60 MP, whatever it computes.
 
 ## Decision
 

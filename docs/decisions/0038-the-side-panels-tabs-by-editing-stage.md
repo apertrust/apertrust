@@ -4,13 +4,13 @@
 
 Which tabs does the Complete workspace's Tools panel have, which tool goes in which, and in what order?
 
-darktable's darkroom shows its modules in groups. Its default "workflow: scene-referred" preset (`src/libs/modulegroups.c` at the reference release) groups them by the kind of processing, base, color, correct and effect, and its right panel lists each group's modules in pipeline order, the last at the top. Those groups do not follow the order people edit in, so a normal edit crosses every tab: white balance and exposure in base, colour in color, denoise and lens correction in correct, then back to base for the tone mapper and local contrast. Within a tab the first tool of an edit is at the bottom.
+darktable's darkroom shows its modules in groups. Its default "workflow: scene-referred" preset (`src/libs/modulegroups.c` at the reference release) groups them by the kind of processing, base, color, correct and effect, and its right panel lists each group's modules in pipeline order, the last at the top. Those groups do not follow the order people edit in, so a normal edit crosses every tab. White balance and exposure are in base, colour in color, denoise and lens correction in correct, then back to base for the tone mapper and local contrast. Within a tab the first tool of an edit is at the bottom.
 
 The first pass mirrors darktable's modules ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), in Apertrust's own interface (principles, What we will not build). Tabs are display order only: what a tab lists never changes the processing order ([0022](0022-pipeline-order-and-the-default-pipeline.md), [0083](0083-the-side-panels-layout-dragged-and-floating.md)).
 
 ## Decision
 
-**The Complete workspace's tabs are Photos, Adjust, Detail, Geometry, Effects, Raw and History, grouped by editing stage so that a normal edit stays in one tab.** The Complete workspace is the one shown where settings name none, a workspace as [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md) has them, these lists its defaults. No built-in workspace keeps darktable's module groups: a person who wants them writes them as a workspace of their own, a file.
+**The Complete workspace's tabs are Photos, Adjust, Detail, Geometry, Effects, Raw and History, grouped by editing stage so that a normal edit stays in one tab.** The Complete workspace is the one shown where settings name none. It is a workspace as [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md) has them, and these lists are its defaults. No built-in workspace keeps darktable's module groups: a person who wants them writes them as a workspace of their own, a file.
 
 ### The Complete workspace's tabs
 
@@ -29,7 +29,7 @@ The first pass mirrors darktable's modules ([0002](0002-rewrite-darktable-first-
 - **Labels:** one plain word each, Apertrust's own, in British English and sentence case: Adjust, Detail, Geometry, Effects, Raw; American English has the same words. Ukrainian and Polish translations follow, reviewed as every translation is.
 - **Ids,** as settings keep the tab: `adjust`, `detail`, `geometry`, `effects` and `raw`, beside `photos` and `history`; their messages are `tab-` and the id.
 - **Icons:** one colour, in Lucide's style, drawn at 22 points, outlines only, the chosen tab's in `accent_text`; drawn with the wireframe. Lucide's: Photos `images`, Adjust `sliders-horizontal`, Detail `focus`, Geometry `drafting-compass`, Effects `sparkles`, Raw `film` and History `rotate-ccw-clock`.
-- **Complete opens on Adjust.** A tab id kept for it that this build does not know, or one drawn disabled, opens Adjust with a warning, and the id stays in `state.toml` ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)) until a tab is chosen. darktable's ids, `base`, `color`, `correct` and `effect`, which earlier builds kept for the Edit view, and `library`, which they kept for Photos, are such ids in the Complete workspace, never given to another tab.
+- **Complete opens on Adjust.** A tab id kept for it that this build does not know, or one drawn disabled, opens Adjust with a warning. The id stays in `state.toml` ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)) until a tab is chosen. darktable's ids are `base`, `color`, `correct` and `effect`, which earlier builds kept for the Edit view, and `library`, which they kept for Photos. In the Complete workspace they are such ids, never given to another tab.
 - **Scopes** are pinned over the five editing tabs' tools by default, in neither the Photos tab nor History; Layers join them when they come.
 - **No quick access panel and no active-modules tab.** darktable's module search is Find Tool…, planned, which finds any tool by its name or darktable's, hidden ones too ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)).
 - **A tab with nothing behind it yet** is drawn disabled in its place, saying it is to come, with no key.
@@ -37,7 +37,11 @@ The first pass mirrors darktable's modules ([0002](0002-rewrite-darktable-first-
 
 ### darktable's groups
 
-A person who wants darktable's "workflow: scene-referred" groups writes them as a workspace of their own, `<user data>/workspaces/<id>.toml` ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)): tabs with darktable's ids, `base`, `color`, `correct` and `effect`, the titles it writes, and darktable's shapes among the icons it can name (`base`, `color`, `correct`, `effect`).
+A person who wants darktable's "workflow: scene-referred" groups writes them as a workspace of their own, `<user data>/workspaces/<id>.toml` ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)). It has:
+
+- tabs with darktable's ids: `base`, `color`, `correct` and `effect`;
+- the titles it writes;
+- darktable's shapes among the icons it can name (`base`, `color`, `correct`, `effect`).
 
 ## Options considered
 

@@ -44,7 +44,21 @@ The design is drawn on the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn3
 - **Plain names** in the panel; the standard a group follows is in its title's tooltip, and each row's tag or XMP property in that row's tooltip. There is no darktable group.
 - **Basic** is the file and the library: File name, Folder, Type, Size on disk, Dimensions, Rating, Colour labels, Edited, the virtual copy's name and number, then, hidden at first, Preserved file name and Export size.
 - **Title sits in Content** beside Description, though IPTC files it under Status as a short reference: darktable and most people use it as the photo's title. **Publisher,** Dublin Core and not IPTC Core, sits in Rights beside Credit line and Source.
-- **Most rows are hidden at first.** Those shown at first are, with one photo: Basic's nine (Copy only where the photo has several copies), Exposure's eight, Content's three (Title, Description, Notes); in closed groups, Camera's Make and Model, Lens's Lens, Focal length and 35 mm equivalent, GPS's Latitude, Longitude and Altitude, Creator's Creator, Rights' Copyright notice and Publisher, Location's Sublocation, City and Country, and Maker notes' decoded rows. ＋ shows or hides any row.
+- **Most rows are hidden at first.** With one photo, the rows shown at first are:
+  - Basic's nine (Copy only where the photo has several copies);
+  - Exposure's eight;
+  - Content's three (Title, Description, Notes).
+
+  In closed groups the rows shown at first are:
+  - Camera's Make and Model;
+  - Lens's Lens, Focal length and 35 mm equivalent;
+  - GPS's Latitude, Longitude and Altitude;
+  - Creator's Creator;
+  - Rights' Copyright notice and Publisher;
+  - Location's Sublocation, City and Country;
+  - Maker notes' decoded rows.
+
+  ＋ shows or hides any row.
 - **A group with no row shown is not drawn:** Status at first. Maker notes is not drawn for a maker whose notes Apertrust does not decode.
 - **Facts and fields look different.** A read-only row, a fact (EXIF, maker notes, what the file and the library know), is a label and plain text, as Export's Summary lines are. An editable row, a field (the IPTC groups' fields, Notes, the copy's name), is a label and a well filled `sunken`, drawn by fill alone, with no border even while it is edited. Rating and Colour labels are star and dot buttons.
 - **Keywords** (`dc:subject`) are the Keywords tool's, right above, never repeated here.
@@ -58,9 +72,9 @@ The design is drawn on the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn3
 | Notes, in another editor's namespace | **Apertrust's own `apertrust:notes`,** one per virtual copy, private: left out of an exported file unless Export's Metadata group includes them; darktable's notes read into it | Content, last |
 | Version name, `darktable:version_name` | **The virtual copy's name,** which the sidecar already holds ([0047](0047-where-edits-live-and-what-the-sidecar-holds.md)), shown and edited in Basic as "Copy: Black and white (2 of 3)"; darktable's read into it; offered to Export's file-name variables as darktable's `$(VERSION.NAME)` | Basic |
 | Preserved filename, `xmpMM:PreservedFileName` | Read-only, since Import's already-imported check relies on it ([0085](0085-import-in-folder-mode.md)) | Basic, hidden at first |
-| Image id | Not read: darktable's database | — |
+| Image id | Not read: darktable's database | none |
 
-- **darktable's `.xmp` is read** for these fields, as for its ratings, labels and keywords, while a photo has no `.apxmp`, and all of them are copied into the `.apxmp` the first time Apertrust writes one ([0051](0051-importing-darktables-edits.md)); built for the rating and labels, the rest with the library's step 15.
+- **darktable's `.xmp` is read** for these fields, as for its ratings, labels and keywords, while a photo has no `.apxmp`. All of them are copied into the `.apxmp` the first time Apertrust writes one ([0051](0051-importing-darktables-edits.md)). This is built for the rating and labels, and the rest comes with the library's step 15.
 - **An empty field shows the camera's own text,** as darktable's import takes it (`src/common/exif.cc:807-830`, `:1977-2007`): Description from EXIF ImageDescription or IPTC Caption, Creator from EXIF Artist or IPTC By-line, Copyright notice from EXIF Copyright or IPTC Copyright, its tooltip naming the source. Nothing is written until the person changes it; clearing it then writes an explicit empty, so the camera's text does not come back.
 - Fields belong to a virtual copy, as darktable's belong to a version.
 
@@ -68,16 +82,22 @@ The design is drawn on the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn3
 
 **Metadata are the photo's current values, not steps of the edit's history.** The same holds for the rating, the reject, the colour labels and the keywords.
 
-- **Kept** per virtual copy in the sidecar, beside its history: each field its value and the hybrid logical clock of its last change ([0047](0047-where-edits-live-and-what-the-sidecar-holds.md)), an explicit empty kept apart from a field never set; each keyword its presence on the copy with the clock of its last change, a keyword taken off kept as absent with its clock, so a removal is not undone by an older copy. Each change advances the copy's clock vector, as a move of the log's end does. The properties are the standard ones named above, `darktable:colorlabels` as darktable writes it, and the keywords in `dc:subject` and the hierarchical subject property as darktable writes them ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)). The stars and the reject are two values, each with its clock, so a rejected photo keeps its stars: entries of the copy's `apertrust:fields`, `xmp:Rating` the stars, kept while rejected, and `apertrust:rejected` the reject, beside `darktable:colorlabels`. A reader wanting darktable's single rating takes −1 where the reject is set, as darktable writes it (`src/common/image.c:600-605`); writing them at the file's top level for other programs is the library's step 31.
+- **Kept** per virtual copy in the sidecar, beside its history:
+  - Each field is kept with its value and the hybrid logical clock of its last change ([0047](0047-where-edits-live-and-what-the-sidecar-holds.md)). An explicit empty is kept apart from a field never set.
+  - Each keyword is kept with its presence on the copy and the clock of its last change. A keyword taken off is kept as absent with its clock, so a removal is not undone by an older copy.
+  - Each change advances the copy's clock vector, as a move of the log's end does.
+  - The properties are the standard ones named above. `darktable:colorlabels` is as darktable writes it, and the keywords are in `dc:subject` and the hierarchical subject property as darktable writes them ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)).
+  - The stars and the reject are two values, each with its clock, so a rejected photo keeps its stars. They are entries of the copy's `apertrust:fields`: `xmp:Rating` the stars, kept while rejected, and `apertrust:rejected` the reject, beside `darktable:colorlabels`.
+  - A reader wanting darktable's single rating takes −1 where the reject is set, as darktable writes it (`src/common/image.c:600-605`). Writing them at the file's top level for other programs is the library's step 31.
 - **Combined field by field and keyword by keyword:** two copies of a sidecar take, for each field, the value with the later clock, and for each keyword, its presence or absence with the later clock ([0052](0052-comparing-two-copies-of-a-sidecar.md)). Metadata changed on one computer and the edit on another never splits a photo into two virtual copies. A clock ignored for being far ahead still orders where it is, as [0047](0047-where-edits-live-and-what-the-sidecar-holds.md) has it for steps: a field changed after reading it orders before it until the wall clocks pass it.
 - **Undone with Undo.** A change is one undo record of the session's, holding each field's value before and after it on each photo, which Undo puts back and Redo sets again. Undo takes back the newest record, a metadata change's or the edit's, in the order they were made, and Edit › Undo names it ("Undo Title on 12 Photos"). A change on several photos is one batch, which one Undo takes back on all of them; a photo whose field changed since keeps its later value, and the notice names it. Redo sets again only the fields Undo put back, so it never overwrites a later change either. **A record is never saved:** the sidecar holds the values, not a log of their changes, so it holds nothing to undo from. A change of one photo is a record of that photo's, ending as it closes, as its edit's records do; a batch's lasts while the app runs, as [0109](0109-a-style-on-every-selected-photo-one-batch-one-undo.md)'s batches do. After a restart a metadata change cannot be undone.
 - **Consecutive commits of one field,** within the session's merge times, are one record, as a control's quick repeats are one step ([0078](0078-undo-redo-and-the-edits-history.md)). Any change between breaks a merge both ways: an edit change between two commits of a field, and a metadata change between two changes of a control, so Undo always takes changes back in the order they were made.
 - **Never in the History tab.** Reset, Go to a step, Compress, Truncate and Discard History never touch them. Copy Edit and styles carry none.
-- **Keywords** are set and changed by the Keywords tool ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)), stored as above; a keyword put on or taken off is one undo record as a field's change is, and a change to the keyword list (rename, move, delete) one record over every photo it rewrites.
+- **Keywords** are set and changed by the Keywords tool ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)), stored as above. A keyword put on or taken off is one undo record, as a field's change is. A change to the keyword list (rename, move, delete) is one record over every photo it rewrites.
 
 ### Rating, reject and colour labels
 
-**They are global actions, the app's own as darktable's, owned by no tool** (`rating-0` to `rating-5`, `reject` and the label actions; [gui.md](../gui.md#the-caption-under-the-photo)). Their keys, the caption under the photo, the Browser's cells, the Photo menu and a thumbnail's right-click menu all call them; the Toolbar offers none of them. Basic's Rating and Colour labels rows call the same actions: one more way to them, not their owner. With several photos selected, Rating reads Different with its ⌄ list of ratings and counts, and a label's dot is filled where every photo has it and ringed where some do; a click on a star or a dot does what the action's key does, a label following the active photo ([gui.md](../gui.md#selection-and-the-active-photo)).
+**They are global actions, the app's own as darktable's, owned by no tool** (`rating-0` to `rating-5`, `reject` and the label actions; [gui.md](../gui.md#the-caption-under-the-photo)). Their keys, the caption under the photo, the Browser's cells, the Photo menu and a thumbnail's right-click menu all call them; the Toolbar offers none of them. Basic's Rating and Colour labels rows call the same actions: one more way to them, not their owner. With several photos selected, Rating reads Different with its ⌄ list of ratings and counts. A label's dot is filled where every photo has it and ringed where some do. A click on a star or a dot does what the action's key does, a label following the active photo ([gui.md](../gui.md#selection-and-the-active-photo)).
 
 ### Presets
 
@@ -92,15 +112,19 @@ The design is drawn on the [UI wireframe](https://claude.ai/artifact/V4r2xReSqn3
 - **A shared value shows; a value they differ in reads Different,** or a range or a total where it helps: Date taken, Exposure time, Aperture and ISO as ranges ("08:10 – 09:42", "1/2000 – 1/60 s"), Size on disk as a total ("384 MB in all"), File name as a count ("12 photos").
 - **Typing in a field writes to every selected photo,** one batch; Return with nothing typed over Different writes nothing, darktable's "leave unchanged" (`src/libs/metadata.c:362-367`).
 - **The ⌄ at a Different field's end** lists each value with its count, most common first, at most ten, then **Clear on 12 Photos**. A value chosen is written to every photo at once, one batch.
-- **Computed off the interface thread:** the session answers `Command::Summarise` with `Event::Summary`, built by the library's `summary::build` in a job from what the session knows of the photos, their listing and their facts, kept in its selection's collection. A photo's facts are one parse of its raw's metadata with no decode (`Shot`), read by that job when a summary first needs them, never by the folder's open, whose capture times come from the EXIF alone: on an SSD the full parse costs 6 to 30 times the EXIF read ([library.md](../library.md)). A saved cache of them is planned with the saved index (Phase 5). Only the latest selection's summary is ever shown; until it comes the values are blank, then "…" after 150 ms. A write to many photos is a cancellable job reporting its row ([0057](0057-jobs-as-darktables-control-jobs.md), [0072](0072-each-job-reports-its-own-row.md)), the fields showing the new value at once.
-- **Through the session:** a library command writing a field on photos, a batch of source You or Assistant, through `LibraryCommand` and `LibraryEvent`, and the selection's summary, the session's `Command::Summarise` answered by `Event::Summary` ([0054](0054-four-layers-for-the-librarys-code.md)), so a script or an assistant reads and writes what the tool does (principle 8). Their names are chosen with the slice that builds them.
+- **Computed off the interface thread:** the session answers `Command::Summarise` with `Event::Summary`, built by the library's `summary::build` in a job from what the session knows of the photos, their listing and their facts, kept in its selection's collection. A photo's facts are one parse of its raw's metadata with no decode (`Shot`). That job reads them when a summary first needs them, never the folder's open, whose capture times come from the EXIF alone. On an SSD the full parse costs 6 to 30 times the EXIF read ([library.md](../library.md)). A saved cache of them is planned with the saved index (Phase 5). Only the latest selection's summary is ever shown. Until it comes the values are blank, then "…" after 150 ms. A write to many photos is a cancellable job reporting its row ([0057](0057-jobs-as-darktables-control-jobs.md), [0072](0072-each-job-reports-its-own-row.md)), the fields showing the new value at once.
+- **Through the session:** a script or an assistant reads and writes what the tool does (principle 8), through two things ([0054](0054-four-layers-for-the-librarys-code.md)):
+  - a library command writing a field on photos, a batch of source You or Assistant, through `LibraryCommand` and `LibraryEvent`;
+  - the selection's summary, the session's `Command::Summarise` answered by `Event::Summary`.
+
+  Their names are chosen with the slice that builds them.
 
 ### Interaction
 
 - **No Apply.** Return, Tab or the focus leaving commits a field; Esc puts back that one field as it was when editing began. A field captures the photos it edits as editing begins, so a selection changing mid-edit commits to those. Line breaks only in Description and Notes (Shift+Return or Ctrl+Return); spaces trimmed at both ends, as darktable's (`src/common/metadata.c:402-417`).
-- **No right-click.** A read-only row takes the focus; Ctrl+C or Edit › Copy copies its value. ⋯ holds Copy Information (every row shown), Copy Coordinates, and Clear Metadata Fields on N Photos…, darktable's metadata editor reset, asking first with the count, one batch; the header's ↺ resets the view alone, never a field.
+- **No right-click.** A read-only row takes the focus. Ctrl+C or Edit › Copy copies its value. ⋯ holds Copy Information (every row shown), Copy Coordinates, and Clear Metadata Fields on N Photos…, darktable's metadata editor reset. That item asks first with the count, and is one batch. The header's ↺ resets the view alone, never a field.
 - **No text in the panel.** Reasons and sources are in tooltips. Problems are warning buttons: a failed write on its field, with the reason and Try Again; view-only photos among the selected on Content's title row, with Select Only Editable Photos.
-- **Basic's Folder row** ends with Show in Finder (Show in Explorer, Show in Files), the photo's file selected in the platform's file manager, or the folder several photos share; darktable's jump to the film roll (`src/libs/metadata_view.c:1156-1161`, Ctrl+J) stays with Collections' Open This Folder.
+- **Basic's Folder row** ends with Show in Finder (Show in Explorer, Show in Files). It selects the photo's file in the platform's file manager, or opens the folder several photos share. darktable's jump to the film roll (`src/libs/metadata_view.c:1156-1161`, Ctrl+J) stays with Collections' Open This Folder.
 
 ### The order of work
 
@@ -128,9 +152,14 @@ The rest of IPTC Core beyond darktable's fields (Headline, Location's other rows
 ## Consequences
 
 - **Decision 73's Metadata bullet** names these groups and this decision. **Decision 51** reads darktable's metadata fields too and copies them in at the first write; the library's steps 14 and 15 store ratings, labels, keywords and metadata as values beside the edit, never steps ([roadmap.md](../roadmap.md#the-librarys-steps)). **Decisions 47, 52 and 85** and [history.md](../history.md) no longer plan ratings, labels, keywords or metadata in a step; an import's ratings, keywords and fields are written as values.
-- **`apertrust-tools`** gains the tool's declaration: its groups and rows as data, each with its tag or property, whether it is editable and whether it shows at first, and row kinds for a fact and a field that a utility's page may hold and a processing tool's may not.
+- **`apertrust-tools`** gains the tool's declaration. Its groups and rows are data, each with its tag or property, whether it is editable and whether it shows at first. It also gains row kinds for a fact and a field, which a utility's page may hold and a processing tool's may not.
 - **`apertrust-ui`** gains a fact list shared with Export's Summary and a wrapping text field (one to six lines) with Different, its ⌄, and a warning button.
-- **`apertrust-library`** gains the values and their clocks in the sidecar's version 2, combining field by field and keyword by keyword, the summary of several photos' facts (`summary::build`), a photo's facts read on demand (`Shot`), the index's camera, lens and exposure ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)'s consequence) planned with the saved index, and file sizes.
+- **`apertrust-library`** gains:
+  - the values and their clocks in the sidecar's version 2, combining field by field and keyword by keyword;
+  - the summary of several photos' facts (`summary::build`);
+  - a photo's facts read on demand (`Shot`);
+  - the index's camera, lens and exposure ([0073](0073-the-photos-tabs-tools-browse-first-filters-in-folder-mode.md)'s consequence), planned with the saved index;
+  - file sizes.
 - **The engine's session** gains a metadata change's undo record beside the edit's.
 - **`apertrust-raw`** reads IFD0's, the Exif IFD's and the GPS IFD's tags the rows show, with offsets and sub-seconds, and the maker notes' decoded rows from what rawler reads.
 - **`apertrust-export`** leaves Notes out unless the Metadata group includes them, and expands `$(VERSION.NAME)` to the copy's name.

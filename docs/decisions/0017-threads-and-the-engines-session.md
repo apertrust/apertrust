@@ -2,7 +2,12 @@
 
 ## Context
 
-How are the desktop app's threads organised, how does a frame reach the window, and how does any client, the app, the CLI or a server, drive the engine? The UI must never wait on a render, the engine must never depend on UI code, and wgpu holds the device's lock for as long as `poll` waits, so one long wait on the GPU freezes every present.
+How are the desktop app's threads organised?
+
+- How does a frame reach the window?
+- How does any client, the app, the CLI or a server, drive the engine?
+
+The UI must never wait on a render, and the engine must never depend on UI code. wgpu holds the device's lock for as long as `poll` waits, so one long wait on the GPU freezes every present.
 
 ## Decision
 
@@ -11,7 +16,11 @@ How are the desktop app's threads organised, how does a frame reach the window, 
 - The **UI thread** runs egui and presents.
 - The **engine thread** owns the pipeline's state and GPU submission, as a **session** (`apertrust-engine::session`).
 - **rayon** for CPU work such as encoding; **tokio** only for I/O and the server.
-- Channels between them. The UI thread waits only for its turn at the submit gate, a surface reconfigure's own wait ([0018](0018-one-submit-gate-for-the-engine-and-the-window.md)) and the acquire of its surface image, which waits for the GPU work queued before the window's earlier frames, a render of the engine's included: today up to the whole render, planned at most two bounded chunks of it, plus any other turn queued before them, such as a job's step ([0112](0112-the-live-render-in-bounded-submissions.md)).
+- Channels between them.
+- The UI thread waits only for:
+  - its turn at the submit gate;
+  - a surface reconfigure's own wait ([0018](0018-one-submit-gate-for-the-engine-and-the-window.md));
+  - the acquire of its surface image, which waits for the GPU work queued before the window's earlier frames, a render of the engine's included. Today that is up to the whole render, planned at most two bounded chunks of it, plus any other turn queued before them, such as a job's step ([0112](0112-the-live-render-in-bounded-submissions.md)).
 
 **The session:** `Session::start` takes the GPU, the operations, the tools, the build, the view's options (`ViewOptions`, the engine's budget among them), the cache and `wake`, and yields events without waiting.
 
@@ -21,7 +30,7 @@ How are the desktop app's threads organised, how does a frame reach the window, 
 - The binaries hand the session the operations and tools (`apertrust_operations::OPERATIONS`, `apertrust_tools::TOOLS`), so the engine depends on no operation crate.
 - Events go out through one outbox ([0059](0059-one-event-system.md)).
 
-**Frames:** each frame is copied into whichever of two display storage buffers was not published last; a published buffer is never written while it is the latest. The app's paint callback draws one triangle over egui's viewport, each fragment reading its own pixel by window position, so nothing is sampled, decoding sRGB first where the window's format encodes itself. The copy costs one pass and two frame-sized buffers (2 × 61 MB at 2400×1600). Planned with the zoomed view: while zoomed, the frame is the detail pipeline's, placed by `Frame::place`, with the fitted pipeline's beside it as `Frame::overview`, each with its own pair of display buffers, and the paint callback enlarges the frame above 100% ([0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md)).
+**Frames:** each frame is copied into whichever of two display storage buffers was not published last. A published buffer is never written while it is the latest. The app's paint callback draws one triangle over egui's viewport. Each fragment reads its own pixel by window position, so nothing is sampled, decoding sRGB first where the window's format encodes itself. The copy costs one pass and two frame-sized buffers (2 × 61 MB at 2400×1600). Planned with the zoomed view: while zoomed, the frame is the detail pipeline's, placed by `Frame::place`, with the fitted pipeline's beside it as `Frame::overview`, each with its own pair of display buffers. The paint callback enlarges the frame above 100% ([0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md)).
 
 **The engine thread never waits on the GPU:** it polls without waiting every 0.25 ms until a work-done callback fires. GPU errors are caught in error scopes and become events, a panic in a batch is reported and drops the photo, and a session whose thread has ended says so once.
 

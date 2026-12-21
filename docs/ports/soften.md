@@ -92,7 +92,13 @@ Test 0051 is version 1. `ports/soften.rs` reads it and refuses other versions an
    - `piece->iwidth` and `iheight` are not the module's input but the pipe's: every piece takes `pipe->iwidth` (`dt_dev_pixelpipe_create_nodes`, `pixelpipe_hb.c` line 530), the image the pipe starts from. For a raw that is its readout as decoded, before rawprepare's crop, as for the tone equalizer's radius (`docs/ports/toneequal.md`, Setup). Times `iscale` it is that readout at full resolution in every pipe.
    - darktable's release builds compile with `-ffast-math`, where `dt_fast_hypotf` is `sqrtf(x * x + y * y)`.
    - mire1's readout, 3944×2622, gives 4736.0 and 47; its developed image, 3908×2602, would give 46. Test 0051 cannot tell the two apart: at its size of 33 both give a radius of 15 (15.98 and 15.64, truncated). The readout rests on darktable's source and on the tone equalizer's measurement, where the readout's radius brings test 0080's max to 0.0013 against 0.19 with the developed size (`docs/ports/toneequal.md`, Setup).
-3. **The radius at full resolution:** `rad = (int)(mrad * (fmin(100.0, size + 1.0f) / 100.0))`: `size + 1` an f32 sum, the rest double, truncated. 15 at test 0051's 33 (47 · 0.34 = 15.98), 23 at the default 50, 47 from 99 up, 0 at 0 for any image whose diagonal is under 10,000 pixels. A 61 MP image, 9504×6336, has `mrad` 114 and blurs by 1 at size 0.
+3. **The radius at full resolution:** `rad = (int)(mrad * (fmin(100.0, size + 1.0f) / 100.0))`: `size + 1` is an f32 sum, the rest is double, and the result is truncated. The radius is:
+   - 15 at test 0051's 33 (47 · 0.34 = 15.98);
+   - 23 at the default 50;
+   - 47 from 99 up;
+   - 0 at 0 for any image whose diagonal is under 10,000 pixels.
+
+   A 61 MP image, 9504×6336, has `mrad` 114 and blurs by 1 at size 0.
 4. **The radius at the pipe's scale:** `radius = MIN(mrad, ceilf(rad * roi_in->scale / piece->iscale))`, `rad` at scale 1.
 5. **The mix:** `amt = amount / 100.0f`, 0.75 at test 0051's 75.
 
@@ -103,12 +109,15 @@ Test 0051 is version 1. `ports/soften.rs` reads it and refuses other versions an
 On the working RGB, `in` the module's input:
 
 1. **The softened image** (`process`, the first loop): `rgb2hsl(in) → h, s, l`; `s *= saturation`; `l *= brightness`; `hsl2rgb(out, h, CLIP(s), CLIP(l))`, `CLIP` clamping to [0, 1].
-   - `rgb2hsl` (`colorspaces.h`): `pmax = max3f`, `pmin = min3f`, `delta = pmax − pmin`, `l = (pmin + pmax) / 2`. Where `delta ≠ 0`, `s = delta / fmaxf(pmax + pmin, 2^−16)` for `l < 0.5`, else `delta / fmaxf(2 − pmax − pmin, 2^−16)`; the hue is `(g − b) / delta` where `pmax` is red, `2 + (b − r) / delta` where green, `4 + (r − g) / delta` where blue, over 6, wrapped into [0, 1]. Where `delta = 0`, hue and saturation are 0.
+   - `rgb2hsl` (`colorspaces.h`): `pmax = max3f`, `pmin = min3f`, `delta = pmax − pmin`, `l = (pmin + pmax) / 2`. Where `delta ≠ 0`, `s = delta / fmaxf(pmax + pmin, 2^−16)` for `l < 0.5`, else `delta / fmaxf(2 − pmax − pmin, 2^−16)`. The hue is, over 6 and wrapped into [0, 1]:
+   - `(g − b) / delta` where `pmax` is red;
+   - `2 + (b − r) / delta` where `pmax` is green;
+   - `4 + (r − g) / delta` where `pmax` is blue. Where `delta = 0`, hue and saturation are 0.
    - `hsl2rgb`: grey `l` where `s = 0`. Otherwise `m2 = l · (1 + s)` for `l < 0.5`, else `l + s − l · s`, and `m1 = 2l − m2`. Each channel is `hue2rgb(m1, m2, ·)` of the hue times 6, shifted by +2 (red, or −4 from 4 up), 0 (green) and +4 (blue, or −2 above 2): `m1 + (m2 − m1) · hue` below 1, `m2` below 3, `m1 + (m2 − m1) · (4 − hue)` below 4, `m1` from 4. Its alpha is set to 0.
 
    So the softened image is in [0, 1]: a lightness clipped to 1 is white, to 0 black.
 2. **The blur** (`dt_box_mean(out, height, width, 4, radius, BOX_ITERATIONS)`, `BOX_ITERATIONS` = 8): darktable's box mean on four channels without Kahan summation (`_box_mean<4>`), exactly bloom's walk on each channel (`docs/ports/bloom.md`, Per pixel).
-   - Eight times, every row, then every column: each value becomes the mean of the values within the radius of it along the line that lie inside the image, kept as a running sum in f32 in darktable's order, the window clipped at the image's edges.
+   - Eight times, every row, then every column: each value becomes the mean of the values within the radius of it along the line that lie inside the image. The mean is kept as a running sum in f32 in darktable's order, with the window clipped at the image's edges.
    - darktable's channels are independent: its vertical pass walks `4 · width` columns of floats, its horizontal pass four sums along each row.
    - A radius of 0 is the identity.
 3. **The mix** (`dt_iop_image_linear_blend(out, amt, in, …)`): every float `out = amt · out + (1 − amt) · in`, `1 − amt` computed once in f32. Alpha too, so darktable's output alpha is `(1 − amt)` times the input's.
@@ -160,10 +169,10 @@ So a drag of the mix leaves every whole-image pass's key unchanged and reruns `m
 1. **The softened image in planes,** one f32 a pixel each, red, green and blue, not a float4 image. Two scratch images of three planes take 24 bytes a pixel (244 MB for mire1, 1.46 GB at 61 MP), where two float4 images would take 32. A float4 image measures no faster (Results, Speed). The planes bind 4 bytes a pixel, as bloom's lights, so lavapipe's 128 MiB refuses soften only above about 33.5 MP, bloom's limit (Limits), where a float4 image would be refused above about 8.4 MP, below most cameras' raws. Four planes, alpha included, would add one that no output reads.
    - The line passes walk whole lines, so they cannot run in strips (decision 15), and each buffer must fit one binding, the rule that makes the tone equalizer's grid float2 halves (`docs/engine.md`, Whole-image passes).
    - The shared `box_mean_line` takes it as it is, generic over the value (`float3`) and the line's storage (`IBoxLine`), so bloom's kernel and results are unchanged.
-2. **Two scratch images, ping-ponged**, as bloom's, so no pass reads what it writes. darktable's in-place walk keeps a copy of the values leaving the window in a per-thread buffer, which on the GPU would be a local array written at a run-time index (decision 10).
+2. **Two scratch images, ping-ponged**, as bloom's, so no pass reads what it writes. darktable's in-place walk keeps a copy of the values leaving the window in a per-thread buffer. On the GPU that would be a local array written at a run-time index (decision 10).
 3. **One invocation per line**, darktable's running sum, as bloom's: 2602 invocations along mire1's rows and 3908 along its columns, each walking its line. A direct sum of the `2r + 1` values at each pixel would be parallel per pixel but take 31 reads a value at test 0051's radius, and sum in another order.
 4. **`overexpose` as a pass of its own**, rather than folded into the first row pass, so it owns its pixels per tile and the export can take the first round of tiles, as bloom's `threshold`.
-5. **darktable's HSL in a Slang module of its own beside the kernel** (`slang/common/hsl.slang`, `import common.hsl;`), with its Rust restatement in `src/hsl.rs`, not in the colour library. darktable's colorize, splittoning, colorbalance, channelmixer, clahe, colorreconstruction and graduatednd call `rgb2hsl` or `hsl2rgb` too, but none is ported or scheduled, so it stays with its one port until a second is (decision 65).
+5. **darktable's HSL in a Slang module of its own beside the kernel** (`slang/common/hsl.slang`, `import common.hsl;`), with its Rust restatement in `src/hsl.rs`, not in the colour library. These darktable modules call `rgb2hsl` or `hsl2rgb` too: colorize, splittoning, colorbalance, channelmixer, clahe, colorreconstruction and graduatednd. None is ported or scheduled, so the HSL stays with its one port until a second is (decision 65).
 
 ## Neighbourhood and scale
 
@@ -171,7 +180,7 @@ So a drag of the mix leaves every whole-image pass's key unchanged and reruns `m
   - darktable's `tiling_callback` asks for an overlap of `⌈3σ⌉` with `σ = √((8 r(r + 1) + 2) / 3)`, 76 at 15, its OpenCL Gaussian's half-width, short of the box means' `8r`.
   - Soften's blur is whole-image passes, as bloom's is, and its reach is 0 (the manifest's radius 0, the default of the planned `Operation::reach`): `main` reads only its own pixel and scratch. A reach of the true `8r` would make tiles exact too, with the planned regions (decision 13); bloom's shape, which this follows, is exact at any tile size now.
 - **Scale dependence:** darktable scales the radius with the pipe, `ceilf(rad · roi_in→scale / piece→iscale)`, so its preview gets a smaller blur in proportion, from the same `mrad`, always the full-resolution readout's. In Apertrust the radii follow the pipe's scale from darktable's `rad`, truncated once at full resolution (decision 15), by decision 63's rule for an iterated box mean, as bloom's:
-  - each of the eight iterations takes `r` or `r + 1`, the larger first, so that their blur's variance, `Σ r_i (r_i + 1) / 3`, is the export's times the scale squared, `8 s² R (R + 1) / 3` (`apertrust_color::box_filter::iterated_radii`);
+  - each of the eight iterations takes `r` or `r + 1`, the larger first. Their blur's variance, `Σ r_i (r_i + 1) / 3`, is then the export's times the scale squared, `8 s² R (R + 1) / 3` (`apertrust_color::box_filter::iterated_radii`);
   - each is at most `mrad`, and each iteration's row pass and column pass take its radius in their own uniforms;
   - at scale 1, an export, its tiles and the 100% view, every pass is darktable's radius exactly.
 
@@ -183,9 +192,11 @@ So a drag of the mix leaves every whole-image pass's key unchanged and reruns `m
   | 1/2 | 8, 8 and six of 7 | |
   | 1/4 (976 wide) | three of 4 and five of 3 | |
   | 1/8 (488 wide) | three of 2 and five of 1 | 2 |
-- **What Apertrust computes at each scale** (decision 15; principle 2): the softened image and its blur over the whole image at the pipe's scale in every pipe, never a visible region. darktable's darkroom runs the module on the visible region at the zoom's scale, its box means clipped at that region's edges, so its view of soften near the edges of a zoomed view differs from its export; Apertrust's does not.
-- **Geometry** (decision 16): `prepare` takes the whole image from `ImageDesc::scaled_extent`, the stage at the pipe's scale in every pipe, and `origin` (`ImageContext::whole_image`; decision 15, so that after an export's resample it is at the export's scale), as bloom, the colour equalizer and the tone equalizer do. So after a geometry its passes cover their stage's extent at the pipe's scale (`docs/engine.md`, Geometry, What is built).
-- **Tile overlap needed:** none for `main`, which reads only its pixel and scratch. darktable tiles only when memory runs short, with the overlap above, short of the box means' reach, so its tiled result can differ from its untiled one near tile edges. The golden renders do not tile.
+- **What Apertrust computes at each scale** (decision 15; principle 2): the softened image and its blur over the whole image at the pipe's scale in every pipe, never a visible region. darktable's darkroom runs the module on the visible region at the zoom's scale, with its box means clipped at that region's edges. So its view of soften near the edges of a zoomed view differs from its export; Apertrust's does not.
+- **Geometry** (decision 16): `prepare` takes two things, as bloom, the colour equalizer and the tone equalizer do:
+  - the whole image from `ImageDesc::scaled_extent`, the stage at the pipe's scale in every pipe;
+  - `origin` (`ImageContext::whole_image`; decision 15, so that after an export's resample it is at the export's scale). So after a geometry its passes cover their stage's extent at the pipe's scale (`docs/engine.md`, Geometry, What is built).
+- **Tile overlap needed:** none for `main`, which reads only its pixel and scratch. darktable tiles only when memory runs short, with the overlap above, which is short of the box means' reach. So its tiled result can differ from its untiled one near tile edges. The golden renders do not tile.
 - **Tiling in Apertrust:** soften opts in to a first round of tiles (`Operation::tiles_whole_image_passes`, decision 15), as the tone equalizer's EIGF, bloom and the colour equalizer do.
   - `overexpose`, the one pass that reads the input, writes the softened RGB of the tile's own pixels at their place in the whole image. So the tiles together write what one pass over the whole image would, every value by the same arithmetic. The first round's tiles overlap by a pixel to the right and below, where two tiles write the same value.
   - The box passes then run once, in the round's last tile, over the whole scratch, and the second round's `main` reads it.
@@ -196,30 +207,30 @@ So a drag of the mix leaves every whole-image pass's key unchanged and reruns `m
 ## Precision and special values
 
 - **fp64 in darktable:** `process` writes several steps with double constants.
-  - Each that is one operation on f32 operands, rounded to f32 (the factors, `(pmin + pmax) / 2.0`, the hue's `2.0 +`, `4.0 +`, `/= 6.0` and wrap, `2.0 * l - m2`), is the f32 operation, as Setup says.
+  - Each operation that is one operation on f32 operands, rounded to f32, is the f32 operation, as Setup says. These are the factors, `(pmin + pmax) / 2.0`, the hue's `2.0 +`, `4.0 +`, `/= 6.0` and wrap, and `2.0 * l - m2`.
   - Two steps are two operations each in double, rounded once: `2.0 - pmax - pmin` in `rgb2hsl`'s saturation for a lightness of 0.5 or more, and `l * (1.0 + s)` in `hsl2rgb`'s `m2` for a lightness below 0.5. The kernel computes them in f32, rounding twice: a last bit of the saturation or of `m2`. The Rust restatement (`crates/op/soften/src/hsl.rs`) keeps darktable's doubles, and the GPU tests compare the kernel with it (Results).
   - The radius goes through `fmin`, a double function. `prepare` computes it in f64 where darktable does, truncated, so only a size whose `mrad · (size + 1) / 100` lies within rounding of an integer could tell f64 from f32 apart.
-- **`-ffast-math`:** darktable's release builds compile with it (`src/CMakeLists.txt`), and `box_filters.cc` asks for it again by pragma. It may turn the box mean's `sum / hits` into a multiplication by its reciprocal, `amount / 100.0f` into `amount * 0.01f` (0.75 either way at test 0051's 75), and contract the mix's and `hsl2rgb`'s products and sums into fused multiply-adds, each a last bit. The kernel computes as the source reads. Nothing magnifies these bits, as grain's offset does: the HSL conversion and the clips are continuous, and the blur and the mix linear.
+- **`-ffast-math`:** darktable's release builds compile with it (`src/CMakeLists.txt`), and `box_filters.cc` asks for it again by pragma. It may turn the box mean's `sum / hits` into a multiplication by its reciprocal, and `amount / 100.0f` into `amount * 0.01f` (0.75 either way at test 0051's 75). It may also contract the mix's and `hsl2rgb`'s products and sums into fused multiply-adds. Each of these changes a last bit. The kernel computes as the source reads. Nothing magnifies these bits, as grain's offset does: the HSL conversion and the clips are continuous, and the blur and the mix linear.
 - **The running sums** accumulate f32 rounding along each line, darktable's as much as ours, since the order is the same: up to 3908 terms on mire1's rows.
-- **Clips:** the saturation and the lightness are clipped to [0, 1] after their factors (`CLIP`), so every softened pixel is in [0, 1], and every pixel with `(pmax + pmin) / 2 · brightness ≥ 1` is white: at test 0051's √2, a lightness of 0.71 or more. The clips are continuous, so only their derivatives jump; none is differentiated (Gradients).
+- **Clips:** the saturation and the lightness are clipped to [0, 1] after their factors (`CLIP`), so every softened pixel is in [0, 1]. Every pixel with `(pmax + pmin) / 2 · brightness ≥ 1` is white: at test 0051's √2, a lightness of 0.71 or more. The clips are continuous, so only their derivatives jump; none is differentiated (Gradients).
 - **Branches:** `rgb2hsl`'s and `hsl2rgb`'s `l < 0.5`, the hue's sector and `hue2rgb`'s ranges each meet continuously at their boundaries. So a pixel that the GPU's rounding puts on the other side of one from darktable's moves by a last bit.
 - **NaN and infinity:** darktable checks for neither. The kernel relies on neither: `rgb2hsl` divides only by `delta` where it is not 0 and by denominators floored at 2^−16, and `hits` is at least 1.
 - **A guard, not darktable's: each input channel is bounded at ±10⁶ before the HSL conversion** (`MAX_INPUT` in `overexpose`, the operation's boundary, as [the kernel rules](../../standards/gpu.md#kernels) ask).
-  - Without it an infinite channel makes `delta` infinite or NaN (∞ − ∞), and a saturation of 0 times an infinite one NaN. The box passes keep running sums along whole lines, so one non-finite softened value would make its row non-finite and, subtracted again in the column passes, the whole image NaN, at every mix, a mix of 0 included, as darktable's own running sums would.
+  - Without it an infinite channel makes `delta` infinite or NaN (∞ − ∞), and a saturation of 0 times an infinite one NaN. The box passes keep running sums along whole lines. One non-finite softened value would make its row non-finite and, subtracted again in the column passes, the whole image NaN. That holds at every mix, a mix of 0 included, as darktable's own running sums would.
   - With it every softened value is finite, in [0, 1]. It changes no output a photo can have: a channel of 10⁶ or more puts the lightness past 1 / brightness, at most 4, and so the pixel white, unless another channel is below −10⁶ + 8.
   - An infinite pixel softens into its neighbours as white and leaves every other pixel finite (`an_infinite_pixel_leaves_the_rest_of_the_image_finite`).
 - **Negative values and values above 1:** darktable clamps neither on input, and neither does the kernel beyond the guard. `rgb2hsl` takes them as they are, and the clips bring the softened pixel into [0, 1]. The mix passes the input's share through unclamped.
 
 ## CPU and OpenCL differences in darktable
 
-- **The blur on OpenCL** (`soften_hblur`, `soften_vblur`) is not the box mean but one separable Gaussian of `σ = √((8 r(r + 1) + 2) / 3)` ("sigma-radius correlation to match opencl vs. non-opencl. identified by numerical experiments but unproven", its comment), truncated at `⌈3σ⌉`, normalised, reading the image clamped to its edges. It is close to eight box means in the bulk, and different near the borders, where the CPU clips each window.
+- **The blur on OpenCL** (`soften_hblur`, `soften_vblur`) is one separable Gaussian of `σ = √((8 r(r + 1) + 2) / 3)` ("sigma-radius correlation to match opencl vs. non-opencl. identified by numerical experiments but unproven", its comment). It is truncated at `⌈3σ⌉` and normalised, and it reads the image clamped to its edges. It is not the box mean. It is close to eight box means in the bulk, and different near the borders, where the CPU clips each window.
 - **A radius of 0 skips the blur** on OpenCL when `rad` is 0. On the CPU the box mean of radius 0 is the identity, the same result.
 - **The mix on OpenCL** (`soften_mix`) clips the blurred image to [0, 1] (`clip4`) and keeps the input's alpha. The CPU's blurred image is in [0, 1] up to rounding, and its alpha is `(1 − amt)` times the input's.
 - The port follows the CPU path; the references are rendered on the CPU.
 
 ## Deliberate differences
 
-- **Alpha passes through**, as the kernel interface has it for every operation (`slang-kernels`, Entry points) and as darktable's OpenCL path keeps it. darktable's CPU path mixes the blur's alpha, 0, into it, leaving `(1 − amt)` times the input's. darktable uses alpha for its mask display, which Apertrust's layers do in the engine; no RGB changes, and the golden cases compare RGB.
+- **Alpha passes through**, as the kernel interface has it for every operation (`slang-kernels`, Entry points) and as darktable's OpenCL path keeps it. darktable's CPU path mixes the blur's alpha, 0, into it, leaving `(1 − amt)` times the input's. darktable uses alpha for its mask display, which Apertrust's layers do in the engine. No RGB changes, and the golden cases compare RGB.
 - **The arithmetic is darktable's, but for its two double steps and `-ffast-math`'s reciprocals and contractions** (Precision): a last bit.
 - **darktable's fourth channel is not blurred:** its value is 0 and reaches no RGB, so leaving it out changes nothing and saves a quarter of the scratch.
 - **The radii at a pipe's scale below 1 match the export's variance** (decision 63): `r` and `r + 1` across the eight iterations, from darktable's full-resolution radius (decision 15), where darktable's own preview rounds `rad · s` up in every pass. Not a departure for exports, where the scale is 1 and every pass is darktable's radius.
@@ -257,7 +268,7 @@ The module's own `show`, `reset` and `presets` elements are the node `tool-softe
 
 The derivative entry points are those of `main`, the pass that writes the output, over the scratch the forward render left (decision 15). Under decision 11 an operation's gradient slots are exact, equal to finite differences of whole renders, or not declared.
 
-- **The amount** (slot 0, `soften_backward` component 0, and `soften_forward_diff` direction component 0): only `main` reads it, and the mix is linear in it, `∂out/∂amount = (blur − in) / 100`, so `main`'s derivative is the whole render's. The kernel differentiates the per-pixel function with respect to the mix as a fraction, `amount / 100`, computed in `prepare` as darktable computes `amt`, and the entry points report a hundredth of it, the derivative with respect to darktable's amount in percent. The case names it (`ports/soften.rs`).
+- **The amount** (slot 0, `soften_backward` component 0, and `soften_forward_diff` direction component 0): only `main` reads it, and the mix is linear in it, `∂out/∂amount = (blur − in) / 100`, so `main`'s derivative is the whole render's. The kernel differentiates the per-pixel function with respect to the mix as a fraction, `amount / 100`, computed in `prepare` as darktable computes `amt`. The entry points report a hundredth of it, the derivative with respect to darktable's amount in percent. The case names it (`ports/soften.rs`).
 - **The saturation and the brightness** feed `overexpose`, a whole-image pass whose result `main` holds fixed, so `main`'s derivatives with respect to them are 0, not the whole render's; no slot. Their derivatives would need tangents through the sixteen box passes (decision 11's forward-mode tangents), which no fitted parameter asks for yet.
 - **The size** sets an integer radius: piecewise constant, its derivative 0.
 
@@ -295,13 +306,13 @@ Apple M4, a render of the plan, GPU timestamps, 3908×2602, medians of each run 
 | Planes, three f32 (as built) | 127 to 148 ms (min 115 to 129) | 120 to 136 ms | 7.9 ms | 8.9 ms | 37 to 45 ms (min 31 to 39), 34 ms |
 | One float4, for comparison | 140 to 189 ms (min 128 to 140) | 124 to 126 ms | 4.2 ms | 8.2 ms | 39 to 44 ms (min 33 to 36) |
 
-The box passes take 3.5 to 4 times bloom's in either layout, in proportion to the bytes a step moves, 12 or 16 a pixel against bloom's 4: the line passes are bound by memory, not by how many buffers they read. `overexpose` writes a quarter less with float4's one store, a few milliseconds, which the box passes' noise covers. So the planes are as fast, and smaller (GPU plan, Design choices, 1).
+The box passes take 3.5 to 4 times bloom's in either layout, in proportion to the bytes a step moves, 12 or 16 a pixel against bloom's 4. The line passes are bound by memory, not by how many buffers they read. `overexpose` writes a quarter less with float4's one store, a few milliseconds, which the box passes' noise covers. So the planes are as fast, and smaller (GPU plan, Design choices, 1).
 
 ### On the GPU, needing no darktable
 
 `crates/golden/tests/soften.rs`:
 
-- the operation equals its restatement on the CPU (darktable's HSL with its doubles, the shared box mean on each channel and the mix) within 3.4e-6 of each pixel's largest channel at radii 0, 2, 10 and 72 on a 61×47 image; 1.6e-7 at radius 0, where only the HSL's f32 against darktable's doubles differs;
+- the operation equals its restatement on the CPU (darktable's HSL with its doubles, the shared box mean on each channel and the mix). The two agree within 3.4e-6 of each pixel's largest channel at radii 0, 2, 10 and 72 on a 61×47 image. At radius 0 it is within 1.6e-7, where only the HSL's f32 against darktable's doubles differs;
 - a mix of 0 returns every pixel exactly;
 - the amount's derivative matches central differences of whole renders within 1e-3.
 
@@ -396,7 +407,9 @@ Each logs under `-d memory` its held scratch with its tiles over the budget.
 - **Golden case:** `soften`, darktable's test 0051-soften on mire1.cr2, unchanged: size 33, saturation 100, brightness 0.5 EV, mix 75, after darktable's default pipeline without a tone mapper. `Tolerance::DARKTABLE`, a one-instance plan of the engine (decision 15), its image context with the case raw's camera from rawler (`ports::plan_context`), so the largest radius is measured on mire1's readout as darktable's is.
 - **Unit tests** (`crates/op/soften`):
   - the schema's defaults are darktable's and its values round-trip; every parameter reaches its setting;
-  - the largest radius and the radius are darktable's at full resolution (47 on mire1's readout, 46 on its developed size; 15, 23, 0 and 47; 1 at size 0 at 61 MP); the radii follow the pipe's scale by decision 63, each iteration's row and column pass taking its radius; a raw's readout gives the largest radius;
+  - the largest radius and the radius are darktable's at full resolution (47 on mire1's readout, 46 on its developed size; 15, 23, 0 and 47; 1 at size 0 at 61 MP);
+  - the radii follow the pipe's scale by decision 63, each iteration's row and column pass taking its radius;
+  - a raw's readout gives the largest radius;
   - `iterated_radii`'s own tests in `apertrust-color`: decision 63's worked values, every pass darktable's radius at scale 1 for every radius to 2048, each radius `r` or `r + 1`, the larger first, the variance within half a step;
   - the factors and the mix are darktable's;
   - `prepare`'s passes, sizes, bindings and scratch, every pass within seven storage bindings, only `main` per pixel and writing the output;
@@ -406,10 +419,10 @@ Each logs under `-d memory` its held scratch with its tiles over the budget.
   - darktable's HSL (`hsl.rs`): primaries, greys and a hue that wraps; the round trip within the unit cube; grey at a saturation of 0; the saturation's floors.
 - **In `ports/soften.rs`:** test 0051 reads as version 1 with size 33, saturation 100, brightness 0.5 and amount 75, and names the amount as its gradient parameter; other versions and sizes are refused.
 - **On the GPU** (`crates/golden/tests/soften.rs`, run in CI):
-  - the operation equals its restatement on the CPU (darktable's HSL with its doubles, `apertrust_color::box_filter::box_mean` on each channel, the mix) on a 61×47 image of patches with hues, greys, colours past white and below black, from a raw whose readout makes `mrad` 72, at radii of 0, 2, 10 and 72, the last wider than the image, which checks the Slang box mean on `float3` against its Rust twin;
+  - the operation equals its restatement on the CPU (darktable's HSL with its doubles, `apertrust_color::box_filter::box_mean` on each channel, the mix). The image is 61×47, made of patches with hues, greys, colours past white and below black, from a raw whose readout makes `mrad` 72. The radii are 0, 2, 10 and 72, the last wider than the image. This checks the Slang box mean on `float3` against its Rust twin;
   - alpha passes through;
   - a mix of 0 changes nothing, bit for bit in value, an infinite pixel included;
   - output stays finite for black, 1e-30, negative, very bright (10⁶) and saturated input at the settings' ends, and an infinite pixel leaves every other pixel finite (the guard, Precision);
   - the amount's derivative against central differences of whole renders, and forward against reverse mode (Gradients);
   - ignored, run by hand: the viewport's target on test 0051's input and on the corpus (Results).
-- **In `crates/engine/tests/tiles.rs`**, run in CI: a tiled export through the default pipeline and soften, at darktable's defaults and at a size giving the image's largest radius, changes some pixel's RGB by more than 0.1 against the export without soften, and equals the whole one bit for bit at every tile size, in two rounds.
+- **In `crates/engine/tests/tiles.rs`**, run in CI: a tiled export through the default pipeline and soften, at darktable's defaults and at a size giving the image's largest radius, does two things. It changes some pixel's RGB by more than 0.1 against the export without soften. It equals the whole one bit for bit at every tile size, in two rounds.

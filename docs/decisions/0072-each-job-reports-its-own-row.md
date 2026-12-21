@@ -2,7 +2,14 @@
 
 ## Context
 
-The jobs window ([0057](0057-jobs-as-darktables-control-jobs.md)) builds each row from four places: the job's events (`JobEvent`: `Added` with its kind, queue, message and whether it can be cancelled, `Progress` with a fraction, `Message`, `State`, `Ended` with a state and a failure), the export's `Event::Export` for each photo, the export request the app remembers sending, and the app's clock. Only an export has detail lines, through export code in the app's mirror, and Try again is the app rebuilding the export it sent. Every other client, the CLI, the server and MCP, would repeat that code for each kind of job.
+The jobs window ([0057](0057-jobs-as-darktables-control-jobs.md)) builds each row from four places:
+
+- the job's events (`JobEvent`: `Added` with its kind, queue, message and whether it can be cancelled, `Progress` with a fraction, `Message`, `State`, `Ended` with a state and a failure);
+- the export's `Event::Export` for each photo;
+- the export request the app remembers sending;
+- the app's clock.
+
+Only an export has detail lines, through export code in the app's mirror, and Try again is the app rebuilding the export it sent. Every other client, the CLI, the server and MCP, would repeat that code for each kind of job.
 
 darktable's background jobs panel (`libs/backgroundjobs.c` at the reference release) shows what `control/progress.c`'s proxy gives it: a message, a bar filled by a fraction, and a cancel button. The rest of a row is Apertrust's shell, which decision 2 does not mirror.
 
@@ -26,7 +33,13 @@ darktable's background jobs panel (`libs/backgroundjobs.c` at the reference rele
 - **`Title`** is the row's title, darktable's message ("Exporting 3 / 12 to file on disk"); **`Detail`** the one line under the bar ("3 of 12 done · now IMG_2044.ARW", "Next in line: 5 photos, to …"), `None` clearing it.
 - **`Destination`** is `Folder(PathBuf)` or `File(PathBuf)`: where the job's results go, the row's "To …" line (a file's folder) and what Show in Finder reveals, a file selected in its folder.
 - **`Ended`** carries the `outcome`, the ended row's title ("10 of 12 exported"); the `failure` that makes the job a failed one; `at`, the wall clock as the control ends the job; and the `offers`, what the job can do once ended.
-- **`Failure`** is `{ cause: String, item: Option<PathBuf>, file: Option<PathBuf>, reason: String }`: a code the client words with Fluent (`job-cause-<cause>`), the item it failed on (a photo), the file it could not write, and the error in plain words for the log and for a client with no words for the code. A panic is cause `panicked`, its text the reason. A job ends failed exactly when its `failure` is set.
+- **`Failure`** is `{ cause: String, item: Option<PathBuf>, file: Option<PathBuf>, reason: String }`:
+  - `cause`: a code the client words with Fluent (`job-cause-<cause>`);
+  - `item`: the item it failed on (a photo);
+  - `file`: the file it could not write;
+  - `reason`: the error in plain words for the log and for a client with no words for the code.
+  - A panic is cause `panicked`, its text the reason.
+  - A job ends failed exactly when its `failure` is set.
 - **`Offer`** is `Retry { items }`, the items a retry would take. Showing a destination is not an offer: Show in Finder comes with the destination, while the job runs too.
 - **`retries`**, on `Added`, names the ended job this one tries again, so a client puts the new row in its place.
 - **Messages stay ids with arguments,** worded by the client with Fluent ([0036](0036-the-design-system.md)), never English from the engine.
@@ -40,23 +53,50 @@ darktable's background jobs panel (`libs/backgroundjobs.c` at the reference rele
 
 **Try again is `Command::RetryJob { job }`,** answered by the session:
 
-- A job that can be tried again offers `Offer::Retry` and, before its body returns, leaves the session what the retry runs: for an export, `Command::Export` of the photos that failed and those not reached, with the same settings and places, and beside it, the engine's own, each photo's `$(SEQUENCE)` and the first export's count of photos, so the retry writes the files that export would have.
+- A job that can be tried again offers `Offer::Retry` and, before its body returns, leaves the session what the retry runs. For an export, that is `Command::Export` of the photos that failed and those not reached, with the same settings and places. Beside it is the engine's own: each photo's `$(SEQUENCE)` and the first export's count of photos, so the retry writes the files that export would have.
 - The session keeps the latest 64 for its life. `RetryJob` runs the kept command as if it were sent then, so an export takes each photo's edit as it is at that moment (decision 56's D12). Its job's `Added` names `retries: Some(job)`, and its `command` is the `RetryJob`'s number.
 - A retry is used once. One not kept is refused, `SessionError::NotRetryable { job }`.
 
 **The export reports itself** ([engine.md](../engine.md#the-job)):
 
-- `Added`: the title darktable's per-photo message at 0 ("Exporting 0 / 5 to file on disk"), the total its photos, the destination the path's folder where it holds no variable, and the detail `job-export-queued` with the count and the folder as typed.
+- `Added`:
+  - the title is darktable's per-photo message at 0 ("Exporting 0 / 5 to file on disk");
+  - the total is its photos;
+  - the destination is the path's folder where it holds no variable;
+  - the detail is `job-export-queued` with the count and the folder as typed.
 - For each photo: its `Title`, a `Detail` naming it with the counts, and `Progress` with the photos done.
 - Its `Destination`: the first file written, once there is one.
-- At its end: the outcome by its counts; the failure that ended the job, or else the first photo's that failed; and `Retry` where a photo failed or was not reached, but not after a cancel, nor when the export was refused.
+- At its end:
+  - the outcome by its counts;
+  - the failure that ended the job, or else the first photo's that failed;
+  - `Retry` where a photo failed or was not reached, but not after a cancel, nor when the export was refused.
 - **`Event::Export` stays** as the export's record for scripts and the CLI: each photo's start and its file with its size and tiles, then the counts. No client draws a row from it.
 
-**The app's mirror is a fold:** one row per job, each part from one event ([gui.md](../gui.md#the-jobs-window)). Its `sent` requests, export rows and the app's clock go. The window opens itself for a job on `UserForeground` or `UserExport` whose `Added` names this client's command and is not `quiet`, and for no other. Nor for one whose `Added` is `quiet`: a job whose own notice tells its end, a style on several photos and its Undo ([0109](0109-a-style-on-every-selected-photo-one-batch-one-undo.md)), which a client leaves the window closed for, the spinner still showing it and its row still there when the person opens the window.
+**The app's mirror is a fold:** one row per job, each part from one event ([gui.md](../gui.md#the-jobs-window)). Its `sent` requests, export rows and the app's clock go. The window opens itself for a job on `UserForeground` or `UserExport` whose `Added` names this client's command and is not `quiet`, and for no other. A job whose `Added` is `quiet` is one whose own notice tells its end: a style on several photos and its Undo ([0109](0109-a-style-on-every-selected-photo-one-batch-one-undo.md)). A client leaves the window closed for it, the spinner still showing it and its row still there when the person opens the window.
 
-**The window's look** follows the wireframe: stacked rows, an 8-point accent bar, a ✕ at the bar's end that only cancels, Clear Finished in the footer for finished and cancelled rows, Dismiss on a failed row beside Try again, the spinner only while a job is queued or running, the warning sign after a failure until it is dismissed or tried again, and no tick. A thumbnail's job has no progress and never shows.
+**The window's look** follows the wireframe:
 
-**From darktable** the control is kept whole: its queues, states, cancel and throttle, the title as its message, the bar and the cancel button. Apertrust adds, as its shell's: done and total in place of the fraction, the detail, the destination, the outcome, the failure's cause, item and file, the end's time, the offers and Try again, and an icon by kind (decision 57's J18 and J19).
+- stacked rows;
+- an 8-point accent bar;
+- a ✕ at the bar's end that only cancels;
+- Clear Finished in the footer for finished and cancelled rows;
+- Dismiss on a failed row beside Try again;
+- the spinner only while a job is queued or running;
+- the warning sign after a failure until it is dismissed or tried again;
+- no tick.
+
+A thumbnail's job has no progress and never shows.
+
+**From darktable** the control is kept whole: its queues, states, cancel and throttle, the title as its message, the bar and the cancel button. Apertrust adds, as its shell's:
+
+- done and total in place of the fraction;
+- the detail;
+- the destination;
+- the outcome;
+- the failure's cause, item and file;
+- the end's time;
+- the offers and Try again;
+- an icon by kind (decision 57's J18 and J19).
 
 ## Options considered
 
