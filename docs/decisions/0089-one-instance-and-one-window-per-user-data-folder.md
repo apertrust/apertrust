@@ -58,7 +58,7 @@ sequenceDiagram
     end
 ```
 
-- **It comes first:** a start takes or checks the lock and hands off as soon as it has read its command line, set up the log and found its folders, before the settings, the GPU or a window, so a second start lives only milliseconds.
+- **It comes first:** a start takes or checks the lock and hands off as soon as it has read its command line, set up the log and found its folders. This happens before the settings, the GPU or a window, so a second start lives only milliseconds.
 - **The instance** binds the channel right after taking the lock, before its first window opens. Hand-offs that arrive before that window shows join its own command line into one open, however long the start takes.
 - **The message:**
   - a format version;
@@ -68,7 +68,11 @@ sequenceDiagram
 
   The answer is Taken or Refused, with the reason. A second start whose format the instance does not speak, another build on the folder, is refused, saying another version is running.
 - **No answer:** a second start that cannot connect while the lock is held retries for 2 s, then says on stderr that the instance is not answering, and exits with status 1.
-- **Windows' Explorer:** Open With is offered for one file alone. Several files come through Send To, which the per-user installer adds, one start with every file, or through Open where Apertrust is a type's default: the verb has `MultiSelectModel=Document`, which starts a process per file, each handing off, for up to 15 files, Windows' limit for a command-line verb with that model, more going through Send To; `Player`, one invocation for the whole selection, would pass a command line's `%1`, the first file alone. `DelegateExecute` (Options considered) receives the whole selection in one call.
+- **Windows' Explorer:** Open With is offered for one file alone. Several files come through one of two routes:
+  - Send To, which the per-user installer adds: one start with every file.
+  - Open, where Apertrust is a type's default. The verb has `MultiSelectModel=Document`, which starts a process per file, each handing off. This works for up to 15 files, Windows' limit for a command-line verb with that model. More files go through Send To. `Player` is one invocation for the whole selection, but it would pass a command line's `%1`, the first file alone.
+
+  `DelegateExecute` (Options considered) receives the whole selection in one call.
   - The instance joins hand-offs that arrive within 500 ms of the one before into one open, its own command line included; while the instance is starting, every hand-off joins.
   - **The switch test** opens 15 raws with Open, Apertrust the type's default, on Windows 11, with the app closed and running, and records the largest gap between the hand-offs' arrivals at the instance, the gap the join times. Above 250 ms, half the join's interval, Explorer's `DelegateExecute` verb replaces the join before the first release. Send To cannot stand in for it, being one start.
 - **Linux's desktop entry** passes every file, `%F`, in one start, which hands off.
@@ -85,7 +89,7 @@ Such a start is never handed off with its flags dropped, and never runs as a sec
 
 ### Another user data folder
 
-Another `--user-data-dir` is a **separate instance of the same application**: its own process and lock, so two starts on one folder share an instance and different folders run side by side, but the same app id, `org.apertrust.Apertrust`, icon, Dock and taskbar grouping and file associations.
+Another `--user-data-dir` is a **separate instance of the same application**: its own process and lock. Two starts on one folder share an instance, and different folders run side by side. They share the app id `org.apertrust.Apertrust`, the icon, the Dock and taskbar grouping and the file associations.
 
 - **On Windows and Linux** opens from outside start with no `--user-data-dir`, so they reach the instance on the folder such a start uses: `APERTRUST_USER_DATA_DIR`'s where the desktop session sets it, else the platform's.
 - **On macOS** an instance on another folder takes an open-documents event LaunchServices delivers to it, as any instance does. It starts from a terminal (`open -n -a Apertrust --args --user-data-dir DIR`, or the binary).
@@ -96,10 +100,15 @@ Another `--user-data-dir` is a **separate instance of the same application**: it
 ## Options considered
 
 - **A process per start, as now:** two writers on one folder's settings, recents and sidecars, and Windows' starts per file never open together.
-- **Several main windows, one per place:** they need the main window moved off eframe onto the app's own winit host, several sessions on one engine thread with one edit per photo shared between windows, and per-platform close and quit rules, all for a feature darktable has never had. The hand-off is what they would build on, if they are wanted later.
+- **Several main windows, one per place:** they need three things, all for a feature darktable has never had:
+  - the main window moved off eframe onto the app's own winit host;
+  - several sessions on one engine thread, with one edit per photo shared between windows;
+  - per-platform close and quit rules.
+
+  The hand-off is what they would build on, if they are wanted later.
 - **The lock alone, every second start refused:** Explorer's raws opened together would give one photo and an error for each of the others.
 - **The channel alone, with no lock:** macOS has no channel, and on Linux another user who binds the name first would make every start think an instance runs. The lock, in the user's own folder, decides which start is the instance.
-- **A socket file on Linux and macOS:** it needs checks of the directory's owner, mode and ACLs, a fallback directory another account could take first, cleanup of the socket a crash leaves, and the socket path's 104- and 108-byte limits. Linux's abstract socket has none of these, and macOS's LaunchServices already delivers opens to the running app. In the user data folder itself it would also fail on a network file system.
+- **A socket file on Linux and macOS:** it needs checks of the directory's owner, mode and ACLs. It also needs a fallback directory another account could take first, cleanup of the socket a crash leaves, and the socket path's 104- and 108-byte limits. Linux's abstract socket has none of these, and macOS's LaunchServices already delivers opens to the running app. In the user data folder itself it would also fail on a network file system.
 - **Explorer's `DelegateExecute` verb** (`IExecuteCommand`), which hands a whole selection to one call, so no join is needed: a COM server the installer registers and the app serves through `apertrust-display`. It is the fallback, built before the first release if the switch test measures a gap above 250 ms. Not first, since it is a COM server in `unsafe` code and an installer's registration, against gaps that a hand-off made first keeps to milliseconds.
 - **D-Bus and GApplication** for the single instance: GLib is C ([0005](0005-rust-and-no-c-or-c-unless-no-rust-option-exists.md)), and Linux only.
 - **A single-instance or IPC crate** (`interprocess` and the like): a dependency for what the standard library's abstract socket and a few Win32 calls in `apertrust-display` do.
@@ -109,7 +118,20 @@ Another `--user-data-dir` is a **separate instance of the same application**: it
 ## Consequences
 
 - [0043](0043-settings-and-apertrusts-folders.md): one instance per user data folder, `instance.lock` in it. [0046](0046-sidecars-are-the-truth-folder-mode-library-and-project.md): an open from outside replaces the window's place, and Windows' raws opened together open together once the hand-off is built. [0068](0068-packages-built-by-cargo-packager.md): `MultiSelectModel=Document` in `packaging/windows/installer.nsi`, one app id for every user data folder. [0076](0076-the-cache-kinds-limits-and-control.md): the cache shared only by instances on other folders given the same cache folder, and the CLI. [0082](0082-hardware-acceleration-the-backends-the-graphics-card-and-the-api-as-settings.md): the instance lock before the start's marker; Restart now releasing it first.
-- Code: the app's `instance` module (the lock, the message, the join, the refusal), Linux's abstract socket through the standard library, Windows' named pipe, `AllowSetForegroundWindow` and, where winit lacks it, activating the window with another process's token in `apertrust-display`; the user data folder's name in the window's title.
-- Tests: the hand-off between two processes of the app on a temporary user data folder (taken, refused, no answer, another format; on Linux a connection from another user refused and a second start refusing to send to a server of another user; on macOS a second start refused); the join's timing as a pure function, the hash and the canonical path, paths made absolute, Windows' drive-relative ones among them, the refused flags; the switch test, LaunchServices and the activation tokens by hand on each platform.
+- Code:
+  - the app's `instance` module (the lock, the message, the join, the refusal);
+  - Linux's abstract socket through the standard library;
+  - Windows' named pipe and `AllowSetForegroundWindow`;
+  - where winit lacks it, activating the window with another process's token in `apertrust-display`;
+  - the user data folder's name in the window's title.
+- Tests:
+  - the hand-off between two processes of the app on a temporary user data folder, covering taken, refused, no answer and another format;
+  - on Linux, a connection from another user refused and a second start refusing to send to a server of another user;
+  - on macOS, a second start refused;
+  - the join's timing as a pure function;
+  - the hash and the canonical path;
+  - paths made absolute, Windows' drive-relative ones among them;
+  - the refused flags;
+  - by hand on each platform: the switch test, LaunchServices and the activation tokens.
 - Built in one step, a pull request ([roadmap.md](../roadmap.md#the-window-and-the-shell)).
 - Docs: [gui.md](../gui.md#instances-and-windows), [settings.md](../settings.md#user-data-folders), [cache.md](../cache.md#two-processes-at-once), [library.md](../library.md#one-photo), [packaging.md](../packaging.md#opening-a-raw-from-the-system), [architecture.md](../architecture.md) and [roadmap.md](../roadmap.md#the-window-and-the-shell).
