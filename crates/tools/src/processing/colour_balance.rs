@@ -351,14 +351,15 @@ const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
 
 /// A wheel's hue picker's cursor (decision 104; `docs/cursors.md`), named for its picker
 /// and placed `order` in Pick: the picker's second door, which turns it on as its quad
-/// does. No key, as darktable's pickers have none. The four share one icon; the
-/// white point's and the contrast pivot's, in Tonal ranges, get no cursor.
-const fn hue_cursor(picker: &'static str, order: u16) -> ToolCursor {
+/// does. No key, as darktable's pickers have none. Each has an icon of its own, the pipette
+/// with a disc whose fill says the tones; the white point's and the contrast pivot's, in
+/// Tonal ranges, get no cursor.
+const fn hue_cursor(picker: &'static str, icon: &'static str, order: u16) -> ToolCursor {
     ToolCursor {
         cursor: CursorDef {
             id: picker,
             group: CursorGroup::Pick,
-            icon: "pick-colour-balance-rgb",
+            icon,
             key: None,
             order,
             gestures: &[],
@@ -372,10 +373,10 @@ const fn hue_cursor(picker: &'static str, order: u16) -> ToolCursor {
 /// The four hue pickers' cursors, in tone order (Global, Shadows, Mid-tones, Highlights),
 /// after Colour calibration's.
 static CURSORS: [ToolCursor; 4] = [
-    hue_cursor("global_hue", 400),
-    hue_cursor("shadows_hue", 500),
-    hue_cursor("mid_tones_hue", 600),
-    hue_cursor("highlights_hue", 700),
+    hue_cursor("global_hue", "pick-colour-balance-global", 400),
+    hue_cursor("shadows_hue", "pick-colour-balance-shadows", 500),
+    hue_cursor("mid_tones_hue", "pick-colour-balance-mid-tones", 600),
+    hue_cursor("highlights_hue", "pick-colour-balance-highlights", 700),
 ];
 
 /// A wheel's chroma, on darktable's track of its chroma at the hue its Hue `hue` holds,

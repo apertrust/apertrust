@@ -162,7 +162,7 @@ In the well's order. Each group is one button of the well, even a group of one c
 | Pick | Exposure | Its picker's own words, which follow Picker target ([Actions and words](#actions-and-words)) | Its picker's | Viewer | Phase 2 |
 | Pick | Exposure · Reference | "Click an area to keep as the reference, or drag one" | Its picker's | Viewer | Phase 2 |
 | Pick | Colour calibration · Light from an area | "Click an area, or drag one" | Its picker's | Viewer | Phase 2, with its pick (79.9) |
-| Pick | Colour balance · Global hue, Shadows hue, Mid-tones hue and Highlights hue, one icon for the four | "Click an area, or drag one" | Its picker's | Viewer | Phase 2, with its pick (79.10) |
+| Pick | Colour balance · Global hue, Shadows hue, Mid-tones hue and Highlights hue, an icon for each | "Click an area, or drag one" | Its picker's | Viewer | Phase 2, with its pick (79.10) |
 | Pick | Each other tool's main pickers, AgX's and the rest | Its picker's own words | Its picker's | Viewer | With its tool's pick in the app |
 | Pick | Tone equalizer (its Adjust on the photo) | "Point at a tone to see it on the graph; scroll to raise or lower the tones under the pointer. Click to fix a tone, then ↑ ↓ raise or lower it. Esc ends it." | Its fixed place: a click a point, a drag nothing; the scroll | Viewer | Built (decision 139) |
 | Colour picker | Colour picker | "Shows the colour of the point or area it holds; click for a point, drag for an area" | Its picker's | Viewer | With the Colour picker (79.16) |
@@ -516,7 +516,7 @@ pub struct AdjustDef {
   - Exposure's `pick-exposure`, the pipette with a star of three lines.
 - **Colour calibration's `light`** came with its pick (79.9), with no key, as darktable's picker has none, and `pick-colour-calibration`, the pipette with two horizontal bars.
 - **Exposure's `reference`** came with 104.6, with no key and `pick-exposure-reference`, the pipette with a triangle. It is drawn disabled with its reason where its picker cannot turn on, as the Reference row's button is: also while `--conf` gives the reference.
-- **Colour balance's four hue pickers'** cursors came with their pick (79.10): `global_hue`, `shadows_hue`, `mid_tones_hue` and `highlights_hue`, with no key, each named as its picker is on the photo ("Colour balance · Global hue") and sharing one icon, `pick-colour-balance-rgb`, the pipette with a wave. Its White point and Contrast pivot pickers, advanced ones in its Tonal ranges group, have none: while one is on the well keeps the cursor the person chose, or Select.
+- **Colour balance's four hue pickers'** cursors came with their pick (79.10): `global_hue`, `shadows_hue`, `mid_tones_hue` and `highlights_hue`, with no key, each named as its picker is on the photo ("Colour balance · Global hue"), each with an icon of its own, the pipette with a disc whose fill says the tones: `pick-colour-balance-global`, a ring with a dot at its centre, `-shadows`, a filled disc, `-mid-tones`, a ring holding its left half filled, and `-highlights`, an empty ring. Its White point and Contrast pivot pickers, advanced ones in its Tonal ranges group, have none: while one is on the well keeps the cursor the person chose, or Select.
 - **Each other tool's main pickers** get theirs as their pick is built in the app, its advanced ones none.
 
 **In the app** (built, 104.4, the app's `cursors` module), what Phase 2's cursors need; the rest of the API comes with the cursors that need it:
@@ -610,7 +610,7 @@ No new crate.
 - **The tools** (built):
   - each refusal of the check, a picker cursor's gestures among them, and a cursor for a picker that writes no control taken (`definition/cursor/tests.rs`), and a utility's cursor refused (`utility/tests.rs`);
   - a cursor's words, its name and, unless its picker's words follow a setting, how (`messages/tests.rs`);
-  - White balance's, Exposure's two, Colour calibration's and Colour balance's four hue pickers' cursors, each naming its picker, Colour balance's sharing one icon, every cursor's icon one `apertrust-ui` has and no key on two cursors (`tests/builtin.rs`);
+  - White balance's, Exposure's two, Colour calibration's and Colour balance's four hue pickers' cursors, each naming its picker and with an icon of its own, every cursor's icon one `apertrust-ui` has and no key on two cursors (`tests/builtin.rs`);
   - every cursor's words in en-GB with the rest of a definition's.
 - **`Region::pressed`** against darktable's new box restated (`darkroom.c:4064-4073`), clamped at each edge, and the app's press on the photo with a picker on making the same area.
 - **The session:** `Once`'s tests, listed with it ([pickers.md](pickers.md#tests)); nothing in the app sends it.

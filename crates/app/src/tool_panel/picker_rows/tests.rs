@@ -1663,12 +1663,27 @@ fn a_picker_s_button_shows_its_cursor_s_icon_else_the_pipette() {
     use apertrust_tools::processing::white_balance::WhiteBalance;
     use apertrust_ui::Icon;
 
-    let cases: [(&dyn ProcessingTool, &'static str, Icon); 8] = [
+    let cases: [(&dyn ProcessingTool, &'static str, Icon); 11] = [
         (&WhiteBalance, "spot", Icon::PickWhiteBalance),
         (&Exposure, "exposure", Icon::PickExposure),
         (&Exposure, "reference", Icon::PickExposureReference),
         (&ColourCalibration, "light", Icon::PickColourCalibration),
-        (&ColourBalance, "global_hue", Icon::PickColourBalanceRgb),
+        (&ColourBalance, "global_hue", Icon::PickColourBalanceGlobal),
+        (
+            &ColourBalance,
+            "shadows_hue",
+            Icon::PickColourBalanceShadows,
+        ),
+        (
+            &ColourBalance,
+            "mid_tones_hue",
+            Icon::PickColourBalanceMidTones,
+        ),
+        (
+            &ColourBalance,
+            "highlights_hue",
+            Icon::PickColourBalanceHighlights,
+        ),
         // No cursor: the pipette.
         (&ColourBalance, "white_point", Icon::Pick),
         (&Sample, "brightness", Icon::Pick),

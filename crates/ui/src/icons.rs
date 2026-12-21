@@ -87,7 +87,7 @@ pub enum Icon {
     Pan,
     /// White balance's picker cursor: the pipette with a thermometer at its right,
     /// its bottom level with the pipette's tip, no mark lower (decision 104). This icon's mark and those of
-    /// the next five reach past its square's end edge ([`Icon::overhang`]).
+    /// the next eight reach past its square's end edge ([`Icon::overhang`]).
     PickWhiteBalance,
     /// Exposure's picker cursor: the pipette with a star of three lines (decision 104).
     PickExposure,
@@ -96,8 +96,18 @@ pub enum Icon {
     /// Colour calibration's picker cursor: the pipette with two horizontal bars (decision
     /// 104).
     PickColourCalibration,
-    /// Colour balance's four hue picker cursors: the pipette with a wave (decision 104).
-    PickColourBalanceRgb,
+    /// Colour balance's Global hue picker cursor: the pipette with a ring and a dot at its
+    /// centre (decision 104).
+    PickColourBalanceGlobal,
+    /// Colour balance's Shadows hue picker cursor: the pipette with a filled disc (decision
+    /// 104).
+    PickColourBalanceShadows,
+    /// Colour balance's Mid-tones hue picker cursor: the pipette with a ring holding its left
+    /// half filled (decision 104).
+    PickColourBalanceMidTones,
+    /// Colour balance's Highlights hue picker cursor: the pipette with an empty ring (decision
+    /// 104).
+    PickColourBalanceHighlights,
     /// The Tone equalizer's Adjust on the photo, its cursor and its button: the pipette with
     /// an up-down arrow (decisions 104 and 139).
     PickToneEqualizer,
@@ -370,7 +380,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 189] = [
+    pub const ALL: [Icon; 192] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -395,7 +405,10 @@ impl Icon {
         Icon::PickExposure,
         Icon::PickExposureReference,
         Icon::PickColourCalibration,
-        Icon::PickColourBalanceRgb,
+        Icon::PickColourBalanceGlobal,
+        Icon::PickColourBalanceShadows,
+        Icon::PickColourBalanceMidTones,
+        Icon::PickColourBalanceHighlights,
         Icon::PickToneEqualizer,
         Icon::PickArea,
         Icon::Line,
@@ -704,7 +717,12 @@ impl Icon {
             Icon::PickExposure => marked!("pick-exposure", 16.0),
             Icon::PickExposureReference => marked!("pick-exposure-reference", 16.0),
             Icon::PickColourCalibration => marked!("pick-colour-calibration", 16.0),
-            Icon::PickColourBalanceRgb => marked!("pick-colour-balance-rgb", 16.0),
+            Icon::PickColourBalanceGlobal => marked!("pick-colour-balance-global", 16.0),
+            Icon::PickColourBalanceShadows => marked!("pick-colour-balance-shadows", 16.0),
+            Icon::PickColourBalanceMidTones => marked!("pick-colour-balance-mid-tones", 16.0),
+            Icon::PickColourBalanceHighlights => {
+                marked!("pick-colour-balance-highlights", 16.0)
+            }
             Icon::PickToneEqualizer => marked!("pick-tone-equalizer", 16.0),
             Icon::PickArea => marked!("pick-area", 12.0),
             Icon::Line => own!("line", 14.0),

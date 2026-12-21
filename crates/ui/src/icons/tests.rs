@@ -222,13 +222,16 @@ fn the_heavy_stroke_is_a_quarter_heavier() {
     assert!((width - STROKE_HEAVY).abs() < 0.1, "{width} points wide");
 }
 
-const PICKER_CURSORS: [Icon; 7] = [
+const PICKER_CURSORS: [Icon; 10] = [
     Icon::PickArea,
     Icon::PickWhiteBalance,
     Icon::PickExposure,
     Icon::PickExposureReference,
     Icon::PickColourCalibration,
-    Icon::PickColourBalanceRgb,
+    Icon::PickColourBalanceGlobal,
+    Icon::PickColourBalanceShadows,
+    Icon::PickColourBalanceMidTones,
+    Icon::PickColourBalanceHighlights,
     Icon::PickToneEqualizer,
 ];
 

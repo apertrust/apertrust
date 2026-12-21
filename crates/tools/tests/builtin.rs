@@ -444,7 +444,7 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
 /// four hue pickers', its advanced fulcrum pickers having none, Rotate and perspective's
 /// Straighten and the Tone equalizer's Adjust on the photo, each turning on its tool's
 /// photo mode of the same id, declaring no gestures, each icon one `apertrust-ui` has,
-/// Colour balance's four sharing one, and no key on two.
+/// Colour balance's four each its own, and no key on two.
 #[test]
 fn the_built_in_tools_declare_their_picker_cursors() {
     let cursors: Vec<(&str, &str, &str, Option<&str>)> = TOOLS
@@ -482,10 +482,18 @@ fn the_built_in_tools_declare_their_picker_cursors() {
         .iter()
         .find(|tool| tool.definition().tool.id == "colour_balance")
         .unwrap();
-    let icons: BTreeSet<&str> = (balance.definition().tool.cursors.iter())
-        .map(|declared| declared.cursor.icon)
+    let icons: Vec<(&str, &str)> = (balance.definition().tool.cursors.iter())
+        .map(|declared| (declared.cursor.id, declared.cursor.icon))
         .collect();
-    assert_eq!(icons, BTreeSet::from(["pick-colour-balance-rgb"]));
+    assert_eq!(
+        icons,
+        [
+            ("global_hue", "pick-colour-balance-global"),
+            ("shadows_hue", "pick-colour-balance-shadows"),
+            ("mid_tones_hue", "pick-colour-balance-mid-tones"),
+            ("highlights_hue", "pick-colour-balance-highlights"),
+        ]
+    );
     let all = || TOOLS.iter().flat_map(|tool| tool.definition().tool.cursors);
     for declared in all() {
         assert!(
