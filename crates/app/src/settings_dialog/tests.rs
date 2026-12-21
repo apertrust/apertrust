@@ -366,7 +366,8 @@ fn the_import_page_shows_default_folder_and_subfolder_under_folders() {
         ),
         (
             "Subfolder",
-            "The folder each import makes inside Folder; empty puts the photos straight in.",
+            "Names the folder each import creates inside its Folder, with variables such as \
+             the date; empty puts the photos straight in.",
         ),
     ] {
         // The tooltip shows once the pointer has rested on the label.
@@ -402,11 +403,9 @@ fn the_import_page_shows_when_a_card_is_connected_under_cards() {
     harness.get_by_role_and_label(Role::Label, ROW).hover();
     harness.run_steps(30);
     harness.get_by_label(
-        "Do nothing: nothing shows a card coming in. Mark Import: while a card with photos \
-         not imported is in, Import… has a dot, and Import opens with the card chosen. \
-         Open Import: as a card with photos not imported comes in, Import opens by \
-         itself with the card chosen, unless a dialog is open; then the card is only \
-         marked.",
+        "Do nothing: nothing shows a card coming in. Mark Import: puts a dot on Import… while a \
+         card with photos not yet imported is in. Open Import: opens Import by itself for such \
+         a card.",
     );
     harness.event(Event::PointerGone);
     harness.get_by_role_and_label(Role::ComboBox, ROW).click();
@@ -442,10 +441,8 @@ fn the_import_page_shows_open_import_under_window() {
     harness.get_by_role_and_label(Role::Label, ROW).hover();
     harness.run_steps(30);
     harness.get_by_label(
-        "In a separate window: Import opens in a window you can resize and move, to \
-         another monitor too. Inside the main window: Import fills the main window below \
-         the Toolbar, over the dimmed view. With nothing open, Import always opens in a \
-         separate window. In Touch mode, Import always opens inside the main window.",
+        "Whether Import opens in a window of its own, which can move to another monitor, \
+         or fills the main window.",
     );
     harness.event(Event::PointerGone);
     harness.get_by_role_and_label(Role::ComboBox, ROW).click();
@@ -1084,10 +1081,9 @@ fn the_processing_page_shows_the_warp_interpolator_under_warps() {
     harness.get_by_role_and_label(Role::Label, ROW).hover();
     harness.run_steps(30);
     harness.get_by_label(
-        "How Rotate and perspective and Lens correction sample the photo as they move its \
-         pixels: Bilinear is the softest, Bicubic the default, Lanczos2 and Lanczos3 the \
-         sharpest, and Lanczos3 can ring, light and dark halos at hard edges. A photo \
-         renders the same on every computer with the same choice.",
+        "How Rotate and perspective and Lens correction resample pixels: Bilinear is \
+         softest, Lanczos2 and Lanczos3 sharpest, and Lanczos3 can leave halos at hard \
+         edges.",
     );
     harness.event(Event::PointerGone);
     harness.get_by_role_and_label(Role::ComboBox, ROW).click();
@@ -1138,10 +1134,8 @@ fn the_processing_page_shows_adaptive_resolution_under_while_dragging() {
     harness.get_by_role_and_label(Role::Label, ROW).hover();
     harness.run_steps(30);
     harness.get_by_label(
-        "When a tool is too slow to redraw at full resolution, the photo renders at a lower \
-         resolution while you drag its slider, so the drag stays smooth; it is sharp again \
-         as soon as you let go. Most tools never need it. Off: always full resolution, \
-         however slow.",
+        "Renders at a lower resolution while you drag a slider on a tool too slow for full \
+         resolution, so the drag stays smooth.",
     );
     harness.event(Event::PointerGone);
     harness.get_by_role_and_label(Role::Switch, ROW).click();
@@ -1177,8 +1171,8 @@ fn the_processing_page_shows_the_default_tone_mapper_under_new_edits() {
     harness.get_by_role_and_label(Role::Label, ROW).hover();
     harness.run_steps(30);
     harness.get_by_label(
-        "The method Dynamic range starts on in a photo with no edit, whose edit then keeps \
-         it. Photos with an edit keep their own method.",
+        "The method Dynamic range starts on in a photo with no edit. Photos with an edit \
+         keep their own method.",
     );
     harness.event(Event::PointerGone);
     harness.get_by_role_and_label(Role::ComboBox, ROW).click();
@@ -1393,6 +1387,20 @@ fn a_row_is_disabled_while_the_boolean_it_requires_is_off() {
     // The sections above Storage have grown by now, and the list scrolls back to it.
     harness.run_steps(8);
     assert!(!disabled(&harness));
+}
+
+/// Every row Settings shows, on any platform, has a help in British English: its tooltip,
+/// which says what the setting does. A row added without one fails here.
+#[test]
+fn every_row_has_a_help_in_british_english() {
+    let rows = Settings::new(&Keeper::nowhere().0, false).rows;
+    assert!(!rows.is_empty());
+    let english = Translator::new(Locale::EnGb);
+    let missing: Vec<String> = (rows.iter())
+        .map(|row| format!("setting-{}-help", row.words()))
+        .filter(|help| !english.has(help))
+        .collect();
+    assert!(missing.is_empty(), "no help for: {missing:?}");
 }
 
 /// Every row's words, its page's and its group's, its help where British English has
