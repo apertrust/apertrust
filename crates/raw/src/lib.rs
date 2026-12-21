@@ -408,12 +408,32 @@ pub fn read_capture_exif_file(path: impl AsRef<Path>) -> Result<Exif, Error> {
 /// long, the file at `path`: its first [`EXIF_PREFIX`] bytes, then, once, the rest where
 /// rawler cannot read the EXIF or the capture time from those, so a raw on a network share is not read whole
 /// for a few hundred bytes. It reads into memory and never maps the file, whose map rawler
-/// asks to be read whole at once.
-pub fn read_capture_exif_from(mut reader: impl Read, len: u64, path: &Path) -> Result<Exif, Error> {
-    let contents = read_start(&mut reader, path)?;
+/// asks to be read whole at once. A RAF whose header places its metadata past those bytes
+/// is read on to the metadata's end first (`raf_metadata_end`), since rawler logs the
+/// failure of every read of it that stops short.
+pub fn read_capture_exif_from(reader: impl Read, len: u64, path: &Path) -> Result<Exif, Error> {
+    capture_exif(reader, len, path, &mut Vec::new())
+}
+
+/// [`read_capture_exif_from`], adding to `given` how many bytes rawler is given each time.
+fn capture_exif(
+    mut reader: impl Read,
+    len: u64,
+    path: &Path,
+    given: &mut Vec<usize>,
+) -> Result<Exif, Error> {
+    let mut contents = read_start(&mut reader, path)?;
     let whole = contents.len() < EXIF_PREFIX;
+    if let Some(end) = raf_metadata_end(&contents).filter(|_| !whole) {
+        let more = end.saturating_sub(contents.len() as u64);
+        (&mut reader)
+            .take(more)
+            .read_to_end(&mut contents)
+            .map_err(read_error(path))?;
+    }
     let source = |contents| RawSource::new_from_shared_vec(contents).with_path(path);
     let contents = Arc::new(contents);
+    given.push(contents.len());
     let exif = read_exif_source(&source(Arc::clone(&contents)));
     // rawler skips an entry whose value lies past the bytes it is given, so the start may
     // parse and still miss the time. An offset skipped beside a time read is not told
@@ -424,7 +444,22 @@ pub fn read_capture_exif_from(mut reader: impl Read, len: u64, path: &Path) -> R
     }
     let contents = Arc::try_unwrap(contents).unwrap_or_else(|shared| (*shared).clone());
     let contents = read_rest(&mut reader, contents, len, path, "EXIF")?;
+    given.push(contents.len());
     read_exif_source(&source(Arc::new(contents)))
+}
+
+/// Where the metadata block of a Fujifilm RAF (`FUJIFILMCCD-RAW`) ends, which its header
+/// places at offset 92 with its length after, in big-endian, where it ends past `start`,
+/// the raw's first bytes. rawler's RAF parser reads that block and fails with an I/O
+/// error it logs, with a backtrace, where it lies past the bytes it is given; most RAFs
+/// place it past 2 MiB, and few past 6 MB.
+fn raf_metadata_end(start: &[u8]) -> Option<u64> {
+    let word = |at: usize| {
+        let bytes = start.get(at..at + 4)?;
+        Some(u64::from(u32::from_be_bytes(bytes.try_into().ok()?)))
+    };
+    let end = word(92)? + word(96)?;
+    (start.starts_with(b"FUJIFILMCCD-RAW") && end > start.len() as u64).then_some(end)
 }
 
 /// The first [`EXIF_PREFIX`] bytes of the raw `reader` gives from its start, the file at
@@ -984,6 +1019,32 @@ mod tests {
         assert_eq!((taken.year, taken.month, taken.day), (2024, 2, 29));
         assert_eq!((taken.hour, taken.minute, taken.second), (12, 34, 56));
         assert_eq!(read_exif(&file).unwrap().taken, Some(taken));
+    }
+
+    /// A RAF whose header places its metadata past the start is read on to the metadata's
+    /// end before rawler is given it, never from the start first: rawler fails on the
+    /// start and logs it.
+    #[test]
+    fn a_raf_with_its_metadata_past_the_start_is_read_to_its_end_at_once() {
+        let mut file = vec![0u8; EXIF_PREFIX + 4096];
+        file[..15].copy_from_slice(b"FUJIFILMCCD-RAW");
+        let at = EXIF_PREFIX as u32 + 1024;
+        file[92..96].copy_from_slice(&at.to_be_bytes());
+        file[96..100].copy_from_slice(&512u32.to_be_bytes());
+        let end = u64::from(at) + 512;
+        assert_eq!(raf_metadata_end(&file[..EXIF_PREFIX]), Some(end));
+
+        let mut given = Vec::new();
+        let len = file.len() as u64;
+        let _ = capture_exif(Cursor::new(&file), len, Path::new("a.raf"), &mut given);
+        assert_eq!(given.first(), Some(&(end as usize)));
+
+        // Its metadata inside the start, or a file of another format: read from the start.
+        file[92..96].copy_from_slice(&200u32.to_be_bytes());
+        assert_eq!(raf_metadata_end(&file[..EXIF_PREFIX]), None);
+        file[..15].copy_from_slice(b"II*\0\x08\0\0\0\0\0\0\0\0\0\0");
+        file[92..96].copy_from_slice(&at.to_be_bytes());
+        assert_eq!(raf_metadata_end(&file[..EXIF_PREFIX]), None);
     }
 
     /// darktable's `_check_usercrop`, on the values alone.

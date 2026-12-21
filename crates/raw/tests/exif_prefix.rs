@@ -161,6 +161,31 @@ fn a_tiff_based_raw_reads_no_more_than_the_prefix() {
 
 #[test]
 #[ignore = "needs the raw corpus: tools/fetch-raw-corpus.sh"]
+fn a_raf_s_header_tells_how_much_its_capture_time_reads() {
+    let mut checked = 0;
+    for (name, path) in corpus() {
+        if !name.to_lowercase().ends_with(".raf") {
+            continue;
+        }
+        let file = std::fs::read(&path).unwrap();
+        // The metadata block's offset and length, as the header places them.
+        let word = |at: usize| u64::from(u32::from_be_bytes(file[at..at + 4].try_into().unwrap()));
+        let end = (word(92) + word(96)) as usize;
+        let (exif, read) = counted(&path);
+        let taken = exif.unwrap().taken;
+        assert!(taken.is_some(), "{name}: no capture time");
+        assert_eq!(taken, read_exif(&file).unwrap().taken, "{name}");
+        // Past the start: read on to the metadata's end at once, never the start first;
+        // else only the start.
+        let wanted = end.max(EXIF_PREFIX);
+        assert_eq!(read, wanted, "{name}");
+        checked += 1;
+    }
+    assert!(checked >= 5, "{checked} RAFs");
+}
+
+#[test]
+#[ignore = "needs the raw corpus: tools/fetch-raw-corpus.sh"]
 fn the_parts_read_give_the_whole_file_s_picture() {
     let mut failed = Vec::new();
     let mut whole = Vec::new();
