@@ -311,6 +311,7 @@ impl Headless {
             | Event::Export { .. }
             | Event::ExportPreview { .. }
             | Event::Summary { .. }
+            | Event::UpdateDownload { .. }
             | Event::Library(_)
             | Event::Selection(_)
             | Event::View(_)

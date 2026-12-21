@@ -707,6 +707,7 @@ pub(crate) fn completes(command: &Command) -> bool {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)

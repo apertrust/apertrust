@@ -47,6 +47,7 @@ const OFF_EDIT: &[&str] = &[
     "Export",
     "PreviewExport",
     "Summarise",
+    "DownloadUpdate",
     "Library",
     "Selection",
     "Rate",

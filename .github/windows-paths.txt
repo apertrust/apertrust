@@ -70,6 +70,8 @@ crates/app/src/dropped/tests.rs
 crates/app/src/hardware.rs
 crates/app/src/hardware/**
 crates/app/src/restart.rs
+crates/app/src/update/**
+crates/app/src/testing/update.rs
 crates/app/src/reveal.rs
 crates/app/src/platform.rs
 crates/app/src/recovery.rs

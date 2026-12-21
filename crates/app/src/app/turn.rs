@@ -206,6 +206,9 @@ impl App {
                         self.samples_release(open, release, ctx);
                     }
                     Reaction::Samples { open, got } => self.samples_answered(open, got, ctx),
+                    Reaction::UpdateDownload { open, result } => {
+                        self.update_downloaded(open, result, ctx);
+                    }
                     Reaction::Batch(ended) => {
                         let time = ctx.input(|i| i.time);
                         let notice = batch_notice::batch_notice(&ended, &translator(ctx));

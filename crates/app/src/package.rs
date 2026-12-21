@@ -31,7 +31,7 @@
 use std::path::{Path, PathBuf};
 
 /// The file's name in every package.
-const FILE: &str = "package-kind";
+pub(crate) const FILE: &str = "package-kind";
 
 /// The kind of package an install came in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,7 +71,7 @@ const WORDS: [(&str, PackageKind); 9] = [
 
 impl PackageKind {
     /// The kind a file's word names, or None for a word that names none.
-    fn parse(text: &str) -> Option<Self> {
+    pub(crate) fn parse(text: &str) -> Option<Self> {
         let text = text.trim();
         WORDS
             .iter()

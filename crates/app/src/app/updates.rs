@@ -20,15 +20,28 @@
 //! version's alert opens its link in the browser, or Later hides the Toolbar's Update
 //! button. The automatic check, while `updates.check` is on, starts when it is due
 //! ([`crate::update::schedule::Schedule`]) and only sets that button.
+//!
+//! Update and Restart, on the macOS app ([`crate::update::installing`]), sends the
+//! package's download as the session's job, installs it on a thread once downloaded, and
+//! then quits through the app's own quit path, which saves every edit, its restart the
+//! helper that opens the new app ([`crate::update::helper`]); a failure is told in an alert.
 
 use std::time::Instant;
 
+use std::path::PathBuf;
+
+use apertrust_base::update::Update;
+use apertrust_engine::session::Command;
+use apertrust_ui::alert::{Request, Role};
 use apertrust_ui::components::UpdateButton;
 use apertrust_ui::i18n::Args;
-use apertrust_ui::translator;
+use apertrust_ui::{tr, translator};
 use eframe::egui;
 
-use crate::update::{self, Outcome};
+use crate::actions::ActionId;
+use crate::update::install::Bundle;
+use crate::update::installing::{self, Ended};
+use crate::update::{self, Outcome, helper};
 use crate::{App, alerts, dialog_host, package};
 
 impl App {
@@ -107,14 +120,20 @@ impl App {
         }
     }
 
-    /// The button at `place` pressed on the alert about a newer version: the link it names
-    /// opens in the browser; Later, after the links, hides the Toolbar's button; Close,
-    /// after it, does nothing.
+    /// The button at `place` pressed on the alert about a newer version: Update and
+    /// Restart, first where the app installs it, starts its install; the link a button
+    /// names opens in the browser; Later, after the links, hides the Toolbar's button;
+    /// Close, after it, does nothing.
     pub(crate) fn update_answered(&mut self, place: usize, ctx: &egui::Context) {
         let Some((update, way)) = self.update_check.asked.take() else {
             return;
         };
-        let links = update::links(&update, way);
+        let place = match update::installs(&way) {
+            Some(bundle) if place == 0 => return self.install_update(update, bundle.clone(), ctx),
+            Some(_) => place - 1,
+            None => place,
+        };
+        let links = update::links(&update, &way);
         match links.get(place) {
             Some(link) => self.platform.open_url(link.url, ctx),
             // The button after the links.
@@ -122,4 +141,93 @@ impl App {
             None => {}
         }
     }
+
+    /// Update and Restart: the package of `update` downloaded beside `bundle` by the
+    /// session's job, its progress and Cancel in the jobs window; while it downloads, the
+    /// jobs window brought to the front, nothing sent again; while it installs, nothing;
+    /// once an update is in place, its quit declined, Restart, which starts the helper that
+    /// opens it, never a second install over the bundle this process runs from.
+    fn install_update(&mut self, update: Update, bundle: Bundle, ctx: &egui::Context) {
+        if self.update_install.installed {
+            self.run_actions([ActionId::RESTART], ctx, &[]);
+            return;
+        }
+        if self.update_install.installing() {
+            return;
+        }
+        if self.mirror.jobs.runs(installing::JOB) {
+            self.show_jobs(ctx);
+            return;
+        }
+        let Some(package) = update.package.clone() else {
+            return;
+        };
+        let command = Command::DownloadUpdate {
+            url: package.url,
+            size: package.size,
+            sha256: package.sha256,
+            destination: bundle.package(),
+        };
+        let number = self.send_job(command);
+        self.update_install.sent(number, update, bundle);
+    }
+
+    /// The answer to the `DownloadUpdate` numbered `open`: installed on a thread where it
+    /// is the one sent last and the package came, its end taken a later frame
+    /// ([`App::update_installed`]).
+    pub(crate) fn update_downloaded(
+        &mut self,
+        open: u64,
+        result: Result<PathBuf, String>,
+        ctx: &egui::Context,
+    ) {
+        self.update_install.downloaded(open, result, ctx);
+        ctx.request_repaint();
+    }
+
+    /// Takes Update and Restart's end, but not under a modal dialog: the new app in place,
+    /// the app quits through Quit's path, whose restart is the helper that opens it
+    /// (`restart::Restart::ask_launching`), the Update button and the update's alert gone;
+    /// where that quit is declined, a later Quit's helper deletes the old bundle and opens
+    /// nothing; or an alert that says why it was not installed, kept waiting while another
+    /// alert is up.
+    pub(crate) fn update_installed(&mut self, modal: bool, ctx: &egui::Context) {
+        if !self.update_install.looked() || modal {
+            return;
+        }
+        match self.update_install.ended.take() {
+            Some(Ended::Installed { bundle, version }) => {
+                let helpers = helper::launchers(std::process::id(), &bundle);
+                tracing::info!(target: "control", "update: installed in {}, restarting", bundle.path().display());
+                self.update_check.installed(&version);
+                self.update_install.installed = true;
+                self.restart.ask_launching(helpers);
+                self.run_actions([ActionId::QUIT], ctx, &[]);
+            }
+            Some(Ended::Failed { version, reason }) => {
+                tracing::warn!(target: "control", "update: {version} not installed: {reason}");
+                let request = install_failed_request(ctx, &version, &reason);
+                let purpose = alerts::Purpose::UpdateTold;
+                let asked = self.alerts.ask(&mut self.dialogs, purpose, &request, ctx);
+                if asked == dialog_host::Ask::Busy {
+                    self.update_install.ended = Some(Ended::Failed { version, reason });
+                } else if asked != dialog_host::Ask::Shown {
+                    tracing::warn!(target: "control", "update failure not told: {asked:?}");
+                }
+            }
+            None => {}
+        }
+    }
+}
+
+/// "Can't install the update": why the update `version` was not installed, `reason`, the
+/// app as it was, with one OK.
+fn install_failed_request(ctx: &egui::Context, version: &str, reason: &str) -> Request {
+    let mut args = Args::new();
+    args.set("app", crate::window::APP_NAME);
+    args.set("version", version);
+    args.set("reason", reason);
+    let message = translator(ctx).text_with("alert-update-install-failed", Some(&args));
+    Request::new(tr(ctx, "alert-update-install-failed-title"), message)
+        .button(tr(ctx, "alert-update-ok"), Role::Default)
 }

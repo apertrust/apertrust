@@ -488,9 +488,9 @@ fn the_cache_s_settings_give_its_limit() {
 }
 
 /// The engine opens no folder or file of settings (decision 43): its manifest takes
-/// base's settings part, its jobs (decision 57) and its cache (decision 76), never its
-/// folders, and no code of
-/// its opens a store or names the file; only the binaries do.
+/// base's settings part, its jobs (decision 57), its cache (decision 76) and its
+/// downloader (decision 129), never its folders, and no code of its opens a store or names
+/// the file; only the binaries do.
 #[test]
 fn the_engine_reads_no_settings_file_itself() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -502,7 +502,7 @@ fn the_engine_reads_no_settings_file_itself() {
     assert_eq!(
         base,
         [
-            "apertrust-base = { workspace = true, features = [\"jobs\", \"cache\"] }",
+            "apertrust-base = { workspace = true, features = [\"jobs\", \"cache\", \"download\"] }",
             "apertrust-base = { workspace = true, features = [\"codegen\"] }",
         ]
     );

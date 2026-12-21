@@ -272,9 +272,9 @@ Decision 122; [crates.md](crates.md#android-experimental). On Android, `apertrus
 Decision 129. Every download, the sample photos first and later the models and acceleration packs, is a checked file:
 
 - its URL is fixed to a release or a commit;
-- its size and SHA-256 are known before it starts, pinned in the build for a model, read from the release's `SHA256SUMS` and a `HEAD` for the sample photos.
+- its size and SHA-256 are known before it starts, pinned in the build for a model, read from the release's `SHA256SUMS` and a `HEAD` for the sample photos, taken from the signed version list for an update's package (decision 149).
 
-It is fetched by `apertrust-base`'s `download` module, built, behind its `download` feature, so only the crates that download build these: `apertrust-library`, for the sample photos, and through it the app and the command line:
+It is fetched by `apertrust-base`'s `download` module, built, behind its `download` feature, so only the crates that download build these: `apertrust-library`, for the sample photos, `apertrust-engine`, for an update's package (decision 149), and through them the app and the command line:
 
 | Crate | Licence | Why |
 | --- | --- | --- |

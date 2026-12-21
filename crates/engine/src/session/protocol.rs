@@ -588,6 +588,21 @@ pub enum Command {
     /// read yet `Waiting`. A photo the collection lacks counts as one with no facts. Not a
     /// command on the edit: it ends no gesture.
     Summarise { photos: Vec<PathBuf> },
+    /// Downloads a newer version's package for the app to install (decision 149): the
+    /// file at `url`, pinned by its `size` in bytes and its `sha256`, as the version list
+    /// the app verified names it, fetched through base's downloader into `destination`, its
+    /// folder made where it is missing. A cancellable job of kind `update` on darktable's
+    /// `UserForeground` queue, its title "Downloading the update" and its progress the
+    /// file's bytes; a file of another size or SHA-256 is refused and deleted, as every
+    /// pinned file is. Answered in this command's number by [`Event::UpdateDownload`], a
+    /// failure also ending the job with its cause, and by nothing for a cancel, whose
+    /// partial file is kept for the next. The person's alone: no agent downloads an update.
+    DownloadUpdate {
+        url: String,
+        size: u64,
+        sha256: String,
+        destination: PathBuf,
+    },
     /// A library command (decision 54): opening a folder, closing it, or asking for its
     /// photos' thumbnails, or those of photos opened alone. An open is a cancellable job on darktable's `UserBackground`
     /// queue, its progress as [`Event::Job`], its `Added` naming this command, and what it
@@ -732,6 +747,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Rate { .. }
@@ -851,6 +867,8 @@ impl Command {
             Command::CancelJob { .. } | Command::RetryJob { .. } => Access::Organise,
             Command::Export { .. } | Command::PreviewExport { .. } => Access::Export,
             Command::Summarise { .. } => Access::View,
+            // The person's, as it downloads an app to install.
+            Command::DownloadUpdate { .. } => Access::Person,
             Command::Library(command) => match command {
                 LibraryCommand::Open(library::Source::Folder(_) | library::Source::Photos(_))
                 | LibraryCommand::Close => Access::Photos,
@@ -981,6 +999,12 @@ pub enum Event {
     ExportPreview {
         through: u64,
         preview: Box<ExportPreview>,
+    },
+    /// The package [`Command::DownloadUpdate`] asked for, the command numbered `open`:
+    /// downloaded and checked, at its path, or why not, in the downloader's words.
+    UpdateDownload {
+        open: u64,
+        result: Result<PathBuf, String>,
     },
     /// The Metadata tool's summary of the photos [`Command::Summarise`] named, the command
     /// numbered `through` (decision 110). A client keeps the answer with the highest
@@ -1173,6 +1197,7 @@ impl Event {
             | Event::Readout(_)
             | Event::Saved { .. }
             | Event::Export { .. }
+            | Event::UpdateDownload { .. }
             | Event::Library(_)
             | Event::Batch(_)
             | Event::Rated { .. }
