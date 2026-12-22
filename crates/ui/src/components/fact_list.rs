@@ -148,12 +148,16 @@ impl<'a> FactList<'a> {
         let column = self
             .column
             .unwrap_or_else(|| FactList::column(ui, self.facts.iter().map(|fact| fact.label)));
-        let ids: Vec<egui::Id> = (0..self.facts.len()).map(|i| base.with(i)).collect();
+        // By label, so a row hidden above the focused one leaves the focus and the Tab stop on
+        // theirs; a label is its row's own within a list.
+        let ids: Vec<egui::Id> = (self.facts.iter())
+            .map(|fact| base.with(fact.label))
+            .collect();
         let current_id = base.with("current");
         let mut current = ui
-            .data(|d| d.get_temp::<usize>(current_id))
-            .unwrap_or(0)
-            .min(self.facts.len().saturating_sub(1));
+            .data(|d| d.get_temp::<egui::Id>(current_id))
+            .and_then(|id| ids.iter().position(|row| *row == id))
+            .unwrap_or(0);
         let mut output = FactListOutput::default();
         // The keys of the row the focus is on, before any row is drawn, so the one moved to
         // takes the focus as it is drawn.
@@ -205,7 +209,9 @@ impl<'a> FactList<'a> {
                 }
             },
         );
-        ui.data_mut(|d| d.insert_temp(current_id, current));
+        if let Some(id) = ids.get(current) {
+            ui.data_mut(|d| d.insert_temp(current_id, *id));
+        }
         output.focused = ids.iter().position(|id| ui.memory(|m| m.has_focus(*id)));
         output
     }
