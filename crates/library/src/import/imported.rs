@@ -32,10 +32,10 @@
 //!   not there holds nothing.
 //!
 //! The fingerprint that confirms a candidate is the operations' (`ops::check_source`).
-//! The trees are walked on a thread of their own, so a share that hangs during the walk
-//! holds that thread alone, the caller returning once cancelled. Choosing them is the
-//! caller's: [`trees`] reads the file system only where one tree lies inside the other, one
-//! `symlink_metadata` for each folder between the two, which a share that hangs can block.
+//! The trees are chosen and walked on a thread of their own, so a share that hangs holds
+//! that thread alone, never the caller, which returns once cancelled: choosing them
+//! ([`trees`]) reads the file system where one tree lies inside the other, one
+//! `symlink_metadata` for each folder between the two. Their roots ([`roots`]) read none.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
@@ -242,16 +242,17 @@ impl Sought {
     }
 }
 
-/// Each sought photo's candidates in `trees`, in the listing's order, in the order the walk
-/// found them, the raws of its own name first in each folder: the trees walked breadth
-/// first on a thread of their own, hidden folders and links left out, on Unix no folder on
-/// another device walked into, as the tree's walk; `source` the folder listed and
-/// `listed` the folders whose files the source's listing took, whose files are left out.
-/// [`Walked::Cancelled`] once `cancel` answers true, returning without waiting for a call
-/// into a tree that has not returned; [`Walked::Failed`] where the walk could not start or
-/// ended without an answer, a panic. With no photo sought, no tree is walked.
+/// The trees `chosen`'s patterns give ([`trees`]) and each sought photo's candidates in
+/// them, in the listing's order, in the order the walk found them, the raws of its own name
+/// first in each folder: the trees chosen, then walked breadth first, on a thread of their
+/// own, hidden folders and links left out, on Unix no folder on another device walked into,
+/// as the tree's walk; `source` the folder listed and `listed` the folders whose files the
+/// source's listing took, whose files are left out. [`Walked::Cancelled`] once `cancel`
+/// answers true, returning without waiting for a call into a tree that has not returned,
+/// the choice's included; [`Walked::Failed`] where the walk could not start or ended
+/// without an answer, a panic. With no photo sought, the trees are chosen and none walked.
 pub fn candidates(
-    trees: &[PathBuf],
+    chosen: &crate::import::Trees,
     source: &Path,
     listed: &[PathBuf],
     sought: Sought,
@@ -260,18 +261,23 @@ pub fn candidates(
     if cancel() {
         return Walked::Cancelled;
     }
-    // No photo sought, nothing to look for: no tree is walked.
-    if sought.count == 0 {
-        return Walked::Found(Vec::new());
-    }
     let stop = Arc::new(AtomicBool::new(false));
-    let (sent, answer) = mpsc::sync_channel(1);
+    let (sent, answer) = mpsc::sync_channel(2);
     let reading = {
-        let (trees, stop) = (trees.to_vec(), Arc::clone(&stop));
+        let (chosen, stop) = (chosen.clone(), Arc::clone(&stop));
         let (source, listed) = (source.to_owned(), listed.to_vec());
         thread::Builder::new()
             .name("import check".to_owned())
             .spawn(move || {
+                let trees = trees(&chosen.base_folder, &chosen.default_folder, &chosen.places);
+                if sent.send(Answer::Chosen(trees.clone())).is_err() {
+                    return;
+                }
+                // No photo sought, nothing to look for: no tree is walked.
+                if sought.count == 0 {
+                    let _ = sent.send(Answer::Found(Vec::new()));
+                    return;
+                }
                 let stopped = || stop.load(Ordering::Relaxed);
                 // Compared as the system resolves them, so a source named through a link to
                 // a tree still never matches itself: resolved here, so a source on a share
@@ -296,25 +302,27 @@ pub fn candidates(
                         return;
                     }
                 }
-                let _ = sent.send(found);
+                let _ = sent.send(Answer::Found(found));
             })
     };
     if let Err(error) = reading {
         tracing::warn!("the check against the destination cannot start: {error}");
-        return Walked::Failed;
+        return Walked::Failed(Vec::new());
     }
     // Dropped, as the call returns whichever way, it tells the thread to stop.
     let _stop = Stop(stop);
+    let mut trees = Vec::new();
     loop {
         if cancel() {
             return Walked::Cancelled;
         }
         match answer.recv_timeout(CANCEL_POLL) {
-            Ok(found) => return Walked::Found(found),
+            Ok(Answer::Chosen(chosen)) => trees = chosen,
+            Ok(Answer::Found(found)) => return Walked::Found(trees, found),
             Err(RecvTimeoutError::Timeout) => {}
             // The thread ended without an answer, though it was not told to stop: it
             // panicked.
-            Err(RecvTimeoutError::Disconnected) => return Walked::Failed,
+            Err(RecvTimeoutError::Disconnected) => return Walked::Failed(trees),
         }
     }
 }
@@ -322,12 +330,19 @@ pub fn candidates(
 /// How [`candidates`] ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Walked {
-    /// Each sought photo's candidates, in the listing's order.
-    Found(Vec<Vec<Candidate>>),
+    /// The trees walked, and each sought photo's candidates, in the listing's order.
+    Found(Vec<PathBuf>, Vec<Vec<Candidate>>),
     /// Cancelled: nothing more is to be sent.
     Cancelled,
-    /// The walk could not start, or ended without an answer.
-    Failed,
+    /// The walk could not start, or ended without an answer: the trees chosen, none where
+    /// they were not.
+    Failed(Vec<PathBuf>),
+}
+
+/// What the walking thread sends: the trees once chosen, then the candidates.
+enum Answer {
+    Chosen(Vec<PathBuf>),
+    Found(Vec<Vec<Candidate>>),
 }
 
 /// Tells the walking thread to stop as it is dropped.

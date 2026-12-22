@@ -235,6 +235,17 @@ fn the_folder_open_s_tree_is_walked_else_the_default_folder_s() {
     );
 }
 
+/// The trees of the folders `base` and `default`, given whole, a Windows path's `\` written
+/// `/`, as a pattern reads `\` as an escape.
+fn chosen(base: &Path, default: &Path) -> crate::import::Trees {
+    let pattern = |path: &Path| path.to_string_lossy().replace('\\', "/");
+    crate::import::Trees {
+        base_folder: pattern(base),
+        default_folder: pattern(default),
+        places: Places::default(),
+    }
+}
+
 /// Candidates by size and name, or by the name a sidecar keeps, read only for a raw of a
 /// size sought; the source's own folder left out; a tree not there holds nothing.
 #[test]
@@ -258,13 +269,13 @@ fn candidates_are_found_by_size_and_name() {
     let sought = Sought::new([("A.CR3", 4), ("B.CR3", 6), ("C.CR3", 4)]);
     let gone = dir.path().join("gone");
     let found = candidates(
-        &[tree.clone(), gone],
+        &chosen(&tree, &gone),
         &source,
         std::slice::from_ref(&source),
         sought,
         &|| false,
     );
-    let Walked::Found(found) = found else {
+    let Walked::Found(_, found) = found else {
         panic!("{found:?}");
     };
     let paths: Vec<Vec<&Path>> = (found.iter())
@@ -298,8 +309,8 @@ fn a_raw_of_the_photo_s_name_is_a_candidate_before_a_renamed_copy() {
         fs::write(tree.join(format!("{renamed}.apxmp")), edits.to_xml()).unwrap();
     }
     let sought = Sought::new(names.iter().map(|name| (name.as_str(), 4)));
-    let found = candidates(std::slice::from_ref(&tree), &source, &[], sought, &|| false);
-    let Walked::Found(found) = found else {
+    let found = candidates(&chosen(&tree, &tree), &source, &[], sought, &|| false);
+    let Walked::Found(_, found) = found else {
         panic!("{found:?}");
     };
     for (at, found) in found.iter().enumerate() {
