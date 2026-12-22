@@ -28,11 +28,13 @@
 # caller takes it from a binary of the build, never computing it again (the nightly workflow
 # runs the Linux tarball's CLI); the package files' names must carry its X.Y.Z.
 #
-# Only the packages an install installs itself are listed, by the kind its package-kind file
-# holds (docs/packaging.md, The package's kind) and the architecture as Rust names it
-# (`std::env::consts::ARCH`): `nsis`, the Windows installer, <name>-windows-x64-setup.exe and
-# -windows-arm64-setup.exe, and `app`, the macOS app packed as <name>-macos-arm64.app.tar.gz
-# and -macos-x86_64.app.tar.gz, which tools/package.sh makes beside each disk image.
+# Only the packages whose install is to update itself are listed, by the kind its
+# package-kind file holds (docs/packaging.md, The package's kind) and the architecture as Rust
+# names it (`std::env::consts::ARCH`): `app`, the macOS app packed as
+# <name>-macos-arm64.app.tar.gz and -macos-x86_64.app.tar.gz, which tools/package.sh makes
+# beside each disk image and the app installs itself; and `nsis`, the Windows installer,
+# <name>-windows-x64-setup.exe and -windows-arm64-setup.exe, which the app does not install
+# yet, sending it to the download page.
 # A list with none of them still names the version and the download page.
 #
 # --notes is the release page the list links to, Apertrust Nightly's by default.

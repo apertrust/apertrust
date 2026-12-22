@@ -689,10 +689,10 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
   - The list holds:
     - the build's version as its binaries print it, `0.0.0+2899~g7aea981`;
     - the link to the release's page and `https://apertrust.org/download/`;
-    - a `[packages.<kind>.<architecture>]` table, with the file's URL, size and SHA-256, for each package an install installs itself.
+    - a `[packages.<kind>.<architecture>]` table, with the file's URL, size and SHA-256, for each package whose install is to update itself: the macOS app, which installs it, and the Windows installer, which the app does not install yet and sends to the download page.
   - The version is read from a build, never computed a second time, so it cannot differ from what an install reports. The workflow unpacks the Linux x86_64 tarball into the runner's temporary folder and reads the first line of its CLI's `--version`. The CLI prints it before any setting is read or any GPU opened.
   - The packages with a table are:
-    - `nsis`, the Windows installers, `x86_64` and `aarch64`;
+    - `nsis`, the Windows installers, `x86_64` and `aarch64`, which the app does not install itself yet;
     - `app`, a macOS `.app.tar.gz` for each chip, which the `macos` job builds beside each disk image.
   - `tools/update-list.sh` refuses a package whose name does not carry the list's three numbers.
   - Every other package, the disk images and the Linux packages among them, is not listed. An install of one is sent to the download page.
