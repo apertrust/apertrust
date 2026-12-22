@@ -2,7 +2,7 @@
 
 ## In short
 
-The desktop app, `apertrust` in `crates/app`, is the person's window onto the engine. It draws what the engine reports and sends the engine commands. It holds no image maths. [decisions/](decisions/README.md) holds the decisions it rests on. They are egui for the desktop and the web browser ([decision 35](decisions/0035-egui-for-the-desktop-and-the-browser.md)) and the design system ([decision 36](decisions/0036-the-design-system.md)). The rest are the threads and the submit gate (decisions 17 and 18), tools over operations (decision 4) and one view (decision 37). The [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK) draws how the interface looks and behaves. This document says how that design becomes code. Where the two differ, the wireframe is newer.
+The desktop app, `apertrust` in `crates/app`, is the person's window onto the engine. It draws what the engine reports and sends the engine commands. It holds no image maths. It rests on egui for the desktop and the web browser ([decision 35](decisions/0035-egui-for-the-desktop-and-the-browser.md)), the design system ([decision 36](decisions/0036-the-design-system.md)), the threads and the submit gate (decisions 17 and 18), tools over operations (decision 4) and one view (decision 37). The [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK) draws how the interface looks and behaves. This document says how that design becomes code; where the two differ, the wireframe is newer.
 
 ### What the desktop app is made of
 
@@ -11,23 +11,21 @@ The desktop app, `apertrust` in `crates/app`, is the person's window onto the en
 - **`apertrust-ui` is the design system:** tokens, four themes (dark, grey, light and high contrast), the IBM Plex fonts, SVG icons and every component. Its `i18n` module, built on Fluent, holds British and American English, Ukrainian, Polish and a pseudo-locale.
 - **Tools are data.** `apertrust-tools` declares each tool, and the app draws its section from that ([Tool panels from definitions](#tool-panels-from-definitions)). The engine runs on its own thread, reached through session commands.
 
-egui won because the image and the interface share one frame, and because it compiles to wasm. Tauri, Iced, Slint and GPUI were rejected ([Why egui](#why-egui)). The price is a design system before any panel, and discipline at the engine boundary.
+egui won because the image and the interface share one frame, and because it compiles to wasm ([Why egui](#why-egui)).
 
 ### The rules a change keeps
 
-- **Widgets only emit commands, and the engine never depends on UI code** (rule 17, [standards/code.md](../standards/code.md#the-engine-and-the-ui)). The UI draws from the session mirror of the engine's latest events. `apertrust-ui` knows nothing of photos, tools or the engine ([Layers](#layers)).
-- **A tool takes no right-click.** It adds items to menus and the Toolbar only as data. Every menu item is an action of the registry (rule 31, decisions 91 to 93, [Context menus](#context-menus)).
-- **Every item is reachable without a right-click,** and nothing is reachable only by hover, a double-click or a modifier key ([Rules for interface code](#rules-for-interface-code)).
+- **Widgets only emit commands, and the engine never depends on UI code** (rule 17, [standards/code.md](../standards/code.md#the-engine-and-the-ui)). `apertrust-ui` knows nothing of photos, tools or the engine ([Layers](#layers)).
+- **A tool takes no right-click.** It adds items to menus and the Toolbar only as data. Every item is reachable without a right-click, and nothing only by hover, a double-click or a modifier key (rule 31, decisions 91 to 93, [Context menus](#context-menus), [Rules for interface code](#rules-for-interface-code)).
 - **The window's parts are named by their role:** the Toolbar, Tools, the Viewer and the Browser (rule 44, decision 95, [The names of the parts](#the-names-of-the-parts)).
-- **Colours come from the design system's tokens, authored in sRGB.** Every height, width and gap is a token too, so Touch mode is a second set of token values ([Tokens](#tokens)).
+- **Colours come from the design system's tokens, authored in sRGB.** Every height, width and gap is a token too ([Tokens](#tokens)).
 - **Sliders and pickers go through their components,** `SliderRow` and `PickerButton`, never drawn by hand for one tool.
 - **Every user-visible string is a message id.** `tools/check-ui-strings.sh` fails CI on an English literal ([Translation](#translation)).
-- **Every action is declared once** in the registry, which buttons, menus, tooltips and keys read ([Keyboard and actions](#keyboard-and-actions)). Every popup goes through the popup service.
-- **An action that cannot run is drawn disabled, never hidden,** and a part not built says so (rule 20). The photo's and a thumbnail's menus are the exception: there an item that cannot run is hidden, unless it waits only for the photo to become live (decision 91, [Context menus](#context-menus)).
+- **Every action is declared once** in the registry, which buttons, menus, tooltips and keys read ([Keyboard and actions](#keyboard-and-actions)).
+- **An action that cannot run is drawn disabled, never hidden,** and a part not built says so (rule 20). The photo's and a thumbnail's menus hide such an item unless it waits only for the photo to become live ([Context menus](#context-menus)).
 - **Every custom component reports its role, label, value and state to AccessKit** ([Accessibility](#accessibility)).
 - **No frame waits for the engine to render,** planned. Today a frame's acquire of its surface can wait up to a whole render ([Performance](#performance)).
-- **An app frame test drives the real frame through the benches,** on an app made by `App::with` (rule 35, decision 120). No test copies a frame step.
-- **The interface is tested in memory, through `egui_kittest`.** What does not run headless, windows, modality and alerts, is checked by hand on each platform ([Testing](#testing)).
+- **An app frame test drives the real frame through the benches,** on an app made by `App::with` (rule 35, decision 120). No test copies a frame step ([Testing](#testing)).
 
 ### The window's parts and the code behind them
 
@@ -49,13 +47,13 @@ Apertrust is one view (decision 37): its regions stay what they are whatever the
 
 ### How a frame runs
 
-1. **`App::logic`** runs before each frame. It runs one method per step in a fixed order: the system's opens, the drain of the session's events into the mirror, alerts, the dialogs' outputs, the menus' choices, then closing and quitting. A test for each rule that orders two steps fails when they swap, but for three halves that have none yet ([The frame's steps](#the-frames-steps)).
+1. **`App::logic`** runs before each frame. It runs one method per step in a fixed order: the system's opens, the drain of the session's events into the mirror, alerts, the dialogs' outputs, the menus' choices, then closing and quitting ([The frame's steps](#the-frames-steps)).
 2. **The mirror takes the events.** `Mirror::apply` in `crates/app/src/mirror.rs` is free of egui and returns the reactions the app does once, such as opening the jobs window.
-3. **`App::ui`** draws the panels from `Shell`, the UI's own state, and from the mirror. The keys are read before any widget.
+3. **`App::ui`** draws the panels from `Shell`, the UI's own state, and from the mirror.
 4. **Widgets return plain values,** UI intents and commands. An intent changes `Shell` after the frame is drawn, so a frame never reads half-updated state. Commands go to the engine thread.
 5. **The engine reports** through one outbox of events, and a paint callback draws each frame.
 
-What a widget asks and the shell cannot do itself, such as a dialog to open, is an `Ask` that `App::answer` answers ([A frame](#a-frame), [The frame's steps](#the-frames-steps), [Events enter in one place](#events-enter-in-one-place)).
+What a widget asks and the shell cannot do itself, such as a dialog to open, is an `Ask` that `App::answer` answers ([A frame](#a-frame)).
 
 ### Where the code lives
 
@@ -65,28 +63,27 @@ What a widget asks and the shell cannot do itself, such as a dialog to open, is 
   - `actions.rs` and `actions/` hold the registry, the keymap and the keys' dispatch.
   - `tool_panel.rs` and `tool_panel/` draw any tool's section from its definition.
   - `toolbar.rs`, `menus.rs`, `popups.rs`, `dialog_host.rs`, `settings.rs`, `workspaces.rs`, `window.rs` and `start.rs` hold the parts of the table above.
-  - `viewport.rs` draws the photo, and `display_colour.rs` converts colours.
-  - `tests/` holds the frame tests, with `benches.rs` and `frame_steps.rs`; `testing/` holds the recorded session and the stand-ins.
-- **`crates/ui/src/`:** `theme.rs`, `components/`, `fonts.rs`, `icons.rs`, `i18n.rs`, `popup.rs`, `pointer.rs`, `touch.rs` and `gallery.rs`, with `assets/icons`, `locales/<locale>/` and `tests/` beside them.
-- **Elsewhere:** `crates/tools` holds the tool definitions, `crates/display` the window's platform code, and `data/themes` and `data/workspaces` the built-in ones. [crates.md](crates.md) gives each crate's role.
+  - `viewport.rs` draws the photo.
+  - `tests/` holds the frame tests, with `benches.rs`; `testing/` holds the recorded session.
+- **`crates/ui/src/`:** `theme.rs`, `components/`, `fonts.rs`, `icons.rs`, `i18n.rs`, `popup.rs`, `pointer.rs` and `gallery.rs`.
+- **Elsewhere:** `crates/tools` holds the tool definitions, `crates/display` the window's platform code, and `data/themes` and `data/workspaces` the built-in ones ([crates.md](crates.md)).
 
 ### Built and planned
 
 Steps 1 to 5 and 8 of the [build order](#build-order) are built, and steps 6, 7 and 9 have their first parts.
 
 - **Built:**
-  - the design system, translation and the gallery;
-  - the controls, the Tools panel and the painted curve, equalizer and scopes;
-  - the shell with one raw open and its zoom, the tool panel renderer, and the actions registry with the default keyboard map;
-  - the settings file, the display colour conversion, and the frames and menus of the three platforms;
+  - the design system, translation, the gallery and the controls;
+  - the Tools panel, the tool panel renderer and the painted curve, equalizer and scopes;
+  - the shell with one raw open, the actions registry with the default keyboard map, and the settings file;
+  - the display colour conversion, and the frames and menus of the three platforms;
   - the dialog host, the Export tool, folder mode's first parts, the start window and workspaces as files;
-  - the viewer bar's Overlays (decision 133) and the Import sheet's first slice;
-  - the Toolbar's Update button, the automatic check for updates, and Update and Restart on the macOS app (decision 149).
+  - the viewer bar's Overlays (decision 133), the Import sheet's first slice and the Toolbar's Update button (decision 149).
 - **Planned:**
   - Settings › Shortcuts and darktable's actions (decision 98);
   - before and after, and the rest of the slider popup (decision 42);
   - dragging a section's header, floating panels, a second Tools panel and notices (decisions 83, 118 and 121);
-  - the rest of the Import sheet, and the system's alerts on Windows and Linux;
+  - the rest of the Import sheet;
   - Touch mode for tablets, its setting already built (decision 94).
 
 [roadmap.md](roadmap.md) holds the plan, and [Open questions](#open-questions) ends the document.
@@ -105,7 +102,7 @@ UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test gallery   # accept changed 
 ```
 
 - **Interaction tests** use `egui_kittest`, which finds widgets through AccessKit and checks the command the app emitted.
-- **Snapshot tests** photograph the gallery in every theme and in the pseudo-locale. `kittest.toml` sets their tolerance, and `crates/ui/tests/tolerance.rs` keeps it strict enough to catch a colour token 3/255 off. A changed snapshot is reviewed like a golden image ([standards/testing.md](../standards/testing.md#ui-snapshots)).
+- **Snapshot tests** photograph the gallery in every theme and in the pseudo-locale. A changed snapshot is reviewed like a golden image ([standards/testing.md](../standards/testing.md#ui-snapshots)).
 - **Frame tests** run the app's own `ui` and `logic` on a recorded session ([standards/testing.md](../standards/testing.md#the-apps-frame-tests)). Windows, modality and alerts are hand checks, and the pull request says what ran ([standards/checks.md](../standards/checks.md)).
 
 ## Details
