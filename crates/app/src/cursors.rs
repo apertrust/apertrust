@@ -1139,11 +1139,15 @@ pub(crate) fn tool_how(
     words.text_with(&id, Some(&args))
 }
 
-/// The design system's icon of `name`, a cursor's `CursorDef::icon`.
+/// The design system's icon of `name`, a cursor's `CursorDef::icon`. A name with no icon is a
+/// typo, which debug builds and tests refuse; a release build draws the plain pipette.
 pub fn icon(name: &str) -> Icon {
     (Icon::ALL.iter().copied())
         .find(|icon| icon.name() == name)
-        .unwrap_or(Icon::Pick)
+        .unwrap_or_else(|| {
+            debug_assert!(false, "no icon is named {name:?}");
+            Icon::Pick
+        })
 }
 
 /// A group's part of its words' ids: `cursor-group-<group>`.
