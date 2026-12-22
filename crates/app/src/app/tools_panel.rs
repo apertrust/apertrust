@@ -277,8 +277,13 @@ impl App {
         let history = self.mirror.history.as_ref();
         let photo = self.mirror.photo.asked();
         let step = (self.shell).step_menu(ui.ctx(), &tab.history, history, &menu_state, photo);
-        if let Some(command) = step {
-            self.send_edit(command, ui.ctx());
+        match step {
+            // Asks first where steps follow the step, as Compress History does.
+            Some(Command::Compress { up_to: Some(step) }) => self.compress_up_to(step, ui.ctx()),
+            Some(command) => {
+                self.send_edit(command, ui.ctx());
+            }
+            None => {}
         }
         self.shell.layout_asked(&state, ui.ctx());
         asked.or(tab_clicked)

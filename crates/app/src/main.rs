@@ -339,6 +339,9 @@ struct App {
     task_open: std::rc::Rc<std::cell::Cell<bool>>,
     /// The photo Discard History was asked for, until its question is answered.
     discarding: Option<alerts::Discarding>,
+    /// The photo Compress History was asked for, and what the question said it removes,
+    /// until it is answered.
+    compressing: Option<alerts::Compressing>,
     /// The preset or style Update or Delete asked about, until its alert is answered.
     preset_asked: Option<presets::Confirming>,
     /// The page of the Apertrust Guide Help asked to open, until its question is answered.
@@ -1293,6 +1296,7 @@ impl App {
             choose_after: None,
             task_open: std::rc::Rc::default(),
             discarding: None,
+            compressing: None,
             preset_asked: None,
             help_asked: None,
             samples: samples::Samples::default(),
@@ -1432,6 +1436,8 @@ impl App {
             view_only: self.view_only(),
             unreadable: options.unreadable,
             discard_why: history::discard_why(options),
+            compress_why: history::compress_why(options),
+            no_alert: !dialog_host::platform::shows_alerts(ctx.os()),
             samples_why,
             auto_adjust_why,
             exportable: selection::exportable(&self.mirror),
@@ -2905,7 +2911,8 @@ pub(crate) fn view_only_notice(words: &Translator, view_only: &ViewOnly) -> Stri
 /// on one open for viewing only because part of its history cannot be read, once live, as
 /// the session refuses it before (decision 77). Where `os` shows no alert and Discard
 /// History would ask, with `question` on or on an unreadable edit, it cannot run, and says
-/// why ([`alerts::discard_runs`]).
+/// why ([`alerts::discard_runs`]); nor can Compress History where the History end is not at
+/// the last step ([`alerts::compress_runs`]).
 fn history_options(
     mirror: &Mirror,
     question: alerts::Question,
@@ -2915,9 +2922,12 @@ fn history_options(
     let options = history::options(mirror.history.as_ref(), mirror.takes_edits(), unreadable);
     let alerts = dialog_host::platform::shows_alerts(os);
     let no_alert = options.discard && !alerts::discard_runs(question, unreadable, alerts);
+    let drops = mirror.history.as_ref().and_then(history::compress_drops);
+    let compress_no_alert = options.compress && !alerts::compress_runs(drops, alerts);
     history::Options {
         discard: options.discard && !no_alert,
         no_alert,
+        compress_no_alert,
         ..options
     }
 }

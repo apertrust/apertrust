@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The app's confirmations (`docs/gui.md`, Dialogs and alerts; decision 41): the system's
-//! alerts, asked through the dialog host and answered on a later frame. Fourteen so far:
+//! alerts, asked through the dialog host and answered on a later frame. Fifteen so far:
 //!
 //! - **Export's overwrite question** ([`Purpose::Overwrite`]): Export asks before it
 //!   replaces files, as darktable does, from the Export tool or Export Again.
@@ -31,6 +31,10 @@
 //! - **Discard History** ([`Purpose::Discard`]): Edit › Discard History… and the History
 //!   section's ⋯ ask before the edit's history is cleared, as darktable does
 //!   (`ask_before_discard`).
+//! - **Compress the history** ([`Purpose::Compress`]): Compress History asks first
+//!   whenever the History end is not at the last step, since it then removes the steps
+//!   after it, all of them at Original; a step's Compress up to Here asks first whenever
+//!   steps follow the step.
 //! - **Already running** ([`Purpose::Running`]): a second start on the user data folder
 //!   with flags for one run is refused (decision 89), and the instance's window, brought
 //!   forward, says to quit it first.
@@ -68,10 +72,12 @@ use apertrust_ui::{tr, translator};
 use eframe::egui;
 
 use apertrust_engine::jobs::JobId;
+use apertrust_engine::session::StepId;
 use apertrust_engine::sidecar;
 
 use crate::dialog_host::{Answer, AppDialogs, Ask};
 use crate::dropped::Refusal;
+use crate::history::Drops;
 use crate::jobs::{Mirror, Running};
 
 /// What an alert is asked for, which says what its answer does.
@@ -88,6 +94,9 @@ pub enum Purpose {
     Refused,
     /// Discard History was asked for: yes sends it.
     Discard,
+    /// Compress History was asked for with the History end before the last step, or
+    /// Compress up to Here with steps after its step: yes sends it.
+    Compress,
     /// A second start with flags for one run was refused: the alert only says so.
     Running,
     /// A tool's preset is to be updated with its values now: yes writes it.
@@ -296,6 +305,69 @@ pub fn discard(photo: Option<Discarding>, question: Question, alerts: bool) -> D
     }
 }
 
+/// The photo Compress History, or a step's Compress up to Here, acts on and what it was to
+/// remove when asked: the number of its open, the step it compresses up to (none for
+/// Compress History, which goes to the End), and the steps dropped, as the question said.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Compressing {
+    pub open: u64,
+    pub up_to: Option<StepId>,
+    pub drops: Drops,
+}
+
+/// What Compress History does now ([`compress`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Compress {
+    /// Ask first, answered on a later frame.
+    Ask(Compressing),
+    /// Send it at once, up to this step if one: the End, or the step, is the last, so
+    /// nothing is removed.
+    Send(Option<StepId>),
+    /// Nothing: no photo is open, or the question would be asked where the platform shows
+    /// no alert, which leaves the items disabled ([`compress_runs`]).
+    Nothing,
+}
+
+/// Whether Compress History… can run where the history gives it something to do: where the
+/// platform shows alerts (`alerts`), and where it shows none only with the End at the last
+/// step, where nothing is asked (`drops` is none). Its items are drawn disabled otherwise,
+/// saying why, as Discard History's are.
+pub fn compress_runs(drops: Option<Drops>, alerts: bool) -> bool {
+    alerts || drops.is_none()
+}
+
+/// What Compress History, or Compress up to Here on the step `up_to`, does on the photo
+/// whose number of open is `open`, with `drops` what it would remove and `alerts` whether
+/// the platform shows alerts: asks whenever it removes something, and sends at once
+/// otherwise.
+pub fn compress(
+    open: Option<u64>,
+    up_to: Option<StepId>,
+    drops: Option<Drops>,
+    alerts: bool,
+) -> Compress {
+    match (open, drops) {
+        (None, _) => Compress::Nothing,
+        (Some(_), None) => Compress::Send(up_to),
+        (Some(open), Some(drops)) if alerts => Compress::Ask(Compressing { open, up_to, drops }),
+        (Some(_), Some(_)) => Compress::Nothing,
+    }
+}
+
+/// What a yes to the question asked for `asked` does now that the photo `photo` is open:
+/// send it where the same photo's question is the same, ask again where it has changed
+/// since, and drop it where another photo, or none, is open or the step it compresses up
+/// to is another.
+pub fn compress_confirmed(asked: Option<Compressing>, photo: Option<Compressing>) -> Compress {
+    match (asked, photo) {
+        (Some(asked), Some(photo)) if asked == photo => Compress::Send(asked.up_to),
+        (Some(asked), Some(photo)) if (asked.open, asked.up_to) == (photo.open, photo.up_to) => {
+            Compress::Ask(photo)
+        }
+        _ => Compress::Nothing,
+    }
+}
+
 /// What a yes to the question asked for `asked` does now that `photo` is open: send it to
 /// the same photo, opened the same way; ask again, in the other words, where that photo's
 /// history has become unreadable or readable since; and drop it where another photo, or
@@ -333,6 +405,24 @@ pub fn discard_request(ctx: &egui::Context, held: bool, unreadable: bool, file: 
     } else {
         request.suppression(tr(ctx, "alert-overwrite-suppress"))
     }
+}
+
+/// "Compress the history?": Compress, or Cancel, the default, which Return and Escape both
+/// press. The message says what goes: the steps after the selected one, or at Original every
+/// step, the photo then unedited. The answers are Compress's index 0 (the yes) and Cancel's
+/// 1. There is no box: it asks whenever it removes a step.
+pub fn compress_request(ctx: &egui::Context, drops: Drops) -> Request {
+    let (id, count) = match drops {
+        Drops::After(count) => ("alert-compress-after-message", count),
+        Drops::All(count) => ("alert-compress-all-message", count),
+    };
+    let mut args = Args::new();
+    args.set("count", count as f64);
+    let message = translator(ctx).text_with(id, Some(&args));
+    Request::new(tr(ctx, "alert-compress-title"), message)
+        .button(tr(ctx, "alert-compress-button"), Role::Destructive)
+        .button(tr(ctx, "alert-cancel"), Role::Cancel)
+        .default_button(1)
 }
 
 /// darktable's "update preset?": "Update the preset "…" with the tool's current
@@ -581,6 +671,8 @@ pub enum Then {
     RetrySave,
     /// Send Discard History.
     Discard,
+    /// Send Compress History, if what it removes is what was asked.
+    Compress,
     /// Quit again at once, to leave: the quit alert could not be shown, so this one Quit
     /// leaves and the next asks again, as when asking it fails ([`ask_quit`]).
     Leave,
@@ -630,6 +722,7 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
         Purpose::Save if confirmed => Then::RetrySave,
         Purpose::Save => Then::Nothing,
         Purpose::Discard if confirmed => Then::Discard,
+        Purpose::Compress if confirmed => Then::Compress,
         Purpose::UpdatePreset if confirmed => Then::UpdatePreset,
         Purpose::DeleteStyle if confirmed => Then::DeleteStyle,
         Purpose::DeleteWorkspace if confirmed => Then::DeleteWorkspace,
@@ -646,6 +739,7 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
             Answer::Ticked(_) | Answer::Dismissed | Answer::Failed => Then::Nothing,
         },
         Purpose::Discard
+        | Purpose::Compress
         | Purpose::UpdatePreset
         | Purpose::DeleteStyle
         | Purpose::DeleteWorkspace

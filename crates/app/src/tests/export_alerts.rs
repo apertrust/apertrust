@@ -14,10 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Export's questions: the overwrite alert, Discard History's and Export Again.
+//! Export's questions: the overwrite alert, Discard History's, Compress History's and
+//! Export Again.
 
 use super::*;
 use crate::testing::actions::registry;
+use apertrust_ui::alert;
 
 /// The export held for the overwrite question, as the app holds it as it asks.
 fn hold_export(d: &mut App) {
@@ -179,6 +181,148 @@ fn a_yes_to_discard_history_reaches_only_the_photo_it_was_asked_for() {
     answer_alert(&host, dialog_host::Answer::Pressed(0));
     harness.step();
     assert_eq!(discards(&harness), 1);
+}
+
+/// Compress History asks first whenever the History end is not at the last step, naming
+/// what goes: with the end in the middle, the steps after the selected one; at Original,
+/// every step. Cancel and a dismissal leave the log, a yes sends `Compress`.
+#[test]
+fn compress_history_asks_first_with_the_end_in_the_middle_and_at_original() {
+    for (end, message) in [
+        (1, "The 3 steps after the selected one will be removed."),
+        (
+            0,
+            "All 4 steps will be removed and the photo will be unedited.",
+        ),
+    ] {
+        for (answer, sent) in [
+            (dialog_host::Answer::Pressed(1), 0),
+            (dialog_host::Answer::Dismissed, 0),
+            (dialog_host::Answer::Pressed(0), 1),
+        ] {
+            let host = with_alerts();
+            let mut harness = dialogged(host.clone());
+            harness.run();
+            history_ending(&mut harness, 4, end);
+            press_action(&mut harness, ActionId::COMPRESS_HISTORY);
+            let request = host.0.borrow().alerts[0].clone();
+            assert_eq!(request.title, "Compress the history?", "end {end}");
+            assert_eq!(request.message, message, "end {end}");
+            let buttons: Vec<_> = (request.buttons.iter())
+                .map(|button| (button.label.as_str(), button.role))
+                .collect();
+            let expected = [
+                ("Compress", alert::Role::Destructive),
+                ("Cancel", alert::Role::Cancel),
+            ];
+            assert_eq!(buttons, expected, "end {end}");
+            assert_eq!(request.default, 1, "Cancel is the default");
+            assert_eq!(compresses(&harness), 0, "nothing until it is answered");
+            answer_alert(&host, answer);
+            harness.step();
+            assert_eq!(compresses(&harness), sent, "end {end}, {answer:?}");
+            if sent == 0 {
+                let history = harness.state().mirror.history.as_ref();
+                assert_eq!(history.map(|h| (h.steps.len(), h.end)), Some((4, end)));
+            } else {
+                let sent = harness.state().commands();
+                assert!(sent.contains(&Command::Compress { up_to: None }));
+            }
+            assert_eq!(asked_alerts(&host), 1, "end {end}, {answer:?}");
+        }
+    }
+}
+
+/// With the End at the last step nothing the edit holds is lost: Compress History asks
+/// nothing and compresses at once.
+#[test]
+fn compress_history_runs_at_once_with_the_end_at_the_last_step() {
+    let host = with_alerts();
+    let mut harness = dialogged(host.clone());
+    harness.run();
+    history_ending(&mut harness, 4, 4);
+    press_action(&mut harness, ActionId::COMPRESS_HISTORY);
+    assert_eq!(asked_alerts(&host), 0, "nothing asked");
+    assert_eq!(
+        harness.state().commands(),
+        [Command::Compress { up_to: None }]
+    );
+}
+
+/// A yes reaches only the question it was asked: the End moved to the last step, or
+/// another photo opened, before the answer drops it; a log whose steps after the End
+/// changed meanwhile is asked again, in its own words.
+#[test]
+fn a_yes_to_compress_history_reaches_only_the_question_it_was_asked() {
+    let ask = || {
+        let host = with_alerts();
+        let mut harness = dialogged(host.clone());
+        harness.run();
+        history_ending(&mut harness, 4, 1);
+        press_action(&mut harness, ActionId::COMPRESS_HISTORY);
+        (host, harness)
+    };
+    // The End moves to the last step: nothing is left to remove.
+    let (host, mut harness) = ask();
+    history_ending(&mut harness, 4, 4);
+    answer_alert(&host, dialog_host::Answer::Pressed(0));
+    harness.step();
+    assert_eq!(compresses(&harness), 0, "nothing left to remove");
+    assert_eq!(asked_alerts(&host), 1);
+    // Another photo opens.
+    let (host, mut harness) = ask();
+    let path = crate::testing::export_again::PHOTO;
+    harness.state().open(Photo {
+        open: 2,
+        ..photo_at(path)
+    });
+    answer_alert(&host, dialog_host::Answer::Pressed(0));
+    harness.step();
+    assert_eq!(compresses(&harness), 0, "another photo");
+    // A step more follows the End: asked again, naming it.
+    let (host, mut harness) = ask();
+    history_ending(&mut harness, 5, 1);
+    answer_alert(&host, dialog_host::Answer::Pressed(0));
+    harness.step();
+    assert_eq!(compresses(&harness), 0);
+    let again = host.0.borrow().alerts[1].clone();
+    assert_eq!(
+        again.message,
+        "The 4 steps after the selected one will be removed."
+    );
+    answer_alert(&host, dialog_host::Answer::Pressed(0));
+    harness.step();
+    assert_eq!(compresses(&harness), 1);
+}
+
+/// Where the platform shows no alert, Compress History rests with its reason wherever it
+/// would ask, the End before the last step, sends nothing, and runs at the last step.
+#[test]
+fn where_no_alert_can_be_shown_compress_rests_but_at_the_last_step() {
+    let os = OperatingSystem::Unknown;
+    let host = FakeHost::on(os);
+    let mut harness = dialogged_on(os, host.clone());
+    harness.run();
+    let can = |harness: &Harness<'_, Dialogged>| {
+        let state = harness.state().shell_state(&harness.ctx);
+        let why = crate::actions::why_unavailable(ActionId::COMPRESS_HISTORY, &state);
+        (state.can.contains(ActionId::COMPRESS_HISTORY), why)
+    };
+    history_ending(&mut harness, 4, 1);
+    assert_eq!(can(&harness), (false, Some("history-compress-no-alert")));
+    // Compress up to Here, which names its step, is not asked.
+    let state = harness.state().shell_state(&harness.ctx);
+    assert!(state.can.contains(ActionId::STEP_COMPRESS));
+    press_action(&mut harness, ActionId::COMPRESS_HISTORY);
+    assert!(harness.state().commands().is_empty(), "nothing sent");
+    assert_eq!(asked_alerts(&host), 0, "nothing asked");
+    history_ending(&mut harness, 4, 4);
+    assert_eq!(can(&harness), (true, None));
+    press_action(&mut harness, ActionId::COMPRESS_HISTORY);
+    assert_eq!(
+        harness.state().commands(),
+        [Command::Compress { up_to: None }]
+    );
 }
 
 /// A change of Export's setting row in its section goes to the tool and the shell's

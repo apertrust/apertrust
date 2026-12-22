@@ -50,6 +50,8 @@ pub(crate) enum Ask {
     Rate(rating::Rate),
     /// Discard History…: asked first, or sent.
     DiscardHistory,
+    /// Compress History: asked first where the History end is not at the last step, or sent.
+    CompressHistory,
     /// Create a Style… or Save Edit as Style…: its dialog opened.
     CreateStyle,
     /// Copy Edit: the active photo's edit copied.
@@ -133,7 +135,7 @@ impl Ask {
 
     /// When the app answers it, and its place in the order it answers asks in. After the
     /// action that asked: Settings, Customise Workspace…, View › Jobs, Export Again, a task,
-    /// Next or Previous Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
+    /// Next or Previous Photo, a rating, Discard History, Compress History, Create a Style, Copy Edit, Apply Edit, a tool's
     /// action, a tool's enable, a tool's auto adjust, the Toolbar's Auto adjust, Open Recent, Close, Show Log, Help,
     /// Report a Bug and Suggest an Idea, Get Sample Photos, Check for Updates, Welcome, Grid off and the View off, Help and Grid off asked outside an
     /// action, by a tool's ⋯ or Esc in Grid say, at the frame's end. At the end of the
@@ -154,29 +156,30 @@ impl Ask {
             Ask::Step(_) => (When::AfterAction, 5),
             Ask::Rate(_) => (When::AfterAction, 6),
             Ask::DiscardHistory => (When::AfterAction, 7),
-            Ask::CreateStyle => (When::AfterAction, 8),
-            Ask::CopyEdit => (When::AfterAction, 9),
-            Ask::ApplyEdit => (When::AfterAction, 10),
-            Ask::ToolAction { .. } => (When::AfterAction, 11),
-            Ask::Enable(_) => (When::AfterAction, 12),
-            Ask::AutoAdjust(_) => (When::AfterAction, 13),
-            Ask::AutoAdjustChecked => (When::AfterAction, 14),
-            Ask::OpenRecent(_) => (When::AfterAction, 15),
-            Ask::Close => (When::AfterAction, 16),
-            Ask::ShowLog => (When::AfterAction, 17),
-            Ask::Help(_) => (When::AfterAction, 18),
-            Ask::Feedback(_) => (When::AfterAction, 19),
-            Ask::GetSamples => (When::AfterAction, 20),
-            Ask::CheckForUpdates => (When::AfterAction, 21),
-            Ask::Welcome => (When::AfterAction, 22),
-            Ask::GridOff => (When::AfterAction, 23),
-            Ask::ViewOff => (When::AfterAction, 24),
-            Ask::Open => (When::FrameEnd, 25),
-            Ask::OpenFolder => (When::FrameEnd, 26),
-            Ask::ImportFolder(_) => (When::FrameEnd, 27),
-            Ask::Locate(_) => (When::FrameEnd, 28),
-            Ask::ImportWorkspace(_) => (When::FrameEnd, 29),
-            Ask::ExportWorkspace { .. } => (When::FrameEnd, 30),
+            Ask::CompressHistory => (When::AfterAction, 8),
+            Ask::CreateStyle => (When::AfterAction, 9),
+            Ask::CopyEdit => (When::AfterAction, 10),
+            Ask::ApplyEdit => (When::AfterAction, 11),
+            Ask::ToolAction { .. } => (When::AfterAction, 12),
+            Ask::Enable(_) => (When::AfterAction, 13),
+            Ask::AutoAdjust(_) => (When::AfterAction, 14),
+            Ask::AutoAdjustChecked => (When::AfterAction, 15),
+            Ask::OpenRecent(_) => (When::AfterAction, 16),
+            Ask::Close => (When::AfterAction, 17),
+            Ask::ShowLog => (When::AfterAction, 18),
+            Ask::Help(_) => (When::AfterAction, 19),
+            Ask::Feedback(_) => (When::AfterAction, 20),
+            Ask::GetSamples => (When::AfterAction, 21),
+            Ask::CheckForUpdates => (When::AfterAction, 22),
+            Ask::Welcome => (When::AfterAction, 23),
+            Ask::GridOff => (When::AfterAction, 24),
+            Ask::ViewOff => (When::AfterAction, 25),
+            Ask::Open => (When::FrameEnd, 26),
+            Ask::OpenFolder => (When::FrameEnd, 27),
+            Ask::ImportFolder(_) => (When::FrameEnd, 28),
+            Ask::Locate(_) => (When::FrameEnd, 29),
+            Ask::ImportWorkspace(_) => (When::FrameEnd, 30),
+            Ask::ExportWorkspace { .. } => (When::FrameEnd, 31),
         }
     }
 }
@@ -246,6 +249,7 @@ mod tests {
             Ask::CopyEdit,
             Ask::CreateStyle,
             Ask::DiscardHistory,
+            Ask::CompressHistory,
             Ask::Rate(rating::Rate::Stars(3)),
             Ask::Step(true),
             Ask::ExportAgain,
@@ -274,6 +278,7 @@ mod tests {
                 "Step(false)",
                 "Rate(Stars(3))",
                 "DiscardHistory",
+                "CompressHistory",
                 "CreateStyle",
                 "CopyEdit",
                 "ApplyEdit",

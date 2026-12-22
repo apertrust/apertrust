@@ -135,6 +135,7 @@ impl Action {
             | Intent::ExportAgain
             | Intent::Step { .. }
             | Intent::DiscardHistory
+            | Intent::CompressHistory
             | Intent::CreateStyle
             | Intent::CopyEdit
             | Intent::ApplyEdit
@@ -321,9 +322,24 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     {
         return Some(why);
     }
+    if let Some(why) = state
+        .compress_why
+        .filter(|_| id == ActionId::COMPRESS_HISTORY)
+    {
+        return Some(why);
+    }
+    if id == ActionId::STEP_COMPRESS && compress_step_asks_blind(state) {
+        return Some("history-step-compress-no-alert");
+    }
     state
         .discard_why
         .filter(|_| id == ActionId::DISCARD_HISTORY)
+}
+
+/// Whether a History step's Compress up to Here would ask, steps following its step, where the
+/// platform shows no alert, so it rests, saying why.
+fn compress_step_asks_blind(state: &State) -> bool {
+    state.no_alert && state.step.is_some_and(|step| step.truncate)
 }
 
 /// Whether Help can run where it is (decision 97): where the platform asks before it
@@ -1012,7 +1028,8 @@ pub static ACTIONS: &[Action] = &[
     },
     // darktable's compress history stack and its Ctrl-click, which truncates
     // (`src/libs/history.c:1239-1250`): History's ⋯ items, with no key, as darktable's
-    // button has none. They rewrite the log, so they rest as Undo does.
+    // button has none. They rewrite the log, so they rest as Undo does. Compress asks first
+    // where the History end is not at the last step, an alert, as Discard History does.
     Action {
         id: ActionId::COMPRESS_HISTORY,
         message: "history-options-compress",
@@ -1020,7 +1037,7 @@ pub static ACTIONS: &[Action] = &[
         scope: Scope::App,
         trigger: Trigger::Press,
         available: |s| s.can.contains(ActionId::COMPRESS_HISTORY) && on_main_window(s) && !s.modal,
-        emits: Emit::Command(Command::Compress { up_to: None }),
+        emits: Emit::Intent(Intent::CompressHistory),
     },
     Action {
         id: ActionId::TRUNCATE_HISTORY,
@@ -1064,6 +1081,7 @@ pub static ACTIONS: &[Action] = &[
         available: |s| {
             s.can.contains(ActionId::STEP_COMPRESS)
                 && s.step.is_some()
+                && !compress_step_asks_blind(s)
                 && on_main_window(s)
                 && !s.modal
         },

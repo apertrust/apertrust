@@ -70,6 +70,7 @@ impl App {
                 }
             }
             Ask::DiscardHistory => self.discard_history(ctx),
+            Ask::CompressHistory => self.compress_history(ctx),
             Ask::CreateStyle => self.style_dialog(ctx),
             Ask::CopyEdit => self.copy_edit(ctx),
             Ask::ApplyEdit => self.apply_copied(ctx),

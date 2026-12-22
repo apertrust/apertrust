@@ -111,6 +111,7 @@ impl Shell {
             Intent::Step { next } => self.ask(Ask::Step(next)),
             Intent::Rate(rate) => self.ask(Ask::Rate(rate)),
             Intent::DiscardHistory => self.ask(Ask::DiscardHistory),
+            Intent::CompressHistory => self.ask(Ask::CompressHistory),
             Intent::CreateStyle => self.ask(Ask::CreateStyle),
             Intent::CopyEdit => self.ask(Ask::CopyEdit),
             Intent::ApplyEdit => self.ask(Ask::ApplyEdit),
