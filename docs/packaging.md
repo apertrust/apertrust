@@ -324,7 +324,7 @@ One binary goes into several packages, so the app cannot know at compile time wh
 | snap | `snap` | `share/<name>/package-kind` of the snap |
 | Android APK | `apk` | the asset `package-kind` |
 
-`<name>` is the executable's own, `apertrust` or `apertrust-nightly`. On Linux the file is where `../share/<name>` of the executable's folder is. A word the app does not know, or no file, as in a `cargo run` build, is no kind, and such an install never checks for updates. The architecture is not written: the app knows its own at compile time. The Android app reads its kind from its assets, which nothing does yet. A store's kind, if there is one, is written where that build is made.
+`<name>` is the executable's own, `apertrust` or `apertrust-nightly`. On Linux the file is where `../share/<name>` of the executable's folder is. A word the app does not know, or no file, as in a `cargo run` build, is no kind. Such an install still offers Check for Updates…, which answers that it cannot tell which version to look for, and its automatic check finds nothing; an Android app with no kind offers no check (`package::offers_update_check`). The architecture is not written: the app knows its own at compile time. The Android app reads its kind from its assets, which nothing does yet. A store's kind, if there is one, is written where that build is made.
 
 ### Opening a raw from the system
 
@@ -689,10 +689,10 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
   - The list holds:
     - the build's version as its binaries print it, `0.0.0+2899~g7aea981`;
     - the link to the release's page and `https://apertrust.org/download/`;
-    - a `[packages.<kind>.<architecture>]` table, with the file's URL, size and SHA-256, for each package an install installs itself.
+    - a `[packages.<kind>.<architecture>]` table, with the file's URL, size and SHA-256, for each package whose install is to update itself: the macOS app, which installs it, and the Windows installer, which the app does not install yet and sends to the download page.
   - The version is read from a build, never computed a second time, so it cannot differ from what an install reports. The workflow unpacks the Linux x86_64 tarball into the runner's temporary folder and reads the first line of its CLI's `--version`. The CLI prints it before any setting is read or any GPU opened.
   - The packages with a table are:
-    - `nsis`, the Windows installers, `x86_64` and `aarch64`;
+    - `nsis`, the Windows installers, `x86_64` and `aarch64`, which the app does not install itself yet;
     - `app`, a macOS `.app.tar.gz` for each chip, which the `macos` job builds beside each disk image.
   - `tools/update-list.sh` refuses a package whose name does not carry the list's three numbers.
   - Every other package, the disk images and the Linux packages among them, is not listed. An install of one is sent to the download page.
@@ -851,9 +851,9 @@ Decision 149. On the macOS app, the package kind `app`, a newer version's alert 
 
   Any other failure deletes the staging folder, leaves the running app as it was, and says why in an alert, "Can't install the update".
 - **The identifier** is read from `Contents/Info.plist` by a small reader of XML property lists, which the packages hold. It runs everywhere, so the installer's tests run on Linux CI too. `PlistBuddy` would read binary lists as well, but only on macOS.
-- **The restart** happens only on the person's click of Update and Restart. Once the new app is in place, the app quits through Quit's own path, which saves every edit and asks first where a job runs. Its restart is a helper, `/bin/sh` with the process id and the paths as its arguments, never written into its script. `launch::run` starts the helper as its last step. The helper waits for the app's process to end, deletes the old bundle, and opens the new one with `/usr/bin/open`, passing the restart's flags and what was open. Where the person cancels that quit, the app runs on from the old bundle, and the Update button and the update's alert are gone. Whatever ends it next still starts a helper (`Restart::ask_launching`): a Restart, Try again or second Update and Restart starts the one that opens the new app; a plain Quit starts one that deletes the old bundle and opens nothing.
+- **The restart** happens only on the person's click of Update and Restart. Once the new app is in place, the app quits through Quit's own path, which saves every edit and asks first where a job runs. Its restart is a helper, `/bin/sh` with the process id and the paths as its arguments, never written into its script. `launch::run` starts the helper as its last step. The helper waits for the app's process to end, deletes the old bundle, and opens the new one with `/usr/bin/open`, passing the restart's flags and what was open. Where the person cancels that quit, the app runs on from the old bundle, and the Update button and the update's alert are gone. A check after it, finding a newer version, tells the one installed, "Apertrust 0.0.0+400 is installed. Restart to use it.", with Restart and Later, never Update and Restart again (`update::installed_request`). Whatever ends it next still starts a helper (`Restart::ask_launching`): a Restart, Try again or that alert's Restart starts the one that opens the new app; a plain Quit starts one that deletes the old bundle and opens nothing.
 - **What an interrupted update left,** `.<name>.old` and `.<name>.update`, is removed at the next start, on a thread of its own (`install::clean_at_start`).
-- **A hand check on a Mac** goes from one nightly to the next for: an app in `~/Applications`, an app in `/Applications` that another user owns, and the app run from its disk image.
+- **A hand check on a Mac** goes from one nightly to the next for: an app in `~/Applications`, an app in `/Applications` that another user owns, and the app run from its disk image. In `/Applications`, macOS's App Management may refuse an ad hoc signed app renaming its own bundle, which the write probe does not detect, so Update and Restart is checked there too.
 
 ### Signing and notarisation, planned
 

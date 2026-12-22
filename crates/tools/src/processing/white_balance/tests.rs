@@ -999,3 +999,47 @@ fn no_colour_matrix_and_a_monochrome_sensor_say_why_their_rows_are_unavailable()
         }
     }
 }
+
+/// A `chroma_grid` of 20,000 cells, all of their weight in the bin holding `(u, v)`.
+fn chroma_grid_at(u: f32, v: f32) -> ReadoutValue {
+    let bin = |x: f32| ((x + 1.0) * 32.0) as usize;
+    let mut counts = vec![0; 128 * 128];
+    counts[bin(v) * 128 + bin(u)] = 16 * 20_000;
+    ReadoutValue::Grid(Grid {
+        range: [-1.0, 3.0],
+        size: [128, 128],
+        counts,
+        cells: 20_000,
+    })
+}
+
+/// The light is estimated once per reading: asked again for the same one, as the wand's
+/// readiness asks every frame, it gives the same light without estimating it again; a new
+/// reading, or another matrix, is estimated anew.
+#[test]
+fn the_light_is_estimated_once_per_reading() {
+    let image = crate::testing::image();
+    let made = || ESTIMATES_MADE.get();
+    let first = chroma_grid_at(0.4, 0.6);
+    let readings = [(CHROMA_GRID, &first)];
+    let once = estimated(&readings, &image);
+    assert!(once.is_some());
+    assert_eq!(made(), 1);
+    assert_eq!(estimated(&readings, &image), once);
+    let ready = light_from_photo_ready(
+        &image,
+        &[(CHROMA_GRID, Some(&first))],
+        AUTO_ADJUST_NO_NEUTRAL,
+        None,
+    );
+    assert_eq!(ready.is_ok(), once != Some(LightEstimate::NoEstimate));
+    assert_eq!(made(), 1);
+    let second = chroma_grid_at(0.5, 0.5);
+    estimated(&[(CHROMA_GRID, &second)], &image);
+    assert_eq!(made(), 2);
+    let mut other = image.clone();
+    let camera = other.camera.as_mut().unwrap();
+    camera.xyz_to_camera = Some([[0.7, -0.2, -0.05], [-0.4, 1.2, 0.2], [-0.05, 0.15, 0.6]]);
+    estimated(&[(CHROMA_GRID, &second)], &other);
+    assert_eq!(made(), 3);
+}

@@ -101,7 +101,13 @@ impl App {
             return;
         };
         let program = apertrust_base::program!();
-        let request = update::request(ctx, outcome, crate::window::APP_NAME, program.version);
+        let app = crate::window::APP_NAME;
+        let request = match (outcome, self.update_check.installed_version()) {
+            (Outcome::Newer { .. }, Some(installed)) => {
+                update::installed_request(ctx, app, installed)
+            }
+            _ => update::request(ctx, outcome, app, program.version),
+        };
         let purpose = match outcome {
             Outcome::Newer { .. } => alerts::Purpose::Update,
             Outcome::Newest | Outcome::Failed(_) => alerts::Purpose::UpdateTold,
@@ -123,11 +129,21 @@ impl App {
     /// The button at `place` pressed on the alert about a newer version: Update and
     /// Restart, first where the app installs it, starts its install; the link a button
     /// names opens in the browser; Later, after the links, hides the Toolbar's button;
-    /// Close, after it, does nothing.
+    /// Close, after it, does nothing. Once an update is in place, its quit declined, the
+    /// alert's Restart restarts into it and its Later hides the button
+    /// ([`update::installed_request`]).
     pub(crate) fn update_answered(&mut self, place: usize, ctx: &egui::Context) {
         let Some((update, way)) = self.update_check.asked.take() else {
             return;
         };
+        if self.update_check.installed_version().is_some() {
+            match place {
+                0 => self.run_actions([ActionId::RESTART], ctx, &[]),
+                1 => self.update_check.later(&update),
+                _ => {}
+            }
+            return;
+        }
         let place = match update::installs(&way) {
             Some(bundle) if place == 0 => return self.install_update(update, bundle.clone(), ctx),
             Some(_) => place - 1,

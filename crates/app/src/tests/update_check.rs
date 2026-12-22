@@ -627,16 +627,17 @@ fn a_downloaded_package_is_installed_and_the_app_quits_to_open_it() {
 }
 
 /// The quit an install ends in declined, where a job runs: the app runs on from the old
-/// bundle, the Update button and the update's alert gone. Whatever ends it next still hands
-/// `launch::run` a helper: a Quit's deletes the old bundle and opens nothing; a second
-/// Update and Restart, which installs nothing over the bundle it runs from, restarts into
-/// the new one.
+/// bundle, the Update button and the update's alert gone. A check after it tells the version
+/// installed, with Restart and Later, never Update and Restart again; its Later keeps the
+/// app running. Whatever ends it next still hands `launch::run` a helper: a Quit's deletes
+/// the old bundle and opens nothing; the alert's Restart, which installs nothing over the
+/// bundle it runs from, restarts into the new one.
 #[cfg(unix)]
 #[test]
 fn a_declined_quit_after_an_install_shows_no_update_and_the_next_quit_only_deletes_the_old_app() {
     use crate::testing::update::{build, nightly_package, running};
     use apertrust_engine::jobs::{Queue, State};
-    for again in ["Quit", "Update and Restart"] {
+    for again in ["Quit", "Restart", "Later"] {
         let root = tempfile::tempdir().unwrap();
         let bundle = running(root.path());
         nightly_package(&bundle, root.path());
@@ -673,8 +674,24 @@ fn a_declined_quit_after_an_install_shows_no_update_and_the_next_quit_only_delet
             _ => {
                 press_action(&mut harness, ActionId::CHECK_FOR_UPDATES);
                 answered(&mut harness);
-                answer_alert(&host, dialog_host::Answer::Pressed(0));
+                let asked = told(&harness);
+                let request = asked.last().expect("told");
+                assert_eq!(request.title, "Update installed", "{again}");
+                let says = format!(
+                    "{} 0.0.0+400 is installed. Restart to use it.",
+                    crate::window::APP_NAME
+                );
+                assert_eq!(request.message, says, "{again}");
+                assert_eq!(buttons(request), ["Restart", "Later"], "{again}");
+                let place = usize::from(again == "Later");
+                answer_alert(&host, dialog_host::Answer::Pressed(place));
                 harness.step();
+                if again == "Later" {
+                    harness.run();
+                    assert!(!closing(&harness), "Later: the app stays");
+                    assert!(harness.state().update_check.button().is_none());
+                    continue;
+                }
                 let sent = harness.state().record.sent();
                 let downloads = sent
                     .iter()

@@ -424,7 +424,7 @@ fn capture_exif(
 ) -> Result<Exif, Error> {
     let mut contents = read_start(&mut reader, path)?;
     let whole = contents.len() < EXIF_PREFIX;
-    if let Some(end) = raf_metadata_end(&contents).filter(|_| !whole) {
+    if let Some(end) = raf_metadata_end(&contents, len).filter(|_| !whole) {
         let more = end.saturating_sub(contents.len() as u64);
         (&mut reader)
             .take(more)
@@ -450,15 +450,16 @@ fn capture_exif(
 
 /// Where the metadata block of a Fujifilm RAF (`FUJIFILMCCD-RAW`) ends, which its header
 /// places at offset 92 with its length after, in big-endian, where it ends past `start`,
-/// the raw's first bytes. rawler's RAF parser reads that block and fails with an I/O
-/// error it logs, with a backtrace, where it lies past the bytes it is given; most RAFs
-/// place it past 2 MiB, and few past 6 MB.
-fn raf_metadata_end(start: &[u8]) -> Option<u64> {
+/// the raw's first bytes, at most the file's `len`, as a corrupt header may place it past
+/// the file. rawler's RAF parser reads that block and fails with an I/O error it logs,
+/// with a backtrace, where it lies past the bytes it is given; most RAFs place it past
+/// 2 MiB, and few past 6 MB.
+fn raf_metadata_end(start: &[u8], len: u64) -> Option<u64> {
     let word = |at: usize| {
         let bytes = start.get(at..at + 4)?;
         Some(u64::from(u32::from_be_bytes(bytes.try_into().ok()?)))
     };
-    let end = word(92)? + word(96)?;
+    let end = (word(92)? + word(96)?).min(len);
     (start.starts_with(b"FUJIFILMCCD-RAW") && end > start.len() as u64).then_some(end)
 }
 
@@ -1032,19 +1033,36 @@ mod tests {
         file[92..96].copy_from_slice(&at.to_be_bytes());
         file[96..100].copy_from_slice(&512u32.to_be_bytes());
         let end = u64::from(at) + 512;
-        assert_eq!(raf_metadata_end(&file[..EXIF_PREFIX]), Some(end));
+        let len = file.len() as u64;
+        assert_eq!(raf_metadata_end(&file[..EXIF_PREFIX], len), Some(end));
 
         let mut given = Vec::new();
-        let len = file.len() as u64;
         let _ = capture_exif(Cursor::new(&file), len, Path::new("a.raf"), &mut given);
         assert_eq!(given.first(), Some(&(end as usize)));
 
         // Its metadata inside the start, or a file of another format: read from the start.
         file[92..96].copy_from_slice(&200u32.to_be_bytes());
-        assert_eq!(raf_metadata_end(&file[..EXIF_PREFIX]), None);
+        assert_eq!(raf_metadata_end(&file[..EXIF_PREFIX], len), None);
         file[..15].copy_from_slice(b"II*\0\x08\0\0\0\0\0\0\0\0\0\0");
         file[92..96].copy_from_slice(&at.to_be_bytes());
-        assert_eq!(raf_metadata_end(&file[..EXIF_PREFIX]), None);
+        assert_eq!(raf_metadata_end(&file[..EXIF_PREFIX], len), None);
+    }
+
+    /// A RAF whose header places its metadata's end past the file, as a corrupt one may,
+    /// is read on to the file's end, never told the metadata ends further.
+    #[test]
+    fn a_raf_whose_metadata_ends_past_the_file_is_read_to_the_file_s_end() {
+        let mut file = vec![0u8; EXIF_PREFIX + 4096];
+        file[..15].copy_from_slice(b"FUJIFILMCCD-RAW");
+        let at = EXIF_PREFIX as u32 + 1024;
+        file[92..96].copy_from_slice(&at.to_be_bytes());
+        file[96..100].copy_from_slice(&u32::MAX.to_be_bytes());
+        let len = file.len() as u64;
+        assert_eq!(raf_metadata_end(&file[..EXIF_PREFIX], len), Some(len));
+
+        let mut given = Vec::new();
+        let _ = capture_exif(Cursor::new(&file), len, Path::new("a.raf"), &mut given);
+        assert_eq!(given.first(), Some(&(len as usize)));
     }
 
     /// darktable's `_check_usercrop`, on the values alone.

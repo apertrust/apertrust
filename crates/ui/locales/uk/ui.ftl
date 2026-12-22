@@ -1507,6 +1507,9 @@ alert-update-way-blocked-owner = { app-name } не може оновитися �
 alert-update-install = Оновити й перезапустити
 alert-update-install-failed-title = Не вдалося встановити оновлення
 alert-update-install-failed = Не вдалося встановити { $app } { $version }: { $reason }
+alert-update-installed-title = Оновлення встановлено
+alert-update-installed = { $app } { $version } встановлено. Перезапустіть програму, щоб нею користуватися.
+alert-update-restart = Перезапустити
 samples-no-alert = Завантаження прикладів фото спершу питає, а це питання тут поки не можна показати.
 samples-no-pictures = На цьому комп’ютері немає теки «Зображення», куди покласти приклади фото.
 

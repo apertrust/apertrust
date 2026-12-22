@@ -86,11 +86,14 @@
 
 mod camera_presets;
 
+use std::cell::RefCell;
+
+use apertrust_color::Mat3;
 use apertrust_color::light_estimate::{self, Counts, LightEstimate};
 use apertrust_color::white_balance::{
     COEFFICIENT_MAX, COEFFICIENT_SLIDER, Matrices, TEMPERATURE_RANGE,
 };
-use apertrust_plugin::{Camera, CatSource, ImageContext, ReadoutValue, Value};
+use apertrust_plugin::{Camera, CatSource, Grid, ImageContext, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
@@ -941,6 +944,8 @@ pub(crate) fn light_from_photo_ready(
 /// The light `readings`' `chroma_grid` says `image` was taken under (decision 156), through
 /// the camera's colour matrix, which both tools' auto adjust write in their own terms;
 /// `None` with no such reading, or on a photo that is no colour raw with a colour matrix.
+/// Made once per reading and matrix on each thread ([`LAST_ESTIMATE`]): the wand's
+/// readiness asks for it every frame either tool's section is open.
 pub(crate) fn estimated(
     readings: &[(&str, &ReadoutValue)],
     image: &ImageContext,
@@ -950,16 +955,39 @@ pub(crate) fn estimated(
     let (_, ReadoutValue::Grid(grid)) = readings.iter().find(|(id, _)| *id == CHROMA_GRID)? else {
         return None;
     };
+    let kept = LAST_ESTIMATE.with_borrow(|last| {
+        last.as_ref()
+            .filter(|(of, through, _)| of == grid && *through == matrix)
+            .map(|(_, _, estimate)| *estimate)
+    });
+    if let Some(estimate) = kept {
+        return Some(estimate);
+    }
     let counts = Counts {
         counts: &grid.counts,
         range: grid.range,
         size: grid.size,
         cells: grid.cells,
     };
-    Some(light_estimate::estimate(
-        &counts,
-        &Matrices::camera(&matrix),
-    ))
+    let estimate = light_estimate::estimate(&counts, &Matrices::camera(&matrix));
+    #[cfg(test)]
+    ESTIMATES_MADE.set(ESTIMATES_MADE.get() + 1);
+    LAST_ESTIMATE.set(Some((grid.clone(), matrix, estimate)));
+    Some(estimate)
+}
+
+thread_local! {
+    /// The last light [`estimated`] found on this thread, with the grid and the matrix it
+    /// was found from: a reading changes only when the session counts it anew, and White
+    /// balance's and Colour calibration's are of the same input.
+    static LAST_ESTIMATE: RefCell<Option<(Grid, Mat3, LightEstimate)>> =
+        const { RefCell::new(None) };
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The estimates [`estimated`] made on this thread, not taken from [`LAST_ESTIMATE`].
+    static ESTIMATES_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// Whether Colour calibration adapts from a light of its own, so White balance no longer

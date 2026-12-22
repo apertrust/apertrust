@@ -1921,6 +1921,9 @@ alert-update-way-blocked-owner = { app-name } can’t update itself, because ano
 alert-update-install = Update and Restart
 alert-update-install-failed-title = Can’t install the update
 alert-update-install-failed = { $app } { $version } couldn’t be installed: { $reason }
+alert-update-installed-title = Update installed
+alert-update-installed = { $app } { $version } is installed. Restart to use it.
+alert-update-restart = Restart
 # Why Get Sample Photos… is disabled where the platform can't show its question yet, as
 # help-no-alert.
 samples-no-alert = Get Sample Photos asks before it downloads them, and that question can’t be shown here yet.

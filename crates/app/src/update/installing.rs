@@ -24,9 +24,10 @@
 //!   [`install::install`]. A later frame takes its end ([`Installing::looked`]).
 //! - **Its end** is the restart, through the app's own quit path, or an alert that says why
 //!   the update was not installed ([`Ended`]). Where that quit is declined, the app runs on
-//!   from the old bundle: a second Update and Restart only restarts
-//!   ([`Installing::installed`]), and whatever else ends the run starts the helper that
-//!   deletes the old bundle, opening nothing.
+//!   from the old bundle: a later check's alert tells the version installed, with Restart
+//!   (`update::installed_request`), which only restarts ([`Installing::installed`]), and
+//!   whatever else ends the run starts the helper that deletes the old bundle, opening
+//!   nothing.
 //!
 //! The app's side is `App::install_update` and the steps after it (`app/updates.rs`).
 
