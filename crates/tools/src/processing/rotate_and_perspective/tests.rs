@@ -163,10 +163,10 @@ fn its_page_is_in_the_tool_s_own_order() {
         panic!("two cursors: {:?}", DEFINITION.tool.cursors);
     };
     assert_eq!(
-        (freehand.cursor.id, freehand.mode, freehand.cursor.group),
+        (freehand.cursor.id, freehand.does, freehand.cursor.group),
         (
             "freehand_rotation",
-            "freehand_rotation",
+            CursorDoes::Mode("freehand_rotation"),
             CursorGroup::Geometry
         )
     );

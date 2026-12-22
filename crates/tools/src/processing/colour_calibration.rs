@@ -81,10 +81,10 @@ use apertrust_plugin::{AppliedWhiteBalance, ImageContext, PlaceStats, ReadoutVal
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, End,
-    Excluded, Group, GroupKind, LineStart, Picker, PickerKind, ProcessingDefinition, ReadoutDef,
-    Reset, Row, SettingRow, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit,
-    View,
+    AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorDoes, CursorGroup,
+    End, Excluded, Group, GroupKind, LineStart, Picker, PickerKind, ProcessingDefinition,
+    ReadoutDef, Reset, Row, SettingRow, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition,
+    Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Readout, Shown};
 use crate::processing::white_balance;
@@ -542,7 +542,7 @@ const CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    mode: PICKER.id,
+    does: CursorDoes::Mode(PICKER.id),
     unported: false,
 };
 

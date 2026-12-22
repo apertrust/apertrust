@@ -20,6 +20,7 @@
 //! a change.
 
 use super::*;
+use crate::testing::well_lists::{self, cursor_lines, line};
 
 /// Its cursor in the well.
 const STRAIGHTEN: cursors::Cursor = cursors::Cursor {
@@ -42,40 +43,7 @@ fn geometry() -> Harness<'static, Bench> {
 
 /// Geometry's list, opened from its chevron unless it is open already.
 fn open_list(harness: &mut Harness<'static, Bench>) {
-    if harness.query_by_role(Role::Menu).is_some() {
-        return;
-    }
-    let name = {
-        let chevrons = harness.query_all_by_role(Role::Button);
-        let names = chevrons.filter_map(|node| node.accesskit_node().label());
-        let mut lists = names.filter(|name| name.starts_with("Geometry "));
-        let name = lists.next().expect("Geometry's chevron");
-        assert!(lists.next().is_none(), "one chevron");
-        name.to_owned()
-    };
-    harness.get_by_role_and_label(Role::Button, &name).click();
-    harness.run();
-}
-
-/// The line of the cursor `name` in the open list, a checkable item.
-fn line<'a>(harness: &'a Harness<'static, Bench>, name: &'a str) -> egui_kittest::Node<'a> {
-    harness
-        .get_by_role(Role::Menu)
-        .get_by_role_and_label(Role::MenuItemCheckBox, name)
-}
-
-/// The list's cursor lines in order, by their names, and whether each is disabled.
-fn cursor_lines(harness: &Harness<'static, Bench>) -> Vec<(String, bool)> {
-    let list = harness.get_by_role(Role::Menu);
-    (list.query_all_by_role(Role::MenuItemCheckBox))
-        .map(|node| {
-            let node = node.accesskit_node();
-            (
-                node.label().unwrap_or_default().to_owned(),
-                node.is_disabled(),
-            )
-        })
-        .collect()
+    well_lists::open_list(harness, "Geometry");
 }
 
 /// Geometry's list holds Freehand rotation's cursor, enabled, then Straighten's, disabled,
@@ -85,7 +53,7 @@ fn straighten_s_cursor_is_the_lists_second_line_drawn_disabled_with_its_reason()
     let mut harness = geometry();
     open_list(&mut harness);
     assert_eq!(
-        cursor_lines(&harness),
+        cursor_lines(&harness)[..2],
         [
             ("Freehand rotation".to_owned(), false),
             ("Straighten".to_owned(), true),

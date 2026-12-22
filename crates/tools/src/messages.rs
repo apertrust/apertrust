@@ -750,14 +750,9 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     for picker in definition.pickers {
         ids.extend(picker_words(definition, picker));
     }
-    for crate::ToolCursor {
-        cursor,
-        mode: picker,
-        ..
-    } in definition.tool.cursors
-    {
+    for crate::ToolCursor { cursor, does, .. } in definition.tool.cursors {
         // A picker's cursor is named by its picker's label, which `picker_words` holds.
-        let found = definition.picker(picker);
+        let found = does.mode().and_then(|mode| definition.picker(mode));
         if found.is_none() {
             ids.push(self::cursor(tool, cursor.id));
         }

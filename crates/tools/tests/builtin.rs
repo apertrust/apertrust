@@ -32,9 +32,9 @@ use apertrust_tools::photo_modes::{PlaceRead, Placed};
 use apertrust_tools::processing::white_balance::CAMERA_PRESET_NAMES;
 use apertrust_tools::utility::UTILITIES;
 use apertrust_tools::{
-    Base, Control, ControlKind, ControlValue, Controls, CursorGroup, End, Face, LineStart, Owned,
-    ProcessingDefinition, ProcessingTool, Row, Setting, Slider, TOOLS, Tab, ToolDefinition,
-    ToolValues, Unit, check, messages,
+    Base, Control, ControlKind, ControlValue, Controls, CursorDoes, CursorGroup, End, Face,
+    LineStart, Owned, ProcessingDefinition, ProcessingTool, Row, Setting, Slider, TOOLS, Tab,
+    ToolDefinition, ToolValues, Unit, check, messages,
 };
 use apertrust_ui::icons::Icon;
 
@@ -173,8 +173,9 @@ fn every_fact_an_action_reads_is_a_built_tool_s() {
 }
 
 /// Every built tool's well items hold together (decision 161): each names a preset row or
-/// an action of its tool, no entry twice, only in Crop or Geometry, in orders 100 apart
-/// and none twice in a group. Crop's and Orientation's are the only ones.
+/// a two-state action of its tool, no entry twice, only in Crop or Geometry where its tool
+/// has a cursor, in orders 100 apart and none twice in a group. Crop's are the only ones,
+/// Orientation's turns being cursors of their own.
 #[test]
 fn every_built_tool_s_well_items_hold_together() {
     let mut items = Vec::new();
@@ -200,14 +201,6 @@ fn every_built_tool_s_well_items_hold_together() {
         [
             ("crop", CursorGroup::Crop, "aspect_ratio"),
             ("crop", CursorGroup::Crop, "flip"),
-            ("orientation", CursorGroup::Geometry, "flip_horizontally"),
-            ("orientation", CursorGroup::Geometry, "flip_vertically"),
-            (
-                "orientation",
-                CursorGroup::Geometry,
-                "rotate_90_anticlockwise"
-            ),
-            ("orientation", CursorGroup::Geometry, "rotate_90_clockwise"),
         ]
     );
 }
@@ -478,51 +471,73 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
     // and the check.
 }
 
-/// The built tools' photo modes' cursors (decisions 104, 124 and 139; `docs/cursors.md`,
-/// The API): White balance's `spot` and Crop's frame on K and C, and with no key
-/// Exposure's `exposure` and `reference`, Colour calibration's `light`, Colour balance's
-/// four hue pickers', its advanced fulcrum pickers having none, Rotate and perspective's
-/// Freehand rotation and Straighten, which comes later, and the Tone equalizer's Adjust on
-/// the photo, each turning on its tool's photo mode of the same id, Straighten's not built,
-/// declaring no gestures, each icon one `apertrust-ui` has, Colour balance's four each its
-/// own, and no key on two.
+/// The built tools' cursors (decisions 104, 124, 139 and 161; `docs/cursors.md`, The
+/// API): White balance's `spot` and Crop's frame on K and C, and with no key Exposure's
+/// `exposure` and `reference`, Colour calibration's `light`, Colour balance's four hue
+/// pickers', its advanced fulcrum pickers having none, Rotate and perspective's Freehand
+/// rotation and Straighten, which comes later, and the Tone equalizer's Adjust on the
+/// photo, each turning on its tool's photo mode of the same id, Straighten's not built;
+/// and Orientation's four turns, each running its action of the same id; each declaring
+/// no gestures, each icon one `apertrust-ui` has, Colour balance's four each its own, and
+/// no key on two.
 #[test]
 fn the_built_in_tools_declare_their_picker_cursors() {
-    let cursors: Vec<(&str, &str, &str, Option<&str>)> = TOOLS
+    let cursors: Vec<(&str, &str, CursorDoes, Option<&str>)> = TOOLS
         .iter()
         .map(|tool| tool.definition())
         .flat_map(|definition| {
             definition.tool.cursors.iter().map(|declared| {
                 let cursor = &declared.cursor;
-                (definition.tool.id, cursor.id, declared.mode, cursor.key)
+                (definition.tool.id, cursor.id, declared.does, cursor.key)
             })
         })
         .collect();
+    let mode = CursorDoes::Mode;
+    let turn = |action| ("orientation", action, CursorDoes::Action(action), None);
     assert_eq!(
         cursors,
         [
-            ("white_balance", "spot", "spot", Some("K")),
+            ("white_balance", "spot", mode("spot"), Some("K")),
             (
                 "rotate_and_perspective",
                 "freehand_rotation",
-                "freehand_rotation",
+                mode("freehand_rotation"),
                 None
             ),
-            ("rotate_and_perspective", "straighten", "straighten", None),
-            ("exposure", "exposure", "exposure", None),
-            ("exposure", "reference", "reference", None),
-            ("colour_calibration", "light", "light", None),
+            (
+                "rotate_and_perspective",
+                "straighten",
+                mode("straighten"),
+                None
+            ),
+            turn("rotate_90_anticlockwise"),
+            turn("rotate_90_clockwise"),
+            turn("flip_horizontally"),
+            turn("flip_vertically"),
+            ("exposure", "exposure", mode("exposure"), None),
+            ("exposure", "reference", mode("reference"), None),
+            ("colour_calibration", "light", mode("light"), None),
             (
                 "tone_equalizer",
                 "adjust_on_the_photo",
-                "adjust_on_the_photo",
+                mode("adjust_on_the_photo"),
                 None
             ),
-            ("colour_balance", "global_hue", "global_hue", None),
-            ("colour_balance", "shadows_hue", "shadows_hue", None),
-            ("colour_balance", "mid_tones_hue", "mid_tones_hue", None),
-            ("colour_balance", "highlights_hue", "highlights_hue", None),
-            ("crop", "crop", "crop", Some("C")),
+            ("colour_balance", "global_hue", mode("global_hue"), None),
+            ("colour_balance", "shadows_hue", mode("shadows_hue"), None),
+            (
+                "colour_balance",
+                "mid_tones_hue",
+                mode("mid_tones_hue"),
+                None
+            ),
+            (
+                "colour_balance",
+                "highlights_hue",
+                mode("highlights_hue"),
+                None
+            ),
+            ("crop", "crop", mode("crop"), Some("C")),
         ]
     );
     let balance = TOOLS

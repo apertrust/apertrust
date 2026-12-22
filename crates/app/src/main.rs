@@ -2712,7 +2712,8 @@ fn hide_from_readers(ui: &egui::Ui, hidden: bool) {
 /// reports a drag stopped during a frame as `drag_stopped` in it, on which a slider sets
 /// the value under the pointer, as for a drag let go. A press on the photo an Adjust photo
 /// mode keeps is let go too (`adjust::let_go`, `reading::let_go`), as Freehand rotation stays on across photos and
-/// its drag would edit the next. While the Toolbar is customised,
+/// its drag would edit the next, and so is an action cursor's press (`on_photo::let_go`),
+/// whose release would turn the next. While the Toolbar is customised,
 /// whose drags edit no photo, a drag is left to end as it would (`customising`).
 fn let_go_on_switch(
     ctx: &egui::Context,
@@ -2724,6 +2725,7 @@ fn let_go_on_switch(
         ctx.stop_dragging();
         photo_modes::adjust::let_go(ctx);
         photo_modes::reading::let_go(ctx);
+        cursors::on_photo::let_go(ctx);
     }
 }
 

@@ -15,20 +15,18 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The items of a cursor group's list (decision 161, `docs/cursors.md`, The well): the
-//! options of a cursor of the group, its tool's choices and actions, drawn from their
-//! declarations ([`ToolDefinition::well`](apertrust_tools::ToolDefinition::well)) as the
-//! tool's panel shows them, run through the paths the panel and the keys use, never a way
-//! of their own, and choosing the tool's cursor in the group as its face does.
+//! options of a cursor of the group, its tool's choices and its two-state actions, drawn
+//! from their declarations ([`ToolDefinition::well`](apertrust_tools::ToolDefinition::well))
+//! as the tool's panel shows them, run through the paths the panel and the keys use, never
+//! a way of their own, and choosing the tool's cursor in the group as its face does.
 
 use apertrust_engine::session::ToolState;
 use apertrust_tools::{ActionEnd, CursorGroup, Face, ProcessingDefinition, WellEntry, messages};
-use apertrust_ui::Icon;
 use apertrust_ui::i18n::Args;
 use eframe::egui;
 
 use super::{Context, Cursor, Owner};
 use crate::actions::{Keymap, tool_action};
-use crate::tool_panel::line_rows;
 
 /// What choosing a line of a list runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +37,7 @@ pub enum Run {
         preset: &'static str,
         option: &'static str,
     },
-    /// An action of the tool, as its key does.
+    /// A two-state action of the tool, as its key does.
     Action {
         tool: &'static str,
         action: &'static str,
@@ -53,15 +51,8 @@ pub struct Pressed {
     /// What it runs; none for the line checked, which is already so and writes nothing.
     pub run: Option<Run>,
     /// The cursor it chooses, as that cursor's face does: its tool's cursor in the item's
-    /// group ([`cursor_in`]), none where the tool has none there.
-    pub cursor: Option<Cursor>,
-}
-
-impl Pressed {
-    /// What the well answers to it: nothing where it runs nothing and chooses no cursor.
-    pub fn asks(self) -> Option<super::Answer> {
-        (self.run.is_some() || self.cursor.is_some()).then_some(super::Answer::Item(self))
-    }
+    /// group ([`cursor_in`]).
+    pub cursor: Cursor,
 }
 
 /// One line of a choice.
@@ -71,27 +62,18 @@ pub struct Line {
     pub pressed: Pressed,
 }
 
-/// One item of a group's list.
-pub enum Item {
-    /// Its lines, with no heading, the `chosen` one checked, none where no line is.
-    Choice {
-        lines: Vec<Line>,
-        chosen: Option<usize>,
-        why: Option<String>,
-    },
-    /// An item with its icon, name and key and no check.
-    Action {
-        icon: Icon,
-        name: String,
-        key: Option<String>,
-        pressed: Pressed,
-        why: Option<String>,
-    },
+/// One item of a group's list: its lines, with no heading, the `chosen` one checked, none
+/// where no line is.
+pub struct Item {
+    pub lines: Vec<Line>,
+    pub chosen: Option<usize>,
+    pub why: Option<String>,
 }
 
 /// The items of `group`'s list: each tool's declared well items in it, by their order, the
-/// tool's order among them breaking a tie. `states` are the tools' states as their panels
-/// show them.
+/// tool's order among them breaking a tie, each an option of its tool's cursor there, which
+/// `ProcessingDefinition::check` holds it has. `states` are the tools' states as their
+/// panels show them.
 pub fn of(
     group: CursorGroup,
     states: &[ToolState],
@@ -110,9 +92,9 @@ pub fn of(
         declared.extend(items.map(|item| (item.order, definition, item.entry)));
     }
     declared.sort_by_key(|&(order, ..)| order);
-    let declared = declared
-        .into_iter()
-        .map(|(_, definition, entry)| (definition, entry, cursor_in(definition, group)));
+    let declared = declared.into_iter().filter_map(|(_, definition, entry)| {
+        Some((definition, entry, cursor_in(definition, group)?))
+    });
     let key = |tool: &str, action: &str| keymap.tip(tool_action(tool, action), os, cx.words);
     declared
         .filter_map(|(definition, entry, cursor)| {
@@ -126,8 +108,7 @@ pub fn of(
 }
 
 /// The cursor `definition`'s tool has in `group`, the one its items choose: its first
-/// declared there, as the registry has it. None where the tool has no cursor in the group,
-/// its items then running without choosing one.
+/// declared there, as the registry has it.
 fn cursor_in(definition: &'static ProcessingDefinition, group: CursorGroup) -> Option<Cursor> {
     let own = (definition.tool.cursors.iter()).find(|own| own.cursor.group == group)?;
     Some(Cursor {
@@ -156,7 +137,7 @@ fn preset(
     definition: &'static ProcessingDefinition,
     state: &ToolState,
     id: &'static str,
-    cursor: Option<Cursor>,
+    cursor: Cursor,
     cx: &Context,
 ) -> Option<Item> {
     let tool = definition.tool.id;
@@ -202,73 +183,49 @@ fn preset(
             .is_empty()
             .then(|| cx.words.text("preset-option-unavailable"))
     });
-    Some(Item::Choice { lines, chosen, why })
+    Some(Item { lines, chosen, why })
 }
 
-/// `tool`'s action `id`: a choice of its two states where it is drawn with an icon of each,
-/// checked by the tool's state of the values shown, its key on the state the action turns
-/// to; any other action an item with its icon and its full name, as its panel button names
-/// it. One with no icon, no button in the panel, or a menu of its own is left out.
+/// `tool`'s action `id`, drawn with an icon of each of two states: a choice of its two
+/// states, checked by the tool's state of the values shown, its key on the state the
+/// action turns to. One with one face, which `ProcessingDefinition::check` refuses, no
+/// button in the panel or a menu of its own is left out.
 fn action(
     definition: &'static ProcessingDefinition,
     state: &ToolState,
     id: &'static str,
-    cursor: Option<Cursor>,
+    cursor: Cursor,
     cx: &Context,
     key: &dyn Fn(&str, &str) -> Option<String>,
 ) -> Option<Item> {
     let tool = definition.tool.id;
     let end: &ActionEnd = definition.action_ends().find(|end| end.id == id)?;
-    if !end.menu.is_empty() {
+    if !end.menu.is_empty() || !matches!(end.face, Face::Either(..)) {
         return None;
     }
     let reported = state.actions.iter().find(|reported| reported.id == id);
     let runs = reported.is_none_or(|reported| reported.available);
     let run = Run::Action { tool, action: id };
     let key = key(tool, id);
-    let [_, full, promise] = messages::action(tool, id).map(|message| cx.words.text(&message));
-    match end.face {
-        Face::Either(..) => {
-            let chosen = reported.and_then(|reported| reported.on).map(usize::from);
-            let [first, second] = messages::action_state_names(tool, id);
-            let lines = [first, second]
-                .into_iter()
-                .enumerate()
-                .map(|(at, name)| {
-                    let checked = chosen == Some(at);
-                    Line {
-                        name: cx.words.text(&name),
-                        // The key is of the state it turns to.
-                        key: key.clone().filter(|_| chosen.is_some_and(|c| c != at)),
-                        pressed: Pressed {
-                            run: (!checked).then_some(run),
-                            cursor,
-                        },
-                    }
-                })
-                .collect();
-            let why = blocked(tool, cx).or_else(|| {
-                (!runs).then(|| cx.words.text(&messages::action_unavailable(tool, id)))
-            });
-            Some(Item::Choice { lines, chosen, why })
-        }
-        Face::Icon(face) => {
-            let why = blocked(tool, cx).or_else(|| match (end.unported, runs) {
-                (true, _) => Some(line_rows::later(cx.words, &promise)),
-                (false, false) => Some(promise),
-                (false, true) => None,
-            });
-            Some(Item::Action {
-                icon: line_rows::icon(face),
-                name: full,
-                key,
+    let chosen = reported.and_then(|reported| reported.on).map(usize::from);
+    let [first, second] = messages::action_state_names(tool, id);
+    let lines = [first, second]
+        .into_iter()
+        .enumerate()
+        .map(|(at, name)| {
+            let checked = chosen == Some(at);
+            Line {
+                name: cx.words.text(&name),
+                // The key is of the state it turns to.
+                key: key.clone().filter(|_| chosen.is_some_and(|c| c != at)),
                 pressed: Pressed {
-                    run: Some(run),
+                    run: (!checked).then_some(run),
                     cursor,
                 },
-                why,
-            })
-        }
-        Face::Text | Face::Hidden => None,
-    }
+            }
+        })
+        .collect();
+    let why = blocked(tool, cx)
+        .or_else(|| (!runs).then(|| cx.words.text(&messages::action_unavailable(tool, id))));
+    Some(Item { lines, chosen, why })
 }

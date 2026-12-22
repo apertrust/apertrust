@@ -43,9 +43,9 @@ pub(crate) struct CursorsView {
     /// The tool the session reports hidden from the view (`Command::Hide`, for H's planned
     /// peek), whose picks wait for it, kept up to date as `pick_why` is.
     pub(crate) pick_hidden: Option<&'static str>,
-    /// The pickers their tools refuse on the values shown, with why, kept up to date as
-    /// `pick_why` is ([`cursors::Context::refused`]).
-    pub(crate) pick_refused: Vec<(&'static str, &'static str, String)>,
+    /// The pickers and the cursors' actions their tools refuse on the values shown, with
+    /// why, kept up to date as `pick_why` is ([`cursors::Context::refused`]).
+    pub(crate) refused: Vec<(&'static str, &'static str, String)>,
     /// The states of the tools that declare items for a group's list, as their panels show
     /// them, kept up to date as `pick_why` is (decision 161).
     pub(crate) item_states: Vec<ToolState>,
@@ -59,7 +59,7 @@ impl Default for CursorsView {
             pick_why: None,
             pick_photo: None,
             pick_hidden: None,
-            pick_refused: Vec::new(),
+            refused: Vec::new(),
             item_states: Vec::new(),
         }
     }
@@ -71,23 +71,39 @@ impl Shell {
     /// then never chosen, and the cursor is chosen as it does (`docs/cursors.md`, A cursor;
     /// [`App::follow_chosen_cursor`](crate::App::follow_chosen_cursor)). Its tool's section is neither opened nor scrolled to.
     pub(crate) fn choose_cursor(&mut self, cursor: cursors::Cursor, ctx: &egui::Context) {
-        let words = translator(ctx);
-        let cx = cursors::Context {
-            why: self.cursors.pick_why.as_deref(),
-            hidden: self.cursors.pick_hidden,
-            refused: &self.cursors.pick_refused,
-            settings: &self.tool_settings,
-            photo: self.cursors.pick_photo.as_deref(),
-            words: &words,
-            os: ctx.os(),
-        };
-        if cursors::registry()
-            .entry(cursor)
-            .is_some_and(|entry| cursors::ready(entry, &cx).is_err())
-        {
+        if self.cursor_ready(cursor, ctx).is_err() {
             return;
         }
         self.cursors.mode.choose(cursor);
+    }
+
+    /// Whether `cursor` can act now, or why not, in the interface's words (`cursors::ready`);
+    /// one the registry lacks acts as nothing and is never refused.
+    pub(crate) fn cursor_ready(
+        &self,
+        cursor: cursors::Cursor,
+        ctx: &egui::Context,
+    ) -> Result<(), String> {
+        let words = translator(ctx);
+        let cx = self.cursor_context(&words, ctx.os());
+        (cursors::registry().entry(cursor)).map_or(Ok(()), |entry| cursors::ready(entry, &cx))
+    }
+
+    /// What the cursors' readiness reads of the shell this frame, said in `words` on `os`.
+    fn cursor_context<'a>(
+        &'a self,
+        words: &'a Translator,
+        os: egui::os::OperatingSystem,
+    ) -> cursors::Context<'a> {
+        cursors::Context {
+            why: self.cursors.pick_why.as_deref(),
+            hidden: self.cursors.pick_hidden,
+            refused: &self.cursors.refused,
+            settings: &self.tool_settings,
+            photo: self.cursors.pick_photo.as_deref(),
+            words,
+            os,
+        }
     }
 
     /// Follows the photo mode on as `mirror` shows it, of any kind, from the `PhotoMode`
@@ -110,15 +126,7 @@ impl Shell {
     /// their words, keys and readiness; disabled while no photo is shown, `photo`.
     pub(crate) fn well(&self, ctx: &egui::Context, photo: bool) -> cursors::Well {
         let words = translator(ctx);
-        let cx = cursors::Context {
-            why: self.cursors.pick_why.as_deref(),
-            hidden: self.cursors.pick_hidden,
-            refused: &self.cursors.pick_refused,
-            settings: &self.tool_settings,
-            photo: self.cursors.pick_photo.as_deref(),
-            words: &words,
-            os: ctx.os(),
-        };
+        let cx = self.cursor_context(&words, ctx.os());
         cursors::Well::new(
             &self.cursors.mode,
             &cx,

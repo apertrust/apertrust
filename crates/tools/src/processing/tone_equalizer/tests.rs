@@ -77,8 +77,12 @@ fn adjust_on_the_photo_reads_the_zones_and_takes_the_scroll() {
         panic!("one cursor: {:?}", DEFINITION.tool.cursors);
     };
     assert_eq!(
-        (cursor.cursor.id, cursor.mode, cursor.cursor.group),
-        (ADJUST_ON_THE_PHOTO, ADJUST_ON_THE_PHOTO, CursorGroup::Pick)
+        (cursor.cursor.id, cursor.does, cursor.cursor.group),
+        (
+            ADJUST_ON_THE_PHOTO,
+            CursorDoes::Mode(ADJUST_ON_THE_PHOTO),
+            CursorGroup::Pick
+        )
     );
     assert_eq!((cursor.cursor.key, cursor.cursor.order), (None, 800));
     assert_eq!(cursor.cursor.icon, "pick-tone-equalizer");

@@ -51,8 +51,8 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, CursorDef, CursorGroup,
-    Curve, End, Face, Followed, Gesture, Group, GroupKind, LineStart, ModeEnd,
+    AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, CursorDef, CursorDoes,
+    CursorGroup, Curve, End, Face, Followed, Gesture, Group, GroupKind, LineStart, ModeEnd,
     ProcessingDefinition, Rewrite, Row, Slider, Surface, Tab, ToolCursor, ToolDefinition, Unit,
 };
 use crate::photo_modes::{Mark, OperationGesture, PlaceRead, Stage};
@@ -260,7 +260,7 @@ const FREEHAND_ROTATION_CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    mode: FREEHAND_ROTATION,
+    does: CursorDoes::Mode(FREEHAND_ROTATION),
     unported: false,
 };
 
@@ -277,7 +277,7 @@ const STRAIGHTEN_CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    mode: STRAIGHTEN,
+    does: CursorDoes::Mode(STRAIGHTEN),
     unported: true,
 };
 

@@ -254,8 +254,9 @@ impl App {
 
     /// Keeps what the cursors' readiness reads of the photo up to date for this frame
     /// (decision 104): why no pick can be made, the photo still opening or open for
-    /// viewing only, as a tool's picker button says, the photo open, and the pickers their
-    /// tools refuse on the values shown, with why, as their buttons say (decision 27).
+    /// viewing only, as a tool's picker button says, the photo open, and the pickers and
+    /// the cursors' actions their tools refuse on the values shown, with why, as their
+    /// buttons say (decision 27).
     pub(crate) fn follow_cursors(&mut self, ctx: &egui::Context) {
         let words = translator(ctx);
         let why = controls_opening(&self.mirror, &words);
@@ -270,20 +271,23 @@ impl App {
             else {
                 continue;
             };
-            for picker in tool.definition().pickers {
-                let reported = (state.actions.iter()).find(|action| action.id == picker.id);
+            let definition = tool.definition();
+            let pickers = definition.pickers.iter().map(|picker| picker.id);
+            let actions = (definition.tool.cursors.iter()).filter_map(|own| own.does.action());
+            for id in pickers.chain(actions) {
+                let reported = (state.actions.iter()).find(|action| action.id == id);
                 if reported.is_none_or(|action| action.available) {
                     continue;
                 }
-                let why = (state.unavailable.iter()).find(|why| why.id == picker.id);
+                let why = (state.unavailable.iter()).find(|why| why.id == id);
                 let why = match why {
                     Some(why) => words.text(&messages::unavailable(state.tool, why.why)),
                     None => words.text("preset-option-unavailable"),
                 };
-                refused.push((state.tool, picker.id, why));
+                refused.push((state.tool, id, why));
             }
         }
-        self.shell.cursors.pick_refused = refused;
+        self.shell.cursors.refused = refused;
         // The states of the tools that declare items for a group's list, as their panels
         // show them: Crop's at the last aspect where it is at -1:-1.
         let mut states = Vec::new();
@@ -307,8 +311,8 @@ impl App {
     /// chooses, by the path the cursor's face takes (`Shell::choose_cursor`, so its photo
     /// mode turns on as the face's press does). The option goes first, so the photo mode's
     /// `On` is the last of the choice's commands, as the face's is; the option is one change,
-    /// one history step. An item with no cursor of its tool in its group chooses none. As
-    /// the same control in the panel, it ends a picker or photo mode another tool has on.
+    /// one history step. As the same control in the panel, it ends a picker or photo mode
+    /// another tool has on.
     /// A disabled line never comes here, the list emitting none, and an item is disabled
     /// wherever its cursor is not ready (`cursors::ready`), so an option is never written
     /// while its cursor stays unchosen.
@@ -335,8 +339,55 @@ impl App {
             }
             None => {}
         }
-        if let Some(cursor) = pressed.cursor {
-            self.shell.choose_cursor(cursor, ctx);
+        self.shell.choose_cursor(pressed.cursor, ctx);
+    }
+
+    /// The chosen action's cursor, `press`, over the photo area `area`, the whole photo's
+    /// rectangle on the screen `photo`, `pixels` of the frame's scale (decision 161): each
+    /// click on the photo runs its tool's action once, as the action's button in the tool's
+    /// panel does ([`App::tool_action`]), a press `down_on` the photo's slot alone, nothing
+    /// else over it taking the click and no popup closing on it; a drag past the click's
+    /// threshold runs nothing. Where it cannot act now, a click does nothing. The pointer
+    /// over the photo carries its icon, or says it cannot act, while the press is still a
+    /// click.
+    pub(crate) fn action_cursor_on_photo(
+        &mut self,
+        ui: &mut egui::Ui,
+        press: cursors::Press,
+        (area, photo, pixels): (egui::Rect, egui::Rect, [u32; 2]),
+        down_on: bool,
+        hovered: bool,
+    ) {
+        let cursors::Press::Action {
+            tool,
+            action,
+            cursor,
+        } = press
+        else {
+            return;
+        };
+        let ctx = ui.ctx().clone();
+        let ready = self.shell.cursor_ready(cursor, &ctx).is_ok();
+        // A press that only closes a popup, as the frame drew it before or after the photo,
+        // is the popup's.
+        let dismisses =
+            apertrust_ui::popup::any_open(&ctx) || apertrust_ui::popup::closed_by_press(&ctx);
+        let down_on = down_on && !dismisses;
+        let clicked = cursors::on_photo::clicked(ui, area, down_on);
+        let pos = ui.input(|i| i.pointer.hover_pos());
+        let over = (hovered || cursors::on_photo::pressing(&ctx)) && ui.rect_contains_pointer(area);
+        if let (Some(pos), true) = (pos, over)
+            && let Some(entry) = cursors::registry().entry(cursor)
+        {
+            let zoom = photo.width() / pixels[0].max(1) as f32;
+            let painter = ui.painter_at(area);
+            let overlay = apertrust_ui::overlay::Overlay::new(&painter, photo, zoom);
+            let icon = cursors::icon(entry.def.icon);
+            let touch = apertrust_ui::mode(&ctx) == apertrust_ui::Mode::Touch;
+            cursors::on_photo::pointer(&ctx, &overlay, icon, pos, area, ready, touch);
+        }
+        if clicked && ready {
+            self.tool_action(tool, action, &ctx);
         }
     }
 

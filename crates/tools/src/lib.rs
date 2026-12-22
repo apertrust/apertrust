@@ -67,7 +67,7 @@ use serde::{Deserialize, Serialize};
 
 pub use definition::{
     AUTO_ADJUST, ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd,
-    Computed, Control, ControlError, ControlKind, Coordinate, CursorDef, CursorGroup,
+    Computed, Control, ControlError, ControlKind, Coordinate, CursorDef, CursorDoes, CursorGroup,
     CursorGroupDef, Curve, Cut, DefinitionError, End, Excluded, Face, Fact, FactEnd, Field,
     FieldOf, FieldRow, Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart, Listed,
     ListedLabel, Lives, MAX_POINTS, MIN_GAP, MIN_POINTS, MOST_IN_SUBMENU, MOST_ON_TOOLBAR,

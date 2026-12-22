@@ -16,12 +16,15 @@
 
 use crate::ProcessingTool;
 use crate::definition::{
-    AdjustDef, CursorDef, CursorGroup, DefinitionError, End, Face, Gesture, LineStart, Picker,
-    PickerKind, ProcessingDefinition, Row, Slider, Surface, ToolCursor, ToolDefinition, WellEntry,
-    WellItem,
+    AdjustDef, CursorDef, CursorDoes, CursorGroup, DefinitionError, End, Face, Gesture, LineStart,
+    Picker, PickerKind, ProcessingDefinition, Row, Slider, Surface, ToolCursor, ToolDefinition,
+    WellEntry, WellItem,
 };
-use crate::testing::definition::{CHART, LEVEL, page, with_mode};
-use crate::testing::{Follow, Following};
+use crate::testing::definition::{CHART, LEVEL, button, page, with_mode};
+use crate::testing::{Follow, Following, NUDGE};
+
+/// An icon action that runs, `turn`, as Orientation's buttons.
+const TURN: End = button("turn");
 
 /// A picker cursor for [`LEVEL`], an area picker that writes controls.
 const LEVEL_CURSOR: ToolCursor = ToolCursor {
@@ -35,13 +38,13 @@ const LEVEL_CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    mode: "level",
+    does: CursorDoes::Mode("level"),
     unported: false,
 };
 
 /// [`PAGE`] with `cursors`, [`LEVEL`] on contrast's quad, and a point picker, `dot`,
-/// one that only shows, `shown`, and a one-shot one, `once`, in a line of pickers; and two
-/// Adjust photo modes, `tilt`, and `read`, which reads.
+/// one that only shows, `shown`, a one-shot one, `once`, and an icon action, `turn`, in a
+/// line of end items; and two Adjust photo modes, `tilt`, and `read`, which reads.
 fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
     const DOT: Picker = Picker {
         id: "dot",
@@ -69,6 +72,7 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
                 End::Picker("dot"),
                 End::Picker("shown"),
                 End::Picker("once"),
+                TURN,
             ],
         },
     ];
@@ -119,7 +123,7 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
             key: None,
             ..LEVEL_CURSOR.cursor
         },
-        mode: "dot",
+        does: CursorDoes::Mode("dot"),
         unported: false,
     };
     let shown = ToolCursor {
@@ -127,7 +131,7 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
             id: "shown",
             ..dot.cursor
         },
-        mode: "shown",
+        does: CursorDoes::Mode("shown"),
         unported: false,
     };
     assert_eq!(with_cursors(&[]), Ok(()));
@@ -138,7 +142,7 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
         cursor
     };
     let naming = |picker| ToolCursor {
-        mode: picker,
+        does: CursorDoes::Mode(picker),
         ..LEVEL_CURSOR
     };
     let refused: Vec<(&str, Vec<ToolCursor>, DefinitionError)> = vec![
@@ -228,7 +232,7 @@ fn a_tool_s_cursor_turns_one_of_its_adjust_photo_modes_on() {
             key: None,
             ..LEVEL_CURSOR.cursor
         },
-        mode: "tilt",
+        does: CursorDoes::Mode("tilt"),
         unported: false,
     };
     assert_eq!(with_cursors(&[LEVEL_CURSOR, tilt]), Ok(()));
@@ -290,7 +294,7 @@ fn a_cursor_of_a_photo_mode_not_built_yet_names_none() {
             key: None,
             ..LEVEL_CURSOR.cursor
         },
-        mode: "later",
+        does: CursorDoes::Mode("later"),
         unported: true,
     };
     assert_eq!(with_cursors(&[LEVEL_CURSOR, later]), Ok(()));
@@ -318,7 +322,7 @@ fn a_cursor_of_a_photo_mode_not_built_yet_names_none() {
     }
     // Marked, but its photo mode is declared.
     let built = ToolCursor {
-        mode: "tilt",
+        does: CursorDoes::Mode("tilt"),
         ..later
     };
     assert_eq!(
@@ -369,7 +373,7 @@ fn a_reading_adjust_photo_mode_s_cursor_is_in_pick() {
             key: None,
             ..LEVEL_CURSOR.cursor
         },
-        mode: "read",
+        does: CursorDoes::Mode("read"),
         unported: false,
     };
     assert_eq!(with_cursors(&[LEVEL_CURSOR, read]), Ok(()));
@@ -400,12 +404,146 @@ fn a_reading_adjust_photo_mode_s_cursor_is_in_pick() {
     );
 }
 
+/// A tool's cursor may run one of its actions on a click instead (decision 161), as
+/// Orientation's turns do: in Crop or Geometry, with no gestures, which a click alone is,
+/// one cursor an action; one naming an action the tool lacks, or marked not built, is
+/// refused.
+#[test]
+fn a_tool_s_cursor_runs_one_of_its_actions() {
+    let turn = ToolCursor {
+        cursor: CursorDef {
+            id: "turn",
+            group: CursorGroup::Geometry,
+            key: None,
+            ..LEVEL_CURSOR.cursor
+        },
+        does: CursorDoes::Action("turn"),
+        unported: false,
+    };
+    assert_eq!(with_cursors(&[LEVEL_CURSOR, turn]), Ok(()));
+    let framing = ToolCursor {
+        cursor: CursorDef {
+            group: CursorGroup::Crop,
+            ..turn.cursor
+        },
+        ..turn
+    };
+    assert_eq!(with_cursors(&[framing]), Ok(()));
+    let with = |change: fn(&mut ToolCursor)| {
+        let mut cursor = turn;
+        change(&mut cursor);
+        vec![cursor]
+    };
+    let refused: Vec<(&str, Vec<ToolCursor>, DefinitionError)> = vec![
+        (
+            "an action the tool lacks",
+            with(|c| c.does = CursorDoes::Action("spin")),
+            DefinitionError::CursorAction("turn"),
+        ),
+        (
+            "a picker named as an action",
+            with(|c| c.does = CursorDoes::Action("level")),
+            DefinitionError::CursorAction("turn"),
+        ),
+        (
+            "an action named as a photo mode",
+            with(|c| c.does = CursorDoes::Mode("turn")),
+            DefinitionError::CursorPicker("turn"),
+        ),
+        (
+            "marked not built",
+            with(|c| c.unported = true),
+            DefinitionError::CursorAction("turn"),
+        ),
+        (
+            "two cursors for one action",
+            vec![
+                turn,
+                ToolCursor {
+                    cursor: CursorDef {
+                        id: "again",
+                        ..turn.cursor
+                    },
+                    ..turn
+                },
+            ],
+            DefinitionError::CursorsOfAction("turn"),
+        ),
+        (
+            "Pick",
+            with(|c| c.cursor.group = CursorGroup::Pick),
+            DefinitionError::CursorGroup("turn"),
+        ),
+        (
+            "Mask",
+            with(|c| c.cursor.group = CursorGroup::Mask),
+            DefinitionError::CursorGroup("turn"),
+        ),
+        (
+            "gestures",
+            with(|c| c.cursor.gestures = &[Gesture::Click]),
+            DefinitionError::CursorGestures("turn"),
+        ),
+        (
+            "the Browser too",
+            with(|c| c.cursor.surfaces = &[Surface::Viewer, Surface::Browser]),
+            DefinitionError::CursorSurfaces("turn"),
+        ),
+        (
+            "amounts",
+            with(|c| c.cursor.options = &[Row::Setting(CHART)]),
+            DefinitionError::CursorOptions("turn"),
+        ),
+    ];
+    for (case, cursors, error) in refused {
+        assert_eq!(with_cursors(&cursors), Err(error), "{case}");
+    }
+}
+
+/// The testing look tool's cursor in Crop, its Adjust photo mode `nudge`'s.
+const NUDGE_CURSOR: ToolCursor = ToolCursor {
+    cursor: CursorDef {
+        id: "nudge",
+        group: CursorGroup::Crop,
+        key: None,
+        ..LEVEL_CURSOR.cursor
+    },
+    does: CursorDoes::Mode(NUDGE),
+    unported: false,
+};
+
+/// The testing look tool's cursor in Geometry, one whose photo mode is not built yet.
+const LATER_CURSOR: ToolCursor = ToolCursor {
+    cursor: CursorDef {
+        id: "later",
+        group: CursorGroup::Geometry,
+        key: None,
+        ..LEVEL_CURSOR.cursor
+    },
+    does: CursorDoes::Mode("later"),
+    unported: true,
+};
+
 /// The testing look tool, which has the preset row `look` and, at its end, the action
-/// `swap`, with `well` as its well items.
+/// `swap`, drawn with an icon of each of two states, then a line of an icon action,
+/// `turn`, with a cursor in Crop and one in Geometry, and `well` as its well items.
 fn with_well(well: &[WellItem]) -> Result<(), DefinitionError> {
+    with_well_and(&[NUDGE_CURSOR, LATER_CURSOR], well)
+}
+
+/// [`with_well`] with `cursors` as the tool's cursors.
+fn with_well_and(cursors: &[ToolCursor], well: &[WellItem]) -> Result<(), DefinitionError> {
     let base = Following(Follow::Look).definition();
+    let turn = Row::Line {
+        start: LineStart::None,
+        readouts: &[],
+        end: &[TURN],
+    };
+    let before: Vec<Row> = base.tool.before.iter().cloned().chain([turn]).collect();
     ProcessingDefinition {
         tool: ToolDefinition {
+            before: Box::leak(before.into()),
+            cursors: Box::leak(cursors.into()),
             well: Box::leak(well.into()),
             ..base.tool
         },
@@ -511,8 +649,38 @@ fn a_wrong_well_item_is_refused() {
             vec![item(CursorGroup::Mask, 100, swap)],
             DefinitionError::WellGroup("swap"),
         ),
+        (
+            "an action with one face, which runs from a cursor of its own",
+            vec![item(CursorGroup::Geometry, 100, WellEntry::Action("turn"))],
+            DefinitionError::WellActionFace("turn"),
+        ),
     ];
     for (case, well, error) in refused {
         assert_eq!(with_well(&well), Err(error), "{case}");
+    }
+}
+
+/// A well item is an option of its tool's cursor in its group (decision 161): one in a
+/// group where the tool has no cursor is refused, whichever group and entry.
+#[test]
+fn a_well_item_in_a_group_with_no_cursor_of_its_tool_is_refused() {
+    let swap = WellEntry::Action("swap");
+    let look = WellEntry::Preset("look");
+    for (cursors, group) in [
+        (&[NUDGE_CURSOR][..], CursorGroup::Geometry),
+        (&[LATER_CURSOR][..], CursorGroup::Crop),
+        (&[][..], CursorGroup::Crop),
+    ] {
+        for entry in [swap, look] {
+            let well = [item(group, 100, entry)];
+            assert_eq!(
+                with_well_and(cursors, &well),
+                Err(DefinitionError::WellCursor(entry.name())),
+                "{group:?} {entry:?}"
+            );
+            // With a cursor in the group, the same item holds.
+            let both = [NUDGE_CURSOR, LATER_CURSOR];
+            assert_eq!(with_well_and(&both, &well), Ok(()), "{group:?} {entry:?}");
+        }
     }
 }

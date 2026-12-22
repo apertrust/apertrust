@@ -837,6 +837,14 @@ tool-orientation-action-flip_horizontally-promise = Odbij obraz lustrzanie od le
 tool-orientation-action-flip_vertically-label = Odwróć w pionie
 tool-orientation-action-flip_vertically-full = Odwróć w pionie
 tool-orientation-action-flip_vertically-promise = Odbij obraz lustrzanie od góry do dołu.
+tool-orientation-cursor-rotate_90_anticlockwise = { tool-orientation-action-rotate_90_anticlockwise-full }
+tool-orientation-cursor-rotate_90_anticlockwise-how = Kliknij zdjęcie, aby obrócić je o 90° w lewo.
+tool-orientation-cursor-rotate_90_clockwise = { tool-orientation-action-rotate_90_clockwise-full }
+tool-orientation-cursor-rotate_90_clockwise-how = Kliknij zdjęcie, aby obrócić je o 90° w prawo.
+tool-orientation-cursor-flip_horizontally = { tool-orientation-action-flip_horizontally-full }
+tool-orientation-cursor-flip_horizontally-how = Kliknij zdjęcie, aby odbić je lustrzanie od lewej do prawej.
+tool-orientation-cursor-flip_vertically = { tool-orientation-action-flip_vertically-full }
+tool-orientation-cursor-flip_vertically-how = Kliknij zdjęcie, aby odbić je lustrzanie od góry do dołu.
 
 ## Ekspozycja (docs/tools/exposure.md)
 

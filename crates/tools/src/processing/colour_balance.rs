@@ -53,10 +53,10 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ButtonIcon, ChoiceStyle, Control, ControlKind, CursorDef, CursorGroup, End, Face, Group,
-    GroupKind, MenuEntry, MenuItem, OpensIn, Picker, PickerKind, Place, ProcessingDefinition,
-    Reset, Row, SHOW_AS_SLIDERS, Section, ShowAsTab, Slider, Space, Surface, Tab, ToolCursor,
-    ToolDefinition, Track, Unit, ViewEnd, Widget,
+    ButtonIcon, ChoiceStyle, Control, ControlKind, CursorDef, CursorDoes, CursorGroup, End, Face,
+    Group, GroupKind, MenuEntry, MenuItem, OpensIn, Picker, PickerKind, Place,
+    ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section, ShowAsTab, Slider, Space, Surface,
+    Tab, ToolCursor, ToolDefinition, Track, Unit, ViewEnd, Widget,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -366,7 +366,7 @@ const fn hue_cursor(picker: &'static str, icon: &'static str, order: u16) -> Too
             surfaces: &[Surface::Viewer],
             options: &[],
         },
-        mode: picker,
+        does: CursorDoes::Mode(picker),
         unported: false,
     }
 }

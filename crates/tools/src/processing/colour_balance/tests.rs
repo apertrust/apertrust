@@ -503,7 +503,7 @@ fn fit_white_point_is_white_point_s_picker_declared_one_shot_a_wand_on_tonal_ran
             .tool
             .cursors
             .iter()
-            .all(|c| c.mode != FIT_WHITE_POINT)
+            .all(|c| c.does != CursorDoes::Mode(FIT_WHITE_POINT))
     );
     let words = crate::messages::of(&DEFINITION);
     for part in ["label", "full", "promise"] {

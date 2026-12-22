@@ -171,6 +171,7 @@ mod tools_panel_shown;
 mod touch_mode;
 mod touch_photo;
 mod touch_presses;
+mod turn_cursors;
 mod undo_redo;
 mod update_check;
 mod viewer_overlays;

@@ -839,6 +839,14 @@ tool-orientation-action-flip_horizontally-promise = Віддзеркалити �
 tool-orientation-action-flip_vertically-label = Віддзеркалити за вертикаллю
 tool-orientation-action-flip_vertically-full = Віддзеркалити за вертикаллю
 tool-orientation-action-flip_vertically-promise = Віддзеркалити зображення згори донизу.
+tool-orientation-cursor-rotate_90_anticlockwise = { tool-orientation-action-rotate_90_anticlockwise-full }
+tool-orientation-cursor-rotate_90_anticlockwise-how = Клацніть фото, щоб повернути його на 90° проти годинникової стрілки.
+tool-orientation-cursor-rotate_90_clockwise = { tool-orientation-action-rotate_90_clockwise-full }
+tool-orientation-cursor-rotate_90_clockwise-how = Клацніть фото, щоб повернути його на 90° за годинниковою стрілкою.
+tool-orientation-cursor-flip_horizontally = { tool-orientation-action-flip_horizontally-full }
+tool-orientation-cursor-flip_horizontally-how = Клацніть фото, щоб віддзеркалити його зліва направо.
+tool-orientation-cursor-flip_vertically = { tool-orientation-action-flip_vertically-full }
+tool-orientation-cursor-flip_vertically-how = Клацніть фото, щоб віддзеркалити його згори донизу.
 
 ## Експозиція (docs/tools/exposure.md)
 

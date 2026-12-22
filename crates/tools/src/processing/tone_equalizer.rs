@@ -63,10 +63,11 @@ use apertrust_plugin::{ImageContext, PlaceStats, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, CursorDef, CursorGroup,
-    End, Face, Gesture, Group, GroupKind, LineStart, MenuEntry, MenuItem, ModeEnd, OpensIn,
-    OperationReadout, Place, ProcessingDefinition, ReadoutDef, Reset, Row, SHOW_AS_SLIDERS,
-    Section, ShowAsTab, Slider, Surface, Tab, ToolCursor, ToolDefinition, Unit, ViewEnd, Widget,
+    AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, CursorDef, CursorDoes,
+    CursorGroup, End, Face, Gesture, Group, GroupKind, LineStart, MenuEntry, MenuItem, ModeEnd,
+    OpensIn, OperationReadout, Place, ProcessingDefinition, ReadoutDef, Reset, Row,
+    SHOW_AS_SLIDERS, Section, ShowAsTab, Slider, Surface, Tab, ToolCursor, ToolDefinition, Unit,
+    ViewEnd, Widget,
 };
 use crate::photo_modes::{Mark, OperationGesture, PlaceRead, Stage, StepSize};
 use crate::pick::Readout;
@@ -285,7 +286,7 @@ const ADJUST_ON_THE_PHOTO_CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    mode: ADJUST_ON_THE_PHOTO,
+    does: CursorDoes::Mode(ADJUST_ON_THE_PHOTO),
     unported: false,
 };
 

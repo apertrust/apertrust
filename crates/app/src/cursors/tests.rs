@@ -53,6 +53,10 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
                 vec![
                     tool("rotate_and_perspective", "freehand_rotation"),
                     tool("rotate_and_perspective", "straighten"),
+                    tool("orientation", "rotate_90_anticlockwise"),
+                    tool("orientation", "rotate_90_clockwise"),
+                    tool("orientation", "flip_horizontally"),
+                    tool("orientation", "flip_vertically"),
                 ]
             ),
         ]
@@ -201,8 +205,9 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
 }
 
 /// Who takes a press on the photo: A held pans, over a photo mode too; a picker on, or an
-/// Adjust photo mode that takes a gesture, from every cursor; otherwise a drag pans, whatever
-/// the cursor chosen.
+/// Adjust photo mode that takes a gesture, from every cursor; otherwise an action's cursor
+/// chosen runs its action on a click, its drag panning, and with any other cursor a drag
+/// pans.
 #[test]
 fn a_photo_mode_on_takes_the_photo_else_a_drag_pans() {
     let (pick, adjust) = (Some(PhotoModeKind::Pick), Some(PhotoModeKind::Adjust));
@@ -210,8 +215,16 @@ fn a_photo_mode_on_takes_the_photo_else_a_drag_pans() {
         owner: Owner::Tool("rotate_and_perspective"),
         id: "freehand_rotation",
     };
+    let turn = Cursor {
+        owner: Owner::Tool("orientation"),
+        id: "rotate_90_clockwise",
+    };
     let cases = [
         (Cursor::SELECT, false, None, "pan"),
+        (turn, false, None, "action"),
+        (turn, true, None, "pan"),
+        (turn, false, pick, "picker"),
+        (turn, false, adjust, "adjust"),
         (Cursor::SELECT, true, None, "pan"),
         (Cursor::SELECT, false, pick, "picker"),
         (spot(), false, pick, "picker"),
@@ -235,12 +248,26 @@ fn a_photo_mode_on_takes_the_photo_else_a_drag_pans() {
         }
         assert_eq!(mode.chosen(), chosen);
         mode.hold_pan(held);
-        let found = match mode.press(on) {
+        let press = mode.press(on);
+        let found = match press {
             Press::Picker => "picker",
             Press::Adjust => "adjust",
+            Press::Action {
+                tool,
+                action,
+                cursor,
+            } => {
+                assert_eq!((tool, action, cursor), ("orientation", turn.id, turn));
+                "action"
+            }
             Press::Pan => "pan",
         };
         assert_eq!(found, takes, "{chosen:?}, A held {held}, {on:?} on");
+        assert_eq!(
+            press.pans(),
+            matches!(takes, "pan" | "action"),
+            "{chosen:?}"
+        );
     }
 }
 

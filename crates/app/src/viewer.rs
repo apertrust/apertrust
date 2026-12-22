@@ -356,8 +356,8 @@ impl App {
         let stop = photo_stop(ui, stop_area, &name, &value);
         // A scroll or a drag moves a zoomed photo, drawn at once where it moves to; a picker
         // on takes the drag, never the scroll, and so do a picker cursor and an Adjust photo
-        // mode on, but while A is held (`docs/gui.md`, Panning; `docs/cursors.md`, On the
-        // photo).
+        // mode on, but while A is held; an action's cursor takes the click alone
+        // (`docs/gui.md`, Panning; `docs/cursors.md`, On the photo).
         let press = self.shell.cursors.mode.press(self.taking());
         // A reading photo mode that takes the scroll has it over the photo, before it pans
         // (decision 139).
@@ -365,7 +365,7 @@ impl App {
         if let (Some(room), Some(placed)) = (&room, &placed)
             && open
         {
-            let drags = matches!(press, cursors::Press::Pan);
+            let drags = press.pans();
             self.shell.zoom.zoomed =
                 pan_photo(ui, placed.photo, self.shell.zoom.zoomed, room, drags);
         }
@@ -486,6 +486,7 @@ impl App {
         } = *at;
         let Drawn {
             stop,
+            background,
             placed,
             placement,
             message,
@@ -627,6 +628,14 @@ impl App {
             } else {
                 self.adjust_on_photo(ui, response, adjust, area, photo, pixels);
             }
+        }
+        // An action's cursor chosen runs its action on each click on the photo, a press the
+        // slot's own, nothing over the photo taking it (decision 161).
+        let press = self.shell.cursors.mode.press(self.taking());
+        if let (cursors::Press::Action { .. }, Some((area, photo, pixels, _))) = (press, *picking) {
+            let down_on = background.is_pointer_button_down_on();
+            let hovered = background.hovered();
+            self.action_cursor_on_photo(ui, press, (area, photo, pixels), down_on, hovered);
         }
         // The View on named on the photo (decision 107).
         if let (Some((tool, view)), Some((area, photo, ..))) =

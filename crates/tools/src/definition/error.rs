@@ -330,8 +330,12 @@ pub enum DefinitionError {
     CursorPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two cursors turn on the photo mode {0}; a photo mode has one cursor at most")]
     CursorsOfPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("the cursor {0} runs none of the tool's actions, or is marked not built")]
+    CursorAction(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("two cursors run the action {0}; an action has one cursor at most")]
+    CursorsOfAction(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
-        "the cursor {0} is in another group than its photo mode's: Pick for a picker's or an Adjust photo mode's that reads, Crop or Geometry for another Adjust photo mode's"
+        "the cursor {0} is in another group than its photo mode's or its action's: Pick for a picker's or an Adjust photo mode's that reads, Crop or Geometry for another Adjust photo mode's and an action's"
     )]
     CursorGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the cursor {0} declares gestures, which its photo mode decides")]
@@ -348,6 +352,10 @@ pub enum DefinitionError {
     DuplicateWellItem(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the well item {0} is in a group other than Crop or Geometry, the two that take items")]
     WellGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("the well item {0} is in a group where its tool has no cursor, whose option it is")]
+    WellCursor(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("the well item {0} names an action with one face, which runs from a cursor of its own")]
+    WellActionFace(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
         "a utility declares cursors or well items, which a utility has none of until the Colour readout's"
     )]

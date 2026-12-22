@@ -57,9 +57,9 @@ use apertrust_plugin::{ImageContext, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Computed, Control, ControlKind, CursorDef, CursorGroup, End, Group, GroupKind,
-    Picker, PickerKind, ProcessingDefinition, Reset, Row, SettingRow, Slider, Space, Surface, Tab,
-    ToolCursor, ToolDefinition, Track, Unit,
+    ChoiceStyle, Computed, Control, ControlKind, CursorDef, CursorDoes, CursorGroup, End, Group,
+    GroupKind, Picker, PickerKind, ProcessingDefinition, Reset, Row, SettingRow, Slider, Space,
+    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit,
 };
 use crate::pick::{PickKeys, PickWarnings, Picked, Reading, Short, Shown};
 use crate::transfer::Transfer;
@@ -381,7 +381,7 @@ const CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    mode: PICKER.id,
+    does: CursorDoes::Mode(PICKER.id),
     unported: false,
 };
 
@@ -395,7 +395,7 @@ const REFERENCE_CURSOR: ToolCursor = ToolCursor {
         order: 250,
         ..CURSOR.cursor
     },
-    mode: REFERENCE_PICKER.id,
+    does: CursorDoes::Mode(REFERENCE_PICKER.id),
     unported: false,
 };
 
