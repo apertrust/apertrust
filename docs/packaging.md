@@ -798,7 +798,7 @@ So a leak of the nightly key cannot sign an update that release people install. 
   - A key is never in the repository, a log or a message.
 - **The tool** is `tools/update-key.sh`, run by hand and never by CI:
   - `new CHANNEL` makes a pair and adds its public key to the channel;
-  - `use CHANNEL SECRET_KEY_FILE` sets that key as the environment's secret, and refuses a key the file does not list for the channel;
+  - `use CHANNEL SECRET_KEY_FILE` sets that key as the environment's secret, and refuses a key the file does not list for the channel. It makes the environment deploy from main alone first, so no job on another branch can read the key, and refuses one that lets another branch deploy;
   - `retire CHANNEL PUBLIC_KEY` removes a key, and refuses a channel's last.
   - It needs minisign 2.x, since 0.x makes Ed25519 keys only. 2.x names a signature `.minisig2` unless the signing says `-x update.toml.minisig`.
 - **Backups:** each secret key is copied offline when it is made.
