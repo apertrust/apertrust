@@ -708,6 +708,7 @@ fn a_toggle_pressed_twice_before_the_answer_goes_back() {
         changed: Vec::new(),
         skipped: Vec::new(),
         cancelled: false,
+        moved: Vec::new(),
     }));
     assert!(m.rates.is_empty());
     // One on other photos alone is not the open photo's.

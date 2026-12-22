@@ -430,6 +430,12 @@ batch-edit-put-back =
 batch-edit-put-back-some = Edit put back on { $changed } of { $count } photos
 # A batch cancelled, which left the rest: $said is what it did.
 batch-cancelled = { $said }; cancelled
+# A style applied in Replace mode, which put photos on the Default tone mapper's method:
+# $said is what it did, $count how many photos moved, $from the method they moved from,
+# where all moved from one, and $to the Default tone mapper's, "12 moved from AgX to Sigmoid,
+# the default tone mapper".
+batch-moved = { $said }; { $count } moved from { $from } to { $to }, the default tone mapper
+batch-moved-many = { $said }; { $count } moved to { $to }, the default tone mapper
 batch-skipped =
     { $said }; { $photo } { $why ->
         [view-only] is view-only

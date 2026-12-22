@@ -25,6 +25,7 @@
 use apertrust_tools::processing::dynamic_range::{DYNAMIC_RANGE, DynamicRange, METHOD, chosen};
 use apertrust_tools::processing::exposure::Exposure;
 
+use super::batch::{ended, until_ended};
 use super::*;
 use crate::history;
 
@@ -277,7 +278,7 @@ fn a_reset_of_the_whole_edit_starts_on_the_setting_s_method() {
         };
         let defaults = Defaults::new(BOTH, OPERATIONS, setting);
         let image = ImageContext::full(0, 0);
-        let (styled, _) = style_log((log, Vec::new()), &defaults, style, (BOTH, &image), batch)
+        let (styled, ..) = style_log((log, Vec::new()), &defaults, style, (BOTH, &image), batch)
             .unwrap()
             .expect("a change");
         assert_eq!(method_of(&styled.fold()), id, "not open");
@@ -449,5 +450,129 @@ fn a_compressed_replace_laid_on_a_newer_file_keeps_the_method_it_began_from() {
         }]);
         assert_eq!(method(&driven), id, "{id}: cleared");
         remove(&path);
+    }
+}
+
+/// The log the sidecar beside `photo` holds, read with Exposure and Dynamic range.
+fn saved(photo: &Path) -> history::Log {
+    (sidecar::read(&sidecar::path_for(photo), OPERATIONS, BOTH, &[]))
+        .unwrap()
+        .log
+}
+
+/// A style applied in Replace mode to several photos, the setting on Sigmoid, names in its
+/// `Ended` each photo it changed whose method its reset moved there, from the method it held,
+/// the open photo and those not open alike; none where it moved none, where the style sets
+/// Dynamic range itself, or in Append mode, which resets nothing (decision 142).
+#[test]
+fn a_replace_on_several_photos_names_those_moved_to_the_setting_s_method() {
+    use crate::session::MovedMethod;
+    let sets_method = {
+        let mut values = ToolValues::new();
+        values.set(METHOD, ControlValue::Choice(1));
+        values
+    };
+    let (agx, sigmoid) = (Method::Agx, Method::Sigmoid);
+    // The methods the photos hold, the open one last; the style's mode and whether it sets
+    // Dynamic range; the methods the photos moved from, those not open first.
+    let cases = [
+        (
+            "mixed",
+            [agx, sigmoid, agx],
+            StyleMode::Replace,
+            false,
+            vec!["agx", "agx"],
+        ),
+        (
+            "all-agx",
+            [agx, agx, agx],
+            StyleMode::Replace,
+            false,
+            vec!["agx", "agx", "agx"],
+        ),
+        (
+            "none-moved",
+            [sigmoid; 3],
+            StyleMode::Replace,
+            false,
+            vec![],
+        ),
+        (
+            "sets-the-method",
+            [agx, sigmoid, agx],
+            StyleMode::Replace,
+            true,
+            vec![],
+        ),
+        (
+            "append",
+            [agx, sigmoid, agx],
+            StyleMode::Append,
+            false,
+            vec![],
+        ),
+    ];
+    for (case, held, mode, sets, from) in cases {
+        // Each a file on the disk, as a batch's job reaches it.
+        let paths: Vec<PathBuf> = (0..3)
+            .map(|n| {
+                let path = scratch(&format!("tone-mapper-moved-{case}-{n}"));
+                std::fs::write(&path, b"a raw").unwrap();
+                path
+            })
+            .collect();
+        let mut driven = Driven::with(BOTH, ViewOptions::default());
+        // Each photo opened on its method, made an edit of and saved; the open one last.
+        for (path, method) in paths.iter().zip(held) {
+            driven.run([Command::ToneMapper(method)]);
+            driven.open(path);
+            driven.run([brighter()]);
+            driven.writes();
+        }
+        driven.run([Command::ToneMapper(sigmoid)]);
+        let mut tools = vec![("exposure".to_owned(), on("exposure", 0.5))];
+        if sets {
+            tools.push((DYNAMIC_RANGE.to_owned(), sets_method.clone()));
+        }
+        let style = Command::ApplyStyle {
+            name: "plain".to_owned(),
+            file: "plain.apstyle".to_owned(),
+            mode,
+            tools,
+            photos: paths.clone(),
+        };
+        let events = driven.run([style]);
+        assert!(failures(&events).is_empty(), "{case}: {events:?}");
+        let heard = until_ended(&mut driven);
+        let Some(BatchEvent::Ended { changed, moved, .. }) = ended(&heard) else {
+            unreachable!()
+        };
+        assert_eq!(changed.len(), 3, "{case}: {:?}", ended(&heard));
+        let moved: &[MovedMethod] = moved;
+        assert!(
+            moved
+                .iter()
+                .all(|moved| moved.to == "sigmoid" && changed.contains(&moved.photo)),
+            "{case}: {moved:?}"
+        );
+        let mut origins: Vec<&str> = moved.iter().map(|moved| moved.from.as_str()).collect();
+        origins.sort_unstable();
+        assert_eq!(origins, from, "{case}");
+        // Each photo named is on Sigmoid where the Replace left it, so the count is real:
+        // the open one in the session, the others in their sidecars.
+        driven.writes();
+        if mode == StyleMode::Replace && !sets {
+            let open = driven.engine.open.as_ref().unwrap();
+            for photo in moved.iter().map(|moved| &moved.photo) {
+                let edit = match *photo == paths[2] {
+                    true => open.edit.clone(),
+                    false => saved(photo).fold(),
+                };
+                assert_eq!(method_of(&edit), "sigmoid", "{case}: {}", photo.display());
+            }
+        }
+        for path in &paths {
+            remove(path);
+        }
     }
 }

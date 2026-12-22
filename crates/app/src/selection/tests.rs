@@ -1158,6 +1158,7 @@ fn a_batch_s_change_marks_the_photo_edited_and_its_end_is_told() {
         changed: vec![at("c")],
         skipped: Vec::new(),
         cancelled: false,
+        moved: Vec::new(),
     };
     let reactions = f.m.apply(Event::Batch(ended.clone()));
     assert!(

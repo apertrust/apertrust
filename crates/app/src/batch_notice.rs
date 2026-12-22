@@ -20,7 +20,7 @@
 
 use std::path::Path;
 
-use apertrust_engine::session::{BatchAction, BatchEvent, BatchId, Batched, Skip};
+use apertrust_engine::session::{BatchAction, BatchEvent, BatchId, Batched, MovedMethod, Skip};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, theme};
 use eframe::egui;
@@ -28,7 +28,8 @@ use eframe::egui;
 /// What the notice over the photo says as a batch on several photos ends (decision 109),
 /// in `words`: the style or the copied edit applied to, taken back on or put back on how
 /// many of the photos it named, the first one skipped named with why, and that it was
-/// cancelled where it was; and the batch its Undo takes back, while the batch stands on a
+/// cancelled where it was, and for a style applied in Replace mode how many photos moved to
+/// the Default tone mapper's method (decision 142); and the batch its Undo takes back, while the batch stands on a
 /// photo, applied or put back. None for an event that is no batch's end.
 pub fn batch_notice(event: &BatchEvent, words: &Translator) -> Option<(String, Option<BatchId>)> {
     let BatchEvent::Ended {
@@ -39,6 +40,7 @@ pub fn batch_notice(event: &BatchEvent, words: &Translator) -> Option<(String, O
         changed,
         skipped,
         cancelled,
+        moved,
         ..
     } = event
     else {
@@ -93,6 +95,9 @@ pub fn batch_notice(event: &BatchEvent, words: &Translator) -> Option<(String, O
     args.set("changed", reached as f64);
     args.set("count", *named as f64);
     let mut said = words.text_with(&message, Some(&args));
+    if !moved.is_empty() {
+        said = moved_said(&said, moved, words);
+    }
     if let Some((photo, skip)) = skipped.first() {
         said = skipped_said(&said, (photo, skip), skipped.len() - 1, words);
     }
@@ -103,6 +108,30 @@ pub fn batch_notice(event: &BatchEvent, words: &Translator) -> Option<(String, O
         said = words.text_with("batch-cancelled", Some(&args));
     }
     Some((said, undo))
+}
+
+/// `said` with how many of the photos a Replace changed, `moved`, went to the Default tone
+/// mapper's method, in `words` (decision 142): "12 moved from AgX to Sigmoid, the default tone
+/// mapper", and where they moved from more than one method, "12 moved to Sigmoid, the default
+/// tone mapper".
+fn moved_said(said: &str, moved: &[MovedMethod], words: &Translator) -> String {
+    let method =
+        |id: &str| words.text_plain(&format!("tool-dynamic_range-control-method-option-{id}"));
+    let (first, to) = (method(&moved[0].from), method(&moved[0].to));
+    let from = moved.iter().all(|other| other.from == moved[0].from);
+    let mut args = Args::new();
+    args.set("said", said);
+    args.set("count", moved.len() as f64);
+    args.set("from", first.as_str());
+    args.set("to", to.as_str());
+    words.text_with(
+        if from {
+            "batch-moved"
+        } else {
+            "batch-moved-many"
+        },
+        Some(&args),
+    )
 }
 
 /// `said` with the first photo a batch skipped, `photo`, named with why, `skip`, and how many

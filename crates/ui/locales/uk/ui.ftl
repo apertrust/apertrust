@@ -328,6 +328,20 @@ batch-edit-put-back =
     }
 batch-edit-put-back-some = Обробку повернено на { $changed } із { $count } знімків
 batch-cancelled = { $said }; скасовано
+batch-moved =
+    { $said }; перенесено { $count ->
+        [one] { $count } знімок
+        [few] { $count } знімки
+        [many] { $count } знімків
+       *[other] { $count } знімка
+    } з методу { $from } на метод { $to }, типове тональне відображення
+batch-moved-many =
+    { $said }; перенесено { $count ->
+        [one] { $count } знімок
+        [few] { $count } знімки
+        [many] { $count } знімків
+       *[other] { $count } знімка
+    } на метод { $to }, типове тональне відображення
 batch-skipped =
     { $said }; { $photo }: { $why ->
         [view-only] лише для перегляду

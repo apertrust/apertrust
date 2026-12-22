@@ -80,7 +80,7 @@ fn batches(log: &Log) -> Vec<BatchId> {
 
 /// The engine thread's inbox pumped, the batches' photos routed as it routes them, until
 /// the job's `Ended` comes; every event heard, the outbox's among them.
-fn until_ended(driven: &mut Driven) -> Vec<Event> {
+pub(super) fn until_ended(driven: &mut Driven) -> Vec<Event> {
     let mut heard = Vec::new();
     let deadline = Instant::now() + TEST_WAIT;
     loop {
@@ -113,7 +113,7 @@ fn next_route(driven: &mut Driven) -> crate::session::batch::Route {
 }
 
 /// The batch's `Ended` among `events`.
-fn ended(events: &[Event]) -> Option<&BatchEvent> {
+pub(super) fn ended(events: &[Event]) -> Option<&BatchEvent> {
     events.iter().find_map(|event| match event {
         Event::Batch(ended @ BatchEvent::Ended { .. }) => Some(ended),
         _ => None,

@@ -64,3 +64,58 @@ fn a_failed_crop_fit_s_notice_is_said_over_the_photo_once() {
     harness.run();
     assert_eq!(said(&harness), 0);
 }
+
+/// The batch notice a style applied in Replace mode to 40 photos ends in, with `moved` of
+/// them moved from AgX to the Default tone mapper's method, Sigmoid.
+fn replace_ended(moved: usize) -> Event {
+    use apertrust_engine::session::{BatchAction, BatchEvent, BatchId, Batched, MovedMethod};
+    let photos: Vec<std::path::PathBuf> = (0..40)
+        .map(|n| format!("/photos/IMG_{n:04}.ARW").into())
+        .collect();
+    Event::Batch(BatchEvent::Ended {
+        command: 3,
+        batch: BatchId(9),
+        action: BatchAction::Applied,
+        what: Batched::Style("Warm film".to_owned()),
+        named: 40,
+        changed: photos.clone(),
+        skipped: Vec::new(),
+        cancelled: false,
+        moved: (photos.into_iter().take(moved))
+            .map(|photo| MovedMethod {
+                photo,
+                from: "agx".to_owned(),
+                to: "sigmoid".to_owned(),
+            })
+            .collect(),
+    })
+}
+
+/// A style applied in Replace mode to several photos ends in a notice over the photo that
+/// says how many moved to the Default tone mapper's method, only where some did, its Undo
+/// the same (decision 142).
+#[test]
+fn a_replace_s_notice_over_the_photo_says_how_many_moved_to_the_default_tone_mapper() {
+    let plain = "Warm film applied to 40 photos";
+    let moved = format!("{plain}; 12 moved from AgX to Sigmoid, the default tone mapper");
+    for (moves, said) in [(12, moved.as_str()), (0, plain)] {
+        let mut harness = bench(OperatingSystem::Mac);
+        harness.state().open_photo();
+        harness.run();
+        harness.state().queue(replace_ended(moves));
+        harness.run();
+        let notice = harness.get_by_role_and_label(Role::Status, said);
+        assert_eq!(
+            notice.accesskit_node().data().live(),
+            Some(egui::accesskit::Live::Polite)
+        );
+        // The notice's Undo, beside the Toolbar's, which has nothing to undo.
+        let undos = harness.query_all_by_role_and_label(Role::Button, "Undo");
+        assert_eq!(
+            undos
+                .filter(|undo| !undo.accesskit_node().data().is_disabled())
+                .count(),
+            1
+        );
+    }
+}

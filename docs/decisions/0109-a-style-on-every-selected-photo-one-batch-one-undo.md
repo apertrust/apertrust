@@ -124,12 +124,14 @@ A photo already holding the batch is skipped as done, not named. A skip is not a
 
 - **`Event::Batch(BatchEvent)`,** notices ([events.md](../events.md)), naming the style's batch as `batch: BatchId`, apart from the engine's batches of commands, which a client knows only by their numbers:
   - `Changed { batch, photo, edit }`, as each photo's write lands, the active photo's in the command's turn, `edit` its `EditState` as classified after the write, so a client marks the Browser's pencil and asks for its thumbnail again;
-  - `Ended { command, batch, action, style, named, changed, skipped, cancelled }`, with no job in the command's turn. Its fields:
+  - `Ended { command, batch, action, what, named, changed, skipped, cancelled, moved }`, with no job in the command's turn. Its fields:
     - `command` is the number of the command that started it;
     - `action` is `Applied`, `TakenBack` or `PutBack`;
+    - `what` is what the batch applied, a style by its name, an edit copied, a rating or Metadata fields (`Batched`);
     - `named` is how many photos it named;
     - `changed` is the photos changed;
-    - `skipped` is each skipped photo with its reason, those changed since among them for a take-back.
+    - `skipped` is each skipped photo with its reason, those changed since among them for a take-back;
+    - `moved` is each photo a Replace moved to the Default tone mapper's method, with the method it came from and the one it took ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)), none for a take-back or put-back.
 - **The active photo** changes at once; the others' pencils as their writes land. Their thumbnails are asked for again: a photo that is not live is rendered once the library's step 6 renders other photos, and until then keeps its picture ([library.md](../library.md#thumbnails)).
 - **The notice** is a result in the bottom lane over the photo ([0118](0118-notices-over-the-photo-states-where-they-live.md)), keyed by its batch. Ctrl+Z and Edit › Undo are its Undo's second way, only while the batch is the latest change on the active photo, one of its photos. Its Undo sends `UndoBatch`. Its texts:
   - "Warm film applied to 12 photos · Undo";

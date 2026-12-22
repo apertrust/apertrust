@@ -37,6 +37,7 @@ use std::time::Instant;
 use apertrust_base::fs::file_name;
 use apertrust_library::clock::{Clock, wall_clock};
 use apertrust_plugin::ImageContext;
+use apertrust_tools::processing::dynamic_range::{DYNAMIC_RANGE, METHOD, chosen};
 use apertrust_tools::{Moment, ProcessingTool, ToolValues};
 
 use super::history::{PhotoHistory, as_read};
@@ -97,6 +98,38 @@ pub(super) struct Batch {
     pub(super) wall: u64,
 }
 
+/// The method a Replace's reset moved a photo's Dynamic range to (decision 142), where the
+/// style sets none of its own: each by its id, as the Method row's options.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Moved {
+    pub(super) from: &'static str,
+    pub(super) to: &'static str,
+}
+
+/// What [`style_photo`] did to a photo.
+pub(super) struct Styled {
+    /// What it wrote, in order: [`Wrote::All`] for a reset that changed the edit, then each
+    /// tool whose values moved.
+    pub(super) wrote: Vec<Wrote>,
+    /// Whether it made any step.
+    pub(super) stepped: bool,
+    /// The method a Replace's reset moved Dynamic range to, where it did and the style does
+    /// not set Dynamic range.
+    pub(super) moved: Option<Moved>,
+}
+
+/// A photo's log and its copy's clock vector as a style leaves them, to write, with the
+/// method a Replace's reset moved its Dynamic range to, if any.
+pub(super) type Restyled = (Log, Vec<Clock>, Option<Moved>);
+
+/// The method `edit` holds in Dynamic range, by its id.
+fn method_of(edit: &Edit) -> &'static str {
+    chosen(
+        edit.tool(DYNAMIC_RANGE)
+            .and_then(|values| values.choice(METHOD)),
+    )
+}
+
 /// [`super::Command::SetTool`]'s change of `edit`, as a style's too: the tool's values made
 /// exactly `values` on the photo's `image`, each number its range moved warned of, then the
 /// tool redrawn, as darktable's preset runs `gui_update` once its parameters are written.
@@ -131,15 +164,16 @@ pub(super) fn reset(edit: &mut Edit, defaults: &Defaults) -> Result<(), EditErro
 /// leaves, matched as [`AppliedStyle::is`] matches it, with each tool's state before and
 /// after it. A copied edit is applied so in Append mode, its steps noted
 /// `history-applied-from` with its photo's file name, the list left as it is. `edit` becomes the edit the change leaves, its tools not applied as the history's
-/// end leaves them. Returns what it wrote, in order: [`Wrote::All`] for a reset that
-/// changed the edit, then each tool whose values moved; and whether it made any step.
+/// end leaves them. Returns what it did ([`Styled`]): what it wrote, whether it made any
+/// step, and the method a Replace's reset moved Dynamic range to where the style sets none
+/// (decision 142).
 pub(super) fn style_photo(
     history: &mut PhotoHistory,
     edit: &mut Edit,
     (style, defaults): (Style<'_>, &Defaults),
     (tools, image): (&[&'static dyn ProcessingTool], &ImageContext),
     batch: Batch,
-) -> Result<(Vec<Wrote>, bool), EditError> {
+) -> Result<Styled, EditError> {
     let replace = style.applied.mode() == StyleMode::Replace;
     // What the tools held just before: a Replace's reset leaves each at its reset state,
     // Dynamic range on the Default tone mapper's method, and the list empty.
@@ -204,12 +238,20 @@ pub(super) fn style_photo(
             .filter(|tool| (tools.iter()).any(|t| t.definition().tool.id == tool.as_str()));
         history.applied(applied.cloned().collect::<Vec<_>>());
     }
+    // The method the reset gave, where the style does not name Dynamic range.
+    let sets_method = (style.tools.iter()).any(|(tool, _)| tool == DYNAMIC_RANGE);
+    let (from, to) = (method_of(edit), method_of(&styled));
+    let moved = (replace && !sets_method && from != to).then_some(Moved { from, to });
     *edit = styled;
     let note = Some(style.applied.note());
     let stepped = history.complete(edit, (StepSource::Style, note), Some(batch.id), batch.wall);
     history.lay_kept(edit);
     edit.unapplied = history.unapplied(edit);
-    Ok((wrote, stepped))
+    Ok(Styled {
+        wrote,
+        stepped,
+        moved,
+    })
 }
 
 /// A style's rules, or a copied edit's, on a photo that is not open (decision 109): its log
@@ -218,15 +260,16 @@ pub(super) fn style_photo(
 /// fold read as the open reads it, clamped and redrawn on the photo's `image`, so a clamp is no step; then
 /// [`style_photo`], as on the open photo, a Replace's reset to the edit of `defaults`,
 /// the steps after the end dropped, which no Undo brings back. The log and vector to
-/// write, `None` where the log holds the batch already, the batch having reached it, or
-/// the change changes nothing.
+/// write, with the method a Replace's reset moved the photo's Dynamic range to, if any;
+/// `None` where the log holds the batch already, the batch having reached it, or the change
+/// changes nothing.
 pub(super) fn style_log(
     (log, clocks): (Log, Vec<Clock>),
     defaults: &Defaults,
     style: Style<'_>,
     (tools, image): (&[&'static dyn ProcessingTool], &ImageContext),
     batch: Batch,
-) -> Result<Option<(Log, Vec<Clock>)>, EditError> {
+) -> Result<Option<Restyled>, EditError> {
     if (log.steps().iter()).any(|step| step.batch == Some(batch.id)) {
         return Ok(None);
     }
@@ -235,8 +278,11 @@ pub(super) fn style_log(
     let mut edit = history.stepped().clone();
     as_read(&mut edit, tools, image);
     let styled = (style, defaults);
-    let (_, stepped) = style_photo(&mut history, &mut edit, styled, (tools, image), batch)?;
-    Ok(stepped.then(|| history.into_log()))
+    let done = style_photo(&mut history, &mut edit, styled, (tools, image), batch)?;
+    Ok(done.stepped.then(|| {
+        let (log, clocks) = history.into_log();
+        (log, clocks, done.moved)
+    }))
 }
 
 impl Engine {
@@ -256,13 +302,14 @@ impl Engine {
         });
         let (edit, styles) = (open.edit.clone(), open.history.styles().to_vec());
         let image = open.image.clone();
-        let (wrote, _) = style_photo(
+        let Styled { wrote, moved, .. } = style_photo(
             &mut open.history,
             &mut open.edit,
             (style, &defaults),
             (&self.tools, &image),
             batch,
         )?;
+        self.batches.moved = moved;
         open.held.prune(&open.edit);
         let changed = open.edit != edit;
         open.sidecar.unsaved |= changed

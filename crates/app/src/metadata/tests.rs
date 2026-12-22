@@ -2420,6 +2420,7 @@ fn a_summary_asked_for_after_the_batch_ended_drops_its_value() {
             changed: Vec::new(),
             skipped: Vec::new(),
             cancelled: true,
+            moved: Vec::new(),
         }));
     harness.run();
     let through = harness.state().asked.len() as u64;
