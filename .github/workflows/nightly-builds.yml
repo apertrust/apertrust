@@ -187,6 +187,8 @@ jobs:
       # linuxdeploy, its AppImage plugin and appimagetool are AppImages, and the container
       # has no FUSE: each extracts itself and runs.
       APPIMAGE_EXTRACT_AND_RUN: 1
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       # The tools before the checkout, which needs git for a full clone: the compiler and
       # linker (build-essential, with objdump, which reads the glibc the .deb needs), file
@@ -265,6 +267,33 @@ jobs:
             squashfs-root "$name"
           rm -rf squashfs-root
           ls -l "$name" "$name.zsync"
+      # The version the version list names is what the build's own binaries print, the
+      # tarball's CLI run as it was built, so that it can never differ from what an install
+      # reports: the first line of `--version`, "Apertrust Nightly CLI 0.0.0+2899~g7aea981
+      # [linux x86_64 release]", which needs no GPU and no display. It runs here, never in
+      # publish, which holds the signing key.
+      - name: Read the version
+        id: version
+        run: |
+          mapfile -t tarballs < <(find target/package -path '*/out/*' -name 'apertrust-nightly-*-linux-x86_64.tar.gz')
+          if [ "${#tarballs[@]}" -ne 1 ]; then
+            echo "error: one Linux x86_64 tarball expected, found: ${tarballs[*]}" >&2
+            exit 1
+          fi
+          cli=$RUNNER_TEMP/cli
+          mkdir "$cli"
+          tar -xzf "${tarballs[0]}" -C "$cli" --strip-components=2 \
+            --wildcards '*/bin/apertrust-nightly-cli'
+          about=$("$cli/apertrust-nightly-cli" --version)
+          banner=$(printf '%s\n' "$about" | head -n 1)
+          version=$(printf '%s\n' "$banner" | sed -n 's/^.* \([^ ]*\) \[[^]]*\]$/\1/p')
+          if [ -z "$version" ]; then
+            echo "error: no version in: $banner" >&2
+            exit 1
+          fi
+          echo "version: $version, from: $banner"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          rm -rf "$cli"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages-linux
@@ -547,7 +576,8 @@ jobs:
       # its signature, update.toml.minisig, published beside the packages: Apertrust Nightly
       # fetches both from fixed URLs of this release and uses the list only where the
       # signature verifies against the nightly keys it holds. The list names the build's
-      # version and the Windows installers, which the app installs.
+      # version, the Windows installers and the macOS apps, of which the app installs only
+      # the macOS one itself.
       # It is written, never published, without the key to sign it: the signing key is the
       # `nightly` environment's UPDATE_SIGNING_KEY, a minisign secret key file with no
       # password, made with `minisign -G -W`, and a fork or a run without it publishes the
@@ -561,27 +591,18 @@ jobs:
           if [ "$PRESENT" != true ]; then
             echo "::notice title=No version list::The nightly environment's UPDATE_SIGNING_KEY was not given to this run, so the version list is neither written nor signed, and Apertrust Nightly's update check finds none."
           fi
-      # The version is what the build's own binaries print, the Linux x86_64 tarball's CLI
-      # run as it was built, so that it can never differ from what an install reports: the
-      # first line of `--version`, "Apertrust Nightly CLI 0.0.0+2899~g7aea981 [linux x86_64
-      # release]", which needs no GPU and no display, only the C library the container's
-      # glibc 2.35 gives any newer runner.
+      # The version is the one the linux job read from its own CLI, so that no built
+      # binary runs in this job, which holds the signing key.
       - name: Write the version list
         if: steps.key.outputs.present == 'true'
+        env:
+          VERSION: ${{ needs.linux.outputs.version }}
         run: |
-          mapfile -t tarballs < <(find dist -name 'apertrust-nightly-*-linux-x86_64.tar.gz')
-          if [ "${#tarballs[@]}" -ne 1 ]; then
-            echo "error: one Linux x86_64 tarball expected, found: ${tarballs[*]}" >&2
+          if [ -z "$VERSION" ]; then
+            echo "error: the linux job gave no version" >&2
             exit 1
           fi
-          mkdir "$RUNNER_TEMP/cli"
-          tar -xzf "${tarballs[0]}" -C "$RUNNER_TEMP/cli" --strip-components=2 \
-            --wildcards '*/bin/apertrust-nightly-cli'
-          about=$("$RUNNER_TEMP/cli/apertrust-nightly-cli" --version)
-          banner=$(printf '%s\n' "$about" | head -n 1)
-          version=$(printf '%s\n' "$banner" | sed -n 's/^.* \([^ ]*\) \[[^]]*\]$/\1/p')
-          echo "version: $version, from: $banner"
-          tools/update-list.sh dist "$version" "https://github.com/$GH_REPO/releases/download/nightly"
+          tools/update-list.sh dist "$VERSION" "https://github.com/$GH_REPO/releases/download/nightly"
           cat dist/update.toml
       # minisign 2.0.1, the release's static Linux build, checked against the SHA-256 held
       # here before it runs, in a step with no key, so that the download, which GitHub
