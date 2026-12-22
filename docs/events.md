@@ -215,12 +215,13 @@ Jobs with no progress, the export preview among them, send no `Job` events.
 Built: `Batch(BatchEvent)`, a batch on several photos (decision 109; [history.md](history.md#a-batch-on-several-photos)). It names a style's, a copied edit's, a rating's or the Metadata tool's fields' batch by its `BatchId`, apart from the session's batches of commands. Its events are notices:
 
 - `Changed { batch, photo, edit }`, as each photo's change lands, the active photo's in the command's turn. `edit` is its `EditState` after it, so a client marks the Browser's pencil and asks for its thumbnail again.
-- `Ended { command, batch, action, what, named, changed, skipped, cancelled }`:
+- `Ended { command, batch, action, what, named, changed, skipped, cancelled, moved }`:
   - `what` is a `Batched`: the style's name (`Style`), the file name of the photo a copied edit came from (`Edit`), or the `RatingChange` or the fields' properties written (decision 110);
   - `command` is the number of the command that started it;
   - `named` is how many photos it named;
   - `action` is `Applied`, `TakenBack` or `PutBack`;
-  - each skipped photo has its `Skip`, `ChangedSince` for a take-back's photo changed since, which the app's notice words.
+  - each skipped photo has its `Skip`, `ChangedSince` for a take-back's photo changed since, which the app's notice words;
+  - `moved` is, for a style applied in Replace mode that sets no Dynamic range, each photo it changed whose method the reset moved to the Default tone mapper's, as a `MovedMethod { photo, from, to }` with the methods' ids (decision 142); empty otherwise.
 
 The `apply-style`, `apply-edit`, `rate`, `set-metadata` and `undo-batch` jobs' icons are in the design system's table.
 

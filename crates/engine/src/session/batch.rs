@@ -57,7 +57,7 @@ use serde::{Deserialize, Serialize};
 
 use super::fields::{self, Changed, FieldRecord};
 use super::history::PhotoHistory;
-use super::styles::{Applied, Batch, Style, style_log};
+use super::styles::{Applied, Batch, Moved, Style, style_log};
 use super::{
     Command, Effect, Engine, Event, Inbox, Load, Open, Outbox, Over, Rating, RatingChange, Reads,
     SessionError, library,
@@ -104,7 +104,21 @@ pub enum BatchEvent {
         changed: Vec<PathBuf>,
         skipped: Vec<(PathBuf, Skip)>,
         cancelled: bool,
+        /// For a style applied in Replace mode that sets no Dynamic range, the photos it
+        /// changed whose method the reset moved to the Default tone mapper's (decision
+        /// 142); none otherwise.
+        #[serde(default)]
+        moved: Vec<MovedMethod>,
     },
+}
+
+/// A photo whose Dynamic range method a Replace's reset moved to the Default tone mapper's
+/// (decision 142), each method by its id, as the Method row's options.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MovedMethod {
+    pub photo: PathBuf,
+    pub from: String,
+    pub to: String,
 }
 
 /// What a batch did to its photos.
@@ -253,6 +267,9 @@ struct Reached {
     to_come: Vec<PathBuf>,
     changed: Vec<PathBuf>,
     skipped: Vec<(PathBuf, Skip)>,
+    /// For a style applied in Replace mode, each photo whose method its reset moved to the
+    /// Default tone mapper's, changed or not yet known to be.
+    moved: Vec<(PathBuf, Moved)>,
     /// Its job, once the engine thread started it, which a take-back cancels while it runs:
     /// one batch job runs at a time.
     job: Option<jobs::JobId>,
@@ -415,6 +432,14 @@ impl Pending {
         }
     }
 
+    /// Keeps the method a Replace's reset moved `photo`'s Dynamic range to, in place of one
+    /// kept before.
+    fn keep_moved(&self, photo: &Path, moved: Moved) {
+        let mut state = self.state();
+        state.moved.retain(|(kept, _)| kept != photo);
+        state.moved.push((photo.to_owned(), moved));
+    }
+
     /// Keeps `record`, a rating's on `photo`, and the rating it left, `rating`, for the
     /// batch's moves on it, in place of one kept before.
     fn keep_rated(&self, photo: &Path, record: FieldRecord, rating: Rating) {
@@ -495,6 +520,15 @@ impl Pending {
         }
         state.ended = true;
         state.from = None;
+        // Those the batch changed, which a skipped photo is not.
+        let moved = (state.moved.iter())
+            .filter(|(photo, _)| state.changed.contains(photo))
+            .map(|(photo, moved)| MovedMethod {
+                photo: photo.clone(),
+                from: moved.from.to_owned(),
+                to: moved.to.to_owned(),
+            })
+            .collect();
         Some(Event::Batch(BatchEvent::Ended {
             command: self.command,
             batch: self.batch.id,
@@ -504,6 +538,7 @@ impl Pending {
             changed: state.changed.clone(),
             skipped: state.skipped.clone(),
             cancelled,
+            moved,
         }))
     }
 }
@@ -560,6 +595,9 @@ pub(super) struct State {
     /// The batch a style on several photos gives the active photo's change, while it is
     /// applied.
     pub(super) batching: Option<Batch>,
+    /// The method the style the active photo's change applied moved its Dynamic range to,
+    /// read once the change is made.
+    pub(super) moved: Option<Moved>,
     /// The batches on several photos whose jobs have not ended, in the order sent.
     pub(super) pending: Vec<Arc<Pending>>,
     /// The latest batches applied on several photos, for their Undo across photos.
@@ -814,8 +852,10 @@ impl Engine {
         // The picker's tool before, turned off below only where the style changes it.
         let picker_before = self.picker_tool_state();
         self.batches.batching = Some(pending.batch);
+        self.batches.moved = None;
         let applied = self.apply_edit(style.command(), Instant::now());
         self.batches.batching = None;
+        let moved = self.batches.moved.take();
         let (outcome, effect) = match applied {
             Ok(effect) => {
                 let changed = (self.open.as_ref()).is_some_and(|open| {
@@ -839,6 +879,9 @@ impl Engine {
             }
         };
         if matches!(outcome, Outcome::Changed) {
+            if let Some(moved) = moved {
+                pending.keep_moved(photo, moved);
+            }
             events.push(Event::Batch(BatchEvent::Changed {
                 batch: pending.batch.id,
                 photo: photo.to_owned(),
@@ -1778,7 +1821,10 @@ fn reach(run: &Run, context: &Context<'_>, photo: &Path) -> Result<Option<Outcom
         Ok(metadata) => metadata.image,
         Err(error) => return skipped(Skip::Unreadable(error.to_string())),
     };
-    change_photo(run, context, photo, |_, log, clocks| {
+    // The method the reset moved, kept once the write lands, as a rating's record is.
+    let moved = std::cell::Cell::new(None);
+    let reached = change_photo(run, context, photo, |_, log, clocks| {
+        moved.set(None);
         let style = style.style();
         match style_log(
             (log, clocks),
@@ -1787,11 +1833,18 @@ fn reach(run: &Run, context: &Context<'_>, photo: &Path) -> Result<Option<Outcom
             (&run.tools, &image),
             pending.batch,
         ) {
-            Ok(Some(styled)) => Ok(styled),
+            Ok(Some((log, clocks, shifted))) => {
+                moved.set(shifted);
+                Ok((log, clocks))
+            }
             Ok(None) => Err(Outcome::Unchanged),
             Err(error) => Err(Outcome::Skipped(Skip::Refused(error.to_string()))),
         }
-    })
+    })?;
+    if let (Some(Outcome::Changed), Some(moved)) = (&reached, moved.get()) {
+        pending.keep_moved(photo, moved);
+    }
+    Ok(reached)
 }
 
 /// The fields `file` was read with from darktable's `.xmp`, which have no clock yet, given

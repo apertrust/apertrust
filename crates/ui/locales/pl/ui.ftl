@@ -327,6 +327,20 @@ batch-edit-put-back =
     }
 batch-edit-put-back-some = Przywrócono edycję na { $changed } z { $count } zdjęć
 batch-cancelled = { $said }; anulowano
+batch-moved =
+    { $said }; przeniesiono { $count ->
+        [one] { $count } zdjęcie
+        [few] { $count } zdjęcia
+        [many] { $count } zdjęć
+       *[other] { $count } zdjęcia
+    } z metody { $from } na metodę { $to }, domyślne mapowanie tonów
+batch-moved-many =
+    { $said }; przeniesiono { $count ->
+        [one] { $count } zdjęcie
+        [few] { $count } zdjęcia
+        [many] { $count } zdjęć
+       *[other] { $count } zdjęcia
+    } na metodę { $to }, domyślne mapowanie tonów
 batch-skipped =
     { $said }; { $photo }: { $why ->
         [view-only] tylko do podglądu

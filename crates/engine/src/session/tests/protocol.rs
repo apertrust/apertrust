@@ -1611,6 +1611,7 @@ fn every_event() -> Vec<Event> {
                 (other(), Skip::ChangedSince),
             ],
             cancelled: true,
+            moved: Vec::new(),
         }),
         Event::Batch(BatchEvent::Ended {
             command: 18,
@@ -1621,6 +1622,7 @@ fn every_event() -> Vec<Event> {
             changed: Vec::new(),
             skipped: Vec::new(),
             cancelled: false,
+            moved: Vec::new(),
         }),
         Event::Batch(BatchEvent::Ended {
             command: 18,
@@ -1631,6 +1633,7 @@ fn every_event() -> Vec<Event> {
             changed: vec![photo()],
             skipped: Vec::new(),
             cancelled: false,
+            moved: Vec::new(),
         }),
         Event::Rating(RatingState {
             through: 19,

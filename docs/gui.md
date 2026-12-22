@@ -4574,7 +4574,7 @@ With several photos selected, the rating, reject and label keys, Apply Edit and 
 | Action | Acts on | What it says |
 | --- | --- | --- |
 | Sliders, Auto, presets, a style's Clear, layers, H, Reset Edit | The active photo | History names the step |
-| A style, from the Styles tool | Every selected photo (built, decision 109) | "Apply to 12 photos" in its rows' tooltips; then "Warm film applied to 12 photos · Undo" |
+| A style, from the Styles tool | Every selected photo (built, decision 109) | "Apply to 12 photos" in its rows' tooltips; then "Warm film applied to 12 photos · Undo"; in Replace mode, where the reset moved some to the Default tone mapper's method and the style sets no Dynamic range, "Warm film applied to 40 photos; 12 moved from AgX to Sigmoid, the default tone mapper · Undo" |
 | Copy Edit (built, decision 106), and the copying half of Copy or Apply Parts | The active photo's edit, its tools safe to copy, kept for the run | "Edit copied: 5 tools", a result notice (decision 118) |
 | Apply Edit (built, decision 109), Apply Parts | Every selected photo, the photo copied from among them, where its edit has changed since the copy; with one, the active photo, never the one copied from | "Apply Edit to 12 Photos" in the menu and the button's tooltip; then "Edit applied to 12 photos · Undo", or "Edit applied to 11 of 12 photos; IMG_2045.ARW is view-only · Undo" |
 | Rating, reject and labels, from the keys, the caption or the Photo menu | Every selected photo | "3 stars on 12 photos · Undo" |

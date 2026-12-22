@@ -1120,7 +1120,7 @@ fn the_same_log_opened_or_not(prefix: &str, cases: Vec<(&str, Setup, Command)>) 
             wall: apertrust_library::clock::wall_clock(),
         };
         let defaults = crate::history::Defaults::new(BOTH, OPERATIONS, Method::Agx);
-        let (not_open, vector) = style_log(
+        let (not_open, vector, _) = style_log(
             (log_read.clone(), clocks.clone()),
             &defaults,
             style,

@@ -207,7 +207,7 @@ pub use apertrust_library::fields::FieldValue;
 /// raw (decision 110).
 pub use apertrust_raw::Exif;
 use batch::PhotoRoute;
-pub use batch::{BatchAction, BatchEvent, Batched, Skip};
+pub use batch::{BatchAction, BatchEvent, Batched, MovedMethod, Skip};
 use cache::Upkeep;
 pub use cache::{CACHE_READ, CACHE_REMOVE, CacheOptions, size_in_unit};
 pub(crate) use handle::{Inbox, Wake};

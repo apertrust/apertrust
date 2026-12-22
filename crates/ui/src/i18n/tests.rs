@@ -791,6 +791,8 @@ fn every_message_formats_without_errors() {
             args.set("said", "Warm film applied to 11 of 12 photos");
             args.set("why", "view-only");
             args.set("more", 0);
+            args.set("from", "AgX");
+            args.set("to", "Sigmoid");
             // The caption's tooltips: what a control does, with its key.
             args.set("action", "Rate 3 stars");
             // The Metadata tool's values and tooltips (decision 110).

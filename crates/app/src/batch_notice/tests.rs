@@ -42,6 +42,7 @@ fn a_batch_s_notice_says_what_it_did_and_offers_undo() {
         changed: changed.to_vec(),
         skipped,
         cancelled: false,
+        moved: Vec::new(),
     };
     let all = ended(BatchAction::Applied, &photos, Vec::new());
     assert_eq!(
@@ -95,6 +96,7 @@ fn a_batch_s_notice_says_what_it_did_and_offers_undo() {
         changed: many,
         skipped: Vec::new(),
         cancelled: true,
+        moved: Vec::new(),
     };
     let (said, undo) = batch_notice(&cancelled, &words).unwrap();
     assert_eq!(said, "Warm film applied to 30 of 200 photos; cancelled");
@@ -109,6 +111,7 @@ fn a_batch_s_notice_says_what_it_did_and_offers_undo() {
         changed: Vec::new(),
         skipped: Vec::new(),
         cancelled: true,
+        moved: Vec::new(),
     };
     let (said, undo) = batch_notice(&none, &words).unwrap();
     assert_eq!(said, "Warm film applied to 0 of 2 photos; cancelled");
@@ -133,6 +136,7 @@ fn a_rating_s_batch_notice_names_the_rating() {
         changed: changed.to_vec(),
         skipped: Vec::new(),
         cancelled: false,
+        moved: Vec::new(),
     };
     let rated = batch_notice(&ended(BatchAction::Applied, &photos), &words);
     let said = "3 stars on 12 photos".to_owned();
@@ -165,6 +169,7 @@ fn an_applied_edit_s_notice_says_edit_applied() {
         changed: changed.to_vec(),
         skipped,
         cancelled: false,
+        moved: Vec::new(),
     };
     let all = ended(BatchAction::Applied, &photos, Vec::new());
     let said = "Edit applied to 12 photos".to_owned();
@@ -207,6 +212,100 @@ fn an_applied_edit_s_notice_says_edit_applied() {
         batch_notice(&some, &words).unwrap().0,
         "Обробку застосовано до 11 із 12 знімків; IMG_2051.ARW: лише для перегляду"
     );
+}
+
+/// A style applied in Replace mode to 40 photos says how many moved to the Default tone
+/// mapper's method, from which where they all came from one and else to the setting's alone,
+/// before a skipped photo is named, in each language (decision 142); and says nothing where
+/// none moved.
+#[test]
+fn a_replace_s_notice_says_how_many_photos_moved_to_the_default_tone_mapper() {
+    use apertrust_engine::session::{BatchAction, BatchEvent, BatchId, Batched, MovedMethod, Skip};
+    let photos: Vec<PathBuf> = (0..40)
+        .map(|n| PathBuf::from(format!("/p/IMG_{n:04}.ARW")))
+        .collect();
+    let moved = |from: &[&str]| -> Vec<MovedMethod> {
+        (from.iter().zip(&photos))
+            .map(|(from, photo)| MovedMethod {
+                photo: photo.clone(),
+                from: (*from).to_owned(),
+                to: "sigmoid".to_owned(),
+            })
+            .collect()
+    };
+    let ended = |changed: &[PathBuf], skipped: Vec<(PathBuf, Skip)>, moved| BatchEvent::Ended {
+        command: 3,
+        batch: BatchId(9),
+        action: BatchAction::Applied,
+        what: Batched::Style("Warm film".to_owned()),
+        named: 40,
+        changed: changed.to_vec(),
+        skipped,
+        cancelled: false,
+        moved,
+    };
+    let some = moved(&["agx"; 12]);
+    let event = ended(&photos, Vec::new(), some.clone());
+    let table = [
+        (
+            Locale::EnGb,
+            "Warm film applied to 40 photos; 12 moved from AgX to Sigmoid, the default tone mapper",
+        ),
+        (
+            Locale::Uk,
+            "«Warm film» застосовано до 40 знімків; перенесено 12 знімків з методу AgX на метод Сигмоїда, типове тональне відображення",
+        ),
+        (
+            Locale::Pl,
+            "Zastosowano „Warm film” do 40 zdjęć; przeniesiono 12 zdjęć z metody AgX na metodę Sigmoida, domyślne mapowanie tonów",
+        ),
+    ];
+    for (locale, expected) in table {
+        let said = batch_notice(&event, &Translator::new(locale)).unwrap();
+        assert_eq!(said, (expected.to_owned(), Some(BatchId(9))), "{locale:?}");
+    }
+    let words = Translator::new(Locale::EnGb);
+    // One photo, singular forms in the languages that have them.
+    let one = ended(&photos, Vec::new(), moved(&["agx"]));
+    let said = batch_notice(&one, &words).unwrap().0;
+    assert_eq!(
+        said,
+        "Warm film applied to 40 photos; 1 moved from AgX to Sigmoid, the default tone mapper"
+    );
+    let words_pl = Translator::new(Locale::Pl);
+    assert!(
+        batch_notice(&one, &words_pl)
+            .unwrap()
+            .0
+            .contains("przeniesiono 1 zdjęcie z metody AgX"),
+    );
+    // From more than one method: the setting's alone.
+    let mixed = (["agx"; 3]).into_iter().chain(["sigmoid"; 2]);
+    let mixed = ended(&photos, Vec::new(), moved(&mixed.collect::<Vec<_>>()));
+    let said = batch_notice(&mixed, &words).unwrap().0;
+    assert_eq!(
+        said,
+        "Warm film applied to 40 photos; 5 moved to Sigmoid, the default tone mapper"
+    );
+    // Before the photo skipped, and with the batch cancelled.
+    let view_only = Skip::ViewOnly(apertrust_engine::sidecar::ViewOnly {
+        build: None,
+        reason: apertrust_engine::sidecar::Reason::Newer(
+            apertrust_engine::sidecar::Newer::Version(3),
+        ),
+    });
+    let skipped = vec![(photos[39].clone(), view_only)];
+    let some_skipped = ended(&photos[..39], skipped, some);
+    let said = batch_notice(&some_skipped, &words).unwrap().0;
+    assert_eq!(
+        said,
+        "Warm film applied to 39 of 40 photos; 12 moved from AgX to Sigmoid, the default tone \
+         mapper; IMG_0039.ARW is view-only"
+    );
+    // None moved: no line.
+    let none = ended(&photos, Vec::new(), Vec::new());
+    let said = batch_notice(&none, &words).unwrap().0;
+    assert_eq!(said, "Warm film applied to 40 photos");
 }
 
 /// The batch's notice over the photo: its words, a polite status to screen readers, and
@@ -255,6 +354,7 @@ fn a_field_s_batch_notice_names_the_field() {
         changed: changed.to_vec(),
         skipped,
         cancelled: false,
+        moved: Vec::new(),
     };
     let all = ended(BatchAction::Applied, &photos, Vec::new());
     let (said, undo) = batch_notice(&all, &words).unwrap();
