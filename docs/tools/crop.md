@@ -43,6 +43,7 @@ The tool owns all six of the operation's parameters. Ids are the labels' English
 ### Built and planned
 
 - **Built:** the tool, its binding, the follow writes, Size, the flip, the typed ratio, a DNG's user crop, Orientation's turns, the frame on the photo and its invariant rows. There are no gaps ([Gaps](#gaps)).
+- **Declared, drawn later:** its well items (decision 161): the frame's way up, `flip` (order 100), and the Aspect row, `aspect_ratio` (200), for the Crop group's list. The app draws them in that list with #2106; until then the group is Crop's face alone, with no list.
 - **Planned:** the row X5, each control on a layer, comes with layers. The margins' actions `tool-crop-control-left`, `-right`, `-top` and `-bottom` come with decision 98's actions of every control.
 
 ### Where the code and tests are

@@ -513,3 +513,25 @@ fn after_action_writes_darktable_s_margins_unaligned() {
     );
     assert_eq!(Crop.action_on(FLIP, &after, &portrait), Some(true));
 }
+
+/// Its way up and its aspects are in the Crop group's list, the way up first as the
+/// wireframe draws them (decision 161); the check accepts them.
+#[test]
+fn its_well_items_are_the_way_up_then_the_aspects() {
+    assert_eq!(
+        DEFINITION.tool.well,
+        [
+            WellItem {
+                group: CursorGroup::Crop,
+                order: 100,
+                entry: WellEntry::Action(FLIP),
+            },
+            WellItem {
+                group: CursorGroup::Crop,
+                order: 200,
+                entry: WellEntry::Preset(ASPECT),
+            },
+        ]
+    );
+    assert_eq!(DEFINITION.check(), Ok(()));
+}

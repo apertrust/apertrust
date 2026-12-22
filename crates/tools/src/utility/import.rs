@@ -186,6 +186,7 @@ pub const IMPORT: UtilityDefinition = UtilityDefinition {
         header: &[],
         toolbar: &[],
         cursors: &[],
+        well: &[],
         shortcuts: &[],
         lives: Lives::ImportSheet,
     },

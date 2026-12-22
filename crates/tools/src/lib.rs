@@ -75,8 +75,8 @@ pub use definition::{
     PickerKind, Place, PresetLayout, PresetRow, ProcessingDefinition, Published, Range, ReadoutDef,
     Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator, SettingRow, SettingWords,
     ShortcutDef, ShowAsTab, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem,
-    Track, Typed, Unit, View, ViewEnd, Widget, Word, check_menus, check_section, check_toolbar,
-    slider_step,
+    Track, Typed, Unit, View, ViewEnd, WellEntry, WellItem, Widget, Word, check_menus,
+    check_section, check_toolbar, slider_step,
 };
 use photo_modes::{OperationGesture, PlaceRead, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};

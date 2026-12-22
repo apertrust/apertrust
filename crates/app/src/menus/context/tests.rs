@@ -186,6 +186,7 @@ fn tools_and_utilities_add_their_items_at_their_places() {
             header: &[],
             toolbar: &[],
             cursors: &[],
+            well: &[],
             shortcuts: &[],
             lives: apertrust_tools::Lives::ToolsPanel,
         },

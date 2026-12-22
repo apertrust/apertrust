@@ -32,7 +32,7 @@ use apertrust_tools::photo_modes::{PlaceRead, Placed};
 use apertrust_tools::processing::white_balance::CAMERA_PRESET_NAMES;
 use apertrust_tools::utility::UTILITIES;
 use apertrust_tools::{
-    Base, Control, ControlKind, ControlValue, Controls, End, Face, LineStart, Owned,
+    Base, Control, ControlKind, ControlValue, Controls, CursorGroup, End, Face, LineStart, Owned,
     ProcessingDefinition, ProcessingTool, Row, Setting, Slider, TOOLS, Tab, ToolDefinition,
     ToolValues, Unit, check, messages,
 };
@@ -169,6 +169,46 @@ fn every_fact_an_action_reads_is_a_built_tool_s() {
             "exposure",
             "effective_exposure"
         )]
+    );
+}
+
+/// Every built tool's well items hold together (decision 161): each names a preset row or
+/// an action of its tool, no entry twice, only in Crop or Geometry, in orders 100 apart
+/// and none twice in a group. Crop's and Orientation's are the only ones.
+#[test]
+fn every_built_tool_s_well_items_hold_together() {
+    let mut items = Vec::new();
+    for tool in TOOLS {
+        let definition = tool.definition();
+        assert_eq!(definition.check(), Ok(()), "{}", definition.tool.id);
+        let mut places = Vec::new();
+        for item in definition.tool.well {
+            assert_eq!(item.order % 100, 0, "{}: {item:?}", definition.tool.id);
+            assert!(item.order > 0, "{}: {item:?}", definition.tool.id);
+            assert!(
+                !places.contains(&(item.group, item.order)),
+                "{}: {item:?}",
+                definition.tool.id
+            );
+            places.push((item.group, item.order));
+            items.push((definition.tool.id, item.group, item.entry.name()));
+        }
+    }
+    items.sort();
+    assert_eq!(
+        items,
+        [
+            ("crop", CursorGroup::Crop, "aspect_ratio"),
+            ("crop", CursorGroup::Crop, "flip"),
+            ("orientation", CursorGroup::Geometry, "flip_horizontally"),
+            ("orientation", CursorGroup::Geometry, "flip_vertically"),
+            (
+                "orientation",
+                CursorGroup::Geometry,
+                "rotate_90_anticlockwise"
+            ),
+            ("orientation", CursorGroup::Geometry, "rotate_90_clockwise"),
+        ]
     );
 }
 

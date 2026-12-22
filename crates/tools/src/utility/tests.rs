@@ -42,6 +42,7 @@ fn with(rows: &'static [Row]) -> UtilityDefinition {
             header: &[],
             toolbar: &[],
             cursors: &[],
+            well: &[],
             shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
@@ -223,6 +224,18 @@ fn a_utility_has_no_cursor_yet() {
             .tool
             .cursors;
     assert_eq!(picking.check(), Err(DefinitionError::UtilityCursors));
+}
+
+/// Nor does a utility put items in a cursor group's list (decision 161).
+#[test]
+fn a_utility_has_no_well_item() {
+    let mut listing = with(&[]);
+    listing.tool.well = &[crate::WellItem {
+        group: crate::CursorGroup::Geometry,
+        order: 100,
+        entry: crate::WellEntry::Action("undo"),
+    }];
+    assert_eq!(listing.check(), Err(DefinitionError::UtilityCursors));
 }
 
 /// Decision 92: a utility offers any number of registry actions for the Toolbar,

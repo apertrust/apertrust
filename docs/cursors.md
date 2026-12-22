@@ -232,8 +232,8 @@ Each is declared as data by its owner, and the session holds the one on. Its cur
   - A drag on a corner or an edge resizes it, Shift scaling about the centre. A drag inside moves it, Shift and Cmd or Ctrl locking an axis. A right-click resets it, and the arrows move the focused frame ([the tool's page](tools/crop.md#on-the-photo)).
   - Esc during a drag gives the drag up, the frame back and the photo mode on, as for every Adjust photo mode; the next Esc ends it.
   - Built.
-- **A Crop group** follows Pick and Colour picker in the well, with one cursor, Crop (C), the frame.
-- **A Geometry group** follows it: Straighten, built, the group's default face; and Rotate and perspective's structure cursors, Vertical, Horizontal and Rectangle, in place of darktable's line and rectangle drawing (`ashift.c:6028-6044`), each a `Mode` on the tool's Structure line, with its 0.2 follow-up. None of the last four has a default key ([Keys](#keys)).
+- **A Crop group** follows Pick and Colour picker in the well, with one cursor, Crop (C), the frame. Its list will hold, after it, Crop's own flip and Aspect options, items the tool declares (decision 161, planned in the app with #2106).
+- **A Geometry group** follows it: Straighten, built, the group's default face, with Orientation's four turns in its list after it (decision 161, planned in the app with #2107); and Rotate and perspective's structure cursors, Vertical, Horizontal and Rectangle, in place of darktable's line and rectangle drawing (`ashift.c:6028-6044`), each a `Mode` on the tool's Structure line, with its 0.2 follow-up. None of the last four has a default key ([Keys](#keys)).
 - **A structure cursor** puts its own lines on the photo:
   - Vertical puts two upright lines at the thirds of the width;
   - Horizontal puts two level ones at the thirds of the height;
@@ -316,7 +316,7 @@ The well stands where the workspace's list places `cursors` (built), and is draw
 
 ### Group settings
 
-A group's settings are toggles and choices its cursors share, shown under its cursors in its list. They are app settings in `settings.toml`, `[cursors.<group>]`, declared in the settings schema, never history and never sent with a command but where a setting changes what a command does. One group's settings are declared once, by the group's owner (`CursorGroupDef`).
+A group's list may also hold a tool's own items after its cursors, which are edits and no settings (decision 161, [The API](#the-api)): Crop's flip and aspects, Orientation's turns. A group's settings are toggles and choices its cursors share, shown under its cursors in its list. They are app settings in `settings.toml`, `[cursors.<group>]`, declared in the settings schema, never history and never sent with a command but where a setting changes what a command does. One group's settings are declared once, by the group's owner (`CursorGroupDef`).
 
 | Group | Setting | Kind | Default | When |
 | --- | --- | --- | --- | --- |
@@ -504,13 +504,15 @@ pub struct AdjustDef {
   - Its `gestures` are `Click` alone, its fixed place, sent as `PhotoModeCommand::Point` as a point picker sends it, and the pointer over the photo as `Pointer`. It declares no `secondary` gesture, `ProcessingDefinition::check` refusing anything else (`ReadingGestures`).
   - `ProcessingTool::marks` gains the readings at its places, `PlaceRead`. It gives a `Pointer` mark drawn at the pointer, `Style::Tone`, and the fixed point's, `Pin`, each with its `tones`.
   - A scroll is `PhotoGesture::Scroll`, which the tool reads as `OperationGesture::Scroll`, the reading at its place with its notches and their size.
-- **`ToolDefinition::cursors: &'static [ToolCursor]`,** in the parent every tool embeds, as `menus` and `toolbar` are (decisions 91 to 93). A tool's photo mode's cursor runs no code of the tool's own: its photo mode's kind and declaration decide what a press does. A `ToolCursor` may name an Adjust photo mode (decision 124), its cursor in the Crop or the Geometry group (decision 107; [Photo modes](#photo-modes)): Crop's `crop` in Crop, on C, and Rotate and perspective's `straighten` in Geometry, with no key and the icon `straighten`; or, for one that reads, in the Pick group (decision 139): the Tone equalizer's `adjust_on_the_photo`, with no key.
+- **`ToolDefinition::cursors: &'static [ToolCursor]`,** in the parent every tool embeds, as `menus` and `toolbar` are (decisions 91 to 93). A tool's photo mode's cursor runs no code of the tool's own: its photo mode's kind and declaration decide what a press does. A `ToolCursor` may name an Adjust photo mode (decision 124), its cursor in the Crop or the Geometry group (decisions 107 and 161; [Photo modes](#photo-modes)): Crop's `crop` in Crop, on C, and Rotate and perspective's `straighten` in Geometry, with no key and the icon `straighten`; or, for one that reads, in the Pick group (decision 139): the Tone equalizer's `adjust_on_the_photo`, with no key.
+- **`ToolDefinition::well: &'static [WellItem]`** (decision 161), beside `cursors`, `menus` and `toolbar`: a tool's items in a group's list, after the group's cursors, none by default. A `WellItem { group, order, entry }` names its group, Crop or Geometry, its place in the list (orders 100 apart by convention, as a context menu item's) and its entry: `WellEntry::Preset(id)`, one of the tool's preset rows (`ProcessingDefinition::preset_rows`, a `Row::Preset`), shown as its options, with no heading; or `WellEntry::Action(id)`, one of its actions, an `End::Action`'s id as a context menu item names one, which the app's registry runs as `tool-<tool>-<action>`, one with `Face::Either` shown as a choice of its two states. Each writes what the same control writes in the tool's panel, as one change and one history step, chooses no cursor and turns no photo mode on or off, and is disabled with its reason where it cannot act. Crop declares its flip (100) and its Aspect row (200) for the Crop group, and Orientation its four actions (100 to 400) for Geometry. Planned: the app draws them in the lists, Crop's with #2106 and Geometry's with #2107.
 - **`ProcessingDefinition::check` refuses:**
   - a cursor naming a photo mode the tool does not declare;
   - a group other than Pick for a picker's or an Adjust photo mode's that reads, and other than Crop or Geometry for another Adjust photo mode's;
   - surfaces other than the Viewer alone;
   - two cursors for one photo mode, two of one id or an id not snake_case;
-  - gestures or options on a photo mode's cursor: its picker's kinds, or its Adjust photo mode's declaration, decide what a press does.
+  - gestures or options on a photo mode's cursor: its picker's kinds, or its Adjust photo mode's declaration, decide what a press does;
+  - a well item naming a preset row or an action the tool does not have, the same entry twice, or a group other than Crop or Geometry.
 
   Every picker a person can turn on can have its cursor, one that writes no control, a reference's, among them. A utility's `cursors` stay empty, `UtilityDefinition::check` refusing any: the Colour picker's cursor names no tool's picker, so its owner is the app's (below).
 - **The first two:** White balance's `spot`, its key K, and Exposure's `exposure`, with no key. Each has an icon of its own, not the plain pipette, so the Pick face, the pointer's badge and the picker's button in Tools, which shows its cursor's icon, show which picker is on:

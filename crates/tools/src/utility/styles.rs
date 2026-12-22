@@ -43,6 +43,7 @@ pub const STYLES: UtilityDefinition = UtilityDefinition {
         header: &[],
         toolbar: &[],
         cursors: &[],
+        well: &[],
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },

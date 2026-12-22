@@ -71,6 +71,7 @@ pub const HISTORY: UtilityDefinition = UtilityDefinition {
             item("copy-apply-parts", "copy"),
         ],
         cursors: &[],
+        well: &[],
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },

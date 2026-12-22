@@ -33,8 +33,8 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ActionEnd, ButtonIcon, Control, ControlKind, End, Face, LineStart, ProcessingDefinition, Reset,
-    Row, Tab, ToolDefinition,
+    ActionEnd, ButtonIcon, Control, ControlKind, CursorGroup, End, Face, LineStart,
+    ProcessingDefinition, Reset, Row, Tab, ToolDefinition, WellEntry, WellItem,
 };
 use crate::{
     Base, ControlValue, Controls, MenuEntry, MenuItem, Owned, Place, ProcessingTool,
@@ -150,6 +150,29 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             },
         ],
         cursors: &[],
+        // Its four turns in the Geometry group's list, beside Straighten (decision 161).
+        well: &[
+            WellItem {
+                group: CursorGroup::Geometry,
+                order: 100,
+                entry: WellEntry::Action(ACTIONS[0]),
+            },
+            WellItem {
+                group: CursorGroup::Geometry,
+                order: 200,
+                entry: WellEntry::Action(ACTIONS[1]),
+            },
+            WellItem {
+                group: CursorGroup::Geometry,
+                order: 300,
+                entry: WellEntry::Action(ACTIONS[2]),
+            },
+            WellItem {
+                group: CursorGroup::Geometry,
+                order: 400,
+                entry: WellEntry::Action(ACTIONS[3]),
+            },
+        ],
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },
@@ -320,6 +343,25 @@ mod tests {
         assert_eq!(default, 0);
         let params: Vec<&str> = schema.params.iter().map(|p| p.name).collect();
         assert_eq!(params, [ORIENTATION_PARAM]);
+    }
+
+    /// Its four turns are in the Geometry group's list, beside Straighten, in the order of
+    /// its buttons, 100 apart (decision 161); the check accepts them.
+    #[test]
+    fn its_four_actions_are_well_items_of_geometry() {
+        let items: Vec<_> = DEFINITION
+            .tool
+            .well
+            .iter()
+            .map(|item| (item.group, item.order, item.entry))
+            .collect();
+        let expected: Vec<_> = ACTIONS
+            .iter()
+            .zip([100, 200, 300, 400])
+            .map(|(action, order)| (CursorGroup::Geometry, order, WellEntry::Action(action)))
+            .collect();
+        assert_eq!(items, expected);
+        assert_eq!(DEFINITION.check(), Ok(()));
     }
 
     /// Row F3: auto writes nothing; every other option writes the operation's choice of

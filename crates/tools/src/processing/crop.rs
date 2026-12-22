@@ -48,7 +48,7 @@ use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, CursorDef,
     CursorGroup, End, Face, Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, ModeEnd,
     PresetRow, ProcessingDefinition, Rewrite, Row, Separator, SettingRow, ShortcutDef, Slider,
-    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit,
+    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, WellEntry, WellItem,
 };
 use crate::photo_modes::{FrameGrab, Mark, OperationGesture, PlaceRead, Stage};
 use crate::processing::orientation;
@@ -275,6 +275,19 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         main_controls: &[ASPECT],
         cursors: &[CURSOR],
+        // The frame's way up, then the aspects, in the Crop group's list (decision 161).
+        well: &[
+            WellItem {
+                group: CursorGroup::Crop,
+                order: 100,
+                entry: WellEntry::Action(FLIP),
+            },
+            WellItem {
+                group: CursorGroup::Crop,
+                order: 200,
+                entry: WellEntry::Preset(ASPECT),
+            },
+        ],
         // The frame's way up on X, Apertrust's own default: darktable gives the quad none.
         shortcuts: &[ShortcutDef {
             action: FLIP,

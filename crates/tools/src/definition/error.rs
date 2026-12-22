@@ -340,7 +340,17 @@ pub enum DefinitionError {
     CursorSurfaces(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the cursor {0} has amounts, which a photo mode's cursor has none of")]
     CursorOptions(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("a utility declares cursors, which a utility has none of until the Colour readout's")]
+    #[error("a well item names the preset row {0}, which the tool lacks")]
+    UnknownWellPreset(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("a well item names {0}, none of the tool's actions")]
+    UnknownWellAction(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("the well item {0} is listed twice")]
+    DuplicateWellItem(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("the well item {0} is in a group other than Crop or Geometry, the two that take items")]
+    WellGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error(
+        "a utility declares cursors or well items, which a utility has none of until the Colour readout's"
+    )]
     UtilityCursors,
     #[error("a utility declares default shortcuts, which only a processing tool's actions have")]
     UtilityShortcuts,

@@ -132,7 +132,7 @@ impl UtilityDefinition {
             return Err(DefinitionError::Hidden(setting));
         }
         // A utility's cursors wait for the Colour readout's design (`docs/cursors.md`).
-        if !tool.cursors.is_empty() {
+        if !tool.cursors.is_empty() || !tool.well.is_empty() {
             return Err(DefinitionError::UtilityCursors);
         }
         if !tool.shortcuts.is_empty() {
