@@ -274,6 +274,41 @@ fn an_export_s_tiles_of_another_size_keep_their_passes_times() {
     );
 }
 
+/// An export's round of tiles after the first takes the times the round before measured
+/// for the passes they share (`PassTimes`), so its first tile, through bloom's last round
+/// on the synthetic 84 × 62 photo in tiles of 24 × 20, takes fewer chunks in the job than
+/// the first round's first tile, untimed, a chunk a pass (decision 112).
+#[test]
+fn an_export_s_later_round_takes_the_times_the_round_before_measured() {
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
+        .expect("a GPU adapter, hardware or software");
+    // Without timestamp queries no pass has a time to carry.
+    if !timed(&gpu) {
+        return;
+    }
+    let image = tools::image();
+    let mut instances = edit::instances(&Edit::default(), OPERATIONS, &[], &image)
+        .all()
+        .unwrap();
+    instances.push(Instance {
+        operation: &bloom::Bloom,
+        params: bloom::values(&bloom::Settings::default()),
+        number: 0,
+        second_slot: false,
+    });
+    let input = GpuImage::upload_mosaic(&gpu, 96, 72, &tools::mosaic()).unwrap();
+    let mut hand = Stepped::new(&gpu, None);
+    let tiling = Tiling::Tiles([24, 20]);
+    let handed = export_handing(&gpu, &instances, &image, input, tiling, None, &mut hand);
+    let handed = pollster::block_on(handed).expect("the export");
+    // The operations before the tiles, then bloom's first round and the last, each of the
+    // output's tiles.
+    assert_eq!(handed.rounds, 2);
+    assert_eq!(hand.chunks.len(), 1 + 2 * handed.tiles, "{:?}", hand.chunks);
+    let (first, last) = (hand.chunks[1], hand.chunks[1 + handed.tiles]);
+    assert!(last < first, "the rounds' first tiles: {first} and {last}");
+}
+
 /// Whether `gpu` times passes, without which an export's chunks follow their passes'
 /// sizes alone and no pass is a chunk of its own for want of a time.
 fn timed(gpu: &GpuContext) -> bool {

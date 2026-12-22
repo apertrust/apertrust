@@ -57,8 +57,9 @@ use crate::gpu::GpuContext;
 use crate::jobs::{GpuTask, Step, TaskError};
 pub use crate::pipeline::BUDGET;
 use crate::pipeline::{
-    self, AsRegion, CHUNK_BOUND, Chunking, Chunks, Instance, Limits, Parts, Pipe, Pipeline, Plan,
-    PlanError, Recording, Resample, SMALLEST_TILE, reads_the_whole_image, runs, split,
+    self, AsRegion, CHUNK_BOUND, Chunking, Chunks, Instance, Limits, Parts, PassTimes, Pipe,
+    Pipeline, Plan, PlanError, Recording, Resample, SMALLEST_TILE, reads_the_whole_image, runs,
+    split,
 };
 use crate::raw_histogram;
 
@@ -248,6 +249,10 @@ enum Turns<'a> {
     clippy::too_many_arguments,
     reason = "an export's inputs and how it runs"
 )]
+#[expect(
+    clippy::too_many_lines,
+    reason = "an export's parts in order: the operations before the tiles, then each round of tiles"
+)]
 async fn render_export(
     gpu: &GpuContext,
     instances: &[Instance<'_>],
@@ -370,6 +375,9 @@ async fn render_export(
         limits: &limits,
     };
     let mut held: Vec<(&'static str, Vec<Option<wgpu::Buffer>>)> = Vec::new();
+    // The times each round measured, which the rounds after it take for the passes they
+    // share, so their first tiles are cut by them too (decision 112).
+    let mut measured = PassTimes::default();
     for &run in &runs {
         let earlier: Vec<&str> = held.iter().map(|&(id, _)| id).collect();
         let plans = rounds.first(run, &earlier)?;
@@ -379,8 +387,10 @@ async fn render_export(
         held.push((run, tiles.scratch_of(run).into_iter().map(Some).collect()));
         for plan in plans {
             tiles = tiles.update_holding(gpu, plan, &held).await?;
+            tiles.take_pass_times(&measured);
             tiles = render(tiles, gpu, &mut turns, &mut renders)?;
         }
+        tiles.keep_pass_times(&mut measured);
     }
 
     let earlier: Vec<&str> = held.iter().map(|&(id, _)| id).collect();
@@ -392,6 +402,7 @@ async fn render_export(
     let mut pixels = vec![[0.0; 4]; width * height];
     for (region, plan) in regions.iter().zip(plans) {
         tiles = tiles.update_holding(gpu, plan, &held).await?;
+        tiles.take_pass_times(&measured);
         let output = tiles.output();
         let [x, y, w, h] = region.map(|v| v as usize);
         assert_eq!(

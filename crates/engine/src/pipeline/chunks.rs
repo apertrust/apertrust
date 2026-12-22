@@ -19,7 +19,7 @@
 //! pass longer than the bound cut into row strips where it can be, or in parts a job
 //! submits one a step.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::time::Instant;
 
@@ -296,6 +296,62 @@ pub(super) fn untimed_alone(units: &[Unit], times: &mut [Option<f64>], timed: &[
     for (unit, time) in units.iter().zip(times) {
         if !timed[unit.at] {
             *time = None;
+        }
+    }
+}
+
+/// The GPU times an export's rounds of tiles measured, by pass, which the next round's
+/// pipeline takes for the passes it shares with them (decision 112), so its first tile is
+/// cut by them rather than a chunk a pass: kept within one export, whose rounds run the
+/// same operations on the same device. A pass is known by its operation's id and instance
+/// and its entry point, the nth of those in its operation, since a round leaves some of an
+/// operation's passes out, and keeps its workgroups, by which a round of another size
+/// scales its time ([`Chunking::resized_time`]).
+#[derive(Default)]
+pub(crate) struct PassTimes(HashMap<PassKey, (f64, u64)>);
+
+/// A pass's place in [`PassTimes`]: its operation's id and instance, its entry point, and
+/// how many passes of that entry point come before it in its operation.
+type PassKey = (&'static str, u32, &'static str, usize);
+
+impl Pipeline {
+    /// Each compiled pass's key in [`PassTimes`], in order.
+    fn pass_keys(&self) -> Vec<PassKey> {
+        let mut seen: HashMap<(usize, &'static str), usize> = HashMap::new();
+        (self.passes.iter())
+            .map(|compiled| {
+                let op = &self.plan.operations[compiled.op];
+                let entry = op.passes[compiled.index].entry_point;
+                let nth = seen.entry((compiled.op, entry)).or_default();
+                *nth += 1;
+                (op.id, op.instance, entry, *nth - 1)
+            })
+            .collect()
+    }
+
+    /// Keeps in `times` each of its passes' last GPU times, for the next round of an
+    /// export's tiles ([`PassTimes`]).
+    pub(crate) fn keep_pass_times(&self, times: &mut PassTimes) {
+        let timed = (self.pass_keys().into_iter())
+            .zip(&self.passes)
+            .zip(&self.times)
+            .filter_map(|((key, compiled), time)| Some((key, ((*time)?, compiled.groups()))));
+        times.0.extend(timed);
+    }
+
+    /// Gives each of its passes with no time of its own the one an earlier round of the
+    /// export measured for it in `times` ([`PassTimes`]), scaled by their workgroups as
+    /// [`Chunking::resized_time`] scales a tile's of another size: under
+    /// [`Chunking::Measured`] alone, an export's.
+    pub(crate) fn take_pass_times(&mut self, times: &PassTimes) {
+        let keys = self.pass_keys();
+        let chunking = self.chunking;
+        for ((key, compiled), time) in keys.iter().zip(&self.passes).zip(&mut self.times) {
+            if time.is_none()
+                && let Some(&(ms, groups)) = times.0.get(key)
+            {
+                *time = chunking.resized_time(Some(ms), groups, compiled.groups());
+            }
         }
     }
 }
