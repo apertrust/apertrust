@@ -945,3 +945,29 @@ fn the_live_region_says_the_size_once_the_release_is_reported() {
     report(&mut harness, &AT_3_2);
     harness.get_by_role_and_label(Role::Status, "Crop 4797 × 3198");
 }
+
+/// Return in Settings' window, which has no default button, does not reach the photo behind
+/// it (`docs/gui.md`, Content, buttons, focus and keys): the dialog does nothing with it and
+/// stays open, and Crop's frame is not left, as Return with nothing focused in the main
+/// window leaves it.
+#[test]
+fn return_in_settings_does_not_leave_crop_s_frame_behind_it() {
+    let mut harness = framing(OperatingSystem::Mac);
+    let host = harness.state().host.clone();
+    press_action(&mut harness, ActionId::SETTINGS);
+    harness.run();
+    assert!(harness.state().settings_open());
+    let mut window = host.draw(OperatingSystem::Mac);
+    window.key_press(Key::Enter);
+    window.run_steps(4);
+    harness.run();
+    assert!(!host.0.borrow().closing, "Settings is not asked to close");
+    assert!(harness.state().settings_open(), "Settings stays open");
+    assert_eq!(
+        harness.state_mut().take_commands(),
+        [],
+        "no command is sent"
+    );
+    let chosen = harness.state().shell.cursors.mode.chosen();
+    assert_ne!(chosen, cursors::Cursor::SELECT, "the frame is still on");
+}

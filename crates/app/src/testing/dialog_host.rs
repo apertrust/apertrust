@@ -359,10 +359,18 @@ impl FakeHost {
             .build_ui(move |ui| {
                 let mut hosted = host.0.borrow_mut();
                 let Hosted {
-                    dialog, outputs, ..
+                    dialog,
+                    outputs,
+                    closing,
+                    ..
                 } = &mut *hosted;
                 if let Some(dialog) = dialog {
-                    outputs.extend(dialog_host::draw(ui, dialog.as_mut()).outputs);
+                    let drawn = dialog_host::draw(ui, dialog.as_mut());
+                    outputs.extend(drawn.outputs);
+                    // Asked to close, by its keys or its content, the host closes it.
+                    *closing |= drawn.close;
+                    // The keys it left alone reach the app as the host hands them over.
+                    outputs.extend(drawn.unread.map(dialog_host::Output::Keys));
                 }
             });
         self.0.borrow_mut().drawn = Some(harness.ctx.clone());

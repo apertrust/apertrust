@@ -881,3 +881,28 @@ fn what_ends_a_picker_is_named() {
     );
     assert_eq!(ended_by(&toggle("exposure"), Some(SPOT_PICKER), open), None);
 }
+
+/// A cursor's icon name no icon has is a typo, refused in debug builds and tests instead of
+/// drawing the plain pipette.
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "no icon is named \"pick-exposur\"")]
+fn an_icon_name_no_icon_has_is_refused_in_debug_builds() {
+    icon("pick-exposur");
+}
+
+/// Every cursor of the registry, and every picker's badge, names an icon the design system
+/// has, so none falls back to the plain pipette by a typo.
+#[test]
+fn every_cursor_names_an_icon_the_design_system_has() {
+    for group in registry().groups() {
+        for entry in &group.cursors {
+            let name = entry.def.icon;
+            assert!(
+                Icon::ALL.iter().any(|icon| icon.name() == name),
+                "{:?} names no icon: {name:?}",
+                entry.cursor
+            );
+        }
+    }
+}
