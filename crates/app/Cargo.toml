@@ -9,6 +9,9 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The Windows installer's update helper, its script given to PowerShell's -EncodedCommand
+# (update::installer).
+base64.workspace = true
 # The single-instance channel's name, the user data folder's hash (decision 89).
 blake3.workspace = true
 bytemuck.workspace = true

@@ -72,6 +72,7 @@ fn launcher_with(pid: u32, old: &Path, new: &Path, open: &Path) -> Launcher {
             open.into(),
         ],
         answers: false,
+        environment: None,
     }
 }
 

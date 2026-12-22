@@ -21,10 +21,12 @@
 //! button. The automatic check, while `updates.check` is on, starts when it is due
 //! ([`crate::update::schedule::Schedule`]) and only sets that button.
 //!
-//! Update and Restart, on the macOS app ([`crate::update::installing`]), sends the
-//! package's download as the session's job, installs it on a thread once downloaded, and
-//! then quits through the app's own quit path, which saves every edit, its restart the
-//! helper that opens the new app ([`crate::update::helper`]); a failure is told in an alert.
+//! Update and Restart ([`crate::update::installing`]) sends the package's download as the
+//! session's job, and once downloaded quits through the app's own quit path, which saves
+//! every edit, its restart the helper that finishes the update and opens the app: on the
+//! macOS app, the package installed on a thread first and the helper deleting the old bundle
+//! ([`crate::update::helper`]); on the Windows installer, the helper running the installer
+//! ([`crate::update::installer`]). A failure is told in an alert.
 
 use std::time::Instant;
 
@@ -39,9 +41,8 @@ use apertrust_ui::{tr, translator};
 use eframe::egui;
 
 use crate::actions::ActionId;
-use crate::update::install::Bundle;
 use crate::update::installing::{self, Ended};
-use crate::update::{self, Outcome, helper};
+use crate::update::{self, Outcome, Target};
 use crate::{App, alerts, dialog_host, package};
 
 impl App {
@@ -102,10 +103,8 @@ impl App {
         };
         let program = apertrust_base::program!();
         let app = crate::window::APP_NAME;
-        let request = match (outcome, self.update_check.installed_version()) {
-            (Outcome::Newer { .. }, Some(installed)) => {
-                update::installed_request(ctx, app, installed)
-            }
+        let request = match (outcome, self.update_check.ready()) {
+            (Outcome::Newer { .. }, Some(ready)) => update::installed_request(ctx, app, ready),
             _ => update::request(ctx, outcome, app, program.version),
         };
         let purpose = match outcome {
@@ -136,7 +135,7 @@ impl App {
         let Some((update, way)) = self.update_check.asked.take() else {
             return;
         };
-        if self.update_check.installed_version().is_some() {
+        if self.update_check.ready().is_some() {
             match place {
                 0 => self.run_actions([ActionId::RESTART], ctx, &[]),
                 1 => self.update_check.later(&update),
@@ -145,7 +144,7 @@ impl App {
             return;
         }
         let place = match update::installs(&way) {
-            Some(bundle) if place == 0 => return self.install_update(update, bundle.clone(), ctx),
+            Some(target) if place == 0 => return self.install_update(update, target.clone(), ctx),
             Some(_) => place - 1,
             None => place,
         };
@@ -158,12 +157,12 @@ impl App {
         }
     }
 
-    /// Update and Restart: the package of `update` downloaded beside `bundle` by the
-    /// session's job, its progress and Cancel in the jobs window; while it downloads, the
-    /// jobs window brought to the front, nothing sent again; while it installs, nothing;
-    /// once an update is in place, its quit declined, Restart, which starts the helper that
-    /// opens it, never a second install over the bundle this process runs from.
-    fn install_update(&mut self, update: Update, bundle: Bundle, ctx: &egui::Context) {
+    /// Update and Restart: the package of `update` downloaded for `target` by the session's
+    /// job, its progress and Cancel in the jobs window; while it downloads, the jobs window
+    /// brought to the front, nothing sent again; while it installs, nothing; once an update
+    /// is ready, its quit declined, Restart, which starts the helper that finishes it and
+    /// opens the app, never a second install over the one this process runs from.
+    fn install_update(&mut self, update: Update, target: Target, ctx: &egui::Context) {
         if self.update_install.installed {
             self.run_actions([ActionId::RESTART], ctx, &[]);
             return;
@@ -182,10 +181,10 @@ impl App {
             url: package.url,
             size: package.size,
             sha256: package.sha256,
-            destination: bundle.package(),
+            destination: target.package(),
         };
         let number = self.send_job(command);
-        self.update_install.sent(number, update, bundle);
+        self.update_install.sent(number, update, target);
     }
 
     /// The answer to the `DownloadUpdate` numbered `open`: installed on a thread where it
@@ -201,10 +200,10 @@ impl App {
         ctx.request_repaint();
     }
 
-    /// Takes Update and Restart's end, but not under a modal dialog: the new app in place,
-    /// the app quits through Quit's path, whose restart is the helper that opens it
-    /// (`restart::Restart::ask_launching`), the Update button and the update's alert gone;
-    /// where that quit is declined, a later Quit's helper deletes the old bundle and opens
+    /// Takes Update and Restart's end, but not under a modal dialog: the update ready, the
+    /// app quits through Quit's path, whose restart is the helper that finishes it and opens
+    /// the app (`restart::Restart::ask_launching`), the Update button and the update's alert
+    /// gone; where that quit is declined, a later Quit's helper finishes it and opens
     /// nothing; or an alert that says why it was not installed, kept waiting while another
     /// alert is up.
     pub(crate) fn update_installed(&mut self, modal: bool, ctx: &egui::Context) {
@@ -212,10 +211,10 @@ impl App {
             return;
         }
         match self.update_install.ended.take() {
-            Some(Ended::Installed { bundle, version }) => {
-                let helpers = helper::launchers(std::process::id(), &bundle);
-                tracing::info!(target: "control", "update: installed in {}, restarting", bundle.path().display());
-                self.update_check.installed(&version);
+            Some(Ended::Ready { target, version }) => {
+                let helpers = target.helpers(std::process::id());
+                tracing::info!(target: "control", "update: {version} ready for {target:?}, restarting");
+                self.update_check.installed(&version, &target);
                 self.update_install.installed = true;
                 self.restart.ask_launching(helpers);
                 self.run_actions([ActionId::QUIT], ctx, &[]);

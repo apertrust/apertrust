@@ -24,15 +24,17 @@
 //!   its architecture. A later frame takes its answer ([`Check::looked`]).
 //! - **The answer** is an [`Outcome`], told in an alert ([`request`]): a newer version, with
 //!   a link to its notes and how to get it by package kind ([`way`]); the newest version;
-//!   or why the check could not be made ([`Failure`]). Once an update is in place and the
-//!   quit after it declined, a newer version is told as the one installed, with Restart
+//!   or why the check could not be made ([`Failure`]). Once an update is ready and the quit
+//!   after it declined, a newer version is told as the one ready, with Restart: installed on
+//!   the macOS app, downloaded to install at the restart on the Windows installer
 //!   ([`installed_request`]).
 //! - **How to get a newer version** ([`way`]) is:
-//!   - Update and Restart on the macOS app, which installs the package itself
-//!     ([`installing`], [`install`]), where the list names a package for it and its bundle
-//!     can be replaced; where it cannot, the download page, saying why ([`Way::Blocked`]);
-//!   - the download page for the other packages with no package manager of their own, the
-//!     Windows installer among them until its installer is built;
+//!   - Update and Restart where the list names a package for the install and the app can
+//!     update it ([`Target`], [`installing`]): on the macOS app, which replaces its bundle
+//!     itself ([`install`]), and on the Windows installer, whose installer runs once the
+//!     app has quit ([`installer`]); where it cannot, the download page, saying why
+//!     ([`Way::Blocked`]);
+//!   - the download page for the other packages with no package manager of their own;
 //!   - the package manager for the `.deb` and `.rpm`;
 //!   - `tools/install.sh` for the tarball.
 //!
@@ -46,9 +48,11 @@
 
 pub mod helper;
 pub mod install;
+pub mod installer;
 pub mod installing;
 pub mod schedule;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
@@ -60,7 +64,9 @@ use apertrust_ui::{tr, translator};
 use eframe::egui;
 
 use crate::package::{self, PackageKind};
+use crate::restart::Updated;
 use install::{Blocked, Bundle};
+use installer::Setup;
 
 /// The channel a build checks: Apertrust Nightly, a development build, the `nightly`
 /// release's; Apertrust the latest release's.
@@ -72,12 +78,56 @@ pub fn channel(dev: bool) -> Channel {
     }
 }
 
+/// What Update and Restart updates.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// The macOS app's bundle, which the app replaces before it quits ([`install`]).
+    Bundle(Bundle),
+    /// The Windows installer's install, which its installer updates once the app has quit
+    /// ([`installer`]).
+    Installer(Setup),
+}
+
+impl Target {
+    /// Where the package is downloaded to.
+    pub fn package(&self) -> PathBuf {
+        match self {
+            Target::Bundle(bundle) => bundle.package(),
+            Target::Installer(setup) => setup.package(),
+        }
+    }
+
+    /// The helpers that finish the update once the process `pid`, this one, has ended.
+    pub fn helpers(&self, pid: u32) -> Updated {
+        match self {
+            Target::Bundle(bundle) => helper::launchers(pid, bundle),
+            Target::Installer(setup) => installer::launchers(pid, setup),
+        }
+    }
+
+    /// The message that says how Update and Restart gets the update, in the alert.
+    fn message(&self) -> &'static str {
+        match self {
+            Target::Bundle(_) => "alert-update-way-install",
+            Target::Installer(_) => "alert-update-way-installer",
+        }
+    }
+
+    /// The title and the message of the alert that tells of the update made ready, the quit
+    /// after it declined: the bundle is in place, the installer waits for the restart.
+    fn ready(&self) -> (&'static str, &'static str) {
+        match self {
+            Target::Bundle(_) => ("alert-update-installed-title", "alert-update-installed"),
+            Target::Installer(_) => ("alert-update-downloaded-title", "alert-update-downloaded"),
+        }
+    }
+}
+
 /// How a person gets a newer version of a package.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Way {
-    /// Update and Restart: the app downloads the package and puts it in place of this
-    /// running bundle.
-    Install(Bundle),
+    /// Update and Restart: the app downloads the package and updates the install with it.
+    Install(Target),
     /// From the download page, which picks the package.
     Page,
     /// From the download page, where the app installs updates itself but cannot here, and
@@ -97,21 +147,20 @@ impl Way {
 }
 
 /// How a person gets a newer version of a package of `kind` (decision 149's table): on the
-/// macOS app, Update and Restart where the list names a package for it (`package`) and the
-/// running bundle can be replaced, as `here` finds it, asked only then.
+/// macOS app and the Windows installer, Update and Restart where the list names a package
+/// for it (`package`) and the app can update the install, as `here` finds it, asked only
+/// then.
 pub fn way(
     kind: PackageKind,
     package: bool,
-    here: impl FnOnce() -> Result<Bundle, Blocked>,
+    here: impl FnOnce() -> Result<Target, Blocked>,
 ) -> Way {
     match kind {
-        PackageKind::App if package => match here() {
-            Ok(bundle) => Way::Install(bundle),
+        PackageKind::App | PackageKind::Installer if package => match here() {
+            Ok(target) => Way::Install(target),
             Err(blocked) => Way::Blocked(blocked),
         },
-        PackageKind::App => Way::Page,
-        // The Windows installer takes Update and Restart once its installer is built.
-        PackageKind::Installer => Way::Page,
+        PackageKind::App | PackageKind::Installer => Way::Page,
         PackageKind::Zip | PackageKind::AppImage | PackageKind::Apk => Way::Page,
         PackageKind::Deb | PackageKind::Rpm => Way::Manager,
         PackageKind::Tarball => Way::Script,
@@ -173,11 +222,48 @@ fn check_with(kind: PackageKind, channel: Channel, keys: &[&str], version: &str)
     };
     match update::check(&Downloader::new(version), channel, keys, &install) {
         Ok(Some(update)) => {
-            let way = way(kind, update.package.is_some(), install::here);
+            let way = way(kind, update.package.is_some(), || target(kind));
             Outcome::Newer { update, way }
         }
         Ok(None) => Outcome::Newest,
         Err(error) => Outcome::Failed(Failure::Check(error.to_string())),
+    }
+}
+
+/// The running install Update and Restart updates for a package of `kind`, the Windows
+/// installer's or else the macOS app's bundle, where the app can. Blocking: the check's
+/// thread's.
+fn target(kind: PackageKind) -> Result<Target, Blocked> {
+    if kind == PackageKind::Installer {
+        installer::here().map(Target::Installer)
+    } else {
+        install::here().map(Target::Bundle)
+    }
+}
+
+/// Removes what an interrupted update left, on a thread of its own: beside the running
+/// bundle on the macOS app ([`install::clean`]), the staging folder on the Windows installer
+/// ([`installer::clean`]). A failure is logged.
+pub fn clean_at_start() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let target = match package::kind() {
+        Some(PackageKind::App) => match Bundle::of(&exe) {
+            Some(bundle) => Target::Bundle(bundle),
+            None => return,
+        },
+        Some(PackageKind::Installer) => Target::Installer(Setup::of(exe, &std::env::temp_dir())),
+        _ => return,
+    };
+    let started = std::thread::Builder::new()
+        .name("update leftovers".into())
+        .spawn(move || match &target {
+            Target::Bundle(bundle) => install::clean(bundle),
+            Target::Installer(setup) => installer::clean(setup),
+        });
+    if let Err(error) = started {
+        tracing::warn!(target: "control", "update: leftovers not looked for: no thread: {error}");
     }
 }
 
@@ -197,9 +283,9 @@ pub struct Check {
     waiting: Option<(Update, Way)>,
     /// The version Later hid the button for.
     hidden: Option<String>,
-    /// The version Update and Restart put in place, while this process runs on from the
-    /// bundle it replaced, its quit declined.
-    installed: Option<String>,
+    /// The update Update and Restart made ready, while this process runs on, its quit
+    /// declined.
+    installed: Option<Ready>,
 }
 
 impl Default for Check {
@@ -303,22 +389,25 @@ impl Check {
         self.hidden = Some(update.version.clone());
     }
 
-    /// The update `version` installed by Update and Restart: nothing waits, the button and
-    /// an alert about it to come gone, and a later check finding it again shows no button.
-    pub fn installed(&mut self, version: &str) {
+    /// The update `version` made ready for `target` by Update and Restart: nothing waits, the
+    /// button and an alert about it to come gone, and a later check finding it again shows no
+    /// button.
+    pub fn installed(&mut self, version: &str, target: &Target) {
         self.waiting = None;
         self.asked = None;
         if matches!(&self.answer, Some(Outcome::Newer { .. })) {
             self.answer = None;
         }
         self.hidden = Some(version.to_owned());
-        self.installed = Some(version.to_owned());
+        self.installed = Some(Ready {
+            version: version.to_owned(),
+            target: target.clone(),
+        });
     }
 
-    /// The version Update and Restart put in place, while this process runs on from the
-    /// bundle it replaced.
-    pub fn installed_version(&self) -> Option<&str> {
-        self.installed.as_deref()
+    /// The update Update and Restart made ready, while this process runs on.
+    pub fn ready(&self) -> Option<&Ready> {
+        self.installed.as_ref()
     }
 
     /// The waiting update as a check's answer, for the alert the button opens.
@@ -346,24 +435,36 @@ impl Check {
     }
 }
 
-/// The bundle Update and Restart, the alert's first button, replaces where `way` installs.
-pub fn installs(way: &Way) -> Option<&Bundle> {
+/// The install Update and Restart, the alert's first button, updates where `way` installs.
+pub fn installs(way: &Way) -> Option<&Target> {
     match way {
-        Way::Install(bundle) => Some(bundle),
+        Way::Install(target) => Some(target),
         Way::Page | Way::Blocked(_) | Way::Manager | Way::Script => None,
     }
 }
 
-/// The alert about a newer version once Update and Restart has put the version `installed`
-/// of the app named `app` in place and the quit after it was declined: that it is installed
-/// and a restart uses it, with Restart and Later, never Update and Restart again, which
-/// would install nothing and restart into the version installed.
-pub fn installed_request(ctx: &egui::Context, app: &str, installed: &str) -> Request {
+/// An update Update and Restart made ready, the quit after it declined.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ready {
+    /// Its version.
+    pub version: String,
+    /// What it updates: the bundle it put in place, or the install whose installer runs at
+    /// the restart.
+    pub target: Target,
+}
+
+/// The alert about a newer version once Update and Restart has made the update `ready` for
+/// the app named `app` and the quit after it was declined: that it is installed and a
+/// restart uses it, or on the Windows installer that it is downloaded and a restart installs
+/// it, with Restart and Later, never Update and Restart again, which would download nothing
+/// new and restart into the version ready.
+pub fn installed_request(ctx: &egui::Context, app: &str, ready: &Ready) -> Request {
+    let (title, says) = ready.target.ready();
     let mut args = Args::new();
     args.set("app", app);
-    args.set("version", installed);
-    let message = translator(ctx).text_with("alert-update-installed", Some(&args));
-    Request::new(tr(ctx, "alert-update-installed-title"), message)
+    args.set("version", ready.version.as_str());
+    let message = translator(ctx).text_with(says, Some(&args));
+    Request::new(tr(ctx, title), message)
         .button(tr(ctx, "alert-update-restart"), Role::Default)
         .button(tr(ctx, "alert-update-later"), Role::Cancel)
 }
@@ -412,7 +513,7 @@ pub fn request(ctx: &egui::Context, outcome: &Outcome, app: &str, current: &str)
             args.set("version", update.version.as_str());
             args.set("page", update.download_page.as_str());
             let how = match way {
-                Way::Install(_) => "alert-update-way-install",
+                Way::Install(target) => target.message(),
                 Way::Page => "alert-update-way-page",
                 Way::Blocked(blocked) => blocked.message(),
                 Way::Manager => "alert-update-way-manager",
@@ -467,7 +568,8 @@ mod tests {
     #[test]
     fn no_button_tells_of_a_newer_version_while_an_install_waits_for_its_restart() {
         let mut check = Check::default();
-        check.installed("0.0.0+400");
+        let setup = Setup::of(PathBuf::from("apertrust.exe"), std::path::Path::new("temp"));
+        check.installed("0.0.0+400", &Target::Installer(setup));
         let mut newer = update("https://apertrust.org/download/", "");
         newer.version = "0.0.0+500".into();
         check.automatic = true;
@@ -503,19 +605,38 @@ mod tests {
         }
     }
 
-    /// Each kind's way, the macOS app's by whether the list names its package and whether
-    /// its bundle can be replaced, which is asked of the disk only then.
+    /// Each kind's way, the macOS app's and the Windows installer's by whether the list
+    /// names its package and whether the app can update the install, which is asked of the
+    /// disk only then.
     #[test]
     fn each_package_kind_gets_a_newer_version_as_decision_149_says() {
         use PackageKind::*;
-        let bundle = Bundle::at("/Users/me/Applications/Apertrust.app".into());
+        let bundle = Target::Bundle(Bundle::at("/Users/me/Applications/Apertrust.app".into()));
+        let app = r"C:\Users\Me\AppData\Local\Programs\Apertrust\apertrust.exe";
+        let setup = Target::Installer(Setup::of(app.into(), r"C:\Temp".as_ref()));
         let here = Ok(bundle.clone());
-        let blocked = Err(Blocked::NotOwner);
         let ways = [
             (App, true, here.clone(), Way::Install(bundle)),
-            (App, true, blocked, Way::Blocked(Blocked::NotOwner)),
+            (
+                App,
+                true,
+                Err(Blocked::NotOwner),
+                Way::Blocked(Blocked::NotOwner),
+            ),
             (App, false, here.clone(), Way::Page),
-            (Installer, true, here.clone(), Way::Page),
+            (
+                Installer,
+                true,
+                Ok(setup.clone()),
+                Way::Install(setup.clone()),
+            ),
+            (
+                Installer,
+                true,
+                Err(Blocked::NotWritable),
+                Way::Blocked(Blocked::NotWritable),
+            ),
+            (Installer, false, Ok(setup), Way::Page),
             (Zip, true, here.clone(), Way::Page),
             (AppImage, true, here.clone(), Way::Page),
             (Apk, true, here.clone(), Way::Page),
@@ -530,7 +651,8 @@ mod tests {
                 found.clone()
             };
             assert_eq!(way(kind, package, here), expected, "{kind:?} {package}");
-            assert_eq!(asked.get(), kind == App && package, "{kind:?} {package}");
+            let installs = matches!(kind, App | Installer);
+            assert_eq!(asked.get(), installs && package, "{kind:?} {package}");
         }
     }
 
@@ -548,7 +670,7 @@ mod tests {
         assert_eq!(urls(Way::Page), [page, notes]);
         assert_eq!(urls(Way::Blocked(Blocked::ReadOnly)), [page, notes]);
         let bundle = Bundle::at("/Applications/Apertrust.app".into());
-        assert_eq!(urls(Way::Install(bundle)), [notes]);
+        assert_eq!(urls(Way::Install(Target::Bundle(bundle))), [notes]);
         assert_eq!(urls(Way::Manager), [notes]);
         assert_eq!(urls(Way::Script), [notes]);
         let unsafe_links = update("file:///etc/passwd", "javascript:alert(1)");
