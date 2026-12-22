@@ -24,7 +24,9 @@
 
 mod common;
 
-use apertrust_ui::components::{CursorWell, CursorWellAction, WellCursor, WellGroup, WellSetting};
+use apertrust_ui::components::{
+    CursorWell, CursorWellAction, WellCursor, WellGroup, WellOption, WellSetting,
+};
 use apertrust_ui::gallery::Gallery;
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Icon, Theme};
@@ -87,11 +89,15 @@ fn well(state: State, which: Builtin) -> Harness<'static, State> {
                     on: state.show_last,
                 }];
                 let apply = [WellCursor::new(Icon::Apply, "Copy and apply").amounts(true)];
-                let what = ["The whole edit", "The parts chosen"];
+                let what = [
+                    WellOption::new("The whole edit"),
+                    WellOption::new("The parts chosen"),
+                ];
                 let apply_settings = [WellSetting::Choice {
-                    name: "A click applies",
+                    heading: Some("A click applies"),
                     options: &what,
-                    chosen: state.applies,
+                    chosen: Some(state.applies),
+                    disabled: None,
                 }];
                 let groups = [
                     WellGroup::new("Select", &select, state.active[0]),
@@ -117,12 +123,76 @@ fn well(state: State, which: Builtin) -> Harness<'static, State> {
                                 CursorWellAction::Toggle { on, .. } => state.show_last = on,
                                 CursorWellAction::Choice { option, .. } => state.applies = option,
                                 CursorWellAction::Amounts { .. }
-                                | CursorWellAction::Again { .. } => {}
+                                | CursorWellAction::Again { .. }
+                                | CursorWellAction::Action { .. } => {}
                             }
                             state.reported.push(action);
                         }
                         let _ = ui.button("After");
                     });
+                });
+            },
+            state,
+        );
+    harness.run();
+    harness
+}
+
+/// A well of one group of one cursor, Crop, whose list holds a choice with none chosen and
+/// three actions, one disabled; `State::disabled` disables the choice.
+fn crop_well(state: State, which: Builtin) -> Harness<'static, State> {
+    let mut harness = harness()
+        .with_size(egui::vec2(360.0, 340.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
+        .build_ui_state(
+            |ui, state: &mut State| {
+                let panel = apertrust_ui::theme(ui.ctx()).colors.panel;
+                ui.painter()
+                    .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+                let crop = [WellCursor::new(Icon::Crop, "Crop").key("C")];
+                let orientation = [
+                    WellOption::new("Landscape orientation"),
+                    WellOption::new("Portrait orientation").key("X"),
+                ];
+                let ratios = [WellOption::new("Free"), WellOption::new("Square")];
+                let settings = [
+                    WellSetting::Choice {
+                        heading: None,
+                        options: &orientation,
+                        chosen: None,
+                        disabled: state.disabled.then_some("The crop is off"),
+                    },
+                    WellSetting::Choice {
+                        heading: None,
+                        options: &ratios,
+                        chosen: Some(0),
+                        disabled: None,
+                    },
+                    WellSetting::Action {
+                        icon: Icon::RotateRight,
+                        name: "Rotate the frame",
+                        key: Some("R"),
+                        disabled: None,
+                    },
+                    WellSetting::Action {
+                        icon: Icon::FlipHorizontal,
+                        name: "Flip the photo",
+                        key: None,
+                        disabled: None,
+                    },
+                    WellSetting::Action {
+                        icon: Icon::Straighten,
+                        name: "Straighten to a line",
+                        key: None,
+                        disabled: Some("Draw a line first"),
+                    },
+                ];
+                let groups = [WellGroup::new("Crop", &crop, 0).settings(&settings)];
+                egui::Frame::new().inner_margin(12.0).show(ui, |ui| {
+                    if let Some(action) = CursorWell::new(&groups).chosen(0).show(ui) {
+                        state.reported.push(action);
+                    }
                 });
             },
             state,
@@ -146,6 +216,7 @@ fn focused(harness: &Harness<'_, State>) -> String {
 
 const PICK_LIST: &str = "Pick cursors and settings";
 const APPLY_LIST: &str = "Copy and apply settings";
+const CROP_LIST: &str = "Crop settings";
 
 #[test]
 fn phase_2_s_three_groups_are_101_points_and_a_fourth_adds_its_button() {
@@ -344,7 +415,7 @@ fn a_line_of_a_list_chooses_a_cursor_or_a_setting() {
             .is_none()
     );
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "The parts chosen")
+        .get_by_role_and_label(Role::MenuItemRadio, "The parts chosen")
         .click();
     assert_eq!(
         reported(&mut harness),
@@ -606,12 +677,20 @@ fn the_cursor_well_in_the_light_theme() {
     photograph(Builtin::Light, "cursor-well-light");
 }
 
-/// Pick's list open, its cursors and its setting, and Copy and apply's, its choice under
-/// its heading, each photographed in the theme `which`.
+/// Pick's list open, its cursors and its setting, Copy and apply's, its choice under its
+/// heading, and Crop's, a choice with none chosen and actions, each photographed in the theme `which`.
 fn photograph_lists(which: Builtin, name: &str) {
     let mut results = SnapshotResults::new();
-    for (list, what) in [(PICK_LIST, "pick"), (APPLY_LIST, "apply")] {
-        let mut harness = well(State::default(), which);
+    for (list, what) in [
+        (PICK_LIST, "pick"),
+        (APPLY_LIST, "apply"),
+        (CROP_LIST, "crop"),
+    ] {
+        let mut harness = if what == "crop" {
+            crop_well(State::default(), which)
+        } else {
+            well(State::default(), which)
+        };
         harness.get_by_role_and_label(Role::Button, list).click();
         harness.run();
         // The pointer away, so it hides nothing.
@@ -631,4 +710,131 @@ fn the_lists_in_the_dark_theme() {
 #[test]
 fn the_lists_in_the_light_theme() {
     photograph_lists(Builtin::Light, "cursor-well-list-light");
+}
+
+fn open_crop_list(harness: &mut Harness<'_, State>) {
+    harness
+        .get_by_role_and_label(Role::Button, CROP_LIST)
+        .click();
+    harness.run();
+}
+
+#[test]
+fn a_press_on_an_action_reports_it_and_closes_the_list() {
+    let mut harness = crop_well(State::default(), Builtin::Dark);
+    open_crop_list(&mut harness);
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Flip the photo")
+        .click();
+    assert_eq!(
+        reported(&mut harness),
+        vec![CursorWellAction::Action {
+            group: 0,
+            setting: 3
+        }]
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Menu, CROP_LIST)
+            .is_none()
+    );
+}
+
+#[test]
+fn a_disabled_action_and_a_disabled_choice_s_options_report_nothing() {
+    let mut harness = crop_well(State::default(), Builtin::Dark);
+    open_crop_list(&mut harness);
+    let line = harness.get_by_role_and_label(Role::MenuItem, "Straighten to a line");
+    assert!(line.accesskit_node().is_disabled());
+    line.click();
+    assert_eq!(reported(&mut harness), vec![]);
+
+    // The choice with none chosen: every option unchecked and enabled; one reports.
+    let landscape = harness.get_by_role_and_label(Role::MenuItemRadio, "Landscape orientation");
+    assert_eq!(landscape.accesskit_node().toggled(), Some(Toggled::False));
+    let portrait = harness.get_by_role_and_label(Role::MenuItemRadio, "Portrait orientation");
+    assert_eq!(portrait.accesskit_node().toggled(), Some(Toggled::False));
+    assert!(!portrait.accesskit_node().is_disabled());
+    portrait.click();
+    assert_eq!(
+        reported(&mut harness),
+        vec![CursorWellAction::Choice {
+            group: 0,
+            setting: 0,
+            option: 1
+        }]
+    );
+
+    harness.state_mut().disabled = true;
+    harness.run();
+    open_crop_list(&mut harness);
+    for name in ["Landscape orientation", "Portrait orientation"] {
+        let option = harness.get_by_role_and_label(Role::MenuItemRadio, name);
+        assert!(option.accesskit_node().is_disabled(), "{name}");
+        option.click();
+    }
+    assert_eq!(reported(&mut harness), vec![]);
+}
+
+#[test]
+fn enter_runs_a_focused_action_and_down_on_the_chevron_opens_a_list_of_the_group_s_settings() {
+    let mut harness = crop_well(State::default(), Builtin::Dark);
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert_eq!(focused(&harness), "Crop, C");
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    assert_eq!(focused(&harness), CROP_LIST);
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    harness.run();
+    let menu = harness.get_by_role_and_label(Role::Menu, CROP_LIST);
+    assert!(
+        menu.query_by_role_and_label(Role::MenuItem, "Rotate the frame")
+            .is_some()
+    );
+    // The list's first line has the focus, the first option; ↓ four times past the options to the first action,
+    // which Enter runs.
+    assert_eq!(focused(&harness), "Landscape orientation");
+    for _ in 0..4 {
+        harness.key_press(Key::ArrowDown);
+        harness.run();
+    }
+    assert_eq!(focused(&harness), "Rotate the frame");
+    harness.key_press(Key::Enter);
+    assert_eq!(
+        reported(&mut harness),
+        vec![CursorWellAction::Action {
+            group: 0,
+            setting: 2
+        }]
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Menu, CROP_LIST)
+            .is_none()
+    );
+}
+
+#[test]
+fn the_new_items_are_menu_items_radio_items_and_disabled_ones_say_so() {
+    let mut harness = crop_well(State::default(), Builtin::Dark);
+    open_crop_list(&mut harness);
+    let menu = harness.get_by_role_and_label(Role::Menu, CROP_LIST);
+    let rotate = menu.get_by_role_and_label(Role::MenuItem, "Rotate the frame");
+    assert_eq!(rotate.accesskit_node().toggled(), None);
+    assert!(!rotate.accesskit_node().is_disabled());
+    assert_eq!(
+        rotate.accesskit_node().data().keyboard_shortcut(),
+        Some("R")
+    );
+    let straighten = menu.get_by_role_and_label(Role::MenuItem, "Straighten to a line");
+    assert!(straighten.accesskit_node().is_disabled());
+    let portrait = menu.get_by_role_and_label(Role::MenuItemRadio, "Portrait orientation");
+    assert_eq!(
+        portrait.accesskit_node().data().keyboard_shortcut(),
+        Some("X")
+    );
+    // No heading over a choice that has none.
+    assert!(menu.query_by_role(Role::Label).is_none());
 }
