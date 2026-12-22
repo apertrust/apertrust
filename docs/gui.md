@@ -4963,7 +4963,7 @@ Import and Print are task windows and the slideshow an action (decisions 37, 86 
     - Elsewhere the card is only marked. The dot shows as with Mark Import either way.
   - **Built:**
     - the app sends `WatchCards` as it starts, with the trees Import's check walks and the values its sheet sends;
-    - it sends it again where the folders they resolve to change, a folder opened that Folder's `$(FOLDER.OPEN)` names among them, and after an import it started ends, so the count follows (`import::cards::watch`);
+    - it sends it again where the folders they resolve to by name change, one inside the other the outer's, read from their text alone so a share that hangs never holds the frame, a folder opened that Folder's `$(FOLDER.OPEN)` names among them, and after an import it started ends, so the count follows (`import::cards::watch`);
     - the mirror keeps the cards `CardIn` and `CardOut` tell (`import::cards::Cards`), a new watch's count replacing a card's in place, so the dot never blinks and unchanged words are not said again;
     - the session tells out a card taken out between two watches;
     - the mark is the first in with new photos, none where `new` is 0;

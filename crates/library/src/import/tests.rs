@@ -424,8 +424,9 @@ fn an_empty_source_is_checked_with_no_walk() {
     let tree = PathBuf::from(pattern(&destination));
     crate::import::imported::crash::mark(&tree);
     let sought = crate::import::imported::Sought::new([]);
-    let walked = crate::import::imported::candidates(&[tree], &card, &[], sought, &|| false);
-    assert_eq!(walked, Walked::Found(Vec::new()));
+    let chosen = trees(&destination, &destination);
+    let walked = crate::import::imported::candidates(&chosen, &card, &[], sought, &|| false);
+    assert_eq!(walked, Walked::Found(vec![tree], Vec::new()));
     let (events, ended) = checked(&card, &trees(&destination, &destination), CHUNK, &|| false);
     assert_eq!(ended, Ended::Listed);
     assert!(
@@ -500,6 +501,42 @@ fn a_source_never_matches_itself_and_a_missing_tree_holds_nothing() {
     let (events, ended) = checked(&at.card, &trees(&gone, &gone), CHUNK, &|| false);
     assert_eq!(ended, Ended::Listed);
     assert_eq!(states(&events), vec![SourceState::New; 6]);
+}
+
+/// A cancel ends the check while choosing its trees waits on a folder that does not answer,
+/// as on a share that hangs, between Folder's tree and the default folder's that holds it:
+/// the call returns, nothing sent.
+#[test]
+fn a_cancel_ends_the_check_while_a_folder_between_the_trees_hangs() {
+    use std::time::{Duration, Instant};
+    let at = imported();
+    let inner = at.destination.join("20261108_Studio");
+    let held = PathBuf::from(pattern(&inner));
+    crate::listing::stall::hold(&held);
+    let cancelled = Arc::new(AtomicBool::new(false));
+    let (sent, answer) = std::sync::mpsc::channel();
+    {
+        let (card, trees) = (at.card.clone(), trees(&inner, &at.destination));
+        let cancelled = Arc::clone(&cancelled);
+        std::thread::spawn(move || {
+            let cancel = || cancelled.load(Ordering::Relaxed);
+            let _ = sent.send(checked(&card, &trees, CHUNK, &cancel));
+        });
+    }
+    let started = Instant::now();
+    while !crate::listing::stall::waited(&held) {
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the folder never asked"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    cancelled.store(true, Ordering::Relaxed);
+    let ended = answer.recv_timeout(Duration::from_secs(2));
+    crate::listing::stall::release(&held);
+    let (events, ended) = ended.expect("the check waited on the folder");
+    assert_eq!(ended, Ended::Cancelled);
+    assert!(events.is_empty(), "{events:?}");
 }
 
 /// More photos than a chunk holds are told in several chunks, each saying how many are

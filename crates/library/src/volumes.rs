@@ -30,7 +30,8 @@
 //! ask them for their space as it lists them; they are read here from the system's mount
 //! table ([`network_mounts`]) and asked after the local volumes, each on a thread of its
 //! own with a bound (`bounded`), so a share that does not answer is left out of this
-//! read and a card is shown at once.
+//! read and a card is shown at once. A path's free space on one ([`free_space`]) is asked
+//! the same way, unknown where the share does not answer in time.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -476,14 +477,20 @@ pub fn card_changes(before: &[Volume], now: &[Volume]) -> CardChanges {
 
 /// The free space of the volume `path` lies on ([`volume_for`]) among the system's mounts,
 /// and the volume's name; `None` where no mount holds it or the mounts cannot be listed. A
-/// blocking call, which does not return where the path is on a network mount that does not
-/// answer.
+/// blocking call: a network mount's space is asked on a thread of its own (`bounded`),
+/// waited for `NETWORK_WAIT` at most, and `None` where it does not answer in time.
 pub fn free_space(path: &Path) -> Option<FreeSpace> {
-    let mounts = mounts();
-    let mount = volume_for(path, &mounts)?;
+    free_space_among(path, &mounts(), NETWORK_WAIT)
+}
+
+/// [`free_space`] among `mounts`, waiting `wait` for a network mount.
+fn free_space_among(path: &Path, mounts: &[Mount], wait: Duration) -> Option<FreeSpace> {
+    let mount = volume_for(path, mounts)?;
     // A network mount's space is asked only where the path lies on it.
     let mount = &if is_network(mount) {
-        asked(mount.clone())
+        let (point, mount) = (mount.mount_point.clone(), mount.clone());
+        let work: Work<Mount> = Box::new(move || asked(mount));
+        bounded(vec![(point, work)], wait).pop().flatten()?
     } else {
         mount.clone()
     };

@@ -139,11 +139,14 @@ impl Cards {
 }
 
 /// What the session is sent to watch the cards against `trees`, the trees Import's check
-/// walks, as `chosen` says: `WatchCards` where the folders they resolve to differ from
-/// those `watched` last sent for, as at the start or as watching starts again, or where
-/// `again`, an import having ended, so every card in is counted anew; else nothing, a
-/// folder opened whose trees resolve the same included. With Do nothing chosen, never
-/// `WatchCards`, and `StopWatchingCards` once where a watch was sent.
+/// walks, as `chosen` says: `WatchCards` where the trees they resolve to by name
+/// ([`imported::trees_by_name`]) differ from those `watched` last sent for, as at the start
+/// or as watching starts again, or where `again`, an import having ended, so every card in
+/// is counted anew; else nothing, a folder opened whose trees resolve the same included, one
+/// inside the default folder's tree among them. The trees by name are told from their text
+/// alone, so this call, made on the interface's thread each frame, never waits on a share
+/// that hangs. With Do nothing chosen, never `WatchCards`, and `StopWatchingCards` once
+/// where a watch was sent.
 pub fn watch(
     watched: &mut Option<Vec<PathBuf>>,
     trees: Trees,
@@ -154,7 +157,7 @@ pub fn watch(
         let stop = Command::Library(LibraryCommand::StopWatchingCards);
         return watched.take().map(|_| stop);
     }
-    let folders = imported::trees(&trees.base_folder, &trees.default_folder, &trees.places);
+    let folders = imported::trees_by_name(&trees.base_folder, &trees.default_folder, &trees.places);
     if !again && watched.as_ref() == Some(&folders) {
         return None;
     }
@@ -328,6 +331,23 @@ mod tests {
             None
         );
         assert_eq!(watched, Some(vec![PathBuf::from("/photos")]));
+        // A folder opened inside the default folder's tree: the trees are that tree alone,
+        // so another folder opened inside it sends nothing.
+        let inside = |at: &str| trees("$(FOLDER.OPEN)", Some(Path::new(at)));
+        let entered = sent(watch(
+            &mut watched,
+            inside("/photos/Apertrust/A"),
+            false,
+            MARK,
+        ));
+        assert!(entered.is_some());
+        let next = sent(watch(
+            &mut watched,
+            inside("/photos/Apertrust/B"),
+            false,
+            MARK,
+        ));
+        assert_eq!(next, None);
     }
 
     /// Do nothing sends no `WatchCards`, from the start or as the trees change, and
