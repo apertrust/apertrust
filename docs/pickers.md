@@ -798,7 +798,7 @@ A component of `apertrust-ui`, `PickerButton`, an `IconButton` toggle that draws
 
 - **Its look:** Lucide's `pipette`, its icon 14 points as every icon in a tool's rows (`IconButton::in_row`). It is 18 by 18 in a slider or choice row (before the value or the option, gui.md, How the rows are laid out) and in a line of pickers.
   - A picker may name an icon of its own in its place, `Picker::icon`, one of `ButtonIcon`'s. Curves' Area and Levels' Fit to an area use the pipette with a frame's four corners (`PickArea`), so an area picker tells apart from a point picker.
-  - Otherwise a picker with a cursor in the well shows its cursor's icon (`pickers::badge`, the one lookup the pointer's badge uses too). These are White balance's thermometer, Exposure's star and triangle, Colour calibration's two bars and Colour balance's hue pickers' wave. So the button and the cursor, two doors to one picker, look alike.
+  - Otherwise a picker with a cursor in the well shows its cursor's icon (`pickers::badge`, the one lookup the pointer's badge uses too). These are White balance's thermometer, Exposure's star and triangle, Colour calibration's two bars and Colour balance's hue pickers' discs, each filled to say its tones. So the button and the cursor, two doors to one picker, look alike.
   - A picker with neither, Curves' Point and every other, is the pipette.
   - While on, a marked icon is itself in the accent, with no plate, as it has no filled form.
   - darktable's rgb curve's create-curve picker, which Curves leaves out, draws its set-values shape (`dtgtk_cairo_paint_colorpicker_set_values`).

@@ -379,7 +379,7 @@ As built ([The page](#the-page)'s step 6).
 
 - **Tabs:** Master and Colour grading, the first shown at first; the tab shown is the app's for the run. Tonal ranges shows under both, last.
 - **Groups:** By tone and Hue shift and contrast are collapsible, closed at first, By tone with a dot while a row in it is set; Colour grading's four groups, Global, Shadows, Mid-tones and Highlights, the Wheels view showing the selected wheel's alone, and Tonal ranges' White and pivot, are plain groups, open; Tonal ranges is an options group, closed at first.
-- **Hues** are drawn on darktable's hue track (`Track::YrgHue`) and unfilled, as darktable draws them, each with its picker's quad. So are White point and Contrast pivot ([The pickers](#the-pickers)). A hue's quad is the pipette with a wave, its cursor's icon. White point's and Contrast pivot's is the pipette, filled while its picker is on.
+- **Hues** are drawn on darktable's hue track (`Track::YrgHue`) and unfilled, as darktable draws them, each with its picker's quad. So are White point and Contrast pivot ([The pickers](#the-pickers)). A hue's quad is the pipette with a disc whose fill says the tones, its cursor's icon. White point's and Contrast pivot's is the pipette, filled while its picker is on.
 - **The hue track** is `paint_hue_sliders` (`colorbalancergb.c:1392-1408`):
   - 20 stops evenly over 0° to 360°, each the hue the slider shows there, Filmlight Yrg's turned 30°, at a chroma of 0.2, held where a channel would go negative, on sRGB as Chroma's are;
   - so a hue sits where the wheels' ring puts it, blue the short stretch it is on the ring, not a sixth of the track as an evenly spaced sRGB hue track would give it;
