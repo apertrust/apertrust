@@ -214,6 +214,11 @@ fn a_tool_not_ready_is_skipped_and_none_ready_still_answers() {
     // Lifting alone, not ready: nothing written, answered.
     let events = driven.run([auto_adjust(&["lifting"])]);
     assert!(failures(&events).is_empty(), "{events:?}");
+    // Told, with the tool's reason.
+    assert_eq!(
+        skipped(&events, "lifting"),
+        [apertrust_tools::testing::LIFTING_BRIGHT]
+    );
     let command = driven.engine.applied;
     assert!(!driven.engine.pickers.on());
     assert_eq!(steps(&driven), before);
@@ -933,13 +938,40 @@ fn w17_white_balance_s_auto_adjust_hands_the_light_back_with_its_writes_as_one_c
     remove(&path);
 }
 
-/// Colour calibration's auto adjust run to its end: the edit's values after it.
-fn colour_calibrated(driven: &mut Driven) -> Values {
+/// Colour calibration's auto adjust run to its end: the edit's values after it, and what
+/// the run told.
+fn colour_calibrated_told(driven: &mut Driven) -> (Values, Vec<Event>) {
     let mut events = driven.run([auto_adjust(&["colour_calibration"])]);
     events.extend(driven.computed());
     assert!(failures(&events).is_empty(), "{events:?}");
     let open = driven.engine.open.as_mut().unwrap();
-    open.values(driven.engine.operations, &driven.engine.tools, 0)
+    let values = open.values(driven.engine.operations, &driven.engine.tools, 0);
+    (values, events)
+}
+
+/// Colour calibration's auto adjust run to its end: the edit's values after it.
+fn colour_calibrated(driven: &mut Driven) -> Values {
+    colour_calibrated_told(driven).0
+}
+
+/// The notices of `events` telling `tool` was left as it was, each as its `why`'s message
+/// id (decision 143).
+fn skipped(events: &[Event], tool: &str) -> Vec<String> {
+    use crate::jobs::Argument;
+    let text = |message: &crate::jobs::Message, name: &str| match message.argument(name) {
+        Some(Argument::Text(text)) => text.clone(),
+        other => panic!("{name}: {other:?}"),
+    };
+    (events.iter())
+        .filter_map(|event| {
+            let Event::Notice { message } = event else {
+                return None;
+            };
+            (message.id == apertrust_tools::messages::AUTO_ADJUST_SKIPPED).then_some(message)
+        })
+        .filter(|message| text(message, "tool") == tool)
+        .map(|message| text(message, "why"))
+        .collect()
 }
 
 /// Colour calibration's controls its auto adjust writes (decision 156).
@@ -1010,7 +1042,7 @@ fn c9_colour_calibration_s_auto_adjust_writes_nothing_where_the_photo_holds_no_g
     assert!(failures(&events).is_empty(), "{events:?}");
     let before = values(&events).clone();
     let steps_before = steps(&driven);
-    let after = colour_calibrated(&mut driven);
+    let (after, told) = colour_calibrated_told(&mut driven);
     for id in ILLUMINANT {
         assert_eq!(
             control(&after, "colour_calibration", id).value,
@@ -1019,6 +1051,11 @@ fn c9_colour_calibration_s_auto_adjust_writes_nothing_where_the_photo_holds_no_g
         );
     }
     assert_eq!(steps(&driven), steps_before);
+    // Said, with the tool's own reason, though the client asked for no readout.
+    assert_eq!(
+        skipped(&told, "colour_calibration"),
+        [apertrust_tools::processing::colour_calibration::AUTO_ADJUST_NO_NEUTRAL]
+    );
     assert!(driven.engine.pickers.owed.is_empty());
     assert_eq!(light_from_photo(&mut driven, &ColourCalibration), None);
     driven.writes();
@@ -1038,7 +1075,7 @@ fn c9_colour_calibration_s_auto_adjust_with_white_balance_off_writes_nothing() {
     assert!(failures(&events).is_empty(), "{events:?}");
     let before = values(&events).clone();
     let steps_before = steps(&driven);
-    let after = colour_calibrated(&mut driven);
+    let (after, told) = colour_calibrated_told(&mut driven);
     for id in ILLUMINANT {
         assert_eq!(
             control(&after, "colour_calibration", id).value,
@@ -1046,6 +1083,11 @@ fn c9_colour_calibration_s_auto_adjust_with_white_balance_off_writes_nothing() {
             "{id}"
         );
     }
+    // Said, with the tool's own reason, though the client asked for no readout.
+    assert_eq!(
+        skipped(&told, "colour_calibration"),
+        [apertrust_tools::processing::colour_calibration::AUTO_ADJUST_NO_READING]
+    );
     assert!(!enabled(&after, "white_balance"));
     assert_eq!(steps(&driven), steps_before);
     driven.writes();

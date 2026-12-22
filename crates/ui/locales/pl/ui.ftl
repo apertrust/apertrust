@@ -1728,6 +1728,8 @@ toolbar-auto-adjust-options = Opcje automatycznego dostosowania
 action-auto-adjust-not-live = Automatyczne dostosowanie jest dostępne po otwarciu zdjęcia
 action-auto-adjust-view-only = Zdjęcia otwartego tylko do podglądu nie można zmienić
 action-auto-adjust-none = Żadne zaznaczone narzędzie nie może dostosować tego zdjęcia
+auto-adjust-skipped = Nie dostosowano: { $tool }. { $why }
+auto-adjust-skipped-nothing = Ze zdjęcia nie udało się nic ustalić
 key-space = Spacja
 
 ## Tytuły menu; menu aplikacji nazywa się app-name

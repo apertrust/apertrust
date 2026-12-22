@@ -1724,6 +1724,8 @@ toolbar-auto-adjust-options = Параметри автоналаштуванн�
 action-auto-adjust-not-live = Автоналаштування доступне, коли фото відкрито
 action-auto-adjust-view-only = Фото, відкрите лише для перегляду, не можна змінити
 action-auto-adjust-none = Жоден позначений інструмент не може налаштувати це фото
+auto-adjust-skipped = «{ $tool }» не налаштовано. { $why }
+auto-adjust-skipped-nothing = З фото не вдалося нічого визначити
 key-space = Пробіл
 
 ## Назви меню; меню застосунку називається app-name

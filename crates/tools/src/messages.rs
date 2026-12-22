@@ -69,6 +69,16 @@ pub fn auto_adjust(tool: &str) -> String {
     format!("tool-{tool}-{}", crate::AUTO_ADJUST)
 }
 
+/// The notice an auto adjust's run tells of a tool it left as it was (decision 143), with
+/// the tool's id as its `tool` and, as its `why`, the id of the message giving the reason:
+/// the tool's own (`ProcessingTool::auto_adjust_ready`), or [`AUTO_ADJUST_NOTHING`]. The
+/// client words both: "Colour calibration was not adjusted. No light measured: …".
+pub const AUTO_ADJUST_SKIPPED: &str = "auto-adjust-skipped";
+
+/// The reason of a tool whose auto adjust was ready to start but worked out nothing, the
+/// tool giving none: "Nothing could be worked out from the photo".
+pub const AUTO_ADJUST_NOTHING: &str = "auto-adjust-skipped-nothing";
+
 /// A tab's title: `tool-<tool>-tab-<tab>`.
 pub fn tab(tool: &str, tab: &str) -> String {
     format!("tool-{tool}-tab-{tab}")

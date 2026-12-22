@@ -2240,6 +2240,10 @@ toolbar-auto-adjust-options = Auto adjust options
 action-auto-adjust-not-live = Auto adjust is available once a photo has opened
 action-auto-adjust-view-only = A photo open for viewing only cannot be changed
 action-auto-adjust-none = No checked tool can adjust this photo
+# What a run of Auto adjust says of a tool it left as it was (decision 143): the tool's
+# title and the reason, the words of the tool's own wand where it gives one.
+auto-adjust-skipped = { $tool } was not adjusted. { $why }
+auto-adjust-skipped-nothing = Nothing could be worked out from the photo
 # The space bar, as a shortcut names it: "Space", "Ctrl+Space".
 key-space = Space
 

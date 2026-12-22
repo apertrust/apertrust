@@ -34,6 +34,14 @@
 //! readings across turns, as they arrive from the GPU. A tool is asked whether it is
 //! ready with the readings current as its turn comes, none where none is.
 //!
+//! A tool the run leaves as it was, because it gives a reason it is not ready or because
+//! its compute works out nothing or its reading never comes, is told to the client as an
+//! [`Event::Notice`] ([`AUTO_ADJUST_SKIPPED`]), with the tool's reason in its words
+//! ([`ProcessingTool::auto_adjust_ready`] gives it for the readings the compute had), so a
+//! run that adjusts the other tools never leaves one unsaid. That holds for a tool whose
+//! readouts the client does not ask for, as Colour calibration's with its section closed,
+//! which the app holds no reading of.
+//!
 //! A tool whose picker, or compute, is unavailable for the reason a hand-back of its ends
 //! ([`ProcessingDefinition::hand_back`]) first has the other tool's control set as
 //! [`Command::SetControl`] sets it, with that tool's follow writes, held for the run's
@@ -51,7 +59,9 @@
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_tools::{AutoAdjust, ControlValue, ProcessingTool};
+use apertrust_plugin::ReadoutValue;
+use apertrust_tools::messages::{AUTO_ADJUST_NOTHING, AUTO_ADJUST_SKIPPED};
+use apertrust_tools::{AutoAdjust, ControlValue, ProcessingTool, Reason};
 
 use crate::edit::{self, ToolState, panic_message};
 use crate::history::StepSource;
@@ -60,10 +70,20 @@ use crate::picker::{DEFAULT_AREA, PhotoModeRef, PickKeys};
 use super::pickers::{PickerEffect, Start, check_settings};
 use super::readouts::Readings;
 use super::{AutoAdjustTool, Command, Engine, Event, SessionError, values};
+use crate::jobs::Message;
 
 /// The drag a run's owed answer waits for ([`super::pickers::Pickers::owed`]): none
 /// completes it, so only the run's end answers the command.
 pub(super) const RUN_END: u64 = u64::MAX;
+
+/// The notice a run tells of `tool` left as it was, for the reason with message id `why`.
+fn skipped(tool: &str, why: &str) -> Event {
+    Event::Notice {
+        message: Message::new(AUTO_ADJUST_SKIPPED)
+            .with("tool", tool)
+            .with("why", why),
+    }
+}
 
 /// An auto adjust under way: the tools still to measure.
 pub(super) struct Run {
@@ -80,6 +100,8 @@ pub(super) struct Run {
 struct Computing {
     tool: &'static dyn ProcessingTool,
     compute: &'static str,
+    /// Its pickers' settings, which its readiness reads.
+    settings: Vec<(&'static str, ControlValue)>,
     /// The tool as the edit held it before it was turned on for the compute, put back where
     /// it works out nothing or the run ends first: its own state alone, so what else the
     /// edit took in meanwhile, as a newer sidecar's, stays.
@@ -142,13 +164,13 @@ impl Engine {
     /// where none can.
     fn auto_adjust_next(&mut self, mut run: Run, events: &mut Vec<Event>) -> Option<PickerEffect> {
         while let Some((tool, settings)) = run.queue.pop_front() {
-            if !self.auto_adjust_ready(tool, &settings) {
+            if !self.auto_adjust_ready(tool, &settings, events) {
                 continue;
             }
             let picker = match tool.definition().auto_adjust {
                 Some(AutoAdjust::Pick(picker)) => picker,
                 Some(AutoAdjust::Compute(compute)) => {
-                    match self.auto_adjust_compute(tool, compute) {
+                    match self.auto_adjust_compute(tool, compute, settings) {
                         Ok((computing, effect)) => {
                             run.computing = Some(computing);
                             self.pickers.auto_adjust = Some(run);
@@ -199,6 +221,7 @@ impl Engine {
         &mut self,
         tool: &'static dyn ProcessingTool,
         compute: &'static str,
+        settings: Vec<(&'static str, ControlValue)>,
     ) -> Result<(Computing, PickerEffect), SessionError> {
         let id = tool.definition().tool.id;
         let before = (self.open.as_ref())
@@ -210,6 +233,7 @@ impl Engine {
         let computing = Computing {
             tool,
             compute,
+            settings,
             before,
         };
         // Rendered even where the tool was on, so what the earlier tools wrote is counted.
@@ -225,11 +249,12 @@ impl Engine {
     /// of its readouts current now ([`ProcessingTool::auto_adjust_ready`]), each with its
     /// value: one that cannot come is left to the run, which plans the edit it starts and
     /// leaves the tool as it was where the reading is absent then; a tool that panics
-    /// there is not ready.
+    /// there is not ready. A tool that gives a reason is told as [`AUTO_ADJUST_SKIPPED`] says.
     fn auto_adjust_ready(
         &self,
         tool: &dyn ProcessingTool,
         settings: &[(&'static str, ControlValue)],
+        events: &mut Vec<Event>,
     ) -> bool {
         let Some(open) = &self.open else {
             return false;
@@ -245,24 +270,64 @@ impl Engine {
                 })
             })
             .collect();
+        let id = tool.definition().tool.id;
+        match self.auto_adjust_asked(tool, settings, &readings) {
+            Some(Ok(())) => true,
+            Some(Err(reason)) => {
+                tracing::info!(target: "pipe", "auto adjust skips {id}: {}", reason.0);
+                events.push(skipped(id, reason.0));
+                false
+            }
+            None => false,
+        }
+    }
+
+    /// `tool`'s [`ProcessingTool::auto_adjust_ready`] for `readings` over the edit as it
+    /// stands; `None` where the tool panics, logged.
+    fn auto_adjust_asked(
+        &self,
+        tool: &dyn ProcessingTool,
+        settings: &[(&'static str, ControlValue)],
+        readings: &[(&str, Option<&ReadoutValue>)],
+    ) -> Option<Result<(), Reason>> {
+        let open = self.open.as_ref()?;
         let asked = catch_unwind(AssertUnwindSafe(|| {
             let image =
                 values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
             let values = open.edit.every(tool, &image);
-            tool.auto_adjust_ready(&values, &image, settings, &readings)
+            tool.auto_adjust_ready(&values, &image, settings, readings)
         }));
-        let id = tool.definition().tool.id;
         match asked {
-            Ok(Ok(())) => true,
-            Ok(Err(reason)) => {
-                tracing::info!(target: "pipe", "auto adjust skips {id}: {}", reason.0);
-                false
-            }
+            Ok(asked) => Some(asked),
             Err(panic) => {
+                let id = tool.definition().tool.id;
                 let message = panic_message(&*panic);
                 tracing::warn!(target: "pipe", "tool {id}'s auto adjust not ready: {message}");
-                false
+                None
             }
+        }
+    }
+
+    /// Why a compute of `tool` that worked out nothing did, as the message id of its reason:
+    /// the one `tool` gives for the readings it had, `readings` where they came, or each
+    /// of its readouts absent where they never did; else [`AUTO_ADJUST_NOTHING`].
+    fn auto_adjust_why(
+        &self,
+        tool: &dyn ProcessingTool,
+        settings: &[(&'static str, ControlValue)],
+        readings: Option<&[(&str, &ReadoutValue)]>,
+    ) -> &'static str {
+        let asked: Vec<(&str, Option<&ReadoutValue>)> = match readings {
+            Some(readings) => (readings.iter())
+                .map(|&(id, value)| (id, Some(value)))
+                .collect(),
+            None => (tool.definition().readouts.iter())
+                .map(|declared| (declared.id, None))
+                .collect(),
+        };
+        match self.auto_adjust_asked(tool, settings, &asked) {
+            Some(Err(reason)) => reason.0,
+            Some(Ok(())) | None => AUTO_ADJUST_NOTHING,
         }
     }
 
@@ -371,11 +436,22 @@ impl Engine {
             };
             self.readouts.resolve(pipeline.plan());
             let readouts = tool.definition().readouts;
-            let worked = match self.readouts.readings(id, readouts, pipeline) {
+            let settings = &computing.settings;
+            let (worked, why) = match self.readouts.readings(id, readouts, pipeline) {
                 Readings::Pending => return,
-                Readings::Absent => None,
-                Readings::Current(readings) => self.apply_compute(tool, compute, &readings),
+                Readings::Absent => (None, Some(self.auto_adjust_why(tool, settings, None))),
+                Readings::Current(readings) => {
+                    let worked = self.apply_compute(tool, compute, &readings);
+                    let why = worked
+                        .is_none()
+                        .then(|| self.auto_adjust_why(tool, settings, Some(&readings)));
+                    (worked, why)
+                }
             };
+            if let Some(why) = why {
+                tracing::info!(target: "pipe", "auto adjust leaves {id} as it was: {why}");
+                events.push(skipped(id, why));
+            }
             let Some(mut run) = self.pickers.auto_adjust.take() else {
                 return;
             };
