@@ -23,7 +23,9 @@
 //! cancelled and is told out. The first read finds the cards in already, so each is counted
 //! as the watch starts; a watch replacing another also tells out the cards the one before
 //! knew that are gone by then. A count that could not read its card, which tells nothing,
-//! is tried again at the next read while the card is in, once a read at most.
+//! is tried again at the next read while the card is in, once a read at most. A read that
+//! does not come in time, as where a share hangs ([`volumes::mounts`]), tells nothing: the
+//! cards known stay in, uncounted again, until a read comes.
 //!
 //! A count tells its card in under a lock the engine thread takes to mark the card out
 //! before telling it so, so a count ending as its card goes never tells the card in after
@@ -52,7 +54,8 @@ pub(super) const PERIOD: Duration = Duration::from_secs(3);
 /// or a test's.
 #[derive(Clone)]
 pub(super) struct Reader {
-    pub read: Arc<dyn Fn() -> Vec<Volume> + Send + Sync>,
+    /// The volumes, `None` for a read that did not come in time.
+    pub read: Arc<dyn Fn() -> Option<Vec<Volume>> + Send + Sync>,
     pub period: Duration,
     /// Holds each count before it begins, for a test.
     #[cfg(test)]
@@ -62,7 +65,9 @@ pub(super) struct Reader {
 impl Default for Reader {
     fn default() -> Self {
         Reader {
-            read: Arc::new(|| volumes::volumes(&volumes::mounts(), System::THIS)),
+            read: Arc::new(|| {
+                volumes::mounts().map(|mounts| volumes::volumes(&mounts, System::THIS))
+            }),
             period: PERIOD,
             #[cfg(test)]
             hold: None,
@@ -235,7 +240,8 @@ fn tell(out: &Mutex<bool>, outbox: &Outbox, event: LibraryEvent) {
 /// and then every period, each read's changes from the one before sent to `inbox`, the
 /// first's with the cards of `was_in` no card is at now gone, and each with the cards
 /// `unread` holds that are still in told come in again, `unread` emptied, until
-/// `stopped`'s sender is dropped or the engine thread has gone.
+/// `stopped`'s sender is dropped or the engine thread has gone. A read that did not come
+/// changes nothing: the next is compared with the one before it.
 fn read(
     number: u64,
     reader: &Reader,
@@ -245,8 +251,19 @@ fn read(
     unread: &Mutex<Vec<Volume>>,
 ) {
     let mut before = Vec::new();
+    let waited = || {
+        matches!(
+            stopped.recv_timeout(reader.period),
+            Err(RecvTimeoutError::Timeout)
+        )
+    };
     loop {
-        let now = (reader.read)();
+        let Some(now) = (reader.read)() else {
+            if !waited() {
+                return;
+            }
+            continue;
+        };
         let mut changes = library::card_changes(&before, &now);
         let retried = std::mem::take(&mut *unread.lock().unwrap_or_else(PoisonError::into_inner));
         for card in retried {
@@ -279,10 +296,7 @@ fn read(
             return;
         }
         before = now;
-        if !matches!(
-            stopped.recv_timeout(reader.period),
-            Err(RecvTimeoutError::Timeout)
-        ) {
+        if !waited() {
             return;
         }
     }

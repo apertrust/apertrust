@@ -842,7 +842,7 @@ fn a_watch_counts_each_card_in_until_it_stops() {
     let mut driven = Driven::new(&[]);
     let reading = Arc::clone(&mounted);
     driven.engine.import.card_reader = cards::Reader {
-        read: Arc::new(move || reading.lock().unwrap().clone()),
+        read: Arc::new(move || Some(reading.lock().unwrap().clone())),
         period: Duration::from_millis(5),
         hold: None,
     };

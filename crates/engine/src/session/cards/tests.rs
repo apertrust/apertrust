@@ -44,7 +44,7 @@ fn volume(name: &str, point: &Path, card: bool) -> Volume {
 fn reader(mounted: &Arc<Mutex<Vec<Volume>>>) -> Reader {
     let mounted = Arc::clone(mounted);
     Reader {
-        read: Arc::new(move || mounted.lock().unwrap().clone()),
+        read: Arc::new(move || Some(mounted.lock().unwrap().clone())),
         period: Duration::from_millis(5),
         hold: None,
     }
@@ -94,6 +94,41 @@ fn the_watch_tells_the_cards_as_they_come_and_go_until_it_ends() {
             Err(RecvTimeoutError::Timeout) => assert!(Instant::now() < deadline),
         }
     }
+}
+
+/// A read of the volumes that does not come, as where a share hangs, tells no card gone,
+/// and the card still in when a read comes again is not told come in again; a card going
+/// after is told out.
+#[test]
+fn a_read_that_does_not_come_tells_no_card_gone() {
+    let card = Path::new("/Volumes/EOS_DIGITAL");
+    let mounted = Arc::new(Mutex::new(Some(vec![volume("EOS_DIGITAL", card, true)])));
+    let reading = Arc::clone(&mounted);
+    let reader = Reader {
+        read: Arc::new(move || reading.lock().unwrap().clone()),
+        period: Duration::from_millis(5),
+        hold: None,
+    };
+    let (sent, inbox) = mpsc::channel();
+    let _watch = Watch::start(7, Trees::default(), &reader, sent, Vec::new()).unwrap();
+    assert_eq!(next(&inbox).1.came, [volume("EOS_DIGITAL", card, true)]);
+
+    // Reads that do not come, some 20 periods of them, then the card read in again.
+    *mounted.lock().unwrap() = None;
+    assert!(matches!(
+        inbox.recv_timeout(Duration::from_millis(100)),
+        Err(RecvTimeoutError::Timeout)
+    ));
+    *mounted.lock().unwrap() = Some(vec![volume("EOS_DIGITAL", card, true)]);
+    assert!(matches!(
+        inbox.recv_timeout(Duration::from_millis(100)),
+        Err(RecvTimeoutError::Timeout)
+    ));
+
+    *mounted.lock().unwrap() = Some(Vec::new());
+    let (_, changes) = next(&inbox);
+    assert!(changes.came.is_empty());
+    assert_eq!(changes.gone, [card.to_owned()]);
 }
 
 /// A card of two raws, one of them imported before into `Apertrust` beside it, in a

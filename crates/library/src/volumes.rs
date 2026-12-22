@@ -31,7 +31,13 @@
 //! table ([`network_mounts`]) and asked after the local volumes, each on a thread of its
 //! own with a bound (`bounded`), so a share that does not answer is left out of this
 //! read and a card is shown at once. A path's free space on one ([`free_space`]) is asked
-//! the same way, unknown where the share does not answer in time.
+//! the same way, unknown where the share does not answer in time. On macOS and Windows
+//! `sysinfo` asks every volume it lists, a share among them, so the whole list
+//! ([`mounts`]) is read that way too: where it does not come in time it is not read, no
+//! free space is told and Import's Source lists no volume, and the card watch keeps the
+//! cards it knows until a read comes. Only work past the wait is taken for hung and not
+//! started again; another call's work still running for less, merely slow so far, holds
+//! no call back, so a read in progress never leaves another caller without the volumes.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -147,8 +153,13 @@ const VIRTUAL: &[&str] = &[
 /// does not answer.
 const NETWORK: &[&str] = &["cifs", "nfs", "nfs4"];
 
-/// How long one read of the volumes waits for the network mounts it asks.
+/// How long one read of the volumes waits for the system's list and for the network mounts
+/// it asks.
 const NETWORK_WAIT: Duration = Duration::from_secs(2);
+
+/// The key the system's list of the volumes is read by in [`RUNNING`]: a relative path, so
+/// never a mount point.
+const LIST: &str = "the volumes' list";
 
 /// The system's own folders at the top of a Linux file system, a mount under which is the
 /// system's: boot and EFI partitions, snaps, run-time and virtual file systems.
@@ -215,9 +226,36 @@ pub fn volume_for<'a>(path: &Path, mounts: &'a [Mount]) -> Option<&'a Mount> {
 
 /// The mounts the system reports, through `sysinfo`'s disk part, and on Linux the network
 /// mounts of its mount table ([`network_mounts`]), whose space is not asked yet; none where
-/// it cannot list them, which is logged. A blocking call: it asks each local mount for its
-/// space.
-pub fn mounts() -> Vec<Mount> {
+/// it cannot list them, which is logged. A blocking call: the list is read on a thread of
+/// its own (`bounded`) and waited for `NETWORK_WAIT` at most: `None`, not read, where it
+/// does not come in time or an earlier read has run past the wait without answering,
+/// which is logged once while it still has not come.
+pub fn mounts() -> Option<Vec<Mount>> {
+    mounts_waiting(NETWORK_WAIT)
+}
+
+/// [`mounts`], waiting `wait` for the system's list.
+fn mounts_waiting(wait: Duration) -> Option<Vec<Mount>> {
+    let list = PathBuf::from(LIST);
+    let still = hung(
+        &RUNNING.lock().unwrap_or_else(PoisonError::into_inner),
+        &list,
+        wait,
+    );
+    let work: Work<Vec<Mount>> = Box::new(listed);
+    let listed = bounded(vec![(list, work)], wait).pop().flatten();
+    if listed.is_none() && !still {
+        tracing::warn!("the volumes did not answer within {wait:?}: not read");
+    }
+    listed
+}
+
+/// The mounts the system reports, as [`mounts`] tells them. A blocking call that never
+/// returns where a share does not answer on macOS and Windows, where `sysinfo` asks each
+/// mount for its space as it lists them: made by [`bounded`].
+fn listed() -> Vec<Mount> {
+    #[cfg(test)]
+    crate::listing::stall::wait(Path::new(LIST));
     let disks = match sysinfo::Disks::new_with_refreshed_list() {
         Ok(disks) => disks,
         Err(error) => {
@@ -317,17 +355,27 @@ fn asked(mount: Mount) -> Mount {
     mount
 }
 
-/// The mount points whose earlier work is still running, [`bounded`]'s: a share that does
-/// not answer holds one thread, however often it is asked.
-static RUNNING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+/// The work [`bounded`] has running, each by its mount point and when it began: a share
+/// that does not answer holds one thread once it is past the wait, however often it is
+/// asked.
+static RUNNING: Mutex<Vec<(PathBuf, Instant)>> = Mutex::new(Vec::new());
 
-/// Takes its mount point off [`RUNNING`] as it is dropped, a panic included.
-struct Running(PathBuf);
+/// Whether `running` holds work for `point` that has run `wait` or longer, so is taken for
+/// hung by a call waiting `wait`.
+fn hung(running: &[(PathBuf, Instant)], point: &Path, wait: Duration) -> bool {
+    (running.iter()).any(|(at, began)| at == point && began.elapsed() >= wait)
+}
+
+/// Takes its work off [`RUNNING`] as it is dropped, a panic included.
+struct Running(PathBuf, Instant);
 
 impl Drop for Running {
     fn drop(&mut self) {
         let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
-        running.retain(|point| *point != self.0);
+        let own = (running.iter()).position(|(at, began)| *at == self.0 && *began == self.1);
+        if let Some(own) = own {
+            running.swap_remove(own);
+        }
     }
 }
 
@@ -337,22 +385,25 @@ type Work<T> = Box<dyn FnOnce() -> T + Send>;
 /// Runs each of `works`, a mount point and what to ask of it, on a thread of its own, all
 /// at once, and waits `wait` for them all together: each answer in the order of `works`,
 /// none for one that did not come in time, which goes on running on its thread, or whose
-/// mount point still has work running from an earlier call, which is not started again.
+/// mount point has work running from an earlier call for `wait` or longer, hung, which is
+/// not started again. Earlier work running for less holds no call back: it is started
+/// again beside it.
 fn bounded<T: Send + 'static>(works: Vec<(PathBuf, Work<T>)>, wait: Duration) -> Vec<Option<T>> {
     let deadline = Instant::now() + wait;
     let started: Vec<Option<mpsc::Receiver<T>>> = works
         .into_iter()
         .map(|(point, work)| {
+            let began = Instant::now();
             {
                 let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
-                if running.contains(&point) {
+                if hung(&running, &point, wait) {
                     tracing::debug!("{}: still not answering", point.display());
                     return None;
                 }
-                running.push(point.clone());
+                running.push((point.clone(), began));
             }
             let (sent, answer) = mpsc::sync_channel(1);
-            let running = Running(point.clone());
+            let running = Running(point.clone(), began);
             let spawned = thread::Builder::new()
                 .name("volume".to_owned())
                 .spawn(move || {
@@ -476,11 +527,23 @@ pub fn card_changes(before: &[Volume], now: &[Volume]) -> CardChanges {
 }
 
 /// The free space of the volume `path` lies on ([`volume_for`]) among the system's mounts,
-/// and the volume's name; `None` where no mount holds it or the mounts cannot be listed. A
-/// blocking call: a network mount's space is asked on a thread of its own (`bounded`),
-/// waited for `NETWORK_WAIT` at most, and `None` where it does not answer in time.
+/// and the volume's name; `None` where no mount holds it or the mounts cannot be read. A
+/// blocking call: the system's list ([`mounts`]) and a network mount's space are each asked
+/// on a thread of their own (`bounded`), waited for `NETWORK_WAIT` at most together, and
+/// `None` where they do not answer in time.
 pub fn free_space(path: &Path) -> Option<FreeSpace> {
-    free_space_among(path, &mounts(), NETWORK_WAIT)
+    free_space_waiting(path, NETWORK_WAIT)
+}
+
+/// [`free_space`], waiting `wait` for the list and the network mount together.
+fn free_space_waiting(path: &Path, wait: Duration) -> Option<FreeSpace> {
+    let deadline = Instant::now() + wait;
+    let mounts = mounts_waiting(wait)?;
+    free_space_among(
+        path,
+        &mounts,
+        deadline.saturating_duration_since(Instant::now()),
+    )
 }
 
 /// [`free_space`] among `mounts`, waiting `wait` for a network mount.

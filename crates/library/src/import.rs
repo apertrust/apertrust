@@ -283,7 +283,8 @@ pub fn volumes(
     let reading = std::thread::Builder::new()
         .name("volumes".to_owned())
         .spawn(move || {
-            let mounts = crate::volumes::mounts();
+            // A list that does not come in time, as where a share hangs, lists no volume.
+            let mounts = crate::volumes::mounts().unwrap_or_default();
             let _ = sent.send(crate::volumes::volumes(
                 &mounts,
                 crate::volumes::System::THIS,
