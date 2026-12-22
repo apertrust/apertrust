@@ -333,7 +333,12 @@ fn work_that_does_not_return_is_left_out_and_not_started_again() {
     // Released, it ends and its mount point is free to be asked.
     release.send(()).unwrap();
     let freed = Instant::now();
-    while RUNNING.lock().unwrap().contains(&hung) {
+    while RUNNING
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|(point, _)| *point == hung)
+    {
         assert!(freed.elapsed() < Duration::from_secs(5), "never freed");
         thread::sleep(Duration::from_millis(5));
     }
@@ -410,4 +415,82 @@ fn a_network_mount_that_does_not_answer_gives_no_free_space() {
         told.map(|free| free.volume),
         Some(name(&mounts[0], System::THIS))
     );
+}
+
+/// Held by each test that holds the system's list's read, which is one for every test.
+static LIST_HELD: Mutex<()> = Mutex::new(());
+
+/// The reads of the system's list running.
+fn lists_running() -> usize {
+    (RUNNING.lock().unwrap().iter())
+        .filter(|(point, _)| point == Path::new(LIST))
+        .count()
+}
+
+/// Waits for every read of the system's list to end once it is released.
+fn lists_ended() {
+    let freed = Instant::now();
+    while lists_running() > 0 {
+        assert!(freed.elapsed() < Duration::from_secs(5), "never freed");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// While the system's list of the volumes does not come, as where `sysinfo` asks a share
+/// that does not answer on macOS or Windows, a path's free space is none once the wait is
+/// past, never waited for longer, the list and the network mount sharing it; asked again,
+/// the volumes are not read, at once, and no second read of the list is started; the
+/// list's thread ends once it comes.
+#[test]
+fn a_list_of_the_volumes_that_does_not_come_holds_back_no_read() {
+    let _held = LIST_HELD.lock().unwrap_or_else(PoisonError::into_inner);
+    let list = Path::new(LIST);
+    let folder = TempDir::new().unwrap();
+    let wait = Duration::from_millis(200);
+    crate::listing::stall::hold(list);
+    let (sent, answer) = mpsc::channel();
+    let started = Instant::now();
+    {
+        let inside = folder.path().to_owned();
+        thread::spawn(move || sent.send(free_space_waiting(&inside, wait)));
+    }
+    let free = answer.recv_timeout(Duration::from_secs(2));
+    let waited = started.elapsed();
+    // Asked again once the read held is past the wait: taken for hung, so not started.
+    let (sent, answer) = mpsc::channel();
+    thread::spawn(move || sent.send(mounts_waiting(wait)));
+    let told = answer.recv_timeout(Duration::from_secs(2));
+    let running = lists_running();
+    crate::listing::stall::release(list);
+    assert_eq!(free, Ok(None));
+    assert!(waited >= wait && waited < wait * 3, "waited {waited:?}");
+    assert_eq!(told, Ok(None));
+    assert_eq!(running, 1);
+    lists_ended();
+}
+
+/// A read of the system's list in progress, slow but within the wait, as the card watch's
+/// may be as Import's Source lists the volumes, leaves another caller its own read: it
+/// waits for that and is told the volumes, never none.
+#[test]
+fn a_list_of_the_volumes_in_progress_holds_back_no_other_caller() {
+    let _held = LIST_HELD.lock().unwrap_or_else(PoisonError::into_inner);
+    let list = Path::new(LIST);
+    let wait = Duration::from_secs(5);
+    crate::listing::stall::hold(list);
+    let (sent, first) = mpsc::channel();
+    thread::spawn(move || sent.send(mounts_waiting(wait)));
+    let started = Instant::now();
+    while lists_running() == 0 {
+        assert!(started.elapsed() < Duration::from_secs(2), "never started");
+        thread::sleep(Duration::from_millis(5));
+    }
+    let (sent, second) = mpsc::channel();
+    thread::spawn(move || sent.send(mounts_waiting(wait)));
+    thread::sleep(Duration::from_millis(50));
+    crate::listing::stall::release(list);
+    let (first, second) = (first.recv_timeout(wait * 2), second.recv_timeout(wait * 2));
+    assert!(matches!(first, Ok(Some(_))), "first: {first:?}");
+    assert!(matches!(second, Ok(Some(_))), "second: {second:?}");
+    lists_ended();
 }
