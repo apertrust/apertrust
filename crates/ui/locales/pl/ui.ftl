@@ -2168,6 +2168,7 @@ cursor-select = Zaznaczanie
 cursor-select-how = Kliknij znacznik, aby go zaznaczyć, przeciągnij, aby go przesunąć; przeciągnij gdzie indziej, aby przesunąć powiększone zdjęcie
 cursor-group-select = Zaznaczanie
 cursor-group-pick = Próbniki
+cursor-group-crop = Kadrowanie
 cursor-group-geometry = Geometria
 cursor-well-no-photo = Otwórz zdjęcie, aby wybrać kursor
 

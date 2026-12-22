@@ -202,6 +202,7 @@ static LOOK: ProcessingDefinition = ProcessingDefinition {
         header: &[],
         toolbar: &[],
         cursors: &[],
+        well: &[],
         shortcuts: &[],
         lives: apertrust_tools::Lives::ToolsPanel,
     },

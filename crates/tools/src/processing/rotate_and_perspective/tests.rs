@@ -151,7 +151,7 @@ fn its_page_is_in_the_tool_s_own_order() {
         })
         .collect();
     assert_eq!(unported, [false, true, true, true, true]);
-    // Straighten's cursor, in Geometry after Crop's, with no key (decisions 104 and 124).
+    // Straighten's cursor, in Geometry, with no key (decisions 104 and 124).
     let [cursor] = DEFINITION.tool.cursors else {
         panic!("one cursor: {:?}", DEFINITION.tool.cursors);
     };

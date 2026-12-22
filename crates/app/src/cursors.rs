@@ -1156,6 +1156,7 @@ fn group_name(group: CursorGroup) -> &'static str {
     match group {
         CursorGroup::Select => "select",
         CursorGroup::Pick => "pick",
+        CursorGroup::Crop => "crop",
         CursorGroup::Geometry => "geometry",
         CursorGroup::Mask => "mask",
         CursorGroup::Retouch => "retouch",

@@ -22,6 +22,8 @@
 use std::collections::BTreeSet;
 
 use super::{AdjustDef, DefinitionError, PhotoModeDef, Picker, ProcessingDefinition, Row, is_id};
+#[cfg(doc)]
+use super::{End, Face};
 
 /// One cursor of the well.
 #[derive(Debug, Clone, Copy)]
@@ -49,13 +51,51 @@ pub enum CursorGroup {
     /// The pickers' cursors, and those of the Adjust photo modes that read the photo under
     /// the pointer (decision 139), as the Tone equalizer's Adjust on the photo.
     Pick,
-    /// The other Adjust photo modes' cursors (decision 124), Crop's frame first, then
-    /// Rotate and perspective's Straighten.
+    /// Crop's own: its one cursor, the frame (decision 124).
+    Crop,
+    /// The other Adjust photo modes' cursors (decision 124), Rotate and perspective's
+    /// Straighten first.
     Geometry,
     Mask,
     Retouch,
     Annotate,
     CopyApply,
+}
+
+/// One of a tool's items in a cursor group's list (decision 161), after the group's
+/// cursors: what the tool's own control writes, so a person need not open its panel. Data,
+/// as a context menu item is: the tool runs no code for it, and the app's registry runs an
+/// action as `tool-<tool>-<action>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WellItem {
+    /// Crop or Geometry, the only groups that take items for now.
+    pub group: CursorGroup,
+    /// Its place among the group's items, lowest first, by convention 100 apart (100, 200,
+    /// 300…), which `check` does not enforce: a new item goes between two existing ones, the
+    /// gaps leaving room to insert without renumbering.
+    pub order: u32,
+    pub entry: WellEntry,
+}
+
+/// What a well item shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WellEntry {
+    /// One of the tool's preset rows ([`ProcessingDefinition::preset_rows`], a
+    /// [`Row::Preset`]'s id), shown as its options, with no heading.
+    Preset(&'static str),
+    /// One of the tool's actions, an [`End::Action`]'s id, as a context menu item names one
+    /// ([`MenuEntry::Action`](super::MenuEntry::Action)); one with [`Face::Either`] is shown
+    /// as a choice of its two states.
+    Action(&'static str),
+}
+
+impl WellEntry {
+    /// What names it in an error: its preset row's or action's id.
+    pub fn name(&self) -> &'static str {
+        match self {
+            WellEntry::Preset(id) | WellEntry::Action(id) => id,
+        }
+    }
 }
 
 /// A group's own settings, toggles and choices, declared once by its owner.
@@ -98,7 +138,7 @@ pub struct ToolCursor {
     pub cursor: CursorDef,
     /// One of the tool's photo modes ([`ProcessingDefinition::photo_modes`]): a picker or
     /// an Adjust photo mode that reads ([`AdjustDef::reads`]), its cursor in Pick, or
-    /// another Adjust photo mode, its cursor in Geometry.
+    /// another Adjust photo mode, its cursor in Crop or Geometry.
     pub mode: &'static str,
 }
 
@@ -106,7 +146,7 @@ impl ProcessingDefinition {
     /// Whether the tool's cursors hold together (`docs/cursors.md`, The API): each has an
     /// id of its own, turns on one of the tool's photo modes, no one-shot picker
     /// ([`Picker::once`]), each with one cursor at most, a picker's and a reading Adjust
-    /// photo mode's in Pick and another Adjust photo mode's in Geometry, declares no
+    /// photo mode's in Pick and another Adjust photo mode's in Crop or Geometry, declares no
     /// gestures, acts on the Viewer alone and has no amounts.
     pub(super) fn check_cursors(&self) -> Result<(), DefinitionError> {
         let mut ids = BTreeSet::new();
@@ -134,7 +174,13 @@ impl ProcessingDefinition {
                 PhotoModeDef::Pick(_) | PhotoModeDef::Adjust(AdjustDef { reads: Some(_), .. }) => {
                     CursorGroup::Pick
                 }
-                PhotoModeDef::Adjust(AdjustDef { reads: None, .. }) => CursorGroup::Geometry,
+                PhotoModeDef::Adjust(AdjustDef { reads: None, .. }) => {
+                    if matches!(cursor.group, CursorGroup::Crop | CursorGroup::Geometry) {
+                        cursor.group
+                    } else {
+                        CursorGroup::Geometry
+                    }
+                }
             };
             if cursor.group != group {
                 return Err(DefinitionError::CursorGroup(cursor.id));
@@ -147,6 +193,42 @@ impl ProcessingDefinition {
             }
             if !cursor.options.is_empty() {
                 return Err(DefinitionError::CursorOptions(cursor.id));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl ProcessingDefinition {
+    /// Whether the tool's well items hold together (decision 161): each in Crop or Geometry,
+    /// naming a preset row or an action the tool has, `runnable` being its actions, and no
+    /// entry twice.
+    pub(super) fn check_well(
+        &self,
+        runnable: &BTreeSet<&'static str>,
+    ) -> Result<(), DefinitionError> {
+        for (i, item) in self.tool.well.iter().enumerate() {
+            let name = item.entry.name();
+            if !matches!(item.group, CursorGroup::Crop | CursorGroup::Geometry) {
+                return Err(DefinitionError::WellGroup(name));
+            }
+            match item.entry {
+                WellEntry::Preset(id) => {
+                    if !self.preset_rows.iter().any(|row| row.id == id) {
+                        return Err(DefinitionError::UnknownWellPreset(id));
+                    }
+                }
+                WellEntry::Action(id) => {
+                    if !runnable.contains(id) {
+                        return Err(DefinitionError::UnknownWellAction(id));
+                    }
+                }
+            }
+            if self.tool.well[..i]
+                .iter()
+                .any(|other| other.entry == item.entry)
+            {
+                return Err(DefinitionError::DuplicateWellItem(name));
             }
         }
         Ok(())

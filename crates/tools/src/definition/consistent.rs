@@ -971,6 +971,7 @@ impl ProcessingDefinition {
         check_toolbar(self.tool.toolbar, Some(MOST_ON_TOOLBAR), &buttons)?;
         check_shortcuts(self.tool.shortcuts, &runnable)?;
         self.check_cursors()?;
+        self.check_well(&runnable)?;
         self.check_main_controls()
     }
 

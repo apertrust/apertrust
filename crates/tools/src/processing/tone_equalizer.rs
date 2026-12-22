@@ -435,6 +435,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         header: &[],
         toolbar: &[],
         cursors: &[ADJUST_ON_THE_PHOTO_CURSOR],
+        well: &[],
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },

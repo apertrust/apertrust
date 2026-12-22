@@ -429,6 +429,7 @@ pub const EXPORT: UtilityDefinition = UtilityDefinition {
         // Export… and Export Again for the Toolbar (decision 92).
         toolbar: &[item("export", "export"), item("export-again", "export")],
         cursors: &[],
+        well: &[],
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },

@@ -48,7 +48,7 @@ use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, CursorDef,
     CursorGroup, End, Face, Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, ModeEnd,
     PresetRow, ProcessingDefinition, Rewrite, Row, Separator, SettingRow, ShortcutDef, Slider,
-    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit,
+    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, WellEntry, WellItem,
 };
 use crate::photo_modes::{FrameGrab, Mark, OperationGesture, PlaceRead, Stage};
 use crate::processing::orientation;
@@ -241,11 +241,11 @@ static ROWS: [Row; 4] = [
 ];
 
 /// The Crop cursor (decisions 104 and 124): its photo mode's second door, the first of the
-/// well's Geometry group, on C, darktable's key for the module (`crop.c` 1450).
+/// well's Crop group, on C, darktable's key for the module (`crop.c` 1450).
 const CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {
         id: MODE,
-        group: CursorGroup::Geometry,
+        group: CursorGroup::Crop,
         icon: "crop",
         key: Some("C"),
         order: 100,
@@ -275,6 +275,19 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         main_controls: &[ASPECT],
         cursors: &[CURSOR],
+        // The frame's way up, then the aspects, in the Crop group's list (decision 161).
+        well: &[
+            WellItem {
+                group: CursorGroup::Crop,
+                order: 100,
+                entry: WellEntry::Action(FLIP),
+            },
+            WellItem {
+                group: CursorGroup::Crop,
+                order: 200,
+                entry: WellEntry::Preset(ASPECT),
+            },
+        ],
         // The frame's way up on X, Apertrust's own default: darktable gives the quad none.
         shortcuts: &[ShortcutDef {
             action: FLIP,

@@ -48,6 +48,7 @@ pub const COLLECTIONS: UtilityDefinition = UtilityDefinition {
         // View › Collections, its tab chosen (decision 92).
         toolbar: &[item("show-collections", "library")],
         cursors: &[],
+        well: &[],
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },

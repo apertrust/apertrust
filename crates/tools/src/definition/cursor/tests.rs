@@ -14,11 +14,14 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use crate::ProcessingTool;
 use crate::definition::{
     AdjustDef, CursorDef, CursorGroup, DefinitionError, End, Face, Gesture, LineStart, Picker,
-    PickerKind, ProcessingDefinition, Row, Slider, Surface, ToolCursor, ToolDefinition,
+    PickerKind, ProcessingDefinition, Row, Slider, Surface, ToolCursor, ToolDefinition, WellEntry,
+    WellItem,
 };
 use crate::testing::definition::{CHART, LEVEL, page, with_mode};
+use crate::testing::{Follow, Following};
 
 /// A picker cursor for [`LEVEL`], an area picker that writes controls.
 const LEVEL_CURSOR: ToolCursor = ToolCursor {
@@ -181,6 +184,11 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
             DefinitionError::CursorGroup("level"),
         ),
         (
+            "the Crop group",
+            vec![with(|c| c.group = CursorGroup::Crop)],
+            DefinitionError::CursorGroup("level"),
+        ),
+        (
             "gestures",
             vec![with(|c| c.gestures = &[Gesture::Click, Gesture::Area])],
             DefinitionError::CursorGestures("level"),
@@ -207,7 +215,7 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
 }
 
 /// A tool's cursor may turn on an Adjust photo mode too (decision 124), with the same
-/// rules but for its group, Geometry alone.
+/// rules but for its group, Crop or Geometry.
 #[test]
 fn a_tool_s_cursor_turns_one_of_its_adjust_photo_modes_on() {
     let tilt = ToolCursor {
@@ -220,6 +228,14 @@ fn a_tool_s_cursor_turns_one_of_its_adjust_photo_modes_on() {
         mode: "tilt",
     };
     assert_eq!(with_cursors(&[LEVEL_CURSOR, tilt]), Ok(()));
+    let framing = ToolCursor {
+        cursor: CursorDef {
+            group: CursorGroup::Crop,
+            ..tilt.cursor
+        },
+        ..tilt
+    };
+    assert_eq!(with_cursors(&[LEVEL_CURSOR, framing]), Ok(()));
     for group in [CursorGroup::Pick, CursorGroup::Mask] {
         let elsewhere = ToolCursor {
             cursor: CursorDef {
@@ -271,7 +287,7 @@ fn a_reading_adjust_photo_mode_s_cursor_is_in_pick() {
         mode: "read",
     };
     assert_eq!(with_cursors(&[LEVEL_CURSOR, read]), Ok(()));
-    for group in [CursorGroup::Geometry, CursorGroup::Mask] {
+    for group in [CursorGroup::Crop, CursorGroup::Geometry, CursorGroup::Mask] {
         let elsewhere = ToolCursor {
             cursor: CursorDef {
                 group,
@@ -296,4 +312,121 @@ fn a_reading_adjust_photo_mode_s_cursor_is_in_pick() {
         with_cursors(&[gestures]),
         Err(DefinitionError::CursorGestures("read"))
     );
+}
+
+/// The testing look tool, which has the preset row `look` and, at its end, the action
+/// `swap`, with `well` as its well items.
+fn with_well(well: &[WellItem]) -> Result<(), DefinitionError> {
+    let base = Following(Follow::Look).definition();
+    ProcessingDefinition {
+        tool: ToolDefinition {
+            well: Box::leak(well.into()),
+            ..base.tool
+        },
+        ..*base
+    }
+    .check()
+}
+
+const fn item(group: CursorGroup, order: u32, entry: WellEntry) -> WellItem {
+    WellItem {
+        group,
+        order,
+        entry,
+    }
+}
+
+/// A tool's preset row and its actions may be listed in Crop or Geometry, in any order,
+/// each once (decision 161).
+#[test]
+fn a_tool_s_well_items_name_its_preset_rows_and_actions() {
+    let swap = WellEntry::Action("swap");
+    let look = WellEntry::Preset("look");
+    assert_eq!(with_well(&[]), Ok(()));
+    assert_eq!(
+        with_well(&[
+            item(CursorGroup::Crop, 100, swap),
+            item(CursorGroup::Crop, 200, look),
+        ]),
+        Ok(())
+    );
+    assert_eq!(
+        with_well(&[
+            item(CursorGroup::Geometry, 100, swap),
+            item(CursorGroup::Crop, 100, look),
+        ]),
+        Ok(())
+    );
+}
+
+/// A well item is refused when it names a preset row or an action the tool lacks, the
+/// same entry twice, in one group or two, or a group that takes no items.
+#[test]
+fn a_wrong_well_item_is_refused() {
+    let swap = WellEntry::Action("swap");
+    let look = WellEntry::Preset("look");
+    let refused = [
+        (
+            "a preset row the tool lacks",
+            vec![item(CursorGroup::Crop, 100, WellEntry::Preset("aspect"))],
+            DefinitionError::UnknownWellPreset("aspect"),
+        ),
+        (
+            "an action the tool lacks",
+            vec![item(CursorGroup::Crop, 100, WellEntry::Action("flip"))],
+            DefinitionError::UnknownWellAction("flip"),
+        ),
+        (
+            "a preset row named as an action",
+            vec![item(CursorGroup::Crop, 100, WellEntry::Action("look"))],
+            DefinitionError::UnknownWellAction("look"),
+        ),
+        (
+            "an action named as a preset row",
+            vec![item(CursorGroup::Crop, 100, WellEntry::Preset("swap"))],
+            DefinitionError::UnknownWellPreset("swap"),
+        ),
+        (
+            "the same action twice",
+            vec![
+                item(CursorGroup::Crop, 100, swap),
+                item(CursorGroup::Crop, 200, swap),
+            ],
+            DefinitionError::DuplicateWellItem("swap"),
+        ),
+        (
+            "the same action in two groups",
+            vec![
+                item(CursorGroup::Crop, 100, swap),
+                item(CursorGroup::Geometry, 100, swap),
+            ],
+            DefinitionError::DuplicateWellItem("swap"),
+        ),
+        (
+            "the same preset row twice",
+            vec![
+                item(CursorGroup::Crop, 100, look),
+                item(CursorGroup::Crop, 200, look),
+            ],
+            DefinitionError::DuplicateWellItem("look"),
+        ),
+        (
+            "Pick, which takes no items",
+            vec![item(CursorGroup::Pick, 100, swap)],
+            DefinitionError::WellGroup("swap"),
+        ),
+        (
+            "Select, which takes no items",
+            vec![item(CursorGroup::Select, 100, look)],
+            DefinitionError::WellGroup("look"),
+        ),
+        (
+            "Mask, which takes no items",
+            vec![item(CursorGroup::Mask, 100, swap)],
+            DefinitionError::WellGroup("swap"),
+        ),
+    ];
+    for (case, well, error) in refused {
+        assert_eq!(with_well(&well), Err(error), "{case}");
+    }
 }

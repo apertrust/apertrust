@@ -45,6 +45,7 @@ Orientation is the tool `orientation`, version 1. It is darktable's orientation 
 ### Built and planned
 
 - **Built:** the tool, its nine options, its four buttons with Crop's frame following, its binding, its invariant rows and its panel. It is in the photo's right-click menu as Orientation ▸, after Background ▸.
+- **Declared, drawn later:** its four buttons as well items of the Geometry group (decision 161), orders 100 to 400 in the buttons' order, beside Straighten's. The app draws them in that list with #2107.
 - **Planned:** the header's "auto" label, once Apertrust's section header has a label. darktable's presets are left out: Reset and at most two presses of the buttons give each ([Gaps](#gaps), [Controls](#controls)).
 
 ### Where the code and tests are

@@ -42,6 +42,7 @@ pub const SCOPES: UtilityDefinition = UtilityDefinition {
         header: &[],
         toolbar: &[],
         cursors: &[],
+        well: &[],
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },

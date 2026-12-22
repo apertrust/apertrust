@@ -43,6 +43,7 @@ The tool owns all six of the operation's parameters. Ids are the labels' English
 ### Built and planned
 
 - **Built:** the tool, its binding, the follow writes, Size, the flip, the typed ratio, a DNG's user crop, Orientation's turns, the frame on the photo and its invariant rows. There are no gaps ([Gaps](#gaps)).
+- **Declared, drawn later:** its well items (decision 161): the frame's way up, `flip` (order 100), and the Aspect row, `aspect_ratio` (200), for the Crop group's list. The app draws them in that list with #2106; until then the group is Crop's face alone, with no list.
 - **Planned:** the row X5, each control on a layer, comes with layers. The margins' actions `tool-crop-control-left`, `-right`, `-top` and `-bottom` come with decision 98's actions of every control.
 
 ### Where the code and tests are
@@ -140,12 +141,12 @@ Orientation's four buttons move the frame with the photo, so it keeps the same p
 
 The frame is edited on the photo through Crop's Adjust photo mode `crop` (decision 124, [cursors.md](../cursors.md#photo-modes)). It has two doors:
 
-- its cursor, **Crop**, first in the Toolbar well's Geometry group and its default face, on C (darktable's key for the module);
+- its cursor, **Crop**, the one cursor of the Toolbar well's Crop group, its face, on C (darktable's key for the module);
 - its second door, the Crop button at the Aspect row's end, lit while it is on.
 
 Apertrust has no focused tool: this replaces darktable's module focus (`commit_params`, `crop.c:625-632`; `gui_focus`).
 
-- **Choosing it,** by its face, its list, C or the button, turns it on and reveals the tool: its tab chosen, its section opened.
+- **Choosing it,** by its face, C or the button, turns it on and reveals the tool: its tab chosen, its section opened.
 - **Leaving it** sends `Off`. These leave it:
   - its face or button again;
   - Esc with no drag under way (during one it gives the drag up and the mode stays on);

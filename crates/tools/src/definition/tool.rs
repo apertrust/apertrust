@@ -22,7 +22,7 @@ use super::consistent::Placed;
 use super::{
     ActionEnd, ButtonIcon, Computed, Control, ControlKind, End, Face, Field, Gesture, LineStart,
     MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab,
-    ToolCursor, ToolbarItem, View, ViewEnd,
+    ToolCursor, ToolbarItem, View, ViewEnd, WellItem,
 };
 #[cfg(doc)]
 use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section};
@@ -84,6 +84,11 @@ pub struct ToolDefinition {
     /// to one of its pickers, which the app's well offers in Pick; none for a tool with none,
     /// and for every utility until the Colour readout's design.
     pub cursors: &'static [ToolCursor],
+    /// Its items in a cursor group's list (decision 161; `docs/cursors.md`, The API): its
+    /// preset rows' options and its actions, in the Crop or Geometry group, after the
+    /// group's cursors. Each writes what the same control writes in its panel. None for a
+    /// tool with none, and for every utility.
+    pub well: &'static [WellItem],
     /// Its default shortcuts (decision 98), each a key on one of its own actions, which the
     /// app's registry makes that action's default keys; none for a tool with
     /// none, and for every utility, whose actions are the registry's own.
@@ -113,7 +118,7 @@ impl ToolDefinition {
 
     /// A processing tool's declaration with a processing tool's defaults: its page `tabs`
     /// and no rows before or after them, no main controls, so shown whole, its own reset, the presets button, no context menu
-    /// items, header buttons, toolbar items, cursors or default shortcuts, and closed at first, as every
+    /// items, header buttons, toolbar items, cursors, well items or default shortcuts, and closed at first, as every
     /// processing tool is unless it sets `open_at_first` (decision 93). A tool that differs
     /// writes the fields it changes over it,
     /// `ToolDefinition { menus: MENUS, ..ToolDefinition::processing(id, TABS) }`.
@@ -131,6 +136,7 @@ impl ToolDefinition {
             header: &[],
             toolbar: &[],
             cursors: &[],
+            well: &[],
             shortcuts: &[],
             lives: Lives::ToolsPanel,
         }

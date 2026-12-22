@@ -54,7 +54,9 @@ pub use control::{
     Control, ControlKind, Curve, MAX_POINTS, MIN_GAP, MIN_POINTS, Range, Slider, Unit, points_hold,
     slider_step,
 };
-pub use cursor::{CursorDef, CursorGroup, CursorGroupDef, Gesture, Surface, ToolCursor};
+pub use cursor::{
+    CursorDef, CursorGroup, CursorGroupDef, Gesture, Surface, ToolCursor, WellEntry, WellItem,
+};
 pub use error::{ControlError, DefinitionError};
 pub use menus::{
     MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem, Place, Section, ToolbarItem,
