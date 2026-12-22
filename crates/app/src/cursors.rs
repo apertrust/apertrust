@@ -39,12 +39,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use apertrust_engine::session::{Command, ControlValue, PhotoModeKind, PhotoModeRef, Values};
+use apertrust_engine::session::{
+    Command, ControlValue, PhotoModeKind, PhotoModeRef, ToolState, Values,
+};
 use apertrust_tools::{
     CursorDef, CursorGroup, CursorGroupDef, Gesture, ProcessingDefinition, ProcessingTool, Row,
     Surface,
 };
-use apertrust_ui::components::{CursorWell, CursorWellAction, WellCursor, WellGroup};
+use apertrust_ui::components::{
+    CursorWell, CursorWellAction, WellCursor, WellGroup, WellOption, WellSetting,
+};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Icon, Translator};
 use eframe::egui::{self, Pos2};
@@ -949,6 +953,8 @@ struct GroupShown {
     name: String,
     cursors: Vec<Shown>,
     active: usize,
+    /// The tools' items after its cursors (decision 161).
+    items: Vec<items::Item>,
 }
 
 /// The well as this frame draws it (`docs/cursors.md`, The well): each group's cursors with
@@ -964,7 +970,8 @@ pub struct Well {
 impl Well {
     /// The well of the registry's groups, as `mode` has them, each cursor's key the one
     /// `keymap` binds on `os` to its action in `actions`, its readiness from `cx`; disabled
-    /// while no photo is shown.
+    /// while no photo is shown. Each group's list ends with its tools' items, drawn from
+    /// `states`, the states of the tools that declare some as their panels show them.
     pub fn new(
         mode: &Mode,
         cx: &Context,
@@ -972,6 +979,7 @@ impl Well {
         keymap: &Keymap,
         os: egui::os::OperatingSystem,
         shown: bool,
+        states: &[ToolState],
     ) -> Well {
         let words = cx.words;
         let mut groups = Vec::new();
@@ -999,6 +1007,7 @@ impl Well {
                 name: words.text(&format!("cursor-group-{}", group_name(group.group))),
                 cursors,
                 active,
+                items: items::of(group.group, states, cx, keymap, os),
             });
         }
         Well {
@@ -1029,9 +1038,57 @@ impl Well {
                     .collect()
             })
             .collect();
+        // Each group's items' lines, then the settings that hold them.
+        let lines: Vec<Vec<Vec<WellOption<'_>>>> = (self.groups.iter())
+            .map(|group| {
+                (group.items.iter())
+                    .map(|item| match item {
+                        items::Item::Choice { lines, .. } => (lines.iter())
+                            .map(|line| {
+                                let option = WellOption::new(&line.name);
+                                match &line.key {
+                                    Some(key) => option.key(key),
+                                    None => option,
+                                }
+                            })
+                            .collect(),
+                        items::Item::Action { .. } => Vec::new(),
+                    })
+                    .collect()
+            })
+            .collect();
+        let settings: Vec<Vec<WellSetting<'_>>> = (self.groups.iter().zip(&lines))
+            .map(|(group, lines)| {
+                (group.items.iter().zip(lines))
+                    .map(|(item, options)| match item {
+                        items::Item::Choice { chosen, why, .. } => WellSetting::Choice {
+                            heading: None,
+                            options,
+                            chosen: *chosen,
+                            disabled: why.as_deref(),
+                        },
+                        items::Item::Action {
+                            icon,
+                            name,
+                            key,
+                            why,
+                            ..
+                        } => WellSetting::Action {
+                            icon: *icon,
+                            name,
+                            key: key.as_deref(),
+                            disabled: why.as_deref(),
+                        },
+                    })
+                    .collect()
+            })
+            .collect();
         let groups: Vec<WellGroup<'_>> = (self.groups.iter())
             .zip(&cursors)
-            .map(|(group, cursors)| WellGroup::new(&group.name, cursors, group.active))
+            .zip(&settings)
+            .map(|((group, cursors), settings)| {
+                WellGroup::new(&group.name, cursors, group.active).settings(settings)
+            })
             .collect();
         let mut well = CursorWell::new(&groups);
         if let Some(chosen) = self.chosen {
@@ -1054,10 +1111,21 @@ impl Well {
                 let shown = self.groups.get(group)?;
                 Some(Answer::Again(shown.cursors.get(shown.active)?.cursor))
             }
-            CursorWellAction::Amounts { .. }
-            | CursorWellAction::Toggle { .. }
-            | CursorWellAction::Choice { .. }
-            | CursorWellAction::Action { .. } => None,
+            CursorWellAction::Choice {
+                group,
+                setting,
+                option,
+            } => match self.groups.get(group)?.items.get(setting)? {
+                items::Item::Choice { lines, .. } => Some(Answer::Run(lines.get(option)?.run?)),
+                items::Item::Action { .. } => None,
+            },
+            CursorWellAction::Action { group, setting } => {
+                match self.groups.get(group)?.items.get(setting)? {
+                    items::Item::Action { run, .. } => Some(Answer::Run(*run)),
+                    items::Item::Choice { .. } => None,
+                }
+            }
+            CursorWellAction::Amounts { .. } | CursorWellAction::Toggle { .. } => None,
         }
     }
 }
@@ -1069,6 +1137,9 @@ pub enum Answer {
     Choose(Cursor),
     /// The chosen cursor's face pressed again: a picker cursor's turns its picker off.
     Again(Cursor),
+    /// An item of the group's list (decision 161): it chooses no cursor and turns no photo
+    /// mode on or off.
+    Run(items::Run),
 }
 
 /// A cursor's name and what a press with it does: the app's `cursor-<id>` and
@@ -1164,6 +1235,8 @@ fn group_name(group: CursorGroup) -> &'static str {
         CursorGroup::CopyApply => "copy-apply",
     }
 }
+
+pub(crate) mod items;
 
 #[cfg(test)]
 mod tests;

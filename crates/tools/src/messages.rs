@@ -361,6 +361,31 @@ pub fn action_states(tool: &str, action: &str) -> [String; 2] {
     ["first", "second"].map(|part| format!("tool-{tool}-action-{action}-{part}"))
 }
 
+/// The names of the two states of an action drawn with an icon of each
+/// ([`crate::Face::Either`]) as its two lines in a cursor group's list
+/// ([`crate::WellEntry::Action`]): `tool-<tool>-action-<action>-first-name` and
+/// `-second-name`.
+pub fn action_state_names(tool: &str, action: &str) -> [String; 2] {
+    ["first-name", "second-name"].map(|part| format!("tool-{tool}-action-{action}-{part}"))
+}
+
+/// Why an action drawn with an icon of each of two states can run on no photo's values
+/// ([`ProcessingTool::available`](crate::ProcessingTool::available)), in a cursor group's
+/// list, which has no button's promise to say it: `tool-<tool>-action-<action>-unavailable`.
+pub fn action_unavailable(tool: &str, action: &str) -> String {
+    format!("tool-{tool}-action-{action}-unavailable")
+}
+
+/// Every message of an action drawn with an icon of each of two states
+/// ([`crate::Face::Either`]) beyond [`action`]'s: its button's two names, its two lines in a
+/// cursor group's list and the reason it cannot run.
+fn either_words(tool: &str, action: &str) -> Vec<String> {
+    let mut ids = Vec::from(action_states(tool, action));
+    ids.extend(action_state_names(tool, action));
+    ids.push(action_unavailable(tool, action));
+    ids
+}
+
 /// A warning's message ([`crate::End::Warning`]), its tooltip and its description to
 /// screen readers: `tool-<tool>-warning-<id>`.
 pub fn warning(tool: &str, id: &str) -> String {
@@ -649,7 +674,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         for found in row.end().iter().filter_map(End::action) {
             ids.extend(action(tool, found.id));
             if let crate::Face::Either(..) = found.face {
-                ids.extend(action_states(tool, found.id));
+                ids.extend(either_words(tool, found.id));
             }
             for item in found.menu {
                 ids.extend(action(tool, item));

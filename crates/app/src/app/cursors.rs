@@ -284,6 +284,47 @@ impl App {
             }
         }
         self.shell.cursors.pick_refused = refused;
+        // The states of the tools that declare items for a group's list, as their panels
+        // show them: Crop's at the last aspect where it is at -1:-1.
+        let mut states = Vec::new();
+        for tool in self.mirror.tools() {
+            let id = tool.definition().tool.id;
+            if tool.definition().tool.well.is_empty() {
+                continue;
+            }
+            if let Some(state) = self.mirror.values.tools.iter().find(|s| s.tool == id) {
+                let image = self.mirror.tool_image(id);
+                let settings = &self.shell.tool_settings;
+                states.push(crate::crop::shown(state, settings, &image).into_owned());
+            }
+        }
+        self.shell.cursors.item_states = states;
+    }
+
+    /// Runs an item of a cursor group's list (decision 161), through the path the tool's
+    /// panel or key takes: an option of a preset row as the row's choice does, an action as
+    /// its key does. It chooses no cursor and turns no photo mode on; as the same control
+    /// in the panel, it ends a picker or photo mode another tool has on.
+    pub(crate) fn well_item(&mut self, run: cursors::items::Run, ctx: &egui::Context) {
+        use crate::tool_panel::Change;
+        match run {
+            cursors::items::Run::Preset {
+                tool,
+                preset,
+                option,
+            } => {
+                let option = option.to_owned();
+                self.change(
+                    Change::ApplyPreset {
+                        tool,
+                        preset,
+                        option,
+                    },
+                    ctx,
+                );
+            }
+            cursors::items::Run::Action { tool, action } => self.tool_action(tool, action, ctx),
+        }
     }
 
     /// Does what the person's choice of a cursor this frame asks of the photo modes
