@@ -284,18 +284,70 @@ fn a_reset_of_the_whole_edit_starts_on_the_setting_s_method() {
     }
 }
 
+/// Undo after a reset of the whole edit, History's Reset or a style applied in Replace mode,
+/// brings back the method the edit held before it, AgX's or Sigmoid's, though the setting
+/// names the other: the reset's steps, its Reset and Dynamic range's, share one batch.
+#[test]
+fn undo_after_a_reset_of_the_whole_edit_brings_back_the_earlier_method() {
+    let settings = [
+        (Method::Agx, Method::Sigmoid, "sigmoid"),
+        (Method::Sigmoid, Method::Agx, "agx"),
+    ];
+    for (setting, held, held_id) in settings {
+        for (case, reset) in [("reset", Command::Reset), ("replace", replace("plain"))] {
+            let path = scratch(&format!("tone-mapper-undo-{case}-{held_id}"));
+            let view = ViewOptions {
+                tone_mapper: held,
+                ..ViewOptions::default()
+            };
+            let mut driven = Driven::with(BOTH, view);
+            driven.open(&path);
+            driven.run([brighter(), Command::ToneMapper(setting)]);
+            assert_eq!(method(&driven), held_id, "{case}");
+            let events = driven.run([reset]);
+            assert!(failures(&events).is_empty(), "{case}: {events:?}");
+            assert_ne!(method(&driven), held_id, "{case}: reset");
+            let events = driven.run([Command::Undo]);
+            assert!(failures(&events).is_empty(), "{case}: {events:?}");
+            assert_eq!(method(&driven), held_id, "{case}: undone");
+            assert!(
+                planned(&driven).contains(&held_id),
+                "{case}: {:?}",
+                planned(&driven)
+            );
+            let open = driven.engine.open.as_ref().unwrap();
+            assert_eq!(
+                method_of(&open.history.log().fold()),
+                held_id,
+                "{case}: the log"
+            );
+            assert!(open.history.log().styles().is_empty(), "{case}: the styles");
+            assert!(edit(&driven).tool("exposure").is_some(), "{case}: Exposure");
+            remove(&path);
+        }
+    }
+}
+
 /// A style applied in Replace mode setting Dynamic range on the other method, laid on a newer
 /// file the session takes in: Dynamic range's state before it stays the edit of a new
-/// photo's default steps, on the setting's method, AgX's or Sigmoid's, as the style's own
-/// application recorded it, so its Clear puts the setting's method back.
+/// photo's default steps, on the method of the setting it was applied under, AgX's or
+/// Sigmoid's, as the style's own application recorded it, though the setting changed
+/// before the take-in, so its Clear puts that method back.
 #[test]
-fn a_replace_laid_on_a_newer_file_keeps_the_setting_s_method_before() {
+fn a_replace_laid_on_a_newer_file_keeps_the_method_it_was_applied_under() {
     let settings = [
-        (Method::Sigmoid, "sigmoid", 1, "agx"),
-        (Method::Agx, "agx", 0, "sigmoid"),
+        (Method::Sigmoid, "sigmoid", 1, "agx", Method::Agx),
+        (Method::Agx, "agx", 0, "sigmoid", Method::Sigmoid),
     ];
-    for (setting, id, other, other_id) in settings {
-        let path = scratch(&format!("tone-mapper-replace-newer-{id}"));
+    let cases = settings
+        .into_iter()
+        .flat_map(|(setting, id, other, other_id, changed)| {
+            [(setting, "kept"), (changed, "changed")]
+                .map(|(later, case)| (setting, id, other, other_id, later, case))
+        });
+    for (setting, id, other, other_id, later, case) in cases {
+        let id_case = format!("{id}, the setting {case}");
+        let path = scratch(&format!("tone-mapper-replace-newer-{id}-{case}"));
         let view = ViewOptions {
             tone_mapper: setting,
             ..ViewOptions::default()
@@ -315,18 +367,82 @@ fn a_replace_laid_on_a_newer_file_keeps_the_setting_s_method_before() {
             tools: vec![(DYNAMIC_RANGE.to_owned(), method_row)],
             photos: Vec::new(),
         }]);
-        assert_eq!(method(&driven), other_id, "{id}");
+        assert_eq!(method(&driven), other_id, "{id_case}");
         let before = |driven: &Driven| {
             let open = driven.engine.open.as_ref().unwrap();
             let style = &open.history.log().styles()[0];
             let kept = style.tools.iter().find(|kept| kept.tool == DYNAMIC_RANGE);
             kept.expect("Dynamic range").before.clone()
         };
-        assert_eq!(before(&driven), setting.values(), "{id}: applied");
+        assert_eq!(before(&driven), setting.values(), "{id_case}: applied");
+        driven.run([Command::ToneMapper(later)]);
+        // The session's save finds the newer file first.
+        assert!(driven.writes().is_empty(), "{id_case}");
+        driven.engine.newer_file(false);
+        assert_eq!(before(&driven), setting.values(), "{id_case}: taken in");
+        driven.run([Command::ClearStyle {
+            name: "plain".to_owned(),
+            file: "plain.apstyle".to_owned(),
+        }]);
+        assert_eq!(method(&driven), id, "{id_case}: cleared");
+        remove(&path);
+    }
+}
+
+/// A style applied in Replace mode setting Dynamic range alone on the other method, then
+/// History compressed before a save, laid on a newer file the session takes in: Compress
+/// keeps the Replace's Reset and its Dynamic range step with no list and writes the list on
+/// a step of its own, and Dynamic range's state before the style stays the method the
+/// Replace began from, so its Clear puts that method back.
+#[test]
+fn a_compressed_replace_laid_on_a_newer_file_keeps_the_method_it_began_from() {
+    let settings = [
+        (Method::Sigmoid, "sigmoid", 1, "agx"),
+        (Method::Agx, "agx", 0, "sigmoid"),
+    ];
+    for (setting, id, other, other_id) in settings {
+        let path = scratch(&format!("tone-mapper-compressed-replace-newer-{id}"));
+        let view = ViewOptions {
+            tone_mapper: setting,
+            ..ViewOptions::default()
+        };
+        let mut driven = Driven::with(BOTH, view);
+        driven.open(&path);
+        driven.run([brighter()]);
+        driven.writes();
+        // Another program's change of Exposure, a minute after the file's last step.
+        write_elsewhere(&path, BOTH, (&Exposure, on("exposure", 2.0)), false);
+        let mut method_row = ToolValues::new();
+        method_row.set(METHOD, ControlValue::Choice(other));
+        let events = driven.run([
+            Command::ApplyStyle {
+                name: "plain".to_owned(),
+                file: "plain.apstyle".to_owned(),
+                mode: StyleMode::Replace,
+                tools: vec![(DYNAMIC_RANGE.to_owned(), method_row)],
+                photos: Vec::new(),
+            },
+            Command::Compress { up_to: None },
+        ]);
+        assert!(failures(&events).is_empty(), "{id}: {events:?}");
+        assert_eq!(method(&driven), other_id, "{id}");
+        let open = driven.engine.open.as_ref().unwrap();
+        let steps = open.history.log().steps();
+        assert!(
+            (steps.iter()).any(|step| matches!(step.change, history::Change::Reset(_))),
+            "{id}: Compress keeps the Reset: {steps:?}"
+        );
         // The session's save finds the newer file first.
         assert!(driven.writes().is_empty(), "{id}");
         driven.engine.newer_file(false);
-        assert_eq!(before(&driven), setting.values(), "{id}: taken in");
+        let open = driven.engine.open.as_ref().unwrap();
+        let style = &open.history.log().styles()[0];
+        let kept = style.tools.iter().find(|kept| kept.tool == DYNAMIC_RANGE);
+        assert_eq!(
+            kept.expect("Dynamic range").before,
+            setting.values(),
+            "{id}: taken in"
+        );
         driven.run([Command::ClearStyle {
             name: "plain".to_owned(),
             file: "plain.apstyle".to_owned(),

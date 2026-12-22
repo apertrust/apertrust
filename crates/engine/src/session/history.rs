@@ -537,18 +537,14 @@ impl PhotoHistory {
     /// a step laid after them, as an edit after that Undo, they apply again beneath it,
     /// which is a move not kept too. So is a Compress, a Truncate or a Discard History not
     /// yet saved that took out steps the base holds: the newer log keeps them, and its end
-    /// stands. A tool a change laid sets after its Reset is, just before, as the edit a new
-    /// photo's default steps `defaults` fold to leaves it ([`Defaults::edit`]), as the
-    /// change's own application recorded it. Returns the edit the old log's last step left,
-    /// which a change not yet a step is moved from onto the new [`Self::stepped`], and
-    /// whether every move not yet saved was kept.
-    pub(super) fn take_in(
-        &mut self,
-        log: Log,
-        clocks: Vec<Clock>,
-        base: &Base,
-        defaults: &Defaults,
-    ) -> (Edit, bool) {
+    /// stands. A tool a change laid sets after its Reset is, just before, as the change's
+    /// own application recorded it in the styles it applied, on a step of the change or the
+    /// list-only step of a Compress since, a new photo's edit on the method the Default
+    /// tone mapper named then ([`Defaults::edit`]), whatever it names now, else at its
+    /// reset state. Returns the edit the old log's last step left, which a change not yet a
+    /// step is moved from onto the new [`Self::stepped`], and whether every move not yet
+    /// saved was kept.
+    pub(super) fn take_in(&mut self, log: Log, clocks: Vec<Clock>, base: &Base) -> (Edit, bool) {
         let theirs: HashSet<(StepId, Clock)> = (log.steps().iter())
             .map(|step| (step.id, step.clock))
             .collect();
@@ -564,9 +560,9 @@ impl PhotoHistory {
         let mut last: BTreeMap<String, ToolValues> = BTreeMap::new();
         let mut change = None;
         // Whether the change being laid has laid its Reset: the tools it sets after it are
-        // at their reset state just before, the edit of a new photo's default steps.
+        // just before as its styles record them, the edit of a new photo's default steps.
         let mut reset = false;
-        let reset_to = defaults.edit();
+        let mut reset_to: BTreeMap<String, ToolValues> = BTreeMap::new();
         for (at, step) in self.log.steps()[..self.log.end()].iter().enumerate() {
             let key = (step.id, step.clock);
             if theirs.contains(&key) || base.steps.contains(&key) {
@@ -596,7 +592,7 @@ impl PhotoHistory {
             for entry in step.change.entries() {
                 if let Entry::Tool { tool, .. } = entry {
                     let state = || match reset {
-                        true => reset_to.tools.get(tool).cloned().unwrap_or_default(),
+                        true => reset_to.get(tool).cloned().unwrap_or_default(),
                         false => joined.tools.get(tool).cloned().unwrap_or_default(),
                     };
                     set.entry(tool.clone()).or_insert_with(state);
@@ -612,6 +608,21 @@ impl PhotoHistory {
                     rebuilt.clear();
                     step.styles = had.then(Vec::new);
                     reset = true;
+                    // Each tool's state before the styles the change applied after its
+                    // Reset, as its last step holding the list records it, else, where a
+                    // Compress took the list off its steps, the next step holding one, the
+                    // Compress's own; the oldest item that records a tool, the change's
+                    // style, gives its state.
+                    let later = &self.log.steps()[at..self.log.end()];
+                    let change = (later.iter())
+                        .take_while(|later| step.batch.is_some() && later.batch == step.batch);
+                    let listed = (change.filter_map(|later| later.styles.as_ref()).last())
+                        .or_else(|| later.iter().find_map(|later| later.styles.as_ref()));
+                    reset_to = (listed.into_iter())
+                        .flatten()
+                        .flat_map(|style| &style.tools)
+                        .map(|kept| (kept.tool.clone(), kept.before.clone()))
+                        .collect();
                 }
                 (_, Some(after)) => {
                     let stepped = set.keys().cloned().collect();
