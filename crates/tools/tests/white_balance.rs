@@ -1849,7 +1849,9 @@ fn off_plans_no_temperature_and_no_late_correction() {
 /// grey under a light it writes the coefficients its Temperature and Tint sliders write
 /// for the light the estimator finds, and nothing on a reading with no grey, where it is
 /// not ready with `no_neutral`; without a colour matrix it is not ready with `no_matrix`,
-/// and before a reading, or with one that cannot come, it is ready. It excludes Colour calibration's both ways, and in
+/// and where the reading cannot come as the mosaic is over one binding with
+/// `too_large`; before a reading, or with one that cannot come as `temperature` is not
+/// planned, it is ready. It excludes Colour calibration's both ways, and in
 /// the handed-over state its compute is unavailable for the reason that hands the light
 /// back, Colour calibration's Light set to From White balance, an option that control
 /// offers; on a monochrome raw the picker's reason stops it, nothing handed back.
@@ -1859,9 +1861,9 @@ fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
     use apertrust_plugin::{CatSource, ReadoutValue};
     use apertrust_tools::processing::colour_calibration::{ColourCalibration, ILLUMINANTS};
     use apertrust_tools::processing::white_balance::{
-        AUTO_ADJUST_NO_NEUTRAL, CHROMA_GRID, LIGHT_FROM_PHOTO,
+        AUTO_ADJUST_NO_NEUTRAL, AUTO_ADJUST_TOO_LARGE, CHROMA_GRID, LIGHT_FROM_PHOTO,
     };
-    use apertrust_tools::{AutoAdjust, HandBack, OperationReadout, Reason};
+    use apertrust_tools::{AutoAdjust, HandBack, NoReading, OperationReadout, Reason};
     let definition = WhiteBalance.definition();
     assert_eq!(
         definition.auto_adjust,
@@ -1882,7 +1884,7 @@ fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
     let matrices = Matrices::camera(&image.camera.as_ref().unwrap().xyz_to_camera.unwrap());
     let ready = |image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
         let come: Vec<_> = (readings.iter())
-            .map(|&(id, value)| (id, Some(value)))
+            .map(|&(id, value)| (id, Ok(value)))
             .collect();
         WhiteBalance.auto_adjust_ready(&values, image, &[], &come)
     };
@@ -1933,12 +1935,18 @@ fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
     assert_eq!(ready(&image, &[]), Ok(()));
     assert_eq!(apply(&image, &[]), None);
     // A reading that cannot come, as with White balance off: ready, since its run turns
-    // the tool on, which plans `temperature`.
-    let absent = [(CHROMA_GRID, None)];
+    // the tool on, which plans `temperature`; but not on a mosaic too large to measure.
+    let absent = |why| [(CHROMA_GRID, Err(why))];
     assert_eq!(
-        WhiteBalance.auto_adjust_ready(&values, &image, &[], &absent),
+        WhiteBalance.auto_adjust_ready(&values, &image, &[], &absent(NoReading::NotPlanned)),
         Ok(())
     );
+    assert_eq!(
+        WhiteBalance.auto_adjust_ready(&values, &image, &[], &absent(NoReading::TooLarge)),
+        Err(Reason(AUTO_ADJUST_TOO_LARGE))
+    );
+    let known = apertrust_ui::i18n::message_ids();
+    assert!(known.iter().any(|id| id == AUTO_ADJUST_TOO_LARGE));
     // Without a colour matrix there is no locus to search.
     let mut no_matrix = image.clone();
     no_matrix.camera.as_mut().unwrap().xyz_to_camera = None;

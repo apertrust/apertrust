@@ -281,6 +281,10 @@ pub struct PlannedOperation {
     /// input is this one's (`Plan::host_readouts`, decision 150); none in every other
     /// pipe.
     pub readouts: Vec<PlannedReadout>,
+    /// Whether its own readouts were left out of [`Self::readouts`] as its input is larger
+    /// than one binding, which a readout's pass binds whole (decision 14), so none of their
+    /// readings can come.
+    pub readouts_too_large: bool,
 }
 
 /// A readout's pass in the fitted viewport (decision 19; `docs/engine.md`, Readouts), with

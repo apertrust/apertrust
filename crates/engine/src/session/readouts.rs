@@ -97,6 +97,9 @@ struct Readout {
     readback: Option<Readback<Counted>>,
     /// The value sent last: `Some(None)` where `None` was.
     sent: Option<Option<ReadoutValue>>,
+    /// Whether the reading sent last said none can come as its operation's input is over
+    /// one binding ([`ReadoutReading::too_large`]).
+    too_large: bool,
 }
 
 /// A count on its way back: the frame it was counted for, the key it was counted at, and
@@ -226,6 +229,7 @@ impl Readout {
             counts: None,
             readback: None,
             sent: None,
+            too_large: false,
         }
     }
 
@@ -243,6 +247,16 @@ impl Readout {
     /// Its key in `pipeline`, where the plan last resolved counts it.
     fn key(&self, pipeline: &Pipeline) -> Option<u64> {
         pipeline.readout_key(self.operation, self.at?, self.readout)
+    }
+
+    /// Whether `plan` holds the instance the plan last resolved counts it at with its
+    /// readouts left out, its input over one binding
+    /// ([`crate::pipeline::PlannedOperation::readouts_too_large`]), so it cannot be counted.
+    fn too_large(&self, plan: &Plan) -> bool {
+        self.at.is_some_and(|at| {
+            (plan.operations.iter())
+                .any(|op| (op.id, op.instance) == (self.operation, at) && op.readouts_too_large)
+        })
     }
 
     /// Where `plan` counts it ([`counted_at`]); a count of another place, on its way or
@@ -733,12 +747,14 @@ impl Engine {
             let (arrived, polled) = poll(readout, gpu, operations);
             for (Counted { through, .. }, value) in arrived {
                 readout.sent = Some(value.clone());
+                readout.too_large = false;
                 if readout.tells() {
                     events.push(Event::Readout(ReadoutReading {
                         tool: readout.id.tool.clone(),
                         readout: readout.id.readout.clone(),
                         through,
                         value,
+                        too_large: false,
                     }));
                 }
             }
@@ -753,8 +769,9 @@ impl Engine {
     }
 
     /// After a turn's commands and frame: for each readout asked, `None` where its
-    /// operation is not planned and the client was not told so; its reading again where it
-    /// was asked again and is current; and, for each operation in plan order with one
+    /// operation is not planned or its input is over one binding and the client was not
+    /// told so, or was asked again; its reading again where it was asked again and is
+    /// current; and, for each operation in plan order with one
     /// asked that has no count at its key, a render from the newest cache point before the
     /// operation that counts it, the frame unchanged, without the operation's output where
     /// the reading photo mode's is asked of it (decision 139). Counts a sample-only render
@@ -793,8 +810,9 @@ impl Engine {
         for readout in (self.readouts.readouts.iter_mut()).filter(|readout| readout.wanted()) {
             let again = std::mem::take(&mut readout.again);
             let key = readout.key(pipeline);
+            let too_large = key.is_none() && readout.too_large(pipeline.plan());
             let value = match (key, &readout.sent) {
-                (None, Some(None)) => continue,
+                (None, Some(None)) if !again && readout.too_large == too_large => continue,
                 // Its operation left the plan: a count still on its way is of the plan before.
                 (None, _) => {
                     (readout.key, readout.counts, readout.readback) = (None, None, None);
@@ -804,12 +822,14 @@ impl Engine {
                 (Some(_), _) => continue,
             };
             readout.sent = Some(value.clone());
+            readout.too_large = too_large;
             if readout.tells() {
                 events.push(Event::Readout(ReadoutReading {
                     tool: readout.id.tool.clone(),
                     readout: readout.id.readout.clone(),
                     through,
                     value,
+                    too_large,
                 }));
             }
         }

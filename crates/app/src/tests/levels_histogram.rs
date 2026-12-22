@@ -74,6 +74,7 @@ fn reading(through: u64, counted: bool) -> Event {
                 percentiles: Vec::new(),
             })
         }),
+        too_large: false,
     })
 }
 

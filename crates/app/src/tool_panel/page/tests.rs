@@ -346,6 +346,7 @@ fn a_press_on_a_group_s_wand_sends_its_compute_once_the_reading_has_come() {
                     percentiles: Vec::new(),
                 },
             )),
+            too_large: false,
         };
         (harness.state_mut().readouts).receive(reading);
         harness.run();

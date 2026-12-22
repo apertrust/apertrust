@@ -852,6 +852,7 @@ fn zones_reading(through: u64) -> Event {
             pixels: 2560,
             percentiles: Vec::new(),
         })),
+        too_large: false,
     })
 }
 
@@ -1053,6 +1054,7 @@ fn the_zones_header_s_wand_and_eye_work_with_the_group_closed() {
                 .map(|(share, value)| Percentile { share, value })
                 .to_vec(),
         })),
+        too_large: false,
     }));
     harness.run();
     harness.run();

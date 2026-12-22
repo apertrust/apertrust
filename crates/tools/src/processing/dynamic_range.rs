@@ -102,8 +102,8 @@ use crate::mapping;
 use crate::painted::Primary;
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
-    Base, ControlValue, Controls, CurveStrip, Owned, ProcessingTool, PublishedValues, Reason,
-    Setting, StripEnd, ToolValues, Track,
+    Base, ControlValue, Controls, CurveStrip, NoReading, Owned, ProcessingTool, PublishedValues,
+    Reason, Setting, StripEnd, ToolValues, Track,
 };
 
 pub struct DynamicRange;
@@ -934,7 +934,7 @@ impl ProcessingTool for DynamicRange {
         values: &Controls,
         _: &ImageContext,
         _: &[(&str, ControlValue)],
-        _: &[(&str, Option<&ReadoutValue>)],
+        _: &[(&str, Result<&ReadoutValue, NoReading>)],
     ) -> Result<(), Reason> {
         match chosen(Some(values.choice(METHOD))) {
             AGX => Ok(()),

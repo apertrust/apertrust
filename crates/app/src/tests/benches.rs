@@ -426,6 +426,7 @@ pub(super) fn chroma_grid_at(tool: &str, u: f32, v: f32) -> Event {
             counts,
             cells: 20_000,
         })),
+        too_large: false,
     })
 }
 

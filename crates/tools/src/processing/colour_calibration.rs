@@ -88,7 +88,9 @@ use crate::definition::{
 };
 use crate::pick::{PickKeys, Picked, Reading, Readout, Shown};
 use crate::processing::white_balance;
-use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Reason, Setting, ToolValues};
+use crate::{
+    Base, ControlValue, Controls, NoReading, Owned, ProcessingTool, Reason, Setting, ToolValues,
+};
 
 pub struct ColourCalibration;
 
@@ -1307,9 +1309,9 @@ impl ProcessingTool for ColourCalibration {
         values: &Controls,
         image: &ImageContext,
         _: &[(&str, ControlValue)],
-        readings: &[(&str, Option<&ReadoutValue>)],
+        readings: &[(&str, Result<&ReadoutValue, NoReading>)],
     ) -> Result<(), Reason> {
-        let no_reading = Some(AUTO_ADJUST_NO_READING);
+        let no_reading = |_| Some(AUTO_ADJUST_NO_READING);
         white_balance::light_from_photo_ready(image, readings, AUTO_ADJUST_NO_NEUTRAL, no_reading)?;
         if adapts(values) {
             Ok(())

@@ -64,8 +64,8 @@ use crate::definition::{
 use crate::pick::{PickKeys, PickWarnings, Picked, Reading, Short, Shown};
 use crate::transfer::Transfer;
 use crate::{
-    AutoAdjust, Base, ControlValue, Controls, LabelValue, Owned, ProcessingTool, Reason, Setting,
-    ToolValues, ValueFormat,
+    AutoAdjust, Base, ControlValue, Controls, LabelValue, NoReading, Owned, ProcessingTool, Reason,
+    Setting, ToolValues, ValueFormat,
 };
 
 pub struct Exposure;
@@ -764,7 +764,7 @@ impl ProcessingTool for Exposure {
         values: &Controls,
         _: &ImageContext,
         _: &[(&str, ControlValue)],
-        _: &[(&str, Option<&ReadoutValue>)],
+        _: &[(&str, Result<&ReadoutValue, NoReading>)],
     ) -> Result<(), Reason> {
         if values.choice("mode") == AUTOMATIC {
             return Err(Reason(AUTO_ADJUST_AUTOMATIC));

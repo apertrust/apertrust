@@ -488,6 +488,7 @@ tool-white_balance-title = Balans bieli
 tool-white_balance-description = Kolor światła, w którym wykonano zdjęcie, aby biel wychodziła biała. Kalibracja koloru podąża za nim, chyba że ustawisz tam własne światło.
 tool-white_balance-auto_adjust = Ustaw balans bieli na podstawie zdjęcia
 tool-white_balance-auto_adjust-no_neutral = Na zdjęciu nie znaleziono neutralnego obszaru; wskaż go próbnikiem
+tool-white_balance-auto_adjust-too_large = Nie zmierzono światła: zdjęcie jest za duże dla karty graficznej
 tool-white_balance-enable = Włącz lub wyłącz: { tool-white_balance-title }
 tool-white_balance-preset-light_presets-label = Światło
 tool-white_balance-preset-light_presets-full = Światło

@@ -649,6 +649,7 @@ impl Builder {
             // A readout's pass binds its input whole, so over one binding, as a 61 MP
             // mosaic on lavapipe, it reads nothing (decision 14).
             let binds = input_desc.buffer_size() <= self.limits.binding;
+            planned.readouts_too_large = !binds && !readouts.is_empty();
             planned.readouts = (readouts.into_iter())
                 .filter(|_| binds)
                 .map(|readout| planned_readout(input_key, &of, planned, readout))
@@ -943,6 +944,7 @@ impl Builder {
             full_resolution: None,
             window: None,
             readouts: Vec::new(),
+            readouts_too_large: false,
         });
         (self.current, self.current_desc, self.key) = (output, output_desc, key);
         if let Some(place) = &mut self.slot {
