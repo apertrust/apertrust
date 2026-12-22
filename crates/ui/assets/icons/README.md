@@ -60,13 +60,14 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `imported-before` | Lucide's `circle-check`: the Import sheet's mark on a photo imported before |
 | `label` | Lucide's `circle`, from Feather: a colour label |
 | `flash`, `flash-off` | Lucide's `zap` and `zap-off`: the Info tool's flash, fired or not |
-| `rotate-left`, `rotate-right` | Lucide's `rotate-ccw-square` and `rotate-cw-square` |
+| `rotate-left`, `rotate-right` | Lucide's `rotate-cw-square`, its arrow pointing at a bar: mirrored for Rotate 90° anticlockwise, \|<, and as it is for Rotate 90° clockwise, >\| |
+| `freehand-rotation`, `straighten` | Lucide's `rotate-cw-square` with the same arrow at the opposite corner: Rotate and perspective's Freehand rotation, and Straighten with a level line across its middle |
 | `landscape`, `portrait` | Lucide's `rectangle-horizontal` and `rectangle-vertical`: Crop's frame's way up |
 | `flip-horizontal`, `flip-vertical` | Lucide's `triangles-centerline-dashed-vertical` and `triangles-centerline-dashed-horizontal` |
 | `primaries-menu` | Lucide's `list-restart`: the menu button of a line's action (decision 107) |
 | `camera` | Lucide's `camera`: AgX's Read exposure (decision 107) |
 | `crop` | Lucide's `crop`: Crop's cursor and its photo mode's button (decision 124) |
-| `straighten`, `structure-vertical`, `structure-horizontal`, `structure-rectangle` | Drawn for Apertrust: Rotate and perspective's cursors (decision 107), a tilted line over a dotted level one with the angle between them, two converging uprights, two converging levels and a grid's four lines |
+| `structure-vertical`, `structure-horizontal`, `structure-rectangle` | Drawn for Apertrust: Rotate and perspective's structure cursors (decision 107), two converging uprights, two converging levels and a grid's four lines |
 | `swatch-book` | Lucide's `swatch-book`: the mark of each style applied to the active photo, in the Styles tool |
 | `history` | Lucide's `rotate-ccw-clock`: the History tab |
 | `folder` | Lucide's `folder` |
