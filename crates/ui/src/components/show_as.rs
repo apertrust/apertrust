@@ -92,7 +92,7 @@ pub enum SecondView {
     /// A graph: the tone equalizer's bands, the colour equalizer's curve.
     #[default]
     Graph,
-    /// Colour balance's colour wheels (decision 138).
+    /// Colour Balance's colour wheels (decision 138).
     Wheels,
 }
 

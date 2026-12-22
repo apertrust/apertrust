@@ -32,7 +32,7 @@ The pipeline that runs operations is [engine.md](engine.md). The tools people ed
 | Pass | One kernel dispatch: per-pixel, spatial (`PassKind::Spatial`) or whole-image (`PassKind::Reduction`) | [Passes](#passes) |
 | Readout | What an operation measures of the photo for its tool's panel | [Readouts](#readouts) |
 | Slot | The stage whose data the operation reads, then its order number | [Slots](#slots) |
-| `ImageContext` | What `prepare` knows of the image: size, scale, the camera's metadata and names, what White balance applied, the raw's histogram | [The image context](#the-image-context) |
+| `ImageContext` | What `prepare` knows of the image: size, scale, the camera's metadata and names, what White Balance applied, the raw's histogram | [The image context](#the-image-context) |
 | Geometry | An operation that moves pixels returns darktable's region and point maps from `Operation::geometry` | [The interface](#the-interface) |
 | Tests and provenance | Golden cases, the gradient check and invariant tests; the darktable module, its source files and its release | [What an operation has](#what-an-operation-has) |
 
@@ -152,7 +152,7 @@ Three kinds of pass:
 - **whole-image** (`PassKind::Reduction`, its rename to `WholeImage` planned; decision 15): passes that compute a result from the whole image at the pipe's scale.
   - The image is its stage at that scale, as `ImageContext::whole_image` gives it (`ImageDesc::scaled_extent`).
   - The result goes into the operation's scratch buffers, which its later passes read with no readback, whatever its size.
-  - Highlight reconstruction's statistic writes partial results per workgroup, then combines them; the tone equalizer's mask grid is another.
+  - Highlight Reconstruction's statistic writes partial results per workgroup, then combines them; the tone equalizer's mask grid is another.
 
 After demosaic, whole-image passes form runs: the passes that read the operation's input, then those that read only its scratch. Each run is one first round of an export's tiles, for an operation that says its input-reading passes write only what each tile owns (`Operation::tiles_whole_image_passes`). Each tile reads past its right and bottom edges by `Operation::first_round_overlap(params, image, input)`: a pixel by default, Tones' widest cell. Their uniforms hold only what they read, so their result's key, apart from the operation's other passes, ignores parameters only the later passes use (the band curve).
 
@@ -200,15 +200,15 @@ Decision 21. The image context carries:
 - the developed image's size and the processing scale, so spatial operations scale their radii as darktable does with `roi->scale`;
 - for a raw, the camera's metadata: sensor size, CFA, black levels, white point, as-shot white balance, D65 matrix, crop, exposure bias and a DNG's linear response limit (highlights' default threshold);
 - the camera's identity as darktable's (decision 24): `make`, `model` (the main name, an alias resolved), `alias` (the name the file's camera has) and `iso`, each in darktable's spelling (decision 27), by which denoise finds its noise profile;
-- the camera's white balance presets from darktable's `wb_presets.json`, `white_balance_presets`, in the file's order, which temperature's defaults and the White balance tool read (decision 27);
-- what White balance applied, `applied_white_balance` (decisions 21 and 27):
+- the camera's white balance presets from darktable's `wb_presets.json`, `white_balance_presets`, in the file's order, which temperature's defaults and the White Balance tool read (decision 27);
+- what White Balance applied, `applied_white_balance` (decisions 21 and 27):
   - It holds its coefficients, the D65 ones, the late correction, Camera reference and whether it ran, darktable's `pipe->wb` (darktable's master at the commit decision 27 names).
-  - It is for `prepare`, and for the tools' pure functions on the context the session hands them, Colour calibration's lights.
+  - It is for `prepare`, and for the tools' pure functions on the context the session hands them, Colour Calibration's lights.
   - The planner asks every instance (`Operation::applied_white_balance`, which `temperature` answers from its parameters as `_wb_from_params` does) before any `prepare`, a detail's raw stage included, and hands the answer to every operation, past colorin too.
   - Where none answers: neutral for a photo's plan, and the whole plan's answer for a part of it planned after temperature, an export's tile or a detail's round.
   - colorin and highlight reconstruction complete the late correction from it, D65 over the applied coefficients, only where it ran;
-- for the tools alone, where Colour calibration takes the light it adapts from, `cat_source` (decision 27):
-  - It is none, a light of its own or White balance's, darktable's `_cat_source`, which White balance's handed-over state reads.
+- for the tools alone, where Colour Calibration takes the light it adapts from, `cat_source` (decision 27):
+  - It is none, a light of its own or White Balance's, darktable's `_cat_source`, which White Balance's handed-over state reads.
   - The session asks every instance (`Operation::cat_source`, which `channelmixerrgb` answers from its parameters as `_cat_proxy_source` does) and puts the most of the answers in the context it hands the tools, a plan's context keeping none;
 - the lens corrections the raw carries, `lens_correction`, as darktable's `exif_correction_type` and `exif_correction_data` hold them (decision 25);
 - a DNG's default user crop, `user_crop`, its DefaultUserCrop after darktable's checks, top, left, bottom and right as fractions of the image, `None` where it has none, from which crop's defaults start (decision 24);

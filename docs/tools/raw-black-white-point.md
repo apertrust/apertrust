@@ -1,12 +1,12 @@
-# Raw black/white point
+# Raw Black/White Point
 
 ## In short
 
-The Raw black/white point is the tool `raw_black_white_point`, version 1. It is darktable's raw black/white point in the first pass (decision 2). The person uses it to set where black and white lie in the camera's raw data, as the sensor recorded them. It is usually left as it is: it is changed only with great care. The tool works on the background only, as the whole raw stage does, and has no Auto.
+The Raw Black/White Point is the tool `raw_black_white_point`, version 1. It is darktable's raw black/white point in the first pass (decision 2). The person uses it to set where black and white lie in the camera's raw data, as the sensor recorded them. It is usually left as it is: it is changed only with great care. The tool works on the background only, as the whole raw stage does, and has no Auto.
 
 ### The page
 
-- **One column, no tabs:** four black levels, the white point and Flat field correction, in darktable's order under darktable's labels (decision 29). The Complete workspace's tab is Raw, first, before Highlight reconstruction (decision 38).
+- **One column, no tabs:** four black levels, the white point and Flat field correction, in darktable's order under darktable's labels (decision 29). The Complete workspace's tab is Raw, first, before Highlight Reconstruction (decision 38).
 - **No first step.** The tool drives `rawprepare` (raw 1, [../ports/rawprepare.md](../ports/rawprepare.md)), which every raw runs. So it adds no operation, and at its defaults it sets nothing and leaves the plan as it was.
 - **A change runs demosaic again,** as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
 - **In no group** in darktable's scene-referred preset, so it takes Base, last, as darktable's other layouts give it (decision 38; [README.md](README.md), In no group).
@@ -71,7 +71,7 @@ darktable's scene-referred preset puts it in no group. So it takes Base, last, t
 
 It drives one operation, `rawprepare` (raw 1, [../ports/rawprepare.md](../ports/rawprepare.md)), which every raw runs. So it adds no operation. It has no first step, and at its defaults it sets nothing and leaves the plan as it was. It owns every parameter of the operation. A change runs demosaic again, as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
 
-**Status:** built, in `crates/tools/src/processing/raw_black_white_point.rs`, first in `TOOLS`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Raw, first, before Highlight reconstruction (decision 38).
+**Status:** built, in `crates/tools/src/processing/raw_black_white_point.rs`, first in `TOOLS`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Raw, first, before Highlight Reconstruction (decision 38).
 
 - Its rows are tests in `crates/tools/tests/raw_black_white_point.rs`; [Results](#results) gives what they measured.
 - Every row is exact or darktable's own match, so none has a proposed tolerance.
@@ -209,18 +209,18 @@ What darktable's page has or does that the panel does not yet:
 1. **Monochrome and sRAW rows.** darktable hides Black level 1 to 3 for a monochrome sensor and Black level 3 for an sRAW, and its `gui_changed` writes the hidden ones from the others. The engine takes neither kind of raw yet (`docs/ports/rawprepare.md`, Deliberate differences), so every row shows for every photo it opens; they come with the raws.
 2. **A white point at or below a black level.** Each control's range is darktable's, so one drag of the white point, or of a black, can put the white at a black or below it. At a black, darktable divides by zero, writing infinities and NaN into highlight reconstruction, demosaic and the scopes. Below it, its divisor is negative and the photosites of that position invert. Neither the tool nor darktable keeps the white above the blacks. The operation does instead. It keeps each divisor, white less black, at least one level. Such a photosite then scales to its raw value less the black, finite, and everything else is darktable's bit for bit (`docs/ports/rawprepare.md`, Deliberate differences; row R4).
 3. **The passthrough preset** is left out, by the mapping.
-4. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs demosaic at full resolution, as a White balance drag does. `docs/engine.md` estimates it from the per-operation medians: about 40 ms at the 40D's 10 MP and 240 ms at the 7R V's 61 MP on the M4, before the viewport-size rest. A spike is planned to time it.
+4. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs demosaic at full resolution, as a White Balance drag does. `docs/engine.md` estimates it from the per-operation medians: about 40 ms at the 40D's 10 MP and 240 ms at the 7R V's 61 MP on the M4, before the viewport-size rest. A spike is planned to time it.
 
 ### Design choices
 
 - **Tool id:** `raw_black_white_point`, the label's words (decision 136); the operation is `rawprepare`.
 - **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters, darktable's names, by a table in the tool (`black_level_0` is `raw_black_level_separate_0`).
 - **The defaults:** the operation's for the photo, restated in the tool from the image context, as Exposure restates the camera bias's clamp. Tests hold the restatement to the operation's own on every kind of black pattern and on the corpus. `Base`, which a binding has, is not available to `ProcessingTool::defaults`.
-- **A level as a number:** a number control stepping by 1 with no decimals, bound as the nearest whole number, as the Tone equalizer's Filter diffusion is. The panel sends whole numbers, and a fractional value from a script binds as darktable's slider rounds a typed one.
+- **A level as a number:** a number control stepping by 1 with no decimals, bound as the nearest whole number, as the Tone Equalizer's Filter diffusion is. The panel sends whole numbers, and a fractional value from a script binds as darktable's slider rounds a typed one.
 - **Flat field correction:** a choice of darktable's two options, Embedded GainMap not ported, and unavailable on every photo, since darktable shows it only for a raw with usable gain maps and rawler reads none. The control as a whole is not marked not ported (`Control::unported`), since its parameter's off value is ported.
 - **The crop margins:** owned with no control, at the raw's values, so nothing sets them; `--param` is refused as for a parameter the tool fixes (`ProcessingTool::fixed`). Every operation parameter has at most one owning tool ([standards/tools.md](../../standards/tools.md#owners-and-depth); `tool-bindings`).
 - **An image that is not a raw:** every control unavailable, drawn disabled, where darktable shows a page with a sentence in place of the sliders.
 - **Order in `TOOLS`:** first, so the session reports it and an edit saves it first.
 - **Words:** darktable's labels and tooltips from its `en@truecase` catalogue, the tooltips its labels where `gui_init` sets them so; Ukrainian and Polish from its `uk.po` and `pl.po` at the tag, capitalised. Polish keeps darktable's "Korekta płaskich obszarów" for the label and "korekcja płaskiego pola" in the tooltip.
-- **Row ids:** R, for Raw black/white point.
+- **Row ids:** R, for Raw Black/White Point.
 - **The rows:** R0 to R4. No first step, as the tool adds no operation, and no layer row, as it works on the background only; R4 for the operation's guard on a white point at or below a black level.

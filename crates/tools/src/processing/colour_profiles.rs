@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The colour profiles Input colour profile and Output colour profile list, darktable's
+//! The colour profiles Input Colour Profile and Output Colour Profile list, darktable's
 //! built-in ones: each option's id is its label in snake_case (decision 136), with the
 //! operation's choice of that profile beside it, `apertrust_color::PROFILE_TYPES`, which
 //! the bindings write.

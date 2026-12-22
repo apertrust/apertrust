@@ -126,14 +126,14 @@ fn find_tool_finds_hidden_tools_and_says_when_nothing_matches() {
     let found = harness.get_by_role_and_label(Role::Button, "Soften");
     let said = found.accesskit_node().description().unwrap_or_default();
     assert!(said.starts_with("hidden"), "{said}");
-    // A tool a tab holds, by darktable's alias: Colour calibration's "white balance",
-    // after White balance, whose name it is.
+    // A tool a tab holds, by darktable's alias: Colour Calibration's "white balance",
+    // after White Balance, whose name it is.
     find_field(&harness).focus();
     harness.run();
     harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
     find_field(&harness).type_text("white balance");
     harness.run();
-    let tops: Vec<f32> = ["White balance", "Colour calibration"]
+    let tops: Vec<f32> = ["White Balance", "Colour Calibration"]
         .map(|name| {
             harness
                 .get_by_role_and_label(Role::Button, name)
@@ -168,13 +168,13 @@ fn the_keys_move_from_the_field_to_the_tools_found() {
     };
     harness.key_press(Key::ArrowDown);
     harness.run();
-    assert!(header(&harness, "Colour calibration"));
+    assert!(header(&harness, "Colour Calibration"));
     harness.key_press(Key::ArrowDown);
     harness.run();
-    assert!(header(&harness, "Colour equalizer"));
+    assert!(header(&harness, "Colour Equalizer"));
     harness.key_press(Key::ArrowUp);
     harness.run();
-    assert!(header(&harness, "Colour calibration"));
+    assert!(header(&harness, "Colour Calibration"));
     // Return in the field opens the first, the field keeping the focus.
     find_field(&harness).focus();
     harness.run();
@@ -245,7 +245,7 @@ fn escape_closes_what_has_the_keys_before_the_search() {
     harness.run();
     let open = |harness: &Harness<'_, Bench>| harness.state().shell.workspace.find.is_some();
 
-    // A found tool's list: Highlight reconstruction's Method, opened from the field.
+    // A found tool's list: Highlight Reconstruction's Method, opened from the field.
     find_field(&harness).type_text("highlight");
     harness.run();
     harness.key_press(Key::Enter);
@@ -543,7 +543,7 @@ fn down_as_the_text_is_deleted_keeps_the_focus_in_the_field() {
     events.extend([key(Key::ArrowDown, true), key(Key::ArrowDown, false)]);
     harness.step();
     harness.run();
-    let first = harness.get_by_role_and_label(Role::Button, "Colour calibration");
+    let first = harness.get_by_role_and_label(Role::Button, "Colour Calibration");
     assert!(first.is_focused());
 }
 

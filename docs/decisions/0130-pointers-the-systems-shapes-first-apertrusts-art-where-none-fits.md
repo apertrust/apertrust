@@ -35,10 +35,10 @@ The 240 fps check of AppKit's resets is still to do by hand. The steps are 130.1
 | `Resize(Resize)`: a column, a row, vertical, each edge and corner | Its `Resize*` | The API, 130.2 |
 | `Hand { closed }` | `Grab`, `Grabbing` | The API, 130.2; art on Windows |
 | `Precise { badge: Option<Badge> }` | `Crosshair` | The API, 130.2; art with 130.3 |
-| `Cell` | `Cell` | Rotate and perspective's structure lines |
+| `Cell` | `Cell` | Rotate and Perspective's structure lines |
 | `Badged(Badge)`, the arrow with a badge | By its badge: `Default` for apply, `Copy` for copy, `NotAllowed` for cannot | Copy and apply (Phase 3) |
 | `Brush`, `Pen`, `Target` | `Crosshair` | Masks and retouch (Phase 4) |
-| `Hidden` | `None` | The first overlay that draws its own mark at the hotspot: Colour calibration's checker nodes, the tone equalizer |
+| `Hidden` | `None` | The first overlay that draws its own mark at the hotspot: Colour Calibration's checker nodes, the tone equalizer |
 | `Link` | `PointingHand` | The first real link |
 
 `NoDrop` says a release here places nothing, as the Toolbar's customise drag off the Toolbar; `NotAllowed` says a press here cannot act.
@@ -158,7 +158,7 @@ Measured by hand:
 
   Later pointers land with their features:
   - the section header's drag asks for `Hand { closed: true }`;
-  - Rotate and perspective's structure lines ask for `Cell` and its deselecting for `NotAllowed` (Freehand rotation's line `Precise { badge: None }` from 130.2);
+  - Rotate and Perspective's structure lines ask for `Cell` and its deselecting for `NotAllowed` (Freehand rotation's line `Precise { badge: None }` from 130.2);
   - Copy and apply ask for `Badged`;
   - thumbnail drags inside the app ask for the hands, `Badged` and `NoDrop`;
   - masks and retouch ask for `Brush`, `Pen` and `Target` with the overlay's circles;

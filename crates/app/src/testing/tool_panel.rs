@@ -287,9 +287,9 @@ pub(crate) fn preset_photo() -> ImageContext {
     image
 }
 
-/// White balance as the session reports it on `image`, as shot, its coefficients the
+/// White Balance as the session reports it on `image`, as shot, its coefficients the
 /// photo's own, with the controls of `set` changed: on [`preset_photo`] its Light lists
-/// the camera's two presets; on a photo whose Colour calibration sets the light, it is
+/// the camera's two presets; on a photo whose Colour Calibration sets the light, it is
 /// handed over (decision 27).
 pub(crate) fn white_balance_on(image: &ImageContext, set: &[(&str, ControlValue)]) -> ToolState {
     use apertrust_tools::processing::white_balance::WhiteBalance;
@@ -424,7 +424,7 @@ pub(crate) fn panel(
             |ui, panel: &mut Panel| {
                 panel.state.presets = presets(panel.tool, &panel.state, &panel.image);
                 let groups = |group: &str| panel.groups.get(group).copied().unwrap_or(GROUP_OPEN);
-                // Sample's pickers, White balance's, at the end of Light, Curves' and Levels'.
+                // Sample's pickers, White Balance's, at the end of Light, Curves' and Levels'.
                 let pickers = Pickers {
                     drawn: &["sample", "white_balance", "curves", "levels"],
                     on: panel.on,
@@ -582,7 +582,7 @@ pub(crate) fn vignetting(state: ToolState) -> Harness<'static, Panel> {
 }
 
 /// The tone equalizer's graph of its bands, shown as a graph.
-pub(crate) const GRAPH: &str = "Tone equalizer, curve";
+pub(crate) const GRAPH: &str = "Tone Equalizer, curve";
 
 /// The themes the board's B states are snapshotted in, with their names' endings.
 pub(crate) const THEMES: [(Builtin, &str); 2] =
@@ -899,7 +899,7 @@ impl ProcessingTool for Wanded {
     }
 }
 
-/// Rotate and perspective's state as the session reports it: on, the generic or the
+/// Rotate and Perspective's state as the session reports it: on, the generic or the
 /// specific lens model.
 pub(crate) fn perspective(specific: bool) -> ToolState {
     use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;

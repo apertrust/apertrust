@@ -1,8 +1,8 @@
-# Tone equalizer
+# Tone Equalizer
 
 ## In short
 
-The Tone equalizer is the tool `tone_equalizer`, version 2 (decision 136). It is darktable's tone equalizer in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decisions 131 and 137). The person uses it to relight the scene: it brightens or darkens areas by how bright they are, as if the scene had been lit differently, for example to open shadows or hold back a bright sky. The tool works on layers, has no Auto and is switched (decision 32). Its processing and stored values are darktable's; only the page is Apertrust's.
+The Tone Equalizer is the tool `tone_equalizer`, version 2 (decision 136). It is darktable's tone equalizer in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decisions 131 and 137). The person uses it to relight the scene: it brightens or darkens areas by how bright they are, as if the scene had been lit differently, for example to open shadows or hold back a bright sky. The tool works on layers, has no Auto and is switched (decision 32). Its processing and stored values are darktable's; only the page is Apertrust's.
 
 ### What the tool does
 
@@ -107,7 +107,7 @@ It drives one operation, `toneequal` ([../ports/toneequal.md](../ports/toneequal
 
 ### The page
 
-The tone equalizer's page is the wireframe's board for the Tone equalizer: one page, the bands and then the Zones group. That makes it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 137). Its operation, its parameters, their ranges, defaults and bindings are as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they did. Only the page is Apertrust's: names, row order, what shows where, tooltips and the zones' histogram strip. Where this page and the board differ, the board wins.
+The tone equalizer's page is the wireframe's board for the Tone Equalizer: one page, the bands and then the Zones group. That makes it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 137). Its operation, its parameters, their ranges, defaults and bindings are as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they did. Only the page is Apertrust's: names, row order, what shows where, tooltips and the zones' histogram strip. Where this page and the board differ, the board wins.
 
 **The bands move the tones; Zones decides which band each part of the photo answers to.** The bands are what a person edits. Zones is an occasional set-up, best done before the bands move, and the tool works without it. That is how the tool computes, not what it does to the photo, so it is an options group, last on the page, closed at first, marked with the mark (decision 100).
 
@@ -154,7 +154,7 @@ The app asks for the reading while the section is open, the group open or not (`
 
 **Fit zone shift** and **Fit zone spread,** `Compute` end items on the Zone shift and Zone spread sliders, each the wand of its slider, darktable's, with its action `fit_zone_shift` and `fit_zone_spread`: Fit zone shift is auto-adjust the average exposure alone and writes Zone shift only; Fit zone spread is auto-adjust the contrast alone, at the Zone shift it is given, with darktable's corrections for the guided filter and for EIGF by feathering, and writes Zone spread only. Each reads the zones as they are now, so Fit zone shift followed by Fit zone spread is darktable's two clicks exactly, where Fit zones' one reading approximates the second. Each is one history step with one Undo. It is drawn on the slider's quad, disabled while the tool is off, until the reading has come and from a press of any of the three until a newer one has. The session refuses it while the reading is not current, as Fit zones is. Each value is kept within its control's range. Zone spread's wand is on its row, so only with the Full options. They run the same `apply` as Fit zones (`crates/tools/src/processing/tone_equalizer/fit.rs`: `shift` and `spread`, Fit zones' `fit` the two in a row).
 
-**Show zones,** a `View` end item on the group's header with the eye icon (decision 107), the view `zones`. It shows the zones on the photo in place of the render, darktable's display exposure mask (`docs/ports/toneequal.md`, Mask display). A label at the photo's top-left corner names it, "Tone equalizer: zones". The scopes and the clipping overlay read the zones while it is on, where darktable's histogram stays on the edit. It is view state: never stored, no history step, one view across the edit (`docs/session-protocol.md`, Views). It is drawn disabled, and the session refuses it, while the tool is off or hidden, where darktable's toggle turns the module on, as Fit zones is. It turns off when pressed again, on Esc, as another photo opens, and as the tool is turned off, reset or hidden.
+**Show zones,** a `View` end item on the group's header with the eye icon (decision 107), the view `zones`. It shows the zones on the photo in place of the render, darktable's display exposure mask (`docs/ports/toneequal.md`, Mask display). A label at the photo's top-left corner names it, "Tone Equalizer: zones". The scopes and the clipping overlay read the zones while it is on, where darktable's histogram stays on the edit. It is view state: never stored, no history step, one view across the edit (`docs/session-protocol.md`, Views). It is drawn disabled, and the session refuses it, while the tool is off or hidden, where darktable's toggle turns the module on, as Fit zones is. It turns off when pressed again, on Esc, as another photo opens, and as the tool is turned off, reset or hidden.
 
 **The warning,** where the zones' 5th percentile lies below −7.9 EV or their 95th above −0.1 EV, shows on the graph and on the strip with darktable's sign, in the warning colour. Its tooltip says which end and names the fix: "The photo's shadows go past the −8 EV band; Fit zones, in Zones, fits the zones to the bands", and "The photo's highlights go past the +0 EV band; …" for the other end. With Main controls first on and More closed, Zones is behind More, so the graph's warning says "in More › Zones" (decision 152, rule 5). It is the one explanation inline; the rest are tooltips.
 
@@ -181,10 +181,10 @@ The en-US file overrides one message, Zone steps' ("posterize", "quantization").
 
 ### Adjust on the photo
 
-The tool's one photo mode, `adjust_on_the_photo` (decision 139), is an Adjust photo mode that reads (decision 124), darktable's cursor readout and scroll with the module focused (`toneequal.c`, `mouse_moved`, `scrolled`, `gui_post_expose`). Its design is the wireframe's Tone equalizer board, frames 1, 2 and 7 to 9.
+The tool's one photo mode, `adjust_on_the_photo` (decision 139), is an Adjust photo mode that reads (decision 124), darktable's cursor readout and scroll with the module focused (`toneequal.c`, `mouse_moved`, `scrolled`, `gui_post_expose`). Its design is the wireframe's Tone Equalizer board, frames 1, 2 and 7 to 9.
 
 - **The line,** built, under the bands or the graph, before Curve smoothing: one line per view (`Row::WhenView`).
-  - The graph's has the readouts Zone and Change at fixed places, each a `ReadoutDef` of the photo mode's reading (`ReadoutDef::mode`), then the mode's button, an `End::Mode`, the pipette with an up-down arrow, `pick-tone-equalizer`. The readouts are `Row::Line`'s `readouts`, which Colour calibration's line uses too, their values from `ProcessingTool::readout` and `ModeReading::readouts`, their words in the four languages.
+  - The graph's has the readouts Zone and Change at fixed places, each a `ReadoutDef` of the photo mode's reading (`ReadoutDef::mode`), then the mode's button, an `End::Mode`, the pipette with an up-down arrow, `pick-tone-equalizer`. The readouts are `Row::Line`'s `readouts`, which Colour Calibration's line uses too, their values from `ProcessingTool::readout` and `ModeReading::readouts`, their words in the four languages.
   - The sliders' has the button alone, so Adjust on the photo works there too, its scroll moving the band sliders.
   - The button is declared once in each view, which `ProcessingDefinition::check` allows for a mode's end and no other end.
   - Zone is the tone under the pointer, on the graph or, while Adjust on the photo is on, on the photo, else the one fixed, its mean zone, to 0.1 EV as darktable's cursor shows it. Change is the curve's correction there in EV, to 0.01 (`tone_equalizer::Curve`). Both show a dash with neither.
@@ -231,7 +231,7 @@ The tool's one photo mode, `adjust_on_the_photo` (decision 139), is an Adjust ph
   - counts another sample made read back.
 - **The scroll's rule:** the bands against darktable's for a table of zones, steps and smoothings; a refused fit writing nothing. In the session: a run of scrolls one step that Undo takes back whole, a scroll before its reading applied as it arrives, a moved place dropping it, the first scroll while off one `Enable` step.
 - **The graph's drag:** its drag tests, unchanged by the shared rule.
-- **The line:** Zone and Change for a reading and a dash for none; Colour calibration's line unchanged.
+- **The line:** Zone and Change for a reading and a dash for none; Colour Calibration's line unchanged.
 - **The marks:** the tool's marks for a point and for no reading.
 - **The overlay:** snapshots over light, dark and busy photos, a tone above 0 EV hatched.
 - **The app,** frame tests through the benches (decision 120):

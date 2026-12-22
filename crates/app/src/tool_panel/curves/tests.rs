@@ -552,7 +552,7 @@ fn bands_reset() -> Change {
     Change::Step(resets.collect())
 }
 
-/// The Tone equalizer, its curve or the curve's width panicking, as a tool's code may.
+/// The Tone Equalizer, its curve or the curve's width panicking, as a tool's code may.
 struct Shaky {
     curve: bool,
     width: bool,
@@ -718,7 +718,7 @@ fn the_tone_equalizer_s_graph_draws_the_zones_histogram_with_its_warnings() {
 /// over Zone shift, with its warnings.
 #[test]
 fn the_zones_group_draws_the_zones_histogram_alone() {
-    const STRIP: &str = "Tone equalizer, zones' histogram";
+    const STRIP: &str = "Tone Equalizer, zones' histogram";
     let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
     (harness.state_mut().readouts).receive(mask_reading([-6.0, -0.05]));
     harness.state_mut().groups.insert("zones", true);
@@ -738,7 +738,7 @@ fn the_zones_group_draws_the_zones_histogram_alone() {
 /// only while the bands are sliders: Show as Graph takes it away, Sliders brings it back.
 #[test]
 fn the_zones_group_draws_its_strip_in_the_sliders_view_only() {
-    const STRIP: &str = "Tone equalizer, zones' histogram";
+    const STRIP: &str = "Tone Equalizer, zones' histogram";
     let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
     harness.state_mut().groups.insert("zones", true);
     harness.run();
@@ -770,7 +770,7 @@ fn histogram_inside(harness: &Harness<'_, Panel>, area: egui::Rect) -> bool {
 /// session has measured it, and the strip alone before.
 #[test]
 fn agx_s_strip_draws_the_photo_s_light_behind_its_curve() {
-    const STRIP: &str = "Dynamic range, graph of the tone curve";
+    const STRIP: &str = "Dynamic Range, graph of the tone curve";
     let mut harness = panel(&DynamicRange, untouched(&DynamicRange));
     harness.run();
     let strip = harness.get_by_label(STRIP).rect();
@@ -797,7 +797,7 @@ fn agx_s_strip_draws_the_photo_s_light_behind_its_curve() {
 /// session has measured it, and the strip alone before, AgX's reading never.
 #[test]
 fn sigmoid_s_strip_draws_the_photo_s_light_behind_its_curve() {
-    const STRIP: &str = "Dynamic range, graph of the tone curve";
+    const STRIP: &str = "Dynamic Range, graph of the tone curve";
     let mut state = untouched(&DynamicRange);
     let sigmoid = dynamic_range::METHODS.iter().position(|m| *m == "sigmoid");
     let method = ControlValue::Choice(sigmoid.unwrap() as u32);
@@ -879,7 +879,7 @@ fn fit_zones_is_disabled_while_the_tool_is_off() {
     assert!(!button.accesskit_node().is_disabled());
 }
 
-/// The Tone equalizer's panel with the Zones group open at a size that holds the page, the
+/// The Tone Equalizer's panel with the Zones group open at a size that holds the page, the
 /// tool on and, with `reading`, the zones' reading in.
 fn zones_open(state: ToolState, reading: bool) -> Harness<'static, Panel> {
     let mut harness = panel(&ToneEqualizer, state);
@@ -893,7 +893,7 @@ fn zones_open(state: ToolState, reading: bool) -> Harness<'static, Panel> {
     harness
 }
 
-/// A state of the Tone equalizer, on, with Preserve details set to `filter`.
+/// A state of the Tone Equalizer, on, with Preserve details set to `filter`.
 fn equalizing(filter: &str) -> ToolState {
     let mut state = untouched(&ToneEqualizer);
     state.enabled = true;
@@ -1101,9 +1101,9 @@ fn curves_in_the_pseudo_locale() {
     photograph_curves(Builtin::Dark, Locale::Pseudo, "curves-pseudo");
 }
 
-const CURVE: &str = "Colour equalizer, curve";
+const CURVE: &str = "Colour Equalizer, curve";
 
-/// The Colour equalizer's section open on `tab`, its controls as `set` says, and its
+/// The Colour Equalizer's section open on `tab`, its controls as `set` says, and its
 /// graph's frame.
 fn colour_equalizer(
     tool: &'static dyn ProcessingTool,
@@ -1340,7 +1340,7 @@ fn range_shift_moves_the_colour_equalizer_s_nodes_along_the_hue() {
     );
 }
 
-/// The Colour equalizer, its curve panicking, as a tool's code may.
+/// The Colour Equalizer, its curve panicking, as a tool's code may.
 struct ShakyColour;
 
 impl ProcessingTool for ShakyColour {
@@ -1379,7 +1379,7 @@ fn a_hue_curve_whose_tool_panics_draws_no_curve_and_moves_nothing() {
     );
 }
 
-const TONAL_RANGES: &str = "Colour balance, graph of the tonal ranges";
+const TONAL_RANGES: &str = "Colour Balance, graph of the tonal ranges";
 
 /// The curves painted inside the graph named `name`, in the order they are painted: each
 /// one's points.
@@ -1395,7 +1395,7 @@ fn curves_in(harness: &Harness<'_, Panel>, name: &str) -> Vec<Vec<egui::Pos2>> {
         .collect()
 }
 
-/// Colour balance's Tonal ranges group, once opened, draws darktable's graph of the three
+/// Colour Balance's Tonal ranges group, once opened, draws darktable's graph of the three
 /// zones' weights, from the values shown: a fall-off's change pending redraws the curves
 /// it weighs at once, the shadows' and the mid-tones', and leaves the highlights' as they
 /// were. At the defaults the shadows fall across the graph and the highlights rise.

@@ -1,10 +1,10 @@
-# Rotate and perspective
+# Rotate and Perspective
 
 ## In short
 
 ### What the tool is
 
-Rotate and perspective is the tool `rotate_and_perspective`, version 1. It is darktable's rotate and perspective in the first pass (decision 2), working on the background only ([Status](#status)). The person uses it to level a tilted photo and straighten lines that converge. Its header's tooltip says: "Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back."
+Rotate and Perspective is the tool `rotate_and_perspective`, version 1. It is darktable's rotate and perspective in the first pass (decision 2), working on the background only ([Status](#status)). The person uses it to level a tilted photo and straighten lines that converge. Its header's tooltip says: "Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back."
 
 - **Its page** has no tabs, in an order of its own, a deliberate departure from darktable's `gui_init`: the structure a person draws first, the sliders it sets after.
 - **Its tab** is Geometry in both built-in workspaces, before Crop and Orientation, after Lens correction once it is built (decisions 38 and 96).
@@ -120,7 +120,7 @@ To come: the angle beside the pointer while dragging, the echo and the viewer ba
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
-**Switched** (decision 32; [README.md](README.md), rule 4). Rotate and perspective is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value. It keeps the values it has and uses darktable's defaults for the others. It stays on until one of two things happens:
+**Switched** (decision 32; [README.md](README.md), rule 4). Rotate and Perspective is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value. It keeps the values it has and uses darktable's defaults for the others. It stays on until one of two things happens:
 
 - `Enable` turns it off, keeping its values.
 - Its reset turns it off and clears them.
@@ -129,7 +129,7 @@ Resetting one control leaves it on. On at its defaults the homography is the ide
 
 ### Controls
 
-One page, in this order (#135's Scope; the wireframe's [Rotate and perspective board](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#page-rotate-perspective)):
+One page, in this order (#135's Scope; the wireframe's [Rotate and Perspective board](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#page-rotate-perspective)):
 
 | Control | Parameter | Shown as | Range | Soft range | Step | Decimals | Default | When |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -207,7 +207,7 @@ darktable's labels, option names and tooltips from its catalogue, in British Eng
 
 | English | Ukrainian | Polish | Source |
 | --- | --- | --- | --- |
-| Rotate and perspective | Обертання та перспектива | Obrót i perspektywa | darktable's name |
+| Rotate and Perspective | Обертання та перспектива | Obrót i perspektywa | darktable's name |
 | Rotation | Обертання | Obrót | label |
 | Rotate image. | Повернути зображення. | Obróć obraz. | the tooltip's first line; its second, the right-drag, is Freehand rotation's |
 | Freehand rotation | Довільне обертання | Obrót swobodny | Apertrust's |
@@ -276,7 +276,7 @@ J4 is how the tool matches darktable; the golden cases check the operation again
 
 ### On the photo
 
-From the wireframe's [Rotate and perspective board](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#page-rotate-perspective). Every action on the photo is a cursor of its own: Crop (C, built) in the well's Crop group, and in its Geometry group Freehand rotation, Straighten, then Vertical, Horizontal and Rectangle (decisions 104 and 107). Their buttons on the tool's rows are second doors to them. None of the five has a default key. Straighten, the automatic straightening, comes after 0.1: its cursor is drawn disabled, saying so, and has no photo mode yet. The Geometry group also holds Orientation's four turns after Straighten, cursors each click on the photo turning it once (decision 161). Straighten's button at the Rotation row's end comes with it (#2131): the slider holds one end item.
+From the wireframe's [Rotate and Perspective board](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#page-rotate-perspective). Every action on the photo is a cursor of its own: Crop (C, built) in the well's Crop group, and in its Geometry group Freehand rotation, Straighten, then Vertical, Horizontal and Rectangle (decisions 104 and 107). Their buttons on the tool's rows are second doors to them. None of the five has a default key. Straighten, the automatic straightening, comes after 0.1: its cursor is drawn disabled, saying so, and has no photo mode yet. The Geometry group also holds Orientation's four turns after Straighten, cursors each click on the photo turning it once (decision 161). Straighten's button at the Rotation row's end comes with it (#2131): the slider holds one end item.
 
 **The marks** are the on-photo overlays' one language:
 
@@ -338,7 +338,7 @@ The 0.2 follow-up (#526): drawn disabled in 0.1.
 - **Keyboard:** Tab moves the focus through the ends and Apply; the arrows move a focused end one screen pixel, ten with Shift; Enter applies.
 - **The viewer bar:** "Vertical · drag each end onto an edge that should be upright · Apply or Enter fits · Esc leaves"; Horizontal's "both lines on edges that should be level"; Rectangle's "drag each corner onto the facade's corner · Apply or Enter fits both directions".
 
-**Auto**, on the Structure row, is no cursor. It finds lines as darktable's structure detection does and fits the kind chosen, or the one used last, its icon showing which (Vertical on a new photo). It is one history step, with nothing on the photo to place. Ctrl adds darktable's edge enhancement, Shift its detail enhancement, both both. The Photo menu's Auto › Rotate and perspective runs `tool-rotate_and_perspective-auto_vertical`.
+**Auto**, on the Structure row, is no cursor. It finds lines as darktable's structure detection does and fits the kind chosen, or the one used last, its icon showing which (Vertical on a new photo). It is one history step, with nothing on the photo to place. Ctrl adds darktable's edge enhancement, Shift its detail enhancement, both both. The Photo menu's Auto › Rotate and Perspective runs `tool-rotate_and_perspective-auto_vertical`.
 
 #### Screen readers and actions
 
@@ -354,7 +354,7 @@ The 0.2 follow-up (#526): drawn disabled in 0.1.
 | A line | Vertical line 1 | Its ends focusable while its cursor is chosen |
 | An end | Vertical line 1, top end | The arrows move it; Horizontal's "left end", Rectangle's "top-left corner" |
 | Apply | Apply, fit vertical | `tool-rotate_and_perspective-apply`; Ctrl `tool-rotate_and_perspective-apply_rotation`; Shift `tool-rotate_and_perspective-apply_lensshift`; Rectangle's Ctrl+Shift `tool-rotate_and_perspective-apply_rotation_lensshift`; Enter |
-| Photo › Auto › Rotate and perspective | Rotate and perspective | A menu item; runs `tool-rotate_and_perspective-auto_vertical` |
+| Photo › Auto › Rotate and Perspective | Rotate and Perspective | A menu item; runs `tool-rotate_and_perspective-auto_vertical` |
 
 darktable's own mouse actions map to these gestures in the [port](../ports/ashift.md#tool-binding-notes).
 
@@ -402,5 +402,5 @@ Their options are in the [port's](../ports/ashift.md#open-questions):
 - **The margins** are controls with no row, written by follow writes and the crop drag, so the edit stores what the export crops, as darktable's history does.
 - **The order:** the structure first, the sliders it sets after, a deliberate departure from `gui_init`'s.
 - **Rows:** J0 to J13.
-- **Row ids:** J, the next free letter: H, which #510's brief names, is the Colour equalizer's.
+- **Row ids:** J, the next free letter: H, which #510's brief names, is the Colour Equalizer's.
 - **The files' names:** by the tool's English name, `rotate_and_perspective.rs` and this page, apart from the operation's `ashift`.

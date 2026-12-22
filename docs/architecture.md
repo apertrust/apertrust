@@ -122,7 +122,7 @@ flowchart TB
     protocol["<b>Session protocol</b><br/>commands in, events out<br/>in-process today; IPC, WebSocket or WebTransport later"]
     subgraph session["Session · the engine thread"]
         direction LR
-        tools["<b>Tools</b><br/>White balance, Exposure, Dynamic range, …<br/>bound to operation parameters"]
+        tools["<b>Tools</b><br/>White Balance, Exposure, Dynamic Range, …<br/>bound to operation parameters"]
         jobs["<b>Jobs</b><br/>export, a folder's reading, …"]
     end
     subgraph engine["Engine · Rust, no UI dependencies"]
@@ -291,7 +291,7 @@ Presets and styles are files, never a database (decision 106):
 - both are XMP holding the `.apxmp`'s tool entries, in the user data folder;
 - processing tools' and Export's presets are built, and styles are applied from the Styles tool; Import's presets and styles on export and import are planned.
 
-Preset rows, lossless views and curves are other views of the same stored values. The tone mappers are one tool, Dynamic range, its Method row choosing the edit's one tone mapper (decisions 33 and 142).
+Preset rows, lossless views and curves are other views of the same stored values. The tone mappers are one tool, Dynamic Range, its Method row choosing the edit's one tone mapper (decisions 33 and 142).
 
 Where darktable's GUI writes other parameters with a control or after another module's button, the tool gives those follow writes on its own controls, in the same change. `follow` is for its own controls, and `after_action` is for another tool's action it lists in `follows_actions`, as Crop's margins move with Orientation's turns (decision 27).
 
@@ -428,7 +428,7 @@ Details: [pickers.md](pickers.md).
 A photo mode is a way of working on the photo, one on at a time, held by the session as view state (decision 124):
 
 - **Pick,** a picker;
-- **Adjust,** a tool's controls on the photo, Rotate and perspective's Freehand rotation the first, in place of darktable's focus;
+- **Adjust,** a tool's controls on the photo, Rotate and Perspective's Freehand rotation the first, in place of darktable's focus;
 - **Mask,** a layer's mask drawn (Phase 4).
 
 Its owner declares it as data, and one command family, `Command::PhotoMode`, turns any kind on and off, the `PhotoMode` fact saying which is on.
@@ -445,7 +445,7 @@ Built:
   - Freehand rotation turned on and off from its button and its cursor;
   - the well and the buttons following the fact for every kind;
   - an Adjust photo mode's gestures sent and its marks drawn;
-- in the session, an Adjust photo mode that reads (decision 139), the Tone equalizer's Adjust on the photo first:
+- in the session, an Adjust photo mode that reads (decision 139), the Tone Equalizer's Adjust on the photo first:
   - its places, the pointer's and one fixed, are kept by the session;
   - its tool's readout is measured there on the GPU and sent in the fact;
   - its scroll is a gesture the tool turns into writes from that reading, and a run of scrolls is one history step;
@@ -466,7 +466,7 @@ The cursors sit in one sunken well on the Toolbar, one button per group, whose l
 
 Phase 2's built:
 
-- Select and Pick, with White balance, Exposure's two, Colour calibration and Colour balance's four hue pickers on the Toolbar's well, a tool's advanced pickers having none;
+- Select and Pick, with White Balance, Exposure's two, Colour Calibration and Colour Balance's four hue pickers on the Toolbar's well, a tool's advanced pickers having none;
 - the picker cursors as doors to `On`;
 - the area's label and the pointer's badge.
 

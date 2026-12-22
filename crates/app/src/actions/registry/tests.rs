@@ -859,12 +859,12 @@ fn every_enable_action_has_its_words_in_every_language() {
         (
             Locale::EnGb,
             "colour_balance",
-            "Turn Colour balance on or off",
+            "Turn Colour Balance on or off",
         ),
         (
             Locale::EnUs,
             "colour_balance",
-            "Turn Color balance on or off",
+            "Turn Color Balance on or off",
         ),
         (
             Locale::Uk,
@@ -881,7 +881,7 @@ fn every_enable_action_has_its_words_in_every_language() {
 /// Decision 143: a tool with an auto adjust has `tool-<tool>-auto_adjust`, generated from
 /// its definition, with no default keys, in the view's scope, running its auto adjust as
 /// its wand does while the photo takes edits; a tool with none has no such action, and
-/// the built-in tools with one are Dynamic range, White balance, Exposure and Colour
+/// the built-in tools with one are Dynamic Range, White Balance, Exposure and Colour
 /// calibration, in the order `TOOLS` lists them.
 #[test]
 fn a_tool_with_an_auto_adjust_has_an_action_running_it() {

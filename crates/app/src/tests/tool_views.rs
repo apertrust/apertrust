@@ -24,14 +24,14 @@ use apertrust_ui::{Theme, set_theme};
 use super::*;
 use crate::tool_views::checkerboard;
 
-/// The bench with the photo open and live, the Tone equalizer's View `zones` on where
+/// The bench with the photo open and live, the Tone Equalizer's View `zones` on where
 /// `zones` says, what the app sent so far looked at.
 fn viewing(zones: bool) -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Mac);
     harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
     let mut values = photo_values(0.0, harness.state().record.count());
     let at = values.tools.iter().position(|t| t.tool == "tone_equalizer");
-    values.tools[at.expect("the Tone equalizer among the tools")].view = zones.then_some("zones");
+    values.tools[at.expect("the Tone Equalizer among the tools")].view = zones.then_some("zones");
     harness.state().queue(Event::Values(values));
     harness.run();
     harness.state_mut().forget_sent();
@@ -57,14 +57,14 @@ fn esc_turns_the_view_on_off() {
     }
 }
 
-/// The bench with Colour balance's View `shadows` turned on through the app, as its eye
+/// The bench with Colour Balance's View `shadows` turned on through the app, as its eye
 /// does, and the session reporting it on; what the app sent so far looked at.
 fn eye_on() -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Mac);
     harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
     let mut values = photo_values(0.0, harness.state().record.count());
     let at = values.tools.iter().position(|t| t.tool == "colour_balance");
-    values.tools[at.expect("Colour balance among the tools")].view = Some("shadows");
+    values.tools[at.expect("Colour Balance among the tools")].view = Some("shadows");
     harness.state().queue(Event::Values(values));
     harness.run();
     let ctx = harness.ctx.clone();

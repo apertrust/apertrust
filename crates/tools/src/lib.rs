@@ -83,10 +83,10 @@ use pick::{PickKeys, Picked, Reading, Readout};
 pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 
 /// The built-in tools, in the order the session reports them and an edit saves them:
-/// Raw black/white point, Highlight reconstruction, Demosaic, Dynamic range and Output colour
-/// profile, in the Profile tab's order, Input colour profile among them after Demosaic;
-/// then White balance, Rotate and perspective, Orientation, Exposure, Colour calibration, Tone equalizer, Colour
-/// balance, the Colour equalizer, Curves, Levels, Haze removal, then Primaries,
+/// Raw Black/White Point, Highlight Reconstruction, Demosaic, Dynamic Range and Output colour
+/// profile, in the Profile tab's order, Input Colour Profile among them after Demosaic;
+/// then White Balance, Rotate and Perspective, Orientation, Exposure, Colour Calibration, Tone Equalizer, Colour
+/// balance, the Colour Equalizer, Curves, Levels, Haze Removal, then Primaries,
 /// Grain, Soften and Vignetting, as the Tools panel's Profile and Adjust tabs listed them
 /// in earlier builds, then Crop, then Tones, Apertrust's own (decision 131); the order
 /// the Tools panel shows them in is the app's (decision 38). The first pass's other tools
@@ -167,7 +167,7 @@ pub trait ProcessingTool: Send + Sync {
     fn definition(&self) -> &'static ProcessingDefinition;
 
     /// Each control's untouched value for the photo: the definition's, unless it comes
-    /// from the photo, as White balance's as-shot temperature will.
+    /// from the photo, as White Balance's as-shot temperature will.
     fn defaults(&self, _image: &ImageContext) -> Controls {
         self.definition().defaults()
     }
@@ -177,8 +177,8 @@ pub trait ProcessingTool: Send + Sync {
     fn owns(&self) -> &'static [Owned];
 
     /// The parameters of [`Self::owns`] no control sets, which the tool holds at the
-    /// operation's value for the photo, as Raw black/white point holds the raw's crop
-    /// margins and Colour calibration darktable's version 3 (rule 12 of
+    /// operation's value for the photo, as Raw Black/White Point holds the raw's crop
+    /// margins and Colour Calibration darktable's version 3 (rule 12 of
     /// `docs/tools/README.md`): a client asking to set one is told the tool fixes it,
     /// not that it sets it. None, as provided.
     fn fixed(&self) -> &'static [Owned] {
@@ -226,7 +226,7 @@ pub trait ProcessingTool: Send + Sync {
     /// [`Self::bind`] is: the session asks again after each change, and the app on the
     /// values it shows before the session reports them, where they move its answer, on the
     /// image context the session's `Photo` carries (decision 27). The session also asks
-    /// it with a lossless view's coordinate's id, as White balance's temperature and tint,
+    /// it with a lossless view's coordinate's id, as White Balance's temperature and tint,
     /// which can change nothing without the camera's colour matrix; the coordinate is
     /// available where this holds and a control it moves is.
     fn available(&self, _control: &str, _values: &Controls, _image: &ImageContext) -> bool {
@@ -236,8 +236,8 @@ pub trait ProcessingTool: Send + Sync {
     /// Why `id`, a control, a lossless view's coordinate or a picker, can change nothing
     /// while [`Self::available`] says so for `values` on `image`: a reason's id, its words
     /// `tool-<tool>-unavailable-<reason>` ([`messages::unavailable`]), which a panel's
-    /// tooltip says in place of the row's promise, as White balance's Temperature while
-    /// Colour calibration sets the light (decision 27). Pure, as
+    /// tooltip says in place of the row's promise, as White Balance's Temperature while
+    /// Colour Calibration sets the light (decision 27). Pure, as
     /// [`Self::available`] is: the session asks for every one it reports unavailable, and
     /// reports the answer with the tool's state. `None`, as provided: the row keeps its
     /// promise.
@@ -324,7 +324,7 @@ pub trait ProcessingTool: Send + Sync {
 
     /// The readout its page draws while the tool's controls hold `values` (decision 19),
     /// one of [`ProcessingDefinition::readouts`]: the first, as provided. Override it where
-    /// the values choose among them, as Dynamic range draws its chosen method's.
+    /// the values choose among them, as Dynamic Range draws its chosen method's.
     fn drawn_readout(&self, _values: &Controls) -> Option<&'static OperationReadout> {
         self.definition().readouts.first()
     }
@@ -501,7 +501,7 @@ pub trait ProcessingTool: Send + Sync {
     /// one for each of them: [`Self::view`]'s exact inverse, so a value read back through
     /// both moves by a rounding at most; for a view with fewer coordinates than controls,
     /// its inverse up to the scale the model drops, the values as darktable's GUI writes
-    /// them, as White balance's coefficients normalised to green 1. A value may lie
+    /// them, as White Balance's coefficients normalised to green 1. A value may lie
     /// outside its control's range, which the session then refuses. `None` for a view the
     /// tool lacks.
     fn unview(&self, _view: &str, _coordinates: &[f32], _image: &ImageContext) -> Option<Controls> {
@@ -531,7 +531,7 @@ pub trait ProcessingTool: Send + Sync {
     /// with its new value, worked out from `readings`, the current reading of each of
     /// [`ProcessingDefinition::readouts`] by id (decision 19), `values`, every control, the
     /// edit's over the defaults, and `image`, the photo's context with the tool's stage, as
-    /// [`Self::pick`] has it, White balance's camera matrix among it (decision 156). The
+    /// [`Self::pick`] has it, White Balance's camera matrix among it (decision 156). The
     /// session runs it on `Command::Compute` and in `Command::AutoAdjust`, and applies what
     /// it gives as one `SetControls`. Pure, as [`Self::bind`] is, so the tool's tests drive
     /// it with readings and no GPU. `None`, as provided, for a compute the tool does not
@@ -558,9 +558,9 @@ pub trait ProcessingTool: Send + Sync {
 
     /// The other controls darktable's GUI writes when `control` takes the value `values`
     /// now holds, `values` being every control, the edit's over the defaults (decision
-    /// 27; `docs/tools/README.md`, rule 13): Colour calibration's `x`, `y` and
+    /// 27; `docs/tools/README.md`, rule 13): Colour Calibration's `x`, `y` and
     /// `temperature` when its `light` changes, so every control describing the light
-    /// describes the same one; White balance's `light` custom when a coefficient
+    /// describes the same one; White Balance's `light` custom when a coefficient
     /// moves. Each within its range, and never `control` itself, but as the definition
     /// declares its rewrite ([`crate::Followed::rewrite`]; decision 126), nor another
     /// control the same command set. Pure, as [`Self::bind`] is: the session writes them in the same
@@ -591,7 +591,7 @@ pub trait ProcessingTool: Send + Sync {
     }
 
     /// The controls darktable's `gui_update` writes as it redraws the tool, while they hold
-    /// `values`, every control, the edit's over the defaults: White balance's `light` from
+    /// `values`, every control, the edit's over the defaults: White Balance's `light` from
     /// image area turned into what its coefficients match, as `gui_update` writes
     /// `p->preset`. Each within its range. Pure, as [`Self::bind`] is: the session writes
     /// them into its edit wherever history's saved state is read again, as darktable
@@ -605,7 +605,7 @@ pub trait ProcessingTool: Send + Sync {
 
     /// What the tool remembers for the open photo after `moment`, darktable's memory of
     /// its panel that no edit stores and a preset row's option writes back ([`Self::recall`];
-    /// decision 27): White balance's user-modified coefficients, darktable's `mod_coeff`.
+    /// decision 27): White Balance's user-modified coefficients, darktable's `mod_coeff`.
     /// `memory` is what it remembered before, empty as the photo opens; `values` every
     /// control after the moment, the edit's over the defaults. Pure, as [`Self::bind`] is:
     /// the session keeps what it gives, one memory per tool for the open photo, never in
@@ -623,7 +623,7 @@ pub trait ProcessingTool: Send + Sync {
 
     /// The values option `option` of the preset row `preset` writes from the tool's memory
     /// ([`Self::remember`]), for an option whose values darktable's panel remembers rather
-    /// than [`Self::preset`] gives, as White balance's user modified writes `mod_coeff`
+    /// than [`Self::preset`] gives, as White Balance's user modified writes `mod_coeff`
     /// back: one for each control the row names, each within its range, the option
     /// applied and offered as [`Self::preset`]'s are. `None`, as provided, for an option
     /// that does not recall.
@@ -704,7 +704,7 @@ pub trait ProcessingTool: Send + Sync {
     /// 124), in its operation's output, 0 to 1 across it, which the session maps forward
     /// to the photo as the viewport shows it and sends with the photo mode: Rotate and
     /// perspective's crop area, the line Freehand rotation draws, Crop's frame with its words, and
-    /// the Tone equalizer's tones.
+    /// the Tone Equalizer's tones.
     /// `values` are every control, the edit's over the defaults, `None` while the tool is
     /// off, whose controls are then on the photo only as a gesture under way draws them, or
     /// as the tool's off state, Crop's the whole photo's frame with its words; `under_way`
@@ -758,7 +758,7 @@ pub trait ProcessingTool: Send + Sync {
     /// `settings`, and `readings`, the reading of each of its readouts it has, by id, none
     /// for one not yet read, and for one the session said cannot come why not
     /// ([`NoReading`], decision 156); where it cannot, why, as Exposure's in Automatic mode
-    /// and White balance's where its reading holds no grey. Pure, as
+    /// and White Balance's where its reading holds no grey. Pure, as
     /// [`Self::bind`] is: a client draws the wand disabled with the reason's words as its
     /// tooltip, and the session skips the tool in `Command::AutoAdjust`. An auto adjust
     /// that picks is also not ready where its picker is not ([`Self::picker_ready`]).
@@ -776,7 +776,7 @@ pub trait ProcessingTool: Send + Sync {
     /// Whether the warning `id` at a slider's end ([`End::Warning`]) or on a warning line
     /// ([`LineStart::Warning`]) shows while the tool's controls hold `values`, every
     /// control, the edit's over the defaults, on the photo `image` (decision 107), as AgX's
-    /// toe and shoulder power warn that the curve has lost its S shape, and White balance
+    /// toe and shoulder power warn that the curve has lost its S shape, and White Balance
     /// that it is applied twice (decision 27). Pure, as [`Self::bind`] is: the session asks after every change and
     /// reports it with the tool's state, and the app's pending display follows it. False, as
     /// provided.
@@ -786,7 +786,7 @@ pub trait ProcessingTool: Send + Sync {
 
     /// What the readout `readout` of a line ([`ReadoutDef`]) shows while the tool's
     /// controls hold `values`, every control, the edit's over the defaults: one of its texts
-    /// with its number, and its swatch's colour, as Colour calibration's CCT and the
+    /// with its number, and its swatch's colour, as Colour Calibration's CCT and the
     /// illuminant's colour. For a readout of a photo mode's reading ([`ReadoutDef::mode`],
     /// decision 139), `reading` is what was read at the place shown, `None` while nothing
     /// is, its text then [`ReadoutDef::NONE`]; it is `None` for every other. Pure, as
@@ -847,7 +847,7 @@ pub trait ProcessingTool: Send + Sync {
     }
 
     /// The operations of those it owns that run while the edit holds `values` for it,
-    /// where it chooses among them, as Dynamic range runs its chosen method's alone
+    /// where it chooses among them, as Dynamic Range runs its chosen method's alone
     /// (decision 142): while the tool is on, each is planned, at its defaults where its
     /// binding sets nothing, and every other operation it owns is left out, as for a tool
     /// turned off. `None`, as provided: its operations run as the plan's rules say.

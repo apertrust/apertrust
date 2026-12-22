@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Tone equalizer (`docs/tools/tone-equalizer.md`): darktable's tone equalizer as
+//! Tone Equalizer (`docs/tools/tone-equalizer.md`): darktable's tone equalizer as
 //! the user edits with it, a darktable tool with a page of Apertrust's own (decisions 131
 //! and 137): one page with no tabs, in photographers' words.
 //!
@@ -273,7 +273,7 @@ const ADJUST_BUTTON: End = End::Mode(ModeEnd {
 
 /// Adjust on the photo's cursor (decisions 104 and 139): its photo mode's second door, in
 /// the well's Pick group beside the pickers since it reads the photo under the pointer,
-/// after Colour balance's, with no key, as darktable's on-photo editing has none. Its icon
+/// after Colour Balance's, with no key, as darktable's on-photo editing has none. Its icon
 /// is the pipette with an up-down arrow, as its button's.
 const ADJUST_ON_THE_PHOTO_CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {

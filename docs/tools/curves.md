@@ -8,7 +8,7 @@ Curves is the tool `curves` (decisions 135, 136 and 140), version 1. It works on
 
 - **The operation** is `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), run as up to three instances: 0 for Luma's, 1 for RGB's, then 2 for Red, Green and Blue together (decision 140). The person sees one tool, never its instances.
 - **Where it runs:** at darktable's place, working 42, before Levels' rgb levels and the tone mapper (decision 22), or right after the tone mapper, at its second slot, working 46.2, as its Works on chooses (decision 151).
-- **Where it is shown:** the Adjust tab in both built-in workspaces, after Levels and before Colour balance (decisions 38 and 96).
+- **Where it is shown:** the Adjust tab in both built-in workspaces, after Levels and before Colour Balance (decisions 38 and 96).
 - **Switched** (decisions 32 and 115): darktable leaves rgb curve off on a new photo, so Curves is off until a control is written. Then it is on until `Enable` turns it off, keeping its values, or its reset turns it off and clears them.
 - **On at its defaults,** with every curve straight, it runs Luma's instance at `rgbcurve`'s own defaults and nothing else (decision 140). A tool that is off leaves the photo untouched, and one turned on renders as darktable's module turned on.
 
@@ -99,7 +99,7 @@ It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve
 
 Planned: the import of darktable's edits (decision 51).
 
-- Its tab is Adjust in both built-in workspaces, after Levels and before Colour balance (decisions 38 and 96).
+- Its tab is Adjust in both built-in workspaces, after Levels and before Colour Balance (decisions 38 and 96).
 - A tolerance marked proposed is open.
 - Measures and test images are in [README.md](README.md).
 
@@ -167,10 +167,10 @@ An options group (decision 100), closed and last under the pickers on every tab,
 | Curve shape: Smooth, Balanced, No overshoot | interpolation method: cubic spline, centripetal spline, monotonic spline | No overshoot (monotonic), darktable's | The tab: each of the five has its own |
 | Middle grey in the centre | compensate middle gray | Off, darktable's | The instance: Luma's, RGB's, and one Red, Green and Blue share |
 
-- **Works on** (decision 151), first in the group, a drop-down: Captured light, the default, before Dynamic range at darktable's place, working 42, or Final tones, right after Dynamic range, at `rgbcurve`'s second slot, working 46.2. All three instances move together, and a change rebuilds the plan; wherever they run, the histogram reads at the tool's input and each picker at its tab's instance's input, so on Final tones the histogram resembles Scopes'. The header's tooltip says Works on · The light as captured or The finished picture, as the row chooses. Its tooltips:
-  - the row: "What the tool works on: the light the camera captured, before Dynamic range, or the final tones you see, after it."
-  - Captured light: "Before Dynamic range, on the light as captured; highlights above the graph's top continue the curve. As darktable places rgb curve."
-  - Final tones: "After Dynamic range, on the tones the screen shows; the histogram then resembles Scopes'."
+- **Works on** (decision 151), first in the group, a drop-down: Captured light, the default, before Dynamic Range at darktable's place, working 42, or Final tones, right after Dynamic Range, at `rgbcurve`'s second slot, working 46.2. All three instances move together, and a change rebuilds the plan; wherever they run, the histogram reads at the tool's input and each picker at its tab's instance's input, so on Final tones the histogram resembles Scopes'. The header's tooltip says Works on · The light as captured or The finished picture, as the row chooses. Its tooltips:
+  - the row: "What the tool works on: the light the camera captured, before Dynamic Range, or the final tones you see, after it."
+  - Captured light: "Before Dynamic Range, on the light as captured; highlights above the graph's top continue the curve. As darktable places rgb curve."
+  - Final tones: "After Dynamic Range, on the tones the screen shows; the histogram then resembles Scopes'."
 - **Curve shape per tab** keeps every `curve_type` darktable's setups read: a linked instance's first, an independent one's three. darktable's interpolation list writes an instance's three at once; Curves writes the shown tab's.
 - **Middle grey in the centre per instance,** as darktable stores `compensate_middle_grey` once an instance. On Red, Green and Blue it is the same row, and the same value, on each tab.
 - **Turning Middle grey in the centre on or off** moves every point of its instance's curves to the new scale, as darktable's `gui_changed` does, so the photo does not change: Luma's curve, RGB's, or Red, Green and Blue's three. The ends at 0 and 1 stay exact. A point the new scale brings closer than 0.0025 to the one before it is dropped, where darktable keeps it, since a curve never holds points closer than the gap. It takes a point within 0.0025 of an end, or two points that close, to happen.

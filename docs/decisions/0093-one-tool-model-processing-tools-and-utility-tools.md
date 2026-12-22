@@ -22,7 +22,7 @@ darktable has the same split, and joins its two kinds by composition. Its proces
 | Term | Is | darktable's |
 | --- | --- | --- |
 | **Tool** | The parent: everything a person works with in the Tools panel, and the Import sheet's Import tool, with one header, one page and one ⋯ | module |
-| **Processing tool** | A tool that edits the photo through operations: Exposure, AgX, Colour calibration… | processing module (iop) |
+| **Processing tool** | A tool that edits the photo through operations: Exposure, AgX, Colour Calibration… | processing module (iop) |
 | **Utility tool**, "utility" for short | A tool that edits nothing of its own, with no controls and no operation: Collections, Filters, Keywords, Metadata, Styles, Export, Scopes, History, Snapshots, the Colour picker, and the Import sheet's Import tool ([0086](0086-import-in-a-window-of-the-dialog-host.md)) | utility module (lib) |
 
 - **What a utility holds is what it is** ([0004](0004-tools-for-people-operations-for-algorithms.md)): settings, view state or the photo's metadata, never controls in the edit. A utility may send the session's commands, as History's `Reset`, `GoTo` and `Compress` do ([0078](0078-undo-redo-and-the-edits-history.md)), but binds no operation.
@@ -164,7 +164,7 @@ pub trait UtilityTool {
 | Tool | Its page |
 | --- | --- |
 | Exposure, AgX and the other processing tools | As now |
-| Tone equalizer | As now, its graph a custom row |
+| Tone Equalizer | As now, its graph a custom row |
 | Export | Groups of setting rows (Storage options, Format options and Global options of [0090](0090-export-as-a-photos-tab-tool.md)), format-specific rows shown only for their formats (`Row::WhenSetting`); its size in pixels a line of fields (`Row::Fields`, [0107](0107-packed-lines-one-line-row-with-end-items.md)); Target storage, the path line, the print and scale lines, the groups to come and the Summary with the tool's end custom rows; ↺ its own; its presets button the presets every tool shares ([0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)) |
 | Scopes | The graph with its buttons a custom row, which graph the graph's own state |
 | History | The steps a custom row; ↺ the `reset` action; ⋯ holding Compress History, Truncate History, Create a Style… and Discard History… as declared items |

@@ -130,19 +130,10 @@ fn system_items(menu: &'static Menu, tr: &Translator, words: &mut Vec<popup::Ent
     }
 }
 
-/// Names that menus put into their items, which keep their own spelling: the tools',
-/// the tabs', the workspaces' and a photo's.
+/// Names that menus put into their items, which keep their own spelling: the workspaces'
+/// and the tabs'. A tool's title is in title case itself (decision 162), so it needs none.
 fn names(tr: &Translator) -> Vec<String> {
-    let tools = apertrust_tools::TOOLS
-        .iter()
-        .map(|t| t.definition().tool.id);
-    let utilities = apertrust_tools::utility::UTILITIES
-        .iter()
-        .map(|u| u.tool.id);
-    let mut names: Vec<String> = tools
-        .chain(utilities)
-        .map(|id| crate::tool_panel::tool_title(tr, id))
-        .collect();
+    let mut names: Vec<String> = Vec::new();
     names.extend(crate::workspaces::builtin_ids().map(|id| tr.text(&format!("workspace-{id}"))));
     names.extend(builtin_tab_names(tr));
     names
@@ -444,6 +435,29 @@ const OTHER_MENU_MESSAGES: [&str; 44] = [
     "settings-reset",
     "action-help",
 ];
+
+/// A tool's title is a name and is in title case in English (decision 162), the tools' and the
+/// utilities' alike.
+#[test]
+fn every_tool_title_is_in_title_case() {
+    let mut found = Vec::new();
+    for locale in [Locale::EnGb, Locale::EnUs] {
+        let tr = Translator::new(locale);
+        let tools = apertrust_tools::TOOLS
+            .iter()
+            .map(|t| t.definition().tool.id);
+        let utilities = apertrust_tools::utility::UTILITIES
+            .iter()
+            .map(|u| u.tool.id);
+        for id in tools.chain(utilities) {
+            let title = crate::tool_panel::tool_title(&tr, id);
+            if let Some(why) = sentence_case(&title) {
+                found.push(format!("{} {id}: \"{title}\": {why}", locale.id()));
+            }
+        }
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
 
 #[test]
 fn every_other_popup_menu_item_is_in_title_case() {

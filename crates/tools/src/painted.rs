@@ -25,11 +25,11 @@
 //! baseline does (`_draw_baseline`). Plain functions of the
 //! track's definition and numbers, so the app, which draws them, needs no more.
 //!
-//! The Colour equalizer's node tracks are here too (`_draw_sliders_saturation_gradient`
+//! The Colour Equalizer's node tracks are here too (`_draw_sliders_saturation_gradient`
 //! and its siblings in `src/iop/colorequal.c`), painted in its own colours
 //! ([`apertrust_color::colour_equalizer::Gradients`]).
 //!
-//! Colour calibration's Hue row's track is here too (`_update_xy_color`,
+//! Colour Calibration's Hue row's track is here too (`_update_xy_color`,
 //! `src/iop/channelmixerrgb.c`): the custom light at each hue, as its swatch paints it.
 //!
 //! AgX's per-colour tracks are here too, [`agx_stops`]: darktable's HSV ramps of each
@@ -119,7 +119,7 @@ pub fn stops(track: Track, hard: (f32, f32), hue: f32) -> Option<[[f32; 3]; STOP
 /// (`channelmixerrgb.c:77` at the commit decision 27 names).
 const ILLUM_X_MAX: f32 = 360.0;
 
-/// The custom light at the hue `degrees` as Colour calibration's Hue row paints it
+/// The custom light at the hue `degrees` as Colour Calibration's Hue row paints it
 /// (`_update_xy_color`, `channelmixerrgb.c:3669-3706` at the commit decision 27 names):
 /// CIE LCh(uv) at L 100 and chroma 50 to x and y (`dt_Lch_to_xyY`, [`from_hue_chroma`]),
 /// then its swatch's colour (`illuminant_xy_to_RGB`): linear Rec709 divided by its largest
@@ -224,7 +224,7 @@ fn hsv_to_rgb([hue, saturation, value]: [f32; 3]) -> [f32; 3] {
     }
 }
 
-/// The colours of a Colour equalizer node's track at [`STOPS`] places, darktable's, for the
+/// The colours of a Colour Equalizer node's track at [`STOPS`] places, darktable's, for the
 /// node `node` with Range shift `shift`, in degrees: from grey to the node's hue on
 /// Saturation (`_draw_sliders_saturation_gradient`), the hues round the node's, from half a
 /// turn before it, on Hue (`_draw_sliders_hue_gradient`), and from dark to light in the
@@ -380,7 +380,7 @@ mod tests {
         assert!(near(at(360.0), at(0.0), 1e-3));
     }
 
-    /// A Colour equalizer node's track is darktable's (`_draw_sliders_*_gradient`, `_init_sliders`
+    /// A Colour Equalizer node's track is darktable's (`_draw_sliders_*_gradient`, `_init_sliders`
     /// in `colorequal.c`): at the green node, with Range shift 0° and 12°, each stop is
     /// `_build_dt_UCS_HSB_gradients` of the hue `_get_hue_node` gives (`(k · 45° + shift + 20°)`
     /// in radians), written out here from the C: Saturation from 0 to the maximum at
@@ -458,7 +458,7 @@ mod tests {
         rgb.map(|c| (c / largest).max(0.0))
     }
 
-    /// Colour calibration's Hue row: each of the 20 stops is darktable's light at its hue,
+    /// Colour Calibration's Hue row: each of the 20 stops is darktable's light at its hue,
     /// evenly over 0° to 360° whatever the range given, the ends included and the same.
     #[test]
     fn the_illuminant_hue_track_is_darktable_s_stops() {

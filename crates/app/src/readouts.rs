@@ -31,7 +31,7 @@
 //!   strip, the one its values choose (`ProcessingTool::drawn_readout`), or Curves' curve
 //!   or Levels' graph, whose one reading every tab draws from (decision 140); and every
 //!   readout of a tool whose auto adjust computes, while its section is open, which its
-//!   wand's readiness reads, as White balance's and Colour calibration's `chroma_grid`
+//!   wand's readiness reads, as White Balance's and Colour Calibration's `chroma_grid`
 //!   (decision 156); asked again as that changes ([`Readouts::ask`]).
 //! - **What a compute waits for:** a tool's `Compute` changes the values its reading was
 //!   counted from, so the reading is stale until a newer one comes; the tool's computes
@@ -330,7 +330,7 @@ mod tests {
         assert_eq!(asked(false, ShownAs::Sliders), []);
     }
 
-    /// Dynamic range's readout is asked for while its section is open on Tones, whose strip
+    /// Dynamic Range's readout is asked for while its section is open on Tones, whose strip
     /// draws it; never on Colours, nor a closed section.
     #[test]
     fn dynamic_range_s_readout_is_asked_for_while_its_strip_shows() {
@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(asked(false, 0), []);
     }
 
-    /// Under Sigmoid, Dynamic range shows Sigmoid's page, whose strip draws `sigmoid`'s
+    /// Under Sigmoid, Dynamic Range shows Sigmoid's page, whose strip draws `sigmoid`'s
     /// readout: it is asked for, never AgX's, whichever of AgX's tabs was selected.
     #[test]
     fn dynamic_range_asks_for_sigmoid_s_readout_under_sigmoid() {
@@ -393,7 +393,7 @@ mod tests {
         }
     }
 
-    /// A reading of a readout no longer asked for, as White balance's `chroma_grid` once its
+    /// A reading of a readout no longer asked for, as White Balance's `chroma_grid` once its
     /// section has closed, is not handed to its wand's readiness: it would stay stale while
     /// an edit upstream changes what the photo holds.
     #[test]
@@ -452,7 +452,7 @@ mod tests {
         assert_eq!(drawn(&readouts), Some(2));
     }
 
-    /// White balance's `chroma_grid`, which no row draws, is asked for while its section is
+    /// White Balance's `chroma_grid`, which no row draws, is asked for while its section is
     /// open, on its every tab, so its wand can say whether the photo holds grey (decision
     /// 156); never for a closed section. Its reading is handed to the wand's readiness.
     #[test]
@@ -580,12 +580,12 @@ mod tests {
         assert!(readouts.waiting(tool), "the values do not include it yet");
         values.through = 5;
         let state = values.tools.iter_mut().find(|state| state.tool == tool);
-        let state = state.expect("the Tone equalizer among the tools");
+        let state = state.expect("the Tone Equalizer among the tools");
         state.enabled = !state.enabled;
         readouts.valued(&values);
         assert!(readouts.waiting(tool), "it changed the controls");
         let state = values.tools.iter_mut().find(|state| state.tool == tool);
-        let state = state.expect("the Tone equalizer among the tools");
+        let state = state.expect("the Tone Equalizer among the tools");
         state.enabled = !state.enabled;
         readouts.valued(&values);
         assert!(!readouts.waiting(tool), "it changed nothing");

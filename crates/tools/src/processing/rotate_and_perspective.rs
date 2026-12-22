@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Rotate and perspective (`docs/tools/rotate-and-perspective.md`): darktable's rotate and
+//! Rotate and Perspective (`docs/tools/rotate-and-perspective.md`): darktable's rotate and
 //! perspective as the user edits with it, in the first pass (decision 2), on one page in
 //! its own order, a deliberate departure from `gui_init`'s: Rotation with Freehand rotation at
 //! its end, Automatic cropping, the Structure line, then Manual perspective, a collapsible

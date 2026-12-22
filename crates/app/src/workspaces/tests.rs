@@ -366,7 +366,7 @@ fn place(tab: &Tab, tool: &str) -> usize {
     at.unwrap_or_else(|| panic!("{tool} not in {}", tab.id))
 }
 
-/// Essentials' Adjust shows Tones right after Dynamic range and hides the Tone equalizer
+/// Essentials' Adjust shows Tones right after Dynamic Range and hides the Tone Equalizer
 /// (decision 131), the tools of Complete's it leaves out hidden with it.
 #[test]
 fn essentials_shows_tones_after_dynamic_range_and_hides_the_tone_equalizer() {
@@ -386,7 +386,7 @@ fn essentials_shows_tones_after_dynamic_range_and_hides_the_tone_equalizer() {
 
 /// A person's copy of Complete or Essentials saved before Tones was built, its `seen`
 /// every other tool, gets Tones after its neighbour in that workspace's defaults: after
-/// Dynamic range in Essentials, which keeps showing the Tone equalizer its copy lists; in
+/// Dynamic Range in Essentials, which keeps showing the Tone Equalizer its copy lists; in
 /// Complete, whose defaults place it nowhere, in no tab.
 #[test]
 fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
@@ -798,7 +798,7 @@ fn a_new_tool_joins_its_default_tabs_after_its_neighbour() {
          skin = [\"collections\", \"export\"]\n"
     ));
     // After its nearest preceding neighbour in Adjust's defaults that the tab holds,
-    // Colour calibration, though the tab lists that after AgX.
+    // Colour Calibration, though the tab lists that after AgX.
     assert_eq!(
         tab(&shown, "adjust").order,
         ["dynamic_range", "colour_calibration", "exposure"]
@@ -1037,7 +1037,7 @@ fn a_person_s_own_workspace_opens_from_its_file() {
         ["collections", "metadata", "styles", EXPORT]
     );
     assert_eq!(tab(shown, "skin").order, ["exposure"]);
-    // Every other tool of Adjust's defaults joins it, in their order around Dynamic range,
+    // Every other tool of Adjust's defaults joins it, in their order around Dynamic Range,
     // Exposure being in Skin, Tones in no tab of Complete's.
     let adjust = tab(shown, "adjust");
     assert_eq!(adjust.pinned, ["scopes"]);

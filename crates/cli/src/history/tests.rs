@@ -93,7 +93,7 @@ impl Photo {
     }
 
     /// The photo after three changes by `edit`: Exposure, which gives it its default steps
-    /// first, Colour balance and AgX as one, noted, and Exposure again; 13 steps, the
+    /// first, Colour Balance and AgX as one, noted, and Exposure again; 13 steps, the
     /// end after the last.
     fn edited(name: &str) -> Photo {
         let photo = Photo::new(name);
@@ -250,9 +250,9 @@ fn toggling<'a>(
     }
 }
 
-/// A change at Original keeps the person's step turning White balance off, a tool on by
+/// A change at Original keeps the person's step turning White Balance off, a tool on by
 /// default with no step up to the end, moved below it, as darktable keeps such an item:
-/// the edit `edit` shows is the log's fold, White balance off.
+/// the edit `edit` shows is the log's fold, White Balance off.
 #[test]
 fn a_change_at_original_shows_the_kept_step_of_a_tool_on_by_default() {
     let photo = Photo::new("kept");
@@ -278,7 +278,7 @@ fn a_change_at_original_shows_the_kept_step_of_a_tool_on_by_default() {
     assert_eq!(tools_of(&log)[last..], ["white_balance", "exposure"]);
 }
 
-/// `edit --clear` at Original resets the step it keeps too: White balance, turned off after
+/// `edit --clear` at Original resets the step it keeps too: White Balance, turned off after
 /// the end, is on again at its defaults, the edit shown the log's fold.
 #[test]
 fn clear_at_original_resets_the_kept_step_of_a_tool_on_by_default() {
@@ -333,7 +333,7 @@ fn enable_s_step_goes_at_its_place_on_the_command_line() {
 
 /// `edit --enable` of a tool the saved end leaves not applied, at Original, is one step of
 /// it though it moves no value, as the session's `Enable` there: the later steps dropped
-/// but the default steps of tools on by default, moved below it, so Colour calibration and
+/// but the default steps of tools on by default, moved below it, so Colour Calibration and
 /// AgX stay not applied.
 #[test]
 fn enable_at_original_is_one_step_of_its_tool() {
@@ -408,7 +408,7 @@ fn each_move_writes_what_the_engine_s_log_functions_make() {
     let photo = Photo::edited("moves");
     let expect: [(Move, Expected); 10] = [
         (Move::Undo, |log| log.undo_end().map(|end| at(log, end))),
-        // Over the batch whole, Colour balance and AgX.
+        // Over the batch whole, Colour Balance and AgX.
         (Move::Undo, |log| log.undo_end().map(|end| at(log, end))),
         (Move::Redo, |log| log.redo_end().map(|end| at(log, end))),
         (Move::GoTo(11), |log| Some(at(log, 11))),
@@ -758,7 +758,7 @@ fn the_listing_says_what_each_step_changed_newest_first() {
     0  Original
 "
     );
-    // Within the default steps, those the next edit keeps counted apart: White balance's
+    // Within the default steps, those the next edit keeps counted apart: White Balance's
     // Auto step, of a tool darktable has on by default with no step up to the end; with no
     // step, Original alone, marked.
     let listed = listing("IMG.ARW", &steps, 2);

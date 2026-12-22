@@ -581,9 +581,9 @@ fn beside_the_panel_it_moves_up_to_stay_in_the_window() {
         ],
     );
     harness.run();
-    rest_on(&mut harness, "White balance", 1.0);
+    rest_on(&mut harness, "White Balance", 1.0);
     let frame = frame_of(&harness, &description);
-    let at = header(&harness, "White balance");
+    let at = header(&harness, "White Balance");
     assert!(frame.top() < at.top(), "{frame:?} not moved up from {at:?}");
     assert!((frame.bottom() - (300.0 - 8.0)).abs() < 1.0, "{frame:?}");
 }
@@ -610,9 +610,9 @@ fn in_a_narrow_window_it_flips_above_a_header_near_the_foot() {
         ],
     );
     harness.run();
-    rest_on(&mut harness, "White balance", 1.0);
+    rest_on(&mut harness, "White Balance", 1.0);
     let frame = frame_of(&harness, &description);
-    let at = header(&harness, "White balance");
+    let at = header(&harness, "White Balance");
     assert!(
         (frame.bottom() - (at.top() - 4.0)).abs() < 1.0,
         "{frame:?} not above {at:?}"
@@ -709,9 +709,9 @@ fn in_a_narrow_window_it_hangs_under_the_header_inside_the_panel() {
         &["primaries", "haze_removal", "orientation"],
     );
     harness.run();
-    rest_on(&mut harness, "Haze removal", 1.0);
+    rest_on(&mut harness, "Haze Removal", 1.0);
     let text = drawn(&harness, &description).expect("shown");
-    let at = header(&harness, "Haze removal");
+    let at = header(&harness, "Haze Removal");
     assert!(
         (text.pos.x - 10.0 - (180.0 + 8.0)).abs() < 1.0,
         "{:?}",
@@ -754,7 +754,7 @@ fn the_tooltip_in_the_light_theme() {
         &["primaries", "colour_calibration", "exposure"],
     );
     harness.run();
-    rest_on(&mut harness, "Colour calibration", 1.0);
+    rest_on(&mut harness, "Colour Calibration", 1.0);
     harness.snapshot("section-about-light");
 }
 
@@ -772,7 +772,7 @@ fn the_tooltip_in_the_high_contrast_theme() {
         ],
     );
     harness.run();
-    rest_on(&mut harness, "White balance", 1.0);
+    rest_on(&mut harness, "White Balance", 1.0);
     harness.snapshot("section-about-high-contrast");
 }
 
@@ -795,13 +795,13 @@ fn a_name_the_header_cuts_comes_first_whole() {
     harness.key_press(Key::Tab);
     harness.run();
     harness
-        .get_by_role_and_label(Role::Button, "Highlight reconstruction")
+        .get_by_role_and_label(Role::Button, "Highlight Reconstruction")
         .focus();
     harness.run();
     harness.run_steps(3);
     let whole = harness.output().shapes.iter().any(|clipped| {
         matches!(&clipped.shape, egui::Shape::Text(text)
-            if text.galley.text() == "Highlight reconstruction" && !text.galley.elided)
+            if text.galley.text() == "Highlight Reconstruction" && !text.galley.elided)
     });
     assert!(whole, "the name is not drawn whole");
     harness.snapshot("section-about-cut-name");

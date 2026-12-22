@@ -392,7 +392,7 @@ pub(super) fn curve_points(ui: &mut Ui, t: &Theme) {
     });
 }
 
-/// Rotate and perspective's sliders on darktable's curves: Focal length on its log curve,
+/// Rotate and Perspective's sliders on darktable's curves: Focal length on its log curve,
 /// 1 to 2000 mm, its track over 10 to 1000, and Aspect adjust on the tool's own
 /// `log2_curve`, 0.5 to 2, each at its default, so 1 sits at the track's middle.
 pub(super) fn slider_curves(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo) {
@@ -462,7 +462,7 @@ pub(super) fn slider_warnings(ui: &mut Ui, t: &Theme) {
     );
 }
 
-/// The painted tracks White balance's rows use: Temperature from blue to amber, and Tint from
+/// The painted tracks White Balance's rows use: Temperature from blue to amber, and Tint from
 /// green to magenta, neutral where 0 sits on its track, each enabled and disabled.
 pub(super) fn slider_tracks(ui: &mut Ui, t: &Theme) {
     ui.push_id("slider tracks", |ui| {
@@ -558,7 +558,7 @@ type DemoRow = (
     Option<&'static str>,
 );
 
-/// White balance's modes, and colour calibration's illuminants as darktable names them.
+/// White Balance's modes, and colour calibration's illuminants as darktable names them.
 /// Custom is no mode: what Mode's box shows while the light matches none (decision 2).
 const WHITE_BALANCE_MODES: [&str; 3] = ["As shot", "Camera reference", "Daylight"];
 const ILLUMINANTS: [&str; 4] = [
@@ -900,7 +900,7 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
     match Choice::new("Mode", &WHITE_BALANCE_MODES, demo.mode)
         .name("White balance mode")
         .none_chosen("Custom")
-        // The camera's presets under their heading, as White balance's Light lists them.
+        // The camera's presets under their heading, as White Balance's Light lists them.
         .heading_before(2, "Fujifilm X-T5")
         .quad(Quad {
             icon: Icon::Pick,
@@ -1097,7 +1097,7 @@ pub(super) struct ControlsDemo {
     adaptation: usize,
     /// The Blended Adaptation's kept marker, as a tool's choice has one.
     adaptation_mark: Mark,
-    /// White balance's Mode, a preset row: none of its options while the light is the
+    /// White Balance's Mode, a preset row: none of its options while the light is the
     /// user's own, the box then showing Custom.
     mode: Option<usize>,
     /// Crop's Aspect, a list that takes a typed ratio: the option chosen, else the ratio

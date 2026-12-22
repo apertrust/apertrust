@@ -47,7 +47,7 @@ Later operations bring statistics, geometry and the pipe's output profile. Each 
 - for an operation that asks, the full-resolution image;
 - planned: what the image is, `kind` (raw, LDR or HDR, darktable's flags), and for one that is not a raw its file's own colour description, `profile` ([0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)).
 
-It also carries what White balance applied: its coefficients, the D65 ones, the late correction, Camera reference and whether it ran. It carries them past colorin, as darktable's `pipe->wb` does on its master ([0027](0027-both-of-darktables-white-balances.md)), so the operations after it read it there. The planner asks every instance before any `prepare`, as for the output profile.
+It also carries what White Balance applied: its coefficients, the D65 ones, the late correction, Camera reference and whether it ran. It carries them past colorin, as darktable's `pipe->wb` does on its master ([0027](0027-both-of-darktables-white-balances.md)), so the operations after it read it there. The planner asks every instance before any `prepare`, as for the output profile.
 
 **Passes:** each lists exactly what it binds (input, output, uniforms, tables, scratch) at the bindings its kernel declares, by convention 0, 1, 2, 3 to 7 and 10 up; `Pass::per_pixel` keeps the common layout. A pass runs over the operation's output by default, or its own size (`Pass::size`, demosaic's passes over its input). Its kind is per-pixel (fusable), spatial or whole-image. A multi-pass kernel names its passes. A pass may declare row strips ([0014](0014-row-strips-for-images-over-one-binding.md)).
 

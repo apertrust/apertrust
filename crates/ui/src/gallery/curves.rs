@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The curves: Curves', the tone equalizer's and the colour equalizer's hue curve; and
-//! Colour balance's colour wheels; and AgX's and Sigmoid's strips of their tone curves.
+//! Colour Balance's colour wheels; and AgX's and Sigmoid's strips of their tone curves.
 
 use egui::{Color32, Ui, vec2};
 
@@ -350,7 +350,7 @@ pub(super) struct CurvesDemo {
     overflowing: (Vec<f32>, [f32; 2]),
     /// The colour equalizer's hue nodes, red to magenta, in degrees.
     hue_nodes: Vec<f32>,
-    /// Colour balance's wheels, each its hue in degrees, its chroma and its luminance where
+    /// Colour Balance's wheels, each its hue in degrees, its chroma and its luminance where
     /// they lie on the wheel, and the one selected: the board's.
     wheels: [[f32; 3]; 4],
     wheel: usize,
@@ -386,7 +386,7 @@ impl Default for CurvesDemo {
     }
 }
 
-/// Colour balance's colour wheels, over stand-ins for the colours the tool paints: the hues
+/// Colour Balance's colour wheels, over stand-ins for the colours the tool paints: the hues
 /// round the ring, each chroma arc from white to its wheel's hue and the luminance arcs
 /// from black to white.
 pub(super) fn colour_wheels(ui: &mut Ui, t: &Theme, demo: &mut Demo) {

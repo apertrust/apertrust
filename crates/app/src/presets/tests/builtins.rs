@@ -39,7 +39,7 @@ const TOOLS_WITH_BUILTINS: &[&str] = &[
 ];
 
 /// The controls a built-in preset of `tool` with `values` holds: every control of the
-/// tool, but a Dynamic range preset holds its method's and Method alone, setting the method
+/// tool, but a Dynamic Range preset holds its method's and Method alone, setting the method
 /// as darktable's preset of its module does (decision 142).
 fn held(tool: &dyn ProcessingTool, values: &ToolValues) -> Vec<&'static apertrust_tools::Control> {
     use apertrust_tools::processing::dynamic_range::{self, METHOD, METHODS};
@@ -49,7 +49,7 @@ fn held(tool: &dyn ProcessingTool, values: &ToolValues) -> Vec<&'static apertrus
         return all.collect();
     }
     let Some(ControlValue::Choice(index)) = values.get(METHOD) else {
-        panic!("a Dynamic range preset holds its method");
+        panic!("a Dynamic Range preset holds its method");
     };
     let method = METHODS[*index as usize];
     all.filter(|c| dynamic_range::of_method(c.id, method))
@@ -76,7 +76,7 @@ fn noise(tool: &str, param: &str, number: f32, ulps: f32) -> f32 {
 /// tool's tables show it, in f32 as they compute it, so a preset's values are those an
 /// import of darktable's preset gives and those a preset row writes for the same values
 /// (AgX's Colour style, its primaries); a number within f32's rounding of the control's default is the
-/// default, as the tool holds it (Colour balance's fulcrums' 18.45 %). On where the tool is
+/// default, as the tool holds it (Colour Balance's fulcrums' 18.45 %). On where the tool is
 /// switched, as darktable's preset turns its module on.
 fn values_of(preset: &Preset) -> ToolValues {
     let definition = darktable::tool(preset.tool).definition();
@@ -328,7 +328,7 @@ fn a_built_in_preset_applied_over_an_edit_sets_every_control() {
     }
 }
 
-/// A Dynamic range preset laid on the tool's values now (decision 142): one of a method
+/// A Dynamic Range preset laid on the tool's values now (decision 142): one of a method
 /// sets that method and its controls, those it holds nothing of to their defaults, and
 /// keeps the other method's values; a person's preset holding both methods' values sets
 /// both. Another tool's preset is its values as they are.
@@ -336,7 +336,7 @@ fn a_built_in_preset_applied_over_an_edit_sets_every_control() {
 fn a_dynamic_range_preset_keeps_the_other_method_s_values() {
     let mut state = (crate::testing::mirror::mirror().values.tools.into_iter())
         .find(|state| state.tool == "dynamic_range")
-        .expect("Dynamic range's values");
+        .expect("Dynamic Range's values");
     for control in &mut state.controls {
         control.value = match control.control {
             "agx_white_point" => ControlValue::Number(8.0),
@@ -473,7 +473,7 @@ fn a_built_in_preset_is_applied_as_one_step_with_every_control() {
     assert!(builtin(&Vignetting, "none", None, &words).is_none());
 }
 
-/// Each of Dynamic range's built-in presets reads, once applied, as the Colour style option
+/// Each of Dynamic Range's built-in presets reads, once applied, as the Colour style option
 /// of its primaries: both write darktable's primaries, value for value.
 #[test]
 fn each_agx_built_in_preset_shows_its_primaries_colour_style_option() {

@@ -215,7 +215,7 @@ impl<'a> Choice<'a> {
         self
     }
 
-    /// An action just before the option, such as White balance Mode's picker.
+    /// An action just before the option, such as White Balance Mode's picker.
     pub fn quad(mut self, quad: Quad<'a>) -> Self {
         self.quad = Some(quad);
         self
@@ -284,7 +284,7 @@ impl<'a> Choice<'a> {
     }
 
     /// A heading in the list before the option `option`, by index, over the options after
-    /// it, as darktable's combobox section: White balance's Light puts the camera's
+    /// it, as darktable's combobox section: White Balance's Light puts the camera's
     /// maker and model over the camera's presets. `text` is shown as given. It is never
     /// chosen, the keys and the pointer skip it, and screen readers read it as a label
     /// ([`popup::Entry::Heading`]). One a row; before a separator's option it follows it.

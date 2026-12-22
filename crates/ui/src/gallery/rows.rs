@@ -444,7 +444,7 @@ pub(super) fn field_wells(ui: &mut Ui, width: f32) {
 /// Decision 107's line rows, each one line, a tool panel's width, with a toggle's end
 /// items: a label with a picker and an icon button, as AgX's Auto tune levels and Read
 /// exposure; a control's reset label with icon buttons, as Orientation's; a readout with
-/// its swatch and a picker, as Colour calibration's CCT; a label with a text button; a
+/// its swatch and a picker, as Colour Calibration's CCT; a label with a text button; a
 /// label with a menu button; and a toggle with a text button after its switch, as AgX's
 /// Reverse all and Copy from before.
 pub(super) fn line_rows(ui: &mut Ui, t: &Theme, reverse_all: &mut bool) {

@@ -39,8 +39,8 @@ use crate::pickers::Picked;
 use crate::settings::ToolSettings;
 
 /// The tools whose pickers the panel draws: those whose pick is built, each joining with
-/// it (`docs/pickers.md`, The plan): Exposure's, White balance's, at the end of Light,
-/// Colour calibration's, on its readout row, Colour balance's six quads, and Dynamic
+/// it (`docs/pickers.md`, The plan): Exposure's, White Balance's, at the end of Light,
+/// Colour Calibration's, on its readout row, Colour Balance's six quads, and Dynamic
 /// range's AgX's four quads and Fit to photo's row, Curves' and Levels' pickers. Until
 /// then a tool's quad and its picker rows' buttons are not drawn, as a quad with nothing
 /// behind it is not, and a preset option that turns its picker on is drawn disabled.
@@ -63,9 +63,9 @@ pub struct Pickers<'a> {
     /// Adjust photo mode's (`End::Mode`), lit while theirs is.
     pub on: Option<PhotoModeRef>,
     /// The readouts of that photo mode's reading, a reading Adjust photo mode's (decision
-    /// 139), which its tool's line shows: the Tone equalizer's Zone and Change.
+    /// 139), which its tool's line shows: the Tone Equalizer's Zone and Change.
     pub readouts: &'a [ReadoutState],
-    /// The zone that reading shows at its place, which the Tone equalizer's graph marks
+    /// The zone that reading shows at its place, which the Tone Equalizer's graph marks
     /// (decision 139): none while nothing is read.
     pub reading: Option<EqualizerReading>,
     /// Whether they can be pressed, an Adjust photo mode's button too: the photo live and
@@ -366,7 +366,7 @@ impl<'a> Page<'a> {
     /// follows, a one-shot picker's too: the pickers off, with [`Pickers::why`]; else the
     /// picker not ready for the tool's settings (`ProcessingTool::picker_ready`, decision
     /// 88); else the tool refusing it on the values shown, as the session reports it, and
-    /// why where the tool says, as White balance's while Colour calibration sets the light
+    /// why where the tool says, as White Balance's while Colour Calibration sets the light
     /// (decision 27). `None` where nothing does; `Some(None)` where nothing words it.
     pub(super) fn picker_blocked(&self, id: &'static str) -> Option<Option<String>> {
         self.picker_stopped(id, false)

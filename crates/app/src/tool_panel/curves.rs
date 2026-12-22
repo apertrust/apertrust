@@ -355,7 +355,7 @@ pub(super) fn zones_strip_row(
 /// `LUT_ELEM`.
 const TONAL_RANGES_SAMPLES: usize = 512;
 
-/// Colour balance's graph of its three zones' weights over brightness
+/// Colour Balance's graph of its three zones' weights over brightness
 /// (`Widget::TonalRanges`): darktable's `opacity_masks` as the kernel applies it, from
 /// `controls`, the shadows fall-off, the mid-tones centre and the highlights fall-off,
 /// each a percentage of darktable's parameter, at their values shown, a change pending

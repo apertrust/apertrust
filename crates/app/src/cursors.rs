@@ -91,7 +91,7 @@ pub struct Context<'a> {
     pub hidden: Option<&'static str>,
     /// The pickers and the cursors' actions their tools refuse on the values shown, as the
     /// session reports them, each by its tool and id with why in the interface's words:
-    /// White balance's picker while Colour calibration sets the light (decision 27).
+    /// White Balance's picker while Colour Calibration sets the light (decision 27).
     pub refused: &'a [(&'static str, &'static str, String)],
     /// The tools' settings as the app keeps them, which a picker's readiness reads.
     pub settings: &'a ToolSettings,
@@ -875,11 +875,11 @@ pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
 }
 
 /// What screen readers hear of `turned` (`docs/cursors.md`, Keyboard and screen readers):
-/// "White balance on" as a photo mode turns on, from either door; as a tool's turns
+/// "White Balance on" as a photo mode turns on, from either door; as a tool's turns
 /// off with none on after it, where the person did not ask, why: for a picker, another
 /// photo, or the photo closed, against `open`, the photo open now, or its tool turned off,
 /// as `values` show, none of which ends an Adjust photo mode; else what the app sent,
-/// "White balance off: Temperature changed", or no reason where it knows none.
+/// "White Balance off: Temperature changed", or no reason where it knows none.
 /// Nothing where the person asked, so the next turn is said again.
 pub fn turned_words(
     words: &Translator,
@@ -959,7 +959,7 @@ pub fn turned_words(
 }
 
 /// A tool's photo mode's name as screen readers hear it turn on and off: its cursor's,
-/// "White balance" or "Freehand rotation", else a picker's tool's title and its own, as the
+/// "White Balance" or "Freehand rotation", else a picker's tool's title and its own, as the
 /// viewer bar gives them; none for the Colour picker's, whose words come with its section.
 fn picker_name(
     words: &Translator,
@@ -1207,7 +1207,7 @@ fn words_of(
 
 /// The name of a tool's cursor (`docs/cursors.md`, Actions and words), the one place it
 /// becomes its name: in the Pick group, where its mode is a picker of `definition`, the
-/// label that picker shows on its area or point ([`pickers::label`]), "Colour balance ·
+/// label that picker shows on its area or point ([`pickers::label`]), "Colour Balance ·
 /// Global hue", and where it is not, a photo mode of the tool's own, the tool's title;
 /// any other group's cursor its own `tool-<tool>-cursor-<cursor>`, as Freehand rotation's
 /// and Orientation's turns', which say their buttons' names.

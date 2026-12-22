@@ -20,5 +20,5 @@ that renames or removes what it holds regenerates its files in the same pull req
 (`apertrust-cli edit` for the sidecar, the workspace writer for a workspace).
 
 `photo.apxmp` was written by `apertrust-cli edit` on a copy of `crates/raw/tests/corpus/four-by-two.jpg`
-(two changes: Exposure, then Colour balance's contrast); only its machine id and the build's
+(two changes: Exposure, then Colour Balance's contrast); only its machine id and the build's
 `-dirty` mark were changed by hand, so it holds no one's computer.

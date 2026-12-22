@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Input colour profile (`docs/tools/input-colour-profile.md`): darktable's input color
+//! Input Colour Profile (`docs/tools/input-colour-profile.md`): darktable's input color
 //! profile as the user edits with it, in the first pass (decision 2): darktable's page,
 //! three choices in its `gui_init`'s order, Input profile, Working profile and Gamut
 //! clipping, each listing darktable's options in its order. It has no tabs, groups or

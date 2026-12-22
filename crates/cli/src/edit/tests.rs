@@ -209,7 +209,7 @@ fn set_and_reset_clamp_what_a_moved_range_leaves_outside() {
 }
 
 /// `--set` and `--reset` run the tool's follow writes, as the session's `SetControl` and
-/// `ResetControl` do (decision 27): Rotate and perspective's rotation refits the margins
+/// `ResetControl` do (decision 27): Rotate and Perspective's rotation refits the margins
 /// its crop fit gives, which its reset makes full again, each change one step of the tool.
 #[test]
 fn set_and_reset_run_the_tool_s_follow_writes() {
@@ -808,7 +808,7 @@ fn clear_starts_on_the_default_tone_mapper_s_method() {
         assert_ne!(method(), id);
         run(&[], true, setting);
         assert_eq!(method(), id);
-        // Cleared twice, the second time under the other method, which moves Dynamic range
+        // Cleared twice, the second time under the other method, which moves Dynamic Range
         // alone: still one Reset step first, as the session's Reset makes.
         let photo = directory.join(format!("IMG-{id}-twice.ARW"));
         std::fs::write(&photo, b"not read").unwrap();

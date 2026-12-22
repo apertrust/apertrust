@@ -138,13 +138,13 @@ The engine turns a file's entries into tool values with the code that reads an e
 
   | Built-in style | id | darktable's preset |
   | --- | --- | --- |
-  | Black and white › Black and white | `bw-luminance` | Colour calibration › monochrome › luminance-based |
-  | Black and white › HP5+ | `bw-hp5` | Colour calibration › monochrome › ILFORD HP5+ |
-  | Black and white › Acros 100 | `bw-acros-100` | Colour calibration › monochrome › Fuji Acros 100 |
-  | Natural colour | `natural-colour` | Colour balance RGB › basic colorfulness › natural skin |
-  | Vibrant colour | `vibrant-colour` | Colour balance RGB › basic colorfulness › vibrant colors |
+  | Black and white › Black and white | `bw-luminance` | Colour Calibration › monochrome › luminance-based |
+  | Black and white › HP5+ | `bw-hp5` | Colour Calibration › monochrome › ILFORD HP5+ |
+  | Black and white › Acros 100 | `bw-acros-100` | Colour Calibration › monochrome › Fuji Acros 100 |
+  | Natural colour | `natural-colour` | Colour Balance RGB › basic colorfulness › natural skin |
+  | Vibrant colour | `vibrant-colour` | Colour Balance RGB › basic colorfulness › vibrant colors |
   | Punchy | `punchy` | AgX › blender-like › punchy |
-  | Open shadows and highlights | `open-shadows-highlights` | Tone equalizer › compress shadows/highlights › EIGF › medium |
+  | Open shadows and highlights | `open-shadows-highlights` | Tone Equalizer › compress shadows/highlights › EIGF › medium |
   | Lomo | `lomo` | Vignetting › lomo |
 
 - **Files in the repository's `data/styles/<id>.apstyle`,** in the format above, embedded by `apertrust-library` (`presets::builtin_styles`) as the built-in presets are, and never copied into the user data folder. Each shows the Fluent message `style-builtin-<id>` as its name, a `|` in it making its folders, as a person's style's does, and `apertrust:name` holds its British English name.
@@ -167,9 +167,9 @@ The engine turns a file's entries into tool values with the code that reads an e
 
 ### Copying between photos, and a new style
 
-- **`ProcessingDefinition::copy_safe`,** true by default, is false for the tools darktable flags `IOP_FLAGS_UNSAFE_COPY` at the reference release, settings that belong to one photo. Those tools are `flip` (Orientation), `rawprepare` (Raw black/white point) and `temperature` (White balance) now, and `lens` (Lens correction) when it comes. darktable's other four flagged modules are gamma, mask manager and rotate pixels, which are hidden, and scale pixels. They are no tools of the first pass. Any that becomes one is false too.
+- **`ProcessingDefinition::copy_safe`,** true by default, is false for the tools darktable flags `IOP_FLAGS_UNSAFE_COPY` at the reference release, settings that belong to one photo. Those tools are `flip` (Orientation), `rawprepare` (Raw Black/White Point) and `temperature` (White Balance) now, and `lens` (Lens correction) when it comes. darktable's other four flagged modules are gamma, mask manager and rotate pixels, which are hidden, and scale pixels. They are no tools of the first pass. Any that becomes one is false too.
 - **Copy Edit leaves those tools out,** as darktable's own copy does (`dt_history_module_skip_copy`, which skips deprecated, unsafe-to-copy and hidden modules). Choosing them by hand comes with Copy or Apply Parts… in phase 2.
-- **`ProcessingDefinition::in_styles`,** false by default, is true for the tools darktable flags `IOP_FLAGS_INCLUDE_IN_STYLES` at the reference release, those that make a look rather than correct one photo. Of the built tools: `agx` (AgX), `colour_calibration` (Colour calibration), `colour_balance` (Colour balance), `tone_equalizer` (Tone equalizer), `hazeremoval` (Haze removal), `primaries` (Primaries), `grain` (Grain), `soften` (Soften) and `vignette` (Vignetting). The rest, Exposure, White balance, Orientation, Raw black/white point, Highlight reconstruction, Demosaic the input and output colour profiles and Levels carry none, as their modules carry none in darktable. Each later tool takes its module's flag: Local contrast, Bloom, Sigmoid, Filmic RGB, the colour equalizer, Chromatic aberrations and Diffuse or sharpen carry it; Curves, Sharpen, Denoise (profiled), Lens correction, Crop and Rotate and perspective do not.
+- **`ProcessingDefinition::in_styles`,** false by default, is true for the tools darktable flags `IOP_FLAGS_INCLUDE_IN_STYLES` at the reference release, those that make a look rather than correct one photo. Of the built tools: `agx` (AgX), `colour_calibration` (Colour Calibration), `colour_balance` (Colour Balance), `tone_equalizer` (Tone Equalizer), `hazeremoval` (Haze Removal), `primaries` (Primaries), `grain` (Grain), `soften` (Soften) and `vignette` (Vignetting). The rest, Exposure, White Balance, Orientation, Raw Black/White Point, Highlight Reconstruction, Demosaic the input and output colour profiles and Levels carry none, as their modules carry none in darktable. Each later tool takes its module's flag: Local contrast, Bloom, Sigmoid, Filmic RGB, the colour equalizer, Chromatic aberrations and Diffuse or sharpen carry it; Curves, Sharpen, Denoise (profiled), Lens correction, Crop and Rotate and Perspective do not.
 - **Create a Style… lists every tool the edit holds, checked where its `in_styles` is true,** as darktable's create-style dialog checks only the modules flagged `IOP_FLAGS_INCLUDE_IN_STYLES` (`src/gui/styles_dialog.c`, 810 to 820). The unsafe-to-copy tools carry no `in_styles` in darktable either, so they start unchecked too. The person can check or uncheck any tool before creating the style.
 - **Copy Edit is unchanged by `in_styles`:** it takes every tool the edit holds but those whose `copy_safe` is false, as above.
 - **A tool's Copy Settings and Paste Settings,** in its ⋯ ([0091](0091-context-menus-places-and-tools-items-as-actions.md)), copy one tool: its values as an unnamed preset in memory, pasted onto the same tool of the active photo as one step. `copy_safe` does not apply, since the person names the tool. Phase 2.

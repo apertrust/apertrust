@@ -299,7 +299,7 @@ impl Panels {
     }
 
     /// The tabs `tool` shows while its controls hold `values` (`ProcessingTool::tabs`),
-    /// and the one selected of them, the selection kept within them: Dynamic range's
+    /// and the one selected of them, the selection kept within them: Dynamic Range's
     /// chosen method's (decision 142), Colours selected under AgX showing Sigmoid's
     /// Colours on a switch, and AgX's again on a switch back. The tool's code runs on the UI thread, so
     /// one that panics shows every tab.
@@ -473,7 +473,7 @@ fn agx_track(stops: &[(f32, [f32; 3])], range: (f32, f32)) -> parts::Track {
 /// whose track spans `span` at rest, in the row's units. The lightness ramp's greys,
 /// darktable's luminance ramp and Primaries' lie over the range, and darktable's chroma
 /// ramp over the span, so a chroma's track runs from white to its full hue however narrow
-/// its soft range, Colour balance's Global's 0 to 1 % among them (decision 138). The row
+/// its soft range, Colour Balance's Global's 0 to 1 % among them (decision 138). The row
 /// places the stops over the span it shows: a ramp over the range shows the colour of each
 /// value past the soft range once the track widens, a chroma's holds its full hue there. A
 /// chroma or purity track's hue is `value_of` its hue control, the value shown, plain while
@@ -488,8 +488,8 @@ fn track(
 ) -> parts::Track {
     match track {
         // darktable's stops across the range, a purity's from white to its primary at the
-        // hue it follows, a Colour equalizer node's in its hue turned by Range shift, plain
-        // while that has none, Colour calibration's custom light at each hue.
+        // hue it follows, a Colour Equalizer node's in its hue turned by Range shift, plain
+        // while that has none, Colour Calibration's custom light at each hue.
         Track::PrimaryHue(_)
         | Track::PrimaryPurity { .. }
         | Track::TintPurity { .. }

@@ -25,7 +25,7 @@ The constraints:
 | --- | --- | --- |
 | What is Apertrust's | Its page | Its page, controls and operation |
 | What stays darktable's | Its controls, stored values and processing | Nothing |
-| The first | Exposure ([0088](0088-exposures-page-as-redesigned.md)), then the Tone equalizer ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)), Colour balance ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)), AgX ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)) and Sigmoid's method ([0146](0146-sigmoids-page-tones-and-colours.md)) | Tones, below |
+| The first | Exposure ([0088](0088-exposures-page-as-redesigned.md)), then the Tone Equalizer ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)), Colour Balance ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)), AgX ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)) and Sigmoid's method ([0146](0146-sigmoids-page-tones-and-colours.md)) | Tones, below |
 | On an unedited photo | As darktable's module runs | Not run: the tool is switched, off on a new photo ([0032](0032-tools-off-until-first-touched.md), [0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)) |
 | Tested | Against darktable, as every port | Without darktable: its operation against its own CPU reference, by its tool's invariants table, by the gradient check and, once it ships, by Apertrust's baselines ([testing.md](../testing.md#operations-of-apertrusts-own)) |
 | The migration's end | Counts, as its darktable module | Counts neither way: it neither waits for the end nor delays it |
@@ -48,7 +48,7 @@ The constraints:
 | Blacks | `blacks` | −2 to +2 EV | 0.01 EV, 2 | 0 |
 
 - **Shadows reaches ±3 EV,** the others ±2: the tuning spike found the maintainer's reference edits lifting the deepest shadows by up to 2.9 EV, and more range would buy little under the bound below. That range is to review.
-- **In EV,** as Exposure and the Tone equalizer are: each value is the shift in stops at the tones its slider is named for, so "+1 EV" means the same on every photo.
+- **In EV,** as Exposure and the Tone Equalizer are: each value is the shift in stops at the tones its slider is named for, so "+1 EV" means the same on every photo.
 - **Each control binds the parameter of its name,** unchanged; the tool owns all four, and none is fixed.
 - **Switched:** any write of a control turns it on, with the values it kept and its defaults for the rest. Resetting one control leaves it on. The header's ↺ turns it off and clears its values. Its rocker turns it off keeping them.
 - **No presets or actions** in version 1. Its auto adjust is decision [0147](0147-tones-auto-adjust-all-four-sliders-from-the-photos-range.md)'s.
@@ -91,7 +91,7 @@ The constraints:
 **Four passes:** the grid, the EIGF filter and the statistic, whole-image passes into scratch, then the main pass per pixel, which takes log₂ of the guide.
 
 - **A drag reruns the main pass alone:** none of the four sliders is in the guide's or the statistic's uniforms, so their results stay cached. The main pass takes about 1.4 ms at a 2,400 × 1,600 viewport on the Apple M4, as any per-pixel pass does there, before fusion.
-- **A change upstream,** Exposure or White balance, reruns the guide on its fixed grid. At the fitted viewport, whose size is the window's, that cost does not grow with the photo's size; an export's box average still reads every pixel. On the M4 its passes take about 1 ms at a grid of 1,024; the Radeon 780M and lavapipe are still to measure.
+- **A change upstream,** Exposure or White Balance, reruns the guide on its fixed grid. At the fitted viewport, whose size is the window's, that cost does not grow with the photo's size; an export's box average still reads every pixel. On the M4 its passes take about 1 ms at a grid of 1,024; the Radeon 780M and lavapipe are still to measure.
 
 **Derivatives:** the kernel exports `tones_backward` and `tones_forward_diff`. The guide and the anchors are held constant (`no_diff`), as the tone equalizer's mask is; derivatives flow to the four sliders and the input's RGB, and the gradient check runs as for every operation.
 
@@ -101,7 +101,7 @@ The constraints:
 - **Fixed as version 1 once 0.1 ships.** Its response, L5's values, is pinned then, the baseline for its maths.
 - **A later retune is a new tool version.** The operation keeps each released response, chosen by a parameter its tool binds from the version an edit was made with. So an edit made with version 1 renders with version 1's maths for good. Version 1 has one response and no such parameter. The parameter comes with the first retune.
 
-**Its place:** the Adjust tab, after Dynamic range in the one order the built-in workspaces share. Essentials shows it and hides the Tone equalizer; Complete, for darktable users, shows the Tone equalizer and hides Tones, which sits in no tab there. Built, the workspaces' data files changed with the build ([0038](0038-the-side-panels-tabs-by-editing-stage.md), [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)). Tones is the simple tool, and the Tone equalizer the depth one level down.
+**Its place:** the Adjust tab, after Dynamic Range in the one order the built-in workspaces share. Essentials shows it and hides the Tone Equalizer; Complete, for darktable users, shows the Tone Equalizer and hides Tones, which sits in no tab there. Built, the workspaces' data files changed with the build ([0038](0038-the-side-panels-tabs-by-editing-stage.md), [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)). Tones is the simple tool, and the Tone Equalizer the depth one level down.
 
 **Tests,** with row letter L ([tools/tones.md](../tools/tones.md#invariants)):
 - the kernel against its Rust CPU reference;
@@ -119,8 +119,8 @@ The constraints:
 ## Options considered
 
 - **Only the darktable modules in the first pass, Tones named as one more exception:** every later tool of Apertrust's own design would change decision 2 again. A rule with its two kinds and their conditions serves each of them.
-- **Tones over the Tone equalizer and RGB levels:** Highlights and Shadows driving the tone equalizer's bands, Whites and Blacks RGB levels' white and black. No new kernel is needed, and the processing is already matched to darktable. But the tone equalizer's eighteen parameters and RGB levels' have their owners ([0004](0004-tools-for-people-operations-for-algorithms.md)). So it needs a second owner, a second instance outside layers ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)), or Tones and the Tone equalizer as alternatives, one per edit. Shadows would write several bands, one control setting several parameters. The bands sit at fixed mask EV, so what counts as a highlight moves with Exposure, short of the mask compensations' setup. RGB levels' white is a linear scale, per channel or by a norm, which shifts colour. The work also splits across camera RGB 24 and working 43.
-- **Presets and actions on the Tone equalizer's page,** such as compress shadows and highlights or fill light. They fit every rule and change no processing, but they are not four sliders. darktable's own presets come with the presets' phase 2 regardless.
+- **Tones over the Tone Equalizer and RGB levels:** Highlights and Shadows driving the tone equalizer's bands, Whites and Blacks RGB levels' white and black. No new kernel is needed, and the processing is already matched to darktable. But the tone equalizer's eighteen parameters and RGB levels' have their owners ([0004](0004-tools-for-people-operations-for-algorithms.md)). So it needs a second owner, a second instance outside layers ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)), or Tones and the Tone Equalizer as alternatives, one per edit. Shadows would write several bands, one control setting several parameters. The bands sit at fixed mask EV, so what counts as a highlight moves with Exposure, short of the mask compensations' setup. RGB levels' white is a linear scale, per channel or by a norm, which shifts colour. The work also splits across camera RGB 24 and working 43.
+- **Presets and actions on the Tone Equalizer's page,** such as compress shadows and highlights or fill light. They fit every rule and change no processing, but they are not four sliders. darktable's own presets come with the presets' phase 2 regardless.
 - **Waiting for the migration's end:** the same design, missing 0.1.
 - **Fixed wide ramps,** each wide enough that the sum of the ramps' steepest slopes keeps the bound wherever they lie: too soft, Shadows reaching its full effect only far below the median.
 - **Shadows fading to 0 at the median,** where Highlights starts, so the two never overlap. The maintainer's reference edits lift the median itself by 1 to 3 EV with their Shadows. Such a ramp cannot follow that at any range, and its mean error against them was about half again as large.

@@ -1252,7 +1252,7 @@ fn number(picked: &Picked, control: &str) -> f64 {
 }
 
 /// Black and white relative exposure from readings whose minimum and maximum differ by
-/// channel, the minimum's smallest and the maximum's largest, scaled by Dynamic range
+/// channel, the minimum's smallest and the maximum's largest, scaled by Dynamic Range
 /// scaling at −50 %, 0, +10 % and +200 %, within 1e-5 EV of darktable's arithmetic
 /// in f64; Fit to photo's `agx_fit_to_photo` writing both. The pivot, at 0 EV, stays inside
 /// each range, so none writes it.

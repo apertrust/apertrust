@@ -4,7 +4,7 @@
 
 A golden case passes within its tolerance, a mean and a max ΔE2000 ([0061](0061-golden-image-tests-against-darktable-cli.md)), `Tolerance::DARKTABLE` by default: a mean of 2.3 / 3 and no pixel over 2.3. A warp's output has pixels where the last bit of a position decides whether it falls inside the photo, where the pixel shows the photo, or a hair outside its edge, where it is 0. That bit follows both darktable's build and the GPU:
 
-- **darktable's builds:** its release build contracts products and sums into fused multiply-adds, and its macOS arm64 and x86-64 builds contract and call `sinf`, `cosf`, `expf` and `atanf` differently. Rotate and perspective's kernel follows the macOS arm64 build's order ([docs/ports/ashift.md](../ports/ashift.md#precision-and-special-values)).
+- **darktable's builds:** its release build contracts products and sums into fused multiply-adds, and its macOS arm64 and x86-64 builds contract and call `sinf`, `cosf`, `expf` and `atanf` differently. Rotate and Perspective's kernel follows the macOS arm64 build's order ([docs/ports/ashift.md](../ports/ashift.md#precision-and-special-values)).
 - **The GPU's fusing of `fma`:** Metal keeps it fused; HLSL's `mad` and SPIR-V's `Fma` may be split into a multiply and an add, and two GPUs need not split it alike.
 
 Measured with `apertrust-golden run` on rotate and perspective's nine cases, 9 MP to 29 MP ([docs/ports/ashift.md](../ports/ashift.md#golden-results)):
@@ -22,7 +22,7 @@ Every one of them lies on the photo's edge. No single order of arithmetic gives 
 - **Only for the photo's edge:** an allowance is given only for pixels where the last bit of a position decides whether a pixel lies inside or outside the photo. It is for geometry only, never to cover an algorithm that differs from darktable's.
 - **The other thresholds still apply:** the mean is held as before, the max still decides which pixels count, and a case whose differences spread past its few pixels fails.
 - **Each allowance has its reason** in its case's doc comment and in its port spec's results, with what was measured on which hardware.
-- **Rotate and perspective's nine cases** allow 3 (`ASHIFT` in `crates/golden/src/cases.rs`), `ashift-crop`'s included, the most measured on any GPU; the kernel keeps the macOS arm64 build's order.
+- **Rotate and Perspective's nine cases** allow 3 (`ASHIFT` in `crates/golden/src/cases.rs`), `ashift-crop`'s included, the most measured on any GPU; the kernel keeps the macOS arm64 build's order.
 
 ## Options considered
 

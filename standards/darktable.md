@@ -14,7 +14,7 @@ darktable is the migration's reference, never a dependency (decision 2). This st
 - **The number lives in `REFERENCE_VERSION`** (`crates/golden/src/darktable.rs`, read by the harness, `tools/compare-cpu.sh` and the `port-module` skill's `$DT_TAG`) and in each operation manifest's provenance. Prose, commands and comments say "the reference release".
 - **Two exceptions are ported from darktable's master** at a commit their port specs name, their golden cases rendered by darktable's official nightly build of it (planned):
   - masks and retouch, in Phase 4 after the migration (decision 74);
-  - White balance's and Colour calibration's processing, ahead of 5.8.0's tag, at `19b8bd7bcd` (decision 27).
+  - White Balance's and Colour Calibration's processing, ahead of 5.8.0's tag, at `19b8bd7bcd` (decision 27).
 - **To move to a new stable release:** re-render the golden references with its darktable-cli, review each ported module's upstream changes and follow them (`port-module`, "Following an upstream darktable change"), then update the constant and each port's provenance.
 
 ## A port's steps

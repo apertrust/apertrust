@@ -2,7 +2,7 @@
 
 ## Context
 
-A tool is darktable's page, every control darktable shows, in its tabs and groups ([0029](0029-a-tool-is-darktables-page.md)). For a photographer coming from commercial raw editors that is a lot to read: Colour calibration, Vignetting or Colour balance show many rows, and the few they would reach for sit among the rest. The Essentials workspace ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)) already shows fewer tools; it should also show fewer rows in each tool.
+A tool is darktable's page, every control darktable shows, in its tabs and groups ([0029](0029-a-tool-is-darktables-page.md)). For a photographer coming from commercial raw editors that is a lot to read: Colour Calibration, Vignetting or Colour Balance show many rows, and the few they would reach for sit among the rest. The Essentials workspace ([0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)) already shows fewer tools; it should also show fewer rows in each tool.
 
 What constrains it:
 
@@ -51,7 +51,7 @@ What constrains it:
 2. **n = 0:** no More line and no Show All Controls; the tool is shown whole.
 3. **A tab** shows while it holds a main control; with one tab left, the tab bar goes.
 4. **· N changed** counts edit values only, not settings such as Picker target or Show guides.
-5. **Never hidden:** warning lines, pick warnings, and readouts after a pick. Where a warning points at a hidden row, it names the route: while the Tone equalizer's Zones is hidden, its graph's warning points to More › Zones.
+5. **Never hidden:** warning lines, pick warnings, and readouts after a pick. Where a warning points at a hidden row, it names the route: while the Tone Equalizer's Zones is hidden, its graph's warning points to More › Zones.
 6. **Rows not built yet,** drawn disabled, are hidden while main controls come first, and not counted. Once built, they go behind More.
 7. **A row that chooses which rows show** (a mode) is shown while it is off its default. A tool's Method row is always a main control.
 8. **Options groups** are never main controls. A feature group is a main control or not, whole.

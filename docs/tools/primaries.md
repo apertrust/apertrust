@@ -2,7 +2,7 @@
 
 ## In short
 
-Primaries is the tool `primaries`, version 2. It is darktable's rgb primaries in the first pass (decision 2). The person uses it to move the red, green and blue primaries, which shifts every colour made of them, for broad, smooth colour grading. The tool works on layers, has no Auto and is switched (decision 32). Its page has no tabs, sections or presets, only eight sliders in `gui_init`'s order under darktable's labels in British spelling (decision 29). Its tab is the Complete workspace's Adjust, last, after Colour equalizer (decision 38).
+Primaries is the tool `primaries`, version 2. It is darktable's rgb primaries in the first pass (decision 2). The person uses it to move the red, green and blue primaries, which shifts every colour made of them, for broad, smooth colour grading. The tool works on layers, has no Auto and is switched (decision 32). Its page has no tabs, sections or presets, only eight sliders in `gui_init`'s order under darktable's labels in British spelling (decision 29). Its tab is the Complete workspace's Adjust, last, after Colour Equalizer (decision 38).
 
 The tool drives one operation, `primaries` ([../ports/primaries.md](../ports/primaries.md)), which an unedited photo does not run. The operation is planned while the tool is on, as in darktable, where rgb primaries is off until the user turns it on. The tool owns all eight of the operation's parameters, and none is fixed.
 
@@ -70,7 +70,7 @@ It is darktable's rgb primaries in the first pass (decision 2). darktable's page
 
 It drives one operation, `primaries` ([../ports/primaries.md](../ports/primaries.md)), which an unedited photo does not run. The operation is planned while the tool is on, as in darktable, where rgb primaries is off until the user turns it on (decision 32). The tool owns all eight of the operation's parameters; none is fixed.
 
-**Status:** built, in `crates/tools/src/processing/primaries.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, last, after Colour equalizer (decision 38).
+**Status:** built, in `crates/tools/src/processing/primaries.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, last, after Colour Equalizer (decision 38).
 
 - Its rows are tests in `crates/tools/tests/primaries.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -209,6 +209,6 @@ What darktable's page has or does that the panel does not yet:
   - The colours are the working profile's, linear Rec2020, to sRGB, taken as the display, as the pickers' patches and the lightness ramp are. A wide-gamut display's profile is not used.
   - They are opaque, as the lightness ramp's, where darktable draws them at 0.4 opacity.
   - The filled part is drawn over them as other painted tracks' is.
-- **Row ids:** P, for Primaries; C is Colour calibration's.
+- **Row ids:** P, for Primaries; C is Colour Calibration's.
 - **Row P6:** that the tint's hue changes nothing while its purity is 0, measured exactly.
 - **The files' names:** by the tool's English name, `primaries.rs` and this page, `primaries.md`, as the operation's `primaries` is (the `tool-bindings` skill).

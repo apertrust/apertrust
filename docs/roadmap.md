@@ -284,7 +284,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 
 - [x] 152.1. Each tool's main controls: `ToolDefinition::main_controls`, `check`'s refusals, the helper saying which rows show and what More (n) counts, and each tool's list on its page.
 - [x] 152.2. A workspace's switch: `main_controls_first` in its file, Essentials on and Complete off, fixed; its toggle row in Customise Workspace; New Workspace… off, Duplicate Workspace…, Export and Import keeping it.
-- [x] 152.3. More and Less in the Tools panel: the line with its count and "· N changed", ⋯ › Show All Controls, the open state per tool, app-wide, hidden tabs, the Tone equalizer's warning pointing to More › Zones. Find Tool… matches tools alone, and no reveal names a hidden row yet, so none opens More until one does.
+- [x] 152.3. More and Less in the Tools panel: the line with its count and "· N changed", ⋯ › Show All Controls, the open state per tool, app-wide, hidden tabs, the Tone Equalizer's warning pointing to More › Zones. Find Tool… matches tools alone, and no reveal names a hidden row yet, so none opens More until one does.
 
 **Actions and shortcuts after darktable** (decision 98; [gui.md](gui.md#actions-after-darktable)): darktable's action and shortcut framework ported whole, by stable ids, `[keys]` keeping the differences. Phase 2's four steps, each one pull request usable on its own; steps 5 to 9 are [Phase 3's](#shortcuts):
 
@@ -322,16 +322,16 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [x] The tool layer with bindings (`apertrust-tools`, decision 28) and `.apxmp` version 1.
 - [x] A tool panel drawn from each tool's definition (decisions 29 and 42): darktable's page, its tabs and collapsible groups, sliders that show values as darktable writes them, choices that list only what the photo allows.
 - [x] Edits save themselves after each change.
-- [x] The migrated tools listed [below](#the-migrated-tools), each darktable's module with its parameters as controls (decision 2, [tools/README.md](tools/README.md)): White balance and Colour calibration with its Adaptation and Mixer tabs (decision 27); the Tone equalizer, its mask keyed apart from its band curve, with two rounds of export tiles (decision 15); Colour balance, run only while used (decision 32).
+- [x] The migrated tools listed [below](#the-migrated-tools), each darktable's module with its parameters as controls (decision 2, [tools/README.md](tools/README.md)): White Balance and Colour Calibration with its Adaptation and Mixer tabs (decision 27); the Tone Equalizer, its mask keyed apart from its band curve, with two rounds of export tiles (decision 15); Colour Balance, run only while used (decision 32).
 - [x] The Complete workspace's tabs by editing stage (decision 38; [gui.md](gui.md#the-tabs-by-editing-stage)): Photos, Adjust, Detail, Geometry, Effects, Raw and History, opening on Adjust.
   - [x] Each tab's list in editing order, Raw's in processing order, now `data/workspaces/complete.toml` (decision 96), and `panel-tab-7`; Scopes pinned over the five editing tabs.
   - [x] The tab ids `adjust`, `detail`, `geometry`, `effects` and `raw`, darktable's old ids read as unknown in the Complete workspace, and the labels in British and American English, Ukrainian and Polish.
   - [x] Five tab icons, one colour in Lucide's style, drawn on the wireframe first.
   - [x] The test that held each tab's list to `OPERATIONS` reversed replaced by one holding the Complete workspace's lists to decision 38's, each tool in exactly one tab.
 - [ ] Phase 2's tools are darktable's. They are raw black/white point, white balance, highlight reconstruction, demosaic, denoise (profiled), rotate and perspective, orientation, input colour profile, exposure, tone equalizer, colour calibration, Primaries, colour equalizer, colour balance RGB, AgX and output colour profile. Of these, left:
-  - [x] Input colour profile as a tool.
-  - [x] Colour equalizer as a tool; its pickers' quads and mask displays to come.
-  - [x] Rotate and perspective, ported.
+  - [x] Input Colour Profile as a tool.
+  - [x] Colour Equalizer as a tool; its pickers' quads and mask displays to come.
+  - [x] Rotate and Perspective, ported.
   - [ ] Denoise (profiled), ported, with darktable's noise profiles.
 - [x] Exposure's page as redesigned, a darktable tool with a page of Apertrust's own in the first pass (decision 131), its edits and renders unchanged (decision 88; [tools/exposure.md](tools/exposure.md#the-page-as-redesigned)), one pull request each:
   - [x] 1. The camera's rows: hidden where the photo gives them nothing to do, their labels with the camera's value.
@@ -340,30 +340,30 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 4. The reference: Picker target's Reference, kept across photos, with its own picker.
   - [x] 5. The two warnings.
   - [x] 6. Checked against the wireframe's board in every variant.
-- [x] The Tone equalizer's page as redesigned, the bands and the Zones group, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 137; [tools/tone-equalizer.md](tools/tone-equalizer.md#the-page)), one pull request each:
+- [x] The Tone Equalizer's page as redesigned, the bands and the Zones group, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 137; [tools/tone-equalizer.md](tools/tone-equalizer.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the bands and the Zones group, the rows moved, renamed and shown as darktable shows them, the ids renamed (decision 136), the words in the four languages; the Show as switch, the page its first user.
   - [x] 3. The zones' histogram, the `mask_histogram` readout (decision 19), on the bands' graph and the Zones strip with the warnings.
   - [x] 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
   - [x] 5. Show zones, the `View` end item and the Viewer's view of the zones.
   - [x] 6. Adjust on the photo: the pointer's zone, a scroll raising or lowering the tones under it, a fixed tone and ↑ ↓, an Adjust photo mode that reads (decisions 124 and 139).
-- [x] Colour balance's page as redesigned, Master, Colour grading and the Tonal ranges group, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 138; [tools/colour-balance.md](tools/colour-balance.md#the-page)), one pull request each:
+- [x] Colour Balance's page as redesigned, Master, Colour grading and the Tonal ranges group, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 138; [tools/colour-balance.md](tools/colour-balance.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
-  - [x] 2. The page: the tabs, the rows moved, renamed, grouped and ordered, Colour grading as sliders, the ids renamed (decision 136), the tool named Colour balance (decision 135), the words in the four languages.
+  - [x] 2. The page: the tabs, the rows moved, renamed, grouped and ordered, Colour grading as sliders, the ids renamed (decision 136), the tool named Colour Balance (decision 135), the words in the four languages.
   - [x] 3. Fit white point, a one-shot pick of the white point's picker over the whole photo.
   - [x] 4. The tracks: Luminance and Chroma painted, Chroma following its wheel's Hue.
   - [x] 5. The tonal ranges' graph.
   - [x] 6. The colour wheels, and the Show as switch on Colour grading, opening in Wheels.
   - [x] 7. The Show eyes: Show shadows, Show mid-tones and Show highlights, `View` end items.
   - [x] 8. Tonal ranges an options group under both tabs, Fit white point a wand on its header, a one-shot picker allowed on a group's header.
-- [x] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, now the AgX method's page of Dynamic range (decisions 141 and 142; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
+- [x] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, now the AgX method's page of Dynamic Range (decisions 141 and 142; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the two tabs, the rows moved, renamed, grouped and ordered, Colour adjustments drawn inverted, Match Exposure in ⋯, the ids renamed (decision 136), the words in the four languages.
   - [x] 3. Colour style: a preset row over darktable's Reset primaries menu, with Custom, tested against darktable's values.
   - [x] 4. The read-only strip: the curve as the operation renders it from Black point to White point, the subject and where the straight part ends, from the tool's values.
   - [x] 5. The per-colour tracks painted as darktable paints them.
   - [x] 6. The photo's light behind the strip: `agx`'s `input_histogram` readout (decision 19), each channel as the curve reads it.
-- [ ] Dynamic range: one tool with a Method row, the tone mappers its methods, AgX the first (decision 142; [tools/README.md](tools/README.md#tone-mappers)), one pull request each:
+- [ ] Dynamic Range: one tool with a Method row, the tone mappers its methods, AgX the first (decision 142; [tools/README.md](tools/README.md#tone-mappers)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The tool: `dynamic_range` in place of `agx`:
     - its Method row a segmented choice of one segment, AgX;
@@ -371,46 +371,46 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
     - AgX's ids under the prefix `agx_`, the words in the four languages, the workspaces' lists and the tests.
   - [x] 3. With Sigmoid, the second method: its segment first, Sigmoid then AgX, the simplest first; switching, one history step, each method keeping its values, the methods not chosen left out of the plan; presets under method headings.
   - [x] 4. The Default tone mapper setting in Settings › Processing › New edits, the method a new edit starts on and records; darktable's tone mapper on as the method is the import's, step 51.7.
-  - [x] 5. The name Dynamic range, `dynamic_range`, before the first release: its ids, words and Find Tool…'s aliases.
-- [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
+  - [x] 5. The name Dynamic Range, `dynamic_range`, before the first release: its ids, words and Find Tool…'s aliases.
+- [ ] White Balance and Colour Calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White Balance is where you set the light, and Colour Calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White Balance's processing then Colour Calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
   - [x] 1. The decision, and the page on the reference release: Tint shown as −100·ln(tint), + magenta, a lossless view; Temperature's track painted blue to amber and Tint's green to magenta; Temperature's and Tint's tooltips ending with the photo's As shot value.
   - [x] 2. The camera's presets in Settings' list, under the camera's model, with no Finetune: each writing its untuned coefficients and its id, a finetuned darktable preset reading as Custom. Checked against darktable's panel by hand (W14) still to do.
   - [ ] 3. The move of both tools' processing from darktable's master at 19b8bd7bcd (decisions 3 and 27), its golden cases rendered by darktable's official nightly build of that commit, checked against 5.8.0 at its tag:
     - the master darktable-cli in the harness;
     - the applied white balance in the image context, read by colorin and highlight reconstruction;
     - `temperature` version 5 with `late_correction`, "as shot to reference" gone;
-    - White balance off a plain skip;
+    - White Balance off a plain skip;
     - `channelmixerrgb` version 4 defaulting to "from the white balance module", with Temperature in 1-mired steps;
   - all built (tasks 9 to 14) but the check against 5.8.0 at its tag. The paste rule comes with copy and paste.
   - [ ] 4. The page at the move:
     - Light with its list (built) and Auto, no button bar;
-    - the Raw multipliers group with Prepare for Colour calibration (built);
+    - the Raw multipliers group with Prepare for Colour Calibration (built);
     - the handed-over state in both tools (built);
-    - Colour calibration's two tabs, Adaptation and Mixer (built);
-    - the Adaptation tab's order with "Following White balance" and Adaptation shown disabled;
+    - Colour Calibration's two tabs, Adaptation and Mixer (built);
+    - the Adaptation tab's order with "Following White Balance" and Adaptation shown disabled;
     - the Picker group (Neutral, Colour or Reference; built) in place of Area colour mapping;
     - the two warnings with Fix and Show Tool (built);
-    - White balance without a colour matrix and on a monochrome raw (built).
+    - White Balance without a colour matrix and on a monochrome raw (built).
 - [ ] Auto adjust: a wand per tool and one Toolbar button for all (decision 143; [gui.md](gui.md#auto-adjust)), one pull request each, each reviewed before the next:
   - [x] 1. The decision and the docs.
   - [x] 2. The shared API: `ProcessingDefinition::auto_adjust` in place of `auto`, `ProcessingTool::auto_adjust_ready`, `Command::AutoAdjust` and the header's wand.
   - [x] 3. Exposure's auto adjust: its picker read once over its default area toward Picker target, disabled in Automatic mode and toward Reference with none set.
   - [x] 4. The Toolbar's Auto adjust after Redo in the Complete and Essentials workspaces, its chevron's list, and `auto_adjust.skipped`.
-  - [x] 5. White balance's and Colour calibration's auto adjust, the two exclusive in the Toolbar's list, White balance's handing the light back first in the handed-over state.
-  - [x] 6. Dynamic range's auto adjust: AgX's Fit to photo picker read once over its default area, writing White point and Black point scaled by Fit margin, not ready for a method other than AgX.
-- [x] Auto adjust's light: grey pixels along the daylight locus (decision 156; [tools/white-balance.md](tools/white-balance.md#auto-adjust)), White balance's and Colour calibration's auto adjust one compute over one estimator of Apertrust's own in place of the picks over the default area. One pull request each, each reviewed before the next, the tools' steps merged once the measurement meets its bar:
+  - [x] 5. White Balance's and Colour Calibration's auto adjust, the two exclusive in the Toolbar's list, White Balance's handing the light back first in the handed-over state.
+  - [x] 6. Dynamic Range's auto adjust: AgX's Fit to photo picker read once over its default area, writing White point and Black point scaled by Fit margin, not ready for a method other than AgX.
+- [x] Auto adjust's light: grey pixels along the daylight locus (decision 156; [tools/white-balance.md](tools/white-balance.md#auto-adjust)), White Balance's and Colour Calibration's auto adjust one compute over one estimator of Apertrust's own in place of the picks over the default area. One pull request each, each reviewed before the next, the tools' steps merged once the measurement meets its bar:
   - [x] 1. The decision and the docs.
   - [x] 2. The estimator: `temperature`'s readout `chroma_grid` with its CPU reference, `ReadoutValue::Grid`, `apertrust_color::light_estimate`, and their tests.
-  - [x] 3. White balance's auto adjust from it, `light_from_photo`: `apply` with the image context, `auto_adjust_ready` with the readings, a compute's place and hand-back, W17 and W18, its reason in the languages. The readout hosted with White balance off stays planned: the run turns the tool on before it reads.
-  - [x] 4. Colour calibration's auto adjust from it: the readout of `temperature` declared, one count handed to both tools' readouts, its light through `_check_if_close_to_daylight`, C9 and C10, its reasons in the four languages. The readout hosted with White balance off stays planned: until then a run with White balance off writes nothing.
+  - [x] 3. White Balance's auto adjust from it, `light_from_photo`: `apply` with the image context, `auto_adjust_ready` with the readings, a compute's place and hand-back, W17 and W18, its reason in the languages. The readout hosted with White Balance off stays planned: the run turns the tool on before it reads.
+  - [x] 4. Colour Calibration's auto adjust from it: the readout of `temperature` declared, one count handed to both tools' readouts, its light through `_check_if_close_to_daylight`, C9 and C10, its reasons in the four languages. The readout hosted with White Balance off stays planned: until then a run with White Balance off writes nothing.
   - [x] 5. The measurement on Cube++: as-shot, grey-world and the estimator's angular errors in both tool pages, the starting values tuned: the estimator meets the bar once its least share is lowered to 0.05 %.
 - [x] Switched tools (decision 32):
   - tools darktable leaves off on a new photo start off, turn on with darktable's defaults when a control changes, and turn off again on reset;
-  - the Tone equalizer, Colour balance, Primaries, Haze removal, Vignetting, Soften and Grain, each version 2 with its migration.
+  - the Tone Equalizer, Colour Balance, Primaries, Haze Removal, Vignetting, Soften and Grain, each version 2 with its migration.
 - [x] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
   - [x] 1. The engine: a switched tool off with its values kept in the edit and the sidecar (`apertrust:enabled="false"`), `Command::Enable`, `ToolState::switched` and `edited`, the step and its merge.
   - [x] 2. The `Rocker` component and the section header's slot in place of the chevron, in `apertrust-ui`, with its snapshots.
-  - [x] 5. The three kinds, before the rest of 3: `ProcessingDefinition::always_on` on Raw black/white point, Demosaic, Input and Output colour profile; White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and AgX turned off and on, off skipping their operations, their reset turning them on; `NotSwitched` renamed `AlwaysOn`, `ToolState::always_on` in place of `switched`; the six whole-pipeline cases (`apertrust-golden pipeline --off TOOL`).
+  - [x] 5. The three kinds, before the rest of 3: `ProcessingDefinition::always_on` on Raw Black/White Point, Demosaic, Input and Output Colour Profile; White Balance, Highlight Reconstruction, Orientation, Exposure, Colour Calibration and AgX turned off and on, off skipping their operations, their reset turning them on; `NotSwitched` renamed `AlwaysOn`, `ToolState::always_on` in place of `switched`; the six whole-pipeline cases (`apertrust-golden pipeline --off TOOL`).
   - [x] 3. The app: processing tools' rockers, fixed only for always-on tools, utilities' icons (`UtilityDefinition::icon`), `tool-<tool>-enable` for every tool not always on, the History tab's rocker and the screen readers' words.
   - [x] 4. `apertrust-cli edit --enable` and `--disable`.
 - [ ] Undo, redo and the History tab, with the history saved in the sidecar as its log of steps (decisions 47 and 78; [history.md](history.md), [the library's step 9](#the-librarys-steps)).
@@ -433,7 +433,7 @@ The window's frame time stays under about 20 ms while a slow render runs, a slid
 
 - [x] 1. The measurement first:
   - under `-d perf`, the window's frame interval, CPU time and the rest of the frame once a second, the engine's wait for the submit gate and each render's submissions;
-  - with Mesa's overlay (`acquire_timing`) on Linux and the Metal HUD on macOS, showing the cause during a Colour equalizer drag on the Radeon 780M. With it, a hand check on the 780M: whether the whole desktop stutters during a long render.
+  - with Mesa's overlay (`acquire_timing`) on Linux and the Metal HUD on macOS, showing the cause during a Colour Equalizer drag on the Radeon 780M. With it, a hand check on the 780M: whether the whole desktop stutters during a long render.
 - [ ] 2. The live frame at Fit in bounded submissions:
   - chunks of about 12 ms of GPU time by the passes' last measured times;
   - a pass with no time taken to cost what its size says;
@@ -458,7 +458,7 @@ The window's frame time stays under about 20 ms while a slow render runs, a slid
 - [x] 6. A lower scale while a slow slider drag lasts at Fit (B, decision 132), in two pull requests, both built:
   - first the step's cost from the passes' last times and the scale it gives, in the pipeline alone;
   - then the session: a drag past 16.7 ms a step is rendered at 1/√2 to 1/4 of the fitted scale. The scale is chosen once and held for the gesture, sharp on release, the scopes following the lowered frame and a tool's picker measuring nothing in it.
-  - Measured on the M4, the Colour equalizer's drag at 2400×1600, at the median to the frame:
+  - Measured on the M4, the Colour Equalizer's drag at 2400×1600, at the median to the frame:
     - under `preview --change` (`colorequal.sat_red`), 121 to 188 ms a step before and 22 to 31 ms after, at 1/4, its release 137 to 153 ms;
     - through the session (`colorequal.white_level`), 33 to 39 ms a step, its release 161 to 173 ms.
   - Adaptive resolution while dragging in Settings › Processing (`engine.lower_slow_drags`) turns it off.
@@ -492,12 +492,12 @@ darktable's colour pickers and its Colour picker, one API (decision 79; [pickers
 - [x] 79.5 The picker button and the picker's marks in the design system.
 - [x] 79.6 The app: quads and picker rows, the marks over the photo, the viewer bar's words, the pointer, the keys and focus, the live region.
 - [x] 79.7 Exposure's picker: its pick and its settings in settings.
-- [x] 79.8 White balance's picker:
+- [x] 79.8 White Balance's picker:
   - Light's ◎ and Pick an area… turn it on;
   - its pick makes the area neutral where every mean is above darktable's 0.001 floor and every coefficient inside 0 to 8;
   - once history is read again it reads what the coefficients match, user modified for most picks.
-- [x] 79.9 Colour calibration's picker: the readout row with the CCT and the light's colour, its Picker group live and kept in settings, its closed group's dot, its pick toward the group's target and a reference picker that measures.
-- [x] 79.10 Colour balance's six pickers: the four hues', the area's opposite colour or with Ctrl its own, with its chroma, and the white and contrast grey fulcrums'.
+- [x] 79.9 Colour Calibration's picker: the readout row with the CCT and the light's colour, its Picker group live and kept in settings, its closed group's dot, its pick toward the group's target and a reference picker that measures.
+- [x] 79.10 Colour Balance's six pickers: the four hues', the area's opposite colour or with Ctrl its own, with its chroma, and the white and contrast grey fulcrums'.
 - [x] 79.11 AgX's five pickers: White point and Black point, Fit to photo setting both, Subject exposure and Subject brightness, with Fit margin live as the margin of White point's, Black point's and Fit to photo's.
 - [x] 79.12 Curves' Point and Area:
   - each reads the tab shown at its `rgbcurve` instance in its tone;
@@ -524,7 +524,7 @@ The gestures on the photo (decision 105; [pickers.md](pickers.md#the-plan)), a c
 One cursor chosen at a time decides what a press on the photo does (decision 104; [cursors.md](cursors.md#the-plan)), one pull request each:
 
 - [x] 104.1 The one-shot pick, 79.17 above.
-- [x] 104.2 The declarations in `apertrust-tools`: `CursorDef`, the groups, `ToolDefinition::cursors` and its checks; White balance's and Exposure's picker cursors and their words; Colour calibration's and Colour balance's four hue pickers' with their picks, a tool's advanced pickers having none.
+- [x] 104.2 The declarations in `apertrust-tools`: `CursorDef`, the groups, `ToolDefinition::cursors` and its checks; White Balance's and Exposure's picker cursors and their words; Colour Calibration's and Colour Balance's four hue pickers' with their picks, a tool's advanced pickers having none.
 - [x] 104.3 The well in the design system: one button per group, its face and its chevron's list of cursors and settings, its states, keys and screen readers, in the gallery.
 - [x] 104.4 The app: Select, the default, and Pick on the Toolbar between two empty strips, the pointers on the photo, Esc, the held pan on A and K.
 - [x] 104.5 The well shows the picker that is on, whichever door turned it on, and Select, or the cursor the person chose, once it turns off, each turn-off announced with its reason; Esc ends a picker wherever the focus is, but a field being typed in or an open list keeps the first Esc; A held pans over a picker; the crosshair over the photo; "Right-click resets the area." in the viewer bar.
@@ -550,7 +550,7 @@ darktable's packed lines as one line row, and the buttons at a row's end as a cl
 - [x] 107.2 AgX's buttons: a press runs the tool's action; end items with their availability; Copy from before at Reverse all's end (Reset primaries' menu became Colour style, decision 141), unavailable while it is on; Match Exposure, in the tool's ⋯, through Exposure's published effective exposure; the roll-offs' warnings.
 - [x] 107.3 `Row::Fields`, two or three compact controls on one line, folding into labelled rows when narrow, with Export's pixels line moved to it; the centimetre and inch lines and the scale stay `Widget::ExportSize`.
 - [ ] 107.4 The rest with each tool's port:
-  - computes (the tone equalizer's wands, built as Fit zones; demosaic's capture sharpen radius, Rotate and perspective's Auto);
+  - computes (the tone equalizer's wands, built as Fit zones; demosaic's capture sharpen radius, Rotate and Perspective's Auto);
   - Adjust photo modes (decision 124) and the Geometry group with Freehand rotation, Straighten and the structure cursors;
   - views (the `View` end item built with the tone equalizer's Show zones);
   - a tab strip's end items;
@@ -665,15 +665,15 @@ Gate: is Apertrust replacing another editor in its author's daily use?
 
 #### The rest of the migration
 
-- [x] Haze removal, Primaries and Soften (built ahead of this phase).
+- [x] Haze Removal, Primaries and Soften (built ahead of this phase).
 - [ ] Local contrast and Bloom (their processing is ported).
 - [ ] Levels, over two `rgblevels` instances (decision 150), and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13); Curves built, its pickers, readout and histograms built; Levels' tabs, levels, mapping table, graph, histogram, pickers and Fit to photo built, `rgblevels`' decoder of darktable's values planned.
   - [x] For 0.1 (#1754):
-    - Works on in Curves and Levels, Captured light, the default, at darktable's place, or Final tones, right after Dynamic range, `rgbcurve` and `rgblevels` at second slots, working 46.2 and 46.3, with the golden cases `curves-final-tones` and `levels-final-tones` (decision 151);
+    - Works on in Curves and Levels, Captured light, the default, at darktable's place, or Final tones, right after Dynamic Range, `rgbcurve` and `rgblevels` at second slots, working 46.2 and 46.3, with the golden cases `curves-final-tones` and `levels-final-tones` (decision 151);
     - both built.
-- [ ] Sigmoid and Filmic as Dynamic range's methods, one per edit (their processing is ported; decisions 33 and 142):
+- [ ] Sigmoid and Filmic as Dynamic Range's methods, one per edit (their processing is ported; decisions 33 and 142):
   - [x] Sigmoid's page of Apertrust's own (decision 146; [tools/sigmoid.md](tools/sigmoid.md)): its controls, AgX's two tabs, Tones and Colours, Output closed, its mapping table, binding and `unbind`, its tracks, its words in the four languages, and darktable's four presets held to darktable's parameters.
-  - [x] Switching (decision 142, step 3), Sigmoid joining Dynamic range: its Method segment, its page shown while chosen, `sigmoid` planned and `agx` left out, its presets' files under its heading, its frame tests and its rendered rows.
+  - [x] Switching (decision 142, step 3), Sigmoid joining Dynamic Range: its Method segment, its page shown while chosen, `sigmoid` planned and `agx` left out, its presets' files under its heading, its frame tests and its rendered rows.
   - [x] Sigmoid's read-only strip: its curve shared with the operation's setup in `apertrust-color`, over the photo's light, the operation's `sigmoid_input_histogram` readout.
   - [ ] Filmic.
 - [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop.
@@ -687,17 +687,17 @@ Gate: is Apertrust replacing another editor in its author's daily use?
     - [x] the Styles tool applying one to the active photo, with the styles applied to it kept in its history and Clear ([gui.md](gui.md#the-styles-tool));
     - [x] the built-in styles, eight of darktable's presets, read-only, in the Styles tool's Built-in Styles after Custom Styles, with Copy to Custom Styles… (#625);
     - [x] styles on every selected photo, as one batch with one Undo, the photos not open changed with no decode or GPU (#373, decision 109; [history.md](history.md#a-batch-on-several-photos));
-  - [ ] phase 2 (#364): the styles' hover preview; darktable's built-in presets for each ported tool (built for every tool ported but the Tone equalizer's mask blending and guided filter ones; Orientation's left out); Copy or Apply Parts…; a tool's Copy Settings and Paste Settings; Favourites, editing and duplicating a style; a preset's and a style's actions, with their ids; styles on export and import; `.appreset` and `.apstyle` files opened from outside; importing darktable's `.dtstyle` and `.dtpreset`; presets applied automatically; `--preset` and `--style` for processing tools on the CLI.
+  - [ ] phase 2 (#364): the styles' hover preview; darktable's built-in presets for each ported tool (built for every tool ported but the Tone Equalizer's mask blending and guided filter ones; Orientation's left out); Copy or Apply Parts…; a tool's Copy Settings and Paste Settings; Favourites, editing and duplicating a style; a preset's and a style's actions, with their ids; styles on export and import; `.appreset` and `.apstyle` files opened from outside; importing darktable's `.dtstyle` and `.dtpreset`; presets applied automatically; `--preset` and `--style` for processing tools on the CLI.
 - [x] Copy Edit and Apply Edit, on the active photo and on every selected photo as one batch with one Undo (#372, decisions 106 and 109; [gui.md](gui.md#selection-and-the-active-photo)).
 - [ ] Before and after, on the Toolbar (decision 133), and warnings.
-- [ ] Colour calibration's colour checker, darktable's, with its chart data and fit.
+- [ ] Colour Calibration's colour checker, darktable's, with its chart data and fit.
 - [ ] Show on the photo what a control acts on:
-  - one way for every tool with a show button, named "Show" and what it shows (Show zones, Show clipping; decision 134), never saved in the edit. The one way is built: `Command::ShowView` and the `View` end item, with the Tone equalizer's Show zones;
+  - one way for every tool with a show button, named "Show" and what it shows (Show zones, Show clipping; decision 134), never saved in the edit. The one way is built: `Command::ShowView` and the `View` end item, with the Tone Equalizer's Show zones;
   - the other tools' with them.
-- [ ] "Mask" only for a layer's mask in every tool's words: the Tone equalizer's Zones (decision 134); Colour balance's page has it (decision 138).
+- [ ] "Mask" only for a layer's mask in every tool's words: the Tone Equalizer's Zones (decision 134); Colour Balance's page has it (decision 138).
 - [x] Every tool's, control's and option's id the interface's English words in snake_case, so the ids are settled before they become permanent (decision 136).
 - [ ] Every tool's values stored as darktable's sliders round them, so the processing gets darktable's parameters bit for bit.
-- [ ] Software GPUs: large images' scratch bound in windows (decision 15), lifting the size limits of Local contrast, Bloom, Soften, Colour equalizer, Filmic and Haze removal.
+- [ ] Software GPUs: large images' scratch bound in windows (decision 15), lifting the size limits of Local contrast, Bloom, Soften, Colour Equalizer, Filmic and Haze Removal.
 
 #### Importing darktable's edits
 
@@ -763,7 +763,7 @@ For 0.1: Tones, a tool over an operation of Apertrust's own, Highlights, Shadows
 - [x] 131.3 The operation `tones` in `crates/op/tones`: its manifest at working space 44.5 and its row in `crates/operations/order.md`; the grid, EIGF, statistic and main passes; its Rust CPU reference and its GPU tests against it; `tones_backward`, `tones_forward_diff` and the gradient check.
 - [x] 131.4 The Tones tool: its definition, binding and page, switched, with its words in British English, American English, Ukrainian and Polish.
 - [x] 131.5 Its invariants table, rows L0 to L11, as tests, L5's response from version 1's constants, its values in the test, with the step chart, the edge and the textured patches. Done, every row holding at its proposed tolerance but L11's share of pixels over 2.3, held at 0.1 % over its proposed 0.01 %, to review ([tools/tones.md](tools/tones.md#results)); the tolerances are to settle.
-- [x] 131.6 Its place in the workspaces' data files: Essentials' Adjust after Dynamic range, in the one order both share, Complete hiding it.
+- [x] 131.6 Its place in the workspaces' data files: Essentials' Adjust after Dynamic Range, in the one order both share, Complete hiding it.
 
 Once 0.1 ships, its response is version 1's, pinned; a later retune is a new tool version, and an edit made with version 1 keeps version 1's maths.
 
@@ -774,7 +774,7 @@ Its auto adjust, all four sliders from the photo's range (decision 147; [tools/t
   - the statistics `apply` reads from the guide's histogram;
   - each slider's function of them and the targets;
   - with each slider's mean error against the edits.
-- [ ] 147.3 The readout `guide_histogram` in the operation `tones`: its guide's cells counted by log₂ Y in bins of 1/32 EV, read back by the session as the Tone equalizer's `mask_histogram` is.
+- [ ] 147.3 The readout `guide_histogram` in the operation `tones`: its guide's cells counted by log₂ Y in bins of 1/32 EV, read back by the session as the Tone Equalizer's `mask_histogram` is.
 - [x] 147.4 The shared API: `AutoAdjust::Compute` and the session's run of it in `Command::AutoAdjust`, a tool off turned on and measured with the earlier writes, with a test tool's compute.
 - [ ] 147.5 Tones' auto adjust: its compute `fit_to_photo`, `Tones::apply` from 147.2's results, the wand's words in the four languages, its place in the Toolbar's list, and L12 and L13.
 
@@ -849,7 +849,7 @@ JPEG, TIFF, PNG and the other images of decision 111's tiers, opened and edited 
   - its samples uploaded and unpacked on the GPU;
   - darktable's v5.0 JPEG order;
   - colorin's input profile from the file, sRGB, Adobe RGB and the embedded ICC profile through moxcms, matrix-shaper and LUT-based;
-  - darktable's defaults for a non-raw and each tool's page there, White balance and Highlight reconstruction by RGB passes;
+  - darktable's defaults for a non-raw and each tool's page there, White Balance and Highlight Reconstruction by RGB passes;
   - JPEGs in folders, one photo, the Browser and `library scan`, a JPEG beside a raw of its base name left out until step 17, with their thumbnails, sidecars, EXIF and XMP;
   - the app's open routes and file types;
   - golden checks of the decode, colorin's profiles and the whole pipeline against darktable-cli, on JPEGs exported from the raw corpus and libjpeg-turbo's test images.
@@ -1008,7 +1008,7 @@ Goal: local editing.
 - [ ] Spikes first: the layer graph (15 layers, 100 brush strokes and 5 AI parts at 60 MP), masks on the GPU, shapes through the geometry, AI parts through ONNX Runtime (decision 34).
 - [ ] Layers as masked instances of tools (decision 34, [layers.md](layers.md)): filled layers and opacity first, a slider scaled in its own unit; darktable's blend modes.
 - [ ] Gradients and shapes, then Feather and Edge, range parts, the brush, paths and a mask overlay, combined top to bottom, ported from darktable's master (decision 74).
-- [ ] Colour calibration's adaptation on a masked layer, for mixed light.
+- [ ] Colour Calibration's adaptation on a masked layer, for mixed light.
 - [ ] Retouch layers, heal and clone, darktable's retouch ported from its master (decision 74), then AI erase.
 - [ ] The Mask and Retouch cursors on the Toolbar's well, sharing one state with the Layers section's buttons, with their group settings, amounts, `[` and `]` and keys (decision 104; [cursors.md](cursors.md)), and their pointers: the brush's precise centre with the overlay's circles, the pen and the clone's target (decision 130; [gui.md](gui.md#every-pointer)).
 - [ ] AI masks for subject, sky, background, people and a clicked object, and a depth part, run locally through ONNX Runtime's WebGPU provider (decision 60), recomputed once per photo when copied.
@@ -1192,7 +1192,7 @@ Decisions 46, 47, 52 to 55, 71, 76 and 101. Each step delivers one thing and is 
   - [x] 9.10: default steps as ordinary steps, as darktable's:
     - a change with the end among them;
     - Compress and Truncate dropping the steps after the end;
-    - Exposure's, Colour calibration's and the tone mapper's default steps among them, those tools then not applied (decision 78).
+    - Exposure's, Colour Calibration's and the tone mapper's default steps among them, those tools then not applied (decision 78).
 - [x] **Step 9b.** The ways in (decisions 37, 46 and 73). Built:
   - Open With and a double-click (macOS's open-documents event, a drop on the Dock icon among them; the installer's and the desktop entry's registrations, [packaging.md](packaging.md#opening-a-raw-from-the-system)). They are looked at off the interface's thread and refused with the alert in the window as a drop is;
   - `apertrust FILE` opening one photo alone, nothing written but its edit, never in the recents, the Browser holding it and Collections' Folders holding Open This Folder;
@@ -1370,7 +1370,7 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | local contrast | [x] | [ ] | 3 |
 | colour equalizer | [x] | [x] | 2 |
 | bloom | [x] | [ ] | 3 |
-| sigmoid | [x] | [x] a method of Dynamic range | 3 |
+| sigmoid | [x] | [x] a method of Dynamic Range | 3 |
 | filmic rgb | [x] | [ ] | 3 |
 | lens correction | [ ] | [ ] | 3 |
 | chromatic aberrations | [ ] | [ ] | 3 |

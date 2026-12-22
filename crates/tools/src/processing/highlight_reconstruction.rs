@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Highlight reconstruction (`docs/tools/highlight-reconstruction.md`): darktable's
+//! Highlight Reconstruction (`docs/tools/highlight-reconstruction.md`): darktable's
 //! highlight reconstruction as the user edits with it, in the first pass (decision 2):
 //! darktable's page, every control in `gui_init`'s order under its labels, each shown for
 //! the methods darktable shows it for (`gui_changed`). It has no tabs, groups or presets of

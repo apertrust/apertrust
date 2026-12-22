@@ -101,7 +101,7 @@ impl Options {
 /// `--change`'s drag with `--zoom`: a tool's number control, as the app's slider drags it:
 /// the tool that owns the parameter it was read as, and the one number control whose change
 /// moves it ([`check::drivers`]), whatever the control's id. FROM and TO are the control's
-/// values, as the slider shows them, not the parameter's: Rotate and perspective's Rotation
+/// values, as the slider shows them, not the parameter's: Rotate and Perspective's Rotation
 /// is the parameter's negation.
 pub(crate) struct Drag {
     tool: String,

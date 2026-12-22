@@ -87,7 +87,7 @@ pub enum Track {
         primary: Primary,
         reverse: bool,
     },
-    /// darktable's track of one of the Colour equalizer's nodes on its sliders view
+    /// darktable's track of one of the Colour Equalizer's nodes on its sliders view
     /// (`_draw_sliders_saturation_gradient` and its siblings, `colorequal.c`), the colours
     /// of the node's range: a node's `channel` and place, 0 for red to 7 for magenta. It
     /// follows the control `shift`, Range shift, in degrees, which moves the node's hue
@@ -99,7 +99,7 @@ pub enum Track {
     },
 }
 
-/// Which of the Colour equalizer's three curves a node is on ([`Track::Node`]).
+/// Which of the Colour Equalizer's three curves a node is on ([`Track::Node`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeChannel {
     Hue,
@@ -154,7 +154,7 @@ pub enum Widget {
     /// its bands, from its tool's readout ([`crate::ProcessingDefinition::readouts`]). It
     /// edits no control.
     ZonesHistogram,
-    /// Color balance rgb's graph of its three zones' weights over brightness, dark to
+    /// Color Balance rgb's graph of its three zones' weights over brightness, dark to
     /// light, read-only (`dt_iop_tonecurve_draw`, `colorbalancergb.c:1450-1600`): its
     /// controls are the shadows fall-off, the mid-tones centre and the highlights
     /// fall-off, in that order, numbers in percent, darktable's `shadows_weight`,

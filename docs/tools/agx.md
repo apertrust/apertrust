@@ -4,11 +4,11 @@
 
 ### What the tool is
 
-AgX is the AgX method of Dynamic range, the tool `dynamic_range` (version 1), its method `agx` on the tool's Method row, after Sigmoid (decision 142; [README.md](README.md#tone-mappers)). The person uses it to fit the scene's light into what a screen or a print can show, with natural highlights and colours. It is darktable's AgX in the first pass (decision 2), with a page of Apertrust's own (decisions 131 and 141): two tabs, Tones and Colours, in photographers' words. Sigmoid has the same two tabs ([sigmoid.md](sigmoid.md)), so a switch of method reads the same, and the tab selected stays across it.
+AgX is the AgX method of Dynamic Range, the tool `dynamic_range` (version 1), its method `agx` on the tool's Method row, after Sigmoid (decision 142; [README.md](README.md#tone-mappers)). The person uses it to fit the scene's light into what a screen or a print can show, with natural highlights and colours. It is darktable's AgX in the first pass (decision 2), with a page of Apertrust's own (decisions 131 and 141): two tabs, Tones and Colours, in photographers' words. Sigmoid has the same two tabs ([sigmoid.md](sigmoid.md)), so a switch of method reads the same, and the tab selected stays across it.
 
 - **The operation** is `agx` ([../ports/agx.md](../ports/agx.md)). The tool owns all 35 of its parameters, each with its control. Its defaults are the operation's, darktable's scene-referred defaults, so an untouched tool sets nothing.
 - **An edit holding no method is AgX's.** A new photo starts on the Default tone mapper's method (`engine.tone_mapper`), Sigmoid unless set, so AgX is a switch of method away.
-- **Where it is shown:** the Complete workspace's Adjust tab, after Exposure and before the Tone equalizer (decision 38). It works on the background only until layers come (decision 33).
+- **Where it is shown:** the Complete workspace's Adjust tab, after Exposure and before the Tone Equalizer (decision 38). It works on the background only until layers come (decision 33).
 - **Auto adjust** is Fit to photo's picker read once over its default area, from the wand in the header and the Toolbar's Auto adjust (decision 143; [Auto adjust](#auto-adjust)). It is ready only while AgX is the method.
 
 ### The page and its controls
@@ -85,15 +85,15 @@ Every control id is the English label in snake_case under the prefix `agx_` (dec
 
 ### Status
 
-The AgX method of Dynamic range, the tool `dynamic_range`, version 1. Its method `agx` is on the tool's Method row, after Sigmoid, the simpler. It is the method of an edit holding none: a new photo starts on the Default tone mapper's, Sigmoid unless set (decision 142; [README.md](README.md#tone-mappers)). Built: the tool `dynamic_range`, its Method row above the tabs, and the ids below under the prefix `agx_`. It works on the background only until layers come. With them a layer may choose it as its own method, replacing the background's within the layer's mask (decision 33). Its auto adjust is Fit to photo's picker read once over its default area ([Auto adjust](#auto-adjust)).
+The AgX method of Dynamic Range, the tool `dynamic_range`, version 1. Its method `agx` is on the tool's Method row, after Sigmoid, the simpler. It is the method of an edit holding none: a new photo starts on the Default tone mapper's, Sigmoid unless set (decision 142; [README.md](README.md#tone-mappers)). Built: the tool `dynamic_range`, its Method row above the tabs, and the ids below under the prefix `agx_`. It works on the background only until layers come. With them a layer may choose it as its own method, replacing the background's within the layer's mask (decision 33). Its auto adjust is Fit to photo's picker read once over its default area ([Auto adjust](#auto-adjust)).
 
-Dynamic range's header tooltip says what it is for (`tool-dynamic_range-description`, [gui.md](../gui.md#the-headers-tooltip)): "The photo’s base rendering: fits the scene’s light into what a screen or a print can show, with natural highlights and colours. Its methods are tone mappers: Sigmoid, the simplest, and AgX, inspired by Blender’s." Find Tool… finds it by its title and by AgX, sigmoid, filmic, tone mapping, tone mapper, view transform, display transform, profile, look, film and highlight recovery. AgX's segment of the Method row says what AgX is for, then darktable's module (decision 142).
+Dynamic Range's header tooltip says what it is for (`tool-dynamic_range-description`, [gui.md](../gui.md#the-headers-tooltip)): "The photo’s base rendering: fits the scene’s light into what a screen or a print can show, with natural highlights and colours. Its methods are tone mappers: Sigmoid, the simplest, and AgX, inspired by Blender’s." Find Tool… finds it by its title and by AgX, sigmoid, filmic, tone mapping, tone mapper, view transform, display transform, profile, look, film and highlight recovery. AgX's segment of the Method row says what AgX is for, then darktable's module (decision 142).
 
-It is darktable's AgX in the first pass (decision 2). It is a method of Dynamic range in the Complete workspace's Adjust tab, a darktable tool with a page of Apertrust's own (decisions 131 and 141). The page has two tabs, Tones and Colours, in photographers' words ([The page](#the-page)). Its processing and stored values are darktable's.
+It is darktable's AgX in the first pass (decision 2). It is a method of Dynamic Range in the Complete workspace's Adjust tab, a darktable tool with a page of Apertrust's own (decisions 131 and 141). The page has two tabs, Tones and Colours, in photographers' words ([The page](#the-page)). Its processing and stored values are darktable's.
 
 It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every photo runs, and owns all 35 of its parameters, each with its control. Its defaults are the operation's, darktable's scene-referred defaults ([README.md](README.md), rule 4), so an untouched tool sets nothing.
 
-**Status:** built as Dynamic range's method, in `crates/tools/src/processing/dynamic_range.rs`, with the Method row (decision 142). Its page of Apertrust's own is built (decision 141), in its five steps: the page's tabs, rows, groups, names and words, Colour style, the read-only strip and the painted tracks ([Steps](#steps)). The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, after Exposure and before the Tone equalizer, in [README.md](README.md)'s order (decision 38).
+**Status:** built as Dynamic Range's method, in `crates/tools/src/processing/dynamic_range.rs`, with the Method row (decision 142). Its page of Apertrust's own is built (decision 141), in its five steps: the page's tabs, rows, groups, names and words, Colour style, the read-only strip and the painted tracks ([Steps](#steps)). The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, after Exposure and before the Tone Equalizer, in [README.md](README.md)'s order (decision 38).
 
 - **As built** ([In the panel](#in-the-panel)) it has the page below:
   - the Tones and Colours tabs;
@@ -103,7 +103,7 @@ It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every
 - Colour style, a preset row on Colours, and the read-only strip over Tones are built ([Colour style](#colour-style), [The strip](#the-strip)). So are the per-colour painted tracks ([The page](#the-page)).
 - Its rows are tests in `crates/tools/tests/dynamic_range.rs` and the tool's source, and the panel's in `crates/app/src/tool_panel/`: its page in `processing/tests.rs`, its pickers in `picker_rows/tests.rs` and its actions in `line_rows/tests.rs`, and the Method row's place over the tabs in `crates/app/src/tests/agx_page.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
-- Sigmoid is Dynamic range's other method, built (decision 146; [sigmoid.md](sigmoid.md)); Filmic joins with its port. The Default tone mapper setting, the method a new edit starts on, is built, Sigmoid by default. So a new photo starts on Sigmoid, and AgX is a switch of method away. darktable's edits choosing the method are planned with their import (decision 142; [roadmap](../roadmap.md) step 51.7).
+- Sigmoid is Dynamic Range's other method, built (decision 146; [sigmoid.md](sigmoid.md)); Filmic joins with its port. The Default tone mapper setting, the method a new edit starts on, is built, Sigmoid by default. So a new photo starts on Sigmoid, and AgX is a switch of method away. darktable's edits choosing the method are planned with their import (decision 142; [roadmap](../roadmap.md) step 51.7).
 - Measures and test images are in [README.md](README.md).
 
 ### The page
@@ -198,7 +198,7 @@ One pull request each, a commit per piece, each reviewed before the next:
 2. **Built:** the page: the two tabs, the rows moved, renamed, grouped and ordered as above; Colour adjustments drawn inverted; Match Exposure in ⋯; the ids renamed (decision 136); the words in the four languages; the frame and definition tests.
 3. **Built:** Colour style: the preset row over darktable's Reset primaries menu, with Custom, and its tests against darktable's values.
 4. **Built:** the read-only strip (Gaps, 1), drawn from the tool's curve: `Widget::AgxCurve`, `ProcessingTool::curve_strip`, the design system's `AgxCurve`, its words in the four languages and its tests.
-5. **Built:** the painted tracks (Gaps, 5): `Track::AgxPurity` and `Track::AgxHue`, painted by `apertrust_tools::painted::agx_stops` beside Primaries' and Colour balance's, and their tests against darktable's formulas.
+5. **Built:** the painted tracks (Gaps, 5): `Track::AgxPurity` and `Track::AgxHue`, painted by `apertrust_tools::painted::agx_stops` beside Primaries' and Colour Balance's, and their tests against darktable's formulas.
 6. **Built:** the photo's light behind the strip: the operation's `input_histogram` readout (decision 19), declared by the tool and drawn behind the curve, and its tests.
 7. **Built:** Contrast under Fit to photo, Saturation and Keep hues in Look, the per-colour rows on Colours with no group to open, the tabs shared with Sigmoid and their tooltips.
 
@@ -238,7 +238,7 @@ Each control has its tab, group, label and id (decisions 136, 141 and 142), dark
 | | Output black (`agx_output_black`) | Target black | `curve_target_display_black_ratio` | %, × 100 | 0 % to 15 % | 0.01 % | 2 | 0 % | Always |
 | | Keep S-shape (`agx_keep_s_shape`) | Keep the pivot on the diagonal | `auto_gamma` | a toggle | | | | Off | Always |
 | | Curve gamma (`agx_curve_gamma`) | Curve y gamma | `curve_gamma` | × 1 | 0.01 to 100 | 0.05 | 2 | 2.2 | While Keep S-shape is off |
-| | Fit margin (`agx_fit_margin`) | Dynamic range scaling | `dynamic_range_scaling`, no parameter | %, × 100 | −50 % to +200 % | 0.5 % | 2 | +10 % | Always: the pickers' and Match Exposure's margin, binding nothing ([below](#fit-margin)) |
+| | Fit margin (`agx_fit_margin`) | Dynamic Range scaling | `dynamic_range_scaling`, no parameter | %, × 100 | −50 % to +200 % | 0.5 % | 2 | +10 % | Always: the pickers' and Match Exposure's margin, binding nothing ([below](#fit-margin)) |
 
 **Colours:**
 
@@ -299,15 +299,15 @@ darktable's five, each an area picker, denoised, reading the operation's input, 
 
 #### Auto adjust
 
-Built (decision 143). Dynamic range's auto adjust is `AutoAdjust::Pick` of its `agx_fit_to_photo` picker, Fit to photo. The picker is read once over its default area, darktable's 2 % to 98 % of the photo on each axis, never shown on the photo. So it writes exactly what that picker turned on there writes:
+Built (decision 143). Dynamic Range's auto adjust is `AutoAdjust::Pick` of its `agx_fit_to_photo` picker, Fit to photo. The picker is read once over its default area, darktable's 2 % to 98 % of the photo on each axis, never shown on the photo. So it writes exactly what that picker turned on there writes:
 
 - White point and Black point, each scaled by Fit margin and held to darktable's bounds;
 - the subject, only where the new range clamps it ([The pickers](#the-pickers)).
 
-It sets the ends of the tone curve after Exposure has set the middle and White balance or Colour calibration the light, as one change of source Auto. It excludes no tool's auto adjust.
+It sets the ends of the tone curve after Exposure has set the middle and White Balance or Colour Calibration the light, as one change of source Auto. It excludes no tool's auto adjust.
 
 - **From** the wand in the header, left of ↺, and the Toolbar's Auto adjust ([gui.md](../gui.md#auto-adjust)), with no default key: `tool-dynamic_range-auto_adjust`, its tooltip "Fit the White point and Black point to the photo"; the Photo menu's Auto Adjust ▸ is planned.
-- **In the Toolbar's list** it is checked by default and last, the pipeline running it after Exposure and the light: a run of Exposure and Dynamic range is one change, Dynamic range reading the photo with Exposure's write applied.
+- **In the Toolbar's list** it is checked by default and last, the pipeline running it after Exposure and the light: a run of Exposure and Dynamic Range is one change, Dynamic Range reading the photo with Exposure's write applied.
 - **Not ready** while the method is not AgX (`ProcessingTool::auto_adjust_ready`, `tool-dynamic_range-auto_adjust-method`, "Only AgX can fit itself to the photo"): the wand is drawn disabled with that reason and the Toolbar's run skips the tool. The reason shows while Sigmoid is the method; Sigmoid's and Filmic's own fits come with those methods, each in its own issue.
 - **Out of scope:** Match Exposure, which stays in ⋯, and every other control.
 
@@ -349,13 +349,13 @@ The read-only strip at the top of Tones (`Widget::AgxCurve`) is a `Row::Custom` 
 | Where the straight part ends | A dot at each of the toe's and the shoulder's transitions, Shadows start and Highlights start; they lie on the subject while both are at 0 % |
 | A side that has lost its S shape | Drawn over in the warning colour, from the foot to the toe's end or from the shoulder's start to the top, as darktable overdraws it, the warning sign's own condition ([The curve's warnings](#the-curves-warnings)) |
 | The grid | A centre cross, the Curves graph's grid lines |
-| The photo's light | Not darktable's: a histogram of what the curve reads, behind the curve, filled in the graphs' histogram colour as the Tone equalizer's graph fills its own, the tallest bin at 0.96 of the strip's height; none until the engine has measured it ([below](#the-photos-light)) |
+| The photo's light | Not darktable's: a histogram of what the curve reads, behind the curve, filled in the graphs' histogram colour as the Tone Equalizer's graph fills its own, the tallest bin at 0.96 of the strip's height; none until the engine has measured it ([below](#the-photos-light)) |
 
 darktable's guides are left out: its diagonal, its dashed line at each whole EV and at each of its linear outputs, and their labels, the EVs under the graph and the outputs in per cent at its left. The range's ends read on White point's and Black point's rows. Its dots are in the text's colour, not the accent's, so that none reads as the warning's. It takes no click, drag or focus; its row has a tooltip naming what it shows, and to screen readers its name (`agx-curve-tip` and `agx-curve-name` in the four `ui.ftl`).
 
 #### The photo's light
 
-Behind the curve the strip draws what the curve reads of the photo: the operation's `input_histogram` readout (decision 19; [engine.md](../engine.md#readouts)), which the tool declares (`ProcessingDefinition::readouts`) and the app asks for while Tones shows and the section is open, as the Tone equalizer's zones histogram is asked for.
+Behind the curve the strip draws what the curve reads of the photo: the operation's `input_histogram` readout (decision 19; [engine.md](../engine.md#readouts)), which the tool declares (`ProcessingDefinition::readouts`) and the app asks for while Tones shows and the section is open, as the Tone Equalizer's zones histogram is asked for.
 
 - **What it counts:** each channel of each pixel of the operation's input in the rendering space, the inset and rotated primaries the curve maps each channel in.
   - Each is log-encoded as the curve reads it, `(log2(v / 0.18) − Black point) / (White point − Black point)`, held to 0 to 1.
@@ -429,7 +429,7 @@ Audited against darktable's `src/iop/agx.c`, its params and `gui_init`, and agai
 
 ### Main controls
 
-Dynamic range's main controls (decision 152; [README](README.md#the-rules), rule 16): the Method row, always one, and, for AgX, Fit to photo with its picker and Contrast. With Main controls first on, AgX's Tones shows those alone and its tab bar goes, Colours hidden: More (8) holds the curve's strip, White point, Black point, Highlight roll-off, Shadow roll-off, Look, Curve and the Colours tab. Colour adjustments turned off shows on Colours, a mode off its default (rule 7), More then (9).
+Dynamic Range's main controls (decision 152; [README](README.md#the-rules), rule 16): the Method row, always one, and, for AgX, Fit to photo with its picker and Contrast. With Main controls first on, AgX's Tones shows those alone and its tab bar goes, Colours hidden: More (8) holds the curve's strip, White point, Black point, Highlight roll-off, Shadow roll-off, Look, Curve and the Colours tab. Colour adjustments turned off shows on Colours, a mode off its default (rule 7), More then (9).
 
 ### Invariants
 
@@ -458,7 +458,7 @@ The page of step 2 changes no row's measure: the rows name the controls by the p
 | A9 | The pickers | White point over the ramp's brightest EV; Black point over its darkest; Subject brightness over a flat grey, the ramp's mid-grey and its 2⁻⁴ | The image entering AgX, read as the picker's area; the stored values; the frame | White point `log2(max / 0.18) · 1.1` of the area's largest channel, Black point the same of its smallest, at the default Fit margin of +10 %; the grey's output in the frame where it was before the pick | 1e-4 EV and 1e-4 output, proposed | The ramp |
 | A10 | The strip's histogram | Greys at a table of bins' centres, black, a negative grey and greys a stop past Black point and White point; at the defaults, Black point −6 EV with White point 4 EV, and Base primaries sRGB; then Gain, Saturation, Contrast and Highlight roll-off moved, and White point | The `input_histogram` readout's counts and its key | Each grey's three channels in the bin of `(log2(v / 0.18) − Black point) / (White point − Black point)`, the rest in the end bins, three counts a pixel; the key left by the look and the curve's shape, moved by White point | Exact | Synthetic greys, 150 × 97, on every adapter |
 | A11 | Auto adjust (decision 143) | Run from the defaults and the picker turned on at its default area, at Fit margin 10 % and 40 %; a pick of the whole photo | White point and Black point, and the subject, written | The values the `agx_fit_to_photo` picker writes at its default area, each margin its own, not the whole photo's nor the defaults | Exact | The synthetic raw, through the session |
-| A12 | A Toolbar run with Exposure (decision 143) | Dynamic range and Exposure named in that order, run together; each run one after the other; Dynamic range alone; one Undo | The values written; the steps and their batch | One step of each tool of source Auto in one batch, Dynamic range's values those of its run after Exposure's, not of its run alone; one Undo takes back both | Exact | The synthetic raw, through the session |
+| A12 | A Toolbar run with Exposure (decision 143) | Dynamic Range and Exposure named in that order, run together; each run one after the other; Dynamic Range alone; one Undo | The values written; the steps and their batch | One step of each tool of source Auto in one batch, Dynamic Range's values those of its run after Exposure's, not of its run alone; one Undo takes back both | Exact | The synthetic raw, through the session |
 | A13 | Auto adjust's declaration and readiness (decision 143) | The defaults, Fit margin and White point moved, and another method's value | `auto_adjust`, `auto_adjust_excludes`, `auto_adjust_ready`, `picker_ready` | The `agx_fit_to_photo` picker, no exclusion; ready for AgX; not ready for another method, with `tool-dynamic_range-auto_adjust-method` | Exact | CPU |
 
 A4 is how the tool matches darktable. An untouched tool binds nothing, so the operation runs its defaults, darktable's scene-referred ones, which the operation's tests hold to test 0186's stored parameters field for field. A tool set to a golden case's values renders those parameters, which `apertrust-golden run` checks against darktable-cli's render.
@@ -518,7 +518,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/dynamic_range.rs`, the t
 | A9 | Holds: White point 8.6276 EV within 2.1e-7 EV of `log2(max / 0.18) · 1.1` and Black point −8.8774 EV within 2.7e-7, from the image entering AgX; Subject brightness's grey within 1.4e-5 of its output before the pick, at both greys |
 | A10 | Holds, exactly, in `crates/engine/src/pipeline/readouts/tests/input_histogram.rs`: each grey's three channels in its bin and the rest in the end bins, three counts a pixel, at the defaults, at Black point −6 EV with White point 4 EV and with Base primaries sRGB (`input_histogram_counts_each_grey_in_its_bin`); the key the defaults' with Gain and Saturation moved, and with Contrast and Highlight roll-off, and another with White point moved (`input_histogram_s_key_moves_with_the_range_alone`) |
 | A11 | Holds, exactly: the auto adjust writes the values the `agx_fit_to_photo` picker at its default area writes, at Fit margin 10 % (White point 3.8107 EV) and 40 % (4.8500 EV), each margin its own, the whole photo's 3.8183 and 4.8596 EV other; Black point is held at its bound, −0.1 EV, on the synthetic raw, at both margins |
-| A12 | Holds, exactly: one step of each of Exposure and Dynamic range of source Auto in one batch, one Undo taking back both; Dynamic range's White point 0.9456 EV and Black point −1.7383 EV after Exposure's write, as two runs one after the other give, where its run alone gives 3.8107 EV and −0.1 EV |
+| A12 | Holds, exactly: one step of each of Exposure and Dynamic Range of source Auto in one batch, one Undo taking back both; Dynamic Range's White point 0.9456 EV and Black point −1.7383 EV after Exposure's write, as two runs one after the other give, where its run alone gives 3.8107 EV and −0.1 EV |
 | A13 | Holds, exactly: the declaration is Fit to photo's picker with no exclusion; ready for AgX at the defaults and with Fit margin and White point moved; not ready, with `tool-dynamic_range-auto_adjust-method`, for the value another method would hold |
 | By hand | To be filled by the maintainer: darktable 5.6.2's GUI on the 7R V and the X-T5, each of the five pickers on the same areas in both, the values each writes recorded here beside Apertrust's |
 
@@ -558,7 +558,7 @@ As built, the page of [The page](#the-page):
 
    Each tab's tooltip gives darktable's word (`tool-dynamic_range-tab-agx_tones-promise`, `-agx_colours-promise`).
 - **Fit margin** is live, at +10.00 % by default.
-- **The wand** is in the header, left of ↺, its tooltip what it sets, and disabled with its reason for a method other than AgX. A click sends `Command::AutoAdjust` with Dynamic range alone (`dynamic_range_s_wand_sets_the_ends_and_is_disabled_for_a_method_other_than_agx`, through the app's frame). The Toolbar's list holds it checked and last (`the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration`).
+- **The wand** is in the header, left of ↺, its tooltip what it sets, and disabled with its reason for a method other than AgX. A click sends `Command::AutoAdjust` with Dynamic Range alone (`dynamic_range_s_wand_sets_the_ends_and_is_disabled_for_a_method_other_than_agx`, through the app's frame). The Toolbar's list holds it checked and last (`the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration`).
 - **The pickers:** a quad on White point, Black point, Subject exposure and Subject brightness, and Fit to photo's button, each named "…: pick from the photo". Its tooltip says what it sets from the selected area, Fit to photo's with darktable's word. A press sends `On` with the keys held (`agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys`). Tones is photographed with Fit to photo's picker on (`agx-tones-pickers-dark`, `-light`).
 - **On Colours:**
   - Colour style first, a list of the three options with Custom, choosing one sending one `ApplyPreset` (`colour_style_lists_the_three_options_and_choosing_one_sends_it`, and through the frame `colour_style_sends_one_change_and_shows_the_option_the_values_hold`, where Contrast or Keep hues moving leaves the option shown);
@@ -577,7 +577,7 @@ What darktable's page has or does that the panel does not yet:
 2. **Fit margin's write into the range.** Moving darktable's dynamic range scaling rescales black and white relative exposure by `(1 + new) / (1 + previous)`, keeping the pivot's exposure. That is a write between two quantities that depends on the value it replaces, so the order controls were set in would matter, which rule 13 and decision 30 leave out. Here it is the pickers' and Match Exposure's margin only, darktable's computation of the range. It writes nothing into the range when it moves, so the order controls were set in never matters (principle 5). This is a deliberate difference ([below](#deliberate-differences)).
 3. **Keep S-shape's write.** While it is on, darktable's `gui_changed` and `color_picker_apply` write curve y gamma, hidden, to the gamma it computes, so turning it off leaves that gamma. Here Curve gamma keeps the value it had, after a move and after a pick: a deliberate difference ([below](#deliberate-differences)).
 4. **The actions,** built: Match Exposure in ⋯ and Copy from before at Reverse all's end ([The actions](#the-actions)); darktable's Reset primaries menu is Colour style.
-5. **The per-colour painted tracks,** built: darktable's gradients of each colour's purity and hue, `Track::AgxPurity` and `Track::AgxHue`, painted as Primaries' (`docs/tools/primaries.md`) and Colour balance's (`docs/tools/colour-balance.md`) tracks are.
+5. **The per-colour painted tracks,** built: darktable's gradients of each colour's purity and hue, `Track::AgxPurity` and `Track::AgxHue`, painted as Primaries' (`docs/tools/primaries.md`) and Colour Balance's (`docs/tools/colour-balance.md`) tracks are.
 6. **The curve's warnings,** built: a `Warning` end item on the two roll-offs, with no preference to hide them ([The curve's warnings](#the-curves-warnings)).
 7. **darktable's presets,** built: whole parameter sets, the curve and look among them, in the header's presets, Method at AgX; once one is applied, Colour style shows the option of its primaries ([What is not ported](#what-is-not-ported), Presets; `docs/ports/agx.md`, Presets).
 8. **A slider's own reset.** darktable's attenuation, rotation, purity boost and reverse rotation sliders reset to 0 on a double-click, and its two master sliders to 100 %, while its tool reset gives the scene-referred defaults. A control has one default here, the operation's (rule 4), which both a double-click and the tool's reset give.
@@ -606,7 +606,7 @@ darktable's optional curve tab and its preference to show Look always open are p
 - **Fit to photo:** one line row (`Row::Line`), its label, then the `agx_fit_to_photo` picker. Match Exposure's action, reading `Published { tool: "exposure", id: "effective_exposure" }`, sits at its end with `Face::Hidden`, no button, run from the tool's ⋯ (`ToolDefinition::menus`).
 - **The actions:** `Action` end items where darktable's lines have them, Match Exposure hidden (`Face::Hidden`), and Copy from before a text button at the end of Reverse all's toggle row. Each runs `DynamicRange::action` on the values shown; Copy from before's availability is `DynamicRange::available`.
 - **The warnings:** `End::Warning` at the two roll-offs' ends, `agx_highlight_roll_off` and `agx_shadow_roll_off`, `DynamicRange::warning` the curve's own `fallback`, so the sign shows exactly when the operation renders the fallback.
-- **The strip:** the top of Tones, a custom row of no control. It shows the curve the operation renders and darktable's marks on it, from the tool's values, and behind it the operation's `input_histogram` readout (decision 19), as the Tone equalizer's zones histogram is its operation's. Its widget is `Widget::AgxCurve`, what it draws `ProcessingTool::curve_strip`, so the curve is `apertrust-color`'s, never restated; the histogram counts the curve's own input on the strip's own axis ([The photo's light](#the-photos-light)).
+- **The strip:** the top of Tones, a custom row of no control. It shows the curve the operation renders and darktable's marks on it, from the tool's values, and behind it the operation's `input_histogram` readout (decision 19), as the Tone Equalizer's zones histogram is its operation's. Its widget is `Widget::AgxCurve`, what it draws `ProcessingTool::curve_strip`, so the curve is `apertrust-color`'s, never restated; the histogram counts the curve's own input on the strip's own axis ([The photo's light](#the-photos-light)).
 - **A4's bound:** bit for bit wherever the binding's `value / factor` reaches darktable's parameter from some value of the control. One f32 step for the three it reaches from none, each proved so and each reached by darktable's slider path, with the frame they render measured. Bindings that round as darktable's slider does are planned before the end of Phase 3 ([Invariants](#invariants)).
 - **Rows:** A0 to A13. No first step, since every photo runs AgX. The other rows:
   - one for Subject exposure's coordinates;
@@ -616,8 +616,8 @@ darktable's optional curve tab and its preference to show Look always open are p
   - one for the pickers;
   - one for the strip's histogram;
   - three for the auto adjust (the picker's values, a run with Exposure, its declaration).
-- **In `TOOLS`:** after Raw black/white point, Highlight reconstruction and Demosaic, and before Output colour profile. The Complete workspace's Adjust tab lists it after Exposure (decision 38, `TAB_TOOLS`).
+- **In `TOOLS`:** after Raw Black/White Point, Highlight Reconstruction and Demosaic, and before Output Colour Profile. The Complete workspace's Adjust tab lists it after Exposure (decision 38, `TAB_TOOLS`).
 
 ### Open questions
 
-None open: the tool's name is Dynamic range, AgX its method (decision 142).
+None open: the tool's name is Dynamic Range, AgX its method (decision 142).

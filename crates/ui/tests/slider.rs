@@ -265,7 +265,7 @@ fn a_screen_reader_steps_a_temperature_by_1_mired() {
     }
 }
 
-/// White balance's Temperature from 1901 K to 25000 K by 1 mired, darktable master's
+/// White Balance's Temperature from 1901 K to 25000 K by 1 mired, darktable master's
 /// `dt_bauhaus_slider_set_step_reciprocal(…, 1e-6f)`, the wheel over it changing it plain,
 /// at `from`, holding what it last set.
 fn temperature(from: f64) -> Harness<'static, f64> {
@@ -312,7 +312,7 @@ fn the_slider_curves_in_the_dark_and_the_light_theme() {
     }
 }
 
-/// The painted tracks White balance's rows use, Temperature's from blue to amber and Tint's
+/// The painted tracks White Balance's rows use, Temperature's from blue to amber and Tint's
 /// from green to magenta, enabled and disabled, in the dark and the light theme.
 #[test]
 fn the_painted_tracks_in_the_dark_and_the_light_theme() {

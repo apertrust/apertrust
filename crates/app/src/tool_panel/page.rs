@@ -260,7 +260,7 @@ pub fn page(ui: &mut egui::Ui, rows: &dyn Rows, tab: usize, changes: &mut Vec<Ch
 }
 
 /// The rows before the tabs of `rows`' tool where it has a tab strip, drawn above it, as
-/// Dynamic range's Method row (decision 142); [`page`] draws the rest. Returns what the user
+/// Dynamic Range's Method row (decision 142); [`page`] draws the rest. Returns what the user
 /// did in `changes`.
 pub fn above_tabs(ui: &mut egui::Ui, rows: &dyn Rows, changes: &mut Vec<Change>) {
     if rows.strip() {

@@ -250,7 +250,7 @@ fn a_render_after_an_edit_that_changes_no_pixel_answers() {
     let through = open(&mut adapter, &path);
     let render = |adapter: &mut Adapter| call(adapter, "render", json!({ "long_edge": 256 }));
     render(&mut adapter).unwrap();
-    // Dynamic range's AgX fit margin, which the edit's method, Sigmoid, never reads.
+    // Dynamic Range's AgX fit margin, which the edit's method, Sigmoid, never reads.
     let writes = json!([{ "tool": "dynamic_range", "control": "agx_fit_margin", "value": 20.0 }]);
     let edited = call(
         &mut adapter,

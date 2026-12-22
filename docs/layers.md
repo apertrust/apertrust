@@ -38,7 +38,7 @@ Masking uses layers. A layer is masked operation instances at their normal pipel
 - **How much applies:** each instance applies by the mask times the opacity, in each slider's own unit. At 50%, Exposure and the tone equalizer give half the stops, a curve goes halfway to straight, and the rest is mixed halfway in linear light. Each layer-capable operation declares which of the three it uses. A slider on a layer starts at zero.
 - **Blend modes** are darktable's, for scene-referred work.
 - **Global tools** (profile, lens, geometry, raw, grain, black and white) stay on Image, shown unavailable on a layer with the reason.
-- **Colour calibration's adaptation** works on a layer only with a mask, stacked after Image's, and starts at no change.
+- **Colour Calibration's adaptation** works on a layer only with a mask, stacked after Image's, and starts at no change.
 - **Limits:** a notice past the count where editing slows, and a hard limit where the engine can no longer render within its memory budget. Both count brush strokes and AI parts as well as layers.
 
 ### Mask parts
@@ -97,7 +97,7 @@ Masking uses layers, and a layer is masked operation instances at their normal p
 - **How much applies:** each instance applies by the mask times the opacity, in each slider's own unit. At 50%, Exposure and the tone equalizer give half the stops (−2 EV gives −1 EV, where darktable's linear mix would give −0.68 EV). A curve goes halfway to straight. The rest is mixed halfway in linear light, as darktable mixes. Each layer-capable operation declares which of the three it uses. A slider on a layer starts at zero.
 - **Blend modes:** darktable's, for scene-referred work: normal, the arithmetic ones, the red, green and blue channels, lightness and chromaticity.
 - **Global tools** (profile, lens, geometry, raw, grain, black and white) stay on Image, as in commercial layer-based editors, shown unavailable on a layer with the reason.
-- **Colour calibration's adaptation** works on a layer only with a mask, stacked after Image's. It corrects what remains inside the mask, starting at no change, as darktable's second, masked colour calibration does for mixed light.
+- **Colour Calibration's adaptation** works on a layer only with a mask, stacked after Image's. It corrects what remains inside the mask, starting at no change, as darktable's second, masked colour calibration does for mixed light.
 - **Limits:** a notice appears past the count where editing slows. A hard limit applies only where the engine can no longer render within its memory budget. Both count brush strokes and AI parts as well as layers.
 - **Performance:** a stress test of 15 layers, 100 brush strokes and 5 AI parts on a 60 MP image, on the M4, the RTX 5060 and lavapipe.
 
@@ -140,7 +140,7 @@ A layer is not a contiguous block: each of its tool adjustments becomes instance
 3. Each instance blends with its input using the layer's mask times its opacity. One mask raster serves all of the layer's instances; geometry corrections come before any layer instance, so the raster stays aligned.
 4. Only adjusted controls create instances: a layer where only Exposure's exposure slider was touched adds one instance.
 
-Rule 4 holds for an operation the background runs too. Colour balance rgb's first step on a layer adds it there, bringing its gamut mapping inside the mask. Where the background also runs it, that mapping, which is not idempotent, moves colours the background's instance already pulled in, as a second instance does in darktable. How a layer treats that first step is settled with layers (decision 32), as a layer's white balance is (decision 27).
+Rule 4 holds for an operation the background runs too. Colour Balance rgb's first step on a layer adds it there, bringing its gamut mapping inside the mask. Where the background also runs it, that mapping, which is not idempotent, moves colours the background's instance already pulled in, as a second instance does in darktable. How a layer treats that first step is settled with layers (decision 32), as a layer's white balance is (decision 27).
 
 #### Example
 
@@ -148,7 +148,7 @@ The background has exposure, colour balance rgb and RGB curve; layer A (a face, 
 
 ```mermaid
 flowchart LR
-    rawstage["Raw processing,<br/>lens correction"] --> e0["Exposure<br/>background"] --> ea["Exposure<br/>layer A"] --> eb["Exposure<br/>layer B"] --> cc["Colour calibration"] --> b0["Colour balance rgb<br/>background"] --> b1["Colour balance rgb<br/>layer A"] --> c0["RGB curve<br/>background"] --> cb["RGB curve<br/>layer B"] --> tm["Tone mapper<br/>background only"] --> out["Output"]
+    rawstage["Raw processing,<br/>lens correction"] --> e0["Exposure<br/>background"] --> ea["Exposure<br/>layer A"] --> eb["Exposure<br/>layer B"] --> cc["Colour Calibration"] --> b0["Colour Balance rgb<br/>background"] --> b1["Colour Balance rgb<br/>layer A"] --> c0["RGB curve<br/>background"] --> cb["RGB curve<br/>layer B"] --> tm["Tone mapper<br/>background only"] --> out["Output"]
 ```
 
 Layer A's brighter face flows into everything downstream, the tone mapper included, so it is tone-mapped as genuinely brighter light rather than lightened on top. Both layers here use the background's tone mapper; a layer may choose its own, which replaces the background's within its mask, never stacked on it (decisions 33 and 34).

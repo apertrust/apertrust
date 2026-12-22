@@ -55,7 +55,7 @@ Layers come in Phase 4, after the migration ([0002](0002-rewrite-darktable-first
 
 **Global tools stay on Image:** the raw stage, lens correction, geometry and the others a tool's page marks background only, shown unavailable on a layer with the reason. A tone mapper on a layer replaces Image's within the layer's mask, never stacked on it ([0033](0033-one-tone-mapper-per-edit.md)).
 
-**Colour calibration's adaptation on a layer** is allowed only with a mask, stacked: it runs after Image's inside the mask and corrects what remains, starting at no change, its picker reading the pixels as Image left them. That is darktable's second, masked colour calibration for mixed light.
+**Colour Calibration's adaptation on a layer** is allowed only with a mask, stacked: it runs after Image's inside the mask and corrects what remains, starting at no change, its picker reading the pixels as Image left them. That is darktable's second, masked colour calibration for mixed light.
 
 **Limits:** a notice past the count where editing slows, and a hard limit only where the engine can no longer render within its memory budget, both set by the stress test. Brush strokes and AI parts count as well as layers.
 

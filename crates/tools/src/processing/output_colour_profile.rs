@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Output colour profile (`docs/tools/output-colour-profile.md`): darktable's
+//! Output Colour Profile (`docs/tools/output-colour-profile.md`): darktable's
 //! output color profile as the user edits with it, in the first pass (decision 2):
 //! darktable's page, one control, Export profile, listing darktable's export profiles in
 //! the order its `dt_colorspaces_init` numbers them. It has no tabs, groups or presets,

@@ -106,7 +106,7 @@ const fn button(id: &'static str, icon: ButtonIcon) -> End {
 }
 
 /// The cursor that runs the button `id` on each click on the photo (decision 161), with its
-/// icon, `icon`, at `order` in the Geometry group, after Rotate and perspective's, with no
+/// icon, `icon`, at `order` in the Geometry group, after Rotate and Perspective's, with no
 /// key; named as the button is, `tool-orientation-cursor-<id>` its words.
 const fn cursor(id: &'static str, icon: &'static str, order: u16) -> ToolCursor {
     ToolCursor {
@@ -352,7 +352,7 @@ mod tests {
         assert_eq!(params, [ORIENTATION_PARAM]);
     }
 
-    /// Its four turns are cursors of the Geometry group, after Rotate and perspective's, in
+    /// Its four turns are cursors of the Geometry group, after Rotate and Perspective's, in
     /// the order of its buttons, each running its button's action on a click with its
     /// button's icon and no key (decision 161), and it has no well items; the check accepts
     /// them.

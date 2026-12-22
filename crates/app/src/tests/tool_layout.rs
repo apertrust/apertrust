@@ -177,7 +177,7 @@ fn the_dot_names_the_hidden_tools_that_change_the_photo() {
     apertrust_ui::set_locale(&ctx, Locale::EnGb);
     assert_eq!(
         hidden_change(&ctx, &shell.hidden_changing(mirror.edited())),
-        "Hidden tools change this photo: Highlight reconstruction, Soften"
+        "Hidden tools change this photo: Highlight Reconstruction, Soften"
     );
     // The Hidden tab shown, for the moment or kept: no dot.
     shell.reveal("soften", &ctx);
@@ -642,7 +642,7 @@ fn the_layout_s_actions_run_where_they_can() {
     );
     assert_eq!(
         shell.workspace.announced,
-        "Highlight reconstruction shown in Photos"
+        "Highlight Reconstruction shown in Photos"
     );
     // In the Complete workspace, a disabled tab takes nothing.
     shell.open_workspace(workspaces::Workspace::builtin_complete());
@@ -1890,7 +1890,7 @@ fn a_utility_added_to_a_scrolled_tab_is_scrolled_into_view() {
         shell.workspace.sections.insert(tool.to_owned(), true);
     }
     harness.run();
-    let first = harness.get_by_role_and_label(Role::Button, "White balance");
+    let first = harness.get_by_role_and_label(Role::Button, "White Balance");
     let below = first.rect().top();
     harness.hover_at(egui::pos2(200.0, 300.0));
     harness.event(egui::Event::MouseWheel {
@@ -1901,7 +1901,7 @@ fn a_utility_added_to_a_scrolled_tab_is_scrolled_into_view() {
         source: egui::MouseWheelSource::Wheel,
     });
     harness.run_steps(30);
-    let first = harness.get_by_role_and_label(Role::Button, "White balance");
+    let first = harness.get_by_role_and_label(Role::Button, "White Balance");
     assert!(first.rect().top() < below - 900.0, "scrolled down");
     harness.get_by_label("Tab options").click();
     harness.run();

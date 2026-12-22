@@ -67,7 +67,7 @@ pub struct Args {
     /// FROM, rendered untimed, an operation the edit leaves out joining the plan at its
     /// defaults. Repeat to move several together; one whose FROM is its TO holds the
     /// parameter there. With --zoom, once, the number control of the tool that owns the
-    /// parameter whose change sets it, whatever its id, such as Rotate and perspective's
+    /// parameter whose change sets it, whatever its id, such as Rotate and Perspective's
     /// lens_shift_vertical for ashift.lensshift_v, dragged through the session as the
     /// app's slider drags it, in place of the exposure changes there, its release timed
     /// where it renders; FROM and TO are then the control's values, as its slider shows

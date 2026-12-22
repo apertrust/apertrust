@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Tone equalizer's invariants (`docs/tools/tone-equalizer.md`, Invariants), one
+//! The Tone Equalizer's invariants (`docs/tools/tone-equalizer.md`, Invariants), one
 //! test per row, each named after its row: a switched tool's (decision 32), Q0 off, Q1
 //! the first step, on at darktable's defaults, Q2 moved and reset, Q3 the order, Q4 the
 //! darktable match, Q6 on at darktable's defaults on the CPU and Q7 version 1's edits; Q5,

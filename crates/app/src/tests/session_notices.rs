@@ -19,10 +19,10 @@
 
 use super::*;
 
-/// Rotate and perspective's failed fit's notice, in en-GB.
+/// Rotate and Perspective's failed fit's notice, in en-GB.
 const FAILED: &str = "Automatic cropping failed.";
 
-/// The notice the session tells as Rotate and perspective's failed fit sets Automatic
+/// The notice the session tells as Rotate and Perspective's failed fit sets Automatic
 /// cropping off (decision 126).
 fn fit_failed() -> Event {
     Event::Notice {
@@ -65,7 +65,7 @@ fn a_failed_crop_fit_s_notice_is_said_over_the_photo_once() {
     assert_eq!(said(&harness), 0);
 }
 
-/// What a run of Auto adjust tells of Colour calibration left as it was, its reason that
+/// What a run of Auto adjust tells of Colour Calibration left as it was, its reason that
 /// the light cannot be measured, as the session tells it (decision 143).
 fn not_adjusted() -> Event {
     use apertrust_tools::messages::AUTO_ADJUST_SKIPPED;
@@ -77,12 +77,12 @@ fn not_adjusted() -> Event {
     }
 }
 
-/// A run of Auto adjust that left Colour calibration as it was says so over the photo, with
+/// A run of Auto adjust that left Colour Calibration as it was says so over the photo, with
 /// the tool's title and its own reason in the app's language, as its wand's tooltip would
 /// say it, so the other tools adjusted never leave it unsaid (decision 143).
 #[test]
 fn an_auto_adjust_that_left_colour_calibration_as_it_was_says_so_over_the_photo() {
-    const SAID: &str = "Colour calibration was not adjusted. No light measured: White balance is off, or the photo is too large for the graphics card";
+    const SAID: &str = "Colour Calibration was not adjusted. No light measured: White Balance is off, or the photo is too large for the graphics card";
     let mut harness = bench(OperatingSystem::Mac);
     harness.state().open_photo();
     harness.run();

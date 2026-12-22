@@ -1,10 +1,10 @@
-# 0139. A reading Adjust photo mode: the Tone equalizer's Adjust on the photo
+# 0139. A reading Adjust photo mode: the Tone Equalizer's Adjust on the photo
 
 ## Context
 
 darktable's tone equalizer, with its module focused, reads the zone under the pointer and raises or lowers the tones there with the scroll wheel (`toneequal.c`, `mouse_moved`, `scrolled`, `gui_post_expose`). The preview pipe keeps the module's luminance mask (`thumb_preview_buf`). The cursor reads it at the pointer, mapped back through the modules after crop (`_get_point`), as a 3 × 3 Gaussian of the mask (`get_luminance_from_buffer`), then `log2`. A scroll re-reads that zone and writes a smooth bump into the nine bands (`set_new_params_interactive`), 0.25 EV a notch, 1 EV with Shift and 0.1 EV with Ctrl. While the module is off it shows "? EV", and the first scroll only turns the module on. The cursor shows the tone's grey before and after the change, a crosshair, a level line, an arc for the change and the zone as a label.
 
-Apertrust has no focused tool. Its Tone equalizer offers the same as one Adjust photo mode, Adjust on the photo ([0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md), [0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)). The pointer reads its zone onto the graph and a Zone and Change readout. A scroll raises or lowers the tones there, and a run of scrolls is one history step. A click fixes a tone, which ↑ ↓ then act on. darktable's cursor is drawn on the photo.
+Apertrust has no focused tool. Its Tone Equalizer offers the same as one Adjust photo mode, Adjust on the photo ([0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md), [0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)). The pointer reads its zone onto the graph and a Zone and Change readout. A scroll raises or lowers the tones there, and a run of scrolls is one history step. A click fixes a tone, which ↑ ↓ then act on. darktable's cursor is drawn on the photo.
 
 Four things in the design so far do not yet cover this:
 
@@ -38,7 +38,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - `ProcessingDefinition::check`: a reading mode declares no secondary gestures, and `Click` and nothing else (`DefinitionError::ReadingGestures`);
   - `ProcessingDefinition::check`: a mode that takes the scroll reads (`DefinitionError::ScrollReads`);
   - `ProcessingDefinition::check`: a reading mode's cursor is in the Pick group, beside the pickers, since it reads the photo under the pointer; every other Adjust photo mode's stays in Crop or Geometry.
-- **The Tone equalizer's mode:** `AdjustDef { id: "adjust_on_the_photo", operation: "toneequal", view: None, gestures: &[Click], secondary: &[], guides: None, reads: Some("mask_at"), scroll: true }`. Its button, an `End::Mode`, ends the line under the bands or the graph, before Curve smoothing. It shows in both views, declared once in each (`Row::WhenView`). The graph's line has the readouts Zone and Change before it. The sliders' line has none, since they report what the graph marks. Its cursor is in the well's Pick group, with no key.
+- **The Tone Equalizer's mode:** `AdjustDef { id: "adjust_on_the_photo", operation: "toneequal", view: None, gestures: &[Click], secondary: &[], guides: None, reads: Some("mask_at"), scroll: true }`. Its button, an `End::Mode`, ends the line under the bands or the graph, before Curve smoothing. It shows in both views, declared once in each (`Row::WhenView`). The graph's line has the readouts Zone and Change before it. The sliders' line has none, since they report what the graph marks. Its cursor is in the well's Pick group, with no key.
 
 ### The reading on the GPU
 
@@ -106,7 +106,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - Each scroll is one completed change, sent with `done: true`.
 - **The tool's write:** `OperationGesture::Scroll { reading: PlaceStats, steps, size }`, through the tool's pure `ProcessingTool::gesture`.
   - The tool sees no point, only the reading at the place.
-  - For the Tone equalizer it is darktable's `set_new_params_interactive`: from the bands as they are, a bump of `steps × step` EV at the reading's mean, where the step is 0.25, 1 or 0.1. The bump's spread is the Gaussian of σ²/2, σ the curve's smoothing. Then the fit and its bounds.
+  - For the Tone Equalizer it is darktable's `set_new_params_interactive`: from the bands as they are, a bump of `steps × step` EV at the reading's mean, where the step is 0.25, 1 or 0.1. The bump's spread is the Gaussian of σ²/2, σ the curve's smoothing. Then the fit and its bounds.
   - That one rule lives in `apertrust_color::tone_equalizer`, and the band graph's drag uses it too ([One place per rule](#consequences)).
   - A fit darktable refuses writes nothing, with darktable's message as the echo ([0118](0118-notices-over-the-photo-states-where-they-live.md)).
 - **A scroll whose place has no current reading waits for it.** Its steps are kept, with any later steps at the same place added. They are applied as one change as the reading arrives, as a pick is applied as its reading arrives. A move of the place before then drops them, as darktable drops a scroll it cannot read.
@@ -144,10 +144,10 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 - **The tones a mark shows:** `Mark::tones: Option<Tones { before, after }>`, in EV, which `Tone` and `Pin` read. These greys are the photo's own tones, which the overlay may draw ([gui.md](../gui.md#on-photo-overlays)). With no reading the discs stay empty and the label is a dash.
 - **The words:** a mark's label, the zone "−6.3 EV", is the tool's `MarkLabel`, translated by the client.
 - **The readouts on the line:**
-  - `Row::Line` takes `readouts: &[ReadoutDef]`, each at a fixed place, as wide as its widest text and number in every language. Colour calibration's line holds one.
+  - `Row::Line` takes `readouts: &[ReadoutDef]`, each at a fixed place, as wide as its widest text and number in every language. Colour Calibration's line holds one.
   - `ReadoutDef::mode: Option<&'static str>` marks a readout of a photo mode's reading. Its value comes from `ProcessingTool::readout`, which gains `reading: Option<&PlaceStats>`, the place shown. It goes out in `ModeReading::readouts`, a dash while the mode is off or nothing is shown.
   - A readout with no `mode` goes out with the tool's state, as now.
-  - The Tone equalizer's two: `zone`, the place's mean, and `change`, the curve's correction there in EV (`tone_equalizer::Curve`).
+  - The Tone Equalizer's two: `zone`, the place's mean, and `change`, the curve's correction there in EV (`tone_equalizer::Curve`).
 - **The graph:** the app hands `Equalizer` the zone at the place shown, its mean, as the dashed line and a ring on the curve. It does this for the tool whose mode the fact shows. The widget draws numbers on its axis and knows no tool.
 
 ## Options considered

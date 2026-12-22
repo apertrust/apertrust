@@ -697,7 +697,7 @@ pub fn label(words: &Translator, definition: &ProcessingDefinition, picker: &str
 }
 
 /// The pointer's badge for `picker` (`docs/pickers.md`, On the photo): the icon of its
-/// cursor in the Toolbar's well, White balance's `pick-white-balance` or Exposure's
+/// cursor in the Toolbar's well, White Balance's `pick-white-balance` or Exposure's
 /// `pick-exposure`, else the pipette.
 pub fn badge(definition: &ProcessingDefinition, picker: &str) -> Icon {
     (definition.tool.cursors.iter())

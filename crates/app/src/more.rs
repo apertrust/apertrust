@@ -100,7 +100,7 @@ impl More {
     }
 
     /// Whether the group `group` of `tool` is behind More, which is closed: what a warning
-    /// that sends the person to the group says to open first (the Tone equalizer's, for
+    /// that sends the person to the group says to open first (the Tone Equalizer's, for
     /// Zones).
     pub fn behind(&self, tool: &dyn ProcessingTool, group: &str) -> bool {
         !self.open

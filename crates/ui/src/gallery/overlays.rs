@@ -267,7 +267,7 @@ pub(super) fn pickers(ui: &mut Ui, t: &Theme) {
         )
         .color(t.colors.text_secondary),
     );
-    // Colour calibration's readout row: the light's colour as a square, the CCT, and the
+    // Colour Calibration's readout row: the light's colour as a square, the CCT, and the
     // picker at its end.
     ui.push_id("swatch", |ui| {
         ui.horizontal(|ui| {

@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Colour calibration's invariants (`docs/tools/colour-calibration.md`, Invariants), one
+//! Colour Calibration's invariants (`docs/tools/colour-calibration.md`, Invariants), one
 //! test per row, each named after its row. The synthetic ramp and sweep and a small raw
 //! run on CI's software GPUs; the raw.pixls.us corpus runs locally, with
 //! `APERTRUST_RAW_CORPUS` naming it:
@@ -109,7 +109,7 @@ fn params() -> impl Iterator<Item = (&'static str, &'static str)> {
     CAT.into_iter().chain(PARAMS)
 }
 
-/// An edit with these Colour calibration controls set, in this order, each value as it is.
+/// An edit with these Colour Calibration controls set, in this order, each value as it is.
 fn edit_of(set: &[(&str, ControlValue)]) -> Edit {
     let mut edit = Edit::default();
     for (control, value) in set {
@@ -119,7 +119,7 @@ fn edit_of(set: &[(&str, ControlValue)]) -> Edit {
     edit
 }
 
-/// `image` as the session hands it to Colour calibration over `edit`: with what White
+/// `image` as the session hands it to Colour Calibration over `edit`: with what White
 /// balance applies (decision 27).
 fn handed(edit: &Edit, image: &ImageContext) -> ImageContext {
     apertrust_engine::session::for_tool(&ColourCalibration, edit, TOOLS, OPERATIONS, image)
@@ -317,7 +317,7 @@ fn moves() -> Vec<Vec<(&'static str, ControlValue)>> {
 }
 
 /// A move of every CAT control that changes the small raw's frame at the defaults, From
-/// White balance: gamut compression and clipping.
+/// White Balance: gamut compression and clipping.
 fn cat_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     vec![
         vec![("gamut_compression", number(4.0))],
@@ -328,9 +328,9 @@ fn cat_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     ]
 }
 
-/// The Adaptation tab's moves From White balance, the default, ignores, as darktable's does: the
+/// The Adaptation tab's moves From White Balance, the default, ignores, as darktable's does: the
 /// adaptation, which it forces to CAT16, and a custom light's `x` and `y`, which it takes
-/// from White balance.
+/// from White Balance.
 fn ignored_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     vec![
         vec![("method", choice("method", "simple"))],
@@ -342,7 +342,7 @@ fn ignored_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
 /// A move of the illuminant to each one that describes another light, with a temperature,
 /// an F source and an LED source, and daylight with each adaptation the defaults ignore:
 /// each writes the light's `x` and `y` as it moves (C6). As shot
-/// in camera renders the camera's own light, the default's at White balance's defaults,
+/// in camera renders the camera's own light, the default's at White Balance's defaults,
 /// through CAT16, so it changes nothing on its own (C6 follows it).
 fn light_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     vec![
@@ -387,8 +387,8 @@ fn reset_following(edit: &mut Edit, control: &str, image: &ImageContext) {
 /// Each move as the session makes it, then reset by `ResetTool` (the header's reset)
 /// and by `ResetControl` (a double-click or Delete), on the bench's one pipeline: each
 /// renders as no edit once the tool is reset, and once its controls are. A light's
-/// illuminant reset returns to From White balance, whose follow writes take `x`, `y`,
-/// the temperature and the adaptation back to White balance's light, their defaults, as
+/// illuminant reset returns to From White Balance, whose follow writes take `x`, `y`,
+/// the temperature and the adaptation back to White Balance's light, their defaults, as
 /// darktable's `gui_changed` does, so nothing is left.
 fn c1_holds(bench: &mut Bench, moves: Vec<Vec<(&'static str, ControlValue)>>) {
     let image = bench.image.clone();
@@ -435,8 +435,8 @@ fn c1_a_control_moved_and_reset_renders_as_no_edit() {
     c1_holds(&mut small_raw_bench(), every);
 }
 
-/// The moves From White balance ignores render as no edit on the small raw, as in
-/// darktable: it forces CAT16 and reads White balance's light, not `x` and `y`.
+/// The moves From White Balance ignores render as no edit on the small raw, as in
+/// darktable: it forces CAT16 and reads White Balance's light, not `x` and `y`.
 #[test]
 fn c1_from_white_balance_ignores_the_adaptation_and_a_custom_light() {
     let mut bench = small_raw_bench();
@@ -511,7 +511,7 @@ fn c3_it_works_on_the_background_only() {
 /// with the mixer, colourfulness, brightness, grey and normalisations, set as the tool's
 /// controls, bind exactly the parameters darktable rendered the case with, so the cases'
 /// ΔE2000 against darktable (`docs/ports/channelmixerrgb.md`, Results) is the
-/// tool's. `version` is the 3 every case holds. The three From White balance cases are
+/// tool's. `version` is the 3 every case holds. The three From White Balance cases are
 /// among them, rendered on darktable's master.
 #[test]
 fn c4_each_golden_case_s_values_bind_darktable_s_parameters() {
@@ -678,20 +678,20 @@ enum Widget {
 }
 
 /// darktable's `find_illuminant_xy_from_as_shot_coeffs` with `_get_d65_correction_ratios`,
-/// on what White balance applied, the image context's, as the operation resolves it.
+/// on what White Balance applied, the image context's, as the operation resolves it.
 fn camera(image: &ImageContext) -> Option<[f32; 2]> {
     channelmixerrgb::camera_white(image)?.illuminant_xy()
 }
 
-/// darktable's `_illuminant_xy_from_wb_or_D50`, on what White balance applied, the image
-/// context's, as the operation resolves it: White balance's light, or D50.
+/// darktable's `_illuminant_xy_from_wb_or_D50`, on what White Balance applied, the image
+/// context's, as the operation resolves it: White Balance's light, or D50.
 fn from_white_balance(image: &ImageContext) -> [f32; 2] {
     channelmixerrgb::camera_white(image)
         .and_then(|camera| camera.white_balance_xy())
         .unwrap_or(illuminants::D50_XY)
 }
 
-/// The light darktable's `gui_changed` takes for as shot in camera or from White balance,
+/// The light darktable's `gui_changed` takes for as shot in camera or from White Balance,
 /// `None` for any other illuminant, and none where the camera gives none.
 fn derived(illuminant: Illuminant, image: &ImageContext) -> Option<Option<[f32; 2]>> {
     match illuminant {
@@ -774,8 +774,8 @@ fn gui_changed(p: &mut Light, w: Widget, image: &ImageContext) {
 #[test]
 fn c6_follow_writes_are_darktable_s_gui_changed() {
     let image = raw_context(8, 8, 0.0);
-    // What darktable's `gui_changed` reads White balance's light from, `dt_dev_get_gui_wb`:
-    // White balance's defaults, which no Colour calibration edit changes.
+    // What darktable's `gui_changed` reads White Balance's light from, `dt_dev_get_gui_wb`:
+    // White Balance's defaults, which no Colour Calibration edit changes.
     let gui = handed(&Edit::default(), &image);
     let defaults = Light::of(&ColourCalibration.defaults(&image));
     let ours = |edit: &Edit| Light::of(&every(edit, &image));
@@ -975,7 +975,7 @@ fn shown(values: &Controls) -> Vec<&'static str> {
                     }
                 }
                 Row::Group(_) => {}
-                // The doubled state's warning, shown only while White balance is applied
+                // The doubled state's warning, shown only while White Balance is applied
                 // twice (decision 27), which these values alone never reach.
                 Row::Line {
                     start: apertrust_tools::LineStart::Warning(_),
@@ -1064,7 +1064,7 @@ fn c7_the_adaptation_is_unavailable_while_as_shot_in_camera_is_chosen() {
     let image = raw_context(8, 8, 0.0);
     let available =
         |edit: &Edit| ColourCalibration.available("method", &every(edit, &image), &image);
-    // From White balance, the default, forces CAT16 too.
+    // From White Balance, the default, forces CAT16 too.
     let mut edit = Edit::default();
     assert!(!available(&edit));
     set_following(&mut edit, "light", illuminant("custom"), &image);
@@ -1120,7 +1120,7 @@ fn flat(rgb: [f32; 3]) -> Reading {
     }
 }
 
-/// Colour calibration's pick of `rgb` by the picker `picker`, `light` or `reference`, with
+/// Colour Calibration's pick of `rgb` by the picker `picker`, `light` or `reference`, with
 /// `values` and `settings`.
 fn pick(
     picker: &str,
@@ -1409,7 +1409,7 @@ fn c8_chroma_adapt_pixel_is_the_kernel_s_adaptation() {
 // The corpus, locally.
 
 /// C0 on every corpus raw: the tool's untouched values are the operation's own, and
-/// Colour calibration at its defaults, written or kept, plans the very instances and
+/// Colour Calibration at its defaults, written or kept, plans the very instances and
 /// cache keys no edit does, so the same frame.
 #[test]
 #[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
@@ -1487,9 +1487,9 @@ fn off_on_the_corpus() {
     OFF_ROWS.off_on_the_corpus();
 }
 
-/// C10: Colour calibration's auto adjust (decisions 143 and 156) is White balance's
+/// C10: Colour Calibration's auto adjust (decisions 143 and 156) is White Balance's
 /// compute `light_from_photo` over `temperature`'s `chroma_grid`, which it declares too,
-/// its picker not read. It excludes White balance's both ways, handing nothing back.
+/// its picker not read. It excludes White Balance's both ways, handing nothing back.
 #[test]
 fn c10_auto_adjust_is_white_balance_s_compute_and_excludes_white_balance_s() {
     use apertrust_tools::processing::white_balance::{CHROMA_GRID, LIGHT_FROM_PHOTO, WhiteBalance};
@@ -1525,11 +1525,11 @@ fn c10_grey(matrix: &Mat3, t: f64, tint: f64) -> ReadoutValue {
     common::chroma_grid_at(r.ln(), b.ln(), 20_000)
 }
 
-/// C10: on a reading grey under each light Colour calibration's auto adjust writes the
-/// light the estimate's coefficients neutralise through what White balance applies: with
-/// nothing applied, the light itself; at another White balance's coefficients, the light
+/// C10: on a reading grey under each light Colour Calibration's auto adjust writes the
+/// light the estimate's coefficients neutralise through what White Balance applies: with
+/// nothing applied, the light itself; at another White Balance's coefficients, the light
 /// of the estimate's times the D65 ones over those; with the estimate's own applied and
-/// prepared, the light From White balance reads. Daylight or Black body where either model
+/// prepared, the light From White Balance reads. Daylight or Black body where either model
 /// lies within 0.005 in uv of it, at its temperature, otherwise Custom with its x and y.
 #[test]
 fn c10_auto_adjust_writes_the_light_the_estimate_gives() {
@@ -1579,7 +1579,7 @@ fn c10_auto_adjust_writes_the_light_the_estimate_gives() {
         let readings = [(CHROMA_GRID, &reading)];
         let found = estimated(&reading);
         let other = [2.2, 1.0, 1.4];
-        // What White balance applies, and the light the estimate's coefficients then give.
+        // What White Balance applies, and the light the estimate's coefficients then give.
         let applied = [
             (AppliedWhiteBalance::NEUTRAL, neutralised(found)),
             (
@@ -1660,10 +1660,10 @@ fn c10_auto_adjust_writes_the_light_the_estimate_gives() {
     assert!(models.len() > 1, "{models:?}");
 }
 
-/// C10: Colour calibration's auto adjust writes nothing, and is not ready with its reason,
+/// C10: Colour Calibration's auto adjust writes nothing, and is not ready with its reason,
 /// on a reading with no grey or too few cells, without a colour matrix, on a monochrome
 /// raw and with no adaptation; not ready with its own reason where the reading cannot
-/// come, as with White balance off, which its run does not turn on; it is ready before a
+/// come, as with White Balance off, which its run does not turn on; it is ready before a
 /// reading and toward every Target.
 #[test]
 fn c10_auto_adjust_is_not_ready_where_it_cannot_tell() {
@@ -1698,7 +1698,7 @@ fn c10_auto_adjust_is_not_ready_where_it_cannot_tell() {
     // Before a reading: ready, and nothing to write yet.
     assert_eq!(ready(&values, &image, &[]), Ok(()));
     assert_eq!(apply(&values, &image, &[]), None);
-    // A reading that cannot come, White balance off or the mosaic too large: not ready,
+    // A reading that cannot come, White Balance off or the mosaic too large: not ready,
     // with why.
     for why in [NoReading::NotPlanned, NoReading::TooLarge] {
         let absent = [(CHROMA_GRID, Err(why))];
@@ -1735,7 +1735,7 @@ fn c10_auto_adjust_is_not_ready_where_it_cannot_tell() {
     let why = Err(Reason(AUTO_ADJUST_NO_ADAPTATION));
     assert_eq!(ready(&none, &image, &readings), why);
     assert_eq!(apply(&none, &image, &readings), None);
-    // Without a colour matrix, and on a monochrome raw, White balance's reasons.
+    // Without a colour matrix, and on a monochrome raw, White Balance's reasons.
     let mut no_matrix = image.clone();
     no_matrix.camera.as_mut().unwrap().xyz_to_camera = None;
     let mut monochrome = image.clone();

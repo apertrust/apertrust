@@ -14,8 +14,8 @@ Mirroring darktable needs no product choice per control, since every darktable w
 
 - darktable's names, in British spelling.
 - A tool's, control's and option's id is its English label in snake_case, the operation and its parameters keeping darktable's names ([0136](0136-ids-follow-the-interfaces-english-words.md)): `white_balance` over `temperature`, `tone_equalizer` over `toneequal`.
-- The raw tools are darktable's three, Raw black/white point, Highlight reconstruction and Demosaic, not one combined tool.
-- Both of darktable's white balances, their processing darktable's, White balance's page Apertrust's own ([0027](0027-both-of-darktables-white-balances.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)).
+- The raw tools are darktable's three, Raw Black/White Point, Highlight Reconstruction and Demosaic, not one combined tool.
+- Both of darktable's white balances, their processing darktable's, White Balance's page Apertrust's own ([0027](0027-both-of-darktables-white-balances.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)).
 - Tools that do another's job are left out: colour zones (the colour equalizer's), monochrome (colour calibration's grey), base curve and the other display-referred legacy tone tools, and every module darktable marks deprecated.
 - darktable's processing as darktable has it:
   - its v5.0 pipeline order ([0022](0022-pipeline-order-and-the-default-pipeline.md));
@@ -29,12 +29,12 @@ Mirroring darktable needs no product choice per control, since every darktable w
 - one view and Apertrust's design system;
 - layers in place of darktable's instances and per-module masks ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md));
 - darktable's order kept fixed;
-- the tone mappers as one tool, Dynamic range, its method chosen per edit ([0033](0033-one-tone-mapper-per-edit.md), [0142](0142-dynamic-range-one-tool-with-a-method-row.md));
+- the tone mappers as one tool, Dynamic Range, its method chosen per edit ([0033](0033-one-tone-mapper-per-edit.md), [0142](0142-dynamic-range-one-tool-with-a-method-row.md));
 - darktable's legacy and overlapping modules left out.
 
 **Tools of Apertrust's own design join the first pass,** each decided on its own, of two kinds ([0131](0131-tones-a-tool-of-apertrusts-own.md)):
 
-- **A darktable tool with a page of Apertrust's own,** its controls, stored values and processing still darktable's, so it is compared with darktable and counts toward the migration's end as its module: Exposure's page, as the wireframe's board designs it ([0088](0088-exposures-page-as-redesigned.md)), and White balance's ([0027](0027-both-of-darktables-white-balances.md)).
+- **A darktable tool with a page of Apertrust's own,** its controls, stored values and processing still darktable's, so it is compared with darktable and counts toward the migration's end as its module: Exposure's page, as the wireframe's board designs it ([0088](0088-exposures-page-as-redesigned.md)), and White Balance's ([0027](0027-both-of-darktables-white-balances.md)).
 - **A tool over an operation of Apertrust's own,** off on a new photo, tested without darktable and counting neither way toward the migration's end: Tones, four sliders.
 
 An unedited photo still renders as darktable's. Every other tool keeps darktable's page.

@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Colour balance (`docs/tools/colour-balance.md`): darktable's color balance rgb as the
+//! Colour Balance (`docs/tools/colour-balance.md`): darktable's color balance rgb as the
 //! user edits with it, a darktable tool with a page of Apertrust's own (decisions 131 and
 //! 138): two tabs, Master and Colour grading, and under both an options group, Tonal
 //! ranges, in photographers' words.
@@ -372,7 +372,7 @@ const fn hue_cursor(picker: &'static str, icon: &'static str, order: u16) -> Too
 }
 
 /// The four hue pickers' cursors, in tone order (Global, Shadows, Mid-tones, Highlights),
-/// after Colour calibration's.
+/// after Colour Calibration's.
 static CURSORS: [ToolCursor; 4] = [
     hue_cursor("global_hue", "pick-colour-balance-global", 400),
     hue_cursor("shadows_hue", "pick-colour-balance-shadows", 500),

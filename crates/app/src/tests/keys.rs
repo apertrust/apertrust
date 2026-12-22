@@ -1198,8 +1198,8 @@ fn tab_leaves_the_toolbar_for_the_viewer_bar_past_a_scrolled_tools_panel() {
         modifiers: Modifiers::NONE,
     });
     harness.run_steps(8);
-    // White balance's header, scrolled out of sight, lies under the Toolbar.
-    let header = harness.get_by_role_and_label(Role::Button, "White balance");
+    // White Balance's header, scrolled out of sight, lies under the Toolbar.
+    let header = harness.get_by_role_and_label(Role::Button, "White Balance");
     assert!(toolbar(&harness).contains(header.rect().center()));
     // Tools, the Toolbar's last control.
     super::benches::toolbar_tools(&harness).focus();

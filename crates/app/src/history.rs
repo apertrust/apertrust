@@ -751,7 +751,7 @@ fn batch_line(
 /// The Defaults group, a new photo's default `steps`, numbered from 1, with the end at
 /// `end`: its line, "Defaults", how many tools, its numbers' range, which a click goes to
 /// the last of as a batch's does, and the default steps' lines, newest first, as the steps:
-/// the first darktable adds, Raw black/white point, just over Original.
+/// the first darktable adds, Raw Black/White Point, just over Original.
 fn defaults_group(
     steps: &[Arc<HistoryStep>],
     end: usize,

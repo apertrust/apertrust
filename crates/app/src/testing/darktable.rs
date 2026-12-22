@@ -46,7 +46,7 @@ pub enum Dt {
 
 /// One built-in style or preset: its id, its tool's, and each parameter its darktable
 /// preset sets, as darktable's source computes it, in f32: a style's, those off the
-/// module's defaults or that the photo moves (Colour calibration's light); a preset's,
+/// module's defaults or that the photo moves (Colour Calibration's light); a preset's,
 /// every one a control holds.
 pub struct Preset {
     pub id: &'static str,
@@ -54,7 +54,7 @@ pub struct Preset {
     pub params: Vec<(&'static str, Dt)>,
 }
 
-/// Colour calibration's monochrome presets: the light bypassed, the pipeline's D50 under
+/// Colour Calibration's monochrome presets: the light bypassed, the pipeline's D50 under
 /// XYZ, no gamut compression, and the grey weights normalised (`channelmixerrgb.c`,
 /// `init_presets`).
 fn monochrome(id: &'static str, grey: [f32; 3]) -> Preset {
@@ -78,7 +78,7 @@ fn monochrome(id: &'static str, grey: [f32; 3]) -> Preset {
     }
 }
 
-/// Colour balance's basic colourfulness: darktable UCS, its saturation graded
+/// Colour Balance's basic colourfulness: darktable UCS, its saturation graded
 /// (`colorbalancergb.c`, `init_presets`).
 fn colourfulness(id: &'static str, [global, shadows, highlights]: [f32; 3]) -> Preset {
     use Dt::Number;
@@ -124,7 +124,7 @@ fn punchy() -> Preset {
     }
 }
 
-/// Tone equalizer's compress shadows/highlights, EIGF, medium (`toneequal.c`,
+/// Tone Equalizer's compress shadows/highlights, EIGF, medium (`toneequal.c`,
 /// `init_presets` and `compress_shadows_highlight_preset_set_exposure_params` at 0.45).
 fn compress_medium() -> Preset {
     use Dt::Number;
@@ -222,7 +222,7 @@ fn lomo_preset() -> Preset {
     preset
 }
 
-/// Colour balance's basic colourfulness as its preset sets every field
+/// Colour Balance's basic colourfulness as its preset sets every field
 /// (`colorbalancergb.c`, `init_presets`): every field 0 but the fall-offs, 1, and the
 /// fulcrums, 0.1845, then the formula, global chroma and the saturations, global,
 /// shadows, mid-tones and highlights, the presets after the first carrying the one before.
@@ -273,7 +273,7 @@ fn with(
     params
 }
 
-/// Colour calibration's presets' common fields (`channelmixerrgb.c`, `init_presets`): the
+/// Colour Calibration's presets' common fields (`channelmixerrgb.c`, `init_presets`): the
 /// light bypassed, the pipeline's D50 under XYZ, no gamut compression and no clipping, the
 /// identity mixer and the grey weights normalised.
 fn mixer() -> Vec<(&'static str, Dt)> {
@@ -303,7 +303,7 @@ fn mixer() -> Vec<(&'static str, Dt)> {
     params
 }
 
-/// Colour calibration's monochrome preset `id`, clipped, with the grey weights `grey`.
+/// Colour Calibration's monochrome preset `id`, clipped, with the grey weights `grey`.
 fn monochrome_preset(id: &'static str, grey: [f32; 3]) -> Preset {
     use Dt::{Flag, Number};
     let set = [
@@ -319,7 +319,7 @@ fn monochrome_preset(id: &'static str, grey: [f32; 3]) -> Preset {
     }
 }
 
-/// Colour calibration's basic channel mixer: no adaptation, the three rows normalised and
+/// Colour Calibration's basic channel mixer: no adaptation, the three rows normalised and
 /// no grey, unclipped.
 fn basic_channel_mixer() -> Vec<(&'static str, Dt)> {
     use Dt::{Choice, Flag};
@@ -333,7 +333,7 @@ fn basic_channel_mixer() -> Vec<(&'static str, Dt)> {
     with(mixer(), &set)
 }
 
-/// Colour calibration's channel swap `id`, the basic channel mixer whose output rows take
+/// Colour Calibration's channel swap `id`, the basic channel mixer whose output rows take
 /// the inputs `[red, green, blue]`, each the index of its one input at 1.
 fn channel_swap(id: &'static str, rows: [usize; 3]) -> Preset {
     use Dt::Number;
@@ -354,7 +354,7 @@ fn channel_swap(id: &'static str, rows: [usize; 3]) -> Preset {
     }
 }
 
-/// A Colour equalizer preset's options (`colorequal.c`, `init_presets`): `threshold`,
+/// A Colour Equalizer preset's options (`colorequal.c`, `init_presets`): `threshold`,
 /// `smoothing_hue`, `contrast`, `param_size` and `hue_shift`; every preset has white level
 /// 1, hue analysis radius 1.5 and the guided filter on.
 struct Options {
@@ -365,7 +365,7 @@ struct Options {
     hue_shift: f32,
 }
 
-/// The Colour equalizer's preset `id`: its options, then its saturation, hue and
+/// The Colour Equalizer's preset `id`: its options, then its saturation, hue and
 /// brightness nodes, red to magenta, each gain as its change from 1, as darktable writes
 /// them, `1.0f - 0.2215f`, which is `1.0f + -0.2215f` in f32.
 fn colour_equalizer(
@@ -404,7 +404,7 @@ fn colour_equalizer(
     }
 }
 
-/// The Colour equalizer's four presets, as `init_presets` lists them.
+/// The Colour Equalizer's four presets, as `init_presets` lists them.
 fn colour_equalizer_presets() -> [Preset; 4] {
     let options = |threshold, smoothing_hue, contrast, param_size, hue_shift| Options {
         threshold,
@@ -880,7 +880,7 @@ fn sigmoid_presets() -> Vec<Preset> {
     ]
 }
 
-/// Whether `preset` is one of Dynamic range's Sigmoid method's, which its tool's table
+/// Whether `preset` is one of Dynamic Range's Sigmoid method's, which its tool's table
 /// reads ([`controls`]).
 fn sigmoid(preset: &Preset) -> bool {
     (preset.params.iter()).any(|(param, value)| {
@@ -889,9 +889,9 @@ fn sigmoid(preset: &Preset) -> bool {
 }
 
 /// Every built-in preset's darktable preset, by tool in the library's order and each
-/// tool's in its list's: Exposure's, Vignetting's, Colour balance's, gentle to strong, the
-/// legacy one last, then Colour calibration's, the Colour equalizer's, the tone equalizer's, Curves' and
-/// Dynamic range's, AgX's then Sigmoid's.
+/// tool's in its list's: Exposure's, Vignetting's, Colour Balance's, gentle to strong, the
+/// legacy one last, then Colour Calibration's, the Colour Equalizer's, the tone equalizer's, Curves' and
+/// Dynamic Range's, AgX's then Sigmoid's.
 pub fn builtins() -> Vec<Preset> {
     let mut presets = vec![
         magic_lantern_defaults(),
@@ -935,7 +935,7 @@ pub const COLOUR_RAW_BLACK: f32 = -1.0 / 4096.0;
 /// parameter it comes from: by [`control`], a value darktable never reads at the
 /// control's default ([`unread`]), or for Curves by its own `unbind` of darktable's one
 /// instance as its first, Luma's, every control `unbind` gives no value at its default,
-/// as `SetTool` leaves the other tabs straight; for a Sigmoid preset of Dynamic range, Method
+/// as `SetTool` leaves the other tabs straight; for a Sigmoid preset of Dynamic Range, Method
 /// at Sigmoid and each of Sigmoid's controls by the tool's `unbind` of darktable's
 /// `sigmoid`, through its table.
 pub fn controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValue)> {
@@ -1048,7 +1048,7 @@ fn pivot(preset: &Preset) -> ControlValue {
 }
 
 /// What [`control`] takes from darktable's parameter `param` after scaling it: Exposure's
-/// black's colour raw's own black, the Colour equalizer's gains' 100, nothing elsewhere. A
+/// black's colour raw's own black, the Colour Equalizer's gains' 100, nothing elsewhere. A
 /// control's value is as near as f32 rounds a number of this size and its own.
 pub fn offset(tool_id: &str, param: &str) -> f32 {
     match (tool_id, param) {
@@ -1068,10 +1068,10 @@ pub fn tool(id: &str) -> &'static dyn ProcessingTool {
 }
 
 /// darktable's parameter `param` of the tool `tool` as the tool's control shows it, by the
-/// tool's own tables: Colour calibration's by `CAT` and `PARAMS`; Colour balance's and
-/// AgX's numbers by their `PARAMETERS`' scale, Colour balance's formula by its option,
+/// tool's own tables: Colour Calibration's by `CAT` and `PARAMS`; Colour Balance's and
+/// AgX's numbers by their `PARAMETERS`' scale, Colour Balance's formula by its option,
 /// AgX's toggles by its `FLAGS`, its base primaries by their option and Fit margin as a
-/// percentage; the Colour equalizer's by its `PARAMETERS`' factor and offset, its guided
+/// percentage; the Colour Equalizer's by its `PARAMETERS`' factor and offset, its guided
 /// filter as Follow colour areas; Exposure's black as Black level correction, its offset
 /// over a colour raw's own black ([`COLOUR_RAW_BLACK`]), and its bias compensation as Undo
 /// exposure compensation; the tone equalizer's by its `PARAMS`, its σ as Curve smoothing;

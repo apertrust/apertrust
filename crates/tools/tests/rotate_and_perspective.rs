@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Rotate and perspective's invariants (`docs/tools/rotate-and-perspective.md`,
+//! Rotate and Perspective's invariants (`docs/tools/rotate-and-perspective.md`,
 //! Invariants), one test per row, each named after its row: a switched tool's (decision
 //! 32), J0 off, J1 the first step, J2 moved and reset, J3 the order, J6 on at darktable's
 //! defaults; then J7, the margins the follow writes store, J9, the lens model's rows, and

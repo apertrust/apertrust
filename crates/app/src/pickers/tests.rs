@@ -1936,7 +1936,7 @@ fn the_label_names_the_tool_and_the_badge_shows_the_picker_s_icon() {
     );
     assert_eq!(
         label(&words, WhiteBalance.definition(), "spot"),
-        "White balance"
+        "White Balance"
     );
     assert_eq!(
         label(&words, Exposure.definition(), "reference"),

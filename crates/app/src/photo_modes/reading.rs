@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! An Adjust photo mode that reads, on the photo (decision 139; `docs/cursors.md`, Photo
-//! modes), the Tone equalizer's Adjust on the photo first: what the pointer, the scroll and
+//! modes), the Tone Equalizer's Adjust on the photo first: what the pointer, the scroll and
 //! the keys over the photo send to it, and how its marks are drawn. The app runs no code
 //! of the tool's; the session keeps the places and reads them, the tool writes.
 //!

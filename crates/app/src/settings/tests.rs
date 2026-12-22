@@ -339,8 +339,8 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                 kind: apertrust_ui::guides::Guide::RulesOfThirds,
                 flip: apertrust_ui::guides::GuideFlip::None,
             },
-            // Every tool with an auto adjust checked but Colour calibration, which excludes
-            // White balance (decision 143).
+            // Every tool with an auto adjust checked but Colour Calibration, which excludes
+            // White Balance (decision 143).
             auto_adjust_skipped: vec!["colour_calibration".to_owned()],
             workspace: "complete".to_owned(),
             edit: ViewState {
@@ -366,7 +366,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             export: Values::default(),
             metadata: crate::metadata::View::default(),
             // Exposure's Picker target at Middle grey, Lightness at darktable's 50 %, and no
-            // reference; Colour calibration's Picker target at Neutral, darktable's middle
+            // reference; Colour Calibration's Picker target at Neutral, darktable's middle
             // grey, taking the Mixer into account, and no reference; Crop's last
             // aspect Freehand, as darktable's unset keys, and its guides not shown.
             tool_settings: ToolSettings {
@@ -1273,7 +1273,7 @@ fn an_old_show_last_pick_key_is_left_alone() {
     assert!(written.contains("ask_before_discard = false"), "{written}");
 }
 
-/// Colour calibration's Picker group survives a restart: read from
+/// Colour Calibration's Picker group survives a restart: read from
 /// `[tools.colour_calibration]` by each row's kind, and a change written back leaving every
 /// other line as it was, byte for byte, read back as it was set.
 #[test]

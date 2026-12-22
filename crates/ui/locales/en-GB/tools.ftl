@@ -26,7 +26,7 @@
 ## Raw black/white point (docs/tools/raw-black-white-point.md): darktable's raw
 ## black/white point, its labels and tooltips in British English.
 
-tool-raw_black_white_point-title = Raw black/white point
+tool-raw_black_white_point-title = Raw Black/White Point
     .search = raw black/white point
 tool-raw_black_white_point-description = Sets where black and white lie in the camera’s raw data, as the sensor recorded them. Usually left as it is: change it only with great care.
 tool-raw_black_white_point-control-black_level_0-label = Black level 0
@@ -53,7 +53,7 @@ tool-raw_black_white_point-control-flat_field_correction-option-embedded_gainmap
 ## Highlight reconstruction (docs/tools/highlight-reconstruction.md): darktable's
 ## highlight reconstruction, its labels and tooltips in British English.
 
-tool-highlight_reconstruction-title = Highlight reconstruction
+tool-highlight_reconstruction-title = Highlight Reconstruction
     .search = highlight reconstruction
 tool-highlight_reconstruction-description = Keeps clipped highlights from turning magenta and tries to recover their colour. Reach for it when the brightest areas look flat or tinted.
 tool-highlight_reconstruction-enable = Turn { tool-highlight_reconstruction-title } on or off
@@ -193,7 +193,7 @@ tool-demosaic-control-sharp_centre-promise = Adjust to the sharp image centre.
 ## effect first, then darktable's word. A full name says which group a short label is in, as
 ## darktable's shortcuts do.
 
-tool-dynamic_range-title = Dynamic range
+tool-dynamic_range-title = Dynamic Range
     .search = AgX|sigmoid|filmic|tone mapping|tone mapper|view transform|display transform|profile|look|film|highlight recovery
 tool-dynamic_range-description = The photo’s base rendering: fits the scene’s light into what a screen or a print can show, with natural highlights and colours. Its methods are tone mappers: Sigmoid, the simplest, and AgX, inspired by Blender’s.
 tool-dynamic_range-auto_adjust = Fit the White point and Black point to the photo
@@ -372,7 +372,7 @@ tool-dynamic_range-control-agx_blue_hue_back-full = Blue hue back
 tool-dynamic_range-control-agx_blue_hue_back-promise = Reverses the colour shift in blues (darktable: blue reverse rotation).
 tool-dynamic_range-control-agx_base_primaries-label = Base primaries
 tool-dynamic_range-control-agx_base_primaries-full = Base primaries
-tool-dynamic_range-control-agx_base_primaries-promise = Colour space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output colour profile.
+tool-dynamic_range-control-agx_base_primaries-promise = Colour space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output Colour Profile.
 tool-dynamic_range-control-agx_base_primaries-option-export_profile = Export profile
 tool-dynamic_range-control-agx_base_primaries-option-working_profile = Working profile
 tool-dynamic_range-control-agx_base_primaries-option-rec2020 = Rec2020
@@ -420,7 +420,7 @@ tool-dynamic_range-control-sigmoid_restore-full = Restore
 tool-dynamic_range-control-sigmoid_restore-promise = Brings back some of the purity the fades took, after the curve (darktable: recover purity).
 tool-dynamic_range-control-sigmoid_base_primaries-label = Base primaries
 tool-dynamic_range-control-sigmoid_base_primaries-full = Base primaries
-tool-dynamic_range-control-sigmoid_base_primaries-promise = Colour space primaries to use as the base for the adjustments above. Working profile uses the profile set in Input colour profile (darktable: base primaries).
+tool-dynamic_range-control-sigmoid_base_primaries-promise = Colour space primaries to use as the base for the adjustments above. Working profile uses the profile set in Input Colour Profile (darktable: base primaries).
 tool-dynamic_range-control-sigmoid_base_primaries-option-working_profile = Working profile
 tool-dynamic_range-control-sigmoid_base_primaries-option-rec2020 = Rec2020
 tool-dynamic_range-control-sigmoid_base_primaries-option-display_p3 = Display P3
@@ -438,7 +438,7 @@ tool-dynamic_range-control-sigmoid_output_black-promise = The darkest the curve 
 ## for the two profiles name the folders it loads ICC files from, which Apertrust does
 ## not read.
 
-tool-input_colour_profile-title = Input colour profile
+tool-input_colour_profile-title = Input Colour Profile
     .search = input color profile
 tool-input_colour_profile-description = Takes the camera’s colours into the colour space every later tool works in. Usually left at the camera’s own matrix.
 tool-input_colour_profile-control-input_profile-label = Input profile
@@ -488,7 +488,7 @@ tool-input_colour_profile-control-gamut_clipping-option-linear_rec2020_rgb = Lin
 ## profile, its label and its profiles' names in British English. darktable's tooltip
 ## names the folders it loads ICC files from, which Apertrust does not read yet.
 
-tool-output_colour_profile-title = Output colour profile
+tool-output_colour_profile-title = Output Colour Profile
     .search = output color profile
 tool-output_colour_profile-description = Converts the finished picture into the colours of the file you export. Usually left at sRGB, which suits screens and the web.
 tool-output_colour_profile-control-export_profile-label = Export profile
@@ -510,9 +510,9 @@ tool-output_colour_profile-control-export_profile-option-brg = BRG (for testing)
 ## White balance (docs/tools/white-balance.md): darktable's white balance, its labels
 ## and tooltips in British English.
 
-tool-white_balance-title = White balance
+tool-white_balance-title = White Balance
     .search = white balance
-tool-white_balance-description = The colour of the light the photo was taken in, so white comes out white. Colour calibration follows it unless you set the light there.
+tool-white_balance-description = The colour of the light the photo was taken in, so white comes out white. Colour Calibration follows it unless you set the light there.
 tool-white_balance-auto_adjust = Set the white balance from the photo
 tool-white_balance-auto_adjust-no_neutral = No neutral area found in the photo; pick one with the picker
 tool-white_balance-auto_adjust-too_large = No light measured: the photo is too large for the graphics card
@@ -523,13 +523,13 @@ tool-white_balance-preset-light_presets-promise = The light the photo was taken 
 tool-white_balance-preset-light_presets-option-as_shot = As shot
 tool-white_balance-preset-light_presets-option-picked_area = Pick an area…
 tool-white_balance-preset-light_presets-option-custom = Custom
-tool-white_balance-preset-light_presets-option-from_colour_calibration = From Colour calibration
+tool-white_balance-preset-light_presets-option-from_colour_calibration = From Colour Calibration
 tool-white_balance-preset-light_presets-option-calibration_reference = Calibration reference
 tool-white_balance-preset-light_presets-option-as_shot-promise = The camera's white balance for this photo. Pasted onto another photo, it uses that photo's own.
 tool-white_balance-preset-light_presets-option-picked_area-promise = Drag over something that should be white or grey.
 tool-white_balance-preset-light_presets-option-custom-promise = Your own balance; brings back your last values for this photo.
-tool-white_balance-preset-light_presets-option-calibration_reference-promise = The camera's reference balance; set the light in Colour calibration.
-tool-white_balance-preset-light_presets-option-from_colour_calibration-promise = The light is set in Colour calibration. To set it here again, choose From White balance there.
+tool-white_balance-preset-light_presets-option-calibration_reference-promise = The camera's reference balance; set the light in Colour Calibration.
+tool-white_balance-preset-light_presets-option-from_colour_calibration-promise = The light is set in Colour Calibration. To set it here again, choose From White Balance there.
 tool-white_balance-preset-light_presets-listed-promise = The camera's own { $name } setting.
 tool-white_balance-preset-light_presets-listed-daylight = Daylight
 tool-white_balance-preset-light_presets-listed-cloudy = Cloudy
@@ -719,14 +719,14 @@ tool-white_balance-control-light-option-flash_wb = Flash WB
 tool-white_balance-control-light-option-d55 = D55
 tool-white_balance-control-light-option-kelvin_8500 = 8500 K
 tool-white_balance-control-light-option-unknown = Unknown
-tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Colour calibration
-tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Colour calibration
-tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these coefficients a reference for Colour calibration. Leave on; turn off only for coefficients measured on a D65 screen.
+tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Colour Calibration
+tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Colour Calibration
+tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these coefficients a reference for Colour Calibration. Leave on; turn off only for coefficients measured on a D65 screen.
 # Why a row is disabled: Light is Calibration reference, with nothing to prepare;
 # Colour calibration sets the light, so these rows only prepare the raw; the camera has
 # no colour matrix; a monochrome sensor (decision 27).
 tool-white_balance-unavailable-calibration_reference = Calibration reference needs no preparation.
-tool-white_balance-unavailable-handed_over = The light is set in Colour calibration. These values only prepare the raw for demosaic.
+tool-white_balance-unavailable-handed_over = The light is set in Colour Calibration. These values only prepare the raw for demosaic.
 tool-white_balance-unavailable-no_matrix = Needs a colour profile for this camera; none is available yet.
 tool-white_balance-unavailable-monochrome = No white balance on a monochrome sensor.
 tool-white_balance-control-temperature-label = Temperature
@@ -739,10 +739,10 @@ tool-white_balance-control-tint-promise = The colour tint of the light, from gre
 tool-white_balance-control-temperature-default-note = As shot: { $value }
 tool-white_balance-control-tint-default-note = As shot: { $value }
 # The doubled state's one warning row under Tint (decision 27), its Fix at its end.
-tool-white_balance-warning-white_balance_applied_twice = White balance applied twice
-tool-white_balance-warning-white_balance_applied_twice-promise = Colour calibration adapts from its own light while these coefficients already balance the photo.
-tool-white_balance-warning-not_prepared_for_colour_calibration = Not prepared for Colour calibration
-tool-white_balance-warning-not_prepared_for_colour_calibration-promise = Colour calibration follows these multipliers, so the colours come out off.
+tool-white_balance-warning-white_balance_applied_twice = White Balance applied twice
+tool-white_balance-warning-white_balance_applied_twice-promise = Colour Calibration adapts from its own light while these coefficients already balance the photo.
+tool-white_balance-warning-not_prepared_for_colour_calibration = Not prepared for Colour Calibration
+tool-white_balance-warning-not_prepared_for_colour_calibration-promise = Colour Calibration follows these multipliers, so the colours come out off.
 tool-white_balance-action-fix-label = Fix
 tool-white_balance-action-fix-full = Fix white balance
 tool-white_balance-action-fix-promise = Applies the light once. The photo's colours change; Undo brings them back. Leave it if these coefficients were measured on a D65 screen.
@@ -762,7 +762,7 @@ tool-white_balance-control-emerald-promise = What a four-colour sensor's emerald
 # The picker, darktable's "from image area", which Light's ◎ and Pick an area… turn on:
 # its name in the viewer bar, and its tooltip.
 tool-white_balance-picker-spot-label = Pick an area
-tool-white_balance-picker-spot-full = White balance from an area
+tool-white_balance-picker-spot-full = White Balance from an area
 tool-white_balance-picker-spot-promise = Make an area neutral: drag over something white or grey
 # Its picker cursor on the Toolbar (decision 104): its name, and how to use it.
 tool-white_balance-cursor-spot-how = Click a neutral area, or drag one
@@ -771,7 +771,7 @@ tool-white_balance-cursor-spot-how = Click a neutral area, or drag one
 ## perspective, its labels and tooltips in British English. The margins, which no row
 ## shows, and the words of Freehand rotation, Straighten and the structure cursors, are Apertrust's.
 
-tool-rotate_and_perspective-title = Rotate and perspective
+tool-rotate_and_perspective-title = Rotate and Perspective
     .search = rotate and perspective|rotation|keystone|distortion|crop|reframe
 tool-rotate_and_perspective-description = Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back.
 tool-rotate_and_perspective-enable = Turn { tool-rotate_and_perspective-title } on or off
@@ -984,11 +984,11 @@ tool-exposure-cursor-reference-how = Click an area to keep as the reference, or 
 ## colour mapping's promises its tooltips; darktable gives its other CAT controls none, so
 ## their promises say what each describes.
 
-tool-colour_calibration-title = Colour calibration
+tool-colour_calibration-title = Colour Calibration
     .search = color calibration|channel mixer|white balance|monochrome
 tool-colour_calibration-description = Sets the colour of the light, mixes the colour channels, or turns the photo black and white as film would. Reach for it to remove a colour cast.
 tool-colour_calibration-auto_adjust = Set the light from the photo
-tool-colour_calibration-auto_adjust-no_reading = No light measured: White balance is off, or the photo is too large for the graphics card
+tool-colour_calibration-auto_adjust-no_reading = No light measured: White Balance is off, or the photo is too large for the graphics card
 tool-colour_calibration-auto_adjust-no_neutral = No neutral area found in the photo; pick one with the picker
 tool-colour_calibration-auto_adjust-no_adaptation = Choose a method other than None to set the light
 tool-colour_calibration-enable = Turn { tool-colour_calibration-title } on or off
@@ -1014,7 +1014,7 @@ tool-colour_calibration-control-light-option-led = LED (LED light)
 tool-colour_calibration-control-light-option-black_body = Black body
 tool-colour_calibration-control-light-option-custom = Custom
 tool-colour_calibration-control-light-option-as_shot = As shot
-tool-colour_calibration-control-light-option-from_white_balance = From White balance
+tool-colour_calibration-control-light-option-from_white_balance = From White Balance
 tool-colour_calibration-control-fluorescent_type-label = Fluorescent type
 tool-colour_calibration-control-fluorescent_type-full = Fluorescent type
 tool-colour_calibration-control-fluorescent_type-promise = Which CIE fluorescent light lit the scene.
@@ -1097,11 +1097,11 @@ tool-colour_calibration-picker-reference-full = Set the reference from an area
 tool-colour_calibration-picker-reference-promise = Set the reference from an area
 tool-colour_calibration-picker-reference-hint = Drag over the area to keep as the reference
 # The doubled state's warning under Light (decision 27), with Show Tool.
-tool-colour_calibration-warning-white_balance_applied_twice = White balance applied twice
-tool-colour_calibration-warning-white_balance_applied_twice-promise = White balance's coefficients already balance the photo, and this light balances it again.
+tool-colour_calibration-warning-white_balance_applied_twice = White Balance applied twice
+tool-colour_calibration-warning-white_balance_applied_twice-promise = White Balance's coefficients already balance the photo, and this light balances it again.
 tool-colour_calibration-show-white_balance-label = Show Tool
-tool-colour_calibration-show-white_balance-full = Show White balance
-tool-colour_calibration-show-white_balance-promise = Shows White balance, where it is fixed.
+tool-colour_calibration-show-white_balance-full = Show White Balance
+tool-colour_calibration-show-white_balance-promise = Shows White Balance, where it is fixed.
 
 # The Picker group's settings (decision 27), darktable's area colour mapping drawn as
 # Exposure's picker settings are, kept in settings and never in an edit, which the pickers read.
@@ -1238,7 +1238,7 @@ tool-colour_calibration-setting-patch_scale-promise = How much of each patch is 
 ## and tooltips in British English. A band's full name adds darktable's word for its tones;
 ## darktable gives a band no tooltip, so its promise says which tones it corrects.
 
-tool-tone_equalizer-title = Tone equalizer
+tool-tone_equalizer-title = Tone Equalizer
     .search = tone equalizer|tone curve|tone mapping|relight|background light|shadows highlights
 tool-tone_equalizer-description = Relights the scene: brightens or darkens areas by how bright they are, as if you had lit it differently. Reach for it to open shadows or hold back a bright sky.
 tool-tone_equalizer-enable = Turn { tool-tone_equalizer-title } on or off
@@ -1341,7 +1341,7 @@ tool-tone_equalizer-mark-none = –
 ## Apertrust's own, its labels and tooltips in British English. A full name says which group a
 ## short label is in, as darktable's shortcuts do.
 
-tool-colour_balance-title = Colour balance
+tool-colour_balance-title = Colour Balance
     .search = color balance rgb|colour balance rgb|offset power slope|cdl|color grading|colour grading|contrast|hue|vibrance|saturation
 tool-colour_balance-description = Colour grading: shifts the colour of the shadows, mid-tones and highlights separately, each picked out by its zone. Reach for it to give a photo its colour mood.
 tool-colour_balance-enable = Turn { tool-colour_balance-title } on or off
@@ -1562,11 +1562,11 @@ tool-curves-control-channels_middle_grey_in_centre-full = Channels’ middle gre
 tool-curves-control-channels_middle_grey_in_centre-promise = Scales the red, green and blue curves so middle grey sits at their centre; the photo stays as it is (darktable: compensate middle gray).
 tool-curves-control-works_on-label = Works on
 tool-curves-control-works_on-full = Works on
-tool-curves-control-works_on-promise = What the tool works on: the light the camera captured, before Dynamic range, or the final tones you see, after it.
+tool-curves-control-works_on-promise = What the tool works on: the light the camera captured, before Dynamic Range, or the final tones you see, after it.
 tool-curves-control-works_on-option-captured_light = Captured light
-tool-curves-control-works_on-option-captured_light-promise = Before Dynamic range, on the light as captured; highlights above the graph’s top continue the curve. As darktable places rgb curve.
+tool-curves-control-works_on-option-captured_light-promise = Before Dynamic Range, on the light as captured; highlights above the graph’s top continue the curve. As darktable places rgb curve.
 tool-curves-control-works_on-option-final_tones = Final tones
-tool-curves-control-works_on-option-final_tones-promise = After Dynamic range, on the tones the screen shows; the histogram then resembles Scopes’.
+tool-curves-control-works_on-option-final_tones-promise = After Dynamic Range, on the tones the screen shows; the histogram then resembles Scopes’.
 tool-curves-control-preserve_colours-label = Preserve colours
 tool-curves-control-preserve_colours-full = Preserve colours in the Luma curve
 tool-curves-control-preserve_colours-promise = What the Luma curve acts on in each pixel, scaling its three channels alike so its colour stays.
@@ -1649,11 +1649,11 @@ tool-levels-control-preserve_colours-option-basic_power = Basic power
 tool-levels-collapsible-options = Options
 tool-levels-control-works_on-label = Works on
 tool-levels-control-works_on-full = Works on
-tool-levels-control-works_on-promise = What the tool works on: the light the camera captured, before Dynamic range, or the final tones you see, after it.
+tool-levels-control-works_on-promise = What the tool works on: the light the camera captured, before Dynamic Range, or the final tones you see, after it.
 tool-levels-control-works_on-option-captured_light = Captured light
-tool-levels-control-works_on-option-captured_light-promise = Before Dynamic range, on the light as captured; highlights above the graph’s top continue the curve. As darktable places rgb levels.
+tool-levels-control-works_on-option-captured_light-promise = Before Dynamic Range, on the light as captured; highlights above the graph’s top continue the curve. As darktable places rgb levels.
 tool-levels-control-works_on-option-final_tones = Final tones
-tool-levels-control-works_on-option-final_tones-promise = After Dynamic range, on the tones the screen shows; the histogram then resembles Scopes’.
+tool-levels-control-works_on-option-final_tones-promise = After Dynamic Range, on the tones the screen shows; the histogram then resembles Scopes’.
 # The pickers under the graph (docs/tools/levels.md, The pickers): darktable's three point
 # pickers and its auto levels, each reading the shown tab's channel, luminance on Luma.
 tool-levels-group-fit_to_photo = Fit to photo
@@ -1682,7 +1682,7 @@ tool-levels-picker-whole_photo-promise = Sets black and white to the photo’s d
 ## Haze removal (docs/tools/haze-removal.md): darktable's haze removal, its labels and
 ## tooltips in British English.
 
-tool-haze_removal-title = Haze removal
+tool-haze_removal-title = Haze Removal
     .search = haze removal|dehaze|defog|smoke|smog
 tool-haze_removal-description = Removes haze and fog, bringing back contrast and colour in distant parts of the scene. Reach for it on landscapes that look washed out.
 tool-haze_removal-enable = Turn { tool-haze_removal-title } on or off
@@ -1697,7 +1697,7 @@ tool-haze_removal-control-distance-promise = Limit haze removal up to a specific
 ## labels and tooltips in British English. A full name says which tab a short label is
 ## on, as darktable's shortcuts do.
 
-tool-colour_equalizer-title = Colour equalizer
+tool-colour_equalizer-title = Colour Equalizer
     .search = color equalizer|color zones|hsl
 tool-colour_equalizer-description = Changes the hue, saturation and lightness of each range of hues on its own. Reach for it to turn greens towards yellow, deepen blues or brighten skin.
 tool-colour_equalizer-enable = Turn { tool-colour_equalizer-title } on or off

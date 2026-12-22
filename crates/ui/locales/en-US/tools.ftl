@@ -41,7 +41,7 @@ tool-dynamic_range-control-agx_colour_adjustments-full = Color adjustments
 tool-dynamic_range-control-agx_red_hue_back-promise = Reverses the color shift in reds (darktable: red reverse rotation).
 tool-dynamic_range-control-agx_green_hue_back-promise = Reverses the color shift in greens (darktable: green reverse rotation).
 tool-dynamic_range-control-agx_blue_hue_back-promise = Reverses the color shift in blues (darktable: blue reverse rotation).
-tool-dynamic_range-control-agx_base_primaries-promise = Color space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output color profile.
+tool-dynamic_range-control-agx_base_primaries-promise = Color space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output Color Profile.
 
 # The Sigmoid method's words that American English spells differently (docs/tools/sigmoid.md).
 tool-dynamic_range-control-sigmoid_contrast-promise = The curve’s slope around middle gray; higher brings the highlights and shadows in sooner (darktable: contrast).
@@ -49,11 +49,11 @@ tool-dynamic_range-control-sigmoid_bright_colours-label = Bright colors
 tool-dynamic_range-control-sigmoid_bright_colours-full = Bright colors
 tool-dynamic_range-control-sigmoid_bright_colours-promise = How the brightest colors reach white: Fade to white lets them pale as they brighten, each channel on its own curve; Keep color keeps their color, the curve on their brightness (darktable: color processing, per channel or RGB ratio).
 tool-dynamic_range-control-sigmoid_bright_colours-option-keep_colour = Keep color
-tool-dynamic_range-control-sigmoid_base_primaries-promise = Color space primaries to use as the base for the adjustments above. Working profile uses the profile set in Input color profile (darktable: base primaries).
+tool-dynamic_range-control-sigmoid_base_primaries-promise = Color space primaries to use as the base for the adjustments above. Working profile uses the profile set in Input Color Profile (darktable: base primaries).
 
 ## Input color profile
 
-tool-input_colour_profile-title = Input color profile
+tool-input_colour_profile-title = Input Color Profile
     .search = input color profile
 tool-input_colour_profile-control-input_profile-promise = The color profile the camera's colors are read in.
 tool-input_colour_profile-control-input_profile-option-standard_colour_matrix = Standard color matrix
@@ -62,7 +62,7 @@ tool-input_colour_profile-control-gamut_clipping-promise = Confine Lab values to
 
 ## Output color profile
 
-tool-output_colour_profile-title = Output color profile
+tool-output_colour_profile-title = Output Color Profile
     .search = output color profile
 tool-output_colour_profile-control-export_profile-promise = The color profile the image is exported in.
 
@@ -72,14 +72,14 @@ tool-white_balance-control-temperature-promise = The color temperature, in kelvi
 tool-white_balance-control-tint-promise = The color tint of the light, from green (−) to magenta (+). 0 is neutral.
 tool-white_balance-picker-spot-promise = Make an area neutral: drag over something white or gray
 tool-white_balance-preset-light_presets-option-picked_area-promise = Drag over something that should be white or gray.
-tool-white_balance-preset-light_presets-option-calibration_reference-promise = The camera's reference balance; set the light in Color calibration.
-tool-white_balance-preset-light_presets-option-from_colour_calibration = From Color calibration
-tool-white_balance-preset-light_presets-option-from_colour_calibration-promise = The light is set in Color calibration. To set it here again, choose From White balance there.
-tool-white_balance-unavailable-handed_over = The light is set in Color calibration. These values only prepare the raw for demosaic.
+tool-white_balance-preset-light_presets-option-calibration_reference-promise = The camera's reference balance; set the light in Color Calibration.
+tool-white_balance-preset-light_presets-option-from_colour_calibration = From Color Calibration
+tool-white_balance-preset-light_presets-option-from_colour_calibration-promise = The light is set in Color Calibration. To set it here again, choose From White Balance there.
+tool-white_balance-unavailable-handed_over = The light is set in Color Calibration. These values only prepare the raw for demosaic.
 tool-white_balance-unavailable-no_matrix = Needs a color profile for this camera; none is available yet.
-tool-white_balance-warning-white_balance_applied_twice-promise = Color calibration adapts from its own light while these coefficients already balance the photo.
-tool-white_balance-warning-not_prepared_for_colour_calibration = Not prepared for Color calibration
-tool-white_balance-warning-not_prepared_for_colour_calibration-promise = Color calibration follows these multipliers, so the colors come out off.
+tool-white_balance-warning-white_balance_applied_twice-promise = Color Calibration adapts from its own light while these coefficients already balance the photo.
+tool-white_balance-warning-not_prepared_for_colour_calibration = Not prepared for Color Calibration
+tool-white_balance-warning-not_prepared_for_colour_calibration-promise = Color Calibration follows these multipliers, so the colors come out off.
 tool-white_balance-action-fix-promise = Applies the light once. The photo's colors change; Undo brings them back. Leave it if these coefficients were measured on a D65 screen.
 tool-white_balance-control-emerald-promise = What a four-color sensor's emerald photosites are multiplied by.
 tool-white_balance-control-light-option-high_temp_mercury_vapor = High temp. mercury-vapor
@@ -88,9 +88,9 @@ tool-white_balance-control-light-option-high_temp_mercury_vapor_fluorescent = Hi
 tool-white_balance-preset-light_presets-listed-high_temp_mercury_vapor = High temp. mercury-vapor
 tool-white_balance-preset-light_presets-listed-sodium_vapor_fluorescent = Sodium-vapor fluorescent
 tool-white_balance-preset-light_presets-listed-high_temp_mercury_vapor_fluorescent = High temp. mercury-vapor fluorescent
-tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Color calibration
-tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Color calibration
-tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these coefficients a reference for Color calibration. Leave on; turn off only for coefficients measured on a D65 screen.
+tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Color Calibration
+tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Color Calibration
+tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these coefficients a reference for Color Calibration. Leave on; turn off only for coefficients measured on a D65 screen.
 
 ## Rotate and perspective
 
@@ -113,7 +113,7 @@ tool-exposure-picker-exposure-hint-middle_grey = Make an area middle gray
 
 ## Color calibration
 
-tool-colour_calibration-title = Color calibration
+tool-colour_calibration-title = Color Calibration
     .search = color calibration|channel mixer|white balance|monochrome
 tool-colour_calibration-control-method-promise = How the light is adapted to white, and the color space the tool works in. Best (CAT16, 2016) is more robust and accurate. Classic (Bradford, 1985) is consistent with the ICC v4 toolchain. Original (non-linear Bradford, 1985) can give better results than Classic, but is unreliable. Simple (XYZ) is a simple scaling in XYZ space, not recommended in general. None disables any adaptation and uses the pipeline's working RGB.
 tool-colour_calibration-control-light-promise = The light the scene was lit by, which the adaptation turns into white: a standard light, one at a temperature, the camera's own or a custom color.
@@ -166,7 +166,7 @@ tool-tone_equalizer-control-zone_steps-promise = 0 turns the steps off. Higher v
 
 ## Color balance (docs/tools/colour-balance.md)
 
-tool-colour_balance-title = Color balance
+tool-colour_balance-title = Color Balance
     .search = color balance rgb|offset power slope|cdl|color grading|contrast|hue|vibrance|saturation
 tool-colour_balance-description = Color grading: shifts the color of the shadows, mid-tones and highlights separately, each picked out by its zone. Reach for it to give a photo its color mood.
 tool-colour_balance-tab-colour_grading = Color grading
@@ -197,7 +197,7 @@ tool-colour_balance-picker-contrast_pivot-promise = Pick color from the photo
 
 ## Color equalizer
 
-tool-colour_equalizer-title = Color equalizer
+tool-colour_equalizer-title = Color Equalizer
     .search = color equalizer|color zones|hsl
 tool-colour_equalizer-control-range_shift-promise = Slides all eight color ranges round the hue circle together (darktable: node placement).
 tool-colour_equalizer-control-follow_colour_areas-label = Follow color areas
@@ -269,7 +269,7 @@ tool-demosaic-description = Turns the sensor’s mosaic of red, green and blue i
 tool-dynamic_range-description = The photo’s base rendering: fits the scene’s light into what a screen or a print can show, with natural highlights and colors. Its methods are tone mappers: Sigmoid, the simplest, and AgX, inspired by Blender’s.
 tool-input_colour_profile-description = Takes the camera’s colors into the color space every later tool works in. Usually left at the camera’s own matrix.
 tool-output_colour_profile-description = Converts the finished picture into the colors of the file you export. Usually left at sRGB, which suits screens and the web.
-tool-white_balance-description = The color of the light the photo was taken in, so white comes out white. Color calibration follows it unless you set the light there.
+tool-white_balance-description = The color of the light the photo was taken in, so white comes out white. Color Calibration follows it unless you set the light there.
 tool-exposure-description = Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colors. Usually the first tool to reach for.
 tool-colour_calibration-description = Sets the color of the light, mixes the color channels, or turns the photo black and white as film would. Reach for it to remove a color cast.
 tool-haze_removal-description = Removes haze and fog, bringing back contrast and color in distant parts of the scene. Reach for it on landscapes that look washed out.

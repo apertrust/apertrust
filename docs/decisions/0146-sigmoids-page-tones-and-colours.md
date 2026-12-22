@@ -2,7 +2,7 @@
 
 ## Context
 
-Sigmoid is Dynamic range's second method ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)): darktable's sigmoid, its operation `sigmoid` ported ([ports/sigmoid.md](../ports/sigmoid.md)). darktable's page holds contrast, skew, color processing and preserve hue, then two collapsible sections, primaries and display luminance, fourteen values in all.
+Sigmoid is Dynamic Range's second method ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)): darktable's sigmoid, its operation `sigmoid` ported ([ports/sigmoid.md](../ports/sigmoid.md)). darktable's page holds contrast, skew, color processing and preserve hue, then two collapsible sections, primaries and display luminance, fourteen values in all.
 
 As darktable has it, the page reads differently from AgX's for the same things: skew, color processing, per channel and RGB ratio, attenuation, rotation, recover purity, target white and black. A switch of method would change the words under a person's hand for the same jobs. The wireframe's board for Sigmoid draws a page that uses AgX's words wherever the two mean the same. Taking it gives Sigmoid a page of Apertrust's own in the first pass, as AgX's ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)). Its processing, its parameters and every stored value stay darktable's, so darktable's edits render as they did.
 
@@ -10,7 +10,7 @@ As darktable has it, the page reads differently from AgX's for the same things: 
 
 **Sigmoid's page has AgX's two tabs, Tones and Colours, with the board's rows.** Sigmoid is a darktable method with a page of Apertrust's own ([0131](0131-tones-a-tool-of-apertrusts-own.md)). Its operation `sigmoid`, its fourteen parameters, their ranges, soft ranges, digits, defaults and processing stay darktable's: no operation, golden case or stored value changes. Only the page is Apertrust's: names, tabs, groups, row order, what shows where and the tooltips.
 
-**The tabs are AgX's,** Tones and Colours ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)), so a switch of method reads the same: Tones holds the tonal job, as the Tone equalizer's first tab does, and Colours the colour handling, in plain words where darktable says "primaries", as decision [0142](0142-dynamic-range-one-tool-with-a-method-row.md) names the tool for its job. The tab selected stays across a switch of method: Colours under AgX switches to Sigmoid's Colours.
+**The tabs are AgX's,** Tones and Colours ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)), so a switch of method reads the same: Tones holds the tonal job, as the Tone Equalizer's first tab does, and Colours the colour handling, in plain words where darktable says "primaries", as decision [0142](0142-dynamic-range-one-tool-with-a-method-row.md) names the tool for its job. The tab selected stays across a switch of method: Colours under AgX switches to Sigmoid's Colours.
 
 **Tones,** top to bottom, under the Method row:
 
@@ -69,7 +69,7 @@ As darktable has it, the page reads differently from AgX's for the same things: 
 
 ## Consequences
 
-- **The docs:** [tools/sigmoid.md](../tools/sigmoid.md) holds the page, its controls under the new names with darktable's word for each, its mapping and its invariants; [tools/README.md](../tools/README.md) names it in Dynamic range's row; [ports/sigmoid.md](../ports/sigmoid.md) points to it. Decisions 131 and 142 point here.
+- **The docs:** [tools/sigmoid.md](../tools/sigmoid.md) holds the page, its controls under the new names with darktable's word for each, its mapping and its invariants; [tools/README.md](../tools/README.md) names it in Dynamic Range's row; [ports/sigmoid.md](../ports/sigmoid.md) points to it. Decisions 131 and 142 point here.
 - **The steps,** a commit per piece:
   1. This record and the docs.
   2. Built, all checked in `apertrust-tools`:
@@ -82,7 +82,7 @@ As darktable has it, the page reads differently from AgX's for the same things: 
      - darktable's four presets, held to darktable's parameters
   3. Built, with switching ([0142](0142-dynamic-range-one-tool-with-a-method-row.md), step 3):
 
-     - the method joined into Dynamic range's definition and its Method row as the `sigmoid` option
+     - the method joined into Dynamic Range's definition and its Method row as the `sigmoid` option
      - its page, shown while Method holds it
      - `sigmoid` planned while it is chosen and `agx` left out
      - the presets' files under Sigmoid's heading
@@ -90,4 +90,4 @@ As darktable has it, the page reads differently from AgX's for the same things: 
   4. Built: the read-only strip, its curve `apertrust-color`'s `sigmoid_curve`, which the operation's setup uses, and the photo's light behind it, the operation's `sigmoid_input_histogram` readout, a pass of its own that changes no render.
   5. Built: the two tabs, Tones and Colours, with their tooltips, the per-colour rows on Colours in no group, and the tab selected kept across a switch of method.
 - **Unchanged:** the `sigmoid` operation's rendering, its parameters and every golden case; the strip's readout is a pass of its own beside them.
-- **Out of scope:** darktable's edits choosing the method, planned with their import ([roadmap](../roadmap.md) step 51.7) ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)); Auto adjust leaves Dynamic range as it is while Sigmoid is the method, where a new photo starts, the Default tone mapper being Sigmoid by default ([0143](0143-auto-adjust-a-wand-per-tool-and-one-toolbar-button-for-all.md)).
+- **Out of scope:** darktable's edits choosing the method, planned with their import ([roadmap](../roadmap.md) step 51.7) ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)); Auto adjust leaves Dynamic Range as it is while Sigmoid is the method, where a new photo starts, the Default tone mapper being Sigmoid by default ([0143](0143-auto-adjust-a-wand-per-tool-and-one-toolbar-button-for-all.md)).

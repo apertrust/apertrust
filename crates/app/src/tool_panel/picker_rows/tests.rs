@@ -501,7 +501,7 @@ fn photograph_target(target: u32, lightness: f32, on: bool, after_pick: bool, na
     }
 }
 
-/// Colour calibration's Adaptation tab as a section draws it, its pickers drawn, with the
+/// Colour Calibration's Adaptation tab as a section draws it, its pickers drawn, with the
 /// tool settings and picks the app keeps.
 struct Calibrated {
     settings: ToolSettings,
@@ -603,7 +603,7 @@ fn calibrated(
     harness
 }
 
-/// Colour calibration's settings with Target set to `target` (0 Neutral, 1 Colour, 2
+/// Colour Calibration's settings with Target set to `target` (0 Neutral, 1 Colour, 2
 /// Reference).
 fn aimed(target: u32) -> ToolSettings {
     let mut settings = ToolSettings::default();
@@ -631,7 +631,7 @@ fn calibration_reference(settings: &mut ToolSettings, lch: [f32; 3]) {
     );
 }
 
-/// A reading of Colour calibration's `reference` picker whose pick measured an area at
+/// A reading of Colour Calibration's `reference` picker whose pick measured an area at
 /// L 45.2, h 62 and c 18.4, handed back as the reference's settings.
 fn reference_reading() -> apertrust_engine::session::PickerReading {
     use apertrust_tools::pick::{Shown, Stats};
@@ -993,7 +993,7 @@ fn colour_calibration_s_picker_group_with_a_reference() {
     }
 }
 
-/// Colour balance as a section draws it, its pickers drawn, on its tab `tab`, the
+/// Colour Balance as a section draws it, its pickers drawn, on its tab `tab`, the
 /// picker `on` on.
 struct Balanced {
     tab: usize,
@@ -1001,7 +1001,7 @@ struct Balanced {
     changes: Vec<Change>,
 }
 
-/// Colour balance's section in `which` on its tab `tab`.
+/// Colour Balance's section in `which` on its tab `tab`.
 fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
     let mut harness = harness()
         .with_size(egui::vec2(400.0, 1150.0))
@@ -1053,7 +1053,7 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
     harness
 }
 
-/// Colour balance's six quads, darktable's: the four hues' on the Colour grading tab and
+/// Colour Balance's six quads, darktable's: the four hues' on the Colour grading tab and
 /// the white point's and the contrast pivot's in Tonal ranges, open under it, each named by
 /// its picker, its tooltip darktable's words alone, as an area picker's has no line on
 /// choosing an area; a press sends `On` with the keys held, Ctrl (Cmd on the Mac) for a
@@ -1125,7 +1125,7 @@ fn colour_balance_draws_its_six_pickers_and_a_press_sends_on_with_the_keys() {
     );
 }
 
-/// Colour balance's Colour grading tab with its four quads and Tonal ranges under it, open,
+/// Colour Balance's Colour grading tab with its four quads and Tonal ranges under it, open,
 /// with its two quads and the wand on its header, Global hue's quad on, in each theme.
 #[test]
 fn colour_balance_s_pickers() {

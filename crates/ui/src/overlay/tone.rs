@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! A reading photo mode's marks (decision 139), the Tone equalizer's Adjust on the photo
+//! A reading photo mode's marks (decision 139), the Tone Equalizer's Adjust on the photo
 //! first: darktable's exposure cursor at the pointer (`toneequal.c`, `gui_post_expose`,
 //! `draw_exposure_cursor`, `match_color_to_background` and `cairo_draw_hatches` at the
 //! reference release) and a fixed tone's pin. The cursor's sizes are darktable's, in points

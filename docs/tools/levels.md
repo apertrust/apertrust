@@ -10,7 +10,7 @@ Levels is the tool `levels` (decisions 135, 136, 150 and 151), version 1. It is 
 - **Two instances of one operation.** The tool drives up to two instances of `rgblevels` ([../ports/rgblevels.md](../ports/rgblevels.md)): instance 0 for Luma (darktable's linked channels, preserve colours luminance), and instance 1 for Red, Green and Blue together (independent channels). The person sees one tool, never its instances (decisions 140 and 150).
 - **Under the graph,** the Black, Grey and White pickers, and Fit to photo with two area pickers ([The pickers](#the-pickers)).
 - **Options,** an options group, closed and last on every tab, holds Works on (decision 151): Captured light, the default, at darktable's place, working 43, before the tone mapper; or Final tones, right after the tone mapper, at working 46.3 ([Options](#options)).
-- **The tab** is Adjust in both built-in workspaces, after Haze removal and before Curves (decisions 38 and 96).
+- **The tab** is Adjust in both built-in workspaces, after Haze Removal and before Curves (decisions 38 and 96).
 - **A dot after a tab's name** shows its levels are off the defaults. Preserve colours changed alone shows none.
 
 ### The controls and their parameters
@@ -82,7 +82,7 @@ Users see one tool, never its instances.
 
 Planned: the import of darktable's edits (decision 51), with `rgblevels`' decoder of darktable's values.
 
-- Its tab is Adjust in both built-in workspaces, after Haze removal and before Curves (decisions 38 and 96).
+- Its tab is Adjust in both built-in workspaces, after Haze Removal and before Curves (decisions 38 and 96).
 - A tolerance marked proposed is open.
 - Measures and test images are in [README.md](README.md).
 
@@ -158,14 +158,14 @@ Under the graph, two lines of `Row::Line` (decision 107), as the board draws the
 
 An options group (decision 100), closed and last under Fit to photo on every tab, one row, Works on (decision 151). It keeps the title Options, as Curves' does, darktable's rgb levels having no such section.
 
-- **Works on**, a drop-down: Captured light, the default, before Dynamic range at darktable's place, working 43, or Final tones, right after Dynamic range, at `rgblevels`' second slot, working 46.3, after Curves' second (46.2).
+- **Works on**, a drop-down: Captured light, the default, before Dynamic Range at darktable's place, working 43, or Final tones, right after Dynamic Range, at `rgblevels`' second slot, working 46.3, after Curves' second (46.2).
   - Both instances move together, and a change rebuilds the plan.
   - Wherever they run, the histogram reads at the tool's input and each picker at its tab's instance's input, where it runs or would run. So on Final tones the histogram resembles Scopes'.
   - The header's tooltip says Works on · The light as captured or The finished picture, as the row chooses.
   - Its ids and options are Curves' (`levels::WORKS_ON`, `levels::PLACES`, Curves' own), its words Curves' but naming rgb levels, each option with its own tooltip in the list:
-  - the row: "What the tool works on: the light the camera captured, before Dynamic range, or the final tones you see, after it."
-  - Captured light: "Before Dynamic range, on the light as captured; highlights above the graph's top continue the curve. As darktable places rgb levels."
-  - Final tones: "After Dynamic range, on the tones the screen shows; the histogram then resembles Scopes'."
+  - the row: "What the tool works on: the light the camera captured, before Dynamic Range, or the final tones you see, after it."
+  - Captured light: "Before Dynamic Range, on the light as captured; highlights above the graph's top continue the curve. As darktable places rgb levels."
+  - Final tones: "After Dynamic Range, on the tones the screen shows; the histogram then resembles Scopes'."
 - **Choosing a place** is a control's change: it turns Levels on, as any does (decision 115), and on at every level's default it still plans no instance, so the photo stays as it was. A place switched while the tool stays off, by a paste or a preset's values, changes nothing.
 
 #### Left out

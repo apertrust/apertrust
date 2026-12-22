@@ -75,7 +75,7 @@ fn vignette_off() -> ToolState {
     state
 }
 
-/// An edit of Exposure, White balance, AgX, Vignetting turned off and Grain, written in
+/// An edit of Exposure, White Balance, AgX, Vignetting turned off and Grain, written in
 /// the session's order, which is not the pipeline's.
 fn touched_edit() -> Vec<ToolState> {
     edit(vec![
@@ -97,9 +97,9 @@ fn the_dialog_lists_the_touched_tools_in_pipeline_order_the_look_s_checked() {
     assert_eq!(
         listed,
         [
-            ("white_balance", "White balance", false),
+            ("white_balance", "White Balance", false),
             ("exposure", "Exposure", false),
-            ("dynamic_range", "Dynamic range", true),
+            ("dynamic_range", "Dynamic Range", true),
             ("grain", "Grain", true),
             ("vignetting", "Vignetting", true),
         ]
@@ -286,9 +286,9 @@ fn create_asks_for_the_tools_checked_with_the_name_trimmed() {
     assert!(create.accesskit_node().is_disabled());
     // The tools not checked at first say why in their tooltip.
     for (title, checked) in [
-        ("White balance", false),
+        ("White Balance", false),
         ("Exposure", false),
-        ("Dynamic range", true),
+        ("Dynamic Range", true),
         ("Grain", true),
         ("Vignetting", true),
     ] {
@@ -449,7 +449,7 @@ fn switched_on(id: &str) -> ToolState {
     state
 }
 
-/// An edit of Orientation, White balance and Raw black/white point, which belong to one
+/// An edit of Orientation, White Balance and Raw Black/White Point, which belong to one
 /// photo, and of Exposure, AgX, Grain turned on alone and Vignetting's mark alone.
 fn copied_edit() -> Vec<ToolState> {
     edit(vec![
@@ -504,7 +504,7 @@ fn copy_leaves_out_the_tools_unsafe_to_copy() {
     assert_eq!(copied.tip(&pl), "Skopiowano z IMG_2041.ARW: 4 narzędzia");
 }
 
-/// At Original, the history's end before every default step, Exposure, Colour calibration
+/// At Original, the history's end before every default step, Exposure, Colour Calibration
 /// and AgX are not applied, not `enabled` but not `off` (decision 115): Copy Edit takes
 /// none of them, and Create a Style… offers none, where Exposure turned off it takes, written
 /// `enabled="false"`.
@@ -593,7 +593,7 @@ fn copy_edit_is_enabled_exactly_when_it_can_run() {
     // A mark alone touches it too.
     m.apply(Event::Values(holding(vec![marked("exposure")], 3)));
     assert!(can_copy(&m, 0));
-    // Orientation, White balance and Raw black/white point alone.
+    // Orientation, White Balance and Raw Black/White Point alone.
     let unsafe_only = vec![
         marked("orientation"),
         moved("white_balance", "red", 1.5),

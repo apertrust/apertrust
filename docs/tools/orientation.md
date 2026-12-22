@@ -199,4 +199,4 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/orientation.rs` and the 
 - **The buttons:** a line row starting with the control, its four buttons icon `Action` end items (decision 107), and `ProcessingTool::action`. That is the generic piece another tool's buttons reuse: a pure function of the values shown and the photo. Its writes are sent as `SetControls`, so there is no new command and no stored state.
 - **Rows:** F0 to F6; no first step, since every photo runs `flip`, and no order row, since there is one control.
 - **Row ids:** F, for flip.
-- **In `TOOLS`:** after Rotate and perspective, which follows White balance, before Exposure.
+- **In `TOOLS`:** after Rotate and Perspective, which follows White Balance, before Exposure.

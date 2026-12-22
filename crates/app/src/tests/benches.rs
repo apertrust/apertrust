@@ -30,7 +30,7 @@ use super::*;
 pub(super) const PHOTOS: usize = 0;
 pub(super) const ADJUST: usize = 1;
 
-/// The Complete workspace's Geometry tab, which lists Rotate and perspective, Crop and
+/// The Complete workspace's Geometry tab, which lists Rotate and Perspective, Crop and
 /// Orientation.
 pub(super) const GEOMETRY: usize = 3;
 pub(super) const HISTORY: usize = 6;
@@ -407,7 +407,7 @@ pub(super) fn revealed_with(
     harness
 }
 
-/// A reading of `tool`'s `chroma_grid`, White balance's or Colour calibration's, of 20,000
+/// A reading of `tool`'s `chroma_grid`, White Balance's or Colour Calibration's, of 20,000
 /// cells, all of their weight in the bin holding `(u, v)`, `ln(G/R)` and `ln(G/B)`.
 pub(super) fn chroma_grid_at(tool: &str, u: f32, v: f32) -> Event {
     use apertrust_engine::session::ReadoutReading;
@@ -478,7 +478,7 @@ pub(super) fn covered(shown: &viewport::Shown, size: [u32; 2]) -> [std::ops::Ran
     })
 }
 
-/// White balance's cursor (decision 104).
+/// White Balance's cursor (decision 104).
 pub(super) const SPOT: cursors::Cursor = cursors::Cursor {
     owner: cursors::Owner::Tool("white_balance"),
     id: "spot",
@@ -634,7 +634,7 @@ pub(super) fn opened_on(tab: &str) -> Shell {
 }
 
 /// The Complete workspace's Adjust shown, Open one processing tool at a time `on` or
-/// off, with White balance there and Grain, in Effects, open, and Scopes open as
+/// off, with White Balance there and Grain, in Effects, open, and Scopes open as
 /// declared.
 pub(super) fn one_tool_at_a_time(on: bool) -> Shell {
     let settings = Settings {
@@ -1815,7 +1815,7 @@ pub(super) fn show_toolbar(
     harness.run();
 }
 
-/// White balance's picker, as the mirror shows it on and off.
+/// White Balance's picker, as the mirror shows it on and off.
 pub(super) const SPOT_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "white_balance",
     mode: "spot",
@@ -1851,7 +1851,7 @@ pub(super) fn live(os: OperatingSystem, mode: Mode) -> Harness<'static, Bench> {
     harness
 }
 
-/// The whole photo's rectangle on the screen at Fit, where White balance's picker on
+/// The whole photo's rectangle on the screen at Fit, where White Balance's picker on
 /// [`live`]'s photo puts its node, which covers the photo area.
 pub(super) fn photo_rect() -> egui::Rect {
     let mut harness = live(OperatingSystem::Nix, Mode::Standard);
@@ -1882,7 +1882,7 @@ pub(super) fn near(a: [f32; 2], b: [f32; 2]) -> bool {
     (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3
 }
 
-/// Rotate and perspective's Adjust photo mode (decision 124).
+/// Rotate and Perspective's Adjust photo mode (decision 124).
 pub(super) const FREEHAND_ROTATION: PhotoModeRef = PhotoModeRef::Tool {
     tool: "rotate_and_perspective",
     mode: "freehand_rotation",

@@ -2,7 +2,7 @@
 
 ## In short
 
-Sigmoid is the Sigmoid method of Dynamic range, the tool `dynamic_range`. Its method `sigmoid` is the first on the tool's Method row, the simplest, before AgX (decision 142; [README.md](README.md#tone-mappers)). It is darktable's sigmoid in the first pass (decision 2). The person uses it to map the scene's light to the display with a smooth curve. It is a darktable method with a page of Apertrust's own (decisions 131 and 146): AgX's two tabs, Tones and Colours, so a switch of method reads the same. Its words are AgX's wherever the two mean the same ([agx.md](agx.md)), and its processing and stored values are darktable's.
+Sigmoid is the Sigmoid method of Dynamic Range, the tool `dynamic_range`. Its method `sigmoid` is the first on the tool's Method row, the simplest, before AgX (decision 142; [README.md](README.md#tone-mappers)). It is darktable's sigmoid in the first pass (decision 2). The person uses it to map the scene's light to the display with a smooth curve. It is a darktable method with a page of Apertrust's own (decisions 131 and 146): AgX's two tabs, Tones and Colours, so a switch of method reads the same. Its words are AgX's wherever the two mean the same ([agx.md](agx.md)), and its processing and stored values are darktable's.
 
 A new photo starts on Sigmoid: it is the Default tone mapper's default (`engine.tone_mapper`, decision 142), as darktable's reference release's workflow is scene-referred (sigmoid).
 
@@ -39,7 +39,7 @@ The page sits under the Method row, in two tabs, `sigmoid_tones` and `sigmoid_co
 - **The strip draws the operation's curve.** It uses the curve the operation's setup gives the kernel (`apertrust-color`'s `sigmoid_curve::Curve`, decision 125), so the two cannot differ. It stores nothing and sends nothing.
 - **One owner per parameter.** All 14 belong to this method (decisions 4, 28 and 29).
 - **Background only** until layers come (row S3, decision 33).
-- **No Fit to photo:** darktable has none, since Contrast sets the range the curve takes. Auto adjust leaves Dynamic range as it is while Sigmoid is the method (decision 143).
+- **No Fit to photo:** darktable has none, since Contrast sets the range the curve takes. Auto adjust leaves Dynamic Range as it is while Sigmoid is the method (decision 143).
 
 ### Built and planned
 
@@ -48,7 +48,7 @@ The page sits under the Method row, in two tabs, `sigmoid_tones` and `sigmoid_co
 
 ### Where the code and tests are
 
-- `crates/tools/src/processing/dynamic_range/sigmoid.rs`: the controls, page, mapping table and words, joined into Dynamic range's definition (`dynamic_range.rs`).
+- `crates/tools/src/processing/dynamic_range/sigmoid.rs`: the controls, page, mapping table and words, joined into Dynamic Range's definition (`dynamic_range.rs`).
 - `crates/tools/src/processing/dynamic_range/sigmoid/tests.rs`: rows S0 to S8, one test each, such as `s8_its_sliders_are_darktable_s`.
 - `crates/tools/tests/sigmoid.rs`: the rendered rows S9 to S11.
 - `crates/app/src/tests/sigmoid_page.rs`: the frame tests of the page.
@@ -65,11 +65,11 @@ The page sits under the Method row, in two tabs, `sigmoid_tones` and `sigmoid_co
 
 ### Status
 
-The Sigmoid method of Dynamic range, the tool `dynamic_range`, its method `sigmoid` the first on the tool's Method row, the simplest, before AgX (decision 142; [README.md](README.md#tone-mappers)). It is darktable's sigmoid in the first pass (decision 2), a darktable method with a page of Apertrust's own (decisions 131 and 146): AgX's two tabs, Tones and Colours, so a switch of method reads the same, its words AgX's wherever the two mean the same ([agx.md](agx.md)), its processing and stored values darktable's. A new photo starts on it: it is the Default tone mapper's default (`engine.tone_mapper`, decision 142), as darktable's reference release's workflow is scene-referred (sigmoid).
+The Sigmoid method of Dynamic Range, the tool `dynamic_range`, its method `sigmoid` the first on the tool's Method row, the simplest, before AgX (decision 142; [README.md](README.md#tone-mappers)). It is darktable's sigmoid in the first pass (decision 2), a darktable method with a page of Apertrust's own (decisions 131 and 146): AgX's two tabs, Tones and Colours, so a switch of method reads the same, its words AgX's wherever the two mean the same ([agx.md](agx.md)), its processing and stored values darktable's. A new photo starts on it: it is the Default tone mapper's default (`engine.tone_mapper`, decision 142), as darktable's reference release's workflow is scene-referred (sigmoid).
 
 It drives one operation, `sigmoid` ([../ports/sigmoid.md](../ports/sigmoid.md)), and owns all 14 of its parameters, each with its control. Its defaults are the operation's, darktable's new instance, which is also its scene-referred default, so an untouched method sets nothing.
 
-**Status:** built. Its controls, page, mapping table and words are in `crates/tools/src/processing/dynamic_range/sigmoid.rs`, joined into Dynamic range's definition (`dynamic_range.rs`), the tests beside them in `sigmoid/tests.rs`. The Method row's `sigmoid` option chooses it (decision 142): the page shows Sigmoid's rows alone while Method holds it, `bind` binds Sigmoid's controls alone, and the plan runs `sigmoid` with `agx` left out; AgX's values wait in the edit for a switch back. darktable's presets are in the pull-down under Sigmoid's heading. The frame tests are in `crates/app/src/tests/sigmoid_page.rs`, the rendered rows in `crates/tools/tests/sigmoid.rs`. The read-only strip of its curve is built ([The strip](#the-strip)). darktable's edits choosing the method are planned (decision 142).
+**Status:** built. Its controls, page, mapping table and words are in `crates/tools/src/processing/dynamic_range/sigmoid.rs`, joined into Dynamic Range's definition (`dynamic_range.rs`), the tests beside them in `sigmoid/tests.rs`. The Method row's `sigmoid` option chooses it (decision 142): the page shows Sigmoid's rows alone while Method holds it, `bind` binds Sigmoid's controls alone, and the plan runs `sigmoid` with `agx` left out; AgX's values wait in the edit for a switch back. darktable's presets are in the pull-down under Sigmoid's heading. The frame tests are in `crates/app/src/tests/sigmoid_page.rs`, the rendered rows in `crates/tools/tests/sigmoid.rs`. The read-only strip of its curve is built ([The strip](#the-strip)). darktable's edits choosing the method are planned (decision 142).
 
 ### The page
 
@@ -110,9 +110,9 @@ It is AgX's strip ([agx.md](agx.md#the-strip)) for Sigmoid's curve: the same box
 | The photo's light | Behind the curve, the operation's `sigmoid_input_histogram` readout, filled in the graphs' histogram colour as AgX's; none until the engine has measured it |
 | Input | None: no marks to drag, no click or focus. Its row has a tooltip saying what it shows, and to screen readers its name (`sigmoid-curve-tip` and `sigmoid-curve-name` in the four `ui.ftl`) |
 
-The app asks the tool for the curve, `ProcessingTool::grey_strip`, from the values shown, a change pending included, so it redraws as Contrast or Output moves; Dynamic range gives none while the method is AgX.
+The app asks the tool for the curve, `ProcessingTool::grey_strip`, from the values shown, a change pending included, so it redraws as Contrast or Output moves; Dynamic Range gives none while the method is AgX.
 
-**The photo's light** is what the curve reads of each pixel: the operation's `sigmoid_input_histogram` readout (decision 19; [engine.md](../engine.md#readouts)), which Dynamic range declares beside AgX's `input_histogram` and draws while Sigmoid is the method (`ProcessingTool::drawn_readout`); the app asks for it while the page shows and the section is open.
+**The photo's light** is what the curve reads of each pixel: the operation's `sigmoid_input_histogram` readout (decision 19; [engine.md](../engine.md#readouts)), which Dynamic Range declares beside AgX's `input_histogram` and draws while Sigmoid is the method (`ProcessingTool::drawn_readout`); the app asks for it while the page shows and the section is open.
 
 - **What it counts:** three counts a pixel either way.
   - With Fade to white, each channel of the rendering space, in the inset and rotated primaries the curve maps each channel in.
@@ -187,7 +187,7 @@ Their files are `data/presets/dynamic_range/sigmoid-<id>.appreset`, written from
 
 ### Main controls
 
-Dynamic range's main controls (decision 152; [README](README.md#the-rules), rule 16): the Method row, always one, and, for Sigmoid, Contrast. With Main controls first on, Sigmoid's Tones shows those alone and its tab bar goes, Colours hidden: More (4) holds the curve's strip, Contrast balance, Output and the Colours tab.
+Dynamic Range's main controls (decision 152; [README](README.md#the-rules), rule 16): the Method row, always one, and, for Sigmoid, Contrast. With Main controls first on, Sigmoid's Tones shows those alone and its tab bar goes, Colours hidden: More (4) holds the curve's strip, Contrast balance, Output and the Colours tab.
 
 ### Invariants
 
@@ -236,4 +236,4 @@ Measured on Linux (x86_64) by `cargo test -p apertrust-tools`, on the CPU, and S
 - **Its page** (decision 146): the names, tabs, group and row order above, Output white before Output black, Base primaries last on Colours. The parameters, ranges, soft ranges, digits, defaults and processing are darktable's.
 - **The read-only strip** (decision 146; [The strip](#the-strip)): darktable draws no graph for sigmoid; the strip draws its curve over the photo's light.
 - **The per-colour tracks** (decision 146): AgX's painted ramps of purity and hue, where darktable paints one stop of the colour.
-- **No Fit to photo:** darktable has none, since Contrast sets the range the curve takes. Auto adjust leaves Dynamic range as it is while Sigmoid is the method (decision 143).
+- **No Fit to photo:** darktable has none, since Contrast sets the range the curve takes. Auto adjust leaves Dynamic Range as it is while Sigmoid is the method (decision 143).

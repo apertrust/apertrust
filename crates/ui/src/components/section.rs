@@ -277,7 +277,7 @@ impl<'a> Section<'a> {
     }
 
     /// What a section with tabs draws above them while open, under its header and inside
-    /// the body's margins: rows shown whichever tab is open, as Dynamic range's Method row
+    /// the body's margins: rows shown whichever tab is open, as Dynamic Range's Method row
     /// (decision 142). A section with no tabs draws it nowhere: its rows are its body's.
     pub fn above_tabs(mut self, above: impl FnOnce(&mut Ui) + 'a) -> Self {
         self.above_tabs = Some(Box::new(above));
@@ -312,7 +312,7 @@ impl<'a> Section<'a> {
         self
     }
 
-    /// The tool's second view on the Show as switch, a graph unless set: Colour balance's
+    /// The tool's second view on the Show as switch, a graph unless set: Colour Balance's
     /// colour wheels.
     pub fn second_view(mut self, view: SecondView) -> Self {
         self.second_view = view;

@@ -10,7 +10,7 @@ The engine plans every render within one memory budget ([0012](0012-planning-reg
 
 wgpu reports no memory size, so the budget was a setting, `engine.memory_budget`. It was 2 GB by default whatever the GPU ([0008](0008-a-gpu-resident-fp32-pipeline-on-wgpu.md)), and it was shown in Settings › Processing › Hardware acceleration ([0082](0082-hardware-acceleration-the-backends-the-graphics-card-and-the-api-as-settings.md)).
 
-2 GB is wrong both ways. The Radeon 780M is an integrated GPU with a 512 MiB carve-out and 12 GiB of GTT. Its Vulkan device-local heap holds 8.33 GiB. At 2 GB a 61 MP photo with the Colour equalizer's guided filter could not be zoomed past about half, while it renders at 6 GB (#771, #832). On a discrete GPU with 4 GB of VRAM, 2 GB is too much for both pipelines beside every other program's buffers. With 16 GB it is far too little.
+2 GB is wrong both ways. The Radeon 780M is an integrated GPU with a 512 MiB carve-out and 12 GiB of GTT. Its Vulkan device-local heap holds 8.33 GiB. At 2 GB a 61 MP photo with the Colour Equalizer's guided filter could not be zoomed past about half, while it renders at 6 GB (#771, #832). On a discrete GPU with 4 GB of VRAM, 2 GB is too much for both pipelines beside every other program's buffers. With 16 GB it is far too little.
 
 RADV's own accounting has an open bug (gfx-rs/wgpu#9742). It charges an imported dmabuf to the device-local heap when it is made and credits it to the host-visible heap when it is freed, so each heap's usage drifts. On other drivers wgpu checks the budget before each allocation. On RADV it leaves the extension out, because the drift gave it spurious out-of-memory errors. The drift moves usage between heaps without changing their sum.
 

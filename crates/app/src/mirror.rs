@@ -316,9 +316,9 @@ pub struct Mirror {
 impl Mirror {
     /// The image context `tool`'s code is handed in the app: the photo's, with the stage
     /// the session reports for a tool that reads one
-    /// ([`apertrust_engine::session::ToolState::stage`]). It leaves out what White balance
+    /// ([`apertrust_engine::session::ToolState::stage`]). It leaves out what White Balance
     /// applies, which the session puts in the context it hands the tools (decision 27):
-    /// no app path calls Colour calibration's follow, readout or pick through it.
+    /// no app path calls Colour Calibration's follow, readout or pick through it.
     pub fn tool_image(&self, tool: &str) -> ImageContext {
         let stage = (self.values.tools.iter())
             .find(|state| state.tool == tool)
@@ -1337,7 +1337,7 @@ impl PhotoState {
 
     /// The image context a tool's view of the pending values reads ([`Pending::show`]):
     /// the open photo's, as the session reports it in `Photo` (decision 27), so a view
-    /// that reads the camera, as White balance's temperature and tint read its matrix,
+    /// that reads the camera, as White Balance's temperature and tint read its matrix,
     /// shows its pending values as the session will. The pending display's availability
     /// reads it too (decision 30), where the pending values move the tool's answer.
     pub fn image(&self) -> ImageContext {

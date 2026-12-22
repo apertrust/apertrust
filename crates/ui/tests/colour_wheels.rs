@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Interaction tests for the colour wheels, Colour balance's four wheels, driven as a
+//! Interaction tests for the colour wheels, Colour Balance's four wheels, driven as a
 //! person or a screen reader would and found through AccessKit (`docs/gui.md`, Testing),
 //! and a photograph of them as the board draws them.
 

@@ -81,7 +81,7 @@ A history that cannot be read at all, its XMP or its history's structure, import
 
 **Masks, extra instances and custom module order** wait for layers ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md), Phase 4). Until then they are left out or reordered as above. Layers evaluate range masks once per layer and keep a fixed order, while darktable evaluates its masks per module on that module's input. How these map onto layers is settled with layers.
 
-**darktable's two references.** White balance's and Colour calibration's processing is darktable master's ([0027](0027-both-of-darktables-white-balances.md)). Their decoders read every version 5.6.2 stores and master's (`temperature` 5, `channelmixerrgb` 4), and migrate an edit from 5.6.2 by master's `legacy_params`. Every other operation reads the versions of the reference release, 5.6.2 ([0003](0003-the-reference-is-darktables-latest-stable-release.md)).
+**darktable's two references.** White Balance's and Colour Calibration's processing is darktable master's ([0027](0027-both-of-darktables-white-balances.md)). Their decoders read every version 5.6.2 stores and master's (`temperature` 5, `channelmixerrgb` 4), and migrate an edit from 5.6.2 by master's `legacy_params`. Every other operation reads the versions of the reference release, 5.6.2 ([0003](0003-the-reference-is-darktables-latest-stable-release.md)).
 
 ### Telling the person
 

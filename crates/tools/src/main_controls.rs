@@ -28,7 +28,7 @@ use crate::{
     ImageContext, LineStart, ModeEnd, ProcessingDefinition, ProcessingTool, Row,
 };
 
-/// The control of a tool's Method row, which chooses how the tool works, as Dynamic range's
+/// The control of a tool's Method row, which chooses how the tool works, as Dynamic Range's
 /// tone mapper and Demosaic's algorithm: always a main control (rule 7).
 pub const METHOD: &str = "method";
 
@@ -42,7 +42,7 @@ pub const METHOD: &str = "method";
 /// names is one closed line (rule 8). Warning lines, pick warnings, readouts and computed
 /// values always show (rule 5), and a line with nothing at its start shows with the row
 /// above it, whose controls its pickers and modes act on: Levels' pickers under its graph,
-/// Curves' Point and Area under the curve, the Tone equalizer's Adjust on the photo under
+/// Curves' Point and Area under the curve, the Tone Equalizer's Adjust on the photo under
 /// its bands. A tab shows where a row of it shows for its own sake (rule 3). A row not
 /// built yet (rule 6), a control not ported, a choice with no option but its default
 /// ported, a setting not kept, a line whose every item is not ported, or the guides, and

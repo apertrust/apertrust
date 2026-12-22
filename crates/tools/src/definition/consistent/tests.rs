@@ -1641,7 +1641,7 @@ fn a_processing_tool_takes_no_fact() {
     );
 }
 
-/// A preset row's option that turns a picker on, as White balance's Light's
+/// A preset row's option that turns a picker on, as White Balance's Light's
 /// Pick an area… turns `spot` on, is that picker's one place while the row is drawn: an
 /// option of the row, named once, and a picker of the tool.
 #[test]
@@ -1684,7 +1684,7 @@ fn a_preset_row_s_option_is_a_picker_s_one_place() {
     assert_eq!(with(&[("spot", "level")], &[LOOK, QUAD]), rows(2));
     assert_eq!(with(&[("spot", "level")], &[CONTRAST]), rows(0));
     // The row's own end item for the picker is its one place, the option a second door:
-    // White balance's Light, with ◎ at its end and Pick an area… in its list.
+    // White Balance's Light, with ◎ at its end and Pick an area… in its list.
     const LOOK_ENDED: Row = Row::Preset {
         preset: "look",
         style: ChoiceStyle::List,
@@ -2138,7 +2138,7 @@ fn rows_that_follow_a_setting_hold_no_preset_row() {
 }
 
 /// A preset row's layout names options of the row, and places the photo's listed options
-/// only where the row lists them: White balance's Light lists the camera's presets before
+/// only where the row lists them: White Balance's Light lists the camera's presets before
 /// Custom, with a separator before Calibration reference.
 #[test]
 fn a_preset_row_s_layout_names_its_own_options() {
@@ -2255,7 +2255,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
     }];
     assert_eq!(with(presets, &[AMOUNT]), Ok(()));
     // A control in no row of its own shows through a preset row that writes it, once
-    // the row is placed, as White balance's `light` shows through Settings.
+    // the row is placed, as White Balance's `light` shows through Settings.
     assert_eq!(with(presets, &[LOOK]), Ok(()));
     assert_eq!(
         with(presets, &[]),
@@ -2533,7 +2533,7 @@ fn a_control_in_no_row_of_its_own_shows_through_a_view_covering_it() {
 
 #[test]
 fn two_views_may_cover_the_same_controls() {
-    // As White balance shows its light, x and y, as temperature and tint and as hue
+    // As White Balance shows its light, x and y, as temperature and tint and as hue
     // and chroma.
     let lift = || View {
         id: "lift",
@@ -3036,7 +3036,7 @@ const fn wheel(id: &'static str, controls: &'static [Row]) -> Row {
 }
 
 /// A tool of two tabs, the first `rows`, offering Show as on it, opening in its second
-/// view, as Colour balance's Colour grading.
+/// view, as Colour Balance's Colour grading.
 fn wheels_tool(rows: &'static [Row]) -> ProcessingDefinition {
     let tabs: &'static [Tab] = Box::leak(Box::new([
         Tab {
@@ -3104,7 +3104,7 @@ fn colour_wheels_are_four_wheels_each_a_plain_group_of_its_own() {
         Group::wheel(GRADING, &WHEELS[3..6]).map(|g| g.id),
         Some("b")
     );
-    // Its controls not as Colour balance's: in the wrong order, the hue last; three wheels;
+    // Its controls not as Colour Balance's: in the wrong order, the hue last; three wheels;
     // a toggle among them.
     static OUT_OF_ORDER: [&str; 12] = [
         "a_luminance",
@@ -3501,7 +3501,7 @@ fn a_view_is_a_line_s_end_with_an_id_of_its_own() {
     ] {
         assert!(words.iter().any(|w| w == id), "{id}: {words:?}");
     }
-    // A slider's too, as Colour balance's eyes, but no choice's.
+    // A slider's too, as Colour Balance's eyes, but no choice's.
     let slid = Row::Slider(Slider::new("contrast").end(view("zones")));
     assert_eq!(picking(&[], &[slid]), Ok(()));
     const VIEWED: &[End] = &[view("zones")];
@@ -4135,7 +4135,7 @@ fn the_rows_before_and_after_the_tabs_are_part_of_each_tab_s_page() {
         page(with_mode(std::slice::from_ref(&details))).check(),
         Err(DefinitionError::OptionsNotLast("mask"))
     );
-    // Options groups of the `after` rows themselves, as the Colour equalizer's, pass on
+    // Options groups of the `after` rows themselves, as the Colour Equalizer's, pass on
     // every tab, a collapsible group on the other tab before them included.
     let mut ending = page(with_mode(&[]));
     ending.tool.after = Box::leak(Box::new([

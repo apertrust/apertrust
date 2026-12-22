@@ -14,11 +14,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Exposure's and Dynamic range's wands through the app's frame (decision 120; decision 143,
+//! Exposure's and Dynamic Range's wands through the app's frame (decision 120; decision 143,
 //! `docs/gui.md`, A section's header): the auto adjust, a picker read once over its default
 //! area, sent as `Command::AutoAdjust`, and drawn disabled with why where it cannot run;
-//! and the Toolbar's list, which checks one of White balance and Colour calibration at
-//! most and runs Dynamic range after Exposure.
+//! and the Toolbar's list, which checks one of White Balance and Colour Calibration at
+//! most and runs Dynamic Range after Exposure.
 
 use std::sync::Arc;
 
@@ -32,9 +32,9 @@ const EXPOSURE: &str = "exposure";
 
 const DYNAMIC_RANGE: &str = "dynamic_range";
 
-/// Exposure's and Dynamic range's wands, by their names.
+/// Exposure's and Dynamic Range's wands, by their names.
 const WAND: &str = "Auto adjust Exposure";
-const DYNAMIC_RANGE_WAND: &str = "Auto adjust Dynamic range";
+const DYNAMIC_RANGE_WAND: &str = "Auto adjust Dynamic Range";
 
 /// The bench with Exposure shown, in automatic mode where `automatic`.
 fn wand_bench(automatic: bool) -> Harness<'static, Bench> {
@@ -147,8 +147,8 @@ fn a_click_on_exposure_s_wand_sends_its_auto_adjust_and_shows_its_one_step() {
     );
 }
 
-/// Dynamic range's header shows the wand, its tooltip what it sets, and a click sends
-/// `Command::AutoAdjust` with Dynamic range alone and no settings, its picker having none.
+/// Dynamic Range's header shows the wand, its tooltip what it sets, and a click sends
+/// `Command::AutoAdjust` with Dynamic Range alone and no settings, its picker having none.
 /// With a method other than AgX chosen, Sigmoid, it is drawn disabled, its tooltip the
 /// reason, and a click sends nothing.
 #[test]
@@ -199,10 +199,10 @@ fn checked(items: &[(String, bool)], title: &str) -> Option<bool> {
     (items.iter()).find(|(t, _)| t == title).map(|(_, on)| *on)
 }
 
-/// Colour calibration's wand, by its name.
-const COLOUR_CALIBRATION_WAND: &str = "Auto adjust Colour calibration";
+/// Colour Calibration's wand, by its name.
+const COLOUR_CALIBRATION_WAND: &str = "Auto adjust Colour Calibration";
 
-/// The bench with Colour calibration shown on a raw with a colour matrix, its adaptation
+/// The bench with Colour Calibration shown on a raw with a colour matrix, its adaptation
 /// `method`.
 fn colour_calibration_bench(method: u32) -> Harness<'static, Bench> {
     light_bench("colour_calibration", |values| {
@@ -215,7 +215,7 @@ fn colour_calibration_bench(method: u32) -> Harness<'static, Bench> {
     })
 }
 
-/// The bench with `tool`, White balance or Colour calibration, shown on a raw with a
+/// The bench with `tool`, White Balance or Colour Calibration, shown on a raw with a
 /// colour matrix, its values as `edit` sets them.
 fn light_bench(tool: &'static str, edit: impl FnOnce(&mut Values)) -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Nix);
@@ -237,13 +237,13 @@ fn light_bench(tool: &'static str, edit: impl FnOnce(&mut Values)) -> Harness<'s
     harness
 }
 
-/// White balance's wand, by its name.
-const WHITE_BALANCE_WAND: &str = "Auto adjust White balance";
+/// White Balance's wand, by its name.
+const WHITE_BALANCE_WAND: &str = "Auto adjust White Balance";
 
-/// White balance's wand is disabled, with why, where the session says its `chroma_grid`
+/// White Balance's wand is disabled, with why, where the session says its `chroma_grid`
 /// reading cannot come as the photo's mosaic is larger than one storage binding of the
 /// graphics card (decision 156), a click sending nothing; and ready where it cannot come
-/// as White balance is off, since its run turns it on.
+/// as White Balance is off, since its run turns it on.
 #[test]
 fn white_balance_s_wand_is_disabled_on_a_photo_too_large_to_measure() {
     use apertrust_engine::session::ReadoutReading;
@@ -262,7 +262,7 @@ fn white_balance_s_wand_is_disabled_on_a_photo_too_large_to_measure() {
             too_large,
         })
     };
-    // White balance off: its operation not planned.
+    // White Balance off: its operation not planned.
     harness.state().queue(absent(false));
     harness.run();
     harness.run();
@@ -279,7 +279,7 @@ fn white_balance_s_wand_is_disabled_on_a_photo_too_large_to_measure() {
     assert!(auto_adjusts(&mut harness).is_empty());
 }
 
-/// Colour calibration's wand follows its `chroma_grid` reading, which the app asks for
+/// Colour Calibration's wand follows its `chroma_grid` reading, which the app asks for
 /// while its section is open (decision 156): enabled before one comes and on a grey,
 /// disabled with why on a reading with no grey, and with its adaptation None, where a
 /// click sends nothing.
@@ -323,9 +323,9 @@ fn colour_calibration_s_wand_is_disabled_where_the_reading_holds_no_grey() {
     assert!(auto_adjusts(&mut none).is_empty());
 }
 
-/// Colour calibration's wand is disabled, with why, where the session says its
-/// `chroma_grid` reading cannot come, as with White balance off, which its run does not
-/// turn on (decision 156): a click sends nothing, and a reading that comes, White balance
+/// Colour Calibration's wand is disabled, with why, where the session says its
+/// `chroma_grid` reading cannot come, as with White Balance off, which its run does not
+/// turn on (decision 156): a click sends nothing, and a reading that comes, White Balance
 /// on again, enables it.
 #[test]
 fn colour_calibration_s_wand_is_disabled_where_its_reading_cannot_come() {
@@ -335,7 +335,7 @@ fn colour_calibration_s_wand_is_disabled_where_its_reading_cannot_come() {
     use apertrust_tools::processing::white_balance::CHROMA_GRID;
     const SETS: &str = "Set the light from the photo";
     const NO_READING: &str =
-        "No light measured: White balance is off, or the photo is too large for the graphics card";
+        "No light measured: White Balance is off, or the photo is too large for the graphics card";
     let best = ADAPTATIONS.iter().position(|a| *a == "best").unwrap() as u32;
     let mut harness = colour_calibration_bench(best);
     let wand = |harness: &Harness<'_, Bench>| wand_named(harness, COLOUR_CALIBRATION_WAND);
@@ -378,9 +378,9 @@ fn face_runs(harness: &mut Harness<'static, Bench>) -> Vec<Vec<&'static str>> {
         .collect()
 }
 
-/// The Toolbar's list (decision 143): White balance checked and Colour calibration not by
+/// The Toolbar's list (decision 143): White Balance checked and Colour Calibration not by
 /// default, the two excluding each other, so checking one unchecks the other and the face
-/// sends the checked one alone, beside Exposure and, after them, Dynamic range, checked by
+/// sends the checked one alone, beside Exposure and, after them, Dynamic Range, checked by
 /// default and last in the pipeline's order, in one command.
 #[test]
 fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
@@ -388,22 +388,22 @@ fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
     let checks = |harness: &mut Harness<'static, Bench>| {
         let items = listed(harness);
         [
-            checked(&items, "White balance"),
-            checked(&items, "Colour calibration"),
+            checked(&items, "White Balance"),
+            checked(&items, "Colour Calibration"),
         ]
     };
     assert_eq!(checks(&mut harness), [Some(true), Some(false)]);
-    // Dynamic range is checked and last, as the pipeline's order has it.
+    // Dynamic Range is checked and last, as the pipeline's order has it.
     let items = listed(&mut harness);
-    assert_eq!(items.last(), Some(&("Dynamic range".to_owned(), true)));
+    assert_eq!(items.last(), Some(&("Dynamic Range".to_owned(), true)));
     assert_eq!(
         face_runs(&mut harness),
         [["white_balance", EXPOSURE, DYNAMIC_RANGE]]
     );
-    // Checking Colour calibration unchecks White balance.
+    // Checking Colour Calibration unchecks White Balance.
     harness.get_by_role_and_label(Role::Button, CHEVRON).click();
     harness.run();
-    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Colour calibration")).click();
+    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Colour Calibration")).click();
     harness.run();
     assert_eq!(checks(&mut harness), [Some(false), Some(true)]);
     let skipped = &harness.state().shell.auto_adjust_skipped;
@@ -415,15 +415,15 @@ fn the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration() {
     // And back.
     harness.get_by_role_and_label(Role::Button, CHEVRON).click();
     harness.run();
-    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "White balance")).click();
+    (harness.get_by_role_and_label(Role::MenuItemCheckBox, "White Balance")).click();
     harness.run();
     assert_eq!(checks(&mut harness), [Some(true), Some(false)]);
 }
 
-/// A settings file written before Colour calibration was skipped by default keeps a list
-/// without it: read, the list checks White balance, the first of the two in the
-/// pipeline's order, and skips Colour calibration, so the face sends White balance alone
-/// of the two, and the list the shell keeps for the next write holds Colour calibration.
+/// A settings file written before Colour Calibration was skipped by default keeps a list
+/// without it: read, the list checks White Balance, the first of the two in the
+/// pipeline's order, and skips Colour Calibration, so the face sends White Balance alone
+/// of the two, and the list the shell keeps for the next write holds Colour Calibration.
 #[test]
 fn a_list_kept_before_the_exclusion_checks_one_of_white_balance_and_colour_calibration() {
     let settings = Settings {
@@ -432,8 +432,8 @@ fn a_list_kept_before_the_exclusion_checks_one_of_white_balance_and_colour_calib
     };
     let mut harness = revealed_with(EXPOSURE, |_| {}, &settings);
     let items = listed(&mut harness);
-    assert_eq!(checked(&items, "White balance"), Some(true));
-    assert_eq!(checked(&items, "Colour calibration"), Some(false));
+    assert_eq!(checked(&items, "White Balance"), Some(true));
+    assert_eq!(checked(&items, "Colour Calibration"), Some(false));
     assert_eq!(checked(&items, "Exposure"), Some(false));
     let skipped = &harness.state().shell.auto_adjust_skipped;
     assert_eq!(skipped, &[EXPOSURE, "colour_calibration"]);
@@ -465,13 +465,13 @@ fn a_tool_the_workspace_hides_is_left_out_of_the_toolbar_s_auto_adjust() {
     move_tool(&mut harness, DYNAMIC_RANGE, SectionMove::Hide);
     assert_eq!(face_runs(&mut harness), [["white_balance", EXPOSURE]]);
     let items = listed(&mut harness);
-    assert_eq!(checked(&items, "Dynamic range"), None);
+    assert_eq!(checked(&items, "Dynamic Range"), None);
     assert_eq!(checked(&items, "Exposure"), Some(true));
     assert_eq!(harness.state().shell.auto_adjust_skipped, skipped);
 
     move_tool(&mut harness, DYNAMIC_RANGE, SectionMove::Show);
     let items = listed(&mut harness);
-    assert_eq!(checked(&items, "Dynamic range"), Some(true));
+    assert_eq!(checked(&items, "Dynamic Range"), Some(true));
     assert_eq!(face_runs(&mut harness), whole);
     assert_eq!(harness.state().shell.auto_adjust_skipped, skipped);
 }

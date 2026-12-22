@@ -16,8 +16,8 @@ Each port passing its own case does not prove that the whole pipeline renders as
   - orientation off.
   - Where Apertrust's `temperature` and `channelmixerrgb` are master's ([0027](0027-both-of-darktables-white-balances.md); both built), they are written as their 5.6.2 equivalents:
     - As shot with the late correction as "as shot to reference";
-    - From White balance as a custom light at the coordinates it resolves to under CAT16;
-    - White balance off as `temperature` on at coefficients 1.
+    - From White Balance as a custom light at the coordinates it resolves to under CAT16;
+    - White Balance off as `temperature` on at coefficients 1.
   - Exposure and AgX are written as darktable's version 7, exposure with highlight-preservation compensation off.
   - No colour balance rgb on either side, since neither runs it on an unedited photo.
 - **The output profile** follows colorout's type: sRGB, linear Rec2020 or linear Rec709; any other is refused.

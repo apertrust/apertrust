@@ -85,11 +85,11 @@ fn the_list_opens_while_the_face_is_disabled_and_checks_each_tool() {
         items,
         [
             ("Exposure".to_owned(), Some(Toggled::True)),
-            ("Colour balance".to_owned(), Some(Toggled::False)),
+            ("Colour Balance".to_owned(), Some(Toggled::False)),
         ]
     );
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "Colour balance")
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Colour Balance")
         .click();
     harness.run();
     assert_eq!(

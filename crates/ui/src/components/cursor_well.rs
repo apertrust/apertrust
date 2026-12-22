@@ -48,7 +48,7 @@
 //!   and chevrons; Space or Enter presses one; ↓ on a face opens its group's list, on the
 //!   chosen face with amounts its amounts, as Enter does there.
 //! - **To AccessKit,** a radio group named "Cursors"; each face a radio button named by its
-//!   cursor with its key ("White balance picker, K"), checked while its cursor is chosen,
+//!   cursor with its key ("White Balance picker, K"), checked while its cursor is chosen,
 //!   its tooltip its description, or a disabled one's reason; each chevron a button named
 //!   for its group's list ("Pick cursors and settings") that opens a menu and says whether
 //!   it is open.
@@ -89,7 +89,7 @@ pub struct WellCursor<'a> {
 
 impl<'a> WellCursor<'a> {
     /// `icon` shows on its face and before its name in its group's list; `name` is
-    /// translated: "White balance picker".
+    /// translated: "White Balance picker".
     pub fn new(icon: Icon, name: &'a str) -> Self {
         WellCursor {
             icon,

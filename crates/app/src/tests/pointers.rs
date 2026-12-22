@@ -314,7 +314,7 @@ fn a_style_that_cannot_be_painted_turns_art_off() {
 
 /// The bench on `os` with `given` for the run, the system's pointer `size` read as the
 /// window regains the focus, on Wayland where `wayland` says so, a photo 6000 × 4000 live
-/// and White balance's picker on at its default area, read.
+/// and White Balance's picker on at its default area, read.
 fn picking(
     os: OperatingSystem,
     given: &[&str],
@@ -362,7 +362,7 @@ fn shown(harness: &Harness<'_, Bench>) -> (egui::CursorIcon, Option<egui::Custom
     (platform.cursor_icon, platform.cursor_image.clone())
 }
 
-/// Where the overlay drew White balance's picker badge in the last frame, within the photo
+/// Where the overlay drew White Balance's picker badge in the last frame, within the photo
 /// area round `pointer`: none where the pointer's image carries it. Its box, not the
 /// texture, which holds the mark's overhang past the box too.
 fn overlay_badge(harness: &Harness<'_, Bench>, pointer: egui::Pos2) -> Option<egui::Rect> {

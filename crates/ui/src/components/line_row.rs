@@ -59,7 +59,7 @@ pub enum LineStart<'a> {
     /// end items.
     Readouts(Vec<LineReadout<'a>>),
     /// A warning, translated, with its tooltip, drawn as a [`WarningRow`] in what the end
-    /// items leave, as White balance's doubled state's with its Fix (decision 27).
+    /// items leave, as White Balance's doubled state's with its Fix (decision 27).
     Warning {
         text: &'a str,
         tip: &'a str,

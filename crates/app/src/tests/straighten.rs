@@ -28,7 +28,7 @@ const STRAIGHTEN: cursors::Cursor = cursors::Cursor {
     id: "straighten",
 };
 
-/// The bench with a photo open, Rotate and perspective's section open in the Geometry tab,
+/// The bench with a photo open, Rotate and Perspective's section open in the Geometry tab,
 /// what the app sent so far looked at.
 fn geometry() -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Nix);

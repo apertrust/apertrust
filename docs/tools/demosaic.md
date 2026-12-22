@@ -4,7 +4,7 @@
 
 Demosaic is the tool `demosaic`, version 1. It is darktable's demosaic in the first pass (decision 2). It turns the sensor's mosaic of red, green and blue into full-colour pixels. The person usually leaves it as it is, and changes it when fine detail shows mazes or false colour. The tool works on the background only and has no Auto. It has darktable's page, with no tabs or presets and one collapsible section. The controls follow `gui_init`'s order under darktable's labels in British spelling, and each row shows where darktable's `gui_changed` shows it (decision 29).
 
-The tool drives one operation, `demosaic` ([../ports/demosaic.md](../ports/demosaic.md)), which every raw runs, and owns all twelve of its parameters. Its defaults are the operation's for the photo ([README.md](README.md), rule 4), so an untouched tool sets nothing. Its tab is the Complete workspace's Raw, after Highlight reconstruction and before Input colour profile, in processing order (decision 38).
+The tool drives one operation, `demosaic` ([../ports/demosaic.md](../ports/demosaic.md)), which every raw runs, and owns all twelve of its parameters. Its defaults are the operation's for the photo ([README.md](README.md), rule 4), so an untouched tool sets nothing. Its tab is the Complete workspace's Raw, after Highlight Reconstruction and before Input Colour Profile, in processing order (decision 38).
 
 ### The controls and what they own
 
@@ -78,7 +78,7 @@ It is darktable's demosaic in the first pass (decision 2). It has darktable's pa
 
 It drives one operation, `demosaic` ([../ports/demosaic.md](../ports/demosaic.md)), which every raw runs, and owns all twelve of its parameters. Its defaults are the operation's for the photo ([README.md](README.md), rule 4), so an untouched tool sets nothing.
 
-**Status:** built, in `crates/tools/src/processing/demosaic.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Raw, after Highlight reconstruction and before Input colour profile, in processing order (decision 38; [README.md](README.md)).
+**Status:** built, in `crates/tools/src/processing/demosaic.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Raw, after Highlight Reconstruction and before Input Colour Profile, in processing order (decision 38; [README.md](README.md)).
 
 - Its rows are tests in `crates/tools/tests/demosaic.rs` and the tool's source, and the panel's in `crates/app/src/tool_panel/processing/tests.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
@@ -243,4 +243,4 @@ Where the tool's defaults are not darktable's, following the operation's (`docs/
 - **Rows:** D0 to D5. No first step, since every raw runs demosaic, and no order row, since only the method can move.
 - **The panel's test:** in `crates/app/src/tool_panel/processing/tests.rs`, beside every other tool's.
 - **Row ids:** D, for Demosaic.
-- **In `TOOLS`:** after Raw black/white point and Highlight reconstruction, and before Input colour profile.
+- **In `TOOLS`:** after Raw Black/White Point and Highlight Reconstruction, and before Input Colour Profile.

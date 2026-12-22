@@ -108,7 +108,7 @@ fn images() -> Vec<ImageContext> {
             ..camera(bayer.clone(), 0.0)
         }),
         // A DNG whose image context holds its own matrix, darktable's embedded matrix,
-        // which Input colour profile lists in the camera table's place (decision 30).
+        // which Input Colour Profile lists in the camera table's place (decision 30).
         raw(Camera {
             embedded_matrix: true,
             ..camera(bayer.clone(), 0.0)
@@ -410,10 +410,10 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
 }
 
 /// darktable's pickers on the built tools' sliders, each named by its quad (decision
-/// 79; `docs/pickers.md`, The first pass's pickers). Colour calibration's is on its
+/// 79; `docs/pickers.md`, The first pass's pickers). Colour Calibration's is on its
 /// readout row, AgX's Auto tune levels' on its line of pickers; Exposure's and Colour
 /// calibration's reference pickers are on their reference rows (decision 88), White
-/// balance's at the end of Light, its ◎ (decision 27), and Colour balance's Fit white
+/// balance's at the end of Light, its ◎ (decision 27), and Colour Balance's Fit white
 /// point, White point's declared one-shot, on Tonal ranges' header (decision 138). Curves'
 /// Point and Area, the two modes of darktable's show colour picker, are on the line under
 /// its curve (decision 105).
@@ -472,13 +472,13 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
 }
 
 /// The built tools' cursors (decisions 104, 124, 139 and 161; `docs/cursors.md`, The
-/// API): White balance's `spot` and Crop's frame on K and C, and with no key Exposure's
-/// `exposure` and `reference`, Colour calibration's `light`, Colour balance's four hue
-/// pickers', its advanced fulcrum pickers having none, Rotate and perspective's Freehand
-/// rotation and Straighten, which comes later, and the Tone equalizer's Adjust on the
+/// API): White Balance's `spot` and Crop's frame on K and C, and with no key Exposure's
+/// `exposure` and `reference`, Colour Calibration's `light`, Colour Balance's four hue
+/// pickers', its advanced fulcrum pickers having none, Rotate and Perspective's Freehand
+/// rotation and Straighten, which comes later, and the Tone Equalizer's Adjust on the
 /// photo, each turning on its tool's photo mode of the same id, Straighten's not built;
 /// and Orientation's four turns, each running its action of the same id; each declaring
-/// no gestures, each icon one `apertrust-ui` has, Colour balance's four each its own, and
+/// no gestures, each icon one `apertrust-ui` has, Colour Balance's four each its own, and
 /// no key on two.
 #[test]
 fn the_built_in_tools_declare_their_picker_cursors() {
@@ -692,7 +692,7 @@ fn every_fixed_parameter_is_one_its_tool_owns() {
     }
 }
 
-/// Rotate and perspective's lens shifts read other words on a turned photo, so its state
+/// Rotate and Perspective's lens shifts read other words on a turned photo, so its state
 /// reports the turn (`ToolState::turned`); no other built-in tool's sliders follow it.
 #[test]
 fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
@@ -876,7 +876,7 @@ fn every_built_in_binding_sets_only_what_it_owns_within_the_schema() {
 }
 
 /// The preset rows whose label reads the values but for one control, which records where
-/// they came from: White balance's Light, labelled by its coefficients alone as
+/// they came from: White Balance's Light, labelled by its coefficients alone as
 /// darktable's `gui_update` labels it, so on an image whose as-shot and D65 coefficients
 /// coincide, one that is not a raw, camera reference reads as shot, darktable's label.
 const LABELLED_WITHOUT: &[(&str, &str)] = &[("white_balance.light_presets", "light")];
@@ -1232,7 +1232,7 @@ fn view_problems(tool: &dyn ProcessingTool, image: &ImageContext, exempt: bool) 
 }
 
 /// The views exempt from the grid, each with the coordinate held to a narrower check in
-/// its place: White balance's temperature and tint, darktable's ranges, reach negative
+/// its place: White Balance's temperature and tint, darktable's ranges, reach negative
 /// coefficients on most cameras at extreme tints, and some past the operation's bound,
 /// which the session refuses (`EditError::Coordinate`; on the corpus 0 to 20 % of the
 /// grid, `crates/tools/tests/white_balance.rs`, `w_rows_on_the_corpus`), so every
@@ -1292,8 +1292,8 @@ fn exempt_problems(tool: &dyn ProcessingTool, image: &ImageContext) -> Vec<Strin
 
 #[test]
 fn every_built_in_view_is_given_and_its_coordinates_ranges_keep_its_controls_in_theirs() {
-    // Colour calibration's hue and chroma, an exact view, reach darktable's chroma of 300
-    // inside the operation's widened x and y (decision 27). White balance's temperature
+    // Colour Calibration's hue and chroma, an exact view, reach darktable's chroma of 300
+    // inside the operation's widened x and y (decision 27). White Balance's temperature
     // and tint, darktable's model of the coefficients, keep every temperature in range at
     // a colour raw's as-shot tint ([`GRID_EXEMPT`]).
     for image in images() {
@@ -1458,7 +1458,7 @@ fn every_message_a_utility_s_rows_imply_is_translated() {
 }
 
 /// Every reason a tool gives for a disabled row has its words (`messages::unavailable`):
-/// White balance's, each in the state that gives it (decision 27).
+/// White Balance's, each in the state that gives it (decision 27).
 #[test]
 fn every_reason_a_tool_gives_for_a_disabled_row_is_translated() {
     let known: BTreeSet<String> = apertrust_ui::i18n::message_ids().into_iter().collect();
@@ -1535,8 +1535,8 @@ fn drivers_find_each_mapping_row_s_number_control() {
 }
 
 /// Where a tool's table is its binding's own, or its control's id differs from the
-/// parameter's, [`check::drivers`] still finds the control: Rotate and perspective's lens
-/// shift, Colour equalizer's white point, AgX's white point; and it names every control
+/// parameter's, [`check::drivers`] still finds the control: Rotate and Perspective's lens
+/// shift, Colour Equalizer's white point, AgX's white point; and it names every control
 /// of a parameter several move, which a client refuses, or none where no number control
 /// does, a choice's or a tool's other method's.
 #[test]

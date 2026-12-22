@@ -788,7 +788,7 @@ impl<'a> Curve<'a> {
         // Drawing.
         if ui.is_rect_visible(outer) {
             let painter = ui.painter();
-            // The border is the plot's edge, as the Tone equalizer's; the space left round
+            // The border is the plot's edge, as the Tone Equalizer's; the space left round
             // it keeps the points at the ends whole.
             painter.rect(
                 ground,

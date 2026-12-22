@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Tone equalizer's Adjust on the photo, through the app's frame (decision 139;
+//! The Tone Equalizer's Adjust on the photo, through the app's frame (decision 139;
 //! `docs/cursors.md`, Photo modes): the pointer over the photo sent as it moves, a click
 //! fixing a point and a drag nothing, the scroll and ↑ ↓ going to the mode, Ctrl+scroll
 //! still zooming, Esc ending it, and the system pointer hidden where its cursor is drawn; and the pointer
@@ -31,7 +31,7 @@ use egui::{CursorIcon, MouseWheelSource, MouseWheelUnit, PointerButton, TouchPha
 
 use super::*;
 
-/// The Tone equalizer's Adjust on the photo.
+/// The Tone Equalizer's Adjust on the photo.
 const ADJUST_ON_THE_PHOTO: PhotoModeRef = PhotoModeRef::Tool {
     tool: "tone_equalizer",
     mode: "adjust_on_the_photo",
@@ -524,7 +524,7 @@ fn the_scroll_with_another_photo_mode_on_is_not_the_reading_mode_s() {
     );
 }
 
-/// What the mode reads at its fixed place reaches the Tone equalizer's graph: its zone,
+/// What the mode reads at its fixed place reaches the Tone Equalizer's graph: its zone,
 /// none where nothing was read.
 #[test]
 fn the_zone_read_at_the_fixed_place_reaches_the_graph() {
@@ -542,7 +542,7 @@ fn the_zone_read_at_the_fixed_place_reaches_the_graph() {
     assert_eq!(read.zone, -4.0);
 }
 
-/// The bench with the photo live, the Tone equalizer's −4 EV band raised by a stop, its
+/// The bench with the photo live, the Tone Equalizer's −4 EV band raised by a stop, its
 /// section open on Tones shown as the graph in a window tall enough for its page, and its
 /// controls as the session reports them.
 fn graphed() -> (Harness<'static, Bench>, apertrust_tools::Controls) {
@@ -561,7 +561,7 @@ fn graphed() -> (Harness<'static, Bench>, apertrust_tools::Controls) {
     };
     let state = (values.tools.iter_mut())
         .find(|state| state.tool == "tone_equalizer")
-        .expect("the Tone equalizer among the tools");
+        .expect("the Tone Equalizer among the tools");
     for control in &mut state.controls {
         if control.control == "ev_minus_4" {
             control.value = ControlValue::Number(1.0);
@@ -580,7 +580,7 @@ fn graphed() -> (Harness<'static, Bench>, apertrust_tools::Controls) {
     (harness, controls)
 }
 
-/// What the Tone equalizer's readout `readout` reads at the zone `zone` for `controls`.
+/// What the Tone Equalizer's readout `readout` reads at the zone `zone` for `controls`.
 fn read_at(controls: &apertrust_tools::Controls, readout: &str, zone: f32) -> f32 {
     use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
     let stats = apertrust_engine::session::PlaceStats { mean: zone };
@@ -589,7 +589,7 @@ fn read_at(controls: &apertrust_tools::Controls, readout: &str, zone: f32) -> f3
     read.and_then(|read| read.value).expect("a number")
 }
 
-/// The pointer over the Tone equalizer's graph reads the zone under it onto the line: Zone
+/// The pointer over the Tone Equalizer's graph reads the zone under it onto the line: Zone
 /// the exposure there and Change the curve's correction at it, whether or not Adjust on
 /// the photo is on; off the graph the line shows the mode's reading again, a dash with
 /// none.

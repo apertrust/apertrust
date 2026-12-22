@@ -92,7 +92,7 @@ fn open_place(harness: &mut Harness<'_, Bench>, place: &str) {
 #[test]
 fn a_tool_s_options_end_with_help_opening_its_page() {
     for (opener, topic) in [
-        ("White balance options", "tools/processing/white_balance"),
+        ("White Balance options", "tools/processing/white_balance"),
         ("Scopes options", "tools/utility/scopes"),
     ] {
         let mut harness = helped(agreed());
@@ -126,7 +126,7 @@ fn without_alerts_a_tool_s_help_is_disabled_saying_why() {
     let os = OperatingSystem::Unknown;
     let mut harness = helped_on(os, FakeHost::on(os), settings::Help::default());
     harness.run();
-    help_drawn_disabled(&mut harness, "White balance options");
+    help_drawn_disabled(&mut harness, "White Balance options");
 }
 
 /// What the workspace gives a tool's ⋯ holds Help only for a tool with a place in it: the
@@ -382,7 +382,7 @@ fn help_opens_the_page_of_the_tool_whose_header_has_the_focus() {
     press_help(&mut harness);
     assert!(harness.state().stand.urls().is_empty(), "nothing focused");
     harness
-        .get_by_role_and_label(Role::Button, "White balance")
+        .get_by_role_and_label(Role::Button, "White Balance")
         .focus();
     harness.run();
     press_help(&mut harness);
@@ -436,7 +436,7 @@ fn help_rests_where_help_cannot_run_or_nothing_focused_has_a_topic() {
     let mut harness = helped_on(os, FakeHost::on(os), settings::Help::default());
     harness.run();
     harness
-        .get_by_role_and_label(Role::Button, "White balance")
+        .get_by_role_and_label(Role::Button, "White Balance")
         .focus();
     harness.run();
     press_help(&mut harness);

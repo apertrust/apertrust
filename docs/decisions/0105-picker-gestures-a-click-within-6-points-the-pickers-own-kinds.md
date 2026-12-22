@@ -7,10 +7,10 @@
 darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), works like this:
 
 - **Each picker declares its kinds** (`DT_COLOR_PICKER_POINT`, `_AREA` or both).
-  - Every picker that writes to the edit takes exactly one kind. White balance, Exposure, Colour calibration, Colour balance, AgX and rgb curve's create curve take an area; Levels takes a point.
+  - Every picker that writes to the edit takes exactly one kind. White Balance, Exposure, Colour Calibration, Colour Balance, AgX and rgb curve's create curve take an area; Levels takes a point.
   - Every picker that takes both kinds only shows a value: the color picker utility, rgb curve's show colour, and later the colour equalizer's hue and blending's show colour.
 - **Ctrl-click switches every picker in its code.** Ctrl-click on the photo, new in 5.6, switches point and area whatever the picker declares (`darkroom.c:4017-4034`). Its manual limits it to "modules where both modes are available".
-- **A point is one pixel** (`color_picker.c:444-446`). Apertrust reads the raw stage at full resolution ([0063](0063-departures-from-darktable-and-views-below-full-scale.md)), so a point on White balance is one photosite, a single CFA colour, and its pick has no meaning.
+- **A point is one pixel** (`color_picker.c:444-446`). Apertrust reads the raw stage at full resolution ([0063](0063-departures-from-darktable-and-views-below-full-scale.md)), so a point on White Balance is one photosite, a single CFA colour, and its pick has no meaning.
 - **Any motion starts a drag.** darktable follows the pointer after any motion (`mouse_moved`, `darkroom.c:3843-3858`). So a click with a point or two of jitter replaces the click's area with one a pixel wide. Apertrust's app does the same today.
 - **A click on an area picker makes a 2 % area.** The area spans 2 % of the photo's width each way of the press (`darkroom.c:4064-4073`). That is a share of the photo, so at 800 % it covers far more than the patch pointed at.
 
@@ -25,13 +25,13 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
    - A press held still with a mouse or a trackpad never resets the area, and in Standard mode egui's long-press secondary click on a touch screen is no right-click either.
    - In Touch mode a long press, a touch held still within the 6 points, is the secondary press ([0094](0094-one-interface-standard-and-touch-modes.md)): with a picker on it does what the right-click does, resetting the area (built).
 2. **The kinds decide what a gesture makes** (`PickerKind`):
-   - **An area picker** (White balance, Exposure's two, Colour calibration, Colour balance, AgX, Curves' Area, under its curve):
+   - **An area picker** (White Balance, Exposure's two, Colour Calibration, Colour Balance, AgX, Curves' Area, under its curve):
      - a click makes the click's area round the press (rule 3);
      - a drag from empty photo draws an area;
      - a press within 6 points of a corner resizes the area from the opposite corner;
      - it never becomes a point.
    - **A point picker** (Levels' black, grey and white, Curves' Point, under its curve): a click sets the point and a drag moves it. It never becomes an area.
-   - **A picker that takes both kinds** (the Colour picker; later the Colour equalizer's hue and blending's show colour):
+   - **A picker that takes both kinds** (the Colour picker; later the Colour Equalizer's hue and blending's show colour):
      - a click picks a point;
      - a drag draws an area;
      - a press on the point's mark, within its reach, drags the point;
@@ -41,7 +41,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
    - The session's `Region::pressed`, and with it `PhotoModeCommand::Once`, keeps darktable's 2 % of the photo, so scripts pick as before.
    - At Fit the two are the same area.
 4. **No switch on the photo.**
-   - Ctrl-click (Cmd-click on the Mac) is a plain click carrying `PickKeys::command`, for every picker. Colour balance's hue picker reads that key.
+   - Ctrl-click (Cmd-click on the Mac) is a plain click carrying `PickKeys::command`, for every picker. Colour Balance's hue picker reads that key.
    - Space on the focused picker switches nothing. The picker's node still keeps Space, so Space never moves to the next photo while picking.
    - The picker button still chooses the starting kind of a picker that takes both: right-click, Ctrl-click, Shift+F10 or the Menu key start it as an area.
    - For keyboard users, the Colour picker tool gets a Point | Area choice for its live sample, built with that tool (79.16).
@@ -62,7 +62,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
 
 ## Options considered
 
-- **darktable's code, Ctrl-click switching every picker:** faithful to the code, but a Ctrl-click turns White balance into one photosite and Exposure into one pixel's noise. Decision 79 already refused that reading for a one-shot click.
+- **darktable's code, Ctrl-click switching every picker:** faithful to the code, but a Ctrl-click turns White Balance into one photosite and Exposure into one pixel's noise. Decision 79 already refused that reading for a one-shot click.
 - **A switch that reads a point on an area picker as `Region::pressed`:** no trap, but Ctrl-click would then do almost nothing on most pickers.
 - **Ctrl-click and Space kept as the switch on pickers that take both kinds:** brings back a lost area. It keeps a hidden modifier beside a gesture that already says which kind it wants, and these pickers write nothing, so nothing is lost to the edit.
 - **darktable's sticky kind on pickers that take both:** area sampling, the right sample for skin, stays behind a modifier.
@@ -71,7 +71,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
 - **No threshold, darktable's any-motion drag:** keeps today's fault, a click's area silently shrunk to a pixel or two by jitter.
 - **darktable's 2 % of the photo at every zoom:** at 800 % on a photo 6000 pixels wide the area runs about 1900 points each way, far past the patch pointed at.
 - **2 % capped to a share of the view:** two rules where one fixed size on screen is enough.
-- **The session accepting `Switch` from a script on a picker that takes one kind:** a script could still put White balance into a point that reads nothing.
+- **The session accepting `Switch` from a script on a picker that takes one kind:** a script could still put White Balance into a point that reads nothing.
 - **The session reading such a `Switch` or `Point` as `Region::pressed`:** a command that silently means something else. A refusal tells the script.
 - **Undo restoring the picker's place and leaving it on:** an engine change to view state on Undo, for the first pass only.
 - **A click moving the area while keeping its size:** departs from darktable's press. It is an open question for the UX pass after Phase 3 ([pickers.md](../pickers.md#open-questions)).

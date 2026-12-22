@@ -73,7 +73,7 @@ use crate::{
 ///   nothing then. Its range follows `bias`, as AgX's pivot's follows the input range
 ///   (decision 30): from 50 % to 100 % plus the bias, its track the same, so 50 to 200 %
 ///   at the defaults, and a move of the bias that leaves it outside clamps it;
-/// - `look`, a preset row writing brightness, grain and size, as White balance's Mode
+/// - `look`, a preset row writing brightness, grain and size, as White Balance's Mode
 ///   writes its light (decision 2): `untouched`, their defaults for the photo, so it
 ///   matches after a reset; `grainy`, coarse grain at 50 %; and `camera`, the brightness
 ///   the camera's exposure bias asks for, without grain, which only a photo that records
@@ -83,7 +83,7 @@ use crate::{
 ///   brightness makes of the photo's, which writes grain alone, the ISO over 100, the
 ///   others keeping their values; and `profile-0` and `profile-1`, labelled as given, "Fine
 ///   (ISO 400)" and "Coarse (ISO 3200)", writing fine grain at 10 % and coarse at 40 %;
-/// - `pair`, a lossless view of grain and bias, as White balance's hue and chroma are a
+/// - `pair`, a lossless view of grain and bias, as White Balance's hue and chroma are a
 ///   second view of its light (decision 2): their `sum`, from 0 to 200 %, and their
 ///   `difference`, grain less bias, from −100 to 100 %. Its inverse halves their sum and
 ///   difference, exact in f32 but for a rounding; a pair of coordinates in range may still
@@ -600,7 +600,7 @@ fn grey(stats: &Stats) -> f32 {
     (stats.mean[0] + stats.mean[1] + stats.mean[2]) / 3.0
 }
 
-/// [`Sample`] with follow writes (decision 27), as Colour calibration's illuminant writes
+/// [`Sample`] with follow writes (decision 27), as Colour Calibration's illuminant writes
 /// its light: its grain writes what [`Follow`] says, right or wrong as a bug may make it,
 /// for the tests that the session writes them in the same change and refuses a tool's
 /// wrong ones. Its binding and pair are Sample's, and its page and look too but with
@@ -1327,7 +1327,7 @@ impl ProcessingTool for Defaultless {
     }
 }
 
-/// A tool with two lossless views of the same two controls, as White balance shows its
+/// A tool with two lossless views of the same two controls, as White Balance shows its
 /// light as temperature and tint and as hue and chroma (decision 2), for the tests that
 /// editing one view moves the other. It binds nothing and owns nothing. Its controls are
 /// `x` and `y`, from 0 to 100, at 20 and 60; its views:

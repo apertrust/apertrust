@@ -550,8 +550,8 @@ fn a_click_on_a_header_never_collapses_another_section() {
     assert!(shell.section_open(&metadata::definition().tool));
 }
 
-/// White balance's picker on, Exposure revealed in its tab with Open one processing
-/// tool at a time off closes White balance and turns its picker off, once, as its
+/// White Balance's picker on, Exposure revealed in its tab with Open one processing
+/// tool at a time off closes White Balance and turns its picker off, once, as its
 /// header's close would (decision 104); the revealed tool's own picker stays on.
 #[test]
 fn a_reveal_turns_off_a_collapsed_tool_s_picker() {

@@ -240,7 +240,7 @@ One lock in the session orders the thumbnails' replacements and the events that 
   1. 1 or 0 for an embedded picture, then that picture's stored width and height and the raw's, each a little-endian `u32`, then 1 or 0 for a Phase One raw;
   2. the origin, one byte: 1 for a render made from the live photo (`thumbnails::Origin::Opened`), 0 for one the rule made (`Origin::Rule`);
   3. the raw's size and modified time (`thumbnails::RawStamp`, as the embedded picture's version holds them);
-  4. the id of the Dynamic range method it was rendered on, the Default tone mapper's (`engine.tone_mapper`, decision 142): `agx` or `sigmoid`.
+  4. the id of the Dynamic Range method it was rendered on, the Default tone mapper's (`engine.tone_mapper`, decision 142): `agx` or `sigmoid`.
 - **Older entries:** one written before the origin was recorded has no such byte and reads as `Rule`'s. One written before the method was recorded ends at the stamp and reads as AgX's. So the render version did not change.
 - **`unaltered_facts`** gives the facts and the origin back only for the raw at that size and time, rendered on the Default tone mapper's method. A render on another method is treated as one of another raw.
 - **A render whose job found the raw gone or replaced** since the open records none, so the next read looks again.
@@ -298,12 +298,12 @@ The machine was busy throughout, its photo analysis (`mediaanalysisd`) taking tw
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Nikon Z 6, 24 MP | Exposure | 33.7 ms | 9.2–14.3 ms | 43.7 ms | 20.4–26.4, 27.2–46.6 ms | 25.9–35.4, 27.6–42.6 ms | 20.8–25.6, 28.6–44.3 ms | 14 of 408, in 6 runs | 26.7–30.3, 31.0–47.0 ms | 17 of 144, in 7 runs |
 | Sony 7R V, 61 MP | Exposure | 73.5 ms | 12.5–34.6 ms | 56.7 ms | 12.8–14.4, 15.9–31.9 ms | 14.7–19.3, 19.3–37.9 ms | 13.7–14.5, 19.0–29.7 ms | 68 of 732, in 10 runs | 14.9–18.5, 19.3–36.5 ms | 12 of 252, in 6 runs |
-| Nikon Z 6, 24 MP | Haze removal | 39.1 ms | 5.4–15.1 ms | 46.2 ms | 13.7–30.3, 18.1–43.8 ms | 17.2–34.1, 22.7–45.5 ms | 16.3–27.6, 30.9–74.6 ms | 38 of 444, in 9 runs | 18.6–32.4, 34.5–46.4 ms | 43 of 156, in 11 runs |
-| Sony 7R V, 61 MP | Haze removal | 83.1 ms | 23.6–33.9 ms | 55.0 ms | 14.7–22.9, 20.1–35.8 ms | 16.8–32.1, 18.0–38.7 ms | 15.1–19.9, 22.6–71.3 ms | 35 of 768, in 6 runs | 20.2–30.7, 34.1–46.7 ms | 79 of 264, in 10 runs |
+| Nikon Z 6, 24 MP | Haze Removal | 39.1 ms | 5.4–15.1 ms | 46.2 ms | 13.7–30.3, 18.1–43.8 ms | 17.2–34.1, 22.7–45.5 ms | 16.3–27.6, 30.9–74.6 ms | 38 of 444, in 9 runs | 18.6–32.4, 34.5–46.4 ms | 43 of 156, in 11 runs |
+| Sony 7R V, 61 MP | Haze Removal | 83.1 ms | 23.6–33.9 ms | 55.0 ms | 14.7–22.9, 20.1–35.8 ms | 16.8–32.1, 18.0–38.7 ms | 15.1–19.9, 22.6–71.3 ms | 35 of 768, in 6 runs | 20.2–30.7, 34.1–46.7 ms | 79 of 264, in 10 runs |
 
 - **While the person edits,** the frame beside the still is as fast as a frame alone. In the middle run its median is 0.2 to 1.1 ms above theirs, and 3.4 to 9.3% of frames are slower than every frame alone of their run. The load makes frames alone vary by half themselves.
 - **The first frame of a resumed edit** can still wait for the one turn under way as it comes, since a turn cannot be split. At 61 MP with haze removal, 79 of 264 such frames were slower than every first frame alone of their run, the middle run's median 2.1 ms above theirs. Another 12 runs of that case, under the same load, gave 21 of 768 frames mid-burst and 49 of 264 resumed frames over.
-- **The 24 MP frames are slower than the 61 MP ones** because of the CPU. The GPU time of a change is about the same for both, but planning one takes 1.6 to 1.8 ms for the Z 6 against 0.2 ms for the 7R V. Colour calibration's defaults for the Z 6 take 0.36 to 0.44 ms a call, several calls a change, and none for the 7R V. No operation's `prepare` takes more than 0.1 ms.
+- **The 24 MP frames are slower than the 61 MP ones** because of the CPU. The GPU time of a change is about the same for both, but planning one takes 1.6 to 1.8 ms for the Z 6 against 0.2 ms for the 7R V. Colour Calibration's defaults for the Z 6 take 0.36 to 0.44 ms a call, several calls a change, and none for the 7R V. No operation's `prepare` takes more than 0.1 ms.
 - Preparing a still takes 0.2 to 0.7 ms, with no wait for the GPU, and the downscale's bands about 1 ms each on a quiet machine. These headless timings leave a hand check of the app's responsiveness.
 
 The ignored session test `time_rendered_thumbnails` repeats the measurement:

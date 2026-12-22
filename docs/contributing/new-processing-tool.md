@@ -354,7 +354,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 
 - **Controls** are what an edit stores, with the tool's `version`, each named by its label's words (decision 136) and bound to an operation parameter, darktable's name (`fall_off_start` is `scale`), by a small function, `param_of`; **rows** are how the page draws them ([section 6](#6-the-tools-page)). `Control::number` and `Control::flag` build a number and a switch, `.unported()` one whose parameter is not ported; `Row::slider` and `Row::soft_slider` a plain slider row and one with darktable's soft range.
 - **`switched`:** on for a tool darktable leaves off on a new photo ([section 1](#how-they-meet)).
-- **`always_on`:** on for a tool darktable gives no on/off button (`hide_enable_button`), as Raw black/white point, Demosaic and the colour profiles; a tool with neither is on by default (decision 115).
+- **`always_on`:** on for a tool darktable gives no on/off button (`hide_enable_button`), as Raw Black/White Point, Demosaic and the colour profiles; a tool with neither is on by default (decision 115).
 - **The rest** (preset rows, lossless views, pickers, menus and Toolbar items) are empty until the tool has one; [engine.md](../engine.md#the-tool-layer) and [tools/README.md](../tools/README.md#the-rules) say when each applies.
 
 ### 5.2 Ownership and the binding
@@ -422,7 +422,7 @@ A tool writes no UI code. Its page is the rows of its definition, which the app'
 
 ### 6.1 Tabs and groups
 
-- **Tabs.** `tabs` holds one `Tab` per darktable notebook tab, each with an id for its title. One tab with `id: None`, as Vignetting's, draws no tab strip. Colour balance has `master` and `colour_grading`, and under both an options group, `tonal_ranges`, in `after`, a page of Apertrust's own (decision 138).
+- **Tabs.** `tabs` holds one `Tab` per darktable notebook tab, each with an id for its title. One tab with `id: None`, as Vignetting's, draws no tab strip. Colour Balance has `master` and `colour_grading`, and under both an options group, `tonal_ranges`, in `after`, a page of Apertrust's own (decision 138).
 - **Plain groups,** `Group { kind: GroupKind::Plain, .. }`: darktable's section label, a title over its rows, always open, as Vignetting's position / form.
 - **Collapsible groups,** `GroupKind::Collapsible`: darktable's collapsible section, closed at first, as Demosaic's capture sharpening. A plain group may sit inside a collapsible one; no other group sits in a group.
 - **`before` and `after`:** rows drawn above and below whichever tab is open, as the tone equalizer's mask display.
@@ -440,14 +440,14 @@ Every row is a variant of `Row` in `crates/tools/src/definition/row.rs`:
 | `Toggle { control }` | A boolean control | Vignetting's Automatic ratio |
 | `Group(Group)` | A plain or collapsible group of rows | Vignetting, Demosaic |
 | `When { control, is, rows }` | Rows shown only while a choice or toggle holds one of `is`'s values | Demosaic's rows per method |
-| `WhenTab { tab, rows }` | Rows shown only while a tab of the strip is chosen, among the rows outside the notebook | The Colour equalizer's Curve smoothing, on its Hue tab |
+| `WhenTab { tab, rows }` | Rows shown only while a tab of the strip is chosen, among the rows outside the notebook | The Colour Equalizer's Curve smoothing, on its Hue tab |
 | `WhenSetting { .. }` | Rows shown while a tool setting holds an option | Exposure's Lightness and Reference, under Picker target |
 | `Custom { widget, controls }` | A painted widget from the closed `Widget` list | Curves' `Curve`, the tone equalizer's `Equalizer` |
-| `Preset { preset, style }` | A preset row: one choice whose options write several controls | White balance's Light |
-| `Setting(SettingRow)` | One of darktable's own settings for the tool, kept in the app's settings, never the edit | Colour calibration's checker, the tone equalizer's mask display |
+| `Preset { preset, style }` | A preset row: one choice whose options write several controls | White Balance's Light |
+| `Setting(SettingRow)` | One of darktable's own settings for the tool, kept in the app's settings, never the edit | Colour Calibration's checker, the tone equalizer's mask display |
 | `Line { start, readout, end }` | darktable's packed line: a start (none, a label, or a control) and end items (`End::Picker`, `End::Action`), drawn in three shapes for now: a label or a readout with picker buttons at its end; a control's reset label with icon action buttons that write it; one text action alone, drawn disabled until it runs (decision 107) | AgX's Fit to photo and buttons, Orientation's rotate and flip, the tests' `testing::Sample` |
 | `Computed(Computed)` | A read-only number the operation computes | Exposure's computed EC |
-| `Reference`, `PickWarnings` | A kept reference, and what went wrong with the last pick | Exposure's, and Colour calibration's `Reference` |
+| `Reference`, `PickWarnings` | A kept reference, and what went wrong with the last pick | Exposure's, and Colour Calibration's `Reference` |
 | `Guides` | darktable's guides toggle | No built-in tool |
 
 Each control appears in one row. A row darktable draws only in one mode goes inside a `When`; one parameter shown under two labels by mode has one row per mode.
@@ -494,7 +494,7 @@ The control holds what a value may be; the slider row holds how it is shown:
 - **The step** is the control's `step`, what a key moves. `slider_step(min, max, factor)` computes darktable's default step, where darktable sets none.
 - **Decimals:** `Slider::new` shows two; `.decimals(n)` sets darktable's digits.
 - **The unit,** `Control::unit`, from the closed `Unit` list: `Ev`, `Percent`, `Degrees`, `Kelvin`, `Pixels`, `Iso`. A fixed change of unit is allowed (a factor shown as a percentage, radians as degrees), and the binding converts back.
-- **The track:** `Track::Plain` by default; `.track(Track::Luminance)` and the others paint darktable's colour ramps, as Colour balance's luminance rows do, `Track::YrgHue` darktable's hues in Yrg, as Colour balance's hue rows are, `Track::IlluminantHue` the illuminant's colour at each hue, as Colour calibration's Hue row is, and `Track::Chroma { hue }` a chroma ramp coloured by the tool's hue control `hue`, as its chroma rows are. `.no_fill()` drops the fill from 0 to the value.
+- **The track:** `Track::Plain` by default; `.track(Track::Luminance)` and the others paint darktable's colour ramps, as Colour Balance's luminance rows do, `Track::YrgHue` darktable's hues in Yrg, as Colour Balance's hue rows are, `Track::IlluminantHue` the illuminant's colour at each hue, as Colour Calibration's Hue row is, and `Track::Chroma { hue }` a chroma ramp coloured by the tool's hue control `hue`, as its chroma rows are. `.no_fill()` drops the fill from 0 to the value.
 - **The quad:** `.end(End::Picker(id))` puts a picker's button at the row's end, as on Exposure's slider, darktable's quad its one end item (decision 107). A choice, a toggle and a setting take `end: &[]` until theirs are drawn.
 - **A range that moves with other controls,** as AgX's pivot does, comes from `ProcessingTool::range`.
 
@@ -502,7 +502,7 @@ The control holds what a value may be; the slider row holds how it is shown:
 
 ### 6.4 Rows that follow the photo and the values
 
-- **Disabled, never hidden:** a control that cannot act in the current state is drawn disabled and keeps its value. `ProcessingTool::available` says when, as Vignetting's width/height ratio while automatic ratio is on, and `ProcessingTool::unavailable` why, where a tooltip should say it (`tool-<tool>-unavailable-<reason>`), as White balance's rows while Colour calibration sets the light.
+- **Disabled, never hidden:** a control that cannot act in the current state is drawn disabled and keeps its value. `ProcessingTool::available` says when, as Vignetting's width/height ratio while automatic ratio is on, and `ProcessingTool::unavailable` why, where a tooltip should say it (`tool-<tool>-unavailable-<reason>`), as White Balance's rows while Colour Calibration sets the light.
 - **Hidden per photo:** `ProcessingTool::visible` hides a row the photo gives nothing to do. Only Exposure overrides it, for its two camera rows; hiding any other row is a design question for the issue.
 - **Options per photo:** `ProcessingTool::options` lists the choice's options this photo has, as Demosaic lists the sensor's methods. An option not ported is listed in `ControlKind::Choice`'s `unported` and drawn disabled.
 

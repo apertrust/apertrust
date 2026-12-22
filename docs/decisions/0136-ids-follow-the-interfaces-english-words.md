@@ -2,7 +2,7 @@
 
 ## Context
 
-A tool's, control's and option's id is what a person types and reads outside the panel: `apertrust-cli edit --set TOOL.CONTROL`, the names `.apxmp` stores, action and shortcut ids (`tool-<tool>-control-<control>`, [0098](0098-actions-and-shortcuts-after-darktable.md)), the Fluent message ids translators read, and test and invariant names. The ids built so far are darktable's operation and parameter names ([0028](0028-tools-bound-to-operations.md)): Rotate and perspective is `ashift`, Global chroma `colorbalancergb.chroma_global`, and the tone equalizer's −4 EV band `toneequal.shadows`, a band darktable calls mid-tones. Every label decided since (decisions 27, 134, 135 and the pages of Apertrust's own design) widens the gap. Nothing is released, so no edit needs keeping. Operations and their parameters never appear in the interface, and their names are what tie each port to darktable's source.
+A tool's, control's and option's id is what a person types and reads outside the panel: `apertrust-cli edit --set TOOL.CONTROL`, the names `.apxmp` stores, action and shortcut ids (`tool-<tool>-control-<control>`, [0098](0098-actions-and-shortcuts-after-darktable.md)), the Fluent message ids translators read, and test and invariant names. The ids built so far are darktable's operation and parameter names ([0028](0028-tools-bound-to-operations.md)): Rotate and Perspective is `ashift`, Global chroma `colorbalancergb.chroma_global`, and the tone equalizer's −4 EV band `toneequal.shadows`, a band darktable calls mid-tones. Every label decided since (decisions 27, 134, 135 and the pages of Apertrust's own design) widens the gap. Nothing is released, so no edit needs keeping. Operations and their parameters never appear in the interface, and their names are what tie each port to darktable's source.
 
 ## Decision
 
@@ -20,20 +20,20 @@ A tool's, control's and option's id is what a person types and reads outside the
 
 **From a label to an id:**
 
-1. Lower case; each run of characters other than a to z and 0 to 9 becomes one underscore, none at the ends: `Raw black/white point` → `raw_black_white_point`, `Fall-off start` → `fall_off_start`.
-2. A possessive `'s` is dropped (`Aspect's first term` → `aspect_first_term`). `&` and `+` read "and". "a", "an" and "the" are dropped, except for a label that is one letter (`A (incandescent)` → `a`). A tab labelled by one letter takes the word it stands for (Colour calibration's R, G and B stay `red`, `green` and `blue`).
+1. Lower case; each run of characters other than a to z and 0 to 9 becomes one underscore, none at the ends: `Raw Black/White Point` → `raw_black_white_point`, `Fall-off start` → `fall_off_start`.
+2. A possessive `'s` is dropped (`Aspect's first term` → `aspect_first_term`). `&` and `+` read "and". "a", "an" and "the" are dropped, except for a label that is one letter (`A (incandescent)` → `a`). A tab labelled by one letter takes the word it stands for (Colour Calibration's R, G and B stay `red`, `green` and `blue`).
 3. A note in parentheses or after a dash is dropped (`Adobe RGB (compatible)` → `adobe_rgb`, `F1 (Daylight 6430 K) – medium CRI` → `f1`), unless it is what tells two apart (`RCD (dual)` → `rcd_dual`, `Lens shift (vertical)` → `lens_shift_vertical`).
 4. An id starts with a letter (`is_id`), so a label that starts with a number or a sign puts its first word before it, the sign spelled: `−8 EV` → `ev_minus_8`, `+0 EV` → `ev_0`, `2 px` → `px_2`, `8-bit output` → `output_8_bit`, `Rotate −90°` → `rotate_minus_90`.
 5. **A label repeated within one tool** takes the control's full name, the name its action and tooltip show: `Hue: red` → `hue_red`, `Red, input R` → `red_input_r`, `Shadows chroma` → `shadows_chroma`. Two options of one label, Demosaic's Bayer and X-Trans passthroughs, take `_x_trans` on the X-Trans one.
-6. **The label is the one decided,** where a decided page renames it before it is built (White balance's Light, decision 27; decision 134's words; Colour balance, decision 135), and the one an upright photo shows, where a label changes with the photo (Rotate and perspective's lens shifts).
-7. **A method's ids carry the method's prefix,** where one tool holds several methods' pages that share labels: Dynamic range's AgX page `agx_white_point`, `agx_contrast`, `agx_look`, its options excepted ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)).
+6. **The label is the one decided,** where a decided page renames it before it is built (White Balance's Light, decision 27; decision 134's words; Colour Balance, decision 135), and the one an upright photo shows, where a label changes with the photo (Rotate and Perspective's lens shifts).
+7. **A method's ids carry the method's prefix,** where one tool holds several methods' pages that share labels: Dynamic Range's AgX page `agx_white_point`, `agx_contrast`, `agx_look`, its options excepted ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)).
 
 **What keeps its own names:**
 
 - **Utilities:** their ids already are their titles (`scopes`, `history`, `collections`, `info`, `styles`, `metadata`, `export`, `import`). Their rows keep their ids: the Metadata tool's name the standard's field each shows ([0110](0110-the-metadata-tool-groups-after-exif-and-iptc-metadata-as-values-beside-the-edit.md)), and Export's and Import's setting rows name their settings keys.
 - **Settings keys** under `export.*`, `import.*` and every other table keep decision 43's scheme, grouped dotted paths a person reads in `settings.toml`, moved by the file's version ([0043](0043-settings-and-apertrusts-folders.md), [0095](0095-the-windows-parts-named-by-their-role.md)). A tool's own settings, `tools.<tool>.<setting>`, take the tool's new id and their label's words as a control does: `tools.channelmixerrgb.*` → `tools.colour_calibration.*`, `tools.exposure.target` → `tools.exposure.picker_target`.
 - **darktable's words stay findable:** Find Tool… and the Tools panel's search match darktable's module names and aliases, and each tool's page maps its ids to darktable's parameters.
-- **White balance's camera presets** (`CAMERA_PRESETS`) already follow darktable's preset names.
+- **White Balance's camera presets** (`CAMERA_PRESETS`) already follow darktable's preset names.
 
 **Built:** every tool's ids follow its labels, as the tables below list them. The tables' Now column gives the ids they replaced. The change covers:
 
@@ -51,7 +51,7 @@ AgX's ids sit under the tool `dynamic_range` and the prefix `agx_` of its method
 
 The 22 built processing tools hold 463 ids: 22 tools, 253 controls and view coordinates, and 188 options. 299 change: 13 tools, 201 controls and 85 options, and 14 tabs and groups. Each tool below lists the ids that change. Every id not listed keeps its name. ¹ marks a label decided and not yet built (decisions 27, 134 and 135). ² marks a label repeated in the tool, so its full name or its note decides (rule 5 or 3).
 
-#### Raw black/white point
+#### Raw Black/White Point
 
 Tool: `rawprepare` → `raw_black_white_point`.
 
@@ -66,7 +66,7 @@ Tool: `rawprepare` → `raw_black_white_point`.
 | ↳ Disabled | `off` | `disabled` |
 | ↳ Embedded GainMap | `embedded` | `embedded_gainmap` |
 
-#### Highlight reconstruction
+#### Highlight Reconstruction
 
 Tool: `highlights` → `highlight_reconstruction`.
 
@@ -171,7 +171,7 @@ Tool: `agx` → `dynamic_range`, AgX its method `agx` ([0142](0142-dynamic-range
 - **Warnings:** they take their rows' ids (`shoulder` → `agx_highlight_roll_off`, `toe` → `agx_shadow_roll_off`).
 - **Actions:** `read_exposure` → `agx_match_exposure` and `set_from_above` → `agx_copy_from_before`.
 
-#### Input colour profile
+#### Input Colour Profile
 
 Tool: `colorin` → `input_colour_profile`.
 
@@ -204,7 +204,7 @@ Tool: `colorin` → `input_colour_profile`.
 | ↳ Linear Rec709 RGB | `lin_rec709` | `linear_rec709_rgb` |
 | ↳ Linear Rec2020 RGB | `lin_rec2020` | `linear_rec2020_rgb` |
 
-#### Output colour profile
+#### Output Colour Profile
 
 Tool: `colorout` → `output_colour_profile`.
 
@@ -221,7 +221,7 @@ Tool: `colorout` → `output_colour_profile`.
 | ↳ Display P3 RGB | `display_p3` | `display_p3_rgb` |
 | ↳ Linear ProPhoto RGB | `prophoto_rgb` | `linear_prophoto_rgb` |
 
-#### White balance¹
+#### White Balance¹
 
 Tool: `temperature` → `white_balance`.
 
@@ -237,7 +237,7 @@ Groups: `channel_coefficients` → `raw_multipliers`¹.
 
 The preset row that shows Light, `settings` before, shares its label with the stored control: it becomes `light_presets`, the control `light`. `as_shot_to_reference` goes with the move to darktable's master (decision 27); the page's new ids are `auto` and `from_colour_calibration` among Light's options and the control `prepare_for_colour_calibration` (`late_correction`). The camera presets' ids (`CAMERA_PRESETS`) already follow darktable's names.
 
-#### Rotate and perspective
+#### Rotate and Perspective
 
 Tool: `ashift` → `rotate_and_perspective`.
 
@@ -254,7 +254,7 @@ Tool: `ashift` → `rotate_and_perspective`.
 | Top edge | `ct` | `top_edge` |
 | Bottom edge | `cb` | `bottom_edge` |
 
-Rotate and perspective's lens shifts swap labels on a flipped photo; their ids follow the labels on an upright one.
+Rotate and Perspective's lens shifts swap labels on a flipped photo; their ids follow the labels on an upright one.
 
 #### Orientation
 
@@ -282,7 +282,7 @@ Tool: `exposure`, unchanged.
 | Place at | `deflicker_target_level` | `place_at` |
 | Black level correction | `black_level` | `black_level_correction` |
 
-#### Colour calibration
+#### Colour Calibration
 
 Tool: `channelmixerrgb` → `colour_calibration`. Light's new option is `from_white_balance` (decision 27).
 
@@ -334,7 +334,7 @@ The picker: `illuminant` → `light`¹, its cursor with it.
 
 Tabs and groups: the tabs `cat` → `adaptation`¹ and `grey` → `black_and_white`¹, the collapsible `colour_checker` → `calibrate_with_colour_checker`.
 
-#### Tone equalizer
+#### Tone Equalizer
 
 Tool: `toneequal` → `tone_equalizer`.
 
@@ -367,7 +367,7 @@ Tool: `toneequal` → `tone_equalizer`.
 
 Tabs and groups: tab `masking` → `zones`. The bands' ids name their EV (rule 4), where darktable's parameter names are a band off its own words below −2 EV (`shadows` is the −4 EV band).
 
-#### Colour balance¹
+#### Colour Balance¹
 
 Tool: `colorbalancergb` → `colour_balance`. Its labels are its page's of Apertrust's own ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)), renamed with that page.
 
@@ -416,13 +416,13 @@ Tool: `curves`, its ids decided with its page ([0135](0135-colour-balance-and-fi
 
 Its pickers are `point` and `area`.
 
-#### Haze removal
+#### Haze Removal
 
 Tool: `hazeremoval` → `haze_removal`.
 
 No control or option changes.
 
-#### Colour equalizer
+#### Colour Equalizer
 
 Tool: `colorequal` → `colour_equalizer`. Its labels are its page's in photographers' words ([0134](0134-mask-names-only-a-layers-mask-a-tools-tonal-map-is-zones.md), rule 5), renamed with them.
 
@@ -549,7 +549,7 @@ No control or option changes.
 ## Consequences
 
 - **Decisions 2, 4, 28, 30, 98, 134 and 135** say ids follow the labels; each tool page's controls table gives its ids and the operation parameters they bind.
-- **A redesign that relabels a tool or a control renames its ids in the same pull request,** until the first release: White balance and Colour calibration's page, the Tone equalizer's, Colour balance's, Primaries, the Colour equalizer's, Curves, AgX's and Dynamic range.
+- **A redesign that relabels a tool or a control renames its ids in the same pull request,** until the first release: White Balance and Colour Calibration's page, the Tone Equalizer's, Colour Balance's, Primaries, the Colour Equalizer's, Curves, AgX's and Dynamic Range.
 - **The rename is one mechanical pull request,** a commit per piece:
   1. `apertrust-tools`: every definition's ids by the table, the `pub const` names and the bindings' maps from them to the operations' parameters; the tests and invariant tests that name ids; `apertrust_tools::messages` unchanged.
   2. `crates/ui/locales/*/tools.ftl` and `ui.ftl` in the four locales, with every message id built from an id. The same step covers:
@@ -568,4 +568,4 @@ No control or option changes.
   - `tools/check-ui-strings.sh`
   - the golden checks and `pipeline` (the render unchanged, byte for byte)
   - a grep that no old id remains outside operations. It looks for each old tool id as a word in `crates/tools`, `crates/app`, `crates/cli`, `crates/ui/locales`, `data/` and `docs/tools/`, then for each old control id in its tool's file and messages. The hits that remain are operations' names.
-- **The agent kit** changes after: `tool-bindings` (ids snake_case and permanent from the first release, from the label; the White balance id), `port-module` (a port's spec lists its actions with ids from the labels), `new-plugin` and `ui-conventions` where they name a tool's id.
+- **The agent kit** changes after: `tool-bindings` (ids snake_case and permanent from the first release, from the label; the White Balance id), `port-module` (a port's spec lists its actions with ids from the labels), `new-plugin` and `ui-conventions` where they name a tool's id.

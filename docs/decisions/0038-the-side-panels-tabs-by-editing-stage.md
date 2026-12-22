@@ -4,7 +4,7 @@
 
 Which tabs does the Complete workspace's Tools panel have, which tool goes in which, and in what order?
 
-darktable's darkroom shows its modules in groups. Its default "workflow: scene-referred" preset (`src/libs/modulegroups.c` at the reference release) groups them by the kind of processing, base, color, correct and effect, and its right panel lists each group's modules in pipeline order, the last at the top. Those groups do not follow the order people edit in, so a normal edit crosses every tab. White balance and exposure are in base, colour in color, denoise and lens correction in correct, then back to base for the tone mapper and local contrast. Within a tab the first tool of an edit is at the bottom.
+darktable's darkroom shows its modules in groups. Its default "workflow: scene-referred" preset (`src/libs/modulegroups.c` at the reference release) groups them by the kind of processing, base, color, correct and effect, and its right panel lists each group's modules in pipeline order, the last at the top. Those groups do not follow the order people edit in, so a normal edit crosses every tab. White Balance and exposure are in base, colour in color, denoise and lens correction in correct, then back to base for the tone mapper and local contrast. Within a tab the first tool of an edit is at the bottom.
 
 The first pass mirrors darktable's modules ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), in Apertrust's own interface (principles, What we will not build). Tabs are display order only: what a tab lists never changes the processing order ([0022](0022-pipeline-order-and-the-default-pipeline.md), [0083](0083-the-side-panels-layout-dragged-and-floating.md)).
 
@@ -16,11 +16,11 @@ The first pass mirrors darktable's modules ([0002](0002-rewrite-darktable-first-
 
 - **Order:** Photos first ([0037](0037-one-view-the-photos-tab.md)), the five editing tabs, History last. Ctrl+1 to Ctrl+5 reach Photos to Effects. Raw and History have no default key, since Ctrl+6 is Ctrl+− on French AZERTY keyboards, whose 6 key types −; the settings file's `keys` table can give each one (`panel-tab-6`, `panel-tab-7`; planned, any tab's by position up to `panel-tab-12`, [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)).
 - **What each holds,** top to bottom in editing order, the order a person reaches for them:
-  - Adjust: White balance, Colour calibration, Exposure, Dynamic range ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)), Tone equalizer, Local contrast, Haze removal, Levels ([0150](0150-levels-four-tabs-over-two-rgblevels-instances.md)), Curves, Colour balance, Colour equalizer, Primaries, and Tones ([0131](0131-tones-a-tool-of-apertrusts-own.md)) in no tab, so hidden;
+  - Adjust: White Balance, Colour Calibration, Exposure, Dynamic Range ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)), Tone Equalizer, Local contrast, Haze Removal, Levels ([0150](0150-levels-four-tabs-over-two-rgblevels-instances.md)), Curves, Colour Balance, Colour Equalizer, Primaries, and Tones ([0131](0131-tones-a-tool-of-apertrusts-own.md)) in no tab, so hidden;
   - Detail: Denoise (profiled), Sharpen, Diffuse or sharpen, Retouch (retouch layers, Phase 4: [0074](0074-masks-ported-from-darktables-master.md));
-  - Geometry: Lens correction, Rotate and perspective, Crop, Orientation, Chromatic aberrations;
+  - Geometry: Lens correction, Rotate and Perspective, Crop, Orientation, Chromatic aberrations;
   - Effects: Vignetting, Grain, Soften, Bloom;
-  - Raw, in processing order: Raw black/white point, Highlight reconstruction, Demosaic, Input colour profile, Output colour profile.
+  - Raw, in processing order: Raw Black/White Point, Highlight Reconstruction, Demosaic, Input Colour Profile, Output Colour Profile.
 - **Why these groups:**
   - Adjust holds light and colour together, because a scene-referred edit interleaves them: the white balances, exposure, the tone mapper, then contrast and colour.
   - Detail holds what works at the scale of pixels, Geometry what changes the frame and corrects the lens, Effects the finishing looks.

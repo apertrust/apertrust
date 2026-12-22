@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! White balance's invariants (`docs/tools/white-balance.md`, Invariants), one test per
+//! White Balance's invariants (`docs/tools/white-balance.md`, Invariants), one test per
 //! row, each named after its row. The small raw runs on CI's software GPUs, the CPU rows
 //! everywhere; the raw.pixls.us corpus runs locally, with `APERTRUST_RAW_CORPUS` naming
 //! it:
@@ -24,7 +24,7 @@
 //! cargo test --release -p apertrust-tools --test white_balance -- --ignored --nocapture
 //! ```
 //!
-//! White balance acts in the raw stage, which a synthetic picture in the working space
+//! White Balance acts in the raw stage, which a synthetic picture in the working space
 //! skips, so every rendering row runs the small raw, from its mosaic, and reads the frame,
 //! colorout's output before it is rounded to 8 bits.
 
@@ -89,7 +89,7 @@ fn param(control: &str) -> &str {
     }
 }
 
-/// The small raw through the viewport, where White balance's moves show.
+/// The small raw through the viewport, where White Balance's moves show.
 fn bench() -> Bench {
     let (mosaic, image) = small_raw(0.0);
     let viewport = Pipe::Viewport {
@@ -998,7 +998,7 @@ fn w13_without_multipliers_or_a_matrix_the_first_preset_entry_is_as_shot() {
 
 // W15: the picker.
 
-/// W15: a pick on a grey patch of a synthetic raw, White balance's pick of the patch's
+/// W15: a pick on a grey patch of a synthetic raw, White Balance's pick of the patch's
 /// reading, its means per CFA colour at temperature's input as the session measures them,
 /// makes temperature's output over the patch neutral, R = G = B, within 1e-5 relative. The
 /// patch lies under a light that leaves red, green and blue at their own levels, in a
@@ -1793,7 +1793,7 @@ fn off_on_the_corpus() {
     OFF_ROWS.off_on_the_corpus();
 }
 
-/// White balance off (decision 115) is a plain skip, as darktable's master's disabled
+/// White Balance off (decision 115) is a plain skip, as darktable's master's disabled
 /// `temperature` is (`_wb_from_params` with `piece->enabled` false): no `temperature` in
 /// the plan, and the image reaching colorin asks for no late correction, whatever the
 /// tool holds, its default late correction or none.
@@ -1844,16 +1844,16 @@ fn off_plans_no_temperature_and_no_late_correction() {
     }
 }
 
-/// W18: White balance's auto adjust (decisions 143 and 156) is the compute
+/// W18: White Balance's auto adjust (decisions 143 and 156) is the compute
 /// `light_from_photo` over `temperature`'s `chroma_grid`, its picker not read: on a reading
 /// grey under a light it writes the coefficients its Temperature and Tint sliders write
 /// for the light the estimator finds, and nothing on a reading with no grey, where it is
 /// not ready with `no_neutral`; without a colour matrix it is not ready with `no_matrix`,
 /// and where the reading cannot come as the mosaic is over one binding with
 /// `too_large`; before a reading, or with one that cannot come as `temperature` is not
-/// planned, it is ready. It excludes Colour calibration's both ways, and in
+/// planned, it is ready. It excludes Colour Calibration's both ways, and in
 /// the handed-over state its compute is unavailable for the reason that hands the light
-/// back, Colour calibration's Light set to From White balance, an option that control
+/// back, Colour Calibration's Light set to From White Balance, an option that control
 /// offers; on a monochrome raw the picker's reason stops it, nothing handed back.
 #[test]
 fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
@@ -1934,7 +1934,7 @@ fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
     assert_eq!(apply(&image, &none), None);
     assert_eq!(ready(&image, &[]), Ok(()));
     assert_eq!(apply(&image, &[]), None);
-    // A reading that cannot come, as with White balance off: ready, since its run turns
+    // A reading that cannot come, as with White Balance off: ready, since its run turns
     // the tool on, which plans `temperature`; but not on a mosaic too large to measure.
     let absent = |why| [(CHROMA_GRID, Err(why))];
     assert_eq!(

@@ -297,7 +297,7 @@ fn an_action_that_reveals_a_tool_shows_the_tools_panel_first() {
 }
 
 /// Hiding the Tools panel closes Find Tool…'s search, as Esc would, so a hidden panel
-/// keeps no Escape: White balance's picker, turned on by K, ends on the next Esc.
+/// keeps no Escape: White Balance's picker, turned on by K, ends on the next Esc.
 #[test]
 fn hiding_the_tools_panel_closes_find_tool_and_leaves_escape_to_the_photo() {
     let mut harness = started(&Settings::default());

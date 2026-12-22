@@ -96,27 +96,27 @@ const CASES: [Case; 7] = [
         },
         reach: Reach::Tab,
         key: Key::ArrowDown,
-        then: Then::Moves("Colour calibration"),
+        then: Then::Moves("Colour Calibration"),
     },
     Case {
         name: "a tool Find Tool… found",
         setup: |harness| {
             find_colour(harness);
-            focus(harness, Role::Button, "Colour calibration");
+            focus(harness, Role::Button, "Colour Calibration");
         },
         reach: Reach::Tab,
         key: Key::ArrowDown,
-        then: Then::Moves("Colour equalizer"),
+        then: Then::Moves("Colour Equalizer"),
     },
     Case {
         name: "the first tool Find Tool… found",
         setup: |harness| {
             find_colour(harness);
-            focus(harness, Role::Button, "Colour calibration");
+            focus(harness, Role::Button, "Colour Calibration");
         },
         reach: Reach::Tab,
         key: Key::ArrowUp,
-        then: Then::Moves("Colour calibration"),
+        then: Then::Moves("Colour Calibration"),
     },
     Case {
         name: "a line of the History tab",

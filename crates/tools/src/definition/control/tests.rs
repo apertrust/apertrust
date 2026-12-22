@@ -179,7 +179,7 @@ fn a_saved_value_out_of_range_is_clamped() {
     assert!(control("mode").clamp(ControlValue::Choice(5)).is_err());
 }
 
-/// Rotate and perspective's `log2_curve` (`ashift.c`), as its tool restates it for its
+/// Rotate and Perspective's `log2_curve` (`ashift.c`), as its tool restates it for its
 /// aspect adjust: SET `log2(p · 1.5 + 0.5) / 2 + 0.5`, GET `(2^(2p − 1) − 0.5) / 1.5`, its
 /// exponent in double.
 fn log2_set(p: f32) -> f32 {

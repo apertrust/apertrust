@@ -1,8 +1,8 @@
-# Colour balance
+# Colour Balance
 
 ## In short
 
-Colour balance is the tool `colour_balance` (decisions 135 and 136), version 2. It is darktable's color balance rgb in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decisions 131 and 138). The person uses it to grade colour: to shift the colour of the shadows, mid-tones and highlights separately, each picked out by its zone, and to give a photo its colour mood. The tool works on layers, has no Auto and is switched (decision 32). Its processing and stored values are darktable's; only the page is Apertrust's.
+Colour Balance is the tool `colour_balance` (decisions 135 and 136), version 2. It is darktable's color balance rgb in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decisions 131 and 138). The person uses it to grade colour: to shift the colour of the shadows, mid-tones and highlights separately, each picked out by its zone, and to give a photo its colour mood. The tool works on layers, has no Auto and is switched (decision 32). Its processing and stored values are darktable's; only the page is Apertrust's.
 
 ### What the tool does
 
@@ -81,7 +81,7 @@ Each control is one `colorbalancergb` parameter, shown as darktable's slider sho
 
 ### Status
 
-Tool `colour_balance` (decisions 135 and 136), version 2, its title Colour balance, without darktable's RGB. It works on layers, has no Auto and is switched (decision 32).
+Tool `colour_balance` (decisions 135 and 136), version 2, its title Colour Balance, without darktable's RGB. It works on layers, has no Auto and is switched (decision 32).
 
 Its header's tooltip says what it is for (`tool-colour_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "Colour grading: shifts the colour of the shadows, mid-tones and highlights separately, each picked out by its zone. Reach for it to give a photo its colour mood."
 
@@ -92,7 +92,7 @@ It is darktable's color balance rgb in the first pass (decision 2). It is a dark
 
 It drives one operation, `colorbalancergb` ([../ports/colorbalancergb.md](../ports/colorbalancergb.md)). An unedited photo does not run it: it is planned while the tool is on, as in darktable, where color balance rgb is off until the user turns it on (decision 32). The tool owns every one of the operation's parameters; none is fixed.
 
-**Status:** built, in `crates/tools/src/processing/colour_balance.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, after Curves and before Colour equalizer, in [README.md](README.md)'s order (decision 38).
+**Status:** built, in `crates/tools/src/processing/colour_balance.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, after Curves and before Colour Equalizer, in [README.md](README.md)'s order (decision 38).
 
 - Its rows are tests in `crates/tools/tests/colour_balance.rs`; [Results](#results) gives what they measured.
 - Its six pickers, on the four hues and the two fulcrums, are darktable's `color_picker_apply` ([The pickers](#the-pickers); decision 79's 79.10), and Fit white point is the white fulcrum's, declared one-shot ([Fit white point](#fit-white-point)).
@@ -102,13 +102,13 @@ It drives one operation, `colorbalancergb` ([../ports/colorbalancergb.md](../por
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
-**Switched** (decision 32; [README.md](README.md), rule 4). Colour balance is off on a new photo, as darktable's color balance rgb is, and renders nothing. Any write of a control turns it on, whatever the value. The tool takes the values it kept, and darktable's defaults for the others it holds none for. It stays on until `Enable` turns it off, keeping its values, or its reset turns it off and clears them. Resetting one control leaves it on. Its defaults are darktable's, the operation's own, so its controls and binding are as they were: on at its defaults, the operation runs at its own defaults, darktable's new instance.
+**Switched** (decision 32; [README.md](README.md), rule 4). Colour Balance is off on a new photo, as darktable's color balance rgb is, and renders nothing. Any write of a control turns it on, whatever the value. The tool takes the values it kept, and darktable's defaults for the others it holds none for. It stays on until `Enable` turns it off, keeping its values, or its reset turns it off and clears them. Resetting one control leaves it on. Its defaults are darktable's, the operation's own, so its controls and binding are as they were: on at its defaults, the operation runs at its own defaults, darktable's new instance.
 
 - **Version 2.** Version 1 planned the operation while a control was off its default. A version 1 edit migrates on where a value was off its defaults, its values as they were; its values are otherwise dropped, since they rendered nothing (row B7).
 
 ### The page
 
-Colour balance's page is the wireframe's board for Colour balance: two tabs, Master and Colour grading, and under both an options group, Tonal ranges. That makes it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 138). Its operation, its parameters, their ranges, defaults and bindings stay as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they do. Only the page is Apertrust's: names, tabs, groups, row order, what shows where, tooltips, the wheels, the tonal ranges' graph and Fit white point. Where this page and the board differ, the board wins.
+Colour Balance's page is the wireframe's board for Colour Balance: two tabs, Master and Colour grading, and under both an options group, Tonal ranges. That makes it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 138). Its operation, its parameters, their ranges, defaults and bindings stay as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they do. Only the page is Apertrust's: names, tabs, groups, row order, what shows where, tooltips, the wheels, the tonal ranges' graph and Fit white point. Where this page and the board differ, the board wins.
 
 **Master sets the photo's colour as a whole; Colour grading tints each tonal range; Tonal ranges decides which tones each range covers.** Master is what most edits need. Colour grading is the colour wheels photographers expect, with exact values on rows under them. Tonal ranges is set-up, not an edit (decision 100): how the tool computes, the saturation formula, the ranges' fall-offs and centre, the white point and the contrast pivot, an occasional set-up, and the tool works at its defaults. Both other tabs act through it, Master's By tone rows and Colour grading's Shadows, Mid-tones and Highlights, so it shows under both, last, and changing the ranges needs no change of tab.
 
@@ -130,7 +130,7 @@ Colour balance's page is the wireframe's board for Colour balance: two tabs, Mas
 2. **The graph** of the three zones' weights ([The tonal ranges' graph](#the-tonal-ranges-graph)), then **Shadows fall-off**, **Mid-tones centre** and **Highlights fall-off**, each with its eye at its end, **Show shadows**, **Show mid-tones** and **Show highlights** ([The Show eyes](#the-show-eyes)).
 3. **White and pivot,** a plain group: **White point** and **Contrast pivot**, each with its picker.
 
-Fit white point writes White point alone, a row of the group, so a wand on the group's header fits the group's rows, as the Tone equalizer's Fit zones does.
+Fit white point writes White point alone, a row of the group, so a wand on the group's header fits the group's rows, as the Tone Equalizer's Fit zones does.
 
 **The Show as switch** sits at the tab strip's end on every tab, Sliders or Wheels (`docs/gui.md`, Show as). On Master, which has one view, it stays in place, disabled, its tooltip "This tab has one view". The tool's ⋯ holds Show as Sliders, a checked item while Colour grading shows its sliders, the action `show_as_sliders` (`tool-colour_balance-show_as_sliders`). Colour grading opens in Wheels: `ProcessingDefinition::show_as` names, for each tab it lists, the view the tab opens in, and the view preference opens a tool it holds nothing for in that view.
 
@@ -160,7 +160,7 @@ darktable's white fulcrum picker read over the whole photo, as a one-shot pick (
 
 #### The tonal ranges' graph
 
-`Widget::TonalRanges`, a read-only custom row that edits no control: darktable's graph of the three zones' weights (`dt_iop_tonecurve_draw` in `colorbalancergb.c`), over brightness, dark to light, with darktable's grey ramp under it, and the Mid-tones centre marked. It is drawn as the Tone equalizer's zones strip is (`Widget::ZonesHistogram`), its curves from the tool's values, pending ones included, so it follows a drag of Shadows fall-off, Mid-tones centre or Highlights fall-off. The weights are darktable's `opacity_masks`, computed on the CPU by `apertrust-color` beside the kernel's own, so the graph draws what the kernel applies.
+`Widget::TonalRanges`, a read-only custom row that edits no control: darktable's graph of the three zones' weights (`dt_iop_tonecurve_draw` in `colorbalancergb.c`), over brightness, dark to light, with darktable's grey ramp under it, and the Mid-tones centre marked. It is drawn as the Tone Equalizer's zones strip is (`Widget::ZonesHistogram`), its curves from the tool's values, pending ones included, so it follows a drag of Shadows fall-off, Mid-tones centre or Highlights fall-off. The weights are darktable's `opacity_masks`, computed on the CPU by `apertrust-color` beside the kernel's own, so the graph draws what the kernel applies.
 
 - **Its row** names the three controls it reads, Shadows fall-off, Mid-tones centre and Highlights fall-off, each with a slider of its own; `ProcessingDefinition::check` holds it to three percentages of the tool's and counts it as no row of theirs.
 - **The weights** are `apertrust_color::colour_balance::Zones`: darktable's `commit_params` slopes, `2 + 2 ×` each fall-off, the mid-tones' width from them and the mask grey fulcrum at darktable's power of 0.41, which puts 18.45 % halfway across. The operation's setup hands the kernel the same numbers, so the two cannot drift. The app samples each weight at darktable's 512 points (`LUT_ELEM`) over the brightness, 0 to 1.
@@ -169,7 +169,7 @@ darktable's white fulcrum picker read over the whole photo, as a one-shot pick (
   - the Mid-tones centre a hairline in `text_secondary` where the three meet, each at 0.5;
   - under the graph, `spacing.xs` below it, the grey ramp `spacing.m` high, black to white, colours that are data.
 - **Left out of darktable's:** its opacity legend, a checkered column at the start fading from clear at the top to opaque at the foot. darktable marks no centre; the page does (decision 138).
-- **Screen readers** hear it as a label, "Colour balance, graph of the tonal ranges" (`tonal-ranges-name`); its three rows carry the values.
+- **Screen readers** hear it as a label, "Colour Balance, graph of the tonal ranges" (`tonal-ranges-name`); its three rows carry the values.
 
 #### The Show eyes
 
@@ -207,7 +207,7 @@ One pull request each, each reviewed before the next, each leaving the tool usab
 1. **Built:** decision 138 and this page.
 2. **Built:** the page:
    - the tabs, the rows moved, renamed, grouped and ordered as above, the Colour grading tab as sliders;
-   - the ids renamed ([Controls](#controls)), the tool's title Colour balance (decision 135) among them, the source, its tests and this page renamed after it in a move commit of their own;
+   - the ids renamed ([Controls](#controls)), the tool's title Colour Balance (decision 135) among them, the source, its tests and this page renamed after it in a move commit of their own;
    - the words in the four languages;
    - the frame and definition tests, every control in one place.
 3. **Built:** Fit white point: the one-shot picker, `Picker::once`, and its button.
@@ -274,12 +274,12 @@ darktable's six, each `dt_color_picker_new(self, DT_COLOR_PICKER_AREA, …)` on 
 | `white_point` | White point | `log2` of the maximum's Y, in EV |
 | `contrast_pivot` | Contrast pivot | The mean's Y, as a percentage |
 
-The pickers take their controls' ids (decision 138): `global_hue`, `shadows_hue`, `mid_tones_hue`, `highlights_hue`, `white_point` and `contrast_pivot`, their cursors named as the pickers are on the photo ("Colour balance · Global hue"). A seventh, `fit_white_point`, is declared one-shot, and its pick is `white_point`'s ([Fit white point](#fit-white-point)).
+The pickers take their controls' ids (decision 138): `global_hue`, `shadows_hue`, `mid_tones_hue`, `highlights_hue`, `white_point` and `contrast_pivot`, their cursors named as the pickers are on the photo ("Colour Balance · Global hue"). A seventh, `fit_white_point`, is declared one-shot, and its pick is `white_point`'s ([Fit white point](#fit-white-point)).
 
 - **darktable stores the hue from −150° to 390°.** The session wraps it onto 0° to 360°, the same angle ([pickers.md](../pickers.md#against-darktable)). darktable bounds nothing else. The session holds each value to its control's range, and leaves out one that is not finite, as `log2` of a black maximum.
 - **A pick turns the tool on,** as any write of a control does, and is one step of source Auto where it writes, none where it writes nothing, as White point's on a black area; `On` turning the tool on is a step of its own before the pick's, and a one-shot pick's turning on and its writes are one step, the turning on alone where the pick writes nothing ([pickers.md](../pickers.md#a-one-shot-pick)).
 - **Its tooltips** are darktable's, worded as the app's: the hue quads' two lines, "pick opposite color from image" and "ctrl+click to pick selected color" (`:1875`), as "Picks the colour opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.", and the fulcrums' darktable's default for a picker, "pick color from image", as "Pick colour from the photo". Each picker takes an area alone, so its tooltip has no line on choosing one, as darktable's area-only quads have none. On the photo, a Ctrl-click (Cmd-click) is a click carrying Ctrl, so it picks the area's own colour there too, and never switches the picker to a point (decision 105).
-- **From the well** (decision 104; [cursors.md](../cursors.md)): the four hue pickers are its main ones. Each has a picker cursor in Pick, `tool-colour_balance-cursor-<picker>` with no key, named as its picker is on the photo ("Colour balance · Global hue"), in tone order (global, shadows, mid-tones, highlights). Each has an icon of its own, `pick-colour-balance-global`, `-shadows`, `-mid-tones` and `-highlights`, the pipette with a disc whose fill says the tones (a ring with a dot, a filled disc, a ring holding its left half filled, an empty ring). Choosing one turns its picker on, as the other picker cursors do. White point's and Contrast pivot's, advanced ones in Tonal ranges, have none, and neither has Fit white point's: while one is on, the well keeps the cursor the person chose, or Select.
+- **From the well** (decision 104; [cursors.md](../cursors.md)): the four hue pickers are its main ones. Each has a picker cursor in Pick, `tool-colour_balance-cursor-<picker>` with no key, named as its picker is on the photo ("Colour Balance · Global hue"), in tone order (global, shadows, mid-tones, highlights). Each has an icon of its own, `pick-colour-balance-global`, `-shadows`, `-mid-tones` and `-highlights`, the pipette with a disc whose fill says the tones (a ring with a dot, a filled disc, a ring holding its left half filled, an empty ring). Choosing one turns its picker on, as the other picker cursors do. White point's and Contrast pivot's, advanced ones in Tonal ranges, have none, and neither has Fit white point's: while one is on, the well keeps the cursor the person chose, or Select.
 - **Nothing more:** darktable's `gui_changed` after a pick repaints the chroma tracks alone, so nothing more is written.
 
 #### Sliders against darktable
@@ -356,7 +356,7 @@ The pickers were checked against darktable's arithmetic restated in f64, on read
 - Contrast pivot within 4.6e-8.
  The gap is f32 against f64, the same arithmetic: Yrg's r and g lose their f32 rounding as the white is taken off them, which the hue's angle feels most on colours of little chroma. A neutral area picks a chroma within 1e-5 % of 0.
 
-B1 in detail, with darktable UCS, the default. Colour calibration runs on every colour raw (decision 27) from darktable master's own defaults, As shot at From White balance, and compresses the gamut before `colorbalancergb` does.
+B1 in detail, with darktable UCS, the default. Colour Calibration runs on every colour raw (decision 27) from darktable master's own defaults, As shot at From White Balance, and compresses the gamut before `colorbalancergb` does.
 
 - **The ramp's greys and the sweep's colours within 80 % of the gamut's saturation:** 0.000.
 - **Inside the gamut:** a mean of 0.0606, 2.18 % over 1.0, max 3.92, on pure hues.
@@ -417,7 +417,7 @@ darktable changes no row's range by mode in this module, so the renderer's missi
 - **Ranges:** darktable's hard ranges, in the unit shown, so every value darktable's sliders take when typed, and every preset, fits.
 - **Percentages:** stored as shown, the binding dividing by 100 in f32.
 - **Steps:** darktable's, from its soft ranges.
-- **Row ids:** B, for colour Balance, leaving C for Colour calibration.
+- **Row ids:** B, for colour Balance, leaving C for Colour Calibration.
 - **The files' names:** by the tool's English name, as the `tool-bindings` skill has it for every tool: the source and tests `colour_balance.rs`, snake_case, this page kebab-case, apart from the operation's `colorbalancergb`; `colour_balance.rs`, `colour-balance.md` (decision 135).
 - **Show as:** the Colour grading tab lists itself in `ProcessingDefinition::show_as`, opening in Wheels, and holds both views' rows, the page drawing one by the view the app keeps (decision 138; `docs/gui.md`, Show as); Master has one view.
 - **Exposure's Contrast in an edit:** left out with a warning when read. Exposure stays version 1, and nothing migrates to this tool, since no released edit holds it.

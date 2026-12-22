@@ -1,8 +1,8 @@
-# Output colour profile
+# Output Colour Profile
 
 ## In short
 
-Output colour profile is the tool `output_colour_profile`, version 1. It is darktable's output color profile in the first pass (decision 2). The person uses it to choose the colours of the file they export: it converts the finished picture into that profile. It is usually left at sRGB, which suits screens and the web. It works on the background only and has no Auto. Its page has one control and no tabs, sections or presets (decision 29).
+Output Colour Profile is the tool `output_colour_profile`, version 1. It is darktable's output color profile in the first pass (decision 2). The person uses it to choose the colours of the file they export: it converts the finished picture into that profile. It is usually left at sRGB, which suits screens and the web. It works on the background only and has no Auto. Its page has one control and no tabs, sections or presets (decision 29).
 
 ### The control
 
@@ -15,7 +15,7 @@ Output colour profile is the tool `output_colour_profile`, version 1. It is dark
 - **Not shown:** darktable's Output intent, which it shows only while its preference to always use LittleCMS 2 for export is on. Linear XYZ and Lab, which darktable lists only while its `allow_lab_output` preference is on, are left out.
 - **The promise** (the tooltip) is Apertrust's own: "The colour profile the image is exported in." darktable's tooltip names folders of ICC profiles that Apertrust does not read.
 - **Main controls:** none. The tool is always shown whole ([Main controls](#main-controls)).
-- **The tab** is the Complete workspace's Raw, last, after Input colour profile (decision 38).
+- **The tab** is the Complete workspace's Raw, last, after Input Colour Profile (decision 38).
 
 ### Rules a change keeps
 
@@ -27,7 +27,7 @@ Output colour profile is the tool `output_colour_profile`, version 1. It is dark
 - **One owner per parameter.** `--param colorout.type=…` is refused as owned, and `--param colorout.intent=…` as fixed. An edit holding a `colorout` value at operation level, under `param:`, loses it with a warning when it is read.
 - **Background only:** the tool is never offered on a layer, as `colorout` encodes the whole image for its output (row O4).
 - **The viewport keeps the edit's profile** (decision 26, principle 2), where darktable's darkroom renders to the display's. With sRGB the only choice, the two agree on an sRGB display ([Deliberate differences](#deliberate-differences)).
-- **Row ids are O,** for Output colour profile.
+- **Row ids are O,** for Output Colour Profile.
 
 ### Commands
 
@@ -61,7 +61,7 @@ Tool `output_colour_profile`, version 1. It works on the background only and has
 
 Its header's tooltip says what it is for (`tool-output_colour_profile-description`, [gui.md](../gui.md#the-headers-tooltip)): "Converts the finished picture into the colours of the file you export. Usually left at sRGB, which suits screens and the web."
 
-It is darktable's output color profile in the first pass (decision 2). darktable's page has no tabs, sections or presets, and shows one control, Export profile, here under its label in British English (decision 29). Its tab is the Complete workspace's Raw, last, after Input colour profile (decision 38; [README.md](README.md), Raw).
+It is darktable's output color profile in the first pass (decision 2). darktable's page has no tabs, sections or presets, and shows one control, Export profile, here under its label in British English (decision 29). Its tab is the Complete workspace's Raw, last, after Input Colour Profile (decision 38; [README.md](README.md), Raw).
 
 It drives one operation, `colorout` (display 70, [../ports/colorout.md](../ports/colorout.md)), which every photo runs, so it adds no operation. It has no first step, and at its default it sets nothing and leaves the plan as it was. It owns both parameters of the operation.
 
@@ -98,7 +98,7 @@ Linear XYZ and Lab, which darktable lists only while its `allow_lab_output` pref
 
 **sRGB is the only profile an edit can choose.** colorout ports sRGB, linear Rec709 and linear Rec2020 (`docs/ports/colorout.md`). But the viewport draws colorout's output as sRGB, and the CLI tags its PNG sRGB, so a linear profile would show and save wrong. Decision 26 makes the display path's conversion from the edit's profile the condition for letting an edit choose another profile, and that conversion is not built ([Gaps](#gaps), 1).
 
-So the two linear profiles are refused as commands, as the nine the operation does not port are. The control, whose one value is its default, can change nothing on any photo: it is unavailable (`ProcessingTool::available`, decision 30), its box drawn disabled at sRGB (web-safe), as Raw black/white point's flat field correction is.
+So the two linear profiles are refused as commands, as the nine the operation does not port are. The control, whose one value is its default, can change nothing on any photo: it is unavailable (`ProcessingTool::available`, decision 30), its box drawn disabled at sRGB (web-safe), as Raw Black/White Point's flat field correction is.
 
 A disabled box does not open, so its list is not seen until the control is available. Then every profile still refused shows in it drawn disabled, "Coming in a later version". The binding already writes every profile by its name ([O2](#invariants)), so once the display converts, a profile becomes choosable by leaving the definition's `unported` list, and the control becomes available.
 
@@ -176,5 +176,5 @@ What darktable's page has or does that the panel does not yet:
 - **The promise:** "The colour profile the image is exported in.", since darktable's tooltip names folders Apertrust does not read and would promise files.
 - **Rows:** O0 to O5. No first step, since every photo runs colorout, and no order row, since there is one control. O1 binds the held-back profiles directly, so their binding is tested before they are choosable.
 - **The panel's test:** in `crates/app/src/tool_panel/processing/tests.rs`, beside every other tool's.
-- **Row ids:** O, for Output colour profile.
-- **In `TOOLS`:** after Dynamic range, before White balance.
+- **Row ids:** O, for Output Colour Profile.
+- **In `TOOLS`:** after Dynamic Range, before White Balance.

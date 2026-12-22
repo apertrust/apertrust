@@ -103,7 +103,7 @@ pub enum Row {
     },
     /// Rows shown only while the tool's tab shows the view `view`, among a tab that offers
     /// Show as ([`ProcessingDefinition::show_as`]): the sliders or the second view, as the
-    /// Tone equalizer's Zone and Change, which report what its graph marks, show in the
+    /// Tone Equalizer's Zone and Change, which report what its graph marks, show in the
     /// graph alone. Otherwise they are hidden, as [`Row::When`]'s are. A control may sit in
     /// the rows of each view, and a photo mode's end item, as its button, is declared once in
     /// each view ([`ProcessingDefinition::check`]).
@@ -176,9 +176,9 @@ pub enum Row {
         start: LineStart,
         /// Texts and a swatch the tool computes ([`crate::ProcessingTool::readout`]), at the
         /// row's start in place of a label, each at a fixed place as wide as its widest text
-        /// and number, so the one after it never moves: Colour calibration's one, its
+        /// and number, so the one after it never moves: Colour Calibration's one, its
         /// swatch a square before the text in a line of pickers and filling the row up to
-        /// the end items in any other, and the Tone equalizer's Zone and Change of its
+        /// the end items in any other, and the Tone Equalizer's Zone and Change of its
         /// photo mode's reading ([`ReadoutDef::mode`], decision 139).
         readouts: &'static [ReadoutDef],
         end: &'static [End],
@@ -196,7 +196,7 @@ pub enum Row {
     /// ([`crate::messages::REFERENCE`]). The picker writes no control: its pick hands
     /// `values` back ([`crate::pick::Shown::settings`]), and the client keeps them with the
     /// open photo's path as `photo`. `values` is the area's L alone, as Exposure's, or its L,
-    /// h and c in that order, as Colour calibration's. All are settings of the tool, set and
+    /// h and c in that order, as Colour Calibration's. All are settings of the tool, set and
     /// cleared together, optional, numbers and a text, which no other row shows. It is no
     /// control.
     Reference {
@@ -286,7 +286,7 @@ pub struct ReadoutDef {
     /// Whether a swatch follows the text.
     pub swatch: bool,
     /// The tool's reading Adjust photo mode whose reading it shows, at the place shown
-    /// (decision 139), as the Tone equalizer's Zone and Change; `None` for one the tool
+    /// (decision 139), as the Tone Equalizer's Zone and Change; `None` for one the tool
     /// computes from its values alone, which goes out with its state. One of a mode has
     /// the text [`ReadoutDef::NONE`], its dash, which a client shows while the mode is off
     /// or nothing is read. While the pointer is over the tool's band graph, mode on or
@@ -422,7 +422,7 @@ pub enum LineStart {
     Control(&'static str),
     /// A warning line (decision 27): the warning sign and the words of the first of these
     /// warnings the tool's check reports on ([`crate::ProcessingTool::warning`]), the line
-    /// hidden while none is, as White balance's doubled state's under Tint. Each id
+    /// hidden while none is, as White Balance's doubled state's under Tint. Each id
     /// snake_case and unique among the tool's warnings, its words
     /// `tool-<tool>-warning-<id>` and its tooltip `-promise`
     /// ([`crate::messages::line_warning`]).
@@ -455,17 +455,17 @@ pub enum End {
     /// message `tool-<tool>-warning-<id>` ([`crate::messages::warning`]).
     Warning(&'static str),
     /// One of the tool's Adjust photo modes, its button turning it on and off, lit while it
-    /// is on (decisions 107 and 124), as Rotate and perspective's Freehand rotation, on a slider's
+    /// is on (decisions 107 and 124), as Rotate and Perspective's Freehand rotation, on a slider's
     /// end. One on a line is still drawn as coming later (#526).
     Mode(ModeEnd),
     /// Show Tool: a text button showing another tool by its id, its section opened and
-    /// scrolled to, as Colour calibration's doubled state's warning shows White balance,
+    /// scrolled to, as Colour Calibration's doubled state's warning shows White Balance,
     /// where it is fixed (decision 27). On a line's end; its words
     /// `tool-<tool>-show-<tool shown>-label`, `-full` and `-promise`
     /// ([`crate::messages::show`]).
     Show(&'static str),
     /// A result the tool's operation computes from the photo, which the tool writes as one
-    /// change (decision 107), as Rotate and perspective's Auto: on a line's end, or a wand at
+    /// change (decision 107), as Rotate and Perspective's Auto: on a line's end, or a wand at
     /// a collapsible or options group's header, fitting the group's options to the photo
     /// ([`Group::ends`]). An action
     /// of the tool's ([`crate::ProcessingDefinition::own_actions`]), `tool-<tool>-<id>` in
@@ -474,7 +474,7 @@ pub enum End {
     /// Shows on the photo, in place of the render, what a control of the tool acts on
     /// (decision 107, rule 6), as the tone equalizer's Show zones: view state, never
     /// stored, one across the edit, turned on and off by the session's `ShowView`. On a
-    /// line's end an eye, on a slider's its quad, as Colour balance's Show eyes, at a
+    /// line's end an eye, on a slider's its quad, as Colour Balance's Show eyes, at a
     /// collapsible or options group's header an eye too ([`Group::ends`]); its words
     /// `tool-<tool>-view-<id>-label`, `-full`, `-promise` and `-shown`, the label on the
     /// photo while it is on ([`crate::messages::view`]).
@@ -678,10 +678,10 @@ pub enum ButtonIcon {
     PrimariesMenu,
     /// darktable's camera (`dtgtk_cairo_paint_camera`): AgX's Read exposure.
     Camera,
-    /// A square with an arrow turning at two opposite corners: Rotate and perspective's
+    /// A square with an arrow turning at two opposite corners: Rotate and Perspective's
     /// Freehand rotation, in place of darktable's horizon quad.
     FreehandRotation,
-    /// The same with a level line across its middle: Rotate and perspective's Straighten,
+    /// The same with a level line across its middle: Rotate and Perspective's Straighten,
     /// its cursor's icon; its button at the Rotation row's end comes with it (#2131).
     Straighten,
     /// Two converging uprights, two converging levels and a grid's four lines: Rotate and
@@ -697,9 +697,9 @@ pub enum ButtonIcon {
     /// A wand with sparkles: a compute that reads the photo once and writes controls, as the
     /// wand of a tool's auto adjust (decision 143) and of a group's header (decision 100).
     Wand,
-    /// An eye: the Tone equalizer's Show zones, a view of the tool's own on the photo.
+    /// An eye: the Tone Equalizer's Show zones, a view of the tool's own on the photo.
     Eye,
-    /// The pipette with an up-down arrow: the Tone equalizer's Adjust on the photo, which
+    /// The pipette with an up-down arrow: the Tone Equalizer's Adjust on the photo, which
     /// reads the spot under the pointer.
     PickToneEqualizer,
     /// The pipette with a frame's four corners: a picker reading an area, Curves' Area and

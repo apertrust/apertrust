@@ -59,7 +59,7 @@ pub struct Args {
     /// more. A tool always on, as demosaic, is refused.
     #[arg(long = "disable", value_name = "TOOL")]
     pub disables: Vec<String>,
-    /// Start from a new photo's edit, nothing set but Dynamic range's method, the
+    /// Start from a new photo's edit, nothing set but Dynamic Range's method, the
     /// Default tone mapper's. The saved edit is still read first, and one
     /// this build cannot read, or a newer Apertrust's, is refused and left as it is;
     /// delete `FILE.apxmp` to start over.
@@ -337,10 +337,10 @@ pub(crate) fn edit_once(
     let sets = read_sets(&args.flags.sets, tools)?;
     // A set or a reset reads the photo, as the session's does, from its metadata alone: a
     // choice for the options it lists (decision 30), a tool's follow writes and the
-    // defaults they compare with, as Rotate and perspective's crop fit, for its size and
+    // defaults they compare with, as Rotate and Perspective's crop fit, for its size and
     // camera. A choice on a photo whose metadata cannot be read is refused; anything else
     // is set on an empty image then, with a warning, its follow writes running on no
-    // photo: Rotate and perspective's fit then fails, turning Automatic cropping off.
+    // photo: Rotate and Perspective's fit then fails, turning Automatic cropping off.
     let choice = sets.iter().any(ControlSet::is_choice);
     let image = match sets.is_empty() && args.resets.is_empty() {
         true => ImageContext::full(0, 0),

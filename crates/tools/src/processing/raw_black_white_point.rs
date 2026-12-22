@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Raw black/white point (`docs/tools/raw-black-white-point.md`): darktable's raw
+//! Raw Black/White Point (`docs/tools/raw-black-white-point.md`): darktable's raw
 //! black/white point as the user edits with it, in the first pass (decision 2):
 //! darktable's page, its four black levels and its white point in `gui_init`'s order under
 //! its labels, then flat field correction. It has no tabs, groups or presets of its own,

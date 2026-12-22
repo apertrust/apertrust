@@ -2483,7 +2483,7 @@ fn a_segmented_control_disabled_whole_dims_every_option() {
     assert_eq!(chosen, None);
 }
 
-/// Colour calibration's illuminants, the third too long to share a line at the
+/// Colour Calibration's illuminants, the third too long to share a line at the
 /// Tools panel's narrowest.
 const ILLUMINANTS: [&str; 4] = [
     "Daylight",

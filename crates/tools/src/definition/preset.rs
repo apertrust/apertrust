@@ -55,7 +55,7 @@ pub enum Space {
     Tone,
 }
 
-/// Options that each write several of the tool's controls, as White balance's Mode
+/// Options that each write several of the tool's controls, as White Balance's Mode
 /// writes its light (decision 2). Nothing is stored under it: the tool gives each
 /// option's values for a photo ([`crate::ProcessingTool::preset`]) and says which option
 /// the values hold ([`crate::ProcessingTool::matching`]), and the session applies one as
@@ -76,7 +76,7 @@ pub struct PresetRow {
     /// profiles, and its white balance the camera's presets (decision 27).
     pub listed: bool,
     /// The options that turn a picker of [`ProcessingDefinition::pickers`] on instead of writing
-    /// values, each an option of the row and a picker's id, as White balance's Light's
+    /// values, each an option of the row and a picker's id, as White Balance's Light's
     /// Pick an area… turns its `spot` picker on, as darktable's `_preset_tune_callback`
     /// presses the picker's button. Such an option is its picker's one place where the
     /// row is drawn, or its second door where the row's end holds the picker, as Light's ◎ does; its pick writes the values; [`crate::ProcessingTool::preset`] gives `None`
@@ -87,7 +87,7 @@ pub struct PresetRow {
     /// leaves a value as it was taking none ([`crate::ProcessingTool::follow`], rule 13):
     /// Crop's Aspect's, whose darktable callback sets the frame at the aspect (`crop.c:1035`,
     /// `:1071`). False for a row whose options write every control themselves, as
-    /// darktable's presets do, White balance's Light among them.
+    /// darktable's presets do, White Balance's Light among them.
     pub follows: bool,
     /// The refusals of the text the row takes typed, as darktable's editable combobox
     /// (`dt_bauhaus_combobox_set_editable`), each the id of its words
@@ -110,7 +110,7 @@ pub struct PresetRow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PresetLayout {
     /// The row's own option the photo's listed options and their heading come before,
-    /// where they are not after all of its own: White balance's Light lists the camera's
+    /// where they are not after all of its own: White Balance's Light lists the camera's
     /// presets before Custom. One of the row's options.
     pub listed_before: Option<&'static str>,
     /// The row's own option a separator is drawn before, setting it and the ones after it
@@ -118,7 +118,7 @@ pub struct PresetLayout {
     pub separator_before: Option<&'static str>,
     /// The row's own option listed only while the controls match it
     /// ([`crate::ProcessingTool::matching`]), chosen, and never applied: a state the list
-    /// names, as White balance's From Colour calibration while Colour calibration sets the
+    /// names, as White Balance's From Colour Calibration while Colour Calibration sets the
     /// light (decision 27). One of the row's options, which
     /// [`crate::ProcessingTool::preset`] gives no values for.
     pub only_matching: Option<&'static str>,

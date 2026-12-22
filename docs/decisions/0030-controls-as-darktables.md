@@ -17,9 +17,9 @@ A definition is static data, while darktable's widgets change with the photo and
 
 - The control's range is darktable's hard range in the units its slider shows (the params' `$MIN` and `$MAX`, times its factor, plus its offset).
 - The row's track spans darktable's soft range (`Slider::soft`).
-- Where darktable's parameters store more than its slider takes, as White balance's coefficients store what Temperature and Tint give past 8, the control's range is what the operation holds and the row carries darktable's hard range (`Slider::hard`). A drag, a key and a typed value keep to it, a value past it shown as itself.
+- Where darktable's parameters store more than its slider takes, as White Balance's coefficients store what Temperature and Tint give past 8, the control's range is what the operation holds and the row carries darktable's hard range (`Slider::hard`). A drag, a key and a typed value keep to it, a value past it shown as itself.
 - Its digits are the row's decimals and its step is darktable's.
-- A slider darktable's master gives a reciprocal step (`dt_bauhaus_slider_set_step_reciprocal`) steps `1 / value` by it, rounded to its decimals, `Slider::step_reciprocal`: White balance's and Colour calibration's Temperature by 1 mired ([0027](0027-both-of-darktables-white-balances.md)).
+- A slider darktable's master gives a reciprocal step (`dt_bauhaus_slider_set_step_reciprocal`) steps `1 / value` by it, rounded to its decimals, `Slider::step_reciprocal`: White Balance's and Colour Calibration's Temperature by 1 mired ([0027](0027-both-of-darktables-white-balances.md)).
 
 Each tool's page records them, and `testing::slider_differences`, run per tool, finds no difference. Widening a range raises no tool version; narrowing one does.
 

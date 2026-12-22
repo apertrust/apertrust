@@ -427,7 +427,7 @@ pub struct Colors {
     #[serde(with = "hex")]
     pub mask_overlay: Color32,
     /// The checkerboard a tool's view lays the photo over where what it shows does not
-    /// reach, Colour balance's Show eyes (decision 138): darktable's two colours, white
+    /// reach, Colour Balance's Show eyes (decision 138): darktable's two colours, white
     /// and its 0.18 grey, #767676 in sRGB, the first square at the photo's top-left
     /// `checkerboard_dark`. The session renders it as the photo's colours, so it is no
     /// interface colour: the same in every theme.

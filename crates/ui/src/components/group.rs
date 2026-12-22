@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! A plain group (decision 100): darktable's section label, a title over the rows it holds,
-//! always open, with no chevron, as Export's Storage options and White balance's Scene
+//! always open, with no chevron, as Export's Storage options and White Balance's Scene
 //! illuminant temp (`docs/gui.md`, Tool panels from definitions). Its other kind, the
 //! collapsible group, is [`CollapsibleGroup`]; both share the title's type
 //! ([`group_label_text`]) and the first-row rule.

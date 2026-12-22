@@ -132,7 +132,7 @@ fn agx_has_two_tabs_and_its_groups_closed_at_first() {
     }
 }
 
-/// The Method row comes first under Dynamic range's header, above its tabs (decision 142):
+/// The Method row comes first under Dynamic Range's header, above its tabs (decision 142):
 /// Sigmoid's segment, then AgX's, chosen. On Tones it is over the first rows, and it
 /// stays on Colours; pressing the chosen segment sends nothing.
 #[test]
@@ -142,7 +142,7 @@ fn the_tones_tab_shows_the_method_row_first() {
     let top = |h: &Harness<'_, ToolsPanel>, role, label: &str| {
         h.get_by_role_and_label(role, label).rect().top()
     };
-    let header = top(&harness, Role::Button, "Dynamic range");
+    let header = top(&harness, Role::Button, "Dynamic Range");
     let method = top(&harness, Role::RadioGroup, "Method");
     // The segments on the Method row's line, Scopes' view buttons apart.
     let row = harness
@@ -200,7 +200,7 @@ fn match_exposure_is_in_the_options_and_not_on_the_page() {
     assert!(drawn(&harness, "Fit to photo"));
     assert!(!drawn(&harness, "Match Exposure"));
     harness
-        .get_by_role_and_label(Role::Button, "Dynamic range options")
+        .get_by_role_and_label(Role::Button, "Dynamic Range options")
         .click();
     harness.run();
     let top = |h: &Harness<'_, ToolsPanel>, words: &str| {
@@ -298,7 +298,7 @@ fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
     }
 }
 
-const STRIP: &str = "Dynamic range, graph of the tone curve";
+const STRIP: &str = "Dynamic Range, graph of the tone curve";
 
 /// The strip is Tones' first row and Colours has none; it draws AgX's curve, redrawn as
 /// the session reports Contrast moved, and a control the curve does not depend on, Saturation,
