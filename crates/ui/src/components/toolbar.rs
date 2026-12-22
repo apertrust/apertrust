@@ -33,7 +33,9 @@
 //! step at a time ([`Fold`]), the same with labels or without, its buttons going under »
 //! (`toolbar-more`) from its end, words and all, » drawn last, and its parts never,
 //! always keeping empty panel to move the window by; it records how wide that leaves it
-//! at least, for the app to keep the window so wide ([`Toolbar::least_width`]).
+//! at least, for the app to keep the window so wide ([`Toolbar::least_width`]). An item
+//! under » says its button's menu words ([`ToolbarButton::menu_words`]) where it has them,
+//! else its name.
 //!
 //! **Guards** (decision 92): with no save state, a failed write still shows its warning at
 //! the end, and its live region stays; with no jobs, the spinner still shows at the end
@@ -172,12 +174,14 @@ pub enum ToolbarEntry {
 /// on or off, its translated name, its word under its icon while labels are on, whether it
 /// can run now, drawn disabled where it cannot, for a toggle whether it is on, a list
 /// beside it where its action has one, what » holds for it where that is more than the
-/// button, and whether it rests under a sheet.
+/// button, the words its item there says where they are not its name, and whether it rests
+/// under a sheet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolbarButton {
     id: &'static str,
     icon: Icon,
     name: String,
+    menu_words: Option<String>,
     label: Option<String>,
     enabled: bool,
     toggled: Option<bool>,
@@ -219,6 +223,7 @@ impl ToolbarButton {
             id,
             icon,
             name: name.into(),
+            menu_words: None,
             label: None,
             enabled: true,
             toggled: None,
@@ -242,6 +247,19 @@ impl ToolbarButton {
     /// Its translated name, its full words.
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The words its item says under » (decision 92), where they are not its name: a menu's
+    /// words, as `Translator::menu_text` has them, in title case in English. Its name stays
+    /// its tooltip's and its screen reader's.
+    pub fn menu_words(mut self, words: impl Into<String>) -> Self {
+        self.menu_words = Some(words.into());
+        self
+    }
+
+    /// The words its item says under »: [`menu_words`](Self::menu_words), else its name.
+    fn in_menu(&self) -> &str {
+        self.menu_words.as_deref().unwrap_or(&self.name)
     }
 
     pub fn enabled(mut self, enabled: bool) -> Self {
@@ -1591,11 +1609,11 @@ impl<'a> Toolbar<'a> {
                             .map(|button| {
                                 // An item given entries for » ([`ToolbarButton::menu`]) is a submenu.
                                 if let Some(menu) = &button.menu {
-                                    let name = button.name.as_str();
+                                    let name = button.in_menu();
                                     let entries = menu.entries.clone();
                                     return popup::Submenu::new(button.id, name, entries).into();
                                 }
-                                let mut item = popup::Item::new(button.id, button.name.as_str())
+                                let mut item = popup::Item::new(button.id, button.in_menu())
                                     .enabled(button.enabled);
                                 if let Some(on) = button.toggled {
                                     item = item.checked(on);

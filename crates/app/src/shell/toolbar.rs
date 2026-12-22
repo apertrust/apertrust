@@ -174,19 +174,13 @@ impl Shell {
                 (toolbar::Kind::Part, _) => return None,
                 (toolbar::Kind::App | toolbar::Kind::Tool(_), id) => {
                     let action = self.registry.named(id)?;
-                    let (mut name, word) = placed.words.map_or_default(|message| {
-                        (words.text(message), toolbar::word(&words, message))
-                    });
-                    // Apply edit says how many photos it applies to, as its menu item does;
-                    // alone it keeps the Toolbar's own words, never the menu's title case.
-                    if action.id == ActionId::APPLY_EDIT && state.photos > 1 {
-                        name = menus::words(action, &self.steps, state, &words);
-                    }
+                    let (name, word, menu) = self.button_words(action, placed, state, &words);
                     // Why it cannot run, as its menu item says (decision 94).
                     let why = actions::why_unavailable(action.id, state)
                         .map(|id| menus::tip_words(id, &words));
                     let icon = self.toolbar_icon(action.id, placed.icon)?;
                     let mut button = ToolbarButton::new(action.id.0, icon, name)
+                        .menu_words(menu)
                         .label(word)
                         .enabled(can(action))
                         .why(why)
@@ -305,6 +299,31 @@ impl Shell {
                     .map(FromToolbar::AutoAdjustTool),
             },
         }
+    }
+
+    /// The words of the Toolbar's button for `action`, which `placed` words: its name, its
+    /// word under its icon, and what its item says under » ([`ToolbarButton::menu_words`]),
+    /// its menu's title case in English. Apply edit says how many photos it applies to, as
+    /// its menu item does; alone it keeps the Toolbar's own words on the button.
+    fn button_words(
+        &self,
+        action: &actions::Action,
+        placed: &toolbar::Placeable,
+        state: &State,
+        words: &apertrust_ui::Translator,
+    ) -> (String, String, String) {
+        let (mut name, word, mut menu) = placed.words.map_or_default(|message| {
+            (
+                words.text(message),
+                toolbar::word(words, message),
+                words.menu_text(message),
+            )
+        });
+        if action.id == ActionId::APPLY_EDIT && state.photos > 1 {
+            name = menus::words(action, &self.steps, state, words);
+            menu.clone_from(&name);
+        }
+        (name, word, menu)
     }
 
     /// `button` of the action `id` with the list beside it its chevron opens, where the

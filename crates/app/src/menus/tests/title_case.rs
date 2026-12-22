@@ -459,3 +459,28 @@ fn every_other_popup_menu_item_is_in_title_case() {
     }
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
+
+/// What » holds for a Toolbar button is its action's menu words ([`Translator::menu_text`]),
+/// so every item a person can place says them in title case in English, the Toolbar's own
+/// sentence-case words only under its icons.
+#[test]
+fn every_placeable_toolbar_item_is_in_title_case_under_more() {
+    let mut found = Vec::new();
+    for locale in [Locale::EnGb, Locale::EnUs] {
+        let tr = Translator::new(locale);
+        for placed in crate::toolbar::set() {
+            let Some(message) = placed
+                .words
+                .filter(|_| placed.kind != crate::toolbar::Kind::Part)
+            else {
+                continue;
+            };
+            let text = tr.menu_text(message);
+            if let Some(why) = sentence_case(&text) {
+                found.push(format!("{} {}: \"{text}\": {why}", locale.id(), placed.id));
+            }
+        }
+    }
+    found.sort();
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}

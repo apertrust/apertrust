@@ -165,6 +165,7 @@ mod switching;
 mod tool_layout;
 mod tool_views;
 mod toolbar_list;
+mod toolbar_overflow;
 mod tools_panel;
 mod tools_panel_shown;
 mod touch_mode;
