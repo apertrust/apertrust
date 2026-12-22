@@ -331,6 +331,52 @@ fn return_presses_the_default_button_where_it_can_be_pressed() {
     assert!(harness.state().1.is_empty());
 }
 
+/// Return in Description, a field the dialog's Return is not kept by, saves the preset with
+/// the description typed, as the Save button does; with the name refused it saves nothing.
+#[test]
+fn return_in_the_description_saves_the_preset_with_it() {
+    let builder = || {
+        harness()
+            .with_size(egui::vec2(400.0, 240.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+    };
+    let dialog = |name: &str| {
+        let taken = vec!["Bright".to_owned()];
+        let name = name.to_owned();
+        Sheet(NameDialog::save(
+            "exposure",
+            "Exposure".to_owned(),
+            taken,
+            name,
+        ))
+    };
+    for (name, saved) in [("Soft", true), ("Bright", false)] {
+        let mut harness = drawn(builder(), dialog(name));
+        harness
+            .get_by_role_and_label(Role::TextInput, "Description")
+            .focus();
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::TextInput, "Description")
+            .type_text("Lifts the shadows");
+        harness.run();
+        assert!(harness.state().1.is_empty(), "{name}: typing asks nothing");
+        harness.key_press(egui::Key::Enter);
+        harness.run();
+        let asked = Asked::Save {
+            tool: "exposure",
+            name: name.to_owned(),
+            description: Some("Lifts the shadows".to_owned()),
+        };
+        let expected = if saved {
+            vec![Output::Preset(asked)]
+        } else {
+            vec![]
+        };
+        assert_eq!(harness.state().1, expected, "{name}");
+    }
+}
+
 #[test]
 fn a_name_taken_or_empty_disables_save_and_says_why() {
     let taken = vec!["Bright".to_owned()];
