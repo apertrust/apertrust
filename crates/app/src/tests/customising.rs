@@ -213,19 +213,17 @@ fn in_touch_mode_the_customise_menu_shows_the_labels_on() {
     assert_eq!(checked, Some(Toggled::True));
 }
 
-/// Decision 92: the window under the scrim takes no input in the mode: a drag of the Tools
-/// panel's edge, which resizes the panel at once with no registry guard in its path,
-/// leaves its width as it was, and the mode stays on. Without the scrim the drag moves it.
-#[test]
-fn the_dimmed_window_takes_no_input() {
-    let folder = crate::testing::settings::Folder::new("customise-scrim");
-    let mut harness = customising_bench(&folder);
-    let edge = |harness: &Harness<'_, Bench>| {
-        harness
-            .get_by_role_and_label(Role::Splitter, "Tools panel width")
-            .rect()
-    };
-    let before = edge(&harness);
+/// The Tools panel's edge, which resizes the panel as it is dragged.
+fn panel_edge(harness: &Harness<'_, Bench>) -> egui::Rect {
+    harness
+        .get_by_role_and_label(Role::Splitter, "Tools panel width")
+        .rect()
+}
+
+/// A drag of the Tools panel's edge 80 points towards the Viewer, as the pointer makes it,
+/// frame by frame; the panel's edge before it.
+fn drag_panel_edge(harness: &mut Harness<'static, Bench>) -> egui::Rect {
+    let before = panel_edge(harness);
     let from = before.center();
     let to = from - egui::vec2(80.0, 0.0);
     let button = |pos, pressed| egui::Event::PointerButton {
@@ -235,14 +233,32 @@ fn the_dimmed_window_takes_no_input() {
         modifiers: Modifiers::NONE,
     };
     frame(
-        &mut harness,
+        harness,
         [egui::Event::PointerMoved(from), button(from, true)],
     );
-    frame(&mut harness, [egui::Event::PointerMoved(to)]);
-    frame(&mut harness, [button(to, false)]);
+    frame(harness, [egui::Event::PointerMoved(to)]);
+    frame(harness, [button(to, false)]);
     harness.run();
-    assert_eq!(edge(&harness), before);
+    before
+}
+
+/// Decision 92: the window under the scrim takes no input in the mode: a drag of the Tools
+/// panel's edge, which resizes the panel at once with no registry guard in its path,
+/// leaves its width as it was, and the mode stays on. Without the scrim the drag moves it.
+#[test]
+fn the_dimmed_window_takes_no_input() {
+    let folder = crate::testing::settings::Folder::new("customise-scrim");
+    let mut harness = customising_bench(&folder);
+    let before = drag_panel_edge(&mut harness);
+    assert_eq!(panel_edge(&harness), before);
     assert!(harness.state().shell.customising.draft.is_some());
+
+    // The same drag outside the mode moves the edge, so the unchanged edge above is the
+    // scrim's doing.
+    let mut plain = bench(OperatingSystem::Nix);
+    plain.run();
+    let before = drag_panel_edge(&mut plain);
+    assert_ne!(panel_edge(&plain), before);
 }
 
 /// Decision 92: Add ▸ adds after the item its menu opened on and selects it; Remove from

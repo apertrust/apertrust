@@ -579,6 +579,56 @@ fn a_reset_of_the_wheel_narrows_the_slider_s_span_too() {
     }
 }
 
+#[test]
+fn a_reset_of_the_wheel_narrows_the_slider_s_span_without_the_wheel_drawing_again() {
+    for shared in &SHARED {
+        let mut harness = widened_in_both(shared);
+        harness.state_mut().shown = ShownAs::Graph;
+        harness.run();
+        for _ in 0..30 {
+            harness.step();
+        }
+        for _ in 0..2 {
+            harness
+                .get_by_role_and_label(Role::RadioButton, shared.wheel)
+                .click();
+            harness.step();
+        }
+        // The control back at 0, and the sliders shown before the wheels draw again.
+        report(&mut harness, shared, 0.0);
+        harness.state_mut().shown = ShownAs::Sliders;
+        harness.run();
+        harness.run();
+        let track = harness
+            .get_by_role_and_label(Role::Slider, shared.slider)
+            .rect();
+        let at = along(track, 0.5);
+        harness.drag_at(at);
+        harness.run();
+        harness.drop_at(at);
+        harness.run();
+        let value = match harness.state().changes.last() {
+            Some(Change::Set {
+                value: ControlValue::Number(value),
+                done: true,
+                ..
+            }) => *value,
+            other => panic!("{}: {other:?}", shared.control),
+        };
+        let low = if shared.control == "global_luminance" {
+            -5.0
+        } else {
+            0.0
+        };
+        let middle = low + shared.rest / 2.0;
+        assert!(
+            (value - middle).abs() < 0.1,
+            "{}: {value}, not {middle}",
+            shared.control
+        );
+    }
+}
+
 /// The ring paints each hue at its most chroma, as a wheel's Chroma track ends, at the
 /// degrees its Hue row shows it: its colour at 10° steps from 0°, the end of
 /// `chroma_track` at that hue, the same Yrg hue as the Hue row's colour there

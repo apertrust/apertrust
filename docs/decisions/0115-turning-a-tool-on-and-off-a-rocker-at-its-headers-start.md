@@ -79,6 +79,8 @@ The rocker responds as the header's buttons at its end, ↺, presets and ⋯, th
 - `text_strong` under the pointer, `accent_text` while held down and `text_disabled` disabled.
 - High contrast's edge round the slot under the pointer, and the focus ring round the slot.
 
+A setting, Accent colour on rockers (`accent_colour_on_rockers`, General, off by default), draws the On paddle of a processing tool's header rocker in the accent instead: `accent` at rest and focused, `accent_hover` under the pointer, `accent_pressed` held down, `text_disabled` disabled, with the I in `text_on_accent`, `rocker_mark` while disabled. The track, high contrast's outline, the Off and Fixed forms and History's rockers are as above.
+
 High contrast, whose plates have an edge, draws the rocker as an outline in the paddle's colour over a black ground (`rocker_ground`), the paddle rounded on every corner as in the other themes. `Theme::check` holds the paddle to 3:1 on its track in each state of each built-in theme.
 
 | Form | Drawn | Mark |
