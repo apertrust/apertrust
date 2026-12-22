@@ -106,7 +106,7 @@ Every client of a session uses the same commands and `History` fact. The CLI's `
 - **Decision 115's step 115.3:** the History tab's rocker, a toggle of the on state of a tool that is not always on. It is the header rocker's second control and sends `Enable` as it does, with its lines struck through while it is off ([decision 115](decisions/0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)).
 - **Step 9.8's engine half:** `Compress`, `Truncate` and `DiscardHistory` with their undo records. A log they leave with no step is given the default steps again, and the file is then written with none. `DiscardHistory` starts afresh an edit open for viewing only because of a `sidecar::Problem`.
 - **Step 9.8's app half:** the History section's ⋯ options, with these items:
-  - Compress History;
+  - Compress History, asking first where the History end is not at the last step;
   - Truncate History, an item of its own (decision 93);
   - Create a Style…, which opens its dialog ([gui.md](gui.md#creating-a-style));
   - Discard History…, also in Edit › Discard History…, asking first with Don't ask again (`history.ask_before_discard`), and available too on an edit view-only because of a `sidecar::Problem`.
@@ -174,10 +174,10 @@ The wireframe's History frame, which the API serves:
 - Shift-click on a step, a default step among them, opens its tool, as darktable's does, Reset's its first tool the app knows;
 - a right-click on a step, a default step among them, or a Control-click on the Mac, opens the step's menu, the app's own (decision 91): Go to Step and Show Tool, a line, then Compress up to Here and Truncate after Here. Each is the History command it names with the step as its target:
   - Go to Step is the click's `GoTo`, and Show Tool is what Shift-click does;
-  - Compress up to Here and Truncate after Here are `Compress` and `Truncate` with the step. They put the end just after it and rewrite the log there in one move, as going to it and choosing ⋯'s Compress History or Truncate History would, which one Undo takes back whole;
+  - Compress up to Here and Truncate after Here are `Compress` and `Truncate` with the step. They put the end just after it and rewrite the log there in one move, as going to it and choosing ⋯'s Compress History or Truncate History would, which one Undo takes back whole. Each asks first where it drops steps, as ⋯'s items do: Compress up to Here where steps follow its step, as Compress History does where the end is not at the last step (see Compress History under the app below);
   - each item says in its tip what it does;
   - Go to Step is disabled on the end's line;
-  - Compress up to Here is disabled where ⋯'s Compress History is, with none of the person's own steps in the log and no step after the end (Go to Step then does what it would);
+  - Compress up to Here is disabled where ⋯'s Compress History is, with none of the person's own steps in the log and no step after the end (Go to Step then does what it would), and where the platform shows no alert on a step with steps after it;
   - Truncate after Here is disabled with no step after it;
   - the three that change the edit are disabled while the photo takes none, not live or open for viewing only, and Show Tool still opens the tool;
   - a group's line and Original have no menu;
@@ -189,7 +189,7 @@ The wireframe's History frame, which the API serves:
   - a right-click on it, or a Control-click on the Mac, opens the step's menu as on the rest of the line;
   - to screen readers it is the header's rocker, "Apply <Tool>", its pressed state the tool's on state, described by the tool's state;
   - it sends no `Hide`, which stays for H's planned peek;
-- the History section's ⋯ options menu holds Compress History and Truncate History, each an item of its own (decision 93). They come after darktable's button and its Ctrl-click ("create a minimal history stack which produces the same image / ctrl+click to truncate history to the selected item", `src/libs/history.c:139-142`). Their tips say what each does. Then come Create a Style…, also in Edit, and Discard History…, never in the photo's right-click menu. There are no buttons under the list, and Reset is in the header, as a step.
+- the History section's ⋯ options menu holds Compress History and Truncate History, each an item of its own (decision 93). They come after darktable's button and its Ctrl-click ("create a minimal history stack which produces the same image / ctrl+click to truncate history to the selected item", `src/libs/history.c:139-142`). Their tips say what each does. Compress History asks first where the end is not at the last step, since it then drops the steps after it. Then come Create a Style…, also in Edit, and Discard History…, never in the photo's right-click menu. There are no buttons under the list, and Reset is in the header, as a step.
 
 **Numbers.** Original is 0 and the steps count from 1, so the step numbered `end` is the last applied, matching `History::end`. A batch's line carries its steps' range, and so does the Defaults', a new photo's default steps, 1 to n.
 
@@ -960,7 +960,7 @@ IMG_0001.ARW: 14 steps, the end at step 13; times in UTC
   - Shift-click on a step opens the tool;
   - a step's menu sends `GoTo`, `Compress { up_to }` or `Truncate { after }` with the step;
   - the rocker on the step of a tool not always on sends `Enable` as the header's rocker does (decision 115);
-  - the ⋯ options menu's Compress History sends `Compress`, Truncate History `Truncate`, Discard History… sends `DiscardHistory` once asked, and Reset sends `Reset`;
+  - the ⋯ options menu's Compress History sends `Compress` at once with the end at the last step, and once asked otherwise, Truncate History `Truncate`, Discard History… sends `DiscardHistory` once asked, and Reset sends `Reset`;
   - Create a style…, in Edit and the History section's ⋯, comes with styles (Phase 3).
   - Built (9.6), the app's `history::tab`, the History tab, with no Scopes, Snapshots to come over it. The History section is open at first and kept open or closed as every section is. Its header is drawn apart with `Section::show_header` in `PanelBody::header`, staying over its body, `section_body`, as it scrolls.
     - The list is from the mirror's `History` (`history::listed`), each line 26 points, holding:
@@ -1014,13 +1014,21 @@ IMG_0001.ARW: 14 steps, the end at step 13; times in UTC
     - what it does is decided in one pure function of the photo, the setting and the platform (`alerts::discard`): ask, send at once, or nothing;
     - where the platform shows no alert, Discard History… is disabled wherever it would ask, with the setting on or on an unreadable edit, both items saying why (`history::discard_why`: `history-discard-no-alert`, which points to the setting, or on an unreadable edit, which always asks, `history-discard-no-alert-unreadable`; `alerts::discard_runs`, `actions::why_unavailable`). With the setting off on an edit that reads whole it runs;
     - its tip says what it does, on an unreadable edit that it starts the history afresh.
+  - Built, Compress History: the header's button and ⋯'s item (`compress-history`, `Intent::CompressHistory`) ask first whenever the History end is not at the last step, with the system's alert, as Discard History… does (`alerts::compress_request`):
+    - "Compress the history?", Compress, destructive with no key, and Cancel, the default, which Return and Escape press;
+    - the message says what goes: with the end in the middle, "The 3 steps after the selected one will be removed."; at Original, "All 12 steps will be removed and the photo will be unedited.", the count in each language's plural form (`alert-compress-after-message`, `alert-compress-all-message`). It has no Don't ask again and no setting;
+    - with the end at the last step nothing the edit holds is lost, so it sends `Compress` at once;
+    - a yes sends `Compress` to the photo it was asked for, if the question is still the same. Another photo, or none, open by then drops it, and the same photo whose steps after the end changed meanwhile is asked again (`alerts::compress_confirmed`);
+    - what it does is decided in one pure function (`alerts::compress`) of the photo, what it would drop (`history::compress_drops`) and the platform: ask, send at once, or nothing;
+    - where the platform shows no alert, Compress History is enabled only with the end at the last step and disabled elsewhere, both items saying why (`history::compress_why`: `history-compress-no-alert`; `alerts::compress_runs`, `actions::why_unavailable`), as Delete Style… is;
+    - a step's Compress up to Here asks the same question wherever steps follow its step, the step the one selected ("The 2 steps after the selected one will be removed.", `history::step_drops`, the default steps among them), and runs at once on the last step. A yes reaches only the same photo, the same step and the same steps after it (`alerts::Compressing::up_to`); where the steps after it changed meanwhile it asks again, and another step or photo drops it. Where the platform shows no alert it is disabled on a step with steps after it, saying why (`history-step-compress-no-alert`, `State::no_alert`), and enabled on the last.
   - Built (decision 91), a step's menu:
     - a right-click on a step's line, a Control-click on the Mac, Shift+F10 or the Menu key with the line focused, or a screen reader's ShowContextMenu on it, asks for it (`history::Pressed::Menu`, `history::StepMenu`). The shell opens it through the popup service, native on the Mac, at the pointer or under the line. The focus goes back to the line as it closes (`Shell::step_menu`, `menus::context` at `menus::Place::Step` with `Target::Step`, named "Step 3" to screen readers, `context-menu-step`);
     - its items are registry actions with no default key, `history-step-go-to`, `history-step-show-tool`, `history-step-compress` and `history-step-truncate` (`Intent::HistoryStep`), drawn disabled with their tips as ⋯'s are (`actions::options_tip`);
     - they are enabled from what they can do on the step (`history::stepping`, carried as `State::step`). Only the step's menu sets it, so a key settings give one does nothing, since they act on a step, which no key names. The conditions are:
       - Go to Step while the photo takes edits and the step is not the end;
       - Show Tool where the step has a tool the app knows;
-      - Compress up to Here as Compress History is;
+      - Compress up to Here as Compress History is, and where the platform shows no alert not on a step with steps after it, which it would ask about;
       - Truncate after Here while the photo takes edits and a step lies after it, a default step among them;
     - each sends one command with the step, `GoTo { step }`, `Compress { up_to }` or `Truncate { after }`, Show Tool none;
     - a choice runs on the step as the history then stands, and nothing where the step is gone. One made for another photo is dropped, as the photo's menu drops it (`context_popup`).
@@ -1449,6 +1457,9 @@ IMG_0001.ARW: 14 steps, the end at step 13; times in UTC
 - **The app** (`tests/export_alerts.rs`):
   - Discard History… asking first, a yes sending it, a no, a dismissal or a ticked no nothing, and a ticked yes sending it and turning the question off in the settings, the next sent at once (`discard_history_asks_first_and_don_t_ask_again_sends_it_from_then_on`);
   - a yes dropped where another photo or none is open by then, and asked again where the history became unreadable (`a_yes_to_discard_history_reaches_only_the_photo_it_was_asked_for`);
+  - a step's Compress up to Here asking first where steps follow it, Cancel and a dismissal leaving the log, a yes sending `Compress` up to the step, the last step running it at once, and the question asked again where steps were added meanwhile (`a_step_s_compress_up_to_here_asks_first_where_steps_follow_it`), resting on a step with steps after it where no alert can be shown (`where_no_alert_can_be_shown_compress_up_to_here_rests_but_on_the_last_step`);
+  - Compress History asking first with the end in the middle and at Original, naming the steps it removes, Cancel and a dismissal leaving the log, a yes sending `Compress`, and sending it at once with the end at the last step (`compress_history_asks_first_with_the_end_in_the_middle_and_at_original`, `compress_history_runs_at_once_with_the_end_at_the_last_step`), and, where no alert can be shown, resting with its reason except at the last step (`where_no_alert_can_be_shown_compress_rests_but_at_the_last_step`);
+  - the decision (`alerts/tests.rs`, `compress_history_asks_sends_or_does_nothing_by_the_photo_what_it_drops_and_the_platform`) and its question in every language and plural form (`the_compress_question_names_the_steps_it_removes_in_every_language`);
   - the decision by photo, setting and platform (`alerts/tests.rs`, `discard_history_asks_sends_or_does_nothing_by_the_photo_the_setting_and_the_platform`);
   - Edit's item disabled with its reason where no alert can be shown (`menus/bar/tests.rs`);
   - Edit › Discard History… enabled from the actions' `State::can` and resting under a modal dialog (`menus/bar/tests.rs`);

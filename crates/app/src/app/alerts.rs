@@ -18,7 +18,7 @@
 //! asked for each purpose carried out, why the edit was not saved, and Discard History…'s
 //! question.
 
-use apertrust_engine::session::Command;
+use apertrust_engine::session::{Command, StepId};
 use eframe::egui;
 
 use crate::format::file_name;
@@ -46,6 +46,7 @@ impl App {
             alerts::Then::Nothing => {
                 self.again.declined();
                 self.discarding = None;
+                self.compressing = None;
                 self.preset_asked = None;
                 self.help_asked = None;
                 self.update_check.asked = None;
@@ -67,6 +68,11 @@ impl App {
             alerts::Then::Discard => {
                 let step = alerts::discard_confirmed(self.discarding.take(), self.discarded());
                 self.discard_step(step, ctx);
+            }
+            alerts::Then::Compress => {
+                let asked = self.compressing.take();
+                let now = asked.and_then(|asked| self.compressed(asked.up_to));
+                self.compress_step(alerts::compress_confirmed(asked, now), ctx);
             }
             alerts::Then::Leave => self.quit_again = true,
             alerts::Then::UpdatePreset => self.preset_confirmed(ctx),
@@ -154,6 +160,79 @@ impl App {
                     dialog_host::Ask::Shown => self.discarding = Some(asked),
                     _ => {
                         tracing::warn!(target: "control", "discard history not asked: no alert shown")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Compress History, from History's header, its ⋯ and the actions' registry
+    /// ([`alerts::compress`]): asks first where the History end is not at the last step, since
+    /// it removes the steps after it, all of them at Original, and sends `Compress` on a yes
+    /// ([`App::alert_answered`]); with the end at the last step it sends it at once. Where the
+    /// platform shows no alert, only what asks nothing runs.
+    pub(crate) fn compress_history(&mut self, ctx: &egui::Context) {
+        self.compress_to(None, ctx);
+    }
+
+    /// A step's Compress up to Here, chosen in its menu: asks first where steps follow the
+    /// step `step`, which it removes, as [`App::compress_history`] does, the step the one
+    /// selected; with the step the last it sends it at once.
+    pub(crate) fn compress_up_to(&mut self, step: StepId, ctx: &egui::Context) {
+        self.compress_to(Some(step), ctx);
+    }
+
+    /// Compress History, or up to the step `up_to`: what [`alerts::compress`] decides.
+    fn compress_to(&mut self, up_to: Option<StepId>, ctx: &egui::Context) {
+        let alerts = dialog_host::platform::shows_alerts(ctx.os());
+        let open = match &self.mirror.photo {
+            PhotoState::Open(photo) => Some(photo.open),
+            _ => None,
+        };
+        let drops = self.compress_drops(up_to);
+        self.compress_step(alerts::compress(open, up_to, drops, alerts), ctx);
+    }
+
+    /// What Compress would remove from the mirror's history, up to the step `up_to` or the
+    /// End.
+    fn compress_drops(&self, up_to: Option<StepId>) -> Option<crate::history::Drops> {
+        let history = self.mirror.history.as_ref()?;
+        match up_to {
+            None => crate::history::compress_drops(history),
+            Some(step) => crate::history::step_drops(history, step),
+        }
+    }
+
+    /// The photo open as Compress acts on it up to `up_to`, with what it would remove, if the
+    /// question is to be asked of it: none where no photo is open or nothing would go.
+    fn compressed(&self, up_to: Option<StepId>) -> Option<alerts::Compressing> {
+        let PhotoState::Open(photo) = &self.mirror.photo else {
+            return None;
+        };
+        let drops = self.compress_drops(up_to)?;
+        Some(alerts::Compressing {
+            open: photo.open,
+            up_to,
+            drops,
+        })
+    }
+
+    /// Does what Compress History is to do: asks, noting the photo and what it removes, the
+    /// question left unasked while another alert is up; sends it; or nothing.
+    fn compress_step(&mut self, step: alerts::Compress, ctx: &egui::Context) {
+        self.compressing = None;
+        match step {
+            alerts::Compress::Nothing => {}
+            alerts::Compress::Send(up_to) => {
+                self.send_edit(Command::Compress { up_to }, ctx);
+            }
+            alerts::Compress::Ask(asked) => {
+                let request = alerts::compress_request(ctx, asked.drops);
+                let purpose = alerts::Purpose::Compress;
+                match self.alerts.ask(&mut self.dialogs, purpose, &request, ctx) {
+                    dialog_host::Ask::Shown => self.compressing = Some(asked),
+                    _ => {
+                        tracing::warn!(target: "control", "compress history not asked: no alert shown")
                     }
                 }
             }

@@ -94,6 +94,8 @@ impl Shell {
             // The app's, from the photo's history ([`App::shell_state`]).
             unreadable: false,
             discard_why: None,
+            compress_why: None,
+            no_alert: false,
             samples_why: None,
             // The app's, from the mirror ([`App::shell_state`]).
             auto_adjust_why: None,

@@ -1622,12 +1622,16 @@ pub(super) fn press_keys_in_frame<S>(harness: &mut Harness<'_, S>, keys: &[(Modi
 pub(super) type Dialogged = Bench;
 
 pub(super) fn dialogged(host: FakeHost) -> Harness<'static, Dialogged> {
+    dialogged_on(OperatingSystem::Mac, host)
+}
+
+/// [`dialogged`] on `os`, whose platform decides whether it shows alerts.
+pub(super) fn dialogged_on(os: OperatingSystem, host: FakeHost) -> Harness<'static, Dialogged> {
     let restart = |slot| {
         let flags = vec!["-d".into(), "gpu".into()];
         restart::Restart::new(flags, true, slot).finding(crate::testing::restart::launcher)
     };
     let size = egui::vec2(1200.0, 600.0);
-    let os = OperatingSystem::Mac;
     let mut harness = bench_on(os, &Settings::default(), size, 1.0, host, restart);
     let bench = harness.state_mut();
     bench.open_photo_at(crate::testing::export_again::PHOTO);
@@ -1638,6 +1642,29 @@ pub(super) fn dialogged(host: FakeHost) -> Harness<'static, Dialogged> {
     harness.run();
     harness.state_mut().forget_sent();
     harness
+}
+
+/// The photo's history as the session tells it: `steps` of the person's steps with the End
+/// after `end` of them.
+pub(super) fn history_ending(harness: &mut Harness<'_, Dialogged>, steps: u64, end: usize) {
+    let steps: Vec<_> = (1..=steps)
+        .map(|id| crate::testing::history::step(id, &["exposure"], None))
+        .collect();
+    let bench = harness.state_mut();
+    let through = bench.record.count();
+    let history = crate::testing::history::history(through, steps, None, None);
+    bench.queue(Event::History(apertrust_engine::session::History {
+        end,
+        ..history
+    }));
+    harness.run();
+}
+
+/// The `Compress` commands sent so far.
+pub(super) fn compresses(harness: &Harness<'_, Dialogged>) -> usize {
+    (harness.state().commands().iter())
+        .filter(|command| matches!(command, Command::Compress { .. }))
+        .count()
 }
 
 /// The keys of `id`, giving it a key of the test's where it has none.

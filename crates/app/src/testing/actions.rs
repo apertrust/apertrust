@@ -72,6 +72,8 @@ pub(crate) fn everything() -> State {
         view_only: false,
         unreadable: false,
         discard_why: None,
+        compress_why: None,
+        no_alert: false,
         samples_why: None,
         auto_adjust_why: None,
         exportable: true,

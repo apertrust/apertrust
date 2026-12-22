@@ -177,15 +177,22 @@ pub struct Options {
     /// Whether Discard History cannot run only because it would ask and the platform shows
     /// no alert, its tip saying so; the app's to set.
     pub no_alert: bool,
+    /// Whether Compress History cannot run only because it would ask, the end not being at
+    /// the last step, and the platform shows no alert, its tip saying so; the app's to set.
+    pub compress_no_alert: bool,
 }
 
 impl Options {
     /// The actions these say whether there is something for, as the actions' state holds
-    /// them (`actions::State::can`): Compress History and a step's Compress up to Here,
-    /// Truncate History and Discard History.
+    /// them (`actions::State::can`): Compress History, which rests where it would ask and
+    /// no alert can be shown, and a step's Compress up to Here, which rests on its step
+    /// (`State::no_alert`), Truncate History and Discard History.
     pub fn can(self) -> [(ActionId, bool); 4] {
         [
-            (ActionId::COMPRESS_HISTORY, self.compress),
+            (
+                ActionId::COMPRESS_HISTORY,
+                self.compress && !self.compress_no_alert,
+            ),
             (ActionId::STEP_COMPRESS, self.compress),
             (ActionId::TRUNCATE_HISTORY, self.truncate),
             (ActionId::DISCARD_HISTORY, self.discard),
@@ -202,6 +209,51 @@ pub fn discard_why(options: Options) -> Option<&'static str> {
         (false, _) => None,
         (true, false) => Some("history-discard-no-alert"),
         (true, true) => Some("history-discard-no-alert-unreadable"),
+    }
+}
+
+/// Why Compress History cannot run, where only the platform's missing alert stops it
+/// (`options.compress_no_alert`): moving the end to the last step lets it run. None where it
+/// can run, or cannot for another reason.
+pub fn compress_why(options: Options) -> Option<&'static str> {
+    options
+        .compress_no_alert
+        .then_some("history-compress-no-alert")
+}
+
+/// What Compress drops that the person has not seen go: the steps after the End, or after
+/// the step Compress up to Here names, which it removes. Compress asks first whenever there
+/// are any ([`compress_drops`], [`step_drops`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Drops {
+    /// The History end, or the step chosen, is in the middle: this many steps follow the
+    /// selected one.
+    After(usize),
+    /// The end is at Original: all this many steps, and the photo is unedited.
+    All(usize),
+}
+
+/// What Compress History would remove of `history`, the open photo's, with the End where
+/// it is: the steps after it, or at Original every step. None with the end at the last
+/// step, where nothing the edit holds is lost and Compress runs at once.
+pub fn compress_drops(history: &History) -> Option<Drops> {
+    let end = history.end.min(history.steps.len());
+    let after = history.steps.len() - end;
+    match (end, after) {
+        (_, 0) => None,
+        (0, all) => Some(Drops::All(all)),
+        (_, after) => Some(Drops::After(after)),
+    }
+}
+
+/// What Compress up to Here would remove of `history`, the open photo's, on the step `step`:
+/// the steps after it, the default ones among them. None where it is the last, which
+/// compresses at once, or where the history no longer holds it.
+pub fn step_drops(history: &History, step: StepId) -> Option<Drops> {
+    let at = history.steps.iter().position(|s| s.id == step)?;
+    match history.steps.len() - (at + 1) {
+        0 => None,
+        after => Some(Drops::After(after)),
     }
 }
 
@@ -239,6 +291,7 @@ pub fn options(history: Option<&History>, takes: bool, unreadable: bool) -> Opti
         discard: unreadable || (takes && compress),
         unreadable,
         no_alert: false,
+        compress_no_alert: false,
     }
 }
 

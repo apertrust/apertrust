@@ -2499,6 +2499,9 @@ history-discard-tip-unreadable = Starts the history afresh from the photo as it 
 history-discard-no-alert = Discard History asks first, and that question can’t be shown here yet. Turn off Ask before discarding a photo’s history in Settings to discard without asking.
 # The same on an edit part of whose history can't be read, which always asks first.
 history-discard-no-alert-unreadable = Discarding this history asks first, since nothing can bring back what can’t be read, and that question can’t be shown here yet.
+# Why Compress History is disabled where it would ask, the History end not being at the last
+# step, and the system's question can't be shown: as history-discard-no-alert.
+history-compress-no-alert = Compress History asks first when the History end is not at the last step, and that question can’t be shown here yet. Move the end to the last step to compress.
 # A History step's right-click menu, as items, each with its tip: Go to Step, Show Tool,
 # which opens the step's tool, Compress up to Here and Truncate after Here, which go to the
 # step first.
@@ -2509,6 +2512,9 @@ history-step-show-tool-tip = Opens this step’s tool in the Tools panel, as Shi
 history-step-compress = Compress up to Here
     .menu = Compress up to Here
 history-step-compress-tip = Goes to this step, then keeps each tool’s last step up to it and removes the rest.
+# Why Compress up to Here is disabled where steps follow the step and the system's question
+# can't be shown: as history-compress-no-alert.
+history-step-compress-no-alert = Compress up to Here asks first when steps follow this one, and that question can’t be shown here yet. Choose the last step to compress without asking.
 history-step-truncate = Truncate after Here
     .menu = Truncate After Here
 history-step-truncate-tip = Goes to this step, then removes the steps after it and keeps the rest as they are.
@@ -3095,6 +3101,21 @@ alert-discard-message = The photo goes back to how it first opened, and its hist
 # what couldn't be read is lost. $file is the edit's file beside the photo.
 alert-discard-unreadable-message = Some of this edit’s history can’t be read. Discarding starts it afresh from the photo as it looks now, and what can’t be read is lost for good. To keep it, copy { $file } first.
 alert-discard-button = Discard History
+# Compress History, Cancel the default, asked whenever the History end is not at the last
+# step: the steps after the selected one are removed, or at Original the whole log and the
+# photo is unedited. $count is the number of steps removed.
+alert-compress-title = Compress the history?
+alert-compress-after-message =
+    { $count ->
+        [one] The step after the selected one will be removed.
+       *[other] The { $count } steps after the selected one will be removed.
+    }
+alert-compress-all-message =
+    { $count ->
+        [one] The step will be removed and the photo will be unedited.
+       *[other] All { $count } steps will be removed and the photo will be unedited.
+    }
+alert-compress-button = Compress
 # A tool's preset's Update: darktable's "update preset?". $name is the preset's name.
 alert-preset-update-title = Update the preset “{ $name }” with the tool’s current values?
 alert-preset-update-message = Its file is replaced.

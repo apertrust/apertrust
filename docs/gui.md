@@ -2450,7 +2450,7 @@ Decision 91; its first slice is built. A right-click menu opens only in a named 
 | The browser bar | No | Show Labels, Position ▸, a line, Help (decision 97) | Built |
 | Collections' folder rows | No | Show in Folder, Open | Built |
 | The Browser's empty area (`Browser`), between and after the cells, all of it with no photos | No | Select All, Select None, a line, then the browser bar's options, Show Labels, Position ▸, a line, Help, from the list the browser bar builds its own from | Built |
-| A History step (`Step`), a default step among them | No | Go to Step, Show Tool, a line, Compress up to Here, Truncate after Here, each acting on the step ([history.md](history.md#the-history-tab)) | Built |
+| A History step (`Step`), a default step among them | No | Go to Step, Show Tool, a line, Compress up to Here, which asks first where steps follow the step, Truncate after Here, each acting on the step ([history.md](history.md#the-history-tab)) | Built |
 | The jobs window's rows (`Job`) | No | Cancel, Show in Folder, Copy Error, each only where its job allows it ([The jobs window](#the-jobs-window)) | Built |
 | The Tools panel's tab bar (`TabBar`), a tab's icon or its empty end, and the Tools panel's empty space under a tab's last tool | No | Find Tool…, Show Hidden Tools, Workspace ▸ (ending in Restore Defaults), a line, Add Tool ▸, a line, Expand All Tools, Collapse All Tools, Reset Tab, Processing Order; the same items in the Tools panel's ⋮ ([The tab bar's menu](#the-tab-bars-menu)) | Built with Add Tool ▸, Expand All Tools and Collapse All Tools; the rest decision 96's step 5 |
 | A layer, the scopes | No | none | With them |
@@ -2757,6 +2757,7 @@ The confirmations are:
 - the quit alert;
 - the failed-save retry;
 - Discard History… ([Edit](#edit); [history.md](history.md#in-the-app));
+- Compress History, where the History end is not at the last step, and a step's Compress up to Here, where steps follow the step ([history.md](history.md#in-the-app));
 - Help's question before it opens the Apertrust Guide at an address not agreed to ([Help and the Apertrust Guide](#help-and-the-apertrust-guide));
 - Get Sample Photos…'s question before it downloads them ([Help](#help)).
 
@@ -5436,9 +5437,9 @@ The Tools panel is resizable in width, and its scroll bar is quiet. Both are bui
   - **A heading** over each day's steps: Today, Yesterday with its date, then the date.
   - **Below them,** a new photo's default steps, 1 to n, one of each of darktable's default modules for a new raw, one closed group, Defaults. It opens as a batch's does. A click on it goes to its last step, and a click on one inside it shows the photo with the default steps up to it applied (decision 78).
   - **Then Original,** 0, chosen at end 0.
-  - **Its header** has a Compress History button just left of ↺.
+  - **Its header** has a Compress History button just left of ↺, which runs ⋯'s item.
   - **Its ⋯ options menu** holds:
-    - Compress History, as darktable's compress history stack;
+    - Compress History, as darktable's compress history stack, asking first where the History end is not at the last step, since it then removes the steps after it, all of them at Original, as Discard History… asks; with the end at the last step it runs at once;
     - Truncate History, an item of its own, dropping every step after the end, the default ones among them, and at Original dropping every step, as darktable's Ctrl-click does (decision 93);
     - Create a Style…;
     - Discard History….
@@ -5467,7 +5468,7 @@ The Tools panel is resizable in width, and its scroll bar is quiet. Both are bui
     - It is the header's rocker, On or Off as the header's shows it. A click, Space or Enter turns the tool on or off as the header's does. A right-click, or a Control-click on the Mac, opens the step's menu.
     - The tool's name is struck through on its lines while it is off.
     - There is none on a step of an always-on tool.
-  - **Then the options** (9.8): ⋯ with Compress History, Truncate History, an item of its own (decision 93), Create a Style…, its dialog ([Creating a style](#creating-a-style)), and Discard History…, which asks first.
+  - **Then the options** (9.8): ⋯ with Compress History, Truncate History, an item of its own (decision 93), Create a Style…, its dialog ([Creating a style](#creating-a-style)), and Discard History…, which asks first, as Compress History does where the end is not at the last step.
   - **Then a step's menu** (decision 91), on a right-click, Shift+F10 or the Menu key.
   - The tab holds Snapshots first, then History, with no Scopes and no Colour picker. Its Snapshots section lists the snapshots saved in the sidecar, each holding its edit whole (planned with the library's virtual copies and snapshots). Until it is built, History alone.
   - The Colour picker, darktable's color picker utility ([pickers.md](pickers.md#the-colour-picker), decision 79, planned), is hidden by default, its place to be decided.

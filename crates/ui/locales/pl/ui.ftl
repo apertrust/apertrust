@@ -1936,12 +1936,14 @@ history-discard-tip = Czyści historię i przywraca zdjęcie do stanu z pierwsze
 history-discard-tip-unreadable = Zaczyna historię od nowa od zdjęcia w obecnym stanie. To, czego nie da się odczytać, przepadnie.
 history-discard-no-alert = Odrzucenie historii najpierw pyta, a tego pytania nie da się tu jeszcze pokazać. Aby odrzucać bez pytania, wyłącz w Ustawieniach „Pytaj przed odrzuceniem historii zdjęcia”.
 history-discard-no-alert-unreadable = Odrzucenie tej historii najpierw pyta, bo tego, czego nie da się odczytać, nie będzie można przywrócić, a tego pytania nie da się tu jeszcze pokazać.
+history-compress-no-alert = Kompresja historii najpierw pyta, gdy koniec historii nie jest na ostatnim kroku, a tego pytania nie da się tu jeszcze pokazać. Aby skompresować, przesuń koniec na ostatni krok.
 history-step-go-to = Przejdź do kroku
 history-step-go-to-tip = Pokazuje zdjęcie takie, jakie było na tym kroku. Kroki po nim zostają, dopóki nie zastąpi ich Twoja następna edycja.
 history-step-show-tool = Pokaż narzędzie
 history-step-show-tool-tip = Otwiera narzędzie tego kroku w panelu narzędzi, tak jak kliknięcie kroku z Shift.
 history-step-compress = Kompresuj do tego kroku
 history-step-compress-tip = Przechodzi do tego kroku, a potem zachowuje ostatni krok każdego narzędzia do niego i usuwa resztę.
+history-step-compress-no-alert = Kompresja do tego kroku najpierw pyta, gdy po nim są kroki, a tego pytania nie da się tu jeszcze pokazać. Aby skompresować bez pytania, wybierz ostatni krok.
 history-step-truncate = Przytnij po tym kroku
 history-step-truncate-tip = Przechodzi do tego kroku, potem usuwa kroki po nim, a resztę zostawia bez zmian.
 
@@ -2400,6 +2402,22 @@ alert-discard-title = Odrzucić historię tego zdjęcia?
 alert-discard-message = Zdjęcie wróci do stanu z pierwszego otwarcia, a jego historia zostanie wyczyszczona. Można ją przywrócić poleceniem Edycja › Cofnij, dopóki zdjęcie jest otwarte.
 alert-discard-unreadable-message = Części historii tej edycji nie da się odczytać. Odrzucenie zacznie ją od nowa od zdjęcia w obecnym stanie, a to, czego nie da się odczytać, przepadnie na zawsze. Aby to zachować, najpierw skopiuj { $file }.
 alert-discard-button = Odrzuć historię
+alert-compress-title = Skompresować historię?
+alert-compress-after-message =
+    { $count ->
+        [one] Zostanie usunięty { $count } krok po wybranym.
+        [few] Zostaną usunięte { $count } kroki po wybranym.
+        [many] Zostanie usuniętych { $count } kroków po wybranym.
+       *[other] Zostanie usuniętego { $count } kroku po wybranym.
+    }
+alert-compress-all-message =
+    { $count ->
+        [one] Zostanie usunięta cała historia ({ $count } krok), a zdjęcie będzie bez edycji.
+        [few] Zostanie usunięta cała historia ({ $count } kroki), a zdjęcie będzie bez edycji.
+        [many] Zostanie usunięta cała historia ({ $count } kroków), a zdjęcie będzie bez edycji.
+       *[other] Zostanie usunięta cała historia ({ $count } kroku), a zdjęcie będzie bez edycji.
+    }
+alert-compress-button = Skompresuj
 alert-preset-update-title = Zaktualizować preset „{ $name }” bieżącymi wartościami narzędzia?
 alert-preset-update-message = Jego plik zostanie zastąpiony.
 alert-preset-update-button = Zaktualizuj

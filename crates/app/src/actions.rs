@@ -159,7 +159,8 @@ impl ActionId {
     /// Edit › Discard History… and the History section's ⋯ item: asks, then
     /// `Command::DiscardHistory` (decision 78).
     pub const DISCARD_HISTORY: ActionId = ActionId("discard-history");
-    /// The History section's ⋯ items (decision 93): `Command::Compress`, `Command::Truncate`,
+    /// The History section's ⋯ items (decision 93): Compress History, which asks first unless
+    /// the History end is at the last step, then `Command::Compress`; `Command::Truncate`,
     /// and Create a Style…, its dialog (`styles`, decision 106).
     pub const COMPRESS_HISTORY: ActionId = ActionId("compress-history");
     pub const TRUNCATE_HISTORY: ActionId = ActionId("truncate-history");
@@ -533,6 +534,8 @@ pub enum Intent {
     Rate(Rate),
     /// Discard History, asked first unless the setting says not to (`alerts`).
     DiscardHistory,
+    /// Compress History, asked first unless the History end is at the last step (`alerts`).
+    CompressHistory,
     /// Create a Style…'s dialog, over the tools the active photo's edit touches (`styles`).
     CreateStyle,
     /// Copy Edit: the active photo's edit kept for the run, the Viewer saying so
@@ -811,6 +814,13 @@ pub struct State {
     /// as its items say ([`why_unavailable`]): a message's
     /// id, `history::discard_why`'s.
     pub discard_why: Option<&'static str>,
+    /// Why Compress History cannot run where only the platform's missing alert stops it,
+    /// as its items say ([`why_unavailable`]): a message's id, `history::compress_why`'s.
+    pub compress_why: Option<&'static str>,
+    /// Whether the platform shows no alert, so a History step's Compress up to Here, which
+    /// asks first where steps follow the step, rests there ([`why_unavailable`]); the app's
+    /// to set.
+    pub no_alert: bool,
     /// Why Get Sample Photos… cannot run, as its item says ([`why_unavailable`]): a
     /// message's id, `samples::why_not`'s.
     pub samples_why: Option<&'static str>,

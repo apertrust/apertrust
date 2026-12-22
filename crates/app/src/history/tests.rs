@@ -1756,6 +1756,81 @@ fn where_no_alert_can_be_shown_discard_says_why() {
     );
 }
 
+/// What Compress History drops that the person has not seen go: the steps after the End, all
+/// of them at Original, none with the End at the last step.
+#[test]
+fn compress_drops_the_steps_after_the_end_which_it_asks_about() {
+    let steps = photo_s(0);
+    let total = steps.steps.len();
+    assert!(total > 2, "{total}");
+    let at = |end| History {
+        end,
+        ..steps.clone()
+    };
+    assert_eq!(compress_drops(&at(total)), None);
+    assert_eq!(compress_drops(&at(total - 1)), Some(Drops::After(1)));
+    assert_eq!(compress_drops(&at(1)), Some(Drops::After(total - 1)));
+    assert_eq!(compress_drops(&at(0)), Some(Drops::All(total)));
+    // An End past the last step, as a log shortened under it, drops nothing.
+    assert_eq!(compress_drops(&at(total + 6)), None);
+    // The default steps count, as the list numbers them.
+    let defaults = with_defaults(photo_s(0), DEFAULT_STEPS + 3);
+    let total = defaults.steps.len();
+    assert_eq!(
+        compress_drops(&History {
+            end: 0,
+            ..defaults.clone()
+        }),
+        Some(Drops::All(total))
+    );
+    assert_eq!(
+        compress_drops(&History {
+            end: total - 2,
+            ..defaults
+        }),
+        Some(Drops::After(2))
+    );
+}
+
+/// What Compress up to Here drops on a step: the steps after it, default ones among them,
+/// none on the last step or on one the history no longer holds.
+#[test]
+fn compress_up_to_here_drops_the_steps_after_its_step() {
+    let history = with_defaults(photo_s(0), 0);
+    let total = history.steps.len();
+    let ids: Vec<_> = history.steps.iter().map(|step| step.id).collect();
+    assert_eq!(step_drops(&history, ids[total - 1]), None);
+    assert_eq!(step_drops(&history, ids[total - 2]), Some(Drops::After(1)));
+    // The first default step, with everything after it, the End where it is.
+    assert_eq!(step_drops(&history, ids[0]), Some(Drops::After(total - 1)));
+    assert_eq!(step_drops(&history, StepId(0xff)), None);
+}
+
+/// Compress History's reason where only the missing alert stops it; Compress up to Here
+/// rests on the history alone.
+#[test]
+fn where_no_alert_can_be_shown_compress_says_why_and_rests() {
+    assert_eq!(compress_why(Options::default()), None);
+    let blocked = Options {
+        compress: true,
+        compress_no_alert: true,
+        ..Options::default()
+    };
+    assert_eq!(compress_why(blocked), Some("history-compress-no-alert"));
+    let can = |options: Options, id| {
+        (options.can().into_iter())
+            .find(|(action, _)| *action == id)
+            .map(|(_, can)| can)
+    };
+    assert_eq!(can(blocked, ActionId::COMPRESS_HISTORY), Some(false));
+    assert_eq!(can(blocked, ActionId::STEP_COMPRESS), Some(true));
+    let free = Options {
+        compress_no_alert: false,
+        ..blocked
+    };
+    assert_eq!(can(free, ActionId::COMPRESS_HISTORY), Some(true));
+}
+
 /// The options as the board draws them, Truncate History an item of its own.
 #[test]
 fn the_options_are_photographed() {

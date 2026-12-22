@@ -207,8 +207,15 @@ fn a_step_s_menu_sends_its_command_with_the_step() {
     let sent = choose(&mut harness, "Step 1: Exposure", "Go to Step");
     assert_eq!(sent, std::slice::from_ref(&to_first));
     let first = Some(StepId(7));
-    let sent = choose(&mut harness, "Step 1: Exposure", "Compress up to Here");
-    assert_eq!(sent, [Command::Compress { up_to: first }]);
+    // The last step has nothing after it, so Compress up to Here runs at once there; where
+    // steps follow, it asks first (`a_step_s_compress_up_to_here_asks_first_where_steps_follow_it`).
+    let sent = choose(&mut harness, "Step 3: Vignetting", "Compress up to Here");
+    assert_eq!(
+        sent,
+        [Command::Compress {
+            up_to: Some(StepId(9))
+        }]
+    );
     let sent = choose(&mut harness, "Step 1: Exposure", "Truncate After Here");
     assert_eq!(sent, [Command::Truncate { after: first }]);
     // Show Tool: Grain's section, in Effects, open; no command.
@@ -230,6 +237,132 @@ fn a_step_s_menu_sends_its_command_with_the_step() {
             enabled("Compress up to Here"),
             ("Truncate After Here".to_owned(), false),
         ]
+    );
+}
+
+/// Compress up to Here asks first where steps follow its step, as Compress History does, the
+/// step the one selected: Cancel and a dismissal leave the log, a yes sends `Compress` up to
+/// the step; on the last step it runs at once.
+#[test]
+fn a_step_s_compress_up_to_here_asks_first_where_steps_follow_it() {
+    use apertrust_engine::session::StepId;
+    let chosen = |harness: &mut Harness<'_, Dialogged>, step: &str| {
+        let line = harness.get_by_role_and_label(Role::TreeItem, step);
+        let line = line.rect().center();
+        right_click_at(harness, line);
+        harness
+            .get_by_role_and_label(Role::MenuItem, "Compress up to Here")
+            .click();
+        harness.run();
+    };
+    let ready = |host: &FakeHost| {
+        let mut harness = dialogged(host.clone());
+        harness.run();
+        history_ending(&mut harness, 4, 4);
+        harness.state_mut().shell.workspace.panel_tab = HISTORY;
+        harness.run();
+        harness
+    };
+    for (answer, sent) in [
+        (dialog_host::Answer::Pressed(1), 0),
+        (dialog_host::Answer::Dismissed, 0),
+        (dialog_host::Answer::Pressed(0), 1),
+    ] {
+        let host = with_alerts();
+        let mut harness = ready(&host);
+        chosen(&mut harness, "Step 2: Exposure");
+        let request = host.0.borrow().alerts[0].clone();
+        assert_eq!(request.title, "Compress the history?", "{answer:?}");
+        assert_eq!(
+            request.message, "The 2 steps after the selected one will be removed.",
+            "{answer:?}"
+        );
+        assert_eq!(request.default, 1, "Cancel is the default");
+        assert_eq!(compresses(&harness), 0, "nothing until it is answered");
+        answer_alert(&host, answer);
+        harness.step();
+        assert_eq!(compresses(&harness), sent, "{answer:?}");
+        if sent == 1 {
+            assert_eq!(
+                harness.state().commands(),
+                [Command::Compress {
+                    up_to: Some(StepId(2))
+                }]
+            );
+        }
+    }
+    // The last step: nothing follows it, so nothing is asked.
+    let host = with_alerts();
+    let mut harness = ready(&host);
+    chosen(&mut harness, "Step 4: Exposure");
+    assert_eq!(asked_alerts(&host), 0, "nothing asked");
+    assert_eq!(
+        harness.state().commands(),
+        [Command::Compress {
+            up_to: Some(StepId(4))
+        }]
+    );
+    // A yes after steps were added to the log asks again, naming them.
+    let host = with_alerts();
+    let mut harness = ready(&host);
+    chosen(&mut harness, "Step 2: Exposure");
+    history_ending(&mut harness, 5, 5);
+    answer_alert(&host, dialog_host::Answer::Pressed(0));
+    harness.step();
+    assert_eq!(compresses(&harness), 0);
+    let again = host.0.borrow().alerts[1].clone();
+    assert_eq!(
+        again.message,
+        "The 3 steps after the selected one will be removed."
+    );
+    answer_alert(&host, dialog_host::Answer::Pressed(0));
+    harness.step();
+    assert_eq!(compresses(&harness), 1);
+}
+
+/// Where the platform shows no alert, Compress up to Here rests on a step with steps after
+/// it, saying why, and sends nothing; on the last step it runs.
+#[test]
+fn where_no_alert_can_be_shown_compress_up_to_here_rests_but_on_the_last_step() {
+    use apertrust_engine::session::StepId;
+    let os = OperatingSystem::Unknown;
+    let host = FakeHost::on(os);
+    let mut harness = dialogged_on(os, host.clone());
+    harness.run();
+    history_ending(&mut harness, 4, 4);
+    harness.state_mut().shell.workspace.panel_tab = HISTORY;
+    harness.run();
+    let line = harness.get_by_role_and_label(Role::TreeItem, "Step 2: Exposure");
+    let line = line.rect().center();
+    right_click_at(&mut harness, line);
+    let item = harness.get_by_role_and_label(Role::MenuItem, "Compress up to Here");
+    assert!(item.accesskit_node().is_disabled());
+    item.hover();
+    harness.run();
+    harness.get_by_label(
+        "Compress up to Here asks first when steps follow this one, and that question can’t \
+         be shown here yet. Choose the last step to compress without asking.",
+    );
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Compress up to Here")
+        .click();
+    harness.run();
+    assert!(harness.state().commands().is_empty(), "nothing sent");
+    assert_eq!(asked_alerts(&host), 0, "nothing asked");
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    let line = harness.get_by_role_and_label(Role::TreeItem, "Step 4: Exposure");
+    let line = line.rect().center();
+    right_click_at(&mut harness, line);
+    let item = harness.get_by_role_and_label(Role::MenuItem, "Compress up to Here");
+    assert!(!item.accesskit_node().is_disabled());
+    item.click();
+    harness.run();
+    assert_eq!(
+        harness.state().commands(),
+        [Command::Compress {
+            up_to: Some(StepId(4))
+        }]
     );
 }
 

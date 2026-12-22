@@ -219,6 +219,146 @@ fn discard_history_asks_sends_or_does_nothing_by_the_photo_the_setting_and_the_p
     assert_eq!(discard_confirmed(None, Some(readable)), Discard::Nothing);
 }
 
+/// What Compress History does: asked whenever it would remove a step, sent at once with
+/// the End at the last step, or nothing, by the photo, what it drops and whether the
+/// platform shows alerts; and a yes sent only to the question it was asked.
+#[test]
+fn compress_history_asks_sends_or_does_nothing_by_the_photo_what_it_drops_and_the_platform() {
+    let middle = Drops::After(3);
+    let step = Some(StepId(7));
+    let ask = |open, up_to, drops| Compress::Ask(Compressing { open, up_to, drops });
+    assert_eq!(
+        compress(Some(3), None, Some(middle), true),
+        ask(3, None, middle)
+    );
+    assert_eq!(
+        compress(Some(3), None, Some(Drops::All(4)), true),
+        ask(3, None, Drops::All(4))
+    );
+    // Up to a step with steps after it asks the same.
+    assert_eq!(
+        compress(Some(3), step, Some(middle), true),
+        ask(3, step, middle)
+    );
+    // The End, or the step, the last drops nothing, so it runs at once, with or without
+    // alerts, up to the step it names.
+    assert_eq!(compress(Some(3), None, None, true), Compress::Send(None));
+    assert_eq!(compress(Some(3), None, None, false), Compress::Send(None));
+    assert_eq!(compress(Some(3), step, None, false), Compress::Send(step));
+    // No alert on the platform: only what asks nothing runs.
+    for up_to in [None, step] {
+        assert_eq!(
+            compress(Some(3), up_to, Some(middle), false),
+            Compress::Nothing
+        );
+    }
+    assert_eq!(compress(None, None, Some(middle), true), Compress::Nothing);
+    assert_eq!(compress(None, None, None, true), Compress::Nothing);
+    assert!(compress_runs(Some(middle), true) && compress_runs(None, false));
+    assert!(!compress_runs(Some(middle), false));
+    // The answer: the same question, sent to the step it was asked for; the steps after
+    // the End or the step changed since, asked again; another photo, or none, or another
+    // step, dropped.
+    for up_to in [None, step] {
+        let asked = Compressing {
+            open: 3,
+            up_to,
+            drops: middle,
+        };
+        let yes = |now| compress_confirmed(Some(asked), now);
+        assert_eq!(yes(Some(asked)), Compress::Send(up_to));
+        let more = Compressing {
+            drops: Drops::After(4),
+            ..asked
+        };
+        assert_eq!(yes(Some(more)), Compress::Ask(more));
+        let original = Compressing {
+            drops: Drops::All(4),
+            ..asked
+        };
+        assert_eq!(yes(Some(original)), Compress::Ask(original));
+        let other = Compressing { open: 4, ..asked };
+        assert_eq!(yes(Some(other)), Compress::Nothing);
+        let another = Compressing {
+            up_to: Some(StepId(8)),
+            ..asked
+        };
+        assert_eq!(yes(Some(another)), Compress::Nothing);
+        assert_eq!(yes(None), Compress::Nothing);
+        assert_eq!(compress_confirmed(None, Some(asked)), Compress::Nothing);
+    }
+}
+
+/// The Compress question: a destructive yes and a default Cancel, no box, naming the steps it
+/// removes in each language's plural form.
+#[test]
+fn the_compress_question_names_the_steps_it_removes_in_every_language() {
+    let request = compress_request(&context(Locale::EnGb), Drops::After(3));
+    assert_eq!(request.title, "Compress the history?");
+    assert_eq!(
+        request.message,
+        "The 3 steps after the selected one will be removed."
+    );
+    assert_eq!(request.check(), Ok(()));
+    let buttons: Vec<_> = (request.buttons.iter())
+        .map(|button| (button.label.as_str(), button.role))
+        .collect();
+    assert_eq!(
+        buttons,
+        [("Compress", Role::Destructive), ("Cancel", Role::Cancel)]
+    );
+    assert_eq!((request.default, request.cancel()), (1, Some(1)));
+    assert_eq!(request.suppression, None);
+    let message = |drops| compress_request(&context(Locale::EnGb), drops).message;
+    assert_eq!(
+        message(Drops::After(1)),
+        "The step after the selected one will be removed."
+    );
+    assert_eq!(
+        message(Drops::All(12)),
+        "All 12 steps will be removed and the photo will be unedited."
+    );
+    assert_eq!(
+        message(Drops::All(1)),
+        "The step will be removed and the photo will be unedited."
+    );
+    // Ukrainian and Polish choose their own forms: one, few and many.
+    let said = |locale, drops| compress_request(&context(locale), drops).message;
+    for (count, uk, pl) in [
+        (1, "1 крок", "1 krok"),
+        (3, "3 кроки", "3 kroki"),
+        (5, "5 кроків", "5 kroków"),
+    ] {
+        assert!(
+            said(Locale::Uk, Drops::After(count)).contains(uk),
+            "{count}"
+        );
+        assert!(said(Locale::Uk, Drops::All(count)).contains(uk), "{count}");
+        assert!(
+            said(Locale::Pl, Drops::After(count)).contains(pl),
+            "{count}"
+        );
+        assert!(said(Locale::Pl, Drops::All(count)).contains(pl), "{count}");
+    }
+    for locale in Locale::ALL {
+        let words = apertrust_ui::Translator::new(locale);
+        let request = compress_request(&context(locale), Drops::All(12));
+        assert_eq!(request.title, words.text("alert-compress-title"));
+        assert_eq!(
+            request.buttons[0].label,
+            words.text("alert-compress-button")
+        );
+        assert!(request.message.contains("12"), "{locale:?}");
+    }
+    let (mirror, _) = exporting();
+    let mut guard = Guard::default();
+    let then = |answer, guard: &mut Guard| then(Purpose::Compress, answer, guard, &mirror);
+    assert_eq!(then(Answer::Pressed(0), &mut guard), Then::Compress);
+    assert_eq!(then(Answer::Pressed(1), &mut guard), Then::Nothing);
+    assert_eq!(then(Answer::Dismissed, &mut guard), Then::Nothing);
+    assert_eq!(then(Answer::Failed, &mut guard), Then::Nothing);
+}
+
 #[test]
 fn the_discard_question_is_a_destructive_yes_and_a_default_cancel_in_every_language() {
     let file = "IMG_2041.ARW.apxmp";
@@ -448,7 +588,12 @@ fn a_quit_alert_whose_window_could_not_be_made_lets_that_quit_leave_and_the_next
     assert_eq!(guard.attempt(mirror.running(), SAVED), Attempt::Ask);
     // Failed is no yes and ticks nothing: the other questions do nothing on it.
     assert!(!Answer::Failed.confirmed() && !Answer::Failed.ticked());
-    for purpose in [Purpose::Overwrite, Purpose::Save, Purpose::Discard] {
+    for purpose in [
+        Purpose::Overwrite,
+        Purpose::Save,
+        Purpose::Discard,
+        Purpose::Compress,
+    ] {
         assert_eq!(
             then(purpose, Answer::Failed, &mut guard, &mirror),
             Then::Nothing
