@@ -406,8 +406,8 @@ struct App {
     /// The method a photo with no edit starts on, as the session was last given it
     /// (decisions 33 and 142).
     tone_mapper: Method,
-    /// The folders the trees the session last watched the cards against resolve to, sent
-    /// again as they change (decision 85).
+    /// The folders the trees the session last watched the cards against resolve to by name
+    /// (`imported::trees_by_name`), sent again as they change (decision 85).
     cards_watched: Option<Vec<PathBuf>>,
     /// Whether the main window had the focus at the last frame.
     focused: bool,

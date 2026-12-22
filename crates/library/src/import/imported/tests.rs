@@ -187,6 +187,31 @@ fn a_tree_nested_through_a_symlink_is_walked_besides_the_outer() {
     assert_eq!(inside(&plain, &outer), std::slice::from_ref(&outer));
 }
 
+/// The roots and the trees by name are told from their text alone: a folder between them
+/// that does not answer, as on a share that hangs, holds [`trees`], which reads it, never
+/// [`roots`] or [`trees_by_name`].
+#[cfg(unix)]
+#[test]
+fn the_roots_are_told_without_reading_a_folder() {
+    let dir = TempDir::new().unwrap();
+    let (outer, inner) = (dir.path().join("Photos"), dir.path().join("Photos/2026"));
+    fs::create_dir_all(&inner).unwrap();
+    let ana = places(&dir.path().to_string_lossy());
+    let (base, default) = (inner.to_string_lossy(), outer.to_string_lossy());
+    crate::listing::stall::hold(&inner);
+    let roots = roots(&base, &default, &ana);
+    assert_eq!(roots, [Some(inner.clone()), Some(outer.clone())]);
+    let by_name = trees_by_name(&base, &default, &ana);
+    assert_eq!(by_name, std::slice::from_ref(&outer));
+    let (sent, answer) = std::sync::mpsc::channel();
+    let (base, default, places) = (base.into_owned(), default.into_owned(), ana.clone());
+    std::thread::spawn(move || sent.send(trees(&base, &default, &places)));
+    assert!(answer.recv_timeout(Duration::from_millis(100)).is_err());
+    crate::listing::stall::release(&inner);
+    let trees = answer.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(trees, [outer]);
+}
+
 /// Folder at the folder open walks that folder's tree, the default folder's beside it; with
 /// none open, Folder is the default folder, whose tree alone is walked (decision 85).
 #[cfg(unix)]

@@ -164,13 +164,29 @@ fn folders(text: &str, separator: impl Fn(char) -> bool, drive: impl Fn(&str) ->
 /// name alone, through a symlink to a folder, is kept: the walk of the outer does not
 /// follow the symlink, so it never reaches it.
 pub fn trees(base_folder: &str, default_folder: &str, places: &Places) -> Vec<PathBuf> {
+    match roots(base_folder, default_folder, places) {
+        [Some(base), Some(default)] if reaches(&base, &default) => vec![base],
+        [Some(base), Some(default)] if reaches(&default, &base) => vec![default],
+        [base, default] => base.into_iter().chain(default).collect(),
+    }
+}
+
+/// The roots [`trees`] chooses among, Folder's and the default folder's ([`tree_root`]),
+/// each `None` where it gives no tree, told from their text alone.
+pub fn roots(base_folder: &str, default_folder: &str, places: &Places) -> [Option<PathBuf>; 2] {
     let folder = crate::import::destination::folder_pattern(base_folder, default_folder, places);
-    let base = tree_root(folder, places);
-    let default = tree_root(default_folder, places);
-    match (base, default) {
-        (Some(base), Some(default)) if reaches(&base, &default) => vec![base],
-        (Some(base), Some(default)) if reaches(&default, &base) => vec![default],
-        (base, default) => base.into_iter().chain(default).collect(),
+    [tree_root(folder, places), tree_root(default_folder, places)]
+}
+
+/// The trees [`trees`] gives, told from their names alone: one that lies inside the other by
+/// name is the outer's, even through a symlink, where [`trees`] keeps both. It reads no
+/// folder, so a caller that must not wait on the file system, the card watch on the
+/// interface's thread, compares these.
+pub fn trees_by_name(base_folder: &str, default_folder: &str, places: &Places) -> Vec<PathBuf> {
+    match roots(base_folder, default_folder, places) {
+        [Some(base), Some(default)] if default.starts_with(&base) => vec![base],
+        [Some(base), Some(default)] if base.starts_with(&default) => vec![default],
+        [base, default] => base.into_iter().chain(default).collect(),
     }
 }
 
@@ -184,6 +200,8 @@ fn reaches(outer: &Path, inner: &Path) -> bool {
     let mut at = outer.to_owned();
     rest.components().all(|part| {
         at.push(part);
+        #[cfg(test)]
+        crate::listing::stall::wait(&at);
         !fs::symlink_metadata(&at).is_ok_and(|found| found.file_type().is_symlink())
     })
 }
