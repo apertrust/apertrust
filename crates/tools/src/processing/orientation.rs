@@ -24,17 +24,18 @@
 //! stored orientation, with darktable's four buttons inline, rotate 90° anticlockwise
 //! and clockwise, flip horizontally and vertically, each composing the orientation shown
 //! with its turn or mirror as darktable's `do_rotate`, `_flip_h` and `_flip_v` do
-//! (`ProcessingTool::action`), a `SetControls` of the orientation. It leaves out darktable's
-//! guides widget (`IOP_FLAGS_GUIDES_WIDGET`): the Toolbar's Guides is the one guides
-//! overlay. darktable's presets are not built in: each is one orientation, Reset or the
-//! buttons' (`docs/ports/flip.md`, Tool binding notes).
+//! (`ProcessingTool::action`), a `SetControls` of the orientation, and each a cursor of the
+//! well's Geometry group, which runs it on each click on the photo (decision 161). It leaves
+//! out darktable's guides widget (`IOP_FLAGS_GUIDES_WIDGET`): the Toolbar's Guides is the
+//! one guides overlay. darktable's presets are not built in: each is one orientation, Reset
+//! or the buttons' (`docs/ports/flip.md`, Tool binding notes).
 
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ActionEnd, ButtonIcon, Control, ControlKind, CursorGroup, End, Face, LineStart,
-    ProcessingDefinition, Reset, Row, Tab, ToolDefinition, WellEntry, WellItem,
+    ActionEnd, ButtonIcon, Control, ControlKind, CursorDef, CursorDoes, CursorGroup, End, Face,
+    LineStart, ProcessingDefinition, Reset, Row, Surface, Tab, ToolCursor, ToolDefinition,
 };
 use crate::{
     Base, ControlValue, Controls, MenuEntry, MenuItem, Owned, Place, ProcessingTool,
@@ -104,6 +105,34 @@ const fn button(id: &'static str, icon: ButtonIcon) -> End {
     })
 }
 
+/// The cursor that runs the button `id` on each click on the photo (decision 161), with its
+/// icon, `icon`, at `order` in the Geometry group, after Rotate and perspective's, with no
+/// key; named as the button is, `tool-orientation-cursor-<id>` its words.
+const fn cursor(id: &'static str, icon: &'static str, order: u16) -> ToolCursor {
+    ToolCursor {
+        cursor: CursorDef {
+            id,
+            group: CursorGroup::Geometry,
+            icon,
+            key: None,
+            order,
+            gestures: &[],
+            surfaces: &[Surface::Viewer],
+            options: &[],
+        },
+        does: CursorDoes::Action(id),
+        unported: false,
+    }
+}
+
+/// Its four turns as cursors, in its buttons' order, after Freehand rotation and Straighten.
+static CURSORS: [ToolCursor; 4] = [
+    cursor(ACTIONS[0], "rotate-left", 400),
+    cursor(ACTIONS[1], "rotate-right", 500),
+    cursor(ACTIONS[2], "flip-horizontal", 600),
+    cursor(ACTIONS[3], "flip-vertical", 700),
+];
+
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: ORIENTATION,
@@ -149,30 +178,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 icon: None,
             },
         ],
-        cursors: &[],
-        // Its four turns in the Geometry group's list, beside Freehand rotation (decision 161).
-        well: &[
-            WellItem {
-                group: CursorGroup::Geometry,
-                order: 100,
-                entry: WellEntry::Action(ACTIONS[0]),
-            },
-            WellItem {
-                group: CursorGroup::Geometry,
-                order: 200,
-                entry: WellEntry::Action(ACTIONS[1]),
-            },
-            WellItem {
-                group: CursorGroup::Geometry,
-                order: 300,
-                entry: WellEntry::Action(ACTIONS[2]),
-            },
-            WellItem {
-                group: CursorGroup::Geometry,
-                order: 400,
-                entry: WellEntry::Action(ACTIONS[3]),
-            },
-        ],
+        cursors: &CURSORS,
+        well: &[],
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },
@@ -345,22 +352,32 @@ mod tests {
         assert_eq!(params, [ORIENTATION_PARAM]);
     }
 
-    /// Its four turns are in the Geometry group's list, beside Freehand rotation, in the order of
-    /// its buttons, 100 apart (decision 161); the check accepts them.
+    /// Its four turns are cursors of the Geometry group, after Rotate and perspective's, in
+    /// the order of its buttons, each running its button's action on a click with its
+    /// button's icon and no key (decision 161), and it has no well items; the check accepts
+    /// them.
     #[test]
-    fn its_four_actions_are_well_items_of_geometry() {
-        let items: Vec<_> = DEFINITION
-            .tool
-            .well
-            .iter()
-            .map(|item| (item.group, item.order, item.entry))
+    fn its_four_actions_are_cursors_of_geometry() {
+        let cursors: Vec<_> = (DEFINITION.tool.cursors.iter())
+            .map(|own| {
+                let def = own.cursor;
+                (def.id, def.group, def.order, def.icon, def.key, own.does)
+            })
             .collect();
-        let expected: Vec<_> = ACTIONS
-            .iter()
-            .zip([100, 200, 300, 400])
-            .map(|(action, order)| (CursorGroup::Geometry, order, WellEntry::Action(action)))
+        let expected: Vec<_> = (ACTIONS.iter().zip([400, 500, 600, 700]))
+            .zip([
+                "rotate-left",
+                "rotate-right",
+                "flip-horizontal",
+                "flip-vertical",
+            ])
+            .map(|((&action, order), icon)| {
+                let does = CursorDoes::Action(action);
+                (action, CursorGroup::Geometry, order, icon, None, does)
+            })
             .collect();
-        assert_eq!(items, expected);
+        assert_eq!(cursors, expected);
+        assert!(DEFINITION.tool.well.is_empty());
         assert_eq!(DEFINITION.check(), Ok(()));
     }
 

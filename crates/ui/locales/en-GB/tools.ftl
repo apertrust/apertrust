@@ -878,6 +878,16 @@ tool-orientation-action-flip_vertically-label = Flip vertically
 tool-orientation-action-flip_vertically-full = Flip vertically
     .menu = Flip Vertically
 tool-orientation-action-flip_vertically-promise = Mirror the image top to bottom.
+## Its four buttons as cursors of the well's Geometry group (decision 161), named as the
+## buttons are.
+tool-orientation-cursor-rotate_90_anticlockwise = { tool-orientation-action-rotate_90_anticlockwise-full }
+tool-orientation-cursor-rotate_90_anticlockwise-how = Click the photo to rotate it 90° anticlockwise.
+tool-orientation-cursor-rotate_90_clockwise = { tool-orientation-action-rotate_90_clockwise-full }
+tool-orientation-cursor-rotate_90_clockwise-how = Click the photo to rotate it 90° clockwise.
+tool-orientation-cursor-flip_horizontally = { tool-orientation-action-flip_horizontally-full }
+tool-orientation-cursor-flip_horizontally-how = Click the photo to mirror it left to right.
+tool-orientation-cursor-flip_vertically = { tool-orientation-action-flip_vertically-full }
+tool-orientation-cursor-flip_vertically-how = Click the photo to mirror it top to bottom.
 
 ## Exposure (docs/tools/exposure.md): darktable's exposure, its labels and tooltips in
 ## British English. The promises of Exposure and Undo exposure compensation are its

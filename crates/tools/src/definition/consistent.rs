@@ -19,6 +19,7 @@
 
 use std::collections::BTreeSet;
 
+use super::CursorDoes;
 use super::control::points_hold;
 use super::shortcut::check_shortcuts;
 use super::{
@@ -97,8 +98,11 @@ impl ProcessingDefinition {
     /// ([`ShortcutDef`]).
     /// Each cursor has an id of its own and turns
     /// on a photo mode of the tool, a picker's or a reading Adjust photo mode's in Pick and
-    /// another Adjust photo mode's in Geometry, no photo mode with two and no one-shot
-    /// picker, on the Viewer alone, with no gestures and no amounts ([`ToolCursor`]).
+    /// another Adjust photo mode's in Crop or Geometry, no photo mode with two and no one-shot
+    /// picker, or runs one of its actions, in Crop or Geometry, no action with two, each on
+    /// the Viewer alone, with no gestures and no amounts ([`ToolCursor`]). Each well item is
+    /// in a group where the tool has a cursor, a two-state action's or a preset row's
+    /// ([`WellItem`](super::WellItem)).
     /// An Adjust photo mode that reads takes a click alone, its place, and no secondary
     /// press ([`AdjustDef::reads`]); one that takes the scroll reads
     /// ([`AdjustDef::scroll`]). Its main controls name rows of its page, no options group,
@@ -379,8 +383,8 @@ impl ProcessingDefinition {
                 if !is_id(id) {
                     return Err(DefinitionError::Id(id));
                 }
-                let cursor =
-                    (self.tool.cursors.iter()).any(|c| c.cursor.id == *id && c.mode != *id);
+                let cursor = (self.tool.cursors.iter())
+                    .any(|c| c.cursor.id == *id && c.does != CursorDoes::Mode(id));
                 // A mode's id is the modes' once in each view, as a tab with two views draws
                 // the button in each (decision 139); an action's, once.
                 let fresh = match set {
@@ -970,7 +974,7 @@ impl ProcessingDefinition {
         check_toolbar(self.tool.header, None, &[])?;
         check_toolbar(self.tool.toolbar, Some(MOST_ON_TOOLBAR), &buttons)?;
         check_shortcuts(self.tool.shortcuts, &runnable)?;
-        self.check_cursors()?;
+        self.check_cursors(&runnable)?;
         self.check_well(&runnable)?;
         self.check_main_controls()
     }

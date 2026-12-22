@@ -520,7 +520,7 @@ fn pointing(zoomed: zoom::Zoomed, chosen: cursors::Cursor) -> Harness<'static, P
         .build_ui_state(
             |ui, pointing: &mut Pointing| {
                 let press = (pointing.mode).press(pointing.picker.then_some(PhotoModeKind::Pick));
-                let drags = matches!(press, cursors::Press::Pan);
+                let drags = press.pans();
                 let room = &ZOOM_ROOM;
                 pointing.zoomed = pan_photo(ui, PAN_AREA, pointing.zoomed, room, drags);
             },

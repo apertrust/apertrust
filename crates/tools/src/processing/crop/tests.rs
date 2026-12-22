@@ -101,8 +101,8 @@ fn its_photo_mode_has_a_cursor_and_a_button() {
         panic!("one cursor: {:?}", DEFINITION.tool.cursors);
     };
     assert_eq!(
-        (cursor.cursor.id, cursor.mode, cursor.cursor.group),
-        ("crop", "crop", CursorGroup::Crop)
+        (cursor.cursor.id, cursor.does, cursor.cursor.group),
+        ("crop", CursorDoes::Mode("crop"), CursorGroup::Crop)
     );
     assert_eq!((cursor.cursor.key, cursor.cursor.order), (Some("C"), 100));
     assert_eq!(cursor.cursor.icon, "crop");

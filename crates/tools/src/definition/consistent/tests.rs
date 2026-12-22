@@ -3652,7 +3652,7 @@ fn a_group_s_header_holds_a_one_shot_picker_but_none_that_stays_on() {
 /// cursor of its id that turns another photo mode on.
 #[test]
 fn a_built_mode_turns_on_one_of_the_tool_s_adjust_photo_modes() {
-    use crate::definition::{CursorDef, CursorGroup, Surface, ToolCursor};
+    use crate::definition::{CursorDef, CursorDoes, CursorGroup, Surface, ToolCursor};
     const TILT: AdjustDef = AdjustDef {
         id: "tilt",
         operation: "exposure",
@@ -3674,7 +3674,7 @@ fn a_built_mode_turns_on_one_of_the_tool_s_adjust_photo_modes() {
             surfaces: &[Surface::Viewer],
             options: &[],
         },
-        mode,
+        does: CursorDoes::Mode(mode),
         unported: false,
     };
     let built = |id: &'static str, adjust: &'static [AdjustDef], cursors: Vec<ToolCursor>| {

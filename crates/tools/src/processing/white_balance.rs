@@ -97,10 +97,10 @@ use apertrust_plugin::{Camera, CatSource, Grid, ImageContext, ReadoutValue, Valu
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ActionEnd, AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup,
-    End, Excluded, Face, Group, GroupKind, HandBack, LineStart, OperationReadout, Picker,
-    PickerKind, PresetLayout, PresetRow, ProcessingDefinition, Reset, Row, Slider, Space, Surface,
-    Tab, ToolCursor, ToolDefinition, Track, Unit, View,
+    ActionEnd, AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorDoes,
+    CursorGroup, End, Excluded, Face, Group, GroupKind, HandBack, LineStart, OperationReadout,
+    Picker, PickerKind, PresetLayout, PresetRow, ProcessingDefinition, Reset, Row, Slider, Space,
+    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -469,7 +469,7 @@ const CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    mode: PICKER.id,
+    does: CursorDoes::Mode(PICKER.id),
     unported: false,
 };
 

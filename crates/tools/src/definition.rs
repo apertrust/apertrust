@@ -55,7 +55,8 @@ pub use control::{
     slider_step,
 };
 pub use cursor::{
-    CursorDef, CursorGroup, CursorGroupDef, Gesture, Surface, ToolCursor, WellEntry, WellItem,
+    CursorDef, CursorDoes, CursorGroup, CursorGroupDef, Gesture, Surface, ToolCursor, WellEntry,
+    WellItem,
 };
 pub use error::{ControlError, DefinitionError};
 pub use menus::{

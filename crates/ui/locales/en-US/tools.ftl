@@ -103,6 +103,7 @@ tool-orientation-action-rotate_90_anticlockwise-full = Rotate 90° counterclockw
     .toolbar = Rotate left
     .menu = Rotate 90° Counterclockwise
 tool-orientation-action-rotate_90_anticlockwise-promise = Rotate the image 90° counterclockwise.
+tool-orientation-cursor-rotate_90_anticlockwise-how = Click the photo to rotate it 90° counterclockwise.
 
 ## Exposure
 

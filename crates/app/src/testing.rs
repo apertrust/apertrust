@@ -42,6 +42,7 @@ pub mod settings;
 pub mod storage;
 pub mod tool_panel;
 pub mod update;
+pub mod well_lists;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

@@ -45,7 +45,7 @@ Orientation is the tool `orientation`, version 1. It is darktable's orientation 
 ### Built and planned
 
 - **Built:** the tool, its nine options, its four buttons with Crop's frame following, its binding, its invariant rows and its panel. It is in the photo's right-click menu as Orientation ▸, after Background ▸.
-- **Built and planned:** its four buttons as well items of the Geometry group (decision 161), orders 100 to 400 in the buttons' order, beside Freehand rotation's and Straighten's, drawn in that list; they run their action and choose no cursor. They are planned as cursors of their own, each click on the photo turning it once and the pointer carrying its icon.
+- **Built:** its four buttons as cursors of the Geometry group (decision 161, [cursors.md](../cursors.md#the-groups)), orders 400 to 700 in the buttons' order, after Straighten, each with its button's icon and no key. Chosen, a turn's cursor stays chosen, the pointer over the photo carries its icon, and each click on the photo runs its action as the button does, Crop's frame following; a drag turns nothing. Where the action cannot run, it is disabled with its reason. The buttons in the Tools panel stay as they are.
 - **Planned:** the header's "auto" label, once Apertrust's section header has a label. darktable's presets are left out: Reset and at most two presses of the buttons give each ([Gaps](#gaps), [Controls](#controls)).
 
 ### Where the code and tests are
@@ -55,6 +55,7 @@ Orientation is the tool `orientation`, version 1. It is darktable's orientation 
 - `crates/tools/tests/on_by_default`: the off rows, called from the test file.
 - The operation: `crates/op/flip`, specified in [../ports/flip.md](../ports/flip.md).
 - Crop's side of the buttons: [crop.md](crop.md#orientations-turns).
+- The turns' cursors: `crates/app/src/tests/turn_cursors.rs`, through the app's frame.
 
 ### Checking a change
 

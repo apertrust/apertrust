@@ -18,9 +18,9 @@
 //! press on the photo does, one chosen at a time.
 //!
 //! - **The registry** ([`registry`]), made once as the app starts: the app's own cursors,
-//!   Select ([`AppCursors`], a [`CursorOwner`]), and every tool's photo mode's
-//!   cursor (`ToolDefinition::cursors`), a picker's or an Adjust photo mode's, in the
-//!   well's groups and their order, with each group's settings.
+//!   Select ([`AppCursors`], a [`CursorOwner`]), and every tool's cursor
+//!   (`ToolDefinition::cursors`), a picker's or an Adjust photo mode's, or one that runs an
+//!   action on a click, in the well's groups and their order, with each group's settings.
 //! - **The mode** ([`Mode`]): the cursor chosen, Select at every start and never saved;
 //!   each group's active cursor, the one its face shows, kept for the run; A held,
 //!   darktable's force-pan, a drag panning while it is down. A photo mode's cursor is its
@@ -34,7 +34,8 @@
 //!   they do and why one cannot act now, which the Toolbar draws as `CursorWell`.
 //!
 //! On the photo, Select's drag and A held's pan as the built drag does (`docs/gui.md`, Panning), which
-//! the Viewer keeps, and a picker on takes every press, from either door (`pickers.rs`).
+//! the Viewer keeps, a picker on takes every press, from either door (`pickers.rs`), and an
+//! action's cursor runs its action on each click, its drag panning ([`on_photo`]).
 //! The engine never hears of cursors: a cursor sends commands its owner already sends.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -88,9 +89,9 @@ pub struct Context<'a> {
     /// The tool the session reports hidden from the view (`Command::Hide`, for H's
     /// planned peek), whose picks wait for it.
     pub hidden: Option<&'static str>,
-    /// The pickers their tools refuse on the values shown, as the session reports them,
-    /// each by its tool and id with why in the interface's words: White balance's while
-    /// Colour calibration sets the light (decision 27).
+    /// The pickers and the cursors' actions their tools refuse on the values shown, as the
+    /// session reports them, each by its tool and id with why in the interface's words:
+    /// White balance's picker while Colour calibration sets the light (decision 27).
     pub refused: &'a [(&'static str, &'static str, String)],
     /// The tools' settings as the app keeps them, which a picker's readiness reads.
     pub settings: &'a ToolSettings,
@@ -140,12 +141,13 @@ impl CursorOwner for AppCursors {
 }
 
 /// One cursor of the registry: whose it is, its declaration, and for a tool's, the photo
-/// mode it turns on, a picker or an Adjust photo mode.
+/// mode it turns on, a picker or an Adjust photo mode, or the action it runs on a click.
 #[derive(Clone, Copy, Debug)]
 pub struct Entry {
     pub cursor: Cursor,
     pub def: &'static CursorDef,
     pub mode: Option<&'static str>,
+    pub action: Option<&'static str>,
     /// Whether its photo mode is not built yet, so it is drawn disabled and never chosen
     /// ([`ready`]).
     pub unported: bool,
@@ -178,7 +180,7 @@ pub enum RegistryError {
 }
 
 impl Registry {
-    /// The registry of `owners`' cursors and `tools`' photo modes' cursors.
+    /// The registry of `owners`' cursors and `tools`' cursors.
     pub fn new(
         owners: &[&dyn CursorOwner],
         tools: &[&dyn ProcessingTool],
@@ -195,6 +197,7 @@ impl Registry {
                     cursor,
                     def,
                     mode: None,
+                    action: None,
                     unported: false,
                 });
             }
@@ -214,7 +217,8 @@ impl Registry {
                 entries.push(Entry {
                     cursor,
                     def: &found.cursor,
-                    mode: Some(found.mode),
+                    mode: found.does.mode(),
+                    action: found.does.action(),
                     unported: found.unported,
                 });
             }
@@ -620,7 +624,7 @@ impl Mode {
     /// Chooses `cursor`, which becomes its group's active one. A photo mode's cursor is
     /// chosen exactly while its photo mode is on, so choosing one asks for its photo mode
     /// instead ([`Mode::asked_mode`]), and the mode chooses it as it follows the photo mode
-    /// on ([`Mode::follow`]).
+    /// on ([`Mode::follow`]); an action's cursor is chosen at once, as Select is.
     pub fn choose(&mut self, cursor: Cursor) {
         if registry().entry(cursor).is_some_and(|e| e.mode.is_some()) {
             self.turn_on = Some(cursor);
@@ -748,9 +752,9 @@ impl Mode {
     /// What takes a press on the photo this frame (`docs/cursors.md`, A cursor): Pan while
     /// A is held, over a photo mode too; the photo mode on that takes a press, `on`, of its
     /// kind, from either door, as darktable's button has it: a tool's picker, or an Adjust
-    /// photo mode that takes a gesture; else the pan, darktable's drag: Select's drag pans
-    /// a zoomed photo, one that starts on a mark moving the mark once marks come with stored
-    /// samples and masks.
+    /// photo mode that takes a gesture; else an action's cursor chosen, whose click runs its
+    /// action; else the pan, darktable's drag: Select's drag pans a zoomed photo, one that
+    /// starts on a mark moving the mark once marks come with stored samples and masks.
     pub fn press(&self, on: Option<PhotoModeKind>) -> Press {
         match on {
             // A held pans over a photo mode too, darktable's force-pan.
@@ -758,7 +762,22 @@ impl Mode {
             Some(PhotoModeKind::Pick) => Press::Picker,
             Some(PhotoModeKind::Adjust) => Press::Adjust,
             // A picker cursor is chosen only while its picker is on, which takes the press.
-            None => Press::Pan,
+            None => match registry().entry(self.chosen) {
+                Some(Entry {
+                    cursor:
+                        Cursor {
+                            owner: Owner::Tool(tool),
+                            ..
+                        },
+                    action: Some(action),
+                    ..
+                }) => Press::Action {
+                    tool,
+                    action,
+                    cursor: self.chosen,
+                },
+                _ => Press::Pan,
+            },
         }
     }
 }
@@ -776,19 +795,32 @@ pub enum Press {
     Picker,
     /// The Adjust photo mode on takes it, as the gestures it declares, from either door.
     Adjust,
+    /// The chosen cursor, `cursor`, runs its tool's action on each click, as the action's
+    /// button does; its drag pans a zoomed photo.
+    Action {
+        tool: &'static str,
+        action: &'static str,
+        cursor: Cursor,
+    },
     /// A drag pans a zoomed photo.
     Pan,
 }
 
+impl Press {
+    /// Whether a drag pans a zoomed photo: Select's and an action's cursor's, and A held's.
+    pub fn pans(self) -> bool {
+        matches!(self, Press::Pan | Press::Action { .. })
+    }
+}
+
 /// Whether `entry` can act now, or why not (`docs/cursors.md`, A cursor): the app's own
-/// always; a tool's photo mode's cursor while the photo takes picks and gestures, its tool
-/// is not hidden from the view (`Command::Hide`), nor its picker refused on the values
-/// shown, a picker ready with the tool's settings,
-/// as Exposure's
-/// waits for a reference, and a reference row's picker while `--conf` gives none of the
-/// reference, which keeps the row's button disabled for the run (decision 43).
+/// always; a tool's cursor while the photo takes picks, gestures and edits, its tool is not
+/// hidden from the view (`Command::Hide`), nor its picker or its action refused on the
+/// values shown; a picker ready with the tool's settings, as Exposure's waits for a
+/// reference, and a reference row's picker while `--conf` gives none of the reference,
+/// which keeps the row's button disabled for the run (decision 43).
 pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
-    let (Owner::Tool(tool), Some(picker)) = (entry.cursor.owner, entry.mode) else {
+    let Owner::Tool(tool) = entry.cursor.owner else {
         return AppCursors.ready(entry.cursor.id, cx);
     };
     // A photo mode not built yet says it comes later, what it will do as its promise.
@@ -810,10 +842,15 @@ pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
         );
         return Err(cx.words.text_with("section-hidden", Some(&args)));
     }
-    let refused = (cx.refused.iter()).find(|(of, id, _)| *of == tool && *id == picker);
+    let runs = entry.mode.or(entry.action);
+    let refused = (cx.refused.iter()).find(|(of, id, _)| *of == tool && Some(*id) == runs);
     if let Some((_, _, why)) = refused {
         return Err(why.clone());
     }
+    // An action's cursor acts wherever its action runs.
+    let Some(picker) = entry.mode else {
+        return Ok(());
+    };
     let settings = cx.settings.of(tool);
     if let Some(found) = found
         && !found.picker_ready(picker, &settings)
@@ -1054,8 +1091,8 @@ impl Well {
         let lines: Vec<Vec<Vec<WellOption<'_>>>> = (self.groups.iter())
             .map(|group| {
                 (group.items.iter())
-                    .map(|item| match item {
-                        items::Item::Choice { lines, .. } => (lines.iter())
+                    .map(|item| {
+                        (item.lines.iter())
                             .map(|line| {
                                 let option = WellOption::new(&line.name);
                                 match &line.key {
@@ -1063,8 +1100,7 @@ impl Well {
                                     None => option,
                                 }
                             })
-                            .collect(),
-                        items::Item::Action { .. } => Vec::new(),
+                            .collect()
                     })
                     .collect()
             })
@@ -1072,25 +1108,11 @@ impl Well {
         let settings: Vec<Vec<WellSetting<'_>>> = (self.groups.iter().zip(&lines))
             .map(|(group, lines)| {
                 (group.items.iter().zip(lines))
-                    .map(|(item, options)| match item {
-                        items::Item::Choice { chosen, why, .. } => WellSetting::Choice {
-                            heading: None,
-                            options,
-                            chosen: *chosen,
-                            disabled: why.as_deref(),
-                        },
-                        items::Item::Action {
-                            icon,
-                            name,
-                            key,
-                            why,
-                            ..
-                        } => WellSetting::Action {
-                            icon: *icon,
-                            name,
-                            key: key.as_deref(),
-                            disabled: why.as_deref(),
-                        },
+                    .map(|(item, options)| WellSetting::Choice {
+                        heading: None,
+                        options,
+                        chosen: item.chosen,
+                        disabled: item.why.as_deref(),
                     })
                     .collect()
             })
@@ -1127,17 +1149,14 @@ impl Well {
                 group,
                 setting,
                 option,
-            } => match self.groups.get(group)?.items.get(setting)? {
-                items::Item::Choice { lines, .. } => lines.get(option)?.pressed.asks(),
-                items::Item::Action { .. } => None,
-            },
-            CursorWellAction::Action { group, setting } => {
-                match self.groups.get(group)?.items.get(setting)? {
-                    items::Item::Action { pressed, .. } => pressed.asks(),
-                    items::Item::Choice { .. } => None,
-                }
+            } => {
+                let item = self.groups.get(group)?.items.get(setting)?;
+                Some(Answer::Item(item.lines.get(option)?.pressed))
             }
-            CursorWellAction::Amounts { .. } | CursorWellAction::Toggle { .. } => None,
+            // The tools' items are choices alone; the groups' own actions come with them.
+            CursorWellAction::Action { .. }
+            | CursorWellAction::Amounts { .. }
+            | CursorWellAction::Toggle { .. } => None,
         }
     }
 }
@@ -1164,14 +1183,14 @@ fn words_of(
     os: egui::os::OperatingSystem,
 ) -> (String, Option<String>) {
     let words = cx.words;
-    let (Owner::Tool(tool), Some(picker)) = (entry.cursor.owner, entry.mode) else {
+    let Owner::Tool(tool) = entry.cursor.owner else {
         let id = format!("cursor-{}", entry.cursor.id);
         return (words.text(&id), Some(words.text(&format!("{id}-how"))));
     };
     let found = (apertrust_tools::TOOLS.iter()).find(|t| t.definition().tool.id == tool);
     let definition = found.map(|t| t.definition());
     let name = tool_name(words, definition, entry);
-    let declared = definition.and_then(|d| Some((d, d.picker(picker)?)));
+    let declared = (definition.zip(entry.mode)).and_then(|(d, mode)| Some((d, d.picker(mode)?)));
     let follows = declared.and_then(|(definition, declared)| {
         pickers::by_setting(
             words,
@@ -1190,7 +1209,8 @@ fn words_of(
 /// becomes its name: in the Pick group, where its mode is a picker of `definition`, the
 /// label that picker shows on its area or point ([`pickers::label`]), "Colour balance ·
 /// Global hue", and where it is not, a photo mode of the tool's own, the tool's title;
-/// any other group's cursor its own `tool-<tool>-cursor-<cursor>`, as Freehand rotation's.
+/// any other group's cursor its own `tool-<tool>-cursor-<cursor>`, as Freehand rotation's
+/// and Orientation's turns', which say their buttons' names.
 pub(crate) fn tool_name(
     words: &Translator,
     definition: Option<&ProcessingDefinition>,
@@ -1249,6 +1269,7 @@ fn group_name(group: CursorGroup) -> &'static str {
 }
 
 pub(crate) mod items;
+pub(crate) mod on_photo;
 
 #[cfg(test)]
 mod tests;

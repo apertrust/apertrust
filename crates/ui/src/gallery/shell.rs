@@ -181,41 +181,19 @@ pub(super) fn cursor_wells(ui: &mut Ui, t: &Theme, demo: &mut CursorsDemo) {
         .key("B")
         .how("Paint the layer's mask; Alt subtracts")
         .amounts(true)];
-    // Geometry's: two cursors, then four actions straight after them, no separator.
+    // Geometry's: cursors alone (decision 161), Straighten's disabled until it is built.
     let geometry = [
-        WellCursor::new(Icon::Straighten, "Straighten"),
-        WellCursor::new(Icon::Crop, "Perspective"),
-    ];
-    let turns = [
-        WellSetting::Action {
-            icon: Icon::RotateLeft,
-            name: "Rotate 90° anticlockwise",
-            key: None,
-            disabled: None,
-        },
-        WellSetting::Action {
-            icon: Icon::RotateRight,
-            name: "Rotate 90° clockwise",
-            key: None,
-            disabled: None,
-        },
-        WellSetting::Action {
-            icon: Icon::FlipHorizontal,
-            name: "Flip horizontally",
-            key: None,
-            disabled: None,
-        },
-        WellSetting::Action {
-            icon: Icon::FlipVertical,
-            name: "Flip vertically",
-            key: None,
-            disabled: None,
-        },
+        WellCursor::new(Icon::FreehandRotation, "Freehand rotation"),
+        WellCursor::new(Icon::Straighten, "Straighten").disabled("Comes later"),
+        WellCursor::new(Icon::RotateLeft, "Rotate 90° anticlockwise"),
+        WellCursor::new(Icon::RotateRight, "Rotate 90° clockwise"),
+        WellCursor::new(Icon::FlipHorizontal, "Flip horizontally"),
+        WellCursor::new(Icon::FlipVertical, "Flip vertically"),
     ];
     let later = [
         WellGroup::new("Mask", &brush, 0),
         WellGroup::new("Copy and apply", &apply, 0).settings(&apply_settings),
-        WellGroup::new("Geometry", &geometry, 0).settings(&turns),
+        WellGroup::new("Geometry", &geometry, 0),
         WellGroup::new("Crop", &crop, 0).settings(&crop_settings),
     ];
     ui.push_id("cursor well later", |ui| {

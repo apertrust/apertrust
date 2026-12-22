@@ -46,9 +46,10 @@ use apertrust_plugin::{ImageContext, Value};
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, CursorDef,
-    CursorGroup, End, Face, Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, ModeEnd,
-    PresetRow, ProcessingDefinition, Rewrite, Row, Separator, SettingRow, ShortcutDef, Slider,
-    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, WellEntry, WellItem,
+    CursorDoes, CursorGroup, End, Face, Field, FieldOf, Fields, Followed, Gesture, Group,
+    GroupKind, ModeEnd, PresetRow, ProcessingDefinition, Rewrite, Row, Separator, SettingRow,
+    ShortcutDef, Slider, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, WellEntry,
+    WellItem,
 };
 use crate::photo_modes::{FrameGrab, Mark, OperationGesture, PlaceRead, Stage};
 use crate::processing::orientation;
@@ -253,7 +254,7 @@ const CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
-    mode: MODE,
+    does: CursorDoes::Mode(MODE),
     unported: false,
 };
 

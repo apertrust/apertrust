@@ -973,6 +973,7 @@ The inventory, by phase. "Art" is Apertrust's; the rest the system's.
 | Select, or A held: over a photo that can move, while dragging, at Fit | `Hand { closed: false }`, `Hand { closed: true }`, `Arrow`; art on Windows | Built |
 | A picker on, over the photo | `Precise { badge: Some(..) }`, the cursor's icon or the pipette as its badge; A held, the hands and no badge | Built, 130.3 |
 | A picker's corner a press would take, and while an area is dragged | `Move`, darktable's; a diagonal resize per corner is for the UX pass | Phase 2, 130.2 |
+| Orientation's turns' cursors (decision 161), over the photo; where the turn cannot run | `Precise { badge: Some(..) }`, the turn's icon as its badge; `NotAllowed`; A held, the hands and no badge | Built |
 | Freehand rotation: over a crop area that can move, while a line is drawn, elsewhere | `Move`, `Precise { badge: None }`, `Arrow` | Built, the crosshair's art too |
 | The Tone equalizer's Adjust on the photo (decision 139): where the cursor is drawn at the pointer, elsewhere | `Hidden`, `Arrow` | Built |
 | Crop's frame: a corner or an edge, inside, outside | `Resize(..)`, `Move`, `Arrow`, from `frame_grab` | Phase 2, 130.2 |

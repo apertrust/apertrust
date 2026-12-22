@@ -102,6 +102,9 @@ pub(super) struct Popups {
     native: Vec<(Id, Native)>,
     /// The service's answers, each with where the focus goes back, for the next frame.
     arriving: Vec<(Id, Answer, Option<Id>)>,
+    /// The frame a press outside the popups closed one, which the rest of that frame still
+    /// sees as a press.
+    pressed_out: Option<u64>,
 }
 
 /// A popup the service shows.
@@ -208,6 +211,10 @@ impl Popups {
         self.answers
             .retain(|(old, answer)| *old != id || !matches!(answer, Answer::Live(_)));
         self.answers.push((id, Answer::Live(value)));
+    }
+
+    pub(super) fn pressed_out(&self, frame: u64) -> bool {
+        self.pressed_out == Some(frame)
     }
 
     pub(super) fn any_open(&self) -> bool {
@@ -343,6 +350,8 @@ fn run(ctx: &Context, id: Id, open: &mut Open) -> Option<Closing> {
         && !open.request.inside.contains(at)
         && !open.covers(at)
     {
+        let frame = ctx.cumulative_frame_nr();
+        with(ctx, |popups| popups.pressed_out = Some(frame));
         return Some((Answer::Dismissed, false));
     }
     if let Some(Some(at)) = press {

@@ -605,6 +605,14 @@ pub fn any_open(ctx: &Context) -> bool {
     drawn::with(ctx, |popups| popups.any_open())
 }
 
+/// Whether a press outside every popup closed a drawn one in this frame: the press still
+/// reaches what lies under it, which a click that only closes a popup must not act on.
+/// With [`any_open`], whether the frame's press is a popup's to dismiss.
+pub fn closed_by_press(ctx: &Context) -> bool {
+    let frame = ctx.cumulative_frame_nr();
+    drawn::with(ctx, |popups| popups.pressed_out(frame))
+}
+
 /// Whether a popup is open with the pointer off it: what lies under the pointer is not the
 /// popup's, so it shows no tooltip (`docs/gui.md`, Popups), as under a native menu.
 pub fn pointer_off_open(ctx: &Context) -> bool {
