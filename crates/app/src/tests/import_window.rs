@@ -345,6 +345,7 @@ fn file_import(shell: &Shell, ctx: &egui::Context, state: &State) -> popup::Item
     let lists = menus::Lists {
         recents: &[],
         workspaces: &[],
+        tabs: &[],
     };
     let anchor = egui::Rect::NOTHING;
     let menu = menus::request(ctx, shell.bound(), state, lists, &shell.steps, anchor);

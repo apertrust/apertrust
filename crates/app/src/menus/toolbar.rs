@@ -50,7 +50,7 @@ pub fn held(menu: &'static Menu) -> Vec<ActionId> {
         .flat_map(|entry| match entry {
             Entry::Action(id, _) => vec![*id],
             Entry::Submenu(inner) => held(inner),
-            Entry::System(_) | Entry::Recents | Entry::Workspaces => Vec::new(),
+            Entry::System(_) | Entry::Recents | Entry::Workspaces | Entry::PanelTabs => Vec::new(),
         })
         .collect()
 }

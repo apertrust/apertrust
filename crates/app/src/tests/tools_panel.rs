@@ -375,6 +375,7 @@ fn switching_shows_each_workspace_on_its_own_tab_last_shown() {
     let lists = menus::Lists {
         recents: &[],
         workspaces: &items,
+        tabs: &[],
     };
     let anchor = egui::Rect::NOTHING;
     let menu = menus::request(&ctx, shell.bound(), &state, lists, &shell.steps, anchor);
@@ -437,6 +438,7 @@ fn a_workspace_given_by_conf_cannot_be_switched() {
     let lists = menus::Lists {
         recents: &[],
         workspaces: &workspaces,
+        tabs: &[],
     };
     let anchor = egui::Rect::NOTHING;
     let menu = menus::request(&ctx, shell.bound(), &state, lists, &shell.steps, anchor);

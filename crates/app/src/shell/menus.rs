@@ -70,9 +70,11 @@ impl Shell {
                 };
                 shown = Some(paths);
                 let workspaces = self.workspace_items(ctx);
+                let tabs = self.panel_tab_names(ctx);
                 let lists = menus::Lists {
                     recents: &recents,
                     workspaces: &workspaces,
+                    tabs: &tabs,
                 };
                 menus::request(ctx, self.bound(), &state, lists, &self.steps, anchor)
             });
@@ -147,9 +149,11 @@ impl Shell {
             };
             let steps = &self.steps;
             let workspaces = self.workspace_items(ctx);
+            let tabs = self.panel_tab_names(ctx);
             let lists = menus::Lists {
                 recents: &recents,
                 workspaces: &workspaces,
+                tabs: &tabs,
             };
             let request = menus::request(ctx, self.bound(), &state, lists, steps, anchor);
             popup::open(ctx, id, request);

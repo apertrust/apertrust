@@ -676,6 +676,14 @@ impl Shell {
             .collect()
     }
 
+    /// View › Tools Panel Tab's items: the name of each tab the workspace shown has, by
+    /// place, in the interface's language ([`tab_name`]); not the Hidden tab, which the
+    /// menu lists on its own.
+    pub(crate) fn panel_tab_names(&self, ctx: &egui::Context) -> Vec<String> {
+        let tabs = self.workspace.shown.tabs().iter();
+        tabs.map(|tab| tab_name(ctx, tab)).collect()
+    }
+
     /// The tab shown, with its tools: the tools Find Tool… found while it is open, the
     /// Hidden tab while it is chosen.
     pub(crate) fn shown_tab(&self) -> Option<&workspaces::Tab> {

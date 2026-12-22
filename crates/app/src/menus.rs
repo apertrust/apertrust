@@ -19,7 +19,8 @@
 //! One model, [`MENUS`](bar::MENUS): menus of groups that lines separate, each entry an
 //! action of the registry by id, a submenu, one of the Mac's own items, Open Recent's list,
 //! whose items are the recents the app hands in ([`Recent`]), or View › Workspace's, the
-//! workspaces it hands in ([`WorkspaceItem`]; [`Lists`]). It names actions as the Toolbar's
+//! workspaces it hands in ([`WorkspaceItem`]; [`Lists`]), or View › Tools Panel Tab's, the
+//! names of the workspace's tabs it hands in. It names actions as the Toolbar's
 //! `TOOLBAR` does, so the registry still declares each action once: an item's words are its
 //! action's message, Undo's and Redo's naming the step they would take back or put back and
 //! the rating's and the labels' ending in the person's notes for them ([`words`]), its key

@@ -43,6 +43,8 @@ pub(crate) fn placed_in(menu: &'static Menu, os: OperatingSystem, ids: &mut Vec<
             Entry::Workspaces => {
                 ids.extend(crate::workspaces::builtin_ids().map(actions::workspace));
             }
+            // Every place a workspace may show, whatever the one shown has.
+            Entry::PanelTabs => ids.extend(ActionId::PANEL_TABS),
         }
     }
 }
