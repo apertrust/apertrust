@@ -15,12 +15,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Straighten's gestures and marks (decision 124; `docs/tools/rotate-and-perspective.md`,
-//! Straighten): a drag inside the crop area in Original format moves it, darktable's
+//! Freehand rotation's gestures and marks (decision 124; `docs/tools/rotate-and-perspective.md`,
+//! Freehand rotation): a drag inside the crop area in Original format moves it, darktable's
 //! `crop_adjust`; a drag elsewhere, or anywhere in Largest area and Off, rotates the photo
 //! about its centre, live; a secondary drag draws a line that sets Rotation on release,
 //! darktable's `_calculate_straightening`. Each reads its points in `ashift`'s output,
-//! uncropped while Straighten is on, where the margins are shares of it, so a photo
+//! uncropped while Freehand rotation is on, where the margins are shares of it, so a photo
 //! Orientation turns or mirrors after the tool still turns with the pointer.
 
 use apertrust_color::perspective::{Margins, crop_adjust, straightening};
@@ -132,7 +132,7 @@ fn rotation(degrees: f32) -> ControlValue {
     ControlValue::Number((wrapped * 100.0).round() / 100.0)
 }
 
-/// Straighten's marks from `values`, none while the tool is off: the crop area, which a
+/// Freehand rotation's marks from `values`, none while the tool is off: the crop area, which a
 /// press grabs in Original format; and while a secondary drag is under way, its line.
 pub(super) fn marks(values: Option<&Controls>, under_way: Option<&OperationGesture>) -> Vec<Mark> {
     let mut marks = Vec::new();

@@ -98,7 +98,7 @@ use crate::{
 ///   grain, with `command` fine, writing nothing for a reading that equals the tool's last,
 ///   as RGB levels' picks; and `show`, a point or an area read at exposure's input and
 ///   output, kept on as the tool changes, which writes nothing, as RGB curve's show colour;
-/// - `nudge`, an Adjust photo mode on the exposure operation, as Straighten is on rotate and
+/// - `nudge`, an Adjust photo mode on the exposure operation, as Freehand rotation is on rotate and
 ///   perspective's (decision 124): a drag moves brightness by 4 EV across the operation's
 ///   output, a step past its range writing nothing, and its secondary drag is no gesture
 ///   of it; its one mark

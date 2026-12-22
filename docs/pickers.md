@@ -227,7 +227,7 @@ flowchart LR
     F --> E2["Event::Samples"]
 ```
 
-- **One active picker** per session, as darktable has it: a tool's, named by its tool and its id, or the Colour picker's (`PhotoModeRef::ColourPicker`, darktable's primary picker with no module). It is the photo mode on, of the Pick kind ([decision 124](decisions/0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)): one photo mode is on at a time, a picker or an Adjust photo mode such as Straighten, so a picker on means no Adjust photo mode is.
+- **One active picker** per session, as darktable has it: a tool's, named by its tool and its id, or the Colour picker's (`PhotoModeRef::ColourPicker`, darktable's primary picker with no module). It is the photo mode on, of the Pick kind ([decision 124](decisions/0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)): one photo mode is on at a time, a picker or an Adjust photo mode such as Freehand rotation, so a picker on means no Adjust photo mode is.
 - **The live sample** is what the active picker measures on the frame, darktable's primary sample; **stored samples** are darktable's "live samples": areas or points copied from the active picker, numbered, each measured on every frame unless locked, any number, coexisting with the active picker. The interface uses the wireframe's words, live and stored; darktable's code names the second kind live samples.
 - **Both are view state:** the session keeps them, as it keeps what the scopes count and, for the open photo alone, the tools `Hide` hides from the view. Nothing is saved in the edit. They stay across photos for the session's life, as darktable keeps its "live samples" across images. The active picker turns off as another photo opens.
 - **A tool picker measures twice:** at its operation's place, for the tool; and on the frame, for the Colour picker, which shows the colour under the active picker whichever picker it is, as darktable's utility shows its primary sample.
@@ -369,7 +369,7 @@ The frame samples measured in 79.1, the moved area's budgets in 79.3, both on th
 
 #### Commands
 
-A picker is a photo mode of the Pick kind (decision 124; [session-protocol.md](session-protocol.md#photo-modes)). One command family turns every photo mode on and off, a Straighten's as a picker's, and it carries the pickers' commands. Turning a picker on ends an Adjust photo mode that is on, as turning one on ends a picker. The commands are `Command::PhotoMode(PhotoModeCommand)` and `Command::Samples(SamplesCommand)`.
+A picker is a photo mode of the Pick kind (decision 124; [session-protocol.md](session-protocol.md#photo-modes)). One command family turns every photo mode on and off, a Freehand rotation's as a picker's, and it carries the pickers' commands. Turning a picker on ends an Adjust photo mode that is on, as turning one on ends a picker. The commands are `Command::PhotoMode(PhotoModeCommand)` and `Command::Samples(SamplesCommand)`.
 
 Built: `Command::PhotoMode` with `On`, `Point`, `Area`, `Switch`, `Reset` and `Off` for `PhotoModeRef::ColourPicker` (79.1), and for `PhotoModeRef::Tool` with `On`'s `settings` and `channel`, `Settings` and `Channel` (79.3), as below. `Samples` is planned (79.14).
 
@@ -547,7 +547,7 @@ Built (79.3, and Undo, Redo, `GoTo` and the history's rewrites with decision 104
 
 That is one rule for every picker, with Restrict scope the Colour picker's opt-out from other tools' changes. Planned, the Colour picker's with its section (79.16). A script that never focuses keeps the picker through focus changes. The session's own turn-offs above still end it.
 
-An Adjust photo mode turned on, by its cursor or its button, as Rotate and perspective's Straighten, ends the picker in the session as any `On` does. A picker turning on ends an Adjust photo mode, and an advanced picker leaves the well on Select where the Adjust photo mode's cursor was chosen. One photo mode is on at a time (decision 124; [cursors.md](cursors.md#photo-modes)). Only a picker ends as another tool's control changes or its section collapses: an Adjust photo mode stays on through both.
+An Adjust photo mode turned on, by its cursor or its button, as Rotate and perspective's Freehand rotation, ends the picker in the session as any `On` does. A picker turning on ends an Adjust photo mode, and an advanced picker leaves the well on Select where the Adjust photo mode's cursor was chosen. One photo mode is on at a time (decision 124; [cursors.md](cursors.md#photo-modes)). Only a picker ends as another tool's control changes or its section collapses: an Adjust photo mode stays on through both.
 
 #### What a pick writes
 

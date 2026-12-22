@@ -150,7 +150,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             },
         ],
         cursors: &[],
-        // Its four turns in the Geometry group's list, beside Straighten (decision 161).
+        // Its four turns in the Geometry group's list, beside Freehand rotation (decision 161).
         well: &[
             WellItem {
                 group: CursorGroup::Geometry,
@@ -345,7 +345,7 @@ mod tests {
         assert_eq!(params, [ORIENTATION_PARAM]);
     }
 
-    /// Its four turns are in the Geometry group's list, beside Straighten, in the order of
+    /// Its four turns are in the Geometry group's list, beside Freehand rotation, in the order of
     /// its buttons, 100 apart (decision 161); the check accepts them.
     #[test]
     fn its_four_actions_are_well_items_of_geometry() {

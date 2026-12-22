@@ -3361,7 +3361,7 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
         })
     }
     let contrast = || Row::Slider(Slider::new("contrast"));
-    let moded = Row::Slider(Slider::new("contrast").end(mode("straighten", true)));
+    let moded = Row::Slider(Slider::new("contrast").end(mode("freehand_rotation", true)));
     let structure = line(
         LineStart::Label("structure"),
         None,
@@ -3376,8 +3376,8 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
     assert_eq!(definition.action_ids(), [("auto", true)]);
     let words = crate::messages::of(&definition);
     for id in [
-        "tool-page-cursor-straighten",
-        "tool-page-cursor-straighten-how",
+        "tool-page-cursor-freehand_rotation",
+        "tool-page-cursor-freehand_rotation-how",
         "tool-page-cursor-vertical",
         "tool-page-action-auto-label",
         "tool-page-action-auto-full",
@@ -3546,7 +3546,7 @@ fn a_group_s_header_holds_a_compute_or_a_view_on_a_collapsible_or_options_group_
         operation: "toneequal",
     });
     let mode = End::Mode(ModeEnd {
-        id: "straighten",
+        id: "freehand_rotation",
         icon: ButtonIcon::Straighten,
         unported: true,
     });
@@ -3648,7 +3648,7 @@ fn a_group_s_header_holds_a_one_shot_picker_but_none_that_stays_on() {
 }
 
 /// A mode that is built turns on one of the tool's Adjust photo modes (decision 124), as
-/// Straighten's does, its cursor sharing its id; one naming none is refused, and so is a
+/// Freehand rotation's does, its cursor sharing its id; one naming none is refused, and so is a
 /// cursor of its id that turns another photo mode on.
 #[test]
 fn a_built_mode_turns_on_one_of_the_tool_s_adjust_photo_modes() {
@@ -3675,6 +3675,7 @@ fn a_built_mode_turns_on_one_of_the_tool_s_adjust_photo_modes() {
             options: &[],
         },
         mode,
+        unported: false,
     };
     let built = |id: &'static str, adjust: &'static [AdjustDef], cursors: Vec<ToolCursor>| {
         let rows = [

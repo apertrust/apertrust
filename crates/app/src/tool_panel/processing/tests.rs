@@ -3896,12 +3896,12 @@ fn crop_in_each_theme_at_rest_and_with_margins_open() {
 /// Rotate and perspective's page in its own order: Rotation, Automatic cropping, the
 /// Structure line, then Manual perspective, closed at first, its lens model's rows only
 /// for the specific model. The Structure line's Vertical, Horizontal, Rectangle and Auto
-/// are drawn disabled, each saying why, and a press on one sends nothing; Straighten's
-/// button, at Rotation's end, is built (decision 124): it turns Straighten on, lit while
+/// are drawn disabled, each saying why, and a press on one sends nothing; Freehand rotation's
+/// button, at Rotation's end, is built (decision 124): it turns Freehand rotation on, lit while
 /// that is on, pressed again turning it off, and disabled while the photo takes no
 /// gestures, saying why.
 #[test]
-fn rotate_and_perspective_draws_straighten_built_and_its_structure_line_disabled() {
+fn rotate_and_perspective_draws_freehand_rotation_built_and_its_structure_line_disabled() {
     use apertrust_engine::session::PickKeys;
     use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
     use apertrust_ui::components::PickerAction;
@@ -3937,13 +3937,13 @@ fn rotate_and_perspective_draws_straighten_built_and_its_structure_line_disabled
         "{:?}",
         harness.state().changes
     );
-    // Straighten: on, then, lit while on, off.
-    let straighten = PhotoModeRef::Tool {
+    // Freehand rotation: on, then, lit while on, off.
+    let freehand_rotation = PhotoModeRef::Tool {
         tool: "rotate_and_perspective",
-        mode: "straighten",
+        mode: "freehand_rotation",
     };
     let lit = |harness: &Harness<'_, _>| {
-        let button = harness.get_by_role_and_label(Role::Button, "Straighten");
+        let button = harness.get_by_role_and_label(Role::Button, "Freehand rotation");
         let node = button.accesskit_node();
         assert!(!node.is_disabled());
         node.toggled() == Some(egui::accesskit::Toggled::True)
@@ -3951,28 +3951,28 @@ fn rotate_and_perspective_draws_straighten_built_and_its_structure_line_disabled
     let pressed = |harness: &mut Harness<'_, Panel>| {
         harness.state_mut().changes.clear();
         harness
-            .get_by_role_and_label(Role::Button, "Straighten")
+            .get_by_role_and_label(Role::Button, "Freehand rotation")
             .click();
         harness.run();
         harness.state().changes.clone()
     };
     let change = |action| Change::PhotoMode {
         tool: "rotate_and_perspective",
-        picker: "straighten",
+        picker: "freehand_rotation",
         action,
         keys: PickKeys::default(),
     };
     assert!(!lit(&harness));
     let on = change(PickerAction::On { area: false });
     assert_eq!(pressed(&mut harness), [on]);
-    harness.state_mut().on = Some(straighten);
+    harness.state_mut().on = Some(freehand_rotation);
     harness.run();
     assert!(lit(&harness));
     assert_eq!(pressed(&mut harness), [change(PickerAction::Off)]);
     harness.state_mut().on = None;
     harness.state_mut().why = Some("Opening a…");
     harness.run();
-    let button = harness.get_by_role_and_label(Role::Button, "Straighten");
+    let button = harness.get_by_role_and_label(Role::Button, "Freehand rotation");
     assert!(button.accesskit_node().is_disabled());
     let says = button.accesskit_node().description().unwrap_or_default();
     assert_eq!(says, "Opening a…");

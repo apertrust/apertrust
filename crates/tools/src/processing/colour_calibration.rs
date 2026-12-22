@@ -545,6 +545,7 @@ const CURSOR: ToolCursor = ToolCursor {
         options: &[],
     },
     mode: PICKER.id,
+    unported: false,
 };
 
 /// darktable's readout row, `hbox(approx_cct, expand(illum_color), color_picker)`

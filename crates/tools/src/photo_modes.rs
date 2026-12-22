@@ -28,7 +28,7 @@ use crate::definition::{AdjustDef, Gesture};
 
 /// A gesture on the photo for the Adjust photo mode on, as a client sends it: its points 0
 /// to 1 across the photo as the viewport shows it with the photo mode on, uncropped while
-/// Straighten is, at every zoom, (0, 0) its top left; outside 0 to 1 over the Viewer around
+/// Freehand rotation is, at every zoom, (0, 0) its top left; outside 0 to 1 over the Viewer around
 /// it.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
@@ -161,7 +161,7 @@ pub fn frame_grab(outline: &[[f32; 2]], [x, y]: [f32; 2], border: [f32; 2]) -> F
     FrameGrab(grab)
 }
 
-/// For a client: a drag that draws a line ([`AdjustDef::draws_line`]), as Straighten's
+/// For a client: a drag that draws a line ([`AdjustDef::draws_line`]), as Freehand rotation's
 /// right-drag, is sent at its release as a drag of no length, its end at its press, where
 /// it is shorter than this on the screen, so it changes nothing; its steps before are sent
 /// as they are.
@@ -318,7 +318,7 @@ pub struct MarkWords {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum Shape {
-    /// A straight line from one end to the other, with a circle at each, as Straighten's
+    /// A straight line from one end to the other, with a circle at each, as Freehand rotation's
     /// line while it is drawn.
     Line([[f32; 2]; 2]),
     /// A closed outline through its corners in order, as a crop area's.

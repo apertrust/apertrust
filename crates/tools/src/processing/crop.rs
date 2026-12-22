@@ -254,6 +254,7 @@ const CURSOR: ToolCursor = ToolCursor {
         options: &[],
     },
     mode: MODE,
+    unported: false,
 };
 
 /// Orientation's four buttons, which move the frame with the photo (`flip.c:525-594`).

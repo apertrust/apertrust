@@ -455,7 +455,7 @@ pub enum End {
     /// message `tool-<tool>-warning-<id>` ([`crate::messages::warning`]).
     Warning(&'static str),
     /// One of the tool's Adjust photo modes, its button turning it on and off, lit while it
-    /// is on (decisions 107 and 124), as Rotate and perspective's Straighten, on a slider's
+    /// is on (decisions 107 and 124), as Rotate and perspective's Freehand rotation, on a slider's
     /// end. One on a line is still drawn as coming later (#526).
     Mode(ModeEnd),
     /// Show Tool: a text button showing another tool by its id, its section opened and
@@ -681,7 +681,8 @@ pub enum ButtonIcon {
     /// A square with an arrow turning at two opposite corners: Rotate and perspective's
     /// Freehand rotation, in place of darktable's horizon quad.
     FreehandRotation,
-    /// The same with a level line across its middle: Rotate and perspective's Straighten.
+    /// The same with a level line across its middle: Rotate and perspective's Straighten,
+    /// its cursor's icon; its button at the Rotation row's end comes with it (#2131).
     Straighten,
     /// Two converging uprights, two converging levels and a grid's four lines: Rotate and
     /// perspective's structure cursors, Vertical, Horizontal and Rectangle.

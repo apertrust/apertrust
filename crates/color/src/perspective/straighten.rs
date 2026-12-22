@@ -18,7 +18,7 @@
 //! Rotate and perspective's straightening line (decision 125): darktable's
 //! `_calculate_straightening` (`src/iop/ashift.c:4070-4110`), the rotation that makes a
 //! line drawn on the photo level, or upright where it is nearer vertical, which its
-//! right-drag writes and Straighten's line writes here.
+//! right-drag writes and Freehand rotation's line writes here.
 
 /// The shortest line that straightens, in points on the screen: darktable's
 /// `DT_PIXEL_APPLY_DPI(25)`. Only a client measures points, so it applies this as the line

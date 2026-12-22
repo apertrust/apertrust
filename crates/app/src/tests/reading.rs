@@ -500,7 +500,7 @@ fn a_held_pans_the_photo_not_the_mode() {
     assert_eq!(fixed, [], "no place fixed while A is held");
 }
 
-/// With another photo mode on, Straighten, a scroll over the photo is never the reading
+/// With another photo mode on, Freehand rotation, a scroll over the photo is never the reading
 /// mode's.
 #[test]
 fn the_scroll_with_another_photo_mode_on_is_not_the_reading_mode_s() {

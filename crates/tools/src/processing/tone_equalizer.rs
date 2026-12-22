@@ -286,6 +286,7 @@ const ADJUST_ON_THE_PHOTO_CURSOR: ToolCursor = ToolCursor {
         options: &[],
     },
     mode: ADJUST_ON_THE_PHOTO,
+    unported: false,
 };
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {

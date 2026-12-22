@@ -382,6 +382,7 @@ const CURSOR: ToolCursor = ToolCursor {
         options: &[],
     },
     mode: PICKER.id,
+    unported: false,
 };
 
 /// The reference picker's cursor (decision 104; `docs/cursors.md`): the second door to
@@ -395,6 +396,7 @@ const REFERENCE_CURSOR: ToolCursor = ToolCursor {
         ..CURSOR.cursor
     },
     mode: REFERENCE_PICKER.id,
+    unported: false,
 };
 
 /// The reference row's picker (decision 88): an area of the exposure operation's input,

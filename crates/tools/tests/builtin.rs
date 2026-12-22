@@ -482,9 +482,10 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
 /// The API): White balance's `spot` and Crop's frame on K and C, and with no key
 /// Exposure's `exposure` and `reference`, Colour calibration's `light`, Colour balance's
 /// four hue pickers', its advanced fulcrum pickers having none, Rotate and perspective's
-/// Straighten and the Tone equalizer's Adjust on the photo, each turning on its tool's
-/// photo mode of the same id, declaring no gestures, each icon one `apertrust-ui` has,
-/// Colour balance's four each its own, and no key on two.
+/// Freehand rotation and Straighten, which comes later, and the Tone equalizer's Adjust on
+/// the photo, each turning on its tool's photo mode of the same id, Straighten's not built,
+/// declaring no gestures, each icon one `apertrust-ui` has, Colour balance's four each its
+/// own, and no key on two.
 #[test]
 fn the_built_in_tools_declare_their_picker_cursors() {
     let cursors: Vec<(&str, &str, &str, Option<&str>)> = TOOLS
@@ -501,6 +502,12 @@ fn the_built_in_tools_declare_their_picker_cursors() {
         cursors,
         [
             ("white_balance", "spot", "spot", Some("K")),
+            (
+                "rotate_and_perspective",
+                "freehand_rotation",
+                "freehand_rotation",
+                None
+            ),
             ("rotate_and_perspective", "straighten", "straighten", None),
             ("exposure", "exposure", "exposure", None),
             ("exposure", "reference", "reference", None),

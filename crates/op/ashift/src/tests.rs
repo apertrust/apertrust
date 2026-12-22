@@ -172,7 +172,7 @@ fn neutral_is_no_geometry_and_no_pass() {
     assert!(!commit(&values).is_neutral());
 }
 
-/// Under Straighten's `uncropped` view (decision 124), the viewport's context naming the
+/// Under Freehand rotation's `uncropped` view (decision 124), the viewport's context naming the
 /// operation, the margins are full, the photo uncropped as darktable's focused module's;
 /// with none, they crop. Margins alone are then the identity, which the planner leaves out.
 /// Another operation's view, or another view of its own, leaves them.

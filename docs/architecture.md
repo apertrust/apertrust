@@ -428,21 +428,21 @@ Details: [pickers.md](pickers.md).
 A photo mode is a way of working on the photo, one on at a time, held by the session as view state (decision 124):
 
 - **Pick,** a picker;
-- **Adjust,** a tool's controls on the photo, Rotate and perspective's Straighten the first, in place of darktable's focus;
+- **Adjust,** a tool's controls on the photo, Rotate and perspective's Freehand rotation the first, in place of darktable's focus;
 - **Mask,** a layer's mask drawn (Phase 4).
 
 Its owner declares it as data, and one command family, `Command::PhotoMode`, turns any kind on and off, the `PhotoMode` fact saying which is on.
 
-What the viewport shows while an Adjust photo mode is on is a view word. Its declaration names the word and its operation's manifest lists it, and it is given to the viewport's plans alone, so Straighten shows the photo uncropped while an export crops. Its gestures and its marks go through the tool's pure functions in the session, and the app draws and dispatches them with no code of the tool's.
+What the viewport shows while an Adjust photo mode is on is a view word. Its declaration names the word and its operation's manifest lists it, and it is given to the viewport's plans alone, so Freehand rotation shows the photo uncropped while an export crops. Its gestures and its marks go through the tool's pure functions in the session, and the app draws and dispatches them with no code of the tool's.
 
 A photo mode's button and its cursor are two doors to one state. Esc and another cursor end any kind. Esc during an Adjust photo mode's drag gives the drag up first. A picker also ends as another photo opens or its tool changes, and an Adjust one stays on across photos.
 
 Built:
 
 - the commands: `On` and `Off` for an Adjust photo mode with its view, and `Gesture`;
-- the fact, with its marks, Straighten's gestures and marks among them;
+- the fact, with its marks, Freehand rotation's gestures and marks among them;
 - in the app:
-  - Straighten turned on and off from its button and its cursor;
+  - Freehand rotation turned on and off from its button and its cursor;
   - the well and the buttons following the fact for every kind;
   - an Adjust photo mode's gestures sent and its marks drawn;
 - in the session, an Adjust photo mode that reads (decision 139), the Tone equalizer's Adjust on the photo first:

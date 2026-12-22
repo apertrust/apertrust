@@ -2,7 +2,7 @@
 
 ## In short
 
-A cursor decides what a press on the photo does. One cursor is chosen at a time, in the well on the Toolbar. Select, the default, pans a zoomed photo by a drag and selects and moves marks on the photo. A picker cursor turns a tool's main picker on, the same picker as the tool's own button. Crop's frame and Straighten, built, set the photo's geometry. Later cursors draw its structure, paint a layer's mask, heal spots, mark the photo and copy one photo's edit onto others. The well gives one place to choose what a press does, whoever owns the cursor. [Decision 104](decisions/0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md) records the design and the options considered. Pickers themselves are in [pickers.md](pickers.md), the Toolbar in [gui.md](gui.md#the-toolbar), layers and masks in [layers.md](layers.md).
+A cursor decides what a press on the photo does. One cursor is chosen at a time, in the well on the Toolbar. Select, the default, pans a zoomed photo by a drag and selects and moves marks on the photo. A picker cursor turns a tool's main picker on, the same picker as the tool's own button. Crop's frame and Freehand rotation, built, set the photo's geometry. Later cursors draw its structure, paint a layer's mask, heal spots, mark the photo and copy one photo's edit onto others. The well gives one place to choose what a press does, whoever owns the cursor. [Decision 104](decisions/0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md) records the design and the options considered. Pickers themselves are in [pickers.md](pickers.md), the Toolbar in [gui.md](gui.md#the-toolbar), layers and masks in [layers.md](layers.md).
 
 ### The rules a change keeps
 
@@ -13,7 +13,7 @@ A cursor decides what a press on the photo does. One cursor is chosen at a time,
 - **A picker cursor whose picker cannot turn on is never chosen.** Its face and list item are drawn disabled, with the reason in the tooltip. Another cursor that cannot act stays chosen and does nothing on a press.
 - **A tool declares its cursors as data,** in `ToolDefinition::cursors`, and runs no code of its own for them. `ProcessingDefinition::check` refuses a wrong declaration ([The API](#the-api)).
 - **A gesture is the chosen cursor's only where it declares it.** A click moves at most 6 points from the press, however long it is held. A picker cursor declares no gestures: its picker's kinds decide ([On the photo](#on-the-photo)).
-- **A cursor's own right-click is the cursor's.** Crop's frame reset, Straighten's line and a structure cursor's reset leave the photo's menu closed. Every other tool takes no right-click.
+- **A cursor's own right-click is the cursor's.** Crop's frame reset, Freehand rotation's line and a structure cursor's reset leave the photo's menu closed. Every other tool takes no right-click.
 - **Esc chooses Select** where no focused widget keeps it. While a photo mode is on, Esc turns it off wherever the focus is. A held pans a zoomed photo under every cursor and is no cursor's key ([Keys](#keys)).
 - **Every cursor is reachable without the pointer,** by its key, the well and its tool's own button. Changes of cursor and a picker's turning on and off are said politely to screen readers ([Keyboard and screen readers](#keyboard-and-screen-readers)).
 - **The well never folds.** The actions fold before it, and the window's minimum width grows where the parts no longer fit ([The well](#the-well)).
@@ -38,7 +38,7 @@ The groups, in the well's order:
 | Pick | Each tool's main pickers: White balance, Exposure, Exposure · Reference, Colour calibration, Colour balance's four hues, the Tone equalizer's Adjust on the photo | Built; each other tool's with its pick in the app |
 | Colour picker | Colour picker | Planned, with the Colour picker tool (79.16) |
 | Crop | Crop | Built |
-| Geometry | Straighten, Vertical, Horizontal, Rectangle | Straighten built; the structure cursors planned |
+| Geometry | Freehand rotation, Straighten, Vertical, Horizontal, Rectangle | Freehand rotation built; Straighten, the automatic straightening, drawn disabled until it is built; the structure cursors planned |
 | Mask, Retouch | Brush, gradients, AI object, Path; Heal, Clone | Planned, Phase 4 |
 | Annotate | Pen, Arrow, Text | Planned, its own decision |
 | Copy and apply | Copy and apply | Planned, Phase 3 |
@@ -70,7 +70,7 @@ No crate was added for cursors ([Where the code lives](#where-the-code-lives)).
   - the app's Select and picker cursors with their keys and pointers;
   - the well showing the picker that is on, and the picker cursors as the second door to their pickers;
   - the label on a picker's area and the pointer's badge;
-  - the Adjust photo modes Straighten, Crop's frame and the Tone equalizer's Adjust on the photo ([Status](#status)).
+  - the Adjust photo modes Freehand rotation, Crop's frame and the Tone equalizer's Adjust on the photo ([Status](#status)).
 - **Planned** ([The plan](#the-plan)):
   - the Colour picker's group (104.8);
   - the structure cursors, with Rotate and perspective's 0.2 follow-up;
@@ -83,7 +83,7 @@ No crate was added for cursors ([Where the code lives](#where-the-code-lives)).
 
 - `cargo test -p apertrust-tools` holds the declarations' checks, each cursor's words and the built-in cursors.
 - `cargo test -p apertrust-ui` holds the well's states, keys, AccessKit tree and snapshots, and the Toolbar's fold widths (`the_toolbar_folds_where_gui_md_says`).
-- `cargo test -p apertrust cursor` runs the app's cursor tests through the benches. The panning, Straighten and pointer tests are in `crates/app/src/tests/` ([Tests](#tests)).
+- `cargo test -p apertrust cursor` runs the app's cursor tests through the benches. The panning, Freehand rotation and pointer tests are in `crates/app/src/tests/` ([Tests](#tests)).
 - The tools' tests hold that every cursor has its words in en-GB, an icon `apertrust-ui` has and a key no other cursor has.
 
 ## Details
@@ -142,7 +142,7 @@ Select has no marks to select or move until stored samples (79.14) and masks. It
     - another photo or the photo closing;
     - the button or the face pressed again;
     - Esc;
-    - Select or another cursor chosen, in the well or by an Adjust photo mode's button (Straighten's, say).
+    - Select or another cursor chosen, in the well or by an Adjust photo mode's button (Freehand rotation's, say).
   - Holding A only pans: the picker stays on and its cursor's face stays lit throughout.
   - When it turns off, the well shows, in the same frame, the cursor of the picker now on where another picker turned on and has one, else the cursor the person chose, else Select. The area, its label and the badge go.
   - Screen readers hear the reason where the person did not ask ([Keyboard and screen readers](#keyboard-and-screen-readers)).
@@ -168,7 +168,8 @@ In the well's order. Each group is one button of the well, even a group of one c
 | Pick | Tone equalizer (its Adjust on the photo) | "Point at a tone to see it on the graph; scroll to raise or lower the tones under the pointer. Click to fix a tone, then ↑ ↓ raise or lower it. Esc ends it." | Its fixed place: a click a point, a drag nothing; the scroll | Viewer | Built (decision 139) |
 | Colour picker | Colour picker | "Shows the colour of the point or area it holds; click for a point, drag for an area" | Its picker's | Viewer | With the Colour picker (79.16) |
 | Crop | Crop | "Drag a corner or an edge to resize, Shift keeps the aspect and the centre; drag inside to move, Shift only vertically, Cmd only horizontally; right-click resets the frame", Ctrl in place of Cmd off the Mac | A drag: on a corner or an edge resizing the frame, inside it moving it; a right-click resetting it | Viewer | Built ([Photo modes](#photo-modes)) |
-| Geometry | Straighten | "Drag to rotate, inside the crop area in Original format to move it, or right-drag along a line that should be level or upright" | A drag: inside the crop area in Original format moving it, elsewhere rotating; a right-drag a Shape, the line Rotation levels | Viewer | Built ([Photo modes](#photo-modes)) |
+| Geometry | Freehand rotation | "Drag to rotate, inside the crop area in Original format to move it, or right-drag along a line that should be level or upright" | A drag: inside the crop area in Original format moving it, elsewhere rotating; a right-drag a Shape, the line Rotation levels | Viewer | Built ([Photo modes](#photo-modes)) |
+| Geometry | Straighten | "Straightens the photo automatically." | Nothing yet: it comes in a later version, so its cursor is drawn disabled | Viewer | Planned, after 0.1; drawn disabled |
 | Geometry | Vertical | "Drag each end onto an edge that should be upright; Apply or Enter fits" | Its two lines' ends and middles dragged; Apply; a right-click resets its lines | Viewer | Rotate and perspective's 0.2 follow-up |
 | Geometry | Horizontal | "Drag each end onto an edge that should be level; Apply or Enter fits" | As Vertical's | Viewer | Rotate and perspective's 0.2 follow-up |
 | Geometry | Rectangle | "Drag each corner onto the facade's corner; Apply or Enter fits both directions" | Its four corners and edges dragged; Apply; a right-click resets them | Viewer | Rotate and perspective's 0.2 follow-up |
@@ -200,7 +201,7 @@ In the well's order. Each group is one button of the well, even a group of one c
 Every way of working on the photo that a press goes to is a photo mode ([decision 124](decisions/0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)). There are three kinds:
 
 - **Pick,** a picker ([pickers.md](pickers.md)).
-- **Adjust,** a tool's controls on the photo, as Straighten, which may change what the Viewer shows.
+- **Adjust,** a tool's controls on the photo, as Freehand rotation, which may change what the Viewer shows.
 - **Mask,** a layer's mask drawn (Phase 4, [layers.md](layers.md)).
 
 Each is declared as data by its owner, and the session holds the one on. Its cursor and its button are two doors to one state, whatever its kind. darktable's modes, a button that makes a press on the photo draw or drag something for its module, are Adjust photo modes.
@@ -219,21 +220,21 @@ Each is declared as data by its owner, and the session holds the one on. Its cur
     - the whole edit, its reset, a style applied or cleared or a copied edit applied.
   - It stays on across photos, zooms and tabs, through its own tool's controls, Undo and Redo, and its section collapsing, as darktable gives focus back to its module on the next image.
   - It is never saved: Select at every start. Built, in the session and in the app.
-- **What the Viewer shows** while an Adjust photo mode is on is declared with it, its `view`: Straighten's `uncropped`, Rotate and perspective's photo shown uncropped with its crop area while an export always crops; the structure cursors' `uncorrected` (#526); Crop's `uncropped`, the photo whole with the frame over it while an export crops.
+- **What the Viewer shows** while an Adjust photo mode is on is declared with it, its `view`: Freehand rotation's `uncropped`, Rotate and perspective's photo shown uncropped with its crop area while an export always crops; the structure cursors' `uncorrected` (#526); Crop's `uncropped`, the photo whole with the frame over it while an export crops.
 - **Its controls on the photo** are its marks. The tool gives them as a pure function of its values, and the session sends them with the photo mode, mapped onto the photo as the Viewer shows it. The app draws them with the on-photo overlay ([gui.md](gui.md#on-photo-overlays)), the move pointer over a mark a press grabs. It sends each press as a `Gesture` the session applies through the tool. A drag's steps are one change and its release one history step, merging with the change before it as any control's change does.
-- **The first Adjust photo mode is Straighten,** at the end of Rotate and perspective's rotation slider, a `Mode` end item, darktable's horizon quad. While it is on:
+- **The first Adjust photo mode is Freehand rotation,** at the end of Rotate and perspective's rotation slider, a `Mode` end item, darktable's horizon quad. While it is on:
   - a drag inside the crop area moves it in Original format, darktable's `crop_adjust`;
   - a drag elsewhere, over the photo or the Viewer around it, rotates the photo about its centre, live; in Largest area and Off, where the crop area cannot move, a drag anywhere rotates it;
   - a right-drag (Control-drag on the Mac, a long press then a drag on touch) draws a line, and its release sets the rotation so that the line is level or upright, as darktable's right-drag on the photo does (`ashift.c:6064-6066`).
 
-  A drag's steps are one change and its release one history step, merging with the change before it as any control's change does ([the tool's page](tools/rotate-and-perspective.md#straighten)). Screen readers find the crop area and the line by name, where each lies in percent of the photo. A polite live region says what a drag's release changed, "Rotation +3.40°". Built: turning it on and off from its button and its cursor, its uncropped view, its gestures and marks in the session, and in the app its drags and right press sent and its marks drawn.
+  A drag's steps are one change and its release one history step, merging with the change before it as any control's change does ([the tool's page](tools/rotate-and-perspective.md#freehand-rotation)). Screen readers find the crop area and the line by name, where each lies in percent of the photo. A polite live region says what a drag's release changed, "Rotation +3.40°". Built: turning it on and off from its button and its cursor, its uncropped view, its gestures and marks in the session, and in the app its drags and right press sent and its marks drawn.
 - **Crop's frame** is the second Adjust photo mode, its cursor in the Crop group, that group's one face, on C, its button at the end of Crop's Aspect row. Choosing it, by either door, reveals Crop: its tab chosen and its section opened. Besides what ends every one, Enter with nothing focused but the photo or the frame, and a double-click inside the frame, end it.
   - Its frame is a `Frame` mark with its handles, its size and aspect in its centre and, where Crop's Show guides or the Toolbar's Guides are on, the guides inside it.
   - A drag on a corner or an edge resizes it, Shift scaling about the centre. A drag inside moves it, Shift and Cmd or Ctrl locking an axis. A right-click resets it, and the arrows move the focused frame ([the tool's page](tools/crop.md#on-the-photo)).
   - Esc during a drag gives the drag up, the frame back and the photo mode on, as for every Adjust photo mode; the next Esc ends it.
   - Built.
 - **A Crop group** follows Pick and Colour picker in the well, with one cursor, Crop (C), the frame. Its list holds, after it, Crop's own items (decision 161, built): Landscape orientation and Portrait orientation, the frame's way up as it is checked with X on the one that is not, then a separator and the 22 aspects, the one in use checked and none for a typed ratio. It has no headings and no icons, so no icon column. The way up is disabled in Freehand, saying so, and every line while the photo takes no edits or Crop is hidden.
-- **A Geometry group** follows it: Straighten, built, the group's default face, with Orientation's four turns in its list after it (decision 161; the app draws them from Orientation's declaration with the list of #2106, and #2107 tests them); and Rotate and perspective's structure cursors, Vertical, Horizontal and Rectangle, in place of darktable's line and rectangle drawing (`ashift.c:6028-6044`), each a `Mode` on the tool's Structure line, with its 0.2 follow-up. None of the last four has a default key ([Keys](#keys)).
+- **A Geometry group** follows it: Freehand rotation, built, the group's default face, then Straighten, the automatic straightening, a `ToolCursor` marked `unported` that the well draws disabled, its tooltip its words and "Coming in a later version", until it is built (its button at Rotation's end comes with it, #2131), with Orientation's four turns in its list after them (decision 161; the app draws them from Orientation's declaration with the list of #2106, and #2107 tests them; they run their actions and choose no cursor, planned as cursors of their own); and Rotate and perspective's structure cursors, Vertical, Horizontal and Rectangle, in place of darktable's line and rectangle drawing (`ashift.c:6028-6044`), each a `Mode` on the tool's Structure line, with its 0.2 follow-up. None of the last five has a default key ([Keys](#keys)).
 - **A structure cursor** puts its own lines on the photo:
   - Vertical puts two upright lines at the thirds of the width;
   - Horizontal puts two level ones at the thirds of the height;
@@ -260,7 +261,7 @@ Each is declared as data by its owner, and the session holds the one on. Its cur
     - the pointer sent once a frame and cleared on leaving, the clicks and the scroll, ↑ ↓ on the focused mark, the marks drawn with the system pointer hidden, and the Tone equalizer's graph marking the zone (`photo_modes/reading.rs`).
 - **Main photo modes and advanced ones,** as decision 104 rules for pickers: a tool's main ones have a cursor in the well. An advanced one has no face there and is reached from its button alone. The well meanwhile shows the cursor the person chose, or Select where the photo mode it ended had the cursor chosen.
 - **An Adjust photo mode of a tool that is off** can be on; its first gesture writes a control and turns the tool on (decision 32). One that reads turns its tool on as it is turned on, on a live photo that takes a pick. So it is on with its tool off where it was turned on with no such photo or the tool was turned off after (above). Until then its marks are what the tool gives for its values while off:
-  - Straighten: none;
+  - Freehand rotation: none;
   - Crop's frame: its defaults', a DNG's default user crop or else the whole photo, with its size and ratio, for a crop turned off with its terms kept;
   - Crop's frame for a new crop, at −1:−1: the frame at the last aspect chosen (`crop::shown_marks`).
 
@@ -335,7 +336,7 @@ Pick has none: its picker's area is the live picker's, drawn while it is on. Eac
 | Exposure · Reference, Colour calibration · Light from an area | None | darktable's pickers have none |
 | Colour picker | Shift+K | darktable's color picker has no default key; Shift+K is free in darktable's defaults and in Apertrust's map, beside White balance's K, where I is darktable's lighttable hold for the photos' information |
 | Crop | C | C shows and focuses darktable's crop module |
-| Straighten, Vertical, Horizontal, Rectangle | None; a person may assign one in Settings › Shortcuts | darktable's structure buttons have none |
+| Freehand rotation, Straighten, Vertical, Horizontal, Rectangle | None; a person may assign one in Settings › Shortcuts | darktable's structure buttons have none |
 | Mask and retouch cursors | Chosen with Phase 4, Brush among them | B is darktable's collapsing controls |
 | Copy and apply | None; Copy edit and Apply edit keep Ctrl+Shift+C and Ctrl+Shift+V | |
 
@@ -375,13 +376,13 @@ Pick has none: its picker's area is the live picker's, drawn while it is on. Eac
   - with Select a one-finger drag pans a zoomed photo, and a double-tap is the middle-click's zoom cycle at the tap: under 100% to 100%, from 100% to 200%, from 200% on to Fit ([gui.md](gui.md#zooming));
   - with any other cursor the taps are that cursor's;
   - a long press is the right-click. With a picker on, it does what the right-click does: `Load` on a compatible stored sample, else resetting the area, and on a point letting the press go there as a release does ([pickers.md](pickers.md#on-the-photo)).
-- **Straighten's right-drag** (decision 124): while Straighten is on, a right press on the photo, Control-press on the Mac or a long press on touch, starts its line. A drag under 25 points changes nothing. The app sends its release as a drag of no length, and the photo's menu does not open. It is the cursor's own gesture, as a structure cursor's right-click is.
+- **Freehand rotation's right-drag** (decision 124): while Freehand rotation is on, a right press on the photo, Control-press on the Mac or a long press on touch, starts its line. A drag under 25 points changes nothing. The app sends its release as a drag of no length, and the photo's menu does not open. It is the cursor's own gesture, as a structure cursor's right-click is.
 - **A structure cursor's right-click** (decision 107, planned with Rotate and perspective's 0.2 follow-up): while Vertical, Horizontal or Rectangle is chosen, a right-click on the photo puts that cursor's lines back at their starting positions, removing nothing. A long press on touch does the same. The photo's menu does not open. It is the cursor's own gesture, an exception to decision 91's photo context menu and to the rule that a tool takes no right-click ([standards/tools.md](../standards/tools.md#right-click-and-menus)), as Crop's frame reset is its cursor's.
 - **Crop's right-click** (decision 124): while Crop's frame is on, a right-click on the photo, inside the frame or outside it, resets the frame. The app sends it as a drag of no length, and the photo's menu does not open. During a drag it does nothing.
 
 **The pointer** over the photo, a `Pointer` each, asked for by its meaning through `apertrust_ui::pointer`: the system's shape where it has one, Apertrust's art where none fits ([gui.md, Pointers](gui.md#pointers), decision 130). Built: each asked for through `apertrust_ui::pointer::request`, as its system shape but for these:
 - the hands, Select's and A held's, which are Apertrust's art on Windows;
-- a picker's and Straighten's line's precise pointer, Apertrust's art, on the Mac through its own route;
+- a picker's and Freehand rotation's line's precise pointer, Apertrust's art, on the Mac through its own route;
 - `Hidden`, the system's none, over a reading Adjust photo mode's cursor.
 
 The rest of the art is planned.
@@ -390,7 +391,7 @@ The rest of the art is planned.
 | --- | --- |
 | Select | `Hand { closed: false }` over a photo that can move, `Hand { closed: true }` while dragging, `Arrow` at Fit; Apertrust's hands on Windows, which has no open or closed hand, the system's elsewhere (built, 130.2); `Move` over a mark it can move (with stored samples, 79.14) |
 | A held, under every cursor | The hands, as Select's |
-| Straighten | `Move` over a crop area that can move; elsewhere `Arrow`, `Precise { badge: None }` while a line is drawn, as darktable's |
+| Freehand rotation | `Move` over a crop area that can move; elsewhere `Arrow`, `Precise { badge: None }` while a line is drawn, as darktable's |
 | Adjust on the photo (decision 139) | `Hidden` over the photo (built): the system pointer hidden and darktable's exposure cursor drawn at the pointer by the overlay, a `Pointer` mark of style `Tone`; `Arrow` over the Viewer around the photo |
 | Crop | darktable's: `Resize(..)` over a corner or an edge of the frame, `Move` inside it, `Arrow` outside, from `frame_grab` as its drag reads it |
 | A picker cursor, its picker on | `Precise { badge: Some(..) }`, the open-centred crosshair with the cursor's icon as its badge in the pointer itself (130.3), the overlay's badge its fallback ([pickers.md](pickers.md#on-the-photo)); `Move` over a corner's handle and while an area is dragged; built, on the Mac through its route; in Touch mode, with no pointer, the overlay's badge alone |
@@ -458,6 +459,9 @@ pub struct ToolCursor {
     pub cursor: CursorDef,
     /// One of the tool's photo modes: a picker, or an Adjust photo mode.
     pub mode: &'static str,
+    /// Whether the photo mode is not built yet: `mode` then names none of the tool's, and the
+    /// cursor, in Crop or Geometry, is drawn disabled, saying it comes later.
+    pub unported: bool,
 }
 
 /// An Adjust photo mode, in `ProcessingDefinition::adjust` (decision 124).
@@ -487,14 +491,14 @@ pub struct AdjustDef {
 ```
 
 - **`ProcessingDefinition::adjust: &'static [AdjustDef]`** (decision 124; built with #523) declares a tool's Adjust photo modes beside its pickers. `ProcessingDefinition::photo_modes()` gives both kinds, their ids unique across them.
-  - Rotate and perspective's is Straighten, `{ id: "straighten", operation: "ashift", view: Some("uncropped") }`.
+  - Rotate and perspective's is Freehand rotation, `{ id: "freehand_rotation", operation: "ashift", view: Some("uncropped") }`.
   - An `End::Mode` names one of them. Its button sends its `On`, and `Off` pressed again, and is lit while it is on. One marked `unported` is drawn disabled, as the Structure line's are until #526.
   - **The tool's two pure functions for it,** built with #524:
     - `ProcessingTool::gesture(mode, gesture, stage, values, image)` gives the controls a gesture writes. Its points are given in the photo mode's operation's input and output (`photo_modes::OperationGesture`), whose sizes `stage` gives. It works from the values as the drag began, or while the tool is off from `ProcessingTool::off_values`, its defaults, Crop's with its aspect's terms.
     - `ProcessingTool::marks(mode, values, under_way, image)` gives its controls on the photo in that operation's output, `photo_modes::Mark`s. Each is a line or an outline with a style from a closed list (`Normal`, `Crop`, `Frame`), whether a press grabs it and its `label`, `photo_modes::MarkLabel`, words in an outline's centre, message ids with their numbers. `values` is none while the tool is off, and `under_way` is the drag held.
     - A `Frame`'s grab zones are `photo_modes::frame_grab`, darktable's `_gui_get_grab`, which the app's pointer and the tool's drag both read, a drag carrying the zone's 30 points as its `border`.
   - **`AdjustDef::gestures` and `AdjustDef::secondary`** are the `Gesture`s a press and a secondary press make, which `AdjustDef::takes` checks a `PhotoGesture` against.
-  - **`AdjustDef::guides`** is the name of the tool's boolean setting that puts the Toolbar's guides inside its `Frame` mark rather than over the whole photo, shown there where it or the Toolbar's Guides are on (none for Straighten).
+  - **`AdjustDef::guides`** is the name of the tool's boolean setting that puts the Toolbar's guides inside its `Frame` mark rather than over the whole photo, shown there where it or the Toolbar's Guides are on (none for Freehand rotation).
   - **`AdjustDef::draws_line`** says whether a press's drag draws a line, which a client lets go as a drag of no length under `photo_modes::LEAST_LINE`, 25 points.
   - Where a view's word is listed is held by the engine's tests, since `apertrust-tools` depends on no operation crate.
 
@@ -504,7 +508,7 @@ pub struct AdjustDef {
   - Its `gestures` are `Click` alone, its fixed place, sent as `PhotoModeCommand::Point` as a point picker sends it, and the pointer over the photo as `Pointer`. It declares no `secondary` gesture, `ProcessingDefinition::check` refusing anything else (`ReadingGestures`).
   - `ProcessingTool::marks` gains the readings at its places, `PlaceRead`. It gives a `Pointer` mark drawn at the pointer, `Style::Tone`, and the fixed point's, `Pin`, each with its `tones`.
   - A scroll is `PhotoGesture::Scroll`, which the tool reads as `OperationGesture::Scroll`, the reading at its place with its notches and their size.
-- **`ToolDefinition::cursors: &'static [ToolCursor]`,** in the parent every tool embeds, as `menus` and `toolbar` are (decisions 91 to 93). A tool's photo mode's cursor runs no code of the tool's own: its photo mode's kind and declaration decide what a press does. A `ToolCursor` may name an Adjust photo mode (decision 124), its cursor in the Crop or the Geometry group (decisions 107 and 161; [Photo modes](#photo-modes)): Crop's `crop` in Crop, on C, and Rotate and perspective's `straighten` in Geometry, with no key and the icon `freehand-rotation`; or, for one that reads, in the Pick group (decision 139): the Tone equalizer's `adjust_on_the_photo`, with no key.
+- **`ToolDefinition::cursors: &'static [ToolCursor]`,** in the parent every tool embeds, as `menus` and `toolbar` are (decisions 91 to 93). A tool's photo mode's cursor runs no code of the tool's own: its photo mode's kind and declaration decide what a press does. A `ToolCursor` may name an Adjust photo mode (decision 124), its cursor in the Crop or the Geometry group (decisions 107 and 161; [Photo modes](#photo-modes)): Crop's `crop` in Crop, on C, and Rotate and perspective's `freehand_rotation` in Geometry, with no key and the icon `freehand-rotation`, then its `straighten`, marked `unported` (its photo mode is not built), with no key and the icon `straighten`; or, for one that reads, in the Pick group (decision 139): the Tone equalizer's `adjust_on_the_photo`, with no key.
 - **`ToolDefinition::well: &'static [WellItem]`** (decision 161), beside `cursors`, `menus` and `toolbar`: a tool's items in a group's list, after the group's cursors, none by default. A `WellItem { group, order, entry }` names its group, Crop or Geometry, its place in the list (orders 100 apart by convention, as a context menu item's) and its entry: `WellEntry::Preset(id)`, one of the tool's preset rows (`ProcessingDefinition::preset_rows`, a `Row::Preset`), shown as its options, with no heading; or `WellEntry::Action(id)`, one of its actions, an `End::Action`'s id as a context menu item names one, which the app's registry runs as `tool-<tool>-<action>`, one with `Face::Either` shown as a choice of its two states. Each is an option of a cursor of the group, not a command of its own: choosing it writes what the same control writes in the tool's panel, as one change and one history step, then chooses the tool's cursor in the item's group, as that cursor's face does (the cursor becomes the active one and, for a photo mode's cursor, its photo mode turns on, as the face, its key and its button do); the line already checked writes nothing and still chooses it. It ends a picker or photo mode another tool has on as the same control in the panel does, and is disabled with its reason where it cannot act, doing nothing at all then. Crop declares its flip (100) and its Aspect row (200) for the Crop group, and Orientation its four actions (100 to 400) for Geometry. The app draws every group's items from these declarations, none by tool name: a preset row as a choice of its options with no heading, checked as the tool's panel shows it, and an action with `Face::Either` as a choice of its two states, checked by `ProcessingTool::action_on`, each state worded `tool-<tool>-action-<action>-first-name` and `-second-name`, the key on the state not checked, and its reason where it cannot run `tool-<tool>-action-<action>-unavailable`; any other action with its icon and its full name. An item finds its cursor as the tool's first `ToolDefinition::cursors` entry whose group is the item's (`items::cursor_in`, owner the tool, id the cursor's), so Crop's items choose `crop` in Crop. A preset option runs `Change::ApplyPreset`, as the panel's row does, and an action `App::tool_action`, as its key does, then the cursor is chosen by `Shell::choose_cursor`, the face's own path (`FromToolbar::WellItem`, `App::well_item`); the option goes first, so the photo mode's `On` is the last command of the choice. The line already checked runs nothing and still chooses the cursor. A tool with no cursor in the item's group runs its items and chooses none: Orientation's four turns in Geometry, planned as cursors of their own in that group, each click on the photo turning it once and the pointer carrying its icon, where `ProcessingDefinition::check` will refuse an item with no cursor of its tool in its group. An option that turns a picker on, one the photo lists or one the photo cannot have now is left to the panel, and an action with no icon or a menu has no line.
 - **`ProcessingDefinition::check` refuses:**
   - a cursor naming a photo mode the tool does not declare;
@@ -570,7 +574,7 @@ pub trait CursorOwner {
 - **The words,** in Fluent:
   - **A picker cursor's name** is its picker's label on the photo's area or point (`pickers::label`, `picker-area-label`): the tool's title, "White balance", or where the tool has several pickers "Colour balance · Global hue", the middle dot. One function (`cursors::tool_name`) serves the well's list, its tooltip and the announcements, so they always match, and it has no message of its own. The viewer bar words its own, `pickers::bar_words`: the picker's name, or what a pick will do where its words follow a setting, "Exposure · Make an area middle grey".
   - **A Pick cursor that is no picker's,** the Tone equalizer's Adjust on the photo, is named by its tool's title, "Tone equalizer". Its button on the tool's page keeps its own `tool-<tool>-cursor-<cursor>`, "Adjust on the photo".
-  - **A cursor of any other group** is named by that message ("Straighten").
+  - **A cursor of any other group** is named by that message ("Freehand rotation").
   - **How to use any of them** is `tool-<tool>-cursor-<cursor>-how`, or, where its picker's words follow a setting (`Picker::words_by`), the picker's own. The others' are `cursor-<id>` and `cursor-<id>-how`.
   - **A group's name** is `cursor-group-<group>`, for its chevron.
   - The tooltip reads "Name · key — how", "Click again for amounts" added where a cursor has them.
@@ -586,7 +590,7 @@ Nothing new: a cursor is interface state, and its gestures send the commands the
 | No cursors: each module's picker button, the mask manager's and each module's drawn-mask buttons | A well of cursors on the Toolbar, beside the same buttons | One place to choose what a press does, for every owner, as commercial raw editors offer; the buttons kept as darktable's |
 | A drag on the photo pans it unless a module takes it; A held forces the pan | The same: Select's drag pans unless it starts on a mark, and a picker or an Adjust photo mode on takes the drag; A held forces the pan under every cursor; scroll pans | darktable's gesture kept; the pointer shows whether a press moves a mark or the view |
 | A picker turned on only by its button, live while on | Also by its cursor in the well, the same `On`, the cursor chosen exactly while the picker is on; the Tools panel left as it is | One place showing what a press on the photo does; the picker itself darktable's |
-| A module with focus draws its controls on the photo and changes what its pipe shows, rotate and perspective's photo uncropped | An Adjust photo mode on does, by its cursor or its button, Straighten the first, with no toggle of its own, its view declared with it (decision 124) | What a press does and what the photo shows are one choice, made in one place |
+| A module with focus draws its controls on the photo and changes what its pipe shows, rotate and perspective's photo uncropped | An Adjust photo mode on does, by its cursor or its button, Freehand rotation the first, with no toggle of its own, its view declared with it (decision 124) | What a press does and what the photo shows are one choice, made in one place |
 | Turning a picker on gives its module focus; the picker ends as the module loses it | No focused tool: from the well, the Tools panel left as it is; the picker ends when another tool's control changes, another cursor is chosen, an Adjust photo mode's among them, or its own section is collapsed | A cursor is a quick action; the area's label and the pointer's badge say whose picker it is |
 
 ### Where the code lives
@@ -646,11 +650,12 @@ No new crate.
   - a move through the history turning off the picker of the tool it changes (the session's `pickers.rs`).
 - **With 104.7** (built): the badge and the area's label, as [pickers.md](pickers.md#tests) lists them.
 - **A picker turned on from the well** is the one its button turns on, the same `On`. So the live picker's tests cover it from either door: a drag, a right-click's reset and Delete's (the app's `pickers/tests.rs`), and a drag's one step and its Undo (the session's `pickers.rs`).
-- **With Straighten** (built):
+- **With Freehand rotation** (built):
   - its button and its cursor each sending one `On`, and `Off` pressed again, lit and chosen exactly while the `PhotoMode` fact shows it on, a script's `On` included;
   - Esc ending it but for a typed field's first, another cursor or a picker ending it;
-  - another tool's control, its section collapsing and another photo leaving it on, with snapshots of the well's Geometry group, dark and light (`tests/straighten.rs`);
+  - another tool's control, its section collapsing and another photo leaving it on, with snapshots of the well's Geometry group, dark and light (`tests/freehand_rotation.rs`);
   - its turning on and off said without a picker's reasons (`cursors/tests.rs`).
+- **With Straighten** (drawn disabled until built): its cursor the Geometry list's second line, disabled with its reason, never ready, and choosing it, by its line or a key, writes nothing and turns no photo mode on (`tests/straighten.rs`, `cursors/tests.rs`).
 - **With decision 105** (planned): the cursors' Click and Area split at 6 points by distance alone, as [pickers.md](pickers.md#tests) lists the pickers' gestures.
 - **With decision 130** (the hands and the picker's precise pointer built; the rest planned): each cursor's pointer as the table above has it. It runs through the app's real frame under a Windows, a Wayland and a Mac environment, whatever the host:
   - the hands an image on Windows and the system's elsewhere;
@@ -679,7 +684,7 @@ Phase 2, one pull request each, each reviewed before the next that needs it:
 - each other tool's main pickers' cursors with its pick in the app (79.11 to 79.13);
 - Phase 3: a key's tap and hold with decision 98's dispatcher, a picker cursor's key held turning its picker on while held, and Copy and apply with Copy Parts and the Browser's selection;
 - the Colour readout with the Colour picker tool (79.16);
-- the Geometry group's other cursors, the structure cursors with Rotate and perspective's 0.2 follow-up (#526; decisions 107 and 124, [Photo modes](#photo-modes)), Straighten's built, Crop's in its group of its own;
+- the Geometry group's other cursors, the structure cursors with Rotate and perspective's 0.2 follow-up (#526; decisions 107 and 124, [Photo modes](#photo-modes)) and Straighten's photo mode, the automatic straightening, whose cursor is drawn disabled until then; Freehand rotation's is built, Crop's in its group of its own;
 - Phase 4: the Mask and Retouch groups with layers, their settings, amounts with `[` and `]`, their keys and the Layers section's buttons sharing their state;
 - Annotate with its own decision.
 

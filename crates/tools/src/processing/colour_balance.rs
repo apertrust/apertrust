@@ -367,6 +367,7 @@ const fn hue_cursor(picker: &'static str, icon: &'static str, order: u16) -> Too
             options: &[],
         },
         mode: picker,
+        unported: false,
     }
 }
 

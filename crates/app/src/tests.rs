@@ -65,16 +65,16 @@ use apertrust_ui::components::{
 };
 use apertrust_ui::popup;
 use benches::{
-    ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, EXTENT, Editing, GEOMETRY, HISTORY, OPEN_PHOTO,
-    PHOTOS, SPOT, SPOT_PICKER, STRAIGHTEN, Thumbnail, ToolsPanel, ZOOM_ROOM, alt, alt_with,
-    answer_alert, apart, asked_alerts, bench, bench_drawing_the_photo, bench_given, bench_in,
-    bench_on, bench_started_in, bench_with, chroma_grid_at, closing, commanded, compresses,
-    covered, default_enabled, default_tools, dialogged, dialogged_on, drag, draws_no_photo,
-    editing, editing_state, effects_tab, empty_point, end_export, essentials, export_command,
-    exported, exposure_slider, focus_in_dialog, focused, focused_name, frame, gestures,
-    graph_says_in, has_button, helped, helped_on, history_ending, hooked_frame, kept, kept_bench,
-    kept_tab, keyed, live, live_bench, menu_line, menu_open, metadata_bench, near, offs,
-    on_toolbar, one_tool_at_a_time, opened_on, oriented, photo_at, photo_rect, photo_values,
+    ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, EXTENT, Editing, FREEHAND_ROTATION, GEOMETRY,
+    HISTORY, OPEN_PHOTO, PHOTOS, SPOT, SPOT_PICKER, Thumbnail, ToolsPanel, ZOOM_ROOM, alt,
+    alt_with, answer_alert, apart, asked_alerts, bench, bench_drawing_the_photo, bench_given,
+    bench_in, bench_on, bench_started_in, bench_with, chroma_grid_at, closing, commanded,
+    compresses, covered, default_enabled, default_tools, dialogged, dialogged_on, drag,
+    draws_no_photo, editing, editing_state, effects_tab, empty_point, end_export, essentials,
+    export_command, exported, exposure_slider, focus_in_dialog, focused, focused_name, frame,
+    gestures, graph_says_in, has_button, helped, helped_on, history_ending, hooked_frame, kept,
+    kept_bench, kept_tab, keyed, live, live_bench, menu_line, menu_open, metadata_bench, near,
+    offs, on_toolbar, one_tool_at_a_time, opened_on, oriented, photo_at, photo_rect, photo_values,
     picker_commands, pointer, pointer_at, press, press_action, press_close_button, press_in_frame,
     press_keys_in_frame, processing, quick_bench, revealed, revealed_with, right_click_at,
     run_frame, scopes_sent, set_in, set_in_settings, share, show_toolbar, shown_id, spot_on,
@@ -118,6 +118,8 @@ mod expand_all_tools;
 mod export_alerts;
 mod find_tool;
 mod frame_steps;
+mod freehand_rotation;
+mod freehand_rotation_gestures;
 mod graph_histograms;
 mod grid_edge_drag;
 mod guide_layout;
@@ -160,7 +162,6 @@ mod sigmoid_page;
 mod slider_popup;
 mod start_window;
 mod straighten;
-mod straighten_gestures;
 mod switching;
 mod tool_layout;
 mod tool_views;

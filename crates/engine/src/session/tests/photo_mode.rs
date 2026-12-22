@@ -27,15 +27,15 @@ use photo_modes::{Mark, Shape, Style};
 static ROTATING: &[&dyn ProcessingTool] = &[&RotateAndPerspective];
 static BOTH: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Exposure];
 
-/// Rotate and perspective's Straighten.
-const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
+/// Rotate and perspective's Freehand rotation.
+const FREEHAND_ROTATION: PhotoModeRef = PhotoModeRef::Tool {
     tool: "rotate_and_perspective",
-    mode: "straighten",
+    mode: "freehand_rotation",
 };
 
-/// What `Event::PhotoMode` tells while Straighten is on.
-const STRAIGHTENING: PhotoModeOn = PhotoModeOn {
-    mode: STRAIGHTEN,
+/// What `Event::PhotoMode` tells while Freehand rotation is on.
+const FREEHAND_ROTATING: PhotoModeOn = PhotoModeOn {
+    mode: FREEHAND_ROTATION,
     kind: PhotoModeKind::Adjust,
     marks: Vec::new(),
     reading: None,
@@ -110,25 +110,25 @@ fn told(events: &[Event]) -> Vec<Option<PhotoModeOn>> {
         .collect()
 }
 
-/// Whether Straighten stays on through `events`: each `Event::PhotoMode` in them, told as
+/// Whether Freehand rotation stays on through `events`: each `Event::PhotoMode` in them, told as
 /// its marks change, tells it on.
 fn kept(events: &[Event]) -> bool {
-    told(events).iter().all(|on| *on == Some(STRAIGHTENING))
+    told(events).iter().all(|on| *on == Some(FREEHAND_ROTATING))
 }
 
-/// With its margins cropping, Straighten on gives the uncropped extent and frame, as
+/// With its margins cropping, Freehand rotation on gives the uncropped extent and frame, as
 /// darktable's focused module, and off the cropped ones again, each told; the edit is
 /// unchanged, and the session keeps it as another photo opens.
 #[test]
-fn straighten_on_gives_the_uncropped_extent_and_frame_and_off_the_cropped_ones() {
+fn freehand_rotation_on_gives_the_uncropped_extent_and_frame_and_off_the_cropped_ones() {
     let (path, mut driven, events) = rotated("photo-mode-extent");
     let cropped = values(&events).extent;
     let cropped_frame = frame(&driven.gpu, &events);
     let edit = driven.engine.open.as_ref().unwrap().edit.clone();
 
-    let events = driven.run([on(STRAIGHTEN, false)]);
+    let events = driven.run([on(FREEHAND_ROTATION, false)]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert_eq!(told(&events), [Some(STRAIGHTENING)]);
+    assert_eq!(told(&events), [Some(FREEHAND_ROTATING)]);
     // Its marks the crop area, inside the uncropped photo, which no press grabs in Largest
     // area.
     let crop = (events.iter()).find_map(|e| match e {
@@ -161,7 +161,7 @@ fn straighten_on_gives_the_uncropped_extent_and_frame_and_off_the_cropped_ones()
     assert_ne!(frame(&driven.gpu, &events), cropped_frame);
     assert_eq!(driven.engine.open.as_ref().unwrap().edit, edit);
     // Turned on again, nothing changes and nothing is told.
-    let again = driven.run([on(STRAIGHTEN, false)]);
+    let again = driven.run([on(FREEHAND_ROTATION, false)]);
     assert!(
         !again
             .iter()
@@ -175,7 +175,7 @@ fn straighten_on_gives_the_uncropped_extent_and_frame_and_off_the_cropped_ones()
     assert_eq!(frame(&driven.gpu, &events), cropped_frame);
 
     // Kept across photos: the next open is uncropped, and only its marks are told.
-    driven.run([on(STRAIGHTEN, false)]);
+    driven.run([on(FREEHAND_ROTATION, false)]);
     let mut events = driven.open(&path);
     events.extend(driven.settle());
     assert_eq!(values(&events).extent, uncropped);
@@ -183,13 +183,13 @@ fn straighten_on_gives_the_uncropped_extent_and_frame_and_off_the_cropped_ones()
     remove(&path);
 }
 
-/// An export of the open photo while Straighten is on takes the photo's own context,
+/// An export of the open photo while Freehand rotation is on takes the photo's own context,
 /// cropped: `photo_mode` is the live frame's alone.
 #[test]
-fn an_export_while_straighten_is_on_is_cropped() {
+fn an_export_while_freehand_rotation_is_on_is_cropped() {
     let (path, mut driven, events) = rotated("photo-mode-export");
     let cropped = values(&events).extent;
-    driven.run([on(STRAIGHTEN, false)]);
+    driven.run([on(FREEHAND_ROTATION, false)]);
     let live = driven
         .engine
         .live_among(std::slice::from_ref(&path))
@@ -203,7 +203,7 @@ fn an_export_while_straighten_is_on_is_cropped() {
 }
 
 /// With no photo mode on, the live frame's plan is the one it was: each operation's key
-/// as before Straighten was on and off again; and a photo mode no tool declares is
+/// as before Freehand rotation was on and off again; and a photo mode no tool declares is
 /// refused, the plan as it was.
 #[test]
 fn a_plan_with_no_photo_mode_on_keeps_its_keys() {
@@ -214,7 +214,7 @@ fn a_plan_with_no_photo_mode_on_keeps_its_keys() {
         pipeline.plan().operations.iter().map(|op| op.key).collect()
     };
     let before = keys(&driven);
-    driven.run([on(STRAIGHTEN, false)]);
+    driven.run([on(FREEHAND_ROTATION, false)]);
     assert_ne!(keys(&driven), before);
     driven.run([off()]);
     assert_eq!(keys(&driven), before);
@@ -236,13 +236,13 @@ fn a_plan_with_no_photo_mode_on_keeps_its_keys() {
 }
 
 /// One photo mode is on at a time, whatever their kinds: a picker turning on ends
-/// Straighten, the photo cropped again, and Straighten turning on ends the picker, each
-/// told by the fact; a one-shot pick, never on itself, leaves Straighten on.
+/// Freehand rotation, the photo cropped again, and Freehand rotation turning on ends the picker, each
+/// told by the fact; a one-shot pick, never on itself, leaves Freehand rotation on.
 #[test]
 fn one_photo_mode_is_on_across_kinds() {
     let (path, mut driven, events) = rotated_with("photo-mode-kinds", BOTH);
     let cropped = values(&events).extent;
-    let events = driven.run([on(STRAIGHTEN, false)]);
+    let events = driven.run([on(FREEHAND_ROTATION, false)]);
     let uncropped = values(&events).extent;
 
     let events = driven.run([on(PhotoModeRef::ColourPicker, false)]);
@@ -251,7 +251,7 @@ fn one_photo_mode_is_on_across_kinds() {
     assert_eq!(values(&events).extent, cropped);
     assert!(driven.engine.pickers.on());
 
-    let events = driven.run([on(STRAIGHTEN, false)]);
+    let events = driven.run([on(FREEHAND_ROTATION, false)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(
         events
@@ -259,11 +259,11 @@ fn one_photo_mode_is_on_across_kinds() {
             .any(|e| matches!(e, Event::Picker { reading: None, .. })),
         "{events:?}"
     );
-    assert_eq!(told(&events), [Some(STRAIGHTENING)]);
+    assert_eq!(told(&events), [Some(FREEHAND_ROTATING)]);
     assert_eq!(values(&events).extent, uncropped);
     assert!(!driven.engine.pickers.on());
 
-    // A one-shot pick, never on itself, leaves Straighten on.
+    // A one-shot pick, never on itself, leaves Freehand rotation on.
     let mut events = driven.run([photo_mode(PhotoModeCommand::Once {
         mode: PhotoModeRef::Tool {
             tool: "exposure",
@@ -286,16 +286,16 @@ fn one_photo_mode_is_on_across_kinds() {
     remove(&path);
 }
 
-/// Straighten is taken with no photo open, and stays on across photos and through
+/// Freehand rotation is taken with no photo open, and stays on across photos and through
 /// another tool's change, Undo and Redo, and its own tool turned off and on: only `Off`
 /// and another `On` end it.
 #[test]
-fn straighten_stays_on_across_photos_and_changes_to_the_edit() {
+fn freehand_rotation_stays_on_across_photos_and_changes_to_the_edit() {
     let path = scratch("photo-mode-kept");
     let mut driven = Driven::new(BOTH);
-    let events = driven.run([on(STRAIGHTEN, false)]);
+    let events = driven.run([on(FREEHAND_ROTATION, false)]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert_eq!(told(&events), [Some(STRAIGHTENING)]);
+    assert_eq!(told(&events), [Some(FREEHAND_ROTATING)]);
 
     driven.open(&path);
     let mut events = driven.run([rotate(2.0)]);
@@ -335,15 +335,15 @@ fn straighten_stays_on_across_photos_and_changes_to_the_edit() {
 }
 
 /// A turn that panics loses the events it made, a `PhotoMode` among them: the session
-/// tells the photo mode on again, Straighten kept as the zoom is.
+/// tells the photo mode on again, Freehand rotation kept as the zoom is.
 #[test]
 fn a_panicked_turn_tells_the_photo_mode_on_again() {
     let (path, mut driven, _) = rotated("photo-mode-panic");
-    driven.run([on(STRAIGHTEN, false)]);
+    driven.run([on(FREEHAND_ROTATION, false)]);
     let payload: Box<dyn std::any::Any + Send> = Box::new("a bug");
     let taken = driven.engine.applied;
     let events = driven.engine.recover(payload.as_ref(), taken);
-    assert_eq!(told(&events), [Some(STRAIGHTENING)]);
+    assert_eq!(told(&events), [Some(FREEHAND_ROTATING)]);
     remove(&path);
 }
 
@@ -372,23 +372,23 @@ fn a_picker_s_commands_are_refused_for_an_adjust_photo_mode() {
             && failures(events).len() == 1
     };
     let refused = [
-        on(STRAIGHTEN, true),
+        on(FREEHAND_ROTATION, true),
         photo_mode(PhotoModeCommand::On {
-            mode: STRAIGHTEN,
+            mode: FREEHAND_ROTATION,
             area: false,
             keys: PickKeys::default(),
             settings: vec![("chart", ControlValue::Bool(true))],
             channel: None,
         }),
         photo_mode(PhotoModeCommand::On {
-            mode: STRAIGHTEN,
+            mode: FREEHAND_ROTATION,
             area: false,
             keys: PickKeys::default(),
             settings: Vec::new(),
             channel: Some("red"),
         }),
         photo_mode(PhotoModeCommand::Once {
-            mode: STRAIGHTEN,
+            mode: FREEHAND_ROTATION,
             region: Region::Point([0.5, 0.5]),
             keys: PickKeys::default(),
             settings: Vec::new(),
@@ -411,7 +411,7 @@ fn a_picker_s_commands_are_refused_for_an_adjust_photo_mode() {
         "{events:?}"
     );
 
-    driven.run([on(STRAIGHTEN, false)]);
+    driven.run([on(FREEHAND_ROTATION, false)]);
     let moves = [
         point,
         photo_mode(PhotoModeCommand::Area {
@@ -428,7 +428,7 @@ fn a_picker_s_commands_are_refused_for_an_adjust_photo_mode() {
         assert!(not_pick(&events), "{command:?}: {events:?}");
         assert_eq!(told(&events), [], "{command:?}");
     }
-    // The channel tab changing does nothing, as with no picker on, Straighten staying on.
+    // The channel tab changing does nothing, as with no picker on, Freehand rotation staying on.
     let events = driven.run([photo_mode(PhotoModeCommand::Channel {
         channel: Some("red"),
     })]);

@@ -36,6 +36,7 @@ const LEVEL_CURSOR: ToolCursor = ToolCursor {
         options: &[],
     },
     mode: "level",
+    unported: false,
 };
 
 /// [`PAGE`] with `cursors`, [`LEVEL`] on contrast's quad, and a point picker, `dot`,
@@ -119,6 +120,7 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
             ..LEVEL_CURSOR.cursor
         },
         mode: "dot",
+        unported: false,
     };
     let shown = ToolCursor {
         cursor: CursorDef {
@@ -126,6 +128,7 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
             ..dot.cursor
         },
         mode: "shown",
+        unported: false,
     };
     assert_eq!(with_cursors(&[]), Ok(()));
     assert_eq!(with_cursors(&[LEVEL_CURSOR, dot, shown]), Ok(()));
@@ -226,6 +229,7 @@ fn a_tool_s_cursor_turns_one_of_its_adjust_photo_modes_on() {
             ..LEVEL_CURSOR.cursor
         },
         mode: "tilt",
+        unported: false,
     };
     assert_eq!(with_cursors(&[LEVEL_CURSOR, tilt]), Ok(()));
     let framing = ToolCursor {
@@ -274,6 +278,87 @@ fn a_tool_s_cursor_turns_one_of_its_adjust_photo_modes_on() {
     );
 }
 
+/// A cursor whose photo mode is not built yet is marked `unported` and names no photo mode
+/// (decision 107), in Crop or Geometry like any other Adjust photo mode's; one marked so that
+/// names a photo mode the tool has, or one not marked that names none, is refused.
+#[test]
+fn a_cursor_of_a_photo_mode_not_built_yet_names_none() {
+    let later = ToolCursor {
+        cursor: CursorDef {
+            id: "later",
+            group: CursorGroup::Geometry,
+            key: None,
+            ..LEVEL_CURSOR.cursor
+        },
+        mode: "later",
+        unported: true,
+    };
+    assert_eq!(with_cursors(&[LEVEL_CURSOR, later]), Ok(()));
+    let framing = ToolCursor {
+        cursor: CursorDef {
+            group: CursorGroup::Crop,
+            ..later.cursor
+        },
+        ..later
+    };
+    assert_eq!(with_cursors(&[framing]), Ok(()));
+    for group in [CursorGroup::Pick, CursorGroup::Mask] {
+        let elsewhere = ToolCursor {
+            cursor: CursorDef {
+                group,
+                ..later.cursor
+            },
+            ..later
+        };
+        assert_eq!(
+            with_cursors(&[elsewhere]),
+            Err(DefinitionError::CursorGroup("later")),
+            "{group:?}"
+        );
+    }
+    // Marked, but its photo mode is declared.
+    let built = ToolCursor {
+        mode: "tilt",
+        ..later
+    };
+    assert_eq!(
+        with_cursors(&[built]),
+        Err(DefinitionError::CursorPicker("later"))
+    );
+    // Not marked, and its photo mode is not declared.
+    let unmarked = ToolCursor {
+        unported: false,
+        ..later
+    };
+    assert_eq!(
+        with_cursors(&[unmarked]),
+        Err(DefinitionError::CursorPicker("later"))
+    );
+    // As any cursor, with one of its own and no gestures.
+    let gestures = ToolCursor {
+        cursor: CursorDef {
+            gestures: &[Gesture::Area],
+            ..later.cursor
+        },
+        ..later
+    };
+    assert_eq!(
+        with_cursors(&[gestures]),
+        Err(DefinitionError::CursorGestures("later"))
+    );
+    let twice = ToolCursor {
+        cursor: CursorDef {
+            id: "again",
+            ..later.cursor
+        },
+        ..later
+    };
+    assert_eq!(
+        with_cursors(&[later, twice]),
+        Err(DefinitionError::CursorsOfPicker("later"))
+    );
+}
+
 /// An Adjust photo mode that reads the photo under the pointer has its cursor beside the
 /// pickers', in Pick alone (decision 139), with every other rule the same.
 #[test]
@@ -285,6 +370,7 @@ fn a_reading_adjust_photo_mode_s_cursor_is_in_pick() {
             ..LEVEL_CURSOR.cursor
         },
         mode: "read",
+        unported: false,
     };
     assert_eq!(with_cursors(&[LEVEL_CURSOR, read]), Ok(()));
     for group in [CursorGroup::Crop, CursorGroup::Geometry, CursorGroup::Mask] {

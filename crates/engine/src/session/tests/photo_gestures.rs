@@ -23,7 +23,7 @@ use apertrust_tools::processing::orientation::{
     FLIP_X, ORIENTATION, Orientation, SWAP_XY, TRANSFORM,
 };
 use apertrust_tools::processing::rotate_and_perspective::{
-    ROTATE_AND_PERSPECTIVE, RotateAndPerspective, STRAIGHTEN,
+    FREEHAND_ROTATION, ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
 };
 use apertrust_tools::testing::NUDGE;
 use photo_modes::{Mark, Shape, Style};
@@ -287,13 +287,13 @@ fn marks_ride_in_the_fact_as_they_change() {
 }
 
 /// Rotate and perspective with Orientation after it.
-static STRAIGHTENING: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Orientation];
+static FREEHAND_ROTATING: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Orientation];
 
-fn straighten_on() -> Command {
+fn freehand_rotation_on() -> Command {
     Command::PhotoMode(PhotoModeCommand::On {
         mode: PhotoModeRef::Tool {
             tool: ROTATE_AND_PERSPECTIVE,
-            mode: STRAIGHTEN,
+            mode: FREEHAND_ROTATION,
         },
         area: false,
         keys: PickKeys::default(),
@@ -321,16 +321,16 @@ fn set_ashift(control: &str, value: ControlValue) -> Command {
     }
 }
 
-/// A photo open with Orientation's `bits` and `before` applied, Straighten on, and the
+/// A photo open with Orientation's `bits` and `before` applied, Freehand rotation on, and the
 /// events of that.
-fn straightening(name: &str, bits: u8, before: Vec<Command>) -> (PathBuf, Driven, Vec<Event>) {
+fn freehand_rotating(name: &str, bits: u8, before: Vec<Command>) -> (PathBuf, Driven, Vec<Event>) {
     let path = scratch(name);
-    let mut driven = Driven::new(STRAIGHTENING);
+    let mut driven = Driven::new(FREEHAND_ROTATING);
     driven.open(&path);
     driven.settle();
     let mut commands = vec![orient(bits)];
     commands.extend(before);
-    commands.push(straighten_on());
+    commands.push(freehand_rotation_on());
     let mut events = driven.run(commands);
     events.extend(driven.settle());
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -347,7 +347,7 @@ fn toward(extent: [u32; 2], from: [f32; 2], degrees: f32, length: f32) -> [f32; 
     ]
 }
 
-fn straighten_drag(from: [f32; 2], to: [f32; 2], secondary: bool, done: bool) -> Command {
+fn freehand_rotation_drag(from: [f32; 2], to: [f32; 2], secondary: bool, done: bool) -> Command {
     Command::PhotoMode(PhotoModeCommand::Gesture {
         gesture: PhotoGesture::Drag {
             from,
@@ -377,10 +377,10 @@ const ORIENTATIONS: [(u8, f32); 3] = [(0, 1.0), (SWAP_XY | FLIP_X, 1.0), (FLIP_X
 /// turns the photo with the pointer, live, pressed on an axis of the centre or off both.
 /// Each one change of source You, the margins following.
 #[test]
-fn straighten_s_drags_turn_the_photo_as_the_screen_shows_it() {
+fn freehand_rotation_s_drags_turn_the_photo_as_the_screen_shows_it() {
     for (bits, sign) in ORIENTATIONS {
         let (path, mut driven, events) =
-            straightening(&format!("straighten-{bits}"), bits, Vec::new());
+            freehand_rotating(&format!("freehand_rotation-{bits}"), bits, Vec::new());
         let extent = values(&events).extent;
         let steps = |driven: &Driven| {
             let open = driven.engine.open.as_ref().unwrap();
@@ -389,14 +389,14 @@ fn straighten_s_drags_turn_the_photo_as_the_screen_shows_it() {
         let before = steps(&driven);
         let from = [0.3, 0.7];
         let to = toward(extent, from, 30.0, 40.0);
-        let events = driven.run([straighten_drag(from, to, true, false)]);
+        let events = driven.run([freehand_rotation_drag(from, to, true, false)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         assert_eq!(
             steps(&driven),
             before,
             "a line sets nothing until it is let go"
         );
-        let events = driven.run([straighten_drag(from, to, true, true)]);
+        let events = driven.run([freehand_rotation_drag(from, to, true, true)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         let levelled = rotation(&events);
         assert!((levelled - sign * 30.0).abs() < 0.02, "{bits}: {levelled}");
@@ -418,7 +418,7 @@ fn straighten_s_drags_turn_the_photo_as_the_screen_shows_it() {
         // Halfway, live, then let go at 5°: the pointer measured against the photo as it
         // shows each time, which the turn grows.
         let to = toward(extent, [0.5, 0.5], -2.5, length);
-        let events = driven.run([straighten_drag(from, to, false, false)]);
+        let events = driven.run([freehand_rotation_drag(from, to, false, false)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         let halfway = rotation(&events);
         assert!(
@@ -428,7 +428,7 @@ fn straighten_s_drags_turn_the_photo_as_the_screen_shows_it() {
         let grown = values(&events).extent;
         let scale = grown[0] as f32 / extent[0] as f32;
         let to = toward(grown, [0.5, 0.5], -5.0, length * scale);
-        let events = driven.run([straighten_drag(from, to, false, true)]);
+        let events = driven.run([freehand_rotation_drag(from, to, false, true)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         let turned = rotation(&events);
         assert!(
@@ -442,11 +442,11 @@ fn straighten_s_drags_turn_the_photo_as_the_screen_shows_it() {
         let length = 0.3 * extent[0].min(extent[1]) as f32;
         let from = toward(extent, [0.5, 0.5], 45.0, length);
         let to = toward(extent, [0.5, 0.5], 40.0, length);
-        let events = driven.run([straighten_drag(from, to, false, false)]);
+        let events = driven.run([freehand_rotation_drag(from, to, false, false)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         let grown = values(&events).extent;
         let to = toward(grown, [0.5, 0.5], 35.0, length);
-        let events = driven.run([straighten_drag(from, to, false, true)]);
+        let events = driven.run([freehand_rotation_drag(from, to, false, true)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         let off_axis = rotation(&events);
         assert!(
@@ -468,8 +468,8 @@ fn the_crop_area_follows_the_pointer_on_the_screen() {
     let original_format = || set_ashift("automatic_cropping", ControlValue::Choice(2));
     for (bits, _) in ORIENTATIONS {
         let rotate = set_ashift("rotation", ControlValue::Number(3.0));
-        let (path, mut driven, events) = straightening(
-            &format!("straighten-crop-{bits}"),
+        let (path, mut driven, events) = freehand_rotating(
+            &format!("freehand_rotation-crop-{bits}"),
             bits,
             vec![original_format(), rotate],
         );
@@ -493,7 +493,7 @@ fn the_crop_area_follows_the_pointer_on_the_screen() {
         };
         let at = centre(&crop(&events));
         let to = [at[0] + 0.02, at[1] - 0.01];
-        let events = driven.run([straighten_drag(at, to, false, true)]);
+        let events = driven.run([freehand_rotation_drag(at, to, false, true)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         let moved = centre(&crop(&events));
         assert!(
@@ -514,7 +514,7 @@ fn a_drag_pressed_beside_the_crop_area_turns_the_photo_to_its_release() {
     let original_format = set_ashift("automatic_cropping", ControlValue::Choice(2));
     let rotate = set_ashift("rotation", ControlValue::Number(3.0));
     let (path, mut driven, events) =
-        straightening("straighten-band", 0, vec![original_format, rotate]);
+        freehand_rotating("freehand_rotation-band", 0, vec![original_format, rotate]);
     let number = |events: &[Event], id: &str| match control(
         values(events),
         ROTATE_AND_PERSPECTIVE,
@@ -532,7 +532,7 @@ fn a_drag_pressed_beside_the_crop_area_turns_the_photo_to_its_release() {
     for (degrees, done) in [(2.0, false), (4.0, false), (6.0, false), (7.0, true)] {
         let length = (press[0] - 0.5) * extent[0] as f32;
         let to = toward(extent, [0.5, 0.5], -degrees, length);
-        let events = driven.run([straighten_drag(press, to, false, done)]);
+        let events = driven.run([freehand_rotation_drag(press, to, false, done)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         let now = rotation(&events);
         assert!(
@@ -550,9 +550,9 @@ fn a_drag_pressed_beside_the_crop_area_turns_the_photo_to_its_release() {
 #[test]
 fn a_line_of_no_length_writes_nothing() {
     let rotate = set_ashift("rotation", ControlValue::Number(3.0));
-    let (path, mut driven, _) = straightening("straighten-still", 0, vec![rotate]);
+    let (path, mut driven, _) = freehand_rotating("freehand_rotation-still", 0, vec![rotate]);
     for at in [[0.1, 0.2], [0.01, 0.01], [0.13, 0.07], [0.9, 0.85]] {
-        let events = driven.run([straighten_drag(at, at, true, true)]);
+        let events = driven.run([freehand_rotation_drag(at, at, true, true)]);
         assert!(failures(&events).is_empty(), "{events:?}");
         let turned = events.iter().filter_map(|event| match event {
             Event::Values(values) => {

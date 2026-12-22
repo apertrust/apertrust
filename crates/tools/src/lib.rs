@@ -703,7 +703,7 @@ pub trait ProcessingTool: Send + Sync {
     /// The tool's controls on the photo while its Adjust photo mode `mode` is on (decision
     /// 124), in its operation's output, 0 to 1 across it, which the session maps forward
     /// to the photo as the viewport shows it and sends with the photo mode: Rotate and
-    /// perspective's crop area, the line Straighten draws, Crop's frame with its words, and
+    /// perspective's crop area, the line Freehand rotation draws, Crop's frame with its words, and
     /// the Tone equalizer's tones.
     /// `values` are every control, the edit's over the defaults, `None` while the tool is
     /// off, whose controls are then on the photo only as a gesture under way draws them, or

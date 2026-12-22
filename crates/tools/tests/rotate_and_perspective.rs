@@ -23,7 +23,7 @@
 //! the lens shifts' labels, is the session's (`crates/engine/src/session/tests/values.rs`)
 //! and the panel's (`crates/app/src/tool_panel/processing/tests.rs`); J8, the uncropped
 //! view, is the session's (`crates/engine/src/session/tests/photo_mode.rs`) and the
-//! operation's, its app part with Straighten; J11, Straighten, and J12, insane data, come
+//! operation's, its app part with Freehand rotation; J11, Freehand rotation, and J12, insane data, come
 //! with their sub-issues and the operation's tests. The small raw and the synthetic sweep
 //! run on CI's software GPUs, J3's margins, J6, J7, J9 and J13 on the CPU. The raw.pixls.us
 //! corpus runs locally, with `APERTRUST_RAW_CORPUS` naming it:
