@@ -2313,6 +2313,7 @@ export-problem-unclosed = Brakuje „{ $expected }” po „{ $variable }”.
 export-problem-no-operation = „{ $found }” po { $variable } nie jest operacją.
 export-problem-too-deep = Zmienne są zagnieżdżone głębiej, niż wolno: { $depth }.
 export-problem-not-connected = Nie można zapisać w „{ $folder }”: dysk nie jest podłączony. Podłącz go lub wybierz inny folder.
+export-problem-not-answering = Nie można zapisać w „{ $folder }”: folder nie odpowiada. Sprawdź połączenie lub wybierz inny folder.
 export-problem-not-a-folder = Nie można zapisać w „{ $folder }”: w tym miejscu jest plik.
 export-problem-read-only = Nie można zapisać w „{ $folder }”: tylko do odczytu.
 export-problem-unreadable = Nie można zapisać w „{ $folder }”: { $why }.

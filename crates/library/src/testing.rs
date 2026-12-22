@@ -19,15 +19,17 @@
 //! it has freed, so a test needs no cloud provider; a count of the library's reads of
 //! each raw's bytes ([`reads`]): its fingerprint, its embedded picture and its EXIF; and a
 //! folder taken for a volume's mount point ([`mount`]), so a temporary tree stands in for
-//! a camera card without a mount; and a server on 127.0.0.1 the sample photos are looked
-//! up and downloaded from ([`Server`]), so a test never reaches the Internet, with the zips
-//! it serves made here ([`zip_of`], [`sha256`]).
+//! a camera card without a mount; a destination's ask with a wait of the test's own
+//! ([`ask_folder_waiting`]), so a test of a share that hangs is short; and a server on
+//! 127.0.0.1 the sample photos are looked up and downloaded from ([`Server`]), so a test
+//! never reaches the Internet, with the zips it serves made here ([`zip_of`], [`sha256`]).
 
 use std::io::{BufRead, BufReader, Cursor, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 /// The raws marked as not on the disk.
 static EVICTED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
@@ -82,6 +84,16 @@ pub fn mount(root: &Path) {
 pub fn unmount(root: &Path) {
     let mut mounts = MOUNTS.lock().unwrap_or_else(PoisonError::into_inner);
     mounts.retain(|mount| mount != root);
+}
+
+/// [`crate::volumes::ask_folder`], waiting `wait` in place of its 2 s.
+pub fn ask_folder_waiting<T: Send + 'static>(
+    folder: &Path,
+    mounts: Option<&[crate::volumes::Mount]>,
+    wait: Duration,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    crate::volumes::ask_folder_waiting(folder, mounts, wait, work)
 }
 
 /// The folder taken for the mount point of the volume `path` is on, the innermost where

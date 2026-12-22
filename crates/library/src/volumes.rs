@@ -573,16 +573,27 @@ const DESTINATION_NETWORK: &[&str] = &["smbfs", "afpfs", "webdav"];
 /// What `work` answers of `folder`, a destination, among `mounts`, the system's
 /// ([`mounts`]) or `None` where they could not be read in time. Where `folder` lies on a
 /// mount known to be local, one found among `mounts` ([`volume_for`]) whose file system is
-/// no network one ([`NETWORK`], [`DESTINATION_NETWORK`]), it is asked here and now, however
-/// long it takes, as a disk waking from sleep does. Anywhere else, on a network mount, on
-/// no mount found, as a Windows share the system may not list, or with the mounts unknown,
-/// it is asked as a network mount's space is: on a thread of its own (`bounded`) and
-/// waited for `NETWORK_WAIT` at most, `None` where it does not answer in time or an earlier
-/// ask has run past the wait without answering. Its key in [`RUNNING`] is `destination:`
-/// and the folder, a relative path, so never a mount point or the list's key.
-pub(crate) fn ask_folder<T: Send + 'static>(
+/// no network one (CIFS and NFS, and macOS's SMB, AFP and WebDAV shares), it is asked here
+/// and now, however long it takes, as a disk waking from sleep does. Anywhere else, on a
+/// network mount, on no mount found, as a Windows share the system may not list, or with
+/// the mounts unknown, it is asked as a network mount's space is ([`free_space`]): on a
+/// thread of its own and waited for 2 s at most, `None` where it does not answer in time or
+/// an earlier ask of the same folder has run past the wait without answering, which is not
+/// started again. The asks running are kept by `destination:` and the folder, a relative
+/// path, so never a mount point or the volumes' list's key.
+pub fn ask_folder<T: Send + 'static>(
     folder: &Path,
     mounts: Option<&[Mount]>,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    ask_folder_waiting(folder, mounts, NETWORK_WAIT, work)
+}
+
+/// [`ask_folder`], waiting `wait`.
+pub(crate) fn ask_folder_waiting<T: Send + 'static>(
+    folder: &Path,
+    mounts: Option<&[Mount]>,
+    wait: Duration,
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Option<T> {
     let network = |mount: &Mount| {
@@ -596,7 +607,7 @@ pub(crate) fn ask_folder<T: Send + 'static>(
     let mut key = OsString::from("destination:");
     key.push(folder);
     let work: Work<T> = Box::new(work);
-    bounded(vec![(PathBuf::from(key), work)], NETWORK_WAIT)
+    bounded(vec![(PathBuf::from(key), work)], wait)
         .pop()
         .flatten()
 }

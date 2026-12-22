@@ -1743,6 +1743,7 @@ fn problem_of(
         let folder = home_relative(&check.folder, home);
         let id = match why {
             Blocked::NotConnected => "export-problem-not-connected",
+            Blocked::NotAnswering => "export-problem-not-answering",
             Blocked::NotAFolder => "export-problem-not-a-folder",
             Blocked::ReadOnly => "export-problem-read-only",
             Blocked::Unreadable(_) => "export-problem-unreadable",

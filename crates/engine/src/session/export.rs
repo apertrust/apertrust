@@ -138,6 +138,7 @@ impl Engine {
             build: self.build.clone(),
             through: self.applied,
             outbox: self.jobs.outbox.clone(),
+            ask: export_preview::ask(),
             #[cfg(test)]
             hold: self.seams.preview.take(),
         };

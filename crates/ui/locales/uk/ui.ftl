@@ -2310,6 +2310,7 @@ export-problem-unclosed = Бракує “{ $expected }” після “{ $vari
 export-problem-no-operation = “{ $found }” після { $variable } не є операцією.
 export-problem-too-deep = Змінні вкладено глибше за допустиме: { $depth }.
 export-problem-not-connected = Не вдається записати до “{ $folder }”: диск не підключено. Підключіть його або виберіть іншу теку.
+export-problem-not-answering = Не вдається записати до “{ $folder }”: тека не відповідає. Перевірте з’єднання або виберіть іншу теку.
 export-problem-not-a-folder = Не вдається записати до “{ $folder }”: на цьому місці лежить файл.
 export-problem-read-only = Не вдається записати до “{ $folder }”: лише для читання.
 export-problem-unreadable = Не вдається записати до “{ $folder }”: { $why }.

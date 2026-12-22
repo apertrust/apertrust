@@ -31,7 +31,11 @@
 //! - **the pattern's errors** (D8) and **the variables with no value here** (D7);
 //! - **the active photo's output size**, the open photo's, which is the one whose extent
 //!   is in memory;
-//! - **the folders' preflight**, whether each can be made or written, without making it.
+//! - **the folders' preflight**, whether each can be made or written, without making it,
+//!   each asked before anything else looks in it, within 2 s unless it is on a disk known
+//!   to be local ([`volumes::ask_folder`]): one that does not answer, as on a share that
+//!   hangs, is [`Blocked::NotAnswering`], and its photos' names are the path's, guesses,
+//!   nothing looked up in it.
 //!
 //! It writes nothing and makes nothing. It decodes no image: a name that uses the shooting
 //! data reads it with `apertrust_raw::read_exif_file`, the metadata alone, and one that
@@ -42,8 +46,10 @@
 //! bias and the image's sizes, is known for the open photo and empty for the others, whose
 //! names then say they are not exact ([`PhotoName::exact`]) if the pattern uses them.
 
+use std::cell::LazyCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use apertrust_base::wire::Id;
@@ -53,6 +59,7 @@ use apertrust_export::variables::{
     DateTime, Field, Metadata, Pattern, PatternError, Size, Unavailable, Values,
 };
 use apertrust_export::{ExportSettings, Places};
+use apertrust_library::volumes::{self, Mount};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation};
 use apertrust_tools::ProcessingTool;
 use serde::{Deserialize, Serialize};
@@ -102,7 +109,8 @@ pub struct PhotoName {
     /// Whether the name is the export's own. It is not where the path uses a value only a
     /// decode gives (the camera's name as the decoder reads it, the ISO, the exposure bias,
     /// the image's sizes) and this is not the open photo: those variables then show as
-    /// empty.
+    /// empty. Nor is it where its folder did not answer ([`Blocked::NotAnswering`]): the
+    /// name is then the path's, written as if no file were there.
     pub exact: bool,
     pub fate: Fate,
 }
@@ -255,9 +263,27 @@ pub(crate) struct Run {
     /// The number of the command, which the answer names.
     pub through: u64,
     pub outbox: Outbox,
+    /// How each folder's preflight is asked: [`ask`]'s, a test's own in its place.
+    pub ask: Ask,
     /// Holds the job before it looks, for a test.
     #[cfg(test)]
     pub hold: Option<crate::testing::Hold>,
+}
+
+/// Asks a folder's preflight among the system's mounts, `None` where it does not answer in
+/// time.
+pub(crate) type Ask = Arc<dyn Fn(&Path, Option<&[Mount]>) -> Option<Preflight> + Send + Sync>;
+
+/// The preflight of a folder ([`disk::preflight`]) as a destination is asked
+/// ([`volumes::ask_folder`]): here and now on a mount known to be local, however long the
+/// disk takes, and anywhere else on a thread of its own within 2 s, `None` where it does not
+/// answer in time, as on a share that hangs, or an earlier preview's ask of it has hung past
+/// them.
+pub(crate) fn ask() -> Ask {
+    Arc::new(|folder, mounts| {
+        let asked = folder.to_owned();
+        volumes::ask_folder(folder, mounts, move || disk::preflight(&asked))
+    })
 }
 
 /// The job that previews `run`'s export: no progress, no GPU.
@@ -345,6 +371,10 @@ impl Run {
         let uses = Uses::of(&disk, extension);
         let mut claimed = Claimed::default();
         let mut folders = BTreeSet::new();
+        // The folders that did not answer, and the system's mounts, which tell a folder on a
+        // local disk, read once as the first folder is asked.
+        let mut silent = BTreeSet::new();
+        let mounts = LazyCell::new(volumes::mounts);
         for (index, path) in self.photos.iter().enumerate() {
             if cancelled() {
                 return None;
@@ -366,35 +396,57 @@ impl Run {
             };
             let values = names.values_with(path, &shot, index as u32 + 1, sizes, exif, &copy);
             // A name that needs the decode, for a photo that is not the open one, is a guess.
-            let exact = open.is_some() || !uses.decoded;
+            let mut exact = open.is_some() || !uses.decoded;
             let changed = changed(path, open.map(|(_, active)| active));
-            let fate = match disk.foresee(&values, extension, changed, &claimed) {
-                Ok(Foreseen {
-                    path: file,
-                    exists,
-                    action,
-                }) => {
-                    // Only a name that is exact claims its file: a guessed one would make
-                    // a false clash for the photos after it, and the counts stay a lower
-                    // bound.
-                    if exact && !matches!(action, Action::Skip(_)) {
-                        claimed.insert(&file);
+            // Its folder is asked first, once: one that does not answer is not looked in.
+            let named = disk.name(&values, extension).ok();
+            let folder = named.as_deref().map(folder_of);
+            if let Some(folder) = &folder
+                && folders.insert(folder.clone())
+            {
+                let preflight = (self.ask)(folder, mounts.as_deref()).unwrap_or_else(|| {
+                    silent.insert(folder.clone());
+                    Preflight::Blocked {
+                        at: folder.clone(),
+                        why: Blocked::NotAnswering,
                     }
-                    let folder = file.parent().filter(|p| !p.as_os_str().is_empty());
-                    let folder = folder.unwrap_or(Path::new(".")).to_owned();
-                    if folders.insert(folder.clone()) {
-                        preview.folders.push(FolderCheck {
-                            preflight: disk::preflight(&folder),
-                            folder,
-                        });
-                    }
+                });
+                preview.folders.push(FolderCheck {
+                    folder: folder.clone(),
+                    preflight,
+                });
+            }
+            let fate = match (named, folder) {
+                // The path's own name, a guess that claims no file, in a folder not looked in.
+                (Some(file), Some(folder)) if silent.contains(&folder) => {
+                    exact = false;
                     Fate::File {
                         file,
-                        exists,
-                        action,
+                        exists: false,
+                        action: Action::Write,
                     }
                 }
-                Err(_) => Fate::NoName,
+                (Some(_), _) => match disk.foresee(&values, extension, changed, &claimed) {
+                    Ok(Foreseen {
+                        path: file,
+                        exists,
+                        action,
+                    }) => {
+                        // Only a name that is exact claims its file: a guessed one would
+                        // make a false clash for the photos after it, and the counts stay
+                        // a lower bound.
+                        if exact && !matches!(action, Action::Skip(_)) {
+                            claimed.insert(&file);
+                        }
+                        Fate::File {
+                            file,
+                            exists,
+                            action,
+                        }
+                    }
+                    Err(_) => Fate::NoName,
+                },
+                (None, _) => Fate::NoName,
             };
             preview.names.push(PhotoName {
                 source: path.clone(),
@@ -482,6 +534,14 @@ const UNKNOWN: Sizes = Sizes {
         height: 0,
     },
 };
+
+/// The folder `file` is written in: its parent, or the current folder for a file with none.
+fn folder_of(file: &Path) -> PathBuf {
+    let folder = file
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty());
+    folder.unwrap_or(Path::new(".")).to_owned()
+}
 
 /// The photo's change time for Overwrite if changed: its edit's file's time, or now for
 /// the open photo's edit that is not written yet, none for a photo never edited, as the

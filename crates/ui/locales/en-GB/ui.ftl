@@ -2992,6 +2992,7 @@ export-problem-unclosed = Missing “{ $expected }” after “{ $variable }”.
 export-problem-no-operation = “{ $found }” after { $variable } is no operation.
 export-problem-too-deep = Variables are nested more than { $depth } deep.
 export-problem-not-connected = Can’t write to “{ $folder }”: the disk isn’t connected. Connect it, or choose another folder.
+export-problem-not-answering = Can’t write to “{ $folder }”: it isn’t answering. Check the connection, or choose another folder.
 export-problem-not-a-folder = Can’t write to “{ $folder }”: a file is in the way.
 export-problem-read-only = Can’t write to “{ $folder }”: it is read-only.
 export-problem-unreadable = Can’t write to “{ $folder }”: { $why }.
