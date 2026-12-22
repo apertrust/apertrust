@@ -212,6 +212,7 @@ pub fn tools_panel(
     let lists = Lists {
         recents: &[],
         workspaces,
+        tabs: &[],
     };
     let workspace = drawn(&WORKSPACE, os, bound, state, lists, &steps, &tr);
     let position = drawn(&TOOLS_PANEL_POSITION, os, bound, state, lists, &steps, &tr);

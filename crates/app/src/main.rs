@@ -1832,9 +1832,11 @@ impl App {
         let state = self.state(ctx);
         if let (Some(menus), Some(recents)) = (&mut self.menus, recents) {
             let workspaces = self.shell.workspace_items(ctx);
+            let tabs = self.shell.panel_tab_names(ctx);
             let lists = menus::Lists {
                 recents: &recents,
                 workspaces: &workspaces,
+                tabs: &tabs,
             };
             menus.update(ctx, self.shell.bound(), &state, lists, &self.shell.steps);
         }

@@ -125,7 +125,7 @@ fn system_items(menu: &'static Menu, tr: &Translator, words: &mut Vec<popup::Ent
                 words.push(popup::Item::new("system", tr.text(system.message())).into());
             }
             Entry::Submenu(inner) => system_items(inner, tr, words),
-            Entry::Action(..) | Entry::Recents | Entry::Workspaces => {}
+            Entry::Action(..) | Entry::Recents | Entry::Workspaces | Entry::PanelTabs => {}
         }
     }
 }
@@ -144,6 +144,22 @@ fn names(tr: &Translator) -> Vec<String> {
         .map(|id| crate::tool_panel::tool_title(tr, id))
         .collect();
     names.extend(crate::workspaces::builtin_ids().map(|id| tr.text(&format!("workspace-{id}"))));
+    names.extend(builtin_tab_names(tr));
+    names
+}
+
+/// The names of the tabs of each built-in workspace, as View › Tools Panel Tab lists them.
+fn builtin_tab_names(tr: &Translator) -> Vec<String> {
+    let workspaces = crate::workspaces::Workspaces::builtin();
+    let mut names = Vec::new();
+    for id in crate::workspaces::builtin_ids() {
+        for tab in workspaces.open(id).0.tabs() {
+            match &tab.title {
+                crate::workspaces::Title::Message(message) => names.push(tr.text(message)),
+                crate::workspaces::Title::Own(title) => names.push(title.clone()),
+            }
+        }
+    }
     names
 }
 
@@ -155,6 +171,7 @@ struct Walk<'a> {
     state: State,
     tr: &'a Translator,
     workspaces: &'a [WorkspaceItem],
+    tabs: &'a [String],
     words: Vec<(String, String)>,
 }
 
@@ -173,6 +190,7 @@ impl Walk<'_> {
         let lists = Lists {
             recents: &[],
             workspaces: self.workspaces,
+            tabs: self.tabs,
         };
         let steps = Steps::default();
         let bar = request(
@@ -329,6 +347,7 @@ fn every_menu_word(locale: Locale) -> Vec<(String, String)> {
             tip: None,
         })
         .collect();
+    let tabs = builtin_tab_names(&tr);
     let mut words = Vec::new();
     for os in PLATFORMS {
         let ctx = egui::Context::default();
@@ -342,6 +361,7 @@ fn every_menu_word(locale: Locale) -> Vec<(String, String)> {
             state: everything(),
             tr: &tr,
             workspaces: &workspaces,
+            tabs: &tabs,
             words: Vec::new(),
         };
         found.bar();

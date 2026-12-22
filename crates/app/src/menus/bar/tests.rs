@@ -190,24 +190,109 @@ fn every_action_is_placed_or_left_out_on_purpose() {
     }
 }
 
-/// A workspace may show twelve tabs (decision 96): View › Tools Panel Tab holds every one,
-/// in order, then Hidden.
+/// View › Tools Panel Tab holds the workspace's tabs, then Hidden (decision 96): the tabs
+/// are the app's list, one item for each, so a workspace of fewer tabs than the twelve it
+/// may show has none past its last.
 #[test]
-fn tools_panel_tab_lists_all_twelve_tabs_then_hidden() {
-    let ids: Vec<ActionId> = PANEL_TAB
-        .groups
-        .iter()
-        .flat_map(|group| group.iter())
-        .map(|entry| {
-            let Entry::Action(id, _) = entry else {
-                panic!("the tab menu holds actions alone");
-            };
-            *id
-        })
-        .collect();
-    let mut expected = ActionId::PANEL_TABS.to_vec();
-    expected.push(ActionId::PANEL_TAB_HIDDEN);
-    assert_eq!(ids, expected);
+fn tools_panel_tab_lists_the_tabs_the_app_hands_in_then_hidden() {
+    let entries: Vec<&Entry> = PANEL_TAB.groups.iter().flat_map(|g| g.iter()).collect();
+    assert!(matches!(
+        entries[..],
+        [
+            Entry::PanelTabs,
+            Entry::Action(ActionId::PANEL_TAB_HIDDEN, _)
+        ]
+    ));
+    let tr = Translator::new(Locale::EnGb);
+    let tabs: Vec<String> = ["Photos", "Adjust", "Raw", "History"]
+        .map(str::to_owned)
+        .to_vec();
+    for os in PLATFORMS {
+        let keymap = Keymap::defaults(registry(), os);
+        let mut state = everything();
+        state.panel_tab = 1;
+        state.hidden_tab = Some(false);
+        let lists = Lists {
+            tabs: &tabs,
+            ..Lists::default()
+        };
+        let shown = listed(
+            &PANEL_TAB,
+            os,
+            bound(&keymap),
+            &state,
+            lists,
+            &tr,
+            Focus::None,
+        );
+        let items: Vec<(&str, &str, bool, Option<bool>)> = shown
+            .iter()
+            .map(|listed| match listed {
+                Listed::Item {
+                    id,
+                    words,
+                    shown,
+                    checked,
+                    ..
+                } => (id.0, words.as_str(), shown.enabled, *checked),
+                Listed::Separator => panic!("a line in Tools Panel Tab on {os:?}"),
+            })
+            .collect();
+        // The tabs by name, the one shown checked, then Hidden: no item past the fourth.
+        assert_eq!(
+            items,
+            [
+                ("panel-tab-1", "Photos", true, Some(false)),
+                ("panel-tab-2", "Adjust", true, Some(true)),
+                ("panel-tab-3", "Raw", true, Some(false)),
+                ("panel-tab-4", "History", true, Some(false)),
+                ("panel-tab-hidden", "Hidden Tab", true, Some(false)),
+            ],
+            "{os:?}"
+        );
+        // Each tab keeps the key of its place, whatever its name.
+        let keys: Vec<Option<Shortcut>> = shown
+            .iter()
+            .map(|listed| match listed {
+                Listed::Item { shown, .. } => shown.key,
+                Listed::Separator => None,
+            })
+            .collect();
+        let defaults: Vec<Option<Shortcut>> = ActionId::PANEL_TABS[..4]
+            .iter()
+            .map(|id| keymap.keys(*id).first().copied())
+            .collect();
+        assert_eq!(keys[..4], defaults[..], "{os:?}");
+        assert!(keys[0].is_some() && keys[3].is_some(), "{os:?}");
+        // The items follow the list handed in: another workspace's tabs, fewer.
+        let two = &tabs[..2];
+        let lists = Lists {
+            tabs: two,
+            ..Lists::default()
+        };
+        let again = listed(
+            &PANEL_TAB,
+            os,
+            bound(&keymap),
+            &state,
+            lists,
+            &tr,
+            Focus::None,
+        );
+        assert_eq!(again.len(), 3, "{os:?}");
+        assert_ne!(again, shown, "{os:?}");
+        // With none handed in, Hidden alone.
+        let none = listed(
+            &PANEL_TAB,
+            os,
+            bound(&keymap),
+            &state,
+            Lists::default(),
+            &tr,
+            Focus::None,
+        );
+        assert_eq!(none.len(), 1, "{os:?}");
+    }
 }
 
 #[test]
@@ -461,6 +546,7 @@ fn open_recent(os: OperatingSystem, state: &State, recents: &[Recent]) -> Vec<Li
     let lists = Lists {
         recents,
         workspaces: &[],
+        tabs: &[],
     };
     listed(
         &OPEN_RECENT,
@@ -543,6 +629,7 @@ fn view_workspace_lists_the_workspaces_the_one_shown_checked() {
     let lists = Lists {
         recents: &[],
         workspaces: &workspaces,
+        tabs: &[],
     };
     let tr = Translator::new(Locale::EnGb);
     for os in PLATFORMS {
@@ -786,6 +873,7 @@ fn the_drawn_open_recent_holds_the_recents_with_their_paths() {
     let lists = Lists {
         recents: &recents,
         workspaces: &[],
+        tabs: &[],
     };
     let menu = request(&ctx, bound(&keymap), &state, lists, &steps, Rect::NOTHING);
     let file = tops(&menu)[0];
@@ -1200,10 +1288,19 @@ fn drawn_menu_naming(locale: Locale, state: &State, steps: &Steps) -> popup::Req
         Lists {
             recents: &[],
             workspaces: &builtin_workspaces(),
+            tabs: &twelve_tabs(),
         },
         steps,
         Rect::NOTHING,
     )
+}
+
+/// The tabs of a workspace of the most tabs, "Tab 1" to "Tab 12", for the tests that
+/// need every place of View › Tools Panel Tab filled.
+fn twelve_tabs() -> Vec<String> {
+    (1..=ActionId::PANEL_TABS.len())
+        .map(|n| format!("Tab {n}"))
+        .collect()
 }
 
 /// View › Workspace's built-in items as the app hands them in, in British English.
@@ -1307,7 +1404,11 @@ fn the_menu_on_linux_holds_the_menus_with_items_as_the_registry_has_them() {
     for item in all {
         let id = chosen(registry(), &item.id).expect("an action's id");
         let action = registry().action(id).expect("declared");
-        let named = words(action, &Steps::default(), &state, &en);
+        // A tab's item reads its name, as the app hands it in.
+        let named = match ActionId::PANEL_TABS.iter().position(|tab| *tab == id) {
+            Some(place) => twelve_tabs()[place].clone(),
+            None => words(action, &Steps::default(), &state, &en),
+        };
         assert_eq!(item.text, named, "{}", id.0);
         assert_eq!(item.enabled, action.enabled(&state), "{}", id.0);
         let key = keymap

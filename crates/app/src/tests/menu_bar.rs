@@ -423,13 +423,10 @@ fn the_menu_shows_each_item_as_the_registry_has_it() {
     harness.key_press(Key::ArrowRight);
     harness.run();
     assert!(menu_open(&harness, "Tools Panel Tab"));
-    let tab = |harness: &Harness<'_, Bench>, n| {
-        menu_line(harness, check, &format!("Tools Panel Tab {n}")).2
-    };
-    assert_eq!(tab(&harness, ADJUST + 1), Some(Toggled::True));
-    assert_eq!(tab(&harness, 1), Some(Toggled::False));
-    // The Photos tab is the first, built.
-    let photos = menu_line(&harness, check, "Tools Panel Tab 1");
+    // The tabs by name, the one shown checked: Adjust, the Photos tab the first, built.
+    assert_eq!(menu_line(&harness, check, "Adjust").2, Some(Toggled::True));
+    let photos = menu_line(&harness, check, "Photos");
+    assert_eq!(photos.2, Some(Toggled::False));
     assert!(photos.0);
     // Reset is disabled while the photo is as it opened.
     harness.key_press(Key::Escape);
@@ -627,4 +624,114 @@ fn a_key_that_runs_an_action_closes_the_menu_and_a_dialog_keeps_the_focus() {
     harness.state_mut().answer(Ask::Settings, &ctx);
     harness.run();
     assert!(!menu_open(&harness, "Menu"));
+}
+
+/// View › Tools Panel Tab, opened on the menu button's menu: the tabs' names as the menu
+/// lists them, with the check mark and the key of each, and whether it can be chosen.
+fn tab_menu_lines(harness: &mut Harness<'_, Bench>) -> Vec<(String, bool, Option<String>, bool)> {
+    alt(harness, Key::V, Some("v"));
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Tools Panel Tab")
+        .click();
+    harness.run();
+    assert!(menu_open(harness, "Tools Panel Tab"));
+    (harness.get_all_by_role(Role::MenuItemCheckBox))
+        .filter_map(|node| {
+            let node = node.accesskit_node();
+            let name = node.label()?;
+            let on = node.toggled() == Some(Toggled::True);
+            let keys = node.data().keyboard_shortcut().map(str::to_owned);
+            Some((name.to_string(), !node.is_disabled(), keys, on))
+        })
+        .collect()
+}
+
+/// The names of the tabs View › Tools Panel Tab lists in `lines`, which also holds the
+/// other check items of View, in the order the menu draws them.
+fn tab_names_in(lines: &[(String, bool, Option<String>, bool)], tabs: &[&str]) -> Vec<String> {
+    lines
+        .iter()
+        .filter(|line| tabs.contains(&line.0.as_str()))
+        .map(|line| line.0.clone())
+        .collect()
+}
+
+/// View › Tools Panel Tab lists one item for each tab of the workspace shown, by the tab's
+/// name, none past its last: the Complete workspace's seven, and after View › Workspace
+/// switches to Essentials, its six, which lack Raw. Each keeps the key of its place, and
+/// no item reads "Tools Panel Tab 1" to "Tools Panel Tab 12".
+#[test]
+fn the_tools_panel_tab_menu_lists_the_tabs_of_the_workspace_shown_by_name() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.run();
+    let every = [
+        "Photos", "Adjust", "Detail", "Geometry", "Effects", "Raw", "History",
+    ];
+    let lines = tab_menu_lines(&mut harness);
+    assert_eq!(tab_names_in(&lines, &every), every);
+    let line = |name: &str| {
+        lines
+            .iter()
+            .find(|line| line.0 == name)
+            .expect(name)
+            .clone()
+    };
+    // Adjust, which Complete opens on, is checked; the first five tabs have their keys.
+    assert_eq!(
+        line("Adjust"),
+        ("Adjust".to_owned(), true, Some("Ctrl+2".to_owned()), true)
+    );
+    assert_eq!(line("Photos").2.as_deref(), Some("Ctrl+1"));
+    assert_eq!(line("Effects").2.as_deref(), Some("Ctrl+5"));
+    assert_eq!(line("Raw").2, None);
+    for n in 1..=12 {
+        let old = format!("Tools Panel Tab {n}");
+        assert!(harness.query_by_label(&old).is_none(), "{old}");
+    }
+    harness.key_press(Key::Escape);
+    harness.key_press(Key::Escape);
+    harness.run();
+    // Another workspace with fewer tabs: its own, and each place's key as before.
+    let ctx = harness.ctx.clone();
+    let shell = &mut harness.state_mut().shell;
+    let now = shell.state(&ctx, false, false);
+    shell.run(actions::workspace(workspaces::ESSENTIALS), &now, &ctx, &[]);
+    harness.run();
+    let lines = tab_menu_lines(&mut harness);
+    let essentials = [
+        "Photos", "Adjust", "Detail", "Geometry", "Effects", "History",
+    ];
+    assert_eq!(tab_names_in(&lines, &every), essentials);
+    let line = |name: &str| {
+        lines
+            .iter()
+            .find(|line| line.0 == name)
+            .expect(name)
+            .clone()
+    };
+    assert_eq!(line("Photos").2.as_deref(), Some("Ctrl+1"));
+    assert_eq!(line("History").2, None);
+}
+
+/// Each item of View › Tools Panel Tab opens its tab: History's, the last of Essentials,
+/// is the sixth place, not Complete's seventh.
+#[test]
+fn an_item_of_the_tools_panel_tab_menu_opens_the_tab_it_names() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.run();
+    let ctx = harness.ctx.clone();
+    let shell = &mut harness.state_mut().shell;
+    let now = shell.state(&ctx, false, false);
+    shell.run(actions::workspace(workspaces::ESSENTIALS), &now, &ctx, &[]);
+    harness.run();
+    tab_menu_lines(&mut harness);
+    harness
+        .get_by_role_and_label(Role::MenuItemCheckBox, "History")
+        .click();
+    harness.run();
+    let shell = &harness.state().shell;
+    assert_eq!(shell.workspace.shown.id, workspaces::ESSENTIALS);
+    let history = shell.workspace.shown.position("history").expect("History");
+    assert_eq!(history, 5);
+    assert_eq!(shell.workspace.panel_tab, history);
 }

@@ -39,8 +39,8 @@ pub struct NativeMenus {
     bar: muda::Menu,
     /// Each action's item, with what it shows now.
     items: Vec<Placed>,
-    /// The menus whose items follow what the app hands in, Open Recent and View ›
-    /// Workspace, each built afresh as what it shows changes.
+    /// The menus whose items follow what the app hands in, Open Recent, View › Workspace
+    /// and View › Tools Panel Tab, each built afresh as what it shows changes.
     listing: Vec<Listing>,
     /// The menus' titles and the system's items, by their message ids.
     titles: Vec<(&'static str, Titled)>,
@@ -116,8 +116,8 @@ struct Listing {
 }
 
 impl Listing {
-    /// Puts `listed` in place of its items: the actions', the recents' and the
-    /// workspaces' items, by their actions' ids, one with a check mark as a check
+    /// Puts `listed` in place of its items: the actions', the recents', the workspaces' and
+    /// the tabs' items, by their actions' ids, one with a check mark as a check
     /// item, and the lines. A key muda cannot set is left out.
     fn fill(&mut self, listed: &[Listed]) -> muda::Result<()> {
         while self.submenu.remove_at(0).is_some() {}
@@ -272,7 +272,7 @@ impl NativeMenus {
                         self.titles.push((system.message(), Titled::System(item)));
                     }
                     // In menus of their own, filled by each update.
-                    Entry::Recents | Entry::Workspaces => {}
+                    Entry::Recents | Entry::Workspaces | Entry::PanelTabs => {}
                 }
             }
         }
@@ -297,8 +297,8 @@ impl NativeMenus {
     /// Brings every item up to date with `bound`'s keys, `state`, the focus and the
     /// language, calling muda only for what changed: a language chosen in Settings
     /// renames every menu, and while a widget has focus no item holds a key it keeps.
-    /// Open Recent and View › Workspace list `lists`, each built afresh only when what
-    /// it shows changes; Undo and Redo name `steps`.
+    /// Open Recent, View › Workspace and View › Tools Panel Tab list `lists`, each built
+    /// afresh only when what it shows changes; Undo and Redo name `steps`.
     pub fn update(
         &mut self,
         ctx: &egui::Context,

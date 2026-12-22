@@ -70,6 +70,11 @@ pub enum Entry {
     /// ones then a person's own, each its registry action, `workspace-<id>`, the one shown
     /// checked, its words the workspace's name. Built afresh on the Mac as Open Recent is.
     Workspaces,
+    /// View › Tools Panel Tab's list: an item for each tab of the workspace shown, by
+    /// place, each the registry's action for its place ([`ActionId::PANEL_TABS`]), the
+    /// one shown checked, its words the tab's name. Built afresh on the Mac as Open Recent
+    /// is, so it follows the workspace and its tabs.
+    PanelTabs,
 }
 
 /// One of Open Recent's entries as its item shows it: its words, the folder's name, and
@@ -95,12 +100,16 @@ pub struct WorkspaceItem {
     pub tip: Option<String>,
 }
 
-/// What the app hands in for the menus whose items it lists: Open Recent's recents and View
-/// › Workspace's workspaces.
+/// What the app hands in for the menus whose items it lists: Open Recent's recents, View ›
+/// Workspace's workspaces and View › Tools Panel Tab's tabs.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Lists<'a> {
     pub recents: &'a [Recent],
     pub workspaces: &'a [WorkspaceItem],
+    /// The names of the tabs the workspace shown has, in the interface's language, by
+    /// place (decision 96): a build's own by their messages, a person's own as the file
+    /// writes them. The Hidden tab is not among them.
+    pub tabs: &'a [String],
 }
 
 /// What Undo and Redo would do, as History names the step, in the interface's language:
@@ -223,26 +232,13 @@ pub(super) const fn item(id: ActionId) -> Entry {
     Entry::Action(id, Platforms::All)
 }
 
+/// View › Tools Panel Tab: the tabs of the workspace shown, by name, the one shown checked,
+/// then Hidden, chosen while it shows (decision 96).
 static PANEL_TAB: Menu = Menu {
     title: "menu-tools-panel-tab",
     role: Role::Plain,
     on: Platforms::All,
-    groups: &[&[
-        item(ActionId::PANEL_TABS[0]),
-        item(ActionId::PANEL_TABS[1]),
-        item(ActionId::PANEL_TABS[2]),
-        item(ActionId::PANEL_TABS[3]),
-        item(ActionId::PANEL_TABS[4]),
-        item(ActionId::PANEL_TABS[5]),
-        item(ActionId::PANEL_TABS[6]),
-        item(ActionId::PANEL_TABS[7]),
-        item(ActionId::PANEL_TABS[8]),
-        item(ActionId::PANEL_TABS[9]),
-        item(ActionId::PANEL_TABS[10]),
-        item(ActionId::PANEL_TABS[11]),
-        // After the twelve a workspace may show, chosen while it shows (decision 96).
-        item(ActionId::PANEL_TAB_HIDDEN),
-    ]],
+    groups: &[&[Entry::PanelTabs, item(ActionId::PANEL_TAB_HIDDEN)]],
 };
 
 /// View › Workspace: every workspace, Complete, Essentials, then a person's own by name, the
@@ -611,17 +607,17 @@ fn holds(entry: &Entry, os: OperatingSystem) -> bool {
         Entry::Action(id, on) => on.includes(os) && offered(*id),
         Entry::Submenu(menu) => present(menu, os),
         Entry::System(_) => os == OperatingSystem::Mac,
-        Entry::Recents | Entry::Workspaces => true,
+        Entry::Recents | Entry::Workspaces | Entry::PanelTabs => true,
     }
 }
 
-/// Whether `menu` holds a list the app hands in, Open Recent's or View › Workspace's, so
-/// its items follow it ([`Lists`]).
+/// Whether `menu` holds a list the app hands in, Open Recent's, View › Workspace's or View ›
+/// Tools Panel Tab's, so its items follow it ([`Lists`]).
 pub(super) fn lists(menu: &Menu) -> bool {
     menu.groups
         .iter()
         .flat_map(|g| g.iter())
-        .any(|e| matches!(e, Entry::Recents | Entry::Workspaces))
+        .any(|e| matches!(e, Entry::Recents | Entry::Workspaces | Entry::PanelTabs))
 }
 
 /// One item of a menu whose items follow a list the app hands in, or a line between two of
@@ -641,7 +637,8 @@ pub enum Listed {
 
 /// What `menu`, one that lists what the app hands in ([`lists`]), holds on `os` with
 /// `lists`: its actions' items, each recent's, newest first, at most
-/// [`ActionId::OPEN_RECENT`]'s, and each workspace's ([`shown`]), in groups that lines
+/// [`ActionId::OPEN_RECENT`]'s, each workspace's and each tab's, at most
+/// [`ActionId::PANEL_TABS`]' ([`shown`]), in groups that lines
 /// separate, a group with nothing to hold left out with its line, so with no recents Open
 /// Recent holds Clear Menu alone. Its submenus and the Mac's own items are never in it.
 pub fn listed(
@@ -684,6 +681,11 @@ pub fn listed(
                     for workspace in lists.workspaces {
                         let tip = workspace.tip.clone();
                         items.push(item(workspace.id, workspace.words.clone(), tip));
+                    }
+                }
+                Entry::PanelTabs => {
+                    for (id, name) in ActionId::PANEL_TABS.iter().zip(lists.tabs) {
+                        items.push(item(*id, name.clone(), None));
                     }
                 }
                 Entry::Submenu(_) | Entry::System(_) => {}
@@ -780,8 +782,8 @@ pub fn runs(registry: &Registry, id: ActionId, repeat: bool) -> bool {
 /// focus, since the registry reads every key there and the menu only shows them; and a
 /// check mark where the action turns something on or chooses one of a set. An item's id is
 /// its action's ([`chosen`](super::chosen)). Open Recent lists `lists`' recents, each with
-/// its path in its tip, and View › Workspace its workspaces; Undo and Redo name `steps`
-/// ([`words`]).
+/// its path in its tip, View › Workspace its workspaces and View › Tools Panel Tab the
+/// workspace's tabs; Undo and Redo name `steps` ([`words`]).
 pub fn request(
     ctx: &egui::Context,
     bound: Bound<'_>,
@@ -901,7 +903,7 @@ pub(super) fn drawn(
                 }
                 // The Mac's alone, which `groups` leaves out elsewhere; the lists are in
                 // menus of their own ([`listed`]).
-                Entry::System(_) | Entry::Recents | Entry::Workspaces => {}
+                Entry::System(_) | Entry::Recents | Entry::Workspaces | Entry::PanelTabs => {}
             }
         }
     }
