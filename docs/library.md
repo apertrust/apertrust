@@ -746,7 +746,7 @@ The library's other long commands are to run on darktable's queues too: Move toâ
 
 #### Order, chunks and done
 
-An open sends, in order: `Opened`, `Subfolders`, then the photos in `Listed` chunks, the last `done`, then their capture times in `Taken`; or `Failed` alone in their place. `ops::open` returns how it ended, an `Ended`: `Listed`, `Cancelled` or `Failed`.
+An open sends, in order: `Opened`, `Subfolders`, then the photos in `Listed` chunks, the last `done`, then their capture times in `Taken`; or `Failed` alone in their place. How long the capture times took, and how many raws gave one, is a `-d perf` line. `ops::open` returns how it ended, an `Ended`: `Listed`, `Cancelled` or `Failed`.
 
 Today the whole folder is listed and its sidecars read (`Index::build`) before anything is sent. Chunks sent as the listing goes are planned with bulk listing (step 7).
 

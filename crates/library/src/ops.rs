@@ -43,7 +43,7 @@ use std::fmt;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 use apertrust_base::download::Downloader;
 pub use apertrust_base::variables::Places;
@@ -886,12 +886,13 @@ fn open_in_chunks(
 /// pixels, each from its start ([`apertrust_raw::read_capture_exif_file`]), read
 /// [`READERS`] at a time; `None` once `cancel` answers true. A raw that
 /// cannot be read, whose reading panics, or a cloud file not on the disk, which is not
-/// read ([`raw_state`]), has no time.
+/// read ([`raw_state`]), has no time. How long they took is a `-d perf` line.
 fn capture_times(
     folder: &Path,
     names: &[String],
     cancel: &(dyn Fn() -> bool + Sync),
 ) -> Option<Vec<Option<DateTime>>> {
+    let started = Instant::now();
     let paths = names.iter().map(|name| folder.join(name)).collect();
     let (read, stopped) = crate::reads::read(
         paths,
@@ -916,6 +917,14 @@ fn capture_times(
     for (at, taken) in read {
         times[at] = taken;
     }
+    tracing::debug!(
+        target: "perf",
+        "capture times of {}: {} raws, {} with a time, in {:.1} ms",
+        folder.display(),
+        names.len(),
+        times.iter().flatten().count(),
+        started.elapsed().as_secs_f64() * 1e3,
+    );
     Some(times)
 }
 
