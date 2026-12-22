@@ -32,7 +32,7 @@
 # holds (docs/packaging.md, The package's kind) and the architecture as Rust names it
 # (`std::env::consts::ARCH`): `nsis`, the Windows installer, <name>-windows-x64-setup.exe and
 # -windows-arm64-setup.exe, and `app`, the macOS app packed as <name>-macos-arm64.app.tar.gz
-# and -macos-x86_64.app.tar.gz, which no build makes yet, so it is listed where it is found.
+# and -macos-x86_64.app.tar.gz, which tools/package.sh makes beside each disk image.
 # A list with none of them still names the version and the download page.
 #
 # --notes is the release page the list links to, Apertrust Nightly's by default.

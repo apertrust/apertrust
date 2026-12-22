@@ -26,7 +26,7 @@
 //!   name the executable's own.
 //!
 //! A build from `cargo run` has no file, so no kind. The Android app's kind is an asset of
-//! its APK, which nothing reads yet.
+//! its APK, which nothing reads yet, so an Android app offers no update check meanwhile.
 
 use std::path::{Path, PathBuf};
 
@@ -93,16 +93,17 @@ pub fn kind() -> Option<PackageKind> {
 }
 
 /// Whether this install offers the update check: the setting `updates.check`, Welcome's
-/// Updates page and Settings' row. A snap has none, its store updating it (decision 149);
-/// every other install has, a build in no package among them. Read once.
+/// Updates page and Settings' row. A snap has none, its store updating it (decision 149), nor
+/// has an Android app, whose kind nothing reads yet, so no check could tell which version to
+/// look for; every other install has, a build in no package among them. Read once.
 pub fn offers_update_check() -> bool {
     static OFFERED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *OFFERED.get_or_init(|| offers_check(kind()))
+    *OFFERED.get_or_init(|| offers_check(kind(), cfg!(target_os = "android")))
 }
 
-/// Whether an install of `kind` offers the update check.
-fn offers_check(kind: Option<PackageKind>) -> bool {
-    kind != Some(PackageKind::Snap)
+/// Whether an install of `kind` offers the update check, `android` for the Android app.
+fn offers_check(kind: Option<PackageKind>, android: bool) -> bool {
+    kind != Some(PackageKind::Snap) && !(android && kind.is_none())
 }
 
 /// The kind of the package the executable `exe` is in: None where its package has no file,
@@ -158,15 +159,26 @@ mod tests {
 
     #[test]
     fn only_a_snap_has_no_update_check() {
-        assert!(!offers_check(Some(PackageKind::Snap)));
-        assert!(offers_check(None), "a build in no package");
+        assert!(!offers_check(Some(PackageKind::Snap), false));
+        assert!(offers_check(None, false), "a build in no package");
         for (_, kind) in WORDS {
             assert_eq!(
-                offers_check(Some(kind)),
+                offers_check(Some(kind), false),
                 kind != PackageKind::Snap,
                 "{kind:?}"
             );
         }
+    }
+
+    #[test]
+    fn an_android_app_with_no_kind_has_no_update_check() {
+        // Nothing reads the APK's kind yet, so a check could only say it cannot tell which
+        // version to look for; the APK is sent to the download page instead.
+        assert!(!offers_check(None, true));
+        assert!(
+            offers_check(Some(PackageKind::Apk), true),
+            "an APK whose kind is read"
+        );
     }
 
     #[test]

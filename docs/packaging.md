@@ -693,7 +693,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
   - The version is read from a build, never computed a second time, so it cannot differ from what an install reports. The workflow unpacks the Linux x86_64 tarball into the runner's temporary folder and reads the first line of its CLI's `--version`. The CLI prints it before any setting is read or any GPU opened.
   - The packages with a table are:
     - `nsis`, the Windows installers, `x86_64` and `aarch64`;
-    - `app`, a macOS `.app.tar.gz` for each chip, which no job builds yet and which is listed where one is found.
+    - `app`, a macOS `.app.tar.gz` for each chip, which the `macos` job builds beside each disk image.
   - `tools/update-list.sh` refuses a package whose name does not carry the list's three numbers.
   - Every other package, the disk images and the Linux packages among them, is not listed. An install of one is sent to the download page.
   - The files are not in `SHA256SUMS`, which lists the packages.
