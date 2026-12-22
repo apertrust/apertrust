@@ -235,6 +235,35 @@ const PICKER_CURSORS: [Icon; 10] = [
     Icon::PickToneEqualizer,
 ];
 
+/// Every `pick-*` file of the icons folder is a picker cursor, in [`PICKER_CURSORS`], whose
+/// tests then draw it, but the plain pipette's filled form, which is no cursor of its own.
+#[test]
+fn every_picker_cursor_icon_file_is_among_the_picker_cursors() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons");
+    let known: BTreeSet<&str> = PICKER_CURSORS.iter().map(|icon| icon.name()).collect();
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(&folder).expect("the icons folder") {
+        let name = entry.expect("an entry").file_name();
+        let name = name.to_string_lossy();
+        if let Some(stem) = name.strip_suffix(".svg")
+            && stem.starts_with("pick-")
+            && stem != Icon::PickFilled.name()
+        {
+            files.push(stem.to_owned());
+        }
+    }
+    assert!(
+        files.len() >= known.len(),
+        "the folder was not read: {files:?}"
+    );
+    for stem in &files {
+        assert!(
+            known.contains(stem.as_str()),
+            "{stem}.svg is no entry of PICKER_CURSORS, so the outline tests skip it"
+        );
+    }
+}
+
 /// A picker cursor's pipette is the plain pipette's, where it is and at what size, whatever
 /// the size and the line, and its mark is drawn past the box, not clipped at it.
 #[test]
