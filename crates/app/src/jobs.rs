@@ -55,6 +55,7 @@ use apertrust_engine::jobs::{
     Argument, Destination, Failure, JobEvent, JobId, Message, Offer, Progress, Queue, State,
 };
 use apertrust_engine::session::{Command, Event};
+use apertrust_tools::messages;
 use apertrust_ui::components::{
     ActivityAction, Job, JobFailure, JobMessage, JobPhase, Jobs, RowMenu, failure_line,
 };
@@ -588,6 +589,30 @@ pub(crate) fn job_message(message: &Message, words: &Translator) -> JobMessage {
         };
     }
     out
+}
+
+/// A session notice's words (`Event::Notice`): its message in `words`, but for the one an
+/// auto adjust tells of a tool it left as it was (decision 143), whose `tool` and `why` are
+/// ids the client words first, the tool's title and the reason: "Colour calibration was not
+/// adjusted. No light measured: …". A pseudo-locale's brackets and length come once, from
+/// the sentence.
+pub(crate) fn notice_words(message: &Message, words: &Translator) -> String {
+    if message.id != messages::AUTO_ADJUST_SKIPPED {
+        return job_message(message, words).translate(words);
+    }
+    let mut said = JobMessage::new(&message.id);
+    for (name, value) in &message.arguments {
+        let Argument::Text(id) = value else {
+            continue;
+        };
+        let id = if name == "tool" {
+            messages::title(id)
+        } else {
+            id.clone()
+        };
+        said = said.text(name, words.text_plain(&id));
+    }
+    said.translate(words)
 }
 
 /// A failure as the window words it: the item and file by their names, the cause in

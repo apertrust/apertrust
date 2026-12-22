@@ -65,6 +65,66 @@ fn a_failed_crop_fit_s_notice_is_said_over_the_photo_once() {
     assert_eq!(said(&harness), 0);
 }
 
+/// What a run of Auto adjust tells of Colour calibration left as it was, its reason that
+/// the light cannot be measured, as the session tells it (decision 143).
+fn not_adjusted() -> Event {
+    use apertrust_tools::messages::AUTO_ADJUST_SKIPPED;
+    use apertrust_tools::processing::colour_calibration::AUTO_ADJUST_NO_READING;
+    Event::Notice {
+        message: apertrust_engine::jobs::Message::new(AUTO_ADJUST_SKIPPED)
+            .with("tool", "colour_calibration")
+            .with("why", AUTO_ADJUST_NO_READING),
+    }
+}
+
+/// A run of Auto adjust that left Colour calibration as it was says so over the photo, with
+/// the tool's title and its own reason in the app's language, as its wand's tooltip would
+/// say it, so the other tools adjusted never leave it unsaid (decision 143).
+#[test]
+fn an_auto_adjust_that_left_colour_calibration_as_it_was_says_so_over_the_photo() {
+    const SAID: &str = "Colour calibration was not adjusted. No light measured: White balance is off, or the photo is too large for the graphics card";
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.state().open_photo();
+    harness.run();
+    assert!(
+        (harness.query_all_by_role_and_label(Role::Status, SAID))
+            .next()
+            .is_none(),
+        "said before the run"
+    );
+    harness.state().queue(not_adjusted());
+    harness.run();
+    harness.get_by_role_and_label(Role::Status, SAID);
+}
+
+/// The words of that notice in each language, the tool's title and reason its own.
+#[test]
+fn the_not_adjusted_notice_is_in_every_language() {
+    use apertrust_ui::{Locale, Translator};
+    let Event::Notice { message } = not_adjusted() else {
+        unreachable!()
+    };
+    let said = |locale| crate::jobs::notice_words(&message, &Translator::new(locale));
+    assert_eq!(
+        said(Locale::Uk),
+        "«Калібрування кольору» не налаштовано. Світло не виміряно: Баланс білого вимкнено або знімок завеликий для відеокарти"
+    );
+    assert_eq!(
+        said(Locale::Pl),
+        "Nie dostosowano: Kalibracja koloru. Nie zmierzono światła: Balans bieli jest wyłączony lub zdjęcie jest za duże dla karty graficznej"
+    );
+    // A reason no tool gives, the run's own, and a message that is no run's, say their
+    // own words.
+    let nothing = apertrust_engine::jobs::Message::new("auto-adjust-skipped")
+        .with("tool", "exposure")
+        .with("why", apertrust_tools::messages::AUTO_ADJUST_NOTHING);
+    let words = Translator::new(Locale::EnGb);
+    assert_eq!(
+        crate::jobs::notice_words(&nothing, &words),
+        "Exposure was not adjusted. Nothing could be worked out from the photo"
+    );
+}
+
 /// The batch notice a style applied in Replace mode to 40 photos ends in, with `moved` of
 /// them moved from AgX to the Default tone mapper's method, Sigmoid.
 fn replace_ended(moved: usize) -> Event {

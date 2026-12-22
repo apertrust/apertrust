@@ -218,7 +218,7 @@ impl App {
                     // message in the app's language.
                     Reaction::Notice(message) => {
                         let words = translator(ctx);
-                        let said = jobs::job_message(&message, &words).translate(&words);
+                        let said = jobs::notice_words(&message, &words);
                         self.status = Some((said, ctx.input(|i| i.time)));
                     }
                 }
