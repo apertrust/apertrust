@@ -273,6 +273,7 @@ fn candidates_are_found_by_size_and_name() {
         &source,
         std::slice::from_ref(&source),
         sought,
+        || None,
         &|| false,
     );
     let Walked::Found(_, found) = found else {
@@ -309,7 +310,14 @@ fn a_raw_of_the_photo_s_name_is_a_candidate_before_a_renamed_copy() {
         fs::write(tree.join(format!("{renamed}.apxmp")), edits.to_xml()).unwrap();
     }
     let sought = Sought::new(names.iter().map(|name| (name.as_str(), 4)));
-    let found = candidates(&chosen(&tree, &tree), &source, &[], sought, &|| false);
+    let found = candidates(
+        &chosen(&tree, &tree),
+        &source,
+        &[],
+        sought,
+        || None,
+        &|| false,
+    );
     let Walked::Found(_, found) = found else {
         panic!("{found:?}");
     };

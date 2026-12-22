@@ -1481,6 +1481,7 @@ fn every_event() -> Vec<Event> {
             open: 9,
             check: 2,
             folders: vec![PathBuf::from("/Users/ana/Pictures/Apertrust")],
+            not_answering: vec![PathBuf::from("/Volumes/NAS/Apertrust")],
             states: vec![
                 SourceState::New,
                 SourceState::ImportedBefore {

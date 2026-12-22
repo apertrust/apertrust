@@ -123,6 +123,7 @@ pub(crate) fn checked(
         open,
         check,
         folders: vec![PathBuf::from("/Users/anna/Pictures/Apertrust")],
+        not_answering: Vec::new(),
         states,
         checked,
         of,

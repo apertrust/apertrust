@@ -702,7 +702,8 @@ pub(crate) fn listed(photos: &ImportPhotos, files: &[PathBuf]) -> Listed {
 }
 
 /// Each of `listed`'s photos told new or imported before against `trees`, as the source's
-/// check tells it ([`super::check_source`]), in one go; `None` once `cancel` answers true.
+/// check tells it ([`super::check_source`]), in one go, the trees asked among the system's
+/// mounts; `None` once `cancel` answers true.
 pub(crate) fn check(
     listed: &Listed,
     trees: &Trees,
@@ -710,7 +711,7 @@ pub(crate) fn check(
     cancel: &(dyn Fn() -> bool + Sync),
 ) -> Option<Vec<SourceState>> {
     let of = listed.files.len();
-    let (_, found) = candidates_in_trees(listed, trees, cancel)?;
+    let (_, found) = candidates_in_trees(listed, trees, crate::volumes::mounts, cancel)?;
     confirm(listed, &found, 0..of, fingerprints, cancel)
 }
 

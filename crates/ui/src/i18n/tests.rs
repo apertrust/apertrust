@@ -887,6 +887,8 @@ fn every_message_formats_without_errors() {
             args.set("darkest", -1.8);
             args.set("average", -1.1);
             args.set("brightest", -0.4);
+            // The Import sheet's counts before the tree the check could not walk.
+            args.set("counts", "412 photos");
             let mut errors = Vec::new();
             bundle.format_pattern(pattern, Some(&args), &mut errors);
             assert!(errors.is_empty(), "{} {id}: {errors:?}", locale.id());

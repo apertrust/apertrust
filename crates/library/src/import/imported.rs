@@ -36,6 +36,9 @@
 //! that thread alone, never the caller, which returns once cancelled: choosing them
 //! ([`trees`]) reads the file system where one tree lies inside the other, one
 //! `symlink_metadata` for each folder between the two. Their roots ([`roots`]) read none.
+//! Each tree chosen is asked first (`answers`), within the bound a destination is asked
+//! in unless it lies on a mount known to be local: one that does not answer, as on a share
+//! that hangs, is not walked and is told so ([`Chosen::not_answering`]).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
@@ -51,6 +54,7 @@ use apertrust_base::variables::{Pattern, Places, Values};
 
 use crate::listing::{Kind, is_raw, kind};
 use crate::sidecar::{Edits, SUFFIX};
+use crate::volumes::Mount;
 
 /// How often the caller asks its cancel while it waits on the walking thread.
 const CANCEL_POLL: Duration = Duration::from_millis(20);
@@ -244,18 +248,22 @@ impl Sought {
 
 /// The trees `chosen`'s patterns give ([`trees`]) and each sought photo's candidates in
 /// them, in the listing's order, in the order the walk found them, the raws of its own name
-/// first in each folder: the trees chosen, then walked breadth first, on a thread of their
-/// own, hidden folders and links left out, on Unix no folder on another device walked into,
-/// as the tree's walk; `source` the folder listed and `listed` the folders whose files the
+/// first in each folder: the trees chosen, each asked among the system's mounts, `mounts`
+/// ([`crate::volumes::mounts`], a test's own in its place), whether it answers
+/// (`answers`), then those that do walked breadth first, on a thread of their own, hidden
+/// folders and links left out, on Unix no folder on another device walked into, as the
+/// tree's walk; `source` the folder listed and `listed` the folders whose files the
 /// source's listing took, whose files are left out. [`Walked::Cancelled`] once `cancel`
 /// answers true, returning without waiting for a call into a tree that has not returned,
 /// the choice's included; [`Walked::Failed`] where the walk could not start or ended
-/// without an answer, a panic. With no photo sought, the trees are chosen and none walked.
+/// without an answer, a panic. With no photo sought, the trees are chosen and none asked
+/// or walked.
 pub fn candidates(
     chosen: &crate::import::Trees,
     source: &Path,
     listed: &[PathBuf],
     sought: Sought,
+    mounts: fn() -> Option<Vec<Mount>>,
     cancel: &(dyn Fn() -> bool + Sync),
 ) -> Walked {
     if cancel() {
@@ -270,15 +278,34 @@ pub fn candidates(
             .name("import check".to_owned())
             .spawn(move || {
                 let trees = trees(&chosen.base_folder, &chosen.default_folder, &chosen.places);
-                if sent.send(Answer::Chosen(trees.clone())).is_err() {
-                    return;
-                }
-                // No photo sought, nothing to look for: no tree is walked.
+                let stopped = || stop.load(Ordering::Relaxed);
+                // No photo sought, nothing to look for: no tree is asked or walked.
                 if sought.count == 0 {
+                    let chosen = Chosen {
+                        walked: trees,
+                        not_answering: Vec::new(),
+                    };
+                    let _ = sent.send(Answer::Chosen(chosen));
                     let _ = sent.send(Answer::Found(Vec::new()));
                     return;
                 }
-                let stopped = || stop.load(Ordering::Relaxed);
+                let mounts = mounts();
+                let mut chosen = Chosen::default();
+                for tree in trees {
+                    if stopped() {
+                        return;
+                    }
+                    if answers(&tree, mounts.as_deref()) {
+                        chosen.walked.push(tree);
+                    } else {
+                        tracing::warn!("{}: not answering, not checked", tree.display());
+                        chosen.not_answering.push(tree);
+                    }
+                }
+                let trees = chosen.walked.clone();
+                if sent.send(Answer::Chosen(chosen)).is_err() {
+                    return;
+                }
                 // Compared as the system resolves them, so a source named through a link to
                 // a tree still never matches itself: resolved here, so a source on a share
                 // that hangs holds this thread alone.
@@ -307,11 +334,11 @@ pub fn candidates(
     };
     if let Err(error) = reading {
         tracing::warn!("the check against the destination cannot start: {error}");
-        return Walked::Failed(Vec::new());
+        return Walked::Failed(Chosen::default());
     }
     // Dropped, as the call returns whichever way, it tells the thread to stop.
     let _stop = Stop(stop);
-    let mut trees = Vec::new();
+    let mut trees = Chosen::default();
     loop {
         if cancel() {
             return Walked::Cancelled;
@@ -327,22 +354,54 @@ pub fn candidates(
     }
 }
 
+/// The trees a check chose ([`trees`]), Folder's first, as their asks (`answers`) left
+/// them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Chosen {
+    /// The trees walked; where no photo was sought, every tree chosen, none of them walked.
+    pub walked: Vec<PathBuf>,
+    /// The trees that did not answer within the bound, as on a share that hangs: not
+    /// walked, so a photo's copy there is not found.
+    pub not_answering: Vec<PathBuf>,
+}
+
 /// How [`candidates`] ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Walked {
-    /// The trees walked, and each sought photo's candidates, in the listing's order.
-    Found(Vec<PathBuf>, Vec<Vec<Candidate>>),
+    /// The trees chosen, and each sought photo's candidates, in the listing's order.
+    Found(Chosen, Vec<Vec<Candidate>>),
     /// Cancelled: nothing more is to be sent.
     Cancelled,
     /// The walk could not start, or ended without an answer: the trees chosen, none where
     /// they were not.
-    Failed(Vec<PathBuf>),
+    Failed(Chosen),
 }
 
-/// What the walking thread sends: the trees once chosen, then the candidates.
+/// What the walking thread sends: the trees once chosen and asked, then the candidates.
 enum Answer {
-    Chosen(Vec<PathBuf>),
+    Chosen(Chosen),
     Found(Vec<Vec<Candidate>>),
+}
+
+/// Whether the root of `tree` answers as its walk first reads it ([`read`]), asked among
+/// `mounts` as a destination is ([`crate::volumes::ask_folder`]): here and now on a mount
+/// known to be local, however long it takes; else within the bound, on a thread of its own
+/// that a share that hangs holds alone, and false at once where an earlier ask has hung
+/// past it. A root that is not there answers, and holds nothing.
+fn answers(tree: &Path, mounts: Option<&[Mount]>) -> bool {
+    let root = tree.to_owned();
+    let read_root = move || {
+        let _ = read(&root);
+    };
+    crate::volumes::ask_folder(tree, mounts, read_root).is_some()
+}
+
+/// The entries of `folder`, as the walk reads them. A blocking call that does not return
+/// where `folder` is on a share that does not answer.
+fn read(folder: &Path) -> io::Result<fs::ReadDir> {
+    #[cfg(test)]
+    crate::listing::stall::wait(folder);
+    fs::read_dir(folder)
 }
 
 /// Tells the walking thread to stop as it is dropped.
@@ -377,7 +436,7 @@ impl Tree<'_> {
             crash::at(&folder);
             let relative = folder.strip_prefix(self.root).unwrap_or(&folder);
             let own = self.skipped.contains(&self.canonical.join(relative));
-            let entries = match fs::read_dir(&folder) {
+            let entries = match read(&folder) {
                 Ok(entries) => entries,
                 // A tree not there yet holds nothing; a folder that cannot be read, nothing
                 // known.

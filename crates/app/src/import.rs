@@ -162,6 +162,9 @@ pub struct Listing {
     checked: bool,
     /// The trees the latest check walked.
     folders: Vec<PathBuf>,
+    /// The trees the latest check could not walk: they did not answer, as on a share that
+    /// hangs.
+    not_answering: Vec<PathBuf>,
     checks: Checks,
     /// The opening's checks are set.
     opened: bool,
@@ -307,6 +310,7 @@ impl Listing {
             LibraryEvent::SourceChecked {
                 check,
                 folders,
+                not_answering,
                 states,
                 checked,
                 of,
@@ -328,6 +332,7 @@ impl Listing {
                     photo.state = Some(state.clone());
                 }
                 self.folders.clone_from(folders);
+                self.not_answering.clone_from(not_answering);
                 self.progress = (*checked, *of);
                 self.checked = *done;
                 if self.checked && self.listed && !self.opened {
@@ -557,6 +562,11 @@ impl Listing {
     /// The trees the latest check walked.
     pub fn folders(&self) -> &[PathBuf] {
         &self.folders
+    }
+
+    /// The trees the latest check could not walk, as they did not answer.
+    pub fn not_answering(&self) -> &[PathBuf] {
+        &self.not_answering
     }
 
     /// The photos with a thumbnail come with a picture, by their places in the listing's
@@ -859,13 +869,16 @@ impl ImportSheet {
             .map(|problem| problem_words(problem, words, self.tool.settings.places.home.as_deref()))
     }
 
-    /// The bar's counts, as the listing stands.
+    /// The bar's counts, as the listing stands; once checked, the first tree the check could
+    /// not walk named after them.
     fn counts(&self, words: &Translator) -> String {
         let source = self.source.as_ref().map_or("", |s| s.name.as_str());
         let home = self.tool.settings.places.home.as_deref();
         let mut args = Args::new();
         args.set("source", source.to_owned());
-        let id = match self.listing.stage() {
+        let stage = self.listing.stage();
+        let done = matches!(stage, Stage::Done { .. });
+        let id = match stage {
             Stage::Nothing => return String::new(),
             Stage::Listing(count) => {
                 args.set("count", count as f64);
@@ -896,7 +909,16 @@ impl ImportSheet {
                 }
             }
         };
-        words.text_with(id, Some(&args))
+        let counts = words.text_with(id, Some(&args));
+        match self.listing.not_answering().first() {
+            Some(tree) if done => {
+                let mut args = Args::new();
+                args.set("counts", counts);
+                args.set("folder", home_relative(tree, home));
+                words.text_with("import-counts-not-answering", Some(&args))
+            }
+            _ => counts,
+        }
     }
 
     /// What the grid says, as the listing stands: with no source, a source that failed,

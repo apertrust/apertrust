@@ -26,7 +26,10 @@
 //! diverged edit, skips the photo with nothing written. A photo's own failure is that
 //! photo's and the import goes on; the source or the destination failing stops it, the
 //! copies made staying. Each folder the import made and left empty is removed as it ends,
-//! deepest first; a folder that was there before is never removed.
+//! deepest first; a folder that was there before is never removed. The destination is
+//! asked first, as the preview asks it: within the bound unless on a mount known to be
+//! local, so one that does not answer, as on a share that hangs, stops the import before
+//! any photo and says so.
 
 use std::path::{Path, PathBuf};
 
@@ -37,8 +40,9 @@ use super::LibraryEvent;
 use super::plan::{self, Place};
 use super::preview::{self, ImportPhotos, World};
 use crate::copy::{self, Check, CopyError, Landing, PhotoFiles};
-use crate::import::destination::Patterns;
+use crate::import::destination::{Patterns, deepest_existing};
 use crate::import::settings::ImportSettings;
+use crate::volumes::Mount;
 
 /// One photo of an import, as it ended.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +93,9 @@ pub enum ImportCause {
     /// The destination is the source, lies inside it, or is on its card: refused before
     /// any photo.
     OnSource,
+    /// The destination, on no mount known to be local, did not answer within the bound, as
+    /// on a share that hangs: stopped before any photo.
+    NotAnswering,
 }
 
 impl ImportCause {
@@ -103,6 +110,7 @@ impl ImportCause {
             ImportCause::Pattern => "folder-pattern",
             ImportCause::Folder => "folder",
             ImportCause::OnSource => "on-source",
+            ImportCause::NotAnswering => "not-answering",
         }
     }
 }
@@ -181,7 +189,7 @@ pub fn run_import(
         now,
         mount: &crate::import::source::mount_point,
         free_space: &|_| None,
-        mounts: &|| None,
+        mounts: &crate::volumes::mounts,
     };
     let mut land = |source: &PhotoFiles, landing: &Landing<'_>, made: &mut Vec<PathBuf>| {
         copy::land(source, landing, Check::None, cancel, &mut |_| {}, made)
@@ -298,6 +306,30 @@ pub(crate) fn import_in(
         let reason = format!("{}: no absolute folder", folder.display());
         return refuse(end, ImportCause::Folder, reason);
     }
+    // The deepest folder of each destination there as the import starts, which a write
+    // error after which it can no longer be listed tells gone, as does its absence before a
+    // photo's missing folders are made: never a folder above it, such as `/Volumes`, which
+    // stays when its disk is unplugged. Asked first, before the source check reads the
+    // destination too.
+    let anchors = match shots.first() {
+        Some(shot) => {
+            let under = patterns.folder(now, shot);
+            let mounts = (how.world.mounts)();
+            let Some(anchors) = anchors(&under, &folders, mounts.as_deref()) else {
+                if cancel() {
+                    return not_reached(end, 0, true);
+                }
+                end.failure = Some(ImportFailure {
+                    cause: ImportCause::NotAnswering,
+                    photo: None,
+                    reason: format!("{} is not answering", under.display()),
+                });
+                return not_reached(end, 0, false);
+            };
+            anchors
+        }
+        None => Vec::new(),
+    };
     if let Some((folder, why)) = preview::on_source(&photos.folder, &distinct, how.world) {
         let reason = format!(
             "{}: {why:?} of {}",
@@ -310,13 +342,6 @@ pub(crate) fn import_in(
     if let Some(destination) = &end.destination {
         step(ImportStep::Destination(destination));
     }
-    // The deepest folder of each destination there as the import starts, which a write
-    // error after which it can no longer be listed tells gone, as does its absence before a
-    // photo's missing folders are made: never a folder above it, such as `/Volumes`, which
-    // stays when its disk is unplugged.
-    let anchors: Vec<Option<PathBuf>> = (folders.iter())
-        .map(|folder| crate::import::destination::deepest_existing(folder).map(Path::to_owned))
-        .collect();
     let mut made = Vec::new();
     // Each photo told as it ends, never held behind the next photo's copy.
     let tell = |photo: ImportedPhoto| {
@@ -396,6 +421,32 @@ pub(crate) fn import_in(
     }
     remove_empty(&mut made);
     end
+}
+
+/// The deepest folder there of each of `folders` ([`deepest_existing`]), in their order,
+/// each folder asked once, all together for `under`, the folder the photos go under, among
+/// `mounts` ([`crate::volumes::ask_folder`]), as the preview asks them: here and now on a
+/// mount known to be local, however long it takes; else within the bound, `None` where they
+/// do not answer in time or an earlier ask has hung past it.
+fn anchors(
+    under: &Path,
+    folders: &[PathBuf],
+    mounts: Option<&[Mount]>,
+) -> Option<Vec<Option<PathBuf>>> {
+    let mut distinct = folders.to_vec();
+    distinct.sort_unstable();
+    distinct.dedup();
+    let asked = distinct.clone();
+    let found: Vec<Option<PathBuf>> = crate::volumes::ask_folder(under, mounts, move || {
+        (asked.iter())
+            .map(|folder| deepest_existing(folder).map(Path::to_owned))
+            .collect()
+    })?;
+    let anchor = |folder: &PathBuf| {
+        let at = distinct.binary_search(folder).ok()?;
+        found[at].clone()
+    };
+    Some(folders.iter().map(anchor).collect())
 }
 
 /// Where a photo goes: its destination folder, and the deepest folder of it that was there
