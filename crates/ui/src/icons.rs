@@ -209,9 +209,11 @@ pub enum Icon {
     /// darktable's camera: AgX's Read exposure, which reads the exposure the camera and
     /// the Exposure tool give.
     Camera,
-    /// Rotate and perspective's cursors (decision 107): Straighten, a tilted line over a
-    /// dotted level one with the angle between them; Vertical, two converging uprights;
-    /// Horizontal, two converging levels; Rectangle, a grid's four lines.
+    /// Rotate and perspective's cursors (decision 107): Freehand rotation, Lucide's
+    /// `rotate-cw-square` with the same arrow at the opposite corner; Straighten, the same
+    /// with a level line across its middle; Vertical, two converging uprights; Horizontal,
+    /// two converging levels; Rectangle, a grid's four lines.
+    FreehandRotation,
     Straighten,
     StructureVertical,
     StructureHorizontal,
@@ -382,7 +384,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 193] = [
+    pub const ALL: [Icon; 194] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -460,6 +462,7 @@ impl Icon {
         Icon::FlipVertical,
         Icon::PrimariesMenu,
         Icon::Camera,
+        Icon::FreehandRotation,
         Icon::Straighten,
         Icon::StructureVertical,
         Icon::StructureHorizontal,
@@ -770,7 +773,7 @@ impl Icon {
             Icon::Label => derived!("label", "circle", 12.0),
             Icon::Flash => derived!("flash", "zap", 12.0),
             Icon::FlashOff => derived!("flash-off", "zap-off", 12.0),
-            Icon::RotateLeft => derived!("rotate-left", "rotate-ccw-square", 14.0),
+            Icon::RotateLeft => derived!("rotate-left", "rotate-cw-square", 14.0),
             Icon::RotateRight => derived!("rotate-right", "rotate-cw-square", 14.0),
             Icon::FlipHorizontal => derived!(
                 "flip-horizontal",
@@ -784,7 +787,8 @@ impl Icon {
             ),
             Icon::PrimariesMenu => derived!("primaries-menu", "list-restart", 14.0),
             Icon::Camera => derived!("camera", "camera", 14.0),
-            Icon::Straighten => own!("straighten", 14.0),
+            Icon::FreehandRotation => derived!("freehand-rotation", "rotate-cw-square", 14.0),
+            Icon::Straighten => derived!("straighten", "rotate-cw-square", 14.0),
             Icon::Crop => derived!("crop", "crop", 14.0),
             Icon::StructureVertical => own!("structure-vertical", 14.0),
             Icon::StructureHorizontal => own!("structure-horizontal", 14.0),

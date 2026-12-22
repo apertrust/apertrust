@@ -160,7 +160,7 @@ fn its_page_is_in_the_tool_s_own_order() {
         ("straighten", "straighten", CursorGroup::Geometry)
     );
     assert_eq!((cursor.cursor.key, cursor.cursor.order), (None, 200));
-    assert_eq!(cursor.cursor.icon, "straighten");
+    assert_eq!(cursor.cursor.icon, "freehand-rotation");
     assert_eq!(DEFINITION.own_actions(), [("auto", true)]);
     // Straighten's button names its Adjust photo mode, the operation's margins full in the
     // viewport while it is on, taking a drag and a secondary drag (decision 124); the

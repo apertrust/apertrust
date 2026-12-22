@@ -16,9 +16,9 @@ A person framing a photo wants those choices where the cursor is: Crop's aspect 
 
 **Each item writes exactly what the same control writes in the tool's panel** (built in the app, Crop's with its list and Orientation's drawn by the same code), through the same code path: one change and one history step, and Undo takes it back. A tool runs no code for it, as for its context menu items; the app's registry runs an action as `tool-<tool>-<action>`.
 
-**Choosing an item chooses no cursor and turns no photo mode on.** As the same control in the panel, it ends a picker or photo mode another tool has on. The list closes, as a menu does. An item that cannot act, with the photo taking no edits, the tool hidden or the frame's way up in Freehand, is disabled with its reason.
+**The items are options of a cursor of the group:** the options of its tool's preset row and its two-state action, not commands of their own. Choosing one writes what the control writes, then chooses the tool's cursor in the item's group, as that cursor's face does: the cursor becomes the active one and, for a photo mode's cursor, its photo mode turns on. Both are one person's choice, so the option is one change and one history step. The line already checked writes nothing and still chooses the cursor. As the same control in the panel, an item ends a picker or photo mode another tool has on. The list closes, as a menu does. An item that cannot act, with the photo taking no edits, the tool hidden or the frame's way up in Freehand, is disabled with its reason and does nothing at all.
 
-**The groups.** Crop is a group of its own, between Pick and Geometry, with one cursor, Crop, and in its list Landscape orientation and Portrait orientation, then the Aspect options under a separator, with no headings and no icons. Geometry holds Straighten, later the structure cursors, and Orientation's four turns: Rotate 90° anticlockwise, Rotate 90° clockwise, Flip horizontally and Flip vertically. A non-reading Adjust photo mode's cursor is in Crop or Geometry.
+**The groups.** Crop is a group of its own, between Pick and Geometry, with one cursor, Crop, and in its list Landscape orientation and Portrait orientation, then the Aspect options under a separator, with no headings and no icons: the options of the Crop cursor. Geometry holds Straighten, later the structure cursors, and Orientation's four turns: Rotate 90° anticlockwise, Rotate 90° clockwise, Flip horizontally and Flip vertically. The turns are planned as cursors of their own, each click on the photo turning it once and the pointer carrying its icon; until then they run their action and choose no cursor. A non-reading Adjust photo mode's cursor is in Crop or Geometry.
 
 **The groups' own settings stay app settings,** in `[cursors.<group>]`, never history.
 
@@ -33,5 +33,5 @@ A person framing a photo wants those choices where the cursor is: Crop's aspect 
 ## Consequences
 
 - `CursorGroup::Crop` joins the well's order, the Toolbar's fold widths and the well's snapshots change, and `check_cursors` takes Crop or Geometry for an Adjust photo mode's cursor.
-- Crop declares its way up and Aspect for Crop, and Orientation its four actions for Geometry. The app draws and runs them in later changes.
+- Crop declares its way up and Aspect for Crop, and Orientation its four actions for Geometry. The app draws and runs them, Crop's choosing its cursor.
 - [0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md) says a group's list may hold such items; [cursors.md](../cursors.md) describes the API.

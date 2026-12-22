@@ -267,7 +267,7 @@ impl Shell {
             ToolbarAction::Cursors(action) => match well.answer(action)? {
                 cursors::Answer::Choose(cursor) => Some(FromToolbar::Cursor(cursor)),
                 cursors::Answer::Again(cursor) => Some(FromToolbar::CursorAgain(cursor)),
-                cursors::Answer::Run(run) => Some(FromToolbar::WellItem(run)),
+                cursors::Answer::Item(pressed) => Some(FromToolbar::WellItem(pressed)),
             },
             ToolbarAction::MoveWindow => window(TitleBar::Move),
             ToolbarAction::TitleBarDoubleClick => window(TitleBar::DoubleClick),

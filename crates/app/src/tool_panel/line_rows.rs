@@ -204,6 +204,7 @@ pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
         ButtonIcon::FlipVertical => apertrust_ui::Icon::FlipVertical,
         ButtonIcon::PrimariesMenu => apertrust_ui::Icon::PrimariesMenu,
         ButtonIcon::Camera => apertrust_ui::Icon::Camera,
+        ButtonIcon::FreehandRotation => apertrust_ui::Icon::FreehandRotation,
         ButtonIcon::Straighten => apertrust_ui::Icon::Straighten,
         ButtonIcon::StructureVertical => apertrust_ui::Icon::StructureVertical,
         ButtonIcon::StructureHorizontal => apertrust_ui::Icon::StructureHorizontal,

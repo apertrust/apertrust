@@ -1116,12 +1116,12 @@ impl Well {
                 setting,
                 option,
             } => match self.groups.get(group)?.items.get(setting)? {
-                items::Item::Choice { lines, .. } => Some(Answer::Run(lines.get(option)?.run?)),
+                items::Item::Choice { lines, .. } => lines.get(option)?.pressed.asks(),
                 items::Item::Action { .. } => None,
             },
             CursorWellAction::Action { group, setting } => {
                 match self.groups.get(group)?.items.get(setting)? {
-                    items::Item::Action { run, .. } => Some(Answer::Run(*run)),
+                    items::Item::Action { pressed, .. } => pressed.asks(),
                     items::Item::Choice { .. } => None,
                 }
             }
@@ -1137,9 +1137,9 @@ pub enum Answer {
     Choose(Cursor),
     /// The chosen cursor's face pressed again: a picker cursor's turns its picker off.
     Again(Cursor),
-    /// An item of the group's list (decision 161): it chooses no cursor and turns no photo
-    /// mode on or off.
-    Run(items::Run),
+    /// A line or an item of the group's list (decision 161): what it runs and the cursor it
+    /// chooses, as that cursor's face does.
+    Item(items::Pressed),
 }
 
 /// A cursor's name and what a press with it does: the app's `cursor-<id>` and

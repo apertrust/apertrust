@@ -205,13 +205,14 @@ const fn mode(id: &'static str, icon: ButtonIcon) -> End {
 }
 
 static ROWS: [Row; 4] = [
-    // Straighten's button, darktable's horizon quad, turning its photo mode on and off.
+    // Straighten's button, darktable's horizon quad, turning its photo mode on and off: a
+    // freehand rotation, so drawn with that icon.
     Row::Slider(
         Slider::new("rotation")
             .soft(-10.0, 10.0)
             .end(End::Mode(ModeEnd {
                 id: STRAIGHTEN,
-                icon: ButtonIcon::Straighten,
+                icon: ButtonIcon::FreehandRotation,
                 unported: false,
             })),
     ),
@@ -248,7 +249,7 @@ const STRAIGHTEN_CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {
         id: STRAIGHTEN,
         group: CursorGroup::Geometry,
-        icon: "straighten",
+        icon: "freehand-rotation",
         key: None,
         order: 200,
         gestures: &[],

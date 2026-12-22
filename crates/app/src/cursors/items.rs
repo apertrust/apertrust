@@ -15,10 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The items of a cursor group's list (decision 161, `docs/cursors.md`, The well): the
-//! tools' own choices and actions, drawn from their declarations
-//! ([`ToolDefinition::well`](apertrust_tools::ToolDefinition::well)) as the tool's panel
-//! shows them, and run through the paths the panel and the keys use, never a way of
-//! their own.
+//! options of a cursor of the group, its tool's choices and actions, drawn from their
+//! declarations ([`ToolDefinition::well`](apertrust_tools::ToolDefinition::well)) as the
+//! tool's panel shows them, run through the paths the panel and the keys use, never a way
+//! of their own, and choosing the tool's cursor in the group as its face does.
 
 use apertrust_engine::session::ToolState;
 use apertrust_tools::{ActionEnd, CursorGroup, Face, ProcessingDefinition, WellEntry, messages};
@@ -26,7 +26,7 @@ use apertrust_ui::Icon;
 use apertrust_ui::i18n::Args;
 use eframe::egui;
 
-use super::Context;
+use super::{Context, Cursor, Owner};
 use crate::actions::{Keymap, tool_action};
 use crate::tool_panel::line_rows;
 
@@ -46,12 +46,29 @@ pub enum Run {
     },
 }
 
+/// What choosing a line or an item asks (decision 161): the option or action it runs, and
+/// the cursor it chooses, both one person's choice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pressed {
+    /// What it runs; none for the line checked, which is already so and writes nothing.
+    pub run: Option<Run>,
+    /// The cursor it chooses, as that cursor's face does: its tool's cursor in the item's
+    /// group ([`cursor_in`]), none where the tool has none there.
+    pub cursor: Option<Cursor>,
+}
+
+impl Pressed {
+    /// What the well answers to it: nothing where it runs nothing and chooses no cursor.
+    pub fn asks(self) -> Option<super::Answer> {
+        (self.run.is_some() || self.cursor.is_some()).then_some(super::Answer::Item(self))
+    }
+}
+
 /// One line of a choice.
 pub struct Line {
     pub name: String,
     pub key: Option<String>,
-    /// What it runs; none for the line checked, which is already so.
-    pub run: Option<Run>,
+    pub pressed: Pressed,
 }
 
 /// One item of a group's list.
@@ -67,7 +84,7 @@ pub enum Item {
         icon: Icon,
         name: String,
         key: Option<String>,
-        run: Run,
+        pressed: Pressed,
         why: Option<String>,
     },
 }
@@ -93,17 +110,30 @@ pub fn of(
         declared.extend(items.map(|item| (item.order, definition, item.entry)));
     }
     declared.sort_by_key(|&(order, ..)| order);
+    let declared = declared
+        .into_iter()
+        .map(|(_, definition, entry)| (definition, entry, cursor_in(definition, group)));
     let key = |tool: &str, action: &str| keymap.tip(tool_action(tool, action), os, cx.words);
     declared
-        .into_iter()
-        .filter_map(|(_, definition, entry)| {
+        .filter_map(|(definition, entry, cursor)| {
             let state = states.iter().find(|s| s.tool == definition.tool.id)?;
             match entry {
-                WellEntry::Preset(id) => preset(definition, state, id, cx),
-                WellEntry::Action(id) => action(definition, state, id, cx, &key),
+                WellEntry::Preset(id) => preset(definition, state, id, cursor, cx),
+                WellEntry::Action(id) => action(definition, state, id, cursor, cx, &key),
             }
         })
         .collect()
+}
+
+/// The cursor `definition`'s tool has in `group`, the one its items choose: its first
+/// declared there, as the registry has it. None where the tool has no cursor in the group,
+/// its items then running without choosing one.
+fn cursor_in(definition: &'static ProcessingDefinition, group: CursorGroup) -> Option<Cursor> {
+    let own = (definition.tool.cursors.iter()).find(|own| own.cursor.group == group)?;
+    Some(Cursor {
+        owner: Owner::Tool(definition.tool.id),
+        id: own.cursor.id,
+    })
 }
 
 /// Why every item of `tool` is drawn disabled: the photo still opens or takes no edit, or
@@ -126,6 +156,7 @@ fn preset(
     definition: &'static ProcessingDefinition,
     state: &ToolState,
     id: &'static str,
+    cursor: Option<Cursor>,
     cx: &Context,
 ) -> Option<Item> {
     let tool = definition.tool.id;
@@ -154,12 +185,15 @@ fn preset(
         .map(|(at, &option)| Line {
             name: cx.words.text(&messages::preset_option(tool, id, option)),
             key: None,
-            // The option shown writes nothing, as the panel's row sends none.
-            run: (chosen != Some(at)).then_some(Run::Preset {
-                tool,
-                preset: id,
-                option,
-            }),
+            pressed: Pressed {
+                // The option shown writes nothing, as the panel's row sends none.
+                run: (chosen != Some(at)).then_some(Run::Preset {
+                    tool,
+                    preset: id,
+                    option,
+                }),
+                cursor,
+            },
         })
         .collect();
     let why = blocked(tool, cx).or_else(|| {
@@ -179,6 +213,7 @@ fn action(
     definition: &'static ProcessingDefinition,
     state: &ToolState,
     id: &'static str,
+    cursor: Option<Cursor>,
     cx: &Context,
     key: &dyn Fn(&str, &str) -> Option<String>,
 ) -> Option<Item> {
@@ -205,7 +240,10 @@ fn action(
                         name: cx.words.text(&name),
                         // The key is of the state it turns to.
                         key: key.clone().filter(|_| chosen.is_some_and(|c| c != at)),
-                        run: (!checked).then_some(run),
+                        pressed: Pressed {
+                            run: (!checked).then_some(run),
+                            cursor,
+                        },
                     }
                 })
                 .collect();
@@ -224,7 +262,10 @@ fn action(
                 icon: line_rows::icon(face),
                 name: full,
                 key,
-                run,
+                pressed: Pressed {
+                    run: Some(run),
+                    cursor,
+                },
                 why,
             })
         }

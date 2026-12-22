@@ -665,9 +665,10 @@ pub enum Face {
 /// is: darktable's own shapes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ButtonIcon {
-    /// darktable's circular arrow turning anticlockwise (`dtgtk_cairo_paint_refresh`).
+    /// A square with an arrow turning anticlockwise at a bar, |<, in place of darktable's
+    /// circular arrow (`dtgtk_cairo_paint_refresh`).
     RotateLeft,
-    /// Its mirror image, clockwise.
+    /// Its mirror image, clockwise, >|.
     RotateRight,
     /// darktable's two triangles mirrored across a vertical line (`dtgtk_cairo_paint_flip`).
     FlipHorizontal,
@@ -677,8 +678,10 @@ pub enum ButtonIcon {
     PrimariesMenu,
     /// darktable's camera (`dtgtk_cairo_paint_camera`): AgX's Read exposure.
     Camera,
-    /// A tilted line over a dotted level one with the angle between them: Rotate and
-    /// perspective's Straighten, in place of darktable's horizon quad.
+    /// A square with an arrow turning at two opposite corners: Rotate and perspective's
+    /// Freehand rotation, in place of darktable's horizon quad.
+    FreehandRotation,
+    /// The same with a level line across its middle: Rotate and perspective's Straighten.
     Straighten,
     /// Two converging uprights, two converging levels and a grid's four lines: Rotate and
     /// perspective's structure cursors, Vertical, Horizontal and Rectangle.
