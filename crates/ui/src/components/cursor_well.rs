@@ -34,8 +34,15 @@
 //!   `button_edge`, as an icon button.
 //! - **The list** is a pull-down of the popup service (decision 40), hung under the
 //!   chevron: the group's cursors, each its icon, name and key, a check on the active one,
-//!   one not ready disabled with its reason; then, under a separator, the group's settings, a toggle an
-//!   item with a check, a choice a heading over its options, the one in use checked.
+//!   one not ready disabled with its reason; then, under a separator, the group's settings:
+//!   a toggle an item with a check, a choice its options under an optional heading, the one in use
+//!   checked (none, for a choice whose value is typed elsewhere), each option with its key
+//!   where it has one, and an action an item with its icon, name and key and no
+//!   check, which reports itself and closes the list. A choice or an action can be
+//!   disabled, its reason the tooltip of each of its items. A separator stands only next to a
+//!   choice or a toggle (between the cursors and one, between one and a setting before or
+//!   after it), never between actions or between the cursors and an action; a choice's
+//!   heading is optional.
 //! - **Keys** (`docs/cursors.md`, Keyboard and screen readers): the well is one Tab stop,
 //!   landing on the chosen cursor's face, or the first face; ← and → move between the faces
 //!   and chevrons; Space or Enter presses one; ↓ on a face opens its group's list, on the
@@ -45,6 +52,8 @@
 //!   its tooltip its description, or a disabled one's reason; each chevron a button named
 //!   for its group's list ("Pick cursors and settings") that opens a menu and says whether
 //!   it is open.
+//!   In its list an action is a menu item with its key, a choice's options radio menu items,
+//!   and a disabled one says so.
 //!
 //! It knows no cursor, tool or setting: the app hands it each group's words, icons and
 //! state, and turns what it reports into the chosen cursor, each group's active one and the
@@ -118,16 +127,48 @@ impl<'a> WellCursor<'a> {
     }
 }
 
+/// One option of a choice, as its line in the group's list shows it.
+#[derive(Clone, Copy, Debug)]
+pub struct WellOption<'a> {
+    name: &'a str,
+    key: Option<&'a str>,
+}
+
+impl<'a> WellOption<'a> {
+    /// `name` is translated: "Free".
+    pub fn new(name: &'a str) -> Self {
+        WellOption { name, key: None }
+    }
+
+    /// Its key, as the app spells shortcuts ("X"), at the end of its line.
+    pub fn key(mut self, key: &'a str) -> Self {
+        self.key = Some(key);
+        self
+    }
+}
+
 /// One of a group's settings, which its cursors share, under them in its list.
 #[derive(Clone, Copy, Debug)]
 pub enum WellSetting<'a> {
     /// An item with a check, checked while `on`.
     Toggle { name: &'a str, on: bool },
-    /// A heading, `name`, over its options, the `chosen` one checked.
+    /// Its options, under a `heading` where it has one, the `chosen` one checked, none where
+    /// `chosen` is `None`. Where `disabled` gives a reason, translated, every option is drawn so with it as its
+    /// tooltip, and a press on one reports nothing.
     Choice {
+        heading: Option<&'a str>,
+        options: &'a [WellOption<'a>],
+        chosen: Option<usize>,
+        disabled: Option<&'a str>,
+    },
+    /// An item with its icon, `name` and `key` and no check: pressing it reports it and
+    /// closes the list. Where `disabled` gives a reason, translated, it is drawn so with it as its
+    /// tooltip, and reports nothing.
+    Action {
+        icon: Icon,
         name: &'a str,
-        options: &'a [&'a str],
-        chosen: usize,
+        key: Option<&'a str>,
+        disabled: Option<&'a str>,
     },
 }
 
@@ -172,7 +213,7 @@ impl<'a> WellGroup<'a> {
     }
 
     /// Its list's lines: the cursors, each with its icon, but for a group of one, then its
-    /// settings under a separator.
+    /// settings, a separator only next to a choice or a toggle.
     fn entries(&self) -> Vec<Entry> {
         let mut entries = Vec::new();
         if self.cursors.len() > 1 {
@@ -189,25 +230,61 @@ impl<'a> WellGroup<'a> {
                 }
                 entries.push(item.into());
             }
-            if !self.settings.is_empty() {
+        }
+        // A separator stands only next to a choice or a toggle: between the cursors and
+        // one, and between one and the setting before or after it. Actions follow the
+        // cursors and one another with none.
+        let mut before = self.cursors.len() > 1;
+        let mut after_action = true;
+        for (s, setting) in self.settings.iter().enumerate() {
+            let action = matches!(setting, WellSetting::Action { .. });
+            if (s > 0 || before) && !(action && after_action) {
                 entries.push(Entry::Separator);
             }
-        }
-        for (s, setting) in self.settings.iter().enumerate() {
+            before = false;
+            after_action = action;
             match *setting {
                 WellSetting::Toggle { name, on } => {
                     entries.push(Item::new(format!("toggle:{s}"), name).checked(on).into());
                 }
                 WellSetting::Choice {
-                    name,
+                    heading,
                     options,
                     chosen,
+                    disabled,
                 } => {
-                    entries.push(Entry::Heading(name.to_owned()));
-                    for (o, option) in options.iter().enumerate() {
-                        let item = Item::new(format!("choice:{s}:{o}"), *option);
-                        entries.push(item.checked(o == chosen).into());
+                    if let Some(heading) = heading {
+                        entries.push(Entry::Heading(heading.to_owned()));
                     }
+                    for (o, option) in options.iter().enumerate() {
+                        let mut item = Item::new(format!("choice:{s}:{o}"), option.name)
+                            .radio(chosen == Some(o))
+                            .enabled(disabled.is_none());
+                        if let Some(key) = option.key {
+                            item = item.shortcut(key);
+                        }
+                        if let Some(why) = disabled {
+                            item = item.tip(why);
+                        }
+                        entries.push(item.into());
+                    }
+                }
+                WellSetting::Action {
+                    icon,
+                    name,
+                    key,
+                    disabled,
+                } => {
+                    let mut item = Item::new(format!("action:{s}"), name)
+                        .icon(icon)
+                        .enabled(disabled.is_none());
+                    if let Some(key) = key {
+                        item = item.shortcut(key);
+                    }
+                    if let Some(why) = disabled {
+                        item = item.tip(why);
+                    }
+                    entries.push(item.into());
                 }
             }
         }
@@ -235,21 +312,36 @@ impl<'a> WellGroup<'a> {
                         setting,
                         on: !on,
                     }),
-                    WellSetting::Choice { .. } => None,
+                    WellSetting::Choice { .. } | WellSetting::Action { .. } => None,
                 }
             }
             "choice" => {
                 let setting = number()?;
                 let option = number()?;
                 match self.settings.get(setting)? {
-                    WellSetting::Choice { options, .. } if option < options.len() => {
-                        Some(CursorWellAction::Choice {
-                            group,
-                            setting,
-                            option,
-                        })
+                    WellSetting::Choice {
+                        options,
+                        disabled: None,
+                        ..
+                    } if option < options.len() => Some(CursorWellAction::Choice {
+                        group,
+                        setting,
+                        option,
+                    }),
+                    WellSetting::Choice { .. }
+                    | WellSetting::Toggle { .. }
+                    | WellSetting::Action { .. } => None,
+                }
+            }
+            "action" => {
+                let setting = number()?;
+                match self.settings.get(setting)? {
+                    WellSetting::Action { disabled: None, .. } => {
+                        Some(CursorWellAction::Action { group, setting })
                     }
-                    _ => None,
+                    WellSetting::Action { .. }
+                    | WellSetting::Toggle { .. }
+                    | WellSetting::Choice { .. } => None,
                 }
             }
             _ => None,
@@ -283,6 +375,8 @@ pub enum CursorWellAction {
         setting: usize,
         option: usize,
     },
+    /// The action `setting` of `group`'s list, pressed; the list closes.
+    Action { group: usize, setting: usize },
 }
 
 /// The cursors' well: its groups, in the well's order, and which one's active cursor is
@@ -789,16 +883,20 @@ mod tests {
             WellCursor::new(Icon::PickWhiteBalance, "White balance picker").key("K"),
             WellCursor::new(Icon::PickExposure, "Exposure picker").disabled("Not yet"),
         ];
-        let options = ["The whole edit", "The parts"];
+        let options = [
+            WellOption::new("The whole edit"),
+            WellOption::new("The parts"),
+        ];
         let settings = [
             WellSetting::Toggle {
                 name: "Show the last pick",
                 on: true,
             },
             WellSetting::Choice {
-                name: "A click applies",
+                heading: Some("A click applies"),
                 options: &options,
-                chosen: 1,
+                chosen: Some(1),
+                disabled: None,
             },
         ];
         let group = WellGroup::new("Pick", &picks, 0).settings(&settings);
@@ -821,11 +919,12 @@ mod tests {
                 Item::new("toggle:0", "Show the last pick")
                     .checked(true)
                     .into(),
+                Entry::Separator,
                 Entry::Heading("A click applies".to_owned()),
                 Item::new("choice:1:0", "The whole edit")
-                    .checked(false)
+                    .radio(false)
                     .into(),
-                Item::new("choice:1:1", "The parts").checked(true).into(),
+                Item::new("choice:1:1", "The parts").radio(true).into(),
             ]
         );
         assert_eq!(
@@ -863,5 +962,147 @@ mod tests {
             .settings(&settings[1..])
             .entries();
         assert!(matches!(entries[0], Entry::Heading(_)));
+    }
+
+    /// A group of one: a choice with a key, no option chosen, then three
+    /// actions, the last disabled.
+    fn crop_settings<'a>(
+        options: &'a [WellOption<'a>],
+        disabled: Option<&'a str>,
+    ) -> [WellSetting<'a>; 4] {
+        [
+            WellSetting::Choice {
+                heading: None,
+                options,
+                chosen: None,
+                disabled,
+            },
+            WellSetting::Action {
+                icon: Icon::RotateRight,
+                name: "Rotate the frame",
+                key: Some("X"),
+                disabled: None,
+            },
+            WellSetting::Action {
+                icon: Icon::FlipHorizontal,
+                name: "Flip",
+                key: None,
+                disabled: None,
+            },
+            WellSetting::Action {
+                icon: Icon::Straighten,
+                name: "Straighten",
+                key: None,
+                disabled: Some("Not yet"),
+            },
+        ]
+    }
+
+    #[test]
+    fn a_choice_with_none_chosen_checks_nothing_and_actions_have_no_check() {
+        let options = [
+            WellOption::new("Landscape").key("X"),
+            WellOption::new("Portrait"),
+        ];
+        let settings = crop_settings(&options, None);
+        let crop = [WellCursor::new(Icon::Crop, "Crop")];
+        let group = WellGroup::new("Crop", &crop, 0).settings(&settings);
+        // A group of one with only these has its chevron.
+        assert!(group.listed());
+        assert_eq!(
+            group.entries(),
+            vec![
+                Item::new("choice:0:0", "Landscape")
+                    .shortcut("X")
+                    .radio(false)
+                    .into(),
+                Item::new("choice:0:1", "Portrait").radio(false).into(),
+                Entry::Separator,
+                Item::new("action:1", "Rotate the frame")
+                    .icon(Icon::RotateRight)
+                    .shortcut("X")
+                    .into(),
+                Item::new("action:2", "Flip")
+                    .icon(Icon::FlipHorizontal)
+                    .into(),
+                Item::new("action:3", "Straighten")
+                    .icon(Icon::Straighten)
+                    .enabled(false)
+                    .tip("Not yet")
+                    .into(),
+            ]
+        );
+        // Actions follow the cursors of a group of several with no separator, and a choice
+        // or a toggle is parted from them and from another setting.
+        let two = [
+            WellCursor::new(Icon::Straighten, "Straighten"),
+            WellCursor::new(Icon::Crop, "Crop"),
+        ];
+        let toggle = WellSetting::Toggle {
+            name: "Snap",
+            on: false,
+        };
+        let mixed = [settings[1], settings[2], toggle, settings[1], toggle];
+        let separators: Vec<bool> = WellGroup::new("Geometry", &two, 0)
+            .settings(&mixed)
+            .entries()
+            .iter()
+            .map(|e| matches!(e, Entry::Separator))
+            .collect();
+        // cursor, cursor, action, action, sep, toggle, sep, action, sep, toggle.
+        assert_eq!(
+            separators,
+            [
+                false, false, false, false, true, false, true, false, true, false
+            ]
+        );
+        let after_cursors = WellGroup::new("Geometry", &two, 0)
+            .settings(&settings[1..3])
+            .entries();
+        assert!(!after_cursors.contains(&Entry::Separator));
+        let before_choice = WellGroup::new("Geometry", &two, 0)
+            .settings(&settings[..1])
+            .entries();
+        assert_eq!(before_choice[2], Entry::Separator);
+        // A group of one action alone lists, with no separator.
+        let actions = &settings[1..2];
+        let only = WellGroup::new("Crop", &crop, 0).settings(actions);
+        assert!(only.listed());
+        assert!(!only.entries().contains(&Entry::Separator));
+    }
+
+    #[test]
+    fn a_press_on_an_action_reports_it_and_a_disabled_one_or_option_reports_nothing() {
+        let options = [WellOption::new("Landscape"), WellOption::new("Portrait")];
+        let crop = [WellCursor::new(Icon::Crop, "Crop")];
+        let settings = crop_settings(&options, None);
+        let group = WellGroup::new("Crop", &crop, 0).settings(&settings);
+        assert_eq!(
+            group.answer(4, "action:1"),
+            Some(CursorWellAction::Action {
+                group: 4,
+                setting: 1
+            })
+        );
+        assert_eq!(group.answer(4, "action:3"), None);
+        // An action's index that is a choice's, or past the settings.
+        assert_eq!(group.answer(4, "action:0"), None);
+        assert_eq!(group.answer(4, "action:9"), None);
+        assert_eq!(
+            group.answer(4, "choice:0:1"),
+            Some(CursorWellAction::Choice {
+                group: 4,
+                setting: 0,
+                option: 1
+            })
+        );
+        let off = crop_settings(&options, Some("No crop"));
+        let group = WellGroup::new("Crop", &crop, 0).settings(&off);
+        assert_eq!(group.answer(4, "choice:0:1"), None);
+        let entries = group.entries();
+        assert!(entries.iter().any(|e| matches!(
+            e,
+            Entry::Item(i) if i.id == "choice:0:0" && !i.enabled && i.tip.as_deref() == Some("No crop")
+        )));
     }
 }

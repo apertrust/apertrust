@@ -1056,7 +1056,8 @@ impl Well {
             }
             CursorWellAction::Amounts { .. }
             | CursorWellAction::Toggle { .. }
-            | CursorWellAction::Choice { .. } => None,
+            | CursorWellAction::Choice { .. }
+            | CursorWellAction::Action { .. } => None,
         }
     }
 }

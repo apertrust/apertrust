@@ -25,7 +25,7 @@ use crate::components::{
     ColourLabel, ColourLabels, CursorWell, CursorWellAction, Customising, FileManager, Job,
     JobFailure, JobMessage, JobPhase, Jobs, Margin, MenuButtonStyle, Overlays, PhotoCaption,
     PhotoFrame, SaveState, Thumb, Toggle, Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry,
-    ViewerBar, ViewerBarAction, WellCursor, WellGroup, WellSetting, Zoom,
+    ViewerBar, ViewerBarAction, WellCursor, WellGroup, WellOption, WellSetting, Zoom,
 };
 use crate::i18n::Args;
 use crate::popup::{self, Answer, Entry, Item, Request, Submenu};
@@ -38,6 +38,10 @@ use super::Demo;
 /// Pick, live, the gallery keeping what the app keeps; Pick's face in each state, pinned;
 /// then what later phases bring, a group of one with a setting and a chosen cursor with
 /// amounts, its triangle at its face's corner.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the section's sample groups, one after the other"
+)]
 pub(super) fn cursor_wells(ui: &mut Ui, t: &Theme, demo: &mut CursorsDemo) {
     const COLUMN: f32 = 84.0;
     let select = [WellCursor::new(Icon::Select, "Select")
@@ -118,19 +122,101 @@ pub(super) fn cursor_wells(ui: &mut Ui, t: &Theme, demo: &mut CursorsDemo) {
     // the pencil stands in for.
     let apply = [WellCursor::new(Icon::Apply, "Copy and apply")
         .how("Click a photo to apply the copied edit; Alt-click copies")];
-    let what = ["The whole edit", "The parts chosen in Copy Parts…"];
+    let what = [
+        WellOption::new("The whole edit"),
+        WellOption::new("The parts chosen in Copy Parts…"),
+    ];
     let apply_settings = [WellSetting::Choice {
-        name: "A click applies",
+        heading: Some("A click applies"),
         options: &what,
-        chosen: 0,
+        chosen: Some(0),
+        disabled: None,
     }];
+    // A group of one whose list holds two choices with no headings, then actions, one
+    // disabled: a crop's frame orientation, its ratio and what a person does with it.
+    let orientation = [
+        WellOption::new("Landscape orientation"),
+        WellOption::new("Portrait orientation").key("X"),
+    ];
+    let ratios = [
+        WellOption::new("Free"),
+        WellOption::new("Original"),
+        WellOption::new("Square"),
+        WellOption::new("16:9"),
+    ];
+    let crop_settings = [
+        WellSetting::Choice {
+            heading: None,
+            options: &orientation,
+            chosen: Some(0),
+            disabled: None,
+        },
+        WellSetting::Choice {
+            heading: None,
+            options: &ratios,
+            chosen: Some(0),
+            disabled: None,
+        },
+        WellSetting::Action {
+            icon: Icon::RotateRight,
+            name: "Rotate the frame",
+            key: Some("R"),
+            disabled: None,
+        },
+        WellSetting::Action {
+            icon: Icon::FlipHorizontal,
+            name: "Flip the photo",
+            key: None,
+            disabled: None,
+        },
+        WellSetting::Action {
+            icon: Icon::Straighten,
+            name: "Straighten to a line",
+            key: None,
+            disabled: Some("The crop is off"),
+        },
+    ];
+    let crop = [WellCursor::new(Icon::Crop, "Crop").key("C")];
     let brush = [WellCursor::new(Icon::Edited, "Brush")
         .key("B")
         .how("Paint the layer's mask; Alt subtracts")
         .amounts(true)];
+    // Geometry's: two cursors, then four actions straight after them, no separator.
+    let geometry = [
+        WellCursor::new(Icon::Straighten, "Straighten"),
+        WellCursor::new(Icon::Crop, "Perspective"),
+    ];
+    let turns = [
+        WellSetting::Action {
+            icon: Icon::RotateLeft,
+            name: "Rotate 90° anticlockwise",
+            key: None,
+            disabled: None,
+        },
+        WellSetting::Action {
+            icon: Icon::RotateRight,
+            name: "Rotate 90° clockwise",
+            key: None,
+            disabled: None,
+        },
+        WellSetting::Action {
+            icon: Icon::FlipHorizontal,
+            name: "Flip horizontally",
+            key: None,
+            disabled: None,
+        },
+        WellSetting::Action {
+            icon: Icon::FlipVertical,
+            name: "Flip vertically",
+            key: None,
+            disabled: None,
+        },
+    ];
     let later = [
         WellGroup::new("Mask", &brush, 0),
         WellGroup::new("Copy and apply", &apply, 0).settings(&apply_settings),
+        WellGroup::new("Geometry", &geometry, 0).settings(&turns),
+        WellGroup::new("Crop", &crop, 0).settings(&crop_settings),
     ];
     ui.push_id("cursor well later", |ui| {
         CursorWell::new(&later).chosen(0).show(ui);
@@ -138,7 +224,7 @@ pub(super) fn cursor_wells(ui: &mut Ui, t: &Theme, demo: &mut CursorsDemo) {
     ui.label(
         RichText::new(
             "Later: a chosen cursor with amounts, its triangle at the corner, and a group of \
-             one whose chevron holds its settings alone.",
+             one whose chevron holds its settings and actions alone.",
         )
         .color(t.colors.text_secondary),
     );
